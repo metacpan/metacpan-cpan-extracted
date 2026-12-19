@@ -118,7 +118,7 @@ for my $lang ( sort keys %expected ) {
 
 {
     my ( $out, $err ) = capture {
-        scrape( '--only', 'escape-fixtures/escapes\.pl$', '--no_line_numbers' );
+        scrape( '--only', '^t/data/escape-fixtures/escapes\.pl$', '--no_line_numbers' );
     };
     like( $out, qr/^msgid "PL newline\\n"$/m,                        'po: a newline is written as \n' );
     like( $out, qr/^msgid "PL backslash \\\\ quote \\" dollar/m,     'po: backslash and quote are escaped again' );
@@ -131,7 +131,7 @@ done_testing;
 sub scrape_entries {
     my ($file) = @_;
     my ( $out, $err ) = capture {
-        scrape( '--only', "escape-fixtures/\Q$file\E\$", '--output', 'perl' );
+        scrape( '--only', "^t/data/escape-fixtures/\Q$file\E\$", '--output', 'perl' );
     };
     my $VAR1;
     eval $out or die "Cannot read scraper output for $file: $@\n$err";

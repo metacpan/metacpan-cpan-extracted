@@ -154,14 +154,23 @@ the client library but no C compiler and no Firebird headers:
       SELECTs about as fast as XS (the network round trips dominate);
       fetching many rows about 2x the XS time (the values are decoded in
       Perl)
-- [ ] Ship it as an optional backend, e.g. `DBD::FirebirdFFI` /
+- [x] Ship it as an optional backend, `DBD::FirebirdFFI` /
       `dbi:FirebirdFFI:`, sharing the Perl side (attributes, catalog
-      methods, `fb_*` methods) with the XS driver
-- [ ] Reach the OO API (section 7) through its C interface (`IMaster`
-      and friends as function tables), which FFI can call without C++
-- [ ] `Makefile.PL`: when no compiler is found but the client library is,
-      offer the FFI backend
-- [ ] Run the existing test suite against the FFI backend in CI
+      methods, `fb_*` methods) with the XS driver: 1.73,
+      `DBD::Firebird::Common`
+- [x] The services API: 1.74, `DBD::FirebirdFFI->service`
+- [x] Streaming BLOBs (`fb_blob_stream`, `fb_blob_create`): 1.74
+- [x] ARRAY columns: 1.75
+- [x] Events: 1.76. A callback comes by a signal and runs in Perl's own
+      thread; there are none on Windows, nor outside Linux with a threaded Perl
+- [x] Reach the OO API (section 7) through its C interface (`IMaster`
+      and friends as function tables), which FFI can call without C++:
+      1.77, scrollable cursors
+- [x] `execute_array` in batches (IBatch) through it: 1.78
+- [x] `Makefile.PL`: when no compiler is found but the client library is,
+      offer the FFI backend: 1.73, `perl Makefile.PL --ffi`
+- [x] Run the existing test suite against the FFI backend in CI: 1.73,
+      `DBD_FIREBIRD_TEST_FFI=1 make test`
 
 ## 10. fb-cpp backend (optional)
 

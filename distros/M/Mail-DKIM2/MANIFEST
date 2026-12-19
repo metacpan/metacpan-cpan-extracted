@@ -64,6 +64,7 @@ t/data/keys/ed25519._domainkey.test2.dkim2.com.pem
 t/data/keys/ed25519._domainkey.test3.dkim2.com.pem
 t/data/keys/ed25519._domainkey.test4.dkim2.com.pem
 t/data/keys/ed25519._domainkey.test5.dkim2.com.pem
+t/data/keys/nistp384._domainkey.test1.dkim2.com.pem
 t/data/keys/rsa1024._domainkey.test1.dkim2.com.pem
 t/data/keys/rsa1024._domainkey.test2.dkim2.com.pem
 t/data/keys/rsa512._domainkey.test1.dkim2.com.pem
@@ -93,6 +94,7 @@ t/fold-fws.t
 t/fold-info.t
 t/foreign-exception.t
 t/fraud-detection.t
+t/from-change.t
 t/full-chain.t
 t/fully-verified.t
 t/gate-mime-warn.t
@@ -130,6 +132,7 @@ t/milter-script.t
 t/milter-sign-gate.t
 t/milter.t
 t/nd-chain.t
+t/nistp384.t
 t/null-mailfrom.t
 t/outbound-header-set.t
 t/pod-coverage.t
@@ -157,6 +160,7 @@ t/spec08-algebra.t
 t/spec08-provisional.t
 t/spec08-review.t
 t/spec09.t
+t/spec11-vectors.t
 t/split-lmtp.t
 t/split.t
 t/stream-from-handle.t

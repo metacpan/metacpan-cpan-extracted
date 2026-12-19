@@ -47,6 +47,19 @@ sub compile_view {
     my ($self, $view) = @_;
     return '' unless defined $view;
     return $view unless ref $view;
+    if (ref($view) eq 'HASH' && exists $view->{lines}) {
+        die "interactive page needs a target-specific view\n"
+            if $view->{menu} || $view->{cursor_menu};
+        my $program = $self->basic_program;
+        $program->clear_screen(10);
+        my $line = 20;
+        for my $text (@{$view->{lines}}) {
+            die "text exceeds target width\n" if length($text) > $self->target->columns;
+            $program->print_line($line, uc $text);
+            $line += 10;
+        }
+        return $program->prg;
+    }
     return $view->prg if $view->can('prg');
     die "view object cannot produce PRG bytes\n";
 }

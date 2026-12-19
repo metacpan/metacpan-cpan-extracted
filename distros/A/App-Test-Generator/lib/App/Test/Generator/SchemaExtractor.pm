@@ -61,6 +61,13 @@ Readonly my $UNSAFE_KEYWORD_RE => qr/\b(?:system|exec|open|fork|require|do|eval|
 Readonly my $UNSAFE_CHAR_RE    => qr/[`{};]/;
 
 # --------------------------------------------------
+# Names a routine gives its class or object, which are never arguments
+# --------------------------------------------------
+Readonly my $INVOCANT_RE => qr/^(?:self|class|pkg|proto|klass)$/i;
+
+Readonly my $NEEDS_SHAPED_HASH => 'needs a hashref in the shape its POD documents; a generated hash has arbitrary keys';
+
+# --------------------------------------------------
 # strict_pod levels — integer values stored internally
 # but referred to by name everywhere in code
 # --------------------------------------------------
@@ -78,354 +85,378 @@ Readonly my $INT32_MAX => 2_147_483_647;
 # --------------------------------------------------
 Readonly my $BOOLEAN_SCORE_THRESHOLD => 30;
 
+=encoding utf8
+
 =head1 NAME
 
 App::Test::Generator::SchemaExtractor - Extract test schemas from Perl modules
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =cut
 
-our $VERSION = '0.54';
+our $VERSION = '0.55';
 
 =head1 SYNOPSIS
 
-	use App::Test::Generator::SchemaExtractor;
+Pattern 1: write one schema file for each routine of a module.
 
-	my $extractor = App::Test::Generator::SchemaExtractor->new(
-		input_file => 'lib/MyModule.pm',
-		output_dir => 'schemas/',
-		verbose	=> 1,
-	);
+    use App::Test::Generator::SchemaExtractor;
 
-	my $schemas = $extractor->extract_all();
+    my $extractor = App::Test::Generator::SchemaExtractor->new(
+        input_file => 'lib/My/Module.pm',
+        output_dir => 'schemas',
+    );
+    my $schemas = $extractor->extract_all();
+
+    print "Wrote schemas/$_.yml\n" for sort keys %{$schemas};
+
+Then make and run a test from one of the files, in the shell:
+
+    fuzz-harness-generator -r schemas/greet.yml
+
+Pattern 2: look at the schemas in memory.  Nothing is written to disk, so
+C<output_dir> is not needed.
+
+    my $schemas = App::Test::Generator::SchemaExtractor->new(
+        input_file => 'lib/My/Module.pm',
+    )->extract_all(no_write => 1);
+
+    for my $name (sort keys %{$schemas}) {
+        my $input = $schemas->{$name}{input} || {};
+        print "$name takes: ", join(', ', sort keys %{$input}), "\n";
+    }
+
+Pattern 3: find places where the documentation and the code disagree.
+
+    my $extractor = App::Test::Generator::SchemaExtractor->new(
+        input_file => 'lib/My/Module.pm',
+        strict_pod => 'warn',
+    );
+    my $schemas = $extractor->extract_all(no_write => 1);
+
+    print $extractor->generate_pod_validation_report($schemas), "\n";
+
+Pattern 4: list the schemas that a person should check first.
+
+    for my $name (sort keys %{$schemas}) {
+        print "Please check $name\n" if $schemas->{$name}{_low_confidence};
+    }
+
+Pattern 5: handle a file that cannot be read, without stopping the program.
+
+    my $schemas = eval {
+        App::Test::Generator::SchemaExtractor->new(input_file => $path)
+            ->extract_all(no_write => 1);
+    };
+    warn "Skipping $path: $@" unless $schemas;
 
 =head1 DESCRIPTION
 
-App::Test::Generator::SchemaExtractor analyzes Perl modules and generates
-structured YAML schema files suitable for automated test generation by L<App::Test::Generator>.
-This module employs
-static analysis techniques to infer parameter types, constraints, and
-method behaviors directly from your source code.
+This module reads the source code of a Perl module and works out how each
+of its routines should be called: which arguments it takes, what type each
+one has, what limits apply, and what comes back.  It writes the answer for
+each routine to a small text file, called a I<schema>.
+L<App::Test::Generator> reads a schema and writes a test program from it.
 
-=head2 Analysis Methods
+Most people do not need to use this module directly.  The command
+C<extract-schemas> does the same job from the shell:
 
-The extractor combines multiple analysis approaches for a comprehensive schema generation:
+    extract-schemas --output-dir schemas lib/My/Module.pm
+
+Your module is read, not run.  There is one exception, which is off unless
+you ask for it: see C<allow_signature_exec> in L</new>.
+
+=head2 Words used in this document
 
 =over 4
 
-=item * B<POD Documentation Analysis>
+=item * B<Schema>
 
-Parses embedded documentation to extract:
-  - Parameter names, types, and descriptions from =head2 sections
-  - Method signatures with positional parameters
-  - Return value specifications from "Returns:" sections
-  - Constraints (ranges, patterns, required/optional status)
-    (in a formal C<=head4 Input> spec, C<required =E<gt> 1> means
-    C<optional: 0> and an explicit C<optional> flag wins; a bare list of
-    C<name =E<gt> { ... }> entries with no outer braces contributes only
-    its top-level C<required> flags)
-  - Semantic type detection (email, URL, filename)
+A description of one routine: its arguments, its result, and how to call
+it.  In memory it is a Perl hash reference.  On disk it is a YAML file.
 
-=item * B<Code Pattern Detection>
+=item * B<YAML>
 
-Analyzes source code using PPI to identify:
-  - Method signatures and parameter extraction patterns
-  - Type validation (ref(), isa(), blessed())
-  - Constraint patterns (length checks, numeric comparisons, regex matches)
-  - Return statement analysis and value type inference
-  - Object instantiation requirements and accessor methods
+A simple text format for lists and C<name: value> pairs.
 
-=item * B<Signature Analysis>
+=item * B<POD>
 
-Examines method declarations for:
-  - Parameter names and positional information
-  - Instance vs. class method detection
-  - Method modifiers (Moose-style before/after/around)
-  - Various parameter declaration styles (shift, @_ assignment)
+Plain Old Documentation: the documentation text inside a Perl file, such as
+the text you are reading now.
 
-=item * B<Heuristic Inference>
+=item * B<Harness>
 
-Applies Perl-specific domain knowledge:
-  - Boolean return detection from method names (is_*, has_*, can_*)
-  - Common Perl idioms and coding patterns
-  - Context awareness (scalar vs list, wantarray usage)
-  - Object-oriented patterns (constructors, accessors, chaining)
+The test program that L<App::Test::Generator> makes from a schema.
+
+=item * B<Fuzzing>
+
+Testing a routine with a large number of made-up values.
+
+=item * B<Invocant>
+
+The thing on the left of the arrow in C<< $object->method() >>.  Perl
+passes it as the first argument, usually called C<$self> or C<$class>.  It is
+never listed in a schema.
+
+=item * B<Position>
+
+The place of an argument in the call, counted from 0 and not counting the
+invocant.  In C<< $object->move($x, $y) >>, C<$x> has position 0.
 
 =back
+
+=head2 What you need
+
+=over 4
+
+=item * One Perl source file for each object.  To read a whole distribution,
+make one object for each C<.pm> file.
+
+=item * A directory for the schema files, unless you use C<no_write>.  It
+is created if it does not exist.
+
+=back
+
+You do not need to have the modules that your file uses installed.
+
+=head2 Where the information comes from
+
+For each argument the extractor looks in several places.  When two places
+disagree, the one higher in this list wins:
+
+=over 4
+
+=item 1. A C<=head3 Input> or C<=head4 Input> section in the POD.  See
+L</Writing POD that gives good schemas>.
+
+=item 2. A call to a validator in the code, such as
+L<Params::Validate::Strict>.
+
+=item 3. Other POD text, such as C<=item CE<lt>$nameE<gt> (string, required)> or
+C<$name - string>.
+
+=item 4. The code: the routine's signature, C<field> declarations, checks
+such as C<croak unless ref($x) eq 'HASH'>, comparisons, patterns and
+defaults.
+
+=back
+
+There is one exception.  If the POD text in item 3 says C<string> and the
+code clearly shows another type, the type from the code is used.  C<string>
+is often only a loose description.
+
+Each argument has a C<_source> that says where it came from: C<input_spec>,
+C<validator>, C<pod>, C<code>, C<signature> or C<field>.  It matters for
+testing.  Only C<validator> means that the routine was seen to check the
+type, so only then does the harness expect a value of the wrong type to
+fail.  An argument from a signature that has a type or a default value is
+marked C<pod>.
+
+A limit can come from another place than the argument.
+C<_constraint_source> then says where each of C<min>, C<max>, C<memberof>,
+C<matches>, C<nomatch> and C<notmemberof> came from.
+
+=head2 Writing POD that gives good schemas
+
+The best way to get a correct schema is to state it in the POD, under a
+heading that is the name of the routine:
+
+    =head2 greet
+
+        my $text = $obj->greet($name);
+
+    =head4 Input
+
+        {
+            name => { type => 'string', min => 1, max => 20, position => 0 },
+        }
+
+    =head4 Output
+
+        { type => 'string' }
+
+    =cut
+
+    sub greet {
+        my ($self, $name) = @_;
+        return "Hello, $name";
+    }
+
+Rules for an Input section:
+
+=over 4
+
+=item * Indent the block, as for any code example in POD.  Text and comment
+lines may come before it.
+
+=item * An argument is required, unless it has C<< optional => 1 >>.  If
+both C<optional> and C<required> are given, C<optional> is used.
+
+=item * An argument with no C<type> is left open: the extractor does not guess
+one.
+
+=item * Give C<position> when the routine is called with a plain list of
+values.  Leave it out when the routine is called with C<< name => value >>
+pairs.
+
+=item * C<type> may be quoted (C<'integer'>) or a L<Params::Validate>
+constant (C<SCALAR>).
+
+=item * A nested C<< schema => { ... } >> describes what is inside a hash
+reference or an array reference.
+
+=back
+
+The outer brackets of an Output section have a meaning:
+
+    { type => 'hashref' }        one value, a hash reference
+    [ ... ]                      one value, an array reference
+    ( { type => 'hashref' } )    a list of values
 
 =head2 Generated Schema Structure
 
-The extracted schemas follow this YAML structure:
+This is the file that the C<greet> example above gives, if its class has a
+C<new> that needs no arguments:
 
-    function: method_name
-    module: Package::Name
+    ---
+    config:
+      close_stdin: 1
+      dedup: 1
+      test_empty: 1
+      test_non_ascii: 0
+      test_nuls: 0
+      test_security: 0
+      test_undef: 0
+    function: greet
     input:
-      param1:
-        type: string
-        min: 3
-        max: 50
+      name:
+        _constraint_source:
+          max: input_spec
+          min: input_spec
+        _source: input_spec
+        max: 20
+        min: 1
         optional: 0
         position: 0
-      param2:
-        type: integer
-        min: 0
-        max: 100
-        optional: 1
-        position: 1
+        type: string
+    module: My::Module
+    new: {}
     output:
-      type: boolean
-      value: 1
-    new: Package::Name # if object instantiation required
-    config:
-      test_empty: 1
-      test_nuls: 0
-      test_undef: 0
-      test_non_ascii: 0
+      type: string
 
-=head2 Advanced Detection Capabilities
+After this the file has comment lines, which say how to run it and how sure
+the extractor is.
+
+The main keys are:
 
 =over 4
 
-=item * B<Accessor Method Detection>
+=item * C<function> and C<module>
 
-Automatically identifies getter, setter, and combined accessor methods
-by analyzing common patterns like C<return $self-E<gt>{property}> and
-C<$self-E<gt>{property} = $value>.
+The routine and the package it is in.
 
-=item * B<Params::Get Integration>
+=item * C<input>
 
-Recognises parameters extracted via C<Params::Get::get_params('key', \@_)>,
-treating the quoted key as a named parameter equivalent to a traditional
-C<my ($self, $key) = @_> signature.  This prevents false positives from
-C<--strict-pod> when the method body never declares an explicit C<$key>
-variable.
+One entry for each argument.  There is no C<input> key when no arguments
+were found.
 
-=item * B<Direct-Index Self Style>
+=item * C<output>
 
-Recognises C<my $self = $_[0]> as a valid method-invocant pattern.  Parameters
-at C<$_[1]>, C<$_[2]>, etc. are extracted as positional parameters.  Without
-this, the signature fallback would incorrectly pick up C<my (...) = @_> from
-inner closures defined in the method body and treat those variables as the
-outer method's parameters.
+What the routine returns.  It is empty (C<{}>) when nothing could be worked
+out.
 
-=item * B<Boolean Return Inference>
+=item * C<new>
 
-Detects boolean-returning methods through multiple signals:
-  - Method name patterns (is_*, has_*, can_*)
-  - Return patterns (consistent 1/0 returns)
-  - POD descriptions ("returns true on success")
-  - Ternary operators with boolean results
+Only for a method that needs an object.  A hash gives the arguments to pass
+to C<new>; C<{}> means no arguments.  C<~> (YAML for C<undef>) means that
+the object cannot be made automatically, so the routine is not fuzzed.
 
-=item * B<Context Awareness>
+=item * C<skip>
 
-Identifies methods that use C<wantarray> and can return different
-values in scalar vs list context.
+A sentence that says why the routine cannot be fuzzed, for example because it
+sends a network request.  The harness reports the sentence and does no tests.
 
-=item * B<Object Lifecycle Management>
+=item * C<config>
 
-Detects instance methods requiring object instantiation and
-automatically adds the C<new> field to schemas.
+Switches for the harness.  They are described in L<App::Test::Generator>.
+The extractor adds some of them only when needed: for example
+C<test_extra_argument: 0> for a routine that cannot accept an extra argument.
 
-=item * B<Enhanced Object Detection>
+=item * C<relationships>
 
-The extractor includes sophisticated object detection capabilities that go beyond simple instance method identification:
+Rules that join two or more arguments.  See L</RELATIONSHIP DETECTION>.
+
+=back
+
+The hash reference in memory has more keys than the file.  The extra ones
+start with C<_>, for example C<_analysis> and C<_notes>.  They explain how
+the result was reached, and they can change between versions.
+
+=head2 When an object is needed
+
+A method is given a C<new> key, so that the harness can make an object
+first.  To fill it in, the extractor reads the class's own C<new>:
 
 =over 4
 
-=item * B<Factory Method Recognition>
+=item * Each required argument gets a simple value of its type.
 
-Automatically identifies methods that create and return object instances, such as methods named C<create_*>, C<make_*>, C<build_*>, or C<get_*>. Factory methods are correctly classified as class methods that don't require pre-existing objects for testing.
+=item * An optional object that the harness cannot imitate, such as a cache,
+is left out.
 
-=item * B<Singleton Pattern Detection>
+=item * If C<new> has a true-or-false option called C<online>, it is turned
+off, so that the tests do not send requests to a server.
 
-Recognizes singleton patterns through multiple signals: method names like C<instance> or C<get_instance>, static variables holding instance references, lazy initialization patterns (C<$instance ||= new()>), and consistent return of the same instance variable.
-
-=item * B<Constructor Parameter Analysis>
-
-Examines C<new> methods to determine required and optional parameters, validation requirements, and default values. This enables test generators to provide appropriate constructor arguments when object instantiation is needed.
-
-A constructor that rejects an empty arrayref, or calls methods on (or
-checks C<blessed> on) the elements of a required arrayref parameter, needs
-live objects that a YAML fixture cannot hold.  Its C<new> schema gets a
-C<skip> reason such as C<needs a non-empty arrayref of live objects in
-'databases'>, and its instance methods are emitted with C<new: ~> so
-harnesses skip them.
-
-=item * B<Inheritance Relationship Handling>
-
-Detects parent classes through C<use parent>, C<use base>, and C<@ISA> declarations. Identifies when methods use C<SUPER::> calls and determines whether the current class or a parent class constructor should be used for object instantiation.
-
-=item * B<External Object Dependency Detection>
-
-Identifies when methods create or depend on objects from other classes, enabling proper test setup with mock objects or real dependencies.
+=item * If C<new> needs something that cannot be made up, such as a database
+connection, its schema gets a C<skip> reason and the methods of the class
+get C<new: ~>.
 
 =back
 
-These enhancements ensure that generated test schemas accurately reflect the object-oriented structure of the code, leading to more meaningful and effective test generation.
-
-=back
+Routines that make objects themselves, such as C<create_*> and C<instance>,
+are called without one.
 
 =head2 Confidence Scoring
 
-Each generated schema includes detailed confidence assessments:
+The extractor says how sure it is about the input and about the output.  The
+words come from a score:
 
-=over 4
+    high        60 or more
+    medium      35 to 59
+    low         15 to 34
+    very_low    1 to 14
+    none        nothing was found
 
-=item * B<High Confidence>
+C<< $schema->{_analysis}{overall_confidence} >> is the worse of the two.
+See C<confidence_threshold> in L</new> for how to mark weak schemas.
 
-Multiple independent analysis sources converge on consistent,
-well-constrained parameters with explicit validation logic and
-comprehensive documentation.
-
-=item * B<Medium Confidence>
-
-Reasonable evidence from code patterns or partial documentation,
-but may lack comprehensive constraints or have some ambiguities.
-
-=item * B<Low Confidence>
-
-Minimal evidence - primarily based on naming conventions,
-default assumptions, or single-source analysis.
-
-=item * B<Very Low Confidence>
-
-Barely any detectable signals - schema should be thoroughly
-reviewed before use in test generation.
-
-=back
-
-=head2 Use Cases
-
-=over 4
-
-=item * B<Automated Test Generation>
-
-Generate comprehensive test suites with L<App::Test::Generator> using
-extracted schemas as input. The schemas provide the necessary structure
-for generating both positive and negative test cases.
-
-=item * B<API Documentation Generation>
-
-Supplement existing documentation with automatically inferred interface
-specifications, parameter requirements, and return types.
-
-=item * B<Code Quality Assessment>
-
-Identify methods with poor documentation, inconsistent parameter handling,
-or unclear interfaces that may benefit from refactoring.
-
-=item * B<Refactoring Assistance>
-
-Detect method dependencies, object instantiation requirements, and
-parameter usage patterns to inform refactoring decisions.
-
-=item * B<Legacy Code Analysis>
-
-Quickly understand the interface contracts of legacy Perl codebases
-without extensive manual code reading.
-
-=back
-
-=head2 Integration with Testing Ecosystem
-
-The generated schemas are specifically designed to work with the
-L<App::Test::Generator> ecosystem:
-
-    # Extract schemas from your module
-    my $extractor = App::Test::Generator::SchemaExtractor->new(...);
-    my $schemas = $extractor->extract_all();
-
-    # Use with test generator (typically as separate steps)
-    # fuzz-harness-generator -r schemas/method_name.yml
-
-=head2 Limitations and Considerations
-
-=over 4
-
-=item * B<Dynamic Code Patterns>
-
-Highly dynamic code (string evals, AUTOLOAD, symbolic references)
-may not be fully detected by static analysis.
-
-=item * B<Complex Validation Logic>
-
-Sophisticated validation involving multiple parameters or external
-dependencies may require manual schema refinement.
-
-=item * B<Confidence Heuristics>
-
-Confidence scores are based on heuristics and should be reviewed
-by developers familiar with the codebase.
-
-=item * B<Perl Idiom Recognition>
-
-Some Perl-specific idioms may require custom pattern recognition
-beyond the built-in detectors.
-
-=item * B<Documentation Dependency>
-
-Analysis quality improves significantly with comprehensive POD
-documentation following consistent patterns.
-
-=item * B<Multi-Package Files>
-
-Only the first package in a file is analysed.  A file that declares
-additional packages, such as a small error class, is still extracted, but
-its schemas carry a C<skip> reason so generated harnesses are not run
-against it.  Perl 5.38 C<class> blocks are not detected in such a file:
-the C<class>/C<method> scan reads the whole source, so it runs only when
-the file declares at most one C<package>.
-
-=back
-
-=head2 Best Practices for Optimal Results
-
-=over 4
-
-=item * B<Comprehensive POD Documentation>
-
-Write detailed POD with explicit parameter documentation using
-consistent patterns like C<$param - type (constraints), description>.
-
-=item * B<Consistent Coding Patterns>
-
-Use consistent parameter validation patterns and method signatures
-throughout your codebase.
-
-=item * B<Schema Review Process>
-
-Review and refine automatically generated schemas, particularly
-those with low confidence scores.
-
-=item * B<Descriptive Naming>
-
-Use descriptive method and parameter names that clearly indicate
-purpose and expected types.
-
-=item * B<Progressive Enhancement>
-
-Start with automatically generated schemas and progressively
-refine them based on test results and code understanding.
-
-=back
-
-The module is particularly valuable for large codebases where manual schema
-creation would be prohibitively time-consuming, and for maintaining test
-coverage as code evolves through continuous integration pipelines.
+A low level does not mean that the schema is wrong.  It means that a person
+should check it.
 
 =head2 Advanced Type Detection
 
-The schema extractor includes enhanced type detection capabilities that identify specialized Perl types beyond basic strings and integers.
-L<DateTime> and L<Time::Piece> objects are detected through isa() checks and method call patterns, while date strings (ISO 8601, YYYY-MM-DD) and UNIX timestamps are recognized through regex validation and numeric range checks.
-File handles and file paths are identified via I/O operations and file test operators, coderefs are detected through ref() checks and invocation patterns, and enum-like parameters are extracted from validation code including regex patterns (C</^(a|b|c)$/>), hash lookups, grep statements, and if/elsif chains.
-These detected types are preserved in the generated YAML schemas with appropriate semantic annotations, enabling test generators to create more accurate and meaningful test cases.
+The extractor also recognises some special kinds of value:
+
+=over 4
+
+=item * L<DateTime> and L<Time::Piece> objects, date strings and UNIX
+timestamps
+
+=item * File handles, file names and directories
+
+=item * Code references
+
+=item * Values from a fixed list, checked with a pattern such as
+C</^(a|b|c)$/>, a hash lookup, C<grep>, or a chain of C<if>/C<elsif>
+
+=back
 
 =head3 Example Advanced Type Schema
 
-For a method like:
+For this method:
 
     sub process_event {
         my ($self, $timestamp, $status, $callback) = @_;
@@ -435,36 +466,47 @@ For a method like:
         $callback->($timestamp, $status);
     }
 
-The extractor generates:
+the C<input> part of the file is:
 
-    ---
-    function: process_event
-    module: MyModule
     input:
-      timestamp:
-        type: integer
-        # min: 0
-        # max: 2147483647
-        position: 0
-        _note: Unix timestamp
-	semantic: unix_timestamp
-      status:
-        type: string
-        enum:
-          - active
-          - pending
-          - complete
-        position: 1
-        _note: 'Must be one of: active, pending, complete'
       callback:
-        type: coderef
+        _note: CODE reference - provide sub { } in tests
+        _source: code
+        optional: 1
         position: 2
-        _note: 'CODE reference - provide sub { } in tests'
+        type: coderef
+      status:
+        _note: 'Must be one of: active, pending, complete'
+        _source: validator
+        enum:
+        - active
+        - pending
+        - complete
+        matches: ^(active|pending|complete)$
+        optional: 0
+        position: 1
+        type: string
+      timestamp:
+        _constraint_source:
+          min: code
+        _note: UNIX timestamp
+        _source: code
+        max: 2147483647
+        min: 0
+        optional: 0
+        position: 0
+        type: integer
+
+This also shows why a person should check the result.  The code needs a
+C<$timestamp> above 1000000000, but the schema has the general limits of a
+timestamp.  The callback is in fact required, but the schema says that it is
+optional.
 
 =head1 RELATIONSHIP DETECTION
 
-The schema extractor detects relationships and dependencies between parameters,
-enabling more sophisticated validation and test generation.
+Some routines have rules about which arguments may be used together.  The
+extractor finds these rules in C<die>, C<croak> and C<confess> statements and
+writes them under C<relationships>.
 
 =head2 Relationship Types
 
@@ -558,284 +600,6 @@ Generated schema:
 
 =back
 
-=head2 Default Value Extraction
-
-The extractor comprehensively extracts default values from both code and POD documentation:
-
-=head3 Code Pattern Recognition
-
-Extracts defaults from multiple Perl idioms:
-
-=over 4
-
-=item * Logical OR operator: C<$param = $param || 'default'>
-
-=item * Defined-or operator: C<$param //= 'default'>
-
-=item * Ternary operator: C<$param = defined $param ? $param : 'default'>
-
-=item * Unless conditional: C<$param = 'default' unless defined $param>
-
-=item * Chained defaults: C<$param = $param || $self->{_default} || 'fallback'>
-
-=item * Multi-line patterns: C<$param = {} unless $param>
-
-=back
-
-=head3 POD Pattern Recognition
-
-Extracts defaults from documentation:
-
-=over 4
-
-=item * Standard format: C<Default: 'value'>
-
-=item * Alternative format: C<Defaults to: 'value'>
-
-=item * Inline format: C<Optional, default: 'value'>
-
-=item * Parameter lists: C<$param - type, default 'value'>
-
-=back
-
-=head3 Value Processing
-
-Properly handles:
-
-=over 4
-
-=item * String literals with quotes and escape sequences
-
-=item * Numeric values (integers and floats)
-
-=item * Boolean values (true/false converted to 1/0)
-
-=item * Empty data structures ([] and {})
-
-=item * Special values (undef, __PACKAGE__)
-
-=item * Complex expressions (preserved as-is when unevaluatable)
-
-=item * Quote operators (q{}, qq{}, qw{})
-
-=back
-
-=head3 Type Inference
-
-When a parameter has a default value but no explicit type annotation,
-the type is automatically inferred from the default:
-
-    $options = {}        # inferred as hashref
-    $items = []          # inferred as arrayref
-    $count = 42          # inferred as integer
-    $ratio = 3.14        # inferred as number
-    $enabled = 1         # inferred as boolean
-
-=head2 Context-Aware Return Analysis
-
-The extractor provides comprehensive analysis of method return behavior,
-including context sensitivity, error handling conventions, and method chaining patterns.
-
-When a method's POD contains a C<=head4 Output> block in
-L<Params::Validate::Strict> schema format, the C<type> declared there is
-used as the authoritative output type and takes precedence over all
-heuristic code analysis:
-
-    =head4 Output
-
-        {
-            type => 'hashref',
-        }
-
-This is the recommended way to document methods whose return type would
-otherwise be misidentified (e.g. a method that returns C<$self-E<gt>{cache}>
-where the cache happens to hold a hashref).
-
-Using parentheses as the outer container emits C<type: array>, indicating a
-list-returning method.  L<App::Test::Generator> 0.39+ (with L<Test::Returns>
-0.03+) captures these results in list context automatically:
-
-    =head4 Output
-
-        (
-            {
-                type => 'hashref',
-            },
-            ...
-        )
-
-=head3 List vs Scalar Context Detection
-
-Automatically detects methods that return different values based on calling context:
-
-    sub get_items {
-        my $self = $_[0];
-        return wantarray ? @items : scalar(@items);
-    }
-
-Detection captures:
-
-=over 4
-
-=item * C<_context_aware> flag - Method uses wantarray
-
-=item * C<_list_context> - Type returned in list context (e.g., 'array')
-
-=item * C<_scalar_context> - Type returned in scalar context (e.g., 'integer')
-
-=back
-
-Recognizes both ternary operator patterns and conditional return patterns.
-
-=head3 Void Context Methods
-
-Identifies methods that don't return meaningful values:
-
-=over 4
-
-=item * Setters (C<set_*> methods)
-
-=item * Mutators (C<add_*, remove_*, delete_*, clear_*, reset_*, update_*>)
-
-=item * Loggers (C<log, debug, warn, error, info>)
-
-=item * Methods with only empty returns
-
-=back
-
-Example:
-
-    sub set_name {
-        my ($self, $name) = @_;
-        $self->{name} = $name;
-        return;  # Void context
-    }
-
-Sets C<_void_context> flag and C<type =E<gt> 'void'>.
-
-=head3 Method Chaining Detection
-
-Identifies chainable methods that return C<$self> for fluent interfaces:
-
-    sub set_width {
-        my ($self, $width) = @_;
-        $self->{width} = $width;
-        return $self;  # Chainable
-    }
-
-Detection provides:
-
-=over 4
-
-=item * C<_returns_self> - Returns invocant for chaining
-
-=item * C<class> - The class name being returned
-
-=back
-
-Also detects chaining documentation in POD (keywords: "chainable", "fluent interface",
-"returns self", "method chaining").
-
-=head3 Error Return Conventions
-
-Analyzes how methods signal errors:
-
-B<Pattern Detection:>
-
-=over 4
-
-=item * C<undef_on_error> - Explicit C<return undef if/unless condition>
-
-=item * C<implicit_undef> - Bare C<return if/unless condition>
-
-=item * C<empty_list> - C<return ()> for list context errors
-
-=item * C<zero_on_error> - Returns 0/false for boolean error indication
-
-=item * C<exception_handling> - Uses eval blocks with error checking
-
-=back
-
-B<Example Analysis:>
-
-    sub fetch_user {
-        my ($self, $id) = @_;
-
-        return undef unless $id;        # undef_on_error
-        return undef if $id < 0;        # undef_on_error
-
-        return $self->{users}{$id};
-    }
-
-Results in:
-
-    _error_return: 'undef'
-    _success_failure_pattern: 1
-    _error_handling: {
-        undef_on_error: ['$id', '$id < 0']
-    }
-
-B<Success/Failure Pattern:>
-
-Methods that return different types for success vs. failure are flagged with
-C<_success_failure_pattern>. Common patterns:
-
-=over 4
-
-=item * Returns value on success, undef on failure
-
-=item * Returns true on success, false on failure
-
-=item * Returns data on success, empty list on failure
-
-=back
-
-=head3 Success Indicator Detection
-
-Methods that always return true (typically for side effects):
-
-    sub update_status {
-        my ($self, $status) = @_;
-        $self->{status} = $status;
-        return 1;  # Success indicator
-    }
-
-Sets C<_success_indicator> flag when method consistently returns 1.
-
-=head3 Schema Output
-
-Enhanced return analysis adds these fields to method schemas:
-
-    output:
-      type: boolean              # Inferred return type
-      _context_aware: 1           # Uses wantarray
-      _list_context:
-        type: array
-      _scalar_context:
-        type: integer
-      _returns_self: 1               # Returns $self
-      _void_context: 1            # No meaningful return
-      _success_indicator: 1       # Always returns true
-      _error_return: undef        # How errors are signaled
-      _success_failure_pattern: 1 # Mixed return types
-      _error_handling:            # Detailed error patterns
-        undef_on_error: [...]
-        exception_handling: 1
-
-This comprehensive analysis enables:
-
-=over 4
-
-=item * Better test generation (testing both contexts, error paths)
-
-=item * Documentation generation (clear error conventions)
-
-=item * API design validation (consistent error handling)
-
-=item * Contract specification (precise return behavior)
-
-=back
-
 =head2 Example
 
 For a method like:
@@ -871,346 +635,220 @@ The extractor generates:
         operator: ==
         value: 443
         description: When ssl is specified, port must equal 443
+      - type: mutually_exclusive
+        params: [port, ssl]
+        description: Cannot specify both port and ssl
+      - type: conditional_requirement
+        if: port
+        then_required: host
+        description: When port is specified, host is required
+
+The last two are not useful.  The first of them is wrong: C<$port> and C<$ssl>
+can be used together, if C<$port> is 443.  The second says the same as the
+C<dependency> rule.  Remove such entries from the YAML file by hand.
+
+=head2 Default Value Extraction
+
+An argument with a default value is optional.  Defaults are found in the
+code:
+
+    $param = $param || 'default';
+    $param //= 'default';
+    $param = defined $param ? $param : 'default';
+    $param = 'default' unless defined $param;
+    $param = $param || $self->{_default} || 'fallback';   # gives 'fallback'
+    $param = {} unless $param;
+
+in a signature (C<sub f($param = 5)>), and in the POD:
+
+    Default: 'value'
+    Defaults to: 'value'
+    Optional, default: 'value'
+    $param - string, default 'value'
+
+When nothing else gives the type, the default is used to guess it:
+
+    $options //= {};     hashref
+    $items //= [];       arrayref
+    sub f($count = 5)    integer, but only in a signature
+
+In the body of a routine, a plain number such as C<$count //= 42> gives
+C<string>, because the routine may accept other text as well.
+
+The value is in C<_default> in memory.  It is not written to the YAML file.
+
+=head2 Context-Aware Return Analysis
+
+The extractor reads the C<return> statements of a routine to find out what it
+returns.  If the POD has a C<=head4 Output> section, that section is used
+instead.  See L</Writing POD that gives good schemas>.
+
+It can add these keys to C<output>:
+
+=over 4
+
+=item * C<_context_aware>, C<_list_context>, C<_scalar_context>
+
+The routine uses C<wantarray>, so it gives different results in list and in
+scalar context:
+
+    return wantarray ? @items : scalar(@items);
+
+=item * C<_returns_self>
+
+The method returns its own object, so that calls can be joined together:
+C<< $obj->set_width(5)->set_height(3) >>.  C<type> is then C<object> and
+C<isa> is the class.
+
+=item * C<_success_indicator>
+
+The routine always returns 1.
+
+=item * C<_void_context>
+
+Every C<return> is empty, so there is no result to test.  C<type> is then
+C<void>.
+
+=item * C<_void_context_hint>
+
+The name of the routine suggests that its result is not important: C<setter>
+for C<set_*>, C<mutator> for names such as C<add_*> and C<delete_*>, or
+C<logger> for names such as C<log> and C<warn>.  It is only a hint, and it
+does not change C<type>.
+
+=item * C<_error_return>
+
+What comes back when something is wrong, for example C<undef> or
+C<empty_list>.
+
+=item * C<_error_handling> (in memory only)
+
+The details.  The keys are C<undef_on_error> (C<return undef if ...>),
+C<implicit_undef> (C<return if ...>), C<empty_list> (C<return ()>) and
+C<exception_handling> (the code uses C<eval>).
+
+=item * C<_success_failure_pattern>
+
+The routine returns a value when it works and C<undef> when it does not.
+
+=back
+
+For example, this method:
+
+    sub fetch_user {
+        my ($self, $id) = @_;
+
+        return undef unless $id;
+        return undef if $id < 0;
+
+        return $self->{users}{$id};
+    }
+
+gives, in memory:
+
+    output => {
+        type                     => 'string',
+        _error_return            => 'undef',
+        _success_failure_pattern => 1,
+        _error_handling          => {
+            type           => 'string',
+            undef_on_error => [ '$id', '$id < 0' ],
+        },
+    }
+
+The C<string> is a guess: the code does not show what is stored under
+C<users>.
 
 =head1 MODERN PERL FEATURES
 
-This module adds support for:
+Newer Perl syntax is recognised automatically.  Your file is only read, so it
+can use syntax that is newer than the Perl that runs the extractor.
 
 =head2 Subroutine Signatures (Perl 5.20+)
 
-    sub connect($host, $port = 3306, %options) {
-        ...
-    }
+    sub connect($host, $port = 3306, $database = undef) { ... }
 
-Extracts: required params, optional params with defaults, slurpy params
+C<$host> is required.  C<$port> and C<$database> are optional because they have
+defaults.  C<$port> is an integer because its default is one.
 
-=head2 Type Constraints (Perl 5.36+)
+A final C<%options> or C<@rest> becomes an optional argument of type C<hash>
+or C<array>.
 
-    sub calculate($x :Int, $y :Num) {
-        ...
-    }
+=head2 Type Constraints in Signatures
 
-Recognizes: Int, Num, Str, Bool, ArrayRef, HashRef, custom classes
+    sub calculate($x :Int, $y :Num, $name :Str = "result") { ... }
 
-=head3 Subroutine Attributes
+Perl itself does not accept this syntax.  It is for code that uses a module
+which adds it.  These names are known:
 
-    sub get_value :lvalue :Returns(Int) {
-        ...
-    }
+    :Int      :Integer    integer
+    :Num      :Number     number
+    :Str      :String     string
+    :Bool     :Boolean    boolean
+    :ArrayRef :Array      arrayref
+    :HashRef  :Hash       hashref
+    :ClassName            object, with isa set to the class
 
-Detects: :lvalue, :method, :Returns(Type), custom attributes
+=head2 Subroutine Attributes
+
+    sub total :Returns(Int) :method { ... }
+
+Attributes are recorded in C<< $schema->{_attributes} >>, here as
+C<< { Returns => 'Int', method => 1 } >>.  They do not change C<output>.
+To set the output type, write a C<=head4 Output> section.
 
 =head2 Postfix Dereferencing (Perl 5.20+)
 
-    my @array = $arrayref->@*;
-    my %hash = $hashref->%*;
-    my @slice = $arrayref->@[1,3,5];
-
-Tracks usage of modern dereferencing syntax
+Use of syntax such as C<< $ref->@* >> is recorded in
+C<< $schema->{_modern_features}{postfix_dereferencing} >>.  The keys are
+C<array_deref>, C<hash_deref>, C<scalar_deref>, C<code_deref>,
+C<array_slice> and C<hash_slice>.
 
 =head2 Field Declarations (Perl 5.38+)
-
-    field $host :param = 'localhost';
-    field $port :param(port_number) = 3306;
-    field $logger :param :isa(Log::Any);
-
-Extracts fields and maps them to parameters
-
-=head2 Modern Perl Features Support
-
-The schema extractor supports modern Perl syntax introduced in versions 5.20, 5.36, and 5.38+.
-
-=head3 Subroutine Signatures (Perl 5.20+)
-
-Automatically extracts parameters from native Perl signatures:
-
-    use feature 'signatures';
-
-    sub connect($host, $port = 3306, $database = undef) {
-        ...
-    }
-
-Extracted schema includes:
-
-=over 4
-
-=item * Parameter positions
-
-=item * Optional vs required parameters
-
-=item * Default values from signature
-
-=item * Slurpy parameters (@array, %hash)
-
-=back
-
-B<Example:>
-
-    # Signature with defaults
-    sub process($file, %options) { ... }
-
-    # Extracts:
-    # $file: position 0, required
-    # %options: named: 1, optional, slurpy hash
-
-=head3 Type Constraints in Signatures (Perl 5.36+)
-
-Recognizes type constraints in signature parameters:
-
-    sub calculate($x :Int, $y :Num, $name :Str = "result") {
-        return $x + $y;
-    }
-
-Supported constraint types:
-
-=over 4
-
-=item * C<:Int, :Integer> -> integer
-
-=item * C<:Num, :Number> -> number
-
-=item * C<:Str, :String> -> string
-
-=item * C<:Bool, :Boolean> -> boolean
-
-=item * C<:ArrayRef, :Array> -> arrayref
-
-=item * C<:HashRef, :Hash> -> hashref
-
-=item * C<:ClassName> -> object with isa constraint
-
-=back
-
-Type constraints are combined with defaults when both are present.
-
-=head3 Subroutine Attributes
-
-Extracts and documents subroutine attributes:
-
-    sub get_value :lvalue {
-        my $self = shift;
-        return $self->{value};
-    }
-
-    sub calculate :Returns(Int) :method {
-        my ($self, $x, $y) = @_;
-        return $x + $y;
-    }
-
-Recognized attributes stored in C<_attributes> field:
-
-=over 4
-
-=item * C<:lvalue> - Method can be assigned to
-
-=item * C<:method> - Explicitly marked as method
-
-=item * C<:Returns(Type)> - Declares return type
-
-=item * Custom attributes with values: C<:MyAttr(value)>
-
-=back
-
-=head3 Postfix Dereferencing (Perl 5.20+)
-
-Detects usage of postfix dereferencing syntax:
-
-    use feature 'postderef';
-
-    sub process_array {
-        my ($self, $arrayref) = @_;
-        my @array = $arrayref->@*;        # Array dereference
-        my @slice = $arrayref->@[1,3,5];  # Array slice
-        return @array;
-    }
-
-    sub process_hash {
-        my ($self, $hashref) = @_;
-        my %hash = $hashref->%*;          # Hash dereference
-        return keys %hash;
-    }
-
-Tracked features stored in C<_modern_features>:
-
-=over 4
-
-=item * C<array_deref> - Uses C<-E<gt>@*>
-
-=item * C<hash_deref> - Uses C<-E<gt>%*>
-
-=item * C<scalar_deref> - Uses C<-E<gt>$*>
-
-=item * C<code_deref> - Uses C<-E<gt>&*>
-
-=item * C<array_slice> - Uses C<-E<gt>@[...]>
-
-=item * C<hash_slice> - Uses C<-E<gt>%{...}>
-
-=back
-
-=head3 Field Declarations (Perl 5.38+)
-
-Extracts field declarations from class syntax and maps them to method parameters:
 
     use feature 'class';
 
     class DatabaseConnection {
-        field $host :param = 'localhost';
-        field $port :param = 3306;
+        field $host     :param = 'localhost';
         field $username :param(user);
-        field $password :param;
-        field $logger :param :isa(Log::Any);
+        field $logger   :param :isa(Log::Any);
 
-        method connect() {
-            # Fields available as instance variables
-        }
+        method connect($timeout = 5) { ... }
     }
 
-Field attributes:
+A field marked C<:param> is an argument of the constructor.  It is added to the
+C<input> of the methods of the class, with C<_source: field>.
+C<:param(user)> gives it another name, C<:isa(Class)> gives it a class, and
+a default makes it optional.  Everything known about the fields is in
+C<< $schema->{_fields} >>.
+
+=head1 TEST HINTS
+
+A schema in memory can have a C<_yamltest_hints> key.  It holds values that
+are worth testing:
 
 =over 4
 
-=item * C<:param> - Field is a constructor parameter (uses field name)
+=item * C<boundary_values>
 
-=item * C<:param(name)> - Field maps to parameter with different name
+Numbers close to a limit.  They come from comparisons in the code, and a
+few common ones are added.
 
-=item * C<:isa(Class)> - Type constraint for the field
+=item * C<invalid_inputs>
 
-=item * Default values in field declarations
+Values that the routine probably refuses.
 
-=back
+=item * C<valid_inputs>
 
-Extracted schema includes both field information in C<_fields> and merged parameter
-information in C<input>, allowing proper validation of class constructors.
+Values taken from examples in the POD.
 
-=head3 Mixed Modern and Traditional Syntax
+=item * C<equivalence_classes>
 
-The extractor handles code that mixes modern and traditional syntax:
-
-    sub modern($x, $y = 5) {
-        # Modern signature with default
-    }
-
-    sub traditional {
-        my ($self, $x, $y) = @_;
-        $y //= 5;  # Traditional default in code
-        # Both extract same parameter information
-    }
-
-Priority order for parameter information:
-
-=over 4
-
-=item 1. Signature declarations (highest priority)
-
-=item 2. Field declarations (for class methods)
-
-=item 3. POD documentation
-
-=item 4. Code analysis (lowest priority)
+Not used yet.  It is always empty.
 
 =back
 
-This ensures that explicit declarations in signatures take precedence over
-inferred information from code analysis.
-
-=head3 Backwards Compatibility
-
-All modern Perl feature detection is optional and automatic:
-
-=over 4
-
-=item * Traditional C<sub> declarations continue to work
-
-=item * Code without modern features extracts parameters as before
-
-=item * Modern features are additive - they enhance rather than replace existing extraction
-
-=item * Each parameter carries one C<_source> value -- C<validator>, C<input_spec>, C<pod>, C<code>, C<signature> or C<field> -- which the harness uses for its type-checking decisions
-
-=item * Each constraint that can come from more than one place also carries its own provenance in C<_constraint_source>, a hashref keyed by C<min>, C<max>, C<memberof>, C<matches>, C<nomatch> and C<notmemberof>.  A minimum documented in POD and a maximum enforced by the code on the same field therefore stay separate decisions: the documented one is a hint for valid data, the enforced one is a check
-
-=back
-
-=head2 _yamltest_hints
-
-Each method schema returned by L</extract_all> now optionally includes a
-C<_yamltest_hints> key, which provides guidance for automated test generation
-based on the code analysis.
-
-This is intended to help L<App::Test::Generator> create meaningful tests,
-including boundary and invalid input cases, without manually specifying them.
-
-The structure is a hashref with the following keys:
-
-=over 4
-
-=item * boundary_values
-
-An arrayref of numeric values that represent boundaries detected from
-comparisons in the code. These are derived from literals in statements
-like C<$x < 0> or C<$y >= 255>. The generator can use these to create
-boundary tests.
-
-Example:
-
-    _yamltest_hints:
-      boundary_values: [0, 1, 100, 255]
-
-=item * invalid_inputs
-
-An arrayref of values that are likely to be rejected by the method,
-based on checks like C<defined>, empty strings, or numeric validations.
-
-Example:
-
-    _yamltest_hints:
-      invalid_inputs: [undef, '', -1]
-
-=item * equivalence_classes
-
-An arrayref intended to capture detected equivalence classes or patterns
-among inputs. Currently this is empty by default, but future enhancements
-may populate it based on detected input groupings.
-
-Example:
-
-    _yamltest_hints:
-      equivalence_classes: []
-
-=back
-
-=head3 Usage
-
-When calling C<extract_all>, each method schema will include
-C<_yamltest_hints> if any hints were detected:
-
-    my $schemas = $extractor->extract_all;
-    my $hints  = $schemas->{example_method}->{_yamltest_hints};
-
-You can then feed these hints into automated test generators to produce
-negative tests, boundary tests, and parameter-specific test cases.
-
-=head3 Notes
-
-=over 4
-
-=item * Hints are inferred heuristically from code and validation statements.
-
-=item * Not all inputs are guaranteed to be detected; the feature is additive
-and will never remove information from the schema.
-
-=item * Currently, equivalence classes are not populated, but the field exists
-for future extension.
-
-=item * Boundary and invalid input hints are deduplicated to avoid repeated
-test values.
-
-=back
-
-=head3 Examples
-
-Given a method like:
+For example, this routine:
 
     sub example {
         my ($x) = @_;
@@ -1219,158 +857,194 @@ Given a method like:
         return $x * 2;
     }
 
-After running:
+gives:
 
-    my $extractor = App::Test::Generator::SchemaExtractor->new(
-        input_file => 'TestHints.pm',
-        output_dir => '/tmp',
-        quiet    => 1,
-    );
+    _yamltest_hints => {
+        boundary_values     => [ -1, 0, 1, 2, 100 ],
+        invalid_inputs      => [ 'undef', -1 ],
+        valid_inputs        => [],
+        equivalence_classes => [],
+    }
 
-    my $schemas = $extractor->extract_all;
-
-The schema for the method "example" will include:
-
-    $schemas->{example} = {
-        function => 'example',
-        _confidence => {
-            input  => 'unknown',
-            output => 'unknown',
-        },
-        input => {
-            x => {
-                type     => 'scalar',
-                optional => 0,
-            }
-        },
-        output => {
-            type => 'scalar',
-        },
-        _yamltest_hints => {
-            boundary_values => [0, 1],
-            invalid_inputs  => [undef, -1],
-            equivalence_classes => [],
-        },
-        _notes => '...',
-        _analysis => {
-            input_confidence  => 'low',
-            output_confidence => 'unknown',
-            confidence_factors => {
-                input  => {...},
-                output => {...},
-            },
-            overall_confidence => 'low',
-        },
-        _fields => {},
-        _modern_features => {},
-        _attributes => {},
-    };
+Note that the first invalid input is the word C<undef>, not the Perl value.
 
 =head1 METHODS
 
 =head2 new
 
-Construct a new SchemaExtractor for a given Perl source file.
+Make an extractor for one Perl source file.
 
     my $extractor = App::Test::Generator::SchemaExtractor->new(
-        input_file           => 'lib/MyModule.pm',  # Required
-        output_dir           => 'schemas/',         # Optional - only needed if writing schemas
-        verbose              => 1,                  # Default: 0
-        include_private      => 1,                  # Default: 0
-        max_parameters       => 50,                 # Default: 20
-        confidence_threshold => 0.7,               # Default: 0.5
-        strict_pod           => 0|1|2,              # Default: 0 (off)
-        allow_signature_exec => 1,                  # Default: 0 (off)
+        input_file => 'lib/My/Module.pm',
+        output_dir => 'schemas',
     );
 
 =head3 Arguments
 
+Give them as C<< name => value >> pairs or as one hash reference.  A single
+string is taken as C<input_file>.
+
 =over 4
 
-=item * C<$input_file>
+=item * C<input_file>
 
-Path to the Perl source file to analyse. Required. Must exist on disk.
+The Perl file to read.  Required.  It must be an existing file, not a
+directory.
 
 =item * C<output_dir>
 
-Directory to write generated schema YAML files. Optional - only
-required if C<_write_schema> will be called. Callers passing
-C<no_write =E<gt> 1> to C<extract_all> do not need to supply it.
+The directory for the schema files.  It is needed only when files are
+written, so you can leave it out if you call C<extract_all> with
+C<no_write>.
 
 =item * C<verbose>
 
-Print progress messages to stdout during analysis. Optional, default 0.
+If true, print progress messages to standard output.  Default: 0.
 
 =item * C<include_private>
 
-Include methods whose names begin with C<_> in the analysis. Optional,
-default 0. Methods whose name begins with C<_new>, C<_init>, or
-C<_build> are always included regardless of this setting (a prefix
-match, so e.g. C<_build_attribute> and C<_init_logger> qualify too,
-matching common Moose builder/initializer naming conventions).
+If true, also read routines whose names start with C<_>.  Default: 0.
+Routines whose names start with C<_new>, C<_init> or C<_build> are always
+read.
 
 =item * C<max_parameters>
 
-Safety limit on the number of parameters analysed per method to prevent
-runaway processing on pathological code. Optional, default 20.
+A safety limit for strange code: how many arguments of one routine are
+studied in detail.  The names of further arguments are still listed.
+Default: 20.
 
 =item * C<confidence_threshold>
 
-Minimum confidence score (0.0-1.0) below which a schema is marked with
-C<_low_confidence =E<gt> 1>. Optional, default 0.5.
+A number from 0 to 1 that decides which schemas are marked with
+C<< _low_confidence => 1 >>.  Default: 0.5.  The overall level is compared
+with it:
+
+    0                    nothing is marked
+    up to 0.25           none
+    up to 0.5            none and very_low
+    more than 0.5        none, very_low and low
+
+C<medium> and C<high> are never marked.
 
 =item * C<strict_pod>
 
-Controls POD/code agreement validation. C<0> disables validation,
-C<1> emits warnings, C<2> croaks on first disagreement. Also accepts
-the strings C<off>, C<warn>, and C<fatal>. Optional, default 0.
+What to do when the POD and the code disagree.  Default: 0.
+
+    0, off, none             do not compare them
+    1, warn, warning         warn, and continue
+    2, fatal, die, error     stop at the first disagreement
+
+Upper and lower case are the same.  A routine with no POD is not checked.
 
 =item * C<allow_signature_exec>
 
-Opt-in flag allowing extraction of parameter types from a
-L<Type::Params> C<signature_for()> declaration. This requires actually
-running the C<signature_for> expression (sliced from the target
-module's own source) in a forked C<perl -T> process, since
-L<Type::Params> types are runtime objects that cannot be introspected
-statically. Every other extraction path in this module is static
-(L<PPI>-only) analysis that never executes any of the target module's
-code; this is the one exception. Optional, default 0 (the
-C<signature_for> path is silently skipped, with a warning under
-C<verbose>, when off). Only enable this for modules whose code you
-already trust enough to execute.
+If true, the C<signature_for> declarations of L<Type::Params> are B<run>, in a
+separate Perl process, to find the argument types.  Default: 0.
+
+This is the only option that runs code from the file you are reading.  There
+are checks that refuse dangerous code, but they cannot catch everything.  Use
+it only for files that you trust.
+
+If that process fails, prints something that is not JSON, or takes more
+than three seconds (it is then stopped), the types come from the POD and the
+code instead, as if the option were off.  With C<verbose> a warning says why.
+L<BSD::Resource>, if it is installed, limits the memory the process may use;
+without it there is no limit.
 
 =back
 
 =head3 Returns
 
-A blessed hashref. Croaks if C<input_file> is missing or does not
-exist on disk.
+An C<App::Test::Generator::SchemaExtractor> object.
 
 =head3 Side effects
 
-Reads and parses the input file using L<PPI> at construction time.
+Checks that the file exists.  The file is not read until you call
+L</extract_all>.
 
-=head3 API specification
+=head3 EXAMPLE
+
+    my $extractor = App::Test::Generator::SchemaExtractor->new({
+        input_file      => 'lib/My/Module.pm',
+        include_private => 1,
+        strict_pod      => 'fatal',
+    });
+
+=head3 MESSAGES
+
+=over 4
+
+=item C<< Usage: Params::Get->... >>
+
+C<new> was called with no arguments.  Give it an C<input_file>.
+
+=item C<App::Test::Generator::SchemaExtractor: input_file required>
+
+Arguments were given, but C<input_file> was not one of them, or was
+C<undef>.
+
+=item C<< App::Test::Generator::SchemaExtractor: Input file 'FILE' does not exist >>
+
+There is no plain file with that name.  Check the spelling, and the
+directory that your program runs in.
+
+=item C<< App::Test::Generator::SchemaExtractor: Cannot read input file 'FILE': REASON >>
+
+The file may exist, but a directory on the way to it cannot be searched
+(REASON is C<Permission denied>).
+
+=item C<< Invalid value for --strict-pod: 'VALUE' (use off|warn|fatal) >>
+
+C<strict_pod> is not one of the values listed above.  An empty string is
+also refused.
+
+=back
+
+=head3 API SPECIFICATION
 
 =head4 input
 
     {
-        input_file           => { type => SCALAR },
-        output_dir           => { type => SCALAR,  optional => 1 },
-        verbose              => { type => SCALAR,  optional => 1 },
-        include_private      => { type => SCALAR,  optional => 1 },
-        max_parameters       => { type => SCALAR,  optional => 1 },
-        confidence_threshold => { type => SCALAR,  optional => 1 },
-        strict_pod           => { type => SCALAR,  optional => 1 },
-        allow_signature_exec => { type => SCALAR,  optional => 1 },
+        input_file           => { type => 'string' },
+        output_dir           => { type => 'string',  optional => 1 },
+        verbose              => { type => 'boolean', optional => 1 },
+        include_private      => { type => 'boolean', optional => 1 },
+        max_parameters       => { type => 'integer', optional => 1, min => 0 },
+        confidence_threshold => { type => 'number',  optional => 1, min => 0, max => 1 },
+        strict_pod           => {
+            type     => 'string',
+            optional => 1,
+            memberof => [ '0', '1', '2', 'off', 'none', 'warn', 'warning', 'fatal', 'die', 'error' ],
+        },
+        allow_signature_exec => { type => 'boolean', optional => 1 },
     }
 
 =head4 output
 
     {
-        type => OBJECT,
+        type => 'object',
         isa  => 'App::Test::Generator::SchemaExtractor',
     }
+
+=head4 domains
+
+Tested by F<t/domain.t>.
+
+=over 4
+
+=item * C<input_file>: absent or C<undef> croaks with C<input_file required>.
+A name that is not a plain file, including C<''> and a directory, croaks with
+C<Input file 'FILE' does not exist>.  Names holding non-ASCII bytes are
+accepted.
+
+=item * C<strict_pod>: C<undef> is 0, and the aliases listed above are
+accepted in any case.  Anything else, including C<''>, surrounding spaces, a
+trailing newline, C<3>, C<01> and C<0.0>, croaks with
+C<Invalid value for --strict-pod>.
+
+=back
+
+The mathematical description is in L</FORMAL SPECIFICATION>.
 
 =cut
 
@@ -1380,7 +1054,7 @@ sub new {
 	# Handle hash or hashref arguments
 	my $params = Params::Get::get_params('input_file', @_) || {};
 
-	croak(__PACKAGE__, ': input_file required') unless exists $params->{input_file};
+	croak(__PACKAGE__, ': input_file required') unless defined $params->{input_file};
 
 	my $self = {
 		input_file => $params->{input_file},
@@ -1396,7 +1070,9 @@ sub new {
 	};
 
 	# Validate input file exists
+	local $! = 0;
 	unless (-f $self->{input_file}) {
+		croak(__PACKAGE__, ": Cannot read input file '$self->{input_file}': $!") if $!{EACCES};
 		croak(__PACKAGE__, ": Input file '$self->{input_file}' does not exist");
 	}
 
@@ -1405,13 +1081,9 @@ sub new {
 
 =head2 extract_all
 
-Extract schemas for all qualifying methods in the module and return
-them as a hashref.
+Read the file and make a schema for each of its routines.
 
     my $schemas = $extractor->extract_all();
-
-    # Suppress writing .yml files to disk
-    my $schemas = $extractor->extract_all(no_write => 1);
 
 =head3 Arguments
 
@@ -1419,74 +1091,123 @@ them as a hashref.
 
 =item * C<no_write>
 
-When true, schema files are not written to C<output_dir>. The returned
-hashref is still fully populated. Useful when the caller wants to
-inspect or augment schemas before deciding whether to write them.
-Optional, default 0.
+If true, no files are written.  You still get all the schemas back.
+Default: 0.
 
 =back
 
 =head3 Returns
 
-A hashref mapping method name strings to schema hashrefs. Each schema
-contains at minimum the keys C<function>, C<module>, C<input>,
-C<output>, and C<_analysis>. See L</Generated Schema Structure> for
-the full structure.
+A hash reference.  The keys are the names of the routines and the values are
+the schemas.  It is empty (C<{}>) when the file has no routines.  See
+L</Generated Schema Structure>.
 
 =head3 Side effects
 
-Parses the input file with L<PPI>. Writes one YAML file per method to
-C<output_dir> unless C<no_write> is set. Creates C<output_dir> if it
-does not exist and writing is enabled.
+Reads the file.  Unless C<no_write> is true, creates C<output_dir> if needed
+and writes one file called F<ROUTINE.yml> for each routine.  A file that has
+the same name is replaced.
 
 =head3 Notes
 
-Private methods (names beginning with C<_>) are excluded unless
-C<include_private =E<gt> 1> was passed to C<new>. Duplicate method
-names are deduplicated with a warning logged to stdout in verbose mode.
+Routines whose names start with C<_> are left out, unless you gave
+C<include_private> to L</new>.  If a name is used twice in the file, only the
+first one is read.
 
-POD/code agreement validation is applied if C<strict_pod> was set in
-C<new>. At level 2 (fatal), the first disagreement causes an immediate
-croak.
+The files are written at the end.  If C<strict_pod> is C<fatal> and a
+disagreement is found, no file is written.
 
-=head3 API specification
+=head3 EXAMPLE
+
+    my $schemas = $extractor->extract_all(no_write => 1);
+
+    my $name = $schemas->{greet}{input}{name};
+    print "name is a $name->{type}\n";
+    print "name is required\n" unless $name->{optional};
+
+=head3 MESSAGES
+
+=over 4
+
+=item C<< Failed to parse FILE >>
+
+L<PPI>, the module that reads Perl code, could not understand the file.  One
+cause is a routine or variable name with letters that are not ASCII.
+
+=item C<< App::Test::Generator::SchemaExtractor: output_dir must be provided to new() when writing schema files >>
+
+Give C<output_dir> to C<new>, or call C<< extract_all(no_write => 1) >>.
+
+=item C<< mkdir DIR: REASON >>
+
+C<output_dir> does not exist and could not be created (from L<File::Path>).
+No schema is written.
+
+=item C<< Can't open 'FILE' for writing: 'REASON' >>
+
+A schema file could not be written in C<output_dir> (from L<autodie>).  The
+schemas written before it are kept.
+
+=item C<< Can't write 'FILE': 'REASON' >>
+
+A schema file was opened but could not be written in full (for example a
+full disk).  The schemas written before it are kept.
+
+=item C<< [POD STRICT] POD/Code disagreement in method 'NAME': ... >>
+
+The POD and the code do not agree.  It is a warning or an error, depending on
+C<strict_pod>.  Correct whichever one is wrong.
+
+=item C<A getset accessor function can have at most one argument>
+
+A method both reads and stores one value of the object, but more than one
+argument was found for it.  Check its POD for names that are not arguments.
+
+=item C<Setter can not return data other than $self>
+
+A method stores a value and returns an object of another class.
+
+=item C<Unsafe signature expression -- rejected to prevent code execution>
+
+C<allow_signature_exec> is on, and a C<signature_for> declaration has code
+that is not allowed.  Turn the option off for this file.
+
+=item C<Manually set config-E<gt>properties to 1 in FILE>
+
+A warning.  The POD describes an argument as an email address, a URL or a path.
+To have such values generated, set C<properties: 1> under C<config> in the
+schema file.
+
+=back
+
+=head3 API SPECIFICATION
 
 =head4 input
 
     {
-        self     => { type => OBJECT, isa => 'App::Test::Generator::SchemaExtractor' },
-        no_write => { type => SCALAR, optional => 1 },
+        no_write => { type => 'boolean', optional => 1 },
     }
 
 =head4 output
 
-    {
-        type => HASHREF,
-        keys => {
-            '*' => {
-                type => HASHREF,
-                keys => {
-                    function  => { type => SCALAR  },
-                    module    => { type => SCALAR  },
-                    input     => { type => HASHREF },
-                    output    => { type => HASHREF },
-                    _analysis => { type => HASHREF },
-                },
-            },
-        },
-    }
+    { type => 'hashref' }
+
+The mathematical description is in L</FORMAL SPECIFICATION>.
 
 =cut
 
 sub extract_all {
 	my $self = shift;
+
+	# PPI and the analysers evaluate code; keep the caller's $@
+	local $@;
 	my $params = Params::Get::get_params(undef, @_) || {};
 
 	$self->_log("Parsing $self->{input_file}...");
 	$self->_log('Strict POD mode: ' . (qw(off warn fatal))[$self->{strict_pod}]);
 
 	# $! is not meaningful here — PPI does not set errno on failure
-	my $document = PPI::Document->new($self->{input_file})
+	my $document = _ppi_document($self->{input_file})
 		or croak "Failed to parse $self->{input_file}";
 
 	# Store document for later use
@@ -1556,6 +1277,13 @@ sub extract_all {
 		$self->_log("  UNBUILDABLE: new: $reason") unless %{$object_stubs};
 	}
 
+	# An optional object is simply not passed
+	if($ctor_body && $schemas{new}) {
+		for my $param (_omit_optional_live_objects($schemas{new})) {
+			$self->_log("  OMIT: new: optional object '$param' is not passed");
+		}
+	}
+
 	# A constructor whose input includes an object it will call methods on,
 	# with no can/isa saying how to stand one in, cannot be built from YAML
 	# either.  Database::BI::Model::Boundary takes a cache and a user agent,
@@ -1617,36 +1345,36 @@ sub extract_all {
 		# Database::BI::Password::hash_password does.
 		# A plain positional signature has no slurpy and keeps every
 		# position: only the arguments left over after a slurpy are named.
-		if($body =~ /\bmy\s*(?:\(([^)]*)\)|(%\w+))\s*=\s*\@_/s) {
-			my $declared = $1;
-			if(!defined($declared) || ($declared =~ /[\@%]\w+/)) {
-				my @prefix;
-				for my $decl (split(/\s*,\s*/, $declared // '')) {
-					last if($decl =~ /^\s*[\@%]/);
-					push @prefix, $1 if($decl =~ /^\s*\$(?!self\b|class\b)(\w+)/);
-				}
+		if(my $unpacked = $self->_slurpy_arguments($body)) {
+			my @prefix = @{$unpacked->{positional}};
 
-				# Keep the leading scalars positional (by name where the merge
-				# found one, by position otherwise) and say that every remaining
-				# documented name is a named option after them.
-				my %keep = map { $prefix[$_] => $_ } 0 .. $#prefix;
-				for my $param (keys %{ $schema->{input} // {} }) {
-					my $spec = $schema->{input}{$param};
-					my $pos = exists($keep{$param}) ? delete($keep{$param}) : $spec->{position};
-					if(defined($pos) && ($pos < @prefix)) {
-						$spec->{position} = $pos;
-						delete $spec->{named};
-					} else {
-						delete $spec->{position};
-						$spec->{named} = 1 if @prefix;
-					}
+			# Keep the leading scalars positional (by name where the merge
+			# found one, by position otherwise) and say that every remaining
+			# documented name is a named option after them.
+			my %keep = map { $prefix[$_] => $_ } 0 .. $#prefix;
+			for my $param (keys %{ $schema->{input} // {} }) {
+				my $spec = $schema->{input}{$param};
+				my $pos = exists($keep{$param}) ? delete($keep{$param}) : $spec->{position};
+				if(defined($pos) && ($pos < @prefix)) {
+					$spec->{position} = $pos;
+					delete $spec->{named};
+				} else {
+					delete $spec->{position};
+					$spec->{named} = 1 if @prefix;
 				}
 			}
 		}
 
+		my $pod = $method->{pod} // '';
+		# A formal Output spec is sometimes written as an arrayref with a
+		# trailing '# returned as a list' note: the note says the values come
+		# back as a list, not an arrayref.
+		my $formal_output = ($pod =~ /=head4\s+Output\b(.*?)(?==head|\z)/si) ? $1 : '';
+		my $explicit_list = ($formal_output =~ /#\s*returned\s+as\s+a\s+list\b/i) ? 1 : 0;
+		my $body_returns_list = ($body =~ /\breturn\s+(?:@|grep\b|map\b|sort\b|reverse\b|keys\b|values\b|split\b)/);
 		if($body =~ /\bcroak\b[^;\n]*must be implemented by subclass/) {
 			$schema->{output}{_STATUS} = 'DIES';
-		} elsif(($body =~ /\breturn\s+@\{/) && (($method->{pod} // '') =~ /\b(?:a\s+)?list\s+of\b|\breturns?\s+a\s+list\b/i)) {
+		} elsif($explicit_list || ($body_returns_list && ($pod =~ /\b(?:a\s+)?list\s+of\b|\breturns?\s+(?:a\s+)?list\b/i))) {
 			# Called in scalar context a list return yields its count, so the
 			# harness has to capture the list.  Only when the POD says the
 			# routine returns a list, not an arrayref.
@@ -1689,16 +1417,32 @@ sub extract_all {
 		# documented store has a hash.  A hashref option that merely
 		# describes what some entries mean (resolve_values' cache) is not
 		# this: arbitrary keys are legal there, so it is still fuzzed.
-		if((my $pod = $method->{pod} // '') =~ /(?:HASHREF|hashref)\s+of\s*\{|(?:HASHREF|hashref)[^\n]*\bmodel store\b/i) {
-			$schema->{skip} //= 'needs a hashref in the shape its POD documents; a generated hash has arbitrary keys';
+		if(($method->{pod} // '') =~ /(?:HASHREF|hashref)\s+of\s*\{|(?:HASHREF|hashref)[^\n]*\bmodel store\b/i) {
+			$schema->{skip} //= $NEEDS_SHAPED_HASH;
+		}
+
+		# lookup_point's key has a number of decimals held in a constant, and
+		# resolve_column's column must be a key of the rows passed with it
+		for my $name (sort keys %{$schema->{input} // {}}) {
+			if(grep { !$_->[1] && ($_->[0] =~ m{\$\Q$name\E\s*=~\s*/([^/\n]+)/}) && !_pattern_is_self_contained($1) } $self->_guard_conditions($body)) {
+				$schema->{skip} //= "'$name' must match a pattern that is only known at run time";
+			} elsif(($body =~ /\$(\w+)\s*=\s*1\s+if\s*\(?\s*exists\s*\(?\s*\$\w+\s*->\s*\{\s*\$\Q$name\E\s*\}/)
+			   && ($body =~ /\b(?:croak|die|confess)\b[^;]*!\s*\$\Q$1\E\b/)) {
+				$schema->{skip} //= "'$name' must be a key of the rows passed with it";
+			}
 		}
 
 		# Settings that name a database, a user and a password describe a
 		# live server, not a value a fixture can carry: there is no database
 		# here to connect to, and the routine croaks when it cannot.
 		# DataSource::mariadb_tables documents exactly that settings hash.
-		if((my $pod = $method->{pod} // '') =~ /HASHREF[^\n]*\{[^}]*\bdatabase\b[^}]*\b(?:username|password)\b/i) {
+		if(($method->{pod} // '') =~ /HASHREF[^\n]*\{[^}]*\bdatabase\b[^}]*\b(?:username|password)\b/i) {
 			$schema->{skip} //= 'needs a live database connection, which a fuzzer cannot provide';
+		}
+
+		# The harness closes STDIN, and the prompt would corrupt its output
+		if($body =~ /=\s*<STDIN>/) {
+			$schema->{skip} //= 'reads an answer typed at STDIN, which a fuzzer cannot provide';
 		}
 
 		# A method that reads required keys out of a constructor hashref cannot
@@ -1837,6 +1581,41 @@ sub extract_all {
 				$spec->{_source} = SOURCE_VALIDATOR;
 			}
 		}
+
+		# A nested key checked against a module-level hash constant, such as
+		# exists $OPS{$op}, takes the constant's keys as its domain.
+		for my $param_name (keys %{ $schema->{input} // {} }) {
+			my $spec = $schema->{input}{$param_name};
+			next unless(ref($spec) eq 'HASH') && ref($spec->{schema}) eq 'HASH';
+			for my $key (keys %{$spec->{schema}}) {
+				my $element = $spec->{schema}{$key};
+				next unless ref($element) eq 'HASH';
+				next if(ref($element->{memberof}) eq 'ARRAY' && @{$element->{memberof}});
+				# Only a check counts: $seen{$op}++ says nothing about $op.
+				for my $hash ($body =~ /(?:\bexists\s*\(?|\bunless\s*\(?|!)\s*\$([A-Za-z_]\w*)\s*\{\s*\$\Q$key\E\s*\}/g) {
+					my $values = $self->_module_hash_keys($hash) or next;
+					$element->{memberof} = $values;
+					last;
+				}
+			}
+		}
+	}
+
+	# An optional hashref that new() hands to a routine skipped above because
+	# a generated hash has the wrong keys is not passed to new() either.
+	if($ctor_body && $schemas{new}) {
+		my $input = $schemas{new}{input} // {};
+		for my $param (grep { ($input->{$_}{type} // '') eq 'hashref' && $input->{$_}{optional} } sort keys %{$input}) {
+			next unless($ctor_body =~ /->\s*(\w+)\s*\(\s*\$\w+\s*(?:->)?\s*\{\s*['"]?\Q$param\E['"]?\s*\}/);
+			$input->{$param}{_omit} = 1 if($schemas{$1} && (($schemas{$1}{skip} // '') eq $NEEDS_SHAPED_HASH));
+		}
+	}
+
+	# Fuzzing would send thousands of requests to somebody's server, and the
+	# result would depend on its replies.
+	for my $method_name (_network_methods($document)) {
+		next if($method_name eq 'new');
+		$schemas{$method_name}{skip} //= 'makes a network request, which a fuzzer must not send' if($schemas{$method_name});
 	}
 
 	# A constructor that parses a file it is given cannot be built by the
@@ -1973,17 +1752,44 @@ sub _extract_package_name {
 	if(!defined($document)) {
 		$document = $self->{_document};
 	}
-	my $pkgs = $document->find('PPI::Statement::Package') || [];
-	if(@$pkgs == 0) {
-		my $package_stmt = $document->find_first('PPI::Statement::Package');
-		return $package_stmt ? $package_stmt->namespace() : '';
-	}
+	my $pkgs = _package_statements($document);
+	return '' unless(@$pkgs);
 	$self->{_package_name} //= $pkgs->[0]->namespace();
 	if(@$pkgs > 1) {
 		$self->{_multiple_packages} = 1;
 		$self->_log("  Multiple packages; analyzing " . $pkgs->[0]->namespace() . " only");
 	}
 	return $pkgs->[0]->namespace();
+}
+
+# PPI with Perl-Critic/PPI#346 parses perl's class feature: a
+# class is a PPI::Statement::Package, a method a PPI::Statement::Sub.  Older
+# PPI sees neither, and class/method/field is handled by the regex scan in
+# _find_methods.  Leave classes out of the package list so both PPIs give
+# the same schemas: otherwise a package plus a class counts as a
+# multi-package file and every routine is skipped.
+sub _package_statements {
+	my $document = $_[0];
+
+	my $pkgs = $document->find('PPI::Statement::Package') || [];
+	return [ grep { !_starts_with_word($_, 'class') } @$pkgs ];
+}
+
+sub _is_class_method {
+	my $sub = $_[0];
+
+	return _starts_with_word($sub, 'method')
+		|| (_starts_with_word($sub, 'my') && do {
+			my $second = $sub->schild(1);
+			$second && $second->isa('PPI::Token::Word') && $second->content eq 'method';
+		});
+}
+
+sub _starts_with_word {
+	my ($stmt, $word) = @_;
+
+	my $first = $stmt->schild(0);
+	return $first && $first->isa('PPI::Token::Word') && $first->content eq $word;
 }
 
 # True when a node belongs to the primary (first) package of the document.
@@ -2042,7 +1848,7 @@ sub _find_methods {
 	my ($self, $document) = @_;
 
 	my $subs = $document->find('PPI::Statement::Sub') || [];
-	my $pkgs = $document->find('PPI::Statement::Package') || [];
+	my $pkgs = _package_statements($document);
 	# Only fetch statements that begin with a Moose modifier keyword —
 	# fetching ALL PPI::Statement nodes on a large file returns thousands
 	# of nodes and then discards nearly all of them in the loop below.
@@ -2056,6 +1862,8 @@ sub _find_methods {
 		my $name = $sub->name();
 
 		next unless defined $name;	# Skip anonymous routines
+		# The class scan below finds methods, with their class's fields
+		next if _is_class_method($sub);
 		# A file may define helper packages after the main one; their subs
 		# are not part of the module under test.
 		next unless $self->_in_primary_package($sub, $pkgs);
@@ -2442,8 +2250,16 @@ sub _pod_documents_file_write {
 	my ($section) = $pod =~ /^=head[1-4]\s+SIDE\s+EFFECTS\b(.*?)(?=^=head[1-4]\b|\z)/mis;
 	return 0 unless defined($section) && length($section);
 
-	return 1 if $section =~ /\b(?:creates?|writes?|rewrites?|overwrites?|updates?)\b[^.\n]*\bfiles?\b/i;
-	return 1 if $section =~ /\bfiles?\b[^.\n]*\b(?:is|are)\s+(?:created|written|rewritten|overwritten|updated)\b/i;
+	my $verb = qr/\b(?:creates?|writes?|rewrites?|overwrites?|updates?)\b[^.\n]*?\bfiles?\b/i;
+	my $passive = qr/\bfiles?\b[^.\n]*\b(?:is|are)\s+(?:created|written|rewritten|overwritten|updated)\b/i;
+	my $negation = qr/\b(?:no|not|never|nothing|without|cannot)\b|n't\b/i;
+
+	# "Does not write any files" and "Creates no files" document the
+	# opposite.  Only a negation in the same clause counts: "creates the
+	# file if it does not exist" still writes one.
+	while($section =~ /([^.,;:\n]*?)($verb|$passive)/g) {
+		return 1 unless "$1$2" =~ $negation;
+	}
 
 	return 0;
 }
@@ -2562,6 +2378,13 @@ sub _analyze_method {
 
 	if ($validator_params) {
 		$schema->{input} = $validator_params->{input};
+		# Params::Validate::Strict accepts either spelling
+		for my $spec (grep { ref($_) eq 'HASH' } values %{$schema->{input}}) {
+			for my $pair ([ minimum => 'min' ], [ maximum => 'max' ]) {
+				my ($long, $short) = @{$pair};
+				$spec->{$short} //= delete $spec->{$long} if(defined($spec->{$long}));
+			}
+		}
 		$schema->{input_style} = 'hash';
 		$schema->{_confidence}{input} = { 'factors' => [ 'Determined from validator' ], 'level' => 'high' };
 		$schema->{_analysis}{confidence_factors}{input} = [
@@ -2573,11 +2396,17 @@ sub _analyze_method {
 		for my $name (keys %$pod_params) {
 			next unless ($pod_params->{$name}{_source} // '') eq SOURCE_INPUT_SPEC;
 			my $pod_p = $pod_params->{$name};
-			$schema->{input}{$name} //= {};
+			# The validator does not check an argument it does not list
+			$schema->{input}{$name} //= { _source => SOURCE_INPUT_SPEC };
 			$schema->{input}{$name}{optional}  = $pod_p->{optional}  if defined $pod_p->{optional};
+			$schema->{input}{$name}{optional} //= 0;	# required unless either says otherwise
 			$schema->{input}{$name}{memberof}  = $pod_p->{memberof}  if defined $pod_p->{memberof};
 			$schema->{input}{$name}{matches}   = $pod_p->{matches}   if defined $pod_p->{matches};
-			$schema->{input}{$name}{type}      = $pod_p->{type}      if defined $pod_p->{type};
+			if(defined($pod_p->{type})) {
+				# The validator accepts any scalar, so the type is only documented
+				$schema->{input}{$name}{_source} = SOURCE_INPUT_SPEC if(($schema->{input}{$name}{type} // '') eq 'scalar');
+				$schema->{input}{$name}{type} = $pod_p->{type};
+			}
 			$schema->{input}{$name}{min}       = $pod_p->{min}       if defined $pod_p->{min};
 			$schema->{input}{$name}{max}       = $pod_p->{max}       if defined $pod_p->{max};
 			# A documented element or value shape is structural, not a
@@ -2608,11 +2437,51 @@ sub _analyze_method {
 		# code's facts about that argument onto the documented name.
 		$self->_positional_pod_input($pod_params, $code_params, $code);
 
+		# When the formal spec describes every argument of a signature, a name
+		# found only in prose ("f(\%options)") is not a further argument.
+		if(_has_fixed_arity($code)) {
+			my @declared = grep { ($code_params->{$_}{_source} // '') eq SOURCE_SIGNATURE } keys %{$code_params};
+			if(@declared && !grep { ($pod_params->{$_}{_source} // '') ne SOURCE_INPUT_SPEC } @declared) {
+				delete @{$pod_params}{ grep { ($pod_params->{$_}{_source} // '') ne SOURCE_INPUT_SPEC } keys %{$pod_params} };
+			}
+		}
+
 		# Merge analyses
 		$schema->{input} = $self->_merge_parameter_analyses(
 			$pod_params,
 			$code_params,
 		);
+	}
+
+	$schema->{_fixed_arity} = 1
+		if($self->_position_get_params_input($schema->{input}, $pod_params, $code) || _has_fixed_arity($code));
+
+	# A validator may leave a parameter optional so the body can explain why
+	# it is needed, and any style may refuse an empty arrayref.  The guards
+	# in the body still make that parameter required / non-empty.
+	my $bare_code = _strip_comments($code, $method->{node});
+	for my $name (keys %{ $schema->{input} // {} }) {
+		my $spec = $schema->{input}{$name};
+		next unless ref($spec) eq 'HASH';
+		my $q = quotemeta($name);
+		# $self->{name} is the object's state, not the argument called name
+		my $field = qr/\$(?!self\b)\w+\s*(?:->)?\s*\{\s*['"]?$q['"]?\s*\}/;
+		$self->_resolve_scalar_type($spec, $name, $pod) if(($spec->{type} // '') eq 'scalar');
+		$self->_apply_lookup_guard($spec, $name, $bare_code);
+		$spec->{optional} = 0 if $self->_has_required_guard($bare_code, qr/\bdefined\s*\(\s*$field\s*\)/);
+		# An empty string is false, so a guard on the value itself rejects it.
+		# A spec that says optional wins: the guard may follow a return.
+		if(!($spec->{optional} && (($spec->{_source} // '') eq SOURCE_INPUT_SPEC))
+		   && (($spec->{type} // '') eq 'string') && !defined($spec->{min}) && !defined($spec->{_default})
+		   && $self->_has_required_guard($bare_code, qr/\A$field\z/)) {
+			$spec->{optional} = 0;
+			$spec->{min} = 1;
+		}
+		if((($spec->{type} // '') eq 'arrayref') && $self->_has_required_guard($bare_code, qr/\@\{\s*$field\s*\}/)) {
+			$spec->{min} = 1 if(($spec->{min} // 0) < 1);
+			# Under strict the guard itself dies when the argument is absent
+			$spec->{optional} = 0 unless(defined($spec->{_default}));
+		}
 	}
 
 # ----------------------------------------
@@ -2621,7 +2490,7 @@ sub _analyze_method {
 
 $schema->{output} = $self->_analyze_output(
 	$method->{pod},
-	$method->{body},
+	$bare_code,
 	$method->{name}
 );
 
@@ -3306,6 +3175,42 @@ sub _extract_validator_schema {
 }
 
 # --------------------------------------------------
+# _ppi_hash_pairs
+#
+# Purpose:    Split the contents of a PPI { ... } into its key => value
+#             entries.
+#
+# Entry:      $block - a PPI node holding the entries.
+#
+# Exit:       Returns a list of [ key, value element, ... ].  Anything that
+#             is not of the form key => value is left out.
+#
+# Side effects: None.
+# --------------------------------------------------
+sub _ppi_hash_pairs {
+	my $block = $_[0];
+
+	my @pairs;
+	for my $statement (grep { $_->isa('PPI::Statement') } $block->children) {
+		my @entry;
+		for my $element ($statement->schildren, undef) {
+			my $is_operator = defined($element) && $element->isa('PPI::Token::Operator');
+			if(defined($element) && !($is_operator && ($element->content eq ','))) {
+				push @entry, $element unless $element->content eq ';';
+				next;
+			}
+			my ($name, $arrow, @value) = @entry;
+			@entry = ();
+			next unless @value && $arrow->isa('PPI::Token::Operator') && ($arrow->content eq '=>');
+			(my $key = $name->content) =~ s/^['"]|['"]$//g;
+			push @pairs, [ $key, @value ];
+		}
+	}
+
+	return @pairs;
+}
+
+# --------------------------------------------------
 # _parse_schema_hash
 #
 # Purpose:    Parse a PPI block node representing
@@ -3331,59 +3236,47 @@ sub _parse_schema_hash {
 
 	my %result;
 
-	for my $child ($hash->children) {
-		# skip whitespace and operators
-		if ($child->isa('PPI::Statement') || $child->isa('PPI::Statement::Expression')) {
-			my ($key, $val);
+	for my $entry (_ppi_hash_pairs($hash)) {
+		my ($key, @value) = @{$entry};
+		next unless (@value == 1) && $value[0]->isa('PPI::Structure') && $value[0]->can('children');
 
-			my @tokens = grep {
-				!$_->isa('PPI::Token::Whitespace') &&
-				!$_->isa('PPI::Token::Operator')
-			} $child->children;
+		my %param;
+		for my $attribute (_ppi_hash_pairs($value[0])) {
+			my ($keyname, @tokens) = @{$attribute};
 
-			for (my $i = 0; $i < @tokens - 1; $i++) {
-				if(($tokens[$i]->isa('PPI::Token::Word') || $tokens[$i]->isa('PPI::Token::Quote')) &&
-				   $tokens[$i+1]->isa('PPI::Structure::Constructor')) {
-					$key = $tokens[$i]->content;
-					$key =~ s/^['"]|['"]$//g;
-					$val = $tokens[$i+1];
-					last;
+			my $value = join('', map { $_->content } @tokens);
+			$value =~ s/^['"]|['"]$//g;
+
+			# A variable is only known to the module itself
+			next if $tokens[0]->isa('PPI::Token::Symbol');
+
+			if ($keyname eq 'type') {
+				$param{type} = lc($value);
+			} elsif ($keyname eq 'optional') {
+				$param{optional} = $value ? 1 : 0;
+			} elsif ($keyname =~ /^(min|max)$/ && looks_like_number($value)) {
+				$param{$keyname} = 0 + $value;
+			} elsif ($keyname eq 'matches') {
+				my ($pattern, $modifiers) = ($value, '');
+				if($tokens[0]->isa('PPI::Token::QuoteLike::Regexp')) {
+					$pattern = $tokens[0]->get_match_string;
+					$modifiers = join('', grep { /^[imsxn]$/ } sort keys %{$tokens[0]->get_modifiers || {}});
+				} else {
+					$pattern =~ s{^/(.+)/$}{$1}s;
+				}
+				my $compiled = eval { no warnings; qr/(?$modifiers:$pattern)/ };
+				if(!defined($compiled)) {
+					$self->_log("  ignoring invalid matches pattern '$pattern'");
+				} else {
+					$param{matches} = length($modifiers) ? $compiled : qr/$pattern/;
 				}
 			}
-
-			next unless $key && $val;
-
-			my %param;
-			for my $inner ($val->children) {
-				next unless $inner->isa('PPI::Statement') || $inner->isa('PPI::Statement::Expression');
-
-				my ($k, undef, $v) = grep {
-					!$_->isa('PPI::Token::Whitespace') &&
-					!$_->isa('PPI::Token::Operator')
-				} $inner->children;
-
-				next unless $k && $v;
-
-				my $keyname = $k->content;
-				my $value = $v->can('content') ? $v->content : undef;
-				$value =~ s/^['"]|['"]$//g if defined $value;
-
-				if ($keyname eq 'type') {
-					$param{type} = lc($value);
-				} elsif ($keyname eq 'optional') {
-					$param{optional} = $value ? 1 : 0;
-				} elsif ($keyname =~ /^(min|max)$/ && looks_like_number($value)) {
-					$param{$keyname} = 0 + $value;
-				} elsif ($keyname eq 'matches') {
-					$param{matches} = qr/$value/;
-				}
-			}
-
-			$param{type} //= 'string';
-			$param{optional} //= 0;
-
-			$result{$key} = \%param;
 		}
+
+		$param{type} //= 'string';
+		$param{optional} //= 0;
+
+		$result{$key} = \%param;
 	}
 
 	return {
@@ -3463,13 +3356,13 @@ sub _extract_pvs_schema {
 		if(!defined($list)) {
 			my $next = $call->next_sibling();
 			next unless defined $next;
-			if($next->content() =~ /schema\s*=>\s*(\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})/s) {
+			if($next->content() =~ /['"]?schema['"]?\s*=>\s*(\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})/s) {
 				my $schema_text = $1;
 				next if $schema_text =~ $UNSAFE_KEYWORD_RE;
 				my $compartment = Safe->new();
 				$compartment->permit_only(qw(:base_core :base_mem :base_orig));
 
-				my $schema_str = "my \$schema = $schema_text";
+				my $schema_str = 'my $schema = ' . $self->_inline_module_constants($schema_text);
 				my $schema = $compartment->reval($schema_str);
 				if($self->_usable_validator_schema($schema)) {
 					return {
@@ -3527,13 +3420,13 @@ sub _extract_pv_schema {
 		}
 		if(!defined($list)) {
 			my $next = $call->next_sibling();
-			my ($arglist, $schema_text) = $self->_parse_pv_call($next);
+			my (undef, $schema_text) = $self->_parse_pv_call($next);
 
 			if($schema_text && $schema_text !~ $UNSAFE_KEYWORD_RE) {
 				my $compartment = Safe->new();
 				$compartment->permit_only(qw(:base_core :base_mem :base_orig));
 
-				my $schema_str = "my \$schema = $schema_text";
+				my $schema_str = 'my $schema = ' . $self->_inline_module_constants($schema_text);
 				my $schema = $compartment->reval($schema_str);
 
 				if($self->_usable_validator_schema($schema)) {
@@ -3669,7 +3562,7 @@ sub _extract_moosex_params_schema
 		}
 		if(!defined($list)) {
 			my $next = $call->next_sibling();
-			my ($arglist, $schema_text) = $self->_parse_pv_call($next);
+			my (undef, $schema_text) = $self->_parse_pv_call($next);
 
 			if($schema_text && $schema_text !~ $UNSAFE_KEYWORD_RE) {
 				my $compartment = Safe->new();
@@ -3759,6 +3652,41 @@ sub _extract_schema_hash_from_block {
 	return unless $result && ref($result) eq 'HASH' && $result->{input};
 
 	return $result->{input};
+}
+
+# --------------------------------------------------
+# _inline_module_constants
+#
+# Purpose:    Write the module's constants into the text of a validator
+#             schema, so that matches => $NONCE_RE survives being evaluated
+#             away from its module.
+#
+# Entry:      $text - schema source text.
+#
+# Exit:       Returns the text with each $NAME that is a file-level numeric
+#             constant or a literal qr// replaced by its value.
+#
+# Side effects: None.
+# --------------------------------------------------
+sub _inline_module_constants {
+	my ($self, $text) = @_;
+
+	my %value = %{$self->_module_constants()};
+	for my $regexp (@{ ($self->{_document} && $self->{_document}->find('PPI::Token::QuoteLike::Regexp')) || [] }) {
+		my $assigns = $regexp->sprevious_sibling or next;
+		next unless($assigns->content =~ /\A=>?\z/);
+		my $name = $assigns->sprevious_sibling or next;
+		next unless($name->isa('PPI::Token::Symbol') && !_in_routine($regexp));
+		next unless($regexp->snext_sibling && ($regexp->snext_sibling->content eq ';'));
+
+		# One built from other variables has no value here
+		my $literal = $regexp->content;
+		next if(($literal =~ /(?<!\\)[\$\@][\w\{]/) || ($literal =~ $UNSAFE_KEYWORD_RE));
+		$value{$name->content =~ s/\A\$//r} = $literal;
+	}
+
+	$text =~ s/(\$(\w+)\b)(?!\s*(?:->|\[|\{|::))/$value{$2} \/\/ $1/ge;
+	return $text;
 }
 
 # --------------------------------------------------
@@ -4152,13 +4080,27 @@ PERL
 	print $wtr $payload;
 	close $wtr;
 
-	local $SIG{ALRM} = sub { croak 'Signature compile timeout' };
-	eval { alarm($SIGNATURE_TIMEOUT_SECS) };	# no-op on Windows
+	# A child that hangs is stopped, and the types come from the POD and code
+	my ($stdout, $stderr);
+	my $finished = do {
+		local $@;
+		local $SIG{ALRM} = sub { die "timeout\n" };
+		my $ok = eval {
+			eval { alarm($SIGNATURE_TIMEOUT_SECS) };	# no-op on Windows
+			$stdout = do { local $/; <$rdr> };
+			$stderr = do { local $/; <$err> };
+			1;
+		};
+		eval { alarm 0 };
+		$ok;
+	};
 
-	my $stdout = do { local $/; <$rdr> };
-	my $stderr = do { local $/; <$err> };
-
-	eval { alarm 0 };
+	unless($finished) {
+		kill 'KILL', $pid;
+		waitpid($pid, 0);
+		carp 'Signature compile timeout' if $self->{verbose};
+		return;
+	}
 
 	waitpid($pid, 0);
 
@@ -4317,7 +4259,7 @@ sub _analyze_pod {
 		my @sig_params = $sig =~ /\$(\w+)/g;
 
 		# Skip $self or $class
-		shift @sig_params if @sig_params && $sig_params[0] =~ /^(self|class|pkg|proto|klass)$/i;
+		shift @sig_params if @sig_params && $sig_params[0] =~ $INVOCANT_RE;
 
 		# Assign positions
 		foreach my $param (@sig_params) {
@@ -4489,10 +4431,20 @@ sub _analyze_pod {
 		(?=^=head[1-6]\b|\z)
 	}{
 		my $section = $&;
-		$section =~ s{^=item(\s+\*\s*)C<\s*([A-Za-z_]\w*)\s*>}{
-			'=item' . $1 . 'C<$' . $2 . '>'
-		}gme;
-		$section;
+		my ($over_depth, @lines) = (0);
+		for my $line (split /\n/, $section, -1) {
+			if($line =~ /^=over\b/) {
+				$over_depth++;
+			} elsif($line =~ /^=back\b/) {
+				$over_depth-- if $over_depth > 0;
+			} elsif($over_depth <= 1) {
+				$line =~ s{^=item(\s+(?:\*\s+)?)C<\s*([A-Za-z_]\w*)\s*>}{
+					'=item' . $1 . 'C<$' . $2 . '>'
+				}gme;
+			}
+			push @lines, $line;
+		}
+		join("\n", @lines);
 	}msgeix;
 
 	while ($item_pod =~ /=item\s+(?:\*\s*)?(?:C<)?\$(\w+)\b(?:>)?\s*(?:-.*)?\n?(.*?)(?==item|\=back|\=head)/sig) {
@@ -4509,13 +4461,18 @@ sub _analyze_pod {
 
 		$params{$name} ||= { _source => SOURCE_POD };
 
+		# `=item C<$name> (arrayref of strings, required)` puts the type
+		# in parentheses, sometimes followed by `of ...`.
+		(my $type_desc = $desc) =~ s/\A\(([^)]+)\).*\z/$1/s;
+
 		# Explicit typed form only:
 		#	$param - type (constraints)
-		if ($desc =~ /^\s*(string|integer|int|number|num|float|boolean|bool|array|arrayref|hash|hashref|any)\b(?:\s*\(([^)]+)\))?/i) {
+		if ($type_desc =~ /^\s*(scalar|string|integer|int|number|num|float|boolean|bool|array|arrayref|hash|hashref|any)\b(?:\s+of\s+\w+)?(?:\s*\(([^)]+)\))?/i) {
 			my $type = lc($1);
 			my $constraint = $2;
 
 			# Normalize type names
+			$type = 'string' if $type eq 'scalar';
 			$type = 'integer' if $type eq 'int';
 			$type = 'number' if $type eq 'num' || $type eq 'float';
 			$type = 'boolean' if $type eq 'bool';
@@ -4523,6 +4480,9 @@ sub _analyze_pod {
 			$type = 'hashref' if $type eq 'hash';
 
 			$params{$name}{type} = $type;
+			if(my $shape = _pod_nested_input_shape($type, $type_desc)) {
+				$params{$name}{schema} = $shape;
+			}
 
 			if ($constraint) {
 				$self->_parse_constraints($params{$name}, $constraint);
@@ -4565,7 +4525,9 @@ sub _analyze_pod {
 			$params{$name}{_source} = SOURCE_POD;	# documentation, not a check
 		}
 
-		if(my $values = $self->_prose_memberof($desc)) {
+		(my $prose = $desc) =~ s/\A\s*\([^)]*\)\s*//s;
+		my $member_type = $params{$name}{type} // '';
+		if($member_type !~ /^(?:object|arrayref|hashref|coderef)$/ && (my $values = $self->_prose_memberof($prose))) {
 			$params{$name}{memberof} = $values;
 			$params{$name}{_source} = SOURCE_POD;	# documentation, not a check
 			$self->_log("  POD: $name memberof from prose: " . join(', ', @{$values}));
@@ -4589,7 +4551,7 @@ sub _analyze_pod {
 
 	# Default undocumented optionality: documented params are REQUIRED unless stated otherwise
 	for my $name (keys %params) {
-		next if $name =~ /^(self|class|pkg|proto|klass)$/i;
+		next if $name =~ $INVOCANT_RE;
 
 		# TODO: if optionality was never explicitly set, assume required.
 		# Currently disabled as it breaks some schemas — revisit in a future pass.
@@ -4613,8 +4575,9 @@ sub _analyze_pod {
 		if ($block =~ /\A\[/) {
 			# Positional format: each {…} maps to the param at that array index.
 			my $idx = 0;
-			while ($block =~ /\{([^}]*)\}/g) {
-				my $spec = $1;
+			while ($block =~ /(\{(?:[^{}]++|(?1))*+\})/g) {
+				my $body = substr($1, 1, -1);
+				my $spec = _own_spec_text($body);
 				my ($name) = grep { ($params{$_}{position} // -1) == $idx }
 				             keys %params;
 				if (defined $name) {
@@ -4626,16 +4589,23 @@ sub _analyze_pod {
 					if(defined(my $opt = _spec_optionality($spec))) {
 						$params{$name}{optional} = $opt;
 					}
+					if(my $nested = $self->_formal_nested_schema($body)) {
+						$params{$name}{schema} = $nested;
+					}
 				}
 				$idx++;
 			}
 		} elsif ($block =~ /\A\{/) {
 			# Named format: each 'name => {…}' entry maps directly by name.
-			while ($block =~ /\b(\w+)\s*=>\s*\{([^}]*)\}/g) {
-				my ($name, $spec) = ($1, $2);
-				next if $name =~ /^(self|class|pkg|proto|klass)$/i;
+			for my $entry (_top_level_hash_entries(substr($block, 1))) {
+				my ($name, $body) = @{$entry};
+				next if $name =~ $INVOCANT_RE;
+				my $spec = _own_spec_text($body);
 				$params{$name} //= { _source => SOURCE_INPUT_SPEC };
 				$params{$name}{_source} = SOURCE_INPUT_SPEC;
+				if(my $nested = $self->_formal_nested_schema($body)) {
+					$params{$name}{schema} = $nested;
+				}
 				if (my $t = $self->_map_formal_input_type($spec)) {
 					$params{$name}{type} = $t;
 					$self->_log("  POD: $name type '$t' from =head Input (named)");
@@ -4655,10 +4625,10 @@ sub _analyze_pod {
 						$params{$name}{_source} = SOURCE_INPUT_SPEC;
 					}
 				}
-				if ($spec =~ /\bmin\s*=>\s*(\d+)/i) {
+				if ($spec =~ /\bmin\s*=>\s*(-?\d+(?:\.\d+)?)/i) {
 					$params{$name}{min} = $1 + 0;
 				}
-				if ($spec =~ /\bmax\s*=>\s*(\d+)/i) {
+				if ($spec =~ /\bmax\s*=>\s*(-?\d+(?:\.\d+)?)/i) {
 					$params{$name}{max} = $1 + 0;
 				}
 				# A documented size is a claim about valid input, not a check
@@ -4697,7 +4667,7 @@ sub _analyze_pod {
 		unless($block =~ /\A[\[\{]/) {
 			for my $entry (_top_level_hash_entries($block)) {
 				my ($bare_name, $bare_spec) = @{$entry};
-				next if $bare_name =~ /^(self|class|pkg|proto|klass)$/i;
+				next if $bare_name =~ $INVOCANT_RE;
 				my $own = _own_spec_text($bare_spec);
 				next unless $own =~ /\brequired\s*=>\s*(0|1)/i;
 				next if $own =~ /\boptional\s*=>\s*(?:0|1)/i;
@@ -4724,6 +4694,8 @@ sub _analyze_pod {
 		my ($name, $text) = ($1 // $2, $3);
 		next unless $params{$name};
 		next if defined($params{$name}{memberof});
+		my $member_type = $params{$name}{type} // '';
+		next if $member_type =~ /^(?:object|arrayref|hashref|coderef)$/;
 
 		if(my $values = $self->_prose_memberof($text)) {
 			$params{$name}{memberof} = $values;
@@ -4755,15 +4727,21 @@ sub _analyze_pod {
 # --------------------------------------------------
 sub _map_formal_input_type {
 	my ($self, $spec) = @_;
-	# Accept both quoted  type => 'scalar'  and unquoted Params::Validate
-	# constants  type => OBJECT  (no quotes around the constant name).
-	return undef unless $spec =~ /\btype\s*=>\s*(?:['"]([^'"]+)['"]|([A-Z_]+))/i;
-	my $raw = lc(defined($1) ? $1 : $2);
-	$raw =~ s/\s+//g;
+	my @raw;
+	if($spec =~ /\btype\s*=>\s*\[([^\]]*)\]/i) {
+		@raw = ($1 =~ /['"]([^'"]+)['"]|([A-Z_]+)/g);
+		@raw = grep { defined } @raw;
+	} elsif($spec =~ /\btype\s*=>\s*(?:['"]([^'"]+)['"]|([A-Z_]+))/i) {
+		@raw = (defined($1) ? $1 : $2);
+	} else {
+		return undef;
+	}
 
 	my %map = (
 		scalar    => 'string',
 		scalarref => 'string',
+		stringref => 'string',
+		string_ref=> 'string',
 		str       => 'string',
 		string    => 'string',
 		int       => 'integer',
@@ -4783,8 +4761,12 @@ sub _map_formal_input_type {
 		coderef   => 'coderef',
 	);
 
-	for my $t (split /\|/, $raw) {
-		return $map{$t} if exists $map{$t};
+	for my $value (@raw) {
+		my $raw = lc($value);
+		$raw =~ s/\s+//g;
+		for my $t (split /\|/, $raw) {
+			return $map{$t} if exists $map{$t};
+		}
 	}
 	return undef;
 }
@@ -4839,24 +4821,19 @@ sub _pod_documents_class_invocant {
 #
 # Entry:      $code - source fragment (a parameter body or a return value).
 #
-# Exit:       The fragment with each quoted string and regex literal body
-#             emptied.  Undef is treated as an empty fragment.
+# Exit:       The fragment with each quoted string, word list and regex
+#             replaced by ''.  Undef is treated as an empty fragment.
 # --------------------------------------------------
 sub _strip_literals {
-	my ($code) = @_;
+	my ($self, $code) = @_;
 
 	return '' unless defined($code);
 
-	$code =~ s/'(?:\\.|[^'\\])*'/''/g;
-	$code =~ s/"(?:\\.|[^"\\])*"/""/g;
-
-	# m{...}, qr{...} and s{...}{...}, which a '/' pattern would miss.
-	$code =~ s{\b(?:qr|m|s|tr|y)\s*\{(?:\\.|[^{}\\]|\{[^{}]*\})*\}
-		(?:\s*[a-z]*\s*\{(?:\\.|[^{}\\]|\{[^{}]*\})*\})?}{''}gx;
-	$code =~ s{\b(?:qr|m|s|tr|y)\s*/(?:\\.|[^/\\])*/}{''}g;
-	$code =~ s{([=!]~\s*)/(?:\\.|[^/\\])*/}{"$1"}g;
-
-	return $code;
+	my $doc = $self->_ppi($code) or return $code;
+	return join '', map {
+		($_->isa('PPI::Token::Quote') || $_->isa('PPI::Token::QuoteLike') || $_->isa('PPI::Token::Regexp'))
+			? "''" : $_->content
+	} $doc->tokens;
 }
 
 # --------------------------------------------------
@@ -4868,27 +4845,26 @@ sub _strip_literals {
 #             (an example in extract_all() once added $password to its schema).
 #
 # Entry:      $code - source fragment (a method body).
-#             $node - optional PPI node for the same code.  When given, its
-#                     token stream is used, so a '#' inside a quoted string
-#                     is kept.
+#             $node - optional PPI node for the same code, to save parsing it.
 #
-# Exit:       The fragment with each comment removed.  Undef is treated as an
-#             empty fragment.
+# Exit:       The fragment with each comment removed.  A heredoc becomes '':
+#             PPI keeps its body apart from its marker, and a marker alone
+#             would swallow the rest of the routine when parsed again.
+#             Undef is treated as an empty fragment.
 # --------------------------------------------------
 sub _strip_comments {
 	my ($code, $node) = @_;
 
 	return '' unless defined($code);
 
-	if($node && $node->can('tokens')) {
-		return join '', map {
-			$_->isa('PPI::Token::Comment') ? '' : $_->content
-		} $node->tokens;
-	}
+	$node = PPI::Document->new(\$code) unless($node && $node->can('tokens'));
+	return $code unless $node;
 
-	# No PPI node (a synthesized class method): fall back to line comments.
-	$code =~ s/[ \t]*\#[^\n]*//g;
-	return $code;
+	return join '', map {
+		$_->isa('PPI::Token::Comment') ? ''
+			: $_->isa('PPI::Token::HereDoc') ? "''"
+			: $_->content
+	} $node->tokens;
 }
 
 # --------------------------------------------------
@@ -4911,6 +4887,7 @@ sub _pod_input_prose_type {
 	return 'integer'  if $text =~ /\binteger\b|\bint\b/i;
 	return 'number'   if $text =~ /\bnumber\b|\bfloat\b/i;
 	return 'string'   if $text =~ /\bstring\b|\btext\b/i;
+	return 'string'   if $text =~ /\A\d[\d_]*\s+(?:bytes?|octets?|characters?|chars?)\b/i;
 	return undef;
 }
 
@@ -4933,8 +4910,8 @@ sub _pod_input_prose_type {
 #
 # Entry:      $block - the Input section's text.
 #
-# Exit:       A list of [ $name, \%fields ] in document
-#             order, or an empty list when the section is
+# Exit:       A list of [ $name, \%fields, $body ] in document
+#             order, the fields being the entry's own, or an empty list when the section is
 #             not a hash dump.
 # --------------------------------------------------
 sub _pod_input_hash_dump {
@@ -4946,7 +4923,7 @@ sub _pod_input_hash_dump {
 	for my $line (split(/\n/, $block)) {
 		my $added;
 		if(!defined($name)) {
-			next unless $line =~ /^\s*(\w+)\s*=>\s*\{(.*)$/;
+			next unless $line =~ /^\s*['"]?(\w+)['"]?\s*=>\s*\{(.*)$/;
 			($name, $body, $depth) = ($1, '', 1);
 			$added = $2;
 		} else {
@@ -4957,10 +4934,18 @@ sub _pod_input_hash_dump {
 		$depth += ($added =~ tr/{//) - ($added =~ tr/}//);
 		next if $depth > 0;
 
-		push @rows, [ $name, _pod_input_hash_fields($body) ] if $depth == 0;
+		push @rows, [ $name, _pod_input_hash_fields(_own_spec_text($body)), $body ] if $depth == 0;
 		undef $name;
 		$body = '';
 		$depth = 0;
+	}
+
+	# A lone `schema => { last => { ... }, ... }` with no type of its own is
+	# the validator's argument, so the parameters are the keys inside it.
+	if((@rows == 1) && ($rows[0][0] eq 'schema') && !defined($rows[0][1]{type})) {
+		my @inner = map { [ $_->[0], _pod_input_hash_fields(_own_spec_text($_->[1])), $_->[1] ] }
+			_top_level_hash_entries($rows[0][2]);
+		return @inner if @inner;
 	}
 
 	return @rows;
@@ -4983,6 +4968,28 @@ sub _pod_input_hash_fields {
 	}
 
 	return \%fields;
+}
+
+# The shape of the rows in an arrayref argument, from a sentence such as
+# "Each element of C<$data> is C<[ Str, Num ]>" in its Input section.  A list
+# of specs describes a row by position.  Undef when a listed type is unknown.
+sub _pod_element_list
+{
+	my ($name, $block) = @_;
+
+	return undef unless($block =~ /\bEach\s+element\s+of\s+(?:C<)?\\?[\$\@]?\Q$name\E>?\s*(?:is|:)\s*(?:C<)?\[([^\]]+)\]/);
+
+	my %types = (
+		str => 'string', num => 'number', int => 'integer', bool => 'boolean',
+		hashref => 'hashref', arrayref => 'arrayref',
+	);
+	my @row;
+	for my $word (split /,/, $1) {
+		my ($type) = $word =~ /\A\s*(\w+)/;
+		$type = $types{lc($type // '')} or return undef;
+		push @row, { type => $type };
+	}
+	return @row ? { type => 'arrayref', schema => \@row } : undef;
 }
 
 # The shape of a documented nested argument, read from the comment lines
@@ -5069,7 +5076,7 @@ sub _apply_pod_input_table {
 	if(my @dump = _pod_input_hash_dump($block)) {
 		my $count = 0;
 		for my $row (@dump) {
-			my ($name, $fields) = @{$row};
+			my ($name, $fields, $body) = @{$row};
 			next if $name =~ /^(?:self|class|pkg|proto|klass|returns?)$/i;
 
 			# A hash documents named arguments, not call order: whether the
@@ -5081,9 +5088,10 @@ sub _apply_pod_input_table {
 				my $type = $types{lc($fields->{type})};
 				$p->{type} = $type if defined($type);
 			}
-			# A parameter the hash documents is required unless it says
-			# otherwise, as the table parser treats a bare row.
-			$p->{optional} = ($fields->{optional} ? 1 : 0);
+			# Record only what the hash states: _determine_optional_status
+			# makes an argument required when its spec says nothing.
+			my $stated = $fields->{optional} // $fields->{nullable};
+			$p->{optional} = ($stated ? 1 : 0) if defined($stated);
 			$p->{isa} = $fields->{isa}
 				if defined($fields->{isa}) && $fields->{isa} !~ /\Aundef\z/i;
 			# The documented values are the domain: a generated string outside
@@ -5095,6 +5103,13 @@ sub _apply_pod_input_table {
 			$p->{max} = $fields->{max} + 0
 				if defined($fields->{max}) && $fields->{max} =~ /\A-?\d/;
 			$p->{_source} = SOURCE_INPUT_SPEC;
+			if(my $nested = $self->_formal_nested_schema($body)) {
+				$p->{schema} = $nested;
+			}
+
+			if((($p->{type} // '') eq 'arrayref') && !$p->{schema} && (my $row_shape = _pod_element_list($name, $block))) {
+				$p->{schema} = $row_shape;
+			}
 
 			# The comment lines under the row describe the documented shape.
 			# "Arrayref of {col, op, val} predicate hashrefs" fixes the element
@@ -5130,6 +5145,34 @@ sub _apply_pod_input_table {
 		if($line =~ /^(\s{0,8})(\\?[\$\@%]\w+\s*,\s*(?:\\?[\$\@%]\w+\s*,\s*)*\\?[\$\@%]\w+)\s*(.*)$/) {
 			my ($indent, $names, $rest) = ($1, $2, $3);
 			push @lines, map { $indent . $_ . " $rest" } ($names =~ /\\?([\$\@%]\w+)/g);
+		# `id, results, checks ([ { alias, op, value } ]), now : required`
+		# groups several names on one row.  Expand each name into its own
+		# row, keeping any parenthesised shape as its specification.
+		} elsif($line =~ /^(\s{0,8})(.+?)\s*:\s*(required|optional)\b\s*$/i) {
+			my ($names, $opt) = ($2, lc($3));
+			my @expanded;
+			my $ok = 1;
+			for my $item (_split_top_level($names)) {
+				$item =~ s/\A\s+|\s+\z//g;
+				next unless length $item;
+				unless($item =~ /^([A-Za-z_]\w*)(?:\s*(\(.*\)))?\s*$/) {
+					$ok = 0;
+					last;
+				}
+				my ($name, $desc) = ($1, $2);
+				my $spec = $opt;
+				if(defined($desc) && $desc =~ /^\(\s*\[\s*\{([^}]+)\}\s*\]\s*\)$/) {
+					$spec = "arrayref of { $1 } $opt";
+				} elsif(defined($desc) && (my $type = _pod_input_prose_type($desc))) {
+					$spec = "$type $opt";
+				}
+				push @expanded, "\x01$name\x01$spec";
+			}
+			if($ok && @expanded) {
+				push @lines, @expanded;
+			} else {
+				push @lines, $line;
+			}
 		} else {
 			push @lines, $line;
 		}
@@ -5138,9 +5181,11 @@ sub _apply_pod_input_table {
 	for my $line (@lines) {
 		my ($name, $spec, $prose);
 
+		if($line =~ /^\x01(\w+)\x01(.*)$/) {
+			($name, $spec) = ($1, $2);
 		# One block can document several helpers, each row prefixed with the
 		# routine it belongs to: `compile_pattern: $pattern   # string`.
-		if($line =~ /^\s{0,8}(\w+)\s*:\s*\\?[\$\@%](\w+)\s+#\s*(\S.*)$/) {
+		} elsif($line =~ /^\s{0,8}(\w+)\s*:\s*\\?[\$\@%](\w+)\s+#\s*(\S.*)$/) {
 			($row_routine, $name, $spec, $prose) = ($1, $2, $3, 1);
 		# The section's own indentation is stripped from its first line, so no
 		# leading space is required.  `$name : type`, `$name => type`, and the
@@ -5152,10 +5197,12 @@ sub _apply_pod_input_table {
 			# A prose line can look like a row ("Effect: on the array
 			# backend ..."); only a value that begins with a documented type
 			# declares an argument.  A type can be written quoted
-			# ("'string',") or with a sigil first.
+			# ("'string',") or with a sigil first, and an exact size in
+			# bytes or characters ("16 bytes ...") declares a string.
 			(my $first = $spec) =~ s/\A['"]//;
 			($first) = $first =~ /\A([A-Za-z]+)/;
-			next unless(defined($first) && exists($types{lc($first)}));
+			next unless((defined($first) && exists($types{lc($first)}))
+				|| $spec =~ /\A\d[\d_]*\s+(?:bytes?|octets?|characters?|chars?)\b/i);
 		} elsif($line =~ /^\s{0,8}\\?[\$\@%](\w+)\s+(SCALAR|ARRAYREF|HASHREF|CODEREF|CODE|OBJECT|GLOB)\b\s*,?\s*(.*)$/i) {
 			($name, $spec) = ($1, "$2 $3");
 		} elsif($line =~ /^\s*\\?[\$\@%](\w+)\s+#\s*(\S.*)$/) {
@@ -5188,7 +5235,7 @@ sub _apply_pod_input_table {
 			$type = $types{lc($type_word)} if(!defined($type) && defined($type_word));
 		} else {
 			$type = defined($type_word) ? $types{lc($type_word)} : undef;
-			$type = _pod_input_prose_type($spec) if(!defined($type) && $prose);
+			$type //= _pod_input_prose_type($spec);
 		}
 
 		# The row documents the argument, so it exists and has this call
@@ -5209,7 +5256,8 @@ sub _apply_pod_input_table {
 
 		if($spec =~ /\boptional\b/i || $spec =~ /\bdefault\b/i) {
 			$p->{optional} = 1;
-		} elsif($spec =~ /\b(?:required|mandatory)\b/i) {
+		} else {
+			# Required, whether or not the row says so
 			$p->{optional} = 0;
 		}
 
@@ -5256,6 +5304,11 @@ sub _apply_pod_input_table {
 		} elsif($spec =~ /(-?\d[\d_]*)\s+to\s+(-?\d[\d_]*)/) {
 			$p->{min} = _undigitised($1);
 			$p->{max} = _undigitised($2);
+		# An exact size, as in `salt: 16 bytes (...)`: every valid value
+		# has that many bytes or characters.
+		} elsif(my ($size) = $spec =~ /\A(\d[\d_]*)\s+(?:bytes?|octets?|characters?|chars?)\b/i) {
+			$p->{min} = _undigitised($size);
+			$p->{max} = _undigitised($size);
 		}
 
 		# The documented default is the value the routine is meant to run
@@ -5441,7 +5494,13 @@ sub _analyze_output_from_pod {
 		#   {...}  — hashref spec; look for type => inside, or isa => for object
 		if($pod =~ /=head4\s+Output\b(.*?)(?==head|\z)/si) {
 			my $block = $1;
+			my $shape_re = qr/\A(?:(?:Always|Usually)\s+)?(?:An?\s+)?(Hashref|Hash|Arrayref|Array|List)(?=\s*(?:of\b|:|\(|\[|\.|;|,|\z))/i;
 			$block =~ s/^\s+//;
+			# As in an Input section, prose may introduce the specification
+			# ("Cookie set:").  It is the first indented hash that opens
+			# with a type or class, unless the prose names the container.
+			$block =~ s/\A.*?^[ \t]+(?=\{\s*(?:#[^\n]*\n\s*)*['"]?(?:type|isa)\b)//ms
+				unless($block =~ /\A[(\[\{]/ || $block =~ $shape_re);
 			if($block =~ /^\(/) {
 				$output->{type} = 'array';
 				$self->_log("  OUTPUT: type 'array' from =head4 Output list notation");
@@ -5451,8 +5510,9 @@ sub _analyze_output_from_pod {
 					$self->_log("  OUTPUT: type 'arrayref' from =head4 Output arrayref notation");
 				}
 			} elsif($block =~ /^\{/) {
-				if($block =~ /type\s*=>\s*['"]?(\w[\w:]*?)['"]?\s*[,}]/i) {
+				if($block =~ /\btype['"]?\s*=>\s*['"]?(\w[\w:]*?)(?:\s*\|\s*undef)?['"]?\s*[,}]/i) {
 					my $type = lc($1);
+					$type = 'boolean'  if $type eq 'scalar' && $block =~ /\bvalues['"]?\s*=>\s*\[\s*0\s*,\s*1\s*\]/;
 					$type = 'string'   if $type eq 'scalar' || $type eq 'scalarref' || $type eq 'str';
 					$type = 'integer'  if $type eq 'int';
 					$type = 'number'   if $type eq 'float' || $type eq 'num';
@@ -5476,7 +5536,7 @@ sub _analyze_output_from_pod {
 					$output->{type} = 'hashref';
 					$self->_log("  OUTPUT: type 'hashref' from =head4 Output record notation");
 				}
-			} elsif($block =~ /\A(?:(?:Always|Usually)\s+)?(?:An?\s+)?(Hashref|Hash|Arrayref|Array|List)(?=\s*(?:of\b|:|\(|\[|\.|;|,|\z))/i) {
+			} elsif($block =~ $shape_re) {
 				# A documented shape such as "Hashref: column_name => {...}",
 				# "Arrayref of hashrefs" or "Always an arrayref of hashrefs"
 				# names the container first.  "The hash string." names a
@@ -5484,6 +5544,10 @@ sub _analyze_output_from_pod {
 				my $word = lc($1);
 				$output->{type} = ($word =~ /^array|^list/) ? 'arrayref' : 'hashref';
 				$self->_log("  OUTPUT: type '$output->{type}' from =head4 Output shape");
+			} elsif($block =~ /\A(?:An?\s+)?L<[A-Z]\w*(?:::\w+)+>/) {
+				# "An L<LWP::UserAgent>, ..."
+				$output->{type} = 'object';
+				$self->_log("  OUTPUT: type 'object' from =head4 Output link to a class");
 			}
 		}
 
@@ -5777,7 +5841,7 @@ sub _analyze_output_from_code
 				# string are not arithmetic.  SafeUA::numeric_host returns a
 				# dotted quad and sprintf('%04d-...') returns a date: neither
 				# is a number, though /:/ has a '/' and '%04d' a '%'.
-				my $ops_ret = _strip_literals($ret);
+				my $ops_ret = $self->_strip_literals($ret);
 
 				# Literal values
 				if ($ret eq '1' || $ret eq '0') {
@@ -5843,7 +5907,9 @@ sub _analyze_output_from_code
 					$min = -1;
 				} elsif($ret =~ /^ord[\s\(]/) {
 					$return_types{integer}++;
-				} elsif ($ops_ret =~ /=/ && $ops_ret =~ /\$\w+/) {
+				} elsif ($ret =~ /\A[A-Z]\w*(?:::\w+)*\s*->\s*new\b/) {
+					$return_types{object} += 2;
+				} elsif ($ops_ret =~ /(?<![=!<>])=(?![=~>])/ && $ops_ret =~ /\$\w+/) {
 					# Assignment returning a value (e.g. $self->{status} = $status)
 					# If assignment involves a numeric literal or variable, assume numeric intent.
 					# $1, $2 and friends are regex captures - strings, not numeric
@@ -5864,7 +5930,9 @@ sub _analyze_output_from_code
 					# along, not an arrayref being returned. CGI::Info::get_cookie
 					# returns $self->cookie(\@_) and was typed as returning an
 					# arrayref because of it.
-					(my $ref_ret = $ret) =~ s/\\\@_\b//g;
+					(my $ref_ret = $ops_ret) =~ s/\\\@_\b//g;
+					# Nor is a reference inside a call's arguments: save($path, \@rows)
+					$ref_ret =~ s/(?<=\w)\s*\(.*//s if($ref_ret =~ /\A[A-Za-z_]\w*(?:::\w+)*\s*\(/);
 					if ($ref_ret =~ /\\\@/) {
 						$return_types{arrayref}++;
 					} elsif ($ref_ret =~ /\\\%/) {
@@ -6120,6 +6188,8 @@ sub _detect_list_context {
 				last unless defined $extracted;	# Unbalanced brackets
 				next;
 			}
+			# A comma inside a string does not separate values
+			next if $rest =~ s/^(['"])(?:\\.|(?!\1).)*\1//s;
 			$comma_count++ if substr($rest, 0, 1) eq ',';
 			$rest = substr($rest, 1);
 		}
@@ -6221,7 +6291,8 @@ sub _detect_void_context {
 		$no_value_returns++ if($ret =~ /^(if|unless)\s/);
 		$true_returns++ if $ret eq '1';
 		$self_returns++ if $ret eq '$self';
-		if ($ret =~ /\?\s*1\s*:\s*0\b/) {
+		# A ternary inside a returned hash or array is only one of its values
+		if($ret !~ /\A[\{\[]/ && $ret =~ /\?\s*1\s*:\s*0\b/) {
 			# Strong boolean signal: ternary returning 1/0
 			$true_returns++;
 			# $self->_log("  OUTPUT: Ternary 1:0 return detected, treating as boolean (+40)");
@@ -6456,6 +6527,8 @@ sub _infer_type_from_expression {
 				last unless defined $extracted;	# Unbalanced brackets
 				next;
 			}
+			# A comma inside a string does not separate values
+			next if $rest =~ s/^(['"])(?:\\.|(?!\1).)*\1//s;
 			$comma_count++ if substr($rest, 0, 1) eq ',';
 			$rest = substr($rest, 1);
 		}
@@ -6623,7 +6696,15 @@ sub _prose_memberof {
 	$plain =~ s/\s+\z//;
 
 	my $list;
-	if($plain =~ /\b(?:one\s+of|valid\s+values?\s*(?:are|is)?\s*:?|allowed\s+values?\s*(?:are|is)?\s*:?|accepted\s+values?\s*(?:are|is)?\s*:?|permitted\s+values?\s*(?:are|is)?\s*:?)\s*(.+)$/i) {
+	# "X or Y" is a list when the values are marked up (C<low> or C<high>) or
+	# are the whole sentence (json or yaml.).  "Username or email of the
+	# person" describes the value, and "string or arrayref" its type.
+	my $literal = qr/(?:[CBI]<[\w:.+-]+>|'[\w:.+-]+'|"[\w:.+-]+")/;
+	if(($text =~ /\A\s*($literal)\s+or\s+($literal)/)
+	   || ($plain =~ /\A([\w:+-]+)\s+or\s+([\w:+-]+)(?:\.\s|\.?\z)/)) {
+		$list = "$1, $2" =~ s/[CBI]<([^<>]*)>/$1/gr;
+		return undef if $list =~ /\b(?:undef|scalar|string|integer|number|boolean|object|\w+ref)\b/i;
+	} elsif($plain =~ /\b(?:one\s+of\s*:?|valid\s+values?\s*(?:are|is)?\s*:?|allowed\s+values?\s*(?:are|is)?\s*:?|accepted\s+values?\s*(?:are|is)?\s*:?|permitted\s+values?\s*(?:are|is)?\s*:?)\s*(.+)$/i) {
 		$list = $1;
 	} elsif($plain =~ /\b(?:must\s+be\s+)?either\s+(.+)$/i) {
 		$list = $1;
@@ -6680,23 +6761,19 @@ sub _parse_constraints {
 		$param->{memberof} = $values;
 	}
 
-	# Range: "3-50" or "1-100 chars"
-	if ($constraint =~ /(\d+)\s*-\s*(\d+)/) {
+	my $number = qr/-?\d+(?:\.\d+)?/;
+
+	# Range: "3-50", "-90..90" or "0.5 to 1.5".  The bounds must be in
+	# order, so that a date is not read as a range.
+	if(($constraint =~ /(?<![\w.])($number)\s*(?:-|\.\.|\bto\b)\s*($number)/) && ($1 <= $2)) {
 		$param->{min} = $1;
 		$param->{max} = $2;
-	}
-	elsif ($constraint =~ /(\d+)\s*\.\.\s*(\d+)/) {
-		# Range: 0..19
-		$param->{min} = $1;
-		$param->{max} = $2;
-	}
-	# Minimum: "min 3" or "at least 5"
-	elsif ($constraint =~ /(?:min|minimum|at least)\s*(\d+)/i) {
-		$param->{min} = $1;
-	}
-	# Maximum: "max 50" or "up to 100"
-	elsif ($constraint =~ /(?:max|maximum|up to)\s*(\d+)/i) {
-		$param->{max} = $1;
+	} elsif($constraint =~ /\b(?:min|max|minimum|maximum|at least|up to)\s*$number/i) {
+		# "min 3", "at least 5", "max 50", "up to 100" or both ends
+		$param->{min} = $1 if $constraint =~ /\b(?:min|minimum|at least)\s*($number)/i;
+		$param->{max} = $1 if $constraint =~ /\b(?:max|maximum|up to)\s*($number)/i;
+	} elsif($constraint =~ /\bnon[- ]?positive/i) {
+		$param->{max} = 0;
 	}
 	# Positive
 	elsif ($constraint =~ /positive/i) {
@@ -6706,7 +6783,7 @@ sub _parse_constraints {
 	# Non-negative
 	elsif ($constraint =~ /non-negative/i) {
 		$param->{min} = 0;
-	} elsif($constraint =~ /^(\S+)\s+(.+)$/) {
+	} elsif($constraint =~ /^([<>]=?)\s*(.+)$/) {
 		my ($op, $val) = ($1, $2);
 		if(looks_like_number($val)) {
 			if ($op eq '<') {
@@ -6787,7 +6864,7 @@ sub _analyze_code {
 		my $pos = scalar keys %params;
 		while($code =~ /get_params\s*\(\s*['"](\w+)['"]/g) {
 			my $name = $1;
-			next if $name =~ /^(self|class|pkg|proto|klass)$/i;
+			next if $name =~ $INVOCANT_RE;
 			$params{$name} //= { _source => SOURCE_CODE, position => $pos++ };
 			$self->_log("  CODE: Found Params::Get parameter '$name'");
 		}
@@ -6811,8 +6888,11 @@ sub _analyze_code {
 
 	if($code =~ /(?:croak|die)\(.*\)\s+if\s*\(\s*scalar\(\@_\)\s*<\s*(\d+)\s*\)/s) {
 		my $required_count = $1;
-		my @param_names = sort { $params{$a}{position} <=> $params{$b}{position} } keys %params;
-		for my $i (0 .. $required_count-1) {
+		# @_ still holds the invocant when the whole list is assigned
+		$required_count-- if ($code =~ /\bmy\s*\(\s*\$(\w+)[^)]*\)\s*=\s*\@_/) && ($1 =~ $INVOCANT_RE);
+		my @param_names = sort { ($params{$a}{position} // 0) <=> ($params{$b}{position} // 0) } keys %params;
+		for my $i (0 .. $required_count - 1) {
+			last if $i > $#param_names;
 			$params{$param_names[$i]}{optional} = 0;
 			$self->_log("  CODE: $param_names[$i] marked required due to croak scalar check");
 		}
@@ -6873,7 +6953,7 @@ sub _analyze_code {
 		}
 
 		# Style 2: postfix unless
-		if ($code =~ /\b(croak|die|confess)\b[^;]*\bunless\s+defined\s*\(\s*\$$param\s*\)/) {
+		if ($self->_has_required_guard($code, qr/\Adefined\s*\(\s*\$$param\s*\)/)) {
 			$$p->{optional} = 0;
 			$self->_log("  CODE: $param is required (postfix undef check)");
 		}
@@ -6923,11 +7003,11 @@ sub _analyze_parameter_type {
 	my $p = $$p_ref;
 
 	# Type inference from ref() checks
-	if ($code =~ /ref\s*\(\s*\$$param\s*\)\s*eq\s*['"](ARRAY|HASH|SCALAR)['"]/gi) {
+	if ($code =~ /ref\s*\(\s*(?:\$$param\b|\$\w+\s*(?:->)?\s*\{\s*['"]?$param['"]?\s*\})\s*\)\s*eq\s*['"](ARRAY|HASH|SCALAR)['"]/i) {
 		my $reftype = lc($1);
 		$p->{type} = $reftype eq 'array' ? 'arrayref' :
 					 $reftype eq 'hash' ? 'hashref' :
-					 'scalar';
+					 'string';
 		$self->_log("  CODE: $param is $p->{type} (ref check)");
 	}
 	# ISA checks for objects
@@ -6982,7 +7062,7 @@ sub _analyze_parameter_type {
 	if (!$p->{type}) {
 		# A '-' or '%' in 'Period-over-period' or "%04d" is text, not
 		# arithmetic, so the operators are looked for outside the literals.
-		my $ops_code = _strip_literals($code);
+		my $ops_code = $self->_strip_literals($code);
 		# An explicit looks_like_number($param) check is a direct
 		# numeric-type assertion by the author, stronger evidence than
 		# incidental arithmetic adjacency (e.g. $param is only ever
@@ -7008,14 +7088,55 @@ sub _analyze_parameter_type {
 			$p->{_type_confidence} = 'heuristic';
 			$self->_log("  CODE: $param inferred as number (numeric operator)");
 		}
-		# Numeric comparison
+		# Numeric comparison (not the fat comma in a hash constructor)
 		elsif (
-			$ops_code =~ /\$$param\s*(?:==|!=|<=|>=|<|>)/ ||
-			$ops_code =~ /(?:==|!=|<=|>=|<|>)\s*\$$param/
+			do {
+				my $cmp = $ops_code;
+				$cmp =~ s/=>/  /g;
+				($cmp =~ /\$$param\s*(?:==|!=|<=|>=|<|>)/ ||
+				 $cmp =~ /(?:==|!=|<=|>=|<|>)\s*\$$param/)
+			}
 		) {
 			$p->{type} = 'number';
 			$p->{_type_confidence} = 'heuristic';
 			$self->_log("  CODE: $param inferred as number (numeric comparison)");
+		}
+	}
+
+	# Named-argument access (`$args{'parts'}`) behaves like the scalar
+	# variable for container operations.
+	my $named = qr/\$\w+\s*(?:->)?\s*\{\s*['"]?$param['"]?\s*\}/;
+	if (!$p->{type}) {
+		if ($code =~ /\@\{\s*(?:$named|\$$param\b)/ || $code =~ /\@\$$param\b/ || $code =~ /push\s*\(\s*\@?(?:$named|\$$param\b)/) {
+			$p->{type} = 'arrayref';
+		} elsif ($code =~ /\%\{\s*(?:$named|\$$param\b)/ || $code =~ /$named\s*->\s*\{/) {
+			$p->{type} = 'hashref';
+		}
+	}
+
+	# An arrayref copied into a local array whose elements are then read as
+	# hashrefs holds hashrefs, not the strings a bare arrayref would get.
+	if(($p->{type} // '') eq 'arrayref' && !$p->{schema}) {
+		my @arrays;
+		while($code =~ /\bmy\s+\@(\w+)\s*=\s*\@\{\s*(?:$named|\$$param\b)/g) {
+			push @arrays, $1;
+		}
+		my @vars = @arrays;
+		for my $arr (@arrays) {
+			my $arr_re = quotemeta($arr);
+			while($code =~ /\bfor(?:each)?\s+my\s+\$(\w+)\s*\(\s*\@(?:\s*$arr_re\b|\s*\{\s*\$$arr_re\b)/g) {
+				push @vars, $1;
+			}
+		}
+		while($code =~ /\bfor(?:each)?\s+my\s+\$(\w+)\s*\(\s*\@(?:\{\s*(?:$named|\$$param\b)|\$$param\b)/g) {
+			push @vars, $1;
+		}
+		for my $var (@vars) {
+			if($code =~ /\$$var\s*->\s*\{|\bref\s*\(\s*\$$var\s*\)\s*eq\s*['"]HASH['"]/i) {
+				$p->{schema} = { type => 'hashref' };
+				$self->_log("  CODE: $param elements are hashrefs");
+				last;
+			}
 		}
 	}
 }
@@ -7216,11 +7337,15 @@ sub _detect_filehandle_type {
 	my ($self, $p, $param, $code) = @_;
 
 	return unless defined $param && $param =~ /^\w+$/;
+	$code = $self->_strip_literals($code);
 
 	# File handle operations.  The builtin has to be a name of its own: an
 	# underscore before it means a call such as _json_read($path), whose
 	# argument is a path, not a handle.
-	if ($code =~ /(?<![\w:])(?:open|close|read|print|say|sysread|syswrite)\s*\(?\s*\$$param/) {
+	# print $x; writes $x itself: it is a handle only when something to print
+	# follows it.
+	if($code =~ /(?<![\w:])(?:open|close|read|sysread|syswrite)\s*\(?\s*\$$param/
+	   || $code =~ /(?<![\w:])(?:print|say)\s*\(?\s*\$$param\s+(?!(?:if|unless|for|foreach|while|until|x|and|or|eq|ne)\b)[\$\@'"\w]/) {
 		$p->{type} = 'object';
 		$p->{isa} = 'IO::Handle';
 		$p->{semantic} = 'filehandle';
@@ -7234,6 +7359,14 @@ sub _detect_filehandle_type {
 		$p->{isa} = 'IO::Handle';
 		$p->{semantic} = 'filehandle';
 		$self->_log("  ADVANCED: $param uses filehandle methods");
+		return;
+	}
+
+	# File::Spec->catdir or make_path on the value means a directory path.
+	if ($code =~ /(?:File::Spec\s*(?:::|->)\s*catdir|make_path)\s*\(\s*\$$param\b/) {
+		$p->{type} = 'string';
+		$p->{semantic} = 'directory';
+		$self->_log("  ADVANCED: $param is used as a directory");
 		return;
 	}
 
@@ -7569,6 +7702,199 @@ sub _extract_error_constraints {
 
 }
 
+# True when an element sits in an anonymous sub inside the routine.  The
+# routine can itself be anonymous (before foo => sub { ... }): an outermost
+# sub in the first statement is the routine and not a closure.
+sub _in_closure {
+	my ($element) = @_;
+
+	my @subs;
+	for(my $node = $element->parent; $node; $node = $node->parent) {
+		next unless $node->isa('PPI::Structure::Block');
+		my $before = $node->sprevious_sibling or next;
+		# sub ($x) { ... }: step back over a prototype or signature
+		$before = $before->sprevious_sibling || $before unless $before->isa('PPI::Token::Word');
+		push @subs, $before if($before->isa('PPI::Token::Word') && ($before->content eq 'sub'));
+	}
+	return 0 unless @subs;
+
+	my $first = $element->top->schild(0);
+	my $is_anonymous = !$first->isa('PPI::Statement::Sub') && ($subs[-1]->statement == $first);
+	return (@subs > ($is_anonymous ? 1 : 0)) ? 1 : 0;
+}
+
+# --------------------------------------------------
+# _argument_unpacking
+#
+# Purpose:    List the statements in which a routine takes its arguments out
+#             of @_, in source order.  Closures unpack their own @_, so they
+#             are left out.
+#
+# Entry:      $code - routine source.
+#
+# Exit:       An arrayref of hashrefs:
+#               style - list    my (...) = @_, or my %h = @_
+#                       hashref my $h = { @_ }
+#                       shift   my $x = shift
+#                       index   my $x = $_[N]
+#               names - the variables, with their sigils
+#               paren - true for the my (...) form
+#               index - N, for the index style
+# --------------------------------------------------
+sub _argument_unpacking {
+	my ($self, $code) = @_;
+
+	my $doc = $self->_ppi($code) or return [];
+
+	my @found;
+	for my $my (@{ $doc->find(sub { $_[1]->isa('PPI::Token::Word') && ($_[1]->content eq 'my') }) || [] }) {
+		my $target = $my->snext_sibling or next;
+		my $equals = $target->snext_sibling or next;
+		next unless($equals->isa('PPI::Token::Operator') && ($equals->content eq '='));
+		my $value = $equals->snext_sibling or next;
+
+		my $paren = $target->isa('PPI::Structure::List');
+		my @names = map { $_->content } $paren ? @{ $target->find('PPI::Token::Symbol') || [] } : ($target);
+		my $next = $value->snext_sibling;
+		my %op = (names => \@names, paren => $paren);
+
+		if($value->content eq '@_') {
+			# my ($x, $y) = @_[1, 2] names its arguments by index; any other
+			# slice, such as @_[1 .. $#_], is the rest of the list
+			if($next && ($next->content =~ /\A\[\s*(\d+(?:\s*,\s*\d+)*)\s*\]\z/)) {
+				my @indexes = split /\s*,\s*/, $1;
+				next if _in_closure($my);
+				push @found, map { { names => [ $names[$_] ], style => 'index', index => $indexes[$_] } }
+					grep { defined($indexes[$_]) } 0 .. $#names;
+				next;
+			}
+			$op{style} = 'list';
+		} elsif($value->isa('PPI::Structure::Constructor') && ($value->content =~ /\A\{\s*\@_\s*\}\z/)) {
+			$op{style} = 'hashref';
+		} elsif(($value->content eq '$_') && $next && ($next->content =~ /\A\[\s*(\d+)\s*\]\z/)) {
+			@op{qw(style index)} = ('index', $1);
+		} elsif($value->isa('PPI::Token::Word') && ($value->content eq 'shift')) {
+			# shift, shift @_ and shift(@_) take an argument; shift @list does
+			# not, and shift->method uses up the invocant
+			my $from = $next ? $next->content : '';
+			next if($from eq '->');
+			next if(($from =~ /\A\(?\s*\@/) && ($from !~ /\A\(?\s*\@_\s*\)?\z/));
+			$op{style} = 'shift';
+		} else {
+			next;
+		}
+		push @found, \%op unless _in_closure($my);
+	}
+	return \@found;
+}
+
+# --------------------------------------------------
+# _slurpy_arguments
+#
+# Purpose:    Read how a routine unpacks @_ when the arguments end in a hash
+#             or list: my ($self, $x, %args) = @_, my %args = @_, or
+#             my $args = { @_ }, with any scalars shifted off first.  After
+#             such scalars, get_params(undef, \@_) reads the rest as a hash.
+#
+# Entry:      $code - routine source.
+#
+# Exit:       A hashref of positional (arrayref of the leading scalar names,
+#             in call order, without the invocant) and hash (the name of the
+#             hash, undef for a list), or undef when there is no slurpy.
+# --------------------------------------------------
+sub _slurpy_arguments {
+	my ($self, $code) = @_;
+
+	my @positional;
+	for my $op (@{ $self->_argument_unpacking($code) }) {
+		next if($op->{style} eq 'index');
+		if($op->{style} eq 'shift') {
+			push @positional, $op->{names}[0];
+			next;
+		}
+
+		my ($hash) = grep { /\A%/ } @{$op->{names}};
+		if($op->{style} eq 'hashref') {
+			$hash = $op->{names}[0];
+		} else {
+			# my @args = @_ only copies the arguments
+			return undef unless($hash || ($op->{paren} && grep { /\A\@/ } @{$op->{names}}));
+			for my $name (@{$op->{names}}) {
+				last unless($name =~ /\A\$/);
+				push @positional, $name;
+			}
+		}
+		return {
+			positional => [ grep { $_ !~ $INVOCANT_RE } map { substr($_, 1) } @positional ],
+			hash => defined($hash) ? substr($hash, 1) : undef,
+		};
+	}
+	# Whatever new() calls it, its first argument is the class
+	shift @positional if(@positional && ($code =~ /\A\s*sub\s+new\b/));
+	@positional = grep { $_ !~ $INVOCANT_RE } map { substr($_, 1) } @positional;
+	return { positional => \@positional, hash => undef }
+		if(@positional && ($code =~ /\bget_params\s*\(\s*undef\s*,\s*\\?\@_\s*\)/));
+	return undef;
+}
+
+# The literal keys in a hash subscript: {name}, {'name'}, {'a', 'b'} and
+# {qw(a b)}.  Empty when any part of the subscript is computed.
+sub _subscript_keys {
+	my ($subscript) = @_;
+
+	my @keys;
+	for my $token (grep { $_->significant } map { $_->isa('PPI::Node') ? $_->tokens : $_ } $subscript->children) {
+		if($token->isa('PPI::Token::QuoteLike::Words')) {
+			push @keys, $token->literal;
+		} elsif($token->isa('PPI::Token::Quote')) {
+			push @keys, $token->string;
+		} elsif($token->isa('PPI::Token::Word')) {
+			push @keys, $token->content;
+		} elsif($token->content ne ',') {
+			return ();
+		}
+	}
+	return grep { /\A\w+\z/ } @keys;
+}
+
+# --------------------------------------------------
+# _hash_keys_read
+#
+# Purpose:    List the literal keys a routine uses on one hash or hashref, in
+#             every spelling: $h{k}, $h->{k}, $$h{k}, @h{...}, @$h{...},
+#             @{$h}{...}, $h->@{...}, and "$h{k}" inside a string.
+#
+# Entry:      $code - routine source.
+#             $name - the variable's name, without a sigil.
+#
+# Exit:       The keys, in source order, with repeats.
+# --------------------------------------------------
+sub _hash_keys_read {
+	my ($self, $code, $name) = @_;
+
+	my $doc = $self->_ppi($code) or return ();
+
+	my @keys;
+	for my $element (@{ $doc->find(sub {
+		$_[1]->isa('PPI::Structure::Subscript') || $_[1]->isa('PPI::Token::Quote')
+			|| $_[1]->isa('PPI::Token::Regexp') || $_[1]->isa('PPI::Token::QuoteLike::Regexp')
+	}) || [] }) {
+		if($element->isa('PPI::Token')) {
+			# PPI does not parse what a string interpolates
+			next if($element->isa('PPI::Token::Quote::Single') || $element->isa('PPI::Token::Quote::Literal'));
+			push @keys, ($element->content =~ /\$\Q$name\E(?:->)?\{\s*['"]?(\w+)['"]?\s*\}/g);
+			next;
+		}
+		next unless($element->content =~ /\A\{/);
+
+		my $owner = $element->sprevious_sibling or next;
+		$owner = $owner->sprevious_sibling or next if($owner->isa('PPI::Token::Cast'));
+		$owner = $owner->sprevious_sibling or next if($owner->content eq '->');
+		push @keys, _subscript_keys($element) if($owner->content =~ /\A(?:[\$\@%]|\{\s*\$)\Q$name\E\s*\}?\z/);
+	}
+	return @keys;
+}
+
 # --------------------------------------------------
 # _extract_parameters_from_signature
 #
@@ -7588,12 +7914,12 @@ sub _extract_error_constraints {
 # Side effects: Logs detections to stdout when
 #               verbose is set.
 #
-# Notes:      Three traditional styles are
-#             supported: (1) my ($self, ...) = @_,
-#             (2) my $self = shift; my $x = shift,
-#             (3) my $x = $_[N]. $self and $class
-#             are always excluded from the returned
-#             parameters.
+# Notes:      The traditional styles are read with
+#             PPI: my ($self, ...) = @_,
+#             my $self = shift; my $x = shift,
+#             my $x = $_[N], and a hash of named
+#             arguments. The invocant is always
+#             excluded from the returned parameters.
 # --------------------------------------------------
 sub _extract_parameters_from_signature {
 	my ($self, $params, $code) = @_;
@@ -7609,83 +7935,178 @@ sub _extract_parameters_from_signature {
 	# Try to match signature after attributes
 	# Look for the parameter list - it's the last (...) before the opening brace
 	# that contains sigils ($, %, @)
-	if ($code =~ /sub\s+\w+\s*(?::\w+(?:\([^)]*\))?\s*)*\(((?:[^()]|\([^)]*\))*)\)\s*\{/s) {
-		my $potential_sig = $1;
-
-		# Check if this looks like parameters (has sigils)
-		if ($potential_sig =~ /[\$\%\@]/) {
-			$self->_log("  SIG: Found modern signature: ($potential_sig)");
-			$self->_parse_modern_signature($params, $potential_sig);
-			return;
-		}
+	if(defined(my $sig = _modern_signature($code))) {
+		$self->_log("  SIG: Found modern signature: ($sig)");
+		$self->_parse_modern_signature($params, $sig);
+		return;
 	}
 
+	my @unpacking = @{ $self->_argument_unpacking($code) };
+
 	# Direct-index style: my $self = $_[0];  my $arg = $_[1]; ...
-	# Must be checked before Style 1 to avoid matching @_ inside closures
-	# defined in the body of a method that uses this style.
-	if($code =~ /my\s+\$(?:self|class)\s*=\s*\$_\[0\]/) {
+	my @indexed = grep { $_->{style} eq 'index' } @unpacking;
+	if(grep { ($_->{index} == 0) && ($_->{names}[0] =~ /\A\$(?:self|class)\z/) } @indexed) {
 		my $pos = 0;
-		while($code =~ /my\s+\$(\w+)\s*=\s*\$_\[(\d+)\]/g) {
-			my $name = $1;
-			next if $name =~ /^(self|class|pkg|proto|klass)$/i;
+		for my $op (@indexed) {
+			my $name = substr($op->{names}[0], 1);
+			next if $name =~ $INVOCANT_RE;
 			$params->{$name} //= { _source => SOURCE_CODE, optional => 1, position => $pos++ };
-			$self->_log("  CODE: Found direct-index parameter '\$$name' at \$_[$2]");
+			$self->_log("  CODE: Found direct-index parameter '\$$name' at \$_[$op->{index}]");
 		}
 		return;
 	}
 
-	# Traditional Style 1: my ($self, $arg1, $arg2) = @_;
-	if ($code =~ /my\s*\(\s*([^)]+)\)\s*=\s*\@_/s) {
-		my $sig = $1;
+	# Named arguments: my (%args) = @_, my ($self, %args) = @_, or
+	# my $args = { @_ };.  Keys are the hash elements read in the body.
+	my $unpacked = $self->_slurpy_arguments($code);
+	if($unpacked && defined($unpacked->{hash})) {
 		my $pos = 0;
+		for my $name (@{$unpacked->{positional}}) {
+			$params->{$name} //= { _source => SOURCE_CODE, optional => 1 };
+			$params->{$name}{position} //= $pos;
+			$pos++;
+		}
 
-		while ($sig =~ /\$(\w+)/g) {
-			my $name = $1;
+		for my $key ($self->_hash_keys_read($code, $unpacked->{hash})) {
+			next if $key =~ $INVOCANT_RE;
+			$params->{$key} //= { _source => SOURCE_CODE, optional => 1 };
+			$self->_log("  CODE: Found named argument '$key'");
+		}
+		return;
+	}
 
-			next if $name =~ /^(self|class|pkg|proto|klass)$/i;
+	# Traditional Style 1: my ($self, $arg1, $arg2) = @_;, with any
+	# arguments shifted off before it
+	my @shifted;
+	for my $op (@unpacking) {
+		push @shifted, $op->{names}[0] if($op->{style} eq 'shift');
+		next unless(($op->{style} eq 'list') && $op->{paren});
 
-			$params->{$name} //= {
-				_source => SOURCE_CODE,
-				optional => 1,
-			};
-
-			$params->{$name}{position} = $pos unless exists $params->{$name}{position};
-
+		my $pos = 0;
+		for my $name (map { substr($_, 1) } grep { /\A\$/ } @shifted, @{$op->{names}}) {
+			next if $name =~ $INVOCANT_RE;
+			$params->{$name} //= { _source => SOURCE_CODE, optional => 1 };
+			$params->{$name}{position} //= $pos;
 			$pos++;
 		}
 		return;
-	} elsif ($code =~ /my\s+\$self\s*=\s*shift/) {
-		# Traditional Style 2: my $self = shift; my $arg1 = shift;
-		my @shifts;
-		while ($code =~ /my\s+\$(\w+)\s*=\s*shift/g) {
-			push @shifts, $1;
-		}
-		shift @shifts if @shifts && $shifts[0] =~ /^(self|class|pkg|proto|klass)$/i;
-		my $pos = 0;
-		foreach my $param (@shifts) {
-			$params->{$param} ||= { _source => SOURCE_CODE, optional => 1, position => $pos++ };
-		}
-		return;
 	}
 
-	# Traditional Style 3: Function parameters (no $self)
-	if ($code =~ /my\s*\(\s*([^)]+)\)\s*=\s*\@_/s) {
-		my $sig = $1;
-		my @param_names = $sig =~ /\$(\w+)/g;
+	# Traditional Style 2: my $self = shift; my $arg1 = shift;
+	if(grep { $_ eq '$self' } @shifted) {
+		my @names = map { substr($_, 1) } @shifted;
+		shift @names if $names[0] =~ $INVOCANT_RE;
 		my $pos = 0;
-		foreach my $param (@param_names) {
-			next if $param =~ /^(self|class|pkg|proto|klass)$/i;
+		foreach my $param (@names) {
 			$params->{$param} ||= { _source => SOURCE_CODE, optional => 1, position => $pos++ };
 		}
 	}
+}
 
-	# De-duplicate
-	my %seen;
-	foreach my $param (keys %$params) {
-		if ($seen{$param}++) {
-			$self->_log("  WARNING: Duplicate parameter '$param' found");
+# The names of the routines that send a request through a user agent, directly
+# or through another method of the same object, private helpers included.  A
+# request made only if something holds, such as Database::Abstraction's when it
+# is given a URL, does not count: the other path can still be tested.  One
+# made only if something is missing, such as a cached reply, does.
+sub _network_methods
+{
+	my $document = $_[0];
+
+	my (%network, %calls);
+	for my $sub (@{ $document->find('PPI::Statement::Sub') || [] }) {
+		my $name = $sub->name or next;
+		for my $arrow (@{ $sub->find(sub { $_[1]->isa('PPI::Token::Operator') && ($_[1]->content eq '->') }) || [] }) {
+			my $method = $arrow->snext_sibling;
+			next unless($method && $method->isa('PPI::Token::Word') && !_is_conditional($arrow, 1));
+			# $html //= $self->_fetch() is for a caller that gave no $html, and
+			# a helper may return before it gets here
+			next if($arrow->statement->find_any(sub { $_[1]->isa('PPI::Token::Operator') && ($_[1]->content =~ m{\A(?://|\|\|)=\z}) }));
+			next if(($name =~ /\A_/) && _follows_early_return($arrow));
+
+			# $self->{ua}, $self->ua(), $self->ua and $ua
+			my $invocant = $arrow->sprevious_sibling or next;
+			$invocant = $invocant->sprevious_sibling // $invocant if($invocant->isa('PPI::Structure::List'));
+			if(($invocant->content =~ /\A\W*(?:ua|user_?agent|http|browser)\W*\z/i)
+			   && ($method->content =~ /\A(?:get|post|put|head|delete|request|simple_request|mirror)\z/)) {
+				$network{$name} = 1;
+			} elsif($invocant->content =~ /\A\$(?:self|class)\z/) {
+				push @{$calls{$name}}, $method->content;
+			}
 		}
 	}
+
+	my $found;
+	do {
+		$found = 0;
+		for my $name (grep { !$network{$_} } keys %calls) {
+			next unless(grep { $network{$_} } @{$calls{$name}});
+			$network{$name} = $found = 1;
+		}
+	} while($found);
+
+	return sort keys %network;
+}
+
+# True when an element runs only if a condition in its routine holds: it is in
+# the block of an if, or its statement ends in one.  With the second argument,
+# a condition that something is absent (unless ..., if(!...)) does not count,
+# but a loop over a list that may be empty does; 0 .. $retries is not one.
+sub _is_conditional
+{
+	my ($element, $unless_absent) = @_;
+
+	for(my $node = $element; $node && !$node->isa('PPI::Statement::Sub'); $node = $node->parent) {
+		my ($word, $condition) = ('', '');
+		if($node->isa('PPI::Structure::Block') && $node->parent && $node->parent->isa('PPI::Statement::Compound')) {
+			$word = $node->parent->schild(0)->content;
+			$condition = $node->sprevious_sibling ? $node->sprevious_sibling->content : '';
+			return 1 if($unless_absent && ($word =~ /\Afor(?:each)?\z/) && ($condition !~ /\.\.|;/));
+		} elsif(length($condition = _postfix_condition($node, 'if'))) {
+			$word = 'if';
+		} elsif(length($condition = _postfix_condition($node, 'unless'))) {
+			$word = 'unless';
+		}
+		next unless($word =~ /\A(?:if|unless)\z/);
+		return 1 unless($unless_absent && (($word eq 'unless') || ($condition =~ /\A[\s(]*(?:!|not\b)/)));
+	}
+	return 0;
+}
+
+# True when a statement such as "return unless $host;" comes first in the same
+# routine.
+sub _follows_early_return
+{
+	my ($element) = @_;
+
+	for(my $node = $element; $node && !$node->isa('PPI::Statement::Sub'); $node = $node->parent) {
+		for(my $before = $node->sprevious_sibling; $before; $before = $before->sprevious_sibling) {
+			return 1 if($before->isa('PPI::Statement::Break') && ($before->schild(0)->content eq 'return'));
+		}
+	}
+	return 0;
+}
+
+# The text between the parentheses of a routine's signature, or undef when it
+# has none.  A prototype such as ($$) holds sigils too, but names nothing.
+sub _modern_signature
+{
+	my $code = $_[0];
+
+	return undef unless($code =~ /sub\s+\w+\s*(?::\w+(?:\([^)]*\))?\s*)*\(((?:[^()]|\([^)]*\))*)\)\s*\{/s);
+	my $sig = $1;
+	return ($sig =~ /[\$\%\@]/) ? $sig : undef;
+}
+
+# True when perl itself rejects a surplus argument: the routine has a
+# signature that names its arguments and does not end in @rest or %options.
+sub _has_fixed_arity
+{
+	my $sig = _modern_signature($_[0]);
+
+	return 0 unless(defined($sig) && ($sig =~ /\$\w/));
+	# An @ or % inside a default value is not an argument
+	1 while($sig =~ s/\([^()]*\)|\[[^\[\]]*\]|\{[^{}]*\}//g);
+	return ($sig =~ /(?:\A|,)\s*[\@%]/) ? 0 : 1;
 }
 
 # --------------------------------------------------
@@ -7754,7 +8175,7 @@ sub _parse_modern_signature {
 			my $name = $param_info->{name};
 
 			# Skip self/class
-			if ($name =~ /^(self|class|pkg|proto|klass)$/i) {
+			if ($name =~ $INVOCANT_RE) {
 				next;
 			}
 
@@ -8128,7 +8549,7 @@ sub _extract_field_declarations {
 		}
 
 		# Check for default value - must come before type constraint check
-	if ($modifiers =~ /=\s*([^:;]+)(?::|;|$)/) {
+	if ($modifiers =~ /=\s*(.+?)\s*(?::(?:param|isa|reader)\b.*)?\z/s) {
 		my $default = $1;
 		$default =~ s/\s+$//;
 		$field_info{_default} = $self->_clean_default_value($default, 1);
@@ -8196,8 +8617,8 @@ sub _merge_field_declarations {
 		$p->{_source} = SOURCE_FIELD unless $p->{_source};
 		$p->{field_name} = $field_name if $field_name ne $param_name;
 
-		if ($field->{_default}) {
-			$p->{_default} = $field->{_default};
+		if($field->{optional} || defined($field->{_default})) {
+			$p->{_default} = $field->{_default} if defined($field->{_default});
 			$p->{optional} = 1;
 		}
 
@@ -8232,7 +8653,8 @@ sub _merge_field_declarations {
 # Side effects: Logs detections to stdout when
 #               verbose is set.
 #
-# Notes:      Eight default patterns are tried.
+# Notes:      Assignments and // or || operators are
+#             read with PPI.
 #             Only parameters already present in
 #             $params are updated — this method
 #             does not add new parameters.
@@ -8243,101 +8665,56 @@ sub _merge_field_declarations {
 sub _extract_defaults_from_code {
 	my ($self, $params, $code, $method) = @_;
 
-	# Pattern 1: my $param = value;
-	while ($code =~ /my\s+\$(\w+)\s*=\s*([^;]+);/g) {
-		my ($param, $value) = ($1, $2);
-		next unless exists $params->{$param};
-		next if $value =~ /->/;	# deref/method call, not a default value
+	my $doc = $self->_ppi($code) or return;
 
-		$params->{$param}{_default} = $self->_clean_default_value($value, 1);
-		$params->{$param}{optional} = 1;
-		$self->_log("  CODE: $param has default: " . $self->_format_default($params->{$param}{_default}));
-	}
+	for my $operator (@{ $doc->find('PPI::Token::Operator') || [] }) {
+		my $op = $operator->content;
+		next unless $op =~ m{\A(?:=|//=?|\|\|=?)\z};
+		my $left = $operator->sprevious_sibling or next;
+		my $param;
 
-	# Pattern 2: $param = value unless defined $param;
-	while ($code =~ /\$(\w+)\s*=\s*([^;]+?)\s+unless\s+(?:defined\s+)?\$\1/g) {
-		my ($param, $value) = ($1, $2);
-		next unless exists $params->{$param};
+		if($left->isa('PPI::Structure::Subscript')) {
+			# $args{timeout} // 15 and $args{timeout} //= 15, but not
+			# $self->{timeout} // 15, a default for the object's state, nor
+			# an alternative inside a condition
+			next if(($op eq '=') || _is_tested($operator));
+			($param) = _subscript_keys($left);
+			next unless(defined($param) && exists($params->{$param}));
+			next if exists $params->{$param}{_default};
+			my $owner = $left->sprevious_sibling or next;
+			$owner = $owner->sprevious_sibling or next if($owner->content eq '->');
+			next unless($owner->isa('PPI::Token::Symbol') && ($owner->content ne '$self'));
+			$self->_record_default($params, $param, _operand_text($operator), 'named');
+			next;
+		}
 
-		$params->{$param}{_default} = $self->_clean_default_value($value, 1);
-		$params->{$param}{optional} = 1;
-		$self->_log("  CODE: $param has default (unless): " . $self->_format_default($params->{$param}{_default}));
-	}
+		next unless($left->isa('PPI::Token::Symbol') && ($op =~ /=/));
+		($param) = $left->content =~ /\A\$(\w+)\z/ or next;
+		my $value = _operand_text($operator);
+		next unless length($value);
 
-	# Pattern 3: $param = value unless $param;
-	while ($code =~ /\$(\w+)\s*=\s*([^;]+?)\s+unless\s+\$\1/g) {
-		my ($param, $value) = ($1, $2);
-		next unless exists $params->{$param};
-
-		$params->{$param}{_default} = $self->_clean_default_value($value, 1);
-		$params->{$param}{optional} = 1;
-		$self->_log("  CODE: $param has default (unless): " . $self->_format_default($params->{$param}{_default}));
-	}
-
-	# Pattern 4: $param = $param || 'default';
-	while ($code =~ /\$(\w+)\s*=\s*\$\1\s*\|\|\s*([^;]+);/g) {
-		my ($param, $value) = ($1, $2);
-		next unless exists $params->{$param};
-
-		$params->{$param}{_default} = $self->_clean_default_value($value, 1);
-		$params->{$param}{optional} = 1;
-		$self->_log("  CODE: $param has default (||): " . $self->_format_default($params->{$param}{_default}));
-	}
-
-	# Pattern 5: $param ||= 'default';
-	while ($code =~ /\$(\w+)\s*\|\|=\s*([^;]+);/g) {
-		my ($param, $value) = ($1, $2);
+		# $param = defined $param ? $param : 'default' names a parameter by
+		# itself; the other forms only describe one already found
+		if(($op eq '=') && ($value =~ /\Adefined\s*\(?\s*\$\Q$param\E\s*\)?\s*\?\s*\$\Q$param\E\s*:\s*(.+)\z/s)) {
+			$params->{$param} ||= {};
+			$self->_record_default($params, $param, $1, 'ternary');
+			next;
+		}
 		next unless exists $params->{$param};
 
-		$params->{$param}{_default} = $self->_clean_default_value($value, 1);
-		$params->{$param}{optional} = 1;
-		$self->_log("  CODE: $param has default (||=): " . $self->_format_default($params->{$param}{_default}));
-	}
-
-	# Pattern 6: $param //= 'default';
-	while ($code =~ /\$(\w+)\s*\/\/=\s*([^;]+);/g) {
-		my ($param, $value) = ($1, $2);
-		next unless exists $params->{$param};  # Using -> because $params is a reference
-
-		$params->{$param}{_default} = $self->_clean_default_value($value, 1);
-
-		$params->{$param}{optional} = 1;
-		$self->_log("  CODE: $param has default (//=): " . $self->_format_default($params->{$param}{_default}));
-	}
-
-	# Pattern 7: $param = defined $param ? $param : 'default';
-	while ($code =~ /\$(\w+)\s*=\s*defined\s+\$\1\s*\?\s*\$\1\s*:\s*([^;]+);/g) {
-		my ($param, $value) = ($1, $2);
-
-		# Create param entry if it doesn't exist
-		$params->{$param} ||= {};
-
-		my $cleaned = $self->_clean_default_value($value, 1);
-
-		$params->{$param}{_default} = $cleaned;
-		$params->{$param}{optional} = 1;
-		$self->_log("  CODE: $param has default (ternary): " . $self->_format_default($params->{$param}{_default}));
-	}
-
-	# Pattern 8: $param = $args{param} || 'default';
-	while ($code =~ /\$(\w+)\s*=\s*\$args\{['"]?\w+['"]?\}\s*\|\|\s*([^;]+);/g) {
-		my ($param, $value) = ($1, $2);
-		next unless exists $params->{$param};
-
-		$params->{$param}{_default} = $self->_clean_default_value($value, 1);
-		$params->{$param}{optional} = 1;
-		$self->_log("  CODE: $param has default (from args): " . $self->_format_default($params->{$param}{_default}));
-	}
-
-	# Pattern for non-empty hashref
-	while ($code =~ /\$(\w+)\s*\|\|=\s*\{[^}]+\}/gs) {
-		my $param = $1;
-		next unless exists $params->{$param};
-
-		# Return empty hashref as placeholder (can't evaluate complex hashrefs)
-		$params->{$param}{_default} = {};
-		$params->{$param}{optional} = 1;
-		$self->_log("  CODE: $param has hashref default (||=)");
+		if($op ne '=') {
+			$self->_record_default($params, $param, $value, $op);
+		} elsif($value =~ /\A\$(?:\Q$param\E|args\{\s*['"]?\w+['"]?\s*\})\s*(?:\|\||\/\/)\s*(.+)\z/s) {
+			$self->_record_default($params, $param, $1, '||');
+		} elsif(_postfix_condition($operator, 'unless') =~ /\A\(?\s*(?:defined\b\s*\(?\s*)?\$\Q$param\E\b/) {
+			$self->_record_default($params, $param, $value, 'unless');
+		} elsif(($left->sprevious_sibling // '') eq 'my') {
+			# my $x = shift and my $x = $args{x} fetch the argument; only a
+			# literal or an alternative gives it a default
+			next if $value =~ /->/;
+			next unless($value =~ m{\A(?:['"\d+\[\{-]|q[qw]?\b|undef\b)|//|\|\|});
+			$self->_record_default($params, $param, $value, 'my');
+		}
 	}
 
 	# Fallback: extract parameters from classic Perl body styles
@@ -8346,44 +8723,85 @@ sub _extract_defaults_from_code {
 	# whose empty %params would otherwise trigger this fallback and pick up
 	# my (...) = @_ from inner closures as if they were method params.
 	# TODO:  On constructors, use $class to help to determine the output type
-	if (!keys %{$params} && $code !~ /my\s+\$(?:self|class|pkg|proto|klass)\s*=\s*\$_\[0\]/) {
-		my $position = 0;
+	return if keys %{$params};
+	my @unpacking = @{ $self->_argument_unpacking($code) };
+	return if(grep { ($_->{style} eq 'index') && ($_->{index} == 0) && (substr($_->{names}[0], 1) =~ $INVOCANT_RE) } @unpacking);
 
-		# Style 1: my ($a, $b) = @_;
-		while ($code =~ /my\s*\(\s*([^)]+)\s*\)\s*=\s*\@_/g) {
-			my @vars = $1 =~ /\$(\w+)/g;
-			foreach my $var (@vars) {
-				if(($position == 0) && ($var =~ /^(self|class|pkg|proto|klass)$/i)) {
-					# Invocant — skip it
-					delete $params->{$var};
-				} else {
-					$params->{$var} ||= { position => $position++ };
-					$self->_log("  CODE: $var extracted from \@_ list assignment");
-				}
-			}
-		}
-
-		# Style 2: my $x = shift;
-		while ($code =~ /my\s+\$(\w+)\s*=\s*shift\b/g) {
-			my $var = $1;
-			if(($position == 0) && ($var =~ /^(self|class|pkg|proto|klass)$/i)) {
-				# Invocant — skip it
-				delete $params->{$var};
-			} else {
+	my $position = 0;
+	for my $style (qw(list shift)) {
+		for my $op (grep { $_->{style} eq $style } @unpacking) {
+			next if(($style eq 'list') && !$op->{paren});
+			for my $var (map { substr($_, 1) } grep { /\A\$/ } @{$op->{names}}) {
+				next if(($position == 0) && ($var =~ $INVOCANT_RE));
 				$params->{$var} ||= { position => $position++ };
-				$self->_log("  CODE: $var is extracted from shift");
-			}
-		}
-
-		# Style 3: my $x = $_[0];
-		while ($code =~ /my\s+\$(\w+)\s*=\s*\$_\[(\d+)\]/g) {
-			my ($var, $index) = ($1, $2);
-			if(($index > 0) || ($var !~ /^(self|class|pkg|proto|klass)$/i)) {
-				$params->{$var} ||= { position => $index };
-				$self->_log("  CODE: $var is extracted from \$_\[$index\]");
+				$self->_log("  CODE: $var is extracted from \@_ ($style)");
 			}
 		}
 	}
+	for my $op (grep { $_->{style} eq 'index' } @unpacking) {
+		my $var = substr($op->{names}[0], 1);
+		$params->{$var} ||= { position => $op->{index} };
+		$self->_log("  CODE: $var is extracted from \$_\[$op->{index}\]");
+	}
+}
+
+# Store a parameter's default, which makes it optional.
+sub _record_default {
+	my ($self, $params, $param, $value, $how) = @_;
+
+	# A hashref with contents cannot be evaluated; {} stands in for it
+	$params->{$param}{_default} = ($value =~ /\A\{/) ? {} : $self->_clean_default_value($value, 1);
+	$params->{$param}{optional} = 1;
+	$self->_log("  CODE: $param has default ($how): " . $self->_format_default($params->{$param}{_default}));
+}
+
+# The source text of an operator's right-hand side: up to the end of the
+# statement, a postfix modifier or low-precedence operator and, unless the
+# operator assigns, the next comma or ternary.
+sub _operand_text {
+	my ($operator) = @_;
+
+	my $assigns = ($operator->content =~ /=\z/);
+	my $text = '';
+	for(my $next = $operator->next_sibling; $next; $next = $next->next_sibling) {
+		my $content = $next->content;
+		last if($next->isa('PPI::Token::Structure') && ($content eq ';'));
+		last if($next->isa('PPI::Token::Word') && ($content =~ /\A(?:if|unless|while|until|for|foreach)\z/));
+		last if($next->isa('PPI::Token::Operator') && ($content =~ /\A(?:and|or|xor)\z/));
+		last if($next->isa('PPI::Token::Operator') && !$assigns && ($content =~ /\A(?:,|=>|\?|:)\z/));
+		$text .= $content;
+	}
+	return $text =~ s/\A\s+|\s+\z//gr;
+}
+
+# The source text after a postfix modifier (if, unless, ...) in the statement
+# an element belongs to, or '' when there is none.
+sub _postfix_condition {
+	my ($element, $modifier) = @_;
+
+	while($element = $element->snext_sibling) {
+		next unless($element->isa('PPI::Token::Word') && ($element->content eq $modifier));
+		my $text = '';
+		while(($element = $element->next_sibling) && ($element->content ne ';')) {
+			$text .= $element->content;
+		}
+		return $text =~ s/\A\s+|\s+\z//gr;
+	}
+	return '';
+}
+
+# True when an element is part of a condition: if(...), or ... if ...;
+sub _is_tested {
+	my ($element) = @_;
+
+	for(my $node = $element; $node && !$node->isa('PPI::Structure::Block'); $node = $node->parent) {
+		return 1 if $node->isa('PPI::Structure::Condition');
+		next if $node->isa('PPI::Document');
+		for(my $before = $node->sprevious_sibling; $before; $before = $before->sprevious_sibling) {
+			return 1 if($before->isa('PPI::Token::Word') && ($before->content =~ /\A(?:if|unless|while|until)\z/));
+		}
+	}
+	return 0;
 }
 
 # --------------------------------------------------
@@ -8537,20 +8955,104 @@ sub _module_constants {
 		return \%c;
 	}
 
-	my $src = $doc->serialize();
+	# Readonly my $CONST => numeric_value; and use constant CONST => numeric_value;
+	for my $arrow (@{ $doc->find(sub { $_[1]->isa('PPI::Token::Operator') && ($_[1]->content eq '=>') }) || [] }) {
+		my $name = $arrow->sprevious_sibling or next;
+		my $statement = $arrow->statement;
+		next unless $statement->schild(0)->content =~ /\A(?:Readonly(?:::Scalar)?|use)\z/;
+		next if(($statement->schild(0)->content eq 'use') && ($statement->schild(1)->content ne 'constant'));
 
-	# Readonly my $CONST => numeric_value;
-	while ($src =~ /Readonly\s+(?:my|our)\s+\$(\w+)\s*=>\s*([+-]?\d+(?:\.\d+)?)/g) {
-		$c{$1} = $2;
+		# Only a whole literal: 60 in 60 * 24 is not the constant's value
+		my $value = _operand_text($arrow) =~ s/(?<=\d)_(?=\d)//gr;
+		$c{$name->content =~ s/\A\$//r} = $value if $value =~ /\A[+-]?\d+(?:\.\d+)?\z/;
 	}
 
-	# use constant CONST => numeric_value;
-	while ($src =~ /use\s+constant\s+(\w+)\s*=>\s*([+-]?\d+(?:\.\d+)?)/g) {
-		$c{$1} = $2;
+	return $self->{_constants} = \%c;
+}
+
+# Split on the commas that are not inside brackets.
+sub _split_top_level {
+	my ($text) = @_;
+
+	my @items = ('');
+	my $depth = 0;
+	for my $ch (split //, $text) {
+		if(($ch eq ',') && ($depth == 0)) {
+			push @items, '';
+			next;
+		}
+		$depth++ if $ch =~ /[\(\[\{]/;
+		$depth-- if $ch =~ /[\)\]\}]/;
+		$items[-1] .= $ch;
+	}
+	return @items;
+}
+
+# True when an element is inside a named routine.
+sub _in_routine {
+	my ($element) = @_;
+
+	while($element = $element->parent) {
+		return 1 if($element->isa('PPI::Statement::Sub') && !$element->isa('PPI::Statement::Scheduled'));
+	}
+	return 0;
+}
+
+# The keys of a module-level hash constant, from a qw() list or a hash
+# constructor, e.g. Readonly my %OPS => (gt => sub {...}, ...).  Returns an
+# arrayref, or undef when there is no such hash; the answer is cached.
+sub _module_hash_keys {
+	my ($self, $name) = @_;
+
+	return undef unless defined($name) && length($name);
+
+	my $cache = $self->{_module_hash_keys} //= {};
+	return $cache->{$name} if exists($cache->{$name});
+
+	my @keys;
+	my $doc = $self->{_document};
+	for my $symbol (@{ ($doc && $doc->find(sub {
+		$_[1]->isa('PPI::Token::Symbol') && ($_[1]->content eq "%$name")
+	})) || [] }) {
+		# Declared, at module level, with a value
+		next unless(($symbol->sprevious_sibling // '') =~ /\A(?:my|our)\z/);
+		my $assigns = $symbol->snext_sibling or next;
+		next unless($assigns->content =~ /\A=>?\z/);
+		next if _in_routine($symbol);
+
+		my $value = $assigns->snext_sibling or next;
+		my @parts = ($value, $value->snext_sibling, $value->snext_sibling ? $value->snext_sibling->snext_sibling : ());
+		if($value->isa('PPI::Structure::List')) {
+			my $inside = $value->schild(0) or next;
+			@parts = $inside->schildren;
+		}
+
+		if($parts[0]->content eq 'map') {
+			# map { $_ => 1 } qw(a b): every word is a key
+			my ($words) = grep { $_ && $_->isa('PPI::Token::QuoteLike::Words') } @parts;
+			@keys = $words->literal if $words;
+		} else {
+			# key, value, key, value, whatever the mix of , => and qw()
+			my @items = ([]);
+			for my $part (grep { $_ && ($_->content ne ';') } @parts) {
+				if($part->isa('PPI::Token::QuoteLike::Words')) {
+					pop @items unless @{$items[-1]};
+					push @items, map { [ $_ ] } $part->literal;
+				} elsif($part->isa('PPI::Token::Operator') && ($part->content =~ /\A(?:,|=>)\z/)) {
+					push @items, [];
+				} else {
+					push @{$items[-1]}, $part->isa('PPI::Token::Quote') ? $part->string : $part->content;
+				}
+			}
+			@keys = map { $items[$_][0] } grep { !($_ % 2) && (@{$items[$_]} == 1) } 0 .. $#items;
+			@keys = grep { /\A\w+\z/ } @keys;
+		}
+		last if @keys;
 	}
 
-	$self->{_constants} = \%c;
-	return \%c;
+	my %seen;
+	@keys = grep { !$seen{$_}++ } @keys;
+	return $cache->{$name} = @keys ? \@keys : undef;
 }
 
 # --------------------------------------------------
@@ -8715,17 +9217,23 @@ sub _analyze_parameter_validation {
 	# Required/optional checks
 	my $is_required = 0;
 
+	my $access = qr/(?:\$$param\b|\$\w+\s*(?:->)?\s*\{\s*['"]?$param['"]?\s*\})/;
+
 	# Die/croak if not defined
-	if ($code =~ /(?:die|croak|confess)\s+[^;]*unless\s+(?:defined\s+)?\$$param/s) {
+	# (unless $x =~ /.../ checks the value, so an argument that has a default
+	# can still be left out)
+	my $presence = qr/\A(?:defined\s+)?$access/;
+	if($self->_has_required_guard($code, exists($p->{_default}) ? qr/$presence\s*(?:\z|&&|and\b)/ : $presence)) {
 		$is_required = 1;
 	}
 
 	# A routine that refuses an empty value ("croak ... unless defined $x &&
 	# length $x") does not accept one, so the harness's empty-string case is
 	# an error rather than a survival case.
-	if($code =~ /(?:croak|die|confess)\b[^;]*\bunless\b[^;]*?(?:length\s*\(?\s*\$$param\b|defined\s+\$$param\b[^;]*?\blength\b)/s) {
+	if(my @refusals = grep { $_->[0] =~ /length\s*\(?\s*$access|defined\s+$access.*?\blength\b/s } $self->_guard_conditions($code)) {
 		$is_required = 1;
-		$p->{_not_empty} = 1;
+		# Inside an if, something else decides whether it is refused
+		$p->{(grep { !$_->[2] } @refusals) ? '_not_empty' : '_may_refuse_empty'} = 1;
 		$self->_log("  CODE: $param must not be empty (the code rejects it)");
 	}
 
@@ -8744,7 +9252,7 @@ sub _analyze_parameter_validation {
 			} elsif (ref($default_value) eq 'HASH') {
 				$p->{type} = 'hashref';
 			} elsif ($default_value eq 'undef') {
-				$p->{type} = 'scalar';	# undef can be any scalar
+				$p->{type} = 'string';	# undef can be any scalar
 			} elsif (defined $default_value && !ref($default_value)) {
 				$p->{type} = 'string';
 			}
@@ -8784,6 +9292,116 @@ sub _analyze_parameter_validation {
 		delete $p->{_default} if exists $p->{_default};
 		$self->_log("  CODE: $param is required (validation check)");
 	}
+}
+
+# --------------------------------------------------
+# _resolve_scalar_type
+#
+# Purpose:    Replace the validator type 'scalar', which the harness does not
+#             have, by the type the POD gives ("max => positive integer"), or
+#             by string.
+#
+# Entry:      $spec - the parameter, modified in place.
+#             $name - its name.
+#             $pod  - the routine's POD.
+#
+# Exit:       Returns nothing.
+# --------------------------------------------------
+sub _resolve_scalar_type {
+	my ($self, $spec, $name, $pod) = @_;
+
+	$spec->{type} = 'string';
+	return unless(($pod // '') =~ /^[ \t]*['"]?\Q$name\E['"]?\s*(?:=>|:)\s*(?:(positive|non-negative)\s+)?(integer|number|boolean)\b/m);
+
+	$spec->{type} = $2;
+	$spec->{min} //= ($1 eq 'positive') ? 1 : 0 if($1 && ($2 eq 'integer'));
+	# The validator accepts any scalar, so the type is only documented
+	$spec->{_source} = SOURCE_INPUT_SPEC;
+	$self->_log("  POD: scalar $name is documented as $spec->{type}");
+}
+
+# --------------------------------------------------
+# _apply_lookup_guard
+#
+# Purpose:    Take the keys of a file-level hash as the accepted values of an
+#             argument that must be one of them:
+#             my $level = $LEVELS{$name} or croak ...
+#
+# Entry:      $spec - the parameter, modified in place.
+#             $name - its name.
+#             $code - the routine's source, without comments.
+#
+# Exit:       Returns nothing.
+# --------------------------------------------------
+sub _apply_lookup_guard {
+	my ($self, $spec, $name, $code) = @_;
+
+	return if($spec->{memberof});
+	for my $guard ($self->_guard_conditions($code)) {
+		next if($guard->[1] || $guard->[2]);
+		next unless($guard->[0] =~ /\A(?:exists\s*\(?\s*)?\$(\w+)\s*\{\s*\$(\w+)\s*\}\s*\)?\z/);
+		my ($hash, $key) = ($1, $2);
+		next unless(($key eq $name) || ($code =~ /\bmy\s+\$\Q$key\E\s*=\s*\$\w+\s*(?:->)?\s*\{\s*['"]?\Q$name\E['"]?\s*\}/));
+		my $values = $self->_module_hash_keys($hash) or next;
+		$spec->{memberof} = [ @{$values} ];
+		$spec->{_constraint_source}{memberof} = SOURCE_VALIDATOR;
+		$self->_log("  CODE: $name must be a key of %$hash");
+		last;
+	}
+}
+
+# --------------------------------------------------
+# _guard_conditions
+#
+# Purpose:    List what a routine insists on: the condition of every
+#             croak, die or confess ... unless condition, and of every
+#             condition or croak.
+#
+# Entry:      $code - routine source.
+#
+# Exit:       A list of [ condition text, alternative, conditional ].
+#             Alternative is true for a condition such as defined($a) ||
+#             defined($b), which requires neither argument by itself.
+#             Conditional is true for a guard inside an if or unless block.
+# --------------------------------------------------
+sub _guard_conditions {
+	my ($self, $code) = @_;
+
+	my $doc = $self->_ppi($code) or return ();
+
+	my @conditions;
+	for my $word (@{ $doc->find(sub {
+		$_[1]->isa('PPI::Token::Word') && ($_[1]->content =~ /(?:\A|::)(?:croak|die|confess)\z/)
+	}) || [] }) {
+		my $condition = _postfix_condition($word, 'unless');
+		# my $key = $args{key} or croak ... insists on the value assigned
+		my $before = $word->sprevious_sibling();
+		if(!length($condition) && $before && $before->isa('PPI::Token::Operator') && ($before->content =~ /\A(?:or|\|\|)\z/)
+		   && !_is_conditional($word)) {
+			while($before = $before->previous_sibling()) {
+				$condition = $before->content . $condition;
+			}
+			$condition =~ s/\A\s*(?:my\s+)?\$\w+\s*=(?![=~])\s*//;
+			$condition =~ s/\s+\z//;
+			# A private name such as _db is not for a caller to give: see
+			# _constructor_refuses_direct_instantiation
+			next if($condition =~ /\{\s*['"]?_\w+['"]?\s*\}\z/);
+		}
+		next unless length($condition);
+		my $parsed = $self->_ppi($condition);
+		my $alternative = $parsed && $parsed->find_any(sub {
+			$_[1]->isa('PPI::Token::Operator') && ($_[1]->content =~ m{\A(?:\|\||//|or)\z})
+		});
+		push @conditions, [ $condition, $alternative ? 1 : 0, _is_conditional($word->statement->parent) ];
+	}
+	return @conditions;
+}
+
+# True when a routine dies unless an expression matching the pattern holds.
+sub _has_required_guard {
+	my ($self, $code, $pattern) = @_;
+
+	return (grep { !$_->[1] && ($_->[0] =~ $pattern) } $self->_guard_conditions($code)) ? 1 : 0;
 }
 
 # --------------------------------------------------
@@ -8832,6 +9450,69 @@ sub _positional_pod_input {
 	$self->_log("  POD: single Input spec '$name' describes a positional argument");
 
 	return $name;
+}
+
+# --------------------------------------------------
+# _position_get_params_input
+#
+# Purpose:    Give positions to the arguments of a routine that reads them
+#             with get_params('data', \@_).  Handed a reference to @_,
+#             Params::Get takes f($data) and f($data, \%options), but reads
+#             f(data => $data) as a list of two values.
+#
+# Entry:      $input - the routine's parameters; changed in place.
+#             $pod   - parameters from _analyze_pod.
+#             $code  - the routine's source text.
+#
+# Exit:       True when positions were given, which needs the arguments to be
+#             that one value and at most one documented hashref of options.
+#             Such a routine cannot take an argument more: Params::Get would
+#             read the three as a list.
+#
+# Side effects: Removes the option names found in the code: they are keys of
+#             the options hashref, not arguments.  One the POD lists beside
+#             the hashref becomes part of its shape.
+# --------------------------------------------------
+sub _position_get_params_input
+{
+	my ($self, $input, $pod, $code) = @_;
+
+	return unless(ref($input) eq 'HASH');
+	return unless($code =~ /\bget_params\s*\(\s*(['"])(\w+)\1\s*,\s*\\\@_\s*\)/);
+	my $main = $2;
+	return unless($input->{$main});
+
+	my @documented = grep { ($_ ne $main) && (($pod->{$_}{_source} // '') eq SOURCE_INPUT_SPEC) } sort keys %{$input};
+	my ($holder) = grep { ($input->{$_}{type} // '') eq 'hashref' } @documented;
+	if(defined($holder) && (@documented > 1)) {
+		my @options = grep { $_ ne $holder } @documented;
+		return if(grep { $code !~ /\$\Q$holder\E\s*->\s*\{\s*(['"]?)\Q$_\E\1\s*\}/ } @options);
+		$input->{$holder}{schema} //= {
+			map {
+				my $spec = $input->{$_};
+				$_ => { map { $_ => $spec->{$_} } grep { defined($spec->{$_}) } qw(type optional min max memberof) }
+			} @options
+		};
+		@documented = ($holder);
+	}
+	return if(@documented > 1);
+	if(my ($options) = @documented) {
+		return unless(($input->{$options}{type} // '') eq 'hashref');
+		# An option the body reads under its own name is a named argument
+		return if($code =~ /\{\s*(['"]?)\Q$options\E\1\s*\}/);
+		$input->{$options}{position} = 1;
+		# Params::Get takes an empty options hash for the value itself
+		$input->{$options}{min} //= 1;
+		delete @{$input}{ grep { ($_ ne $main) && ($_ ne $options) } keys %{$input} };
+	} elsif(keys(%{$input}) > 1) {
+		return;
+	}
+	$input->{$main}{position} = 0;
+	# Params::Get passes on what a lone reference to a scalar points to
+	$input->{$main}{_dereferenced} = 1;
+	$self->_log("  CODE: $main is positional (get_params with a reference to \@_)");
+
+	return 1;
 }
 
 # --------------------------------------------------
@@ -8929,7 +9610,7 @@ sub _sanitize_parameter_names {
 
 	my $dropped = 0;
 	for my $name (keys %$params) {
-		my $invalid = ref($name)
+		my $invalid = ref($name) || !length($name)
 			|| $name =~ /\A(?:HASH|ARRAY|SCALAR|CODE|GLOB|REF|REGEXP|Regexp|LVALUE|VSTRING|FORMAT|IO)\(0x[0-9a-fA-F]+\)\z/
 			|| $name =~ /\s/;
 		next unless $invalid;
@@ -9099,6 +9780,12 @@ sub _determine_optional_status {
 	# Explicit POD declaration wins
 	if (defined $pod_optional) {
 		$merged_param->{optional} = $pod_optional;
+	}
+	# A formal input spec follows Params::Validate::Strict, where an argument
+	# is required unless the spec says otherwise.  Reading it from a hash does
+	# not make it optional; a default in the code does.
+	elsif($pod_param && (($pod_param->{_source} // '') eq SOURCE_INPUT_SPEC)) {
+		$merged_param->{optional} = ($code_param && exists($code_param->{_default})) ? 1 : 0;
 	}
 	# Code validation evidence
 	elsif (defined $code_optional) {
@@ -9577,7 +10264,7 @@ sub _analyze_relationships {
 	# and modern-signature methods get relationship analysis too
 	my %params;
 	$self->_extract_parameters_from_signature(\%params, $code);
-	my @param_names = sort { $params{$a}{position} <=> $params{$b}{position} } keys %params;
+	my @param_names = sort { ($params{$a}{position} // 0) <=> ($params{$b}{position} // 0) } keys %params;
 
 	return [] unless @param_names;
 
@@ -9640,7 +10327,7 @@ sub _deduplicate_relationships {
 		} elsif ($rel->{type} eq 'value_conditional') {
 			$sig = join(':', 'valcond', $rel->{if}, $rel->{equals}, $rel->{then_required});
 		} else {
-			$sig = join(':', $rel->{type}, %$rel);
+			$sig = join(':', map { "$_=" . ($rel->{$_} // '') } sort keys %$rel);
 		}
 
 		unless ($seen{$sig}++) {
@@ -9682,8 +10369,8 @@ sub _detect_mutually_exclusive {
 			next if $param1 eq $param2;
 
 			# Check various patterns
-			if ($code =~ /(?:die|croak|confess)[^;]*if\s+\$$param1\s+&&\s+\$$param2/ ||
-			    $code =~ /(?:die|croak|confess)[^;]*if\s+\$$param2\s+&&\s+\$$param1/) {
+			if ($code =~ /(?:die|croak|confess)[^;]*if\s+\$$param1\s+&&\s+\$$param2\b/ ||
+			    $code =~ /(?:die|croak|confess)[^;]*if\s+\$$param2\s+&&\s+\$$param1\b/) {
 
 				# Avoid duplicates (param1,param2 vs param2,param1)
 				my $found_reverse = 0;
@@ -9707,8 +10394,8 @@ sub _detect_mutually_exclusive {
 			}
 
 			# Pattern 2: die "Cannot specify both X and Y"
-			if ($code =~ /(?:die|croak|confess)\s+['"](Cannot|Can't)[^'"]*both[^'"]*$param1[^'"]*$param2/i ||
-			    $code =~ /(?:die|croak|confess)\s+['"](Cannot|Can't)[^'"]*both[^'"]*$param2[^'"]*$param1/i) {
+			if ($code =~ /(?:die|croak|confess)\s+['"](Cannot|Can't)[^'"]*both[^'"]*\b$param1\b[^'"]*\b$param2\b/i ||
+			    $code =~ /(?:die|croak|confess)\s+['"](Cannot|Can't)[^'"]*both[^'"]*\b$param2\b[^'"]*\b$param1\b/i) {
 
 				my $found_reverse = 0;
 				foreach my $rel (@relationships) {
@@ -9765,8 +10452,8 @@ sub _detect_required_groups {
 		foreach my $param2 (@$param_names) {
 			next if $param1 eq $param2;
 
-			if ($code =~ /(?:die|croak|confess)[^;]*unless\s+\$$param1\s+\|\|\s+\$$param2/ ||
-			    $code =~ /(?:die|croak|confess)[^;]*unless\s+\$$param2\s+\|\|\s+\$$param1/) {
+			if ($code =~ /(?:die|croak|confess)[^;]*unless\s+\$$param1\s+\|\|\s+\$$param2\b/ ||
+			    $code =~ /(?:die|croak|confess)[^;]*unless\s+\$$param2\s+\|\|\s+\$$param1\b/) {
 
 				# Avoid duplicates
 				my $found_reverse = 0;
@@ -9791,8 +10478,8 @@ sub _detect_required_groups {
 			}
 
 			# Pattern 2: die "Must specify either X or Y"
-			if ($code =~ /(?:die|croak|confess)\s+['"]Must\s+specify\s+either[^'"]*$param1[^'"]*or[^'"]*$param2/i ||
-			    $code =~ /(?:die|croak|confess)\s+['"]Must\s+specify\s+either[^'"]*$param2[^'"]*or[^'"]*$param1/i) {
+			if ($code =~ /(?:die|croak|confess)\s+['"]Must\s+specify\s+either[^'"]*\b$param1\b[^'"]*\bor\b[^'"]*\b$param2\b/i ||
+			    $code =~ /(?:die|croak|confess)\s+['"]Must\s+specify\s+either[^'"]*\b$param2\b[^'"]*\bor\b[^'"]*\b$param1\b/i) {
 
 				my $found_reverse = 0;
 				foreach my $rel (@relationships) {
@@ -9851,7 +10538,7 @@ sub _detect_conditional_requirements {
 			next if $param1 eq $param2;
 
 			# Pattern 1: die if $x && !$y  (if x then y required)
-			if ($code =~ /(?:die|croak|confess)[^;]*if\s+\$$param1\s+&&\s+!\$$param2/) {
+			if ($code =~ /(?:die|croak|confess)[^;]*if\s+\$$param1\s+&&\s+!\$$param2\b/) {
 				push @relationships, {
 					type => 'conditional_requirement',
 					if => $param1,
@@ -9875,7 +10562,7 @@ sub _detect_conditional_requirements {
 			}
 
 			# Pattern 3: Error message "X requires Y"
-			if ($code =~ /(?:die|croak|confess)\s+['"]\w*$param1[^'"]*requires[^'"]*$param2/i) {
+			if ($code =~ /(?:die|croak|confess)\s+['"](?:[^'"]*\s)?$param1\b[^'"]*requires[^'"]*\b$param2\b/i) {
 				push @relationships, {
 					type => 'conditional_requirement',
 					if => $param1,
@@ -9922,8 +10609,8 @@ sub _detect_dependencies {
 
 			# Pattern 1: Error message mentions "X requires Y" AND code checks $x && !$y
 			# Split into two checks to be more flexible
-			if (($code =~ /(?:die|croak|confess)\s+['"]\w*$param1[^'"]*requires[^'"]*$param2/i) &&
-			    ($code =~ /if\s+\$$param1\s+&&\s+!\$$param2/)) {
+			if (($code =~ /(?:die|croak|confess)\s+['"](?:[^'"]*\s)?$param1\b[^'"]*requires[^'"]*\b$param2\b/i) &&
+			    ($code =~ /if\s+\$$param1\s+&&\s+!\$$param2\b/)) {
 
 				push @relationships, {
 					type => 'dependency',
@@ -10000,7 +10687,7 @@ sub _detect_value_constraints {
 			}
 
 			# Pattern 3: die if $x eq 'value' && !$y
-			if ($code =~ /(?:die|croak|confess)[^;]*if\s+\$$param1\s+eq\s+['"]([^'"]+)['"]\s+&&\s+!\$$param2/) {
+			if ($code =~ /(?:die|croak|confess)[^;]*if\s+\$$param1\s+eq\s+['"]([^'"]+)['"]\s+&&\s+!\$$param2\b/) {
 				my $value = $1;
 				push @relationships, {
 					type => 'value_conditional',
@@ -10070,6 +10757,11 @@ sub _write_schema {
 	# design; the harness is told not to call that a leak.
 	if($schema->{_analysis}{side_effects}{keeps_fd}) {
 		$output->{config}{check_fds} = 0;
+	}
+
+	# Such a routine rejects a surplus argument
+	if($schema->{_fixed_arity}) {
+		$output->{config}{test_extra_argument} = 0;
 	}
 
 	# The routine has a precondition no generated value can meet, so there is
@@ -10159,9 +10851,12 @@ sub _write_schema {
 	}
 
 	open my $fh, '>', $filename;
-	print $fh YAML::XS::Dump($output);
-	print $fh $self->_generate_schema_comments($schema, $method_name);
-	close $fh;
+	{
+		no autodie qw(close);
+		print {$fh} YAML::XS::Dump($output), $self->_generate_schema_comments($schema, $method_name)
+			or croak "Can't write '$filename': '$!'";
+		close $fh or croak "Can't write '$filename': '$!'";
+	}
 
 	my $rel_info = $schema->{relationships} ?
 		' [' . scalar(@{$schema->{relationships}}) . ' relationships]' : '';
@@ -10442,6 +11137,9 @@ sub _serialize_parameter_for_yaml {
 	# it is a fixture rather than a documented domain: no outside value is
 	# expected to be an error.
 	$cleaned{_fixture} = 1 if($param->{_fixture});
+	for my $key (qw(_omit _dereferenced _may_refuse_empty)) {
+		$cleaned{$key} = 1 if($param->{$key});
+	}
 
 	# The element shape of an arrayref of hashrefs, read from the POD's nested
 	# key block: a YAML scalar cannot describe it.
@@ -10486,8 +11184,8 @@ sub _serialize_parameter_for_yaml {
 			$cleaned{matches} = $body if defined($body);
 		} elsif(!ref($pattern)) {
 			(my $body = $pattern) =~ s{^/(.+)/$}{$1}s;
-			my $compiled = eval { qr/$body/ };
-			if($@) {
+			local $@;
+			if(!defined(eval { qr/$body/ })) {
 				$self->_log("  invalid matches pattern '$pattern': $@");
 			} else {
 				$cleaned{matches} = $body;
@@ -10588,15 +11286,33 @@ sub _requires_input_file
 
 		# The value is often copied out of %args under another name first.
 		my @names = ($p);
-		while($body =~ /\bmy\s+\$(\w+)\s*=\s*\$args\{\s*['"]?$p['"]?\s*\}\s*;/g) {
+		while($body =~ /\bmy\s+\$(\w+)\s*=\s*\$args(?:\s*->\s*|\s*)\{\s*['"]?$p['"]?\s*\}\s*;/g) {
 			push @names, quotemeta($1) if($1 ne $param);
+		}
+		for(1..3) {
+			my $v = '(?:' . join('|', @names) . ')';
+			my @added;
+			while($body =~ /(?:\bmy\s+)?\$(\w+)\s*=\s*\$$v\b/g) {
+				my $name = quotemeta($1);
+				next if(grep { $_ eq $name } @names);
+				push @added, $name;
+			}
+			last unless(@added);
+			push @names, @added;
 		}
 		my $v = '(?:' . join('|', @names) . ')';
 
-		# A file whose contents are read, not merely tested for existence.
+		# A file whose contents are read, not merely tested for existence,
+		# given by itself or as one of a list.
+		my @files = ($v);
+		while($body =~ /\bfor(?:each)?\s+my\s+\$(\w+)\s*\(\s*\@\{?\s*\$$v\b/g) {
+			push @files, quotemeta($1);
+		}
+		my $file = '(?:' . join('|', @files) . ')';
 		return 'needs an existing input file whose contents it parses'
-			if($body =~ /\b(?:PPI::Document->new|_load_schema|_slurp|read_file|slurp_file)\s*\(\s*\$$v\b/
-			   || $body =~ /\bopen\b\s*\(?[^;]*['"]<[^;]*\$$v\b/);
+			if($body =~ /\b(?:PPI::Document->new|_ppi_document|_load_schema|_slurp|_read_file|read_file|slurp_file|LoadFile)\s*\(\s*\$$file\b/
+			   || $body =~ /\bopen\b\s*\(?[^;]*['"]<[^;]*\$$v\b/
+			   || grep { /\bO_(?:RDONLY|RDWR)\b/ && !/\bO_CREAT\b/ } $body =~ /\bsysopen\b\s*\(?([^;]*\$$v\b[^;]*)/g);
 
 		my $tests_existence = ($body =~ /-[ef]\s+\$args\{\s*['"]?$p['"]?\s*\}/)
 			|| ($body =~ /-[ef]\s+\$$v\b/)
@@ -10617,13 +11333,15 @@ sub _requires_input_file
 # The part of a formal-spec entry that describes the entry itself, without
 # any nested { ... } such as a properties map.  The named and positional
 # parsers capture up to the first closing brace, so an unbalanced trailing
-# nested opening is dropped as well.
+# nested opening is dropped as well.  Quotes around a key ('type' => ...) mean
+# nothing, so they are removed for the patterns that read the result.
 sub _own_spec_text
 {
 	my $spec = $_[0] // '';
 
 	1 while($spec =~ s/\{[^{}]*\}//g);
 	$spec =~ s/\{.*\z//s;
+	$spec =~ s/(['"])(\w+)\1(?=\s*=>)/$2/g;
 
 	return $spec;
 }
@@ -10636,6 +11354,9 @@ sub _spec_optionality
 
 	return $1 + 0 if($own =~ /\boptional\s*=>\s*(0|1)/i);
 	return 1 - $1 if($own =~ /\brequired\s*=>\s*(0|1)/i);
+	# optional => sub { ... } depends on the call, and Params::Validate::Strict
+	# treats a nullable argument as optional
+	return 1 if($own =~ /\boptional\s*=>|\bnullable\s*=>\s*1/i);
 	return undef;
 }
 
@@ -10647,7 +11368,7 @@ sub _top_level_hash_entries
 
 	my (@entries, $pending, $name, $start);
 	my $depth = 0;
-	while($text =~ /\b(\w+)\s*=>\s*(?=\{)|([{}])/g) {
+	while($text =~ /\b(\w+)['"]?\s*=>\s*(?=\{)|([{}])/g) {
 		if(defined($1)) {
 			$pending = $1 if($depth == 0);
 			next;
@@ -10671,6 +11392,65 @@ sub _top_level_hash_entries
 	return @entries;
 }
 
+# --------------------------------------------------
+# _formal_nested_schema
+#
+# Purpose:    Read the `schema => { ... }` inside a formal-spec entry, which
+#             describes the contents of a hashref or arrayref argument.
+#
+# Entry:      $body - the entry's text, nested braces included.
+#
+# Exit:       A spec for every element ({ type => ... }) or a map of key
+#             names to specs, the two forms the harness builds from.  Undef
+#             when the entry has no nested schema or it names no types.
+# --------------------------------------------------
+sub _formal_nested_schema
+{
+	my ($self, $body) = @_;
+
+	my ($nested) = map { $_->[1] } grep { $_->[0] eq 'schema' } _top_level_hash_entries($body);
+	return undef unless defined($nested);
+
+	if(my $element = $self->_formal_element_spec($nested)) {
+		return $element;
+	}
+
+	my %keys;
+	for my $entry (_top_level_hash_entries($nested)) {
+		my ($name, $text) = @{$entry};
+		$keys{$name} = $self->_formal_element_spec($text) // { type => 'any' };
+	}
+	return %keys ? \%keys : undef;
+}
+
+# The type, bounds, allowed values and contents one formal-spec entry gives,
+# or undef when it states no type.
+sub _formal_element_spec
+{
+	my ($self, $body) = @_;
+
+	my $own = _own_spec_text($body);
+	my $type = $self->_map_formal_input_type($own);
+	return undef unless defined($type);
+
+	my %spec = (type => $type);
+	for my $bound (qw(min max)) {
+		$spec{$bound} = $1 + 0 if($own =~ /\b$bound\s*=>\s*(-?\d+(?:\.\d+)?)/);
+	}
+	if($own =~ /\b(?:memberof|enum)\s*=>\s*\[([^\]]*)\]/) {
+		my @values = $1 =~ /['"]([^'"]*)['"]/g;
+		$spec{memberof} = \@values if @values;
+	}
+	if(defined(my $optional = _spec_optionality($own))) {
+		$spec{optional} = $optional;
+	}
+	if(my $nested = $self->_formal_nested_schema($body)) {
+		$spec{schema} = $nested;
+	}
+
+	return \%spec;
+}
+
 # True when a required arrayref constructor parameter is not a list of
 # values but a list of live objects: the constructor rejects an empty list,
 # calls methods on the elements, or checks that they are blessed.  A YAML
@@ -10680,6 +11460,31 @@ sub _top_level_hash_entries
 # Database::Join->new is the motivating case: its databases parameter must
 # hold one or more Database::Abstraction instances, and the constructor calls
 # columns() on each one to build its routing table.
+# Mark the constructor arguments that are objects a fixture cannot provide and
+# the caller need not: TimeZone::TimeZoneDB->new works without its cache.  The
+# harness does not pass an argument marked _omit.
+# Only a documented optional counts.  An argument merely seen in the code is
+# marked optional by default, and its constructor may still insist on it.
+# Returns the names marked.
+sub _omit_optional_live_objects
+{
+	my ($ctor_schema) = @_;
+
+	my $input = $ctor_schema->{input};
+	return unless(ref($input) eq 'HASH');
+
+	my %documented = map { $_ => 1 } (SOURCE_INPUT_SPEC, SOURCE_POD, SOURCE_VALIDATOR);
+	my @omit = grep {
+		my $spec = $input->{$_};
+		(ref($spec) eq 'HASH') && $spec->{optional} && $documented{$spec->{_source} // ''}
+			&& (($spec->{type} // '') =~ /\bobject\b/) && !defined($spec->{can}) && !defined($spec->{isa});
+	} sort keys %{$input};
+
+	$input->{$_}{_omit} = 1 for @omit;
+
+	return @omit;
+}
+
 # True when a constructor takes an object it will call methods on and the
 # schema gives no can/isa for standing one in, or an existing directory whose
 # files it reads.  A YAML fixture can hold neither, so new() is reported as
@@ -10691,9 +11496,15 @@ sub _constructor_needs_live_dependencies
 	my $input = $ctor_schema->{input};
 	return undef unless(ref($input) eq 'HASH');
 
+	# An empty directory, which the harness can make, holds no table
+	if(!grep { (ref($input->{$_}) ne 'HASH') || $input->{$_}{optional} } qw(directory table)) {
+		return 'constructor needs a table file, which a fixture cannot provide';
+	}
+
 	for my $param (sort keys %$input) {
 		my $spec = $input->{$param};
 		next unless(ref($spec) eq 'HASH');
+		next if($spec->{_omit});
 
 		my $type = $spec->{type} // '';
 		if(($type =~ /\bobject\b/) && !defined($spec->{can}) && !defined($spec->{isa})) {
@@ -10742,7 +11553,7 @@ sub _constructor_live_object_param_reasons
 			   ($content =~ /$field\s*(?:->\s*)?\[\s*[^\]]+\s*\]\s*->\s*\w+/)
 			|| ($content =~ /\bblessed\s*\(\s*$field\s*(?:->\s*)?\[\s*[^\]]+\s*\]\s*\)/);
 
-		next unless($empty_guard || $elements_are_objects);
+		next unless($elements_are_objects);
 
 		$reasons{$param} = $empty_guard
 			? "needs a non-empty arrayref of live objects in '$param'"
@@ -10906,11 +11717,14 @@ sub _always_croaks
 	my ($body) = @_;
 
 	my $code = $body // '';
-	$code =~ s/#[^\n]*//g;
-	$code =~ s/\A\s*sub\s+\w+\s*\{//;
+	$code = _strip_comments($code);
+	$code =~ s/\A\s*sub\s+\w+[^{]*\{//;
 	$code =~ s/\}\s*\z//;
 
-	return ($code =~ /\A\s*(?:my\s+[^;]+;\s*)*croak\b[^;]*;\s*\z/s) ? 1 : 0;
+	return 0 unless($code =~ /\A\s*(?:my\s+[^;]+;\s*)*croak\b([^;]*);?\s*\z/s);
+
+	# "croak '...' unless $x" may let the call through
+	return (bless({}, __PACKAGE__)->_strip_literals($1) =~ /\b(?:if|unless)\b/) ? 0 : 1;
 }
 
 # True when the constructor refuses to build the package itself.  Two idioms
@@ -10930,7 +11744,8 @@ sub _constructor_refuses_direct_instantiation
 
 	my %declared = (ref($ctor_schema->{input}) eq 'HASH') ? %{$ctor_schema->{input}} : ();
 	while($content =~ /\$args\{\s*(['"]?)([\w:]+)\1\s*\}\s*or\s+croak\b/sg) {
-		return 1 unless(exists($declared{$2}));
+		my $key = $2;
+		return 1 unless(exists($declared{$key}) && !$declared{$key}{optional});
 	}
 
 	return 0;
@@ -10942,6 +11757,7 @@ sub _ctor_representative_args {
 	my %REP = (
 		string   => 'test',
 		integer  => 42,
+		number   => 3.14,
 		float    => 3.14,
 		boolean  => 1,
 		hashref  => {},
@@ -10953,7 +11769,11 @@ sub _ctor_representative_args {
 	my %args;
 	for my $param_name (keys %$input) {
 		my $spec = $input->{$param_name} // {};
-		next if $spec->{optional};
+		if($spec->{optional}) {
+			# No requests to somebody's server while its methods are fuzzed
+			$args{online} = 0 if(($param_name eq 'online') && (($spec->{type} // '') eq 'boolean'));
+			next;
+		}
 		# A constructor that reads a *file* argument is often not buildable
 		# from an arbitrary one: the file has to be a module, live under the
 		# class's lib_dir, or be parseable (Mutator, SchemaExtractor).  Leave
@@ -10976,6 +11796,10 @@ sub _ctor_representative_args {
 		my $type = $spec->{type} // 'string';
 		unless (exists $REP{$type}) {
 			return undef;
+		}
+		if(($type eq 'arrayref') && ($spec->{min} // 0) >= 1) {
+			$args{$param_name} = [ 'test' ];
+			next;
 		}
 		$args{$param_name} = $REP{$type};
 	}
@@ -11545,9 +12369,10 @@ sub _detect_constructor_requirements {
 	my $body = $new_method->content;
 
 	# Look for parameter extraction patterns - handle both $self and $class
-	if ($body =~ /my\s*\(\s*\$(self|class)\s*,\s*(.+?)\)\s*=\s*\@_/s) {
-		my $params = $2;
-		my @param_names = $params =~ /\$(\w+)/g;
+	my @unpacking = @{ $self->_argument_unpacking(_strip_comments($body, $new_method)) };
+	my ($list) = grep { ($_->{style} eq 'list') && ($_->{names}[0] =~ /\A\$(?:self|class)\z/) } @unpacking;
+	if($list) {
+		my @param_names = map { substr($_, 1) } grep { /\A\$/ } @{$list->{names}}[1 .. $#{$list->{names}}];
 
 		if (@param_names) {
 			$requirements{parameters} = \@param_names;
@@ -11555,13 +12380,9 @@ sub _detect_constructor_requirements {
 		}
 	}
 
-	# Look for shift patterns
-	my @shift_params;
-	while ($body =~ /my\s+\$(\w+)\s*=\s*shift/g) {
-		push @shift_params, $1;
-	}
-	# Remove $self or $class if present
-	@shift_params = grep { $_ !~ /^(self|class|pkg|proto|klass)$/i } @shift_params;
+	# Look for shift patterns, without the invocant
+	my @shift_params = grep { $_ !~ $INVOCANT_RE }
+		map { substr($_->{names}[0], 1) } grep { $_->{style} eq 'shift' } @unpacking;
 
 	if (@shift_params) {
 		$requirements{parameters} = \@shift_params;
@@ -11711,15 +12532,14 @@ sub _get_parent_class {
 	return unless $doc;
 
 	# Look for use parent statements
-	my $parent_stmt = $doc->find_first(sub {
-		$_[1]->isa('PPI::Statement::Include') &&
-		$_[1]->type eq 'use' &&
-		$_[1]->module =~ /^(parent|base)$/ &&
-		$_[1]->arguments =~ /['"](\w+(?:::\w+)*)['"]/
-	});
-	if ($parent_stmt) {
-		my $parent = $1;
-		return $parent;
+	my $includes = $doc->find('PPI::Statement::Include') || [];
+	foreach my $include (@{$includes}) {
+		next unless ($include->type eq 'use') && ($include->module =~ /^(?:parent|base)$/);
+		my @arguments = grep { $_ ne '-norequire' } map {
+			$_->isa('PPI::Token::QuoteLike::Words') ? $_->literal
+				: $_->can('string') ? $_->string : ()
+		} map { $_->isa('PPI::Node') ? @{ $_->find('PPI::Token') || [] } : $_ } $include->arguments;
+		return $arguments[0] if @arguments;
 	}
 
 	# Look for @ISA assignment
@@ -12144,8 +12964,14 @@ sub _clean_default_value {
 	$value =~ s/^\s+|\s+$//g;
 
 	# Handle chained || or // operators - extract the rightmost value
+	# that is not inside a string, or the // of a URL
 	if ($value =~ /\|\||\/{2}/) {
-		my @parts = split(/\s*(?:\|\||\/{2})\s*/, $value);
+		my $operator = qr{\|\||(?<!:)//};
+		my @parts;
+		while($value =~ /\G((?>'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|(?!$operator).)*+)($operator|\z)/gs) {
+			push @parts, $1;
+			last unless length($2);
+		}
 		$value = $parts[-1];
 		$value =~ s/^\s+|\s+$//g;
 	}
@@ -12153,9 +12979,13 @@ sub _clean_default_value {
 	# Remove trailing semicolon if present
 	$value =~ s/;\s*$//;
 
+	# Text taken out of quotes is the value itself, so its brackets stay
+	my $quoted = 0;
+
 	# Handle q{}, qq{}, qw{} quotes
 	if ($value =~ /^qq?\{(.*?)\}$/s) {
 		$value = $1;
+		$quoted = 1;
 	} elsif ($value =~ /^qw\{(.*?)\}$/s) {
 		$value = $1;
 	} elsif ($value =~ /^q[qwx]?\s*([^a-zA-Z0-9\{\[])(.*?)\1$/s) {
@@ -12165,6 +12995,7 @@ sub _clean_default_value {
 	# Handle quoted strings
 	if ($value =~ /^(['"])(.*)\1$/s) {
 		$value = $2;
+		$quoted = 1;
 
 		if ($from_code) {
 			# In regex captures from source code, escape sequences are doubled
@@ -12186,7 +13017,7 @@ sub _clean_default_value {
 	}
 
 	# Sometimes trailing ) is left on
-	if($value !~ /^\(/) {
+	if(!$quoted && ($value !~ /^\(/)) {
 		$value =~ s/\)$//;
 	}
 
@@ -12230,6 +13061,8 @@ sub _clean_default_value {
 	if ($value eq '__PACKAGE__') {
 		return '__PACKAGE__';
 	}
+
+	return $value if $quoted;
 
 	# Remove surrounding parentheses
 	$value =~ s/^\((.+)\)$/$1/;
@@ -12378,9 +13211,9 @@ sub _validate_strictness_level {
 	return 0 unless defined $val;
 
 	# Numeric
-	return 0 if $val =~ /^(0|off|none)$/i;
-	return 1 if $val =~ /^(1|warn|warning)$/i;
-	return 2 if $val =~ /^(2|fatal|die|error)$/i;
+	return 0 if $val =~ /\A(0|off|none)\z/i;
+	return 1 if $val =~ /\A(1|warn|warning)\z/i;
+	return 2 if $val =~ /\A(2|fatal|die|error)\z/i;
 
 	croak("Invalid value for --strict-pod: '$val' (use off|warn|fatal)");
 }
@@ -12418,14 +13251,9 @@ sub _types_are_compatible {
 		'hashref' => ['hash'],
 	);
 
-	# Check if code_type is compatible with pod_type
-	if (my $allowed = $compatible_types{$pod_type}) {
-		return grep { $_ eq $code_type } @$allowed;
-	}
-
-	# Check if pod_type is compatible with code_type
-	if (my $allowed = $compatible_types{$code_type}) {
-		return grep { $_ eq $pod_type } @$allowed;
+	foreach my $pair ([ $pod_type, $code_type ], [ $code_type, $pod_type ]) {
+		my ($type, $other) = @{$pair};
+		return 1 if grep { $_ eq $other } @{ $compatible_types{$type} || [] };
 	}
 
 	return 0;	# Not compatible
@@ -12433,12 +13261,10 @@ sub _types_are_compatible {
 
 =head2 generate_pod_validation_report
 
-Generate a human-readable report of all POD/code disagreements found
-across a set of extracted schemas.
+Make a report, for people to read, of the places where the POD and the code
+disagree.
 
-    my $schemas = $extractor->extract_all(no_write => 1);
-    my $report  = $extractor->generate_pod_validation_report($schemas);
-    print $report;
+    print $extractor->generate_pod_validation_report($schemas), "\n";
 
 =head3 Arguments
 
@@ -12446,15 +13272,16 @@ across a set of extracted schemas.
 
 =item * C<$schemas>
 
-A hashref of method name to schema hashref as returned by
-C<extract_all>. Required.
+The hash reference that L</extract_all> returned.
 
 =back
 
 =head3 Returns
 
-A string containing the full validation report, or a single line
-confirming all methods passed if no disagreements were found.
+A string with several lines, or this single line if there is nothing to
+report:
+
+    POD/Code Validation: All methods passed consistency checks.
 
 =head3 Side effects
 
@@ -12462,23 +13289,46 @@ None.
 
 =head3 Notes
 
-Only methods whose schemas contain a C<_pod_validation_errors> key
-(populated when C<strict_pod> is 1 or 2) appear in the report. If
-C<strict_pod> was 0 when C<extract_all> was called, this method will
-always return the all-passed message.
+The comparison is made by L</extract_all>, and only if C<strict_pod> was C<warn>
+(or 1).  If it was off, the report always says that all methods passed.  If it
+was C<fatal>, C<extract_all> has already stopped the program.
 
-=head3 API specification
+=head3 EXAMPLE
+
+    my $extractor = App::Test::Generator::SchemaExtractor->new(
+        input_file => 'lib/My/Module.pm',
+        strict_pod => 'warn',
+    );
+    my $schemas = $extractor->extract_all(no_write => 1);
+    print $extractor->generate_pod_validation_report($schemas), "\n";
+
+This can print:
+
+    POD/Code Validation Report:
+    ========================================
+
+    Method: f
+      Severity: warning
+      Errors:
+        - Type mismatch for '$n': POD says 'hashref', code suggests 'number' (incompatible)
+
+=head3 MESSAGES
+
+None.
+
+=head3 API SPECIFICATION
 
 =head4 input
 
     {
-        self    => { type => OBJECT,  isa => 'App::Test::Generator::SchemaExtractor' },
-        schemas => { type => HASHREF },
+        schemas => { type => 'hashref', position => 0 },
     }
 
 =head4 output
 
-    { type => SCALAR }
+    { type => 'string' }
+
+The mathematical description is in L</FORMAL SPECIFICATION>.
 
 =cut
 
@@ -12505,12 +13355,11 @@ sub generate_pod_validation_report {
 	}
 }
 
-=head2 _log
-
-Log a message if verbose mode is on.
-
-=cut
-
+# --------------------------------------------------
+# _log
+#
+# Purpose:    Print a message if verbose mode is on.
+# --------------------------------------------------
 sub _log {
 	my($self, $msg) = @_;
 
@@ -12519,45 +13368,350 @@ sub _log {
 
 =head1 NOTES
 
-C<SchemaExtractor> uses heuristic analysis of Perl source and POD to infer
-parameter types and constraints. Inference accuracy improves with
-well-documented modules; C<=head3 Input> / C<=head4 Input> formal specs are
-parsed at highest priority and override all heuristics.
+When an Input section has only one argument, and the routine reads its
+arguments by position (C<$_[0]>, C<shift> or C<my ($x) = @_>), the argument
+gets position 0.  Its name in the POD can then be different from the name in
+the code.  With two or more arguments, or when the routine only passes C<@_>
+on to another one, the arguments are named, unless you give C<position>.
 
-A lone name in a C<=head4 input> block is treated as the first positional
-argument when the body reads a positional argument (C<< $_[0] >>, a list
-assignment from C<@_>, or a C<shift>) and does not read an argument hash
-(C<my %args = @_>, a hashref dereference, or C<< $_[0]{...} >>); the
-documented name is then a label for that argument, as C<name> is for
-C<$_[0]> in L<Lingua::EN::NameCase/nc>.  Two or more names, and a body that
-only forwards C<@_>, remain named arguments.
+=head1 COMMON PITFALLS
 
-The output is always a best-effort schema suitable as a starting template;
-review and augment the generated YAML before using it as a definitive
-specification. Pass it to L<App::Test::Generator> to generate fuzz harnesses.
+=over 4
+
+=item A schema is a good guess, not a fact
+
+Read it before you rely on it, most of all when C<_low_confidence> is set.  The
+C<process_event> example above shows two mistakes that are easy to miss.
+
+=item A wrong option name is ignored
+
+C<< new(input_file => $f, strict => 1) >> gives no error and no strict
+checking.  The option is called C<strict_pod>.
+
+=item C<output_dir> is checked late
+
+C<new> does not complain when it is missing.  C<extract_all> does, after it has
+read the whole file.
+
+=item Old schema files stay
+
+Files are replaced, never deleted.  If you rename or remove a routine, its old
+F<.yml> file stays in C<output_dir>.
+
+=item Two modules must not share an C<output_dir>
+
+The files are named after the routine only.  If both modules have a C<new>,
+the second F<new.yml> replaces the first.  Use one directory for each module.
+
+=item POD needs a heading with the name of its routine
+
+With a heading such as C<=head2 greet>, the POD may be anywhere in the file.
+POD without such a heading is used only when it is directly above the routine.
+If no POD names the routine, the POD directly above it is used, even if its
+heading is about something else.
+
+=item How C<undef> is handled
+
+=over 4
+
+=item * C<< new(input_file => undef) >> croaks with C<Input file '' does not
+exist>, and Perl also prints two C<uninitialized> warnings.
+
+=item * C<undef> for any other argument of C<new> gives its default.
+
+=item * C<< strict_pod => undef >> means off, but C<< strict_pod => '' >> is an
+error.
+
+=item * C<< generate_pod_validation_report(undef) >> says that all methods
+passed.  Check that C<extract_all> worked before you trust the report.
+
+=item * A key with no information is often missing, or C<undef>.  A routine with
+no arguments may have no C<input>.  Write
+C<< my $input = $schema->{input} || {}; >>.
+
+=back
+
+=item Nested data: which part wins
+
+The places in L</Where the information comes from> are joined one property at
+a time, not one argument at a time.  An Input section that gives only C<type>
+still gets C<min> or a default from the code.
+
+A nested C<schema> is different: it is used as a whole.  Its keys describe what
+is inside the argument, and they never become arguments themselves.
+
+=item The list format of an Input section needs names from elsewhere
+
+An Input section may also be a list, C<[ { type =E<gt> 'integer' }, ... ]>.  A
+list has no names, so it is used only if the POD also lists the arguments by
+name and in order:
+
+    =head3 Arguments
+
+      $n - integer
+      $s - string
+
+    =head4 Input
+
+        [
+            { type => 'integer' },
+            { type => 'string', optional => 1 },
+        ]
+
+Without the C<Arguments> part, the list is silently ignored.  The format with
+names is safer.
+
+=item More than one package in a file
+
+Only the first C<package> is read, and each of its schemas gets a C<skip>
+reason, so nothing in that file is fuzzed.  Put each package in its own file.
+
+=item A file with errors may still give a result
+
+The code is read, not compiled.  A file with a missing bracket can give
+schemas and no error.  Check your file with C<perl -c> first.
+
+=back
+
+=head1 ENCODING
+
+The file is read as bytes.  Nothing is decoded, and C<use utf8> and
+C<=encoding> in your file have no effect.
+
+=over 4
+
+=item * Names of routines and variables
+
+Must be ASCII.  A file with a routine called C<naE<0x00EF>ve> cannot be read:
+C<extract_all> croaks with C<Failed to parse>.
+
+=item * POD, comments and strings in your file
+
+Any text is safe, including UTF-8, other non-ASCII text and emojis.
+
+=item * Values in the schemas in memory
+
+Text copied from your file, such as a C<memberof> list, is a string of
+B<bytes>.  If your file is UTF-8, call C<Encode::decode('UTF-8', $value)>
+before you measure it or show it.
+
+=item * The YAML files
+
+Non-ASCII text looks wrong if you open the file in an editor: an accented letter
+appears as two strange characters.  The value is not damaged.  When the
+file is loaded with L<YAML::XS>, you get the original bytes back.  If you edit
+such a value by hand, remember that it must be bytes.
+
+=item * The C<input_file> and C<output_dir> arguments
+
+They are passed to the operating system unchanged.  For a path that is not
+ASCII, give the bytes that your file system uses, which is normally UTF-8.
+
+=item * Line endings
+
+Unix (C<\n>) and Windows (C<\r\n>) line endings both work.
+
+=back
+
+=head1 LIMITATIONS
+
+=over 4
+
+=item * Code that is created while the program runs cannot be seen.  This
+includes string C<eval>, C<AUTOLOAD> and routines that are added to the symbol
+table.
+
+=item * Checks that depend on several arguments, or on a file or a database, are
+often too complex to describe in a schema.
+
+=item * A rule between arguments can be reported twice, or as the wrong kind.
+See L</Example>.
+
+=item * A Perl 5.38 C<class> block is not read in a file that has more than one
+C<package>.
+
+=back
 
 =head1 TODO
 
 Extend C<=head4 Input> parsing to cover the C<enum>/C<memberof> constraint
-synonym (union types, e.g. C<scalar | scalarref>, are already handled by
-C<_map_formal_input_type>).
+synonym.
 
 =head1 SEE ALSO
 
 =over 4
 
-=item * L<App::Test::Generator> - Generate fuzz and corpus-driven test harnesses
+=item * L<App::Test::Generator> - makes the test programs from the schemas
 
-Output from this module serves as input to that module.
-So with well-documented code, you can automatically create your tests.
+=item * L<App::Test::Generator::Template> - the template for those test programs
 
-=item * L<App::Test::Generator::Template> - Template of the file of tests created by C<App::Test::Generator>
+=item * F<bin/extract-schemas> - the same job from the shell
+
+=item * L<Params::Validate::Strict> and L<Return::Set> - the formats used in Input
+and Output sections
+
+=item * L<PPI> - reads the Perl code
 
 =back
 
 =head1 AUTHOR
 
 Nigel Horne, C<< <njh at nigelhorne.com> >>
+
+=head1 FORMAL SPECIFICATION
+
+This section describes each method in Z notation.  It is for readers who
+want an exact, mathematical statement.  You do not need it to use the module.
+
+How to read it: a name ending in C<?> is an input, a name ending in C<!> is
+an output, and a name ending in C<'> is the value after the call.
+E<0x0394> before the state name means "this call may change the object".
+E<0x039E> means "this call does not change the object".
+
+    [PATH, NAME, SCHEMA, MESSAGE]
+
+    STRICT == { 0, 1, 2 }
+
+    ┌─ SchemaExtractor ─────────────────────────────────
+    │ input_file : PATH
+    │ output_dir : PATH ∪ { undef }
+    │ strict_pod : STRICT
+    │ confidence_threshold : ℝ
+    │ max_parameters : ℕ
+    │ verbose, include_private, allow_signature_exec : BOOLEAN
+    │ document : PPI_DOCUMENT ∪ { undef }
+    ├───────────────────────────────────────────────────
+    │ input_file ≠ undef
+    └───────────────────────────────────────────────────
+
+=head2 new
+
+    ┌─ New ─────────────────────────────────────────────
+    │ SchemaExtractor′
+    │ input_file?, output_dir?, strict_pod? : VALUE
+    │ result! : SchemaExtractor
+    ├───────────────────────────────────────────────────
+    │ pre   input_file? names an existing plain file
+    │       strict_pod? ∈ dom level ∪ { undef }
+    │ post  input_file′ = input_file?
+    │       output_dir′ = output_dir?
+    │       strict_pod′ = if strict_pod? = undef
+    │                     then 0 else level(strict_pod?)
+    │       each other option is its argument, or its
+    │       default when the argument is undef
+    │       document′ = undef
+    │       result! = θ SchemaExtractor′
+    └───────────────────────────────────────────────────
+
+    level maps 0, off, none to 0;  1, warn, warning to 1;
+               2, fatal, die, error to 2  (any case)
+
+    strict_pod? ∉ dom level ∪ { undef }
+        ⇒ croak 'Invalid value for --strict-pod: ...'
+    input_file? is in a directory that cannot be searched
+        ⇒ croak 'Cannot read input file ...'
+    input_file? is not an existing file
+        ⇒ croak 'Input file ... does not exist'
+
+=head2 extract_all
+
+    ┌─ ExtractAll ──────────────────────────────────────
+    │ Δ SchemaExtractor
+    │ no_write? : BOOLEAN
+    │ result! : NAME ⇸ SCHEMA
+    │ disagree : ℙ NAME
+    ├───────────────────────────────────────────────────
+    │ pre   PPI can parse input_file
+    │       strict_pod = 2 ⇒ disagree = ∅
+    │       ¬ no_write? ∧ dom result! ≠ ∅ ⇒ output_dir ≠ undef
+    │ post  document′ = the parsed input_file
+    │       dom result! = { n : routines of the first package |
+    │             include_private ∨ n does not start with '_'
+    │             ∨ n starts with '_new', '_init' or '_build' }
+    │       ∀ n : dom result! •
+    │           result!(n)._pod_validation_errors is set
+    │               ⇔ strict_pod = 1 ∧ n ∈ disagree
+    │       ¬ no_write? ⇒ ∀ n : dom result! •
+    │           the file output_dir/n.yml holds result!(n)
+    │       no_write? ⇒ no file is created or changed
+    │       input_file′ = input_file ∧ output_dir′ = output_dir
+    │       strict_pod′ = strict_pod
+    └───────────────────────────────────────────────────
+
+    disagree is the set of routines that have POD which does not
+    agree with their code
+
+    input_file cannot be parsed        ⇒ croak 'Failed to parse ...'
+    strict_pod = 2 ∧ disagree ≠ ∅      ⇒ croak '[POD STRICT] ...'
+    ¬ no_write? ∧ output_dir = undef
+        ∧ dom result! ≠ ∅              ⇒ croak 'output_dir must be ...'
+
+=head2 generate_pod_validation_report
+
+    ┌─ GeneratePodValidationReport ─────────────────────
+    │ Ξ SchemaExtractor
+    │ schemas? : NAME ⇸ SCHEMA
+    │ result! : STRING
+    │ bad : ℙ NAME
+    ├───────────────────────────────────────────────────
+    │ post  bad = { n : dom schemas? |
+    │               schemas?(n)._pod_validation_errors is set }
+    │       bad = ∅ ⇒ result! = 'POD/Code Validation: All
+    │                 methods passed consistency checks.'
+    │       bad ≠ ∅ ⇒ result! lists every n ∈ bad, in name
+    │                 order, with its errors
+    └───────────────────────────────────────────────────
+
+=head1 STATE DIAGRAM
+
+The object has two states.  The state says whether the file has been read.
+
+      new() with a missing file or a wrong strict_pod
+    +--------------------------------------------------+
+    |  action: croak, no object                        |
+    v                                                  |
+  +-------------+                                      |
+  |  NO OBJECT  |--------------------------------------+
+  +-------------+
+        |
+        | new(input_file => existing file)
+        | action: store the options (the file is not read)
+        v
+  +---------------------+  extract_all()  [file cannot be parsed]
+  |                     |-----------------------------------------+
+  |       READY         |  action: croak, nothing is written      |
+  |  (file not read)    |<----------------------------------------+
+  |                     |
+  |                     |  generate_pod_validation_report(s)
+  |                     |-----------------------------------------+
+  |                     |  action: return a report about s        |
+  |                     |<----------------------------------------+
+  +---------------------+
+        |
+        | extract_all()  [file can be parsed]
+        | action: read the file, return the schemas,
+        |         write the .yml files unless no_write
+        v
+  +---------------------+  extract_all()
+  |                     |-----------------------------------------+
+  |     EXTRACTED       |  action: read the file again, return    |
+  |  (file was read)    |  new schemas, write the files again     |
+  |                     |<----------------------------------------+
+  |                     |
+  |                     |  generate_pod_validation_report(s)
+  |                     |-----------------------------------------+
+  |                     |  action: return a report about s        |
+  |                     |<----------------------------------------+
+  +---------------------+
+
+C<extract_all> can also croak after it has read the file: when C<strict_pod> is
+C<fatal> and there is a disagreement, or when C<output_dir> is missing.  The
+object is then in the state EXTRACTED, but you get no schemas and no file is
+written.
+If the file can no longer be parsed on a later call, that call croaks too.
+
+Use one object for one version of a file.  If the file changes, make a new
+object, because some facts about the first version are kept.
 
 =head1 LICENCE AND COPYRIGHT
 
@@ -12568,5 +13722,34 @@ If you use it,
 please let me know.
 
 =cut
+
+# --------------------------------------------------
+# _ppi_document
+#
+# Purpose:    Parse a Perl file with PPI.
+#
+# Entry:      $path - the file to parse.
+#
+# Exit:       Returns a PPI::Document, or undef when
+#             the file cannot be read or parsed.
+#
+# Notes:      PPI takes a file name that contains a
+#             newline for source code and croaks, so
+#             the file is read here and passed by
+#             reference.
+# --------------------------------------------------
+sub _ppi_document {
+	my ($path) = @_;
+
+	no autodie qw(open close);
+	open(my $fh, '<:raw', $path) or return;
+	my $source = do { local $/; <$fh> };
+	close($fh);
+
+	return unless defined $source;
+	# PPI::Document->new clears $@
+	local $@;
+	return PPI::Document->new(\$source, filename => $path);
+}
 
 1;

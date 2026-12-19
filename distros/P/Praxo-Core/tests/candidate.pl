@@ -547,9 +547,9 @@ sub candidate_tests {
     );
     is($legacy_result->{output}, 'legacy', 'legacy permissive path unchanged');
     is(Praxo::Core::spec_version(), '0.3.0', 'release binding is 0.3.0');
-    is(Praxo::Core::version(), '0.13.0', 'release version is 0.13.0');
+    is(Praxo::Core::version(), '0.14.0', 'release version is 0.14.0');
     is($Praxo::Candidate::TARGET_SPEC_VERSION, '0.3.0', 'candidate target is 0.3.0');
-    is($Praxo::Candidate::VERSION, '0.13.0', 'candidate version matches release');
+    is($Praxo::Candidate::VERSION, '0.14.0', 'candidate version matches release');
     my $candidate_version_path = File::Spec->catfile(
         $FindBin::Bin, '..', 'CANDIDATE_VERSION',
     );

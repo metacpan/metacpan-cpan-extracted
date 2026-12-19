@@ -11,12 +11,18 @@ our ( @ISA, @EXPORT, @EXPORT_OK, $VERSION );
 
 @EXPORT = qw( dayofweek );
 @EXPORT_OK = qw( dayname is_leap days_in_month valid_date );
-$VERSION = '1.30';
+
+# The rhyme modules call _date_or_today for their argument checks. Errors
+# should name the line of the user's code, not a line in these modules.
+our @CARP_NOT = qw( Date::DayOfWeek::Birthday Date::DayOfWeek::Nails
+    Date::DayOfWeek::Sneeze );
+$VERSION = '1.42';
 
 # sub dayofweek {{{
 
 sub dayofweek {
-    # A DateTime (or anything else with day, month and year methods) is
+    # A date object (DateTime, a DateTime::Calendar, or anything with
+    # local_rd_values, utc_rd_values, or day, month and year methods) is
     # fine in place of the three numbers. DateTime is never loaded here.
     @_ = _from_object(@_) if @_ == 1 && ref $_[0];
     croak "dayofweek() takes three arguments: day, month, year" if @_ != 3;
@@ -57,10 +63,45 @@ sub dayname {
 sub _from_object {
     my $object = shift;
     croak "Cannot get a date from " . ref($object)
-        . ": it needs day, month and year methods"
+        . ": it needs local_rd_values, utc_rd_values, or day, month and year methods"
         unless Scalar::Util::blessed($object)
-        && $object->can('day') && $object->can('month') && $object->can('year');
+        && ( $object->can('local_rd_values') || $object->can('utc_rd_values')
+            || ( $object->can('day') && $object->can('month') && $object->can('year') ) );
+
+    # DateTime and the DateTime::Calendar modules give the local Rata Die
+    # day. Use it first: a DateTime::Calendar::Julian object's day and
+    # month are Julian, and a zoned DateTime's UTC day may not be its
+    # local day.
+    for my $method (qw( local_rd_values utc_rd_values )) {
+        next unless $object->can($method);
+        my ($rd) = $object->$method;
+        return _gregorian_from_rd($rd) if defined $rd && $rd =~ /^-?\d+$/;
+    }
     return ( $object->day, $object->month, $object->year );
+}
+
+# Rata Die day (day 1 is 1 January, 1 AD, proleptic Gregorian) to
+# ( day, month, year ). The arithmetic is Howard Hinnant's
+# civil_from_days, counted from 1 March of year 0.
+sub _gregorian_from_rd {
+    my $z   = shift() + 305;
+    my $era = _floor_div( $z, 146097 );
+    my $doe = $z - $era * 146097;
+    my $yoe = int( ( $doe - int( $doe / 1460 ) + int( $doe / 36524 )
+            - int( $doe / 146096 ) ) / 365 );
+    my $doy = $doe - ( 365 * $yoe + int( $yoe / 4 ) - int( $yoe / 100 ) );
+    my $mp  = int( ( 5 * $doy + 2 ) / 153 );
+    my $day   = $doy - int( ( 153 * $mp + 2 ) / 5 ) + 1;
+    my $month = $mp < 10 ? $mp + 3 : $mp - 9;
+    my $year  = $yoe + $era * 400 + ( $month <= 2 ? 1 : 0 );
+    return ( $day, $month, $year );
+}
+
+sub _floor_div {
+    my ( $a, $b ) = @_;
+    my $q = int( $a / $b );
+    $q-- if $q * $b > $a;
+    return $q;
 }
 
 # Gregorian leap year rule: every 4th year, except every 100th, except
@@ -157,8 +198,32 @@ Takes a day, a month (1 to 12) and a year, and returns the day of the week as
 an integer in the range 0..6, with 0 = Sunday, 1 = Monday, and so on to 6 =
 Saturday. This function is exported by default.
 
-With one argument, an object that has C<day>, C<month> and C<year> methods
-(a L<DateTime>, for example) is used in place of the three numbers.
+With one argument, a date object is used in place of the three numbers. The
+date is read in this order:
+
+=over 4
+
+=item 1.
+
+C<local_rd_values>, which L<DateTime> and every DateTime::Calendar module
+have. This gives the local date, so a DateTime at 10 pm on a Friday in
+America/New_York is a Friday, even though it is already Saturday in UTC.
+It also gives the right weekday for a L<DateTime::Calendar::Julian> date,
+whose C<day> and C<month> are Julian: Julian 14 October 1066 is a
+Saturday.
+
+=item 2.
+
+C<utc_rd_values>, for an object that has only that.
+
+=item 3.
+
+C<day>, C<month> and C<year>, taken as a Gregorian date.
+
+=back
+
+The same rules apply to L<Date::DayOfWeek::Birthday>,
+L<Date::DayOfWeek::Nails> and L<Date::DayOfWeek::Sneeze>.
 
 The day is not checked against the length of the month. Day 35 of September
 gives the weekday of October 5. L<Date::Passover> relies on that, and
@@ -227,8 +292,10 @@ exponents such as C<1e3> are not understood.
 
 =item Cannot get a date from ...
 
-You passed one argument that is a reference, but not an object with
-C<day>, C<month> and C<year> methods.
+You passed one argument that is a reference, but not a date object: it
+has no C<local_rd_values> or C<utc_rd_values> method (as DateTime and the
+DateTime::Calendar modules have), and not all of C<day>, C<month> and
+C<year>.
 
 =item Weekday number must be an integer from 0 to 6, not '...'
 
@@ -250,6 +317,30 @@ does not exist in the Gregorian calendar) is a Thursday. Earlier versions of
 this module said they worked from 1563, or from 1500 to 2699, and printed a
 warning for years before 1583. The answers were never different for the
 other years, so the warning is gone.
+
+England and its colonies went from the Julian to the Gregorian calendar in
+September 1752. The day after 2 September 1752 (Julian) was 14 September
+1752. This module does not know about that. C<dayofweek( 2, 9, 1752 )> is
+Saturday and C<dayofweek( 14, 9, 1752 )> is Thursday, which are the weekdays
+of those dates in the proleptic Gregorian calendar, and 3 September 1752 is
+a Sunday, although no one in England lived through it.
+
+These years are tested one by one. The columns are the leap year flag, the
+weekday of doomsday (see L<Date::Doomsday>), and the weekday of 1 January
+and 31 December:
+
+    Year   Leap   Doomsday    1 January   31 December
+    -1     0      Sunday      Friday      Friday
+    0      1      Tuesday     Saturday    Sunday
+    1582   0      Sunday      Friday      Friday
+    1752   1      Tuesday     Saturday    Sunday
+    1900   0      Wednesday   Monday      Monday
+    2000   1      Tuesday     Saturday    Sunday
+    2100   0      Sunday      Friday      Friday
+    9999   0      Sunday      Friday      Friday
+
+Years above 9999 work as well; the tests compare years up to 12000 with two
+independent calculations.
 
 =head1 SEE ALSO
 

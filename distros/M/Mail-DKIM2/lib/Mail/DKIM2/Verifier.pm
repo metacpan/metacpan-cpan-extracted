@@ -2,7 +2,7 @@ package Mail::DKIM2::Verifier;
 use strict;
 use warnings;
 
-our $VERSION = '0.37';
+our $VERSION = '0.38';
 
 use base 'Mail::DKIM2::HeaderParser';
 use MIME::Base64 qw(decode_base64);
@@ -21,7 +21,7 @@ use Mail::DKIM2::BodyPlan;
 use Mail::DKIM2::Chain;
 use Mail::DKIM2::HeaderPlan;
 
-# The key class of a signing algorithm this verifier implements (-09 §3.2,
+# The key class of a signing algorithm this verifier implements (-11 §3.2,
 # §3.3; Common::signature_algorithm), or undef: an s= item of any other
 # algorithm is a PERMERROR member of its group (§14.6).
 sub _key_class {
@@ -59,7 +59,8 @@ sub _now { Time::HiRes::time() }
 sub known_options {
     return qw(SkipTimestampCheck AllowUnsignedMI MidProcess HeadersOnly
               PubkeyCallback PolicyCallback Resolver IgnorePrefixes NextDomainOK
-              InstancesOnly MailFrom RcptTo AcceptedAt);
+              InstancesOnly MailFrom RcptTo AcceptedAt AcceptLocalPass
+              AcceptAnyLocalPass);
 }
 
 sub init {
@@ -72,17 +73,21 @@ sub init {
     $self->{result}              = undef;
     $self->{details}             = undef;
     $self->{diagnostic}          = undef;
+    $self->{_null_m}             = undef;
+    $self->{_null_refused}       = undef;
     # Options the constructor was given stay; the rest get their defaults.
     $self->{$_} //= 0 for qw(SkipTimestampCheck MidProcess AllowUnsignedMI HeadersOnly
                              InstancesOnly);
     check_ignore_prefixes($self->{IgnorePrefixes});
+    croak "AcceptLocalPass must be an arrayref of domains"
+        if defined $self->{AcceptLocalPass} && ref $self->{AcceptLocalPass} ne 'ARRAY';
     croak "RcptTo must be an arrayref of addresses"
         if defined $self->{RcptTo} && ref $self->{RcptTo} ne 'ARRAY';
     croak "AcceptedAt must be a time in seconds since the epoch"
         if defined $self->{AcceptedAt} && $self->{AcceptedAt} !~ /\A[0-9]+\z/;
 }
 
-# An envelope address as -09 section 14.4 compares it: angle brackets on,
+# An envelope address as -11 section 14.4 compares it: angle brackets on,
 # the local-part exactly as written, the domain without regard to case.
 sub _envelope_key {
     my ($addr) = @_;
@@ -94,7 +99,7 @@ sub _envelope_key {
     return "<$a>";
 }
 
-# -09 section 14.4, first paragraph: MAIL FROM exactly equal to the top
+# -11 section 14.4, first paragraph: MAIL FROM exactly equal to the top
 # signature's mf=, every RCPT TO present in its rt=. Only with the envelope
 # (MailFrom, RcptTo) -- which only the caller has -- and only for the true top.
 sub _verify_envelope {
@@ -123,7 +128,7 @@ sub skip_timestamp_check {
 }
 
 # allow_unsigned_mi: permit a Message-Instance whose m= is higher than any
-# DKIM2-Signature's m=, which -09 §14 otherwise makes a PERMERROR (see
+# DKIM2-Signature's m=, which -11 §14 otherwise makes a PERMERROR (see
 # finish_body).
 #
 # Set this on an OUTBOUND path. A Signer legitimately holds the new
@@ -166,7 +171,7 @@ sub mid_process {
 }
 
 # headers_only: the message being verified has no body, as with the returned
-# original in a DSN's text/rfc822-headers part (-09 §16.4). Signatures
+# original in a DSN's text/rfc822-headers part (-11 §16.4). Signatures
 # and the chain are checked as usual; of the Message-Instance content check,
 # only the header hash of the top instance can be, so only that is.
 sub headers_only {
@@ -211,7 +216,7 @@ sub finish_header {
     # signature (AllowUnsignedMI, MidProcess, InstancesOnly: anything else
     # has stopped above) still have their chain walked.
     unless (%{$self->{_dk2_headers}} || %{$self->{_mi_headers}}) {
-        # -09 section 14.2 (contract E1): the fifth output state.
+        # -11 section 14.2 (contract E1): the fifth output state.
         $self->{result}  = 'none';
         $self->{details} = 'NONE: No DKIM2 header fields found';
         $self->finish_body;
@@ -227,7 +232,7 @@ sub finish_header {
         if %{$self->{_dk2_headers}} && !$self->{InstancesOnly};
 }
 
-# -09 section 14.2, structure: what the fields' names and m=/i= numbers
+# -11 section 14.2, structure: what the fields' names and m=/i= numbers
 # alone decide (Mail::DKIM2::Chain::structure_error, in the interop
 # contract's fixed order). undef if the chain's shape is sound.
 #
@@ -288,7 +293,7 @@ sub finish_body {
     my %mi_map  = %{$self->{_mi_headers}};
     my %dk2_map = %{$self->{_dk2_headers}};
 
-    # -09 section 14.2, structure (also checked at the end of the headers,
+    # -11 section 14.2, structure (also checked at the end of the headers,
     # which stops there on a fault).
     if (my $error = $self->_structure_error) {
         return $self->_outcome($error);
@@ -304,22 +309,24 @@ sub finish_body {
     # order). Only the bound a message gives a range is left for the chain
     # walk.
     #
-    # -09 sections 13 and 14.2 (contract E2): a null body Recipe means the
-    # checks cannot all be completed, a PERMERROR naming the instance that
-    # holds it -- made right after that instance's own Recipe checks. Not
-    # for an instance no signature covers yet when this is a signer's own
-    # view of the chain (AllowUnsignedMI, MidProcess): that one is the
-    # signer's to sign or not.
-    my ($top_signed) = sort { $b <=> $a } grep { defined }
-                       map { $_->{sig}->version } values %dk2_map;
-    my $own_unsigned = ($self->{AllowUnsignedMI} || $self->{MidProcess}) ? 1 : 0;
     for my $v (sort { $a <=> $b } keys %mi_map) {
         my ($obj, $error) = $self->{_chain}->instance($v);
         return $self->_outcome($error) unless $obj;
-        next unless $obj->unrecoverable;
-        next if $own_unsigned && (!defined $top_signed || $v > $top_signed);
-        return $self->_error(permerror => "Message-Instance m=$v has a null recipe");
     }
+    # -11 sections 13.1, 14.1 and 14.2: a Null Recipe under a signature
+    # makes a message that otherwise verifies Correctly Transported, not
+    # Fully Verified. That is localpass when local policy accepts every
+    # domain that set one, and a PERMERROR naming the lowest instance it
+    # does not accept otherwise. An instance no signature covers yet is the
+    # signer's own (AllowUnsignedMI, MidProcess) and is not counted.
+    my @nulls = $self->{_chain}->null_recipe_signers;
+    my ($refused) = $self->{AcceptAnyLocalPass} ? ()
+        : $self->{_chain}->unaccepted_null_recipes($self->{AcceptLocalPass});
+    $self->{_null_m} = @nulls ? $nulls[0]{m} : undef;
+    $self->{_null_refused} = $refused;
+    my @verified = @nulls
+        ? ('localpass', "Message-Instance m=$nulls[0]{m} has a null recipe") : ('pass');
+    my $null_error = $refused && "Message-Instance m=$refused->{m} has a null recipe";
 
     # Section 14.7: walk the chain, top down, so the highest instance that
     # fails is the one reported. Under eval: a string died with anywhere in
@@ -334,8 +341,9 @@ sub finish_body {
 
     if ($self->{InstancesOnly}) {
         my $top = (sort { $b <=> $a } keys %mi_map)[0];
+        return $self->_error(permerror => $null_error) if $top && $null_error;
         @{$self}{qw(result details)} = $top
-            ? ('pass', "Message-Instance m=1..$top intact")
+            ? ($verified[0], $verified[1] // "Message-Instance m=1..$top intact")
             : ('none', 'no Message-Instance headers found');
         return;
     }
@@ -349,7 +357,7 @@ sub finish_body {
     my $max_i = (sort { $b <=> $a } keys %dk2_map)[0];
     my $signature = $dk2_map{$max_i}{sig};
 
-    # Contract C9: the signatures are checked in -09 section 14 order,
+    # Contract C9: the signatures are checked in -11 section 14 order,
     # each section over every signature from i=1 up, so the first error
     # found is the primary one. Section 14.2: each field on its own.
     for my $i (1..$max_i) {
@@ -365,7 +373,7 @@ sub finish_body {
     # (each signature against the one below it, and its own mf= against
     # its d=).
     #
-    # -09 sections 13.2 and 14.4: a message whose highest-numbered
+    # -11 sections 13.2 and 14.4: a message whose highest-numbered
     # DKIM2-Signature carries nd= needs an out-of-band arrangement to be
     # accepted, and this verifier has none: the signer that writes nd=
     # normally writes the signature it promises too.
@@ -404,15 +412,16 @@ sub finish_body {
         return unless $self->_check_sig_items($i);
     }
 
-    # -09 section 11, 14.8: every From the message has had must be
+    # -11 section 11, 14.8: every From the message has had must be
     # Authentic for the signature that answers for it.
     return unless $self->_verify_from;
 
-    $self->{result} = 'pass';
-    $self->{details} = "i=1..$max_i verified";
+    return $self->_error(permerror => $null_error) if $null_error;
+    $self->{result} = $verified[0];
+    $self->{details} = $verified[1] // "i=1..$max_i verified";
 }
 
-# From must be Authentic (-09 sections 11 and 14.8): the From in effect
+# From must be Authentic (-11 sections 11 and 14.8): the From in effect
 # when each signature was made (see the pairs below), each version of the
 # header read from the header plan. An instance
 # no signature covers (AllowUnsignedMI, MidProcess) has no signature to
@@ -425,6 +434,27 @@ sub _verify_from {
         my ($i, $from) = @$pair;
         my $d = $dk2_map{$i}{sig}->domain // '';
         return 0 unless $self->_from_pair_authentic($i, $d, @$from);
+    }
+
+    # -11 sections 11.2 and 14.8: an instance above m=1 with a Body Recipe
+    # that is not null changes From as well, to one Authentic for the hop
+    # that added it -- the lowest i= whose m= reaches the instance. A From it
+    # kept must already be Authentic for that hop.
+    my $hplan = $self->{_header_plan};
+    my $prev_m = 0;
+    for my $i (sort { $a <=> $b } keys %dk2_map) {
+        my $sig = $dk2_map{$i}{sig};
+        my $m = 0 + ($sig->version // 0);
+        for my $k ($self->{_chain}->body_changes_keeping_from($prev_m, $m)) {
+            my $e = Mail::DKIM2::Address::from_pair_error($sig->domain // '', sub {
+                my ($dom) = @_;
+                return $self->{_policy}{$dom} //= $self->_domain_policy($dom);
+            }, @{ ($hplan && $hplan->values_at($k, 'From')) // [] }) or next;
+            return $self->_error(temperror => "DKIM2-Signature i=$i $e->[1]")
+                if $e->[0] eq 'temperror';
+            return $self->_error(permerror => "Message-Instance m=$k From header field is unchanged");
+        }
+        $prev_m = $m if $m > $prev_m;
     }
     return 1;
 }
@@ -440,7 +470,7 @@ sub _from_pairs {
 
     my $hplan = $self->{_header_plan} or return;
 
-    # -09 §11, the -07 contract C5 as corrected by Ruling 19: the From in effect when
+    # -11 §11, the -07 contract C5 as corrected by Ruling 19: the From in effect when
     # each signature was made. i=1 against the From at state m(i=1); each
     # i >= 2 against the From at state m(i) when an instance k with
     # m(i-1) < k <= m(i) replaced From. A From replaced before any signature
@@ -458,7 +488,7 @@ sub _from_pairs {
     return @pairs;
 }
 
-# -09 section 14.8 for one signature and the From it is checked against
+# -11 section 14.8 for one signature and the From it is checked against
 # (contract E3.1): 1, or 0 with the outcome recorded. The From domain
 # relaxed-matches d= (d= is it or above it), or else d= is below the From
 # domain and that domain's Domain Policy Record does not forbid it.
@@ -542,7 +572,7 @@ sub _verify_mi_chain {
 # Instance $num does not match the content it describes.
 sub _mi_mismatch {
     my ($self, $num, $err) = @_;
-    # MessageInstance's reasons carry their state and -09 section 14.2 /
+    # MessageInstance's reasons carry their state and -11 section 14.2 /
     # 14.7 words: a malformed instance is a PERMERROR, a hash that does
     # not match ("FAIL: Message-Instance m=N header hash sha256 mismatch")
     # a FAIL.
@@ -563,7 +593,7 @@ sub _mi_undo_failed {
     return $self->_error(permerror => "Message-Instance m=$num contains invalid JSON");
 }
 
-# Signature $i's checks, one -09 section 14 step at a time (contract C9:
+# Signature $i's checks, one -11 section 14 step at a time (contract C9:
 # finish_body runs each step over every signature before the next). Each
 # returns 1, or 0 with the outcome recorded.
 
@@ -578,7 +608,7 @@ sub _check_sig_field {
     my $dk2_entry = $dk2_map{$i};
     my $signature = $dk2_entry->{sig};
 
-    # -09 section 8: a tag given twice makes the whole list
+    # -11 section 8: a tag given twice makes the whole list
     # invalid; and a field that does not parse is a syntax error -- never
     # verified with its malformed parts dropped (follow-up review F3, F4).
     return $self->_error(permerror => "DKIM2-Signature i=$i syntax error")
@@ -596,7 +626,7 @@ sub _check_sig_field {
         signing    => $dk2_entry->{raw},
     );
 
-    # -09 section 10: every DKIM2-Signature MUST carry i=, m=, t=, d=, s=. Checked
+    # -11 section 10: every DKIM2-Signature MUST carry i=, m=, t=, d=, s=. Checked
     # via get_tag() (not the sequence/version/timestamp/domain accessors)
     # because those accessors just proxy get_tag() and would themselves
     # return undef for an absent tag anyway -- get_tag() is used directly
@@ -614,7 +644,7 @@ sub _check_sig_field {
     }
 
 
-    # -09 section 10: a signature carries either nd= or both mf= and rt=,
+    # -11 section 10: a signature carries either nd= or both mf= and rt=,
     # never both forms. nd= together with mf= or rt= makes the mf= (or rt=)
     # the unexpected tag.
     my $nd_tag = $signature->get_tag('nd');
@@ -632,7 +662,7 @@ sub _check_sig_field {
             unless defined $rt_tag;
     }
 
-    # -09 section 14.2 (contract E6): i=1 MUST NOT carry the exploded flag.
+    # -11 section 14.2 (contract E6): i=1 MUST NOT carry the exploded flag.
     # A well-formedness check, before the item checks and any key fetch.
     return $self->_error(permerror => "DKIM2-Signature i=1 has an exploded flag")
         if $i == 1 && grep { $_ eq 'exploded' } @{ $signature->flags || [] };
@@ -648,7 +678,7 @@ sub _check_sig_field {
     return $self->_error(permerror => "DKIM2-Signature i=$i syntax error")
         unless defined $ts && $ts =~ /\A[0-9]+\z/;
 
-    # -09 sections 10.5, 10.6: mf= and each rt= MUST be a bracketed RFC 5321
+    # -11 sections 10.5, 10.6: mf= and each rt= MUST be a bracketed RFC 5321
     # path; one that is not is malformed.
     my $mf_raw = $signature->mail_from;
     return $self->_error(permerror => "DKIM2-Signature i=$i syntax error")
@@ -662,7 +692,7 @@ sub _check_sig_field {
     # Every item's value must be a padded base64string (section 2.14),
     # whether or not this verifier implements its algorithm: the grammar is
     # the same for all. An unknown algorithm is a PERMERROR member of its
-    # group (-09 section 14.6, _check_sig_items), never verified. Names
+    # group (-11 section 14.6, _check_sig_items), never verified. Names
     # match exactly: they are case-sensitive (section 2.14), and a name
     # that is merely like a known one must never be verified as it.
     for my $idx (0 .. $signature->sig_count - 1) {
@@ -675,7 +705,7 @@ sub _check_sig_field {
     return $self->_error(permerror => "DKIM2-Signature i=$i has more than "
         . MAX_RECIPIENTS . " recipients")
         if @$rcpts > MAX_RECIPIENTS;
-    # -09 section 10.9: a duplicate Selector within this signature's s=
+    # -11 section 10.9: a duplicate Selector within this signature's s=
     # tag, in any group -- after the values' syntax, before the item limit
     # (contract D2/D3), and before any DNS lookup or crypto work.
     if (my @dup_errors = $signature->check_duplicates) {
@@ -706,7 +736,7 @@ sub _check_sig_time {
 }
 
 # Sections 14.5 and 14.6 for signature $i: each s= item's key, then its
-# signature, as one result per item -- -09 section 14.6 combines them by the
+# signature, as one result per item -- -11 section 14.6 combines them by the
 # s= groups, and an item's key error counts only if no group passes, so the
 # two cannot be separate passes over every signature (the -08 contract, D3).
 # An item is a PERMERROR if this verifier does not implement its algorithm
@@ -773,9 +803,9 @@ sub _check_sig_item {
     # The key must be of the signature's algorithm. A PubkeyCallback
     # hands back any key object, so check what it is.
     return ('permerror', "PERMERROR: DKIM2-Signature i=$i public key $sel algorithm mismatch")
-        unless $pubkey->isa(_key_class($alg));
+        unless Mail::DKIM2::Key::key_fits_algorithm($alg, $pubkey);
 
-    # -09 sections 3.2 and 14.6: an RSA key under 1024 bits is too short
+    # -11 sections 3.2 and 14.6: an RSA key under 1024 bits is too short
     # (contract E5). A PubkeyCallback's key has not been through
     # parse_dkim_key_record, which refuses one, so it is checked here too.
     return ('permerror', "PERMERROR: DKIM2-Signature i=$i public key $sel too short")
@@ -795,7 +825,7 @@ sub _check_sig_item {
          : ('fail', "FAIL: DKIM2-Signature i=$i selector $sel incorrect signature");
 }
 
-# Chain of Custody (-09 section 7.1 item 1, section 14.4). Every failure is
+# Chain of Custody (-11 section 7.1 item 1, section 14.4). Every failure is
 # a FAIL (-08 moved them from PERMERROR: contract D5). For each signature S, from i=1 up:
 #
 # - S against the one below it, P (from i=2): if P carries nd=, S's d= must
@@ -853,7 +883,7 @@ sub _verify_chain {
     return 1;
 }
 
-# Record an outcome: result $state, details "STATE: $text" (-09 section
+# Record an outcome: result $state, details "STATE: $text" (-11 section
 # 14.1's form). Returns 0, for "return $self->_error(...)".
 sub _error {
     my ($self, $state, $text) = @_;
@@ -882,11 +912,11 @@ sub _outcome {
 # was given). Returns a Crypt::PK object, or undef when the answer positively
 # says there is no such record. Anything else -- a timeout, SERVFAIL, REFUSED,
 # a network error, or an errorstring this code has never seen -- dies with a
-# TEMPERROR: -09 §13 makes a DNS failure retryable, never a permanent "no
+# TEMPERROR: -11 §13 makes a DNS failure retryable, never a permanent "no
 # verifiable signature items", and emphatically never a 'fail', which reads as
 # a forged signature. _check_sig_item's eval maps the die to temperror.
 # A record that is there but unusable dies with "PERMERROR: <why>" instead
-# (-09 §14.5): more than one TXT record, a record that does not validate
+# (-11 §14.5): more than one TXT record, a record that does not validate
 # (parse_dkim_key_record), revoked, or a key type that is not the signature
 # algorithm's -- mapped to permerror, with the selector.
 #
@@ -908,8 +938,8 @@ sub fetch_public_key {
         croak "TEMPERROR: DNS lookup for $fqdn failed: $err";
     }
     # One TXT RR may hold several strings, joined with nothing between;
-    # several RRs for one selector are an error (-09 §14.5).
-    # -09 section 3.7: records beginning v= other than DKIM1 are ignored
+    # several RRs for one selector are an error (-11 §14.5).
+    # -11 section 3.8: records beginning v= other than DKIM1 are ignored
     # before counting (contract E4).
     my @txt = Mail::DKIM2::Key::key_records(
         map { join '', $_->txtdata } grep { $_->type eq 'TXT' } $reply->answer);
@@ -922,7 +952,7 @@ sub fetch_public_key {
     # §10.9: the key's type must be the signature's algorithm's.
     my $alg = $signature->algorithm($idx) // '';
     croak "PERMERROR: algorithm mismatch\n"
-        if _key_class($alg) && !$key->isa(_key_class($alg));
+        if _key_class($alg) && !Mail::DKIM2::Key::key_fits_algorithm($alg, $key);
     return $key;
 }
 
@@ -1103,16 +1133,46 @@ sub details {
     return $self->{details};
 }
 
-# -09 section 13 (contract D9): a pass for which every instance's hashes
+# -11 section 13 (contract D9): a pass for which every instance's hashes
 # were checked -- not one below a null body Recipe, whose instances' body
 # hashes cannot be, nor a HeadersOnly or InstancesOnly verification.
+# failure_sequence(): after CLOSE, the i= of the DKIM2-Signature a result
+# other than pass, localpass or none is attributed to -- header.i in
+# Authentication-Results (draft-gondwana-dkim2-authres-03 section 4.2) -- or
+# undef. The details name a signature, or an instance: then it is the
+# lowest i= signature whose m= is that instance's.
+sub failure_sequence {
+    my ($self) = @_;
+    return if ($self->{result} // 'none') =~ /\A(?:pass|localpass|none)\z/;
+    my $details = $self->{details} // return;
+    my $chain = $self->{_chain};
+    if ($details =~ /\bDKIM2-Signature i=([0-9]+)\b/) {
+        return $chain->signature($1) ? 0 + $1 : undef;
+    }
+    my ($m) = $details =~ /\bMessage-Instance m=([0-9]+)\b/ or return;
+    for my $sig ($chain->signatures) {
+        return 0 + $sig->sequence if ($sig->version // 0) == $m;
+    }
+    return;
+}
+
+# null_recipe_instance(): after CLOSE, the m= of the lowest Message-Instance
+# with a Null Recipe that a signature covers, or undef. Set whatever the
+# result: a localpass has one, and so may a fail.
+sub null_recipe_instance { return $_[0]->{_null_m} }
+
+# null_recipe_refused(): after CLOSE, { m, domain } for the lowest Null
+# Recipe under a signature that AcceptLocalPass does not accept, or undef.
+# Set whatever the result.
+sub null_recipe_refused { return $_[0]->{_null_refused} }
+
 sub fully_verified {
     my ($self) = @_;
     return ($self->{result} // '') eq 'pass'
         && !$self->{HeadersOnly} && !$self->{InstancesOnly} ? 1 : 0;
 }
 
-# provisionally_verified(): -09 section 13.2. After CLOSE, true when the
+# provisionally_verified(): -11 section 13.2. After CLOSE, true when the
 # highest i= DKIM2-Signature and the highest m= Message-Instance pass that
 # section's checks -- the initial assessment that lets a receiver accept a
 # message, and the only kind of message a DSN may be sent for (section
@@ -1133,7 +1193,7 @@ sub _provisionally_verified {
     my ($self) = @_;
     # An InstancesOnly pass has checked no signature (review of 0.28).
     return 0 if $self->{InstancesOnly};
-    return 1 if ($self->{result} // '') eq 'pass';
+    return 1 if ($self->{result} // '') =~ /\A(?:pass|localpass)\z/;
     return 0 if $self->{_stopped} && !$self->{result};
     my %dk2 = %{ $self->{_dk2_headers} || {} };
     my %mi  = %{ $self->{_mi_headers}  || {} };
@@ -1146,7 +1206,7 @@ sub _provisionally_verified {
     return 0 unless ($sig->version // '') =~ /\A[0-9]+\z/ && $sig->version == $top_m;
 
     local @{$self}{qw(result details diagnostic)};
-    # -09 section 13.2 steps 2 and 5: the top signature's s= passes, and its
+    # -11 section 13.2 steps 2 and 5: the top signature's s= passes, and its
     # d= relaxed-matches its mf= unless that is null. Timestamps are not a
     # step: a message too old to be Fully Verified may still be reported on.
     my $sig_ok = eval {
@@ -1200,7 +1260,7 @@ Mail::DKIM2::Verifier - Verify the DKIM2-Signature chain on a message
     use Mail::DKIM2::Verifier;
 
     my $verifier = Mail::DKIM2::Verifier->new->load($message);
-    print $verifier->result, "\n";          # pass, fail, none, permerror, temperror
+    print $verifier->result, "\n";          # pass, localpass, fail, none, permerror, temperror
     print $verifier->result_detail, "\n";   # pass (i=1..3 verified)
 
     # Streaming, with CRLF line endings:
@@ -1219,7 +1279,7 @@ Mail::DKIM2::Verifier - Verify the DKIM2-Signature chain on a message
 Verifies every DKIM2-Signature on a message, not only the outermost: the
 chain must be complete (C<i=1> to C<i=N> with no gaps), each signature must
 verify over the headers that existed when it was made, consecutive hops must
-satisfy the chain-of-custody rules of -09 section 14.4, and the
+satisfy the chain-of-custody rules of -11 section 14.4, and the
 Message-Instance chain must undo cleanly back to the first instance, each
 one matching the content it describes. Past a null body Recipe (the previous
 body is gone) only the header history is checked. The outcome is a result and
@@ -1231,7 +1291,7 @@ the signatures over them second, so no key is needed to refuse a message
 whose instances do not describe it. A message with no DKIM2 field at all is
 decided from its headers alone and its body is not kept.
 
-This module implements draft-ietf-dkim-dkim2-spec-09; see L<Mail::DKIM2/STATUS>
+This module implements draft-ietf-dkim-dkim2-spec-11; see L<Mail::DKIM2/STATUS>
 for what that means for the wire format and the API, and
 L<Mail::DKIM2/CONVENTIONS> for the option, input and error conventions every
 module here follows.
@@ -1285,8 +1345,8 @@ the prefetch.
 
 =item PolicyCallback
 
-A code reference that replaces the Domain Policy Record lookup (-09 section
-3.8; new in 0.29). Called as C<< ($domain, $verifier) >>, with the From
+A code reference that replaces the Domain Policy Record lookup (-11 section
+3.9; new in 0.29). Called as C<< ($domain, $verifier) >>, with the From
 domain as a lowercased A-label, only when a signature's C<d=> is below the
 From domain (the "upwards" relaxed match of section 7.1 item 4), once per
 domain per message. Returns an arrayref of the TXT strings at
@@ -1301,8 +1361,8 @@ fetch does; see C<fetch_domain_policy>.
 
 A code reference that replaces the DNS lookup. Called as
 C<< ($signature, $index, $verifier) >> for each item of each signature's
-C<s=> tag; returns a L<Crypt::PK::RSA> or L<Crypt::PK::Ed25519> object,
-undef for "no such key", or dies with a string to report a transient
+C<s=> tag; returns a L<Crypt::PK::RSA>, L<Crypt::PK::Ed25519> or L<Crypt::PK::ECC>
+object, undef for "no such key", or dies with a string to report a transient
 failure. It can fall back to C<< $verifier->fetch_public_key($signature,
 $index) >> for keys it does not know.
 
@@ -1316,10 +1376,24 @@ An arrayref of header-field-name prefixes an operator's own border adds
 and strips, excluded from the header hash. Anything but undef or an
 arrayref croaks. See L<Mail::DKIM2/Operator-local header fields>.
 
+=item AcceptLocalPass
+
+An arrayref of the domains whose Null Recipes this receiver accepts (draft
+-11 section 13.1). A message that verifies and has a Null Recipe under a
+signature is C<localpass> when every domain that set one is listed, and
+C<permerror> otherwise. The domain that set a Null Recipe is the C<d=> of
+the lowest C<i=> signature covering its instance; it must match exactly.
+New in 0.38.
+
+=item AcceptAnyLocalPass
+
+True to accept a Null Recipe from every domain: a tool that reports on a
+message, with no policy of its own. New in 0.38.
+
 =item AllowUnsignedMI
 
 Permit a Message-Instance with a higher C<m=> than any signature covers,
-which -09 section 14.2 otherwise makes a permerror ("is not signed"). For an outbound path
+which -11 section 14.2 otherwise makes a permerror ("is not signed"). For an outbound path
 that verifies the message it is about to sign, where the new instance
 legitimately exists before its signature does. Never set it on inbound
 mail.
@@ -1328,7 +1402,7 @@ mail.
 
 When the message was accepted over SMTP, in seconds since the epoch, for a
 caller that verifies later than that: the C<t=> of every signature is
-checked against it rather than against now (-09 section 14.3). New in 0.31.
+checked against it rather than against now (-11 section 14.3). New in 0.31.
 
 =item MailFrom
 
@@ -1336,7 +1410,7 @@ checked against it rather than against now (-09 section 14.3). New in 0.31.
 
 The SMTP envelope the message arrived with: C<MailFrom> the MAIL FROM
 address, C<RcptTo> an arrayref of the RCPT TO addresses (angle brackets
-optional on either). Given, the top signature must match it (-09 section
+optional on either). Given, the top signature must match it (-11 section
 14.4): MAIL FROM exactly equal to C<mf=>, and every RCPT TO present in
 C<rt=>, local-parts compared exactly and domains without regard to case;
 otherwise the result is C<fail>, "DKIM2-Signature i=N MAIL FROM <x> did not
@@ -1372,7 +1446,7 @@ message, C<none> when there are none.
 =item HeadersOnly
 
 The message has no body, as with the returned original in a DSN's
-C<text/rfc822-headers> part (-09 section 16.4). Signatures and the
+C<text/rfc822-headers> part (-11 section 16.4). Signatures and the
 chain are checked as usual; of the Message-Instance content check, only
 the top instance's header hash can be, so only that is.
 
@@ -1388,19 +1462,31 @@ Feed the message; see L<Mail::DKIM2::HeaderParser>.
 
 =head2 result()
 
-One of the -09 section 14.1 states, in lower case:
+One of the six -11 section 14.1 states, in lower case:
 
 =over 4
 
 =item C<pass>
 
-Every signature verified, the chain is complete and consistent, the
-Message-Instance chain undoes cleanly, and every From is Authentic.
+A Fully Verified DKIM2 Message: every signature verified, the chain is
+complete and consistent, the Message-Instance chain undoes cleanly, and
+every From is Authentic.
+
+=item C<localpass>
+
+A Correctly Transported DKIM2 Message that is not Fully Verified: all of
+the above holds, but an instance a signature covers has a Null Recipe, so
+the body before that change cannot be rebuilt and the body hashes below it
+were not checked, and local policy accepts that: C<AcceptLocalPass> lists
+every domain that set one (section 13.1). With a domain that is not listed
+the result is C<permerror>, C<"PERMERROR: Message-Instance m=E<lt>xE<gt> has
+a null recipe"> (section 14.2), as it was from 0.29 to 0.37 for every Null
+Recipe. New in 0.38. Code that tests for C<pass> treats it as not a pass.
 
 =item C<fail>
 
-Verification was completed and the message is not a Fully Verified DKIM2
-Message (-09 section 14.1): a signature did not verify, a Message-Instance
+Verification was completed and the message is not a Correctly Transported
+DKIM2 Message (-11 section 14.1): a signature did not verify, a Message-Instance
 does not match the content it describes, the Chain of Custody is broken, a
 timestamp is too old or too far ahead, or a From is not Authentic.
 
@@ -1436,7 +1522,8 @@ string, state included, e.g. C<"PERMERROR: DKIM2-Signature i=2 d= does not
 match the rt= of i=1"> or C<"FAIL: Message-Instance m=1 body hash sha256
 mismatch"> (sections 14.2 to 14.8). A check -08 has no string for keeps
 its own words, with the C<PERMERROR: > prefix. For C<pass> it is
-C<"i=1..N verified">, and for C<none> C<"no DKIM2-Signature headers
+C<"i=1..N verified">, for C<localpass> C<"Message-Instance m=E<lt>xE<gt> has
+a null recipe">, and for C<none> C<"no DKIM2-Signature headers
 found">. Use this when embedding the reason in something that already
 states the result, such as an Authentication-Results comment.
 
@@ -1449,11 +1536,22 @@ New in 0.23 (0.22 appended the resolver's error to the key-fetch reason).
 
 =head2 fully_verified()
 
-Deprecated (0.29). After C<CLOSE>: true when the result is C<pass>, except
-for a C<HeadersOnly> or C<InstancesOnly> verification. New in 0.28, when a
-pass could sit over a null body Recipe; since 0.29 a null body Recipe is a
-C<permerror> ("Message-Instance m=E<lt>xE<gt> has a null recipe", draft -09
-sections 13 and 14.2), so a pass is always Fully Verified.
+After C<CLOSE>: true when the message is a Fully Verified DKIM2 Message
+(draft -11 section 13): the result is C<pass>, and the verification was not
+C<HeadersOnly> or C<InstancesOnly>. A C<localpass> is not. New in 0.28.
+
+=head2 null_recipe_instance()
+
+After C<CLOSE>: the C<m=> of the lowest Message-Instance with a Null Recipe
+that a DKIM2-Signature covers, or undef when there is none. A C<localpass>
+always has one. New in 0.38.
+
+=head2 null_recipe_refused()
+
+After C<CLOSE>: C<< { m => $m, domain => $d } >> for the lowest
+Message-Instance with a Null Recipe set by a domain C<AcceptLocalPass> does
+not list, or undef. C<$d> is the domain to list to accept it
+(L<Mail::DKIM2::Chain/null_recipe_signers()>). New in 0.38.
 
 =head2 provisionally_verified()
 
@@ -1465,8 +1563,8 @@ whatever else went wrong, timestamps included. The SMTP envelope is matched
 against C<mf=> and C<rt=> when the Verifier was given one (C<MailFrom>,
 C<RcptTo>; since 0.31), and is otherwise left to the caller. A receiver may
 accept such a message and decide later; a DSN may only be sent for one
-(section 16.2, L<Mail::DKIM2::DSN>). A C<pass> is always Provisionally
-Verified; a top signature with C<nd=> never is. Leaves C<result>,
+(section 16.2, L<Mail::DKIM2::DSN>). A C<pass> or C<localpass> is always
+Provisionally Verified; a top signature with C<nd=> never is. Leaves C<result>,
 C<details> and C<diagnostic> as they were. New in 0.23; the -08 checks in
 0.28.
 
@@ -1487,8 +1585,17 @@ read. New in 0.31.
 
 =head2 top_signature()
 
-The highest-C<i=> signature, or undef. Its C<domain> and C<sequence> are
-C<header.d> and C<header.i> for Authentication-Results.
+The highest-C<i=> signature, or undef.
+
+=head2 failure_sequence()
+
+After C<CLOSE>: the C<i=> of the DKIM2-Signature the result is attributed
+to, for C<header.i> in Authentication-Results
+(draft-gondwana-dkim2-authres-03 section 4.2), or undef: for C<pass>,
+C<localpass> and C<none>, and for a failure that belongs to no one
+signature. A failure reported against a Message-Instance is attributed to
+the lowest C<i=> signature whose C<m=> names it. C<header.d> is the C<d=> of
+the C<i=1> signature, C<< $verifier->chain->signature(1) >>. New in 0.38.
 
 =head2 fetch_public_key($signature, $index)
 
@@ -1499,7 +1606,7 @@ C<Resolver>). Each name is looked up once per message. Returns a key
 object, undef when the answer positively says there is no such record
 (NXDOMAIN, NOERROR or NODATA), and dies with a C<TEMPERROR:> message for
 anything else, including a resolver error string it has never seen. The
-verifier maps that die to C<temperror>: -09 section 13 makes a DNS
+verifier maps that die to C<temperror>: -11 section 13 makes a DNS
 failure retryable, never a C<fail>, which would read as a forged
 signature.
 
@@ -1510,11 +1617,11 @@ strings in one RR are joined), C<has a syntax error> and C<has been
 revoked> (see L<Mail::DKIM2::Key/parse_dkim_key_record>), or
 C<algorithm mismatch> (a C<k=> that is not the signature algorithm's).
 Records that begin with a C<v=> tag whose value is not C<DKIM1> are ignored
-before they are counted (-09 section 3.7; new in 0.29).
+before they are counted (-11 section 3.8; new in 0.29).
 
 =head2 fetch_domain_policy($domain)
 
-The default source of the Domain Policy Record (-09 section 3.8, new in
+The default source of the Domain Policy Record (-11 section 3.9, new in
 0.29): the TXT records at C<< _domainkey.<domain> >>, each RR's strings
 joined, as an arrayref: the answer to the background lookup sent at the
 end of the headers, if there was one, else through the C<Resolver> with
@@ -1565,13 +1672,13 @@ C<nd=> or both C<mf=> and C<rt=>), its timestamp (no more than 14 days
 before now, no more than a day after), then its signature: the signing input for C<i=K> is the canonicalized
 Message-Instance headers up to the C<m=> it names, the DKIM2-Signature
 headers below it, and itself with an empty C<s=> value, in that order
-(-09 section 12.8). Every item in C<s=> whose algorithm is known and
+(-11 section 12.8). Every item in C<s=> whose algorithm is known and
 whose key can be fetched is checked and must verify; an item whose key is absent is
 skipped if another item verifies.
 
 =item 5.
 
-B<Chain of custody> (-09 section 7.1). After an C<nd=> hop, the next
+B<Chain of custody> (-11 section 7.1). After an C<nd=> hop, the next
 C<d=> must be the C<nd=> domain. Otherwise an C<nd=> hop, or one with a
 null C<mf=>, must have its C<d=> the same as or above a C<rt=> domain of
 the hop before; any other hop its C<mf=> domain the same as or below one.
@@ -1580,7 +1687,7 @@ are compared as A-labels; a domain literal never matches.
 
 =item 6.
 
-B<From> (-09 section 11). The From at C<m=1> must be Authentic for
+B<From> (-11 section 11). The From at C<m=1> must be Authentic for
 C<i=1>, and a From changed at C<m=k> for the lowest C<i=> whose C<m=> is
 C<k> or more: one From field, one mailbox, its domain the same as or below
 C<d=>.

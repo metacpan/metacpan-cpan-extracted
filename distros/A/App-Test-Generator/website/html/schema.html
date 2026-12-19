@@ -321,6 +321,7 @@ output: undef
 				<tr><td><code>timeout</code></td><td>10</td><td>Seconds before a call is abandoned. <code>0</code> disables the guard.</td></tr>
 				<tr><td><code>regex_timeout</code></td><td>5</td><td>Seconds allowed for generating one string that satisfies a <code>matches</code> pattern. A pattern that takes longer, or cannot be satisfied, falls back to a fixed matching value; if there is none, its cases are skipped and reported once.</td></tr>
 				<tr><td><code>dedup</code></td><td>1</td><td>Remove duplicate generated cases.</td></tr>
+				<tr><td><code>test_extra_argument</code></td><td>1</td><td>Pass a routine called by position one argument too many, which it should ignore. Turn it off for a routine whose signature has no <code>@rest</code> or <code>%options</code>: Perl rejects the call.</td></tr>
 				<tr><td><code>check_files</code></td><td>1</td><td>Fail a call that leaves a file in the working directory. The file is removed either way. Turn it off for a routine whose job is to write one.</td></tr>
 				<tr><td><code>check_fds</code></td><td>1</td><td>Fail a call that leaks a file descriptor. Only checked where <code>/proc/self/fd</code> exists. Turn it off for a routine that returns a filehandle.</td></tr>
 				<tr><td><code>check_accessors</code></td><td>1</td><td>Fail a getter that changes its object, or a getset that changes anything but its own property. Memoised values and lazily filled <code>undef</code> slots are ignored. Turn it off for an accessor that is meant to change state, such as an iterator's <code>next()</code>.</td></tr>
@@ -547,7 +548,7 @@ iterations: 200
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>App::Test::Generator 0.54 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
+		<p>App::Test::Generator 0.55 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
 		<p>
 			<a href="https://metacpan.org/dist/App-Test-Generator">MetaCPAN</a> ·
 			<a href="https://github.com/nigelhorne/App-Test-Generator">Source</a> ·

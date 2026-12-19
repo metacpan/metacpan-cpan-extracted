@@ -3,6 +3,7 @@ package Praxo::Adapters::Anthropic;
 use strict;
 use warnings;
 use HTTP::Tiny ();
+use Praxo::Adapters::HttpBudget ();
 use Praxo::Errors qw(praxo_error);
 use Praxo::Json ();
 use Praxo::Models ();
@@ -230,7 +231,8 @@ sub _post_stream {
         'x-api-key' => $self->{api_key},
         'anthropic-version' => $self->{version},
     );
-    my $http = HTTP::Tiny->new(timeout => $self->{timeout});
+    my $http = Praxo::Adapters::HttpBudget->client(
+        $self->{timeout}, Praxo::Adapters::HttpBudget::STREAM_LIMIT);
     my $response = $http->post(
         $self->{base_url} . $path,
         {
@@ -240,7 +242,8 @@ sub _post_stream {
     );
     praxo_error(
         'PROVIDER_HTTP',
-        'provider returned HTTP ' . ($response->{status} // 0) . ': ' . ($response->{content} // ''),
+        'provider returned HTTP ' . ($response->{status} // 0) . ': '
+            . Praxo::Adapters::HttpBudget::bounded($response->{content}),
     ) unless $response->{success};
     return $response->{content};
 }
@@ -282,14 +285,16 @@ sub _post {
         'x-api-key' => $self->{api_key},
         'anthropic-version' => $self->{version},
     );
-    my $http = HTTP::Tiny->new(timeout => $self->{timeout});
+    my $http = Praxo::Adapters::HttpBudget->client(
+        $self->{timeout}, Praxo::Adapters::HttpBudget::RESPONSE_LIMIT);
     my $response = $http->post(
         $self->{base_url} . $path,
         { headers => \%headers, content => Praxo::Json::stringify($payload) },
     );
     praxo_error(
         'PROVIDER_HTTP',
-        'provider returned HTTP ' . ($response->{status} // 0) . ': ' . ($response->{content} // ''),
+        'provider returned HTTP ' . ($response->{status} // 0) . ': '
+            . Praxo::Adapters::HttpBudget::bounded($response->{content}),
     ) unless $response->{success};
     return Praxo::Json::parse($response->{content});
 }

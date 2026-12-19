@@ -101,6 +101,37 @@ subtest 'outbound: unsigned instances restart as one m=1' => sub {
     is(next_instance($signed, Outbound => 1)->{reason}, 'unchanged', 'a signed chain is not restarted');
 };
 
+subtest 'outbound: unsigned instances above a signature leave as one' => sub {
+    my $sig = "DKIM2-Signature: i=1; m=1; t=1; d=example.com; mf=PD4=; rt=PD4=; s=s:rsa-sha256:AAAA\r\n";
+    my $two = with_mi(next_instance($edited, Snapshot => $m1)->{instance}, $edited);
+    (my $again = $two) =~ s/^From: a\@example\.com/From: list\@example.org/m;
+
+    # The snapshot has this host's own m=2, and the message changed after it.
+    my $n = next_instance($sig . $again, Outbound => 1, Snapshot => $sig . $two);
+    is($n->{reason}, 'restart', 'reason');
+    is_deeply($n->{removed}, [2], 'the unsigned m=2 goes');
+    is($n->{instance}->get_tag('m'), 2, 'for one m=2');
+    is_deeply($n->{instance}->changes, { body => 'changed', headers => ['from', 'subject'] },
+        'with the Recipes for both changes');
+    chain_ok(with_mi($n->{instance}, $n->{message}), 'and it undoes to the signed m=1');
+    is(next_instance($sig . $again, Snapshot => $sig . $two)->{instance}->get_tag('m'), 3,
+        'not outbound: m=3 on top');
+
+    # Two matching instances of this host's own on the message itself.
+    my $three = with_mi(next_instance($again, Snapshot => $two)->{instance}, $again);
+    $n = next_instance($sig . $three, Outbound => 1);
+    is_deeply($n->{removed}, [2, 3], 'two matching unsigned instances: both go');
+    is($n->{instance}->get_tag('m'), 2, 'for one m=2');
+    chain_ok(with_mi($n->{instance}, $n->{message}), 'that undoes to the signed m=1');
+
+    # An unsigned instance that does not undo to the signed one.
+    (my $wrong = $two) =~ s/(\bm=1;\s+h=sha256:)[^:]+:/${1}AAAA:/m or die 'fixture';
+    $n = next_instance($sig . ($again =~ s/(\bm=1;\s+h=sha256:)[^:]+:/${1}AAAA:/mr),
+        Outbound => 1, Snapshot => $sig . $wrong);
+    is($n->{reason}, 'bad-chain', 'instances that do not undo to the signed one: bad-chain');
+    is($n->{instance}, undef, 'no instance');
+};
+
 subtest 'a chain that cannot be numbered' => sub {
     my $n = next_instance("Message-Instance: m=99999999999999999999; h=sha256:AAAA:AAAA\r\n" . $edited,
         Snapshot => $m1);

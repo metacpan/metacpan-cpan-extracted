@@ -7,7 +7,7 @@ use Exporter 5.57 ();
 use List::Util 1.45 ();
 use Sub::Util 1.45 ();
 
-our $VERSION = 'v0.3.1';
+our $VERSION = 'v0.4.1';
 
 # ABSTRACT: utility functions for merging hashes
 
@@ -30,30 +30,32 @@ sub import {
 
 
 sub mergemap {
+    my ( $fn, @hs ) = @_;  # copy the arguments; don't keep using @_
+
+    my %r;
 
     my $pkg = caller;
-    no strict 'refs'; ## no critic (ProhibitNoStrict)
-    my $glob_a = \ *{"${pkg}::a"};
-    my $glob_b = \ *{"${pkg}::b"};
 
-    my ($f, $x, @ys) = @_;  # copy the arguments; don't keep using @_
-    $x //= { };
+    my @ks = List::Util::uniqstr( map { keys %$_ } @hs );
+    for my $k (@ks) {
 
-    for my $y (@ys) {
+        # This now largely follows the internals of List::Util::PP::reduce.
 
-        my %r;
-        for my $k ( List::Util::uniqstr( keys %$x, keys %$y ) ) {
-            next if exists $r{$k};
-            local *$glob_a = exists $x->{$k} ? \$x->{$k} : \(my $u);
-            local *$glob_b = exists $y->{$k} ? \$y->{$k} : \(my $v);
-            $r{$k} = $f->();
+        my ($a, @bs) = map { exists $_->{$k} ? $_->{$k} : undef } @hs;
+
+        no strict 'refs'; ## no critic (ProhibitNoStrict)
+        local *{"${pkg}::a"} = \$a;
+        my $glob_b = \*{"${pkg}::b"};
+
+        for my $b (@bs) {
+            local *$glob_b = \$b;
+            $a = $fn->();
         }
 
-        $x = \%r;
-
+        $r{$k} = $a;
     }
 
-    return $x;
+    return \%r;
 }
 
 BEGIN {
@@ -75,7 +77,7 @@ Hash::Util::Merge - utility functions for merging hashes
 
 =head1 VERSION
 
-version v0.3.1
+version v0.4.1
 
 =for stopwords Anwar mergemap
 

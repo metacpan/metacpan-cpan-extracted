@@ -4,12 +4,9 @@ use strict;
 use warnings;
 
 use JSON::PP ();
+use JQ::Lite::Error ();
 
-use JQ::Lite::Evaluator;
-use JQ::Lite::Parser;
-use JQ::Lite::Runtime;
-
-our $VERSION = '2.59';
+our $VERSION = '3.03';
 
 sub new {
     my ($class, %opts) = @_;
@@ -43,11 +40,15 @@ sub run_query {
 sub _run_query_internal {
     my ($self, $json_text, $query) = @_;
 
+    # Load the engine only when a query needs it; construction stays cheap.
+    require JQ::Lite::Runtime;
     my $runtime = JQ::Lite::Runtime->new(owner => $self);
     my $data = $runtime->decode_input($json_text);
 
     return ($data) if !defined $query || $query =~ /^\s*\.\s*$/;
 
+    require JQ::Lite::Parser;
+    require JQ::Lite::Evaluator;
     my $ast = JQ::Lite::Parser::parse_ast($query);
     my $evaluator = JQ::Lite::Evaluator->new(runtime => $runtime);
     return $evaluator->evaluate($ast, $data);
@@ -64,7 +65,7 @@ JQ::Lite - jq-compatible JSON query engine in pure Perl (no external binaries)
 
 =head1 VERSION
 
-Version 2.59
+Version 3.03
 
 =head1 SYNOPSIS
 
@@ -415,12 +416,14 @@ Example:
 =item * lhs // rhs
 
 Implements jq's alternative operator. The left-hand side is returned when it
-produces a defined value (including false or empty arrays); otherwise the
-right-hand expression is evaluated as a fallback.
+produces a value other than JSON null or JSON false (including zero, empty
+strings, and empty arrays); otherwise the right-hand expression is evaluated
+as a fallback.
 
 Example:
 
   .users[] | (.nickname // .name)
+  null // []       # => one empty array
 
 Returns the nickname when present, otherwise the name field.
 
@@ -455,7 +458,15 @@ Example:
 
 If the key does not exist, returns the original hash unchanged.
 
-If applied to a non-hash object, returns the object unchanged.
+The legacy quoted-key form passes through non-object inputs.
+A leading dot outside quotes selects a literal path. Missing fields
+are ignored. Invalid container types and unsupported selectors raise errors.
+
+  del(.token)            # remove the token field
+  del(.users[0].token)   # remove a field on the first user
+  del(".token")          # remove the literal key beginning with a dot
+
+Use C<delpaths> for multiple paths.
 
 =item * delpaths(paths)
 
@@ -753,7 +764,8 @@ Returns the zero-based index of the first occurrence of the supplied value.
 When the current result is an array, deep comparisons are used so nested
 structures (hashes, arrays, booleans) work as expected. When the current value
 is a string, the function returns the position of the substring, or null when
-not found.
+not found. String positions count UTF-8 bytes; an empty substring emits null,
+matching jq 1.7.
 
 Example:
 
@@ -765,7 +777,8 @@ Example:
 Returns the zero-based index of the final occurrence of the supplied value.
 Array inputs are scanned from the end using deep comparisons, while string
 inputs return the position of the last matching substring (or null when not
-found).
+found). String positions count UTF-8 bytes; an empty substring emits null,
+matching jq 1.7.
 
 Example:
 
@@ -779,14 +792,17 @@ Returns every zero-based index where the supplied value appears. For arrays,
 deep comparisons are performed against each element and the matching indexes
 are collected into an array. For strings, the helper searches for literal
 substring matches (including overlapping ones) and emits each starting
-position. When the fragment is empty, positions for every character boundary
-are returned to mirror jq's behaviour.
+position as a UTF-8 byte offset. An empty fragment emits an empty array;
+with a string needle, a null input emits null, matching jq 1.7. Existing
+array-element equality, scalar coercion and invalid-target fallbacks retain
+their v2 meanings.
 
 Example:
 
   .users | indices("Alice")     # => [0, 3]
   "banana" | indices("an")      # => [1, 3]
-  "perl"   | indices("")        # => [0, 1, 2, 3, 4]
+  "perl"   | indices("")        # => []
+  null     | indices("a")       # => null
 
 =item * abs()
 
@@ -975,7 +991,7 @@ L<JSON::PP>, L<jq|https://stedolan.github.io/jq/>
 =head1 HOMEPAGE
 
 The project homepage provides documentation, examples, and release notes:
-L<https://kawamurashingo.github.io/JQ-Lite/index-en.html>.
+L<https://jq-lite.org>.
 
 =head1 AUTHOR
 

@@ -5,7 +5,7 @@ NAME
 
 VERSION
 
-    version 0.016
+    version 0.017
 
 DESCRIPTION
 
@@ -51,13 +51,13 @@ DESCRIPTION
 
       * MetaProvides::Package
 
-      * MetaProvides::Class
-
       * ExecDir
 
       * ShareDir
 
       * MakeMaker (default)
+
+      * Author::HAYOBAAN::ManPages (with MakeMaker)
 
       * ModuleBuild (optional)
 
@@ -70,6 +70,8 @@ DESCRIPTION
       * GitHubREADME::Badge
 
       * CheckChangesHasContent
+
+      * Author::HAYOBAAN::CheckCopyrightYear
 
       * Git::CheckFor::CorrectBranch
 
@@ -99,6 +101,8 @@ DESCRIPTION
 
       * Test::UnusedVars
 
+      * Author::HAYOBAAN::ScriptUnusedVarsTests
+
       * Test::CPAN::Changes
 
       * Test::DistManifest
@@ -112,6 +116,14 @@ DESCRIPTION
       * PodCoverageTests
 
       * Author::HAYOBAAN::LinkCheck
+
+      * Author::HAYOBAAN::NamingTests
+
+      * Author::HAYOBAAN::PodStructureTests
+
+      * Author::HAYOBAAN::HelpTests
+
+      * Author::HAYOBAAN::CheckPerlTidy
 
       * Test::Synopsis
 
@@ -146,8 +158,10 @@ USAGE
 
 OPTIONS
 
-    The following additional command-line option is available for the dzil
-    command.
+    The following additional command-line options are available for the
+    dzil command. The dzil command itself doesn't know them, so give them
+    after --, e.g. dzil release -- --dev. Each option can be negated with
+    --no-, e.g. --no-keep.
 
  --local-release-only
 
@@ -157,26 +171,25 @@ OPTIONS
     --local, --local-only, and --local-release are synonyms for this
     option.
 
- --make-minor-release
+ --make-developer-release
 
     Adding this option to the dzil command will set the
-    "make_minor_release" attribute to true.
+    "make_developer_release" attribute to true.
 
-    --minor, --minor-release, and --make-minor are synonyms for this
+    --dev, --developer, and --developer-release are synonyms for this
     option.
 
-    Note: Implied with "--local-release-only", overriden by
-    "--make-major-release".
+    Note: Implied with "--local-release-only", overridden by
+    "--make-stable-release".
 
- --make-major-release
+ --make-stable-release
 
     Adding this option to the dzil command will set the
-    "make_major_release" attribute to true.
+    "make_stable_release" attribute to true.
 
-    --major, --major-release, and --make-major are synonyms for this
-    option.
+    --stable and --stable-release are synonyms for this option.
 
-    Note: Overrides --make-minor-release.
+    Note: Overrides "--make-developer-release".
 
  --keep-version
 
@@ -226,37 +239,39 @@ ATTRIBUTES
 
       * inhibit checking the Changes file,
 
-      * include a minor version number (e.g., _001) in the version string
-      (see "make_minor_release").
+      * include a developer version number (e.g., _001) in the version
+      string (see "make_developer_release").
 
-    When releasing, the "run_after_release" code is still run so you can
-    use this flag to release a development version locally for further use
-    or testing, without e.g., fixing a new major version number.
+    When releasing, the "run_after_release" code is still run. You can use
+    this flag to release a development version locally, for further use or
+    testing, without e.g., fixing a new major version number.
 
     local, local_only, and local_release are synonyms for this setting.
 
     Default: false
 
- make_minor_release
+ make_developer_release
 
-    If the version string does not yet have a minor release number, this
-    will add one with the value of _001.
+    Makes a developer version, e.g. 0.016_001. If the version string does
+    not yet have a developer version number, this will add one with the
+    value of _001. Otherwise, it raises that number.
 
-    minor, minor_release, and make_minor are synonyms for this setting.
+    dev, developer, and developer_release are synonyms for this setting.
 
     Default: value of "local_release_only"
 
-    Note: Overridden by "make_major_release".
+    Note: Overridden by "make_stable_release".
 
- make_major_release
+ make_stable_release
 
-    Removes any minor version from the version string.
+    Makes a stable version: removes any developer version from the version
+    string before raising it. So 0.016_002 becomes 0.017.
 
-    major, major_release, and make_major are synonyms for this setting.
+    stable and stable_release are synonyms for this setting.
 
     Default: false
 
-    Note: Overrides "make_minor_release".
+    Note: Overrides "make_developer_release".
 
  keep_version
 
@@ -356,7 +371,9 @@ ATTRIBUTES
 
       * Test::Portability -- Checks portability of code
 
-      * Test::UnusedVars -- Checks for unused variables
+      * Test::UnusedVars -- Checks for unused variables in modules
+
+      * ScriptUnusedVarsTests -- Checks for unused variables in scripts
 
       * Test::CPAN::Changes -- Validation of the Changes file
 
@@ -373,6 +390,16 @@ ATTRIBUTES
       * PodCoverageTests -- Checks pod coverage
 
       * LinkCheck -- Checks pod links
+
+      * NamingTests -- Checks names follow Perl's naming conventions
+
+      * PodStructureTests -- Checks the pod sections, authors and e-mail
+      addresses
+
+      * HelpTests -- Checks every script shows its help and version
+
+      * CheckPerlTidy -- Checks the Perl code is laid out as perltidy lays
+      it out
 
       * Test::Synopsis -- Checks the pod synopsis
 
@@ -392,6 +419,20 @@ ATTRIBUTES
     perl is okay.)
 
     Default: 5.006
+
+ naming_package_exemptions
+
+    Space-separated regular expressions of package name components the
+    naming test accepts despite not starting with an uppercase letter (e.g.
+    utf8 for Cwd::utf8). See
+    Dist::Zilla::Plugin::Author::HAYOBAAN::NamingTests.
+
+ naming_subroutine_exemptions
+
+    Space-separated regular expressions of subroutine names the naming test
+    accepts despite being mixed case (e.g. camelCase aliases kept for
+    backward compatibility). See
+    Dist::Zilla::Plugin::Author::HAYOBAAN::NamingTests.
 
  surgical
 
@@ -423,6 +464,35 @@ ATTRIBUTES
     (AutoVersion is used in case of non-git version controlled
     repositories).
 
+GITHUB AUTHORIZATION
+
+    When the distribution is hosted on GitHub (see "is_github_hosted"), a
+    release updates the repository's homepage and description on GitHub
+    with GitHub::Update. This needs a GitHub access token. A classic
+    personal access token with the public_repo scope is enough for a public
+    repository. Create one on GitHub under Settings, Developer settings,
+    Personal access tokens.
+
+    The plugin looks for the credentials in two places:
+
+      * The file ~/.github, or its GPG-encrypted version ~/.github.gpg
+      (read with Config::Identity::GitHub). It holds a login and a token
+      line:
+
+        login your-github-username
+        token ghp_...
+
+      * The git config settings github.user and github.token, when there is
+      no ~/.github file:
+
+        git config --global github.user your-github-username
+        git config --global github.token ghp_...
+
+    When neither holds a token, the plugin asks for a password. GitHub's
+    API no longer accepts passwords, so the update then fails. A token in
+    ~/.github or the git config is stored in plain text. Use ~/.github.gpg
+    to keep it encrypted.
+
 BUGS
 
     Please report any bugs or feature requests on the bugtracker website
@@ -442,11 +512,11 @@ CREDITS
 
 AUTHOR
 
-    Hayo Baan <info@hayobaan.com>
+    Hayo Baan (it at hayobaan.nl)
 
 COPYRIGHT AND LICENSE
 
-    This software is copyright (c) 2014 by Hayo Baan.
+    This software is copyright (c) 2014–2026 by Hayo Baan.
 
     This is free software; you can redistribute it and/or modify it under
     the same terms as the Perl 5 programming language system itself.

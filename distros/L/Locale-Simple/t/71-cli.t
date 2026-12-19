@@ -7,20 +7,20 @@ use Test::InDistDir;
 use Capture::Tiny 'capture';
 use File::pushd;
 use File::Temp 'tempdir';
-use JSON::PP 'decode_json';
-use Path::Tiny;
 use Locale::Simple::CLI;
 use Locale::Simple::PO2JSON qw( po2data data2json );
+use JSON::MaybeXS ();
+use Path::Tiny;
 
 my $po = 't/data/locale/de_DE/LC_MESSAGES/test.po';
 my ( $out, $err, $rc );
 
 ( $out, $err, $rc ) = capture { Locale::Simple::CLI::run( 'po2json', '--domain', 'myapp', $po ) };
 is $rc, 0, 'po2json exits 0';
-is_deeply [ keys %{ decode_json($out) } ], ['myapp'], '--domain names the bundle';
+is_deeply [ keys %{ JSON::MaybeXS->new->utf8->decode($out) } ], ['myapp'], '--domain names the bundle';
 
 ( $out, undef, $rc ) = capture { Locale::Simple::CLI::run( 'po2json', $po ) };
-ok exists decode_json($out)->{test}, 'domain from file name';
+ok exists JSON::MaybeXS->new->utf8->decode($out)->{test}, 'domain from file name';
 is $out, path('t/data/po2json/test.domain.json')->slurp_raw, 'JS fixture is current';
 
 ( $out, undef, $rc ) = capture { Locale::Simple::CLI::run( 'po2json', '--pretty', $po ) };
@@ -133,14 +133,14 @@ is $rc, 0, 'bin/po2json FILE exits 0';
 is( ( split /^/, $err )[0], $n_plain, 'bin/po2json FILE: the plain notice is the first STDERR line' );
 is $err, $n_plain, 'bin/po2json FILE: the notice is all of STDERR, once';
 unlike $out, qr/deprecated/, 'bin/po2json FILE: no notice on STDOUT';
-ok eval { decode_json($out); 1 }, 'bin/po2json FILE: STDOUT is still JSON';
+ok eval { JSON::MaybeXS->new->utf8->decode($out); 1 }, 'bin/po2json FILE: STDOUT is still JSON';
 is $out, data2json( po2data($po) ) . "\n", 'bin/po2json FILE: STDOUT unchanged';
 
 ( $out, $err, $rc ) = $run->( 'po2json', '-p', $po );
 my $pretty_out = $out;
 is $rc, 0, 'bin/po2json -p FILE exits 0';
 is $err, $n_pretty, 'bin/po2json -p FILE: the --pretty notice is all of STDERR, once';
-ok eval { decode_json($out); 1 }, 'bin/po2json -p FILE: STDOUT is still JSON';
+ok eval { JSON::MaybeXS->new->utf8->decode($out); 1 }, 'bin/po2json -p FILE: STDOUT is still JSON';
 is $out, data2json( po2data( $po, domain => 'test' ), pretty => 1 ) . "\n", 'bin/po2json -p FILE: STDOUT unchanged';
 ( my $new_pretty ) = capture { Locale::Simple::CLI::run( 'po2json', '--pretty', $po ) };
 is $pretty_out, $new_pretty, 'po2json -p FILE and locale-simple po2json --pretty FILE write the same bytes';
@@ -178,12 +178,12 @@ my $cmd = sub { my @a = @_; capture { system $^X, '-I' . path('lib')->absolute, 
 unlike $err, qr/deprecated/i, 'bin/locale-simple scrape --help prints no deprecation notice';
 ( $out, $err ) = $cmd->( 'po2json', $po );
 unlike $err, qr/deprecated/i, 'bin/locale-simple po2json FILE prints no deprecation notice';
-ok exists decode_json($out)->{test}, 'bin/locale-simple po2json FILE still writes the data';
+ok exists JSON::MaybeXS->new->utf8->decode($out)->{test}, 'bin/locale-simple po2json FILE still writes the data';
 
 {
     my $g = pushd('t/data/n-fixtures');
     ( $out, undef, $rc ) = capture { Locale::Simple::CLI::run( 'scrape', '--output', 'json', '--only', 'N-calls\.pl' ) };
-    is ref decode_json($out), 'ARRAY', 'scrape json is an array';
+    is ref JSON::MaybeXS->new->utf8->decode($out), 'ARRAY', 'scrape json is an array';
     SKIP: {
         skip 'YAML not installed', 1 unless eval { require YAML; 1 };
         ( $out, undef, $rc ) = capture { Locale::Simple::CLI::run( 'scrape', '--output', 'yaml', '--only', 'N-calls\.pl' ) };
@@ -194,7 +194,7 @@ ok exists decode_json($out)->{test}, 'bin/locale-simple po2json FILE still write
 {
     my $g = pushd('t/data/utf8-fixtures');
     ( $out, undef, $rc ) = capture { Locale::Simple::CLI::run( 'scrape', '--output', 'json' ) };
-    my $found = JSON::PP->new->utf8->decode($out);
+    my $found = JSON::MaybeXS->new->utf8->decode($out);
     is $found->[0]{msgid}, "Größe", 'scrape json is valid UTF-8 and decodes to the msgid';
 }
 

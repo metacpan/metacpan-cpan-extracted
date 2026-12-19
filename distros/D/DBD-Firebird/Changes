@@ -1,4 +1,54 @@
 Revision history for Perl extension DBD::Firebird.
+1.78 [2026-12-19]
+ * DBD::FirebirdFFI sends the rows of execute_array in batches, with a
+   Firebird 4.0 or later client library and server
+ * Fix the batches of execute_array (since 1.69) with a server before
+   Firebird 6.0: a VARCHAR value longer than its column, or not valid in its
+   character set, was stored unless it was in the first row of a batch; the
+   server checks only that one
+ * Fix the ArrayTupleStatus of execute_array (since 1.69) when more than 64
+   rows of a batch fail: the others had -1 and not their error
+
+1.77 [2026-12-19]
+ * DBD::FirebirdFFI has scrollable cursors (fb_scrollable, fb_scroll), through
+   the object-oriented API of a Firebird 4.0 or later client library
+ * Fix "? IS NULL" with a value: it was true with fb_scrollable (since 1.68)
+   and in the batches of execute_array (since 1.69)
+
+1.76 [2026-12-18]
+ * DBD::FirebirdFFI has events: fb_init_event and fb_wait_event, and where
+   it is possible fb_register_callback and fb_cancel_callback (Linux; other
+   Unix systems with a Perl without threads). Its callbacks run in the
+   program's own thread, by the signal SIGIO
+
+1.75 [2026-12-18]
+ * DBD::FirebirdFFI reads and writes ARRAY columns as nested array
+   references, as the XS driver does
+
+1.74 [2026-12-18]
+ * DBD::FirebirdFFI has the services API: DBD::FirebirdFFI->service gives
+   the same DBD::Firebird::Service object as the XS driver (backup, restore,
+   statistics, validation, sweep, shutdown, repair, trace, users)
+ * The error messages of DBD::FirebirdFFI start with the text of the
+   SQLCODE, as those of the XS driver
+ * DBD::FirebirdFFI has streaming BLOBs: fb_blob_stream and fb_blob_create,
+   with objects of the class DBD::FirebirdFFI::Blob
+
+1.73 [2026-12-18]
+ * DBD::FirebirdFFI shares the Perl side of the XS driver (the new
+   DBD::Firebird::Common): the same DSN and connection options, handle
+   attributes, catalog methods, get_info, last_insert_id, RETURNING and
+   row counts, date and time formats, and the methods fb_database_info,
+   fb_tx_info, fb_set_tx_param, fb_prepare_transaction, fb_cancel,
+   fb_drop_database, fb_plan and fb_statement_info. Not there: events, the
+   services API, scrollable cursors, batches, ARRAY columns, BLOB streaming
+ * perl Makefile.PL --ffi installs only DBD::FirebirdFFI, without a C
+   compiler and the Firebird headers. Makefile.PL offers it when one of them
+   is missing. DBD::FirebirdFFI has the class methods create_database, gfix,
+   client_version and fb_api_ver
+ * The test suite runs through DBD::FirebirdFFI with the environment
+   variable DBD_FIREBIRD_TEST_FFI=1, also in CI
+
 1.72 [2026-12-17]
  * DBD::FirebirdFFI (dbi:FirebirdFFI:), a prototype of a second backend:
    the same client library calls through FFI::Platypus, so it needs no C

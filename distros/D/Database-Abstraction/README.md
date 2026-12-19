@@ -4,12 +4,12 @@ Database::Abstraction - Read-only Database Abstraction Layer (ORM)
 
 ## Version
 
-Version 0.58
+Version 0.59
 
 ## Description
 
 `Database::Abstraction` is a read-only ORM for Perl that gives a uniform
-interface over CSV, PSV, TSV, JSON, XML, SQLite, DBM::Deep, BerkeleyDB, and
+interface over CSV, PSV, TSV, JSON, XML, SQLite, DBM::Deep, AmberDB, BerkeleyDB, and
 Excel (XLS/XLSX) files - local, remote (via SSH), or fetched from a URL -
 without writing any SQL.
 Effectively it allows you to access a database table, of many different
@@ -25,6 +25,7 @@ operators (`-like`, `-not_like`), set operators (`-in`, `-not_in`,
 `-between`), and logical groupings (`-or`, `-and`).
 - **Automatic joins.**  Add a `join` parameter to any select method to
 combine tables with INNER, LEFT, RIGHT, FULL, or CROSS joins.
+But see also [Database::Join](https://metacpan.org/pod/Database%3A%3AJoin).
 - **Chained query builder.**  The `query()` method returns a
 [Database::Abstraction::Query](https://metacpan.org/pod/Database%3A%3AAbstraction%3A%3AQuery) object for fluent, composable queries:
 `$db->query->where(...)->order_by(...)->limit(...)->all()`.
@@ -194,15 +195,27 @@ The module probes the `directory` for files in this priority order:
     into a plain Perl hash on open; all in-memory fast-paths apply.
     Requires [DBM::Deep](https://metacpan.org/pod/DBM%3A%3ADeep) (loaded lazily).
 
-- 3. `PSV`
+- 3. `AmberDB`
+
+    An [AmberDB](https://metacpan.org/pod/AmberDB) simple-mode table: a Berkeley DB Hash file `<name>.db` whose
+    record values start with the AmberDB record magic.  It is recognised before the
+    generic BerkeleyDB check, then slurped through AmberDB into the same in-memory
+    structure as CSV, so all in-memory fast-paths apply.  Records are positional,
+    so the fields are called `field1`, `field2`, ... unless the `column_names`
+    constructor argument names them.  Joins and operator-hash criteria are not
+    supported (as for DBM::Deep).  Schema mode is not supported yet; see
+    ["KNOWN LIMITATIONS"](#known-limitations) for the risks of depending on AmberDB.
+    Requires [AmberDB](https://metacpan.org/pod/AmberDB) and [DB\_File](https://metacpan.org/pod/DB_File) (loaded lazily).
+
+- 4. `PSV`
 
     Pipe-separated file, ending `.psv`.
 
-- 4. `TSV`
+- 5. `TSV`
 
     Tab-separated file, ending `.tsv`.
 
-- 5. `CSV`
+- 6. `CSV`
 
     Comma (or custom) separated file, ending `.csv` or `.db`; can be
     gzipped (`.csv.gz` or `.db.gz`).
@@ -210,7 +223,7 @@ The module probes the `directory` for files in this priority order:
     reasons - pass `sep_char => ','` for standard CSVs.
     Requires [Text::xSV::Slurp](https://metacpan.org/pod/Text%3A%3AxSV%3A%3ASlurp) for the slurp fast-path (loaded lazily).
 
-- 6. `Excel` (`.xls`) and `XLSX` (`.xlsx`)
+- 7. `Excel` (`.xls`) and `XLSX` (`.xlsx`)
 
     Two separate Excel backends - one per file format:
 
@@ -227,12 +240,12 @@ The module probes the `directory` for files in this priority order:
     worksheet is determined by the class-derived table name (or the `table`
     constructor parameter).  Both modules are loaded lazily.
 
-- 7. `XML`
+- 8. `XML`
 
     File ending `.xml`.
     Requires [XML::Simple](https://metacpan.org/pod/XML%3A%3ASimple) for the slurp fast-path (loaded lazily).
 
-- 8. `JSON`
+- 9. `JSON`
 
     File ending `.json`, slurped into memory via [JSON::MaybeXS](https://metacpan.org/pod/JSON%3A%3AMaybeXS) (loaded
     lazily).
@@ -263,11 +276,11 @@ The module probes the `directory` for files in this priority order:
     return 0 / `undef` / `[]` without throwing.
     Requires [JSON::MaybeXS](https://metacpan.org/pod/JSON%3A%3AMaybeXS) (loaded lazily).
 
-- 9. `BerkeleyDB`
+- 10. `BerkeleyDB`
 
     Binary key-value file ending `.db`.
 
-- 10. `HTML`
+- 11. `HTML`
 
     HTML page fetched via a `url`.  Pass `url =` 'https://...'> instead of
     `directory`; the module fetches the page with [LWP::UserAgent::Cached](https://metacpan.org/pod/LWP%3A%3AUserAgent%3A%3ACached), parses all
@@ -382,13 +395,13 @@ The `on` condition can also be expressed in Perl-native forms that avoid
 writing raw SQL:
 
 ```perl
-# Hashref: { left_col => right_col }  — equality, SQL-injection-safe
+# Hashref: { left_col => right_col }  - equality, SQL-injection-safe
 join => { table => 'dept', on => { 'employees.dept_id' => 'dept.id' } }
 
 # Multi-column equality join (hash pairs AND-ed together)
 join => { table => 'dept', on => { 'e.dept_id' => 'd.id', 'e.region' => 'd.region' } }
 
-# Arrayref 2-element: [ left_col, right_col ]  — implies '='
+# Arrayref 2-element: [ left_col, right_col ]  - implies '='
 join => { table => 'dept', on => [ 'employees.dept_id', 'dept.id' ] }
 
 # Arrayref 3-element: [ left_col, operator, right_col ]
@@ -420,6 +433,22 @@ my $defaults = Database::Abstraction::init();
 print $defaults->{'directory'}, "\n";
 ```
 
+#### Api Specification
+
+##### Arguments
+
+```
+%params     # optional: any argument accepted by new()
+```
+
+##### Returns
+
+```
+HashRef
+```
+
+The current class-level defaults.  With no arguments nothing is changed.
+
 ### Import
 
 The module can be initialised by the `use` directive.
@@ -433,6 +462,22 @@ or
 ```perl
 use Database::Abstraction { 'directory' => '/etc/data' };
 ```
+
+#### Api Specification
+
+##### Arguments
+
+```
+%params | HashRef   # optional: class defaults, as for init()
+```
+
+##### Returns
+
+```
+undef
+```
+
+Called by `use`; sets the class-level defaults.
 
 ### New
 
@@ -456,7 +501,7 @@ string which is taken to be `directory`.
     `dbi:MariaDB:database=mydb;host=db.example.com`).  When present, file
     detection is skipped entirely and the DSN is used directly.  The SQL
     dialect is inferred from the DSN prefix (`sqlite`, `postgres`,
-    `mysql` — `dbi:MariaDB:` maps to the `mysql` dialect).
+    `mysql` - `dbi:MariaDB:` maps to the `mysql` dialect).
 
 - `username`
 
@@ -470,6 +515,14 @@ string which is taken to be `directory`.
 
     Override the filename stem searched in `directory` (default: the table
     name derived from the class name).
+
+- `column_names`
+
+    Arrayref of column names, in order, for files that carry no header of their
+    own.  On a delimited text file (CSV, PSV, TSV) it overrides the names DBD::CSV
+    would take from the first line.  On an AmberDB simple-mode table it names the
+    fields after the key; without it they are `field1`, `field2`, ...  Each entry
+    must be a non-empty string.  Ignored by the other backends.
 
 - `table`
 
@@ -498,6 +551,25 @@ string which is taken to be `directory`.
     applied).  Using `filename` together with `host` avoids probing multiple
     extensions and is therefore more efficient.  [File::Slurp::Remote](https://metacpan.org/pod/File%3A%3ASlurp%3A%3ARemote) must be
     installed; it is loaded lazily (only when `host` is given).
+
+    As a shorthand, `host` may be omitted and `directory` given as
+    `hostname:path` or `user@hostname:path` (not on Windows), which is split
+    into `host` and `directory`.  A directory that exists locally is never
+    split, nor is one when `host` is given.
+
+    `directory` must name a **directory**, never the data file itself: to read
+    `vwf.log` in `/tmp` on `server` use
+
+    ```perl
+    directory => 'user@server:/tmp', filename => 'vwf.log'
+    ```
+
+    and not `directory => 'user@server:/tmp/vwf.log'` (that is how a file
+    is written in a shell, as in `scp user@server:/tmp/vwf.log .`, but here
+    `/tmp/vwf.log` would be treated as a directory and no file would be found).  On Windows, `\\hostname\path`
+    (UNC) is read directly through the operating system, so Samba shares work
+    without SSH.  The existing `/../hostname/path` form, where the remote
+    filesystem is mounted, continues to work as a local directory.
 
 - `url`
 
@@ -644,6 +716,31 @@ searches will be incomplete - disable slurp mode by setting
 `max_slurp_size => 0`.
 - Passing an existing object as `$class` clones it, merging any new
 arguments.
+
+#### Api Specification
+
+##### Arguments
+
+```perl
+%params | HashRef | Str   # a bare string is taken to be 'directory'
+directory      => Str     # data directory, 'host:path' or 'user@host:path'
+host           => Str     # optional: fetch the files over SSH
+dsn | url | database => Str   # alternatives to directory
+filename, id, table, sep_char, max_slurp_size, no_entry, no_fixate,
+auto_load, infer_types => Bool | Str | Int   # optional
+base_criteria  => HashRef # optional: filter ANDed into every query
+column_names   => ArrayRef[Str]   # optional
+cache, logger, config_file        # optional
+```
+
+##### Returns
+
+```
+Database::Abstraction subclass object
+```
+
+Croaks on an unsafe argument value or when called on the abstract class
+itself.  `$!` is left as it was on entry.
 
 ### Set\_Logger
 
@@ -856,6 +953,24 @@ Accepts the same criteria, `join`, `limit`, `offset`, and `sort_by`
 parameters as ["selectall\_arrayref"](#selectall_arrayref).  When `limit` is given in scalar context
 it overrides the implicit `LIMIT 1`.
 
+#### Api Specification
+
+##### Arguments
+
+```
+%criteria   # optional key-value pairs or operator hashrefs
+join, sort_by, limit, offset, distinct, columns, no_fixate, table
+            # optional, as for selectall_arrayref
+```
+
+##### Returns
+
+```
+List[HashRef] (list context) | HashRef | undef (scalar context)
+```
+
+An empty list, or `undef` in scalar context, when no row matches.
+
 ### Selectall\_Hash
 
 Deprecated alias for ["selectall\_array"](#selectall_array).  Use `selectall_array` in new
@@ -972,6 +1087,24 @@ database file directly.
 
 `args` is an arrayref of bind values (see ["execute" in DBI](https://metacpan.org/pod/DBI#execute)).
 
+#### Api Specification
+
+##### Arguments
+
+```perl
+query => Str            # SQL; FROM <table> is added if omitted
+args  => ArrayRef       # optional bind values
+```
+
+##### Returns
+
+```
+List[HashRef] (list context) | HashRef (scalar context)
+```
+
+Not available on backends with no DBI handle (BerkeleyDB, DBM::Deep, XLSX,
+JSON, HTML, Redis, AmberDB).
+
 ### Updated
 
 Returns the Unix timestamp of the last database update.
@@ -987,6 +1120,22 @@ was opened via a DSN rather than a `directory`.
 For all other DSN-based connections (PostgreSQL, MySQL, etc.) and for
 URL-based backends, returns the Unix timestamp of the most recent
 `new()` call (connection time).
+
+#### Api Specification
+
+##### Arguments
+
+```
+(none)
+```
+
+##### Returns
+
+```
+Int | undef
+```
+
+Seconds since the epoch.
 
 ### Columns
 
@@ -1257,6 +1406,20 @@ my $n = $db->query->where(status => 'active')->count();
 ```
 
 See [Database::Abstraction::Query](https://metacpan.org/pod/Database%3A%3AAbstraction%3A%3AQuery) for the full API.
+
+#### Api Specification
+
+##### Arguments
+
+```
+(none)
+```
+
+##### Returns
+
+```
+Database::Abstraction::Query
+```
 
 ### AUTOLOAD - Column Shortcut
 
@@ -1579,8 +1742,24 @@ are fully supported.
 
 - **Read-only.**  No INSERT, UPDATE, or DELETE is provided.  `execute()`
 runs raw read-only SQL.
+- **AmberDB support is limited and may break.**  Only simple-mode tables are
+supported; schema mode is not.  AmberDB is young and its API changes quickly
+(many releases since September 2026), so the backend uses only its public
+reader (`read_all`) and may need updating after an AmberDB release.  The
+record encoding, including the `\0ABR` magic number used to recognise a
+table, is not documented by AmberDB, so detection relies on observed
+behaviour rather than a specification.  Simple-mode records have no column
+names (see `column_names`).  Much of AmberDB (schemas, indexes, search,
+CSV import and export) overlaps with what this module and its companions
+already do, so consider whether a CSV, SQLite or DBM::Deep file would serve
+as well.
 - **Default CSV separator is `!`**, not `,`, for historical reasons.
 Pass `sep_char => ','` for standard RFC 4180 files.
+- **Column-name case.**  Column names keep the case of the file's header (`IP`)
+whether the file is slurped or read through DBD::CSV.  (SQL::Statement lower-cases
+the names that `SELECT *` expands to, so since 0.59 the module restores the
+header's case on the rows it returns.)  SQL you write yourself and pass to `execute()`
+is not rewritten, so `SELECT *` there still returns lower-case keys.
 - **Primary-key column is named `entry`**, not `key`, because `key`
 is a SQL reserved word.  Override with the `id` parameter.
 - **XML slurp is limited.**  Only simple flat XML structures are supported

@@ -13,6 +13,10 @@ use Test::Mockingbird;
 
 BEGIN { require Devel::App::Test::Generator::LCSAJ::Runtime; }
 
+# Under the dashboard's -d: pass the debugger calls DB::DB() before each
+# statement too, and has already cached this file: each subtest stops the
+# debugger ($DB::single = 0), and the first drops the cached entry
+
 my $abs_path_calls = 0;
 Test::Mockingbird::mock(
 	'Devel::App::Test::Generator::LCSAJ::Runtime',
@@ -21,6 +25,8 @@ Test::Mockingbird::mock(
 );
 
 subtest 'DB::DB() memoises abs_path() per file across repeated calls' => sub {
+	local $DB::single = 0;
+	delete $Devel::App::Test::Generator::LCSAJ::Runtime::NORM_CACHE{+__FILE__};
 	$abs_path_calls = 0;
 
 	DB::DB();
@@ -39,6 +45,7 @@ subtest 'DB::DB() still records hits after the cache is warm' => sub {
 	# those targets, so %TARGET must be cleared here rather than relying
 	# on the ambient environment -- otherwise this subtest's result
 	# depends on who else set LCSAJ_TARGETS before prove started.
+	local $DB::single = 0;
 	local %Devel::App::Test::Generator::LCSAJ::Runtime::TARGET = ();
 	%Devel::App::Test::Generator::LCSAJ::Runtime::HITS = ();
 	DB::DB();

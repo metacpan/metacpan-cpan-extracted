@@ -30,6 +30,22 @@ sub bounded {
 }
 sub fails (&) { my ($code) = @_; local $@; eval { $code->(); 1 }; return $@; }
 
+{
+    my $v = screen(10, 4);
+    is_deeply [@{$v->vram_usage}{qw(occupied capacity percent)}], [0,40,0], 'empty screen';
+    $v->append("ab c\nxyz");
+    is_deeply [@{$v->vram_usage}{qw(occupied capacity percent)}], [7,40,18], 'spaces count and percentage rounds';
+    $v->resize(20, 4);
+    is_deeply [@{$v->vram_usage}{qw(occupied capacity percent)}], [7,80,9], 'growth recomputes capacity';
+    $v->resize(10, 3);
+    ok $v->vram_usage->{recovery}, 'recovery bank reported';
+    $v->resize(20, 4);
+    $v->recover_display;
+    is $v->vram_usage->{occupied}, 7, 'recover counts only restored active text';
+    $v->clear_display;
+    is $v->vram_usage->{percent}, 0, 'clear resets use';
+}
+
 my $s = screen(40, 4);
 $s->append("row $_\n") for 1 .. 20;
 is_deeply texts($s), ['row 18', 'row 19', 'row 20', ''], 'scrolling discards rows beyond the visible screen';
@@ -164,7 +180,7 @@ for my $bad ('RECOVER extra', 'RECOVER!') {
     $s->{entered} = 1;
     $s->render;
     my $frame = decode('UTF-8', $bytes);
-    like $frame, qr/\e\[97;40m\x{250c} VRAM /, 'frame requests white and draws the top border';
+    like $frame, qr/\e\[97;40m\x{250c}\x{2500}+ VRAM 0% \x{2510}/, 'frame requests white and draws the top border';
     like $frame, qr/\e\[2;1H\e\[2K\e\[97;40m\x{2502}/, 'first VRAM row is inside the border';
     like $frame, qr/\e\[23;1H.*\x{2514}/s, 'bottom border precedes legend';
     like $frame, qr/\e\[24;1H.*H\e\[27m Help/s, 'first legend row has highlighted command keys';

@@ -19,7 +19,6 @@ can_ok 'Concierge', [qw(
     auth
     users
     sessions
-    save_user_keys
     add_user
     remove_user
     verify_user
@@ -34,6 +33,9 @@ can_ok 'Concierge', [qw(
     logout_user
     verify_password
     reset_password
+    grant_administrator
+    revoke_administrator
+    list_user_keys
 )];
 
 # Test User object methods exist
@@ -45,6 +47,7 @@ can_ok 'Concierge::Desk::User', [qw(
     is_visitor
     is_guest
     is_logged_in
+    is_administrator
     session
     get_session_data
     update_session_data
@@ -62,6 +65,7 @@ can_ok 'Concierge::Desk::Setup', [qw(
     build_quick_desk
     build_desk
     validate_setup_config
+    bootstrap_administrator
 )];
 
 done_testing;

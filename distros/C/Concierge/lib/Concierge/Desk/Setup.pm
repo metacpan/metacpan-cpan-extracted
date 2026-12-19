@@ -1,7 +1,7 @@
-package Concierge::Desk::Setup v0.13.0;
+package Concierge::Desk::Setup v0.14.0;
 use v5.36;
 
-our $VERSION = 'v0.13.0';
+our $VERSION = 'v0.14.0';
 
 # ABSTRACT: Setup and configuration for Concierge desk initialization
 
@@ -9,6 +9,7 @@ use Carp qw<carp croak>;
 use File::Spec;
 use File::Path qw/make_path/;
 use JSON::PP qw< encode_json decode_json >;
+use DBI;
 use Concierge;
 use Concierge::Desk::Component;
 
@@ -92,6 +93,52 @@ sub _resolve_dir ($dir, $base_dir) {
     return File::Spec->catdir($base_dir, $dir);
 }
 
+# Create Concierge's own small SQLite store (user_keys + administrators
+# tables) at build time, chmod 0600 like Auth::Pwd's and Sessions::File's
+# own storage. Shared by build_quick_desk() and build_desk() so both
+# desk-creation paths always produce a desk that open_desk() can read
+# without tripping its rebuild-required check (see open_desk() in
+# Concierge.pm).
+sub _create_concierge_db ($storage_dir) {
+    my $db_file = File::Spec->catfile($storage_dir, $Concierge::CONCIERGE_DB_FILENAME);
+    my $dbh = DBI->connect("dbi:SQLite:dbname=$db_file", "", "", {
+        RaiseError => 0,
+        AutoCommit => 1,
+        sqlite_busy_timeout => 5000,
+    });
+    return { success => 0, message => "Failed to create concierge store '$db_file': " . DBI->errstr }
+        unless $dbh;
+
+    my $ok = $dbh->do(q{
+            CREATE TABLE IF NOT EXISTS user_keys (
+                user_key   TEXT PRIMARY KEY,
+                user_id    TEXT NOT NULL,
+                session_id TEXT NOT NULL
+            )
+        })
+        && $dbh->do(q{ CREATE INDEX IF NOT EXISTS idx_user_keys_user_id ON user_keys (user_id) })
+        && $dbh->do(q{ CREATE INDEX IF NOT EXISTS idx_user_keys_session_id ON user_keys (session_id) })
+        && $dbh->do(q{
+            CREATE TABLE IF NOT EXISTS administrators (
+                user_id    TEXT PRIMARY KEY,
+                granted_by TEXT,
+                granted_at INTEGER
+            )
+        });
+    unless ($ok) {
+        my $err = $dbh->errstr;
+        $dbh->disconnect;
+        return { success => 0, message => "Failed to create concierge store tables: $err" };
+    }
+    $dbh->disconnect;
+
+    unless (chmod 0600, $db_file) {
+        return { success => 0, message => "Failed to set permissions on '$db_file': $!" };
+    }
+
+    return { success => 1 };
+}
+
 # =============================================================================
 # SIMPLE SETUP - Opinionated defaults for quick start
 # =============================================================================
@@ -155,6 +202,10 @@ sub build_quick_desk ($storage_dir, $app_fields=[]) {
             message => "Failed to set up Users: " . $users_setup->{message}
         };
     }
+
+    # Create Concierge's own store (user_keys + administrators)
+    my $db_result = _create_concierge_db($storage_dir);
+    return $db_result unless $db_result->{success};
 
     # Build configuration to store in concierge session
     my $full_config = {
@@ -420,6 +471,10 @@ sub build_desk ($config) {
         };
     }
 
+    # Create Concierge's own store (user_keys + administrators)
+    my $db_result = _create_concierge_db($base_dir);
+    return $db_result unless $db_result->{success};
+
     # Build configuration to store in concierge session
     my $full_config = {
         users_config_file   => $users_setup->{config_file},
@@ -453,6 +508,62 @@ sub build_desk ($config) {
     };
 }
 
+
+# =============================================================================
+# ADMINISTRATOR BOOTSTRAP
+# =============================================================================
+
+# One-time designation of the very first administrator for a desk.
+# Succeeds only if the administrators table is currently empty -- that
+# invariant is what makes it safe to call without itself requiring
+# privilege-checking: there is nothing to abuse once it has been used
+# once. Run by the developer out-of-band, after the desk is built and
+# $user_id already exists as a real user (e.g. via $concierge->add_user()).
+# After this, use Concierge's runtime grant_administrator()/
+# revoke_administrator(), which always require an existing administrator
+# to act. Not concurrency-hardened against two simultaneous bootstrap
+# calls -- like the rest of desk setup, this is a one-time, human-run
+# operation, not a path reached by concurrent request traffic.
+sub bootstrap_administrator ($desk_location, $user_id) {
+    return { success => 0, message => 'desk_location is required' }
+        unless defined $desk_location && length $desk_location;
+    return { success => 0, message => 'user_id is required' }
+        unless defined $user_id && length $user_id;
+
+    my $open_result = Concierge->open_desk($desk_location);
+    return $open_result unless $open_result->{success};
+    my $concierge = $open_result->{concierge};
+
+    my $user_result = $concierge->users->get_user($user_id);
+    return {
+        success => 0,
+        message => "User '$user_id' not found -- create the account "
+            . "(e.g. via add_user()) before bootstrapping it as administrator",
+    } unless $user_result->{success};
+
+    if ($concierge->_administrator_count()) {
+        return {
+            success => 0,
+            message => "An administrator already exists for this desk; "
+                . "use grant_administrator() via an existing administrator "
+                . "account instead of bootstrap_administrator()",
+        };
+    }
+
+    my $sth = $concierge->{db}->prepare(
+        'INSERT INTO administrators (user_id, granted_by, granted_at) VALUES (?, ?, ?)'
+    );
+    return { success => 0, message => "Failed to prepare administrator insert: " . $concierge->{db}->errstr }
+        unless $sth;
+    $sth->execute($user_id, undef, time())
+        or return { success => 0, message => "Failed to bootstrap administrator: " . $sth->errstr };
+
+    return {
+        success => 1,
+        message => "'$user_id' designated as the first administrator",
+        user_id => $user_id,
+    };
+}
 
 # =============================================================================
 # HELPER METHODS
@@ -528,7 +639,7 @@ Concierge::Desk::Setup - One-time desk creation and configuration for Concierge
 
 =head1 VERSION
 
-v0.13.0
+v0.14.0
 
 =head1 SYNOPSIS
 
@@ -580,6 +691,13 @@ v0.13.0
         sessions => { backend => 'database' },
         users    => { backend => 'database', include_standard_fields => [] },
     });
+
+    # One-time: designate the first administrator (user_id must already
+    # exist -- e.g. via $concierge->add_user()). See
+    # Concierge/"Administrator Tier".
+    my $admin_result = Concierge::Desk::Setup::bootstrap_administrator(
+        './desk', 'alice',
+    );
 
 =head1 DESCRIPTION
 
@@ -1143,6 +1261,32 @@ silently destroy existing user records.
 B<Returns:>
 
     { success => 1, desk => $base_dir, config => \%full_config }
+
+On failure:
+
+    { success => 0, message => '...' }
+
+=head2 bootstrap_administrator
+
+    my $result = Concierge::Desk::Setup::bootstrap_administrator(
+        './desk', 'alice',
+    );
+
+One-time designation of the very first administrator for a desk built
+with C<build_quick_desk()> or C<build_desk()> -- see
+L<Concierge/"Administrator Tier">. C<$user_id> must already exist as a
+registered user (e.g. via C<< $concierge->add_user() >>); this does not
+create a user account, only grants the designation.
+
+Succeeds only while the desk's C<administrators> table is empty --
+once any administrator exists (by this call or otherwise), every later
+call fails, directing the caller to C<< $concierge->grant_administrator >>
+via an existing administrator account instead. There is deliberately no
+other way to create the first administrator.
+
+B<Returns:>
+
+    { success => 1, message => '...', user_id => $user_id }
 
 On failure:
 

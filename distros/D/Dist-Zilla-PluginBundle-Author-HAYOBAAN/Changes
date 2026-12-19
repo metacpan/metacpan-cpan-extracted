@@ -1,5 +1,60 @@
 Revision history for Perl module Dist-Zilla-PluginBundle-Author-HAYOBAAN
 
+0.017     2026-12-18
+  * Added the Author::HAYOBAAN::CheckPerlTidy plugin: the tests fail when
+    perltidy would change a module, script, or test in the distribution's root.
+    It names the files and the command that lays them out. It uses the profile
+    perltidy finds (.perltidyrc in the root, $PERLTIDY, or ~/.perltidyrc), and
+    is skipped without one
+  * Added the Author::HAYOBAAN::ManPages plugin, used with MakeMaker: the man
+    pages name their manual ("User Commands" or "Perl Programmers Reference
+    Guide"), the script or module with its version, and the release date
+  * PodStructureTests and HelpTests also check the scripts in subdirectories of
+    bin and script, but not symbolic links
+  * PodStructureTests: NAME is "name - what it does", with a single hyphen. A
+    script's SYNOPSIS holds only usage lines, and it has an OPTIONS section
+    with items written as B<--long>, B<-s> I<ARG>, including --help and
+    --version
+  * PodStructureTests: a script's description in NAME follows the man page
+    convention: it starts with a lowercase letter (or a word such as DNG), not
+    with "Script to", and has no final full stop
+  * Requires perl 5.014 (was 5.010)
+  * appveyor.yml (CI configuration) is no longer included in the distribution
+  * Added the Author::HAYOBAAN::NamingTests plugin: an author test that names
+    follow Perl's naming conventions (Perl::Critic's Capitalization policy).
+    Exemptions per distribution: naming_package_exemptions and
+    naming_subroutine_exemptions
+  * The Markdown README is now README.md (was README.mkdn)
+  * Renamed the release options: --make-minor-release is now
+    --make-developer-release (synonyms --dev, --developer, and
+    --developer-release), and --make-major-release is now --make-stable-release
+    (synonyms --stable and --stable-release). The settings are
+    make_developer_release and make_stable_release, and NextVersion's are
+    include_developer_version and remove_developer_version. The old names are
+    gone
+  * Converted to snake_case naming and American English spelling
+  * The --local-release-only, --make-developer-release, --make-stable-release,
+    and --keep-version options need a double dash (single-dash forms no longer
+    work), and no longer match longer option names by accident
+  * Documented that these options go after "--" (dzil release -- --dev),
+    and that they can be negated with --no-
+  * Documented how to set up the GitHub authorization for GitHub::Update
+  * Updated the author contact address and extended the copyright years to 2026
+  * Added the Author::HAYOBAAN::HelpTests plugin: an author test that every
+    script shows its help with --help and -h, and its version with --version.
+    Its SYNOPSIS starts with the help line, followed by the version line
+  * Added the Author::HAYOBAAN::ScriptUnusedVarsTests plugin: an author test for
+    unused variables in scripts (Test::UnusedVars only checks modules)
+  * Added the Author::HAYOBAAN::PodStructureTests plugin: an author test for the
+    POD sections (missing or appearing twice), the layout and form of the
+    authors, e-mail addresses, and list items outside a list
+  * Added the Author::HAYOBAAN::CheckCopyrightYear plugin: a release stops when
+    copyright_year doesn't end with the current year (not with --keep-version)
+  * Author::HAYOBAAN::LinkCheck: Pod::Weaver writes its NAME, AUTHOR and
+    COPYRIGHT sections, and the original author is credited in ACKNOWLEDGEMENTS
+  * Removed MetaProvides::Class: MetaProvides::Package covers the packages, and
+    its Class::Discover is unmaintained, with a test that fails on current Perls
+
 0.016     2026-01-18
   * Skipping tests when installing dependencies in AppVeyor build
 

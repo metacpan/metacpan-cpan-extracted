@@ -24,6 +24,9 @@ t/chi.t
 t/comment-spelling.t
 t/connection_cache.t
 t/csv.t
+t/amberdb.t
+t/column_names.t
+t/csv_case.t
 t/csv_id.t
 t/csv_quotes.t
 t/data-flow.t
@@ -98,6 +101,8 @@ t/redis.t
 t/redis_live.t
 t/remote.t
 t/remote_local.t
+t/limit_csv.t
+t/remote_shorthand.t
 t/schema.t
 t/schema_numeric.t
 t/strict.t

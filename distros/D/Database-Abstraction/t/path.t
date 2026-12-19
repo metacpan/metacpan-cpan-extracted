@@ -61,52 +61,52 @@ note('_like_match');
 
 # P1-1: fast path 1 — bare '%' always matches
 is(Database::Abstraction::_like_match('anything', '%'), 1,
-    '_like_match: bare % → always 1');
+	'_like_match: bare % → always 1');
 
 # P1-2: fast path 2 — no wildcard, case-insensitive equality (match)
 is(Database::Abstraction::_like_match('Hello', 'hello'), 1,
-    '_like_match: no wildcard, same string case-insensitively → 1');
+	'_like_match: no wildcard, same string case-insensitively → 1');
 
 # P1-3: fast path 2 — no wildcard, different strings → false
 ok(!Database::Abstraction::_like_match('Hello', 'world'),
-    '_like_match: no wildcard, different strings → false');
+	'_like_match: no wildcard, different strings → false');
 
 # P1-4: fast path 3 — '%suffix', string ends with suffix → 1
 is(Database::Abstraction::_like_match('foobar', '%bar'), 1,
-    '_like_match: %suffix, string ends with suffix → 1');
+	'_like_match: %suffix, string ends with suffix → 1');
 
 # P1-5: fast path 3 — '%suffix', string does NOT end with suffix → false
 ok(!Database::Abstraction::_like_match('foobar', '%baz'),
-    '_like_match: %suffix, string missing suffix → false');
+	'_like_match: %suffix, string missing suffix → false');
 
 # P1-6: fast path 4 — 'prefix%', string starts with prefix → 1
 is(Database::Abstraction::_like_match('foobar', 'foo%'), 1,
-    '_like_match: prefix%, string starts with prefix → 1');
+	'_like_match: prefix%, string starts with prefix → 1');
 
 # P1-7: fast path 4 — 'prefix%', string does NOT start with prefix → false
 ok(!Database::Abstraction::_like_match('bazbar', 'foo%'),
-    '_like_match: prefix%, string missing prefix → false');
+	'_like_match: prefix%, string missing prefix → false');
 
 # P1-8: fast path 5 — '%literal%', string contains literal → 1
 is(Database::Abstraction::_like_match('xfoox', '%foo%'), 1,
-    '_like_match: %literal%, string contains literal → 1');
+	'_like_match: %literal%, string contains literal → 1');
 
 # P1-9: fast path 5 — '%literal%', string missing literal → false
 ok(!Database::Abstraction::_like_match('xbarx', '%foo%'),
-    '_like_match: %literal%, string missing literal → false');
+	'_like_match: %literal%, string missing literal → false');
 
 # P1-10: fast path 5 BYPASS — inner % in middle forces full DP
 # '%a%b%' has an inner '%' in the middle segment, so falls through to DP
 is(Database::Abstraction::_like_match('xaxbx', '%a%b%'), 1,
-    '_like_match: %a%b% (inner % in middle) → full DP, match');
+	'_like_match: %a%b% (inner % in middle) → full DP, match');
 
 # P1-11: DP path — '_' wildcard matching exactly one character → 1
 is(Database::Abstraction::_like_match('abc', 'a_c'), 1,
-    '_like_match: _ wildcard matches single char → 1');
+	'_like_match: _ wildcard matches single char → 1');
 
 # P1-12: DP path — '_' wildcard, wrong length → false
 ok(!Database::Abstraction::_like_match('abbc', 'a_c'),
-    '_like_match: _ wildcard, extra char means no match → false');
+	'_like_match: _ wildcard, extra char means no match → false');
 
 # ============================================================
 # Section 2: _match_criterion — all 21 paths
@@ -116,87 +116,87 @@ note('_match_criterion');
 
 # P2-1: plain scalar — both undef → 1
 is($db->_match_criterion(undef, undef), 1,
-    '_match_criterion: undef==undef → 1');
+	'_match_criterion: undef==undef → 1');
 
 # P2-2: plain scalar — row_val undef, crit defined → false
 ok(!$db->_match_criterion(undef, 'val'),
-    '_match_criterion: undef row vs defined crit → false');
+	'_match_criterion: undef row vs defined crit → false');
 
 # P2-3: plain scalar — row_val defined, crit undef → false
 ok(!$db->_match_criterion('val', undef),
-    '_match_criterion: defined row vs undef crit → false');
+	'_match_criterion: defined row vs undef crit → false');
 
 # P2-4: plain scalar — equal strings → 1
 is($db->_match_criterion('hello', 'hello'), 1,
-    '_match_criterion: equal strings → 1');
+	'_match_criterion: equal strings → 1');
 
 # P2-5: plain scalar — different strings → false
 ok(!$db->_match_criterion('hello', 'world'),
-    '_match_criterion: different strings → false');
+	'_match_criterion: different strings → false');
 
 # P2-6: -in, value in list → 1
 is($db->_match_criterion('b', { '-in' => [qw(a b c)] }), 1,
-    '_match_criterion: -in, value in list → 1');
+	'_match_criterion: -in, value in list → 1');
 
 # P2-7: -in, value NOT in list → false
 ok(!$db->_match_criterion('z', { '-in' => [qw(a b c)] }),
-    '_match_criterion: -in, value not in list → false');
+	'_match_criterion: -in, value not in list → false');
 
 # P2-8: -not_in, value IS in list → false
 ok(!$db->_match_criterion('b', { '-not_in' => [qw(a b c)] }),
-    '_match_criterion: -not_in, value in list → false');
+	'_match_criterion: -not_in, value in list → false');
 
 # P2-9: -not_in, value NOT in list → 1
 is($db->_match_criterion('z', { '-not_in' => [qw(a b c)] }), 1,
-    '_match_criterion: -not_in, value not in list → 1');
+	'_match_criterion: -not_in, value not in list → 1');
 
 # P2-10: -between, value in range → 1
 is($db->_match_criterion(5, { '-between' => [1, 10] }), 1,
-    '_match_criterion: -between, in range → 1');
+	'_match_criterion: -between, in range → 1');
 
 # P2-11: -between, value outside range → false
 ok(!$db->_match_criterion(15, { '-between' => [1, 10] }),
-    '_match_criterion: -between, out of range → false');
+	'_match_criterion: -between, out of range → false');
 
 # P2-12: -like, matches → 1
 is($db->_match_criterion('foobar', { '-like' => '%bar' }), 1,
-    '_match_criterion: -like, match → 1');
+	'_match_criterion: -like, match → 1');
 
 # P2-13: -like, no match → false
 ok(!$db->_match_criterion('foobar', { '-like' => '%baz' }),
-    '_match_criterion: -like, no match → false');
+	'_match_criterion: -like, no match → false');
 
 # P2-14: -not_like, pattern matches → false
 ok(!$db->_match_criterion('foobar', { '-not_like' => '%bar' }),
-    '_match_criterion: -not_like, pattern matches → false');
+	'_match_criterion: -not_like, pattern matches → false');
 
 # P2-15: -not_like, pattern does not match → 1
 is($db->_match_criterion('foobar', { '-not_like' => '%baz' }), 1,
-    '_match_criterion: -not_like, pattern no match → 1');
+	'_match_criterion: -not_like, pattern no match → 1');
 
 # P2-16: != undef operand, row_val defined → 1 (IS NOT NULL path)
 is($db->_match_criterion('val', { '!=' => undef }), 1,
-    '_match_criterion: != undef operand, row defined → 1');
+	'_match_criterion: != undef operand, row defined → 1');
 
 # P2-17: != undef operand, row_val undef → false
 ok(!$db->_match_criterion(undef, { '!=' => undef }),
-    '_match_criterion: != undef operand, row undef → false');
+	'_match_criterion: != undef operand, row undef → false');
 
 # P2-18: != defined, row equals operand → false
 ok(!$db->_match_criterion('x', { '!=' => 'x' }),
-    '_match_criterion: != defined, values equal → false');
+	'_match_criterion: != defined, values equal → false');
 
 # P2-19: != defined, row differs → 1
 is($db->_match_criterion('x', { '!=' => 'y' }), 1,
-    '_match_criterion: != defined, values differ → 1');
+	'_match_criterion: != defined, values differ → 1');
 
 # P2-20: > passes
 is($db->_match_criterion(10, { '>' => 5 }), 1,
-    '_match_criterion: > passes → 1');
+	'_match_criterion: > passes → 1');
 
 # P2-21: empty HASH criteria — no ops → always match (return 1)
 is($db->_match_criterion('x', {}), 1,
-    '_match_criterion: empty hashref → 1 (no operators to fail)');
+	'_match_criterion: empty hashref → 1 (no operators to fail)');
 
 # ============================================================
 # Section 3: _has_complex_criteria — 5 paths
@@ -206,23 +206,23 @@ note('_has_complex_criteria');
 
 # P3-1: undef params → 0
 is($db->_has_complex_criteria(undef), 0,
-    '_has_complex_criteria: undef → 0');
+	'_has_complex_criteria: undef → 0');
 
 # P3-2: -or present → 1
 is($db->_has_complex_criteria({ '-or' => [] }), 1,
-    '_has_complex_criteria: -or present → 1');
+	'_has_complex_criteria: -or present → 1');
 
 # P3-3: -and present → 1
 is($db->_has_complex_criteria({ '-and' => [] }), 1,
-    '_has_complex_criteria: -and present → 1');
+	'_has_complex_criteria: -and present → 1');
 
 # P3-4: hashref value → 1
 is($db->_has_complex_criteria({ col => { '>' => 5 } }), 1,
-    '_has_complex_criteria: operator hashref value → 1');
+	'_has_complex_criteria: operator hashref value → 1');
 
 # P3-5: plain params, no complex criteria → 0
 is($db->_has_complex_criteria({ col => 'plain_value' }), 0,
-    '_has_complex_criteria: plain scalar value → 0');
+	'_has_complex_criteria: plain scalar value → 0');
 
 # ============================================================
 # Section 4: _build_where_conditions — 19 assertion paths
@@ -469,7 +469,7 @@ note('_is_deep_db');
 
 # P10-1: nonexistent file → false
 ok(!$db->_is_deep_db('/no/such/file/xyzzy'),
-    '_is_deep_db: nonexistent file → false');
+	'_is_deep_db: nonexistent file → false');
 
 # P10-2: DPDB magic → 1
 {
@@ -657,23 +657,23 @@ note('_match_criterion extra operators');
 
 # P14-1: > FAIL — row <= criterion
 ok(!$db->_match_criterion(3, { '>' => 10 }),
-    '_match_criterion: > fail (row 3 not > 10) → false');
+	'_match_criterion: > fail (row 3 not > 10) → false');
 
 # P14-2: < pass — row < criterion
 is($db->_match_criterion(3, { '<' => 10 }), 1,
-    '_match_criterion: < pass (row 3 < 10) → 1');
+	'_match_criterion: < pass (row 3 < 10) → 1');
 
 # P14-3: < fail — row >= criterion
 ok(!$db->_match_criterion(10, { '<' => 3 }),
-    '_match_criterion: < fail (row 10 not < 3) → false');
+	'_match_criterion: < fail (row 10 not < 3) → false');
 
 # P14-4: >= boundary pass — row equals criterion
 is($db->_match_criterion(5, { '>=' => 5 }), 1,
-    '_match_criterion: >= boundary (row 5 >= 5) → 1');
+	'_match_criterion: >= boundary (row 5 >= 5) → 1');
 
 # P14-5: <= boundary pass — row equals criterion
 is($db->_match_criterion(5, { '<=' => 5 }), 1,
-    '_match_criterion: <= boundary (row 5 <= 5) → 1');
+	'_match_criterion: <= boundary (row 5 <= 5) → 1');
 
 # ============================================================
 # Section 15: _build_where_conditions extra operators — 4 tests
@@ -779,11 +779,11 @@ note('_like_match additional DP paths');
 
 # P19-1: 'a%b' — % in the middle (not at start or end alone), no fast path → full DP
 is(Database::Abstraction::_like_match('axyzb', 'a%b'), 1,
-    '_like_match: a%b (middle %) → full DP, match');
+	'_like_match: a%b (middle %) → full DP, match');
 
 # P19-2: empty string against bare '%' fast-path was tested; now empty string against '_' → no match
 ok(!Database::Abstraction::_like_match('', '_'),
-    '_like_match: empty string vs _ (requires exactly 1 char) → false');
+	'_like_match: empty string vs _ (requires exactly 1 char) → false');
 
 # ============================================================
 # Section 20: _open_table — no-prefix table param path

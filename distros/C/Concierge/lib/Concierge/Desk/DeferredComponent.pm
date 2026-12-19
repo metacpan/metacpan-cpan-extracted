@@ -1,4 +1,4 @@
-package Concierge::Desk::DeferredComponent v0.13.0;
+package Concierge::Desk::DeferredComponent v0.14.0;
 use v5.36;
 
 our $VERSION = 'v0.13.0';
@@ -65,7 +65,7 @@ Concierge::Desk::DeferredComponent - Stand-in that defers a 'defer' component's 
 
 =head1 VERSION
 
-v0.13.0
+v0.14.0
 
 =head1 SYNOPSIS
 

@@ -18,13 +18,9 @@ use strict;
 use warnings;
 
 use Test::Most;
+use Test::Needs 'DBD::SQLite';
 use File::Temp qw(tempdir);
 use File::Spec;
-
-BEGIN {
-	eval { require DBD::SQLite; 1 }
-		or plan skip_all => 'DBD::SQLite required for the SQL path';
-}
 
 { package Database::fetchall; use parent 'Database::Abstraction'; }
 
@@ -147,7 +143,7 @@ subtest 'selectall_array' => sub {
 };
 
 subtest 'DBD::CSV SQL path matches the slurp path' => sub {
-	eval { require DBD::CSV; 1 } or plan skip_all => 'DBD::CSV required';
+	test_needs 'DBD::CSV';
 
 	my $csv_dir = tempdir(CLEANUP => 1);
 	my $csv = File::Spec->catfile($csv_dir, 'fetchallcsv.csv');

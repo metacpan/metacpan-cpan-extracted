@@ -16,8 +16,19 @@ use Text::ParseWords qw(shellwords);
 use App::AnteREPL::Shorthand ();
 use App::AnteREPL::Game ();
 
-our $VERSION = '0.03';
+our $VERSION = '0.05';
+# The native numbered-file format has its own independent version.
 our $PROGRAM_VERSION = '0.1';
+our $GIT_SHA = 'unknown';
+{
+    local $@;
+    if (eval { require App::AnteREPL::BuildInfo; 1 }) {
+        my $sha = App::AnteREPL::BuildInfo::git_sha();
+        $GIT_SHA = $sha if defined $sha && $sha =~ /\A[0-9a-f]{7,40}\z/;
+    }
+}
+sub version_label { return "V$VERSION (git $GIT_SHA)"; }
+sub startup_banner { return "*** PERL ANTE REPL " . version_label() . " ***"; }
 our $FAREWELL = 'Thank you, i hope something good happens to you today!';
 my $next_workspace = 0;
 my $max_line = 999_999_999;
@@ -842,8 +853,7 @@ sub _args {
 }
 
 sub help {
-    return <<'HELP';
-PERL ANTE REPL V0.1 / App::AnteREPL
+    return 'PERL ANTE REPL ' . version_label() . " / App::AnteREPL\n" . <<'HELP';
 All REPL commands and subcommands must be uppercase, including DUMP and PEEK.
 Perl keywords/functions retain their meaning. List shorthand is described below.
 A bareword error matching a command gives an uppercase spelling hint instead.
@@ -918,7 +928,8 @@ IMMEDIATE DEFINITIONS AND LIST SHORTHAND
   Open quotes/containers continue; Ctrl-N also inserts a line before submission.
   Replacing an existing shorthand destination asks first. Forced examples:
   E! s triple return 4 * shift; E! a colors green; colors! green, blue.
-  Functions contain ordinary Perl; approved redefinition still warns normally.
+  E s square return shift ** 2 means shift() ** 2 for a lone numeric power.
+  Other function bodies use ordinary Perl; approved redefinition still warns.
   Outside its five reserved tags, E also evaluates Perl. EVAL always means Perl,
   including function calls named a/ar/h/hr and declarations with prototypes.
   Ambiguous shorthand is rejected with an explanation. Perl expressions and
@@ -996,7 +1007,7 @@ LISTING, EDITING, AND RECOVERY
                         no ! suffix; shortcut RRRR! bypasses confirmation.
   NEW / CLEAR           Clear source and its filename; retain Perl variables.
   RESET                 Fresh Perl workspace; retain source and live %ENV.
-  STATUS                Line count, save status, filename, and AUTO next/step.
+  STATUS                Line count, save status, filename, VRAM, and AUTO next/step.
 
 FILES
   LOAD file             Read ordinary Perl or numbered PERL ANTE REPL source.
@@ -1214,8 +1225,14 @@ sub dispatch {
             }
             elsif ($command eq 'STATUS') {
                 my @numbers = $self->numbers;
+                my $vram = $self->{screen} ? $self->{screen}->vram_usage : undef;
                 print scalar(@numbers), ' lines; ', ($self->dirty ? 'unsaved changes' : 'unchanged'),
                     '; ', (defined $self->{filename} ? $self->{filename} : 'no save filename'), ".\n";
+                if ($vram) {
+                    printf "VRAM %d%%: %d/%d cells (%dx%d); recovery %s.\n",
+                        @{$vram}{qw(percent occupied capacity width height)},
+                        $vram->{recovery} ? 'available' : 'empty';
+                }
                 print "AUTO next $self->{auto}{next}, step $self->{auto}{step}.\n" if $self->{auto};
             }
             elsif ($command eq 'HELP') {
@@ -1254,7 +1271,7 @@ sub main {
             print "Usage: anterepl [--quiet] [--plain] [program.pl|program.bperl]\n\n", help();
             return 0;
         }
-        elsif ($arg eq '--version') { print "App::AnteREPL $VERSION (PERL ANTE REPL V$PROGRAM_VERSION)\n"; return 0; }
+        elsif ($arg eq '--version') { print "App::AnteREPL $VERSION (git $GIT_SHA; numbered-file format V$PROGRAM_VERSION)\n"; return 0; }
         elsif ($arg eq '--quiet') { $quiet = 1; }
         elsif ($arg eq '--plain' || $arg eq '--no-readline') { $plain = 1; }
         elsif ($arg eq '--') {
@@ -1278,7 +1295,7 @@ sub main {
         print STDERR "Screen editing unavailable: $@";
         print STDERR "Using plain input without a prompt.\n";
     }
-    print "*** PERL ANTE REPL V$PROGRAM_VERSION ***\nType HELP for commands.\n" unless $quiet;
+    print startup_banner() . "\nType HELP for commands.\n" unless $quiet;
     my $had_error = 0;
     while (1) {
         my ($line, $read_ok);
@@ -1625,6 +1642,19 @@ sub append {
     $self->render if $self->{entered};
 }
 
+# Count logical character positions, including stored spaces. Padding, chrome,
+# temporary LIST prompts and the inactive resize bank occupy no active VRAM.
+sub vram_usage {
+    my ($self) = @_;
+    my ($w, $h) = @{$self}{qw(width height)};
+    my $occupied = 0;
+    $occupied += length($_->{text}) for @{$self->{rows}};
+    my $capacity = $w * $h;
+    return { width => $w, height => $h, occupied => $occupied,
+        capacity => $capacity, percent => int(100 * $occupied / $capacity + 0.5),
+        recovery => !!$self->{resize_bank} };
+}
+
 sub render {
     my ($self, $game_rows, $game_legend) = @_;
     return if !$game_rows && $self->{playing_game};
@@ -1666,7 +1696,9 @@ sub render {
     $frame .= "\e[2J" if !$framed && $self->{terminal_width};
     if ($framed) {
         my $top = "\x{2500}" x $w;
-        substr($top, 0, 6) = ' VRAM ' if $w >= 6;
+        my $label = $game_rows ? ' VRAM ' : ' VRAM ' . $self->vram_usage->{percent} . '% ';
+        $label = ' VRAM ' if length($label) > $w;
+        substr($top, $w - length($label)) = $label if length($label) <= $w;
         $frame .= "\e[2K$edge\x{250c}$top\x{2510}$normal";
     }
     for my $offset (0 .. $h - 1) {
@@ -2098,7 +2130,7 @@ sub session {
         tie *STDOUT, 'App::AnteREPL::ScreenOutput', $self;
         tie *STDERR, 'App::AnteREPL::ScreenOutput', $self;
         tie *STDIN, 'App::AnteREPL::ScreenInput', $self;
-        print "*** PERL ANTE REPL V$App::AnteREPL::PROGRAM_VERSION ***\nType HELP for commands.\n" unless $quiet;
+        print App::AnteREPL::startup_banner() . "\nType HELP for commands.\n" unless $quiet;
         while (1) {
             my $line;
             my $read_ok;
@@ -2180,36 +2212,98 @@ App::AnteREPL - BASIC-style program editing with real Perl execution
 =head1 SYNOPSIS
 
     anterepl
-
-    $name = 'world';
-    10 say "Hello, $name";
-    LIST
-    10 say "Hello, $name";
-    RUN
-    Hello, world
-    EDIT
-    SAVE hello.bperl
-    QUIT
+    anterepl squares.bperl
+    anterepl --plain
+    anterepl --help
 
 =head1 DESCRIPTION
 
-App::AnteREPL installs the C<anterepl> executable, with the banner
-C<*** PERL ANTE REPL V0.1 ***>. It combines
-immediate Perl execution with an in-memory program indexed by line numbers.
-AnteREPL requires Perl 5.16 or newer. C<say $^V> displays the interpreter
-running the session. A declaration such as C<use v5.10;> in RUN or EVAL
-sets the minimum Perl version and selects features for that code.
-A stored shebang is treated as a comment by RUN.
-Type HELP for the command reference.
+App::AnteREPL installs the C<anterepl> executable, a Perl programming
+environment inspired by the editable screens of early BASIC home computers.
+Execute Perl immediately, or assemble a numbered program, edit it on the
+screen, and run it as often as needed.
 
-Install from a release archive with C<cpanm ./App-AnteREPL-0.03.tar.gz>, or
-run C<perl Makefile.PL>, C<make test>, and C<make install> in the distribution.
+Originally conceived as a fun experiment, the author has found AnteREPL
+useful for developing short scripts, experimenting with modules, and learning
+Perl. Its persistent workspace, expression inspection, and source-line error
+reporting also help with interactive troubleshooting.
+
+AnteREPL requires Perl 5.16 or newer. Install using C<cpanm App::AnteREPL>
+or from a release archive using C<cpanm ./App-AnteREPL-0.05.tar.gz>.
 For development without installation, use C<perl -Ilib script/anterepl>.
+The startup banner reports the distribution version and build Git revision
+when available. C<anterepl --version> reports the same information.
+The numbered-file format keeps its independent V0.1 identifier.
 
-Numbers are editing addresses, not BASIC labels. RUN concatenates the stored
-lines in numeric order and evaluates them together, so blocks, subroutines,
-multiline strings, and heredocs work. Stored syntax/runtime errors report the
-corresponding numbered line when Perl supplies its source location.
+=head1 QUICK START
+
+Start C<anterepl> from a terminal in a directory where you can create two
+new files. Type these commands one at a time, pressing Enter after each.
+The screen has no input prompt. REPL commands are uppercase; Perl uses its
+normal syntax.
+
+    say 6 * 7
+    10 my $n = 7;
+    20 say $n ** 2;
+    LIST
+    RUN
+    10 my $n = 8;
+    RUN
+
+The immediate expression prints 42. LIST shows the two numbered statements.
+RUN prints 49, and replacing line 10 makes the second RUN print 64.
+
+In screen mode you can also use the arrow keys to move up to line 10 in
+LIST output, edit its text, and press Enter to submit the change. Esc or
+Ctrl-End returns to fresh input. Use LIST and RUN to verify the edit.
+
+    SAVE squares.bperl
+    EXPORT squares.pl
+    QUIT
+
+SAVE preserves the numbered program. EXPORT produces a standalone Perl script
+including AnteREPL's default pragmas. From your shell, C<anterepl squares.bperl>
+loads the listing for another session (type RUN to execute it), while
+C<perl squares.pl> runs the exported script directly.
+
+Try AUTO to add numbered statements without choosing their numbers, AUTO OFF
+to return to immediate execution, EDIT to use your external text editor,
+and HELP for the full command reference. See L</AUTO ENTRY> and L</EDIT>.
+The bundled games in L</BUNDLED DEMO GAMES> offer larger editable examples.
+
+=head1 PRACTICAL USE AND TROUBLESHOOTING
+
+Immediate input and RUN share a live Perl package. This makes it convenient
+to try APIs, inspect data structures, and refine a short program in place.
+Numbered lines are editing addresses. RUN evaluates all stored lines in
+numeric order as a single Perl program, including blocks and subroutines.
+Perl errors are mapped to numbered lines when their source location is known.
+C<say $^V> identifies the interpreter; C<use v5.10;> in EVAL or RUN selects
+features and checks the requested Perl version. A stored shebang is a comment.
+
+In a fresh session, try the following deliberate error and repair.
+
+    10 $count = 0;
+    20 say 42 / $count;
+    RUN
+    DUMP $count
+    10 $count = 2;
+    RUN
+    QUIT!
+
+The first RUN reports division by zero at stored line 20. DUMP shows the
+persistent value 0 and the corrected RUN prints 21. QUIT! discards this
+unsaved example. C<? expression> displays a value, and PEEK exposes Perl
+internals. The package variable remains inspectable after an exception.
+Lexical C<my> variables are scoped to their evaluation. RESET selects a fresh
+workspace and retains the listing. RUN can repeat side effects, so use care
+with code that changes files or other external state.
+
+These facilities support exploratory debugging. The ordinary RUN command
+does not implement debugger breakpoints or single-stepping. To debug a
+standalone export with the Perl debugger, use C<perl -d squares.pl> from
+the shell, or C<!! perl -d squares.pl> from the screen editor. That process
+has its own variables. Exported scripts must initialize their own data.
 
 =head1 COMMAND CASE
 
@@ -2313,7 +2407,12 @@ ASCII identifiers without sigils or namespaces. Omit the values to make an
 empty container, for example C<E ar names>. A function must have a body.
 
 Functions contain ordinary Perl, may recurse, and retain normal redefinition
-warnings. Open braces support multiline bodies. Prototypes, attributes, package
+warnings. As a narrow convenience, a lone decimal power in function shorthand,
+such as C<E s square return shift ** 2> or C<E s square shift ** 2>, inserts
+C<shift()> to
+resolve Perl's typeglob ambiguity. General expressions, numbered source,
+and literal C<EVAL> and C<E sub ...> remain native Perl. Open braces support
+multiline bodies. Prototypes, attributes, package
 names, and other advanced declarations belong in literal C<EVAL sub ...>.
 C<E s triple return 3 * shift> defines a function. C<E> reserves the five
 spaced tags for shorthand; C<EVAL> always takes literal Perl. Thus
@@ -2817,6 +2916,12 @@ for more examples.
 The area inside the white border is the working "VRAM". An 80-column,
 24-row terminal has 78 columns by 21 rows of editable cells: the border uses
 two columns and two rows, and a command legend uses the bottom row.
+The upper-right VRAM percentage is the rounded ratio of stored character
+positions (including spaces) to the interior capacity. It describes screen
+occupancy independently of Perl heap memory. STATUS reports the counts,
+dimensions and recovery availability. The inactive recovery bank, padding,
+border, legend and temporary list prompt do not count. Games use a static
+VRAM label to retain their efficient incremental display.
 The border and legend are outside VRAM; cursor movement, scrolling, LIST,
 CLS, and RECOVER operate on the interior. There are no extra rows above it
 or columns hiding to the right. New output at the bottom scrolls old rows away.

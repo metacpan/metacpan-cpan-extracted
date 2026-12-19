@@ -1,0 +1,60 @@
+{
+   "abstract" : "Read geocaching.com Pocket Query files",
+   "author" : [
+      "Rich Bowen (rbowen@rcbowen.com)"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "apache_2_0"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Geo-Cache",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Carp" : "0",
+            "DateTime::Format::ISO8601" : "0",
+            "XML::LibXML" : "0",
+            "perl" : "5.014"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/rbowen/geo-cache/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/rbowen/geo-cache.git",
+         "web" : "https://github.com/rbowen/geo-cache"
+      }
+   },
+   "version" : "0.28",
+   "x_serialization_backend" : "JSON::PP version 4.06"
+}

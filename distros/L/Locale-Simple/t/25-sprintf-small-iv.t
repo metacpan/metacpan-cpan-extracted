@@ -7,9 +7,9 @@ use utf8;
 
 use Config qw( %Config );
 use FindBin qw($Bin);
-use JSON::PP ();
-
 use Locale::Simple;
+use JSON::MaybeXS ();
+use Path::Tiny;
 
 binmode Test::More->builder->$_, ':encoding(UTF-8)' for qw( output failure_output todo_output );
 
@@ -114,11 +114,7 @@ ok( $INC{'Math/BigInt.pm'}, 'the 4-byte IV path formats with Math::BigInt' );
 }
 
 # The shared rows of t/25-sprintf.t pass on the 4-byte path as well.
-my $vectors = do {
-	open my $fh, '<:raw', $Bin.'/data/sprintf.json' or die 'sprintf.json: '.$!;
-	local $/;
-	JSON::PP->new->utf8->decode(<$fh>);
-};
+my $vectors = JSON::MaybeXS->new->utf8->decode( path($Bin.'/data/sprintf.json')->slurp_raw );
 for my $row ( @{ $vectors->{rows} }, @{ $vectors->{perl_python_rows} } ) {
 	is( $translate->( $row->{format}, @{ $row->{args} } ), $row->{want}, '4-byte IV, sprintf.json: '.$row->{format} );
 }

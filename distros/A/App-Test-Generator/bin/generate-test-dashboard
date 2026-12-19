@@ -106,27 +106,94 @@ if [ -f /tmp/cpd_prev.json ]; then
 	cp /tmp/cpd_prev.json cover_html/cpd.json
 fi
 timeout 300 perl -MCode::CutNPaste -MJSON::MaybeXS -MFile::Slurp -e '
+	package ATG::CutNPaste;
+	our @ISA = qw(Code::CutNPaste);
+
+	# Code::CutNPaste 0.31 copies the rest of both files for every candidate
+	# line (cubic in file length); index the windows of each file instead
+	sub _search_for_dups {
+		my ($self, $first, $second) = @_;
+		my $window = $self->window;
+		my $code1 = $self->_get_text($first) or return [];
+		my $code2 = $self->_get_text($second) or return [];
+		my $sig = sub { my ($c, $at) = @_; join("\0", map { $_->{key} } @{$c}[$at .. $at + $window - 1]) };
+		my %starts;
+		push @{ $starts{ $sig->($code2, $_) } }, $_ for 0 .. $#$code2 - $window;
+		return [] unless %starts;
+		my @found;
+		for(my $i = 0; $i < @$code1 - $window; $i++) {
+			my $js = $starts{ $sig->($code1, $i) } or next;
+			my $longest_run = 0;
+			for my $j (@$js) {
+				my $matches = $window;
+				$matches++ while($i + $matches < @$code1 && $j + $matches < @$code2 && $code1->[$i + $matches]{key} eq $code2->[$j + $matches]{key});
+				my @left = @{$code1}[$i .. $i + $matches - 1];
+				next if $self->_match_below_threshold($matches, \@left);
+				my @right = @{$code2}[$j .. $j + $matches - 1];
+				my $longest = 0;
+				for (@left, @right) { $longest = length($_->{code}) if length($_->{code}) > $longest }
+				my $report = join(q{}, map { $left[$_]{code} . (q{ } x ($longest - length($left[$_]{code}))) . " | $right[$_]{code}\n" } 0 .. $matches - 1);
+				my $ignore = $self->ignore;
+				next if $ignore && $report =~ /$ignore/;
+				push @found, Code::CutNPaste::Duplicate->new(
+					left => Code::CutNPaste::Duplicate::Item->new(file => $first, line => $left[0]{line}, code => join(q{}, map { "$_->{code}\n" } @left)),
+					right => Code::CutNPaste::Duplicate::Item->new(file => $second, line => $right[0]{line}, code => join(q{}, map { "$_->{code}\n" } @right)),
+					report => $report,
+				);
+				$longest_run = $matches if $matches > $longest_run;
+			}
+			$i += $longest_run - 1 if $longest_run;
+		}
+		return \@found;
+	}
+
+	# Searching is now quick, and Parallel::ForkManager waits a second for each
+	# child, so the pairs are searched in this process
+	sub find_dups {
+		my $self = shift;
+		$self->_find_dups_called(1);
+		push @{ $self->_duplicates }, @{ $self->_search_for_dups(@{$_}) } for $self->_get_pairs_of_files;
+		return;
+	}
+
+	# Deparse numbers a "sub NAME {" line with the line of the first call to
+	# the sub; its first statement has the right number
+	my %text;
+	sub _get_text {
+		my ($self, $file) = @_;
+		unless(exists $text{$file}) {
+			my $lines = $self->SUPER::_get_text($file);
+			for my $i (0 .. ($lines ? $#$lines - 1 : -1)) {
+				$lines->[$i]{line} = $lines->[$i + 1]{line} - 1 if $lines->[$i]{code} =~ /^\s*sub\s/;
+			}
+			$text{$file} = $lines;
+		}
+		return $text{$file};
+	}
+
+	package main;
+
 	my $window = 10;
-	my $c = Code::CutNPaste->new(
+	my $c = ATG::CutNPaste->new(
 		dirs         => ["lib"],
 		window       => $window,
 		renamed_vars => 1,
 		renamed_subs => 1,
-		jobs         => 4,
 	);
 	my $dups = $c->duplicates;
 	my %by_file;
 	for my $d (@$dups) {
 		my ($l, $r) = ($d->left, $d->right);
+		my $lines = () = $l->code =~ /\n/g;
 		push @{ $by_file{ $l->file } }, {
 			start      => $l->line,
-			end        => $l->line + $window - 1,
+			end        => $l->line + $lines - 1,
 			match_file => $r->file,
 			match_line => $r->line,
 		};
 		push @{ $by_file{ $r->file } }, {
 			start      => $r->line,
-			end        => $r->line + $window - 1,
+			end        => $r->line + $lines - 1,
 			match_file => $l->file,
 			match_line => $l->line,
 		};
@@ -134,7 +201,7 @@ timeout 300 perl -MCode::CutNPaste -MJSON::MaybeXS -MFile::Slurp -e '
 	write_file("cover_html/cpd.json", encode_json(\%by_file));
 	printf "CPD: %d duplicate block(s) found across %d file(s)\n",
 		scalar @$dups, scalar keys %by_file;
-' 2>/dev/null || echo "::warning::CPD step timed out or failed — continuing without duplication data"
+' || echo "::warning::CPD step timed out or failed — continuing without duplication data"
 
 # --- Step 5d: Diagnose LCSAJ hit file sources ---
 echo "Diagnosing LCSAJ hit file sources..."

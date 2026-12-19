@@ -4,7 +4,7 @@ NAME
 
 VERSION
 
-    version 0.014
+    version 0.015
 
 SYNOPSIS
 
@@ -31,7 +31,7 @@ DESCRIPTION
     Note: Replacement of functions is not done on DOS, Windows, and OS/2 as
     these systems do not have full UTF-8 file system support.
 
- Behaviour
+ Behavior
 
     The module behaves as a pragma so you can use both use Cwd::utf8 and no
     Cwd::utf8 to turn utf-8 support on or off.
@@ -79,11 +79,11 @@ SEE ALSO
 
 AUTHOR
 
-    Hayo Baan <info@hayobaan.com>
+    Hayo Baan (it at hayobaan.nl)
 
 COPYRIGHT AND LICENSE
 
-    This software is copyright (c) 2014 by Hayo Baan.
+    This software is copyright (c) 2014–2026 by Hayo Baan.
 
     This is free software; you can redistribute it and/or modify it under
     the same terms as the Perl 5 programming language system itself.

@@ -8,7 +8,7 @@ OUT="${LOCALE_SIMPLE_BIN_OUT:-./locale-simple}"
 command -v pp >/dev/null 2>&1 || { echo "ERROR: pp (PAR::Packer) is not installed" >&2; exit 1; }
 
 # Every module needed at run time must be installed, or the loaded set below is short.
-perl -Ilib -MLocale::TextDomain -MParser::MGC -MMoo -MTry::Tiny -MIO::All -Mcurry -MJSON::PP -e1 \
+perl -Ilib -MLocale::TextDomain -MParser::MGC -MMoo -MTry::Tiny -MPath::Tiny -Mcurry -MJSON::MaybeXS -e1 \
   || { echo "ERROR: runtime dependencies missing (cpanm --installdeps .)" >&2; exit 1; }
 
 # The loaded set: scripts/loaded-modules.pl runs the real scrape and po2json paths, the

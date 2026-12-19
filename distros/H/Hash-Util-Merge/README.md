@@ -20,26 +20,6 @@ my $c = mergemap { $a + $b } \%a, \%b;
 This module provides some syntactic sugar for merging simple
 hashes with a function.
 
-# RECENT CHANGES
-
-Changes for version v0.3.1 (2026-12-17)
-
-- Bug Fixes
-    - mergemap referenced freed arguments in @\_.
-    - mergemap autovivified caller hashes.
-- Documentation
-    - Updated maintainer email.
-    - Fixed link to the git repository.
-    - doap.xml added to the distribution.
-    - Added SBOM to the distribution.
-    - Added AI\_POLICY.md and automation policy.
-    - Added x\_security\_contact to the metadata.
-    - Added more author tests.
-- Toolchain
-    - Releases are signed with sigstore instead of Module::Signature.
-
-See the `Changes` file for more details.
-
 # REQUIREMENTS
 
 This module lists the following modules as runtime dependencies:

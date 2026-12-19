@@ -9,7 +9,7 @@ use Mail::DKIM2::Common qw(fold_header load_private_key signature_algorithm
                            signature_algorithm_for_key);
 
 # The Signer signs only with an algorithm this library implements and the
-# key it was given can sign with (-09 sections 3.2, 3.3), and never with an
+# key it was given can sign with (-11 sections 3.2, 3.3), and never with an
 # RSA key under 1024 bits.
 
 my $keys = "$FindBin::Bin/data/keys";

@@ -11,15 +11,11 @@ use File::Spec;
 use File::Temp qw(tempdir);
 use FindBin qw($Bin);
 use Test::Most;
+use Test::Needs qw(DBI DBD::SQLite);
 use Test::NoWarnings;
 use Test::Returns;
 
-eval { require DBI; require DBD::SQLite };
-if($@) {
-	plan skip_all => 'DBD::SQLite not available';
-} else {
-	plan tests => 34;
-}
+plan tests => 34;
 
 use lib 't/lib';
 use Database::test1;

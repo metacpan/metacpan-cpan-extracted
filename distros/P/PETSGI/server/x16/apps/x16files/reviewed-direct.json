@@ -1,4 +1,13 @@
 {
+  "6502fartbombs": {
+    "1": {
+      "file": "f1ee5f27a564ff58466c3f5e225bfc04a18434caab09ed61c7ea52354ad8a3ed.prg",
+      "label": "Direct PRG",
+      "launch": "basic-stub",
+      "sha256": "f1ee5f27a564ff58466c3f5e225bfc04a18434caab09ed61c7ea52354ad8a3ed",
+      "url": "https://raw.githubusercontent.com/CommodoreSam/6502_Fart_Bombs/457633ce977d93117e7d18d4dbc07b05d2b77834/release/6502fb-cx16.prg"
+    }
+  },
   "basload": {
     "1": {
       "file": "08a13dc75960d16b14481fcdbb436d5b26d9b2e1073983b084b85aaab05a5ade.prg",
@@ -24,6 +33,60 @@
       "launch": "basic-stub",
       "sha256": "23c7ca0275c9eeb96958d3a2eb8e5bd78dcfad801fd17d4e102de573a98b02b5",
       "url": "https://raw.githubusercontent.com/markjreed/commander-x16/6a56fa53cb704cba0a1cede975fed8d6c344cef1/matrix/matrix.prg"
+    }
+  },
+  "melodius": {
+    "1": {
+      "file": "b4daf0d44c6896237e0144ed3633a6a6eb004525dab9a4bcf29b8efaed81a85d.prg",
+      "label": "Direct PRG",
+      "launch": "basic-stub",
+      "sha256": "b4daf0d44c6896237e0144ed3633a6a6eb004525dab9a4bcf29b8efaed81a85d",
+      "url": "https://github.com/mooinglemur/melodius/releases/download/v20250410/MELODIUS.PRG"
+    }
+  },
+  "petaxian": {
+    "1": {
+      "file": "b71af4de2296ee43e5be8b2bb80fe7d911e057d4597767c04ad52ff011d49390.prg",
+      "label": "Direct PRG",
+      "launch": "basic-stub",
+      "sha256": "b71af4de2296ee43e5be8b2bb80fe7d911e057d4597767c04ad52ff011d49390",
+      "url": "https://github.com/cyborgar/Petaxian/releases/download/0.5.1/petaxian_cx16.prg"
+    }
+  },
+  "railgunner": {
+    "1": {
+      "file": "16a4fd028cbe4bdb94b6048b86908f7bab7a0596ce2d6ac834690e5cb99d742f.prg",
+      "label": "Direct PRG",
+      "launch": "basic-stub",
+      "sha256": "16a4fd028cbe4bdb94b6048b86908f7bab7a0596ce2d6ac834690e5cb99d742f",
+      "url": "https://github.com/p8ug/rail-gunner/releases/download/v1.1.0/RAILGUN.PRG"
+    }
+  },
+  "x16cell": {
+    "1": {
+      "file": "2224af4c7639283a480f6421f7f7d962334cdca315540156daf2c61645cb4f25.prg",
+      "label": "Direct PRG",
+      "launch": "basic-stub",
+      "sha256": "2224af4c7639283a480f6421f7f7d962334cdca315540156daf2c61645cb4f25",
+      "url": "https://github.com/TediusTimmy/X16Cell/releases/download/v2.0.0/calc-1.2.prg"
+    }
+  },
+  "x16edit": {
+    "1": {
+      "file": "fa065950217046c1bbd10fad0dbd9e83d6e7799967087b5360bdfa376967492f.prg",
+      "label": "Direct PRG",
+      "launch": "basic-stub",
+      "sha256": "fa065950217046c1bbd10fad0dbd9e83d6e7799967087b5360bdfa376967492f",
+      "url": "https://github.com/stefan-b-jakobsson/x16-edit/releases/download/0.8.3/X16EDIT-0.8.3.PRG"
+    }
+  },
+  "xvi2": {
+    "1": {
+      "file": "307b938470dc739699834cde00ee7fd2d1f058f21c5bdcd5f6141fc95d7244c7.prg",
+      "label": "Direct PRG",
+      "launch": "basic-stub",
+      "sha256": "307b938470dc739699834cde00ee7fd2d1f058f21c5bdcd5f6141fc95d7244c7",
+      "url": "https://github.com/retrodores/XVI/releases/download/2.0.rc-0/xvi2.0.rc-0.prg"
     }
   }
 }

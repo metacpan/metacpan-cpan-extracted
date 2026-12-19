@@ -1,7 +1,7 @@
 ########################################################################
 # housekeeping
 ########################################################################
-package File::Util::SecureDir v0.1.0;
+package File::Util::SecureDir v0.1.4;
 use v5.36;
 
 use Carp        qw( carp croak );
@@ -319,6 +319,28 @@ our $process_sid
     substr $buf, $offset, $sid_len
 };
 
+# Win32::LookupAccountName hands back its SID in a fixed-size buffer
+# (400 bytes on Strawberry Perl 5.42), padded with NULs.  A SID is
+# 8 + 4 * sub-authority-count bytes: cut it to that.  Input too short to
+# hold the header, or shorter than its count claims, is returned as it
+# came so that the SID check rejects it.
+
+our $trim_sid
+= sub( $sid )
+{
+    length $sid >= 8
+    or return $sid;
+
+    my $len = 8 + 4 * unpack 'xC', $sid;
+
+    length $sid >= $len
+    or return $sid;
+
+    substr $sid, 0, $len
+};
+
+my $sid_trimmer = $trim_sid;
+
 # Fallback: the SID of the login name, from the OS and not the environment.
 
 our $login_sid
@@ -335,7 +357,7 @@ our $login_sid
     Win32::LookupAccountName( '', $login, $domain, $sid, $type )
     or die "LookupAccountName '$login': $^E";
 
-    $sid
+    $sid_trimmer->( $sid )
 };
 
 # A SID is: revision 1, a sub-authority count, then 8 + 4 * count bytes.

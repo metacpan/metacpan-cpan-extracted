@@ -7,7 +7,7 @@ Attean::CodeIterator - Iterator implementation backed by a generator function
 
 =head1 VERSION
 
-This document describes Attean::CodeIterator version 0.042
+This document describes Attean::CodeIterator version 0.043
 
 =head1 SYNOPSIS
 
@@ -52,7 +52,7 @@ that will be returned from the iterator.
 
 =cut
 
-package Attean::CodeIterator 0.042 {
+package Attean::CodeIterator 0.043 {
 	use Moo;
 	use Type::Tiny::Role;
 	use Scalar::Util qw(blessed);
@@ -83,10 +83,12 @@ Returns the iterator's next item, or undef upon reaching the end of iteration.
 		if (scalar(@items)) {
 			push(@$buffer, @items);
 		}
-		my $role	= $self->item_type;
-		if (Role::Tiny->is_role($role)) {
-			unless (blessed($item) and $item->does($role)) {
-				die "CodeIterator item is not a $role: $item";
+		if ($ENV{ATTEAN_TYPECHECK}) {
+			my $role	= $self->item_type;
+			if (Role::Tiny->is_role($role)) {
+				unless (blessed($item) and $item->does($role)) {
+					die "CodeIterator item is not a $role: $item";
+				}
 			}
 		}
 		return $item;

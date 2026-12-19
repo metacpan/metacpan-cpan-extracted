@@ -20,6 +20,48 @@ my $r = App::AnteREPL->new;
 is capture { $r->dispatch('E s triple return 3 * shift') }, '', 'function shorthand defines silently';
 is capture { $r->dispatch('say triple 14') }, "42\n", 'shorthand function is callable by normal Perl';
 is_deeply [$r->numbers], [], 'immediate definition does not enter source';
+
+# Regression: this exact live-demo entry used to produce a Perl compiler error.
+my @power_warnings;
+{
+    local $SIG{__WARN__} = sub { push @power_warnings, @_ };
+    is capture { $r->dispatch('E s square return shift ** 2') }, '',
+        'numeric power shorthand defines silently';
+    is capture { $r->dispatch('say square 7') }, "49\n", 'demo command works verbatim';
+    is $r->evaluate('square(-3)', 0), 9, 'square consumes the first argument';
+    $r->dispatch('E s cube shift ** 3; # trailing comment');
+    is $r->evaluate('cube 4', 0), 64, 'implicit return and trailing comment work';
+    $r->dispatch('E s reciprocal return shift ** -1');
+    is $r->evaluate('reciprocal 4', 0), 0.25, 'signed exponent works';
+    $r->dispatch('E s root return shift ** .5');
+    is $r->evaluate('root 81', 0), 9, 'fractional exponent works';
+    $r->dispatch('E s scientific return shift ** 2e0');
+    is $r->evaluate('scientific 7', 0), 49, 'scientific-notation exponent works';
+    $r->dispatch('E s explicit_power return shift() ** 2');
+    is $r->evaluate('explicit_power 7', 0), 49, 'explicit parentheses are unchanged';
+}
+is_deeply \@power_warnings, [], 'no power definition emits the ambiguity warning';
+$r->dispatch(q{E s literal_power return 'shift ** 2'});
+is $r->evaluate('literal_power', 0), 'shift ** 2', 'quoted text is not rewritten';
+is(App::AnteREPL::Shorthand->explicit(q{E s quoted_regex return qr/shift ** 2/})->{code},
+    "sub quoted_regex {\nreturn qr/shift ** 2/\n}", 'regex text is not rewritten');
+# A general Perl body is passed through byte-for-byte, even where it includes
+# text involving shift and power (do not attempt to tokenize arbitrary Perl).
+is(App::AnteREPL::Shorthand->explicit(q{E s nested return (shift() ** 2) + 1})->{code},
+    "sub nested {\nreturn (shift() ** 2) + 1\n}", 'general expression remains literal');
+is(App::AnteREPL::Shorthand->explicit(q{E s from_array return shift @values})->{code},
+    "sub from_array {\nreturn shift \@values\n}", 'array argument remains literal');
+is(App::AnteREPL::Shorthand->explicit(q{E s ref_power return shift **glob})->{code},
+    "sub ref_power {\nreturn shift **glob\n}", 'typeglob-like argument is not changed');
+{
+    local $SIG{__WARN__} = sub {};
+    like fails { $r->dispatch('EVAL sub literal_square { return shift ** 2 }') },
+        qr/syntax error|Missing operator/, 'literal EVAL keeps Perl parsing';
+    like fails { $r->dispatch('E sub literal_square { return shift ** 2 }') },
+        qr/syntax error|Missing operator/, 'literal E also keeps Perl parsing';
+}
+is_deeply [$r->numbers], [], 'power definitions remain immediate';
+
 my @warnings;
 { local $SIG{__WARN__} = sub { push @warnings, @_ };
   $r->dispatch('E! s triple return 4 * shift'); }

@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use version;
 
-our $VERSION   = qv('v5.2.0');
+our $VERSION   = qv('v5.2.1');
 our $AUTHORITY = 'cpan:MANWAR';
 
 =head1 NAME
@@ -13,7 +13,7 @@ Map::Tube - Lightweight Routing Framework.
 
 =head1 VERSION
 
-Version v5.2.0
+Version v5.2.1
 
 =cut
 
@@ -89,11 +89,12 @@ documented in L<Map::Tube::Cookbook>.
     |                      |           | Sofia, Tbilisi, Vienna, Warsaw,          |
     |                      |           | Yekaterinburg)                           |
     |                      |           |                                          |
-    | Gisbert W Selke      | GWS       | 17 (Beijing, Brussels, Chicago, Glasgow, |
-    |                      |           | Hamburg, Hannover, KoelnBonn, Lyon,      |
+    | Gisbert W Selke      | GWS       | 22 (Beijing, Bremen, Brussels, Chicago,  |
+    |                      |           | Dresden, Glasgow, Hamburg, Hannover,     |
+    |                      |           | KoelnBonn, Lyon, Magdeburg, Medelllin,   |
     |                      |           | Muenchen, Napoli, Oslo, Paris, RheinRuhr,|
-    |                      |           | San Francisco, Stockholm, Stuttgart,     |
-    |                      |           | Toulouse)                                |
+    |                      |           | Rostock, San Francisco, Stockholm,       |
+    |                      |           | Stuttgart,Toulouse)                      |
     |                      |           |                                          |
     | Mohammad Sajid Anwar | MANWAR    | 8 (Barcelona, Delhi, Kolkatta, Leipzig,  |
     |                      |           | London, Madrid, NYC, Tokyo)              |

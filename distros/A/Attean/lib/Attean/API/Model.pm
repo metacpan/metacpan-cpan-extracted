@@ -7,7 +7,7 @@ Attean::API::Model - RDF Model
 
 =head1 VERSION
 
-This document describes Attean::API::Model version 0.042
+This document describes Attean::API::Model version 0.043
 
 =head1 DESCRIPTION
 
@@ -166,7 +166,7 @@ in the model.
 
 use Attean::API::Binding;
 
-package Attean::API::Model 0.042 {
+package Attean::API::Model 0.043 {
 	use Sub::Install;
 	use Sub::Util qw(set_subname);
 	use URI::Namespace;
@@ -296,6 +296,7 @@ package Attean::API::Model 0.042 {
 		my @pos		= Attean::API::Quad->variables;
 		my %pos		= map { $pos[$_] => $_ } (0 .. $#pos);
 		for my $method (@pos) {
+			my $item_type	= ($method eq 'object') ? 'Attean::API::TermOrTriple' : 'Attean::API::Term';
 			my $code	= sub {
 				my $self	= shift;
 				my @nodes	= @_;
@@ -305,13 +306,20 @@ package Attean::API::Model 0.042 {
 				my $iter	= $self->get_quads(@nodes);
 				my $nodes	= $iter->map(
 					sub { $_->$method() },
-					'Attean::API::Term',
+					$item_type,
 				);
 				return $nodes;
 			};
 			Sub::Install::install_sub({
 				code	=> set_subname("${method}s", $code),
 				as		=> "${method}s"
+			});
+			Sub::Install::install_sub({
+				code	=> set_subname("uniq_${method}s", sub {
+					my $self	= shift;
+					return $code->($self)->uniq;
+				}),
+				as		=> "uniq_${method}s"
 			});
 		}
 	}
@@ -356,7 +364,7 @@ This is equivalent to what a query would return for:
 		my $graph	= shift;
 		my $s		= $self->subjects(undef, undef, $graph);
 		my $o		= $self->objects(undef, undef, $graph);
-		my $union	= Attean::IteratorSequence->new( iterators => [$s, $o], item_type => 'Attean::API::Term' );
+		my $union	= Attean::IteratorSequence->new( iterators => [$s, $o], item_type => 'Attean::API::TermOrTriple' );
 		my %seen;
 		return $union->grep(sub {not($seen{shift->as_string}++)});
 	}
@@ -415,7 +423,7 @@ This is equivalent to what a query would return for:
 }
 
 
-package Attean::API::MutableModel 0.042 {
+package Attean::API::MutableModel 0.043 {
 	use Attean::RDF;
 	use LWP::UserAgent;
 	use Encode qw(encode);
@@ -536,21 +544,21 @@ package Attean::API::MutableModel 0.042 {
 }
 
 
-package Attean::API::ETagCacheableModel 0.042 {
+package Attean::API::ETagCacheableModel 0.043 {
 	use Moo::Role;
 	
 	requires 'etag_value_for_quads';
 }
 
 
-package Attean::API::TimeCacheableModel 0.042 {
+package Attean::API::TimeCacheableModel 0.043 {
 	use Moo::Role;
 	
 	requires 'mtime_for_quads';
 }
 
 
-package Attean::API::BulkUpdatableModel 0.042 {
+package Attean::API::BulkUpdatableModel 0.043 {
 	use Moo::Role;
 	
 	with 'Attean::API::MutableModel';
@@ -573,7 +581,7 @@ package Attean::API::BulkUpdatableModel 0.042 {
 	};
 }
 
-package Attean::API::RDFStarModel 0.042 {
+package Attean::API::RDFStarModel 0.043 {
 	use Moo::Role;
 
 	with 'Attean::API::Model';

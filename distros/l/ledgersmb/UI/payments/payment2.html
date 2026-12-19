@@ -1,0 +1,543 @@
+<body id="payment_2_body" class="lsmb [% dojo_theme %]"
+onLoad="maximize_minimize_on_load(event, 'div_topay_state', 'payments/img/down.gif','payments/img/up.gif') ">
+  <div id="payments">
+  <form data-dojo-type="lsmb/Form" name="pay_single_dues" method="post" action="payment.pl">
+
+    [% PROCESS elements.html  # Include form elements helper. %]
+    [% accountclass.type = 'hidden';
+        PROCESS input element_data=accountclass %]
+    [% #WE NEED TO KNOW HOW MANY COLUMNS ARE WE USING, PLEASE DO NOT MOVE THE NEXT LINE -%]
+    [% column_count = 0; FOREACH column IN column_headers; column_count = column_count + 1; END -%]
+
+    <table width="100%">
+      <tr id="top_bar" class="listtop">
+        <th id="top_bar_header" class="listtop">
+            [% header.text %]
+        </th>
+      </tr>
+    </table>
+    <table width="100%" id="info_table">
+      <tr valign="top" id="info_row">
+        <td width="50%" id="info_data">
+          <table id="cv_info_table">
+            <tr id="cv_row">
+              <th class="label_left" id="cv_label_column">
+                [% IF (type.value == 'receipt') -%]
+                [% text('Customer Name') -%]
+                [% ELSE; text('Vendor Name') -%]
+                [% END -%]</th>
+              <td id="cv_column">
+                    [% vc.name %][% vendorcustomer.type = 'hidden'; PROCESS input element_data=vendorcustomer%]
+              </td>
+            </tr>
+            <tr id="cv_address_row">
+              <th valign="top" align="right" id="cv_address_label_column">[% text('Location') %]</th>
+              <td id="cv_address_column">
+                <table id="cv_address_table">
+                  [% # this table will show the customer/vendor address, city, phone and others things that could help to reminds them%]
+                  [% FOREACH address IN vc.address  # Loop through customer/vendor address info %]
+                  <tr>
+                    <td>[% address.text %]</td>
+                  </tr>
+                       [% END %]
+                </table>
+              </td>
+            </tr>
+            <tr align="right" id="notes_row">
+              <th valign="top" id="notes_column">
+                <label for="notes">[% text('Notes') %]</label></th>
+              <td>[% PROCESS textarea element_data = {
+                                                  id="notes"
+                                                  name="notes"
+                                                  cols="35"
+                                                  rows="3"
+                                                  text=notes } %]
+                        </td>
+            </tr>
+          </table>
+        </td>
+        <td align="right">
+          <table>
+            [% # the project will be shown if it was selected in the first step  %]
+            [% IF project.value  # Only process element if the value exists.  %]
+            <tr id="project_row">
+              <th align="right" nowrap id="project_label_column">[% text('Projects') %]:</th>
+              <td colspan="2" id="project_column">
+                [% project.text %]
+                     [%  project.type="hidden"; PROCESS input element_data=project %]
+              </td>
+            </tr>
+            [% END %]
+            [% #the department will be shown if it was selected in the first step %]
+            [% IF department.value  # Only process element if one exists. As in project above %]
+            <tr id="department-row">
+              <th align="right" nowrap id="department_label_column">[%  text('Department')  %]:</th>
+              <td colspan="2" id="department_column">
+                [%  department.text %]
+                [%  department.type="hidden"; PROCESS input element_data=department %]
+              </td>
+            </tr>
+            [% END %]
+            <tr id="account_row">
+              [%  #here goes all the posible accounts were the paid can be done  %]
+              <th align="right" nowrap id="account_label_column">
+                <label for="account">[% text('Account') %]</label></th>
+              <td colspan="2" id="account_column">
+                [%
+                   PROCESS select element_data = {
+                   name = 'account'
+                   options = account
+                   text_attr = 'description'
+                   value_attr = 'id'
+                   default_values = [selected_account]
+                   } %]
+              </td>
+            </tr>
+            <tr id="date_row">[% # here goes an input where the date can be written, we can also use a java calendar :). We can use an ajax script to call the Exchange rate of the input date which can be called with the onChange Method   %]
+              <th align="right" nowrap id="date_label_column">
+                <label for="datepaid">[% text('Date') %]</label></th>
+              [%- datepaid.type = 'date' %]
+              <td colspan="2" id="date_column">
+                [% DEFAULT datepaid.value = 'today'  ; PROCESS input element_data=datepaid %]
+                [% datepaid.id='olddatepaid'; datepaid.name='olddatepaid'; datepaid.type='hidden'; PROCESS input element_data=datepaid %]
+                [% INCLUDE tooltip element_data = {
+                       ref_id => "datepaid"
+                       msg => text("Date to register payment") }; %]
+              </td>
+            </tr>
+            <tr id="source_row">
+              [% # here goes all the posible sources which we can use -%]
+              <th align="right" nowrap id="source_label_column">
+                <label for="source_value">[% text('Source')%]</label></th>
+              <td id="source_text_column" colspan="2">
+                [% PROCESS input element_data={
+                       class => 'source'
+                       name  => 'source_value'
+                       id    => 'source_value'
+                       value => source_value } -%]
+                [% INCLUDE tooltip element_data = {
+                       ref_id => 'source_value'
+                       msg => text("Source documentation") };
+                %]
+              </td>
+            </tr>
+            <tr id="currency_row">
+              [% #  here goes the selected currency in step 1 %]
+              <th align="right" id="currency_label_column">[% text('Currency') -%]</th>
+              <td id="currency_column">
+                    [% curr.value -%][% curr.type='hidden'; PROCESS input element_data=curr -%]
+              </td>
+            </tr>
+            [% # here goes the exchange rate of the selected currency, it can be done by the ajax script or the update button %]
+            [%  IF defaultcurrency.text != curr.text # Only process element if one exists. %]
+            <tr id="exrate_row">
+              <th valign="top" align="right" id="exrate_label_column">[% text('Exchange Rate') %]</th>
+              <td id="exrate_column">
+                [%  IF exrate.value -%]
+                [%  exrate.text -%]
+                [%  exrate.type='hidden'; PROCESS input element_data=exrate -%]
+                [%  END -%]
+                [%  IF !exrate.value -%]
+                [% PROCESS input element_data=exrate -%]
+                [%  END -%]
+              </td>
+            </tr>
+            [% END %]
+          </table>
+        </td>
+      </tr>
+    </table>
+    <table width="100%" id="open-items">
+      <tr class="listheading">
+        [% j=1; FOREACH column IN column_headers;  # Loop through columns
+                   IF j < column_count ; THEN -%]
+                       <th class="listheading">[% column.text %]</th>
+        [%         ELSE -%]
+                       <th class="listheading">
+                         <button type="button"
+                                 style="margin-left:auto;margin-right:auto"
+                                 id="checkbox_all"
+                                 data-dojo-type="lsmb/ToggleIncludeButton"
+                                 data-dojo-props="query: 'input[name^=\'checkbox_\']'">
+                                [% column.text -%]
+                            </button>
+                         [% INCLUDE tooltip element_data = {
+                                ref_id => "checkbox_all"
+                                msg => text("Toggle all removal checkboxes")
+                         }; %]
+                       </th>
+        [%     END;
+                   j = j + 1; %]
+        [% END %]
+      </tr>
+[% want_descriptions = '';
+   FOREACH row IN rows;
+     IF row.description;
+       want_descriptions = 1;
+       LAST;
+     END; # IF
+   END; # FOREACH
+
+   IF want_descriptions;
+-%]
+      <tr class="listheading">
+        <th class="listheading">&nbsp;</th>
+        <th class="listheading" colspan="[% column_headers.size %]">
+          [% text("Description") %]
+        </th>
+      </tr>
+[% END -%]
+      [% # We have to clear i for later usage :)  %]
+      [% i = '0';  -%]
+      [% FOREACH row IN rows %]
+      [% i = i + 1; j = i % 2; alternating_style = "listrow$j" %]
+      <tbody>
+      <tr class="[% alternating_style %] open-item-row">
+        <td class="invoice-number"
+            ><a href="erp.pl#[% row.invoice.href %]"
+                target="_blank">[% row.invoice.number %]</a>
+        </td>
+        [% # we can use an href to link this invoice number to the invoice %]
+        <td class="invoice-date">
+          [% row.invoice_date %]
+          [% PROCESS input element_data = {
+                 type="hidden"
+                 name="invoice_date_" _ row.invoice.id
+                 value=row.invoice_date } %]
+        </td>
+        <td class="amount invoice-total">[% row.amount %]</td>
+        <td class="amount invoice-paid">[% row.paid %]</td>
+        <td class="amount invoice-discount">[% row.discount %]</td>
+        <td align="center" class="apply-discount">[% IF row.optional_discount OR first_load ;
+                                                 CHECKED='checked';
+                                                 ELSE;
+                                                 CHECKED='';
+                                                 END; %]
+          [% PROCESS input element_data = {
+                      name="optional_discount_" _ row.invoice.id
+                      id="optional_discount_" _ row.invoice.id
+                      type="checkbox"
+                      class="checkbox"
+                      checked=CHECKED } %]
+        </td>
+        <td align="center invoice-memo">
+          [% row.memo.id=row.memo.name;
+                 PROCESS input element_data=row.memo; -%]
+          [% INCLUDE tooltip element_data = {
+                 ref_id => row.memo.name
+                 msg => text("Memo to help retrieval")
+          }; %]
+        </td>
+        [% IF defaultcurrency.text != curr.value %]
+        <td>[% row.exchange_rate %]</td>
+        [% END %]
+        <td class="amount invoice-due">[% row.due %]</td>
+        [% IF defaultcurrency.text != curr.value %]
+        <td>
+            <div id="[% "div_topay_invoice_$i" %]">[% row.due_fx %]</div>
+            [% INCLUDE tooltip element_data = {
+                   ref_id => "div_topay_invoice_$i"
+                   msg => text("Amount to pay") }; %]
+        </td>
+        [% END %]
+        [% #This should be computed and updated to the div using  %]
+        <td align="center invoice-to-pay">[% row.topay_fx.id=row.topay_fx.name;
+                                  PROCESS input element_data = {
+                                      type = "text"
+                                      id = row.topay_fx.id
+                                      name = row.topay_fx.name
+                                      value = row.topay_fx.value
+                                      class = "topay_amount amount"
+                                 };
+          PROCESS input element_data = {
+                type = "hidden"
+                  id = "orig_" _ row.topay_fx.id
+                name = "orig_" _ row.topay_fx.name
+                value = row.orig_topay_fx
+          } %]
+          <img src="payments/img/up.gif" alt=[% text('Up') %]
+               data-dojo-type="lsmb/MaximizeMinimize"
+               data-dojo-props="mmNodeId: 'div_topay_[% row.invoice.id %]'"
+               class="details-toggler">
+          <div id="div_topay_[% row.invoice.id %]" class="[% alterning_style %] details-popup" >
+            <table class="invoice-posting-details">
+              <tr id="[% "account-row$i"%]">
+                [% # here goes all the posible accounts were the paid can be  done %]
+                <th align="right" nowrap id="[% "account_label_column$i" %]">[% text('Account') %]</th>
+                <td colspan="2" id="[% "account_column$i" %]">
+                  [% PROCESS select element_data = {
+                                                  id="account_"  _ row.invoice.id
+                                                  name="account_" _ row.invoice.id
+                                                  options=account
+                                                  value_attr='id'
+                                                  text_attr='description'
+                                                  default_values=[row.selected_account] } %]
+                </td>
+              </tr>
+              <tr id="[% "source_row$i" %]">
+                [% # here goes all the posible sources which we can used %]
+                <th align="right" nowrap id="[% "source_label_column$i" %]">[% text('Source') %]</th>
+                <td>[% PROCESS input element_data={
+                           name  => "source_text_$row.invoice.id",
+                  id    => "source_text_$row.invoice.id",
+                                              value => row.source_text
+                  } -%]</td>
+                <td nowrap align="left">
+                       [% IF row.optional ;
+                                   CHECKED='checked' ;
+                                   ELSE ;
+                                   CHECKED='';
+                                   END ; %]
+                       [% PROCESS input element_data = {
+                                   name="optional_pay_" _ row.invoice.id
+                                   id="optional_pay_" _ row.invoice.id
+                                   type="checkbox"
+                                   class="checkbox"
+                                   checked=CHECKED } %]
+                     </td>
+              </tr>
+            </table>
+          </div>
+        </td>
+        <td valign="middle"
+            align="center">
+          [%
+             PROCESS input element_data = {
+             type="checkbox"
+             class="remove"
+             id="checkbox_" _ row.invoice.id
+             name="checkbox_" _ row.invoice.id
+             checked="checked"
+             } %]
+          [% INCLUDE tooltip element_data = {
+                 ref_id => "checkbox_" _ row.invoice.id
+                 msg => text("Uncheck to remove entry from payment") }; %]
+        </td>
+      </tr>
+      [% IF want_descriptions; -%]
+      <tr class="[% alternating_style %] open-item-row">
+        <td>&nbsp;</td>
+        <td colspan="[% column_headers.size %]">
+          [% row.description %] &nbsp;
+          [%# the &nbsp; ensures the row is not suppressed when there is
+              no description -%]
+        </td>
+      </tr>
+      [% END; -%]
+      </tbody>
+      [% END %]
+      [%  colspan = column_count - 2 # We will use this later on totals -%]
+      <tr class="listsubtotal">
+        <th colspan="[% colspan -%]" align="right">[% text('Subtotal') -%]</th>
+      [%- IF defaultcurrency.text != curr.value -%]
+        <th colspan="2">[% topayfx_subtotal -%]&nbsp;[% curr.value -%]</th>
+      </tr>
+      <tr class="listsubtotal">
+        <th colspan="[% colspan -%]" align="right"></th>
+      [%- END; # IF -%]
+        <th colspan="2">[% topay_subtotal -%]&nbsp;[% defaultcurrency.text -%]</th>
+      </tr>
+    </table>
+
+[% IF overpayment_account.size > 0 %]
+    <table width="100%" id="overpayments">
+      <tr>
+        <th class="listheading" colspan="7" >[% text('OVERPAYMENT / ADVANCE PAYMENT / PREPAYMENT') %]</th>
+      </tr>
+      <tr>
+        <th class="listheading">[% text('Item') %]</th>
+        <th class="listheading">[% text('Account') %]</th>
+        <th class="listheading">[% text('Cash Account')%]</th>
+        <th class="listheading">[% text('Source') %]</th>
+        <th class="listheading">[% text('Memo') %]</th>
+        <th class="listheading">[% text('Amount') %]</th>
+        <th class="listheading">X</th>
+      </tr>
+      [% # We have to insert the overpayment data  -%]
+      [% overpayment_item = 0; -%]
+      [% FOREACH item IN overpayment -%]
+      [% overpayment_item = overpayment_item + 1  -%]
+      [% j = overpayment_item % 2; alterning_style = "listrow$j" %]
+      <tr class="[% alterning_style -%]">
+        <td align="center">[% overpayment_item %] </td>
+        <td align="center">
+          [% item.account.accno -%]--[% item.account.description -%]
+          [% PROCESS input element_data = {
+                 type="hidden"
+                 id="overpayment_account_" _ overpayment_item
+                 name="overpayment_account_" _ overpayment_item
+                 value=item.account.id _ '--' _ item.account.accno _ '--' _ item.account.description } %]
+        </td>
+        <td align="center">
+          [% item.cashaccount.accno -%]--[% item.cashaccount.description -%]
+          [% PROCESS input element_data = {
+                 type="hidden"
+                 id="overpayment_cash_account_" _ overpayment_item
+                 name="overpayment_cash_account_" _ overpayment_item
+                 value=item.cashaccount.id _ '--' _ item.cashaccount.accno _ '--' _ item.cashaccount.description } %]
+        </td>
+        <td align="center">
+            [% item.source2 -%]
+            [% PROCESS input element_data = {
+                   type="hidden"
+                   id="overpayment_source2_" _ overpayment_item
+                   name="overpayment_source2_" _ overpayment_item
+                   value=item.source2 } %]
+        </td>
+        <td align="center">
+          [% item.memo -%]
+          [% PROCESS input element_data = {
+                 type="hidden"
+                 id="overpayment_memo_" _ overpayment_item
+                 name="overpayment_memo_" _ overpayment_item
+                 value=item.memo } %]
+        </td>
+        <td align="center" class="amount">
+            [% item.amount -%]
+            [% PROCESS input element_data = {
+                   type="hidden"
+                   id="overpayment_topay_" _ overpayment_item
+                   name="overpayment_topay_" _ overpayment_item
+                   value=item.amount } %]
+        </td>
+        <td align="center">
+          [%
+             PROCESS input element_data = {
+             type="checkbox"
+             class="remove"
+             name="overpayment_checkbox_" _ overpayment_item
+             } %]
+          </td>
+   </tr>
+   [% END -%]
+   [% #Now we insert an empty field to process a new overpayment -%]
+   [% overpayment_item = overpayment_item + 1;
+          j = overpayment_item % 2;
+          alterning_style = "listrow$j"            -%]
+    <tr class="[% alterning_style -%]">
+     <td align="center">[%  overpayment_item -%]</td>
+     <td align="center">
+          [%
+             options=[];
+             FOREACH item IN overpayment_account;
+                options.push( {
+                   text = item.description
+                   value = item.id _ '--' _ item.accno _ '--' _ item.description
+             });
+             END;
+             PROCESS select element_data = {
+                id="overpayment_account_" _ overpayment_item
+                name="overpayment_account_" _ overpayment_item
+                options=options } %]
+     </td>
+     <td align="center">
+       [%
+          options=[];
+          FOREACH item IN account;
+              options.push( {
+                text = item.description
+                value = item.id _ '--' _ item.accno _ '--' _ item.description
+              });
+          END;
+          PROCESS select element_data = {
+             id="overpayment_cash_account_" _ overpayment_item
+             name="overpayment_cash_account_" _ overpayment_item
+             options=options } %]
+    </td>
+     <td align="center">
+       [% PROCESS input element_data = {
+                 name="overpayment_source2_" _ overpayment_item
+                 class="source"
+                 id="overpayment_source2_" _ overpayment_item
+              } %]
+         [% PROCESS input element_data = {
+                   type="hidden"
+                   name="overpayment_qty"
+                   id="overpayment_qty"
+                   value=overpayment_item } %]
+     </td>
+     <td align="center">
+       [% PROCESS input element_data = {
+                 name="overpayment_memo_" _ overpayment_item
+                 id="overpayment_memo_" _ overpayment_item } %]
+          </td>
+     <td align="center">
+      <!-- CT:  Changing this to always show 0 because nowhere else to enter an
+           amount to overpay. -->
+      [% PROCESS input element_data = {
+                 name="overpayment_topay_" _ overpayment_item
+                 id="overpayment_topay_" _ overpayment_item
+                 value="0"
+                 class="overpayment_topay" } %]
+     </td>
+     <td align="center">
+                 [% PROCESS input element_data = {
+                                 type="checkbox"
+                                 class="remove"
+                                 name="overpayment_checkbox_" _  overpayment_item } %]
+          </td>
+   </tr>
+   <tr class="listsubtotal">
+   <th colspan="5" align="right">[% text('Subtotal') -%]</th>
+   [%- IF defaultcurrency.text != curr.value -%]
+   <th colspan="2">[% overpaymentfx_subtotal -%]&nbsp;[% curr.value -%]</th>
+   </tr>
+   <tr class="listsubtotal">
+   <th colspan="5" align="right"></th>
+   [%- END; # IF -%]
+   <th colspan="2">[% overpayment_subtotal -%]&nbsp;[% defaultcurrency.text -%]</th>
+   </tr>
+   <!-- this bit is repeated in the ELSE section too -->
+   <tr class="listtotal">
+   <th colspan="5" align="right">[% text('Total') -%]</th>
+   [%- IF defaultcurrency.text != curr.value -%]
+   <th colspan="2">[% paymentfx_total -%]&nbsp;[% curr.value -%]</th>
+   </tr>
+   <tr class="listtotal">
+   <th colspan="5" align="right"></th>
+   [%- END; # IF -%]
+   <th colspan="2">[% payment_total -%]&nbsp;[% defaultcurrency.text -%]</th>
+   </tr>
+   </table>
+
+[% ELSE; # IF overpayment_account.size == 0  %]
+   <table width="100%" id="overpayments">
+   <!-- this bit is repeated in the IF section too -->
+   <tr class="listtotal">
+   <th colspan="5" align="right">[% text('Total') -%]</th>
+   <th colspan="2">[% payment_total -%]&nbsp;[% curr.value -%]</th>
+   </tr>
+   </table>
+[% END; # IF overpayment_account.size == 0 %]
+
+   <hr />
+   [% PROCESS button element_data={
+          title       = "UPDATE ALT+U"
+          name        = "__action"
+          value       = "update_payment2"
+          text        = text("Update")
+         } -%]
+  [% PROCESS button element_data={
+         title       = "POST ALT+P"
+         name        = "__action"
+         value       = "post_payment"
+         text        = text("Post")
+         } -%]
+  [% PROCESS button element_data={
+         title     = "POST AND PRINT ALT+R"
+         name = "__action"
+         value = "post_and_print_payment"
+         text = text("POST AND PRINT")
+         "data-dojo-type" = "lsmb/payments/PostPrintButton"
+         } %]
+  <div id=div_topay_state>
+  [% FOREACH item IN topay_state -%]
+        [%  PROCESS input element_data= {
+                type = "hidden"
+                name = item.id
+                } %]
+  [% END -%]
+  </div>
+ </form>
+  </div>
+</body>

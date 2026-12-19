@@ -67,6 +67,9 @@ BEGIN {
 	use_ok('App::Test::Generator::SchemaExtractor');
 	use_ok('App::Test::Generator::BenchmarkGenerator');
 	use_ok('App::Test::Generator::CoverageGuidedFuzzer');
+	use_ok('App::Test::Generator::Provenance');
+	use_ok('App::Test::Generator::Mutation::Feedback');
+	use_ok('App::Test::Generator::PodExampleExtractor');
 }
 
 # --------------------------------------------------
@@ -3049,6 +3052,9 @@ subtest 'Devel::App::Test::Generator::LCSAJ::Runtime::_normalize - path canonica
 };
 
 subtest 'Devel::App::Test::Generator::LCSAJ::Runtime::DB::DB - self-exclusion guard' => sub {
+	# Under the dashboard's -d: pass the debugger calls DB::DB() before each
+	# statement too; $DB::single = 0 stops it, so only the direct calls count
+	local $DB::single = 0;
 	local %Devel::App::Test::Generator::LCSAJ::Runtime::HITS = ();
 	local %Devel::App::Test::Generator::LCSAJ::Runtime::NORM_CACHE = (
 		'FAKE_RUNTIME_CALLER' => 'lib/Devel/App/Test/Generator/LCSAJ/Runtime.pm',
@@ -3068,6 +3074,7 @@ subtest 'Devel::App::Test::Generator::LCSAJ::Runtime::DB::DB - self-exclusion gu
 };
 
 subtest 'Devel::App::Test::Generator::LCSAJ::Runtime::DB::DB - %TARGET allow-list filtering' => sub {
+	local $DB::single = 0;
 	local %Devel::App::Test::Generator::LCSAJ::Runtime::HITS = ();
 	local %Devel::App::Test::Generator::LCSAJ::Runtime::NORM_CACHE = ();
 	local %Devel::App::Test::Generator::LCSAJ::Runtime::TARGET = (
@@ -4280,6 +4287,2335 @@ subtest 'CoverageGuidedFuzzer::minimize_corpus - return shape and idempotent con
 
 	memory_cycle_ok($stats, 'minimize_corpus() return value has no reference cycles');
 
+	done_testing();
+};
+
+# ==================================================================
+# Constants for the sections below
+# ==================================================================
+Readonly my $GEN        => 'App::Test::Generator';
+Readonly my $EXTRACTOR  => 'App::Test::Generator::SchemaExtractor';
+Readonly my $FUZZER     => 'App::Test::Generator::CoverageGuidedFuzzer';
+Readonly my $PROVENANCE => 'App::Test::Generator::Provenance';
+Readonly my $FEEDBACK   => 'App::Test::Generator::Mutation::Feedback';
+Readonly my $POD_EX     => 'App::Test::Generator::PodExampleExtractor';
+Readonly my $BENCH      => 'App::Test::Generator::BenchmarkGenerator';
+
+# How often a random generator is asked for a value.  Each faulty choice these
+# tests look for was made in at least one call in a hundred, so this many calls
+# misses one less than once in a million runs.
+Readonly my $RANDOM_DRAWS => 1500;
+
+# Text that would run a command, or end a string early, if a generator copied
+# it into Perl source without quoting it.
+Readonly my @HOSTILE_STRINGS => (
+	q{'; system('id'); '},
+	q{x"; die "injected},
+	q{back\\slash\\},
+	q{$ENV{PATH} @INC},
+	"line\nbreak",
+	"tab\tcr\rff\fbell\a",
+	"nul\0byte",
+	"\n\$x \@y \"z\"\\",
+);
+
+# Print an internal value, but only when somebody asked to see it.
+sub _debug {
+	my ($label, $value) = @_;
+
+	return unless $ENV{TEST_VERBOSE};
+	require Data::Dumper;
+	local $Data::Dumper::Terse = 1;
+	local $Data::Dumper::Sortkeys = 1;
+	diag("$label: ", Data::Dumper::Dumper($value));
+	return;
+}
+
+# Compile and run generated source.  Strict is on because it is on in every
+# file the distribution generates, and a bareword must not pass unnoticed.
+sub _evaluate {
+	my $source = $_[0];
+
+	my $value = eval "use strict; use warnings FATAL => 'all'; $source"; ## no critic (ProhibitStringyEval)
+	diag("cannot evaluate <$source>: $@") if $@;
+	return $value;
+}
+
+# The messages a piece of code warns with, so a test can check that it said
+# something, or nothing.
+sub _warnings_from {
+	my $code = $_[0];
+
+	my @warnings;
+	local $SIG{__WARN__} = sub { push @warnings, @_ };
+	$code->();
+	return @warnings;
+}
+
+sub _write_file {
+	my ($path, $content) = @_;
+
+	open(my $fh, '>', $path) or die "$path: $!";
+	print $fh $content;
+	close($fh);
+	return $path;
+}
+
+# ==================================================================
+# App::Test::Generator::Provenance
+# ==================================================================
+subtest 'Provenance - the marker lists agree with each other' => sub {
+	# The extractor writes these markers and the generated harness reads
+	# them, so a marker in one list only would be silently misread.
+	my %known = map { $_ => 1 } App::Test::Generator::Provenance::sources();
+	ok($known{$_}, "documented source '$_' is also a known source")
+		for App::Test::Generator::Provenance::documented_sources();
+
+	my $checker = App::Test::Generator::Provenance::type_checks_source();
+	ok($known{$checker}, 'the type-checking source is a known source');
+	ok(!App::Test::Generator::Provenance::source_is_documented($checker),
+		'a validator is a check in the code, not documentation');
+	ok(App::Test::Generator::Provenance::source_checks_types($checker), 'a validator checks types');
+
+	is(scalar(keys %known), scalar(my @all = App::Test::Generator::Provenance::sources()), 'no marker is listed twice');
+	returns_ok($checker, { type => 'string', min => 1 }, 'type_checks_source() returns a name');
+	done_testing();
+};
+
+subtest 'Provenance - nothing but an exact marker is accepted' => sub {
+	# A marker decides whether a generated test expects the routine to die,
+	# so a near miss must be refused and not guessed at.
+	Readonly my @NOT_MARKERS => (undef, '', ' pod', "pod\n", 'POD', 'validator ', 0, '.*', [], {}, \'pod', sub { 'pod' });
+
+	for my $bad (@NOT_MARKERS) {
+		my $shown = defined($bad) ? "'$bad'" : 'undef';
+		ok(!App::Test::Generator::Provenance::source_is_valid($bad), "$shown is not a valid source");
+		ok(!App::Test::Generator::Provenance::source_is_documented($bad), "$shown is not a documented source");
+		ok(!App::Test::Generator::Provenance::source_checks_types($bad), "$shown does not check types");
+	}
+
+	ok(App::Test::Generator::Provenance::source_is_valid('pod'), 'the exact name is accepted');
+	done_testing();
+};
+
+subtest 'Provenance - a caller cannot alter the lists or lose $_' => sub {
+	# The lists are shared by the whole process.  Changing a returned copy
+	# must leave them alone, and grep() must not write to the caller's $_.
+	my @copy = App::Test::Generator::Provenance::sources();
+	$copy[0] = 'corrupted';
+	ok(!App::Test::Generator::Provenance::source_is_valid('corrupted'), 'a changed copy does not add a marker');
+
+	local $_ = 'sentinel';
+	App::Test::Generator::Provenance::source_is_valid('pod');
+	App::Test::Generator::Provenance::source_is_documented('code');
+	is($_, 'sentinel', '$_ is left alone');
+	done_testing();
+};
+
+# ==================================================================
+# App::Test::Generator::Mutation::Feedback
+# ==================================================================
+
+# A surviving numeric-boundary mutant, in the form test-generator-mutate
+# reports it.
+sub _survivor {
+	my (%override) = @_;
+
+	return {
+		id          => 'NUM_BOUNDARY_1_4_0',
+		description => 'Numeric boundary flip > to >=',
+		file        => 'lib/Foo.pm',
+		line        => 1,
+		status      => 'Survived',
+		%override,
+	};
+}
+
+subtest 'Mutation::Feedback::new - refuses results it cannot use' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $missing = File::Spec->catfile($dir, 'missing.json');
+
+	throws_ok { $FEEDBACK->new() } qr/^mutation_results is required at /, 'no argument';
+	throws_ok { $FEEDBACK->new(mutation_results => undef) } qr/^mutation_results is required at /, 'undef';
+	throws_ok { $FEEDBACK->new(mutation_results => $missing) } qr/^mutation_results '\Q$missing\E' does not exist at /, 'a missing file';
+	throws_ok { $FEEDBACK->new(mutation_results => $dir) } qr/^mutation_results '\Q$dir\E' does not exist at /, 'a directory is not a file';
+	throws_ok { $FEEDBACK->new(mutation_results => []) } qr/^mutation_results must decode to a hashref at /, 'an arrayref';
+	throws_ok { $FEEDBACK->new(mutation_results => sub { {} }) } qr/^mutation_results must decode to a hashref at /, 'a coderef is not called';
+
+	# A truncated report is what an interrupted mutation run leaves behind.
+	for my $case ([ 'truncated', '{"survived": [' ], [ 'empty', '' ], [ 'not JSON', 'system("id")' ]) {
+		my ($name, $content) = @{$case};
+		my $file = _write_file(File::Spec->catfile($dir, 'bad.json'), $content);
+		throws_ok { $FEEDBACK->new(mutation_results => $file) } qr/^mutation_results '\Q$file\E' is not valid JSON: /, "a file that is $name";
+	}
+
+	my $list = _write_file(File::Spec->catfile($dir, 'list.json'), '[]');
+	throws_ok { $FEEDBACK->new(mutation_results => $list) } qr/^mutation_results must decode to a hashref at /, 'a JSON list';
+	done_testing();
+};
+
+subtest 'Mutation::Feedback::new - a file and a hashref give the same object' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $file = _write_file(File::Spec->catfile($dir, 'mutation.json'),
+		'{"survived":[{"id":"A","status":"Survived"}]}');
+
+	my $from_file = $FEEDBACK->new(mutation_results => $file);
+	my $from_hash = $FEEDBACK->new(mutation_results => { survived => [ { id => 'A', status => 'Survived' } ] });
+
+	isa_ok($from_file, $FEEDBACK);
+	cmp_deeply($from_file->survivors(), $from_hash->survivors(), 'both list the same survivor');
+	returns_ok($from_file->survivors(), { type => 'arrayref' }, 'survivors() returns an arrayref');
+	memory_cycle_ok($from_file, 'the object holds no reference cycle');
+	done_testing();
+};
+
+subtest 'Mutation::Feedback::survivors - keeps one entry per mutant of each file' => sub {
+	# An id holds only a line and a column, so two files often share one.
+	# Dropping the second file's survivor would hide an untested boundary.
+	my $results = {
+		survived => [
+			_survivor(file => 'lib/Foo.pm'),
+			_survivor(file => 'lib/Bar.pm'),
+			_survivor(file => 'lib/Bar.pm'),
+			_survivor(file => 'lib/Bar.pm', id => 'KILLED', status => 'Killed'),
+		],
+	};
+
+	my $all = $FEEDBACK->new(mutation_results => $results)->survivors();
+	cmp_deeply([ map { $_->{file} } @{$all} ], [ 'lib/Foo.pm', 'lib/Bar.pm' ], 'the same id in two files is two survivors');
+
+	my $bar = $FEEDBACK->new(mutation_results => $results, module => 'Bar')->survivors();
+	is(scalar(@{$bar}), 1, 'the module filter still finds the second file');
+
+	is(scalar(@{ $FEEDBACK->new(mutation_results => {})->survivors() }), 0, 'a report with no survivors key is empty');
+	is(scalar(@{ $FEEDBACK->new(mutation_results => { survived => [ {} ] })->survivors() }), 1, 'an entry with no fields does not crash');
+	done_testing();
+};
+
+subtest 'Mutation::Feedback::_matches_module - matches a whole path, not part of one' => sub {
+	my $match = sub {
+		my ($module, $file) = @_;
+		return $FEEDBACK->new(mutation_results => {}, module => $module)->_matches_module({ file => $file });
+	};
+
+	ok($match->('Foo::Bar', 'lib/Foo/Bar.pm'), 'a file under lib');
+	ok($match->('Foo::Bar', './Foo/Bar.pm'), 'a leading ./ is ignored');
+	ok($match->(undef, 'anything'), 'no module means no filter');
+	ok($match->('', 'anything'), 'an empty module means no filter');
+
+	ok(!$match->('Bar', 'lib/FooBar.pm'), 'the end of another name does not match');
+	ok(!$match->('Foo::Bar', 'lib/Foo/BarXpm'), 'the dot is a literal dot');
+	ok(!$match->('Foo::Bar', 'lib/Foo/Bar.pm.orig'), 'a longer file name does not match');
+	ok(!$match->('Foo::Bar', undef), 'a survivor with no file does not match');
+	ok(!$match->('.*', 'lib/Foo.pm'), 'the module name is not used as a pattern');
+	done_testing();
+};
+
+subtest 'Mutation::Feedback::_numeric_comparison - finds the comparison that was mutated' => sub {
+	# The only evidence is a column number.  A line with several comparisons,
+	# or an arrow before the operator, must not make it pick the wrong one.
+	my $fb = $FEEDBACK->new(mutation_results => {});
+	my $source;
+	Test::Mockingbird::mock($FEEDBACK, '_source_line', sub { $source });
+
+	# The literal found for the operator at the end of $before
+	my $found = sub {
+		my ($before) = @_;
+		return ($fb->_numeric_comparison('f', 1, index($source, $before) + length($before), '>'))[1];
+	};
+
+	$source = 'if($self->{x} > 5 && $y > 7) {';
+	is($found->('{x} >'), 5, 'the first comparison, though -> comes before it');
+	is($found->('$y >'), 7, 'the second comparison');
+
+	$source = '$x >= 5';
+	is($found->('$x >'), undef, 'a different operator is not a match');
+
+	# Perl reads these as 1000, 16 and 1000.  Reading only the first digits
+	# would put a wrong bound in the schema.
+	for my $literal ('1_000', '0x10', '1e3') {
+		$source = "\$x > $literal";
+		is($found->('$x >'), undef, "$literal is not read as its first digits");
+	}
+
+	$source = undef;
+	is(scalar(my @none = $fb->_numeric_comparison('f', 1, 4, '>')), 0, 'a missing source line gives nothing');
+	Test::Mockingbird::unmock($FEEDBACK, '_source_line');
+	done_testing();
+};
+
+subtest 'Mutation::Feedback::_source_line - an unreadable place gives nothing' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	_write_file(File::Spec->catfile($dir, 'two.pm'), "first\nsecond");
+	my $fb = $FEEDBACK->new(mutation_results => {}, source_root => $dir);
+
+	is($fb->_source_line('two.pm', 2), 'second', 'the last line needs no newline');
+	is($fb->_source_line(File::Spec->catfile($dir, 'two.pm'), 1), 'first', 'an absolute path is used as it is');
+
+	for my $case ([ 'two.pm', 0 ], [ 'two.pm', 3 ], [ 'two.pm', -1 ], [ 'none.pm', 1 ], [ undef, 1 ], [ 'two.pm', undef ]) {
+		my ($file, $line) = @{$case};
+		is(scalar($fb->_source_line($file, $line)), undef,
+			'nothing for ' . ($file // 'undef') . ' line ' . ($line // 'undef'));
+	}
+
+	# The line reader must not disturb somebody else's loop variable.
+	local $_ = 'sentinel';
+	$fb->_source_line('two.pm', 1);
+	is($_, 'sentinel', '$_ is left alone');
+	done_testing();
+};
+
+subtest 'Mutation::Feedback::_constraint_for - the bound each operator accepts' => sub {
+	Readonly my $LIMIT => 10;
+	my $fn = \&App::Test::Generator::Mutation::Feedback::_constraint_for;
+
+	cmp_deeply($fn->('>', $LIMIT), { min => $LIMIT + 1 }, '> excludes the limit');
+	cmp_deeply($fn->('>=', $LIMIT), { min => $LIMIT }, '>= includes it');
+	cmp_deeply($fn->('<', $LIMIT), { max => $LIMIT - 1 }, '< excludes the limit');
+	cmp_deeply($fn->('<=', $LIMIT), { max => $LIMIT }, '<= includes it');
+
+	# No single bound can be derived from any of these.
+	is(scalar($fn->($_->[0], $_->[1])), undef, ($_->[0] . ' ' . ($_->[1] // 'undef')) . ' gives no bound')
+		for ([ '==', $LIMIT ], [ '!=', $LIMIT ], [ '>', undef ], [ '>', '1.5' ], [ '>', 'abc' ], [ '>', '' ]);
+	done_testing();
+};
+
+subtest 'Mutation::Feedback::_proposal_for - falls back to a manual review' => sub {
+	# When the mutant cannot be traced to a comparison, the person still has
+	# to hear about it, so a proposal always comes back.
+	my $fb = $FEEDBACK->new(mutation_results => {});
+	my @found = ('$args{max_size}', 10);
+	Test::Mockingbird::mock($FEEDBACK, '_numeric_comparison', sub { @found });
+
+	my $proposal = $fb->_proposal_for(_survivor());
+	_debug('proposal', $proposal);
+	is($proposal->{kind}, 'constraint', 'a traced mutant proposes a constraint');
+	is($proposal->{parameter}, 'max_size', 'the parameter is the hash key, not the hash');
+	cmp_deeply($proposal->{values}, [ 9, 10, 11 ], 'values on both sides of the boundary');
+
+	is($fb->_proposal_for(_survivor(id => 'BOOL_NEG_1_2'))->{kind}, 'manual', 'another kind of mutant');
+	is($fb->_proposal_for(_survivor(description => undef))->{kind}, 'manual', 'no description');
+	is($fb->_proposal_for({})->{kind}, 'manual', 'an empty survivor');
+	@found = ();
+	is($fb->_proposal_for(_survivor())->{kind}, 'manual', 'no comparison on the line');
+
+	Test::Mockingbird::unmock($FEEDBACK, '_numeric_comparison');
+	done_testing();
+};
+
+subtest 'Mutation::Feedback::apply_to_schema - never overrides what is already there' => sub {
+	my $fb = $FEEDBACK->new(mutation_results => {});
+	my @proposals = map { { kind => 'constraint', parameter => $_, constraint => { min => 5 }, survivor_id => 'S' } }
+		('Max-Size', 'fixed', 'unknown', 'scalar_spec');
+	push @proposals, { %{$proposals[0]}, constraint => { min => 99 } }, { kind => 'manual' };
+	Test::Mockingbird::mock($FEEDBACK, 'proposals', sub { \@proposals });
+
+	throws_ok { $fb->apply_to_schema($_) } qr/^apply_to_schema needs a schema hashref at /, 'refuses ' . ($_ // 'undef')
+		for (undef, 'schema', []);
+	cmp_deeply($fb->apply_to_schema({}), [], 'a schema with no input is left alone');
+	cmp_deeply($fb->apply_to_schema({ input => 'undef' }), [], "the string 'undef' is how a schema says no input");
+
+	my $schema = { input => {
+		max_size    => { type => 'integer', _constraint_source => { max => 'pod' } },
+		fixed       => { type => 'integer', min => 0 },
+		scalar_spec => 'integer',
+	} };
+	my $applied = $fb->apply_to_schema($schema);
+	is(scalar(@{$applied}), 1, 'only the field with no bound of its own is changed');
+	is($schema->{input}{max_size}{min}, 5, 'the first proposal for a bound wins');
+	cmp_deeply($schema->{input}{max_size}{_constraint_source}, { max => 'pod', min => 'mutation' }, 'the new bound is marked and the old mark is kept');
+	is($schema->{input}{fixed}{min}, 0, 'an existing bound of 0 counts as a bound');
+	is($schema->{input}{scalar_spec}, 'integer', 'a shorthand spec is left alone');
+	memory_cycle_ok($schema, 'the schema holds no reference cycle');
+
+	Test::Mockingbird::unmock($FEEDBACK, 'proposals');
+	done_testing();
+};
+
+# ==================================================================
+# App::Test::Generator::PodExampleExtractor
+# ==================================================================
+subtest 'PodExampleExtractor::new - refuses a file that is not there' => sub {
+	my $missing = File::Spec->catfile(tempdir(CLEANUP => 1), 'missing.pm');
+
+	throws_ok { $POD_EX->new() } qr/^file is required at /, 'no argument';
+	throws_ok { $POD_EX->new(file => undef) } qr/^file is required at /, 'undef';
+	throws_ok { $POD_EX->new(file => $missing) } qr/^File not found: \Q$missing\E at /, 'a missing file';
+	throws_ok { $POD_EX->new(file => '| id') } qr/^File not found: \| id at /, 'a pipe is a file name, not a command';
+	done_testing();
+};
+
+subtest 'PodExampleExtractor::extract - labels the examples and drops repeats' => sub {
+	# The three finders are mocked so that only the merging is under test.
+	my ($file) = _write_file(File::Spec->catfile(tempdir(CLEANUP => 1), 'M.pm'), "1;\n");
+	my $make = sub { +{ section => $_[0], code => $_[1], expected => undef, annotated_line => undef } };
+	Test::Mockingbird::mock($POD_EX, '_extract_synopsis_blocks', sub { ($make->('SYNOPSIS', 'f(1)'), $make->('SYNOPSIS', 'f(2)')) });
+	Test::Mockingbird::mock($POD_EX, '_extract_for_example_blocks', sub { $make->('other', 'f(1)') });
+	Test::Mockingbird::mock($POD_EX, '_extract_annotated_lines', sub { () });
+
+	my $examples = $POD_EX->new(file => $file)->extract();
+	returns_ok($examples, { type => 'arrayref' }, 'extract() returns an arrayref');
+	cmp_deeply([ map { $_->{code} } @{$examples} ], [ 'f(1)', 'f(2)' ], 'code seen twice is listed once');
+	my %label = map { $_->{label} => 1 } @{$examples};
+	is(scalar(keys %label), scalar(@{$examples}), 'every label is different');
+	memory_cycle_ok($examples, 'the list holds no reference cycle');
+
+	Test::Mockingbird::unmock($POD_EX, $_)
+		for qw(_extract_synopsis_blocks _extract_for_example_blocks _extract_annotated_lines);
+	done_testing();
+};
+
+subtest 'PodExampleExtractor::_extract_synopsis_blocks - stays inside the SYNOPSIS' => sub {
+	my $fn = \&App::Test::Generator::PodExampleExtractor::_extract_synopsis_blocks;
+
+	my @found = $fn->("=head1 SYNOPSIS\n\n    my \$x = 1;\n\n=head1 NEXT\n\n    my \$y = 2;\n");
+	cmp_deeply([ map { $_->{code} } @found ], [ 'my $x = 1;' ], 'the block ends at the next heading');
+
+	# An author who has not written the SYNOPSIS yet must not have the next
+	# section's code published as one.
+	is(scalar(@found = $fn->("=head1 SYNOPSIS\n\n=head1 DANGER\n\n    \$db->drop_all();\n")), 0, 'an empty SYNOPSIS gives nothing');
+	is(scalar(@found = $fn->("=head1 SYNOPSIS\n\n=cut\n\n    \$db->drop_all();\n")), 0, 'code after =cut is not POD');
+	is(scalar(@found = $fn->("=head1 SYNOPSIS OF CHANGES\n\n    my \$x;\n")), 0, 'another heading that starts the same way');
+	is(scalar(@found = $fn->('')), 0, 'no text');
+	done_testing();
+};
+
+subtest 'PodExampleExtractor::_extract_for_example_blocks - needs both markers' => sub {
+	my $fn = \&App::Test::Generator::PodExampleExtractor::_extract_for_example_blocks;
+
+	my @found = $fn->("=for example begin\n\n    f(\$x);\n\n=for example end\n" x 2);
+	is(scalar(@found), 2, 'two blocks');
+	isnt($found[0]{section}, $found[1]{section}, 'each block has its own name');
+
+	is(scalar(@found = $fn->("=for example begin\n\n    f(\$x);\n")), 0, 'a block that never ends is ignored');
+	is(scalar(@found = $fn->("    f(\$x);\n\n=for example end\n")), 0, 'a block that never begins is ignored');
+	done_testing();
+};
+
+subtest 'PodExampleExtractor::_extract_annotated_lines - reads only real annotations' => sub {
+	my $fn = \&App::Test::Generator::PodExampleExtractor::_extract_annotated_lines;
+
+	my @found = $fn->("=head2 add\n\n    add(1, 2);    # => 3\n    add(2, 2);  # returns 4  \n");
+	cmp_deeply([ map { [ @{$_}{qw(section code expected)} ] } @found ],
+		[ [ 'add', 'add(1, 2);', '3' ], [ 'add', 'add(2, 2);', '4' ] ], 'both spellings');
+
+	# A wrong match becomes a test that expects the words of the comment.
+	for my $comment ('# returned value is cached', '# returning early', '# return', '# just a note') {
+		is(scalar(@found = $fn->("    add(1);  $comment\n")), 0, "'$comment' is not an annotation");
+	}
+	is(scalar(@found = $fn->("add(1);  # => 3\n")), 0, 'a line that is not indented is prose');
+	is(scalar(@found = $fn->("    # => 3\n")), 0, 'an annotation with no code');
+	done_testing();
+};
+
+subtest 'PodExampleExtractor::_verbatim_paragraphs and _dedent - keep the shape of the code' => sub {
+	my $paragraphs = \&App::Test::Generator::PodExampleExtractor::_verbatim_paragraphs;
+	my $dedent = \&App::Test::Generator::PodExampleExtractor::_dedent;
+
+	is($dedent->("\tif(\$x) {\n\t\tf();\n\t}"), "if(\$x) {\n\tf();\n}", 'only the shared indent goes');
+	is($dedent->("  a\n\n    b"), "a\n\n  b", 'a blank line does not count as no indent');
+	is($dedent->(''), '', 'no text');
+
+	my @found = $paragraphs->("Prose.\n\n    my \$x = 1;\n\nMore.\n\n    prove -l t/\n\n    f(\$x);", 'S');
+	cmp_deeply([ map { $_->{code} } @found ], [ 'my $x = 1;', 'f($x);' ], 'prose and shell commands are left out');
+	is(scalar(@found = $paragraphs->("\n \n\t\n", 'S')), 0, 'lines of spaces are not an example');
+	done_testing();
+};
+
+subtest 'PodExampleExtractor::_looks_like_perl - refuses shell commands' => sub {
+	my $fn = \&App::Test::Generator::PodExampleExtractor::_looks_like_perl;
+
+	ok($fn->($_), "'$_' is Perl") for ('my $x;', 'use Foo;', 'Foo::bar()', '$obj->run', 'a => 1');
+	# Any of these in a generated test file would stop it compiling.
+	ok(!$fn->($_), "'" . ($_ =~ s/\n/\\n/gr) . "' is not Perl") for ('cpanm Foo-Bar', 'prove -l t/', '# my $x', '', "\n\n");
+	done_testing();
+};
+
+# ==================================================================
+# App::Test::Generator::BenchmarkGenerator - quoting and value choice
+# ==================================================================
+subtest 'BenchmarkGenerator - hostile text stays text in the generated script' => sub {
+	# Parameter names and values come from a schema file.  Each of these
+	# strings must come back unchanged, not run as Perl.
+	for my $text (@HOSTILE_STRINGS) {
+		my $name = $text =~ s/[^ -~]/./gr;
+		is(_evaluate(App::Test::Generator::BenchmarkGenerator::_quote_string($text)), $text, "_quote_string: $name");
+		is(_evaluate(App::Test::Generator::BenchmarkGenerator::_quote_value($text)), $text, "_quote_value: $name");
+		my $pair = _evaluate('+{ ' . App::Test::Generator::BenchmarkGenerator::_quote_key($text) . ' => 1 }');
+		cmp_deeply($pair, { $text => 1 }, "_quote_key: $name");
+	}
+
+	throws_ok { App::Test::Generator::BenchmarkGenerator::_quote_value(sub { 1 }) }
+		qr/^BenchmarkGenerator: cannot write a CODE reference as a literal at /, 'a coderef has no literal';
+	throws_ok { App::Test::Generator::BenchmarkGenerator::_quote_value(bless({}, 'Foo')) }
+		qr/^BenchmarkGenerator: cannot write a Foo reference as a literal at /, 'nor does an object';
+	done_testing();
+};
+
+subtest 'BenchmarkGenerator::_hash_or_empty - only a hashref is a section' => sub {
+	my $fn = \&App::Test::Generator::BenchmarkGenerator::_hash_or_empty;
+	my $section = { x => 1 };
+
+	is($fn->($section), $section, 'a hashref is returned as it is');
+	cmp_deeply($fn->($_), {}, 'nothing in ' . ($_ // 'undef')) for (undef, 'undef', '', 0, [ 1 ], \'x');
+	done_testing();
+};
+
+subtest 'BenchmarkGenerator::_build_call - a built-in is called by its own name' => sub {
+	# Perl has no package called "builtin" to call these through, so a
+	# qualified name would only fail when the benchmark is run.
+	my $fn = \&App::Test::Generator::BenchmarkGenerator::_build_call;
+
+	is($fn->('builtin', 'time', 0, {}), 'time()', 'no arguments');
+	is($fn->('builtin', 'abs', 0, { x => { type => 'integer', min => 5, max => 5 } }), 'abs(5)', 'a value with no name');
+
+	# A "new" key makes no sense for a built-in, and there is no object.
+	my $script = $BENCH->new(schema => {
+		module => 'builtin', function => 'abs', new => {}, input => { x => { type => 'integer', position => 0 } },
+	})->generate();
+	unlike($script, qr/\$obj/, 'no object is used that was never made');
+	done_testing();
+};
+
+subtest 'BenchmarkGenerator::_representative_value - is always a value the schema allows' => sub {
+	# A benchmark that passes a forbidden value measures how fast the
+	# routine croaks.
+	my $fn = \&App::Test::Generator::BenchmarkGenerator::_representative_value;
+
+	for my $range ([ 0.2, 0.8 ], [ -0.8, -0.2 ], [ 10, 20 ], [ -20, -10 ], [ 3, 3 ]) {
+		my ($min, $max) = @{$range};
+		my $value = $fn->({ type => 'number', min => $min, max => $max });
+		cmp_ok($value, '>=', $min, "$value is not below $min");
+		cmp_ok($value, '<=', $max, "$value is not above $max");
+	}
+
+	is($fn->({ type => 'string', memberof => [ q{it's}, 'b' ] }), q{'it\'s'}, 'a listed value is used, and quoted');
+	is($fn->({ type => 'integer', enum => [ 7 ], min => 100 }), 7, 'the list wins over a bound');
+	is($fn->({ type => 'string', memberof => [] }), q{'hello'}, 'an empty list is no list');
+	is($fn->({ type => 'string', memberof => 'a, b' }), q{'hello'}, 'a list that is a string is ignored');
+
+	# Looking for a key must not create it in the caller's schema.
+	my $spec = { type => 'string' };
+	$fn->($spec);
+	cmp_deeply($spec, { type => 'string' }, 'the spec is not changed');
+	done_testing();
+};
+
+# ==================================================================
+# App::Test::Generator::CoverageGuidedFuzzer - internal helpers
+# ==================================================================
+
+# A fuzzer whose target does nothing, for calling its helpers.
+sub _fuzzer {
+	my (%args) = @_;
+	return $FUZZER->new(schema => { input => { type => 'integer' } }, target_sub => sub { }, seed => 1, timeout => 0, %args);
+}
+
+subtest 'CoverageGuidedFuzzer::_rand_int, _rand_num - stay inside the declared range' => sub {
+	my $fz = _fuzzer();
+
+	for my $spec ({ min => 10, max => 20 }, { min => -20, max => -10 }, { min => 7, max => 7 }, { min => 10, max => 1000, sample_max => 12 }) {
+		my ($min, $max) = ($spec->{min}, $spec->{sample_max} // $spec->{max});
+		my %outside;
+		for (1 .. $RANDOM_DRAWS) {
+			for my $value ($fz->_rand_int($spec), $fz->_rand_num($spec)) {
+				$outside{$value} = 1 if ($value < $min) || ($value > $max);
+			}
+		}
+		is((sort keys %outside)[0], undef, "every value is in $min..$max");
+	}
+
+	my %seen = map { $fz->_rand_int({ min => 1, max => 3 }) => 1 } 1 .. $RANDOM_DRAWS;
+	cmp_deeply([ sort keys %seen ], [ 1, 2, 3 ], 'both ends of a range are reached');
+	done_testing();
+};
+
+subtest 'CoverageGuidedFuzzer::_rand_string - the length is inside the declared range' => sub {
+	my $fz = _fuzzer();
+
+	for my $range ([ 3, 3 ], [ 0, 0 ], [ 2, 4 ]) {
+		my ($min, $max) = @{$range};
+		my %lengths = map { length($fz->_rand_string({ min => $min, max => $max })) => 1 } 1 .. $RANDOM_DRAWS;
+		cmp_deeply([ sort { $a <=> $b } keys %lengths ], [ $min .. $max ], "lengths $min..$max and no others");
+	}
+
+	# A minimum above the default maximum of 64 must not give a short string.
+	Readonly my $LONG => 100;
+	my %lengths = map { length($fz->_rand_string({ min => $LONG })) => 1 } 1 .. $RANDOM_DRAWS;
+	cmp_deeply([ keys %lengths ], [ $LONG ], 'a minimum above the default maximum is kept');
+	done_testing();
+};
+
+subtest 'CoverageGuidedFuzzer::_generate_for_schema - bad edge-case lists are ignored' => sub {
+	my $fz = _fuzzer();
+
+	is($fz->_generate_for_schema($_), undef, 'no value for ' . ($_ // 'undef')) for (undef, 'undef');
+
+	for my $list ([], 'not a list', {}) {
+		my $spec = { type => 'integer', min => 1, max => 2, edge_case_array => $list };
+		my @bad = grep { !defined($_) || !/\A[12]\z/ } map { $fz->_generate_for_schema($spec) } 1 .. $RANDOM_DRAWS;
+		is(scalar(@bad), 0, 'a ' . (ref($list) || 'string') . ' that lists nothing gives ordinary values');
+	}
+
+	my $special = { type => 'integer', min => 1, max => 2, edge_case_array => [ 'EDGE' ] };
+	my %seen = map { $fz->_generate_for_schema($special) => 1 } 1 .. $RANDOM_DRAWS;
+	ok($seen{EDGE}, 'a listed value is used');
+	ok($seen{1} || $seen{2}, 'but not every time');
+
+	# Each type goes to its own generator, and an unknown one to strings.
+	my %generator = (integer => '_rand_int', number => '_rand_num', arrayref => '_rand_array', hashref => '_rand_hash', string => '_rand_string', nonsense => '_rand_string');
+	for my $type (sort keys %generator) {
+		Test::Mockingbird::mock($FUZZER, $generator{$type}, sub { 'mocked' });
+		is($fz->_generate_for_schema({ type => $type }), 'mocked', "$type uses $generator{$type}");
+		Test::Mockingbird::unmock($FUZZER, $generator{$type});
+	}
+	done_testing();
+};
+
+subtest 'CoverageGuidedFuzzer::_validate_value - refuses what only looks right' => sub {
+	# A crash is reported as a bug only when the input was valid, so calling
+	# a wrong value valid reports bugs that are not there.
+	my $fz = _fuzzer();
+	my @valid = (
+		[ 5, { type => 'integer', min => 5, max => 5 } ], [ '-1.5e3', { type => 'number' } ], [ 0, { type => 'boolean' } ],
+		[ '', { type => 'string' } ], [ 'abc', { type => 'string', matches => '/^a/' } ], [ [], { type => 'arrayref' } ],
+		[ { a => 1 }, { type => 'hashref', properties => { a => { type => 'integer' } } } ],
+	);
+	ok($fz->_validate_value(@{$_}), "valid $_->[1]{type}: $_->[0]") for @valid;
+
+	my @invalid = (
+		[ undef, { type => 'string' } ], [ "5\n", { type => 'integer' } ], [ "\x{0665}", { type => 'integer' } ], [ '5.0', { type => 'integer' } ],
+		[ 4, { type => 'integer', min => 5 } ], [ 6, { type => 'integer', max => 5 } ], [ "1.5\n", { type => 'number' } ], [ 'NaN', { type => 'number' } ],
+		[ '1.2.3', { type => 'number' } ], [ "1\n", { type => 'boolean' } ], [ 2, { type => 'boolean' } ], [ 'ab', { type => 'string', max => 1 } ],
+		[ [], { type => 'string' } ], [ {}, { type => 'string' } ], [ 'b', { type => 'string', matches => '/^a/' } ], [ 'x', { type => 'string', matches => '(' } ],
+		[ {}, { type => 'arrayref' } ], [ [], { type => 'hashref' } ], [ { a => 'x' }, { type => 'hashref', properties => { a => { type => 'integer' } } } ],
+	);
+	for my $case (@invalid) {
+		my ($value, $spec) = @{$case};
+		my $shown = ($value // 'undef') =~ s/([^ -~])/sprintf('\\x{%x}', ord($1))/ger;
+		ok(!$fz->_validate_value($value, $spec), "invalid $spec->{type}: $shown");
+	}
+	done_testing();
+};
+
+subtest 'CoverageGuidedFuzzer::_validate_hash_input, _input_is_valid - find the missing argument' => sub {
+	my $fz = _fuzzer();
+	my $spec = { need => { type => 'integer' }, may => { type => 'integer', optional => 1 }, _note => 'ignored', loose => 'string' };
+
+	ok($fz->_validate_hash_input({ need => 1 }, $spec), 'an optional argument may be left out');
+	ok(!$fz->_validate_hash_input($_, $spec), 'refused') for (undef, {}, { need => undef }, { need => 'x' }, { need => 1, may => 'x' }, 'text', []);
+
+	# Deciding which of the two checks applies is the job of
+	# _input_is_valid, so both are mocked.
+	my @called;
+	Test::Mockingbird::mock($FUZZER, $_->[0], sub { push @called, $_->[1]; 1 }) for ([ '_validate_value', 'value' ], [ '_validate_hash_input', 'map' ]);
+	my %schema = (value => { type => 'hashref' }, map => { type => { type => 'string' } });
+	for my $kind (sort keys %schema) {
+		$fz->{schema} = { input => $schema{$kind} };
+		@called = ();
+		Test::Mockingbird::unmock($FUZZER, $_), Test::Mockingbird::mock($FUZZER, $_, do { my $n = $_ eq '_validate_value' ? 'value' : 'map'; sub { push @called, $n; 1 } })
+			for qw(_validate_value _validate_hash_input);
+		$fz->_input_is_valid({});
+		cmp_deeply(\@called, [ $kind ], "a schema that is a $kind is checked as one");
+	}
+	Test::Mockingbird::unmock($FUZZER, $_) for qw(_validate_value _validate_hash_input);
+
+	$fz->{schema} = {};
+	ok($fz->_input_is_valid('anything'), 'with no input described, nothing is invalid');
+	done_testing();
+};
+
+subtest 'CoverageGuidedFuzzer::_call_target - survives a hostile target' => sub {
+	my $call = sub { my ($target, %args) = @_; return _fuzzer(target_sub => $target, %args)->_call_target('in'); };
+
+	cmp_deeply([ $call->(sub { "got $_[0]" }) ], [ 'got in', undef ], 'a normal return');
+	like(($call->(sub { die "mid-flight\n" }))[1], qr/\Amid-flight$/, 'a die is returned, not passed on');
+	isa_ok(($call->(sub { die bless({}, 'My::Error') }))[1], 'My::Error', 'an exception object');
+	like(($call->(sub { warn "Use of uninitialized value\n"; 1 }))[1], qr/\Awarning: Use of uninitialized/, 'a warning about undef is a soft bug');
+	is(($call->(sub { warn "just so you know\n"; 1 }))[1], undef, 'another warning is not');
+
+	# The caller's handlers must not see what the target does.
+	my $outer = 0;
+	local $SIG{__DIE__} = sub { $outer++ };
+	my @leaked = _warnings_from(sub { $call->(sub { warn "noise\n"; die "bang\n" }) });
+	is($outer, 0, 'the die handler of the caller is not called');
+	is(scalar(@leaked), 0, 'the warning does not reach the caller');
+
+	my ($invocant) = $call->(sub { ref($_[0]) }, instance => bless({}, 'My::Object'));
+	is($invocant, 'My::Object', 'an instance is passed first');
+
+	SKIP: {
+		skip 'alarm() does not interrupt a loop on Windows', 2 if $^O eq 'MSWin32';
+		# A target that never returns must not stop the whole run.
+		like(($call->(sub { 1 while 1 }, timeout => 1))[1], qr/\Atarget_sub timed out after 1s$/, 'an endless loop is stopped');
+		is(alarm(0), 0, 'no alarm is left running');
+	}
+	done_testing();
+};
+
+subtest 'CoverageGuidedFuzzer::_run_one - reports only deaths on valid input' => sub {
+	my $fz = _fuzzer();
+	$fz->{_cover_available} = 0;
+	my ($error, $valid, $interesting);
+	Test::Mockingbird::mock($FUZZER, '_call_target', sub { (undef, $error) });
+	Test::Mockingbird::mock($FUZZER, '_input_is_valid', sub { $valid });
+	Test::Mockingbird::mock($FUZZER, '_is_interesting', sub { $interesting });
+
+	my $run = sub { ($error, $valid, $interesting) = @_; $fz->_run_one('in'); return (scalar(@{$fz->bugs}), scalar(@{$fz->corpus})) };
+	cmp_deeply([ $run->('died', 0, 0) ], [ 0, 0 ], 'refusing an invalid value is correct');
+	cmp_deeply([ $run->(undef, 1, 0) ], [ 0, 0 ], 'nothing happened');
+	cmp_deeply([ $run->('died', 1, 0) ], [ 1, 0 ], 'dying on a valid value is a bug');
+	cmp_deeply([ $run->(undef, 1, 1) ], [ 1, 1 ], 'an interesting input is kept');
+	cmp_deeply($fz->bugs()->[0], { input => 'in', error => 'died' }, 'the bug names the input');
+	memory_cycle_ok($fz, 'the fuzzer holds no reference cycle');
+
+	Test::Mockingbird::unmock($FUZZER, $_) for qw(_call_target _input_is_valid _is_interesting);
+	done_testing();
+};
+
+subtest 'CoverageGuidedFuzzer - coverage bookkeeping' => sub {
+	my $fz = _fuzzer();
+
+	$fz->_update_covered({ 'branch:1:0' => 1 });
+	ok(!$fz->_is_interesting({ 'branch:1:0' => 1 }), 'coverage seen before is not interesting');
+	ok($fz->_is_interesting({ 'branch:1:0' => 1, 'branch:1:1' => 1 }), 'one new branch is');
+
+	my $kept = grep { $fz->_is_interesting({}) } 1 .. $RANDOM_DRAWS;
+	cmp_ok($kept, '>', 0, 'without coverage some inputs are kept');
+	cmp_ok($kept, '<', $RANDOM_DRAWS, 'but not all of them');
+
+	# _run_with_cover reports only what this one call added.
+	my @snapshots = ({ a => 1 }, { a => 1, b => 1 });
+	Test::Mockingbird::mock($FUZZER, '_snapshot_cover', sub { shift @snapshots });
+	Test::Mockingbird::mock($FUZZER, '_call_target', sub { ('result', 'error') });
+	my ($result, $error);
+	cmp_deeply($fz->_run_with_cover('in', \$result, \$error), { a => 1 }, 'the first call');
+	cmp_deeply($fz->_run_with_cover('in', \$result, \$error), { b => 1 }, 'the second call reports the difference');
+	cmp_deeply([ $result, $error ], [ 'result', 'error' ], 'both outcomes are handed back');
+	Test::Mockingbird::unmock($FUZZER, $_) for qw(_snapshot_cover _call_target);
+
+	returns_ok($fz->_snapshot_cover(), { type => 'hashref' }, '_snapshot_cover() returns a hashref');
+	done_testing();
+};
+
+subtest 'CoverageGuidedFuzzer::_mutate - picks a mutation that fits the value' => sub {
+	my $fz = _fuzzer();
+	my %expected = (
+		'5' => '_mutate_int', '-5' => '_mutate_int', '1.5' => '_mutate_num', '-.5' => '_mutate_num',
+		'1.2.3' => '_mutate_string', '.' => '_mutate_string', '' => '_mutate_string', "5\n" => '_mutate_string', '-' => '_mutate_string',
+	);
+	my $used;
+	for my $name (qw(_mutate_int _mutate_num _mutate_string _mutate_array _mutate_hash _generate_random)) {
+		Test::Mockingbird::mock($FUZZER, $name, sub { $used = $name });
+	}
+	for my $value (sort keys %expected) {
+		$fz->_mutate($value);
+		is($used, $expected{$value}, "'" . ($value =~ s/\n/\\n/r) . "' uses $expected{$value}");
+	}
+	for my $case ([ [], '_mutate_array' ], [ {}, '_mutate_hash' ], [ undef, '_generate_random' ]) {
+		$fz->_mutate($case->[0]);
+		is($used, $case->[1], ($case->[0] // 'undef') . " uses $case->[1]");
+	}
+	$used = 'none';
+	my $object = bless({}, 'My::Object');
+	is($fz->_mutate($object), $object, 'an object is returned untouched');
+	is($used, 'none', 'and no mutation was tried on it');
+	Test::Mockingbird::unmock($FUZZER, $_) for qw(_mutate_int _mutate_num _mutate_string _mutate_array _mutate_hash _generate_random);
+	done_testing();
+};
+
+subtest 'CoverageGuidedFuzzer - mutating never changes the original or warns' => sub {
+	# The original stays in the corpus, so a mutation made in place would
+	# lose the input that found something.
+	my $fz = _fuzzer();
+	my ($array, $hash, $string) = ([ 1, 'a', undef, [ 2 ] ], { a => 1, b => [ 3 ] }, "nul\0");
+	my @warnings = _warnings_from(sub {
+		for (1 .. $RANDOM_DRAWS) {
+			$fz->_mutate_array($array, undef);
+			$fz->_mutate_hash($hash, 'not a hashref');
+			$fz->_mutate_string($string);
+			$fz->_mutate_string('');
+			$fz->_mutate_array([], {});
+			$fz->_mutate_hash({}, {});
+		}
+	});
+	cmp_deeply([ $array, $hash, $string ], [ [ 1, 'a', undef, [ 2 ] ], { a => 1, b => [ 3 ] }, "nul\0" ], 'the originals are as they were');
+	is(join('', @warnings), '', 'no warnings');
+	done_testing();
+};
+
+subtest 'CoverageGuidedFuzzer::_outside_sampling_band - avoids values too costly to try' => sub {
+	# Between sample_max and max a value is valid, but may take minutes.
+	my $fz = _fuzzer();
+	my $spec = { sample_max => 10, max => 100 };
+
+	is($fz->_outside_sampling_band($_->[0], $spec), $_->[1], "$_->[0] becomes $_->[1]") for ([ 10, 10 ], [ 11, 101 ], [ 100, 101 ], [ 101, 101 ], [ -5, -5 ]);
+	is($fz->_outside_sampling_band(50, $_), 50, 'no band without both limits') for (undef, 'integer', {}, { max => 100 }, { sample_max => 10 });
+
+	my @costly = grep { ($_ > 10) && ($_ <= 100) } map { ($fz->_mutate_int(9, $spec), $fz->_mutate_num(9.5, $spec)) } 1 .. $RANDOM_DRAWS;
+	is(scalar(@costly), 0, 'no mutation lands in the band');
+	done_testing();
+};
+
+subtest 'CoverageGuidedFuzzer::_fingerprint, _load_json_module - a stable key for any value' => sub {
+	my $fn = \&App::Test::Generator::CoverageGuidedFuzzer::_fingerprint;
+	my %many = map { $_ => 1 } 'a' .. 'z';
+
+	is($fn->({ %many }), $fn->({ reverse(%{ { reverse(map { ($_, $_) } 'a' .. 'z') } }), %many }), 'the order of the keys does not matter');
+	my %keys = map { $fn->($_) => 1 } (undef, 'null', '', 0, [], {}, [ undef ], [ 'a', 'b' ], [ 'a,b' ]);
+	is(scalar(keys %keys), 9, 'values that differ have different keys');
+
+	# JSON has no way to write a coderef, but the fuzzer may hold one.
+	my $code = sub { 1 };
+	lives_ok { $fn->($code) } 'a coderef does not crash it';
+	is($fn->($code), $fn->($code), 'and has the same key each time');
+
+	like(App::Test::Generator::CoverageGuidedFuzzer::_load_json_module(), qr/\AJSON(?:::MaybeXS)?\z/, 'names the module it loaded');
+	done_testing();
+};
+
+subtest 'CoverageGuidedFuzzer::_seed_corpus, _build_report - start empty and count correctly' => sub {
+	my $fz = _fuzzer();
+	Test::Mockingbird::mock($FUZZER, '_generate_random', sub { 'seed' });
+	$fz->_seed_corpus();
+	Test::Mockingbird::unmock($FUZZER, '_generate_random');
+
+	ok(scalar(@{$fz->corpus}), 'the corpus has seeds');
+	is(scalar(grep { ($_->{input} ne 'seed') || %{$_->{coverage}} } @{$fz->corpus}), 0, 'each is a random input with no coverage yet');
+
+	my $report = $fz->_build_report();
+	returns_ok($report, { type => 'hashref' }, '_build_report() returns a hashref');
+	is($report->{corpus_size}, scalar(@{$fz->corpus}), 'the size is the number of entries');
+	is($report->{bugs_found}, 0, 'no bug before the first run');
+	memory_cycle_ok($report, 'the report holds no reference cycle');
+	done_testing();
+};
+
+# ==================================================================
+# App::Test::Generator - writing values as Perl source
+# ==================================================================
+subtest 'Generator::perl_quote - every string comes back unchanged' => sub {
+	# The literal goes into a generated test, so a changed value tests
+	# something else, and an unquoted one may not compile or may run.
+	my @numbers_that_are_not = ('Inf', '-inf', 'NaN', '007', "5\n", ' 5 ', '0x10', '1_000', '+5', '.5', '1.', '');
+	for my $text (@HOSTILE_STRINGS, @numbers_that_are_not) {
+		my $name = $text =~ s/([^ -~])/sprintf('\\x%02x', ord($1))/ger;
+		is(_evaluate(App::Test::Generator::perl_quote($text)), $text, "<$name>");
+	}
+
+	is(App::Test::Generator::perl_quote($_), $_, "$_ is written as a number") for (0, 42, -42, '3.14', '1e+20', '-0.5');
+	is(_evaluate(App::Test::Generator::perl_quote(undef)), undef, 'undef');
+	is(App::Test::Generator::_string_literal('plain'), q{'plain'}, 'ordinary text is in single quotes');
+	done_testing();
+};
+
+subtest 'Generator::_regexp_literal - every pattern comes back unchanged' => sub {
+	# qr{...} ends at the first brace that does not balance, and fills in
+	# anything that looks like a variable.
+	my @patterns = (qr/foo/i, qr/a{2,3}/, qr/^\d+$/, qr/(a|b$)/, qr/\{/, qr/a}b/, qr/[{]/, qr/\}x\{/, qr/user\@host/, qr/a\$b/, qr'x@INC', qr'a$b', qr/a\nb/x, qr{a/b});
+	for my $re (@patterns) {
+		my $copy = _evaluate(App::Test::Generator::_regexp_literal($re));
+		is("$copy", "$re", "$re");
+	}
+	is(App::Test::Generator::_regexp_literal(qr/foo/i), 'qr{foo}i', 'a simple pattern is easy to read');
+	done_testing();
+};
+
+subtest 'Generator::_is_perl_builtin - knows the built-ins and nothing else' => sub {
+	my $fn = \&App::Test::Generator::_is_perl_builtin;
+
+	ok($fn->($_), "$_ is a built-in") for qw(abs fc evalbytes lock print LENGTH);
+	ok(!$fn->($_), '<' . ($_ // 'undef') . '> is not') for (undef, '', 'my_abs', 'CORE::abs', 'abs()', "abs\n", ' abs');
+	done_testing();
+};
+
+subtest 'Generator::_generate_transform_properties - a field name cannot carry code' => sub {
+	# The field name becomes a variable in the generated test.
+	Readonly my $PAYLOAD => 'x; system("id")';
+	my $generate = sub {
+		my (%transform) = @_;
+		return App::Test::Generator::_generate_transform_properties({ t => \%transform }, 'f', 'Foo', {}, {}, undef);
+	};
+
+	throws_ok { $generate->(input => { $PAYLOAD => { type => 'string' } }, output => {}) }
+		qr/^App::Test::Generator: input field name '\Q$PAYLOAD\E' is not a valid Perl identifier at /, 'refused in a full spec';
+	throws_ok { App::Test::Generator::_process_custom_properties([ 'idempotent' ], 'f', 'Foo', { $PAYLOAD => { type => 'string' } }, {}, undef) }
+		qr/^App::Test::Generator: input field name '\Q$PAYLOAD\E' is not a valid Perl identifier at /, 'refused for a built-in property';
+
+	my $properties = $generate->(input => { x => { type => 'string' }, $PAYLOAD => 'string' }, output => {}, properties => [ 'idempotent' ]);
+	_debug('properties', $properties);
+	unlike(join('', map { values %{$_} } @{$properties}), qr/system/, 'a shorthand entry never reaches the test');
+
+	# "output: undef" is how a schema says that nothing is returned.
+	lives_ok { $properties = $generate->(input => { x => { type => 'string' } }, output => 'undef', properties => [ { code => '1' } ]) } 'an output that is the string undef';
+	unlike($properties->[0]{property_checks}, qr/defined\(\$result\)/, 'and no value is expected');
+
+	cmp_deeply($generate->(input => $_, output => {}), [], 'nothing to test for input ' . ($_ // 'undef')) for (undef, 'undef', 'text', []);
+	done_testing();
+};
+
+subtest 'Generator::_process_custom_properties - skips what it cannot use, and says so' => sub {
+	my $process = sub { App::Test::Generator::_process_custom_properties([ $_[0] ], 'f', 'Foo', { x => { type => 'string', position => 0 } }, {}, undef) };
+
+	for my $case (
+		[ 'no_such_property', qr/^Unknown built-in property 'no_such_property', skipping at / ],
+		[ { name => 'p' }, qr/^Custom property 'p' missing 'code' field, skipping at / ],
+		[ { name => 'p', code => '!!' }, qr/^Custom property 'p' code looks invalid: !! at / ],
+		[ [], qr/^Invalid property definition: / ],
+	) {
+		my ($definition, $message) = @{$case};
+		my @properties;
+		my @warnings = _warnings_from(sub { @properties = $process->($definition) });
+		is(scalar(@properties), 0, 'nothing is generated');
+		like($warnings[0] // '', $message, 'the reason is given');
+	}
+
+	my ($custom) = $process->({ code => '$result' });
+	cmp_deeply($custom, { name => 'custom_property', code => '$result', description => 'Custom property: custom_property' }, 'the name is optional');
+	done_testing();
+};
+
+subtest 'Generator::_render_arg_value, _render_nested_hash, _render_stub_spec - quote every part' => sub {
+	my $nested = { $HOSTILE_STRINGS[0] => { deep => $HOSTILE_STRINGS[1] }, plain => [ 1, $HOSTILE_STRINGS[4] ] };
+	cmp_deeply(_evaluate('+' . App::Test::Generator::_render_nested_hash($nested)), $nested, 'a nested hash');
+	cmp_deeply(_evaluate('+' . App::Test::Generator::_render_nested_hash({ gone => undef })), {}, 'a key with no value is left out');
+
+	my $stub = { isa => $HOSTILE_STRINGS[0], methods => { columns => [ $HOSTILE_STRINGS[1] ] } };
+	cmp_deeply(_evaluate('+' . App::Test::Generator::_render_stub_spec($stub)), $stub, 'the description of a stand-in object');
+	cmp_deeply(_evaluate('+' . App::Test::Generator::_render_stub_spec({ isa => 'Foo' })), { isa => 'Foo', methods => {} }, 'a stand-in with no methods');
+
+	cmp_deeply(_evaluate(App::Test::Generator::_render_arg_value([ 1, [ $HOSTILE_STRINGS[3] ] ])), [ 1, [ $HOSTILE_STRINGS[3] ] ], 'a nested list');
+	ok(-d _evaluate(App::Test::Generator::_render_arg_value({ _path => 'directory' })), 'a directory marker makes a directory');
+	ok(-f _evaluate(App::Test::Generator::_render_arg_value({ _path => 'file' })), 'a file marker makes a file');
+	unlike(App::Test::Generator::_render_arg_value({ _path => 'file; rm' }), qr/File::Temp/, 'an unknown marker is only data');
+	done_testing();
+};
+
+subtest 'Generator::_validate_element_spec, _valid_nested_type - name the bad entry' => sub {
+	my $check = sub { App::Test::Generator::_validate_element_spec(@_) };
+
+	lives_ok { $check->($_, 'p', 1) } 'accepted' for (
+		undef, 'string', { type => 'integer' }, { name => 'string', size => { type => 'integer' } },
+		[ 'string', { type => 'integer' } ], { type => 'object', can => 'get' }, { type => 'arrayref', schema => { type => 'string' } },
+	);
+
+	my @refused = (
+		[ 'nonsense', qr/^Invalid element type 'nonsense' for 'p' at / ],
+		[ [], qr/^A row schema for 'p' needs at least one element at / ],
+		[ \'string', qr/^schema for parameter 'p' must be a hash, a list or a type name at / ],
+		[ {}, qr/^A hashref schema for 'p' with fixed keys needs at least one key at / ],
+		[ { k => 'nonsense' }, qr/^Invalid element type 'nonsense' for 'p\.k' at / ],
+		[ { k => [] }, qr/^Element schema for 'p\.k' must be a hash at / ],
+		[ { type => undef }, qr/^Missing type in the element schema for 'p' at / ],
+		[ { type => [] }, qr/^Invalid element type 'ARRAY\(0x[0-9a-f]+\)' for 'p' at / ],
+		[ { type => 'object' }, qr/^Object element schema for 'p' needs 'isa' or 'can' at / ],
+		[ { type => 'arrayref', schema => { type => 'arrayref', schema => 'nonsense' } }, qr/^Invalid element type 'nonsense' for 'p' at / ],
+	);
+	for my $case (@refused) {
+		my ($spec, $message) = @{$case};
+		throws_ok { $check->($spec, 'p', 1) } $message, 'refused: ' . $message;
+	}
+
+	ok(!App::Test::Generator::_valid_nested_type($_), 'not a type: ' . ($_ // 'undef')) for (undef, '', [], 'String ', "string\n");
+	ok(App::Test::Generator::_valid_nested_type($_), "$_ is a type") for qw(string array coderef);
+	done_testing();
+};
+
+subtest 'Generator::_validate_module - a missing module is a warning, not a failure' => sub {
+	# A module is often tested before it is installed.
+	local @ENV{qw(TEST_VERBOSE GENERATOR_VERBOSE GENERATOR_VALIDATE_LOAD)};
+	my ($installed, $loads);
+	Test::Mockingbird::mock($GEN, 'check_install', sub { $installed });
+	Test::Mockingbird::mock($GEN, 'can_load', sub { $loads });
+	my ($rc, @warnings);
+	my $validate = sub { my @args = @_; @warnings = _warnings_from(sub { $rc = App::Test::Generator::_validate_module(@args) }); return $rc };
+
+	ok($validate->(undef, 'f.yml'), 'no module to look for');
+	ok(!$validate->('Foo', 'f.yml'), 'a module that is not installed');
+	like($warnings[0], qr/^Module 'Foo' not found in \@INC during generation\.\n  Config file: f\.yml\n/, 'names the module and the file');
+
+	$installed = { file => 'Foo.pm' };
+	ok($validate->('Foo', 'f.yml'), 'an installed module');
+	is(scalar(@warnings), 0, 'says nothing');
+
+	local $ENV{GENERATOR_VALIDATE_LOAD} = 1;
+	ok(!$validate->('Foo', 'f.yml'), 'an installed module that does not load');
+	like($warnings[0], qr/^Module 'Foo' found but failed to load: /, 'says why');
+	$loads = 1;
+	ok($validate->('Foo', 'f.yml'), 'one that does');
+
+	Test::Mockingbird::unmock($GEN, $_) for qw(check_install can_load);
+	done_testing();
+};
+
+# ==================================================================
+# App::Test::Generator::Template - helpers copied into every harness
+#
+# These subs are text inside the test.tt template, so they cannot be called
+# through the module.  The template is filled in for a module called Foo and
+# the helpers are compiled into a package of their own.  Test::Most's
+# functions are replaced by ones that write down what they were asked to
+# report: a failure the harness is meant to raise must not fail this file.
+# ==================================================================
+Readonly my $HARNESS => 'ATG::HarnessHelpers';
+
+sub _load_harness {
+	require Template;
+
+	my $text = ${ App::Test::Generator::Template->get_data_section('test.tt') };
+	my ($helpers) = $text =~ /^(# --- Fuzzer helpers ---.*?)^diag\('Run Fuzz Tests'\)/ms
+		or die 'the helper section of test.tt has moved';
+	my ($foundation) = $text =~ /^(sub _fill_foundation\n\{\n.*?^\}\n)/ms
+		or die '_fill_foundation has moved';
+
+	my $source = '';
+	Template->new()->process(\($helpers . $foundation), {
+		module => 'Foo', function => 'f', iterations_code => 1, call_code => '1', position_code => '1', determinism_code => '',
+	}, \$source) or die Template->error();
+
+	my $preamble = <<'END_PREAMBLE';
+package ATG::HarnessHelpers;
+use strict;
+use warnings;
+use utf8;
+use Carp;
+use Data::Random::String;
+use Data::Random::String::Matches;
+use Data::Random::Structure;
+use Unicode::GCString;
+use Unicode::Normalize ();
+use Scalar::Util qw(looks_like_number);
+use constant { PROB_LOWERCASE => 0.72, PROB_EDGE_CASE => 0.4 };
+our (%config, %input, %output, %transforms, %fds_held, %edge_cases, %type_edge_cases, $seed);
+our (@edge_case_array, @relationships, @log, $positions, $type_checks_source, %documented_sources);
+our (%_documented_bound_logged, %_documented_constraint_contradictions);
+our ($_documented_inside, $_documented_outside, $_current_input, $documented_tolerated, $documented_constraint_probe);
+our @candidate_good = ('123', 'abc', 'A1B2', '0');
+our @candidate_bad = ('..');
+sub pass { push @log, [ pass => @_ ]; return 1 }
+sub fail { push @log, [ fail => @_ ]; return 0 }
+sub diag { push @log, [ diag => join('', @_) ]; return }
+sub ok { push @log, [ ($_[0] ? 'pass' : 'fail') => $_[1] ]; return $_[0] }
+sub returns_ok { return 1 }
+sub warnings_exist(&$;$) { $_[0]->(); return 1 }
+END_PREAMBLE
+
+	no warnings 'redefine';
+	eval "$preamble$source\n1;" or die "cannot compile the harness helpers: $@"; ## no critic (ProhibitStringyEval)
+
+	no strict 'refs';
+	%{"${HARNESS}::documented_sources"} = map { $_ => 1 } App::Test::Generator::Provenance::documented_sources();
+	${"${HARNESS}::type_checks_source"} = App::Test::Generator::Provenance::type_checks_source();
+	return;
+}
+_load_harness();
+
+# Call a harness helper by name.
+sub _harness {
+	my ($name, @args) = @_;
+	return $HARNESS->can($name)->(@args);
+}
+
+# What the helpers reported since the last call.
+sub _harness_log {
+	my @log = @ATG::HarnessHelpers::log;
+	@ATG::HarnessHelpers::log = ();
+	return @log;
+}
+
+# Split generated cases for the argument "x" into the values that must be
+# accepted and the values that must be refused.
+sub _split_cases {
+	my ($cases) = @_;
+
+	my @live = map { $_->{x} } grep { (($_->{_STATUS} // '') ne 'DIES') && !$_->{_DOCUMENTED_CONSTRAINTS} } @{$cases};
+	my @die  = map { $_->{x} } grep { ($_->{_STATUS} // '') eq 'DIES' } @{$cases};
+	my @probe = map { $_->{x} } grep { $_->{_DOCUMENTED_CONSTRAINTS} } @{$cases};
+	return (\@live, \@die, \@probe);
+}
+
+subtest 'harness provenance helpers - tell a check from a remark' => sub {
+	# Calling a documented limit an enforced one makes the harness demand
+	# a croak that the routine never promised.
+	my $mixed = { _source => 'validator', _constraint_source => { min => 'pod', max => '' } };
+
+	ok(_harness('_constraint_is_documented', $mixed, 'min'), 'a constraint has its own source');
+	ok(!_harness('_constraint_is_documented', $mixed, 'max'), 'an empty one falls back to the source of the field');
+	ok(_harness('_spec_checks_types', $mixed), 'a validator checks types');
+	ok(_harness('_spec_type_is_enforced', { type => 'integer' }), 'a schema written by hand is enforced');
+	ok(!_harness('_spec_type_is_enforced', { _source => $_ }), "a type from '$_' is not") for qw(pod input_spec code signature);
+
+	for my $bad (undef, 'string', [], { _source => undef }, { _constraint_source => 'pod' }) {
+		is(_harness('_spec_source', $bad), '', 'no source in ' . ($bad // 'undef'));
+		ok(!_harness('_constraint_is_documented', $bad, 'min'), 'and nothing documented');
+	}
+	done_testing();
+};
+
+subtest 'harness numeric cases - no forbidden value is expected to work' => sub {
+	# A case on the wrong side of a bound fails a routine that is right.
+	Readonly my @RANGES => ([ 5, 10 ], [ -10, -5 ], [ -5, 5 ], [ 0, 0 ], [ 3, 3 ], [ 5, undef ], [ undef, -5 ], [ undef, 5 ], [ undef, undef ]);
+
+	for my $type (qw(integer float)) {
+		for my $range (@RANGES) {
+			my ($min, $max) = @{$range};
+			my $spec = { type => $type, (defined($min) ? (min => $min) : ()), (defined($max) ? (max => $max) : ()) };
+			my $in_range = sub { (!defined($min) || ($_[0] >= $min)) && (!defined($max) || ($_[0] <= $max)) };
+
+			my ($live, $die) = _split_cases(_harness("_generate_${type}_cases", 'x', $spec, {}));
+			my $shown = "$type " . ($min // '') . '..' . ($max // '');
+			ok(scalar(@{$live}), "$shown has cases that work");
+			is((grep { !$in_range->($_) } @{$live})[0], undef, "$shown: they are all in range");
+			is((grep { !ref($_) && looks_like_number($_) && ($_ !~ /\A\d+\.\d+\z/) && $in_range->($_) } @{$die})[0], undef, "$shown: no allowed value must die");
+		}
+	}
+
+	# The other arguments of the routine must be passed every time.
+	my $cases = _harness('_generate_integer_cases', 'x', { type => 'integer', min => 1 }, { other => 'kept' });
+	is(scalar(grep { ($_->{other} // '') ne 'kept' } @{$cases}), 0, 'every case has the mandatory arguments');
+	done_testing();
+};
+
+subtest 'harness wrong-type cases - only where the routine checks types' => sub {
+	for my $type (qw(integer float boolean)) {
+		my (undef, $die) = _split_cases(_harness("_generate_${type}_cases", 'x', { type => $type }, {}));
+		ok(scalar(grep { ref($_) eq 'ARRAY' } @{$die}), "$type: an array must be refused by a hand-written schema");
+
+		(undef, $die) = _split_cases(_harness("_generate_${type}_cases", 'x', { type => $type, _source => 'pod' }, {}));
+		is(scalar(@{$die}), 0, "$type: a documented type refuses nothing");
+	}
+
+	# A documented limit is tried, but whatever happens is only reported.
+	my (undef, $die, $probe) = _split_cases(_harness('_generate_integer_cases', 'x', { type => 'integer', min => 5, _source => 'pod' }, {}));
+	cmp_deeply([ $die, $probe ], [ [], [ 4 ] ], 'a documented minimum is a probe');
+
+	my ($live) = _split_cases(_harness('_generate_boolean_cases', 'x', { type => 'boolean', memberof => [ 1 ] }, {}));
+	cmp_deeply($live, [ 1 ], 'a list of booleans is the whole domain');
+	cmp_deeply(_harness('_generate_type_cases', 'x', 'nonsense', {}, {}), [], 'an unknown type has no cases');
+	done_testing();
+};
+
+subtest 'harness container cases - sizes obey both bounds' => sub {
+	my %size = (arrayref => sub { scalar(@{$_[0]}) }, hashref => sub { scalar(keys %{$_[0]}) });
+
+	for my $type (sort keys %size) {
+		for my $range ([ 3, 3 ], [ 0, 0 ], [ 1, 2 ], [ 2, undef ], [ undef, 2 ], [ undef, 0 ]) {
+			my ($min, $max) = @{$range};
+			my $spec = { type => $type, (defined($min) ? (min => $min) : ()), (defined($max) ? (max => $max) : ()) };
+			my ($live, $die) = _split_cases(_harness("_generate_${type}_cases", 'x', $spec, {}));
+			my @wrong = grep { ($_ < ($min // 0)) || (defined($max) && ($_ > $max)) } map { $size{$type}->($_) } @{$live};
+			my @right = grep { ($_ >= ($min // 0)) && (!defined($max) || ($_ <= $max)) } map { $size{$type}->($_) } @{$die};
+			my $shown = "$type of " . ($min // '') . '..' . ($max // '');
+			ok(scalar(@{$live}), "$shown has cases that work");
+			is(scalar(@wrong), 0, "$shown: none has a forbidden size");
+			is(scalar(@right), 0, "$shown: no allowed size must die");
+		}
+	}
+	done_testing();
+};
+
+subtest 'harness _memberof_cases, _has_memberof - the list is the domain' => sub {
+	my @cases = _harness('_memberof_cases', 'x', { type => 'integer', memberof => [ 10, 9, 2 ] }, {});
+	my ($live, $die) = _split_cases(\@cases);
+	cmp_deeply($live, [ 10, 9, 2 ], 'each member is tried');
+	cmp_deeply($die, [ 11 ], 'the outside value is above the largest number, not the last string');
+
+	# The file name in this list was invented by the harness itself.
+	@cases = _harness('_memberof_cases', 'x', { memberof => [ '/tmp/x' ], _fixture => 1 }, {});
+	(undef, $die) = _split_cases(\@cases);
+	cmp_deeply($die, [], 'a fixture has no outside value');
+
+	ok(!_harness('_has_memberof', $_), 'no list in ' . ($_ // 'undef')) for (undef, 'x', {}, { memberof => 'a,b' }, { memberof => [] });
+	done_testing();
+};
+
+subtest 'harness _filter_documented_bound_cases - drops samples a documented bound forbids' => sub {
+	my $input = { x => { type => 'string', max => 3, _source => 'pod' }, n => { type => 'integer', min => 5, _source => 'pod' } };
+	my @kept = ({ x => 'abc' }, { x => undef }, { x => [ 1 .. 9 ] }, { n => 5 }, { n => 'text' }, { x => 'abcd', _DOCUMENTED_CONSTRAINTS => 1 }, { other => 'abcd' });
+	my @dropped = ({ x => 'abcd' }, { n => 4 }, { _input => { x => 'abcd' } });
+
+	cmp_deeply(_harness('_filter_documented_bound_cases', [ @kept, @dropped ], $input), \@kept, 'only the forbidden samples go');
+	cmp_deeply(_harness('_filter_documented_bound_cases', \@dropped, { x => { type => 'string', max => 3 } }), \@dropped, 'an enforced bound is not this sub\'s business');
+	cmp_deeply(_harness('_filter_documented_bound_cases', \@dropped, { x => 'string' }), \@dropped, 'a shorthand spec has no bound');
+	done_testing();
+};
+
+subtest 'harness random values - obey the spec they were made for' => sub {
+	for my $spec ({ min => 3, max => 3 }, { min => -2, max => 2 }, { min => 1, max => 99, sample_max => 4 }) {
+		my ($min, $max) = ($spec->{min}, $spec->{sample_max} // $spec->{max});
+		my @bad = grep { ($_ < $min) || ($_ > $max) } map { (_harness('_random_number_for_spec', $spec, 0), _harness('_random_number_for_spec', $spec, 1)) } 1 .. $RANDOM_DRAWS;
+		is($bad[0], undef, "numbers in $min..$max");
+	}
+
+	is(length(_harness('_random_string_for_spec', { min => 4 })), 4, 'a string of the minimum length');
+	is(_harness('_random_string_for_spec', { max => 0 }), '', 'a maximum of 0 leaves only the empty string');
+	is(_harness('_random_string_for_spec', {}, 'filler'), 'filler', 'a default is used when nothing limits it');
+	is(length(_harness('rand_bytes', 5)), 5, 'five bytes');
+	is(_harness('rand_bytes', -1), '', 'a negative length is empty');
+	is(length(_harness('_random_bytes_for_spec', { max => 2 })), 2, 'bytes obey the bound');
+	unlike(join('', map { _harness('rand_bytes', 50) } 1 .. 50), qr/[^\x00-\xff]/, 'and are bytes, not characters');
+
+	is(_harness('_pick_from', $_), undef, 'nothing to pick from in ' . ($_ // 'undef')) for (undef, [], 'abc', {});
+	is(_harness('_pick_from', [ 0 ]), 0, 'a false value can be picked');
+	done_testing();
+};
+
+subtest 'harness rand_email - always has a name, a host and a domain' => sub {
+	my @bad = grep { !/\A[a-z]+\@[a-z]+\.[a-z]+\z/ } map { _harness('rand_email') } 1 .. $RANDOM_DRAWS;
+	is($bad[0], undef, 'every address is complete');
+	like(_harness('rand_email', 3), qr/\A[a-z]{3}\@/, 'the length of the name can be chosen');
+	done_testing();
+};
+
+subtest 'harness Unicode strings - have the length that was asked for' => sub {
+	# A string longer than the maximum makes a correct routine fail.
+	my $length = sub { Unicode::GCString->new($_[0])->length() };
+
+	local %ATG::HarnessHelpers::config = (test_non_ascii => 1, test_nuls => 1);
+	my @bad = grep { $length->($_) != 4 } map { _harness('rand_str', 4) } 1 .. $RANDOM_DRAWS;
+	is(scalar(@bad), 0, 'four characters each time');
+	is(scalar(grep { $_->[0] eq 'fail' } _harness_log()), 0, 'and no length bug was reported');
+	@bad = grep { length($_) > 4 } map { _harness('_random_string_with_length', { max => 4 }, 4) } 1 .. $RANDOM_DRAWS;
+	is(scalar(@bad), 0, 'a declared maximum counts code points');
+	is(_harness('rand_str', 0), '', 'no length, no text');
+
+	is(scalar(() = _harness('_rand_codepoint_exact', 6) =~ /./gs), 6, '_rand_codepoint_exact');
+	is(length(_harness('_rand_base_char')), 1, '_rand_base_char');
+	is(length(_harness('_rand_unicode_char')), 1, '_rand_unicode_char');
+	is(_harness($_, 0), '', "$_ of nothing") for qw(_rand_codepoint_exact _rand_grapheme_exact _rand_unicode_fuzzer);
+
+	# TAP::Harness cannot print half of a surrogate pair.
+	my $fuzz = join('', map { _harness('_rand_unicode_fuzzer', 20) } 1 .. 200);
+	is(scalar(grep { (ord($_) >= 0xD800) && (ord($_) <= 0xDFFF) } split(//, $fuzz)), 0, 'no unpaired surrogate');
+
+	%ATG::HarnessHelpers::config = ();
+	unlike(_harness('rand_str', 50), qr/[^A-Za-z0-9]/, 'plain ASCII unless told otherwise');
+	done_testing();
+};
+
+subtest 'harness _random_string_matching - gives up politely' => sub {
+	my %bounds = _harness('_length_bounds', { min => 2, max => 4 });
+	cmp_deeply(\%bounds, { min_length => 2, max_length => 4 }, 'the bounds of a spec');
+	is(scalar(my @none = _harness('_length_bounds', 'string')), 0, 'a shorthand spec has none');
+
+	my $string = _harness('_random_string_matching', qr/^[a-c]+$/, %bounds);
+	like($string, qr/\A[a-c]{2,4}\z/, 'a match within the bounds');
+
+	# A generator that loops or dies must cost one case, not the run.
+	_harness_log();
+	my $calls = 0;
+	Test::Mockingbird::mock('Data::Random::String::Matches', 'create_random_string', sub { $calls++; die "generator broke\n" });
+	is(_harness('_random_string_matching', qr/^abc$/), 'abc', 'a fixed string that matches is used instead');
+	is(_harness('_random_string_matching', qr/^zzz$/), undef, 'when there is none, there is no string');
+	like((_harness_log())[-1][1], qr/^cannot generate a string matching .*generator broke/s, 'the reason is reported');
+	my $before = $calls;
+	is(_harness('_random_string_matching', qr/^zzz$/), undef, 'the same answer again');
+	is($calls, $before, 'without asking the broken generator again');
+	Test::Mockingbird::unmock('Data::Random::String::Matches', 'create_random_string');
+
+	SKIP: {
+		skip 'alarm() works differently on Windows', 1 if $^O eq 'MSWin32';
+		is(alarm(0), 0, 'no alarm is left running');
+	}
+	done_testing();
+};
+
+subtest 'harness _random_array_for_spec, _random_hash_for_spec, _random_value_for_spec - build nested values' => sub {
+	cmp_deeply(_harness('_random_array_for_spec', { schema => { type => 'boolean' } }, 2), [ (any(0, 1)) x 2 ], 'typed elements');
+	cmp_deeply(_harness('_random_array_for_spec', { schema => [ 'string', { type => 'integer', min => 1, max => 1 } ] }, 9), [ 'test_value', 1 ], 'a row has one value per column');
+	cmp_deeply(_harness('_random_array_for_spec', { schema => { k => 'string' } }, 1), [ { k => 'test_value' } ], 'elements with fixed keys');
+	cmp_deeply(_harness('_random_hash_for_spec', { schema => { a => 'string', bad => [ 1 ], none => undef } }), { a => 'test_value' }, 'a key with no usable spec is left out');
+	is(scalar(keys %{ _harness('_random_hash_for_spec', {}, 3) }), 3, 'a number of keys');
+
+	cmp_deeply(_harness('_random_array_for_spec', $_, -5), [], 'a negative size is empty') for ({}, undef, 'arrayref');
+	is(_harness('_random_value_for_spec', { type => 'string', memberof => [ 'only' ] }), 'only', 'a list of one value');
+	is(ref(_harness('_random_value_for_spec', 'coderef')), 'CODE', 'the name of a type is a spec');
+
+	my $value = 'unset';
+	my @warnings = _warnings_from(sub { $value = _harness('_random_value_for_spec', { type => 'nonsense' }) });
+	is($value, undef, 'an unknown type has no value');
+	like($warnings[0], qr/^unhandled element type 'nonsense'; using undef at /, 'and says so');
+	done_testing();
+};
+
+subtest 'harness _random_object_for_spec - loads the class it is asked for' => sub {
+	# The class of an argument is often not loaded by the routine's module.
+	my $dir = tempdir(CLEANUP => 1);
+	make_path(File::Spec->catdir($dir, 'ATGFixture'));
+	_write_file(File::Spec->catfile($dir, 'ATGFixture', 'Loadable.pm'), "package ATGFixture::Loadable; sub new { bless {}, shift } 1;\n");
+	_write_file(File::Spec->catfile($dir, 'ATGFixture', 'Broken.pm'), "package ATGFixture::Broken; sub new { die 'no' } 1;\n");
+	local @INC = ($dir, @INC);
+
+	isa_ok(_harness('_random_object_for_spec', { isa => 'ATGFixture::Loadable' }), 'ATGFixture::Loadable');
+	for my $spec ({ isa => 'ATGFixture::Broken' }, { isa => 'ATGFixture::Missing' }, { isa => [] }, {}) {
+		my $object = 'unset';
+		my @warnings = _warnings_from(sub { $object = _harness('_random_object_for_spec', $spec) });
+		is($object, undef, 'no object for ' . ($spec->{isa} // 'an empty spec'));
+		like($warnings[-1], qr/^cannot build object element: give a class/, 'and a hint');
+	}
+	done_testing();
+};
+
+subtest 'harness _build_stub_object, _stub_key - one class per description' => sub {
+	my $build = sub { my ($columns) = @_; return _harness('_build_stub_object', { isa => 'Carp', methods => { columns => $columns } }) };
+
+	# If two descriptions shared a class, the second would give the canned
+	# answers of the first.
+	cmp_deeply($build->([ 'a', 'b' ])->columns(), [ 'a', 'b' ], 'two columns');
+	cmp_deeply($build->([ 'a,s1:b' ])->columns(), [ 'a,s1:b' ], 'one column with a comma in its name');
+	isnt(_harness('_stub_key', [ 'a', 'b' ]), _harness('_stub_key', [ 'a,b' ]), 'a comma does not join two values');
+	isnt(_harness('_stub_key', undef), _harness('_stub_key', 'undef'), 'undef is not the word undef');
+	is(_harness('_stub_key', { a => 1, b => 2 }), _harness('_stub_key', { b => 2, a => 1 }), 'the order of the keys does not matter');
+
+	my $first = $build->([ 'a', 'b' ]);
+	push @{ $first->columns() }, 'extra';
+	cmp_deeply($first->columns(), [ 'a', 'b' ], 'a caller cannot change the canned answer');
+	isnt($first, $build->([ 'a', 'b' ]), 'each call makes a new object');
+
+	throws_ok { _harness('_build_stub_object', { isa => 'ATGFixture::Missing' }) } qr/^cannot stub ATGFixture::Missing: /, 'a class that does not exist';
+	done_testing();
+};
+
+subtest 'harness _fill_foundation - the starting values are all valid' => sub {
+	# Every transform test starts from these, so one bad value fails them
+	# all for a reason that has nothing to do with the transform.
+	my %spec = (
+		low => { type => 'integer', max => -5 }, one => { type => 'integer', min => 2 }, real => { type => 'number', max => 1.5 },
+		list => { type => 'arrayref', max => 2 }, map => { type => 'hashref', max => 2 }, flag => { type => 'boolean' }, name => { type => 'string', max => 3 },
+	);
+	my %bad;
+	for (1 .. $RANDOM_DRAWS) {
+		my $f = _harness('_fill_foundation', \%spec);
+		$bad{low} = $f->{low} if $f->{low} > -5;
+		$bad{one} = $f->{one} if $f->{one} < 2;
+		$bad{real} = $f->{real} if $f->{real} > 1.5;
+		$bad{list} = $f->{list} if @{$f->{list}} > 2;
+		$bad{map} = $f->{map} if keys(%{$f->{map}}) > 2;
+		$bad{name} = $f->{name} if length($f->{name}) > 3;
+	}
+	cmp_deeply(\%bad, {}, 'no value breaks its own bound');
+
+	my $foundation;
+	my @warnings = _warnings_from(sub { $foundation = _harness('_fill_foundation', { odd => { type => 'nonsense' }, flag => { type => 'boolean' } }) });
+	cmp_deeply($foundation, { flag => 1 }, 'a type it does not know is left out');
+	like($warnings[0], qr/^unhandled transform type 'nonsense' for foundation; skipping field 'odd' at /, 'and named');
+	done_testing();
+};
+
+subtest 'harness populate_positions, _fuzz_args - how the arguments are passed' => sub {
+	cmp_deeply(_harness('populate_positions', { a => { position => 0 }, o => { named => 1 } }), { a => 0 }, 'a named option needs no position');
+	is(_harness('populate_positions', { a => {}, b => 'string' }), undef, 'no positions means named arguments');
+
+	_harness_log();
+	no warnings 'redefine', 'once';
+	my @said;
+	Test::Mockingbird::mock('main', 'diag', sub { push @said, @_ });
+	is(_harness('populate_positions', { a => { position => 0 }, b => {} }), undef, 'a forgotten position');
+	Test::Mockingbird::unmock('main', 'diag');
+	like($said[0], qr/^b is missing a position parameter/, 'is named');
+
+	my $input = { x => 1, _STATUS => 'DIES', _LINE => 3, _NAME => 'n', _DESCRIPTION => 'd' };
+	my %args = _harness('_fuzz_args', $input);
+	cmp_deeply(\%args, { x => 1 }, 'the notes of the harness are not arguments');
+	ok(exists($input->{_STATUS}), 'and the case keeps them');
+	cmp_deeply([ _harness('_fuzz_args', 'text') ], [ 'text' ], 'a single value is passed as it is');
+	done_testing();
+};
+
+subtest 'harness _dedup_cases - drops repeats, never a distinct case' => sub {
+	cmp_deeply(_harness('_dedup_cases', [ { a => 1, b => 2 }, { b => 2, a => 1 }, { a => 1 } ]), [ { a => 1, b => 2 }, { a => 1 } ], 'the order of the keys does not matter');
+	cmp_deeply(_harness('_dedup_cases', [ { a => undef }, { a => '' }, {} ]), [ { a => undef }, { a => '' }, {} ], 'undef, empty and absent differ');
+	my $code = sub { 1 };
+	cmp_deeply(_harness('_dedup_cases', [ { a => $code }, { a => 1 }, { a => 1 } ]), [ { a => $code }, { a => 1 }, { a => 1 } ], 'what JSON cannot write is all kept');
+	done_testing();
+};
+
+subtest 'harness documented constraints - findings on both sides' => sub {
+	my $schema = {
+		size => { type => 'string', min => 2, max => 3, _source => 'pod' },
+		kind => { type => 'string', memberof => [ 'a', 'b' ], _source => 'pod' },
+		code => { type => 'string', matches => '^\d+$', _source => 'pod' },
+		none => { type => 'string', nomatch => 'x', _source => 'pod' },
+		hard => { type => 'string', max => 1 },
+	};
+	my $find = sub { my ($in, $out) = _harness('_documented_constraint_findings', @_); return (scalar(@{$in}), scalar(@{$out})) };
+
+	cmp_deeply([ $find->({ size => 'ab', kind => 'a', code => '12', none => 'y', hard => 'long' }, $schema) ], [ 3, 0 ], 'values the documentation allows');
+	cmp_deeply([ $find->({ size => 'a', kind => 'c', code => 'z', none => 'x' }, $schema) ], [ 0, 4 ], 'values it does not');
+	cmp_deeply([ $find->({ size => undef, kind => [], code => {}, unknown => 1 }, $schema) ], [ 0, 0 ], 'values of the wrong type say nothing');
+	cmp_deeply([ $find->(5, { type => 'integer', min => 1, _source => 'pod' }) ], [ 1, 0 ], 'a single argument');
+	cmp_deeply([ $find->(undef, $_) ], [ 0, 0 ], 'nothing to check in ' . ($_ // 'undef')) for (undef, 'string', []);
+
+	my @measure = ([ 'string', 'abc', 3 ], [ 'integer', -2, -2 ], [ 'arrayref', [ 1, 2 ], 2 ], [ 'hashref', { a => 1 }, 1 ]);
+	is((_harness('_documented_bound_measure', { type => $_->[0] }, $_->[1]))[0], $_->[2], "the size of a $_->[0]") for @measure;
+	for my $case ([ 'string', [] ], [ 'integer', 'text' ], [ 'arrayref', {} ], [ 'hashref', [] ], [ 'object', 1 ], [ 'string', undef ]) {
+		is(scalar(my @none = _harness('_documented_bound_measure', { type => $case->[0] }, $case->[1])), 0, "no size for a $case->[0] that is " . ($case->[1] // 'undef'));
+	}
+	is(_harness('_documented_bound_range', $schema->{size}), 'min 2, max 3', 'the range in words');
+	is(_harness('_documented_bound_range', $schema->{hard}), '', 'an enforced bound is not listed');
+	done_testing();
+};
+
+subtest 'harness _note_documented_constraint - says it once' => sub {
+	local %ATG::HarnessHelpers::_documented_bound_logged;
+	_harness_log();
+	_harness('_note_documented_constraint', '_input', { max => 3, _source => 'pod' }) for 1 .. 3;
+	my @log = _harness_log();
+	is(scalar(@log), 1, 'one message for three calls');
+	like($log[0][1], qr/^documented-only constraint on 'input' \(max\)/, 'with the name a reader knows');
+	_harness('_note_documented_constraint', 'y', $_) for (undef, 'string', {}, { max => 3 });
+	is(scalar(_harness_log()), 0, 'nothing to say about an enforced constraint');
+	done_testing();
+};
+
+subtest 'harness _documented_lives_ok, _dies_with_context - pass and fail correctly' => sub {
+	# These two decide every verdict a harness gives.  Each must be able to
+	# fail, and neither may hide a timeout.
+	local ($ATG::HarnessHelpers::_documented_inside, $ATG::HarnessHelpers::_documented_outside, $ATG::HarnessHelpers::documented_constraint_probe) = ([], [], 0);
+	local %ATG::HarnessHelpers::_documented_constraint_contradictions;
+	my $verdict = sub { my ($name, $code, @rest) = @_; _harness_log(); _harness($name, $code, 'name', @rest); my ($first) = _harness_log(); return $first ? $first->[0] : undef };
+	my ($live, $die, $hang) = (sub { 1 }, sub { die "no\n" }, sub { die "__TIMEOUT__\n" });
+
+	is($verdict->('_documented_lives_ok', $live), 'pass', 'it lived');
+	is($verdict->('_documented_lives_ok', $die), 'fail', 'it died');
+	is($verdict->('_dies_with_context', $die), 'pass', 'it died as it should');
+	is($verdict->('_dies_with_context', $live), 'fail', 'it should have died');
+	is($verdict->('_dies_with_context', sub { die "\n" }), 'pass', 'an empty message is still a death');
+	is($verdict->('_dies_with_context', $live, 1), undef, 'the caller reports a tolerated undef itself');
+
+	$ATG::HarnessHelpers::_documented_inside = [ { key => 'refused a documented value', example => 'x' } ];
+	is($verdict->('_documented_lives_ok', $die), 'pass', 'dying on a documented value is tolerated');
+	is($ATG::HarnessHelpers::_documented_constraint_contradictions{'refused a documented value'}{count}, 1, 'and recorded');
+	is($verdict->('_documented_lives_ok', $hang), 'fail', 'but a hang is not');
+
+	$ATG::HarnessHelpers::documented_constraint_probe = 1;
+	is($verdict->('_documented_lives_ok', $die), 'pass', 'a probe may die');
+	is($verdict->('_documented_lives_ok', $hang), 'fail', 'and may not hang either');
+
+	local $@ = 'sentinel';
+	_harness('_documented_lives_ok', $live, 'name');
+	is($@, 'sentinel', '$@ of the caller is left alone');
+	_harness_log();
+	done_testing();
+};
+
+subtest 'harness _report_documented_constraint_contradictions - strict mode fails' => sub {
+	my $report = sub { _harness_log(); _harness('_report_documented_constraint_contradictions'); return _harness_log() };
+
+	local %ATG::HarnessHelpers::_documented_constraint_contradictions;
+	is(scalar(my @quiet = $report->()), 0, 'nothing found, nothing said');
+	_harness('_record_documented_constraint_contradictions', [ ({ key => 'K', example => 'E' }) x 2 ]);
+
+	local %ATG::HarnessHelpers::config = ();
+	my @log = $report->();
+	ok((grep { $_->[1] =~ /K \(2 times\); example: E/ } @log), 'counted, with an example');
+	ok(!(grep { $_->[0] eq 'fail' } @log), 'no failure by default');
+	$ATG::HarnessHelpers::config{strict_documented} = 1;
+	ok((grep { $_->[0] eq 'fail' } $report->()), 'a failure in strict mode');
+	done_testing();
+};
+
+subtest 'harness _short_value, _failure_context - stay on one short line' => sub {
+	is(_harness('_short_value', undef), 'undef', 'undef');
+	is(_harness('_short_value', [ 1 ]), 'ARRAY', 'a reference is named by its type');
+	is(_harness('_short_value', "a\n\t b"), 'a b', 'white space is closed up');
+	cmp_ok(length(_harness('_short_value', 'x' x 5000)), '<=', 40, 'a huge value is cut');
+
+	my $context = _harness('_failure_context', { x => "\n" x 5000 });
+	unlike($context, qr/\n/, 'the context is one line');
+	cmp_ok(length($context), '<', 400, 'and is short');
+	like(_harness('_failure_context', undef), qr/^seed = none; input = undef/, 'no seed and no input');
+	done_testing();
+};
+
+subtest 'harness _leaked_fds, _fd_identity, _open_fds - tell a leak from a kept handle' => sub {
+	no warnings 'once';
+	local %ATG::HarnessHelpers::fds_held;
+	my $leaks = sub { my @l = _harness('_leaked_fds', @_); return join(',', @l) };
+
+	is($leaks->({ log => 1 }, { log => 1 }), '', 'nothing changed');
+	is($leaks->({ log => 2 }, { log => 1 }), '', 'one was closed');
+	is($leaks->({}, { log => 1 }), '', 'the first handle on a file is being kept');
+	is($leaks->({}, { log => 1 }), 'log', 'opening it again is a leak');
+	is($leaks->({}, { data => 2 }), 'data', 'two at once is a leak');
+
+	# A new temporary file on each call never repeats a name.
+	my @reported = map { $leaks->({}, { "tmp$_" => 1 }) } 1 .. 20;
+	ok(scalar(grep { length } @reported), 'many different files are a leak in the end');
+
+	is(_harness('_fd_identity', File::Spec->catfile(tempdir(CLEANUP => 1), 'missing')), 'unknown', 'a file that is gone');
+	my ($fh, $path) = tempfile(UNLINK => 1);
+	is(_harness('_fd_identity', $path), _harness('_fd_identity', $path), 'a file has the same name each time');
+	my $open = _harness('_open_fds');
+	ok(!defined($open) || (ref($open) eq 'HASH'), 'a map, or nothing where the system cannot say');
+	done_testing();
+};
+
+subtest 'harness _globals_changed, _filtered_env - see what a routine left behind' => sub {
+	local $_ = 'before';
+	local $, = undef;
+	my $state = _harness('_volatile_globals');
+	is(_harness('_globals_changed', $state), '', 'no change');
+	{
+		local ($_, $,) = ('after', '');
+		is(_harness('_globals_changed', $state), '$,, $_', 'both changes are named, and undef is not the empty string');
+	}
+	{
+		local @ARGV = (@ARGV, 'extra');
+		is(_harness('_globals_changed', $state), '@ARGV', 'an argument was added');
+	}
+	is($_, 'before', 'looking does not change $_');
+
+	my %env = (KEEP => 1, GONE => undef);
+	cmp_deeply(_harness('_filtered_env', \%env), { KEEP => 1 }, 'a variable set to undef is not set');
+	ok(exists($env{GONE}), 'the original is not changed');
+	done_testing();
+};
+
+# ==================================================================
+# App::Test::Generator::SchemaExtractor - internal helpers
+#
+# The extractor guesses what a routine accepts by reading its source.  A
+# wrong guess produces a test that fails a correct module, so most of these
+# tests show a helper something that resembles what it looks for, and check
+# that it is not fooled.
+# ==================================================================
+
+# An extractor with just the settings the helpers read.  With some source, its
+# document is the parsed source.
+sub _bare_extractor {
+	my ($source) = @_;
+
+	my $self = bless { verbose => 0, strict_pod => 0 }, $EXTRACTOR;
+	$self->{_document} = PPI::Document->new(\$source) if defined($source);
+	return $self;
+}
+
+# Call a helper that takes no object.
+sub _extractor_sub {
+	my ($name, @args) = @_;
+	return $EXTRACTOR->can($name)->(@args);
+}
+
+# Parse some code and find the word "HERE" in it.  The document comes back
+# too, since PPI frees the tokens when the document goes away.
+sub _find_here {
+	my ($code) = @_;
+
+	my $doc = PPI::Document->new(\$code);
+	my $here = $doc->find_first(sub { $_[1]->isa('PPI::Token::Word') && ($_[1]->content() eq 'HERE') });
+	return ($doc, $here);
+}
+
+subtest 'SchemaExtractor::_strip_comments, _strip_literals - remove only what they name' => sub {
+	my $se = _bare_extractor();
+
+	is(_extractor_sub('_strip_comments', undef), '', 'undef is no code');
+	is(_extractor_sub('_strip_comments', q{my $x = '# not a comment';}), q{my $x = '# not a comment';}, 'a # in a string stays');
+	unlike(_extractor_sub('_strip_comments', "f(1); # my (\$fake) = \@_;\n"), qr/fake/, 'a declaration quoted in a comment goes');
+	unlike(_extractor_sub('_strip_comments', "my \$x = <<'END';\nmy (\$fake) = \@_;\nEND\n"), qr/fake/, 'the text of a heredoc goes');
+
+	is($se->_strip_literals(undef), '', 'undef is no code');
+	unlike($se->_strip_literals(q{f('fake', "fake", qr/fake/, q{fake}) if /fake/;}), qr/fake/, 'every kind of quoting');
+	like($se->_strip_literals(q{real('x');}), qr/real\(''\)/, 'the code around it stays');
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_always_croaks - only when no call can succeed' => sub {
+	# A "yes" makes the harness demand that every call dies.
+	my $always = sub { return _extractor_sub('_always_croaks', $_[0]) };
+
+	ok($always->($_), $_) for (
+		q{sub f { croak 'unsupported'; }},
+		q{sub f { my $self = shift; croak('not if you can help it') }},
+		q{sub f($self, $x) { croak 'unsupported'; }},
+		qq{sub f {\n\t# return 1;\n\tcroak 'unsupported';\n}},
+	);
+	ok(!$always->($_), $_ // 'undef') for (
+		undef, '', 'sub f { }', q{sub f { croak 'x' unless $_[0]; }}, q{sub f { croak 'x' if $_[0] }},
+		q{sub f { return 1; croak 'x'; }}, q{sub f { croak 'x' if $y; return 1; }}, q{sub f { $x or croak 'x'; }}, q{sub f { croaked(); }},
+	);
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_modern_signature, _has_fixed_arity - read the real signature' => sub {
+	my $signature = sub { return _extractor_sub('_modern_signature', $_[0]) };
+	my $fixed = sub { return _extractor_sub('_has_fixed_arity', $_[0]) };
+
+	is($signature->('sub f($x, $y = 1) { }'), '$x, $y = 1', 'a signature');
+	is($signature->('sub f($x = g(1)) { }'), '$x = g(1)', 'a default with brackets');
+	is($signature->($_), undef, "no signature in: $_") for ('sub f { my ($x) = @_; }', 'sub f() { }', 'f($x) { }', '');
+
+	ok($fixed->($_), "fixed: $_") for ('sub f($x) { }', 'sub f($x = {a => 1}, $y = [@z]) { }');
+	ok(!$fixed->($_), "not fixed: $_") for ('sub f($x, @rest) { }', 'sub f(%o) { }', 'sub f($$) { }', 'sub f { }');
+	done_testing();
+};
+
+subtest 'SchemaExtractor - where in the code a token is' => sub {
+	# Each of these decides whether something is certain to happen.
+	my @cases = (
+		# helper, code, expected
+		[ '_is_conditional', 'sub f { HERE; }', 0 ],
+		[ '_is_conditional', 'sub f { if($x) { HERE; } }', 1 ],
+		[ '_is_conditional', 'sub f { HERE if $x; }', 1 ],
+		[ '_is_conditional', 'sub f { HERE unless $x; }', 1 ],
+		[ '_is_conditional', 'sub f { if($x) { g(); } HERE; }', 0 ],
+		[ '_is_conditional', 'sub f { while($x) { HERE; } }', 0 ],
+		[ '_is_tested', 'if(HERE) { }', 1 ],
+		[ '_is_tested', 'f() if HERE;', 1 ],
+		[ '_is_tested', 'if($x) { HERE; }', 0 ],
+		[ '_is_tested', 'HERE if $x;', 0 ],
+		[ '_in_routine', 'sub f { g(HERE); }', 1 ],
+		[ '_in_routine', 'BEGIN { HERE; }', 0 ],
+		[ '_in_routine', 'HERE; sub f { }', 0 ],
+		[ '_in_closure', 'sub f { HERE; }', 0 ],
+		[ '_in_closure', 'sub f { my $c = sub { HERE; }; }', 1 ],
+		[ '_in_closure', 'sub f { my $c = sub { 1 }; HERE; }', 0 ],
+		[ '_in_closure', 'sub { HERE; }', 0 ],
+		[ '_in_closure', 'sub { map { HERE } @x; }', 0 ],
+		[ '_follows_early_return', 'sub f { return 1 if $x; HERE; }', 1 ],
+		[ '_follows_early_return', 'sub f { return if $x; if($y) { HERE; } }', 1 ],
+		[ '_follows_early_return', 'sub f { HERE; return 1; }', 0 ],
+		[ '_follows_early_return', 'sub f { next if $x; HERE; }', 0 ],
+	);
+	for my $case (@cases) {
+		my ($name, $code, $expected) = @{$case};
+		my ($doc, $here) = _find_here($code);
+		is(_extractor_sub($name, $here), $expected, "$name: $code");
+	}
+
+	# With the second argument, "when it is not there yet" counts as certain.
+	for my $case ([ 'sub f { HERE unless $self->{x}; }', 0 ], [ 'sub f { if(!$x) { HERE; } }', 0 ], [ 'sub f { HERE if $x; }', 1 ], [ 'sub f { for my $i (@l) { HERE; } }', 1 ], [ 'sub f { for my $i (1 .. 3) { HERE; } }', 0 ]) {
+		my ($doc, $here) = _find_here($case->[0]);
+		is(_extractor_sub('_is_conditional', $here, 1), $case->[1], "unless absent: $case->[0]");
+	}
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_postfix_condition, _operand_text - stop at the right place' => sub {
+	for my $case (
+		[ 'HERE unless defined($x);', 'unless', 'defined($x)' ], [ 'HERE if $x;', 'unless', '' ],
+		[ 'HERE;', 'if', '' ], [ q{HERE 'unless';}, 'unless', '' ], [ 'HERE unless $x', 'unless', '$x' ],
+	) {
+		my ($code, $modifier, $expected) = @{$case};
+		my ($doc, $here) = _find_here($code);
+		is(_extractor_sub('_postfix_condition', $here, $modifier), $expected, "$modifier in: $code");
+	}
+
+	for my $case ([ '$x = 1 if $y;', '1' ], [ '$x = $a ? 1 : 2;', '$a ? 1 : 2' ], [ 'f($x // 5, 6)', '5' ], [ '$x // 5 or die', '5' ], [ '$x =', '' ]) {
+		my ($code, $expected) = @{$case};
+		my $doc = PPI::Document->new(\$code);
+		my $operator = $doc->find_first('PPI::Token::Operator');
+		is(_extractor_sub('_operand_text', $operator), $expected, "operand in: $code");
+	}
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_starts_with_word, _is_class_method, _package_statements - class syntax' => sub {
+	# Whether PPI understands "class" depends on its version.  What must
+	# hold for all of them is that an ordinary sub is not a class method.
+	my $doc = PPI::Document->new(\"package A; sub method { } my \$method = 1; package B;");
+	ok(!_extractor_sub('_is_class_method', $doc->find_first('PPI::Statement::Sub')), 'a sub called method');
+	ok(!_extractor_sub('_is_class_method', $doc->find_first('PPI::Statement::Variable')), 'a variable called $method');
+	is(scalar(@{ _extractor_sub('_package_statements', $doc) }), 2, 'both packages');
+	ok(!_extractor_sub('_starts_with_word', $doc->find_first('PPI::Statement::Package'), 'pack'), 'the whole word is compared');
+
+	my $empty = PPI::Document->new(\'1;');
+	cmp_deeply(_extractor_sub('_package_statements', $empty), [], 'no package gives an empty list');
+	my $statement = PPI::Statement->new();
+	ok(!_extractor_sub('_starts_with_word', $statement, 'class'), 'an empty statement');
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_in_primary_package - keeps the subs of the main package only' => sub {
+	my $se = _bare_extractor("package One;\nsub a { }\npackage Two;\nsub b { }\npackage One;\nsub c { }\n");
+	$se->_extract_package_name();
+	my $packages = _extractor_sub('_package_statements', $se->{_document});
+	my %primary = map { $_->name() => ($se->_in_primary_package($_, $packages) ? 1 : 0) } @{ $se->{_document}->find('PPI::Statement::Sub') };
+
+	cmp_deeply(\%primary, { a => 1, b => 0, c => 1 }, 'a package that is reopened counts');
+	ok($se->{_multiple_packages}, 'the file is marked');
+	ok($se->_in_primary_package(undef, [ 1 ]), 'one package owns everything');
+	ok($se->_in_primary_package(undef, $packages), 'a node with no place is kept');
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_argument_unpacking - sees every way to read @_' => sub {
+	my $se = _bare_extractor();
+	my $styles = sub { return join(' ', map { "$_->{style}:" . join(',', @{$_->{names}}) } @{ $se->_argument_unpacking($_[0]) }) };
+
+	is($styles->($_->[0]), $_->[1], $_->[0]) for (
+		[ 'sub f { my ($self, $x) = @_; }', 'list:$self,$x' ],
+		[ 'sub f { my $self = shift; my $x = shift @_; }', 'shift:$self shift:$x' ],
+		[ 'sub f { my $x = $_[1]; }', 'index:$x' ],
+		[ 'sub f { my ($a, $b) = @_[2, 3]; }', 'index:$a index:$b' ],
+		[ 'sub f { my $args = { @_ }; }', 'hashref:$args' ],
+		# None of these reads an argument of f().
+		[ 'sub f { my $x = shift @queue; }', '' ],
+		[ 'sub f { my $x = shift->{name}; }', '' ],
+		[ 'sub f { my $c = sub { my ($x) = @_; }; }', '' ],
+		[ 'sub f { my ($x) = @list; }', '' ],
+		[ 'sub f { my $x; }', '' ],
+		[ '', '' ],
+	);
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_slurpy_arguments, _argument_style - named or by position' => sub {
+	my $se = _bare_extractor();
+
+	cmp_deeply($se->_slurpy_arguments($_->[0]), $_->[1], $_->[0]) for (
+		[ 'sub f { my ($self, $x, %o) = @_; }', { positional => [ 'x' ], hash => 'o' } ],
+		[ 'sub f { my $self = shift; my %args = @_; }', { positional => [], hash => 'args' } ],
+		[ 'sub f { my ($x, @rest) = @_; }', { positional => [ 'x' ], hash => undef } ],
+		[ q{sub f { my $self = shift; my $x = shift; my $p = get_params(undef, \@_); }}, { positional => [ 'x' ], hash => undef } ],
+		[ 'sub f { my ($self, $x) = @_; }', undef ],
+		[ 'sub f { my $x = shift; }', undef ],
+		[ 'sub f { }', undef ],
+	);
+
+	is($se->_argument_style($_->[0]), $_->[1], "'$_->[1]': " . ($_->[0] // 'undef')) for (
+		[ 'my ($self, %args) = @_;', 'named' ], [ 'my %args = (a => 1, @_);', 'named' ], [ '$_[0]->{x}', 'named' ],
+		[ 'my ($self, $x) = @_; $self->{x} = $x;', 'positional' ], [ 'my $x = $_[1];', 'positional' ],
+		[ 'my $self = shift;', '' ], [ 'my ($self) = @_;', '' ], [ '', '' ], [ undef, '' ],
+	);
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_hash_keys_read, _subscript_keys - find the keys of one hash only' => sub {
+	my $se = _bare_extractor();
+	my $keys = sub { return join(',', sort $se->_hash_keys_read($_[0], 'args')) };
+
+	is($keys->($_->[0]), $_->[1], $_->[0]) for (
+		[ '$args{a} + $args->{b};', 'a,b' ], [ q{@args{qw(a b)};}, 'a,b' ], [ q{@{$args}{'a', "b"};}, 'a,b' ], [ q{"$args{a}";}, 'a' ],
+		[ '$other{a}; $myargs{b}; $args[0];', '' ], [ q{'$args{a}';}, '' ], [ '$args{$name};', '' ], [ '$args{"a b"};', '' ], [ '# $args{a}', '' ], [ '', '' ],
+	);
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_guard_conditions, _has_required_guard - know a refusal' => sub {
+	my $se = _bare_extractor();
+	my $guards = sub { return [ map { join('|', @{$_}) } $se->_guard_conditions($_[0]) ] };
+
+	cmp_deeply($guards->($_->[0]), $_->[1], $_->[0]) for (
+		[ q{sub f { croak 'x' unless $x; }}, [ '$x|0|0' ] ],
+		[ q{sub f { Carp::croak('x') unless defined($x); }}, [ 'defined($x)|0|0' ] ],
+		[ q{sub f { my $x = $args{x} or die 'x'; }}, [ '$args{x}|0|0' ] ],
+		[ q{sub f { croak 'x' unless $x || $y; }}, [ '$x || $y|1|0' ] ],
+		[ q{sub f { if($z) { croak 'x' unless $x; } }}, [ '$x|0|1' ] ],
+		[ q{sub f { croak 'x' if $x; }}, [] ],
+		[ q{sub f { croak 'x'; }}, [] ],
+		[ q{sub f { my $d = $args{_db} or croak 'private'; }}, [] ],
+		[ q{sub f { warn 'croak unless $x'; }}, [] ],
+		[ '', [] ],
+	);
+
+	ok($se->_has_required_guard(q{sub f { croak 'x' unless $x; }}, qr/\$x/), 'x is required');
+	ok(!$se->_has_required_guard(q{sub f { croak 'x' unless $x || $y; }}, qr/\$x/), 'either of two is not');
+	ok(!$se->_has_required_guard(q{sub f { croak 'x' unless $y; }}, qr/\$x/), 'another argument is not');
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_comparison_is_compound - looks at one statement' => sub {
+	my $compound = sub {
+		my ($code) = @_;
+		my $start = index($code, '$x > 5');
+		return _extractor_sub('_comparison_is_compound', $code, $start, $start + length('$x > 5'));
+	};
+
+	ok($compound->($_), $_) for ('if($x > 5 && $y) { }', 'f() if $y or $x > 5;');
+	ok(!$compound->($_), $_) for ('$x > 5', '$a && $b; f() if $x > 5; $c || $d;', 'if($x > 5) { $a && $b }');
+	done_testing();
+};
+
+subtest 'SchemaExtractor - length constraints' => sub {
+	my $se = _bare_extractor("package Foo;\nuse Readonly;\nReadonly my \$MAX => 1_000;\nuse constant LIMIT => 5;\nmy \$later = 7;\n1;\n");
+
+	cmp_deeply($se->_module_constants(), { MAX => 1000, LIMIT => 5 }, 'constants only, with their digits joined');
+	is($se->_length_constraint_value($_->[0]), $_->[1], "the value of '$_->[0]'") for ([ '5', 5 ], [ '$MAX', 1000 ], [ '$later', undef ], [ '$UNKNOWN', undef ], [ '-1', undef ], [ '5 + 1', undef ], [ '', undef ]);
+
+	my $guard = sub { return [ $se->_whole_condition_length_guard('x', $_[0]) ] };
+	cmp_deeply($guard->($_->[0]), $_->[1], $_->[0]) for (
+		[ 'length($x) > 5', [ '>', 5 ] ], [ ' ( (length($x) <= $MAX) ) ', [ '<=', 1000 ] ],
+		[ 'length($x) > 5 && $y', [] ], [ 'length($xy) > 5', [] ], [ '(length($x) > 5) || ($y)', [] ], [ 'length($x) == 5', [] ], [ '', [] ],
+	);
+
+	# "croak if length < 3" and "croak unless length < 3" mean opposite
+	# things, and the tightest of several bounds is the one that counts.
+	for my $case ([ '<', 1, { min => 3 } ], [ '<=', 1, { min => 4 } ], [ '>', 1, { max => 3 } ], [ '>=', 1, { max => 2 } ], [ '<', 0, { max => 2 } ], [ '>', 0, { min => 4 } ]) {
+		my ($op, $invert, $expected) = @{$case};
+		my %spec;
+		$se->_record_length_constraint(\%spec, $op, 3, $invert);
+		cmp_deeply(\%spec, $expected, ($invert ? 'croak if' : 'croak unless') . " length $op 3");
+	}
+	my %spec = (min => 10, max => 1);
+	$se->_record_length_constraint(\%spec, $_, 3, 0) for qw(<= >=);
+	cmp_deeply(\%spec, { min => 10, max => 1 }, 'a looser bound does not replace a tighter one');
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_module_hash_keys, _apply_lookup_guard - a table of allowed names' => sub {
+	my $se = _bare_extractor(<<'END_SOURCE');
+package Foo;
+my %LEVELS = (low => 1, 'high' => 2);
+our %SEEN = map { $_ => 1 } qw(a b a);
+my %EMPTY = ();
+my %COPY = %LEVELS;
+sub f { my %LOCAL = (x => 1); }
+END_SOURCE
+
+	cmp_deeply($se->_module_hash_keys('LEVELS'), bag('low', 'high'), 'a list of pairs');
+	cmp_deeply($se->_module_hash_keys('SEEN'), [ 'a', 'b' ], 'a map over words, each once');
+	is($se->_module_hash_keys($_), undef, 'no keys for ' . ($_ // 'undef')) for ('EMPTY', 'LOCAL', 'MISSING', '', undef);
+
+	my $apply = sub {
+		my ($code, %spec) = @_;
+		$se->_apply_lookup_guard(\%spec, 'level', $code);
+		return $spec{memberof};
+	};
+	cmp_deeply($apply->(q{sub f { my ($level) = @_; $LEVELS{$level} or croak 'bad'; }}), bag('low', 'high'), 'the keys are the allowed values');
+	is($apply->($_), undef, "not proved by: $_") for (
+		q{sub f { my ($level) = @_; my $n = $LEVELS{$level}; }}, q{sub f { $LEVELS{$other} or croak 'bad'; }},
+		q{sub f { if($strict) { croak 'bad' unless $LEVELS{$level}; } }}, q{sub f { croak 'bad' unless $LEVELS{$level} || $force; }},
+	);
+	cmp_deeply($apply->(q{sub f { $LEVELS{$level} or croak 'bad'; }}, memberof => [ 'set' ]), [ 'set' ], 'an existing list is kept');
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_inline_module_constants - never copies in code that could run' => sub {
+	# The result is evaluated (in a Safe compartment), so only plain numbers
+	# and patterns may be substituted.
+	my $se = _bare_extractor(<<'END_SOURCE');
+package Foo;
+use Readonly;
+Readonly my $MAX => 10;
+my $NAME_RE = qr/^\w+$/;
+my $EVIL_RE = qr/(?{ system('id') })/;
+my $MIXED_RE = qr/$NAME_RE/;
+END_SOURCE
+
+	is($se->_inline_module_constants('{ max => $MAX, matches => $NAME_RE }'), '{ max => 10, matches => qr/^\w+$/ }', 'a number and a pattern');
+	is($se->_inline_module_constants($_), $_, "left as it is: $_") for ('$EVIL_RE', '$MIXED_RE', '$UNKNOWN', '$MAX{key}', '$MAX->[0]', '$MAX[0]', '');
+	done_testing();
+};
+
+subtest 'SchemaExtractor - reading a formal Input spec' => sub {
+	my @entries = _extractor_sub('_top_level_hash_entries', q{a => { type => 'string', schema => { b => { x => 1 } } }, 'c' => { }, d => 5});
+	cmp_deeply([ map { $_->[0] } @entries ], [ 'a', 'c' ], 'a nested entry is not an argument');
+	is(scalar(@entries = _extractor_sub('_top_level_hash_entries', $_)), 0, "no entries in '$_'") for ('', '}}}', 'a => {', 'a => 1');
+
+	is(_extractor_sub('_spec_optionality', $_->[0]), $_->[1], $_->[0] // 'undef') for (
+		[ 'optional => 1', 1 ], [ 'optional => 0', 0 ], [ 'required => 1', 0 ], [ 'required => 0', 1 ], [ 'optional => 0, required => 0', 0 ],
+		[ 'nullable => 1', 1 ], [ 'optional => sub { 1 }', 1 ], [ q{type => 'string'}, undef ], [ undef, undef ],
+		[ 'schema => { k => { optional => 1 } }', undef ], [ 'schema => { k => { optional => 1', undef ],
+	);
+	unlike(_extractor_sub('_own_spec_text', q{type => 'arrayref', schema => { type => 'integer' }}), qr/integer/, 'a nested type is not the type');
+	is(_extractor_sub('_own_spec_text', undef), '', 'undef is no text');
+
+	my $se = _bare_extractor();
+	cmp_deeply($se->_formal_element_spec(q{type => 'arrayref', min => 1, schema => { type => 'integer', max => -2 }}),
+		{ type => 'arrayref', min => 1, schema => { type => 'integer', max => -2 } }, 'bounds stay with their own level');
+	cmp_deeply($se->_formal_element_spec(q{type => 'string', memberof => ['a', 'b'], optional => 1}), { type => 'string', memberof => [ 'a', 'b' ], optional => 1 }, 'a list of values');
+	is($se->_formal_element_spec('min => 1'), undef, 'nothing without a type');
+	cmp_deeply($se->_formal_nested_schema(q{schema => { k => { type => 'integer' }, any => { } }}), { k => { type => 'integer' }, any => { type => 'any' } }, 'fixed keys');
+	is($se->_formal_nested_schema(q{type => 'hashref'}), undef, 'no nested schema');
+	done_testing();
+};
+
+subtest 'SchemaExtractor - reading arguments out of prose' => sub {
+	my $se = _bare_extractor();
+
+	is(_extractor_sub('_pod_input_prose_type', $_->[0]), $_->[1], ($_->[0] // 'undef')) for (
+		[ 'An arrayref of strings', 'arrayref' ], [ 'list of integers', 'arrayref' ], [ 'A boolean flag', 'boolean' ], [ 'the interval', undef ],
+		[ 'stringent rules', undef ], [ '1024 bytes', 'string' ], [ '', undef ], [ undef, undef ],
+	);
+
+	cmp_deeply($se->_prose_memberof($_->[0]), $_->[1], $_->[0]) for (
+		[ 'One of: red, green or blue.', [ qw(red green blue) ] ], [ q{'json' or 'xml'}, [ qw(json xml) ] ], [ 'Either C<get> or C<post>. Default is 5.', [ qw(get post) ] ],
+	);
+	is($se->_prose_memberof($_), undef, 'no list in: ' . ($_ // 'undef')) for (
+		undef, '', 'string or undef', 'hashref or arrayref', 'One of: red', 'One of: the things described above, or other things', 'red, green and blue things', 'one of: ' . join(', ', 1 .. 21),
+	);
+
+	cmp_deeply(_extractor_sub('_pod_element_list', 'rows', 'Each element of @rows is [str, Int, hashref]'),
+		{ type => 'arrayref', schema => [ { type => 'string' }, { type => 'integer' }, { type => 'hashref' } ] }, 'a row described by position');
+	is(_extractor_sub('_pod_element_list', 'rows', $_), undef, "no row in: $_") for ('', 'Each element of $other is [str]', 'Each element of $rows is [str, widget]', 'Each element of $rows is [,]');
+
+	cmp_deeply(_extractor_sub('_pod_nested_input_shape', 'arrayref', "arrayref of {col, op}; op -- one of: =, <"), { col => { type => 'string' }, op => { type => 'string', memberof => [ '=', '<' ] } }, 'keys and their values');
+	cmp_deeply(_extractor_sub('_pod_nested_input_shape', 'arrayref', 'list of hashrefs'), { type => 'hashref' }, 'a list of hashrefs');
+	is(_extractor_sub('_pod_nested_input_shape', @{$_}), undef, 'no shape') for ([ undef, 'of {a}' ], [ 'arrayref', undef ], [ 'arrayref', '' ], [ 'arrayref', [] ], [ 'string', 'of {a}' ], [ 'arrayref', 'of { }' ]);
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_pod_input_hash_dump, _pod_input_hash_fields - a spec over several lines' => sub {
+	my $names = sub { return join(',', map { "$_->[0]:" . ($_->[1]{type} // '') } _extractor_sub('_pod_input_hash_dump', $_[0])) };
+
+	is($names->("x => { type => 'string' },\n'y' => {\n\ttype => 'arrayref',\n\tschema => { type => 'integer' },\n}\n"), 'x:string,y:arrayref', 'the nested type is not used');
+	is($names->("schema => {\n a => { type => 'string' },\n b => { type => 'integer' },\n}\n"), 'a:string,b:integer', 'a wrapper called schema is opened');
+	is($names->($_), '', "nothing in '" . ($_ =~ s/\n/\\n/gr) . "'") for ('', 'prose only', "x => {\n never closed", "x => 5\n");
+	cmp_deeply(_extractor_sub('_pod_input_hash_fields', q{type => 'string', min => 1, enum => ['a', 'b']}), { type => 'string', min => 1, enum => [ 'a', 'b' ] }, 'the fields of an entry');
+	cmp_deeply(_extractor_sub('_pod_input_hash_fields', ''), {}, 'no fields');
+	done_testing();
+};
+
+subtest 'SchemaExtractor - statements in the POD are not read backwards' => sub {
+	my $se = _bare_extractor();
+
+	# When the POD says a routine writes a file, the harness does not
+	# complain about one.  "Writes no files" must not switch that off.
+	my $writes = sub { return $se->_pod_documents_file_write("=head3 SIDE EFFECTS\n\n$_[0]\n\n=head3 NEXT\n\nWrites a file.\n") };
+	ok($writes->($_), $_) for ('Creates a file in the cache directory.', 'The log file is written.', 'Does not use the network, and writes a file.');
+	ok(!$writes->($_), $_) for ('None.', 'Never writes a file.', 'Does not create any files.', 'No file is created.', 'Writes nothing to files.', 'Reads a file.');
+	ok(!$se->_pod_documents_file_write($_), 'no such section') for (undef, '', "=head3 NOTES\n\nWrites a file.\n");
+
+	ok($se->_pod_documents_class_invocant("=head4 Input\n\n    \$class - the class name\n\n=head4 Output\n"), 'a documented class invocant');
+	ok(!$se->_pod_documents_class_invocant($_), 'not one') for (undef, '', "=head4 Input\n\n    \$classes\n", "=head4 Input\n\nnone\n\n=head4 Output\n\n\$class\n");
+
+	is(_extractor_sub('_pod_constructor_element_class', $_->[0]), $_->[1], $_->[0] // 'undef') for (
+		[ 'instances of C<Foo::Bar>', 'Foo::Bar' ], [ 'a subclass of Foo::Bar', 'Foo::Bar' ], [ q{isa('Foo::Bar')}, 'Foo::Bar' ], [ 'instances of things', undef ], [ '', undef ], [ undef, undef ],
+	);
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_pod_section_naming_routine - finds POD away from the sub' => sub {
+	my $source = "package Foo;\nsub fetch { }\nsub get { }\nsub lost { }\n\n=head1 METHODS\n\n=head2 fetch(\$x)\n\nGets it.\n\n=head3 Input\n\nx\n\n=head2 Reading\n\n    get(\$y)\n\n=cut\n";
+	my $se = _bare_extractor($source);
+	my %sub = map { $_->name() => $_ } @{ $se->{_document}->find('PPI::Statement::Sub') };
+
+	my $section = $se->_pod_section_naming_routine($sub{fetch}, 'fetch');
+	like($section, qr/\A=head2 fetch.*=head3 Input\n\nx\z/s, 'the section, with its subsections and no more');
+	like($se->_pod_section_naming_routine($sub{get}, 'get'), qr/\A=head2 Reading/, 'a call in the synopsis names it too');
+	is($se->_pod_section_naming_routine($sub{lost}, 'lost'), undef, 'a routine the POD never names');
+	is($se->_pod_section_naming_routine($sub{fetch}, 'fet'), undef, 'part of a name');
+	is($se->_pod_section_naming_routine(undef, 'fetch'), undef, 'a routine with no node');
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_positional_pod_input, _position_get_params_input - give the argument its place' => sub {
+	my $se = _bare_extractor();
+
+	my %pod = (x => { _source => 'input_spec', type => 'string' });
+	my %code = (y => { type => 'integer' });
+	is($se->_positional_pod_input(\%pod, \%code, 'sub f { my ($self, $y) = @_; }'), 'x', 'the documented name wins');
+	cmp_deeply([ \%pod, \%code ], [ { x => { _source => 'input_spec', type => 'string', position => 0 } }, { x => { type => 'integer' } } ], 'both analyses use it');
+
+	%pod = (x => { _source => 'input_spec' });
+	is($se->_positional_pod_input(\%pod, {}, 'sub f { my ($self, %a) = @_; }'), undef, 'a named argument has no place');
+	is($se->_positional_pod_input({ x => { _source => 'pod' } }, {}, 'my ($x) = @_;'), undef, 'prose is not a spec');
+
+	my $code = q{sub f { my $self = shift; my $p = get_params('x', \@_); }};
+	my $input = { x => { type => 'string' } };
+	is($se->_position_get_params_input($input, {}, $code), 1, 'the argument get_params() names');
+	cmp_deeply($input, { x => { type => 'string', position => 0, _dereferenced => 1 } }, 'is first, and may be a scalar reference');
+
+	my $spec = { _source => 'input_spec' };
+	$input = { x => { type => 'string' }, opts => { type => 'hashref' } };
+	is($se->_position_get_params_input($input, { opts => $spec }, $code), 1, 'with a hashref of options');
+	is($input->{opts}{position}, 1, 'the options are second');
+
+	for my $case ([ undef, $code ], [ { y => {} }, $code ], [ { x => {}, y => {}, z => {} }, $code ], [ { x => {} }, 'sub f { my ($x) = @_; }' ], [ { x => {} }, q{get_params(undef, \@_)} ]) {
+		ok(!$se->_position_get_params_input($case->[0], {}, $case->[1]), 'left alone when the call form is not certain');
+	}
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_network_methods - only when a request is certain' => sub {
+	my $methods = sub { return join(',', _extractor_sub('_network_methods', PPI::Document->new(\"package Foo;\n$_[0]"))) };
+
+	is($methods->(q{sub a { my $self = shift; $self->{ua}->get('http://x'); } sub b { $_[0]; my $self = shift; $self->a(); } sub c { 1 }}), 'a,b', 'directly, and through another method');
+	is($methods->(q{sub a { my $self = shift; $self->{ua}->get($u) unless $self->{cache}; }}), 'a', 'when nothing is cached yet');
+	is($methods->($_), '', $_) for (
+		q{sub a { my $self = shift; $self->{ua}->get($u) if $self->{online}; }}, q{sub a { my $self = shift; $self->{cache}->get($u); }},
+		q{sub a { my $self = shift; $self->{ua}->agent(); }}, q{sub a { my $self = shift; for my $u (@urls) { $self->{ua}->get($u); } }}, '1;',
+	);
+	# Two methods that call each other must not loop for ever.
+	is($methods->(q{sub a { my $self = shift; $self->b(); } sub b { my $self = shift; $self->a(); }}), '', 'mutual recursion ends');
+	done_testing();
+};
+
+subtest 'SchemaExtractor - constructors the harness cannot call' => sub {
+	my $reasons = sub { return { _extractor_sub('_constructor_live_object_param_reasons', @_) } };
+	my $list = { input => { dbs => { type => 'arrayref' } } };
+
+	cmp_deeply($reasons->(q{$args{dbs}[0]->columns();}, $list), { dbs => "needs live objects in 'dbs'" }, 'a method is called on an element');
+	cmp_deeply($reasons->(q{croak 'none' unless @{$args{dbs}}; $args{dbs}->[0]->columns();}, $list), { dbs => "needs a non-empty arrayref of live objects in 'dbs'" }, 'and the list may not be empty');
+	cmp_deeply($reasons->(@{$_}), {}, 'nothing to report') for (
+		[ undef, $list ], [ '', $list ], [ '$args{dbs}[0] + 1;', $list ], [ '$args{dbs}[0]->x();', { input => 'undef' } ], [ '$args{dbs}[0]->x();', { input => { dbs => { type => 'arrayref', optional => 1 } } } ],
+	);
+	is(_extractor_sub('_constructor_requires_live_objects', '1;', $list), undef, 'no reason to skip');
+
+	my $needs = sub { return _extractor_sub('_constructor_needs_live_dependencies', { input => $_[0] }) };
+	like($needs->({ db => { type => 'object' } }), qr/^constructor needs a live 'db' object, /, 'an object of no known kind');
+	like($needs->({ d => { type => 'string', semantic => 'directory' } }), qr/^constructor needs an existing 'd' directory, /, 'a directory');
+	like($needs->({ directory => {}, table => {} }), qr/^constructor needs a table file, /, 'a table file');
+	is($needs->($_), undef, 'nothing special') for ('undef', {}, { db => { type => 'object', isa => 'Foo' } }, { db => { type => 'object', can => 'get' } }, { db => { type => 'object', _omit => 1 } }, { x => 'string' });
+
+	my $refuses = sub { return _extractor_sub('_constructor_refuses_direct_instantiation', $_[0], { input => $_[1] }) };
+	ok($refuses->($_, {}), $_) for (q{croak 'abstract' if $class eq __PACKAGE__;}, 'check_abstract($class);', q{$args{_db} or croak 'use connect()';});
+	ok(!$refuses->(q{$args{x} or croak 'x';}, { x => { type => 'string' } }), 'a documented argument can be passed');
+	ok(!$refuses->($_, {}), 'nothing refuses') for (undef, '', 'return bless {}, $class;');
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_constructor_object_stubs, _omit_optional_live_objects - stand-ins' => sub {
+	my $body = q{$args{dbs}[0]->columns();};
+	my $schema = sub { return { input => { dbs => { type => 'arrayref' }, join_column => { default => 'id', @_ } } } };
+
+	my $used = $schema->();
+	my $stubs = _extractor_sub('_constructor_object_stubs', $used, 'instances of Database::Abstraction', $body);
+	is($stubs->{dbs}{isa}, 'Database::Abstraction', 'a stand-in of the documented class');
+	is($used->{input}{dbs}{min}, 1, 'the list needs an element');
+	cmp_deeply($used->{input}{join_column}{memberof}, [ 'id' ], 'the only column the stand-in has');
+	memory_cycle_ok($used, 'the schema holds no reference cycle');
+
+	cmp_deeply(_extractor_sub('_constructor_object_stubs', @{$_}), {}, 'no stand-in') for (
+		[ $schema->(), 'instances of Foo::Bar', $body ], [ $schema->(), undef, $body ], [ $schema->(default => undef), 'instances of Database::Abstraction', $body ], [ $schema->(), 'instances of Database::Abstraction', '1;' ],
+	);
+
+	my %object = (type => 'object', optional => 1);
+	my $ctor = { input => { log => { %object, _source => 'pod' }, guess => { %object, _source => 'code' }, known => { %object, _source => 'pod', can => 'get' }, must => { type => 'object', _source => 'pod' } } };
+	cmp_deeply([ _extractor_sub('_omit_optional_live_objects', $ctor) ], [ 'log' ], 'only a documented optional object is left out');
+	is(scalar(my @none = _extractor_sub('_omit_optional_live_objects', { input => 'undef' })), 0, 'no input');
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_ctor_representative_args - never goes online' => sub {
+	my $se = _bare_extractor();
+	my $args = sub { return $se->_ctor_representative_args({ input => $_[0] }) };
+
+	cmp_deeply($args->({ online => { type => 'boolean', optional => 1 }, n => { type => 'integer' }, opt => { type => 'integer', optional => 1 } }), { online => 0, n => 42 }, 'online is switched off');
+	cmp_deeply($args->({ cache_dir => { type => 'string' }, l => { type => 'arrayref', min => 1 }, u => {} }), { cache_dir => { _path => 'directory' }, l => [ 'test' ], u => 'test' }, 'a directory, a list and an unknown type');
+	cmp_deeply($args->(undef), {}, 'no arguments');
+	is($args->($_), undef, 'cannot be built') for ({ config_file => { type => 'string' } }, { db => { type => 'object' } }, { cb => { type => 'coderef' } });
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_requires_input_file - parsed, or only tested for' => sub {
+	my $check = sub {
+		my ($body, $input) = ($_[0], { file => { type => 'string' } });
+		return join('|', _extractor_sub('_requires_input_file', $body, $input) // '', $input->{file}{semantic} // '');
+	};
+	Readonly my $PARSES => 'needs an existing input file whose contents it parses|';
+
+	is($check->($_), $PARSES, "parses: $_") for ('open(my $fh, "<", $file);', q{open my $fh, '<', $file or die;}, 'my $path = $file; LoadFile($path);', 'my $f = $args{file}; read_file($f);', 'foreach my $one (@{$file}) { read_file($one); }', 'sysopen(my $fh, $file, O_RDONLY | $O_NONBLOCK) or croak;', 'my $r = $args{file}; sysopen my $fh, $r, O_RDWR;');
+	is($check->($_), '|existing_file', "tests for: $_") for ('croak "no" unless -e $file;', 'return 0 unless(-f $args{file});');
+	is($check->($_), '|', "neither: $_") for ('open(my $fh, ">", $file);', 'sysopen(my $fh, $file, O_WRONLY | O_CREAT);', 'sysopen(my $fh, $file, O_RDWR | O_CREAT);', 'return $file;', 'LoadFile($other);', 'LoadFile($files);', '');
+	is(_extractor_sub('_requires_input_file', 'LoadFile($file)', 'undef'), undef, 'a schema with no input');
+	done_testing();
+};
+
+subtest 'SchemaExtractor - small predicates are not fooled' => sub {
+	my $se = _bare_extractor();
+
+	ok(_extractor_sub('_pattern_is_self_contained', '^\w+$'), 'a plain pattern');
+	ok(!_extractor_sub('_pattern_is_self_contained', $_), 'depends on something else: ' . ($_ // 'undef')) for (undef, '', '^$prefix', '@list', '\Q$x\E');
+	ok(_extractor_sub('_pattern_is_self_contained', 'a\@b'), 'an escaped @ is a character');
+
+	ok($se->_looks_like_iso8601_regex($_), "a timestamp: $_") for ('^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$', '[0-9]{4}[0-9]{2}[0-9]{2}T.*Z');
+	ok(!$se->_looks_like_iso8601_regex($_), 'not a timestamp: ' . ($_ // 'undef')) for (undef, '', '^\d{4}-\d{2}-\d{2}$', '^[A-Za-z]+$', '^T\d{3}Z$');
+
+	ok($se->_returns_time_list($_), "a time list: $_") for ('localtime(time)', '$utc ? gmtime($t) : localtime($t)');
+	ok(!$se->_returns_time_list($_), 'not one: ' . ($_ // 'undef')) for (undef, '', 'scalar localtime(time)', '(localtime($t))[5]', 'localtime_string($t)', 'strftime("%Y", localtime($t))');
+
+	is($se->_delegated_method($_->[0]), $_->[1], $_->[0] // 'undef') for (
+		[ 'sub old { my $self = shift; return $self->fresh(@_); }', 'fresh' ], [ q{sub old { my $self = shift; carp 'old'; return $self->fresh(@_); }}, 'fresh' ],
+		[ 'sub old { my $self = shift; return $self->fresh(1); }', undef ], [ 'sub old { my $self = shift; log_it(); return $self->fresh(@_); }', undef ], [ undef, undef ],
+	);
+
+	ok(_extractor_sub('_keeps_database_handle', 'return { dbh => $dbh };', 'Returns the dbh.'), 'a documented handle');
+	ok(!_extractor_sub('_keeps_database_handle', @{$_}), 'no handle is kept') for ([ undef, '' ], [ 'return { dbh => $dbh };', '' ], [ 'return 1;', 'The SQLite cache' ]);
+
+	is(_extractor_sub('_undigitised', '1_000'), 1000, '1_000');
+	is(_extractor_sub('_undigitised', undef), undef, 'undef');
+	cmp_deeply([ _extractor_sub('_split_top_level', '$a, $b = [1, 2], $c = f(3, 4)') ], [ '$a', ' $b = [1, 2]', ' $c = f(3, 4)' ], 'commas inside brackets do not split');
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_resolve_scalar_type, _record_default, _usable_validator_schema' => sub {
+	my $se = _bare_extractor();
+	my $resolve = sub { my %spec = (type => 'scalar'); $se->_resolve_scalar_type(\%spec, 'n', $_[0]); return \%spec };
+
+	cmp_deeply($resolve->('n => positive integer'), { type => 'integer', min => 1, _source => 'input_spec' }, 'the POD narrows it');
+	cmp_deeply($resolve->('n: non-negative number'), { type => 'number', _source => 'input_spec' }, 'a number has no smallest positive value');
+	cmp_deeply($resolve->($_), { type => 'string' }, 'a string otherwise') for (undef, '', 'nn => integer', 'the n => integer', 'n => integers_only');
+
+	my %params;
+	$se->_record_default(\%params, 'x', q{'http://x'}, 'test');
+	cmp_deeply(\%params, { x => { _default => 'http://x', optional => 1 } }, 'a default makes it optional');
+	$se->_record_default(\%params, 'h', '{ a => 1 }', 'test');
+	cmp_deeply($params{h}{_default}, {}, 'a hashref default is not evaluated');
+
+	ok($se->_usable_validator_schema({ x => {} }), 'one argument');
+	ok(!$se->_usable_validator_schema($_), 'not a schema') for (undef, 'x', [], {}, { x => 1 }, { x => {}, y => 'z' }, { '' => {} });
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_sanitize_parameter_names - drops what cannot be a name' => sub {
+	my $se = _bare_extractor();
+	my %params = map { $_ => {} } ('ok', '0', 'HASH(0x55d0c0de)', 'two words', '', "new\nline");
+	my $dropped;
+	my @warnings = _warnings_from(sub { $dropped = $se->_sanitize_parameter_names(\%params, 'a test') });
+
+	cmp_deeply([ sort keys %params ], [ '0', 'ok' ], 'the names are kept');
+	is($dropped, 4, 'the rest are counted');
+	is(scalar(@warnings), 4, 'and each is reported');
+	like(join('', @warnings), qr/ignoring parameter key 'two words' from a test: not a parameter name/, 'by name');
+	done_testing();
+};
+
+# ==================================================================
+# Regression tests: each of these gave the wrong answer before
+# ==================================================================
+subtest 'SchemaExtractor::_parse_constraints - negative, decimal and worded ranges' => sub {
+	my $se = _bare_extractor();
+	my $parse = sub {
+		my ($text, $type) = @_;
+		my %spec = (type => $type // 'integer');
+		$se->_parse_constraints(\%spec, $text);
+		return { map { $_ => $spec{$_} } grep { exists($spec{$_}) } qw(min max) };
+	};
+
+	cmp_deeply($parse->($_->[0], $_->[2]), $_->[1], $_->[0]) for (
+		[ '-5 to 5', { min => -5, max => 5 } ], [ '0.5-1.5', { min => 0.5, max => 1.5 }, 'number' ], [ '1..10', { min => 1, max => 10 } ],
+		[ 'min 3, max 7', { min => 3, max => 7 } ], [ 'at least -2', { min => -2 } ], [ '>=3', { min => 3 } ], [ '< 5', { max => 4 } ],
+		[ 'non-positive', { max => 0 } ], [ 'non-negative', { min => 0 } ], [ 'positive', { min => 1 } ],
+		# Not ranges at all.
+		[ '10-5', {} ], [ 'some text', {} ], [ '>= abc', {} ], [ '', {} ],
+	);
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_clean_default_value - leaves quoted text whole' => sub {
+	my $se = _bare_extractor();
+
+	is($se->_clean_default_value($_->[0], 1), $_->[1], $_->[0]) for (
+		[ q{'http://example.com/'}, 'http://example.com/' ], [ q{'a || b'}, 'a || b' ], [ q{'f(x)'}, 'f(x)' ], [ q{$x || 'b // c'}, 'b // c' ],
+		[ '-5', -5 ], [ '1.5', 1.5 ], [ 'undef', undef ], [ '$other', undef ],
+	);
+	is(scalar($se->_clean_default_value(undef, 1)), undef, 'undef');
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_infer_type_from_expression - punctuation in a string is not code' => sub {
+	my $se = _bare_extractor();
+
+	is($se->_infer_type_from_expression($_->[0])->{type}, $_->[1], $_->[0] // 'undef') for (
+		[ q{'Hello, world'}, 'string' ], [ q{"a, b" . 'c, d'}, 'string' ], [ q{f(1, 2)}, 'scalar' ], [ q{(1, 2), 3}, 'array' ], [ q{'a', 'b'}, 'array' ],
+		[ q{[1, 2]}, 'arrayref' ], [ q{'it\\'s, fine'}, 'string' ], [ q{f(1, }, 'scalar' ], [ undef, 'scalar' ],
+	);
+	done_testing();
+};
+
+subtest 'SchemaExtractor - relationships compare whole names' => sub {
+	# $id is the start of $idle, and a relationship between the wrong two
+	# arguments makes the harness expect a croak that never comes.
+	my $se = _bare_extractor();
+	my @names = qw(id idle x);
+
+	cmp_deeply($se->_detect_mutually_exclusive(q{die 'no' if $x && $idle;}, \@names), [ superhashof({ params => bag('x', 'idle') }) ], 'exclusive');
+	cmp_deeply($se->_detect_required_groups(q{die 'no' unless $x || $idle;}, \@names), [ superhashof({ params => bag('x', 'idle') }) ], 'one of two');
+	cmp_deeply($se->_detect_conditional_requirements(q{die 'no' if $x && !$idle;}, \@names), [ superhashof({ if => 'x', then_required => 'idle' }) ], 'needs the other');
+	cmp_deeply($se->_detect_value_constraints(q{die 'no' if $x && $idle != 5;}, \@names), [ superhashof({ then => 'idle', value => 5 }) ], 'a value');
+	for my $name (qw(_detect_mutually_exclusive _detect_required_groups _detect_conditional_requirements _detect_dependencies _detect_value_constraints)) {
+		cmp_deeply($se->$name('return 1;', \@names), [], "$name finds nothing in other code");
+		cmp_deeply($se->$name(q{die 'no' if $x && $y;}, []), [], "$name with no arguments");
+	}
+
+	# A signature built in hash order would let the same thing in twice.
+	my @same = map { { type => 'novel', a => 1, b => 2, c => 3, d => undef } } 1 .. 2;
+	is(scalar(my @unique = $se->_deduplicate_relationships(\@same)), 1, 'an unknown kind is listed once');
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_types_are_compatible - the same in both directions' => sub {
+	my $se = _bare_extractor();
+	my @types = qw(string integer number scalar arrayref array hashref hash boolean object nonsense);
+
+	my @uneven = grep { my $type = $_; grep { $se->_types_are_compatible($type, $_) != $se->_types_are_compatible($_, $type) } @types } @types;
+	cmp_deeply(\@uneven, [], 'the order of the two does not matter');
+	ok($se->_types_are_compatible('number', 'integer'), 'an integer is a number');
+	ok(!$se->_types_are_compatible(@{$_}), "$_->[0] is not $_->[1]") for ([ 'string', 'arrayref' ], [ 'hashref', 'arrayref' ], [ 'nonsense', 'string' ]);
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_get_parent_class - reads every way to inherit' => sub {
+	is(_bare_extractor("package Foo;\n$_->[0]\n1;\n")->_get_parent_class(), $_->[1], $_->[0]) for (
+		[ q{use parent 'Base::One';}, 'Base::One' ], [ q{use parent -norequire, 'Base::One';}, 'Base::One' ], [ 'use base qw(Base::One Base::Two);', 'Base::One' ],
+		[ q{use parent ('Base::One');}, 'Base::One' ], [ q{our @ISA = ('Base::One');}, 'Base::One' ],
+		[ q{# use parent 'Fake';}, undef ], [ q{use parenthesis 'Fake';}, undef ], [ 'use parent;', undef ],
+	);
+	is(scalar(_bare_extractor()->_get_parent_class()), undef, 'no document');
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_parse_schema_hash - reads every entry of a validator' => sub {
+	# The block is data from the module under test, so nothing in it runs.
+	my $parse = sub {
+		my ($text) = @_;
+		my $doc = PPI::Document->new(\"f($text);");
+		my $block = $doc->find_first(sub { $_[1]->isa('PPI::Structure::Constructor') || $_[1]->isa('PPI::Structure::Block') });
+		return _bare_extractor()->_parse_schema_hash($block)->{input};
+	};
+
+	my $input = $parse->(q|{ a => { type => 'INTEGER', min => -1, max => 5 }, b => { type => 'string', optional => 1, matches => qr/^x/i } }|);
+	_debug('input', $input);
+	cmp_deeply([ @{$input->{a}}{qw(type min max optional)} ], [ 'integer', -1, 5, 0 ], 'the first');
+	is($input->{b}{optional}, 1, 'the second');
+	ok('XYZ' =~ $input->{b}{matches}, 'a pattern keeps its modifiers');
+
+	$input = $parse->(q|{ a => { min => $MIN, max => 'lots', matches => '(' }, b => 5 }|);
+	cmp_deeply($input, { a => { type => 'string', optional => 0 } }, 'what cannot be read is left out, not guessed');
+	done_testing();
+};
+
+subtest 'SchemaExtractor::_extract_field_declarations, _merge_field_declarations - a false default is a default' => sub {
+	my $se = _bare_extractor();
+	my $fields = $se->_extract_field_declarations(<<'END_CLASS');
+	field $count :param = 0;
+	field $url :param //= 'x';
+	field $host :param(hostname) = 'a:b';
+	field $name :param;
+	field $private = 5;
+END_CLASS
+	my %params;
+	$se->_merge_field_declarations(\%params, $fields);
+
+	is($params{count}{_default}, 0, 'zero is kept');
+	is($params{count}{optional}, 1, 'and makes the field optional');
+	is($params{hostname}{_default}, 'a:b', 'a colon in the default does not end it');
+	ok(!$params{name}{optional}, 'a field with no default is required');
+	ok(!exists($params{private}), 'a field that is not a parameter is left out');
+	done_testing();
+};
+
+# ==================================================================
+# The smaller modules: LCSAJ, Emitter::Perl, Planner, Model::Method, Mutator
+# ==================================================================
+subtest 'LCSAJ - the path table cannot be written outside its directory' => sub {
+	Readonly my $LCSAJ => 'App::Test::Generator::LCSAJ';
+	my $container = tempdir(CLEANUP => 1);
+	my $dir = File::Spec->catdir($container, 'report');
+	make_path($dir);
+	my $save = $LCSAJ->can('_save_lcsaj');
+
+	$save->('lib/../escaped/Evil.pm', $dir, []);
+	$save->('../Evil.pm', $dir, []);
+	opendir(my $dh, $container) or die $!;
+	cmp_deeply([ grep { !/\A\.\.?\z/ } readdir($dh) ], [ 'report' ], 'nothing appears beside the report');
+	closedir($dh);
+	ok(-f File::Spec->catfile($dir, 'Evil.pm.lcsaj', 'Evil.pm.lcsaj.json'), 'it is written inside instead');
+
+	my @paths = ({ start => 1, end => 2, target => 3 }, { start => 1, end => 2, target => 3 }, { start => undef, end => 2, target => 3 });
+	$save->('lib/Foo.pm', $dir, \@paths);
+	open(my $fh, '<', File::Spec->catfile($dir, 'Foo.pm.lcsaj', 'Foo.pm.lcsaj.json')) or die $!;
+	cmp_deeply(decode_json(do { local $/; <$fh> }), [ { start => 1, end => 2, target => 3 } ], 'each complete path once');
+	close($fh);
+	done_testing();
+};
+
+subtest 'LCSAJ - building the graph' => sub {
+	my $call = sub { my ($name, @args) = @_; return App::Test::Generator::LCSAJ->can($name)->(@args) };
+	my $graph = sub { my $doc = PPI::Document->new(\$_[0]); return $call->('_build_cfg', $doc->find_first('PPI::Statement::Sub')) };
+
+	my ($from, $to) = map { $call->('_new_block', $_) } 1, 2;
+	cmp_deeply($from, { id => 1, lines => [], edges => [] }, 'a new block is empty');
+	$call->('_connect_blocks', $from, $to);
+	cmp_deeply([ $from->{edges}, $to->{edges} ], [ [ 2 ], [] ], 'an edge goes one way');
+	memory_cycle_ok([ $from, $to ], 'blocks name each other by number, so there is no cycle');
+
+	is(scalar(@{ $graph->('sub f { 1; }') }), 1, 'no branch, one block');
+	is(scalar(@{ $graph->('sub f { if($x) { 1 } 2; }') }), 3, 'a branch adds two');
+	is(scalar(@{ $graph->('sub f { { 1 } 2; }') }), 1, 'a bare block is not a branch');
+	cmp_deeply($graph->('sub f;'), [], 'a forward declaration has no blocks');
+
+	cmp_deeply($call->('_cfg_to_lcsaj', []), [], 'no blocks, no paths');
+	cmp_deeply($call->('_cfg_to_lcsaj', [ $from, $to ]), [], 'a block with no lines gives no path');
+	push @{ $from->{lines} }, 4, 6;
+	cmp_deeply($call->('_cfg_to_lcsaj', [ $from, $to ]), [ { start => 4, end => 6, target => 0 } ], 'a target with no lines is 0');
+	done_testing();
+};
+
+subtest 'Emitter::Perl - hostile test data stays data' => sub {
+	my $class = 'App::Test::Generator::Emitter::Perl';
+	my $emitter = sub { return $class->new(schema => { f => { _yamltest_hints => $_[0] } }, plans => { f => { boundary_tests => 1 } }, package => 'Foo') };
+
+	# Run the emitted code with an object that writes down what it is given.
+	my @got;
+	{
+		no strict 'refs';
+		*{'ATG::Recorder::f'} = sub { push @got, $_[1]; return };
+		*{'ATG::Recorder::pass'} = sub { return 1 };
+	}
+	my $code = $emitter->({ boundary_values => [ @HOSTILE_STRINGS ], invalid_inputs => [ undef, '' ] })->_emit_boundary_test('f');
+	eval "package ATG::Recorder; use strict; my \$obj = bless {}; $code 1;" or fail("the emitted code does not compile: $@"); ## no critic (ProhibitStringyEval)
+	cmp_deeply(\@got, [ @HOSTILE_STRINGS, undef, '' ], 'every value arrives unchanged');
+
+	is($emitter->($_)->_emit_boundary_test('f'), '', 'no values, no code') for (undef, {}, { boundary_values => [] });
+	like($emitter->({})->_emit_header(), qr/use Test::Most;.*use_ok\('Foo'\);/s, 'the header loads the module');
+	throws_ok { $emitter->({})->_emit_method_tests('f; system("id")') } qr/^method 'f; system\("id"\)' is not a valid Perl identifier at /, 'a method name cannot carry code';
+	done_testing();
+};
+
+subtest 'Emitter::Perl::_emit_boolean_test - false is a boolean too' => sub {
+	# A predicate on a new object often answers no, and that is correct.
+	my $code = App::Test::Generator::Emitter::Perl->new(schema => {}, plans => {}, package => 'Foo')->_emit_boolean_test('is_ready');
+	my $answer;
+	my $failures = sub {
+		$answer = $_[0];
+		my $failed = 0;
+		no warnings 'redefine', 'once';
+		local *ATG::Predicate::is_ready = sub { return $answer };
+		local *ATG::Predicate::ok = sub { $failed++ unless $_[0] };
+		eval "package ATG::Predicate; use strict; my \$obj = bless {}; $code 1;" or die $@; ## no critic (ProhibitStringyEval)
+		return $failed;
+	};
+
+	is($failures->($_), 0, "'$_' passes") for (1, 0, '');
+	cmp_ok($failures->($_), '>', 0, ($_ // 'undef') . ' does not') for (undef, []);
+	done_testing();
+};
+
+subtest 'Planner::plan_all, TestStrategy - a schema that returns nothing' => sub {
+	# "output: undef" is loaded as a string.  It must neither crash the
+	# planner nor be turned into a hash in the caller's schema.
+	my $schemas = { f => { output => 'undef' }, g => {}, h => { output => { type => 'boolean' } }, i => { accessor => { type => 'nonsense' } } };
+	my $plan;
+	lives_ok { $plan = App::Test::Generator::Planner->new(schemas => $schemas, package => 'Foo')->plan_all() } 'plan_all()';
+	cmp_deeply($plan, { f => {}, g => {}, h => { boolean_test => 1 }, i => {} }, 'only what is described is planned');
+	lives_ok { App::Test::Generator::TestStrategy->new(schema => $schemas)->generate_plan() } 'generate_plan()';
+	cmp_deeply([ $schemas->{f}, $schemas->{g} ], [ { output => 'undef' }, {} ], 'the schemas are not changed');
+	done_testing();
+};
+
+subtest 'Model::Method::absorb_legacy_output - ignores what is not a description' => sub {
+	my $method = App::Test::Generator::Model::Method->new(name => 'f', source => 'sub f { }');
+
+	$method->absorb_legacy_output($_) for (undef, '', 'undef', [], {}, { type => '' });
+	cmp_deeply($method->evidence_ref(), [], 'no evidence from any of them');
+
+	$method->absorb_legacy_output({ type => 'object', _returns_self => 1, _context_aware => 1, _error_return => 'undef' });
+	cmp_deeply([ map { $_->{signal} } $method->evidence() ], [ qw(legacy_type returns_self context_aware error_pattern) ], 'one entry for each fact');
+	is($method->confidence(), undef, 'the confidence is not worked out until asked for');
+	is($method->resolve_confidence()->{level}, 'high', 'and then it is');
+	memory_cycle_ok($method, 'the method holds no reference cycle');
+	done_testing();
+};
+
+subtest 'Mutator::prepare_workspace - a copy that fails leaves nothing half done' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $file = _write_file(File::Spec->catfile($dir, 'Foo.pm'), "package Foo;\n1;\n");
+	my $mutator = App::Test::Generator::Mutator->new(file => $file, lib_dir => $dir);
+
+	# A full disk is the likely cause in practice.
+	Test::Mockingbird::mock('App::Test::Generator::Mutator', 'dircopy', sub { $! = 28; return 0 });
+	throws_ok { $mutator->prepare_workspace() } qr/^dircopy failed: /, 'the error is passed on';
+	Test::Mockingbird::unmock('App::Test::Generator::Mutator', 'dircopy');
+	throws_ok { $mutator->apply_mutant(undef) } qr/^Workspace not prepared -- call prepare_workspace first at /, 'and the workspace is not used';
+
+	my $first = $mutator->prepare_workspace();
+	ok(-d $first, 'a second try works');
+	isnt($mutator->prepare_workspace(), $first, 'each call makes a new one');
+	memory_cycle_ok($mutator, 'the mutator holds no reference cycle');
 	done_testing();
 };
 

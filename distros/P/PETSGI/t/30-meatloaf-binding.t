@@ -47,4 +47,10 @@ my $bytes = $binding->encode_response(PETSGI::Response->bytes("PRG\0DATA", filen
 is $bytes->{body}, "PRG\0DATA", 'file bytes passed through';
 like $bytes->{headers}{'Content-Disposition'}, qr/DEMO\.PRG/, 'file name header emitted';
 
+my $head = $binding->normalize(method => 'HEAD', path => '/HELLO.PRG');
+is $head->operation, 'RESOLVE', 'HEAD resolves files and directories';
+my $head_wire = $binding->encode_response(PETSGI::Response->bytes("PRG\0DATA", filename => 'HELLO.PRG'), $head);
+is $head_wire->{headers}{'Content-Length'}, 8, 'HEAD advertises byte length';
+my $dir_head = $binding->encode_response($response, $binding->normalize(method => 'HEAD', path => '/'));
+is $dir_head->{headers}{'Content-Length'}, length($wire->{body}), 'HEAD advertises directory response length';
 done_testing;

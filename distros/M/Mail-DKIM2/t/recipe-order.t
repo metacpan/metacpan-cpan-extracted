@@ -1,7 +1,7 @@
 #!/usr/bin/perl -w
 #
 # Recipe copy ranges must ascend: across the "c" steps of one Recipe, each
-# start is greater than the previous end (-09 section 5.1 says so for
+# start is greater than the previous end (-11 section 5.1 says so for
 # header Recipes; the agreed extension applies the same rule to body
 # Recipes). Together with 1 <= start <= end <= count, that is the whole
 # well-formedness rule for "c". A Recipe that breaks it is malformed and
@@ -55,7 +55,7 @@ sub verify_result {
 
 our $ORIGINAL = join('',
     "From: sender\@test1.dkim2.com\r\n",
-    "To: list\@test2.dkim2.com\r\n",
+    "To: list\@test1.dkim2.com\r\n",
     "Subject: order\r\n",
     "Comments: first\r\n",
     "Comments: second\r\n",
@@ -67,7 +67,8 @@ our $ORIGINAL = join('',
     "line 3\r\n",
 );
 
-# Hop 1 at test1.dkim2.com signs $ORIGINAL. Hop 2 at test2.dkim2.com applies
+# Hop 1 at test1.dkim2.com signs $ORIGINAL. Hop 2, in the same domain (so it
+# may change the body and keep From, -11 section 11.2), applies
 # $change to an Email::MIME of what it received, records m=2, lets $mangle
 # rewrite that m=2 header, and signs. Returns the signed hop-2 message, the
 # hop-1 message and the m=2 header text.
@@ -78,7 +79,7 @@ sub two_hops {
     $previous->header_raw_prepend('Message-Instance', $mi1->as_string);
     sign_hop($previous,
         domain => 'test1.dkim2.com', selector => 'sel1',
-        mailfrom => 'sender@test1.dkim2.com', rcptto => ['list@test2.dkim2.com']);
+        mailfrom => 'sender@test1.dkim2.com', rcptto => ['list@test1.dkim2.com']);
 
     my $current = Email::MIME->new($previous->as_string);
     $change->($current);
@@ -87,8 +88,8 @@ sub two_hops {
     $mi2_text = $mangle->($mi2_text) if $mangle;
     $current->header_raw_prepend('Message-Instance', $mi2_text);
     sign_hop($current,
-        domain => 'test2.dkim2.com', selector => 'sel2',
-        mailfrom => 'bounces@test2.dkim2.com', rcptto => ['user@test3.dkim2.com']);
+        domain => 'test1.dkim2.com', selector => 'sel2',
+        mailfrom => 'bounces@test1.dkim2.com', rcptto => ['user@test3.dkim2.com']);
     return ($current, $previous, $mi2_text);
 }
 
@@ -112,7 +113,7 @@ sub with_recipe {
 # {"b":[{"c":[1,3]}]}. Each case below replaces it with a malformed one.
 my $append_footer = sub { $_[0]->body_set($_[0]->body_raw . "-- \r\nfooter\r\n") };
 
-# -09 §14.2 (contract D6): a bad step is "recipe <path> is invalid" (-09 lower case); a
+# -11 §14.2 (contract D6): a bad step is "recipe <path> is invalid" (-11 lower case); a
 # fraction or exponent anywhere is the document's fault ("contains invalid
 # JSON"); a range past the end is found applying the Recipe, as before.
 my $JSON = 'PERMERROR: Message-Instance m=2 contains invalid JSON';

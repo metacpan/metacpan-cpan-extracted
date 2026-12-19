@@ -5,9 +5,9 @@ use Carp qw(croak);
 use File::Slurp qw(read_file);
 use Readonly;
 
-our $VERSION = '0.54';
+our $VERSION = '0.55';
 
-Readonly my $ANNOTATION_RE => qr/\#\s*(?:=>|returns?)\s*(.+?)\s*$/;
+Readonly my $ANNOTATION_RE => qr/\#\s*(?:=>|returns?\b)\s*(.+?)\s*$/;
 Readonly my $VERBATIM_RE   => qr/^[ \t]/;
 
 =encoding utf8
@@ -18,7 +18,7 @@ App::Test::Generator::PodExampleExtractor - Extract runnable code examples from 
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head1 SYNOPSIS
 
@@ -126,6 +126,10 @@ C<file> was not supplied.
 
 C<file> was supplied but the path does not exist on disk.
 
+=item C<Cannot read $path: REASON>
+
+The file may exist, but a directory on the way to it cannot be searched.
+
 =back
 
 =head3 API SPECIFICATION
@@ -145,7 +149,11 @@ The mathematical description is in L</FORMAL SPECIFICATION>.
 sub new {
 	my ($class, %args) = @_;
 	croak 'file is required'          unless defined $args{file};
-	croak "File not found: $args{file}" unless -f $args{file};
+	local $! = 0;
+	unless(-f $args{file}) {
+		croak "Cannot read $args{file}: $!" if $!{EACCES};
+		croak "File not found: $args{file}";
+	}
 	return bless { file => $args{file} }, $class;
 }
 
@@ -221,7 +229,7 @@ The mathematical description is in L</FORMAL SPECIFICATION>.
 sub extract {
 	my $self = $_[0];
 
-	my $text = read_file($self->{file}, err_mode => 'croak');
+	my $text = read_file($self->{file}, err_mode => 'croak') // '';
 
 	my @raw;
 	push @raw, _extract_synopsis_blocks($text);
@@ -256,7 +264,7 @@ sub _extract_synopsis_blocks {
 	my $text = $_[0];
 
 	my @examples;
-	while($text =~ /=head[12]\s+SYNOPSIS\s*\n(.*?)(?=\n=head|\n=cut|\z)/sg) {
+	while($text =~ /^=head[12]\s+SYNOPSIS[^\S\n]*\n(.*?)(?=^=head|^=cut|\z)/smg) {
 		my $block = $1;
 		push @examples, _verbatim_paragraphs($block, 'SYNOPSIS');
 	}
@@ -321,7 +329,7 @@ sub _extract_annotated_lines {
 		(my $code = $line) =~ s/^[ \t]+//;
 
 		# Strip the annotation comment from the code
-		(my $code_only = $code) =~ s/\s*\#\s*(?:=>|returns?)\s*.+$//;
+		(my $code_only = $code) =~ s/\s*\#\s*(?:=>|returns?\b)\s*.+$//;
 		$code_only =~ s/\s+$//;
 
 		next unless length $code_only;
@@ -404,9 +412,16 @@ sub _dedent {
 	my @lines = split /\n/, $text;
 	my @non_empty = grep { /\S/ } @lines;
 	return '' unless @non_empty;
+	# TODO: Unreachable code detected during path analysis. Investigate for removal.
+	# /^([ \t]*)/ matches every string (the class may match nothing), so ": 0" is never taken
 	my ($min) = sort { $a <=> $b }
 	            map  { /^([ \t]*)/ ? length($1) : 0 } @non_empty;
-	s/^[ \t]{0,$min}// for @lines;
+	# substr, not s/^[ \t]{0,$min}//: perl < 5.38 refuses a quantifier
+	# above 65534, and the indentation comes from the input
+	for my $line (@lines) {
+		my ($lead) = $line =~ /^([ \t]*)/;
+		substr($line, 0, length($lead) < $min ? length($lead) : $min, '');
+	}
 	my $out = join("\n", @lines);
 	$out =~ s/\s+$//;
 	return $out;

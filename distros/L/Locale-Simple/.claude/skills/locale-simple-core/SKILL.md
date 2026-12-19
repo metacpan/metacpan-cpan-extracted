@@ -40,7 +40,7 @@ the full parity table and the accepted asymmetries are `.claude/rules/language-p
 | `bin/locale-simple` | the `locale-simple` command (`Locale::Simple::CLI`), holds the POD of every subcommand |
 | `bin/locale_simple_scraper`, `bin/po2json` | the deprecated older commands: one notice line on STDERR, otherwise unchanged. Use `locale-simple scrape` (same options) and `locale-simple po2json` (`--pretty` = `po2json -p`; plain `po2json`, without domain wrapper, has no equivalent) |
 | `lib/Locale/Simple/CLI.pm` | `run(@argv)` of the `locale-simple` command: `scrape`, `po2json`, `help` |
-| `lib/Locale/Simple/PO2JSON.pm` | `po2data` / `data2json`: the `.po` → JSON conversion, on `JSON::PP` |
+| `lib/Locale/Simple/PO2JSON.pm` | `po2data` / `data2json`: the `.po` → JSON conversion, on `JSON::MaybeXS` |
 | `python/` | `locale_simple.py`, `test.py`, `pyproject.toml`, `LICENSE` |
 | `js/` | `src/index.js`, `src/index.d.ts`, `test/` (`node:test`), `rollup.config.js`, `LICENSE` |
 | `php/`, `composer.json` | PHP package, PHPUnit suite |

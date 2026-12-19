@@ -35,11 +35,15 @@ subtest 'open_desk initializes components' => sub {
     isa_ok $concierge->users, ['Concierge::Users'], 'users component initialized';
 };
 
-subtest 'open_desk initializes user_keys mapping' => sub {
+subtest 'open_desk initializes the concierge store' => sub {
     my $result = Concierge->open_desk($test_dir);
     my $concierge = $result->{concierge};
 
-    ref_ok $concierge->{user_keys}, 'HASH', 'user_keys is a hashref';
+    isa_ok $concierge->{db}, ['DBI::db'], 'db is a live DBI handle';
+    ok lives { $concierge->{db}->do('SELECT 1 FROM user_keys') },
+        'user_keys table exists';
+    ok lives { $concierge->{db}->do('SELECT 1 FROM administrators') },
+        'administrators table exists';
 };
 
 subtest 'open_desk fails for nonexistent directory' => sub {
@@ -97,6 +101,28 @@ subtest 'open_desk dies for a pre-v0.5 desk (missing auth_backend)' => sub {
         'error explains the default backend that will be installed';
     like $error, qr/POD/,
         'error points to POD for alternative auth approaches';
+};
+
+subtest 'open_desk dies for a pre-v0.14 desk (user_keys.json, no concierge.db)' => sub {
+    use File::Spec;
+    my $legacy_dir = tempdir(CLEANUP => 1);
+    Concierge::Desk::Setup::build_quick_desk($legacy_dir);
+
+    # Simulate a desk built before user_keys moved into concierge.db:
+    # drop the SQLite store, leave only the old JSON file behind.
+    unlink File::Spec->catfile($legacy_dir, $Concierge::CONCIERGE_DB_FILENAME);
+    open my $fh, '>', File::Spec->catfile($legacy_dir, 'user_keys.json')
+        or die "Cannot write: $!";
+    print $fh '{}';
+    close $fh;
+
+    my $error = dies { Concierge->open_desk($legacy_dir) };
+    like $error, qr/must be built again/i,
+        'error explains the desk must be rebuilt';
+    like $error, qr/concierge\.db/,
+        'error names the new SQLite store';
+    like $error, qr/user_keys\.json.*no longer read/is,
+        'error explains the old file is no longer read';
 };
 
 subtest 'open_desk runs cleanup_sessions' => sub {

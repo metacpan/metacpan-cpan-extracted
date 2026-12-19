@@ -169,6 +169,45 @@ for my $lang ( qw( pl js py php go rs ) ) {
     ok( $finished, 'forty calls with a bracket that never closes are read in time' ) or diag $@;
 }
 
+# The three-argument-or-longer helpers with a context take it before the
+# msgid. The entries cannot tell the order (the position fills the fields), but
+# the report of a skipped call names the argument it stopped at. A context that
+# is not a constant stops at "context id", a msgid at "translation token".
+{
+    my $dir = tempdir( CLEANUP => 1 );
+    open my $fh, '>', "$dir/order.js" or die "cannot write $dir/order.js: $!";
+    # The names are written backwards, so that t/50-scrape.t finds no call in this file.
+    print {$fh} map { scalar( reverse $_->[0] ) . $_->[1] . ";\n" } (
+        [ 'pnl',  '(notConstantCtx, "Order one", "Order many", n)' ],
+        [ 'pnl',  '("Order_ctx", notConstantId, "Order many", n)' ],
+        [ 'pl',   '(notConstantCtx, "Order one")' ],
+        [ 'pl',   '("Order_ctx", notConstantId)' ],
+        [ 'pndl', '("Order_dom", notConstantCtx, "Order one", "Order many", n)' ],
+        [ 'pndl', '("Order_dom", "Order_ctx", notConstantId, "Order many", n)' ],
+    );
+    close $fh;
+
+    my $cwd = getcwd;
+    chdir $dir or die "cannot chdir to $dir: $!";
+    my ( $out, $err ) = capture { scrape( '--output', 'perl' ) };
+    chdir $cwd or die "cannot chdir back to $cwd: $!";
+
+    for my $call (
+        [ 'pnl', '(notConstantCtx',          'context id' ],
+        [ 'pnl', '("Order_ctx", notConstantId', 'translation token' ],
+        [ 'pl', '(notConstantCtx',           'context id' ],
+        [ 'pl', '("Order_ctx", notConstantId', 'translation token' ],
+        [ 'pndl', '("Order_dom", notConstantCtx', 'context id' ],
+        [ 'pndl', '("Order_dom", "Order_ctx", notConstantId', 'translation token' ],
+      )
+    {
+        my ( $backwards, $rest, $token ) = @{$call};
+        my $func = reverse $backwards;
+        my $text = $func . $rest;
+        like( $err, qr/Expected \Q$token\E:\n \|\Q$text\E/, "$text...: the report names the $token" );
+    }
+}
+
 done_testing;
 
 # Every call the scraper found in one fixture, without file and line, in a
@@ -177,7 +216,7 @@ sub scrape_entries {
     my ($file) = @_;
 
     my ($out) = capture {
-        scrape( '--only', "arg-fixtures/\Q$file\E", '--output', 'perl' );
+        scrape( '--only', "^t/data/arg-fixtures/\Q$file\E", '--output', 'perl' );
     };
 
     my $VAR1;

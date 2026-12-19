@@ -6,9 +6,15 @@ use Test::More;
 use Test::InDistDir;
 use Test::Warn;
 use Test::Fatal;
-use Path::Tiny;
-use JSON::PP qw( decode_json );
 use Locale::Simple::PO2JSON qw( po2data data2json );
+
+my $runtime_loaded_json_maybexs;
+BEGIN { $runtime_loaded_json_maybexs = $INC{'JSON/MaybeXS.pm'}; }
+
+use JSON::MaybeXS ();
+use Path::Tiny;
+
+ok( $runtime_loaded_json_maybexs, 'Locale::Simple::PO2JSON loads JSON::MaybeXS at runtime' );
 
 my $test = 't/data/locale/de_DE/LC_MESSAGES/test.po';
 my $d = po2data($test);
@@ -18,7 +24,7 @@ is_deeply $d->{"alien\x04Hello"}, [ undef, 'Hallo Ausserirdischer' ], 'context k
 is_deeply $d->{'You have %d message'},
   [ 'You have %d messages', 'Du hast %d Nachricht', 'Du hast %d Nachrichten' ], 'plural';
 is_deeply [ keys %{ po2data( $test, domain => 'myapp' ) } ], ['myapp'], 'domain wrap';
-is_deeply decode_json( path('t/data/po2json/test.expected.json')->slurp_raw ), $d, 'golden';
+is_deeply( JSON::MaybeXS->new->utf8->decode( path('t/data/po2json/test.expected.json')->slurp_raw ), $d, 'golden' );
 
 my $e = po2data('t/data/po2json/edge.po');
 is $e->{multi}[1], "Zeile 1\nZeile 2", 'multi-line joined';
@@ -26,11 +32,12 @@ is $e->{esc}[1],   "Ein \"Zitat\", ein \\ und ein\tTab", 'escapes';
 is $e->{Size}[1],  "Gr\x{f6}\x{df}e \x{2192}", 'utf8 decoded';
 ok !exists $e->{$_}, "$_ skipped" for qw(fuzzy empty old);
 is scalar @{ $e->{'%d file'} }, 4, 'three plural forms + msgid_plural';
-is_deeply decode_json( data2json($e) ), $e, 'json round-trip keeps utf8';
-is data2json($e), data2json($e), 'canonical';
-like data2json( $e, pretty => 1 ), qr/\n   /, 'pretty';
-unlike data2json($e), qr/\n\z/, 'no trailing newline';
-unlike data2json( $e, pretty => 1 ), qr/\n\z/, 'no trailing newline when pretty';
+is_deeply( JSON::MaybeXS->new->utf8->decode( data2json($e) ), $e, 'json round-trip keeps utf8' );
+my $unordered = { b => 'two', a => 'one' };
+is data2json($unordered), '{"a":"one","b":"two"}', 'plain JSON sorts keys';
+is data2json( $unordered, pretty => 1 ), "{\n   \"a\" : \"one\",\n   \"b\" : \"two\"\n}", 'pretty JSON sorts keys';
+unlike data2json($unordered), qr/\n\z/, 'plain JSON has no trailing newline';
+unlike data2json( $unordered, pretty => 1 ), qr/\n\z/, 'pretty JSON has no trailing newline';
 warnings_like { po2data('t/data/po2json/noplural.po') } [qr/Plural-Forms/], 'warns once';
 like exception { po2data('t/data/po2json/missing.po') },
   qr{\ACannot read PO file t/data/po2json/missing\.po: [^\n]+\n\z}, 'missing';

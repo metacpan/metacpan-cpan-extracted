@@ -2,6 +2,16 @@
 
 PETSGI::Manual::Cookbook - recipes for PETSGI CGI programs
 
+=head1 AN X16 CHRISTMAS APPLICATION
+
+The Christmas example at C<server/x16/apps/christmas/app.pl> combines
+the Page DSL with the same catalog page handlers as X16 Files,
+a native tokenized BASIC PSG melody, and reviewed multi-file packages.
+Build C<make christmas> in C<client/x16/serialcard>. See
+C<docs/CHRISTMAS.md> for preparation, run instructions, and limitations.
+Package preparation optionally uses C<Archive::Zip>; no ZIP extraction
+is performed by the CGI or the Commodore client.
+
 =head1 SERVE AN EXECUTABLE HELLO WORLD
 
 Save this as an executable CGI using your host's Perl shebang. Configure
@@ -129,5 +139,42 @@ works. F<pod.cgi> shows how to build a document from installed POD.
 =head1 SEE ALSO
 
 L<PETSGI>, L<PETSGI::Manual::Keywords>, L<PETSGI::Manual::Deployment>
+
+=cut
+
+=head1 A PERSISTENT EDITABLE APPLICATION
+
+The Santa Good List example stores fictional children and their two
+optional toy assignments in SQLite. C<PETSGI::App::Santa> owns SQL,
+validation and state transitions. C<PETSGI::Form> describes editable fields,
+submission and cancellation. C<PETSGI::Adapter::X16FormCGI> handles HTTP
+GET, HEAD and POST; C<PETSGI::Target::X16::Santa> generates native BASIC
+screens. A POST response is executable BASIC, just like a GET response.
+
+Use revision checks for stale updates and a unique submission token for
+idempotent retries. The server records the token in the same transaction
+as the data change. GET and HEAD never modify data. This public example
+has no authentication and is for fictional records only. See F<docs/SANTA.md>.
+
+=head1 TURN A TALK INTO AN EXECUTABLE PRESENTATION
+
+Use C<reader>, C<section>, C<preformatted>, and C<deck_screen> to
+describe the content independently of HTTP. See
+C<cgi-bin/x16/serialcard/talk.cgi> and
+C<server/x16/apps/talk/slides.json> for a complete application with
+39 slides and a cursor-controlled table of contents. The JSON source
+is easily produced by an agent or edited by a human. Native BASIC
+programs are generated for each selected slide; there is no AI service
+at runtime. The example uses the existing X16 loader 4 and the normal
+CGI adapter. See C<docs/TALK.md> for the build and deployment steps.
+
+=head2 Christmas guestbook
+
+C<cgi-bin/x16/serialcard/guestbook.cgi> illustrates a short, separately
+MIT-licensed driver with a private SQLite data source and the existing
+form DSL. The application provides an eight-entry page of greetings,
+native cursor highlights, a read-only postcard view and an opt-in POST
+form for signing. See C<docs/GUESTBOOK.md> for deployment and limits.
+The public demo requires nicknames and no private information.
 
 =cut

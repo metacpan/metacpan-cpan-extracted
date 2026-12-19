@@ -37,6 +37,7 @@ WriteMakefile(
 		# 'Error' => 0,
 		'DBD::SQLite::Constants' => 0,
 		'DBD::CSV' => 0.64,	# CSV/PSV/TSV, the default format; 0.64+ (SQL::Statement 1.414+) for SELECT DISTINCT
+		'Fcntl' => 0,
 		'File::Spec' => 0,
 		'File::Temp' => 0,
 		'List::Util' => 1.33,
@@ -69,7 +70,8 @@ WriteMakefile(
 		'Gzip::Faster' => 0,
 		'HTML::TableExtract' => 0,
 		'HTTP::Response' => 0,
-		'IPC::Run' => 0,
+		'DBD::SQLite' => 0,
+		'IPC::Run3' => 0,
 		'IPC::System::Simple' => 0,
 		'JSON::MaybeXS' => 0,
 		'LWP::UserAgent' => 0,
@@ -81,7 +83,6 @@ WriteMakefile(
 		'Test::Carp' => 0,
 		'Test::Compile' => 0,
 		'Test::DescribeMe' => 0,
-		'Test::Log::Abstraction' => 0,
 		'Test::Memory::Cycle' => 0,
 		'Test::Most' => 0,
 		'Test::Needs' => 0,
@@ -102,19 +103,30 @@ WriteMakefile(
 	# },
 	META_MERGE => {	# https://perldoc.perl.org/CPAN::Meta::Spec
 		'meta-spec' => { version => 2 },
-		recommends => {
-			# Optional runtime backends — lazy-loaded; install for full functionality
-			'DBD::Excel' => 0,		# .xls (old binary Excel) backend
-			'DBD::MariaDB' => 0,		# MariaDB/MySQL backend (preferred over DBD::mysql for MariaDB)
-			'DBM::Deep' => 0,		# .dbm/.deep/magic-byte .db backend
-			'File::Slurp::Remote' => 0,	# remote host backend (SSH/SCP)
-			'Gzip::Faster' => 0,		# gzip CSV backend
-			'HTML::TableExtract' => 0,	# HTML URL backend
-			'JSON::MaybeXS' => 0,		# JSON backend
-			'LWP::UserAgent::Cached' => 0,	# URL backend (HTML and JSON)
-			'Redis::Fast' => 0,		# Redis backend (XS, preferred)
-			'Redis' => 0,			# Redis backend (pure-Perl fallback)
-			'Spreadsheet::ParseXLSX' => 0,	# .xlsx (OOXML Excel) backend
+		prereqs => {
+			test => {
+				recommends => {
+					'Test::Log::Abstraction' => 0,	# needs Perl 5.26; t/chi.t, t/logger.t and t/passwd.t skip without it
+				},
+			},
+			runtime => {
+				recommends => {
+					# Optional runtime backends — lazy-loaded; install for full functionality
+					'DBD::Excel' => 0,		# .xls (old binary Excel) backend
+					'DBD::MariaDB' => 0,		# MariaDB/MySQL backend (preferred over DBD::mysql for MariaDB)
+					'AmberDB' => 0,			# AmberDB simple-mode .db backend
+					'DBM::Deep' => 0,		# .dbm/.deep/magic-byte .db backend
+					'File::Slurp::Remote' => 0,	# remote host backend (SSH/SCP)
+					'Gzip::Faster' => 0,		# gzip CSV backend
+					'HTML::TableExtract' => 0,	# HTML URL backend
+					'JSON::MaybeXS' => 0,		# JSON backend
+					'LWP::UserAgent::Cached' => 0,	# URL backend (HTML and JSON)
+					'Redis::Fast' => 0,		# Redis backend (XS, preferred)
+					'Redis' => 0,			# Redis backend (pure-Perl fallback)
+					'Spreadsheet::ParseXLSX' => 0,	# .xlsx (OOXML Excel) backend
+					'DB_File' => 0,			# BerkeleyDB backend (core, but some distributions package it separately)
+				},
+			},
 		},
 		resources => {
 			repository => {

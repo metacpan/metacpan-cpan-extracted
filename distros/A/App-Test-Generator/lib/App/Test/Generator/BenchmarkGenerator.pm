@@ -7,7 +7,7 @@ use Params::Get qw(get_params);
 use Readonly;
 use Scalar::Util qw(looks_like_number);
 
-our $VERSION = '0.54';
+our $VERSION = '0.55';
 
 Readonly my %TYPE_DEFAULTS => (
 	number  => 42,
@@ -33,7 +33,7 @@ App::Test::Generator::BenchmarkGenerator - Generate Benchmark harnesses from ATG
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head1 SYNOPSIS
 
@@ -301,7 +301,7 @@ sub generate {
 	}
 	croak("BenchmarkGenerator: function '$function' is not a valid Perl identifier")
 		unless $function =~ /^[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*\z/;
-	my $has_new  = exists $schema->{new};
+	my $has_new  = exists($schema->{new}) && ($module ne 'builtin');
 	my %input    = %{ _hash_or_empty($schema->{input}) };
 	my %xforms   = %{ _hash_or_empty($schema->{transforms}) };
 
@@ -403,6 +403,9 @@ sub _build_call {
 		$call = $has_new ? "\$obj->$function($args)"
 		                 : ($module eq 'builtin' ? "$function($args)"
 		                                         : "${module}::$function($args)");
+	} elsif(!$has_new && ($module eq 'builtin')) {
+		# A built-in takes no named arguments
+		$call = "$function(" . join(', ', map { _representative_value($input->{$_}) } sort keys %$input) . ')';
 	} else {
 		my @pairs = map { _quote_key($_) . ' => ' . _representative_value($input->{$_}) }
 		            sort keys %$input;
@@ -432,6 +435,11 @@ sub _representative_value {
 
 	my $type = lc($spec->{type} // 'string');
 
+	# A hash slice in list context would add the keys to the caller's schema
+	for my $list (map { $spec->{$_} } grep { exists $spec->{$_} } qw(memberof enum)) {
+		return _quote_value($list->[0]) if (ref($list) eq 'ARRAY') && @{$list};
+	}
+
 	if($type eq 'number' || $type eq 'integer' || $type eq 'float') {
 		my $min = $spec->{min};
 		# sample_max caps the value chosen for a work factor (a PBKDF2 round
@@ -440,7 +448,11 @@ sub _representative_value {
 		my $max = defined($spec->{sample_max}) ? $spec->{sample_max} : $spec->{max};
 		my $default = $TYPE_DEFAULTS{$type} // 42;
 		if(defined $min && looks_like_number($min) && defined $max && looks_like_number($max)) {
-			return int(($min + $max) / 2);
+			my $middle = ($min + $max) / 2;
+			my $whole = int($middle);
+			# Between 0.2 and 0.8 the whole part of the midpoint is
+			# outside the range
+			return (($whole >= $min) && ($whole <= $max)) ? $whole : $middle;
 		}
 		if(defined $min && looks_like_number($min)) {
 			# pick the type default if it already satisfies >= min, else min+1

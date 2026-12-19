@@ -2,7 +2,7 @@ package Module::Build::Pluggable;
 use strict;
 use warnings;
 use 5.008001;
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 use Module::Build;
 
 our $SUBCLASS;
@@ -152,6 +152,22 @@ Module::Build::Pluggable - Module::Build meets plugins
 =head1 DESCRIPTION
 
 Module::Build::Pluggable adds pluggability for Module::Build.
+
+=head1 PLUGIN NAMES
+
+A plugin name without a prefix is expanded to C<Module::Build::Pluggable::$name>,
+and the plugin is added to C<configure_requires> and C<build_requires> of your
+distribution, so that users can install it before running F<Build.PL>.
+
+If you prefix the name with C<+>, it is used as a full package name, and it is
+B<not> added to C<configure_requires> and C<build_requires>. Use this for a
+plugin that is bundled with your distribution (e.g. in F<inc/>):
+
+    use lib 'inc';
+    use Module::Build::Pluggable (
+        'Repository',          # Module::Build::Pluggable::Repository
+        '+My::Build::Plugin',  # inc/My/Build/Plugin.pm, not added to requires
+    );
 
 =head1 HOW CAN I WRITE MY OWN PLUGIN?
 

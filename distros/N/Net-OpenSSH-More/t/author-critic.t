@@ -12,6 +12,6 @@ use strict;
 use warnings;
 
 use Test::Perl::Critic %{+{
-  "-profile" => "perlcriticrc",
+  "-profile" => ".perlcriticrc",
 }};
 all_critic_ok();

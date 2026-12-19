@@ -1,5 +1,5 @@
 {
-   "abstract" : "Net::OpenSSH submodule with many useful features",
+   "abstract" : "A subclass of Net::OpenSSH with many useful features",
    "author" : [
       "George S. Baugh <george@troglodyne.net>"
    ],
@@ -13,6 +13,13 @@
       "version" : 2
    },
    "name" : "Net-OpenSSH-More",
+   "no_index" : {
+      "directory" : [
+         "docs",
+         "t",
+         "templates"
+      ]
+   },
    "prereqs" : {
       "configure" : {
          "requires" : {
@@ -21,7 +28,6 @@
       },
       "develop" : {
          "requires" : {
-            "Pod::Coverage::TrustPod" : "0",
             "Test::CPAN::Changes" : "0.19",
             "Test::CPAN::Meta" : "0",
             "Test::CPAN::Meta::JSON" : "0.16",
@@ -34,9 +40,8 @@
             "Test::NoTabs" : "0",
             "Test::Perl::Critic" : "0",
             "Test::Pod" : "1.41",
-            "Test::Pod::Coverage" : "1.08",
+            "Test::Pod::Coverage::More" : "0.007",
             "Test::Pod::LinkCheck" : "0",
-            "Test::Portability::Files" : "0",
             "Test::Synopsis" : "0",
             "Test::Vars" : "0",
             "Test::Version" : "1"
@@ -44,27 +49,27 @@
       },
       "runtime" : {
          "requires" : {
-            "Data::Dumper" : "0",
             "Data::UUID" : "0",
             "Expect" : "0",
             "Fcntl" : "0",
             "File::HomeDir" : "0",
             "File::Slurper" : "0",
             "File::Temp" : "0",
-            "IO::Pty" : "0",
             "IO::Socket::INET" : "0",
             "IO::Socket::INET6" : "0",
-            "IO::Stty" : "0",
-            "List::Util" : "1.33",
-            "Moo" : "1.005",
+            "IPC::System::Simple" : "0",
+            "List::Util" : "0",
             "Net::DNS::Resolver" : "0",
             "Net::IP" : "0",
             "Net::OpenSSH" : "0",
+            "Net::SFTP::Foreign" : "0",
             "Storable" : "0",
             "Term::ANSIColor" : "0",
             "Time::HiRes" : "0",
+            "autovivification" : "0",
             "parent" : "0",
-            "perl" : "5.020",
+            "perl" : "5.014",
+            "re" : "0",
             "strict" : "0",
             "warnings" : "0"
          }
@@ -73,49 +78,61 @@
          "requires" : {
             "Capture::Tiny" : "0",
             "File::Spec" : "0",
-            "FindBin" : "0",
             "IO::Handle" : "0",
             "IPC::Open3" : "0",
+            "Net::DNS" : "0",
             "POSIX" : "0",
             "Test2::Plugin::NoWarnings" : "0",
             "Test2::Tools::Explain" : "0",
             "Test2::Tools::Subtest" : "0",
             "Test2::V0" : "0",
             "Test::MockModule" : "0",
-            "Test::More" : "0",
-            "lib" : "0"
+            "Test::More" : "0"
          }
       }
    },
    "provides" : {
       "Net::OpenSSH::More" : {
          "file" : "lib/Net/OpenSSH/More.pm",
-         "version" : "1.07"
+         "version" : "1.08"
       },
       "Net::OpenSSH::More::Linux" : {
          "file" : "lib/Net/OpenSSH/More/Linux.pm",
-         "version" : "1.07"
+         "version" : "1.08"
       }
    },
    "release_status" : "stable",
    "resources" : {
       "bugtracker" : {
-         "web" : "https://github.com/troglodyne-internet-widgets/perl-Net-Openssh-More/issues"
+         "web" : "https://github.com/Troglodyne-Internet-Widgets/perl-Net-Openssh-More/issues"
       },
-      "homepage" : "https://github.com/troglodyne-internet-widgets/perl-Net-Openssh-More",
+      "homepage" : "https://github.com/Troglodyne-Internet-Widgets/perl-Net-Openssh-More",
       "repository" : {
          "type" : "git",
-         "url" : "https://github.com/troglodyne-internet-widgets/perl-Net-Openssh-More.git",
-         "web" : "https://github.com/troglodyne-internet-widgets/perl-Net-Openssh-More"
+         "url" : "https://github.com/Troglodyne-Internet-Widgets/perl-Net-Openssh-More.git",
+         "web" : "https://github.com/Troglodyne-Internet-Widgets/perl-Net-Openssh-More"
       }
    },
-   "version" : "1.07",
+   "version" : "1.08",
    "x_contributors" : [
       "Andy Baugh <andy@troglodyne.net>",
-      "Troglodyne LLC Crash test Dummy <trogbot@troglodyne.net>"
+      "Troglodyne LLC Crash test Dummy <trogbot@troglodyne.net>",
+      "Troglodyne L.L.C. LLM Bot <morpheus@troglodyne.net>"
    ],
    "x_generated_by_perl" : "v5.44.0",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.82",
-   "x_spdx_expression" : "MIT"
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.83",
+   "x_spdx_expression" : "MIT",
+   "x_system_packages" : {
+      "aspell" : {
+         "deb" : "aspell",
+         "rpm" : "aspell",
+         "test" : "aspell --version"
+      },
+      "aspell-en" : {
+         "deb" : "aspell-en",
+         "rpm" : "aspell-en",
+         "test" : "aspell --lang=en_US -a"
+      }
+   }
 }
 

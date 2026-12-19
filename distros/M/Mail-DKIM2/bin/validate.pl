@@ -84,7 +84,7 @@ my $instance = %mimap ? max(keys %mimap) : 0;
 # which the locally-highest i= is not the real top -- see mid_process below.
 my $top_i = $num;
 
-# -09 §14: "there MUST NOT be a Message-Instance field with a higher m=
+# -11 §14: "there MUST NOT be a Message-Instance field with a higher m=
 # value than occurs in any DKIM2-Signature field" -- reported as "PERMERROR
 # Message-Instance m=<x> is not signed". Checked up front because the walk
 # below happily verifies and reports "OK Message-Instance" for an instance
@@ -167,7 +167,7 @@ sub _sigtag {
   return (defined $v && $v =~ /\A[0-9]+\z/) ? 0 + $v : 0;
 }
 
-# The Domain Policy Record (-09 section 3.8) from the same dns.json: the TXT
+# The Domain Policy Record (-11 section 3.9) from the same dns.json: the TXT
 # strings at _domainkey.<domain>, none for a domain it does not list.
 sub find_policy {
   my ($dom) = @_;
@@ -180,7 +180,7 @@ sub find_key {
   my $sel = $signature->selector($idx);
   my $dom = $signature->domain;
   my $records = $dns->{$dom}{"$sel._domainkey"} or return;
-  # As the Verifier's own DNS fetch does (-09 sections 3.7, 14.5): records
+  # As the Verifier's own DNS fetch does (-11 sections 3.8, 14.5): records
   # beginning v= other than DKIM1 are ignored; no record is "does not
   # exist"; one that is there but unusable is a PERMERROR with its reason
   # ("is malformed", "has been revoked", ...).

@@ -1,5 +1,14 @@
 Revision history for Perl module File-Find-utf8
 
+0.017     2026-12-18
+  * Documentation: the variable that also decodes the special variables is
+    $File::Find::utf8::SPECIALVARS (the documentation named a variable that
+    doesn't exist)
+  * Documentation uses American English spelling
+  * Test packages renamed to UpperCamelCase (naming conventions)
+  * The Markdown README is now README.md (was README.mkdn)
+  * Updated the author contact address and extended the copyright years to 2026
+
 0.016     2026-01-18
   * Skipping tests when installing dependencies in AppVeyor build
   * Removed travis-ci

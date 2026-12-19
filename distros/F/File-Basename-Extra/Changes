@@ -1,5 +1,9 @@
 Revision history for Perl module File-Basename-Extra
 
+0.007     2026-12-18
+  * The Markdown README is now README.md (was README.mkdn)
+  * Updated the author contact address and extended the copyright years to 2026
+
 0.006     2026-01-18
   * Skipping tests when installing dependencies in AppVeyor build
   * Removed travis-ci

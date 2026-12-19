@@ -56,6 +56,7 @@ use FindBin      qw($Bin);
 use Readonly;
 use Scalar::Util qw(blessed);
 use Test::Most;
+use Test::Needs;
 use Test::NoWarnings;
 
 # 15 top-level subtests (T1-T9, B1-B5, FSM-DISC1) + 1 Test::NoWarnings check.
@@ -72,9 +73,7 @@ Readonly my $DATA_DIR => File::Spec->catfile($Bin, File::Spec->updir(), 't', 'da
 # Optional-dependency flags (evaluated once, shared by all subtests)
 # ---------------------------------------------------------------------------
 my $HAVE_SQLITE = do { eval { require DBI; require DBD::SQLite }; !$@ };
-my $HAVE_XML    = do { eval { require XML::Simple }; !$@ };
 my $HAVE_JSON   = do { eval { require JSON::MaybeXS }; !$@ };
-my $HAVE_DEEP   = do { eval { require DBM::Deep }; !$@ };
 my $HAVE_BDB    = do { eval { require DB_File }; !$@ };
 
 # ---------------------------------------------------------------------------
@@ -177,7 +176,7 @@ subtest 'T2 — first query on CSV → S1→S3 OPEN_SLURP_CSV invariants' => sub
 # T3 / S1→S2: first query via DSN with max_slurp_size=>0 → OPEN_DBI
 # ---------------------------------------------------------------------------
 subtest 'T3 — first query on DSN (no slurp) → S1→S2 OPEN_DBI invariants' => sub {
-	plan skip_all => 'DBD::SQLite required' unless $HAVE_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 	plan tests => 7;
 
 	my $db = _make_sqlite_db('Database::tr_dbi', alpha => 10, beta => 20);
@@ -223,7 +222,7 @@ subtest 'T3 — first query on DSN (no slurp) → S1→S2 OPEN_DBI invariants' =
 # T4 / S1→S4: first query on small XML file → OPEN_SLURP_XML
 # ---------------------------------------------------------------------------
 subtest 'T4 — first query on XML → S1→S4 OPEN_SLURP_XML invariants' => sub {
-	plan skip_all => 'XML::Simple required' unless $HAVE_XML;
+	test_needs 'XML::Simple';
 	plan tests => 7;
 
 	require Database::test6;
@@ -257,7 +256,7 @@ subtest 'T4 — first query on XML → S1→S4 OPEN_SLURP_XML invariants' => sub
 # T5 / S1→S5: first query on JSON file → OPEN_SLURP_JSON
 # ---------------------------------------------------------------------------
 subtest 'T5 — first query on JSON → S1→S5 OPEN_SLURP_JSON invariants' => sub {
-	plan skip_all => 'JSON::MaybeXS required' unless $HAVE_JSON;
+	test_needs 'JSON::MaybeXS';
 	plan tests => 7;
 
 	require Database::test_json;
@@ -295,7 +294,7 @@ subtest 'T5 — first query on JSON → S1→S5 OPEN_SLURP_JSON invariants' => s
 # T6 / S1→S6: first query on DBM::Deep file → OPEN_SLURP_DEEP
 # ---------------------------------------------------------------------------
 subtest 'T6 — first query on DBM::Deep → S1→S6 OPEN_SLURP_DEEP invariants' => sub {
-	plan skip_all => 'DBM::Deep required' unless $HAVE_DEEP;
+	test_needs 'DBM::Deep';
 	plan tests => 8;
 
 	require DBM::Deep;
@@ -343,7 +342,7 @@ subtest 'T6 — first query on DBM::Deep → S1→S6 OPEN_SLURP_DEEP invariants'
 # T7 / S1→S7: first query on BerkeleyDB file → OPEN_BERKELEY
 # ---------------------------------------------------------------------------
 subtest 'T7 — first query on BerkeleyDB → S1→S7 OPEN_BERKELEY invariants' => sub {
-	plan skip_all => 'DB_File required' unless $HAVE_BDB;
+	test_needs 'DB_File';
 	plan tests => 9;
 
 	require DB_File;
@@ -572,7 +571,7 @@ subtest 'B1 — new(unsafe_args) → S0→S1 BLOCKED at construction time' => su
 # Invariant: BerkeleyDB has no DBI handle; raw SQL execution is meaningless.
 # ---------------------------------------------------------------------------
 subtest 'B2 — execute() in S7 (Berkeley) → BLOCKED' => sub {
-	plan skip_all => 'DB_File required' unless $HAVE_BDB;
+	test_needs 'DB_File';
 	plan tests => 2;
 
 	{
@@ -604,7 +603,7 @@ subtest 'B2 — execute() in S7 (Berkeley) → BLOCKED' => sub {
 # A multi-column lookup falls outside Berkeley's key→value model.
 # ---------------------------------------------------------------------------
 subtest 'B3 — fetchrow_hashref(multi-criteria) in S7 (Berkeley) → BLOCKED' => sub {
-	plan skip_all => 'DB_File required' unless $HAVE_BDB;
+	test_needs 'DB_File';
 	plan tests => 2;
 
 	{
@@ -638,7 +637,7 @@ subtest 'B3 — fetchrow_hashref(multi-criteria) in S7 (Berkeley) → BLOCKED' =
 # handle, which is absent for this backend.
 # ---------------------------------------------------------------------------
 subtest 'B4 — query()->join() in S6 (Deep) → BLOCKED' => sub {
-	plan skip_all => 'DBM::Deep required' unless $HAVE_DEEP;
+	test_needs 'DBM::Deep';
 	plan tests => 2;
 
 	{
@@ -673,7 +672,7 @@ subtest 'B4 — query()->join() in S6 (Deep) → BLOCKED' => sub {
 # absent for this backend.
 # ---------------------------------------------------------------------------
 subtest 'B5 — query()->join() in S7 (Berkeley) → BLOCKED' => sub {
-	plan skip_all => 'DB_File required' unless $HAVE_BDB;
+	test_needs 'DB_File';
 	plan tests => 2;
 
 	{

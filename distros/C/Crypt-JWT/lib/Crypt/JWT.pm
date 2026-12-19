@@ -3,7 +3,7 @@ package Crypt::JWT;
 use strict;
 use warnings;
 
-our $VERSION = '0.038';
+our $VERSION = '0.039';
 
 use Exporter 'import';
 our %EXPORT_TAGS = ( all => [qw(decode_jwt encode_jwt)] );
@@ -16,6 +16,7 @@ use JSON qw(decode_json encode_json);
 use Crypt::PK::RSA;
 use Crypt::PK::ECC;
 use Crypt::PK::Ed25519;
+use Crypt::PK::Ed448;
 use Crypt::PK::X25519;
 use Crypt::PRNG qw(random_bytes);
 use Crypt::KeyWrap ':all';
@@ -88,15 +89,27 @@ sub _prepare_ecc_key {
   croak "JWT: invalid ECC key";
 }
 
-sub _prepare_ed25519_key {
-  my ($key) = @_;
-  croak "JWT: undefined Ed25519 key" unless defined $key;
-  croak "JWT: invalid Ed25519 key (cannot be scalar)" unless ref $key;
-  # we need Crypt::PK::Ed25519 object
-  return $key                           if ref($key) eq 'Crypt::PK::Ed25519';
-  return Crypt::PK::Ed25519->new($key)  if ref($key) eq 'HASH' || ref($key) eq 'SCALAR';
-  return Crypt::PK::Ed25519->new(@$key) if ref($key) eq 'ARRAY';
-  croak "JWT: invalid Ed25519 key";
+sub _prepare_eddsa_key {
+  my ($key, $alg) = @_; # alg: Ed25519, Ed448 or EdDSA (curve given by the key)
+  my $name = $alg eq 'Ed448' ? 'Ed448' : 'Ed25519';
+  croak "JWT: undefined $name key" unless defined $key;
+  croak "JWT: invalid $name key (cannot be scalar)" unless ref $key;
+  my @curves = $alg eq 'EdDSA' ? qw(Ed25519 Ed448) : ($alg);
+  # we need Crypt::PK::Ed25519 or Crypt::PK::Ed448 object
+  if (ref($key) =~ /^Crypt::PK::(Ed25519|Ed448)$/) {
+    my $crv = $1;
+    return $key if grep { $_ eq $crv } @curves;
+    croak "JWT: invalid $name key";
+  }
+  croak "JWT: invalid $name key" unless ref($key) =~ /^(HASH|SCALAR|ARRAY)$/;
+  my @args = ref($key) eq 'ARRAY' ? @$key : ($key);
+  my $err;
+  for my $crv (@curves) {
+    my $pk = eval { "Crypt::PK::$crv"->new(@args) };
+    return $pk if $pk;
+    $err ||= $@;
+  }
+  die $err;
 }
 
 sub _prepare_ecdh_key {
@@ -173,7 +186,7 @@ sub _kid_lookup {
   }
   return undef if !$found;
   return $found if $found->{kty} eq 'oct' && $alg =~ /^(HS|dir|PBES2-HS|A)/;
-  return $found if $found->{kty} eq 'OKP' && $alg =~ /^(EdDSA|ECDH-ES)/;
+  return $found if $found->{kty} eq 'OKP' && $alg =~ /^(EdDSA|Ed25519|Ed448|ECDH-ES)/;
   return $found if $found->{kty} eq 'EC'  && $alg =~ /^(ES|EC)/;
   return $found if $found->{kty} eq 'RSA' && $alg =~ /^(RS|PS)/;
   croak "JWT: key type '$found->{kty}' cannot be used with alg '$alg'";
@@ -203,6 +216,7 @@ sub _add_claims {
   $payload->{iat} = $now                       if $args{auto_iat};
   $payload->{exp} = $now + $args{relative_exp} if defined $args{relative_exp};
   $payload->{nbf} = $now + $args{relative_nbf} if defined $args{relative_nbf};
+  $payload->{jti} = Crypt::Misc::random_v4uuid() if $args{auto_jti};
 }
 
 sub _check_jwk_constraints {
@@ -223,7 +237,8 @@ sub _check_jwk_constraints {
     my $jwk_alg = $key->{alg};
     my $ok;
     if ($what eq 'JWS') {
-      my $fam_of = sub { $_[0] =~ /^(HS|RS|PS|ES|EdDSA)/ ? $1 : $_[0] };
+      # RFC 9864: Ed25519/Ed448 are EdDSA with the curve spelled out
+      my $fam_of = sub { $_[0] =~ /^(HS|RS|PS|ES|EdDSA)/ ? $1 : $_[0] =~ /^Ed(25519|448)$/ ? 'EdDSA' : $_[0] };
       $ok = $fam_of->($jwk_alg) eq $fam_of->($alg);
     }
     else {
@@ -267,6 +282,11 @@ sub _check_jwk_constraints {
     elsif ($key->{alg} =~ /^ES/) {
       croak "$what: JWK has unknown ECDSA alg '$key->{alg}'";
     }
+  }
+
+  # OKP self-consistency: JWK 'alg' Ed25519/Ed448 (RFC 9864) names the curve
+  if (($key->{kty} || '') eq 'OKP' && defined $key->{alg} && defined $key->{crv} && $key->{alg} =~ /^Ed(25519|448)$/) {
+    croak "$what: JWK alg/crv mismatch ($key->{alg} requires $key->{alg}, got $key->{crv})" if $key->{alg} ne $key->{crv};
   }
 }
 
@@ -323,6 +343,15 @@ sub _verify_claims {
 
   return if $args{ignore_claims};
 
+  my $other = $args{verify_claims}; # { claim_name => check }
+  if (defined $other) {
+    croak "JWT: verify_claims must be a HASH ref" unless ref $other eq 'HASH';
+    for my $claim (sort keys %$other) {
+      croak "JWT: verify_claims cannot check '$claim' (use verify_$claim)" if $claim =~ /^(exp|nbf|iat|iss|sub|aud|jti)$/;
+      croak "JWT: verify_claims has undefined check for '$claim'" unless defined $other->{$claim};
+    }
+  }
+
   if (ref($payload) ne 'HASH') {
     # https://github.com/DCIT/perl-Crypt-JWT/issues/31
     # payload needs to be decoded into a HASH for checking any verify_XXXX
@@ -331,6 +360,7 @@ sub _verify_claims {
         croak "JWT: cannot check verify_$claim (payload not decoded JSON/HASH)";
       }
     }
+    croak "JWT: cannot check verify_claims (payload not decoded JSON/HASH)" if $other && %$other;
     return; # nothing to check
   }
 
@@ -401,30 +431,32 @@ sub _verify_claims {
   ### iss, sub, jti
   foreach my $claim (qw(iss sub jti)) {
     my $check = $args{"verify_$claim"};
-    next unless (defined $check);
-
-    if (exists $payload->{$claim}) {
-      if (ref $check eq 'Regexp') {
-        my $value = $payload->{$claim};
-        $value = "" if !defined $value;
-        croak "JWT: $claim claim re check failed" unless $value =~ $check;
-      }
-      elsif (ref $check eq 'CODE') {
-        croak "JWT: $claim claim code check failed" unless $check->($payload->{$claim});
-      }
-      elsif (!ref $check) {
-        my $value = $payload->{$claim};
-        croak "JWT: $claim claim scalar check failed" unless defined $value && $value eq $check;
-      }
-      else {
-        croak "JWT: verify_$claim must be Regexp, Scalar or CODE";
-      }
-    }
-    else {
-      croak "JWT: $claim claim required but missing"
-    }
+    _check_claim($payload, $claim, $check, "verify_$claim") if defined $check;
   }
 
+  ### other claims (e.g. nonce)
+  if ($other) {
+    _check_claim($payload, $_, $other->{$_}, "verify_claims '$_'") for sort keys %$other;
+  }
+}
+
+sub _check_claim {
+  my ($payload, $claim, $check, $optname) = @_;
+  croak "JWT: $claim claim required but missing" unless exists $payload->{$claim};
+  my $value = $payload->{$claim};
+  if (ref $check eq 'Regexp') {
+    $value = "" if !defined $value;
+    croak "JWT: $claim claim re check failed" unless $value =~ $check;
+  }
+  elsif (ref $check eq 'CODE') {
+    croak "JWT: $claim claim code check failed" unless $check->($value);
+  }
+  elsif (!ref $check) {
+    croak "JWT: $claim claim scalar check failed" unless defined $value && $value eq $check;
+  }
+  else {
+    croak "JWT: $optname must be Regexp, Scalar or CODE";
+  }
 }
 
 sub _payload_zip {
@@ -548,6 +580,14 @@ sub _encrypt_jwe_cek {
   croak "JWE: unknown alg '$alg'";
 }
 
+sub _enc_cek_len {
+  my ($enc) = @_; # returns CEK length in bytes
+  $enc = '' unless defined $enc;
+  return $1/8   if $enc =~ /^A(128|192|256)GCM$/;
+  return 2*$1/8 if $enc =~ /^A(128|192|256)CBC-HS(256|384|512)$/;
+  croak "JWE: unsupported enc '$enc'";
+}
+
 sub _decrypt_jwe_cek {
   my ($ecek, $key, $hdr) = @_;
   my $alg = $hdr->{alg};
@@ -569,7 +609,13 @@ sub _decrypt_jwe_cek {
   }
   elsif ($alg =~ /^RSA(-OAEP|-OAEP-256|1_5)$/) {
     $key = _prepare_rsa_key($key);
-    return rsa_key_unwrap($key, $ecek, $alg);
+    return rsa_key_unwrap($key, $ecek, $alg) if $alg ne 'RSA1_5';
+    # RFC 7516 sec 11.5: on any RSA1_5 failure go on with a random CEK (no padding oracle)
+    my $cek_len = _enc_cek_len($enc);
+    croak "rsa_key_unwrap: no private key" unless $key->is_private;
+    my $random_cek = random_bytes($cek_len);
+    my $cek = eval { local $SIG{__DIE__}; rsa_key_unwrap($key, $ecek, $alg) };
+    return defined $cek && length($cek) == $cek_len ? $cek : $random_cek;
   }
   elsif ($alg =~ /^ECDH-ES\+A(128|192|256)KW$/) {
     $key = _prepare_ecdh_key($key);
@@ -626,7 +672,9 @@ sub _decrypt_jwe_payload {
     my $len1 = $1/8;
     my $len2 = length($cek);
     croak "JWE: wrong AES key length ($len1 vs. $len2) for $enc" unless $len1 == $len2;
-    return gcm_decrypt_verify('AES', $cek, $iv, $aad, $ct, $tag);
+    my $pt = gcm_decrypt_verify('AES', $cek, $iv, $aad, $ct, $tag);
+    croak "JWE: tag mismatch" unless defined $pt;
+    return $pt;
   }
   elsif ($enc =~ /^A(128|192|256)CBC-HS(256|384|512)$/) {
     # https://tools.ietf.org/html/rfc7518#section-5.2
@@ -767,8 +815,8 @@ sub _sign_jws {
     my $pk = _prepare_ecc_key($key);
     $sig  = $pk->sign_message_rfc7518($data, $hash);
   }
-  elsif ($alg eq 'EdDSA') { # Ed25519 signatures
-    my $pk = _prepare_ed25519_key($key);
+  elsif ($alg =~ /^(EdDSA|Ed25519|Ed448)$/) { # Ed25519/Ed448 signatures
+    my $pk = _prepare_eddsa_key($key, $alg);
     $sig  = $pk->sign_message($data);
   }
   return encode_b64u($sig);
@@ -804,8 +852,8 @@ sub _verify_jws {
     my $pk = _prepare_ecc_key($key);
     return 1 if $pk->verify_message_rfc7518($sig, $data, $hash);
   }
-  elsif ($alg eq 'EdDSA') { # Ed25519 signatures
-    my $pk = _prepare_ed25519_key($key);
+  elsif ($alg =~ /^(EdDSA|Ed25519|Ed448)$/) { # Ed25519/Ed448 signatures
+    my $pk = _prepare_eddsa_key($key, $alg);
     return 1 if $pk->verify_message($sig, $data);
   }
   return 0;
@@ -898,7 +946,7 @@ sub encode_jwt {
 
   croak "JWT: missing 'alg'" unless $args{alg};
   my $ser = $args{serialization} || 'compact';
-  if ($args{alg} =~ /^(none|EdDSA|(HS|RS|PS)(256|384|512)|ES(256|256K|384|512))$/) {
+  if ($args{alg} =~ /^(none|EdDSA|Ed25519|Ed448|(HS|RS|PS)(256|384|512)|ES(256|256K|384|512))$/) {
     ###JWS
     my ($b64u_header, $b64u_payload, $b64u_signature) = _encode_jws(%args);
     if ($ser eq 'compact') { # https://tools.ietf.org/html/rfc7515#section-7.1
@@ -1121,7 +1169,9 @@ Overview of supported keys:
  ES256K              public ECC key, see ES256
  ES384               public ECC key, see ES256
  ES512               public ECC key, see ES256
- EdDSA               public Ed25519 key
+ Ed25519             public Ed25519 key
+ Ed448               public Ed448 key
+ EdDSA               public Ed25519 or Ed448 key
 
  JWE alg header      key value
  ------------------  ----------------------------------
@@ -1454,6 +1504,16 @@ C<Scalar> - 'jti' claim value has to be equal to given string. B<Since: 0.029>
 
 C<undef> (default) - do not verify 'jti' claim
 
+=item verify_claims
+
+B<Since: 0.039> HASH ref with checks of other claims (e.g. C<nonce>, C<azp>):
+
+ verify_claims => { nonce => $expected, azp => qr/^client/, amr => sub { ... } }
+
+Each check (CODE ref, Regexp ref or Scalar) works like C<verify_jti>; if
+the claim is missing or the check is C<undef>, verification fails. Claims
+having their own C<verify_XXX> option are not allowed here.
+
 =item verify_iat
 
 B<NOTE:> C<verify_iat> is asymmetric with C<verify_nbf>/C<verify_exp>.
@@ -1497,7 +1557,7 @@ Tolerance in seconds related to C<verify_exp>, C<verify_nbf> and C<verify_iat>. 
 
 =item ignore_claims
 
-C<1> - do not check claims (iat, exp, nbf, iss, aud, sub, jti), B<BEWARE: DANGEROUS, INSECURE.>
+C<1> - do not check claims (iat, exp, nbf, iss, aud, sub, jti, verify_claims), B<BEWARE: DANGEROUS, INSECURE.>
 
 C<0> (default) - check claims
 
@@ -1593,7 +1653,11 @@ Supported JWS algorithms:
  ES256K ...  ECDSA + SHA256 signature
  ES384  ...  ECDSA + SHA384 signature
  ES512  ...  ECDSA + SHA512 signature
- EdDSA  ...  Ed25519 signature
+ Ed25519 ... Ed25519 signature (RFC 9864)
+ Ed448  ...  Ed448 signature (RFC 9864)
+ EdDSA  ...  Ed25519 or Ed448 signature (deprecated by RFC 9864, still supported)
+
+B<Since: 0.039> C<Ed25519> and C<Ed448>; C<EdDSA> with Ed448 keys.
 
 =item enc
 
@@ -1632,7 +1696,9 @@ A key used for token encryption (JWE) or token signing (JWS). The value depends 
  ES256K              private ECC key, see ES256
  ES384               private ECC key, see ES256
  ES512               private ECC key, see ES256
- EdDSA               private Ed25519 key
+ Ed25519             private Ed25519 key
+ Ed448               private Ed448 key
+ EdDSA               private Ed25519 or Ed448 key
 
  JWE alg header      key value
  ------------------  ----------------------------------
@@ -1722,7 +1788,7 @@ C<0> (default) - do not set the C<iat> claim.
 
 B<NOTE:> takes effect only when the C<payload> argument is a HASH ref;
 silently ignored for string/ARRAY-ref payloads. Same applies to
-C<relative_exp> and C<relative_nbf>.
+C<relative_exp>, C<relative_nbf> and C<auto_jti>.
 
 =item relative_exp
 
@@ -1733,6 +1799,18 @@ value (in seconds). See note under C<auto_iat> about HASH-ref payloads.
 
 Set the C<nbf> (Not Before) claim to current time + C<relative_nbf>
 value (in seconds). See note under C<auto_iat> about HASH-ref payloads.
+
+=item auto_jti
+
+B<Since: 0.039>
+
+C<1> - set the C<jti> (JWT ID) claim to a random UUID version 4
+(e.g. C<6b442cc8-8889-471f-a94d-33ab0c7a4d21>). A C<jti> value already
+present in the payload is overwritten.
+
+C<0> (default) - do not set the C<jti> claim.
+
+See note under C<auto_iat> about HASH-ref payloads.
 
 =back
 
@@ -1808,6 +1886,14 @@ matches RFC 7518 section 3.3: "A key of size 2048 bits or larger MUST be
 used with these algorithms".
 
 =back
+
+=head2 RSA1_5 key encryption
+
+B<Since: 0.039> C<decode_jwt> does not reveal C<RSA1_5> padding or key
+length errors (RFC 7516 section 11.5, Bleichenbacher attack); such tokens
+fail with C<JWE: tag mismatch>. The RSA decryption itself is not
+constant-time, so if you do not need C<RSA1_5> exclude it via
+C<accepted_alg>.
 
 =head1 SEE ALSO
 

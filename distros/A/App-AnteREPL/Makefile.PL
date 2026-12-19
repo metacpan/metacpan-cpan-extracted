@@ -9,6 +9,12 @@ my %prereqs = map { $_ => 0 } qw(
 );
 $prereqs{'Term::ReadKey'} = 0 if $^O eq 'MSWin32';
 
+# A Git checkout can generate its provenance at configure time. Release
+# archives already contain the stamp and need no Git executable.
+if (-e '.git' && -f 'tools/stamp-build.pl') {
+    system($^X, 'tools/stamp-build.pl') == 0 or warn "Git provenance unavailable\n";
+}
+
 my %install_files = map {
     my $destination = $_;
     $destination =~ s{^lib/}{};

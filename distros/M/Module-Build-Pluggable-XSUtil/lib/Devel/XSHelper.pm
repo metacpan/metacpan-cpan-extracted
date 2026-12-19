@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use utf8;
 
-our $VERSION = '1.03';
+our $VERSION = '1.04';
 
 sub WriteFile {
     my $path = shift || 'xshelper.h';

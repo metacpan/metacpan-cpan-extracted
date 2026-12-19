@@ -19,11 +19,11 @@ Database::Abstraction::Query - Fluent, chainable query builder for Database::Abs
 
 =head1 VERSION
 
-Version 0.58
+Version 0.59
 
 =cut
 
-our $VERSION = '0.58';
+our $VERSION = '0.59';
 
 =head1 SYNOPSIS
 
@@ -121,6 +121,17 @@ supported on BerkeleyDB and will raise an error.
 Construct a new, empty query builder bound to C<$db_object>.  In practice
 you almost always call this via C<< $db->query() >> instead.
 
+
+=head3 API SPECIFICATION
+
+=head4 Arguments
+
+    _db => Database::Abstraction   # required
+
+=head4 Returns
+
+    Database::Abstraction::Query
+
 =cut
 
 sub new
@@ -155,6 +166,17 @@ sub new
 Set the column expression for the C<SELECT> clause.  Default is C<*> (all
 columns).  Returns C<$self>.
 
+
+=head3 API SPECIFICATION
+
+=head4 Arguments
+
+    $columns => Str   # column expression, default '*'
+
+=head4 Returns
+
+    $self
+
 =cut
 
 sub select
@@ -180,6 +202,17 @@ hashrefs (C<< { '>' => n } >>), C<-in>, C<-not_in>, C<-between>,
 C<-like>, C<-not_like>, C<-or>, and C<-and>.
 
 Returns C<$self>.
+
+
+=head3 API SPECIFICATION
+
+=head4 Arguments
+
+    %criteria | HashRef   # as for selectall_arrayref
+
+=head4 Returns
+
+    $self
 
 =cut
 
@@ -217,6 +250,17 @@ Append one or more JOIN specs.  Each spec is a hashref with:
 
 Multiple calls accumulate joins.  Returns C<$self>.
 
+
+=head3 API SPECIFICATION
+
+=head4 Arguments
+
+    HashRef | ArrayRef[HashRef]   # table, on, type
+
+=head4 Returns
+
+    $self
+
 =cut
 
 sub join	## no critic(ProhibitBuiltinHomonyms)
@@ -234,6 +278,17 @@ sub join	## no critic(ProhibitBuiltinHomonyms)
 
 Set the C<ORDER BY> expression.  Replaces any previously set ordering.
 Returns C<$self>.
+
+
+=head3 API SPECIFICATION
+
+=head4 Arguments
+
+    $expr => Str
+
+=head4 Returns
+
+    $self
 
 =cut
 
@@ -260,6 +315,17 @@ sub order_by
 
 Set the maximum number of rows to return.  Returns C<$self>.
 
+
+=head3 API SPECIFICATION
+
+=head4 Arguments
+
+    $n => Int   # non-negative
+
+=head4 Returns
+
+    $self
+
 =cut
 
 sub limit
@@ -279,6 +345,17 @@ sub limit
     $q->offset(40);
 
 Skip the first N rows (for pagination with L</limit>).  Returns C<$self>.
+
+
+=head3 API SPECIFICATION
+
+=head4 Arguments
+
+    $n => Int   # non-negative
+
+=head4 Returns
+
+    $self
 
 =cut
 
@@ -539,7 +616,7 @@ sub all
 		return $db->aggregate(%ap);
 	}
 
-	if($db->{'berkeley'} || ($db->{'type'} // '') =~ /\A(?:Deep|XLSX)\z/) {
+	if($db->{'berkeley'} || ($db->{'type'} // '') =~ /\A(?:Deep|XLSX|AmberDB)\z/) {
 		my $backend = $db->{'berkeley'} ? 'BerkeleyDB' : ($db->{'type'} // '');
 		croak(ref($db), ": query->all() with JOINs is not supported on $backend")
 			if @{$self->{'_joins'}};
@@ -556,6 +633,7 @@ sub all
 
 	my @rows;
 	while(my $row = $sth->fetchrow_hashref()) {
+		$db->_recase($table, $row, scalar @{$self->{'_joins'}});
 		push @rows, $row;
 	}
 	return \@rows;
@@ -602,7 +680,7 @@ sub first
 		return ref($rows) eq 'ARRAY' ? $rows->[0] : undef;
 	}
 
-	if($db->{'berkeley'} || ($db->{'type'} // '') =~ /\A(?:Deep|XLSX)\z/) {
+	if($db->{'berkeley'} || ($db->{'type'} // '') =~ /\A(?:Deep|XLSX|AmberDB)\z/) {
 		my $backend = $db->{'berkeley'} ? 'BerkeleyDB' : ($db->{'type'} // '');
 		croak(ref($db), ": query->first() with JOINs is not supported on $backend")
 			if @{$self->{'_joins'}};
@@ -624,6 +702,7 @@ sub first
 
 	my $row = $sth->fetchrow_hashref();
 	$sth->finish();
+	$db->_recase($table, $row, scalar @{$self->{'_joins'}});
 	return $row;
 }
 
@@ -665,7 +744,7 @@ sub count
 	croak('Database::Abstraction::Query: count() is not available once measure() has been called')
 		if @{$self->{'_measures'}};
 
-	if($db->{'berkeley'} || ($db->{'type'} // '') =~ /\A(?:Deep|XLSX)\z/) {
+	if($db->{'berkeley'} || ($db->{'type'} // '') =~ /\A(?:Deep|XLSX|AmberDB)\z/) {
 		my $backend = $db->{'berkeley'} ? 'BerkeleyDB' : ($db->{'type'} // '');
 		croak(ref($db), ": query->count() with JOINs is not supported on $backend")
 			if @{$self->{'_joins'}};
@@ -737,7 +816,7 @@ sub each
 		return $n;
 	}
 
-	if($db->{'berkeley'} || ($db->{'type'} // '') =~ /\A(?:Deep|XLSX)\z/) {
+	if($db->{'berkeley'} || ($db->{'type'} // '') =~ /\A(?:Deep|XLSX|AmberDB)\z/) {
 		my $backend = $db->{'berkeley'} ? 'BerkeleyDB' : ($db->{'type'} // '');
 		croak(ref($db), ": query->each() with JOINs is not supported on $backend")
 			if @{$self->{'_joins'}};
@@ -761,6 +840,7 @@ sub each
 	my $n = 0;
 	eval {
 		while(my $row = $sth->fetchrow_hashref()) {
+			$db->_recase($table, $row, scalar @{$self->{'_joins'}});
 			local $_;
 			$callback->($row);
 			$n++;

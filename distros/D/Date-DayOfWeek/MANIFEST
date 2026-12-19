@@ -20,5 +20,12 @@ t/08license.t
 t/09features.t
 bin/dayofweek
 t/10synopsis.t
+t/11script.t
+t/12edge.t
+t/13rhyme-errors.t
+t/14errors-documented.t
+t/15pod-sections.t
+t/16argument-forms.t
+t/17date-objects.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

@@ -5,7 +5,7 @@ use warnings;
 use Carp    qw(croak);
 use Readonly;
 
-our $VERSION = '0.54';
+our $VERSION = '0.55';
 
 # --------------------------------------------------
 # Validation constants — centralised so that changes
@@ -26,7 +26,7 @@ App::Test::Generator::Sample::Module - Example module for schema extraction test
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head1 SYNOPSIS
 
@@ -91,6 +91,28 @@ String (C<$MIN_EMAIL_LEN>-C<$MAX_EMAIL_LEN> chars). Required.
 
 1 if the address is valid. Croaks on any validation failure.
 
+=head3 MESSAGES
+
+=over 4
+
+=item C<Email is required>
+
+No address was given.
+
+=item C<Email too short>
+
+Fewer characters than the minimum.
+
+=item C<Email too long>
+
+More characters than the maximum.
+
+=item C<Invalid email format>
+
+Not one C<@> with text either side and a dot after it, or it holds white space.
+
+=back
+
 =head3 API specification
 
 =head4 input
@@ -116,7 +138,7 @@ sub validate_email {
 
 	# Basic structural check — one @ with non-empty local and domain parts
 	croak 'Invalid email format'
-		unless $email =~ /^[^@]+\@[^@]+\.[^@]+$/;
+		unless $email =~ /\A[^@\s]+\@[^@\s]+\.[^@\s]+\z/;
 
 	return 1;
 }
@@ -140,6 +162,24 @@ A birth year value (C<$MIN_BIRTH_YEAR> to current year). Required.
 =head3 Returns
 
 Age in years as an integer.
+
+=head3 MESSAGES
+
+=over 4
+
+=item C<Birth year required>
+
+No year was given.
+
+=item C<Birth year must be a number>
+
+The year is not made of digits only.
+
+=item C<Birth year out of range>
+
+The year is before the minimum or after this year.
+
+=back
 
 =head3 API specification
 
@@ -193,6 +233,20 @@ Arrayref of name strings. Required.
 
 Count of non-empty name strings as an integer.
 
+=head3 MESSAGES
+
+=over 4
+
+=item C<Names required>
+
+No list was given.
+
+=item C<Names must be an array reference>
+
+The list is not an arrayref.
+
+=back
+
 =head3 API specification
 
 =head4 input
@@ -243,6 +297,20 @@ Hashref of configuration options. Required.
 =head3 Returns
 
 1 on success. Croaks if C<$config> is absent or not a hashref.
+
+=head3 MESSAGES
+
+=over 4
+
+=item C<Config required>
+
+No configuration was given.
+
+=item C<Config must be a hash reference>
+
+The configuration is not a hashref.
+
+=back
 
 =head3 API specification
 
@@ -295,6 +363,32 @@ String. Optional - defaults to C<"Hello">.
 =head3 Returns
 
 Greeting string of the form C<"$greeting, $name!">.
+
+=head3 MESSAGES
+
+=over 4
+
+=item C<Name is required>
+
+No name was given.
+
+=item C<Name must be a string>
+
+The name is a reference.
+
+=item C<Name too short>
+
+The name is empty.
+
+=item C<Name too long>
+
+The name is longer than the maximum.
+
+=item C<Greeting must be a string>
+
+The greeting is a reference.
+
+=back
 
 =head3 API specification
 
@@ -394,6 +488,24 @@ Number (C<$MIN_SCORE>-C<$MAX_SCORE>). Required.
 
 The string C<'Pass'> if the score meets or exceeds C<$PASS_THRESHOLD>,
 C<'Fail'> otherwise. Croaks on invalid input.
+
+=head3 MESSAGES
+
+=over 4
+
+=item C<Score is required>
+
+No score was given.
+
+=item C<Score must be numeric>
+
+The score is not a plain unsigned decimal number.
+
+=item C<Score out of range>
+
+The score is above the maximum.
+
+=back
 
 =head3 API specification
 

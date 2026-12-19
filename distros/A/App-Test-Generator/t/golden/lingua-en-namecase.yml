@@ -22,7 +22,7 @@ NameCase:
   module: Lingua::EN::NameCase
   output:
     _context_aware: 1
-    type: arrayref
+    type: array
 nc:
   config:
     close_stdin: 1

@@ -7,11 +7,11 @@ use parent 'App::Test::Generator::Mutation::Base';
 use App::Test::Generator::Mutant;
 use PPI;
 
-our $VERSION = '0.54';
+our $VERSION = '0.55';
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head1 METHODS
 
@@ -51,6 +51,8 @@ A boolean.
 
 sub applies_to {
 	my ($self, $doc) = @_;
+	# PPI's find and the eval around each mutant clear $@
+	local $@;
 	my $compounds = $doc->find('PPI::Statement::Compound') || [];
 	for my $stmt (@{$compounds}) {
 		my $first = $stmt->schild(0);
@@ -113,6 +115,9 @@ C<if>/C<unless> keyword); its C<line_content> field holds the raw
 source text of the mutated line. Both are consumed by
 L<App::Test::Generator::Mutator>'s fast-mode dedup.
 
+If a mutant cannot be built, C<mutate> warns C<Failed to construct mutant ID: ERROR>
+and carries on without it.
+
 =head3 API specification
 
 =head4 input
@@ -142,6 +147,8 @@ L<App::Test::Generator::Mutator>'s fast-mode dedup.
 
 sub mutate {
 	my ($self, $doc) = @_;
+	# PPI's find and the eval around each mutant clear $@
+	local $@;
 
 	# Find all compound statements in the document
 	my $compounds = $doc->find('PPI::Statement::Compound') || [];

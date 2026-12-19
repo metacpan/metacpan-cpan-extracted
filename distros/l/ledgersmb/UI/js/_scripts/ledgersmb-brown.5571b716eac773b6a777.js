@@ -1,0 +1,1 @@
+"use strict";(function(){var s={},e=this||window,b=e.webpackChunkledgersmb_js=e.webpackChunkledgersmb_js||[];b.registerAbsMids?b.registerAbsMids(s):(b.absMidsWaiting=b.absMidsWaiting||[]).push(s)})(),(self.webpackChunkledgersmb_js=self.webpackChunkledgersmb_js||[]).push([["ledgersmb-brown"],{52290(){}},s=>{s(s.s=52290)}]);

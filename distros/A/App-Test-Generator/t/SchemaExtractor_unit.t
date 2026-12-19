@@ -8,6 +8,7 @@ use App::Test::Generator ();
 use App::Test::Generator::Provenance qw(source_is_valid);
 use File::Temp qw(tempdir);
 use File::Spec;
+use PPI;
 use YAML::XS qw(LoadFile);
 
 # Black-box unit tests for App::Test::Generator::SchemaExtractor.
@@ -1409,6 +1410,65 @@ END_PM
 		'an arrayref return is not turned into a list return');
 };
 
+subtest 'list returns are detected without return @{ ... }' => sub {
+	my $src = <<'END_PM';
+package ListReturnModule;
+
+=head2 domains
+
+Returns a list of domain names.
+
+=cut
+
+sub domains {
+	my ($self) = @_;
+	my @out = ('example.org');
+	return @out;
+}
+
+=head2 forgery_records
+
+Returns a list of hashrefs.
+
+=cut
+
+sub forgery_records {
+	my ($self) = @_;
+	return grep { $_->{bad} } @{ $self->{records} };
+}
+
+=head2 written_files
+
+Writes the files.
+
+=head3 API Specification
+
+=head4 Output
+
+    { type => 'arrayref', element_type => 'string' }   # returned as a list
+
+=cut
+
+sub written_files {
+	my ($self) = @_;
+	return $self->_write_files();
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src);
+	my $e = App::Test::Generator::SchemaExtractor->new(input_file => $pm);
+	my $schemas = $e->extract_all(no_write => 1);
+
+	is($schemas->{domains}{output}{type}, 'array',
+		'return @out with list POD is a list return');
+	is($schemas->{forgery_records}{output}{type}, 'array',
+		'return grep with list POD is a list return');
+	is($schemas->{written_files}{output}{type}, 'array',
+		'the # returned as a list note marks a list return');
+};
+
 # ==================================================================
 # Regression: a matches pattern must stay a data-file string.
 #
@@ -2039,10 +2099,9 @@ END_PM
 		'the validator gives the constructor its object parameter');
 	ok(!exists($schemas->{new}{accessor}),
 		'a constructor that stores one field is not read as an accessor');
-	like($schemas->{new}{skip} // '', qr/live 'cache' object/,
-		'a constructor needing an unmockable object is reported as skipped');
-	is($schemas->{level_of}{new}, 'Stateful',
-		'its instance methods are left unbuildable rather than failed');
+	ok(!$schemas->{new}{skip}, 'an optional object does not stop the constructor being tested');
+	ok($schemas->{new}{input}{cache}{_omit}, 'the harness is told not to pass it');
+	isnt($schemas->{level_of}{new} // '', 'Stateful', 'and its instance methods can be tested');
 
 	like($schemas->{ranks}{skip} // '', qr/hashref in the shape/,
 		'a hashref whose POD states its shape is a precondition');
@@ -2865,6 +2924,945 @@ END_CLASSES
 		'both classes are found, and the class in a string is not (no Inner::ghost)',
 	);
 	is($content, $copy, 'the caller\'s source is unchanged');
+};
+
+subtest 'named arguments and defaults are extracted' => sub {
+	my $src = <<'END_PM';
+package NamedOptions;
+
+use Carp qw(croak);
+
+sub configure {
+	my ($self, %args) = @_;
+	my $timeout = $args{timeout} // 15;
+	croak 'label is required' unless defined $args{label};
+	return "$args{label}/$timeout";
+}
+
+sub collect {
+	my $args = { @_ };
+	my $limit = $args->{limit} // 25;
+	croak 'source is required' unless defined $args->{source};
+	return "$args->{source}/$limit";
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'NamedOptions.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+
+	my $configure = $schemas->{configure}{input};
+	is_deeply([sort keys %{$configure}], [qw(label timeout)],
+		'the keys of %args are the parameters, not the hash itself');
+	ok(!exists $configure->{self}, 'the invocant is not a parameter');
+	is($configure->{label}{optional}, 0, 'a named-argument guard makes its key required');
+	is($configure->{timeout}{optional}, 1, 'a named default makes its key optional');
+	is($configure->{timeout}{_default}, 15, 'the named default value is recorded');
+
+	my $collect = $schemas->{collect}{input};
+	is_deeply([sort keys %{$collect}], [qw(limit source)],
+		'a hashref built from @_ exposes its named arguments');
+	is($collect->{source}{optional}, 0, 'its required key is required');
+	is($collect->{limit}{optional}, 1, 'its defaulted key is optional');
+	is($collect->{limit}{_default}, 25, 'the ->{key} default value is recorded');
+};
+
+subtest 'POD prose values apply only to scalars' => sub {
+	my $src = <<'END_PM';
+package ProseValues;
+
+=head2 choose
+
+=head3 Arguments
+
+=over 4
+
+=item * C<$format> (string, required)
+
+json or yaml.
+
+=item * C<$names> (arrayref of strings, required)
+
+either alice or bob.
+
+=back
+
+=cut
+
+sub choose {
+	my ($self, %args) = @_;
+	return $args{format};
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'ProseValues.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+	my $input = $schemas->{choose}{input};
+
+	is($input->{format}{type}, 'string', 'the parenthesized type is string');
+	is($input->{format}{optional}, 0, 'and required');
+	is_deeply($input->{format}{memberof}, [qw(json yaml)],
+		'a leading "X or Y" prose list is documented');
+	is($input->{format}{_source}, 'pod', 'the prose list is marked as documentation');
+
+	is($input->{names}{type}, 'arrayref', 'the arrayref type is preserved');
+	ok(!exists $input->{names}{memberof},
+		'a prose list on an arrayref is not turned into scalar members');
+};
+
+subtest 'File::Spec->catdir and make_path identify a directory parameter' => sub {
+	my $src = <<'END_PM';
+package DirModule;
+
+use File::Path qw(make_path);
+use File::Spec;
+
+sub cache_dir {
+	my ($dir) = @_;
+	return File::Spec->catdir($dir, 'cache');
+}
+
+sub create_logs {
+	my ($dir) = @_;
+	make_path($dir);
+	return $dir;
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'DirModule.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+
+	for my $method (qw(cache_dir create_logs)) {
+		is($schemas->{$method}{input}{dir}{type}, 'string',
+			"$method: the directory path is a string");
+		is($schemas->{$method}{input}{dir}{semantic}, 'directory',
+			"$method: the path is marked as a directory");
+	}
+};
+
+subtest 'arrayref elements read as hashrefs get a hashref element schema' => sub {
+	my $src = <<'END_PM';
+package RowModule;
+
+sub total {
+	my ($rows) = @_;
+	my $total = 0;
+	foreach my $row (@{ $rows // [] }) {
+		$total += $row->{amount} // 0;
+	}
+	return $total;
+}
+
+sub labels {
+	my ($words) = @_;
+	return join(' ', @{ $words // [] });
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'RowModule.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+
+	is($schemas->{total}{input}{rows}{type}, 'arrayref', 'rows is an arrayref');
+	is_deeply($schemas->{total}{input}{rows}{schema}, { type => 'hashref' },
+		'its elements are hashrefs because the body reads ->{key}');
+	ok(!exists $schemas->{labels}{input}{words}{schema},
+		'an arrayref of plain strings gets no hashref element schema');
+};
+
+subtest 'a copied file argument read by _read_file is skipped' => sub {
+	my $src = <<'END_PM';
+package ReadInput;
+
+use Carp qw(croak);
+
+sub load {
+	my ($class, %args) = @_;
+	my $file = $args->{path};
+	my $alias = $file;
+	croak 'path is required' unless defined $alias;
+	return _read_file($alias);
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'ReadInput.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+
+	my $load = $schemas->{load};
+	like($load->{skip} // '', qr/needs an existing input file whose contents it parses/,
+		'a file argument copied to another name and passed to _read_file is a precondition');
+	ok(!exists $load->{input}{path}{semantic},
+		'it is not reduced to an existing-file fixture');
+};
+
+subtest 'grouped POD rows and hash-slice named arguments' => sub {
+	my $src = <<'END_PM';
+package AlertLike;
+
+use Carp qw(croak);
+use Readonly;
+
+Readonly my %OPS => (
+	gt => sub { $_[0] > $_[1] },
+	eq => sub { $_[0] == $_[1] },
+);
+
+=head2 evaluate
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+    id, results, checks ([ { alias, op, value } ]), state, now : required
+    suppress, keep : optional
+
+=cut
+
+sub evaluate {
+	my %a = @_;
+	my ($id, $results, $state, $now) = @a{qw(id results state now)};
+	my $suppress = $a{suppress} // 0;
+	$state->{alerts} //= {};
+	for my $check (@{ $a{checks} // [] }) {
+		my ($alias, $op, $tval) = @{$check}{qw(alias op value)};
+		croak "unsupported operator '$op'" unless exists $OPS{$op};
+		my $actual = $results->{$alias};
+		$state->{alerts}{join('|', $id, $alias, $op, $tval)} = $now - $actual if $OPS{$op}->($actual, $tval);
+	}
+	return { changed => $a{keep} ? 1 : 0 };
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'AlertLike.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+	my $input = $schemas->{evaluate}{input};
+
+	is_deeply([sort keys %{$input}], [qw(checks id keep now results state suppress)],
+		'all grouped names are parameters');
+	is($input->{$_}{optional}, 0, "$_ is required") for qw(id results checks state now);
+	is($input->{$_}{optional}, 1, "$_ is optional") for qw(suppress keep);
+	is($input->{results}{type}, 'hashref', 'hash-slice results gets its type from ->{key}');
+	is($input->{state}{type}, 'hashref', 'hash-slice state gets its type from ->{key}');
+	is($input->{now}{type}, 'number', 'hash-slice now gets its type from arithmetic');
+	is($input->{checks}{type}, 'arrayref', 'checks is an arrayref');
+	is($input->{checks}{schema}{alias}{type}, 'string', 'its elements have a fixed alias key');
+	is_deeply($input->{checks}{schema}{op}{memberof}, [qw(gt eq)],
+		'the op key takes the keys of the module hash constant it indexes');
+	is_deeply([grep { defined $input->{$_}{position} } keys %{$input}], [],
+		'a named API has no call positions');
+};
+
+subtest 'an exact documented byte size is a string length constraint' => sub {
+	my $src = <<'END_PM';
+package SaltLike;
+
+use Carp qw(croak);
+
+=head2 hash_password
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+    $password: string, required, not empty
+    rounds:   integer, optional, 10_000 to 100_000_000 (default 200_000)
+    salt:     16 bytes (characters no higher than U+00FF), optional (default
+              random); for tests
+
+=cut
+
+sub hash_password {
+	my ($password, %opts) = @_;
+	croak 'password required' unless defined $password && length $password;
+	my $rounds = $opts{rounds} // 200_000;
+	my $salt = $opts{salt} // '0123456789abcdef';
+	croak 'bad salt' unless !ref($salt) && length($salt) == 16;
+	return "$password:$rounds:$salt";
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'SaltLike.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+	my $input = $schemas->{hash_password}{input};
+
+	is($input->{salt}{type}, 'string', 'salt is a string');
+	is($input->{salt}{min}, 16, 'the documented byte size is its minimum');
+	is($input->{salt}{max}, 16, 'and its maximum');
+	is($input->{salt}{optional}, 1, 'the documented optional/default wins over the length guard');
+	is($input->{salt}{named}, 1, 'salt is a named option after the positional password');
+	ok(!defined $input->{salt}{position}, 'salt has no call position');
+	is($input->{password}{position}, 0, 'password stays positional');
+};
+
+subtest 'nested =over items in an Arguments section are not arguments' => sub {
+	my $src = <<'END_PM';
+package NestedDoc;
+
+use Carp qw(croak);
+
+=head2 analyze
+
+=head3 Arguments
+
+=over 4
+
+=item * C<$schema>
+
+A hashref with an output hashref:
+
+=over 4
+
+=item C<_context_aware> - true when the function is context-sensitive.
+
+=back
+
+=back
+
+=cut
+
+sub analyze {
+	my ($self, $schema) = @_;
+	croak 'schema required' unless $schema;
+	return $schema->{output}{_context_aware} ? 1 : 0;
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'NestedDoc.pm');
+	my $schemas = eval {
+		App::Test::Generator::SchemaExtractor->new(
+			input_file => $pm,
+			strict_pod => 'fatal',
+		)->extract_all(no_write => 1);
+	};
+	is($@, '', 'strict POD validation accepts the nested item list');
+	ok($schemas, 'schemas extracted');
+	is_deeply([sort keys %{$schemas->{analyze}{input}}], [qw(schema)],
+		'only the top-level argument is an input parameter');
+};
+
+subtest 'named arguments: slices, shifted positionals and closures' => sub {
+	my $src = <<'END_PM';
+package NamedStyles;
+
+use Carp qw(croak);
+
+sub padded_slice {
+	my ($self, %args) = @_;
+	my ($id, $results) = @args{qw( id results )};
+	return "$id$results";
+}
+
+sub quoted_slice {
+	my ($self, %args) = @_;
+	my ($id, $results) = @args{'id', "results"};
+	return "$id$results";
+}
+
+sub ref_slice {
+	my $args = { @_ };
+	my ($id) = @{$args}{qw(id)};
+	my ($results) = @$args{qw/results/};
+	return "$id$results";
+}
+
+sub shift_then_hash {
+	my $self = shift;
+	my $name = shift;
+	my %opts = @_;
+	croak 'name required' unless defined $name;
+	return $name . ($opts{suffix} // 'x');
+}
+
+sub shift_then_hashref {
+	my $class = shift;
+	my $first = shift;
+	my $opts = { @_ };
+	return $first . $opts->{suffix};
+}
+
+sub closure_after_shift {
+	my $self = shift;
+	my $first = shift;
+	my $cb = sub { my (%o) = @_; return $o{deep} };
+	return $cb->($first);
+}
+
+sub closure_after_list {
+	my @list = @_;
+	my $cb = sub { my (%o) = @_; return $o{deep} };
+	return $cb->(@list);
+}
+
+sub closure {
+	my ($self, $first) = @_;
+	my $cb = sub { my (%o) = @_; return $o{deep} };
+	return $cb->($first);
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'NamedStyles.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+
+	for my $name (qw(padded_slice quoted_slice ref_slice)) {
+		is_deeply([sort keys %{$schemas->{$name}{input}}], [qw(id results)], "$name gives exactly its keys");
+	}
+
+	my $input = $schemas->{shift_then_hash}{input};
+	is_deeply([sort keys %{$input}], [qw(name suffix)], 'a shifted argument before the hash is kept');
+	is($input->{name}{position}, 0, 'the shifted argument is positional');
+	is($input->{name}{optional}, 0, 'and required');
+	is($input->{suffix}{named}, 1, 'the hash key is a named option after it');
+
+	$input = $schemas->{shift_then_hashref}{input};
+	is($input->{first}{position}, 0, 'a shifted argument before { @_ } is positional');
+	is($input->{suffix}{named}, 1, 'and the { @_ } key is a named option after it');
+
+	is_deeply([sort keys %{$schemas->{closure}{input}}], [qw(first)],
+		'a closure unpacking its own @_ does not replace the signature');
+	is_deeply([sort keys %{$schemas->{closure_after_shift}{input}}], [qw(first)],
+		'nor add its keys to shifted arguments');
+	ok(!exists $schemas->{closure_after_list}{input}{deep}, 'nor to a copied argument list');
+};
+
+subtest 'guards on named arguments' => sub {
+	my $src = <<'END_PM';
+package NamedGuards;
+
+use Carp qw(croak);
+
+sub either {
+	my ($self, %args) = @_;
+	croak 'need one' unless defined($args{a}) || defined($args{b});
+	return 1;
+}
+
+sub either_truthy {
+	my ($self, %args) = @_;
+	croak 'need one' unless $args{a} || $args{b};
+	return 1;
+}
+
+sub both {
+	my ($self, %args) = @_;
+	croak 'need both' unless defined($args{a}) && defined($args{b});
+	return 1;
+}
+
+=head2 rows
+
+=head4 Input
+
+  { rows => { type => 'arrayref', min => 2 } }
+
+=cut
+
+sub rows {
+	my ($self, %args) = @_;
+	croak 'rows' unless @{$args{rows}};
+	for my $row (@{$args{rows}}) { print $row->{x} }
+	return 1;
+}
+
+sub row_elements {
+	my ($self, %args) = @_;
+	for my $row (@{$args{rows}}) { print $row->{x} }
+	return 1;
+}
+
+=head2 describe
+
+=over 4
+
+=item C<$label> - the label
+
+Optional.
+
+=back
+
+=cut
+
+sub describe {
+	my ($self, $label) = @_;
+	croak 'no label set' unless defined($self->{label});
+	return $label;
+}
+
+sub previous($self, $name) {
+	my $old = $self->{name} // 'none';
+	return "$old$name";
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'NamedGuards.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+
+	is($schemas->{either}{input}{$_}{optional}, 1, "either/or guard: $_ alone is not required") for qw(a b);
+	is($schemas->{either_truthy}{input}{$_}{optional}, 1, "truthy either/or guard: $_ alone is not required") for qw(a b);
+	is($schemas->{both}{input}{$_}{optional}, 0, "and guard: $_ is required") for qw(a b);
+	is($schemas->{rows}{input}{rows}{min}, 2, 'a non-empty guard does not lower a documented minimum');
+	is($schemas->{rows}{input}{rows}{optional}, 0, 'an argument dereferenced by its guard is required');
+	is_deeply($schemas->{row_elements}{input}{rows}{schema}, { type => 'hashref' },
+		'elements read in a for loop are hashrefs, as in a foreach loop');
+	is($schemas->{describe}{input}{label}{optional}, 1, 'a guard on $self->{label} is not a guard on $label');
+	is($schemas->{previous}{input}{name}{optional}, 0, 'a default for $self->{name} is not a default for $name');
+};
+
+subtest 'prose is not a member list or a constraint' => sub {
+	my $src = <<'END_PM';
+package ProseLike;
+
+=head2 prose
+
+=over 4
+
+=item C<$who>
+
+Username or email of the person.
+
+=item C<$level>
+
+C<low> or C<high>
+
+=item C<$data>
+
+String or arrayref.
+
+=item C<$port>
+
+integer port to bind (min 1024 unless root)
+
+=item C<$mode>
+
+string (min 2)
+
+=back
+
+=cut
+
+sub prose {
+	my ($self, $who, $level, $data, $port, $mode) = @_;
+	return 1;
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'ProseLike.pm');
+	my $input = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1)->{prose}{input};
+
+	ok(!exists $input->{who}{memberof}, '"Username or email" is a description');
+	ok(!exists $input->{data}{memberof}, '"String or arrayref" is a type');
+	is_deeply($input->{level}{memberof}, [qw(low high)], 'C<low> or C<high> is a member list');
+	ok(!exists $input->{port}{min}, 'a parenthesised remark later in the sentence is not a constraint');
+	is($input->{mode}{min}, 2, 'one directly after the type is');
+};
+
+subtest 'module hash constant as a nested member list' => sub {
+	my $src = <<'END_PM';
+package OpsLike;
+
+use Carp qw(croak);
+
+=head1 SYNOPSIS
+
+  my %OPS = (wrong => 1);
+
+=cut
+
+our %OPS = (
+	# greater than, strictly
+	gt => 1,	# (one
+	lt => 2,
+);
+
+=head2 evaluate
+
+=head4 INPUT
+
+    id, checks ([ { op, value } ]) : required
+
+=cut
+
+sub evaluate {
+	my ($self, %args) = @_;
+	my %seen;
+	for my $check (@{$args{checks}}) {
+		my $op = $check->{op};
+		$seen{$op}++;
+		croak 'bad op' unless exists $OPS{$op};
+	}
+	return 1;
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'OpsLike.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+	is_deeply($schemas->{evaluate}{input}{checks}{schema}{op}{memberof}, [qw(gt lt)],
+		'keys come from the code, not from POD, comments or another hash');
+
+	my $extractor = App::Test::Generator::SchemaExtractor->new(input_file => $pm);
+	$extractor->{_document} = PPI::Document->new(\'my %pairs = qw(a 1 b 2); my %set = (map { $_ => 1 } qw(x y));');
+	is_deeply($extractor->_module_hash_keys('pairs'), [qw(a b)], 'the values of a qw() pair list are not keys');
+	is_deeply($extractor->_module_hash_keys('set'), [qw(x y)], 'every word of a mapped qw() list is a key');
+	is($extractor->_module_hash_keys('absent'), undef, 'an unknown hash has no keys');
+};
+
+subtest 'code structure is read with PPI, not as text' => sub {
+	my $src = <<'END_PM';
+package Structure;
+
+use Carp qw(croak);
+use Readonly;
+
+Readonly my $MAX_LENGTH => 50_000;
+Readonly my $MINUTES => 60 * 24;
+use constant LIMIT => 12;
+
+sub semicolon {
+	my ($self, %args) = @_;
+	croak 'no name; give one' unless defined($args{name});
+	return 1;
+}
+
+sub assigned_default {
+	my ($self, %args) = @_;
+	$args{timeout} //= 15;
+	return $args{timeout};
+}
+
+sub condition {
+	my ($self, %args) = @_;
+	return 0 if $args{first} || $args{second};
+	return 1;
+}
+
+sub interpolated {
+	my ($self, %args) = @_;
+	return "$args{first}-$args{second}" . '$args{third}';
+}
+
+sub after_heredoc {
+	my $self = shift;
+	my $text = <<"EOT";
+Hello # not a comment
+EOT
+	my $name = shift;
+	my %opts = @_;
+	return $text . $name . $opts{suffix};
+}
+
+sub shift_then_list {
+	my $self = shift;
+	my $first = shift;
+	my ($second, $third) = @_;
+	return "$first$second$third";
+}
+
+sub indexed_slice {
+	my ($second, $third) = @_[1, 2];
+	return "$second$third";
+}
+
+sub guard_after_default {
+	my ($self, $name) = @_;
+	$name = 'COM' unless $name;
+	croak "bad name $name" unless $name =~ /^[A-Z]+$/;
+	return $name;
+}
+
+sub shift_other {
+	my $self = shift;
+	my $name = shift;
+	my @queue = (1, 2);
+	my $head = shift @queue;
+	return $name . $head;
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'Structure.pm');
+	my $extractor = App::Test::Generator::SchemaExtractor->new(input_file => $pm);
+	my $schemas = $extractor->extract_all(no_write => 1);
+
+	is($schemas->{semicolon}{input}{name}{optional}, 0, 'a semicolon in the message does not hide the guard');
+	is($schemas->{assigned_default}{input}{timeout}{_default}, 15, '$args{timeout} //= 15 is a default of 15');
+	ok(!exists $schemas->{condition}{input}{first}{_default}, 'an alternative in a condition is not a default');
+	is_deeply([sort keys %{$schemas->{interpolated}{input}}], [qw(first second)],
+		'keys are read from interpolating strings only');
+
+	my $input = $schemas->{after_heredoc}{input};
+	is_deeply([sort keys %{$input}], [qw(name suffix)], 'arguments after a heredoc are read');
+	is($input->{name}{position}, 0, 'with their position');
+
+	$input = $schemas->{shift_then_list}{input};
+	is_deeply({ map { $_ => $input->{$_}{position} } keys %{$input} }, { first => 0, second => 1, third => 2 },
+		'arguments shifted before a list keep their place');
+	$input = $schemas->{indexed_slice}{input};
+	is_deeply({ map { $_ => $input->{$_}{position} } keys %{$input} }, { second => 1, third => 2 },
+		'a slice of @_ gives the arguments their own positions');
+	is($schemas->{guard_after_default}{input}{name}{optional}, 1, 'a check after a default does not make it required');
+	ok(!exists $schemas->{after_heredoc}{input}{name}{_default}, 'shift is not a default value');
+	is_deeply([sort keys %{$schemas->{shift_other}{input}}], [qw(name)], 'shift @queue does not take an argument');
+
+	is_deeply($extractor->_module_constants(), { MAX_LENGTH => 50000, LIMIT => 12 },
+		'constants keep their digits, and an expression is not read as its first number');
+};
+
+subtest 'an Output spec is found after prose, and comments are not returns' => sub {
+	my $tmp = tempdir(CLEANUP => 1);
+	my $pm = File::Spec->catfile($tmp, 'OutputSpec.pm');
+	open my $fh, '>', $pm or die $!;
+	print $fh <<'END_PM';
+package OutputSpec;
+
+=head2 quoted_key
+
+=head4 Output
+
+Not found: C<undef>
+
+Found:
+
+  {
+    'type' => 'string',
+    'min' => 1
+  }
+
+=cut
+
+sub quoted_key {
+	my $self = shift;
+	return $self->{jar};
+}
+
+=head2 or_undef
+
+=head4 Output
+
+The directory, or undef.
+
+  { type => 'string|undef' }
+
+=cut
+
+sub or_undef {
+	my $self = shift;
+	return $self->{dir};
+}
+
+=head2 flag
+
+=head4 Output
+
+    # Return::Set schema
+    {
+        type => SCALAR,
+        values => [ 0, 1 ],
+    }
+
+=cut
+
+sub flag {
+	my $self = shift;
+	return $self->{flag};
+}
+
+=head2 example
+
+=head4 Output
+
+    returns: CodeRef; yields a list of records, each
+             { args => [ @args ], future => $returned }
+
+=cut
+
+sub example {
+	my $self = shift;
+	return sub { $self };
+}
+
+sub commented {
+	my $self = shift;
+	# split would otherwise return a single-element list
+	return $self->{jar};
+}
+
+1;
+END_PM
+	close $fh;
+
+	my $schemas = App::Test::Generator::SchemaExtractor->new(
+		input_file => $pm, output_dir => $tmp
+	)->extract_all(no_write => 1);
+
+	is($schemas->{quoted_key}{output}{type}, 'string', 'a quoted type key after prose');
+	is($schemas->{or_undef}{output}{type}, 'string', 'string|undef is a string');
+	is($schemas->{flag}{output}{type}, 'boolean', 'a scalar that is 0 or 1 is a boolean');
+	isnt($schemas->{example}{output}{type} // '', 'hashref', 'an example record in prose is not a spec');
+	isnt($schemas->{commented}{output}{type} // '', 'number', 'the word return in a comment is not a return statement');
+};
+
+subtest 'a nested schema describes the contents of its argument' => sub {
+	my $tmp = tempdir(CLEANUP => 1);
+	my $pm = File::Spec->catfile($tmp, 'NestedSpec.pm');
+	open my $fh, '>', $pm or die $!;
+	print $fh <<'END_PM';
+package NestedSpec;
+
+=head2 named
+
+=head4 Input
+
+  {
+    limits => {
+      type => 'hashref',
+      optional => 1,
+      schema => {
+        depth => { type => 'integer', min => -1, optional => 1 },
+        mode => { type => 'string', enum => ['fast', 'slow'] },
+      }
+    },
+    rows => { type => 'arrayref', schema => { type => 'integer', max => 9 } },
+    last => { type => 'string' },
+    'lat' => { 'type' => 'number', 'min' => -90, 'max' => 90, 'optional' => 1 },
+  }
+
+=cut
+
+sub named {
+	my ($self, %args) = @_;
+	return "$args{limits}$args{rows}$args{last}$args{lat}";
+}
+
+=head2 one_line
+
+=head4 Input
+
+  { limits => { schema => { depth => { type => 'integer' } }, type => 'hashref' }, last => { type => 'string' } }
+
+=cut
+
+sub one_line {
+	my ($self, %args) = @_;
+	return "$args{limits}$args{last}";
+}
+
+=head2 wrapped
+
+=head4 Input
+
+    schema => {
+        last  => { type => 'string', min => 1 },
+        'opts' => {
+            type => 'hashref',
+            optional => 1,
+        },
+    }
+
+=cut
+
+sub wrapped {
+	my ($self, %args) = @_;
+	return "$args{last}$args{opts}";
+}
+
+=head2 positional($limits, $last)
+
+=head4 Input
+
+  [ { type => 'hashref', schema => { depth => { type => 'integer' } } }, { type => 'string' } ]
+
+=cut
+
+sub positional {
+	my ($self, $limits, $last) = @_;
+	return "$limits$last";
+}
+
+1;
+END_PM
+	close $fh;
+
+	my $schemas = App::Test::Generator::SchemaExtractor->new(
+		input_file => $pm, output_dir => $tmp
+	)->extract_all(no_write => 1);
+
+	my $input = $schemas->{named}{input};
+	is_deeply([ sort keys %{$input} ], [qw(last lat limits rows)], 'nested keys are not arguments');
+	is($input->{limits}{type}, 'hashref', 'the argument keeps its own type');
+	is_deeply([ @{$input->{lat}}{qw(type min max optional)} ], ['number', -90, 90, 1], 'quoted keys and a negative bound are read');
+	ok(!exists $input->{limits}{min}, 'and does not take a nested bound');
+	is_deeply($input->{limits}{schema}, {
+		depth => { type => 'integer', min => -1, optional => 1 },
+		mode => { type => 'string', memberof => ['fast', 'slow'] },
+	}, 'a hashref has its keys described');
+	is_deeply($input->{rows}{schema}, { type => 'integer', max => 9 }, 'an arrayref has its elements described');
+	is($input->{rows}{type}, 'arrayref', 'and keeps its own type');
+
+	$input = $schemas->{wrapped}{input};
+	is_deeply([ map { "$_:$input->{$_}{type}" } sort keys %{$input} ], [qw(last:string opts:hashref)],
+		'a schema wrapper and an entry\'s own keys are not arguments');
+
+	for my $routine (qw(one_line positional)) {
+		$input = $schemas->{$routine}{input};
+		is_deeply([ map { "$_:$input->{$_}{type}" } sort keys %{$input} ], [qw(last:string limits:hashref)], "$routine: types");
+		is_deeply($input->{limits}{schema}, { depth => { type => 'integer' } }, "$routine: nested schema");
+	}
+};
+
+subtest 'a formal spec entry is required unless it says otherwise' => sub {
+	my $src = <<'END_PM';
+package FormalSpec;
+
+=head2 run
+
+=head4 Input
+
+  {
+    plain => { type => 'string' },
+    flagged => { type => 'string', optional => 1 },
+    nullable => { type => 'string', nullable => 1 },
+    depends => { type => 'string', optional => sub { 1 } },
+    defaulted => { type => 'string' },
+  }
+
+=cut
+
+sub run {
+	my ($self, %args) = @_;
+	my $defaulted = $args{defaulted} // 'x';
+	return "$args{plain}$args{flagged}$args{nullable}$args{depends}$defaulted";
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'FormalSpec.pm');
+	my $input = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1)->{run}{input};
+	is_deeply({ map { $_ => $input->{$_}{optional} } keys %{$input} },
+		{ plain => 0, flagged => 1, nullable => 1, depends => 1, defaulted => 1 },
+		'as Params::Validate::Strict reads the same spec');
 };
 
 done_testing();

@@ -2,7 +2,7 @@ package Mail::DKIM2::Hop;
 use strict;
 use warnings;
 
-our $VERSION = '0.37';
+our $VERSION = '0.38';
 
 use Carp ();
 use Mail::DKIM2::Util ();
@@ -40,12 +40,19 @@ sub next_instance {
     $r{matched} = ($has_mi && Mail::DKIM2::MessageInstance->verify($msg, @ignore)) ? 1 : 0;
 
     # Outbound, with instances and no signature: every instance is this
-    # host's own and unsigned, and the message leaves with ONE m=1 (-09
+    # host's own and unsigned, and the message leaves with ONE m=1 (-11
     # section 12.1) -- unless that is what it already has.
     my $restart = $o{Outbound} && $has_mi && !$has_sig && !($r{matched} && $has_mi == 1);
 
+    # Outbound, signed, with two or more instances above the signatures:
+    # they are this host's own (a wrap, then a list manager's), and they
+    # leave as one (below).
+    my $covered = $chain->covered_m;
+    my $merge = $o{Outbound} && $has_sig && $r{matched}
+        && (grep { $_ > $covered } $chain->instance_numbers) > 1;
+
     return $done->('unchanged', 'the top Message-Instance describes the message')
-        if $r{matched} && !$restart;
+        if $r{matched} && !$restart && !$merge;
 
     # A chain no verifier can number (the Gate refuses it): add nothing, and
     # never use one of its numbers as a bound.
@@ -66,7 +73,7 @@ sub next_instance {
     # that can say what changed; anything else would book someone else's
     # change as this hop's.
     my $previous;
-    if ($restart && $r{matched}) {
+    if (($restart || $merge) && $r{matched}) {
         $previous = $message;
     } else {
         return $done->('no-snapshot', 'top Message-Instance does not match the '
@@ -91,11 +98,43 @@ sub next_instance {
             . join(',', map { "m=$_" } @numbers) . ' as one m=1');
     }
 
+    # Outbound, signed, and what the message was has instances above the
+    # signatures: this host's own unsigned ones (the wrap milter's). The
+    # message leaves with ONE instance above the signatures, Recipes back to
+    # the form the top signature covers: a body Recipe and the From Recipe
+    # that has to come with it must be in the same field (-11 section 11.2).
+    my $prev_chain = Mail::DKIM2::Chain->from_message($previous);
+    if ($o{Outbound} && $has_sig
+        and my @own = grep { $_ > $covered } $prev_chain->instance_numbers) {
+        my $base = parse_mime($previous);
+        # Past a null body Recipe the earlier body is gone: header Recipes
+        # only, and the new instance declares the body unrecoverable.
+        my $lost = 0;
+        my $ok = eval {
+            for my $m (reverse @own) {
+                $lost = 1 if Mail::DKIM2::MessageInstance->parse(
+                    scalar($prev_chain->instance_field($m)) =~ s/\A[^:]*:\s*//r)->unrecoverable;
+                $base = Mail::DKIM2::MessageInstance->undo($base, HeadersOnly => $lost);
+            }
+            Mail::DKIM2::MessageInstance->verify($base, @ignore, HeadersOnly => $lost);
+        };
+        my @strip = grep { $_ > $covered } @numbers;
+        return $done->('bad-chain', 'not replacing the unsigned '
+            . join(',', map { "m=$_" } @strip) . ": they do not undo to m=$covered")
+            unless $ok;
+        @r{qw(removed restart)} = (\@strip, 1);
+        $r{message} = strip_mi_versions($message, @strip);
+        $r{instance} = Mail::DKIM2::MessageInstance->calculate(
+            parse_mime($r{message}), $base, @calc, ($lost ? (BodyRecipe => 'null') : ()));
+        return $done->('restart', 'replacing unsigned '
+            . join(',', map { "m=$_" } @strip) . ' with one m=' . ($covered + 1));
+    }
+
     # The message has instances the snapshot does not: a hop between added
     # them, and since the top one does not match they are wrong. Drop them
     # and describe the change from the snapshot, rather than build on a
     # broken chain.
-    my $snap_top = Mail::DKIM2::Chain->from_message($previous)->top_instance // 0;
+    my $snap_top = $prev_chain->top_instance // 0;
     my $detail = 'the message changed since the snapshot';
     if ($numbers[-1] > $snap_top) {
         my @strip = ($snap_top + 1 .. $numbers[-1]);
@@ -217,10 +256,15 @@ this host's own record can say what this hop changed.
 =item Outbound
 
 True for the hop that is about to sign. A message with instances and no
-DKIM2-Signature then leaves with a single C<m=1> (-09 section 12.1): every
+DKIM2-Signature then leaves with a single C<m=1> (-11 section 12.1): every
 instance it carries is this host's own and unsigned, so they are replaced
 by one whose Recipes go back to the message as it was before the first of
-them.
+them. On a message with a DKIM2-Signature, the instances above the highest
+C<m=> a signature covers are this host's own in the same way. When the
+message would leave with more than one of them (a wrap, then a list
+manager's change), they are replaced by one instance with the next C<m=>,
+so that a body Recipe and the From Recipe -11 section 11.2 requires with it
+are in the same field. New in 0.38.
 
 =item IgnorePrefixes, MaxRecipeLiterals, Algs
 
@@ -249,8 +293,8 @@ from C<message>; empty when none were.
 
 =item restart
 
-True when C<removed> is every instance the message had and C<instance> is
-the single C<m=1> that replaces them.
+True when C<removed> is every unsigned instance the message had and
+C<instance> is the one that replaces them.
 
 =item matched
 

@@ -74,6 +74,14 @@ sub requires {
     Module::Build::Pluggable::Util->add_prereqs($self->builder, 'requires', @_);
 }
 
+# configure
+# Merge into meta_merge->{resources}. Values already given in Build.PL win.
+sub add_meta_resources {
+    my ($self, %resources) = @_;
+    my $current = $self->builder->meta_merge('resources') || {};
+    $self->builder->meta_merge('resources', { %resources, %$current });
+}
+
 sub add_extra_compiler_flags {
     my ($self, @flags) = @_;
     $self->builder->extra_compiler_flags(@{$self->builder->extra_compiler_flags}, @flags);
@@ -158,6 +166,13 @@ You need to call this method in C<HOOK_configure> phase.
 =item $self->configure_requires($module_name:Str[, $version:Str])
 
 Add a configure dependencies.
+
+You need to call this method in C<HOOK_configure> phase.
+
+=item $self->add_meta_resources(%resources)
+
+Merge C<%resources> into C<< meta_merge->{resources} >>. Resources given in
+F<Build.PL> are kept, and take precedence over the ones added here.
 
 You need to call this method in C<HOOK_configure> phase.
 

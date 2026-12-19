@@ -4,7 +4,7 @@ NAME
 
 VERSION
 
-    version 0.016
+    version 0.017
 
 SYNOPSIS
 
@@ -36,7 +36,7 @@ DESCRIPTION
     Note: Replacement of functions is not done on DOS, Windows, and OS/2 as
     these systems do not have full UTF-8 file system support.
 
- Behaviour
+ Behavior
 
     The module behaves as a pragma so you can use both use File::Find::utf8
     and no File::Find::utf8 to turn utf-8 support on or off.
@@ -55,17 +55,32 @@ ATTRIBUTES
  $File::Find::utf8::SPECIALVARS
 
     By default File::Find::utf8 only decodes the normal File::Find
-    variables $_, $File::Find::name, $File::Find::dir, and (when follow or
-    follow_fast is in effect) $File::Find::fullname for use in the
-    preprocess, wanted, and postporcess functions.
+    variables for use in the preprocess, wanted, and postprocess functions:
+
+      * $_
+
+      * $File::Find::name
+
+      * $File::Find::dir
+
+      * $File::Find::fullname, when follow or follow_fast is in effect
 
     If for any reason (e.g., compatibility with find.pl or find2perl) you
-    also need the special variables $File::Find::topdir,
-    $File::Find::topdev, $File::Find::topino, $File::Find::topmode, and
-    $File::Find::topnlink to be decoded, specify local
-    $File::Find::utf8::COMPATILBILITY = 1; in your code. The extra decoding
-    that needs to happen will impact performance though, so use only when
-    absolutely necessary.
+    also need the special variables to be decoded, specify local
+    $File::Find::utf8::SPECIALVARS = 1; in your code. These are:
+
+      * $File::Find::topdir
+
+      * $File::Find::topdev
+
+      * $File::Find::topino
+
+      * $File::Find::topmode
+
+      * $File::Find::topnlink
+
+    The extra decoding that needs to happen will impact performance, so use
+    it only when absolutely necessary.
 
  $File::Find::utf8::UTF8_CHECK
 
@@ -102,11 +117,11 @@ SEE ALSO
 
 AUTHOR
 
-    Hayo Baan <info@hayobaan.com>
+    Hayo Baan (it at hayobaan.nl)
 
 COPYRIGHT AND LICENSE
 
-    This software is copyright (c) 2014 by Hayo Baan.
+    This software is copyright (c) 2014–2026 by Hayo Baan.
 
     This is free software; you can redistribute it and/or modify it under
     the same terms as the Perl 5 programming language system itself.

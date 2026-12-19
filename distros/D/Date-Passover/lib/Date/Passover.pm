@@ -5,7 +5,7 @@ use Carp;
 use Exporter ();
 use Scalar::Util qw(blessed);
 
-our $VERSION   = '2.05';
+our $VERSION   = '2.07';
 our @ISA       = qw(Exporter);
 our @EXPORT    = qw(passover roshhashanah);
 our @EXPORT_OK = qw(yomkippur sukkot purim shavuot hanukkah);
@@ -252,7 +252,7 @@ use overload
   'bool'   => sub { 1 },
   fallback => 1;
 
-our $VERSION = '2.05';
+our $VERSION = '2.07';
 
 sub _from_rd {
     my ( $class, $rd ) = @_;
@@ -374,6 +374,12 @@ under the License.
  Date::GoldenNumber
  Date::Easter
  DateTime
+
+Date::GoldenNumber used to ship in this distribution, because version 1.x
+used it. Since 2.00 Date::Passover does not need it, and in 2.07 it moved
+to a distribution of its own, Date-GoldenNumber:
+L<https://github.com/rbowen/date-goldennumber>. Its documentation has the
+1.x Rosh Hashanah formula, with two bugs fixed.
 
 Calendrical Calculations, by Nachum Dershowitz and Edward Reingold.
 

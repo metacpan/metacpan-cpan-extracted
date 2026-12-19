@@ -24,13 +24,16 @@ $root->child('python/dist/locale_simple-0.200-py3-none-any.whl')->spew('x');
 $root->child('python/locale_simple.py')->spew(qq{__version__ = "0.1"\n});
 
 my $twine = $root->child('fakebin/twine');
-# Both fakes also report the shell start-file variables they inherit.
-$twine->spew("#!/bin/sh\necho \"fake twine: \$*\" >&2\necho \"fake twine env: ENV=[\${ENV-unset}] BASH_ENV=[\${BASH_ENV-unset}]\" >&2\nexit 1\n");
+# Both fakes also report the shell start-file variables in their process environment. They ask
+# env(1), not the shell: ksh93 (Solaris /bin/sh) sets a shell variable ENV=$HOME/.kshrc of its own,
+# which says nothing about what release.pl handed over. An empty list "[]" means neither is there.
+my $report = q{start=$(env | sed -n -e '/^ENV=/p' -e '/^BASH_ENV=/p' | tr '\\n' ' ')};
+$twine->spew("#!/bin/sh\necho \"fake twine: \$*\" >&2\n$report\necho \"fake twine env: [\$start]\" >&2\nexit 1\n");
 $twine->chmod(0755);
 
 # python stops the credential-pass cases at `python -m build`, whatever python the box has.
 my $python = $root->child('fakebin/python');
-$python->spew("#!/bin/sh\necho \"fake python: \$*\" >&2\necho \"fake python env: ENV=[\${ENV-unset}] BASH_ENV=[\${BASH_ENV-unset}]\" >&2\nexit 1\n");
+$python->spew("#!/bin/sh\necho \"fake python: \$*\" >&2\n$report\necho \"fake python env: [\$start]\" >&2\nexit 1\n");
 $python->chmod(0755);
 
 # Fake curl stands in for the PyPI JSON API: FAKE_PYPI_CODE / FAKE_PYPI_BODY answer, FAKE_PYPI_FAIL
@@ -118,7 +121,7 @@ like $err,
   qr{cd \Q$real\E && twine upload python/dist/locale_simple-0\.200-py3-none-any\.whl python/dist/locale_simple-0\.200\.tar\.gz},
   'the retry command names the repo root and the exact files';
 
-like $err, qr/fake twine env: ENV=\[unset\] BASH_ENV=\[unset\]/,
+like $err, qr/fake twine env: \[\]/,
   'the child sh gets no ENV or BASH_ENV start file';
 
 # python-upload with no dist files is not fatal either
@@ -145,7 +148,7 @@ $home->child('.pypirc')->spew("[pypi]\nusername = __token__\npassword = pypi-SEC
 ( undef, $err ) = release( [ 'python-prep', '0.200' ] );
 unlike $err, qr/no PyPI credentials/, '~/.pypirc [pypi] password is enough';
 like $err, qr/fake python: -m build/, 'and the run went on to python -m build, which the fake stopped';
-like $err, qr/fake python env: ENV=\[unset\] BASH_ENV=\[unset\]/, 'python runs without an ENV or BASH_ENV start file';
+like $err, qr/fake python env: \[\]/, 'python runs without an ENV or BASH_ENV start file';
 unlike $err, qr/SECRET/,              'no secret is printed';
 
 $home->child('.pypirc')->spew("[testpypi]\npassword = x\n");

@@ -72,6 +72,8 @@ my @files = (
     't/gh125.t',
     't/gh145.t',
     't/gh153.t',
+    't/gh173.t',
+    't/gh176.t',
     't/gh9.t',
     't/ghsa-7m4f-whitespace.t',
     't/ghsa-978p-9q5g-2633.t',
@@ -104,7 +106,8 @@ my @files = (
     't/tzn-cache-bound.t',
     't/undef-zone.t',
     't/wkyr.t',
-    't/zone.t'
+    't/zone.t',
+    't/zoneinfo-candidates.t'
 );
 
 notabs_ok($_) foreach @files;

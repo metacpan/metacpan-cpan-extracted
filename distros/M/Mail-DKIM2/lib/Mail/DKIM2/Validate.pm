@@ -1,7 +1,7 @@
 package Mail::DKIM2::Validate;
 use strict; use warnings; use 5.020;
 
-our $VERSION = '0.37';
+our $VERSION = '0.38';
 
 use Email::MIME;
 use List::Util qw(max);
@@ -13,7 +13,7 @@ use Mail::DKIM2::MessageInstance;
 use Mail::DKIM2::Verifier;
 use Mail::DKIM2::Signature;
 
-# i= / m= of a field value; tag-names are case-sensitive (-09 §8, D10).
+# i= / m= of a field value; tag-names are case-sensitive (-11 §8, D10).
 # Only a chain number (one or two digits, 1..MAX_CHAIN_NUMBER) counts; 0
 # for anything else, as the Chain treats it.
 sub _i { my $h = shift // ''; $h =~ /(?:\A|;)\s*i\s*=\s*(\d{1,2})\s*(?:;|\z)/ ? 0 + $1 : 0 }
@@ -78,7 +78,7 @@ sub _mi_tags {
     return [] unless $mi;
     my @t;
     push @t, { tag => 'm', label => 'instance', value => ($mi->get_tag('m') // '') };
-    # -09 §9.3: h= may carry a hash-set per algorithm -- show each one
+    # -11 §9.3: h= may carry a hash-set per algorithm -- show each one
     # under its own name rather than assuming sha256.
     my $hashes = $mi->get_tag('hashes') || {};
     for my $alg (sort keys %$hashes) {
@@ -134,7 +134,7 @@ sub _default_cb {
         my $sel = $sig->selector($idx); my $dom = $sig->domain;
         if ($dns && $dom && $sel && (my $rr = $dns->{$dom}{"$sel._domainkey"})) {
             # As the Verifier's own fetch: non-DKIM1 records ignored, then
-            # one record or an error (-09 section 3.7).
+            # one record or an error (-11 section 3.8).
             my @t = Mail::DKIM2::Key::key_records(map { $_->[1] } @$rr);
             die "PERMERROR: has multiple records\n" if @t > 1;
             if (@t) {
@@ -153,7 +153,7 @@ sub _default_cb {
 #
 # Prior to spec-06, a receiving MTA's Received-SPF header (Fastmail adds one)
 # was covered by the Message-Instance header hash and could break
-# verification; this used to retry once with it stripped. -09 §4 excludes
+# verification; this used to retry once with it stripped. -11 §4 excludes
 # Received-SPF from the hash via the "received-" prefix rule (should_skip()),
 # so stripping it can no longer change h_digest()/b_digest() or any verdict —
 # the retry was provably a no-op. Removed rather than kept as a "safety net":
@@ -174,7 +174,7 @@ sub _report_once {
     $text //= '';
     $text =~ s/\r?\n/\r\n/g;
     my $cb = $opts{PubkeyCallback} || _default_cb($opts{DnsPath});
-    # The Domain Policy Record source every Verifier here uses (-09 section
+    # The Domain Policy Record source every Verifier here uses (-11 section
     # 3.8): the caller's, else DnsPath's records, else DNS.
     local $POLICY_CB = $opts{PolicyCallback} || _default_policy_cb($opts{DnsPath});
     my $skip_ts = $opts{SkipTimestampCheck} ? 1 : 0;
@@ -190,7 +190,7 @@ sub _report_once {
     my @sig_hdrs = $msg->header('DKIM2-Signature');
     my @mi_hdrs  = $msg->header('Message-Instance');
     $res{counts} = { signatures => scalar @sig_hdrs, instances => scalar @mi_hdrs };
-    # A Message-Instance with no signature anywhere is -09 §14's
+    # A Message-Instance with no signature anywhere is -11 §14's
     # "PERMERROR: Message-Instance m=<x> is not signed", not an absence of
     # DKIM2. Reporting it as 'none' is exactly the answer someone pasting such
     # a message here does not need: it says "nothing to see" about a message
@@ -210,16 +210,15 @@ sub _report_once {
     # Overall verdict from the full verifier (includes the §14.7 deep MI walk).
     # Timestamp age is graded per-signature as a soft 'warn' below, so it must
     # not hard-fail the crypto verdict here.
-    my $v = Mail::DKIM2::Verifier->new(PolicyCallback => $POLICY_CB);
+    my $v = Mail::DKIM2::Verifier->new(PolicyCallback => $POLICY_CB, AcceptAnyLocalPass => 1);
     $v->skip_timestamp_check(1);
     $v->set_pubkey_callback($cb);
     eval { $v->PRINT($text); $v->CLOSE; 1 };
     die $@ if ref $@;
     my $ov = $v->result // 'fail';
     $res{summary} = $v->result_detail // '';
-    $res{overall} = $ov eq 'pass' ? 'pass' : ($ov eq 'none' ? 'none' : 'fail');
-    # Deprecated (0.29): a null body Recipe is now a PERMERROR (-09 contract
-    # E2), so this is true exactly for a pass.
+    $res{overall} = $ov =~ /\A(?:pass|localpass|none)\z/ ? $ov : 'fail';
+    # True exactly for a pass: a localpass has a Null Recipe.
     $res{fully_verified} = $v->fully_verified;
 
     # The walk below parses the message again for every level, so it is
@@ -316,7 +315,7 @@ sub _mi_level {
 
     $lvl{tags} = _mi_tags($mi);
 
-    # -09 §3.5/§9.3: mirror MessageInstance::verify()'s semantics here --
+    # -11 §3.6/§9.3: mirror MessageInstance::verify()'s semantics here --
     # every implemented hash-set must match; an MI naming no implemented
     # algorithm displays as a mismatch (fail-closed), not silently as a
     # sha256-only "no hash".
@@ -405,7 +404,7 @@ sub _sig_level {
             my $prev = eval { Mail::DKIM2::Signature->parse($sig_by_i->{$num-1}) };
             die $@ if ref $@;
             if ($prev) {
-                # -09 section 7.1 item 1, as Verifier.pm checks it, so the
+                # -11 section 7.1 item 1, as Verifier.pm checks it, so the
                 # report and the verdict cannot disagree.
                 my $p = $num - 1;
                 my $cur_d = $sig->domain // '';
@@ -443,7 +442,7 @@ sub _sig_level {
     # not necessarily the true top of the whole chain. Verifier.pm's top-nd=
     # rejection must not fire here; the real top-of-chain check is done
     # separately below against $sig_by_i (the full, original signature set).
-    my $vv = Mail::DKIM2::Verifier->new(PolicyCallback => $POLICY_CB);
+    my $vv = Mail::DKIM2::Verifier->new(PolicyCallback => $POLICY_CB, AcceptAnyLocalPass => 1);
     $vv->skip_timestamp_check(1);
     $vv->mid_process(1);
     $vv->headers_only(1) if $hdr_only;   # body lost below a null Recipe
@@ -451,14 +450,14 @@ sub _sig_level {
     eval { $vv->PRINT($work->as_string); $vv->CLOSE; 1 };
     die $@ if ref $@;
     my $r = $vv->result // 'fail';
-    my $crypto = ($r eq 'pass') ? 'pass' : 'fail';
+    my $crypto = ($r eq 'pass' || $r eq 'localpass') ? 'pass' : 'fail';
     $lvl{result} = $crypto;
     $lvl{detail} = ($vv->result_detail // $lvl{detail}) unless $crypto eq 'pass';
     # Crypto verified but timestamp old/future -> soft amber warning.
     $lvl{result} = 'warn' if $crypto eq 'pass' && !$lvl{timestamp}{ok};
     $_->{result} = $crypto for @{$lvl{items}};
 
-    # Local policy (-09 section 14.4 allows a top nd= only by arrangement): the
+    # Local policy (-11 section 14.4 allows a top nd= only by arrangement): the
     # highest-numbered DKIM2-Signature in the *whole* chain MUST NOT carry
     # nd= (mirrors the Verifier.pm permerror from Task 2.1). $sig_by_i is the
     # original, unmodified full signature set for every call in this walk,

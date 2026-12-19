@@ -8,7 +8,7 @@ Attean::Plan - Representation of SPARQL query plan operators
 
 =head1 VERSION
 
-This document describes Attean::Plan version 0.042
+This document describes Attean::Plan version 0.043
 
 =head1 SYNOPSIS
 
@@ -32,7 +32,7 @@ Evaluates a quad pattern against the model.
 
 =cut
 
-package Attean::Plan::Quad 0.042 {
+package Attean::Plan::Quad 0.043 {
 	use Moo;
 	use Scalar::Util qw(blessed reftype);
 	use Types::Standard qw(ConsumerOf ArrayRef);
@@ -141,7 +141,7 @@ Evaluates a join (natural-, anti-, or left-) using a nested loop.
 
 =cut
 
-package Attean::Plan::NestedLoopJoin 0.042 {
+package Attean::Plan::NestedLoopJoin 0.043 {
 	use Moo;
 	use List::Util qw(all);
 	use namespace::clean;
@@ -230,7 +230,7 @@ Evaluates a join (natural-, anti-, or left-) using a hash join.
 
 =cut
 
-package Attean::Plan::HashJoin 0.042 {
+package Attean::Plan::HashJoin 0.043 {
 	use Moo;
 	use List::Util qw(all);
 	use namespace::clean;
@@ -371,7 +371,7 @@ package Attean::Plan::HashJoin 0.042 {
 
 =cut
 
-package Attean::Plan::Construct 0.042 {
+package Attean::Plan::Construct 0.043 {
 	use Moo;
 	use List::Util qw(all);
 	use Types::Standard qw(Str ArrayRef ConsumerOf InstanceOf);
@@ -482,7 +482,7 @@ package Attean::Plan::Construct 0.042 {
 
 =cut
 
-package Attean::Plan::Describe 0.042 {
+package Attean::Plan::Describe 0.043 {
 	use Moo;
 	use Attean::RDF;
 	use List::Util qw(all);
@@ -568,7 +568,7 @@ named variable binding.
 
 =cut
 
-package Attean::Plan::EBVFilter 0.042 {
+package Attean::Plan::EBVFilter 0.043 {
 	use Moo;
 	use Scalar::Util qw(blessed);
 	use Types::Standard qw(Str ConsumerOf);
@@ -628,7 +628,7 @@ ordering.
 
 =cut
 
-package Attean::Plan::Merge 0.042 {
+package Attean::Plan::Merge 0.043 {
 	use Moo;
 	use Scalar::Util qw(blessed);
 	use Types::Standard qw(Str ArrayRef ConsumerOf);
@@ -657,7 +657,7 @@ Evaluates a set of sub-plans, returning the union of results.
 
 =cut
 
-package Attean::Plan::Union 0.042 {
+package Attean::Plan::Union 0.043 {
 	use Moo;
 	use Scalar::Util qw(blessed);
 	use namespace::clean;
@@ -728,7 +728,7 @@ expressions, binding the produced values to new variables.
 
 =cut
 
-package Attean::Plan::Extend 0.042 {
+package Attean::Plan::Extend 0.043 {
 	use Moo;
 	use Encode;
 	use UUID::Tiny ':std';
@@ -1546,7 +1546,7 @@ hash of already-seen results.
 
 =cut
 
-package Attean::Plan::HashDistinct 0.042 {
+package Attean::Plan::HashDistinct 0.043 {
 	use Moo;
 	use namespace::clean;
 	
@@ -1574,7 +1574,7 @@ filtering out sequential duplicates.
 
 =cut
 
-package Attean::Plan::Unique 0.042 {
+package Attean::Plan::Unique 0.043 {
 	use Moo;
 	use namespace::clean;
 	
@@ -1609,7 +1609,7 @@ number of results ("offset") and limiting the total number of returned results
 
 =cut
 
-package Attean::Plan::Slice 0.042 {
+package Attean::Plan::Slice 0.043 {
 	use Moo;
 	use Types::Standard qw(Int);
 	use namespace::clean;
@@ -1650,7 +1650,7 @@ of variable bindings in each result.
 
 =cut
 
-package Attean::Plan::Project 0.042 {
+package Attean::Plan::Project 0.043 {
 	use Moo;
 	with 'Attean::API::BindingSubstitutionPlan', 'Attean::API::UnaryQueryTree';
 	use Types::Standard qw(ArrayRef ConsumerOf);
@@ -1727,7 +1727,7 @@ sorting is applied.
 
 =cut
 
-package Attean::Plan::OrderBy 0.042 {
+package Attean::Plan::OrderBy 0.043 {
 	use Moo;
 	use Types::Standard qw(HashRef ArrayRef InstanceOf Bool Str);
 	use Scalar::Util qw(blessed);
@@ -1810,7 +1810,7 @@ Evaluates a SPARQL query against a remote endpoint.
 
 =cut
 
-package Attean::Plan::Service 0.042 {
+package Attean::Plan::Service 0.043 {
 	use Moo;
 	use Types::Standard qw(ConsumerOf Bool Str InstanceOf);
 	use Encode qw(encode);
@@ -1862,7 +1862,7 @@ Returns a constant set of results.
 
 =cut
 
-package Attean::Plan::Table 0.042 {
+package Attean::Plan::Table 0.043 {
 	use Moo;
 	use Types::Standard qw(ArrayRef ConsumerOf);
 	use namespace::clean;
@@ -1927,7 +1927,7 @@ L<Attean::ListIterator>, the size of that iterator will be used.
 
 =cut
 
-package Attean::Plan::Iterator 0.042 {
+package Attean::Plan::Iterator 0.043 {
 	use Moo;
 	use Types::Standard qw(ArrayRef ConsumerOf Int);
 	use namespace::clean;
@@ -1991,7 +1991,7 @@ package Attean::Plan::Iterator 0.042 {
 
 =cut
 
-package Attean::Plan::ALPPath 0.042 {
+package Attean::Plan::ALPPath 0.043 {
 	use Moo;
 	use Attean::TreeRewriter;
 	use Types::Standard qw(ArrayRef ConsumerOf);
@@ -2082,23 +2082,51 @@ package Attean::Plan::ALPPath 0.042 {
 				if (my $node = $bind->value($name)) {
 					$_	= $node;
 				}
+			} elsif ($_->does('Attean::API::TriplePattern')) {
+				my $pat	= $_->apply_bindings($bind);
+				$_		= $pat->is_ground ? $pat->ground() : $pat;
 			}
 		}
 		
-		my $s_var	= $subject->does('Attean::API::Variable');
-		my $o_var	= $object->does('Attean::API::Variable');
+		my $s_triple	= ($subject->does('Attean::API::TriplePattern') and not($subject->is_ground));
+		my $o_triple	= ($object->does('Attean::API::TriplePattern') and not($object->is_ground));
+		my $s_var	= ($subject->does('Attean::API::Variable') or $s_triple);
+		my $o_var	= ($object->does('Attean::API::Variable') or $o_triple);
 		if ($s_var and $o_var) {
 			return sub {
 				my $nodes	= $model->graph_nodes($graph);
 				my @rows;
 				while (my $n = $nodes->next) {
 					my %seen;
+					my $subj_unification;
+					if ($s_triple) {
+						unless ($subject->matches($n)) {
+							# subject is a triple term pattern, but the graph node doesn't match it
+							next;
+						}
+						$subj_unification	= $subject->unify($n);
+					} else {
+						$subj_unification	= Attean::Result->new( bindings => {
+							$subject->value => $n,
+						} );
+					}
 					alp($model, $graph, $skip, $n, $path, \%seen, $start, $end, $bind);
 					foreach my $term (values %seen) {
-						my $b	= Attean::Result->new( bindings => {
-							$subject->value => $n,
-							$object->value => $term,
-						} );
+						my $b;
+						if ($o_triple) {
+							unless ($object->matches($term)) {
+								# object is a triple term pattern, but the graph node doesn't match it
+								next;
+							}
+							$b	= $object->unify($term);
+							next unless ($b);
+						} else {
+							$b	= Attean::Result->new( bindings => {
+								$object->value => $term,
+							} );
+						}
+						$b	= $b->join($subj_unification) if ($subj_unification);
+						next unless ($b);
 						push(@rows, $b);
 					}
 				}
@@ -2112,7 +2140,23 @@ package Attean::Plan::ALPPath 0.042 {
 			return sub {
 				my %seen;
 				alp($model, $graph, $skip, $subject, $path, \%seen, $start, $end, $bind);
-				my @rows	= map { Attean::Result->new( bindings => { $object->value => $_ } ) } (values %seen);
+				my @rows;
+				foreach my $term (values %seen) {
+					my $b;
+					if ($o_triple) {
+						unless ($object->matches($term)) {
+							# object is a triple term pattern, but the graph node doesn't match it
+							next;
+						}
+						$b	= $object->unify($term);
+						next unless ($b);
+					} else {
+						$b	= Attean::Result->new( bindings => {
+							$object->value => $term,
+						} );
+					}
+					push(@rows, $b);
+				}
 				return Attean::ListIterator->new(
 					item_type => 'Attean::API::Result',
 					variables => $iter_variables,
@@ -2143,7 +2187,7 @@ package Attean::Plan::ALPPath 0.042 {
 	}
 }
 
-package Attean::Plan::ZeroOrOnePath 0.042 {
+package Attean::Plan::ZeroOrOnePath 0.043 {
 	use Moo;
 	use Attean::TreeRewriter;
 	use Types::Standard qw(ArrayRef ConsumerOf);
@@ -2189,6 +2233,9 @@ package Attean::Plan::ZeroOrOnePath 0.042 {
 				if (my $node = $bind->value($name)) {
 					$_	= $node;
 				}
+			} elsif ($_->does('Attean::API::TriplePattern')) {
+				my $pat	= $_->apply_bindings($bind);
+				$_		= $pat->is_ground ? $pat->ground() : $pat;
 			}
 		}
 
@@ -2206,7 +2253,7 @@ package Attean::Plan::ZeroOrOnePath 0.042 {
 			} elsif ($o_var) {
 				push(@extra, Attean::Result->new( bindings => { $object->value => $subject } ));
 			} else {
-				if (0 == $subject->compare($object)) {
+				if ($subject->equals($object)) {
 					push(@extra, Attean::Result->new( bindings => {} ));
 				}
 			}
@@ -2242,7 +2289,7 @@ results were produced by evaluating the sub-plan.
 
 =cut
 
-package Attean::Plan::Exists 0.042 {
+package Attean::Plan::Exists 0.043 {
 	use Moo;
 	use Types::Standard qw(ArrayRef ConsumerOf);
 	use namespace::clean;
@@ -2276,7 +2323,7 @@ package Attean::Plan::Exists 0.042 {
 
 =cut
 
-package Attean::Plan::Aggregate 0.042 {
+package Attean::Plan::Aggregate 0.043 {
 	use Moo;
 	use Encode;
 	use UUID::Tiny ':std';
@@ -2612,7 +2659,7 @@ package Attean::Plan::Aggregate 0.042 {
 	}
 }
 
-package Attean::Plan::Sequence 0.042 {
+package Attean::Plan::Sequence 0.043 {
 	use Moo;
 	use Scalar::Util qw(blessed);
 	use Types::Standard qw(ConsumerOf ArrayRef);
@@ -2637,7 +2684,7 @@ package Attean::Plan::Sequence 0.042 {
 	}
 }
 
-package Attean::Plan::Clear 0.042 {
+package Attean::Plan::Clear 0.043 {
 	use Moo;
 	use Scalar::Util qw(blessed);
 	use Types::Standard qw(ConsumerOf ArrayRef);
@@ -2674,7 +2721,7 @@ package Attean::Plan::Clear 0.042 {
 	}
 }
 
-package Attean::Plan::Drop 0.042 {
+package Attean::Plan::Drop 0.043 {
 	use Moo;
 	use Scalar::Util qw(blessed);
 	use Types::Standard qw(ConsumerOf ArrayRef);
@@ -2709,7 +2756,7 @@ package Attean::Plan::Drop 0.042 {
 	}
 }
 
-package Attean::Plan::TripleTemplateToModelQuadMethod 0.042 {
+package Attean::Plan::TripleTemplateToModelQuadMethod 0.043 {
 	use Moo;
 	use Scalar::Util qw(blessed);
 	use Types::Standard qw(ConsumerOf Str ArrayRef HashRef);
@@ -2787,7 +2834,7 @@ package Attean::Plan::TripleTemplateToModelQuadMethod 0.042 {
 	}
 }
 
-package Attean::Plan::Load 0.042 {
+package Attean::Plan::Load 0.043 {
 	use Moo;
 	use Encode;
 	use LWP::UserAgent;

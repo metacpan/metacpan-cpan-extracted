@@ -1,7 +1,6 @@
 #!/usr/bin/perl
 # A null body Recipe ("b": null) loses the previous body, not the header
-# history. -09 makes the message a PERMERROR ("has a null recipe", contract
-# E2), but Validate still evaluates the lower levels on the header-only-undone
+# history. -11 makes the message a localpass, and Validate still evaluates the lower levels on the header-only-undone
 # message, so a forged history below the null shows as the level that fails.
 use strict;
 use warnings;
@@ -55,9 +54,9 @@ sub mi_lvl { my ($r, $m) = @_; (grep { $_->{kind} eq 'mi' && $_->{m} == $m } @{$
 
 {
     my $r = rep(list_hop($m1));
-    is($r->{overall}, 'fail', 'null body over signed m=1: overall fail') or diag $r->{summary};
-    is($r->{summary}, 'permerror (PERMERROR: Message-Instance m=2 has a null recipe)',
-       '... the -09 PERMERROR');
+    is($r->{overall}, 'localpass', 'null body over signed m=1: overall localpass') or diag $r->{summary};
+    is($r->{summary}, 'localpass (Message-Instance m=2 has a null recipe)',
+       '... naming the instance');
     ok(!$r->{fully_verified}, '... and not fully verified');
     my $l2 = mi_lvl($r, 2);
     is($l2->{body_recipe}, 'null', 'm=2 body recipe null');

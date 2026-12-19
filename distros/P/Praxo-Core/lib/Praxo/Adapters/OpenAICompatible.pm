@@ -3,6 +3,7 @@ package Praxo::Adapters::OpenAICompatible;
 use strict;
 use warnings;
 use HTTP::Tiny ();
+use Praxo::Adapters::HttpBudget ();
 use Praxo::Errors qw(praxo_error);
 use Praxo::Json ();
 use Praxo::Models ();
@@ -213,7 +214,8 @@ sub _post_stream {
     );
     $headers{authorization} = 'Bearer ' . $self->{api_key}
         if defined $self->{api_key} && $self->{api_key} ne '';
-    my $http = HTTP::Tiny->new(timeout => $self->{timeout});
+    my $http = Praxo::Adapters::HttpBudget->client(
+        $self->{timeout}, Praxo::Adapters::HttpBudget::STREAM_LIMIT);
     my $response = $http->post(
         $self->{base_url} . $path,
         {
@@ -223,7 +225,8 @@ sub _post_stream {
     );
     praxo_error(
         'PROVIDER_HTTP',
-        'provider returned HTTP ' . ($response->{status} // 0) . ': ' . ($response->{content} // ''),
+        'provider returned HTTP ' . ($response->{status} // 0) . ': '
+            . Praxo::Adapters::HttpBudget::bounded($response->{content}),
     ) unless $response->{success};
     return $response->{content};
 }
@@ -235,7 +238,8 @@ sub _post {
     my %headers = ('content-type' => 'application/json');
     $headers{authorization} = 'Bearer ' . $self->{api_key}
         if defined $self->{api_key} && $self->{api_key} ne '';
-    my $http = HTTP::Tiny->new(timeout => $self->{timeout});
+    my $http = Praxo::Adapters::HttpBudget->client(
+        $self->{timeout}, Praxo::Adapters::HttpBudget::RESPONSE_LIMIT);
     my $response = $http->post(
         $self->{base_url} . $path,
         {
@@ -245,7 +249,8 @@ sub _post {
     );
     praxo_error(
         'PROVIDER_HTTP',
-        'provider returned HTTP ' . ($response->{status} // 0) . ': ' . ($response->{content} // ''),
+        'provider returned HTTP ' . ($response->{status} // 0) . ': '
+            . Praxo::Adapters::HttpBudget::bounded($response->{content}),
     ) unless $response->{success};
     return Praxo::Json::parse($response->{content});
 }

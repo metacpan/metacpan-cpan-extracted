@@ -38,9 +38,10 @@ subtest 'login_user creates session' => sub {
 
     # Verify user_key mapping created
     my $user_key = $user->user_key();
-    ok exists $concierge->{user_keys}{$user_key}, 'user_key mapping exists';
-    is $concierge->{user_keys}{$user_key}{user_id}, 'sessiontest', 'mapping user_id correct';
-    is $concierge->{user_keys}{$user_key}{session_id}, $user->session_id(), 'mapping session_id correct';
+    my $mapping = $concierge->_user_key_lookup($user_key);
+    ok defined($mapping), 'user_key mapping exists';
+    is $mapping->{user_id}, 'sessiontest', 'mapping user_id correct';
+    is $mapping->{session_id}, $user->session_id(), 'mapping session_id correct';
 };
 
 subtest 'session data operations' => sub {
@@ -104,7 +105,7 @@ subtest 'logout_user removes session' => sub {
     ok !$check_session->{success}, 'session deleted';
 
     # Verify user_key mapping removed
-    ok !exists $concierge->{user_keys}{$user_key}, 'user_key mapping removed';
+    ok !defined($concierge->_user_key_lookup($user_key)), 'user_key mapping removed';
 };
 
 subtest 'user data operations through User object' => sub {
@@ -206,7 +207,7 @@ subtest 'restore_user fails for expired session' => sub {
     like $result->{message}, qr/expired/i, 'message mentions expired';
 
     # Stale mapping cleaned up
-    ok !exists $concierge->{user_keys}{$user_key}, 'stale mapping removed';
+    ok !defined($concierge->_user_key_lookup($user_key)), 'stale mapping removed';
 };
 
 subtest 'multiple logins replace previous session' => sub {

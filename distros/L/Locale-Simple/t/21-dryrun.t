@@ -3,13 +3,18 @@
 use strict;
 use warnings;
 use Test::More;
-use IO::All;
+use Locale::Simple;
+
+my $runtime_loaded_path_tiny;
+BEGIN { $runtime_loaded_path_tiny = $INC{'Path/Tiny.pm'}; }
+
+use Path::Tiny;
 use utf8;
 
 use Encode qw( encode );
 use FindBin qw($Bin);
 
-use Locale::Simple;
+ok( $runtime_loaded_path_tiny, 'Locale::Simple loads Path::Tiny at runtime' );
 
 use File::Temp qw/ tempfile tempdir /;
 
@@ -47,7 +52,7 @@ is(
 	"dryrun complex plural test with plural"
 );
 
-is(io($tmpdir.'/dryrun.po')->slurp,<<__EOT__,'checking generated po');
+is(path($tmpdir.'/dryrun.po')->slurp_utf8,<<__EOT__,'checking generated po');
 msgid "Hello"
 
 msgid "You have %d message"
@@ -63,6 +68,24 @@ msgid "You have %d message of %s"
 msgid_plural "You have %d messages of %s"
 
 __EOT__
+
+# An existing directory is never a writable dry-run file on any platform.
+# The historical die string left its newline to Perl, including the source location.
+{
+	my $target = $tmpdir;
+	l_dry($target);
+	my $translate = Locale::Simple->can( chr 108 );
+	my $error = do {
+		local $@;
+		eval { $translate->('Hello'); 1 };
+		$@;
+	};
+	like(
+		$error,
+		qr{\Acannot append to \Q$target\E: [^\n]+ at .*[\\/]Locale[\\/]Simple\.pm line \d+\.\n\z},
+		'dry-run append failure keeps the public error and origin',
+	);
+}
 
 # The same calls as the dry_run_shared_format case in python/test.py: both
 # runtimes write this file byte for byte.
@@ -93,7 +116,7 @@ is_deeply(
 	'dry run formats domain, context, plural and positional calls',
 );
 
-is(io($shared)->binary->all,encode('UTF-8',<<'__EOT__'),'dry-run file matches the shared expected bytes');
+is(path($shared)->slurp_raw,encode('UTF-8',<<'__EOT__'),'dry-run file matches the shared expected bytes');
 msgid "Hello"
 
 # domain: othertest
@@ -129,7 +152,7 @@ like($@,qr/please set a locale directory/,'l_dry(undef) brings back the l_dir ch
 	system( $^X, ( map { '-I'.$_ } grep { !ref } @INC ), '-MLocale::Simple',
 	  '-e', 'l_dry(shift); ld(q(othertest),q(Hello))', $crlf ) == 0
 	  or die 'child perl failed: '.$?;
-	my $bytes = io($crlf)->binary->all;
+	my $bytes = path($crlf)->slurp_raw;
 	unlike($bytes,qr/\r/,'dry-run file holds no CR under a :crlf default layer');
 	is($bytes,qq{# domain: othertest\nmsgid "Hello"\n\n},'dry-run file keeps LF line ends');
 }
@@ -146,7 +169,7 @@ like($@,qr/please set a locale directory/,'l_dry(undef) brings back the l_dir ch
 		'"0" as domain, msgctxt and msgid_plural',
 	);
 	l_dry(undef);
-	is(io($zero)->binary->all,<<'__EOT__','dry-run blocks keep their "0" lines');
+	is(path($zero)->slurp_raw,<<'__EOT__','dry-run blocks keep their "0" lines');
 # domain: 0
 msgid "Hello"
 

@@ -1,5 +1,19 @@
 Revision history for Perl extension Module::Build::Pluggable
 
+0.11 2026-12-19T06:23:11Z
+
+    - Fixed tests on Perl 5.26+: Test::Module::Build::Pluggable now uses
+      do './Build' and do './Build.PL', since '.' is no longer in @INC. (#8, #9)
+    - Repository: Do not put a remote URL that is not a valid URL
+      (e.g. an ssh alias such as 'hub:owner/repo') into the metadata;
+      warn instead. (#6, #11)
+    - Repository, GithubMeta: Merge into meta_merge resources instead of
+      overwriting them, so resources given in Build.PL are kept.
+      Added Module::Build::Pluggable::Base#add_meta_resources. (#7, #12)
+    - Documented the '+' prefix for plugins bundled with a distribution;
+      such plugins are not added to configure_requires/build_requires. (#3, #13)
+    - Moved CI from Travis CI to GitHub Actions (Linux and Windows). (#9, #10)
+
 0.10 2013-05-07T08:44:27Z
 
     - Suppress warnings in test case.

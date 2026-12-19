@@ -42,7 +42,7 @@ examples and common questions are in `perldoc DBD::Firebird::Cookbook`
 ([MetaCPAN](https://metacpan.org/pod/DBD::Firebird::Cookbook)).
 
 `DBD::FirebirdFFI` (`dbi:FirebirdFFI:`) is a prototype of a second backend
-that calls the client library through
+with most of the features of the first: it calls the client library through
 [FFI::Platypus](https://metacpan.org/pod/FFI::Platypus), so it needs no C
 compiler and no Firebird headers; see `perldoc DBD::FirebirdFFI`.
 
@@ -59,6 +59,16 @@ DBD::Firebird is an XS module. Building it needs:
 - Perl 5.8.1 or newer (threaded Perl on FreeBSD) and DBI 1.41 or newer
 - A C compiler
 - The Firebird client library (`libfbclient`) and its headers (`ibase.h`)
+
+Without a compiler or the headers, install only
+`DBD::FirebirdFFI` (DSN `dbi:FirebirdFFI:`). It needs the client
+library, Perl 5.10 or newer and FFI::Platypus:
+
+```sh
+cpanm --configure-args=--ffi DBD::Firebird
+# or in a source checkout
+perl Makefile.PL --ffi
+```
 
 ### Linux
 

@@ -1233,9 +1233,9 @@ static int ib_scroll_open(SV *sth, imp_sth_t *imp_sth, imp_dbh_t *imp_dbh)
             XSQLVAR *var = &imp_sth->in_sqlda->sqlvar[i];
             short *null = (short *) (in_msg + IMessageMetadata_getNullOffset(in_meta, st, i));
 
-            if (!var->sqldata || (var->sqlind && *(var->sqlind) == -1))
+            if (!var->sqlind || *(var->sqlind) == -1)
                 *null = -1;
-            else
+            else if (var->sqldata)      /* (none for "? IS NULL") */
                 Copy(var->sqldata, in_msg + IMessageMetadata_getOffset(in_meta, st, i),
                      ib_var_bytes(var), char);
         }
@@ -1339,6 +1339,7 @@ static int ib_scroll_fetch(SV *sth, imp_sth_t *imp_sth)
 #define IB_BATCH_BUFFER     (16 * 1024 * 1024)  /* the batch buffer */
 #define IB_BATCH_FLUSH      (8 * 1024 * 1024)   /* execute when this full */
 #define IB_BATCH_SAVEPOINT  "DBD_FB_BATCH"
+#define IB_BATCH_DETAILS    256     /* errors with a message (the most there can be) */
 
 typedef struct {
     unsigned type, len, sub;
@@ -1384,6 +1385,11 @@ static int ib_batch_field_of(imp_sth_t *imp_sth, int i, ib_batch_field *f)
     {
         f->type = type; f->len = var->sqllen; f->sub = var->sqlsubtype;
         f->scale = var->sqlscale;
+        /* not the length of the column: a server before 6.0 checks a value
+           that it need not convert in the first row of a batch only, and
+           stores longer or malformed ones of the other rows */
+        if (type == SQL_VARYING)
+            f->len++;
     }
     return TRUE;
 }
@@ -1496,6 +1502,7 @@ static int ib_batch_open(SV *sth, imp_sth_t *imp_sth, imp_dbh_t *imp_dbh,
     IXpbBuilder_insertInt(pb, r->st, IBatch_TAG_MULTIERROR, 1);
     IXpbBuilder_insertInt(pb, r->st, IBatch_TAG_RECORD_COUNTS, 1);
     IXpbBuilder_insertInt(pb, r->st, IBatch_TAG_BUFFER_BYTES_SIZE, IB_BATCH_BUFFER);
+    IXpbBuilder_insertInt(pb, r->st, IBatch_TAG_DETAILED_ERRORS, IB_BATCH_DETAILS);
     r->batch = IStatement_createBatch(r->stmt, r->st, r->meta,
                                       IXpbBuilder_getBufferLength(pb, r->st),
                                       IXpbBuilder_getBuffer(pb, r->st));
@@ -1566,11 +1573,13 @@ static int ib_batch_flush(SV *sth, imp_sth_t *imp_sth, imp_dbh_t *imp_dbh,
         {
             struct IStatus *es = IMaster_getStatus(ib_master());
             IBatchCompletionState_getStatus(cs, r->st, es, j);
-            if (ib_oo_status(es, status))
-                sv = ib_batch_error_sv(status);
-            else
-                sv = newSViv(-1);
+            IStatus_init(r->st);
+            /* no message: there are too many errors. The caller executes
+               the row, which gives its error */
+            sv = ib_oo_status(es, status) ? ib_batch_error_sv(status) : NULL;
             IStatus_dispose(es);
+            if (!sv)
+                continue;
         }
         else
             sv = newSViv(state >= 0 ? state : -1);  /* SUCCESS_NO_INFO: -1 */
@@ -1709,8 +1718,10 @@ AV *ib_batch_execute(SV *sth, imp_sth_t *imp_sth, AV *tuples)
             unsigned char *to = r.msg + IMessageMetadata_getOffset(r.meta, r.st, i);
             short *null = (short *) (r.msg + IMessageMetadata_getNullOffset(r.meta, r.st, i));
 
-            if (!var->sqldata || (var->sqlind && *(var->sqlind) == -1))
+            if (!var->sqlind || *(var->sqlind) == -1)
                 *null = -1;
+            else if (!var->sqldata)
+                ;                       /* "? IS NULL": only the indicator */
             else if (r.row[i].coerced)
             {
                 *(ISC_USHORT *) to = (ISC_USHORT) var->sqllen;

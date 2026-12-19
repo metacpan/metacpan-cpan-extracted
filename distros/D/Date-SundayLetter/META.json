@@ -1,0 +1,60 @@
+{
+   "abstract" : "Calculates the Sunday Letters for a given year",
+   "author" : [
+      "Rich Bowen (rbowen@rcbowen.com)"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "apache_2_0"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Date-SundayLetter",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Carp" : "0",
+            "Exporter" : "0",
+            "perl" : "5.006"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "POSIX" : "0",
+            "Test::More" : "0"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/rbowen/date-sundayletter/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/rbowen/date-sundayletter.git",
+         "web" : "https://github.com/rbowen/date-sundayletter"
+      }
+   },
+   "version" : "1.16",
+   "x_serialization_backend" : "JSON::PP version 4.06"
+}

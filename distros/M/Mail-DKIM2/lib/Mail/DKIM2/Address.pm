@@ -3,7 +3,7 @@ use 5.20.0;
 use strict;
 use warnings;
 
-our $VERSION = '0.37';
+our $VERSION = '0.38';
 
 use Encode ();
 
@@ -34,7 +34,7 @@ sub extract_domain {
     return $1;
 }
 
-# Wrap an address as an RFC5321 reverse-/forward-path for mf=/rt= (-09
+# Wrap an address as an RFC5321 reverse-/forward-path for mf=/rt= (-11
 # sections 10.5, 10.6): angle brackets MUST be present. Empty/undef -> "<>"; an
 # already-bracketed value (incl. "<>") is returned unchanged.
 sub to_rfc5321_path {
@@ -49,7 +49,7 @@ sub to_rfc5321_path {
 # The text between the last "@" and the closing ">" (or the end),
 # lowercased, with one trailing dot taken off: Postfix hands on
 # "<A@Example.COM.>" as it was given. A domain literal ("[192.0.2.1]") is
-# returned with $is_literal true; it never matches anything (-09 section
+# returned with $is_literal true; it never matches anything (-11 section
 # 7.2).
 sub domain_of {
     my ($addr) = @_;
@@ -68,7 +68,7 @@ sub domain_of {
 
 # to_alabel($domain): $domain with each label that is not ASCII lowercased
 # and written as its A-label, "xn--" and the RFC 3492 Punycode of the label
-# (-09 section 18). ASCII labels are left as they are. The input is UTF-8
+# (-11 section 18). ASCII labels are left as they are. The input is UTF-8
 # octets, as a header field or a decoded mf=/rt= carries it (a character
 # string is taken as it is); a label that is not valid UTF-8 is left alone.
 # This is the label mapping only, not UTS 46.
@@ -89,7 +89,7 @@ sub to_alabel {
 }
 
 # from_domain(@values): the domain a From header field is Authentic for
-# (-09 section 11), from the values of every From field in one version of
+# (-11 section 11), from the values of every From field in one version of
 # the header (each as header_raw gives it, folded or not): the lowercased
 # A-label domain of its one mailbox, or undef when there is none -- no From
 # field or more than one, a field that is not exactly one mailbox (a list
@@ -118,7 +118,7 @@ sub _from_length {
 }
 
 # from_mailbox(@values): from_domain's reading of the From field(s), with the
-# reason when there is no domain (-09 section 14.8 names them): ('ok',
+# reason when there is no domain (-11 section 14.8 names them): ('ok',
 # $domain); ('multiple') for more than one mailbox -- two From fields, or a
 # list of addresses; ('literal') for a domain literal; ('none') for no From
 # field, or a value that is not one mailbox (a group, no "@", bad syntax,
@@ -186,7 +186,7 @@ sub from_mailbox {
 
 # from_authentic($d, @values): true if the From field(s) of one version of
 # the header, as from_domain takes them, are Authentic for signing domain
-# $d: from_domain gives a domain and it relaxed-matches $d (-09 section 11).
+# $d: from_domain gives a domain and it relaxed-matches $d (-11 section 11).
 sub from_authentic {
     my ($d, @values) = @_;
     my $dom = from_domain(@values);
@@ -215,7 +215,7 @@ sub from_refusal_note {
          . "list's posting address must be in the domain this milter signs with";
 }
 
-# relaxed_domain_match($p1, $p2): the relaxed domain match of -09 section
+# relaxed_domain_match($p1, $p2): the relaxed domain match of -11 section
 # 7.2. Both are compared as A-labels, without regard to case, and without
 # one trailing dot. A domain literal on either side never matches. Otherwise
 # labels come off the LEFT of $p1 only, until it equals $p2 (a match) or
@@ -240,7 +240,7 @@ sub parent_from_matcher {
     return sub { $ok{ $_[0] // '' } ? 1 : 0 };
 }
 
-# from_pair_error($d, $policy, @from): -09 section 14.8 for one signing
+# from_pair_error($d, $policy, @from): -11 section 14.8 for one signing
 # domain $d and the From field values it must make Authentic (contract
 # E3.1), for the Verifier and the Signer alike: undef when Authentic, else
 # [$state, $text] -- 'fail', 'permerror' or 'temperror', and the text after
@@ -284,7 +284,7 @@ Mail::DKIM2::Address - Envelope paths, domains and the From header field for DKI
 =head1 DESCRIPTION
 
 Addresses as DKIM2 reads them: the domain of an RFC 5321 path, A-labels
-(-09 section 18), the relaxed domain match (section 7.2), and whether a
+(-11 section 18), the relaxed domain match (section 7.2), and whether a
 From header field is Authentic for a signing domain (sections 11 and
 14.8). Nothing is exported by default; L<Mail::DKIM2::Common> exports
 these too, as it did before they moved here in 0.31.
@@ -316,14 +316,14 @@ empty list when there is no domain, as for C<< <> >>. New in 0.23.
 =head2 to_alabel($domain)
 
 The domain with each non-ASCII label lowercased and written as its A-label
-(C<xn--> and the RFC 3492 Punycode), as -09 section 18 has mf=, rt= and
+(C<xn--> and the RFC 3492 Punycode), as -11 section 18 has mf=, rt= and
 From domains compared: C<b\x{fc}cher.example>, as UTF-8 octets, gives
 C<xn--bcher-kva.example>. ASCII labels are unchanged; a label that is not
 valid UTF-8 is left as it is. No UTS 46 mapping. New in 0.23.
 
 =head2 from_domain(@values)
 
-The domain a From header field is Authentic for (-09 section 11), given the
+The domain a From header field is Authentic for (-11 section 11), given the
 values of every From field in one version of the header: the lowercased
 A-label domain of its one mailbox, or undef when there is no From field,
 more than one, a field holding other than exactly one mailbox (a list, a
@@ -333,7 +333,7 @@ comments are skipped; C<< Name <addr> >> and a bare C<addr> both work. New in
 
 =head2 from_mailbox(@values)
 
-C<from_domain>'s reading with the reason when there is no domain, as -09
+C<from_domain>'s reading with the reason when there is no domain, as -11
 section 14.8 names them (new in 0.29): C<('ok', $domain)>; C<('multiple')>
 for more than one mailbox (two From fields, or a list of addresses);
 C<('literal')> for a domain literal; C<('none')> for no From field or a
@@ -345,7 +345,7 @@ without the line breaks of folding and the white space round the value).
 
 True if C<from_domain(@values)> gives a domain and it relaxed-matches the
 signing domain C<$d>: the "downwards" match only, with no DNS lookup, which
-is what the signers use (-09 section 12.4 permits a subdomain C<d=> too,
+is what the signers use (-11 section 12.4 permits a subdomain C<d=> too,
 when the From domain's Domain Policy Record allows it; the Verifier checks
 that). New in 0.23.
 
@@ -358,14 +358,14 @@ in the domain the milter signs with. Both milters log it. New in 0.23.
 
 =head2 relaxed_domain_match($p1, $p2)
 
-The relaxed domain match of -09 section 7.2: true if C<$p1> is C<$p2> or a
+The relaxed domain match of -11 section 7.2: true if C<$p1> is C<$p2> or a
 subdomain of it. Labels come off the left of C<$p1> only. Both are compared
 as A-labels (C<to_alabel>), without regard to case and without a trailing
 dot. A domain literal on either side never matches (new in 0.23).
 
 =head2 from_pair_error($d, $policy, @from_values)
 
--09 section 14.8 for one signing domain and the From field values it must
+-11 section 14.8 for one signing domain and the From field values it must
 make Authentic (new in 0.29; the Verifier and the Signer share it): undef
 when Authentic, else C<[$state, $text]>, the state C<fail>, C<permerror> or
 C<temperror> and the text that follows C<< DKIM2-Signature i=<x> >>.

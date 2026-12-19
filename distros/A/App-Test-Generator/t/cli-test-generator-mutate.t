@@ -5,6 +5,7 @@ use Test::Most;
 use IPC::Run3;
 use JSON::MaybeXS ();
 use File::Temp qw(tempdir);
+use Config;
 use File::Spec;
 use FindBin;
 
@@ -36,7 +37,10 @@ sub git_in_capture {
 	return $out // '';
 }
 
-{
+# Some smokers have no git, and run3 dies when it cannot start a command
+my $have_git = eval { run3(['git', '--version'], \undef, \undef, \undef); $? == 0 };
+
+if($have_git) {
 	# Set up a minimal git repo with one committed lib/*.pm file, so
 	# --changed_only --base_sha has something real to diff against.
 	git_in($tmpdir, 'init', '-q')                          and die 'git init failed';
@@ -90,7 +94,9 @@ sub run_cmd {
 # A well-formed --base_sha (a real commit SHA) still works.
 # --------------------------------------------------------------------
 
-{
+SKIP: {
+	skip 'git is not available', 1 unless $have_git;
+
 	my $head_out = git_in_capture($tmpdir, qw(rev-parse HEAD));
 	chomp $head_out;
 
@@ -386,7 +392,9 @@ PM
 # mutate gets this run's count, replacing (or, when everything compiled,
 # dropping) the old one.  Bar and Baz change in the base commit; Old does not.
 
-{
+SKIP: {
+	skip 'git is not available', 4 unless $have_git;
+
 	my $rdir = tempdir(CLEANUP => 1);
 	my $rlib = File::Spec->catdir($rdir, 'lib');
 	my $rt   = File::Spec->catdir($rdir, 't');
@@ -512,5 +520,48 @@ PM
 	is($now, $source, 'and the original file is restored');
 }
 
+# prove must be run by the perl running the script.  A CPAN smoker
+# (FreeBSD, perl 5.40.4, 0.54) had another perl's prove first on PATH;
+# that perl had no Test::Most, so the baseline failed.  A decoy prove
+# first on PATH must never run.
+SKIP: {
+	skip 'the decoy prove is a shell script', 3 if $^O eq 'MSWin32';
+
+	my $rdir = tempdir(CLEANUP => 1);
+	my $bin  = File::Spec->catdir($rdir, 'decoy');
+	for my $d ($bin, map { File::Spec->catdir($rdir, @{$_}) } [ 'blib' ], [ 'blib', 'lib' ], [ 'blib', 'arch' ], [ 'lib' ], [ 't' ]) {
+		mkdir $d or die "mkdir $d: $!";
+	}
+
+	my $marker = File::Spec->catfile($rdir, 'decoy-ran');
+	my $decoy  = File::Spec->catfile($bin, 'prove');
+	{
+		open my $fh, '>', $decoy or die $!;
+		print $fh "#!/bin/sh\ntouch '$marker'\nexit 1\n";
+		close $fh or die $!;
+	}
+	chmod 0755, $decoy or die "chmod $decoy: $!";
+
+	{ open my $fh, '>', File::Spec->catfile($rdir, 'lib', 'Pos.pm') or die $!; print $fh "package Pos;\nsub pos_ok { return \$_[0] > 0 ? 1 : 0 }\n1;\n"; }
+	{ open my $fh, '>', File::Spec->catfile($rdir, 't', 'pos.t') or die $!; print $fh "use Test::Most; require Pos; is(Pos::pos_ok(1), 1); is(Pos::pos_ok(0), 0); done_testing;\n"; }
+
+	my ($stdout, $stderr);
+	chdir $rdir or die "chdir $rdir: $!";
+	{
+		local $ENV{PATH} = join($Config::Config{path_sep}, $bin, $ENV{PATH});
+		run3(
+			[ $^X, '-I', File::Spec->catdir($orig_cwd, 'lib'), $script,
+				'--file', File::Spec->catfile('lib', 'Pos.pm'), '--lib', 'lib', '--tests', 't' ],
+			\undef, \$stdout, \$stderr,
+		);
+	}
+	my $status = $?;
+	chdir $orig_cwd or die "chdir $orig_cwd: $!";
+
+	ok(!-e $marker, 'the prove first on PATH is not run');
+	is($status, 0, 'the baseline passes under the perl running the script')
+		or diag("stdout:\n$stdout\nstderr:\n$stderr");
+	like($stdout, qr/^Killed: [1-9]/m, 'and mutants are run and killed');
+}
 
 done_testing();

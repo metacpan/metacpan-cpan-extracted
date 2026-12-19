@@ -28,7 +28,7 @@ eval { DBI->install_driver('FirebirdFFI'); 1 }
 
 # the test database, as for the XS driver, with UTF8 (in t/embed-ffi-basic.t
 # a database file opened by the engine in the process: no host)
-( my $dsn = $T->{tdsn} ) =~ s/^dbi:Firebird(?:Embedded)?:/dbi:FirebirdFFI:/i
+( my $dsn = $T->{tdsn} ) =~ s/^dbi:Firebird(?:Embedded|FFI)?:/dbi:FirebirdFFI:/i
   or BAIL_OUT("unexpected DSN $T->{tdsn}");
 $dsn =~ s/;?ib_charset=[^;]*//i;
 $dsn .= ';ib_charset=UTF8';
@@ -37,6 +37,14 @@ my $dbh = DBI->connect( $dsn, $T->{user}, $T->{pass},
     { RaiseError => 1, PrintError => 0, AutoCommit => 1, ib_enable_utf8 => 1 } );
 ok $dbh, 'connect';
 like( DBD::FirebirdFFI::API::client_version(), qr/^\d+\.\d+$/, 'client version' );
+like( DBD::FirebirdFFI->client_version, qr/Firebird \d+\.\d+/, 'client_version' );
+cmp_ok( DBD::FirebirdFFI->fb_api_ver, '>=', 25, 'fb_api_ver' );
+cmp_ok( DBD::FirebirdFFI->client_major_version, '>=', 6, 'client_major_version' );
+ok !eval { DBD::FirebirdFFI->create_database( {} ); 1 }, 'create_database needs a db_path';
+like $@, qr/'db_path' not supplied/, '... and says so';
+ok !eval { DBD::FirebirdFFI->gfix( { db_path => '/no/such/file.fdb', buffers => 100 } ); 1 },
+  'gfix croaks on an error';
+like $@, qr/^gfix: \S/, '... with the message of the server';
 ok $dbh->ping, 'ping';
 
 my ($engine) = $dbh->selectrow_array(
@@ -88,9 +96,13 @@ my $sth = $dbh->prepare($sql);
 is $sth->{NUM_OF_FIELDS}, 15, 'NUM_OF_FIELDS';
 is_deeply $sth->{NAME},
   [qw(ID S BIG N DM F DBL C VC D T TS B TXT BIN)], 'NAME';
-is_deeply $sth->{NULLABLE}, [ 0, (1) x 14 ], 'NULLABLE';
+is_deeply [ map { $_ ? 1 : 0 } @{ $sth->{NULLABLE} } ], [ 0, (1) x 14 ], 'NULLABLE';
 is $sth->{TYPE}[0], DBI::SQL_INTEGER(), 'TYPE: INTEGER';
-is $sth->{TYPE}[3], DBI::SQL_NUMERIC(), 'TYPE: NUMERIC';
+is $sth->{TYPE}[3], DBI::SQL_BIGINT(), 'TYPE: NUMERIC, as stored';
+{
+    local $dbh->{fb_dbi_metadata} = 1;
+    is $sth->{TYPE}[3], DBI::SQL_NUMERIC(), 'TYPE: NUMERIC, with fb_dbi_metadata';
+}
 is $sth->{TYPE}[8], DBI::SQL_VARCHAR(), 'TYPE: VARCHAR';
 
 $sth->execute;
@@ -202,5 +214,23 @@ $dbh->do("DROP TABLE $table");
 ok $dbh->disconnect, 'disconnect';
 ok !$dbh->ping, 'no ping after disconnect';
 $xs->disconnect;
+
+# the places of the methods of the object-oriented API, and the number of
+# their arguments, against the header
+{
+    open my $in, '<', 'vendor_fb_c_api.h' or die "vendor_fb_c_api.h: $!";
+    my ( $interface, $place, %place );
+    while (<$in>) {
+        if (/^struct (I\w+)VTable\b/) { ( $interface, $place ) = ( $1, 0 ) }
+        elsif (/^\};/)               { undef $interface }
+        elsif ( $interface && /^\s.*?\(\*(\w+)\)\((.*)\);/ ) {
+            $place{"$interface.$1"} = [ $place++, scalar( split /,/, $2 ) - 1 ];
+        }
+    }
+    no warnings 'once';
+    my $methods = \%DBD::FirebirdFFI::API::METHODS;
+    is_deeply { map { $_ => [ $methods->{$_}[0], scalar @{ $methods->{$_}[1] } ] } keys %$methods },
+      { map { $_ => $place{$_} } keys %$methods }, 'the methods of the object-oriented API';
+}
 
 done_testing;

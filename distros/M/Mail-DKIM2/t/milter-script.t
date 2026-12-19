@@ -236,8 +236,8 @@ sub apply_mods {
 }
 
 sub verify {
-    my ($raw) = @_;
-    my $v = Mail::DKIM2::Verifier->new;
+    my ($raw, %o) = @_;
+    my $v = Mail::DKIM2::Verifier->new(%o);
     $v->set_pubkey_callback(DKIM2TestKeys::pubkey_callback());
     $v->PRINT($raw); $v->CLOSE;
     return $v;
@@ -264,7 +264,7 @@ my $PLAIN = join($EOL,
     '');
 
 # The same post from an author at the list's own domain: a message the
-# outbound milter signs as i=1 must have a From in its domain (-09 section
+# outbound milter signs as i=1 must have a From in its domain (-11 section
 # 11), and an unsigned post keeps its From in the m=1 stamped on arrival.
 my $LOCAL = $PLAIN =~ s/<author\@test1\.dkim2\.com>/<author\@test2.dkim2.com>/r;
 
@@ -282,12 +282,14 @@ sub originator_signed {
 }
 
 # What a list manager (Mailman, Sympa) does before handing the message to the
-# outbound MTA: tag the subject, add List-* fields, append a footer, and record
-# the change as Message-Instance m=2 with a Recipe back to m=1. The m=2 is
+# outbound MTA: put its own address in From (a changed body needs a changed
+# From, -11 section 11.2), tag the subject, add List-* fields, append a footer,
+# and record the change as Message-Instance m=2 with a Recipe back to m=1. The m=2 is
 # UNSIGNED at this point -- signing it is the milter's job.
 sub list_modified {
     my ($signed) = @_;
     my $mod = $signed;
+    $mod =~ s/^From: [^\r\n]*/From: Author via list <list\@test2.dkim2.com>/m;
     $mod =~ s/^Subject: /Subject: [list] /m;
     $mod =~ s/^(Content-Type: text\/plain$EOL)/List-Id: <list.test2.dkim2.com>$EOL$1/m;
     $mod .= "--$EOL" . "list footer$EOL";
@@ -321,7 +323,7 @@ sub list_modified {
 }
 
 # --- 1a. No upstream chain, From in another domain: not ours to originate ---
-# (-09 section 11): the message goes on unsigned, with no instance of ours.
+# (-11 section 11): the message goes on unsigned, with no instance of ours.
 {
     my ($verdict, $mods) = run_milter(
         from => 'list-bounces@test2.dkim2.com', rcpt => ['subscriber@example.org'],
@@ -369,7 +371,7 @@ sub list_modified {
     like($v->result_detail, qr/i=1\.\.2/, 'list: both signatures verified');
 }
 
-# --- 2b. The list changed From (-09 section 11) ---
+# --- 2b. The list changed From (-11 section 11) ---
 # To its own domain: signed, and it verifies. To one it cannot sign for: the
 # Signer refuses, and with the sender's i=1 on it the copy is rejected.
 {
@@ -392,7 +394,7 @@ sub list_modified {
     }
 }
 
-# --- 2a. The exploded flag (-09 section 12.5) ---
+# --- 2a. The exploded flag (-11 section 12.5) ---
 #
 # The list manager marks each distribution copy X-DKIM2-Exploded: yes; the
 # milter signs it with f=exploded and removes the hint. A copy with two
@@ -454,7 +456,7 @@ sub list_modified {
     my ($verdict, $mods) = run_milter(
         from => 'list-bounces@test2.dkim2.com', rcpt => ['subscriber@example.org'],
         message => $list);
-    # -09 section 13: a message with DKIM2 header fields that is not Validly
+    # -11 section 13: a message with DKIM2 header fields that is not Validly
     # Signed is not sent on: 550 5.7.1, the reason in the reply.
     is($verdict, 'y', 'broken: rejected');
     like(reply_of($mods), qr/^550 5\.7\.1 not signing: upstream DKIM2 chain result=fail/, 'broken: 550 5.7.1 with the reason');
@@ -512,16 +514,20 @@ sub info_values {
 }
 
 {
+    my $post = null_list_post();
     my ($verdict, $mods) = run_milter(
         from => 'list-bounces@test2.dkim2.com', rcpt => ['subscriber@example.org'],
-        message => null_list_post());
+        message => $post);
     is($verdict, 'c', 'own null body: milter continues');
     is(scalar(inserted($mods, 'DKIM2-Signature')), 1, 'own null body: signed') or diag(milter_log());
     like(join("\n", info_values($mods)), qr/action=null-body-recipe/,
         'own null body: X-DKIM2-Info records null-body-recipe');
-    is(verify(assemble(null_list_post(), $mods))->result_detail,
+    is(verify(assemble($post, $mods), AcceptLocalPass => ['test2.dkim2.com'])->result_detail,
+       'localpass (Message-Instance m=2 has a null recipe)',
+       'own null body: a receiver that accepts the list gets localpass');
+    is(verify(assemble($post, $mods))->result_detail,
        'permerror (PERMERROR: Message-Instance m=2 has a null recipe)',
-       'own null body: a receiver gets the -09 PERMERROR');
+       'own null body: any other receiver gets permerror');
 
     # The list also changed To, and its header Recipe hides that: refused
     # by the header-history walk.
@@ -533,7 +539,7 @@ sub info_values {
 
 # --- 5b. The same null m=2, but the list domain signed it (i=2, m=2) ---
 # A forwarder (test3) relays the list post unchanged. The null is upstream's
-# and fails verification (-09: "has a null recipe"), so the milter refuses:
+# and makes the chain localpass, so without --accept-localpass the milter refuses:
 # 550, since the message carries a DKIM2-Signature.
 {
     my $post = null_list_post();
@@ -552,6 +558,26 @@ sub info_values {
     is(scalar(inserted($mods, 'DKIM2-Signature')), 0, 'signed null top: not signed');
     like(reply_of($mods), qr/^550 5\.7\.1 not signing: .*has a null recipe/,
         'signed null top: the reply says why');
+
+    my (undef, $sock_lp) = spawn_milter(extra => ['--accept-localpass', 'example.org,test2.dkim2.com']);
+    ok(-S $sock_lp, '--accept-localpass: the milter starts') or BAIL_OUT("milter never came up");
+    ($verdict, $mods) = run_milter(sock => $sock_lp,
+        from => 'fwd@test3.dkim2.com', rcpt => ['user@example.org'],
+        message => $signed_post);
+    is($verdict, 'c', '--accept-localpass: signed null top continues');
+    is(scalar(inserted($mods, 'DKIM2-Signature')), 1, '--accept-localpass: signed')
+        or diag(milter_log());
+    is(verify(assemble($signed_post, $mods), AcceptLocalPass => ['test2.dkim2.com'])->result_detail,
+       'localpass (Message-Instance m=2 has a null recipe)',
+       '--accept-localpass: a receiver that accepts the list gets localpass');
+
+    my (undef, $sock_other) = spawn_milter(extra => ['--accept-localpass', 'test1.dkim2.com']);
+    ($verdict, $mods) = run_milter(sock => $sock_other,
+        from => 'fwd@test3.dkim2.com', rcpt => ['user@example.org'],
+        message => $signed_post);
+    is($verdict, 'y', '--accept-localpass for another domain: rejected');
+    like(reply_of($mods), qr/has a null recipe\), set by test2\.dkim2\.com/,
+        '... the reply names the domain that set the null');
 }
 
 {
@@ -810,13 +836,14 @@ sub verify_unsigned_top {
 }
 sub mi_numbers { my ($raw) = @_; sort { $a <=> $b } $raw =~ /^Message-Instance:.*?\bm=(\d+)/msig }
 
-# What stock Mailman's decorator does to a multipart/mixed: the footer as an
-# extra text/plain part before the close delimiter, plus list headers.
+# What stock Mailman does to a multipart/mixed: its own address in From
+# (munge_from), the footer as an extra text/plain part before the close
+# delimiter, plus list headers.
 sub stock_decorate {
     my ($raw) = @_;
     my ($b) = $raw =~ /boundary="([^"]+)"/ or die 'no boundary';
     $raw =~ s/^Subject: /Subject: [list] /m;
-    $raw =~ s/^(From: )/List-Id: <list.test2.dkim2.com>$EOL$1/m;
+    $raw =~ s/^From: [^\r\n]*/List-Id: <list.test2.dkim2.com>${EOL}From: Author via list <list\@test2.dkim2.com>/m;
     my $footer = "--$b$EOL"
         . "Content-Type: text/plain; charset=\"us-ascii\"$EOL" . "MIME-Version: 1.0$EOL"
         . "Content-Transfer-Encoding: 7bit$EOL" . "Content-Disposition: inline$EOL$EOL"
@@ -855,11 +882,19 @@ sub stock_decorate {
         from => 'list-bounces@test2.dkim2.com', rcpt => ['subscriber@example.org'], message => $decorated);
     my $out = apply_mods($decorated, $omods);
     unlike($out, qr/^X-DKIM2-Snapshot:/mi, 'wrap: the token is stripped from the signed copy');
-    is_deeply([mi_numbers($out)], [1, 2, 3], 'wrap: list changes are m=3')
+    is_deeply([mi_numbers($out)], [1, 2], 'wrap: the wrap and the list changes leave as one m=2 (-11 section 11.2)')
         or diag(join "\n", (split /\n/, milter_log())[-8 .. -1]);
     my $rv = verify($out);
     is($rv->result, 'pass', 'wrap: full chain verifies at a receiver') or diag($rv->result_detail);
     like($rv->result_detail, qr/i=1\.\.2/, 'wrap: both signatures verified');
+
+    # A list that leaves the author's From on a changed body is refused.
+    (my $kept = $decorated) =~ s/^From: [^\r\n]*/From: Author <author\@test1.dkim2.com>/m;
+    my ($v3, $kmods) = run_milter(
+        from => 'list-bounces@test2.dkim2.com', rcpt => ['subscriber@example.org'], message => $kept);
+    is($v3, 'y', 'wrap, From kept: rejected');
+    like(reply_of($kmods), qr/^550 5\.7\.1 not signing: Message-Instance m=2 From header field is unchanged/,
+        'wrap, From kept: 550 says why');
 }
 
 # 2. Unsigned single-part post: m=1 stamped, m=2 wrap; the outbound milter
@@ -872,7 +907,7 @@ sub stock_decorate {
     my ($v2, $omods) = run_milter(
         from => 'list-bounces@test2.dkim2.com', rcpt => ['subscriber@example.org'], message => $wire);
     my $out = apply_mods($wire, $omods);
-    is_deeply([mi_numbers($out)], [1], 'unsigned wrap: leaves with one Message-Instance, m=1 (-09 section 12.1)');
+    is_deeply([mi_numbers($out)], [1], 'unsigned wrap: leaves with one Message-Instance, m=1 (-11 section 12.1)');
     my $rv = verify($out);
     is($rv->result, 'pass', 'unsigned wrap: signed copy verifies') or diag($rv->result_detail);
     my $back = Mail::DKIM2::MessageInstance->undo(Email::MIME->new($out));
@@ -998,6 +1033,7 @@ like(`$^X -I$LIB $SCRIPT --mode inbound --wrap-single-part 2>&1`,
     my $arrived = apply_mods($signed, $imods);
     like($arrived, qr/^X-DKIM2-Snapshot:/mi, 'strip: arrival snapshot token added');
     (my $mod = $arrived) =~ s/^Subject: /Subject: [strip] /m;
+    $mod =~ s/^From: [^\r\n]*/From: Author via list <list\@test2.dkim2.com>/m;
     my $mi = Mail::DKIM2::MessageInstance->calculate(Email::MIME->new($mod), Email::MIME->new($arrived));
     my $broken = "Message-Instance: " . $mi->as_string . $EOL . $mod . "changed after m=2$EOL";
     my ($verdict, $mods) = run_milter(
@@ -1047,7 +1083,7 @@ sub info_has { my ($mods, $re) = @_; scalar grep { $_->{value} =~ $re } inserted
     like(reply_of($mods), qr/^550 5\.7\.1 not signing: /, 'refused: 550 5.7.1');
 }
 
-# --- Stock route, unsigned post with a From munge: one m=1 (-09 section 12.1) ---
+# --- Stock route, unsigned post with a From munge: one m=1 (-11 section 12.1) ---
 # An unsigned post gets an unsigned m=1 on arrival; stock Mailman munges the
 # From (munge_from, dmarc_mitigate_unconditionally), tags the subject and adds
 # a footer. Sent as m=1 + m=2 + i=1, C5 would check the author's From at m=1
@@ -1087,7 +1123,7 @@ sub info_has { my ($mods, $re) = @_; scalar grep { $_->{value} =~ $re } inserted
     ok(!$back->header_raw('Message-Instance'), 'munge: nothing below m=1');
 }
 
-# --- -09 section 14.4: the envelope must match the top signature ---
+# --- -11 section 14.4: the envelope must match the top signature ---
 # Inbound, a message signed for rt=<list@test2> and replayed to someone else
 # fails: nothing else binds it to the transaction it arrived in. An internal
 # hop behind one that already checked turns that off.
@@ -1242,6 +1278,35 @@ sub arrival_of { my ($raw) = @_; [ $raw =~ /^X-DKIM2-Arrival:[ \t]*(\S+)/mgi ] }
     is($v, 'y', 'another message\'s snapshot: rejected');
     like(reply_of($mods), qr/^550 5\.7\.1 not signing: the snapshot is not of this message/,
         'another message\'s snapshot: 550 says why');
+}
+
+# A localpass from a listed domain is vouched for like a pass, by the edge
+# milter and by an internal one behind it: the wrap instance the edge added
+# is this host's own there.
+{
+    my @accept = ('--accept-localpass', 'test2.dkim2.com');
+    my (undef, $edge)  = spawn_milter(mode => 'inbound', extra => ['--wrap-single-part', @accept]);
+    my (undef, $inner) = spawn_milter(mode => 'inbound',
+        extra => ['--no-envelope-check', '--wrap-single-part', @accept]);
+    my $post = null_list_post();
+    my $s = Mail::DKIM2::Signer->new(
+        Domain => 'test2.dkim2.com', Selector => 'sel1',
+        Key => DKIM2TestKeys::private_key('test2.dkim2.com', 'sel1'),
+        MailFrom => 'list-bounces@test2.dkim2.com', RcptTo => ['subscriber@test3.dkim2.com'],
+        Timestamp => time());
+    $s->PRINT($post); $s->CLOSE;
+    my $signed_post = $s->as_string . $EOL . $post;
+    my ($v, $mods) = run_milter(sock => $edge,
+        from => 'list-bounces@test2.dkim2.com', rcpt => ['subscriber@test3.dkim2.com'],
+        message => $signed_post);
+    my $arrived = apply_mods($signed_post, $mods);
+    is_deeply(arrival_of($arrived), ['localpass'], 'listed localpass: X-DKIM2-Arrival: localpass');
+    is_deeply([mi_numbers($arrived)], [1, 2, 3], 'listed localpass: wrapped as m=3');
+    ($v, $mods) = run_milter(sock => $inner,
+        from => 'list-bounces@test2.dkim2.com', rcpt => ['subscriber@test3.dkim2.com'],
+        message => $arrived);
+    is_deeply(arrival_of(apply_mods($arrived, $mods)), ['localpass'],
+        'listed localpass, internal hop: the edge verdict stands');
 }
 
 # An unsigned post as the edge milter leaves it (m=1 stamped), under a

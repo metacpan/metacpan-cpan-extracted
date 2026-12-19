@@ -1,0 +1,16 @@
+Revision history for Dist-CycloneDX:
+
+v0.1.1    2026-12-18 23:36:45+00:00 Europe/London
+  [Enhancements]
+  - Remove the use of Hash::Case::Lower for querying resources.
+
+  [Bug Fixes]
+  - Use the correct resources to identify x_ resources.
+
+  - Change the "website" resource to "distribution".
+
+  [Documentation]
+  - Add @leont as a contributor, for helpful suggestions and feedback.
+
+v0.1.0    2026-12-18 23:07:39+00:00 Europe/London
+  - Initial version released.

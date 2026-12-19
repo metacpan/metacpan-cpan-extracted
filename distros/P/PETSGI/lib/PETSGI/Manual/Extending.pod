@@ -1,0 +1,50 @@
+=head1 NAME
+
+PETSGI::Manual::Extending - platform and source extension points
+
+=head1 TARGETS
+
+Inspect C<PETSGI::Target::PET40> and C<PETSGI::Target::X16>.
+A target used by an Application supplies id, name, columns, rows,
+basic_start, basic_version, cpu and default_device accessors.
+Context::basic_program uses basic_start. BASIC::Program emits a common
+BASIC token subset. A new dialect requires token and execution tests.
+Text-only page views use columns for width validation. Interactive
+menus require an actual renderer and a device-specific action.
+
+=head1 BINDINGS
+
+Binding::PETdiskMax illustrates request_from_cgi, normalize and
+encode_response. Convert wire parameters into a Request operation,
+then encode a Response. Keep application logic independent.
+The X16 serial loader has its own page protocol, adapted by
+Adapter::X16Files. Meatloaf accepts a target option, default c64.
+Do not assume any IEC hardware works until tested.
+
+=head1 SOURCES
+
+Use Application::view(name, render) for generated programs. A render
+callback receives a Context and returns bytes, a BASIC::Program, or
+a text-only Page. Use Page::text_file for simple templates, or
+text_template with optional Template Toolkit for trusted templates.
+Application::resource(name, type, read) returns binary or text data.
+Use App::Files(root, read_only) for existing binaries. Only trusted,
+platform-compatible files should be in that directory.
+
+For server-owned X16 serialcard PRGs, C<PETSGI::Target::X16::prg_limit>
+takes a launch type and loader version. C<validate_prg> checks the
+linked BASIC structure, and C<prg_file> reads and validates a bounded
+file. The default C<basic> profile preserves the resident loader with
+a 4096-byte limit. An explicitly reviewed C<basic-stub> with loader 4
+can occupy up to 38657 file bytes including the two-byte load address;
+its single SYS line transfers control to machine code in the payload
+after the loader has disconnected and restored BASIC memory. The
+X16 Files example pins each verified binary by SHA-256 and uses this
+profile. Large linked BASIC programs and ZIP packages with assets
+require additional launch support.
+
+Add tests for directory discovery, exact bytes, invalid operations and
+both platform load addresses. For a new widget, model the description
+in Page and add a renderer for each supported target, as in CursorMenu.
+
+=cut

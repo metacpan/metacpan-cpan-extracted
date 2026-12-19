@@ -1,7 +1,7 @@
 This archive contains the distribution Net-OpenSSH-More,
-version 1.07:
+version 1.08:
 
-  Net::OpenSSH submodule with many useful features
+  A subclass of Net::OpenSSH with many useful features
 
 This software is Copyright (c) 2026 by George S. Baugh.
 

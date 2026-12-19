@@ -14,7 +14,7 @@ use Exporter;
 our @ISA = qw(Exporter);
 our @EXPORT = qw(&strtotime &str2time &strptime);
 
-our $VERSION = '2.38'; # VERSION: generated
+our $VERSION = '2.39'; # VERSION: generated
 # ABSTRACT: Parse date strings into time values
 
 my %month = (
@@ -129,10 +129,12 @@ sub {
   # ISO compact: YYYYMMDD without delimiter (month and day must be exactly 2 digits)
   elsif ($dtstr =~ s/\s([0-9]{4})([0-9][0-9])([0-9][0-9])(?:[-Tt ]([0-9][0-9]?)(?:([-:]?)([0-9][0-9]?)(?:\5([0-9][0-9]?)(?:[.,]([0-9]+))?)?)?)?(?=[^0-9])/ /) {
     ($year,$month,$day,$hh,$mm,$ss,$frac) = ($1,$2-1,$3,$4,$6,$7,$8);
+    return if $year < 1000;  # Time::Local reads a year below 1000 as an offset
   }
   # Date with explicit delimiter: YYYY[-:]MM[-:]DD
   elsif ($dtstr =~ s/\s([0-9]{4})([-:])([0-9][0-9]?)\2([0-9][0-9]?)(?:[-Tt ]([0-9][0-9]?)(?:([-:]?)([0-9][0-9]?)(?:\6([0-9][0-9]?)(?:[.,]([0-9]+))?)?)?)?(?=[^0-9])/ /) {
     ($year,$month,$day,$hh,$mm,$ss,$frac) = ($1,$3-1,$4,$5,$7,$8,$9);
+    return if $year < 1000;  # Time::Local reads a year below 1000 as an offset
   }
   # ISO 8601 ordinal date: YYYY-DDD (with optional time suffix)
   # Placed after compact and YYYY-MM-DD so a string holding a calendar date
@@ -152,6 +154,7 @@ sub {
   # details: https://svn.boost.org/trac/boost/ticket/8839
   if ($dtstr =~ s/\s([0-9]{4})([-:]?)($monpat)\2([0-9][0-9]?)(?:[-Tt ]([0-9][0-9]?)(?:([-:]?)([0-9][0-9]?)(?:\6([0-9][0-9]?)(?:[.,]([0-9]+))?)?)?)?(?=[^0-9])/ /oi) {
     ($year,$month,$day,$hh,$mm,$ss,$frac) = ($1,$month{$3},$4,$5,$7,$8,$9);
+    return if $year < 1000;  # Time::Local reads a year below 1000 as an offset
   }
 
   unless (defined $hh) {
@@ -436,7 +439,7 @@ Date::Parse - Parse date strings into time values
 
 =head1 VERSION
 
-version 2.38
+version 2.39
 
 =head1 SYNOPSIS
 

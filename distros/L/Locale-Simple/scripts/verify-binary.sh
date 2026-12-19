@@ -85,8 +85,8 @@ same_as_perl "po2json edge.po (UTF-8)" po2json po2json/edge.po
 same_as_perl "po2json --pretty" po2json --pretty po2json/edge.po
 same_as_perl "po2json noplural.po" po2json po2json/noplural.po
 # UTF-8: the JSON decodes to the strings of edge.po, not to double-encoded mojibake.
-bin po2json po2json/edge.po | perl -MJSON::PP -e '
-  local $/; my $j = JSON::PP->new->utf8->decode(<STDIN>);
+bin po2json po2json/edge.po | perl -MJSON::MaybeXS -e '
+  local $/; my $j = JSON::MaybeXS->new->utf8->decode(<STDIN>);
   my $want = "Gr\x{f6}\x{df}e \x{2192}"; my $found = 0;
   my $walk; $walk = sub { my $v = shift;
     if (ref $v eq "HASH") { $walk->($_) for values %$v } elsif (ref $v eq "ARRAY") { $walk->($_) for @$v }

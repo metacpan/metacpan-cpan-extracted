@@ -2,7 +2,7 @@ package Module::Build::Pluggable::XSUtil;
 use strict;
 use warnings;
 use 5.008005;
-our $VERSION = '1.03';
+our $VERSION = '1.04';
 use parent qw/Module::Build::Pluggable::Base/;
 use Config;
 use Carp ();
@@ -259,6 +259,27 @@ This option enables warnings flag for compiler.
 Under the control of this module, F<Build.PL> accepts C<-g> option, which
 sets C<Module::Build>'s C<extra_compiler_flags> C<-g> (or something like). It will disable
 optimization and enable some debugging features.
+
+=head1 Passing extra options to the compiler
+
+This module adds its flags to C<Module::Build>'s C<extra_compiler_flags>.
+To pass your own options to the C compiler, set C<extra_compiler_flags> in
+F<Build.PL>:
+
+    my $builder = Module::Build::Pluggable->new(
+        ...
+        extra_compiler_flags => ['-DMY_DEBUG', '-O0'],
+    );
+
+or give them on the command line when running F<Build.PL>. This replaces the
+value set in F<Build.PL>:
+
+    perl Build.PL --extra_compiler_flags="-DMY_DEBUG -O0"
+
+Your flags come first, followed by the flags this module adds (for example
+for C<-g> or C<cc_warnings>). Run C<./Build clean> before rebuilding so the
+new flags take effect. Use C<extra_linker_flags> in the same way for the
+linker. See L<Module::Build::API> for details.
 
 =head1 AUTHOR
 

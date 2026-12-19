@@ -2,7 +2,7 @@ use strict;
 use warnings;
 
 package Locale::Simple::Scraper::Parser;
-our $VERSION = '0.201';
+our $VERSION = '0.202';
 # ABSTRACT: parser to finds translation tokens in a code file
 
 use base qw( Parser::MGC );
@@ -569,7 +569,7 @@ Locale::Simple::Scraper::Parser - parser to finds translation tokens in a code f
 
 =head1 VERSION
 
-version 0.201
+version 0.202
 
 =head1 SUPPORT
 

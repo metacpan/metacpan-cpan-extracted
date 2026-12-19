@@ -33,11 +33,19 @@ use constant EXEC_PATTERN => qr/\b(?:system|exec)\b|qx\(|`/;
 # --------------------------------------------------
 use constant GLOBAL_PATTERN => qr/\$(?:GLOBAL|ENV|SIG|ARGV|_|!|0)\b|\$\/|%ENV\b|%SIG\b|\@ARGV\b/;
 
-our $VERSION = '0.54';
+# Plain and compound assignment and ++/-- change a field; ==, =~, <=, >=
+# and != only read it.
+Readonly my $SELF_FIELD_WRITE_RE => qr{
+	(?:\+\+|--)\s*\$self->\{(\w+)\}
+	| \$self->\{(\w+)\}\s*
+		(?: (?:\*\*|//|\|\||&&|<<|>>|[-+*/.x%|&^])?=(?![=~>]) | \+\+ | -- )
+}x;
+
+our $VERSION = '0.55';
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head1 DESCRIPTION
 
@@ -107,7 +115,10 @@ A hashref with the following keys:
 
 =over 4
 
-=item * C<mutates_self> - 1 if the method assigns to C<$self-E<gt>{field}>.
+=item * C<mutates_self> - 1 if the method assigns to C<$self-E<gt>{field}>:
+plain or compound assignment (C<=>, C<+=>, C<.=>, C<//=> and the like) or
+C<++>/C<-->.  Comparing or matching a field (C<==>, C<=~>, C<E<lt>=>,
+C<E<gt>=>) is not an assignment.
 
 =item * C<mutates_globals> - 1 if the method modifies global variables.
 
@@ -183,13 +194,14 @@ sub analyze {
 	# is not mistaken for an actual mutation.
 	# --------------------------------------------------
 	my %seen_fields;
-	while($code_only =~ /\$self->\{(\w+)\}\s*=/g) {
+	while($code_only =~ /$SELF_FIELD_WRITE_RE/g) {
+		my $field = $1 // $2;
 		$result{mutates_self} = 1;
 
 		# Deduplicate field names in case the same field
 		# is assigned more than once in the method body
-		push @{ $result{mutation_fields} }, $1
-			unless $seen_fields{$1}++;
+		push @{ $result{mutation_fields} }, $field
+			unless $seen_fields{$field}++;
 	}
 
 	# --------------------------------------------------

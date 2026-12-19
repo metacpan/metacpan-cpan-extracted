@@ -1,0 +1,12 @@
+Changes
+LICENSE
+MANIFEST
+Makefile.PL
+README
+lib/Date/GoldenNumber.pm
+t/01goldennumber.t
+t/02reference.t
+t/03example.t
+t/04hygiene.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

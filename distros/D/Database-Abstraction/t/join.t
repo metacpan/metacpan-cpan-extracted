@@ -6,14 +6,10 @@ use warnings;
 use File::Spec;
 use File::Temp qw(tempdir);
 use Test::Most;
+use Test::Needs qw(DBI DBD::SQLite);
 use Test::NoWarnings;
 
-eval { require DBI; require DBD::SQLite };
-if ($@) {
-	plan skip_all => 'DBD::SQLite not available';
-} else {
-	plan tests => 25;
-}
+plan tests => 25;
 
 {
 	package Database::jointest;

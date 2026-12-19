@@ -1,5 +1,326 @@
 Revision history for App-Test-Generator
 
+0.55	Fri Dec 18 02:22:17 PM EST 2026
+	[Enhancements]
+	- Routines that take named arguments (`my (%args) = @_` or
+	  `my $args = { @_ }`) are fuzzed with their real keys.  The extractor
+	  used to read no parameters from them, or read one positional
+	  parameter named after the hash, so named-argument APIs were called
+	  wrongly and their defaults and guards were missed.  It now finds the
+	  keys, defaults such as `$args{timeout} // 15`, defined and non-empty
+	  guards, ref checks, and arrayref/hashref use, while leaving the
+	  invocant out
+	- POD `=item C<$name> (scalar, required)` and `=item * C<$name>`
+	  entries give their type, required state, and nested schema.  An
+	  arrayref of hashrefs documented in the prose is passed to the harness
+	  as hashref elements, not strings, and an `A or B` member list applies
+	  only to scalar parameters.  A row in a POD input table with no
+	  required/optional word is required
+	- Formal input specs accept arrayref type unions and `stringref` /
+	  `string_ref`, and PVS `schema` keys may be quoted.  Named hash entries
+	  are read by `ref()`, arithmetic/comparison and guard analysis; a
+	  `ref(...) eq 'SCALAR'` check now gives type `string`, not `scalar`
+	- Hash-slice reads such as `@args{qw(id results state now)}` expose their
+	  keys as named arguments, and grouped POD rows such as
+	  `id, results, checks ([ { alias, op, value } ]) : required` give their
+	  required/optional state and nested shapes.  A nested key checked against
+	  a module-level hash constant (`exists $OPS{$op}`) takes the constant's
+	  keys as its member list.  An exact documented byte or character size
+	  (`salt: 16 bytes ...`) sets the string's min and max, and a documented
+	  optional/default argument is not overridden by a length guard
+	- This fixes the Database::BI::Alert->evaluate and
+	  Database::BI::Password->hash_password failures in Database-BI
+	  t/all-fuzz.t
+	- SchemaExtractor reads negative, decimal and "N to M" ranges, "One of:"
+	  lists, `min N, max M`, `use parent`/`use base` in all their forms,
+	  every entry of a validator hash and falsy field defaults.  Defaults and
+	  return values are no longer cut at a `//`, `||`, comma or bracket inside
+	  a string, relationships compare whole argument names, "does not write a
+	  file" is not read as writing one, and `croak ... unless $x` is not taken
+	  for a routine that always dies
+	- Methods of a class whose constructor has a boolean `online` option are
+	  tested with it off, so that fuzzing sends no requests
+	- "Each element of C<$data> is C<[ Str, Num ]>" in an Input section
+	  gives rows of that shape, and `schema` may be a list of types
+	- Validator schemas are read with `minimum` and `maximum`, and with a
+	  pattern or number held in a file-level constant.  An argument that is
+	  documented but not in the validator's schema is not expected to be
+	  type checked
+	- A routine that always sends a request through a user agent, or reads an
+	  answer typed at STDIN, is reported as skipped.  So is one that calls
+	  LoadFile on an argument, or on each file of a list
+
+	[Bug fixes]
+	- CoverageGuidedFuzzer::save_corpus no longer loses the old corpus when
+	  a write fails part-way (a full disk, a file-size limit): it keeps the
+	  old bytes while it holds the lock and writes them back before it
+	  croaks.  Before, a truncated, unreadable file was left
+	- save_corpus and generate() close their file before croaking on a
+	  failed write, so Perl no longer also warns "unable to close
+	  filehandle"
+	- SchemaExtractor treats sysopen with O_RDONLY or O_RDWR as reading
+	  the file, so a routine that parses its input that way gets "skip:"
+	  (not with O_CREAT, which needs no existing file)
+	- t/all-fuzz.t runs this distribution's own extract-schemas and
+	  fuzz-harness-generator with $^X when bin/ has them, instead of
+	  whatever copies are first on PATH
+	- CoverageGuidedFuzzer: the same seed now gives the same inputs for
+	  a hashref schema with properties; values were drawn in hash order,
+	  which Perl randomises per process
+	- PodExampleExtractor no longer dies on perl < 5.38 when a verbatim
+	  line is indented by more than 65534 spaces (a regex quantifier
+	  built from the indentation was over the limit)
+	- CoverageGuidedFuzzer and Mutation::Feedback set allow_nonref, so a
+	  JSON backend that has it off by default no longer gives a raw
+	  decoder error for a corpus or results file holding a bare scalar,
+	  or the same fingerprint for undef and the string 'null'
+	- CoverageGuidedFuzzer->new and its JSON loader no longer call the
+	  caller's $SIG{__DIE__} when an optional module is not installed
+	- SchemaExtractor->new(input_file => undef) croaks "input_file
+	  required" instead of warning twice and reporting that the file ''
+	  does not exist, and strict_pod no longer accepts a value with a
+	  trailing newline ("fatal\n")
+	- test-generator-mutate runs prove with the perl that runs it
+	  ($^X -MApp::Prove), not the first prove on PATH.  A smoker whose PATH
+	  held another perl's prove failed the baseline with "Can't locate
+	  Test/Most.pm" (CPAN Testers report 792142ae-f658-11f1-b5b5-b40d6e8775ea)
+	- CoverageGuidedFuzzer::save_corpus takes an exclusive flock and only
+	  then empties the file, and load_corpus takes a shared one, so a
+	  reader no longer sees a half-written corpus.  Either croaks at once
+	  when the other holds the lock
+	- load_corpus, Mutation::Feedback->new and LCSAJ::Coverage::merge
+	  check that the handle they opened is a plain file, not only the
+	  name: a FIFO put in its place between the check and the open used
+	  to block the read forever
+	- Mutator::apply_mutant makes a read-only workspace copy writable and
+	  croaks "Cannot write TARGET" if the save fails.  A read-only source
+	  file used to give an unmutated copy and no error, so the mutant
+	  looked like a survivor
+	- CoverageGuidedFuzzer->new, minimize_corpus, the first save_corpus,
+	  Mutation::Feedback->new, Mutator::generate_mutants and apply_mutant,
+	  the mutation strategies, LCSAJ->generate and
+	  SchemaExtractor::extract_all no longer clear the caller's $@
+	- A file with a `package` and a `class` block is no longer treated as a
+	  multi-package file, and its methods keep their class and fields, when
+	  PPI parses the class feature (Perl-Critic/PPI#346).  Older PPI
+	  gives the same schemas (GitHub issue #14)
+	- A constructor that croaks over a named argument is unbuildable again
+	  when that key is optional in the extracted schema; a sigilless `=item`
+	  inside a nested `=over` list is no longer read as an argument
+	- bin/deploy-workflows's embedded dashboard.yml matches the master copy
+	  again
+	- t/function.t tests the internal helpers of every module, including the
+	  ones copied from test.tt into each harness.  This found the bugs below
+	- Text from a schema that holds control characters, `Inf`, `NaN` or a
+	  leading zero is quoted in generated tests, a pattern with unbalanced
+	  braces or an `@` still compiles, and an invalid field name in a
+	  transform is refused
+	- Generated harnesses no longer try arrays, hashes and numbers outside a
+	  bound as valid values when `min` and `max` are close or negative, load
+	  an `isa` class whose name contains `::`, never make an incomplete email
+	  address, and give each stand-in object its own answers
+	- CoverageGuidedFuzzer keeps random strings and integers inside `min` and
+	  `max`, ignores an empty `edge_case_array`, and no longer treats "5\n"
+	  or a reference as a valid number or string
+	- A random number for `min` equal to `max` is that value, not up to one
+	  more (CoverageGuidedFuzzer and generated harnesses)
+	- BenchmarkGenerator calls a `builtin` with named input by its own name,
+	  and picks values from `memberof` and from ranges such as 0.2 to 0.8
+	- Mutation::Feedback keeps survivors of different files that share an id,
+	  and does not read `1_000`, `0x10` or `1e3` as 1, 0 or 1
+	- PodExampleExtractor does not take the next section's code for an empty
+	  SYNOPSIS, or `# returned ...` for a `# returns` annotation
+	- LCSAJ output cannot be written outside its directory by a `..` in the
+	  file name
+	- The emitted predicate test accepts a false result, and Planner and
+	  TestStrategy accept `output: undef`
+	- t/unit.t tests every public routine against its POD, with a ledger
+	  that fails if a documented message or return value is never produced.
+	  This found the bugs below
+	- Analyzer::SideEffect counts `+=`, `.=`, `//=`, `++` and the like on
+	  `$self->{field}` as changing the object, and no longer counts `==` or
+	  `=~` on a field as an assignment
+	- Analyzer::ReturnMeta no longer adds an empty `_error_handling` to the
+	  schema it is given, so a routine with no output data no longer gets
+	  `output: {}` in its extracted schema, and it accepts `output: undef`
+	- CoverageGuidedFuzzer->run puts back an alarm the caller had set, with
+	  the time it had left, and neither run nor load_corpus changes `$@`
+	- App::Test::Generator::q_wrap writes a string holding a backslash as a
+	  literal that reads back the same; `q{a\}` did not compile
+	- LCSAJ::Coverage::merge and Model::Method->absorb_legacy_output return
+	  nothing, as documented
+	- Sample::Module->validate_email refuses an address holding white space
+	  or a newline
+	- t/integration.t tests whole workflows with optional modules missing
+	  (every combination of Devel::Cover, JSON::MaybeXS and JSON; of
+	  Type::Params and BSD::Resource in the signature_for process), with
+	  directories that refuse access, and with hung or broken upstreams.
+	  This found the bugs below
+	- SchemaExtractor with allow_signature_exec no longer dies when the
+	  signature_for process takes more than three seconds: the process is
+	  stopped and the types come from the POD and code, as for any other
+	  failure of that process.  The process used to be left running
+	- A file inside a directory that cannot be searched is reported as
+	  unreadable, with the reason, instead of as missing, by
+	  SchemaExtractor, Mutator, PodExampleExtractor and Mutation::Feedback
+	- CoverageGuidedFuzzer->load_corpus refuses a JSON file that is not a
+	  corpus with "Corpus file PATH is not a fuzzing corpus" and loads
+	  nothing from it; it used to die with a Perl error after loading part
+	  of the file.  minimize_corpus works when no JSON module is installed
+	- Mutation::Feedback refuses a report whose `survived` is not a list of
+	  hashes when it is created, instead of dying later with a Perl error
+	- App::Test::Generator->generate gives "Failed to load schema from
+	  FILE" for an empty schema file, one with only comments, and one
+	  whose top level is a list or a single value, as documented, instead
+	  of "At least one of function and module must be defined"
+	- Test::Permissions is a test requirement
+	- t/edge_cases.t tests full disks, devices, FIFOs, hostile file names,
+	  failing upstream modules, simulated time, file-descriptor limits and
+	  huge inputs.  This found the bugs below
+	- A full disk is reported instead of ignored.
+	  CoverageGuidedFuzzer->save_corpus, LCSAJ->generate,
+	  LCSAJ::Coverage::merge, App::Test::Generator->generate and
+	  Exporter::YAML->export used to return success with a truncated file,
+	  and generate() printed "Generated FILE".  SchemaExtractor names the
+	  schema file in its message
+	- save_corpus no longer empties an existing corpus file when the corpus
+	  holds a value JSON cannot store
+	- load_corpus, LCSAJ->generate and LCSAJ::Coverage::merge refuse a
+	  directory, device or FIFO ("not a plain file").  They used to read
+	  /dev/urandom until memory ran out, or wait forever on a FIFO
+	- SchemaExtractor, Mutator and LCSAJ read a file whose name contains a
+	  newline; PPI took such a name for source code and croaked
+	- Exporter::YAML->export writes a file whose name starts with spaces or
+	  `>>` under that name; YAML::XS read them as an output mode
+	- App::Test::Generator->generate refuses a schema that contains itself
+	  ("... contains a circular reference").  A YAML alias to itself made it
+	  hang, and a circular schema hashref gave a test that did not compile.
+	  A YAML schema that is not UTF-8 gives "Schema FILE is not valid
+	  UTF-8" instead of "input should be a hash", and a very deep schema no
+	  longer warns about deep recursion
+	- PodExampleExtractor->extract no longer warns when the file reads as
+	  nothing
+	- File-handle detection ignores string literals, so prose such as
+	  `croak "cannot read $file"` is not taken as a filehandle use.
+	  `File::Spec->catdir` and `make_path` make a parameter a directory.
+	  Routines that read a file through `_read_file` or a copied alias are
+	  skipped as needing a real input file
+	- Constructor fuzzing uses a numeric representative for `number` and a
+	  non-empty arrayref for arrays with `min >= 1`, and treats an arrayref
+	  as holding live objects only when its elements really are objects.
+	  This removes false "needs a live object" skips
+	- Generated harnesses no longer warn `unhandled schema keyword schema`
+	  for nested schemas
+	- t/golden/ham-dxcc-lookup.yml follows the required bare-row rule
+	- List-return detection now recognises `return @list`, `grep`, `map`,
+	  `sort`, `reverse`, `keys`, `values` and `split`, and a formal Output
+	  spec's `# returned as a list` note, so those routines are called in
+	  list context.  This fixes the Email::Abuse::Investigator t/all-fuzz.t
+	  failures for all_domains, form_contacts, unresolved_contacts, forgeries,
+	  unknown_senders, own_failures, abuse_groups, xarf, v3 and v4
+	- Named arguments: scalars shifted off before `my %opts = @_` are kept as
+	  positional arguments; `@args{'a', 'b'}`, `@$args{...}` and
+	  `@{$args}{...}` slices are read, and `qw( a b )` with inner spaces no
+	  longer adds an argument with an empty name; a closure that unpacks its
+	  own @_ does not change the routine's arguments
+	- `croak ... unless defined($args{a}) || defined($args{b})` requires
+	  neither argument by itself, a non-empty arrayref guard does not lower a
+	  documented minimum, and `$self->{name}` is not read as the argument
+	  `name` by the guard and default checks
+	- "Username or email of the person" and "string or arrayref" in POD are
+	  not taken as lists of allowed values, and a remark in parentheses later
+	  in a sentence is not taken as a constraint
+	- Member lists taken from a module-level hash ignore hashes of the same
+	  name in POD and comments
+	- Argument unpacking, hash keys, defaults, guard conditions and module
+	  constants are read with PPI instead of regular expressions, so strings,
+	  comments, heredocs and closures are no longer mistaken for the
+	  routine's own code, and `my ($x, $y) = @_[1, 2]` gives the arguments
+	  their own positions
+	- A formal Input spec entry that does not mention `optional` is required,
+	  as Params::Validate::Strict reads it, unless it is `nullable` or the
+	  code gives it a default
+	- `croak ... unless $x =~ /.../` after `$x = 'default' unless $x` does not
+	  make the argument required
+	- A formal Output spec is found after introductory prose, and its `type`
+	  key may be quoted or name `string|undef`.  The word "return" in a comment
+	  is not taken as a return statement.  This corrects CGI::Info's cookie
+	  and get_cookie (string, not number), messages (arrayref), is_robot and
+	  is_search_engine (boolean)
+	- A nested `schema => { ... }` in a formal Input spec describes the
+	  contents of its hashref or arrayref argument.  Its keys were read as
+	  arguments of the routine, and its type and bounds replaced those of the
+	  argument it belongs to.  Quoted keys (`'type' => ...`), negative bounds
+	  and a spec wrapped in `schema => { ... }` are read too
+	- dashboard.yml no longer lists IPC::System::Simple, Readonly and
+	  IPC::Run3 twice in its cpanm command
+	- A schema whose output is always `DIES` now overrides a per-case `OK`
+	  status, such as a BOM or other boundary probe.  This fixes the
+	  Database::Abstraction::Query->new harness that wrongly expected survival
+	- This fixes the remaining Email::Abuse::Investigator t/all-fuzz.t
+	  failures with EXTENDED_TESTING=1
+	- A constructor with an optional object that a fixture cannot provide,
+	  such as the cache of TimeZone::TimeZoneDB, is tested without it.
+	  It used to be skipped, and all its instance methods with it.  Only an
+	  argument documented or validated as optional counts
+	- A routine whose signature has no @rest or %options is no longer
+	  passed a surplus argument, which Perl rejects.  Every other routine
+	  called by position still is: the new config key test_extra_argument
+	  is on by default, and the extractor turns it off only where the
+	  routine cannot accept one
+	- t/cli-test-generator-mutate.t skips the tests that need git when it is
+	  not installed, rather than dying
+	  (https://www.cpantesters.org/cpan/report/2b0ae9c8-f412-11f1-bd20-af1806b6febe)
+	- These fix the failures of t/all-fuzz.t in Database::BI and
+	  Schema::Validator:
+	  - A value the code looks up in a file-level hash
+	    (`$LEVELS{$name} or croak`) must be one of its keys
+	  - The validator type `scalar` takes the type the POD gives, and no
+	    longer stops the harness from being generated
+	  - `get_params(undef, \@_)` after a shifted argument reads named options
+	  - A lone reference to a scalar is not expected to die in a routine that
+	    reads it with `get_params('x', \@_)`, which dereferences it
+	  - An empty string refused only inside an `if` is not tested
+	  - `key => 1` in a returned call is not a numeric assignment, a ternary
+	    inside a returned hashref does not make it a boolean, and
+	    `Class->new(...)` returns an object
+	  - Routines that need a table file, a column of the rows passed to them,
+	    or a pattern known only at run time are skipped
+	- A name found only in prose is no longer taken for an argument when the
+	  Input spec documents every argument of the signature
+	- A routine that reads its arguments with get_params('data', \@_) is
+	  called as f($data, \%options), not with a flat list of pairs
+	- `@$x` makes the argument an arrayref, as `@{$x}` did, and
+	  `print $x;` no longer makes it a file handle
+	- `my $key = $args{key} or croak ...` makes the key required, and an
+	  empty string is not passed as a valid value for it
+	- The test suite passes under the Test Dashboard's LCSAJ pass and the
+	  test-generator-mutate baseline (with LCSAJ_TARGETS set).  While it
+	  failed there the baseline stopped, and no mutants were tested
+	- generate-test-dashboard finds duplicate code again: Code::CutNPaste took
+	  longer than the step's five-minute limit on large modules, so the
+	  dashboard said "install Code::CutNPaste to enable".  The search is now
+	  done by an index of each file (seconds), a duplicate block is marked
+	  over its whole length rather than its first ten lines, and a block
+	  that starts a sub is placed at the sub, not at its first call
+
+	[Documentation]
+	- CoverageGuidedFuzzer's state diagram: load_corpus of a file with no
+	  entries leaves the fuzzer EMPTY, and minimize_corpus can make the
+	  corpus bigger, since bug inputs it lacks are added
+	- POD: q_wrap and perl_sq are documented; Emitter::Perl, LCSAJ,
+	  LCSAJ::Coverage, Mutation::Feedback, Sample::Module and
+	  App::Test::Generator->generate list their messages; TestStrategy lists
+	  its plan flags; ReturnMeta lists its risk flags; resolve_classification
+	  documents its "invariant violation" instead of an `unknown` it never
+	  returned; Mutation::Feedback no longer claims to croak when no survivor
+	  matches `module`
+	- Rewrote the POD of SchemaExtractor in plain English, with more examples
+	  and new sections on common pitfalls, encoding, the formal specification
+	  and the object's states.  Corrected what it said about new(), which does
+	  not read the file, the order in which sources are trusted, and several
+	  examples whose output was out of date
+
 0.54	Wed Dec  9 03:16:41 PM EST 2026
 	[Enhancements]
 	- test-generator-mutate --timeout now works: a mutant whose prove run

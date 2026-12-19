@@ -1,9 +1,14 @@
 .gdb/dashboard
 .gdb/perl
 .gdbinit
+.github/FUNDING.yml
+.github/install-coro.sh
+.github/workflows/actions.lock
+.github/workflows/ci.yml
+.github/workflows/verify-lockfile.yml
 .gitignore
 .perldb
-.travis.yml
+.whitesource
 Artistic
 ByteLoader/BcVersions.pod
 ByteLoader/BcVersions/Asm5_005002.pm
@@ -60,7 +65,6 @@ Stash/Stash.pm
 Stash/Stash.xs
 TESTS
 Todo
-appveyor.yml
 bytecode.pl
 cc_runtime.h
 hints/darwin.pl
@@ -170,10 +174,12 @@ t/cc.t
 t/cc_last.t
 t/cc_o1.t
 t/cc_o2.t
+t/cc_o3.t
 t/config.sh-arm-linux
 t/core-init.sh
 t/coreall.sh
 t/coverage.sh
+t/cperl.t
 t/critical.sh
 t/download-reports
 t/e_perlcc.t
@@ -249,6 +255,7 @@ t/issue390.t
 t/issue391.t
 t/issue403.t
 t/issue42.t
+t/issue438.t
 t/issue44.t
 t/issue45.t
 t/issue46.t
@@ -284,6 +291,7 @@ t/pg.pl
 t/qr_loaded_module.pm
 t/regex-dna.pl
 t/release-testing.sh
+t/signatures.t
 t/sigs.t
 t/stash.t
 t/stashes.t

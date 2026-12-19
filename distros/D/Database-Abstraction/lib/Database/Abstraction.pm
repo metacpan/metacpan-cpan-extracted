@@ -15,6 +15,7 @@ package Database::Abstraction;
 # TODO:	Add full CRUD support
 # TODO:	It would be better for the default sep_char to be ',' rather than '!'
 # TODO:	Other noSQL databases e.g., MongoDB, Cassandra
+# TODO:	AmberDB schema mode (table/<name>.db with schema/<name>.table); only simple mode is supported
 # TODO: The no_entry/entry terminology is confusing.  Replace with no_id/id_column
 # TODO: Log queries and the time that they took to execute per database
 # TODO: Use DBD::JSON if one is ever written
@@ -112,16 +113,16 @@ Database::Abstraction - Read-only Database Abstraction Layer (ORM)
 
 =head1 VERSION
 
-Version 0.58
+Version 0.59
 
 =cut
 
-our $VERSION = '0.58';
+our $VERSION = '0.59';
 
 =head1 DESCRIPTION
 
 C<Database::Abstraction> is a read-only ORM for Perl that gives a uniform
-interface over CSV, PSV, TSV, JSON, XML, SQLite, DBM::Deep, BerkeleyDB, and
+interface over CSV, PSV, TSV, JSON, XML, SQLite, DBM::Deep, AmberDB, BerkeleyDB, and
 Excel (XLS/XLSX) files - local, remote (via SSH), or fetched from a URL -
 without writing any SQL.
 Effectively it allows you to access a database table, of many different
@@ -147,6 +148,7 @@ C<-between>), and logical groupings (C<-or>, C<-and>).
 
 B<Automatic joins.>  Add a C<join> parameter to any select method to
 combine tables with INNER, LEFT, RIGHT, FULL, or CROSS joins.
+But see also L<Database::Join>.
 
 =item *
 
@@ -327,15 +329,27 @@ DBM::Deep file ending C<.dbm> or C<.deep>.  The entire file is slurped
 into a plain Perl hash on open; all in-memory fast-paths apply.
 Requires L<DBM::Deep> (loaded lazily).
 
-=item 3. C<PSV>
+=item 3. C<AmberDB>
+
+An L<AmberDB> simple-mode table: a Berkeley DB Hash file C<< <name>.db >> whose
+record values start with the AmberDB record magic.  It is recognised before the
+generic BerkeleyDB check, then slurped through AmberDB into the same in-memory
+structure as CSV, so all in-memory fast-paths apply.  Records are positional,
+so the fields are called C<field1>, C<field2>, ... unless the C<column_names>
+constructor argument names them.  Joins and operator-hash criteria are not
+supported (as for DBM::Deep).  Schema mode is not supported yet; see
+L</KNOWN LIMITATIONS> for the risks of depending on AmberDB.
+Requires L<AmberDB> and L<DB_File> (loaded lazily).
+
+=item 4. C<PSV>
 
 Pipe-separated file, ending C<.psv>.
 
-=item 4. C<TSV>
+=item 5. C<TSV>
 
 Tab-separated file, ending C<.tsv>.
 
-=item 5. C<CSV>
+=item 6. C<CSV>
 
 Comma (or custom) separated file, ending C<.csv> or C<.db>; can be
 gzipped (C<.csv.gz> or C<.db.gz>).
@@ -343,7 +357,7 @@ B<Note:> the default separator is C<!> not C<,> for historical
 reasons - pass C<< sep_char => ',' >> for standard CSVs.
 Requires L<Text::xSV::Slurp> for the slurp fast-path (loaded lazily).
 
-=item 6. C<Excel> (C<.xls>) and C<XLSX> (C<.xlsx>)
+=item 7. C<Excel> (C<.xls>) and C<XLSX> (C<.xlsx>)
 
 Two separate Excel backends - one per file format:
 
@@ -365,12 +379,12 @@ For both formats, each worksheet is a separate logical table; the active
 worksheet is determined by the class-derived table name (or the C<table>
 constructor parameter).  Both modules are loaded lazily.
 
-=item 7. C<XML>
+=item 8. C<XML>
 
 File ending C<.xml>.
 Requires L<XML::Simple> for the slurp fast-path (loaded lazily).
 
-=item 8. C<JSON>
+=item 9. C<JSON>
 
 File ending C<.json>, slurped into memory via L<JSON::MaybeXS> (loaded
 lazily).
@@ -397,11 +411,11 @@ A zero-byte or whitespace-only file is treated as empty - all query methods
 return 0 / C<undef> / C<[]> without throwing.
 Requires L<JSON::MaybeXS> (loaded lazily).
 
-=item 9. C<BerkeleyDB>
+=item 10. C<BerkeleyDB>
 
 Binary key-value file ending C<.db>.
 
-=item 10. C<HTML>
+=item 11. C<HTML>
 
 HTML page fetched via a C<url>.  Pass C<url => 'https://...'> instead of
 C<directory>; the module fetches the page with L<LWP::UserAgent::Cached>, parses all
@@ -497,13 +511,13 @@ hashrefs) describing the join:
 The C<on> condition can also be expressed in Perl-native forms that avoid
 writing raw SQL:
 
-    # Hashref: { left_col => right_col }  — equality, SQL-injection-safe
+    # Hashref: { left_col => right_col }  - equality, SQL-injection-safe
     join => { table => 'dept', on => { 'employees.dept_id' => 'dept.id' } }
 
     # Multi-column equality join (hash pairs AND-ed together)
     join => { table => 'dept', on => { 'e.dept_id' => 'd.id', 'e.region' => 'd.region' } }
 
-    # Arrayref 2-element: [ left_col, right_col ]  — implies '='
+    # Arrayref 2-element: [ left_col, right_col ]  - implies '='
     join => { table => 'dept', on => [ 'employees.dept_id', 'dept.id' ] }
 
     # Arrayref 3-element: [ left_col, operator, right_col ]
@@ -529,6 +543,19 @@ current defaults hash, so you can read them back:
 
     my $defaults = Database::Abstraction::init();
     print $defaults->{'directory'}, "\n";
+
+
+=head3 API SPECIFICATION
+
+=head4 Arguments
+
+    %params     # optional: any argument accepted by new()
+
+=head4 Returns
+
+    HashRef
+
+The current class-level defaults.  With no arguments nothing is changed.
 
 =cut
 
@@ -557,6 +584,19 @@ The module can be initialised by the C<use> directive.
 or
 
     use Database::Abstraction { 'directory' => '/etc/data' };
+
+
+=head3 API SPECIFICATION
+
+=head4 Arguments
+
+    %params | HashRef   # optional: class defaults, as for init()
+
+=head4 Returns
+
+    undef
+
+Called by C<use>; sets the class-level defaults.
 
 =cut
 
@@ -600,7 +640,7 @@ C<dbi:Pg:dbname=mydb;host=db.example.com>, or
 C<dbi:MariaDB:database=mydb;host=db.example.com>).  When present, file
 detection is skipped entirely and the DSN is used directly.  The SQL
 dialect is inferred from the DSN prefix (C<sqlite>, C<postgres>,
-C<mysql> — C<dbi:MariaDB:> maps to the C<mysql> dialect).
+C<mysql> - C<dbi:MariaDB:> maps to the C<mysql> dialect).
 
 =item * C<username>
 
@@ -614,6 +654,14 @@ Database password.  Used only with C<dsn>; ignored for file-based backends.
 
 Override the filename stem searched in C<directory> (default: the table
 name derived from the class name).
+
+=item * C<column_names>
+
+Arrayref of column names, in order, for files that carry no header of their
+own.  On a delimited text file (CSV, PSV, TSV) it overrides the names DBD::CSV
+would take from the first line.  On an AmberDB simple-mode table it names the
+fields after the key; without it they are C<field1>, C<field2>, ...  Each entry
+must be a non-empty string.  Ignored by the other backends.
 
 =item * C<table>
 
@@ -642,6 +690,23 @@ C<directory> is treated as the remote path (no local canonicalization is
 applied).  Using C<filename> together with C<host> avoids probing multiple
 extensions and is therefore more efficient.  L<File::Slurp::Remote> must be
 installed; it is loaded lazily (only when C<host> is given).
+
+As a shorthand, C<host> may be omitted and C<directory> given as
+C<hostname:path> or C<user@hostname:path> (not on Windows), which is split
+into C<host> and C<directory>.  A directory that exists locally is never
+split, nor is one when C<host> is given.
+
+C<directory> must name a B<directory>, never the data file itself: to read
+C<vwf.log> in C</tmp> on C<server> use
+
+    directory => 'user@server:/tmp', filename => 'vwf.log'
+
+and not C<< directory => 'user@server:/tmp/vwf.log' >> (that is how a file
+is written in a shell, as in C<scp user@server:/tmp/vwf.log .>, but here
+C</tmp/vwf.log> would be treated as a directory and no file would be found).  On Windows, C<\\hostname\path>
+(UNC) is read directly through the operating system, so Samba shares work
+without SSH.  The existing C</../hostname/path> form, where the remote
+filesystem is mounted, continues to work as a local directory.
 
 =item * C<url>
 
@@ -820,10 +885,36 @@ arguments.
 
 =back
 
+
+=head3 API SPECIFICATION
+
+=head4 Arguments
+
+    %params | HashRef | Str   # a bare string is taken to be 'directory'
+    directory      => Str     # data directory, 'host:path' or 'user@host:path'
+    host           => Str     # optional: fetch the files over SSH
+    dsn | url | database => Str   # alternatives to directory
+    filename, id, table, sep_char, max_slurp_size, no_entry, no_fixate,
+    auto_load, infer_types => Bool | Str | Int   # optional
+    base_criteria  => HashRef # optional: filter ANDed into every query
+    column_names   => ArrayRef[Str]   # optional
+    cache, logger, config_file        # optional
+
+=head4 Returns
+
+    Database::Abstraction subclass object
+
+Croaks on an unsafe argument value or when called on the abstract class
+itself.  C<$!> is left as it was on entry.
+
 =cut
 
 sub new {
 	my $class = shift;
+
+	# Internal probes (stat, -d, config lookups) can set $! on some platforms
+	# (e.g. Haiku); callers must not see it change.
+	local $!;
 	my %args;
 
 	Class::Abstract::check_abstract($class);	# enforces abstract contract
@@ -877,6 +968,19 @@ sub new {
 	}
 
 	unless($args{'dsn'} || $defaults{'dsn'} || $args{'url'} || $defaults{'url'} || $args{'database'} || $defaults{'database'}) {
+		# "hostname:path" / "user@hostname:path" is shorthand for host + directory.
+		# (On Windows "\\hostname\path" is a UNC path the OS reads directly, so
+		# it needs no splitting.)  An explicit host, or a directory that exists
+		# locally, always wins.
+		unless($args{'host'} || $defaults{'host'}) {
+			my $src = defined($args{'directory'}) ? \%args : \%defaults;
+			if(defined(my $dir = $src->{'directory'})) {
+				if(my ($rhost, $rpath) = _split_remote_directory($dir)) {
+					$src->{'host'} = $rhost;
+					$src->{'directory'} = $rpath;
+				}
+			}
+		}
 		croak("$class: where are the files?") unless($args{'directory'} || $defaults{'directory'});
 
 		# Skip the local -d check only for genuinely remote hosts.
@@ -905,6 +1009,11 @@ sub new {
 					[a-zA-Z0-9._:-]*      # rest: hostname, dotted IPv4, or IPv6 hex groups
 				\z/x;
 		}
+		# A remote directory is handed to SSH, so refuse control characters
+		if(defined($src->{'host'}) && defined($src->{'directory'}) && !ref($src->{'directory'})) {
+			croak("$class: unsafe remote directory")
+				if($src->{'directory'} =~ /[\x00-\x1f\x7f]/);
+		}
 		if(defined $src->{'url'}) {
 			croak("$class: unsafe url '$src->{url}'")
 				unless $src->{'url'} =~ m{\Ahttps?://}i;
@@ -912,6 +1021,14 @@ sub new {
 		if(defined $src->{'database'}) {
 			croak("$class: unsafe database '$src->{database}'")
 				unless $src->{'database'} =~ m{\Aredis://}i;
+		}
+		if(defined $src->{'column_names'}) {
+			croak("$class: column_names must be an arrayref")
+				unless ref($src->{'column_names'}) eq 'ARRAY';
+			for my $cn (@{$src->{'column_names'}}) {
+				croak("$class: column_names entries must be non-empty strings")
+					unless defined($cn) && !ref($cn) && length($cn);
+			}
 		}
 		if(defined $src->{'table'}) {
 			croak("$class: unsafe table name '$src->{table}'")
@@ -1029,7 +1146,7 @@ sub _shared_connection
 # closes it, so opening and closing a table still releases its connection.
 sub _release_connection
 {
-	my $self = shift;
+	shift;	# invocant, unused
 	my $key = shift;
 
 	my $entry = $_connection_cache{$key} or return;
@@ -1057,6 +1174,7 @@ sub _open :Protected
 	my $params = Params::Get::get_params(undef, \@_);
 
 	$params->{'sep_char'} ||= $self->{'sep_char'} ? $self->{'sep_char'} : '!';
+	$params->{'column_names'} ||= $self->{'column_names'} if($self->{'column_names'});
 	# // rather than ||, so that 0 ("never slurp") isn't replaced by the default
 	my $max_slurp_size = $params->{'max_slurp_size'} // $self->{'max_slurp_size'};
 
@@ -1415,6 +1533,15 @@ sub _open :Protected
 		$deep_file = $db_candidate if -r $db_candidate && $self->_is_deep_db($db_candidate);
 	}
 
+	# AmberDB simple-mode tables are Berkeley DB Hash files whose values start
+	# with "\0ABR".  Check before the generic BerkeleyDB branch, which would
+	# return the encoded values as opaque blobs.
+	my $amber_file;
+	if(!$deep_file) {
+		my $db_candidate = File::Spec->catfile($dir, "$dbname.db");
+		$amber_file = $db_candidate if -r $db_candidate && $self->_is_amber_db($db_candidate);
+	}
+
 	# Look at various places to find the file and derive the file type from the file's name
 	if(-r $slurp_file) {
 		# SQLite file, opened read-only.  Objects that pick the same file
@@ -1472,6 +1599,39 @@ sub _open :Protected
 		$slurp_file = $deep_file;
 		$self->_debug("read in $table from DBM::Deep $deep_file");
 		$self->{'type'} = 'Deep';
+	} elsif($amber_file) {
+		# AmberDB simple-mode table: slurp it through AmberDB's own reader (the
+		# record encoding is not documented) into the same structure as CSV.
+		# TODO: schema mode (table/<name>.db with schema/<name>.table), which
+		# would take its column names from the schema's blocks.
+		require AmberDB;
+		my $adb = AmberDB->new(
+			path => { dbase_dir => $dir },
+			cfg => { use_simple => 1, no_backup => 1, user => 'Database::Abstraction' },
+		);
+		my @names = @{$self->{'column_names'} || $defaults{'column_names'} || []};
+		my $id = $self->{'id'};
+		my (@data, %data);
+		for my $rec ($adb->read_all($dbname)) {
+			next unless ref($rec) eq 'ARRAY' && defined($rec->[0]);
+			my @f = @{$rec};
+			my $k = shift @f;
+			my %row = ($id => $k);
+			$row{$names[$_] // 'field' . ($_ + 1)} = $f[$_] for 0 .. $#f;
+			if($self->{'no_entry'}) {
+				push @data, \%row;
+			} else {
+				$data{$k} = \%row;
+			}
+		}
+		if($self->{'no_entry'}) {
+			$self->{'data'} = @data ? [ sort { $a->{$id} cmp $b->{$id} } @data ] : undef;
+		} else {
+			$self->{'data'} = %data ? \%data : undef;
+		}
+		$slurp_file = $amber_file;
+		$self->_debug("read in $table from AmberDB $amber_file");
+		$self->{'type'} = 'AmberDB';
 	} elsif($self->_is_berkeley_db(File::Spec->catfile($dir, "$dbname.db"))) {
 		$self->_debug("$table is a BerkeleyDB file");
 		$self->{'type'} = 'BerkeleyDB';
@@ -2165,8 +2325,7 @@ sub selectall_arrayref {
 		$query .= ' ORDER BY ' . $self->{'id'};
 	}
 	if(defined($limit)) {
-		$query .= ' LIMIT ?';
-		push @query_args, $limit;
+		$query .= ' LIMIT ' . _bound_int($self->{'_dbh'}{$table}, $limit, \@query_args);
 	} elsif(defined($offset)) {
 		# SQLite requires a LIMIT clause when OFFSET is present; -1 means no limit
 		my $dbh = $self->{'_dbh'}{$table};
@@ -2175,8 +2334,7 @@ sub selectall_arrayref {
 			|| (($self->{'_dialect'} // '') eq 'sqlite');
 	}
 	if(defined($offset)) {
-		$query .= ' OFFSET ?';
-		push @query_args, $offset;
+		$query .= ' OFFSET ' . _bound_int($self->{'_dbh'}{$table}, $offset, \@query_args);
 	}
 
 	if(defined($query_args[0])) {
@@ -2216,6 +2374,7 @@ sub selectall_arrayref {
 		# empty arrayref where the loop left $rc undef.
 		my $rc = $sth->fetchall_arrayref({});
 		undef $rc unless $rc && @{$rc};
+		if($rc) { $self->_recase($table, $_, $join_clause) for @{$rc} }
 
 		$c->set($key, $rc, $self->{'cache_duration'}) if $c;
 
@@ -2442,8 +2601,7 @@ sub each_row
 		$query .= ' ORDER BY ' . $self->{'id'};
 	}
 	if(defined($limit)) {
-		$query .= ' LIMIT ?';
-		push @query_args, $limit;
+		$query .= ' LIMIT ' . _bound_int($self->{'_dbh'}{$table}, $limit, \@query_args);
 	} elsif(defined($offset)) {
 		my $dbh = $self->{'_dbh'}{$table};
 		$query .= ' LIMIT -1'
@@ -2451,8 +2609,7 @@ sub each_row
 			|| (($self->{'_dialect'} // '') eq 'sqlite');
 	}
 	if(defined($offset)) {
-		$query .= ' OFFSET ?';
-		push @query_args, $offset;
+		$query .= ' OFFSET ' . _bound_int($self->{'_dbh'}{$table}, $offset, \@query_args);
 	}
 
 	if(defined($query_args[0])) {
@@ -2471,6 +2628,7 @@ sub each_row
 	my $n = 0;
 	eval {
 		while(my $row = $sth->fetchrow_hashref()) {
+			$self->_recase($table, $row, $join_clause);
 			local $_;
 			$callback->($row);
 			$n++;
@@ -2497,6 +2655,21 @@ when you only need one row.  In B<list context> all matching rows are returned.
 Accepts the same criteria, C<join>, C<limit>, C<offset>, and C<sort_by>
 parameters as L</selectall_arrayref>.  When C<limit> is given in scalar context
 it overrides the implicit C<LIMIT 1>.
+
+
+=head3 API SPECIFICATION
+
+=head4 Arguments
+
+    %criteria   # optional key-value pairs or operator hashrefs
+    join, sort_by, limit, offset, distinct, columns, no_fixate, table
+                # optional, as for selectall_arrayref
+
+=head4 Returns
+
+    List[HashRef] (list context) | HashRef | undef (scalar context)
+
+An empty list, or C<undef> in scalar context, when no row matches.
 
 =cut
 
@@ -2666,16 +2839,13 @@ sub selectall_array
 		$query .= ' ORDER BY ' . $self->{'id'};
 	}
 	if(defined($limit)) {
-		$query .= ' LIMIT ?';
-		push @query_args, $limit;
+		$query .= ' LIMIT ' . _bound_int($self->{'_dbh'}{$table}, $limit, \@query_args);
 		if(defined($offset)) {
-			$query .= ' OFFSET ?';
-			push @query_args, $offset;
+			$query .= ' OFFSET ' . _bound_int($self->{'_dbh'}{$table}, $offset, \@query_args);
 		}
 	} elsif(!wantarray) {
 		if(defined($offset)) {
-			$query .= ' LIMIT 1 OFFSET ?';
-			push @query_args, $offset;
+			$query .= ' LIMIT 1 OFFSET ' . _bound_int($self->{'_dbh'}{$table}, $offset, \@query_args);
 		} else {
 			$query .= ' LIMIT 1';
 		}
@@ -2685,8 +2855,7 @@ sub selectall_array
 		$query .= ' LIMIT -1'
 			if ($dbh && (($dbh->{Driver}{Name} // '') eq 'SQLite'))
 			|| (($self->{'_dialect'} // '') eq 'sqlite');
-		$query .= ' OFFSET ?';
-		push @query_args, $offset;
+		$query .= ' OFFSET ' . _bound_int($self->{'_dbh'}{$table}, $offset, \@query_args);
 	}
 
 	if(defined($query_args[0])) {
@@ -2732,12 +2901,14 @@ sub selectall_array
 		if(!wantarray) {
 			# Scalar context: return just the first row; cache it too
 			my $href = $rc ? $rc->[0] : undef;
+			$self->_recase($table, $href, $join_clause);
 			$sth->finish();
 			$c->set($key, [$href], $self->{'cache_duration'}) if $c;
 			return $href;
 		}
 
 		undef $rc unless $rc && @{$rc};
+		if($rc) { $self->_recase($table, $_, $join_clause) for @{$rc} }
 		$c->set($key, $rc, $self->{'cache_duration'}) if $c;
 
 		if($rc) {
@@ -3043,6 +3214,7 @@ sub fetchrow_hashref {
 	$sth->execute(@query_args) || croak("$query: @query_args");
 	my $rc = $sth->fetchrow_hashref();
 	$sth->finish();
+	$self->_recase($target, $rc, $join_clause);
 	if($c) {
 		if($rc) {
 			$self->_debug("stash $key=>$rc in the cache for ", $self->{'cache_duration'});
@@ -3075,6 +3247,21 @@ If the data have been slurped into memory this method still hits the actual
 database file directly.
 
 C<args> is an arrayref of bind values (see L<DBI/execute>).
+
+
+=head3 API SPECIFICATION
+
+=head4 Arguments
+
+    query => Str            # SQL; FROM <table> is added if omitted
+    args  => ArrayRef       # optional bind values
+
+=head4 Returns
+
+    List[HashRef] (list context) | HashRef (scalar context)
+
+Not available on backends with no DBI handle (BerkeleyDB, DBM::Deep, XLSX,
+JSON, HTML, Redis, AmberDB).
 
 =cut
 
@@ -3144,6 +3331,19 @@ was opened via a DSN rather than a C<directory>.
 For all other DSN-based connections (PostgreSQL, MySQL, etc.) and for
 URL-based backends, returns the Unix timestamp of the most recent
 C<new()> call (connection time).
+
+
+=head3 API SPECIFICATION
+
+=head4 Arguments
+
+    (none)
+
+=head4 Returns
+
+    Int | undef
+
+Seconds since the epoch.
 
 =cut
 
@@ -3227,7 +3427,8 @@ sub columns {
 	} else {
 		my $sth = $self->{'_dbh'}{$table}->prepare_cached("SELECT * FROM $table WHERE 1=0");
 		$sth->execute();
-		@cols = sort @{$sth->{NAME}};
+		my $case = $self->_case_map($table);
+		@cols = sort map { $case ? ($case->{$_} // $_) : $_ } @{$sth->{NAME}};
 		$sth->finish();
 	}
 
@@ -3845,8 +4046,7 @@ sub _build_aggregate_sql
 
 	# LIMIT / OFFSET.
 	if(defined $spec->{'limit'}) {
-		$sql .= ' LIMIT ?';
-		push @args, $spec->{'limit'};
+		$sql .= ' LIMIT ' . _bound_int($dbh, $spec->{'limit'}, \@args);
 	} elsif(defined $spec->{'offset'}) {
 		# SQLite requires a LIMIT clause before OFFSET; -1 means no upper bound.
 		$sql .= ' LIMIT -1'
@@ -3854,8 +4054,7 @@ sub _build_aggregate_sql
 			|| (($self->{'_dialect'} // '') eq 'sqlite');
 	}
 	if(defined $spec->{'offset'}) {
-		$sql .= ' OFFSET ?';
-		push @args, $spec->{'offset'};
+		$sql .= ' OFFSET ' . _bound_int($dbh, $spec->{'offset'}, \@args);
 	}
 
 	return ($sql, \@args);
@@ -4176,6 +4375,17 @@ database instance, for fluent method-chaining queries.
     my $n = $db->query->where(status => 'active')->count();
 
 See L<Database::Abstraction::Query> for the full API.
+
+
+=head3 API SPECIFICATION
+
+=head4 Arguments
+
+    (none)
+
+=head4 Returns
+
+    Database::Abstraction::Query
 
 =cut
 
@@ -5158,6 +5368,67 @@ sub _has_bdb_magic {
 	return($hex12 eq '6115' || $hex12 eq '1561');
 }
 
+# SQL::Statement (DBD::CSV) expands "SELECT *" to lower-cased column names, so
+# the same file gave "ip" through SQL but "IP" when slurped.  (Naming the
+# columns instead does not work: a header such as "error" or "time" is a SQL
+# reserved word.)  _case_map returns { lower => header case } for the names that
+# differ, or undef when there is nothing to do; _recase applies it to a fetched
+# row.  Call after a statement has executed, when the table's header is known.
+sub _case_map {
+	my ($self, $table) = @_;
+
+	return $self->{'_case_map'}{$table} || undef if exists $self->{'_case_map'}{$table};
+	my $dbh = $self->{'_dbh'}{$table};
+	my %map;
+	if($dbh && ref($dbh) && ($dbh->{'Driver'}{'Name'} // '') eq 'CSV') {
+		my $names = eval { $dbh->csv_get_meta($table, 'col_names') };
+		if(ref($names) eq 'ARRAY') {
+			%map = map { lc($_) => $_ } grep { defined($_) && $_ ne lc($_) } @{$names};
+		}
+	}
+	return ($self->{'_case_map'}{$table} = %map ? \%map : 0) || undef;
+}
+
+sub _recase {
+	my ($self, $table, $row, $has_join) = @_;
+
+	return $row if $has_join || !$row;
+	my $map = $self->_case_map($table) or return $row;
+	for my $k (keys %{$row}) {
+		if(defined(my $orig = $map->{$k})) {
+			$row->{$orig} = delete $row->{$k} unless exists $row->{$orig};
+		}
+	}
+	return $row;
+}
+
+# Return the text for a LIMIT/OFFSET operand.  The value is validated as a
+# non-negative integer by the callers.  DBD::CSV (SQL::Statement) and
+# DBD::Excel reject "LIMIT ?" ("Bad limit clause!:?"), so for those drivers the
+# integer is inlined as a literal; every other driver gets a bind placeholder.
+sub _bound_int {
+	my ($dbh, $n, $args) = @_;
+
+	my $driver = ($dbh && ref($dbh) && $dbh->{'Driver'}) ? ($dbh->{'Driver'}{'Name'} // '') : '';
+	return int($n) if $driver =~ /\A(?:CSV|Excel|File)\z/;
+	push @{$args}, $n;
+	return '?';
+}
+
+# Split "host:path" or "user@host:path" into (host, path); () if $dir is not
+# of that form.  Not used on Windows (drive letters, UNC paths), and never
+# applied to a directory that exists locally.
+sub _split_remote_directory {
+	my $dir = $_[0];
+
+	return () if $^O eq 'MSWin32' || $^O eq 'cygwin';
+	return () if -d $dir;
+	if($dir =~ /\A((?:[a-zA-Z0-9][a-zA-Z0-9._-]*\@)?[a-zA-Z0-9][a-zA-Z0-9._-]*):([^:\n].*)\z/s) {
+		return ($1, $2);
+	}
+	return ();
+}
+
 # Return true if $host refers to the current machine (localhost, loopback, or
 # the machine's own hostname).  Strips an optional user@ prefix first.
 # Used by new() and _open() to decide whether to use local file access instead
@@ -5180,6 +5451,30 @@ sub _is_local_host {
 	(my $me_short   = $me)      =~ s/\..*//;
 	(my $bare_short = $lc_bare) =~ s/\..*//;
 	return($bare_short eq $me_short);
+}
+
+# Determine whether a file is an AmberDB simple-mode table: a Berkeley DB Hash
+# file whose record values begin with the AmberDB record magic "\0ABR".  A plain
+# BerkeleyDB or CSV .db file returns 0.  Does not set $self->{'berkeley'}.
+sub _is_amber_db {
+	my ($self, $file) = @_;
+
+	my $fh;
+	do { no autodie qw(open); open $fh, '<', $file } or return 0;
+	binmode $fh;
+	my $is_db = $self->_has_bdb_magic($fh);
+	close $fh;
+	return 0 unless $is_db;
+
+	require DB_File;
+	my %bdb;
+	tie(%bdb, 'DB_File', $file, O_RDONLY, 0644, $DB_File::DB_HASH) or return 0;
+	my $found = 0;
+	if(my ($k) = each %bdb) {
+		$found = (substr($bdb{$k} // '', 0, 4) eq "\0ABR") ? 1 : 0;
+	}
+	untie %bdb;
+	return $found;
 }
 
 # Determine whether a given file is a DBM::Deep file by checking its magic bytes.
@@ -5540,8 +5835,30 @@ runs raw read-only SQL.
 
 =item *
 
+B<AmberDB support is limited and may break.>  Only simple-mode tables are
+supported; schema mode is not.  AmberDB is young and its API changes quickly
+(many releases since September 2026), so the backend uses only its public
+reader (C<read_all>) and may need updating after an AmberDB release.  The
+record encoding, including the C<\0ABR> magic number used to recognise a
+table, is not documented by AmberDB, so detection relies on observed
+behaviour rather than a specification.  Simple-mode records have no column
+names (see C<column_names>).  Much of AmberDB (schemas, indexes, search,
+CSV import and export) overlaps with what this module and its companions
+already do, so consider whether a CSV, SQLite or DBM::Deep file would serve
+as well.
+
+=item *
+
 B<Default CSV separator is C<!>>, not C<,>, for historical reasons.
 Pass C<< sep_char => ',' >> for standard RFC 4180 files.
+
+=item *
+
+B<Column-name case.>  Column names keep the case of the file's header (C<IP>)
+whether the file is slurped or read through DBD::CSV.  (SQL::Statement lower-cases
+the names that C<SELECT *> expands to, so since 0.59 the module restores the
+header's case on the rows it returns.)  SQL you write yourself and pass to C<execute()>
+is not rewritten, so C<SELECT *> there still returns lower-case keys.
 
 =item *
 

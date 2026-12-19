@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Mail::Milter::Authentication::Pragmas;
 # ABSTRACT: Handler class for DKIM2 signature verification
-our $VERSION = '0.37';
+our $VERSION = '0.38';
 use base 'Mail::Milter::Authentication::Handler';
 
 use Mail::DKIM2::Common qw(extract_mi_version parse_mime);
@@ -23,7 +23,8 @@ sub default_config {
         'add_message_instance' => 1,      # compute and add MI header on inbound
         'snapshot_directory'   => undef,  # store message snapshots for egress diffing
         'ignore_header_prefixes' => [],   # our own fields, hashed by neither end (IgnorePrefixes)
-        'check_envelope'       => 1,      # -09 section 14.4: MAIL FROM/RCPT TO against the top signature
+        'check_envelope'       => 1,      # -11 section 14.4: MAIL FROM/RCPT TO against the top signature
+        'accept_localpass'     => [],     # d= whose Null Recipes are accepted (-11 section 13.1)
     };
 }
 
@@ -98,7 +99,7 @@ sub eoh_callback {
 
     my $verifier;
     eval {
-        # -09 section 14.4: the envelope this message arrived with must match
+        # -11 section 14.4: the envelope this message arrived with must match
         # its top signature, or a message signed for one recipient verifies
         # when replayed to another.
         my @envelope = $self->_config()->{'check_envelope'} ? (
@@ -107,6 +108,7 @@ sub eoh_callback {
         ) : ();
         $verifier = Mail::DKIM2::Verifier->new(
             IgnorePrefixes => $self->_config()->{'ignore_header_prefixes'},
+            AcceptLocalPass => $self->_config()->{'accept_localpass'},
             @envelope,
         );
         $self->_setup_pubkey_callback($verifier);
@@ -214,16 +216,21 @@ sub eom_callback {
             $header->add_child( Mail::AuthenticationResults::Header::Comment->new()->safe_set_value( $details ) );
         }
 
-        # Add domain info from the highest-i signature
-        if ( my $sig = $verifier->top_signature ) {
-            $header->add_child( Mail::AuthenticationResults::Header::SubEntry->new()->set_key( 'header.d' )->safe_set_value( $sig->domain || '' ) );
-            $header->add_child( Mail::AuthenticationResults::Header::SubEntry->new()->set_key( 'header.i' )->safe_set_value( $sig->sequence ) );
+        # draft-gondwana-dkim2-authres-03 section 4: header.d is the
+        # Originator's Signing Domain (the i=1 signature's d=), header.i the
+        # i= of the signature a failure is attributed to.
+        my $origin = $verifier->chain->signature(1);
+        if ( $origin && length( $origin->domain // '' ) ) {
+            $header->add_child( Mail::AuthenticationResults::Header::SubEntry->new()->set_key( 'header.d' )->safe_set_value( $origin->domain ) );
+        }
+        if ( defined( my $failed = $verifier->failure_sequence ) ) {
+            $header->add_child( Mail::AuthenticationResults::Header::SubEntry->new()->set_key( 'header.i' )->safe_set_value( $failed ) );
         }
 
         $self->add_auth_header( $header );
 
         # Compute and add Message-Instance header, then store snapshot
-        if ( $result eq 'pass' && $config->{'add_message_instance'} ) {
+        if ( $result =~ /\A(?:pass|localpass)\z/ && $config->{'add_message_instance'} ) {
             $self->_add_mi_and_store();
         }
     };
@@ -388,7 +395,7 @@ Mail::Milter::Authentication::Handler::DKIM2Verify - Handler class for DKIM2 sig
 Verifies DKIM2 signatures and Chain of Custody on inbound email, adding
 Authentication-Results headers with the verification outcome.
 
-This module implements draft-ietf-dkim-dkim2-spec-09; see L<Mail::DKIM2/STATUS>
+This module implements draft-ietf-dkim-dkim2-spec-11; see L<Mail::DKIM2/STATUS>
 for what that means for the wire format and the API, and
 L<Mail::DKIM2/CONVENTIONS> for the option, input and error conventions every
 module here follows.
@@ -401,11 +408,18 @@ module here follows.
         "dns_overrides"        : null,   | Path to dns.json for testing
         "add_message_instance" : 1,      | Compute and add MI header on inbound
         "snapshot_directory"   : null,    | Store message snapshots for egress diffing
-        "check_envelope"       : 1        | MAIL FROM/RCPT TO must match the top signature
+        "check_envelope"       : 1,       | MAIL FROM/RCPT TO must match the top signature
+        "accept_localpass"     : []       | d= whose Null Recipes are accepted
     }
 
+C<accept_localpass> (new in 0.38) lists the signing domains whose Null
+Recipes this host accepts (draft -11 section 13.1). A message that verifies
+and has a Null Recipe under a signature is C<localpass> when every domain
+that set one is listed, and gets a Message-Instance and a snapshot as a
+C<pass> does. With a domain that is not listed it is C<permerror>.
+
 With C<check_envelope> on (the default) the SMTP envelope must match the top
-DKIM2-Signature (-09 section 14.4): MAIL FROM equal to its C<mf=> and every
+DKIM2-Signature (-11 section 14.4): MAIL FROM equal to its C<mf=> and every
 RCPT TO in its C<rt=>, or the result is C<fail>. Without that a message
 signed for one recipient verifies when replayed to another. Set it to 0 only
 on an internal hop behind one that has checked the envelope the message

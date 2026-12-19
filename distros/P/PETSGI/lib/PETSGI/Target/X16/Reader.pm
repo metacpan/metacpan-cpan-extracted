@@ -3,6 +3,7 @@ package PETSGI::Target::X16::Reader;
 use strict;
 use warnings;
 use PETSGI::BASIC::Program;
+use PETSGI::Target::X16::Theme ();
 
 # The R49 BASIC extension tokens and the unbanked reader staging area.
 my ($screen, $locate, $bload) = ("\xce\x86", "\xce\x92", "\xce\x95");
@@ -14,6 +15,7 @@ sub literal {
 
 sub asset {
     my ($page) = @_;
+    return if $page->{deck_slide}; # 40-column slide is small, inline text
     my @lines = @{$page->{lines}};
     my @choices = @{$page->{choices} // []};
     my @literals = map { literal($_) } (@lines, map { ($_->{label}, $_->{to}) } @choices);
@@ -28,6 +30,11 @@ sub render {
     my @lines = @{$page->{lines}};
     my @choices = @{$page->{choices} // []};
     my $is_menu = exists $page->{choices};
+    my $deck_slide = $page->{deck_slide};
+    my $deck_toc = $page->{deck_toc};
+    my $height = $deck_slide ? 30 : 60;
+    my $mode = $deck_slide ? 3 : 0; # R49: 40x30 or 80x60
+    my $color = \&PETSGI::Target::X16::Theme::color;
     my $count = @choices;
     my $selected = $page->{selected} // 1;
     $selected = 1 if $selected < 1 || $selected > $count;
@@ -90,22 +97,65 @@ sub render {
     $emit->(60, 'REM CHECK SHORTCUTS') if !@controls;
     $emit->(90, 'GOTO 30');
 
-    $emit->(1000, "$screen 0:PRINT CHR\$(15);CHR\$(147);");
+    if ($deck_slide || $deck_toc) {
+        $emit->(1000, "$screen $mode:PRINT CHR\$(15);:" . $color->(1,0) . ':PRINT CHR$(147);');
+    } else {
+        $emit->(1000, "$screen 0:PRINT CHR\$(15);CHR\$(147);");
+    }
     if (!$is_menu && $uses_asset) {
         $emit->(1002, 'FOR R=1 TO ' . @lines . ':A=24576+78*(R-1):J=78:GOSUB 1600:PRINT S$:NEXT R');
     } else {
         my $line = 1002;
-        $emit->($line++, 'PRINT ' . literal($_)) for @lines;
+        if ($deck_slide) {
+            my $head = shift @lines;
+            $emit->($line++, $color->(1,6) . ':PRINT ' . literal($head . (' ' x (39-length($head)))) . ';');
+            $emit->($line++, $color->(1,0) . ':PRINT');
+        }
+        if ($deck_slide && keys %{$page->{line_runs} // {}}) {
+            # Keep each colored PRINT in a short BASIC line: the spans are
+            # data, never executable source. Draw in a separate line range.
+            $emit->($line++, 'GOTO 1100');
+            my ($n, $row) = (1100, 1);
+            my %palette = (text => 1, keyword => 3, string => 13,
+                number => 7, variable => 14, name => 3, comment => 15);
+            for my $text (@lines) {
+                my $runs = $page->{line_runs}{$row++};
+                if ($runs) {
+                    for my $run (@$runs) {
+                        my ($role, $span) = @$run;
+                        $emit->($n++, $color->($palette{$role} // 1,0) . ':PRINT ' . literal($span) . ';');
+                    }
+                    $emit->($n++, $color->(1,0) . ':PRINT');
+                } else {
+                    $emit->($n++, 'PRINT ' . literal($text));
+                }
+            }
+            die "deck highlight exceeds BASIC line budget\n" if $n >= 1500;
+            $emit->($n, 'GOTO 1070');
+        } else {
+            $emit->($line++, 'PRINT ' . literal($_)) for @lines;
+        }
     }
     $emit->(1060, "FOR R=1 TO $count:GOSUB 1500:NEXT R") if $count;
-    $emit->(1070, $pos->(59) . ':PRINT ' . literal($footer) . ';');
+    if ($deck_slide) {
+        $footer = join '  ', grep {length} (
+            (grep {($_->{key}//'') eq 'P'} @controls) ? 'P Prev' : '',
+            (grep {($_->{key}//'') eq 'N'} @controls) ? 'N Next' : '',
+            'T TOC', 'Q Quit');
+    }
+    $emit->(1070, $pos->($height-1) . ':PRINT ' . literal($footer) . ';');
     $emit->(1080, 'GOTO 30');
 
     if ($count) {
         $emit->(1500, $pos->('R+2') . ':P$=" ":V=146:IF R=M THEN P$=">":V=18');
         $emit->(1510, $uses_asset ? 'A=24576+109*(R-1):J=78:GOSUB 1600' : 'S$=L$(R)');
-        $emit->(1520, 'PRINT CHR$(V);P$;S$;LEFT$(' . literal(' ' x 78)
-            . ',78-LEN(S$));CHR$(146);:RETURN');
+        if ($deck_toc) {
+            $emit->(1512, $color->(1,0) . ':IF R=M THEN ' . $color->(0,7));
+            $emit->(1520, 'PRINT P$;S$;LEFT$(' . literal(' ' x 78) . ',78-LEN(S$));:' . $color->(1,0) . ':RETURN');
+        } else {
+            $emit->(1520, 'PRINT CHR$(V);P$;S$;LEFT$(' . literal(' ' x 78)
+                . ',78-LEN(S$));CHR$(146);:RETURN');
+        }
     }
     if ($uses_asset) {
         $emit->(1600, 'S$="":FOR I=0 TO J-1:S$=S$+CHR$(PEEK(A+I)):NEXT I:RETURN');
@@ -116,9 +166,9 @@ sub render {
         $emit->(3520, 'IF K$="B" OR K$="b" OR K$=CHR$(157) THEN ' . $select->($back ? $back->{to} : undef));
         $emit->(3530, 'GOTO 3510');
     }
-    $emit->(3000, $pos->(57) . ':PRINT "Loading...";:GOSUB 3100');
+    $emit->(3000, $pos->($height-3) . ':PRINT "Loading...";:GOSUB 3100');
     $emit->(3010, 'IF PEEK(7679)>0 THEN 3060');
-    $emit->(3020, $pos->(60) . ':PRINT "Load failed. R retry / Left back";');
+    $emit->(3020, $pos->($height) . ':PRINT "Load failed. R retry / Left back";');
     $emit->(3030, 'GET K$:IF K$="R" OR K$="r" THEN 3000');
     $emit->(3040, 'IF K$="B" OR K$="b" OR K$=CHR$(157) THEN 1000');
     $emit->(3050, 'GOTO 3030');

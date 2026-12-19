@@ -1,6 +1,7 @@
 use strict;
 use warnings;
 use Test::More;
+use Config;
 use PETSGI::Page qw(page text text_file);
 use PETSGI::Target::X16 ();
 use File::Spec;
@@ -18,7 +19,7 @@ sub run_cgi {
     local %ENV = (
         PATH              => $ENV{PATH},
         HOME              => $ENV{HOME},
-        PERL5LIB          => 'lib',
+        PERL5LIB          => join($Config{path_sep}, 'lib', grep { defined && length } $ENV{PERL5LIB}),
         PETSGI_ROOT       => $root,
         PETSGI_CACHE      => File::Spec->catdir($root, 'cache'),
         REQUEST_METHOD    => 'GET',

@@ -1,5 +1,14 @@
 Revision history for Hash-Util-Merge:
 
+v0.4.1    2026-12-18 20:17:00+00:00 Europe/London
+
+v0.4.0    2026-12-17 16:16:47+00:00 Europe/London (TRIAL RELEASE)
+  [Enhancements]
+  - Simplified the internals of mergemap.
+
+  [Tests]
+  - Switched newer tests to use Test2::V0.
+
 v0.3.1    2026-12-17 11:58:35+00:00 Europe/London
   [Bug Fixes]
   - mergemap referenced freed arguments in @_.

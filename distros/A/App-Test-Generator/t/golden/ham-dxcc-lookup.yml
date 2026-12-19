@@ -17,7 +17,8 @@ lookup_dxcc:
       min: 3
       type: string
     type:
-      _source: validator
+      _source: input_spec
+      optional: 0
       type: string
   module: Ham::DXCC::Lookup
   output:
@@ -38,4 +39,3 @@ run:
       position: 0
       type: string
   module: Ham::DXCC::Lookup
-  output: {}

@@ -10,6 +10,7 @@ BEGIN {
 
 use Test::Most;
 use Test::Mockingbird;
+use Test::Needs;
 use Test::Returns;
 
 # Skip the whole file if neither Redis::Fast nor Redis is installed.
@@ -229,11 +230,8 @@ subtest 'R13: select() with non-integer croaks' => sub {
 };
 
 subtest 'R14: select() croaks on non-Redis connection' => sub {
+	test_needs 'DBD::SQLite';
 	plan tests => 1;
-	unless(eval { require DBD::SQLite; 1 }) {
-		pass('skip — DBD::SQLite not available');
-		return;
-	}
 	{ package Database::redis_sq; use base 'Database::Abstraction' }
 	require File::Temp;
 	require File::Spec;

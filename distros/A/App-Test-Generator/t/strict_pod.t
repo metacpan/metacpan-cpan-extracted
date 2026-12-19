@@ -338,9 +338,9 @@ Returns: hashref, data
 
 sub get_data {
 	my ($self, $id, $options) = @_;
-	# POD says integer for $id, but code uses it as string in hash key
+	# POD says integer for $id, but code uses it as a string
 	# POD says hashref for $options, code uses it as hashref
-	return { id => $id, opts => $options };
+	return { id => length($id), opts => $options };
 }
 
 END_MODULE

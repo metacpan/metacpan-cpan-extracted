@@ -1,5 +1,5 @@
 #!/usr/bin/perl -w
-# -09 section 14.4: the SMTP envelope a message arrived with must match the
+# -11 section 14.4: the SMTP envelope a message arrived with must match the
 # top DKIM2-Signature -- MAIL FROM exactly equal to mf=, every RCPT TO present
 # in rt= -- local-parts exactly, domains without regard to case. The Verifier
 # checks it when it is given the envelope (MailFrom, RcptTo); without them it
@@ -73,7 +73,7 @@ is($r, 'fail', 'RcptTo alone is checked');
 ($r, $d) = verify(MailFrom => 'Alice@test1.dkim2.com');
 is($r, 'pass', 'MailFrom alone is checked') or diag $d;
 
-# -09 section 13.2 step 4: a message whose envelope does not match its top
+# -11 section 13.2 step 4: a message whose envelope does not match its top
 # signature is not Provisionally Verified either, when the envelope is known.
 sub provisional {
     my (%env) = @_;
@@ -90,7 +90,7 @@ is_deeply([provisional(RcptTo => ['mallory@test2.dkim2.com'])],
 is_deeply([provisional(MailFrom => '<>')],
     ['fail', 0], 'expired, another MAIL FROM: not');
 
-# -09 section 14.3: t= is checked against when the message was accepted.
+# -11 section 14.3: t= is checked against when the message was accepted.
 sub at {
     my $v = Mail::DKIM2::Verifier->new(
         PubkeyCallback => DKIM2TestKeys::pubkey_callback(), AcceptedAt => $_[0]);

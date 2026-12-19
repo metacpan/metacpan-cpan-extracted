@@ -1,0 +1,57 @@
+Revision history for Perl extension Date::SundayLetter.
+
+1.01  Sun Aug 05 16:07:15 2001
+	- original version; created by ExtUtils::ModuleMaker 0.20102
+	- Updated README. Added CVS version number to SundayLetter.pm.
+
+1.10  2002-08-29
+	- Tests use is() rather than ok(), for more useful test failures.
+	- Better docs. README made from the POD.
+	- Version 1.10, for the sake of CPAN.
+
+1.11  2002-08-30 (never released)
+	- Removed the empty @EXPORT_OK and %EXPORT_TAGS. Fixed "latter" for
+	  "letter" in the POD.
+
+1.12  2026-12-18
+    - Tests first: t/04reference.t checks every year from -800 to 9999
+      against an independent method, and against DateTime::Event::Easter
+      when it is installed. t/05errors.t and t/06hygiene.t check bad input,
+      the code, the license and the docs. What fails today is in TODO
+      blocks.
+
+1.13  2026-12-18
+    - Fix: sundayletter(), the name in the SYNOPSIS and exported by
+      default, did not exist (the sub was named sundayletters), so the
+      documented call died. sundayletter() and letter() now work, and
+      sundayletters() stays as the old name.
+    - Fix: years before 1 AD gave wrong letters, because int() rounds
+      toward zero. The arithmetic now rounds down, and every year from -800
+      to 9999 matches an independent calculation.
+    - A year that is not a whole number (undef, '', 'abc', 1999.5, '1e3', a
+      reference) now croaks with "Year must be an integer", from the
+      caller's line. Two years croak too.
+    - parameter() can be imported, and checks its year.
+    - No longer needs Date::Leapyear: the leap year rule is one line.
+    - strict, warnings, our; no CVS keywords. The tests use done_testing.
+    - MANIFEST listed a ChangeLog that no longer exists; this file now
+      holds the old ChangeLog's history.
+
+1.14  2026-12-18
+    - Relicensed under the Apache License, Version 2.0.
+    - Makefile.PL: LICENSE, minimum Perl, test-only prerequisites, and
+      links to the GitHub repository and issue tracker.
+
+1.15  2026-12-18
+    - Documentation rewritten: how the letters work, which calendar,
+      every function, every error, and a WHAT USES THIS MODULE section
+      (nothing on CPAN; Date::GoldenNumber lives in Date::Passover;
+      DateTime::Event::Easter has the same letters for DateTime users).
+      The dead reefknot.org link, the old drbacchus.com address, the
+      Date::ICal reference and two typos are gone. README is generated
+      from the POD. Test coverage is 100%.
+
+1.16  2026-12-18
+    - WHAT USES THIS MODULE mentions Roman Pavlov's Date::Vruceleto,
+      which points here, and says Date::GoldenNumber is now in its own
+      Date-GoldenNumber distribution.

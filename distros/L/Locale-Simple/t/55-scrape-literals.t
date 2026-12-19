@@ -112,7 +112,7 @@ done_testing;
 sub scrape_entries {
     my ($file) = @_;
     my ( $out, $err ) = capture {
-        scrape( '--only', "literal-fixtures/\Q$file\E\$", '--output', 'perl' );
+        scrape( '--only', "^t/data/literal-fixtures/\Q$file\E\$", '--output', 'perl' );
     };
     my $VAR1;
     eval $out or die "Cannot read scraper output for $file: $@\n$err";

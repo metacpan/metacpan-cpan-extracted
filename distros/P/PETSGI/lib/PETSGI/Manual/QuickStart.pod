@@ -1,0 +1,60 @@
+=head1 NAME
+
+PETSGI::Manual::QuickStart - generate a PET program without a web server
+
+=head1 TRY A LOCAL REQUEST
+
+Install L<PETSGI> or run this example from an unpacked distribution.
+Save the following as F<hello.pl>. It creates a virtual disk with one
+file and asks for that file in memory. No emulator, network connection
+or SQLite database is needed.
+
+  use strict;
+  use warnings;
+  use PETSGI;
+  use PETSGI::Application;
+  use PETSGI::Request;
+  use PETSGI::Target::PET40;
+  use PETSGI::Page qw(page text);
+
+  my $app = PETSGI::Application->new(
+      target => PETSGI::Target::PET40->new,
+  );
+  $app->view(name => 'HELLO.PRG', render => sub {
+      return page { text 'HELLO FROM PERL'; };
+  });
+
+  my $response = $app->call(PETSGI::Request->new(
+      operation => 'READ', resource => 'HELLO.PRG',
+  ));
+  die "Read failed\n" unless $response->status == 200;
+  my $prg = $response->body;
+  printf "HELLO.PRG loads at \$%04X\n", unpack('v', $prg);
+
+Run C<perl hello.pl> after installation or C<perl -Ilib hello.pl> in
+the source tree. You should see C<HELLO.PRG loads at $0401>. The first
+two bytes give the PET BASIC load address in little-endian order.
+The rest is a linked, tokenized BASIC program.
+
+=head1 SERVE THE SAME VIEW
+
+Keep the imports and view definition. Replace everything from
+C<my $response> onward with this call so the CGI sends only the
+protocol response. Add your host's Perl shebang as the first line.
+
+  PETSGI->run(app => $app, binding => 'petdisk-max');
+
+A directory request advertises the name. A read returns the PRG.
+For split reads of changing data, configure a dedicated
+L<PETSGI::Materializer::File> cache outside the document root.
+For existing programs use C<PETSGI::App::Files> as a read-only fallback.
+See C<PETSGI::App::Conference> and the conference CGI scripts for
+complete examples. For a Commander X16 serial card, start with the
+Hello World recipe in L<PETSGI::Manual::Cookbook>.
+
+=head1 SEE ALSO
+
+L<PETSGI::Manual::Keywords>, L<PETSGI::Manual::Deployment>,
+L<PETSGI::Manual::Extending>, L<PETSGI::Manual::AgenticDevelopment>.
+
+=cut

@@ -10,7 +10,7 @@
 #   broken-mi-chain        REFUSE (the Verifier undoes the signed chain: upstream-chain)
 #   mi-only                SIGN (unsigned m=1 + m=2, no signature)
 #   mi-only-broken         REFUSE, X-DKIM2-Info not-signed=broken-mi-chain
-#   mi-only-null           SIGN (this hop's own null; it PERMERRORs downstream)
+#   mi-only-null           SIGN (this hop's own null; a localpass downstream)
 #   null-top (unsigned)    SIGN (+ action=null-body-recipe)
 #   null-top-signed        REFUSE (upstream's null: upstream-chain, 550)
 #   fake-cover-*           REFUSE
@@ -66,7 +66,7 @@ sub signed_m1 {
 }
 
 # m=1 alone, unsigned (a list manager that adds instances but never signs).
-# The signer that comes after it is i=1, so (-09 section 11) the From has
+# The signer that comes after it is i=1, so (-11 section 11) the From has
 # to be in its domain from m=1 on: the list rewrote it already.
 sub unsigned_m1 {
     (my $plain = $PLAIN) =~ s/^From: [^\r\n]*/From: List <list\@test2.dkim2.com>/m;
@@ -84,6 +84,8 @@ sub list_post {
     my $mod = $signed;
     $mod =~ s/^Subject: /Subject: [list] /m;
     $mod =~ s/^To: .*$/To: tampered\@example.net/m if $o{forge};
+    # -11 section 11.2: with a real body Recipe the list changes From too.
+    $mod =~ s/^From: .*$/From: Author via list <list\@test2.dkim2.com>\015/m unless $o{null};
     $mod .= "--$EOL" . "footer$EOL";
     my $mi2 = Mail::DKIM2::MessageInstance->calculate(
         Email::MIME->new($mod), Email::MIME->new($signed));
@@ -140,14 +142,14 @@ sub assemble {
 
 sub verify_out {
     my ($msg, $ignore) = @_;
-    my $v = Mail::DKIM2::Verifier->new(PubkeyCallback => $PUBKEY_CB,
+    my $v = Mail::DKIM2::Verifier->new(PubkeyCallback => $PUBKEY_CB, AcceptAnyLocalPass => 1,
         ($ignore ? (IgnorePrefixes => $ignore) : ()));
     $v->PRINT($msg); $v->CLOSE;
     return $v->result_detail;
 }
 
 # _want: what the signed message verifies as (default a pass; over this
-# hop's own null body Recipe, the -09 PERMERROR).
+# hop's own null body Recipe, a localpass).
 sub expect_sign {
     my ($name, $raw, $dom, $want_i, %cfg) = @_;
     my $want = delete $cfg{_want} // qr/^pass/;
@@ -169,7 +171,7 @@ sub expect_refuse {
     my ($logged) = grep { /^Not signing for \Q$dom\E: / } map { $_->[1] // '' } @{$h->{_log}};
     ok($logged, "$name: refusal logged") or diag(explain($h->{_log}));
     diag($logged) if $ENV{GATE_DIAG};
-    # -09 section 13: with an upstream DKIM2-Signature on it, the message is
+    # -11 section 13: with an upstream DKIM2-Signature on it, the message is
     # not sent on: 550 5.7.1 with the reason, and nothing else done to it.
     if ($p->header_raw('DKIM2-Signature')) {
         like($h->{_reject} // '', qr/\A550 5\.7\.1 not signing: \S/, "$name: rejected 550 5.7.1");
@@ -292,7 +294,7 @@ expect_refuse('mi-only-broken (allow_null_body_recipe)',
     list_post(forge => 1, unsigned => 1), 'test2.dkim2.com', 'broken-mi-chain',
     allow_null_body_recipe => 1);
 {
-    # -09 section 12.1 (ruling 17): instances with no signature under them
+    # -11 section 12.1 (ruling 17): instances with no signature under them
     # leave as ONE m=1 -- here the matching top undoes to the list's m=1, so
     # no snapshot is needed.
     my $raw = list_post(unsigned => 1);
@@ -309,7 +311,7 @@ expect_refuse('mi-only-broken (allow_null_body_recipe)',
 # The inbound side stamped an unsigned m=1 over the author's post and kept a
 # snapshot under an X-DKIM2-Snapshot token; stock Mailman then munged the From
 # (rule R15). The copy leaves with ONE m=1 whose Recipes go back to the post as
-# it arrived, signed as i=1 by the list domain (-09 sections 11, 12.1).
+# it arrived, signed as i=1 by the list domain (-11 sections 11, 12.1).
 {
     my $mi1 = Mail::DKIM2::MessageInstance->calculate(Email::MIME->new($PLAIN));
     my $arrived = "Message-Instance: " . $mi1->as_string . $EOL . $PLAIN;
@@ -343,9 +345,9 @@ expect_refuse('mi-only-broken (allow_null_body_recipe)',
             map { $_->[1] // '' } @{$h2->{_log}}),
        'no munge: the log names the From domain and d= (final review I3)');
 }
-my $NULL2 = qr/^permerror \(PERMERROR: Message-Instance m=2 has a null recipe\)$/;
+my $NULL2 = qr/^localpass \(Message-Instance m=2 has a null recipe\)$/;
 # Unsigned m=1 + null m=2 restart as one m=1, whose body Recipe is null.
-my $NULL1 = qr/^permerror \(PERMERROR: Message-Instance m=1 has a null recipe\)$/;
+my $NULL1 = qr/^localpass \(Message-Instance m=1 has a null recipe\)$/;
 expect_sign('mi-only-null', list_post(null => 1, unsigned => 1),
     'test2.dkim2.com', 1, _want => $NULL1);
 {
@@ -360,9 +362,9 @@ expect_sign('mi-only-null', list_post(null => 1, unsigned => 1),
 
 # --- the handler's own instance over an unsigned null ------------------------------
 # The list's unsigned null m=2 is snapshotted; the message then changes again on
-# this host (a List-Help field), so the handler computes its own ordinary m=3
-# over the null and signs that.  The null is no longer the top, but nothing
-# upstream covers it (i=1 has m=1): it is this hop's own, and signed.
+# this host (a List-Help field). The top signature covers only m=1, so the
+# null is this hop's own: the handler replaces it with one m=2 for both
+# changes, whose body Recipe is null.
 {
     my $post = list_post(null => 1);
     my $dir  = tempdir(CLEANUP => 1);
@@ -376,9 +378,11 @@ expect_sign('mi-only-null', list_post(null => 1, unsigned => 1),
     my (undef, $mock2) = expect_sign('own instance over unsigned null',
         $msg, 'test2.dkim2.com', 2, snapshot_directory => $dir, _want => $NULL2);
     my @mi = fields($mock2, 'Message-Instance');
-    like($mi[0]{value} // '', qr/^m=3;/, 'own instance over unsigned null: the handler added m=3');
+    like($mi[0]{value} // '', qr/^m=2;/, 'own instance over unsigned null: the handler added one m=2');
+    ok(Mail::DKIM2::MessageInstance->parse($mi[0]{value})->unrecoverable,
+        'own instance over unsigned null: its body Recipe is null');
     my @info = map { $_->{value} } fields($mock2, 'X-DKIM2-Info');
-    like($info[0] // '', qr/\baction=null-body-recipe;/,
+    ok(scalar(grep { /\baction=null-body-recipe;/ } @info),
         'own instance over unsigned null: X-DKIM2-Info action=null-body-recipe');
 }
 
@@ -405,6 +409,10 @@ expect_sign('mi-only-null', list_post(null => 1, unsigned => 1),
         'list-bounces@test2.dkim2.com', 'subscriber@test3.dkim2.com');
     my ($h) = expect_refuse('null-top-signed', $msg, 'test3.dkim2.com', 'upstream-chain');
     like($h->{_reject} // '', qr/has a null recipe/, 'null-top-signed: the 550 says why');
+    expect_sign('null-top-signed, accept_localpass', $msg, 'test3.dkim2.com', 3,
+        accept_localpass => ['test2.dkim2.com'], _want => $NULL2);
+    expect_refuse('null-top-signed, accept_localpass for another domain', $msg,
+        'test3.dkim2.com', 'upstream-chain', accept_localpass => ['test1.dkim2.com']);
 }
 
 # --- fake coverage: a junk DKIM2-Signature claiming m=2 is no cover -----------------

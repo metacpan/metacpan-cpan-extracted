@@ -59,7 +59,7 @@ sub run_verify {
     push @header_lines, $current if $current ne '';
 
     # Run callbacks, with the envelope the top signature names, as the MTA
-    # the message was sent to would see it (-09 section 14.4 checks it).
+    # the message was sent to would see it (-11 section 14.4 checks it).
     my ($top) = sort { $b->sequence <=> $a->sequence }
                 map  { Mail::DKIM2::Signature->parse((split /:/, $_, 2)[1]) }
                 grep { /^DKIM2-Signature\s*:/i } @header_lines;
@@ -166,6 +166,37 @@ diag("=== DKIM2Verify milter tests ===");
         $calls = 0;
         run_verify($signed_msg, _bare => 1, snapshot_directory => tempdir(CLEANUP => 1));
         is($calls - $without, 1, 'no snapshot_directory: the snapshot-key verify is skipped');
+    }
+
+    # A Null Recipe set by a domain in accept_localpass: localpass, with a
+    # snapshot as for a pass. Set by any other domain: permerror, no snapshot.
+    {
+        my $post = $signed_msg . "list footer\r\n";
+        my $mi2 = Mail::DKIM2::MessageInstance->calculate(
+            Email::MIME->new($post), Email::MIME->new($signed_msg));
+        $mi2->set_null_body_recipe;
+        $post = "Message-Instance: " . $mi2->as_string . "\r\n" . $post;
+        my $list = Mail::DKIM2::Signer->new(
+            Domain => 'test2.dkim2.com', Selector => 'sel1',
+            Key      => DKIM2TestKeys::private_key('test2.dkim2.com', 'sel1'),
+            MailFrom => 'recipient@test2.dkim2.com',
+            RcptTo   => ['user@test3.dkim2.com']);
+        $list->PRINT($post);
+        $list->CLOSE();
+        is($list->result, 'signed', 'fixture: the list signs over its null') or diag $list->details;
+        $post = $list->as_string() . "\r\n" . $post;
+
+        my $dir = tempdir(CLEANUP => 1);
+        my $h = run_verify($post, _bare => 1, snapshot_directory => $dir,
+            accept_localpass => ['test2.dkim2.com']);
+        is($h->{_auth_headers}[0]{value}, 'localpass', 'accept_localpass: localpass');
+        ok(scalar($files_in->($dir)), 'accept_localpass: snapshot stored');
+
+        my $dir0 = tempdir(CLEANUP => 1);
+        $h = run_verify($post, _bare => 1, snapshot_directory => $dir0,
+            accept_localpass => ['test1.dkim2.com']);
+        is($h->{_auth_headers}[0]{value}, 'permerror', 'another domain listed: permerror');
+        is(scalar($files_in->($dir0)), 0, 'another domain listed: no snapshot');
     }
 
     my $snap0 = tempdir(CLEANUP => 1);
@@ -604,6 +635,11 @@ for my $c (
     my $verify_handler = run_inbound_verify($signed_msg, $snapshot_dir);
     my $modified = $signed_msg;
     $modified =~ s/(\r\n\r\n)[^\r\n]+/${1}A rewritten first body line/ or die;
+    # -11 section 11.2: a hop that records a real body Recipe changes From
+    # too; with a Null Recipe it may keep it.
+    if ($want eq 'diff') {
+        $modified =~ s/^From:[^\r]*(?:\r\n[ \t][^\r]*)*/From: Bron via forwarder <forwarder\@test2.dkim2.com>/mi or die;
+    }
     my (undef, $mock) = run_outbound_sign(with_token($modified, $verify_handler), $snapshot_dir, %extra);
     my @dk2 = grep { $_->{field} eq 'DKIM2-Signature' } @{$mock->{pre_headers}};
     my ($mi) = grep { $_->{field} eq 'Message-Instance' } @{$mock->{pre_headers}};
@@ -778,7 +814,7 @@ for my $c (
     $msg =~ s/\n/\r\n/gs;
     # An unsigned m=2 (wrong hashes) over the signed m=1, and no token: the
     # gate refuses. The message carries the sender's i=1, so it is not sent
-    # on (-09 section 13): 550 5.7.1.
+    # on (-11 section 13): 550 5.7.1.
     my $bad = 'A' x 43 . '=';
     my $with = "Message-Instance: m=2; h=sha256:$bad:$bad\r\n" . $msg;
     my ($h, $mock) = run_outbound_sign($with, $snapshot_dir);
@@ -799,7 +835,7 @@ for my $c (
        'no signature: removal recorded');
 }
 
-# --- -09 section 14.4: the envelope must match the top signature ---
+# --- -11 section 14.4: the envelope must match the top signature ---
 {
     my $msg = make_originator_message();
     my $top = (sort { $b->sequence <=> $a->sequence }
@@ -817,6 +853,50 @@ for my $c (
 
     $v = run_verify($msg, check_envelope => 0, _envelope => [ $mf, ['<mallory@example.org>'] ]);
     is($v->{_auth_headers}[0]{value}, 'pass', 'envelope: check_envelope 0 does not check');
+}
+
+# --- draft-gondwana-dkim2-authres-03 section 4: header.d is the Originator's
+# d= (the i=1 signature), header.i the i= a failure is attributed to ---
+{
+    my $one = make_originator_message();
+    my $signer = Mail::DKIM2::Signer->new(
+        Domain => 'test2.dkim2.com', Selector => 'rsa1024',
+        Key => DKIM2TestKeys::private_key('test2.dkim2.com', 'rsa1024'),
+        MailFrom => 'foo@test2.dkim2.com', RcptTo => ['bar@test3.dkim2.com']);
+    (my $crlf = $one) =~ s/\r?\n/\r\n/g;
+    $signer->PRINT($crlf); $signer->CLOSE;
+    my $two = $signer->as_string . "\r\n" . $crlf;
+    # The entry as text: the stub classes of MockAuthMilter keep the parts.
+    my $ar = sub {
+        my ($raw, %o) = @_;
+        my $e = run_verify($raw, %o)->{_auth_headers}[0];
+        return join ' ', "$e->{key}=$e->{value}",
+            map { exists $_->{key} ? "$_->{key}=$_->{value}" : "($_->{value})" } @{ $e->{children} };
+    };
+
+    my $pass = $ar->($two);
+    like($pass, qr/^dkim2=pass\b/, 'authres: the two-hop message passes');
+    like($pass, qr/\bheader\.d=test1\.dkim2\.com\b/, 'authres: header.d is the i=1 d=, not the top one');
+    unlike($pass, qr/header\.i=/, 'authres: no header.i on a pass');
+
+    (my $bad2 = $two) =~ s/\A(DKIM2-Signature: i=2;.*?:rsa-sha256:\s*)([A-Za-z0-9+\/])/$1 . ($2 eq 'A' ? 'B' : 'A')/se
+        or die 'fixture';
+    my $fail = $ar->($bad2);
+    like($fail, qr/^dkim2=fail\b/, 'authres: a bad i=2 signature fails');
+    like($fail, qr/\bheader\.d=test1\.dkim2\.com\b/, 'authres: header.d still the i=1 d=');
+    like($fail, qr/\bheader\.i=2\b/, 'authres: header.i is the failing signature');
+
+    (my $body = $two) =~ s/\z/tampered\r\n/;
+    my $mi = $ar->($body);
+    like($mi, qr/Message-Instance m=1 body hash/, 'authres: a Message-Instance failure');
+    like($mi, qr/\bheader\.i=1\b/, 'authres: header.i is the signature whose m= names that instance');
+
+    my $env = $ar->($two, _envelope => [ '<mallory@example.org>', ['<bar@test3.dkim2.com>'] ]);
+    like($env, qr/\bheader\.i=2\b/, 'authres: an envelope mismatch is the top signature\'s');
+
+    my $none = $ar->("From: a\@example.org\r\nSubject: x\r\n\r\nbody\r\n");
+    like($none, qr/^dkim2=none\b/, 'authres: none');
+    unlike($none, qr/header\./, 'authres: no properties with no signature');
 }
 
 done_testing();

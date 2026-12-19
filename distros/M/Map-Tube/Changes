@@ -1,5 +1,13 @@
 Revision history for Map::Tube
 
+v5.2.1  2026-12-18
+        - Documented 5 new maps added by Gisbert W. Selke.
+          1. Map::Tube::Bremen
+          2. Map::Tube::Dresden
+          3. Map::Tube::Magdeburg
+          4. Map::Tube::Medellin
+          5. Map::Tube::Rostock
+
 v5.2.0  2026-11-12
         - Calling a method that does not exist on a Map::Tube object (for
           example a typo such as get_Iines()) now dies with the standard

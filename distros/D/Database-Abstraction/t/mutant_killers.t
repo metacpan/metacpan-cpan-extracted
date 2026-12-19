@@ -15,15 +15,12 @@ use Scalar::Util qw(blessed reftype);
 use POSIX qw(floor);
 use Readonly;
 use Test::Most;
+use Test::Needs;
 use Test::Returns;
 
 Readonly my $DATA_DIR        => File::Spec->catfile($Bin, 'data');
 Readonly my $DEFAULT_MAX_SLURP => 16_384;	# module default
 
-my $HAS_SQLITE   = eval { require DBI; require DBD::SQLite; 1 };
-my $HAS_XML      = eval { require XML::Simple; XML::Simple->import(); 1 };
-my $HAS_CHI      = eval { require CHI; 1 };
-my $HAS_BERKELEY = eval { require DB_File; 1 };
 
 use_ok('Database::Abstraction');
 use_ok('Database::Abstraction::Query');
@@ -125,7 +122,7 @@ subtest 'MK-IMPORT-382: single hashref branch fires' => sub {
 # must be a blessed object (kills BOOL_NEGATE on return $self line 650).
 ########################################################################
 subtest 'MK-OPEN-638/650: SQLite DSN dialect branch and return self' => sub {
-	plan(skip_all => 'SQLite not available') unless $HAS_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 
 	my $dir = make_sqlite_dir();
 	my $db  = Database::mk_sql->new(directory => $dir);
@@ -148,7 +145,7 @@ subtest 'MK-OPEN-638/650: SQLite DSN dialect branch and return self' => sub {
 # byte it goes to DBI.  Kills <= to < mutant (exact size would fail).
 ########################################################################
 subtest 'MK-OPEN-763/803: slurp boundary at max_slurp_size' => sub {
-	plan(skip_all => 'SQLite required for over-slurp DBI path') unless $HAS_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 
 	my $dir = tempdir(CLEANUP => 1);
 
@@ -213,7 +210,7 @@ subtest 'MK-OPEN-763/803: slurp boundary at max_slurp_size' => sub {
 # Line 829: Carp::croak(...)             — unrecognised structure
 ########################################################################
 subtest 'MK-OPEN-814: XML first-key-ARRAY slurp branch' => sub {
-	plan(skip_all => 'XML::Simple not available') unless $HAS_XML;
+	test_needs 'XML::Simple';
 
 	# Line 814: if(ref($xml->{$key}) eq 'ARRAY') — fires when the first key
 	# of XMLin()'s result holds an arrayref.
@@ -232,7 +229,7 @@ subtest 'MK-OPEN-814: XML first-key-ARRAY slurp branch' => sub {
 };
 
 subtest 'MK-OPEN-829: XML unrecognised structure croaks' => sub {
-	plan(skip_all => 'XML::Simple not available') unless $HAS_XML;
+	test_needs 'XML::Simple';
 
 	# An XML file that causes XMLin() to produce a HASH ref whose content
 	# has no recognised single table key, to trip the fallback croak.
@@ -304,7 +301,7 @@ subtest 'MK-SAR-974: ORDER BY added for keyed (non no_entry) SQL path' => sub {
 	# Line 973: if(!$self->{'no_entry'}) { $query .= ORDER BY ... }
 	# Mutation inverts condition: ORDER BY added only when no_entry is SET.
 	# Kill for keyed: result must be ordered by the id column.
-	plan(skip_all => 'SQLite required') unless $HAS_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 	my $dir = make_sqlite_dir();
 	my $db  = Database::mk_sql->new(directory => $dir);
 	my $rows = $db->selectall_arrayref();
@@ -316,7 +313,7 @@ subtest 'MK-SAR-974: ORDER BY added for keyed (non no_entry) SQL path' => sub {
 };
 
 subtest 'MK-SAR-974: ORDER BY NOT added for no_entry SQL path' => sub {
-	plan(skip_all => 'SQLite required') unless $HAS_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 	my $dir = tempdir(CLEANUP => 1);
 	{
 		package Database::mk_sql_ne;
@@ -345,7 +342,7 @@ subtest 'MK-SAR-984/988/990: cache key construction and HIT path' => sub {
 	# Lines 984-990: cache key built from query + args; debug call follows.
 	# Mutations (COND_INV) would skip key append or debug call.
 	# Kill: store a result in cache, fetch again → must match.
-	plan(skip_all => 'SQLite + CHI required') unless ($HAS_SQLITE && $HAS_CHI);
+	test_needs 'DBI', 'DBD::SQLite', 'CHI';
 	my $dir   = make_sqlite_dir();
 	my $cache = CHI->new(driver => 'Memory', global => 0);
 	my $db    = Database::mk_sql->new(directory => $dir, cache => $cache);
@@ -377,7 +374,7 @@ subtest 'MK-SAA-1108: LIMIT 1 added in scalar context' => sub {
 	# Line 1107: if(!wantarray) { $query .= ' LIMIT 1' }
 	# Mutation inverts condition: LIMIT 1 added only in list context.
 	# Kill: scalar context must return exactly 1 hashref (not an array count).
-	plan(skip_all => 'SQLite required') unless $HAS_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 	my $dir  = make_sqlite_dir();
 	my $db   = Database::mk_sql->new(directory => $dir);
 	my $row  = $db->selectall_array();	# scalar context
@@ -388,7 +385,7 @@ subtest 'MK-SAA-1121: wantarray key suffix in cache' => sub {
 	# Line 1121: if(wantarray) { $key .= ' array' }
 	# Mutation: array suffix added regardless of context; list and scalar
 	# results would collide in cache → scalar fetch would return arrayref.
-	plan(skip_all => 'SQLite + CHI required') unless ($HAS_SQLITE && $HAS_CHI);
+	test_needs 'DBI', 'DBD::SQLite', 'CHI';
 	my $dir   = make_sqlite_dir();
 	my $cache = CHI->new(driver => 'Memory', global => 0);
 	my $db    = Database::mk_sql->new(directory => $dir, cache => $cache);
@@ -404,7 +401,7 @@ subtest 'MK-SAA-1148: scalar context returns first row only' => sub {
 	# Line 1147: if(!wantarray) { sth->finish(); cache; return $href }
 	# Mutation (BOOL_NEGATE_1148): the early-return guard is negated; scalar
 	# context would accumulate all rows instead of returning the first.
-	plan(skip_all => 'SQLite required') unless $HAS_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 	my $dir  = make_sqlite_dir();
 	my $db   = Database::mk_sql->new(directory => $dir);
 	# Ensure we get a single hashref, not an array of all rows.
@@ -417,7 +414,7 @@ subtest 'MK-SAA-1125: bind-value suffix appended to cache key' => sub {
 	# Line 1125: if(defined $query_args[0]) { $key .= ' ' . join ... }
 	# Mutation: key never suffixed → two queries with different WHERE
 	# args would share the same cache slot.
-	plan(skip_all => 'SQLite + CHI required') unless ($HAS_SQLITE && $HAS_CHI);
+	test_needs 'DBI', 'DBD::SQLite', 'CHI';
 	my $dir   = make_sqlite_dir();
 	my $cache = CHI->new(driver => 'Memory', global => 0);
 	my $db    = Database::mk_sql->new(directory => $dir, cache => $cache, no_entry => 1);
@@ -441,7 +438,7 @@ subtest 'MK-COUNT-1206/1207: keyed-data HASH fast-track count' => sub {
 subtest 'MK-COUNT-1229: WHERE clause appended when criteria given' => sub {
 	# Line 1229: $query .= " WHERE $where" if $where
 	# Mutation: WHERE skipped → count(*) ignores filter → returns all rows.
-	plan(skip_all => 'SQLite required') unless $HAS_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 	my $dir = make_sqlite_dir();
 	my $db  = Database::mk_sql->new(directory => $dir, no_entry => 1);
 	my $all = $db->count();
@@ -453,7 +450,7 @@ subtest 'MK-COUNT-1229: WHERE clause appended when criteria given' => sub {
 subtest 'MK-COUNT-1244/1247/1249: cache key for count with bind args' => sub {
 	# Lines 1244-1249: opportunistic cache lookup; key built from query + args.
 	# Kill: two counts with different bind args must give different results.
-	plan(skip_all => 'SQLite + CHI required') unless ($HAS_SQLITE && $HAS_CHI);
+	test_needs 'DBI', 'DBD::SQLite', 'CHI';
 	my $dir   = make_sqlite_dir();
 	my $cache = CHI->new(driver => 'Memory', global => 0);
 	my $db    = Database::mk_sql->new(directory => $dir, cache => $cache, no_entry => 1);
@@ -470,7 +467,7 @@ subtest 'MK-COUNT-1244/1247/1249: cache key for count with bind args' => sub {
 #               1358, 1359, 1368, 1370, 1371, 1374, 1385
 ########################################################################
 subtest 'MK-FRH-1319/1323/1324: BerkeleyDB entry lookup' => sub {
-	plan(skip_all => 'DB_File not available') unless $HAS_BERKELEY;
+	test_needs 'DB_File';
 	# Use the existing BerkeleyDB fixture from t/data/ if present
 	my $bdb_path = File::Spec->catfile($DATA_DIR, 'test1.db');
 	plan(skip_all => "no BerkeleyDB fixture at $bdb_path")
@@ -495,7 +492,7 @@ subtest 'MK-FRH-1340/1350/1358/1359/1368: SQL path WHERE + query string' => sub 
 	# Lines 1340-1368: build the SQL query for fetchrow_hashref.
 	# Mutations: WHERE skipped, LIMIT skipped, debug skipped.
 	# Kill: criteria filter must narrow the result to exactly the matching row.
-	plan(skip_all => 'SQLite required') unless $HAS_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 	my $dir = make_sqlite_dir();
 	my $db  = Database::mk_sql->new(directory => $dir);
 	my $row = $db->fetchrow_hashref(entry => 'two');
@@ -515,7 +512,7 @@ subtest 'MK-FRH-1370/1371/1374/1385: cache HIT path' => sub {
 	# Line 1374: return @{$rc}  (wantarray)
 	# Line 1385: $sth->execute(@query_args)
 	# Kill: second call must return same value from cache as first.
-	plan(skip_all => 'SQLite + CHI required') unless ($HAS_SQLITE && $HAS_CHI);
+	test_needs 'DBI', 'DBD::SQLite', 'CHI';
 	my $dir   = make_sqlite_dir();
 	my $cache = CHI->new(driver => 'Memory', global => 0);
 	my $db    = Database::mk_sql->new(directory => $dir, cache => $cache);
@@ -644,7 +641,7 @@ subtest 'MK-AUTO-1913: scalar-context cache store and return' => sub {
 	# Line 1913: cache->set() + return $rc in scalar context
 	# Mutation: cache->set() skipped or wrong value stored.
 	# Kill: second scalar AUTOLOAD must return same result (from cache).
-	plan(skip_all => 'SQLite + CHI required') unless ($HAS_SQLITE && $HAS_CHI);
+	test_needs 'DBI', 'DBD::SQLite', 'CHI';
 	my $dir   = make_sqlite_dir();
 	my $cache = CHI->new(driver => 'Memory', global => 0);
 	my $db    = Database::mk_sql->new(directory => $dir, cache => $cache, no_entry => 1);
@@ -663,7 +660,7 @@ subtest 'MK-AUTO-1913: scalar-context cache store and return' => sub {
 # (best we can do without mocking — verifies the DESTROY runs cleanly).
 ########################################################################
 subtest 'MK-DESTROY-1933: table name extracted in DESTROY' => sub {
-	plan(skip_all => 'SQLite required') unless $HAS_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 	my $dir = make_sqlite_dir();
 	{
 		my $db = Database::mk_sql->new(directory => $dir);
@@ -812,7 +809,7 @@ subtest 'MK-QUERY-213: join() returns $self for chaining' => sub {
 	# Line 213: return $self
 	# BOOL_NEGATE: return !$self (undef/0) → chaining breaks.
 	# Kill: chain join() with another builder method; must not die.
-	plan(skip_all => 'SQLite required') unless $HAS_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 	my $dir = make_sqlite_dir();
 	my $db  = Database::mk_sql->new(directory => $dir);
 	my $q   = $db->query();
@@ -826,7 +823,7 @@ subtest 'MK-QUERY-213: join() returns $self for chaining' => sub {
 subtest 'MK-QUERY-260: offset() returns $self for chaining' => sub {
 	# Line 260: return $self
 	# BOOL_NEGATE: return !$self → chaining breaks.
-	plan(skip_all => 'SQLite required') unless $HAS_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 	my $dir = make_sqlite_dir();
 	my $db  = Database::mk_sql->new(directory => $dir);
 	my $q   = $db->query()->limit(2);
@@ -845,7 +842,7 @@ subtest 'MK-QUERY-278/285: _build_sql join path appends JOIN and WHERE' => sub {
 	# Line 285: if(@{$self->{'_joins'}}) — skips plain WHERE for join path
 	# Mutations: inverted conditions → JOIN/WHERE handling reversed.
 	# Kill: query with join must produce correct results (JOIN clause applied).
-	plan(skip_all => 'SQLite required') unless $HAS_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 	my $dir = make_sqlite_dir();
 
 	# Add a second table to join against

@@ -69,6 +69,16 @@ my $checker = Praxo::Runtime::PathChecker->new([
 ok($checker->check(File::Spec->catfile($grant, 'a.txt'), 'read')->{allowed}, 'policy allow');
 ok(!$checker->check(File::Spec->catfile($root, 'root-evil', 'x.txt'), 'read')->{allowed},
     'policy sibling');
+for my $invalid (
+    [{ root => '', access => 'read' }, 'policy empty root'],
+    [{ root => $grant, access => 'execute' }, 'policy invalid access'],
+) {
+    my $failed = !eval {
+        Praxo::Runtime::PathChecker->new([$invalid->[0]]);
+        1;
+    };
+    ok($failed, $invalid->[1]);
+}
 
 my @messages = (
     Praxo::Models::message_text('system', 'sys'),
@@ -250,6 +260,16 @@ my $default_guard_result = Praxo::Agent::run_agent(
 is($default_guard_result->{output}, 'done', 'agent guards default off');
 
 my $captured;
+require Praxo::Adapters::HttpBudget;
+my $bounded_client = Praxo::Adapters::HttpBudget->client(
+    5, Praxo::Adapters::HttpBudget::RESPONSE_LIMIT);
+ok($bounded_client->max_size == 16 * 1024 * 1024, 'http response budget configured');
+my $stream_client = Praxo::Adapters::HttpBudget->client(
+    5, Praxo::Adapters::HttpBudget::STREAM_LIMIT);
+ok($stream_client->max_size == 64 * 1024 * 1024, 'http stream budget configured');
+ok(length(Praxo::Adapters::HttpBudget::bounded('x' x 600)) == 512,
+    'http diagnostic bounded');
+
 my $adapter = Praxo::Adapters::OpenAICompatible->new(
     base_url => 'http://example.test/v1',
     model => 'test-model',

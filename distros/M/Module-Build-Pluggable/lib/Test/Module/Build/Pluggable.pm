@@ -87,7 +87,7 @@ sub run_build_script {
         waitpid $pid, 0;
     } else { # child
         local @ARGV = (@args);
-        do 'Build';
+        do './Build';
         ::ok(!$@) or ::diag $@;
         exit 0;
     }
@@ -102,7 +102,7 @@ sub run_build_pl {
         waitpid $pid, 0;
     } else { # child
         local @ARGV = @args;
-        do 'Build.PL';
+        do './Build.PL';
         ::ok(-f 'Build', 'Created Build file') or ::diag $@;
         exit 0;
     }

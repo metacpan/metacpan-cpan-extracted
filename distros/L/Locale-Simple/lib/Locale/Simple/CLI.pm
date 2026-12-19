@@ -1,6 +1,6 @@
 package Locale::Simple::CLI;
 # ABSTRACT: Command line interface behind the locale-simple command
-our $VERSION = '0.201';
+our $VERSION = '0.202';
 
 use strict;
 use warnings;
@@ -103,7 +103,7 @@ Locale::Simple::CLI - Command line interface behind the locale-simple command
 
 =head1 VERSION
 
-version 0.201
+version 0.202
 
 =head1 SYNOPSIS
 

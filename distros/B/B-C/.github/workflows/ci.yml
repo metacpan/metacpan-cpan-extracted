@@ -1,0 +1,180 @@
+name: CI
+# The actions are locked in actions.lock, regenerate it with gh actions-lock
+# after changing a uses:
+on:
+  push:
+    branches: ['**']
+    paths-ignore: ['**.pod', 'Changes', 'README*', 'STATUS', 'Todo', 'NOTES']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  AUTOMATED_TESTING: 1
+  # optional modules for the issue tests: 27, 95, 259, 293, 308, 340, 350,
+  # 368, 369, z_pod
+  # (one per line, for install-modules)
+  TEST_MODULES: |-
+    IPC::Run
+    JSON::XS
+    LWP::UserAgent
+    Net::DNS
+    IO::Socket::INET6
+    Moose
+    EV
+    BSD::Resource
+    IO::Socket::SSL
+    Net::SSLeay
+    Test::Pod
+  PERL_MM_USE_DEFAULT: 1
+
+jobs:
+  linux:
+    name: perl ${{ matrix.perl }}${{ matrix.thread && '-thr' || '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        perl: ['5.44', '5.42', '5.40', '5.38', '5.36', '5.34', '5.32',
+               '5.30', '5.28', '5.26', '5.24', '5.22']
+        thread: [false]
+        include:
+          - perl: '5.44'
+            thread: true
+          - perl: '5.42'
+            thread: true
+          - perl: '5.36'
+            thread: true
+          - perl: '5.30'
+            thread: true
+          - perl: '5.22'
+            thread: true
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # the prebuilt perls up to 5.36 link with -lnsl
+      - run: sudo apt-get install -y --no-install-recommends libnsl-dev
+      - uses: shogo82148/actions-setup-perl@v1.44.6
+        with:
+          perl-version: ${{ matrix.perl }}
+          multi-thread: ${{ matrix.thread }}
+          install-modules-with: cpanm
+          install-modules-args: --notest
+          install-modules: ${{ env.TEST_MODULES }}
+      - name: Coro with the distroprefs patches
+        run: .github/install-coro.sh -L "$GITHUB_WORKSPACE/local" || echo "::warning::no Coro with perl ${{ matrix.perl }}"
+      - run: perl -V
+      - run: perl Makefile.PL
+      - run: make
+      - name: Bytecode, ByteLoader tests
+        run: prove -b t/bytecode.t t/issue438.t t/asmdata.t t/assembler.t
+      - name: make test
+        # a runaway test must not take down the runner (exit code 143, no log)
+        run: |
+          ulimit -v 6000000
+          make test
+        env:
+          TEST_JOBS: 4
+          HARNESS_OPTIONS: j4
+          HARNESS_TIMER: 1
+
+  debugging:
+    name: perl ${{ matrix.perl }}-DDEBUGGING${{ matrix.thread && ' -Dusethreads' || '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        perl: ['5.44.0']
+        thread: [false, true]
+    env:
+      PERLDIR: ${{ github.workspace }}/../perl-${{ matrix.perl }}-dbg${{ matrix.thread && '-thr' || '' }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: cache perl
+        id: cache-perl
+        uses: actions/cache@v6.1.0
+        with:
+          path: ${{ env.PERLDIR }}
+          key: perl-${{ matrix.perl }}-DDEBUGGING${{ matrix.thread && '-thr' || '' }}-${{ runner.os }}-${{ runner.arch }}-4
+      - name: build perl
+        if: steps.cache-perl.outputs.cache-hit != 'true'
+        run: |
+          curl -sSL https://www.cpan.org/src/5.0/perl-${{ matrix.perl }}.tar.gz | tar xz
+          cd perl-${{ matrix.perl }}
+          sh Configure -des -Dprefix="$PERLDIR" -DDEBUGGING -Doptimize=-O2 \
+            -Dman1dir=none -Dman3dir=none ${{ matrix.thread && '-Dusethreads' || '' }}
+          make -j4
+          make install
+          cd .. && rm -rf perl-${{ matrix.perl }}
+          # the modules are cached with the perl. bump the key with a new list
+          export PATH="$PERLDIR/bin:$PATH"
+          curl -sSL https://cpanmin.us | perl - --notest App::cpanminus
+          for m in $TEST_MODULES; do
+            cpanm --notest $m || echo "::warning::no $m"
+          done
+          "$GITHUB_WORKSPACE/.github/install-coro.sh" || echo "::warning::no Coro"
+      - run: echo "$PERLDIR/bin" >> "$GITHUB_PATH"
+      - run: perl -V
+      - run: perl Makefile.PL
+      - run: make
+      - name: Bytecode, ByteLoader tests
+        run: prove -b t/bytecode.t t/issue438.t t/asmdata.t t/assembler.t
+      - name: make test
+        run: make test
+        env:
+          TEST_JOBS: 4
+          HARNESS_OPTIONS: j4
+          HARNESS_TIMER: 1
+
+  other:
+    name: ${{ matrix.os }} perl ${{ matrix.perl }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    # B::C was never fully ported to macOS and Windows
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            perl: '5.44'
+          # no strawberry perl 5.44 yet
+          - os: windows-latest
+            perl: '5.42'
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shogo82148/actions-setup-perl@v1.44.6
+        with:
+          perl-version: ${{ matrix.perl }}
+          distribution: ${{ startsWith(matrix.os, 'windows') && 'strawberry' || 'default' }}
+          install-modules-with: cpanm
+          install-modules-args: --notest
+          # Windows runs only the Bytecode tests
+          install-modules: ${{ !startsWith(matrix.os, 'windows') && env.TEST_MODULES || '' }}
+      - name: Coro with the distroprefs patches
+        if: ${{ !startsWith(matrix.os, 'windows') }}
+        run: .github/install-coro.sh -L "$GITHUB_WORKSPACE/local" || echo "::warning::no Coro"
+      - run: perl -V
+      - run: perl Makefile.PL
+      # not the git bash: its msys perl has make, and cannot execute pl2bat.bat
+      - name: make
+        run: ${{ startsWith(matrix.os, 'windows') && 'gmake' || 'make' }}
+      - name: Bytecode, ByteLoader tests
+        run: prove -b t/bytecode.t t/issue438.t t/asmdata.t t/assembler.t
+      # B::C and B::CC are not ported to Windows, the tests run into the timeout
+      - name: make test
+        if: ${{ !startsWith(matrix.os, 'windows') }}
+        run: make test
+        env:
+          HARNESS_OPTIONS: j4
+          HARNESS_TIMER: 1

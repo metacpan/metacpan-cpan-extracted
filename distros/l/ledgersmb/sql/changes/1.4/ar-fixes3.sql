@@ -1,0 +1,2 @@
+
+ALTER TABLE ar ADD COLUMN IF NOT EXISTS setting_sequence TEXT;

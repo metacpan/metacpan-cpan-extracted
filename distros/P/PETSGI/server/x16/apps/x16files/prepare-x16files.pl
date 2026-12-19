@@ -5,6 +5,9 @@ use Digest::SHA qw(sha256_hex);
 use File::Temp qw(tempfile);
 use JSON::PP;
 use URI;
+use FindBin ();
+use lib "$FindBin::RealBin/../../../../lib";
+use PETSGI::Target::X16 ();
 
 my ($feed_path, $approval_path, $output, $audit_path) = @ARGV;
 die "usage: $0 FEED.json REVIEWED.json OUTPUT_DIRECTORY [AUDIT.json]\n"
@@ -46,7 +49,8 @@ sub extract_prg {
     my $member_name = $package->{prg} // $review->{member};
     @members = grep { $_->fileName eq $member_name } @members if defined $member_name;
     die "expected one matching PRG in ZIP\n" unless @members == 1;
-    die "ZIP member exceeds 4 KiB\n" if $members[0]->uncompressedSize > 4096;
+    die "ZIP member exceeds launch limit\n" if $members[0]->uncompressedSize
+        > PETSGI::Target::X16::prg_limit($review->{launch} // 'basic', 4);
     return scalar $members[0]->contents;
 }
 
@@ -87,11 +91,11 @@ for my $entry (@{$feed->{programs}}) {
         if (defined $review->{sha256}) {
             my $bytes = extract_prg($package, $review);
             my $digest = sha256_hex($bytes);
-            die "invalid PRG or digest mismatch: $id/$number\n"
-                unless length($bytes) >= 8 && length($bytes) <= 4096
-                    && substr($bytes, 0, 2) eq "\x01\x08" && $digest eq $review->{sha256};
+            die "PRG digest mismatch: $id/$number\n" unless $digest eq $review->{sha256};
             my $launch = $review->{launch} // 'basic';
-            die "invalid launch type: $launch\n" unless $launch eq 'basic' || $launch eq 'basic-stub';
+            PETSGI::Target::X16::validate_prg($bytes, $launch, 4);
+            $record->{size} = length($bytes);
+            $record->{minimum_loader} = length($bytes) > 4096 ? 4 : 3;
             publish("$digest.prg", $bytes);
             @$record{qw(sha256 launch status)} = ($digest, $launch, 'Runnable');
         }

@@ -114,9 +114,15 @@ sub new {
     my ($class, $grants) = @_;
     my @normalized;
     for my $grant (@{ $grants // [] }) {
+        my $root = $grant->{root} // '';
+        my $access = $grant->{access} // 'read';
+        Praxo::Errors::praxo_error('POLICY_ERROR', 'policy: path grant root is required')
+            if !defined($root) || $root eq '';
+        Praxo::Errors::praxo_error('POLICY_ERROR', 'policy: invalid grant access')
+            unless $access eq 'read' || $access eq 'write' || $access eq 'readwrite';
         push @normalized, {
-            root => _resolve_path($grant->{root} // ''),
-            access => $grant->{access} // 'read',
+            root => _resolve_path($root),
+            access => $access,
         };
     }
     return bless { grants => \@normalized }, $class;

@@ -109,15 +109,15 @@ sub _demo_program {
     $program->line(610, 'GOTO 10');
 
     _screen($program, 700, [
-        'TWO SEPARATE DEVICE BINDINGS',
+        'TRANSPORT AND TARGET ARE SEPARATE',
         '',
         'PET 4032: PETDISK MAX',
-        'C64:      MEATLOAF',
-        '',
+        'X16:      SERIALCARD',
+        'IEC:      MEATLOAF (EXPERIMENTAL)',
         'THE WIRE PROTOCOLS ARE DIFFERENT.',
         'THE APPLICATION CORE IS SHARED.',
         '',
-        'PET-FIRST, NOT PET-LOCKED.',
+        'ADD NEW TARGETS IN PERL.',
     ]);
     $program->line(800, 'GOSUB 900');
     $program->line(810, 'GOTO 10');

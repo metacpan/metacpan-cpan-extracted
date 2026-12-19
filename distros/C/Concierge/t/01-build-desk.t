@@ -7,6 +7,7 @@ use File::Spec;
 use Cwd qw(getcwd);
 
 use Concierge::Desk::Setup;
+use Concierge;
 
 # Create temporary directory for testing
 my $test_dir = tempdir(CLEANUP => 1);
@@ -22,6 +23,10 @@ subtest 'build_quick_desk basic functionality' => sub {
     ok -f File::Spec->catfile($test_dir, 'auth.pwd'), 'auth file created';
     ok -f File::Spec->catfile($test_dir, 'concierge.conf'), 'concierge.conf created';
     ok -f File::Spec->catfile($test_dir, 'users-config.json'), 'users-config.json created';
+
+    my $db_file = File::Spec->catfile($test_dir, $Concierge::CONCIERGE_DB_FILENAME);
+    ok -f $db_file, 'concierge.db created';
+    is +(stat $db_file)[2] & 07777, 0600, 'concierge.db permissions are 0600';
 };
 
 subtest 'build_quick_desk validates required parameters' => sub {

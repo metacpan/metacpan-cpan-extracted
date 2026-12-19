@@ -3,6 +3,7 @@ package App::Test::Generator::CoverageGuidedFuzzer;
 use strict;
 use warnings;
 use Carp    qw(croak);
+use Fcntl   qw(:flock O_CREAT O_RDONLY O_RDWR O_WRONLY S_ISREG);
 use feature 'state';
 use Readonly;
 
@@ -10,6 +11,7 @@ use Readonly;
 # Fuzzing loop parameters
 # --------------------------------------------------
 Readonly my $DEFAULT_ITERATIONS   => 100;
+Readonly my $READ_CHUNK           => 65_536;
 Readonly my $DEFAULT_TIMEOUT_SECS => 5;     # per-call alarm() timeout; 0 disables
 Readonly my $CORPUS_MUTATE_RATIO  => 0.70;  # 70% mutate, 30% explore
 Readonly my $RANDOM_KEEP_RATIO    => 0.20;  # keep 20% random when no coverage
@@ -22,6 +24,9 @@ Readonly my $MATCHES_REGEX_TIMEOUT_SECS => 1; # ReDoS guard for schema 'matches'
 Readonly my $DEFAULT_MAX_ARRAY    => 4;     # max elements in random array (0..N)
 Readonly my $INT32_MAX            => 2**31 - 1;
 Readonly my $INT32_MIN            => -(2**31);
+
+# Not defined on MSWin32, which has no FIFOs to guard against
+Readonly my $O_NONBLOCK => eval { Fcntl::O_NONBLOCK() } // 0;
 
 # --------------------------------------------------
 # Character set and interesting-string constants —
@@ -58,7 +63,7 @@ Readonly my @COVER_CRITERIA => qw(branch condition);
 
 Readonly my $SOFT_BUG_WARNING_RE => qr/uninitialized|undefined|blessed|invalid/i;
 
-our $VERSION = '0.54';
+our $VERSION = '0.55';
 
 =encoding utf8
 
@@ -68,7 +73,7 @@ App::Test::Generator::CoverageGuidedFuzzer - AFL-style coverage-guided fuzzing f
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head1 SYNOPSIS
 
@@ -263,6 +268,11 @@ C<schema> was not supplied or was falsy (e.g. C<undef> or C<0>).
 
 C<target_sub> was not supplied or was falsy.
 
+=item C<Devel::Cover not available; fuzzing without coverage guidance.>
+
+A warning, given once per program by the first C<new> that cannot load
+L<Devel::Cover>.  The fuzzer still works, choosing inputs at random.
+
 =back
 
 The mathematical description is in L</FORMAL SPECIFICATION>.
@@ -297,6 +307,8 @@ sub new {
 	srand($self->{seed});
 
 	# Probe for Devel::Cover availability once at construction time
+	local $@;
+	local $SIG{__DIE__};
 	$self->{_cover_available} = eval { require Devel::Cover; 1 } ? 1 : 0;
 
 	# Warn once per process if coverage guidance is unavailable
@@ -332,8 +344,9 @@ twice, C<total_iterations> is twice the C<iterations> value.
 
 Calls C<target_sub> once per iteration.  Adds five new random inputs to
 the corpus at the start of every call.  Uses C<alarm> and the C<ALRM>
-signal for the timeout, so any alarm that your own program had set is
-cancelled.
+signal for the timeout.  An alarm that your own program had set is paused
+while C<run> works and set again when it returns, with the time it had
+left (at least one second).  C<$@> is left as it was.
 
 =head3 Notes
 
@@ -397,6 +410,27 @@ The mathematical description is in L</FORMAL SPECIFICATION>.
 =cut
 
 sub run {
+	my ($self) = @_;
+
+	# Each call to target_sub runs under its own alarm, which would cancel
+	# one the caller set; take it down now and put back what is left of it
+	local $@;
+	my $caller_alarm = alarm(0);
+	my $started      = time();
+
+	my $report = eval { $self->_fuzz_loop() };
+	my $error  = $@;
+
+	if($caller_alarm) {
+		my $left = $caller_alarm - (time() - $started);
+		alarm($left > 0 ? $left : 1);
+	}
+	die $error if $error;
+
+	return $report;
+}
+
+sub _fuzz_loop {
 	my ($self) = @_;
 
 	# Phase 1: seed the corpus with a small set of random inputs
@@ -525,6 +559,22 @@ Branch data is not saved.  The file is UTF-8.
 
     { type => UNDEF }
 
+=head4 domains
+
+Tested by F<t/domain.t>.
+
+=over 4
+
+=item * C<path>: C<undef> croaks with C<path required>.  C<''>, a directory,
+a missing directory, an unwritable file or a file another process has locked
+croak with C<Cannot write corpus to PATH: REASON>.  Names holding non-ASCII
+bytes are used as given.
+
+=item * Inputs: any string, including NUL and non-ASCII text, is written as
+UTF-8 and reads back with the same characters.
+
+=back
+
 =head3 EXAMPLE
 
     $fuzzer->run();
@@ -541,7 +591,18 @@ No path argument was supplied.
 
 =item C<Cannot write corpus to $path: $!>
 
-The file could not be opened for writing (permissions, missing directory, etc.).
+The file could not be opened for writing (permissions, missing directory,
+etc.), or could not be written in full (for example a full disk).  It is
+also raised, with the "resource temporarily unavailable" text, when another
+process holds a lock on the file: C<save_corpus> takes an exclusive
+C<flock> without waiting, and does not empty the file until it holds it.
+
+When a write fails after the file was emptied (a full disk, a file-size
+limit), the old contents are written back before the croak, so the file
+holds either the new corpus or the old one, never part of one.  A file
+that can be written but not read is saved without this protection.  If
+only the final C<close> fails, the lock has gone with the handle: the old
+contents are put back only if no other process has taken the lock since.
 
 =item C<No JSON module available; install JSON or JSON::MaybeXS>
 
@@ -550,8 +611,13 @@ Neither C<JSON::MaybeXS> nor C<JSON> is installed.
 =item C<encountered object ...> or C<encountered CODE ...>
 
 Raised by the JSON module.  A corpus input or bug input holds an object
-or a code reference, which JSON cannot store.  This check happens after
-the file has been opened, so the file is left empty.
+or a code reference, which JSON cannot store.  This check happens before
+the file is opened, so an existing file is left as it was.
+
+=item C<json text or perl structure exceeds maximum nesting level ...>
+
+Raised by the JSON module: an input is nested more than 512 levels deep.
+As above, an existing file is left as it was.
 
 =back
 
@@ -566,16 +632,90 @@ sub save_corpus {
 
 	my $json = _load_json_module();
 
-	open my $fh, '>:raw', $path
-		or croak "Cannot write corpus to $path: $!";
-
-	print $fh $json->new->utf8->pretty->encode({
+	# Encoded before the file is opened, so a value JSON refuses leaves
+	# the old file as it was
+	my $text = $json->new->utf8->pretty->encode({
 		seed   => $self->{seed},
 		corpus => [ map { { input => $_->{input} } } @{ $self->{corpus} } ],
 		bugs   => $self->{bugs},
 	});
 
+	# Opened without truncating, so another process's lock is seen
+	# before the file is emptied.  Read-write, to keep the old bytes for
+	# a rollback; a file that is write-only to us is saved without one
+	my $fh;
+	my $readable = sysopen($fh, $path, O_RDWR | O_CREAT);
+	$readable or sysopen($fh, $path, O_WRONLY | O_CREAT)
+		or croak "Cannot write corpus to $path: $!";
+	binmode($fh, ':raw');
+	_lock($fh, LOCK_EX) or croak "Cannot write corpus to $path: $!";
+
+	# A device such as /dev/full cannot be truncated, and has nothing to
+	# roll back to
+	my $old;
+	if(-f $fh) {
+		$old = _read_all($fh) if $readable;
+		truncate($fh, 0) or croak "Cannot write corpus to $path: $!";
+	}
+
+	# Unbuffered, so a failed write leaves nothing for close to flush
+	if(!_write_all($fh, $text)) {
+		my $err = $!;
+		_write_all($fh, $old) if defined($old) && truncate($fh, 0);
+		close $fh;
+		croak "Cannot write corpus to $path: $err";
+	}
+
+	if(!close $fh) {
+		my $err = $!;
+		_restore_corpus($path, $old) if defined($old);
+		croak "Cannot write corpus to $path: $err";
+	}
+}
+
+# The whole of a regular file opened for reading, or undef when a read
+# fails
+sub _read_all {
+	my ($fh) = @_;
+
+	sysseek($fh, 0, 0) or return;
+	my $bytes = '';
+	while(1) {
+		my $got = sysread($fh, $bytes, $READ_CHUNK, length($bytes));
+		return unless defined($got);
+		last unless $got;
+	}
+	return $bytes;
+}
+
+# Writes all of $bytes from the start of the file; false with $! set if
+# any write fails
+sub _write_all {
+	my ($fh, $bytes) = @_;
+
+	sysseek($fh, 0, 0) or return 0;
+	my $done = 0;
+	while($done < length($bytes)) {
+		my $wrote = syswrite($fh, $bytes, length($bytes) - $done, $done);
+		return 0 unless defined($wrote);
+		$done += $wrote;
+	}
+	return 1;
+}
+
+# A close that fails has given up the handle and its lock: put the old
+# bytes back only if the lock can be taken again at once, since anyone
+# who got in first wrote a whole file of their own
+sub _restore_corpus {
+	my ($path, $old) = @_;
+
+	local $!;
+	sysopen(my $fh, $path, O_WRONLY) or return;
+	if(_lock($fh, LOCK_EX) && truncate($fh, 0)) {
+		_write_all($fh, $old);
+	}
 	close $fh;
+	return;
 }
 
 =head2 load_corpus
@@ -619,6 +759,24 @@ C<minimize_corpus> removes such copies.
 
     { type => UNDEF }
 
+=head4 domains
+
+Tested by F<t/domain.t>.
+
+=over 4
+
+=item * C<path>: C<undef> croaks with C<path required>.  C<''> or a missing
+file croaks with C<Cannot read corpus from PATH: REASON>; a directory, device
+or FIFO with C<Cannot read corpus from PATH: not a plain file>.
+
+=item * Content: an object with no C<corpus> key, or an empty C<corpus>,
+loads nothing.  A top-level list, a C<corpus> that is not a list, or any entry
+that is not an object croaks with C<Corpus file PATH is not a fuzzing
+corpus>, and nothing is loaded.  Files written in Latin-1 before 0.48 still
+load.
+
+=back
+
 =head3 EXAMPLE
 
     my $fuzzer2 = App::Test::Generator::CoverageGuidedFuzzer->new(
@@ -638,11 +796,29 @@ No path argument was supplied.
 
 =item C<Cannot read corpus from $path: $!>
 
-The file could not be opened for reading (missing file, permissions, etc.).
+The file could not be opened for reading (missing file, permissions, etc.),
+or another process is writing it: C<load_corpus> takes a shared C<flock>
+without waiting.  On a filesystem that does not do locking both methods
+go ahead without a lock.
+
+=item C<Cannot read corpus from $path: not a plain file>
+
+C<$path> is a directory, a device such as F</dev/urandom>, a FIFO or a
+socket.  It is refused without being opened, since reading it could block
+or never end.
 
 =item C<malformed JSON string ...> and similar
 
 Raised by the JSON module.  The file is not valid JSON.
+
+=item C<Corpus file PATH is not a fuzzing corpus>
+
+The file is JSON, but not an object whose C<corpus> key is a list of
+objects.  Nothing is loaded: the corpus is as it was before the call.
+
+=item C<No JSON module available; install JSON or JSON::MaybeXS>
+
+Neither C<JSON::MaybeXS> nor C<JSON> is installed.
 
 =back
 
@@ -664,20 +840,45 @@ sub load_corpus {
 
 	my $json = _load_json_module();
 
-	open my $fh, '<:raw', $path
+	# A device or FIFO would block or never reach end of file.  The name
+	# is checked first (MSWin32 cannot open a directory at all), then the
+	# handle, so a file swapped in between is caught too.  O_NONBLOCK
+	# keeps the open of a FIFO from waiting for a writer.
+	croak "Cannot read corpus from $path: not a plain file"
+		if -e $path && !-f _;
+	sysopen(my $fh, $path, O_RDONLY | $O_NONBLOCK)
 		or croak "Cannot read corpus from $path: $!";
+	if(!S_ISREG((stat $fh)[2])) {
+		close $fh;
+		croak "Cannot read corpus from $path: not a plain file";
+	}
+	binmode($fh, ':raw');
+	if(!_lock($fh, LOCK_SH)) {
+		my $err = $!;
+		close $fh;
+		croak "Cannot read corpus from $path: $err";
+	}
 
 	my $text = do { local $/; <$fh> };
 	close $fh;
 
 	# Files written before 0.48 hold Latin-1 bytes rather than UTF-8;
 	# those fail the UTF-8 decode and are read the old way instead.
-	my $data = eval { $json->new->utf8->decode($text) }
-		// $json->new->decode($text);
+	local $@;
+	# allow_nonref: older backends croak on a top-level scalar instead of
+	# returning it, which would escape without the documented message
+	local $SIG{__DIE__};
+	my $data = eval { $json->new->utf8->allow_nonref->decode($text) }
+		// $json->new->allow_nonref->decode($text);
+
+	# Check the whole file first, so a bad file adds nothing
+	my $entries = ref($data) eq 'HASH' ? ($data->{corpus} // []) : undef;
+	croak "Corpus file $path is not a fuzzing corpus"
+		if ref($entries) ne 'ARRAY' || grep { ref($_) ne 'HASH' } @{$entries};
 
 	# Load corpus entries with empty coverage — coverage state from a
 	# previous process cannot be restored, only the inputs themselves
-	for my $entry (@{ $data->{corpus} // [] }) {
+	for my $entry (@{$entries}) {
 		push @{ $self->{corpus} }, {
 			input    => $entry->{input},
 			coverage => {},
@@ -694,7 +895,12 @@ Entries without branch data (loaded from a previous run, or kept by
 random sampling when Devel::Cover is unavailable) are deduplicated by
 input fingerprint and retained in full.  They cannot be evaluated for
 coverage contribution without re-running them.  Bug-triggering inputs
-are always kept regardless of coverage contribution.
+are always kept regardless of coverage contribution, and are added when
+the corpus does not hold them, so C<after> can be larger than C<before>.
+
+The fingerprint is the input's canonical JSON text.  Without a JSON
+module it is the input written by L<Data::Dumper> with sorted keys, so
+C<minimize_corpus> works with no JSON module installed.
 
     my $stats = $fuzzer->minimize_corpus();
     printf "Corpus: %d -> %d entries (%d branches covered)\n",
@@ -822,12 +1028,54 @@ sub minimize_corpus {
 sub _fingerprint {
 	my ($val) = @_;
 	return 'null' unless defined $val;
+	local $@;
 	state $encoder;
 	unless ($encoder) {
-		my $mod = _load_json_module();
-		$encoder = eval { $mod->new->canonical(1) };
+		my $mod = eval { _load_json_module() };
+		$encoder = ($mod && eval { $mod->new->canonical(1)->allow_nonref(1) }) || _dumper_encoder();
 	}
 	return eval { $encoder->encode($val) } // "$val";
+}
+
+# Stands in for a canonical JSON encoder when no JSON module is installed
+sub _dumper_encoder {
+	require Data::Dumper;
+	return bless {}, 'App::Test::Generator::CoverageGuidedFuzzer::DumperEncoder';
+}
+
+sub App::Test::Generator::CoverageGuidedFuzzer::DumperEncoder::encode {
+	my (undef, $val) = @_;
+	no warnings 'once';
+	local $Data::Dumper::Indent = 0;
+	local $Data::Dumper::Sortkeys = 1;
+	local $Data::Dumper::Terse = 1;
+	local $Data::Dumper::Useqq = 1;
+	return Data::Dumper::Dumper($val);
+}
+
+# --------------------------------------------------
+# _lock
+#
+# Take a flock without waiting.
+#
+# Entry:      $fh   - an open handle.
+#             $mode - LOCK_SH or LOCK_EX.
+#
+# Exit:       Returns true when the lock is held, or
+#             when the filesystem does not do locking.
+#             Returns false, with $! set, when another
+#             process holds a conflicting lock.
+#
+# Notes:      Some filesystems (some NFS mounts) refuse
+#             flock outright; locking is then skipped
+#             rather than making the corpus unusable.
+# --------------------------------------------------
+sub _lock {
+	my ($fh, $mode) = @_;
+
+	return 1 if flock($fh, $mode | LOCK_NB);
+	return 0 if $!{EWOULDBLOCK} || $!{EAGAIN} || $!{EACCES};
+	return 1;
 }
 
 # --------------------------------------------------
@@ -849,6 +1097,8 @@ sub _fingerprint {
 sub _load_json_module {
 	state $cached;
 	return $cached if defined $cached;
+	local $@;
+	local $SIG{__DIE__};
 	for my $mod (@JSON_MODULES) {
 		# Convert package name to file path — require $var does not
 		# do the :: -> / conversion that bareword require does
@@ -1138,7 +1388,8 @@ sub _generate_for_schema {
 	my $type = ref($spec) ? ($spec->{type} // $TYPE_STRING) : $TYPE_STRING;
 
 	# Bias toward declared edge cases at EDGE_CASE_RATIO frequency
-	if(ref($spec) && $spec->{edge_case_array} && rand() < $EDGE_CASE_RATIO) {
+	if(ref($spec) && (ref($spec->{edge_case_array}) eq 'ARRAY')
+		&& @{ $spec->{edge_case_array} } && (rand() < $EDGE_CASE_RATIO)) {
 		my @ec = @{ $spec->{edge_case_array} };
 		return $ec[ int(rand(@ec)) ];
 	}
@@ -1176,8 +1427,9 @@ sub _rand_int {
 
 	# Bias toward boundary values to probe edge conditions
 	if(rand() < $INT_BOUNDARY_RATIO) {
-		my @interesting = ($min, $min + 1, 0, -1, 1, $max - 1, $max);
-		return $interesting[ int(rand(@interesting)) ];
+		my @interesting = grep { ($_ >= $min) && ($_ <= $max) }
+			($min, $min + 1, 0, -1, 1, $max - 1, $max);
+		return $interesting[ int(rand(@interesting)) ] if @interesting;
 	}
 
 	return $min + int(rand($max - $min + 1));
@@ -1201,7 +1453,8 @@ sub _rand_num {
 	# _validate_value() checks.
 	my $max = $spec->{sample_max} // $spec->{max} // 1e9;
 
-	return $min + rand($max - $min);
+	# rand(0) means rand(1), so a range of one value needs the multiplication
+	return $min + rand() * ($max - $min);
 }
 
 # --------------------------------------------------
@@ -1223,11 +1476,13 @@ sub _rand_string {
 
 	my $min_len = $spec->{min} // 0;
 	my $max_len = $spec->{max} // $DEFAULT_MAX_STR_LEN;
+	$max_len = $min_len if $max_len < $min_len;
 
 	# Bias toward boundary lengths at STR_BOUNDARY_RATIO frequency
 	my $len;
 	if(rand() < $STR_BOUNDARY_RATIO) {
-		my @boundary_lens = ($min_len, $min_len + 1, $max_len - 1, $max_len);
+		my @boundary_lens = grep { ($_ >= $min_len) && ($_ <= $max_len) }
+			($min_len, $min_len + 1, $max_len - 1, $max_len);
 		$len = $boundary_lens[ int(rand(@boundary_lens)) ];
 	} else {
 		$len = $min_len + int(rand($max_len - $min_len + 1));
@@ -1275,7 +1530,8 @@ sub _rand_hash {
 	my $props = $spec->{properties} // {};
 	my %h;
 
-	for my $key (keys %{$props}) {
+	# sorted: rand() is drawn per key, so hash order would defeat the seed
+	for my $key (sort keys %{$props}) {
 		$h{$key} = $self->_generate_for_schema($props->{$key});
 	}
 
@@ -1382,17 +1638,18 @@ sub _validate_value {
 	my $type = $spec->{type} // $TYPE_STRING;
 
 	if($type eq $TYPE_INTEGER) {
-		return 0 unless $value =~ /^-?\d+$/;
+		return 0 unless $value =~ /\A-?[0-9]+\z/;
 		return 0 if defined($spec->{min}) && $value < $spec->{min};
 		return 0 if defined($spec->{max}) && $value > $spec->{max};
 	}
 	elsif($type eq $TYPE_NUMBER) {
 		# Accept integers, decimals, and scientific notation
-		return 0 unless $value =~ /^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+		return 0 unless $value =~ /\A-?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?\z/;
 		return 0 if defined($spec->{min}) && $value < $spec->{min};
 		return 0 if defined($spec->{max}) && $value > $spec->{max};
 	}
 	elsif($type eq $TYPE_STRING) {
+		return 0 if ref($value);
 		my $len = length($value);
 		return 0 if defined($spec->{min}) && $len < $spec->{min};
 		return 0 if defined($spec->{max}) && $len > $spec->{max};
@@ -1416,7 +1673,7 @@ sub _validate_value {
 		}
 	}
 	elsif($type eq $TYPE_BOOLEAN) {
-		return 0 unless $value =~ /^[01]$/;
+		return 0 unless $value =~ /\A[01]\z/;
 	}
 	elsif($type eq $TYPE_ARRAY || $type eq 'array') {
 		return 0 unless ref($value) eq 'ARRAY';
@@ -1461,9 +1718,9 @@ sub _mutate {
 	}
 	elsif(!$type) {
 		# Dispatch scalar mutation based on apparent type
-		if($input =~ /^-?\d+$/) {
+		if($input =~ /\A-?[0-9]+\z/) {
 			return $self->_mutate_int($input, $spec);
-		} elsif($input =~ /^-?[\d.]+$/) {
+		} elsif($input =~ /\A-?(?:[0-9]+\.[0-9]*|\.[0-9]+)\z/) {
 			return $self->_mutate_num($input, $spec);
 		} else {
 			return $self->_mutate_string($input);
@@ -1684,7 +1941,7 @@ sub _mutate_hash {
 	my $properties = (ref($spec) eq 'HASH' && ref($spec->{properties}) eq 'HASH')
 		? $spec->{properties} : {};
 	my %copy = %{$h};
-	my @keys = keys %copy;
+	my @keys = sort keys %copy;
 
 	# Return unchanged if hash is empty
 	return \%copy unless @keys;
@@ -1770,9 +2027,9 @@ C<minimize_corpus> if you need the current list.
 
 Setting C<timeout> to 0 disables the per-call C<alarm()>.  This is correct for
 targets that legitimately block (e.g. sleeping, waiting on I/O), but means a
-hung target_sub will hang the whole fuzzing run indefinitely.  Use a
-process-level timeout (e.g. C<Sys::AlarmCall>) if you need a safety net for
-blocking code.
+hung target_sub will hang the whole fuzzing run indefinitely.  An C<alarm>
+set before calling C<run> is paused while it works, so it is no safety net;
+run the fuzzer in a child process and time that out instead.
 
 =item A C<timeout> below one second turns the timeout off
 
@@ -2069,6 +2326,10 @@ C<#> is the number of items in a list or set.
 
     path? = undef             ⇒ croak 'path required'
     path? cannot be written   ⇒ croak 'Cannot write corpus to ...'
+    path? cannot hold content′(path?) in full
+                              ⇒ content′(path?) = content(path?)
+                                ∧ croak 'Cannot write corpus to ...'
+                                (path? readable; see save_corpus)
 
 =head2 load_corpus
 
@@ -2086,10 +2347,15 @@ C<#> is the number of items in a list or set.
 
     path? = undef          ⇒ croak 'path required'
     path? cannot be read   ⇒ croak 'Cannot read corpus from ...'
+    path? exists ∧ path? is not a plain file
+                           ⇒ croak 'Cannot read corpus from ...: not a plain file'
+    path? is JSON but not [ corpus ↦ seq OBJECT ]
+                           ⇒ croak 'Corpus file ... is not a fuzzing corpus'
 
 =head2 minimize_corpus
 
-    fp(v) == the canonical JSON text of v   (the "fingerprint")
+    fp(v) == the canonical JSON text of v   (the "fingerprint");
+             Data::Dumper text with sorted keys when no JSON module loads
 
     ┌─ MinimizeCorpus ──────────────────────────────────
     │ Δ Fuzzer
@@ -2140,13 +2406,18 @@ The state of a fuzzer is the state of its corpus.
   |                     |-----------------------------------------+
   |                     |  action: write a file with no entries   |
   |                     |<----------------------------------------+
+  |                     |
+  |                     |  load_corpus(path)  [file has no entries]
+  |                     |-----------------------------------------+
+  |                     |  action: nothing is added               |
+  |                     |<----------------------------------------+
   +---------------------+
         |
         | run()
         |   action: add 5 random inputs, call target_sub
         |           'iterations' times, keep interesting inputs,
         |           record bugs, return the report
-        | load_corpus(path)
+        | load_corpus(path)  [file has entries]
         |   action: add the inputs from the file (no branch data)
         v
   +---------------------+  run()
@@ -2169,9 +2440,11 @@ The state of a fuzzer is the state of its corpus.
         |            | run()  or  load_corpus(path)
         |            | action: as above
         | minimize_corpus()
-        | action: replace the corpus with a new, smaller list;
-        |         keep every covered branch and every bug input;
-        |         return before / after / branches
+        | action: replace the corpus with a new list: the
+        |         entries that keep every covered branch, plus
+        |         every bug input it lacked (so the list can be
+        |         bigger than before); return before / after /
+        |         branches
         v            |
   +---------------------+  minimize_corpus()
   |                     |-----------------------------------------+

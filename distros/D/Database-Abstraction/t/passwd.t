@@ -7,6 +7,7 @@ use strict;
 use lib 't/lib';
 
 use Test::Most;
+use Test::Needs 'Test::Log::Abstraction';
 
 if(-r '/etc/passwd') {
 	plan(tests => 6);

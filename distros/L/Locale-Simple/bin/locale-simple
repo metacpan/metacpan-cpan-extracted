@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # PODNAME: locale-simple
 # ABSTRACT: Scrape translation calls and convert PO files to JSON
-our $VERSION = '0.201';
+our $VERSION = '0.202';
 
 use strict;
 use warnings;
@@ -22,7 +22,7 @@ locale-simple - Scrape translation calls and convert PO files to JSON
 
 =head1 VERSION
 
-version 0.201
+version 0.202
 
 =head1 SYNOPSIS
 

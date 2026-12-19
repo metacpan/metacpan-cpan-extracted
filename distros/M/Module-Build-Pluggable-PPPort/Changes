@@ -1,5 +1,14 @@
 Revision history for Perl extension Module::Build::Pluggable::PPPort
 
+0.05 2026-12-19T07:18:16Z
+
+    - Migrated from ShipIt to Minilla.
+    - Removed unneeded Test::Requires dependency and moved Test::More to
+      test_requires. (haarg, #1)
+    - Switched CI from Travis CI to GitHub Actions. (#2)
+    - Require Module::Build::Pluggable 0.11 for tests, which works on
+      perls without '.' in @INC.
+
 0.04
 
     - fixed deps

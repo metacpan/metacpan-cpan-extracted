@@ -17,7 +17,8 @@ use Date::Format qw(time2str);
 my $has_tzset = eval { POSIX::tzset(); 1 };
 SKIP: {
     skip 'POSIX::tzset is not available on this host', 2 unless $has_tzset;
-    local $ENV{TZ} = 'EST5EDT';
+    # Explicit US rules: musl with no zoneinfo reads a bare EST5EDT as EDT all year.
+    local $ENV{TZ} = 'EST5EDT,M3.2.0,M11.1.0';
     POSIX::tzset();
     is(tz_local_offset(0), -5 * 3600, 'tz_local_offset at epoch 0 is the January offset');
     is(tz2zone(undef, 0), 'EST', 'tz2zone at epoch 0 is the January name');

@@ -7,12 +7,25 @@ use Date::DayOfWeek qw( dayofweek dayname valid_date );
 use Date::Doomsday qw( doomsday );
 
 my ( $number, $doom, $help );
+
+# A negative year such as -44 looks like an option, so unknown words that
+# start with a dash are passed through and checked below.
+Getopt::Long::Configure('pass_through');
 GetOptions(
     'number|n'    => \$number,
     'doomsday|d'  => \$doom,
     'help|h|?'    => \$help,
 ) or pod2usage(2);
-pod2usage(1) if $help;
+pod2usage( -verbose => 1, -exitval => 0 ) if $help;
+
+# What is left is a date. Only a negative year or an ISO date with a
+# negative year may start with a dash.
+for my $arg (@ARGV) {
+    next unless $arg =~ /^-/;
+    next if $arg =~ /^-\d+$/ || $arg =~ /^-\d+-\d{1,2}-\d{1,2}$/;
+    print STDERR "Unknown option: $arg\n";
+    pod2usage(2);
+}
 
 my ( $day, $month, $year );
 if ( $doom && @ARGV == 1 && $ARGV[0] =~ /^[-+]?\d+$/ ) {
@@ -91,6 +104,42 @@ Print this message.
 Uses L<Date::DayOfWeek>. Dates are in the proleptic Gregorian calendar. A
 date that does not exist (30 February) prints a message on standard error
 and exits with status 1.
+
+A date is given as three arguments (day, month, year) or as one argument in
+the form YYYY-MM-DD. Leading zeros are fine. Year 0 and negative years
+work, so C<dayofweek 1 1 -44> and C<dayofweek -0044-01-01> are both
+accepted. With no date, the script uses today. With C<--doomsday> and a
+single argument that is a whole number, the argument is a year and not a
+date.
+
+=head1 EXIT STATUS
+
+=over 4
+
+=item C<0>
+
+The answer was printed, or C<--help> was asked for.
+
+=item C<1>
+
+The date does not exist, such as 30 February or 29 February 1900. The
+message C<dayofweek: not a valid date: day D, month M, year Y> is printed
+on standard error, and nothing is printed on standard output.
+
+=item C<2>
+
+The command line could not be understood: an unknown option, or a number
+of arguments that is not 0, 1 or 3. The usage is printed on standard error.
+
+=back
+
+=head1 SEE ALSO
+
+L<Date::DayOfWeek>, L<Date::Doomsday>
+
+=head1 AUTHOR
+
+Rich Bowen (rbowen@rcbowen.com)
 
 =head1 LICENSE
 

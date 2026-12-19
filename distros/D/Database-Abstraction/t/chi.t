@@ -7,6 +7,7 @@ use lib 't/lib';
 use File::Spec;
 use Test::Most tests => 21;
 use Test::Returns;
+use Test::Needs 'Test::Log::Abstraction';
 use Test::Log::Abstraction;
 use FindBin qw($Bin);
 use Test::Needs 'CHI';

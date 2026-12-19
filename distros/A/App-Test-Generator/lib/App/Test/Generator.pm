@@ -35,6 +35,7 @@ use Carp qw(carp croak confess);
 use Config::Abstraction 0.36;
 use Data::Dumper;
 use Data::Section::Simple;
+use Encode ();
 use File::Basename qw(basename);
 use File::Spec;
 use Module::Load::Conditional qw(check_install can_load);
@@ -51,7 +52,7 @@ use Exporter 'import';
 
 our @EXPORT_OK = qw(generate);
 
-our $VERSION = '0.54';
+our $VERSION = '0.55';
 
 Readonly my $DEFAULT_ITERATIONS      => 30;
 Readonly my $DEFAULT_PROPERTY_TRIALS => 1000;
@@ -60,7 +61,7 @@ Readonly my $DEFAULT_PROPERTY_TRIALS => 1000;
 Readonly my %VALID_CONFIG_KEYS => map { $_ => 1 } qw(
 	test_nuls test_undef test_empty test_non_ascii
 	dedup properties close_stdin test_security timeout regex_timeout
-	check_files check_fds check_accessors
+	check_files check_fds check_accessors test_extra_argument
 );
 
 # --------------------------------------------------
@@ -93,6 +94,13 @@ Readonly my @Q_SINGLE_DELIMITERS => (
 # NumericBoundary mutants from surviving
 # --------------------------------------------------
 Readonly my $INDEX_NOT_FOUND => -1;
+
+# --------------------------------------------------
+# A value that means the same written bare in Perl source.  Not
+# looks_like_number(): that accepts Inf, NaN and padded numbers, and 007
+# would be read as octal.
+# --------------------------------------------------
+Readonly my $NUMERIC_LITERAL_RE => qr/\A-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?\z/;
 
 # --------------------------------------------------
 # Readonly constants for schema validation
@@ -175,7 +183,7 @@ App::Test::Generator - Fuzz Testing, Mutation Testing, LCSAJ Metrics and Test Da
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head1 SYNOPSIS
 
@@ -233,7 +241,7 @@ From Perl:
   App::Test::Generator->generate('t/conf/abs.yml', 't/add_fuzz.t');
 
   # Holy grail mode - read a Perl file, generate tests, and run them
-  # This is a long way away yet, but see t/schema_input.t for a proof of concept
+  # This is some way away yet, but see t/schema_input.t for a proof of concept
   my $extractor = App::Test::Generator::SchemaExtractor->new(
     input_file => 'lib/App/Test/Generator/Template.pm',
     output_dir => '/tmp',
@@ -707,6 +715,12 @@ The first descriptor a call opens on a given file (or its first socket or
 pipe) is taken as a resource held on purpose, such as a log file an object
 opens on first use, and is not reported.  A later call that opens the same
 target again is.
+
+=item * C<test_extra_argument>, assert a routine called by position ignores a
+ surplus argument (default: 1)
+
+C<extract-schemas> sets it to 0 when the routine has a signature without a
+slurpy C<@rest> or C<%options>, because Perl itself rejects the call.
 
 =item * C<check_accessors>, assert an accessor leaves the object it was called
  on alone (default: 1)
@@ -1861,6 +1875,79 @@ L<App::Test::Generator::Mutation::Feedback>.
 Always 1.  The test source itself is written to C<output_file>, or printed
 on STDOUT when no output file is given; it is not returned.
 
+=head3 MESSAGES
+
+These are the messages most often met.  The schema checks have more, each
+naming the parameter and the key that is wrong.
+
+=over 4
+
+=item C<Usage: generate(schema_file [, outfile])>
+
+C<generate> was called with no arguments, or with an undefined schema file.
+
+=item C<App::Test::Generator: _load_schema(FILE): REASON>
+
+The schema file does not exist or cannot be read.
+
+=item C<Schema FILE contains a circular reference>, C<Schema contains a circular reference>
+
+The schema file (through a YAML alias such as C<&a> ... C<*a>), or the
+C<schema> hashref, holds a hash or list inside itself.  The test that would
+be written for it could not be compiled.  A value shared by two keys is
+accepted.
+
+=item C<Schema FILE is not valid UTF-8>
+
+The schema file is YAML that holds bytes which are not UTF-8 (for example a
+file saved as Latin-1).  Save it as UTF-8.
+
+=item C<Failed to load schema from FILE>
+
+The schema file could not be parsed into a hash.  An empty file, one that
+holds only comments, and one whose top level is a list or a single value
+give this message.
+
+=item C<At least one of function and module must be defined>
+
+The schema names neither the routine nor the module to test.
+
+=item C<Missing type for parameter 'NAME'>
+
+An C<input> parameter has no C<type>.
+
+=item C<Invalid type 'TYPE' for parameter 'NAME'>
+
+C<type> is not one of the supported types.
+
+=item C<Duplicate position N for parameters 'A' and 'B'>
+
+Two parameters claim the same C<position>.
+
+=item C<NAME: has both enum and memberof>
+
+A parameter may list its values with one of these keys, not both.
+
+=item C<unknown config setting 'KEY'>
+
+The C<config> section has a key that is not recognised.
+
+=item C<App::Test::Generator: function 'NAME' is not a valid Perl identifier>
+
+A module, function or similar name that is written into the test is not a
+Perl name.  The same message names C<module> and the other keys.
+
+=item C<Cannot open FILE: REASON>
+
+The output file could not be created.
+
+=item C<Cannot write FILE: REASON>
+
+The output file was opened but the test could not be written to it in
+full (for example a full disk).  Nothing is printed to C<STDOUT>.
+
+=back
+
 The mathematical description is in L</FORMAL SPECIFICATION>.
 
 =cut
@@ -1901,6 +1988,7 @@ sub generate
 			$schema_file = $params->{'input_file'};
 		} elsif($params->{'schema'}) {
 			$schema = $params->{'schema'};
+			_assert_acyclic($schema, 'Schema');
 		} else {
 			croak(__PACKAGE__, ': Usage: generate(input_file|schema [, output_file]');
 		}
@@ -1926,6 +2014,12 @@ sub generate
 		} else {
 			croak 'Usage: generate(schema_file [, outfile])';
 		}
+	}
+
+	# An argument the extractor marked _omit is optional and cannot be generated
+	if(ref($schema->{input}) eq 'HASH') {
+		my $input = $schema->{input};
+		delete @{$input}{ grep { (ref($input->{$_}) eq 'HASH') && $input->{$_}{_omit} } keys %{$input} };
 	}
 
 	# Parse the schema file and load into our structures
@@ -2023,7 +2117,7 @@ sub generate
 		if(my $boundaries = $hints->{boundary_values}) {
 			push @edge_case_array, @{$boundaries};
 		}
-		if(my $invalid = $hints->{invalid}) {
+		if($hints->{invalid}) {
 			carp('TODO: handle yamltest_hints->invalid');
 		}
 	}
@@ -2554,10 +2648,18 @@ sub generate
 		# autodie is disabled for this open -- under "use autodie qw(:all)"
 		# open() never returns false on failure, it throws its own exception
 		# instead, which would silently make the "or croak" dead code.
-		no autodie qw(open);
-		open my $fh, '>:encoding(UTF-8)', $test_file or croak "Cannot open $test_file: $!";
-		print $fh "$test\n";
-		close $fh;
+		no autodie qw(open close);
+		open my $fh, '>:raw', $test_file or croak "Cannot open $test_file: $!";
+		# Encoded here: an :encoding layer hides a failed write (a full
+		# disk) from both print and close
+		# A failed print is closed here: left to the destructor, the close
+		# would fail again and warn "unable to close filehandle"
+		if(!print {$fh} Encode::encode('UTF-8', "$test\n")) {
+			my $err = $!;
+			close $fh;
+			croak "Cannot write $test_file: $err";
+		}
+		close $fh or croak "Cannot write $test_file: $!";
 		if($module) {
 			print "Generated $test_file for $module\::$function with fuzzing + corpus support\n";
 		} else {
@@ -2593,8 +2695,8 @@ sub _is_perl_builtin {
 		close closedir connect cos crypt
 		dbmclose dbmopen defined delete die do dump
 		each endgrent endhostent endnetent endprotoent endpwent endservent
-		eof eval exec exists exit exp
-		fcntl fileno flock fork format formline
+		eof eval evalbytes exec exists exit exp
+		fc fcntl fileno flock fork format formline
 		getc getgrent getgrgid getgrnam gethostbyaddr gethostbyname
 		gethostent getlogin getnetbyaddr getnetbyname getnetent
 		getpeername getpgrp getppid getpriority getprotobyname
@@ -2605,7 +2707,7 @@ sub _is_perl_builtin {
 		index int ioctl
 		join
 		keys kill
-		last lc lcfirst length link listen local localtime log lstat
+		last lc lcfirst length link listen local localtime lock log lstat
 		map mkdir msgctl msgget msgrcv msgsnd my
 		next no
 		oct open opendir ord our
@@ -2662,6 +2764,20 @@ sub _load_schema {
 	# to load it — gives a clearer error than Config::Abstraction would
 	croak(__PACKAGE__, ": _load_schema($schema_file): $!") unless -r $schema_file;
 
+	# Config::Abstraction never returns from a YAML alias that refers to
+	# itself, so look for one first.  A file that is not YAML is left to
+	# Config::Abstraction.
+	if(-f $schema_file) {
+		my $raw = eval { YAML::XS::LoadFile($schema_file) };
+		if(ref($raw)) {
+			_assert_acyclic($raw, "Schema $schema_file");
+		} elsif($@ =~ /invalid (?:leading|trailing) UTF-8 octet/) {
+			# Config::Abstraction would read it line by line instead,
+			# and report a missing or malformed section
+			croak "Schema $schema_file is not valid UTF-8";
+		}
+	}
+
 	# Load configuration via Config::Abstraction which supports
 	# YAML, JSON, and other formats without executing arbitrary code.
 	# no_fixate prevents automatic type coercion that could alter values
@@ -2670,7 +2786,10 @@ sub _load_schema {
 		config_file  => $schema_file,
 		no_fixate    => 1,
 	)) {
-		if($schema = $schema->all()) {
+		# A file that is not a YAML or JSON mapping is read line by line, so
+		# it gives a hash with nothing but Config::Abstraction's own key
+		$schema = $schema->all();
+		if(ref($schema) eq 'HASH' && grep { $_ ne 'config_path' && $_ ne '---' } keys %{$schema}) {
 			# Detect legacy Perl config files by the presence of
 			# variable declaration keys — these are no longer supported
 			if(exists($schema->{$LEGACY_PERL_KEY_1}) ||
@@ -2685,6 +2804,40 @@ sub _load_schema {
 	}
 
 	croak "Failed to load schema from $schema_file";
+}
+
+# --------------------------------------------------
+# _assert_acyclic
+#
+# Purpose:    Refuse a schema that contains itself.
+#
+# Entry:      $data - the schema, or any part of it.
+#             $what - how to name it in the message.
+#
+# Exit:       Returns nothing.  Croaks "$what contains
+#             a circular reference" when a hash or
+#             array holds one of its own containers.
+#
+# Notes:      A structure shared by two keys is not a
+#             cycle and is accepted: only the
+#             containers on the current path count.
+# --------------------------------------------------
+sub _assert_acyclic {
+	my ($data, $what, $on_path) = @_;
+
+	no warnings 'recursion';
+
+	$on_path //= {};
+	my $type = ref($data);
+	return unless $type eq 'HASH' || $type eq 'ARRAY';
+
+	my $addr = Scalar::Util::refaddr($data);
+	croak "$what contains a circular reference" if $on_path->{$addr};
+
+	local $on_path->{$addr} = 1;
+	_assert_acyclic($_, $what, $on_path) for $type eq 'HASH' ? values %{$data} : @{$data};
+
+	return;
 }
 
 # --------------------------------------------------
@@ -2829,7 +2982,13 @@ sub _validate_element_spec {
 			unless _valid_nested_type($element);
 		return;
 	}
-	croak("schema for parameter '$param' must be a hash or a type name")
+	# A list of specs describes a row such as [ label, value ] by position
+	if(ref($element) eq 'ARRAY') {
+		croak("A row schema for '$param' needs at least one element") unless(@{$element});
+		_validate_element_spec($_, $param, 0) for(@{$element});
+		return;
+	}
+	croak("schema for parameter '$param' must be a hash, a list or a type name")
 		if ref($element) ne 'HASH';
 
 	if($allow_keys && !exists($element->{type})) {
@@ -3458,6 +3617,8 @@ The mathematical description is in L</FORMAL SPECIFICATION>.
 sub _render_nested_hash {
 	my ($href) = @_;
 
+	no warnings 'recursion';
+
 	my @pairs;
 	foreach my $key (sort keys %{$href}) {
 		my $value = $href->{$key};
@@ -3766,28 +3927,89 @@ sub _has_positions {
 	return 0;
 }
 
-# --------------------------------------------------
-# q_wrap
-#
-# Purpose:    Wrap a string in the most readable
-#             q{} form that does not require escaping,
-#             falling back to single-quoted form with
-#             escaped apostrophes if no delimiter is
-#             available.
-#
-# Entry:      $s - the string to wrap. May be undef.
-# Exit:       Returns a Perl source-code fragment that
-#             evaluates to the original string value,
-#             or the string 'undef' if $s is undef.
-#
-# Notes:      index() returns -1 when not found and
-#             any value >= 0 when found, including 0
-#             for a delimiter at the start of the
-#             string. We compare against $INDEX_NOT_FOUND
-#             to make this boundary explicit and to
-#             prevent off-by-one mutation survivors.
-#             See GitHub issue #1.
-# --------------------------------------------------
+=head2 q_wrap
+
+Write a string as a Perl literal that evaluates back to the same string,
+in the most readable form available.
+
+    my $literal = App::Test::Generator::q_wrap(q{it's {here}});
+    # q(it's {here})
+
+=head3 Purpose
+
+Used when writing test descriptions and edge-case lists into a generated
+test file, where the literal should read well.
+
+=head3 Arguments
+
+=over 4
+
+=item * C<$s>
+
+The string to quote.  May be C<undef>.  Must not be a reference.
+
+=back
+
+=head3 Returns
+
+A string of Perl source.  The first bracket pair (C<{}>, C<()>, C<[]>,
+C<< <> >>) that does not appear in C<$s> gives C<q{...}>; failing that, the
+first of C<~ ! % ^ = + : , ; | / #> that does not appear gives C<q~...~>.
+A string containing a backslash, or one that uses every delimiter, is
+written as a single-quoted literal with C<\> and C<'> escaped.  C<undef>
+gives C<''>, an empty literal (use L</perl_quote> for the word C<undef>).
+
+=head3 Side Effects
+
+None.
+
+=head3 Usage Example
+
+    my $code = 'ok($result, ' . App::Test::Generator::q_wrap($description) . ');';
+
+=head3 MESSAGES
+
+=over 4
+
+=item C<q_wrap: argument must be a plain string, not a reference>
+
+C<$s> is a reference.
+
+=back
+
+=head3 API SPECIFICATION
+
+=head4 input
+
+    { s => { type => 'string', optional => 1 } }
+
+=head4 output
+
+    { type => 'string' }
+
+=head4 domains
+
+Tested by F<t/domain.t>.
+
+=over 4
+
+=item * C<undef> gives C<''>, and the empty string gives C<q{}>.
+
+=item * A string with no bracket gives C<q{...}>; one holding braces gets the
+next free bracket pair; one holding every bracket gets C<q~...~>; one holding
+a backslash, or every delimiter, gets a single-quoted literal.
+
+=item * Any characters, including NUL, newlines and non-ASCII text, evaluate
+back to C<$s> with the same length.
+
+=item * A reference of any kind croaks.
+
+=back
+
+The mathematical description is in L</FORMAL SPECIFICATION>.
+
+=cut
+
 sub q_wrap {
 	my $s = $_[0];
 
@@ -3801,6 +4023,10 @@ sub q_wrap {
 	# injecting the bare word 'undef' into contexts that expect a
 	# quoted string value.
 	return "''" unless defined $s;
+
+	# Inside q{} a backslash still escapes the delimiter and another
+	# backslash, so such a string only survives fully escaped
+	return "'" . ($s =~ s/([\\'])/\\$1/gr) . "'" if index($s, '\\') != $INDEX_NOT_FOUND;
 
 	# Try bracket-form q{} delimiters first — most readable
 	for my $p (@Q_BRACKET_PAIRS) {
@@ -3824,30 +4050,87 @@ sub q_wrap {
 	return "'$esc'";
 }
 
-# --------------------------------------------------
-# perl_sq
-#
-# Purpose:    Escape a string for safe inclusion
-#             inside a single-quoted Perl string
-#             literal in generated test code.
-#
-# Entry:      $s - the string to escape.
-# Exit:       Returns the escaped string, or an
-#             empty string if $s is undef.
-#
-# Notes:      NUL byte replacement produces the
-#             two-character sequence \0 which is
-#             only correct when the result is used
-#             inside a double-quoted string context
-#             in the generated test.
-#
-#             The \b substitution (backspace) is
-#             intentionally omitted — in Perl regex
-#             context \b means word boundary, not
-#             backspace, so substituting it here
-#             would corrupt strings containing word
-#             boundaries.
-# --------------------------------------------------
+=head2 perl_sq
+
+Escape a string for use between the quotes of a Perl string literal.
+
+    my $body = App::Test::Generator::perl_sq("it's");
+    # it\'s
+
+=head3 Purpose
+
+Used by L</perl_quote> to build a single-quoted literal, and by callers that
+supply their own quotes.
+
+=head3 Arguments
+
+=over 4
+
+=item * C<$s>
+
+The string to escape.  May be C<undef>.  Must not be a reference.
+
+=back
+
+=head3 Returns
+
+C<$s> with C<\> and C<'> escaped, and newline, carriage return, tab, form
+feed and NUL written as C<\n>, C<\r>, C<\t>, C<\f> and C<\0>.  C<undef>
+gives the empty string.  The quotes themselves are not added.
+
+Inside single quotes the result reads back as C<$s> only when C<$s> has no
+control characters, since C<'\n'> is two characters.  Inside double quotes
+the control characters read back too, but C<$>, C<@> and C<"> are not
+escaped.
+
+=head3 Side Effects
+
+None.
+
+=head3 Usage Example
+
+    my $literal = q{'} . App::Test::Generator::perl_sq($name) . q{'};
+
+=head3 MESSAGES
+
+=over 4
+
+=item C<perl_sq: argument must be a plain string, not a reference>
+
+C<$s> is a reference.
+
+=back
+
+=head3 API SPECIFICATION
+
+=head4 input
+
+    { s => { type => 'string', optional => 1 } }
+
+=head4 output
+
+    { type => 'string' }
+
+=head4 domains
+
+Tested by F<t/domain.t>.
+
+=over 4
+
+=item * A string with no control characters, including non-ASCII text,
+reads back between single quotes.
+
+=item * Newline, carriage return, tab, form feed and NUL are escaped, so they
+read back between double quotes only.
+
+=item * C<undef> gives the empty string.  A reference croaks.
+
+=back
+
+The mathematical description is in L</FORMAL SPECIFICATION>.
+
+=cut
+
 sub perl_sq {
 	my $s = $_[0];
 
@@ -3909,6 +4192,32 @@ blessed objects) falls through to C<render_fallback>.
 
     { type => 'string' }
 
+=head4 domains
+
+Tested by F<t/domain.t>.
+
+=over 4
+
+=item * C<undef>, C<'true'> and C<'false'> (exact and case sensitive) give
+C<undef>, C<!!1> and C<!!0>.  C<'TRUE'> is an ordinary string.
+
+=item * Numeric literals (C<0>, C<-1>, C<3.14>, C<1e3>) are written unquoted.
+Strings that only look numeric (C<007>, C<0x10>, C<' 1'>, C<NaN>, C<Inf>,
+C<1_000>, C<.5>, C<5.>, C<+1>) are quoted, so they read back as the same
+string.
+
+=item * Any other string, including non-ASCII text (accented letters, emoji,
+combining marks, bidirectional controls), evaluates back to the same
+characters, also from a generated file encoded as UTF-8 under C<use utf8>.
+A string holding a control character (NUL, newline, tab, DEL) is written in
+double quotes with C<\x{..}> escapes.
+
+=item * Arrayrefs may be nested up to 100 levels.  101 levels, or an arrayref
+that contains itself, croaks with
+C<perl_quote: structure too deeply nested (circular reference?)>.
+
+=back
+
 The mathematical description is in L</FORMAL SPECIFICATION>.
 
 =cut
@@ -3940,12 +4249,7 @@ sub _perl_quote {
 
 		# Render Regexp objects as qr{} with modifiers
 		if(ref($v) eq 'Regexp') {
-			my ($pat, $mods) = regexp_pattern($v);
-			my $re = "qr{$pat}";
-
-			# Append modifiers (e.g. 'i', 'x') if present
-			$re .= $mods if $mods;
-			return $re;
+			return _regexp_literal($v);
 		}
 
 		# Hashrefs and other reference types fall through
@@ -3955,7 +4259,66 @@ sub _perl_quote {
 
 	# Numeric values are emitted unquoted so the generated
 	# test performs numeric rather than string comparison
-	return looks_like_number($v) ? $v : "'" . perl_sq($v) . "'";
+	return $v if $v =~ $NUMERIC_LITERAL_RE;
+	return _string_literal($v);
+}
+
+# --------------------------------------------------
+# _string_literal
+#
+# Purpose:    Write a string as a Perl literal that evaluates back to
+#             exactly the same string.
+#
+# Entry:      $s - defined, non-reference string.
+#
+# Exit:       Returns a single-quoted literal, or a double-quoted one when
+#             the string holds control characters: perl_sq() writes those
+#             as \n, \0 and so on, which only double quotes interpret.
+#
+# Side effects: None.
+# --------------------------------------------------
+sub _string_literal {
+	my $s = $_[0];
+
+	return "'" . perl_sq($s) . "'" unless $s =~ /[\x00-\x1f\x7f]/;
+
+	$s =~ s/([\\"\$\@])/\\$1/g;
+	$s =~ s/([\x00-\x1f\x7f])/sprintf('\\x{%02x}', ord($1))/ge;
+
+	return "\"$s\"";
+}
+
+# --------------------------------------------------
+# _regexp_literal
+#
+# Purpose:    Write a compiled regexp as Perl source that compiles to the
+#             same pattern.
+#
+# Entry:      $re - a Regexp object.
+#
+# Exit:       Returns qr{...} with its modifiers.  A pattern that qr{} would
+#             misread (unbalanced braces, or a $ or @ that would be
+#             interpolated) is returned as an expression that compiles it
+#             from a string literal instead.
+#
+# Side effects: None.
+# --------------------------------------------------
+sub _regexp_literal {
+	my $re = $_[0];
+
+	my ($pat, $mods) = regexp_pattern($re);
+	$mods //= '';
+
+	(my $bare = $pat) =~ s/\\.//gs;
+	my ($depth, $safe) = (0, 1);
+	while($bare =~ /([{}])/g) {
+		$depth += ($1 eq '{') ? 1 : -1;
+		$safe = 0 if $depth < 0;
+	}
+	$safe = 0 if $depth || ($bare =~ /\@|\$(?![)|]|\z)/);
+
+	return "qr{$pat}$mods" if $safe;
+	return 'do { my $re = ' . _string_literal($pat) . "; qr/\$re/$mods }";
 }
 
 # --------------------------------------------------
@@ -4040,6 +4403,8 @@ sub _generate_transform_properties {
 		# Default output spec to empty hash so _STATUS lookups
 		# below are always safe regardless of schema content
 		my $output_spec = $transform->{output} // {};
+		# The YAML scalar 'undef' is how a schema spells "returns nothing"
+		$output_spec = { type => 'undef' } if ref($output_spec) ne 'HASH';
 
 		# Detect automatic properties from the transform spec
 		# (range constraints, type preservation, definedness)
@@ -4126,7 +4491,7 @@ sub _generate_transform_properties {
 			my @sorted = sort {
 				$input_spec->{$a}{position} <=>
 				$input_spec->{$b}{position}
-			} grep { defined $input_spec->{$_}{position} } keys %{$input_spec};
+			} grep { (ref($input_spec->{$_}) eq 'HASH') && defined $input_spec->{$_}{position} } keys %{$input_spec};
 			my @named = grep { !defined $input_spec->{$_}{position} } @var_names;
 			@args = (map { "\$$_" } @sorted, map { "'$_' => \$$_" } @named);
 		} else {
@@ -4740,8 +5105,7 @@ sub _schema_to_lectrotest_generator {
 				carp "Invalid matches pattern '$pattern' for field '$field_name': $@";
 				return "$field_name <- String(length => [$min_len, $max_len])";
 			}
-			my ($pat, $mods) = regexp_pattern($compiled);
-			my $safe_re = "qr{$pat}" . ($mods // '');
+			my $safe_re = _regexp_literal($compiled);
 
 			if(defined($spec->{'max'})) {
 				return "$field_name <- Gen { Data::Random::String::Matches->create_random_string({ regex => $safe_re, length => $spec->{'max'} }) }";
@@ -5042,6 +5406,7 @@ sub _detect_transform_properties {
 	# Default output spec to empty hash so all key lookups
 	# below are safe regardless of what the schema provides
 	$output_spec //= {};
+	$output_spec = { type => 'undef' } if ref($output_spec) ne 'HASH';
 
 	# --------------------------------------------------
 	# Property 1: Output range constraints (numeric)
@@ -5118,8 +5483,7 @@ sub _detect_transform_properties {
 			if($@ || !defined($compiled)) {
 				carp "Invalid matches pattern '$pattern' for transform '$transform_name': $@";
 			} else {
-				my ($pat, $mods) = regexp_pattern($compiled);
-				my $safe_re = "qr{$pat}" . ($mods // '');
+				my $safe_re = _regexp_literal($compiled);
 				push @properties, {
 					name => 'pattern_match',
 					code => "\$result =~ $safe_re",
@@ -5228,7 +5592,11 @@ sub _process_custom_properties {
 			my $builtin = $builtin_properties->{$prop_name};
 
 			# Build the argument list, respecting positional order
-			my @var_names = sort keys %{$input_spec};
+			# Only a hashref entry describes a field, as in
+			# _generate_transform_properties, and its name becomes a
+			# Perl variable in the generated code
+			my @var_names = grep { ref($input_spec->{$_}) eq 'HASH' } sort keys %{$input_spec};
+			_assert_identifier($_, 'input field name') for @var_names;
 			my @args;
 			if(_has_positions($input_spec)) {
 				my @sorted = sort { $input_spec->{$a}{'position'} <=> $input_spec->{$b}{'position'} }
@@ -5392,7 +5760,12 @@ no state schema.  C<quote(v)> stands for the result of C<perl_quote(v)>.
     └───────────────────────────────────────────────────
 
     no arguments                     ⇒ croak 'Usage: generate(...)'
-    output_file? cannot be written   ⇒ croak 'Cannot open ...'
+    the schema contains itself       ⇒ croak '... contains a circular reference'
+    schema_file? is YAML but not UTF-8
+                                     ⇒ croak 'Schema ... is not valid UTF-8'
+    output_file? cannot be created   ⇒ croak 'Cannot open ...'
+    output_file? cannot be written in full
+                                     ⇒ croak 'Cannot write ...'
 
 =head2 render_fallback
 
@@ -5467,6 +5840,36 @@ no state schema.  C<quote(v)> stands for the result of C<perl_quote(v)>.
     └───────────────────────────────────────────────────
 
     nested more than 100 levels deep ⇒ croak 'structure too deeply nested'
+
+=head2 q_wrap
+
+    ┌─ QWrap ───────────────────────────────────────────
+    │ s? : STRING ∪ {undef}
+    │ result! : STRING
+    ├───────────────────────────────────────────────────
+    │ pre   s? is not a reference
+    │ post  s? = undef ⇒ result! = "''"
+    │       s? ≠ undef ⇒ eval(result!) = s?
+    │       '\' ∉ s? ∧ (∃ (l, r) ∈ BRACKETS • l ∉ s? ∧ r ∉ s?)
+    │           ⇒ result! = 'q' ⁀ l ⁀ s? ⁀ r   for the first such pair
+    └───────────────────────────────────────────────────
+
+    s? is a reference ⇒ croak 'q_wrap: argument must be a plain string, not a reference'
+
+=head2 perl_sq
+
+    ┌─ PerlSq ──────────────────────────────────────────
+    │ s? : STRING ∪ {undef}
+    │ result! : STRING
+    ├───────────────────────────────────────────────────
+    │ pre   s? is not a reference
+    │ post  s? = undef ⇒ result! = ''
+    │       s? ≠ undef ⇒ result! = s? with \ ↦ \\, ' ↦ \',
+    │                     LF ↦ \n, CR ↦ \r, TAB ↦ \t, FF ↦ \f, NUL ↦ \0
+    │       s? has no control characters ⇒ eval("'" ⁀ result! ⁀ "'") = s?
+    └───────────────────────────────────────────────────
+
+    s? is a reference ⇒ croak 'perl_sq: argument must be a plain string, not a reference'
 
 =head1 STATE DIAGRAM
 

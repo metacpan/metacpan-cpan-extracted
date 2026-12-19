@@ -971,6 +971,13 @@ pl => /t/24-l-lang-fallback.t
 - discarded COUNT characters of noise
 pl => /t/24-l-lang-without-lc-messages.t
 - discarded COUNT characters of noise
+pl => /t/25-sprintf-exponent.t
+- discarded COUNT characters of noise
+- found func l at line LINE
+- Expected "(":
+ |my $translate = \&l;
+ |-------------------^
+- discarded COUNT characters of noise
 pl => /t/25-sprintf-small-iv.t
 - discarded COUNT characters of noise
 - found func l at line LINE

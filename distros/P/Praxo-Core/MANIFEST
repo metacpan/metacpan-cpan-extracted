@@ -28,6 +28,7 @@ lib/Praxo/Adapters/Gemini.pm
 lib/Praxo/Adapters/MCP.pm
 lib/Praxo/Adapters/MCPHTTP.pm
 lib/Praxo/Adapters/Harmovela.pm
+lib/Praxo/Adapters/HttpBudget.pm
 lib/Praxo/Adapters/Otel.pm
 lib/Praxo/Adapters/Retriever.pm
 lib/Praxo/Adapters/Delegation.pm

@@ -1,15 +1,41 @@
 ---
 name: perl-par-binary-release
-description: "Use when a Perl dist should ship standalone PAR::Packer (pp) binaries in its GitHub release: release-binaries workflow, build/verify/smoke scripts, runtime-lib check."
+description: "Use when a Perl dist should ship standalone PAR::Packer (pp) binaries in its GitHub release: binary = keys of [@Author::GETTY], dzil-binary.yml, release-binaries workflow, build/verify/smoke scripts, runtime-lib check."
 ---
 
 # Shipping a PAR::Packer binary with a Perl release
 
-A dist's GitHub release carries one `pp` binary per platform (Linux x86_64, Linux
-aarch64, macOS arm64), so users run the CLI without Perl. The recipe is a workflow
-`release-binaries.yml` plus `scripts/`: `build-binary.sh`, `loaded-modules.pl`,
-`verify-binary.sh`, `check-binary-libs.sh` and `smoke-binary.sh`. Start from the closest
-sibling dist's files and keep the shape.
+## Under `[@Author::GETTY]`: the bundle's binary keys
+
+A dist on `[@Author::GETTY]` declares its binaries in `dist.ini` and calls the bundle's
+shared workflow; it writes no build, verify or smoke workflow of its own:
+
+```ini
+[@Author::GETTY]
+binary         = foo              ; packed from bin/foo
+binary_verify  = sh share/verify.sh
+binary_smoke   = sh share/smoke.sh
+```
+
+plus `.github/workflows/binaries.yml` calling
+`Getty/p5-dist-zilla-pluginbundle-author-getty/.github/workflows/dzil-binary.yml@binary-v1`
+on `release: published` (`dzil release` refuses to run without it). The shared workflow
+packs on five platforms, gates libs and glibc 2.28, smokes on clean images, and attaches
+the binaries, `SHA256SUMS`, `install.sh`, `install.ps1` and `provenance.json`. Keys and
+caller YAML: skill `getty-perl-release-author-getty` (references/bundle-options.md) and
+the bundle POD, section "Binaries". `p5-mcp-wiki` and `p5-mcp-hub` use it.
+
+The rest of this page is the **fallback**: the hand-built per-dist pipeline that
+predates the bundle's (karr, knarr, raider, locale-simple still run it). Its lessons on
+what `pp` misses and how to verify apply to `binary_modules`, `binary_verify` and
+`binary_smoke` too.
+
+## Fallback: the hand-built pipeline
+
+The dist's GitHub release carries one `pp` binary per platform (Linux x86_64, Linux
+aarch64, macOS arm64). The recipe is a workflow `release-binaries.yml` plus `scripts/`:
+`build-binary.sh`, `loaded-modules.pl`, `verify-binary.sh`, `check-binary-libs.sh` and
+`smoke-binary.sh`. Start from the closest sibling dist's files and keep the shape.
 
 Templates: [references/workflow.md](references/workflow.md) (the YAML and the README
 text for users) and [references/scripts.md](references/scripts.md) (the scripts and the

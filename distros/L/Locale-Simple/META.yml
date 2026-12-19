@@ -5,7 +5,6 @@ author:
 build_requires:
   Capture::Tiny: '0'
   File::pushd: '0'
-  Path::Tiny: '0'
   Test::Fatal: '0'
   Test::InDistDir: '0'
   Test::More: '0.98'
@@ -23,30 +22,30 @@ name: Locale-Simple
 provides:
   Locale::Simple:
     file: lib/Locale/Simple.pm
-    version: '0.201'
+    version: '0.202'
   Locale::Simple::CLI:
     file: lib/Locale/Simple/CLI.pm
-    version: '0.201'
+    version: '0.202'
   Locale::Simple::PO2JSON:
     file: lib/Locale/Simple/PO2JSON.pm
-    version: '0.201'
+    version: '0.202'
   Locale::Simple::Scraper:
     file: lib/Locale/Simple/Scraper.pm
-    version: '0.201'
+    version: '0.202'
   Locale::Simple::Scraper::Parser:
     file: lib/Locale/Simple/Scraper/Parser.pm
-    version: '0.201'
+    version: '0.202'
   Locale::Simple::Scraper::ParserShortcuts:
     file: lib/Locale/Simple/Scraper/ParserShortcuts.pm
-    version: '0.201'
+    version: '0.202'
 recommends:
   YAML: '0'
 requires:
-  IO::All: '0.41'
-  JSON::PP: '2.27'
+  JSON::MaybeXS: '1.001000'
   Locale::TextDomain: '1.23'
   Moo: '0'
   Parser::MGC: '0'
+  Path::Tiny: '0.060'
   Try::Tiny: '0'
   curry: '0'
   perl: '5.020'
@@ -54,7 +53,7 @@ resources:
   bugtracker: https://github.com/Getty/locale-simple/issues
   homepage: https://github.com/Getty/locale-simple
   repository: https://github.com/Getty/locale-simple.git
-version: '0.201'
+version: '0.202'
 x_Dist_Zilla:
   perl:
     version: '5.040001'
@@ -64,9 +63,12 @@ x_Dist_Zilla:
       config:
         Dist::Zilla::Plugin::GatherDir:
           exclude_filename:
+            - .ack.md
             - .karr
+            - .worktreeinclude
             - README.md
-          exclude_match: []
+          exclude_match:
+            - ^docs/superpowers/
           include_dotfiles: 1
           prefix: ''
           prune_directory: []
@@ -125,7 +127,7 @@ x_Dist_Zilla:
     -
       class: Dist::Zilla::Plugin::Author::GETTY::InstallCheck
       name: '@Author::GETTY/Author::GETTY::InstallCheck'
-      version: '0.330'
+      version: '0.331'
     -
       class: Dist::Zilla::Plugin::ConfirmRelease
       name: '@Author::GETTY/ConfirmRelease'
@@ -300,7 +302,7 @@ x_Dist_Zilla:
             -
               class: Pod::Weaver::Section::Author::GETTY::Support
               name: '@GETTY/Support'
-              version: '0.330'
+              version: '0.331'
             -
               class: Pod::Weaver::Section::GenerateSection
               name: '@GETTY/Contributing'
@@ -312,7 +314,7 @@ x_Dist_Zilla:
             -
               class: Pod::Weaver::Section::Author::GETTY::Legal
               name: '@GETTY/Legal'
-              version: '0.330'
+              version: '0.331'
             -
               class: Pod::Weaver::Plugin::Transformer
               name: '@GETTY/List'
@@ -384,7 +386,7 @@ x_Dist_Zilla:
           branch: ~
           changelog: Changes
           signed: 0
-          tag: v0.201.0
+          tag: v0.202.0
           tag_format: v%v.0
           tag_message: v%V
         Dist::Zilla::Role::Git::Repo:
@@ -449,7 +451,7 @@ x_Dist_Zilla:
     -
       class: Dist::Zilla::Plugin::Author::GETTY::GitHubRelease
       name: '@Author::GETTY/Author::GETTY::GitHubRelease'
-      version: '0.330'
+      version: '0.331'
     -
       class: Dist::Zilla::Plugin::Encoding
       name: Encoding

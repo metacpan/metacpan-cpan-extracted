@@ -280,6 +280,11 @@ is $status, 1, 'dirty batch exits nonzero';
 like $err, qr/Unsaved/, 'batch EOF during AUTO still reports unsaved source';
 is $status, 1, 'batch EOF during AUTO exits instead of waiting for more input';
 
+($out, $err, $status) = cli("say 6 * 7\n10 my \$n = 7;\n20 say \$n ** 2;\nLIST\nRUN\n10 my \$n = 8;\nRUN\nQUIT!\n");
+is $out, "42\n10 my \$n = 7;\n20 say \$n ** 2;\n49\n64\n\n", 'documented quick start works verbatim';
+is $err, '', 'quick start has no diagnostics';
+is $status, 0, 'quick start exits successfully';
+
 my $export = "$dir/export.pl";
 my $standalone = App::AnteREPL->new;
 $standalone->set_line(10, '$x = 21;');

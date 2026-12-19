@@ -4,7 +4,7 @@ use warnings;
 use 5.010; # state
 
 # ABSTRACT: Fully UTF-8 aware Cwd
-our $VERSION = '0.014'; # VERSION
+our $VERSION = '0.015'; # VERSION
 
 #pod =begin :prelude
 #pod
@@ -29,33 +29,28 @@ our $VERSION = '0.014'; # VERSION
 #pod
 #pod =head1 DESCRIPTION
 #pod
-#pod While the original L<Cwd> functions are capable of handling UTF-8
-#pod quite well, they expects and return all data as bytes, not as
-#pod characters.
+#pod While the original L<Cwd> functions are capable of handling UTF-8 quite well, they expects and
+#pod return all data as bytes, not as characters.
 #pod
-#pod This module replaces all the L<Cwd> functions with fully UTF-8 aware
-#pod versions, both expecting and returning characters.
+#pod This module replaces all the L<Cwd> functions with fully UTF-8 aware versions, both expecting and
+#pod returning characters.
 #pod
-#pod B<Note:> Replacement of functions is not done on DOS, Windows, and OS/2
-#pod as these systems do not have full UTF-8 file system support.
+#pod B<Note:> Replacement of functions is not done on DOS, Windows, and OS/2 as these systems do not have
+#pod full UTF-8 file system support.
 #pod
-#pod =head2 Behaviour
+#pod =head2 Behavior
 #pod
-#pod The module behaves as a pragma so you can use both C<use
-#pod Cwd::utf8> and C<no Cwd::utf8> to turn utf-8 support on
-#pod or off.
+#pod The module behaves as a pragma so you can use both C<use Cwd::utf8> and C<no Cwd::utf8> to turn
+#pod utf-8 support on or off.
 #pod
-#pod By default, cwd(), getcwd(), fastcwd(), and fastgetcwd() (and, on
-#pod Win32, getdcwd()) are exported (as with the original L<Cwd>). If you
-#pod want to prevent this, use C<use Cwd::utf8 qw(:none)>. (As all the
-#pod magic happens in the module's import function, you can not simply use
-#pod C<use Cwd::utf8 qw()>)
+#pod By default, cwd(), getcwd(), fastcwd(), and fastgetcwd() (and, on Win32, getdcwd()) are exported (as
+#pod with the original L<Cwd>). If you want to prevent this, use C<use Cwd::utf8 qw(:none)>. (As all the
+#pod magic happens in the module's import function, you can not simply use C<use Cwd::utf8 qw()>)
 #pod
 #pod =head1 COMPATIBILITY
 #pod
-#pod The filesystems of Dos, Windows, and OS/2 do not (fully) support
-#pod UTF-8. The L<Cwd> function will therefore not be replaced on these
-#pod systems.
+#pod The filesystems of Dos, Windows, and OS/2 do not (fully) support UTF-8. The L<Cwd> function will
+#pod therefore not be replaced on these systems.
 #pod
 #pod =head1 SEE ALSO
 #pod
@@ -87,12 +82,11 @@ $Carp::Internal{$current_package}++; # To get warnings reported at correct calle
 
 #pod =attr $Cwd::utf8::UTF8_CHECK
 #pod
-#pod By default C<Cwd:::utf8> marks decoding errors as fatal (default value
-#pod for this setting is C<Encode::FB_CROAK>). If you want, you can change this by
-#pod setting C<Cwd::utf8::UTF8_CHECK>. The value C<Encode::FB_WARN> reports
-#pod the encoding errors as warnings, and C<Encode::FB_DEFAULT> will completely
-#pod ignore them. Please see L<Encode> for details. Note: C<Encode::LEAVE_SRC> is
-#pod I<always> enforced.
+#pod By default C<Cwd:::utf8> marks decoding errors as fatal (default value for this setting is
+#pod C<Encode::FB_CROAK>). If you want, you can change this by setting C<Cwd::utf8::UTF8_CHECK>. The
+#pod value C<Encode::FB_WARN> reports the encoding errors as warnings, and C<Encode::FB_DEFAULT> will
+#pod completely ignore them. Please see L<Encode> for details. Note: C<Encode::LEAVE_SRC> is I<always>
+#pod enforced.
 #pod
 #pod =cut
 
@@ -102,61 +96,61 @@ our $UTF8_CHECK = Encode::FB_CROAK | Encode::LEAVE_SRC; # Die on encoding errors
 my $_UTF8 = Encode::find_encoding('UTF-8');
 
 sub import {
-    # Target package (i.e., the one loading this module)
-    my $target_package = caller;
+  # Target package (i.e., the one loading this module)
+  my $target_package = caller;
 
-    # If run on the dos/os2/windows platform, ignore overriding functions silently.
-    # These platforms do not have (proper) utf-8 file system suppport...
-    unless ($^O =~ /MSWin32|cygwin|dos|os2/) {
-        no strict qw(refs); ## no critic (TestingAndDebugging::ProhibitNoStrict)
-        no warnings qw(redefine);
+  # If run on the dos/os2/windows platform, ignore overriding functions silently. These platforms do
+  # not have (proper) utf-8 file system suppport...
+  unless ($^O =~ /MSWin32|cygwin|dos|os2/) {
+    no strict qw(refs); ## no critic (TestingAndDebugging::ProhibitNoStrict)
+    no warnings qw(redefine);
 
-        # Redefine each of the functions to their UTF-8 equivalent
-        for my $f (@{$original_package . '::EXPORT'}, @{$original_package . '::EXPORT_OK'}) {
-            # If we already have the _orig_function, we have redefined the function
-            # in an earlier load of this module, so we need not do it again
-            unless ($_orig_functions{$f}) {
-                $_orig_functions{$f} = \&{$original_package . '::' . $f};
-                *{$original_package . '::' . $f} = sub { return _utf8_cwd($f, @_); };
-            }
-        }
-        $^H{$current_package} = 1; # Set compiler hint that we should use the utf-8 version
+    # Redefine each of the functions to their UTF-8 equivalent
+    for my $f (@{ $original_package . '::EXPORT' }, @{ $original_package . '::EXPORT_OK' }) {
+      # If we already have the _orig_function, we have redefined the function in an earlier load of
+      # this module, so we need not do it again
+      unless ($_orig_functions{$f}) {
+        $_orig_functions{$f} = \&{ $original_package . '::' . $f };
+        *{ $original_package . '::' . $f } = sub { return _utf8_cwd($f, @_); };
+      }
     }
+    $^H{$current_package} = 1; # Set compiler hint that we should use the utf-8 version
+  }
 
-    # Determine symbols to export
-    shift; # First argument contains the package (that's us)
-    @_ = (':DEFAULT') if !@_; # If nothing provided, use default
-    @_ = map { $_ eq ':none' ? () : $_ } @_; # Replace :none tag with empty list
+  # Determine symbols to export
+  shift; # First argument contains the package (that's us)
+  @_ = (':DEFAULT') if !@_; # If nothing provided, use default
+  @_ = map { $_ eq ':none' ? () : $_ } @_; # Replace :none tag with empty list
 
-    # Use exporter to export
-    require Exporter;
-    Exporter::export_to_level($original_package, 1, $target_package, @_) if (@_);
+  # Use exporter to export
+  require Exporter;
+  Exporter::export_to_level($original_package, 1, $target_package, @_) if (@_);
 
-    return;
+  return;
 }
 
 sub unimport { ## no critic (Subroutines::ProhibitBuiltinHomonyms)
-    $^H{$current_package} = 0; # Set compiler hint that we should not use the utf-8 version
-    return;
+  $^H{$current_package} = 0; # Set compiler hint that we should not use the utf-8 version
+  return;
 }
 
 sub _utf8_cwd {
-    my $func = shift;
+  my $func = shift;
 
-    my $hints = (caller 1)[10]; # Use caller level 1 because of the added anonymous sub around call
-    if (! $hints->{$current_package}) {
-        # Use original function if we're not using Cwd::utf8 in calling package
-        return $_orig_functions{$func}->(@_);
+  my $hints = (caller 1)[10]; # Use caller level 1 because of the added anonymous sub around call
+  if (!$hints->{$current_package}) {
+    # Use original function if we're not using Cwd::utf8 in calling package
+    return $_orig_functions{$func}->(@_);
+  } else {
+    $UTF8_CHECK |= Encode::LEAVE_SRC if $UTF8_CHECK; # Enforce LEAVE_SRC
+    my @args = map { $_ ? $_UTF8->encode($_, $UTF8_CHECK) : $_ } @_;
+    if (wantarray) {
+      return map { $_ ? $_UTF8->decode($_, $UTF8_CHECK) : $_ } $_orig_functions{$func}->(@args);
     } else {
-        $UTF8_CHECK |= Encode::LEAVE_SRC if $UTF8_CHECK; # Enforce LEAVE_SRC
-        my @args = map { $_ ? $_UTF8->encode($_, $UTF8_CHECK) : $_ } @_;
-        if (wantarray) {
-            return map { $_ ? $_UTF8->decode($_, $UTF8_CHECK) : $_ } $_orig_functions{$func}->(@args);
-        } else {
-            my $r = $_orig_functions{$func}->(@args);
-            return $r ? $_UTF8->decode($r, $UTF8_CHECK) : $r;
-        }
+      my $r = $_orig_functions{$func}->(@args);
+      return $r ? $_UTF8->decode($r, $UTF8_CHECK) : $r;
     }
+  }
 }
 
 1;
@@ -173,7 +167,7 @@ Cwd::utf8 - Fully UTF-8 aware Cwd
 
 =head1 VERSION
 
-version 0.014
+version 0.015
 
 =for test_synopsis my $file;
 
@@ -193,38 +187,33 @@ version 0.014
 
 =head1 DESCRIPTION
 
-While the original L<Cwd> functions are capable of handling UTF-8
-quite well, they expects and return all data as bytes, not as
-characters.
+While the original L<Cwd> functions are capable of handling UTF-8 quite well, they expects and
+return all data as bytes, not as characters.
 
-This module replaces all the L<Cwd> functions with fully UTF-8 aware
-versions, both expecting and returning characters.
+This module replaces all the L<Cwd> functions with fully UTF-8 aware versions, both expecting and
+returning characters.
 
-B<Note:> Replacement of functions is not done on DOS, Windows, and OS/2
-as these systems do not have full UTF-8 file system support.
+B<Note:> Replacement of functions is not done on DOS, Windows, and OS/2 as these systems do not have
+full UTF-8 file system support.
 
-=head2 Behaviour
+=head2 Behavior
 
-The module behaves as a pragma so you can use both C<use
-Cwd::utf8> and C<no Cwd::utf8> to turn utf-8 support on
-or off.
+The module behaves as a pragma so you can use both C<use Cwd::utf8> and C<no Cwd::utf8> to turn
+utf-8 support on or off.
 
-By default, cwd(), getcwd(), fastcwd(), and fastgetcwd() (and, on
-Win32, getdcwd()) are exported (as with the original L<Cwd>). If you
-want to prevent this, use C<use Cwd::utf8 qw(:none)>. (As all the
-magic happens in the module's import function, you can not simply use
-C<use Cwd::utf8 qw()>)
+By default, cwd(), getcwd(), fastcwd(), and fastgetcwd() (and, on Win32, getdcwd()) are exported (as
+with the original L<Cwd>). If you want to prevent this, use C<use Cwd::utf8 qw(:none)>. (As all the
+magic happens in the module's import function, you can not simply use C<use Cwd::utf8 qw()>)
 
 =head1 ATTRIBUTES
 
 =head2 $Cwd::utf8::UTF8_CHECK
 
-By default C<Cwd:::utf8> marks decoding errors as fatal (default value
-for this setting is C<Encode::FB_CROAK>). If you want, you can change this by
-setting C<Cwd::utf8::UTF8_CHECK>. The value C<Encode::FB_WARN> reports
-the encoding errors as warnings, and C<Encode::FB_DEFAULT> will completely
-ignore them. Please see L<Encode> for details. Note: C<Encode::LEAVE_SRC> is
-I<always> enforced.
+By default C<Cwd:::utf8> marks decoding errors as fatal (default value for this setting is
+C<Encode::FB_CROAK>). If you want, you can change this by setting C<Cwd::utf8::UTF8_CHECK>. The
+value C<Encode::FB_WARN> reports the encoding errors as warnings, and C<Encode::FB_DEFAULT> will
+completely ignore them. Please see L<Encode> for details. Note: C<Encode::LEAVE_SRC> is I<always>
+enforced.
 
 =head1 BUGS
 
@@ -237,9 +226,8 @@ feature.
 
 =head1 COMPATIBILITY
 
-The filesystems of Dos, Windows, and OS/2 do not (fully) support
-UTF-8. The L<Cwd> function will therefore not be replaced on these
-systems.
+The filesystems of Dos, Windows, and OS/2 do not (fully) support UTF-8. The L<Cwd> function will
+therefore not be replaced on these systems.
 
 =head1 SEE ALSO
 
@@ -261,11 +249,11 @@ L<utf8::all> -- Turn on utf-8, all of it. This was also the module I first added
 
 =head1 AUTHOR
 
-Hayo Baan <info@hayobaan.com>
+Hayo Baan (it at hayobaan.nl)
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2014 by Hayo Baan.
+This software is copyright (c) 2014–2026 by Hayo Baan.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

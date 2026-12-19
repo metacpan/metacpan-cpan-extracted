@@ -23,18 +23,53 @@ anterepl - edit and run Perl in a scrolling BASIC-style screen
 
 =head1 DESCRIPTION
 
-Starts L<App::AnteREPL>. All REPL commands and subcommands must be uppercase,
-including C<LIST>, C<AUTO OFF>, C<DUMP>, and C<PEEK>. Lowercase/mixed-case input
-is ordinary Perl, executed immediately or stored during AUTO.
-Type HELP for commands. LOAD reads ordinary Perl or
-numbered programs; AUTO stores unnumbered input with an increment of 5.
-AUTO OFF or Ctrl-C returns to immediate mode. EDIT opens the in-memory
-program in your local editor, and EDIT ENV edits the current environment.
-QUIT or EXIT returns to the shell on a fresh line; append C<!> to discard
-unsaved source. Q asks for confirmation and Q! skips it, also in C<--plain>.
-Interactive exits print C<Thank you, i hope something good happens to you today!>.
+AnteREPL is an interactive Perl programming environment inspired by the
+screen editing of early BASIC computers. Execute ordinary Perl immediately,
+build a numbered program, edit it and run it, or save it as a script.
+The author finds it useful for short scripts, learning Perl, experimenting
+with modules and inspecting values while troubleshooting. See L<App::AnteREPL>
+for the complete documentation.
 
-The white border encloses the whole working screen ("VRAM"); a single-line command
+=head1 QUICK START
+
+Run C<anterepl> from your shell. In a fresh directory, enter these commands
+one at a time at the editable screen (there is no input prompt).
+
+    say 6 * 7
+    10 my $n = 7;
+    20 say $n ** 2;
+    LIST
+    RUN
+    10 my $n = 8;
+    RUN
+    SAVE squares.bperl
+    EXPORT squares.pl
+    QUIT
+
+The immediate expression prints 42. RUN first prints 49, then 64 after
+you replace line 10. SAVE stores the program with numbered lines. EXPORT
+creates a standalone script. Run C<anterepl squares.bperl> to reload it,
+or C<perl squares.pl> in your shell to execute the exported script.
+
+Use HELP for commands, AUTO and AUTO OFF for automatic numbering, EDIT for
+your external editor, and DUMP or C<? expression> to inspect live values.
+See L<App::AnteREPL/PRACTICAL USE AND TROUBLESHOOTING> for an example of
+finding and correcting a runtime error. RUN is ordinary Perl evaluation.
+
+=head1 USING THE EDITOR
+
+All REPL commands and subcommands are uppercase, including C<LIST>,
+C<AUTO OFF>, C<DUMP>, and C<PEEK>. LOAD reads ordinary Perl or numbered
+programs. AUTO assigns numbers in steps of 5 by default. EDIT opens the
+in-memory program in your local editor, and EDIT ENV edits the current
+environment. QUIT returns to the shell; QUIT! discards unsaved source.
+Q asks for confirmation and Q! skips it. The startup banner and
+C<anterepl --version> report the distribution version and build Git
+revision when available.
+
+The white border encloses the whole working screen ("VRAM"). The upper-right
+percentage shows occupied character cells relative to the active screen
+capacity. STATUS gives the counts and dimensions. A single-line command
 legend stays below it. Type a label and Enter; these are not Ctrl-key bindings.
 An 80x24 terminal gives 78x21 editable cells. The input loop blinks the cursor every half second; insert requests a bar
 and overwrite a block. C<--plain> leaves cursor

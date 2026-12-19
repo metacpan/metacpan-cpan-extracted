@@ -5,9 +5,9 @@ use ExtUtils::MakeMaker;
 WriteMakefile(
     NAME             => 'Praxo::Core',
     DISTNAME         => 'Praxo-Core',
-    VERSION          => '0.13.0',
+    VERSION          => '0.14.0',
     ABSTRACT         => 'PRAXO-CORE (praxocore): Embeddable AI agent framework with tool calling and policy hooks for Perl',
-    AUTHOR           => 'AxisVela <releases@axisvela.com>',
+    AUTHOR           => 'AxisVela <han.hhuiwen@gmail.com>',
     LICENSE          => 'mit',
     MIN_PERL_VERSION => '5.020',
     PREREQ_PM        => {
@@ -21,7 +21,7 @@ WriteMakefile(
         provides => {
             'Praxo::Core' => {
                 file    => 'lib/Praxo/Core.pm',
-                version => '0.13.0',
+                version => '0.14.0',
             },
         },
         resources => {

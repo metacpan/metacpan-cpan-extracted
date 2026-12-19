@@ -167,7 +167,8 @@ The mutated file is syntax-checked.
 
 =item *
 
-The test suite is executed using C<prove>.
+The test suite is executed using C<prove> (L<App::Prove>), run by the
+same perl as this script, not by whichever C<prove> is first on C<PATH>.
 
 =item *
 
@@ -343,101 +344,101 @@ Calculate and report mutation statistics.
 
 The mutation testing process follows this execution flow:
 
-    ┌─────────────────────────────────┐
-    │ Start                           │
-    └────────────────┬────────────────┘
-                     │
-                     ▼
-    ┌─────────────────────────────────┐
-    │ Collect Target Files            │
-    │  --file OR scan --lib/*.pm      │
-    └────────────────┬────────────────┘
-                     │
-                     ▼
-    ┌─────────────────────────────────┐
-    │ Run Baseline Tests              │
-    │ prove -Mblib -l -r --tests      │
-    │ time it: default --timeout      │
-    │ = max(60s, 10 x baseline)       │
-    └────────────────┬────────────────┘
-                     │
-        Baseline OK? ── No ──► Exit (code 2)
-                     │
+    +---------------------------------+
+    | Start                           |
+    +----------------+----------------+
+                     |
+                     v
+    +---------------------------------+
+    | Collect Target Files            |
+    |  --file OR scan --lib/*.pm      |
+    +----------------+----------------+
+                     |
+                     v
+    +---------------------------------+
+    | Run Baseline Tests              |
+    | prove -Mblib -l -r --tests      |
+    | time it: default --timeout      |
+    | = max(60s, 10 x baseline)       |
+    +----------------+----------------+
+                     |
+        Baseline OK? -- No --> Exit (code 2)
+                     |
                     Yes
-                     │
-                     ▼
-    ┌─────────────────────────────────┐
-    │ For Each File                   │
-    └────────────────┬────────────────┘
-                     │
-                     ▼
-    ┌─────────────────────────────────┐
-    │ Generate Mutants                │
-    │ (conditional flips, etc.)       │
-    └────────────────┬────────────────┘
-                     │
-                     ▼
-        ┌─────────────────────────────────┐
-        │ For Each Mutant                 │
-        └────────────────┬────────────────┘
-                         │
-                         ▼
-        ┌─────────────────────────────────┐
-        │ Prepare Workspace               │
-        │ (isolated temp directory)       │
-        └────────────────┬────────────────┘
-                         │
-                         ▼
-        ┌─────────────────────────────────┐
-        │ Apply Mutant to workspace       │
-        └────────────────┬────────────────┘
-                         │
-                         ▼
-        ┌─────────────────────────────────┐
-        │ Syntax Check                    │
-        │ perl -I <workspace>/lib -c      │
-        └────────────────┬────────────────┘
-                         │
-               Compiles? ── No ──► Skip Mutant (Skipped (compile))
-                         │
+                     |
+                     v
+    +---------------------------------+
+    | For Each File                   |
+    +----------------+----------------+
+                     |
+                     v
+    +---------------------------------+
+    | Generate Mutants                |
+    | (conditional flips, etc.)       |
+    +----------------+----------------+
+                     |
+                     v
+        +---------------------------------+
+        | For Each Mutant                 |
+        +----------------+----------------+
+                         |
+                         v
+        +---------------------------------+
+        | Prepare Workspace               |
+        | (isolated temp directory)       |
+        +----------------+----------------+
+                         |
+                         v
+        +---------------------------------+
+        | Apply Mutant to workspace       |
+        +----------------+----------------+
+                         |
+                         v
+        +---------------------------------+
+        | Syntax Check                    |
+        | perl -I <workspace>/lib -c      |
+        +----------------+----------------+
+                         |
+               Compiles? -- No --> Skip Mutant (Skipped (compile))
+                         |
                         Yes
-                         │
-                         ▼
-        ┌─────────────────────────────────┐
-        │ Copy mutant over the project    │
-        │ file, prove -l -r --tests,      │
-        │ then restore the original       │
-        └────────────────┬────────────────┘
-                         │
-         Over --timeout? ── Yes ──► stop its process group,
+                         |
+                         v
+        +---------------------------------+
+        | Copy mutant over the project    |
+        | file, prove -l -r --tests,      |
+        | then restore the original       |
+        +----------------+----------------+
+                         |
+         Over --timeout? -- Yes --> stop its process group,
                                     Killed++, Timed out++
-                         │
+                         |
                         No
-                         │
-             Tests Fail? ── Yes ──► Killed++
-                         │
+                         |
+             Tests Fail? -- Yes --> Killed++
+                         |
                         No
-                         │
-                         ▼
+                         |
+                         v
                     Survived++
-                         │
-                         ▼
-        ┌─────────────────────────────────┐
-        │ Repeat for Next Mutant          │
-        └────────────────┬────────────────┘
-                         │
-                         ▼
-    ┌─────────────────────────────────┐
-    │ Calculate Mutation Score        │
-    │ (killed / total) * 100          │
-    └────────────────┬────────────────┘
-                     │
-                     ▼
-    ┌─────────────────────────────────┐
-    │ Print Report / Write JSON       │
-    └────────────────┬────────────────┘
-                     │
-                     ▼
+                         |
+                         v
+        +---------------------------------+
+        | Repeat for Next Mutant          |
+        +----------------+----------------+
+                         |
+                         v
+    +---------------------------------+
+    | Calculate Mutation Score        |
+    | (killed / total) * 100          |
+    +----------------+----------------+
+                     |
+                     v
+    +---------------------------------+
+    | Print Report / Write JSON       |
+    +----------------+----------------+
+                     |
+                     v
                   Finish
 
 =cut
@@ -480,6 +481,16 @@ Readonly my $TIMEOUT_POLL_SECONDS        => 0.1;
 Readonly my $RUN_PASSED   => 'passed';
 Readonly my $RUN_FAILED   => 'failed';
 Readonly my $RUN_TIMED_OUT => 'timed_out';
+
+# prove run by this perl: a bare 'prove' is the first one on PATH, which
+# can belong to another perl that lacks the project's prerequisites.
+# This is what the prove script itself does.  No double quotes in the
+# code: Win32 rebuilds a command line from the list.
+Readonly my @PROVE => (
+	$^X, '-MApp::Prove', '-e',
+	'my $app = App::Prove->new; $app->process_args(@ARGV); exit($app->run ? 0 : 1)',
+	'--',
+);
 
 my @excludes;
 
@@ -591,7 +602,7 @@ print "Running baseline tests...\n" if $opt{verbose};
 # Use list form of system() to avoid shell interpolation of $opt{tests},
 # which could be a security risk if the path contains special characters
 my $baseline_start = time();
-if(system('prove', '-Mblib', '-l', '-r', $opt{tests}) != 0) {
+if(system(@PROVE, '-Mblib', '-l', '-r', $opt{tests}) != 0) {
 	print STDERR "Baseline tests failed.\n";
 	exit 2;
 }
@@ -695,7 +706,7 @@ for my $file (@files) {
 		local $ENV{PERL5OPT} = '';
 
 		# -l adds the project's lib/ to @INC for tests that don't use 'use lib'.
-		my $result = run_with_timeout($timeout, 'prove', '-l', '-r', $opt{tests});
+		my $result = run_with_timeout($timeout, @PROVE, '-l', '-r', $opt{tests});
 
 		# Always restore the original, even if prove crashes.
 		{ open(my $fh, '>', $file) or croak "Cannot restore $file: $!"; print $fh $orig_content; }

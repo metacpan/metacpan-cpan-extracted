@@ -1,10 +1,10 @@
 {
    "abstract" : "Make README.mkdn from POD.",
    "author" : [
-      "Tokuhiro Matsuno E<lt>tokuhirom AAJKLFJEF@ GMAIL COME<gt>"
+      "Tokuhiro Matsuno <tokuhirom AAJKLFJEF@ GMAIL COM>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Module::Build version 0.4003, CPAN::Meta::Converter version 2.120921",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "perl_5"
    ],
@@ -15,42 +15,70 @@
    "name" : "Module-Build-Pluggable-ReadmeMarkdownFromPod",
    "no_index" : {
       "directory" : [
-         "inc"
+         "t",
+         "xt",
+         "inc",
+         "share",
+         "eg",
+         "examples",
+         "author",
+         "builder"
       ]
    },
    "prereqs" : {
-      "build" : {
-         "requires" : {
-            "Test::More" : "0.98",
-            "Test::Requires" : "0"
-         }
-      },
       "configure" : {
          "requires" : {
-            "Module::Build" : "0.38"
+            "Module::Build::Tiny" : "0.035"
+         }
+      },
+      "develop" : {
+         "requires" : {
+            "Test::CPAN::Meta" : "0",
+            "Test::MinimumVersion::Fast" : "0.04",
+            "Test::PAUSE::Permissions" : "0.07",
+            "Test::Pod" : "1.41",
+            "Test::Spellunker" : "v0.2.7"
          }
       },
       "runtime" : {
          "requires" : {
             "Class::Accessor::Lite" : "0",
-            "Module::Build::Pluggable" : "0.09",
+            "Module::Build::Pluggable" : "0.11",
             "Pod::Markdown" : "0",
             "parent" : "0",
             "perl" : "5.010001"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0.98",
+            "Test::Requires" : "0"
          }
       }
    },
    "provides" : {
       "Module::Build::Pluggable::ReadmeMarkdownFromPod" : {
          "file" : "lib/Module/Build/Pluggable/ReadmeMarkdownFromPod.pm",
-         "version" : "0.04"
+         "version" : "0.05"
       }
    },
    "release_status" : "stable",
    "resources" : {
-      "license" : [
-         "http://dev.perl.org/licenses/"
-      ]
+      "bugtracker" : {
+         "web" : "https://github.com/tokuhirom/Module-Build-Pluggable-ReadmeMarkdownFromPod/issues"
+      },
+      "homepage" : "https://github.com/tokuhirom/Module-Build-Pluggable-ReadmeMarkdownFromPod",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/tokuhirom/Module-Build-Pluggable-ReadmeMarkdownFromPod.git",
+         "web" : "https://github.com/tokuhirom/Module-Build-Pluggable-ReadmeMarkdownFromPod"
+      }
    },
-   "version" : "0.04"
+   "version" : "0.05",
+   "x_contributors" : [
+      "Claude <noreply@anthropic.com>",
+      "Tokuhiro Matsuno <tokuhirom@gmail.com>"
+   ],
+   "x_serialization_backend" : "JSON::PP version 4.16",
+   "x_static_install" : 1
 }

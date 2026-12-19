@@ -1,21 +1,24 @@
-package Net::OpenSSH::More;
-$Net::OpenSSH::More::VERSION = '1.07';
-#ABSTRACT: Net::OpenSSH submodule with many useful features
+package Net::OpenSSH::More 1.08;
 
+#ABSTRACT: A subclass of Net::OpenSSH with many useful features
+
+use 5.014;
 use strict;
-use warnings;
+use warnings FATAL => 'all';
+use re '/aaxs';
+no autovivification;
 
 use parent 'Net::OpenSSH';
 
+# Expect loads IO::Pty, and IO::Pty loads IO::Stty, which the persistent shell
+# needs for the stty methods of the pty.
 use Data::UUID         ();
 use Expect             ();
 use File::HomeDir      ();
 use File::Temp         ();
 use Fcntl              ();
-use IO::Pty            ();
 use IO::Socket::INET   ();
 use IO::Socket::INET6  ();
-use IO::Stty           ();
 use List::Util         qw{first};
 use Net::DNS::Resolver ();
 use Net::IP            ();
@@ -48,28 +51,42 @@ my $die_no_trace = sub {
     die "[$summary] ${full_msg}${carp}";
 };
 
+# The bits that ssh refuses: write by group or other on ~/.ssh and its config,
+# and any access by group or other on a private key.
+my $writable_by_others = Fcntl::S_IWGRP() | Fcntl::S_IWOTH();
+my $usable_by_others   = Fcntl::S_IRWXG() | Fcntl::S_IRWXO();
+
 my $check_local_perms = sub {
-    my ( $path, $expected_mode, $is_dir ) = @_;
+    my ( $path, $forbidden_bits, $is_dir ) = @_;
     $is_dir //= 0;
     my @stat = stat($path);
-    ## no critic(BitwiseOperator)
-    $die_no_trace->(qq{"$path" must be a directory that exists}) unless !$is_dir ^ -d _;
-    ## no critic(BitwiseOperator)
-    $die_no_trace->(qq{"$path" must be a file that exists}) unless $is_dir ^ -f _;
-    $die_no_trace->(qq{"$path" could not be read})          unless -r _;
 
-    ## no critic(BitwiseOperator)
-    my $actual_mode = $stat[2] & 07777;
-    $die_no_trace->( sprintf( qq{Permissions on "$path" are not correct: got=0%o, expected=0%o}, $actual_mode, $expected_mode ) ) unless $expected_mode eq $actual_mode;
+    # Judged by the mode that stat gave, and readability by opening the thing,
+    # because the access bits cannot see an ACL or a read-only mount.
+    $die_no_trace->(qq{"$path" must be a directory that exists}) if $is_dir  && !( @stat && Fcntl::S_ISDIR( $stat[2] ) );
+    $die_no_trace->(qq{"$path" must be a file that exists})      if !$is_dir && !( @stat && Fcntl::S_ISREG( $stat[2] ) );
+    my $readable = 0;
+    my $handle;
+    if ($is_dir) {
+        $readable = opendir( $handle, $path ) && closedir($handle);
+    }
+    else {
+        $readable = open( $handle, '<', $path ) && close($handle);
+    }
+    $die_no_trace->(qq{"$path" could not be read}) if !$readable;
+
+    my $actual_mode = Fcntl::S_IMODE( $stat[2] );
+    my $bad_bits    = $actual_mode & $forbidden_bits;
+    $die_no_trace->( sprintf( q{Permissions on "%s" are too open: mode is %04o, and its bits %04o are not allowed (ssh refuses any bit of %04o)}, $path, $actual_mode, $bad_bits, $forbidden_bits ) ) if $bad_bits;
     return 1;
 };
 
-my $resolve_login_method = sub {
+sub _resolve_login_method {
     my ($opts) = @_;
 
     my $chosen = first { $opts->{$_} } qw{key_path password};
     $chosen //= '';
-    undef $chosen          if $chosen eq 'key_path' && !$check_local_perms->( $opts->{'key_path'}, 0600 );
+    undef $chosen          if $chosen eq 'key_path' && !$check_local_perms->( $opts->{'key_path'}, $usable_by_others );
     return $chosen         if $chosen;
     return 'SSH_AUTH_SOCK' if $ENV{'SSH_AUTH_SOCK'};
     my $fallback_path = "$opts->{'home'}/.ssh/id";
@@ -77,59 +94,81 @@ my $resolve_login_method = sub {
     $opts->{'key_path'} = "${fallback_path}_${key_type}" if defined $key_type;
 
     $die_no_trace->('No key_path or password specified and no active SSH agent; cannot connect') if !$opts->{'key_path'};
-    $check_local_perms->( $opts->{'key_path'}, 0600 )                                            if $opts->{'key_path'};
+    $check_local_perms->( $opts->{'key_path'}, $usable_by_others )                               if $opts->{'key_path'};
 
     return $opts->{'key_path'};
-};
+}
 
-my $get_dns_record_from_hostname = sub {
+sub _get_dns_record_from_hostname {
     my ( $hostname, $record_type ) = @_;
     $record_type ||= 'A';
 
     my $reply = Net::DNS::Resolver->new()->search( $hostname, $record_type );
     return unless $reply;
-    return { map { $_->type() => $_->address() } grep { $_->type eq $record_type } ( $reply->answer() ) };
-};
+    my %addresses;
+    foreach my $record ( $reply->answer() ) {
+        next if $record->type() ne $record_type;
+        $addresses{ $record->type() } = $record->address();
+    }
+    return %addresses ? \%addresses : undef;
+}
 
 # Knock on the server till it responds, or doesn't. Try both ipv4 and ipv6.
-my $ping = sub {
+sub _ping {
     my ($opts) = @_;
 
     my $timeout = 30;
-    my ( $host_info, $ip, $r_type );
+    my ( $ip, $r_type );
     if ( my $ip_obj = Net::IP->new( $opts->{'host'} ) ) {
         $r_type = $ip_obj->ip_is_ipv4 ? 'A' : 'AAAA';
         $ip     = $opts->{'host'};
     }
     else {
-        my $host_info = {};
+        my $host_info;
         foreach my $type (qw{A AAAA}) {
-            $host_info = $get_dns_record_from_hostname->( $opts->{'host'}, $type );
+            $host_info = _get_dns_record_from_hostname( $opts->{'host'}, $type );
             last if $host_info;
         }
-        $host_info //= {};
+        $die_no_trace->("$opts->{'host'} does not resolve: DNS has no A or AAAA record for it") if !$host_info;
         ($r_type) = keys(%$host_info);
-        if ( !$host_info->{$r_type} ) {
-            require Data::Dumper;
-            die "Can't determine IP type. " . Data::Dumper::Dumper($host_info);
-        }
         $ip = $host_info->{$r_type};
     }
-    my %family_map = ( 'A' => 'INET', 'AAAA' => 'INET6' );
-    my $start      = time;
 
-    while ( ( time - $start ) <= $timeout ) {
-        return 1 if "IO::Socket::$family_map{$r_type}"->new(
+    my $start = Time::HiRes::time();
+
+    while ( ( Time::HiRes::time() - $start ) <= $timeout ) {
+        my @connect = (
             'PeerAddr' => $ip,
             'PeerPort' => $opts->{'port'},
             'Proto'    => 'tcp',
             'Timeout'  => $timeout,
         );
+
+        # Each class is named in full, so that the use lines above can be seen
+        # to use it.
+        my $socket = $r_type eq 'A' ? IO::Socket::INET->new(@connect) : IO::Socket::INET6->new(@connect);
+        return 1                                                                                         if $socket;
         diag( { '_opts' => $opts }, "[DEBUG] Waiting for response on $ip:$opts->{'port'} ($r_type)..." ) if $opts->{'debug'};
-        select undef, undef, undef, 0.5;    # there's no need to try more than 2 times per second
+        Time::HiRes::sleep(0.5);    # there's no need to try more than 2 times per second
     }
     return 0;
-};
+}
+
+# Runs the code with the destructor switched off, and puts the switch back as it
+# was afterwards, also when the code dies.  That is what a local of the variable
+# did, but a local on a package variable is something the profile prohibits.
+sub _without_destructor {
+    my ($code) = @_;
+
+    my $was = $disable_destructor;
+    $disable_destructor = 1;
+    my @result;
+    my $finished = eval { @result = $code->(); 1 };
+    my $error    = $@;
+    $disable_destructor = $was;
+    die $error if !$finished;
+    return wantarray ? @result : $result[0];
+}
 
 # Whether the machine on the other end is still there, which check_master alone
 # cannot answer: it asks the local master process, and that stays up and happy
@@ -157,8 +196,7 @@ $init_ssh = sub {
 
     # Always clear the cache if possible when we get here.
     if ( $opts->{'_cache_index'} ) {
-        local $disable_destructor = 1;
-        undef $cache{ $opts->{'_cache_index'} };
+        _without_destructor( sub { undef $cache{ $opts->{'_cache_index'} } } );
     }
 
     # Try not to have disallowed ENV chars. For now just transliterate . into _
@@ -188,12 +226,18 @@ $init_ssh = sub {
             # out what ssh said. A write-only handle answers readline with a
             # warning and undef, so the read was never going to work whatever
             # else was fixed around it.
+            # It stays open on purpose: the master process writes to it for as
+            # long as the connection lives, so there is no point to close it at.
+            ## no critic (InputOutput::RequireBriefOpen)
             open( $temp_fh, "+>", "$tmp_dir/STDERR" ) or $die_no_trace->("Can't open $tmp_dir/STDERR for reading and writing: $!");
             $opts->{'master_stderr_fh'} = $temp_fh;
         }
         $opts->{'strict_mode'} = 0;
 
+        # The caller's options go first, because ssh keeps the first value
+        # that it reads for an option.  So a caller can check host keys.
         $opts->{'master_opts'} = [
+            @{ $opts->{'_caller_master_opts'} },
             '-o' => 'StrictHostKeyChecking=no',
             '-o' => 'GSSAPIAuthentication=no',
             '-o' => 'UserKnownHostsFile=/dev/null',
@@ -211,8 +255,8 @@ $init_ssh = sub {
         # with lockout after 3 tries and you have 4 keys in agent.
 
         # Anyways, don't just kill the sock for your bash session, restore it in DESTROY
-        $opts->{'_restore_auth_sock'} = delete $ENV{SSH_AUTH_SOCK} if $opts->{'no_agent'};
-        $opts->{'forward_agent'}      = 1                          if $ENV{'SSH_AUTH_SOCK'};
+        $opts->{'_restore_auth_sock'} = delete $ENV{'SSH_AUTH_SOCK'} if $opts->{'no_agent'};
+        $opts->{'forward_agent'}      = 1                            if $ENV{'SSH_AUTH_SOCK'};
     }
 
     my $status = 0;
@@ -225,7 +269,7 @@ $init_ssh = sub {
     my $said      = sub {
         my ( $why, $attempt ) = @_;
         $why =~ s/\s+/ /g;
-        $why =~ s/\A | \z//g;
+        $why =~ s/\A[ ]|[ ]\z//g;
         diag( { '_opts' => $opts }, "Attempt $attempt of $opts->{'retry_max'} to reach $opts->{'host'} failed: $why" ) if $why ne $last_said;
         $last_said = $why;
         return;
@@ -234,10 +278,10 @@ $init_ssh = sub {
 
         # Have to wait here: the `next` statements further down short-circuit
         # past the foot of the loop.
-        sleep $opts->{'retry_interval'} if $attempt > 1;
+        Time::HiRes::sleep( $opts->{'retry_interval'} ) if $attempt > 1;
 
         local $@;
-        my $up = $ping->($opts);
+        my $up = _ping($opts);
         if ( !$up ) {
             $die_no_trace->("$opts->{'host'} is down!") if $opts->{die_on_drop};
             $last_said = "nothing answered on port " . ( $opts->{'port'} // 22 );
@@ -283,9 +327,9 @@ $init_ssh = sub {
         # deciding whether to retry on it would retry every connection ever
         # made.  That is what $ssh_error is kept separate for.
         if ( $error && !$opts->{'retry_on_auth_failure'} ) {
-            $die_no_trace->("Bad password passed, will not retry SSH connection: $error.") if ( $error =~ m{bad password}                       && $opts->{'password'} );
-            $die_no_trace->("Bad key, will not retry SSH connection: $error.")             if ( $error =~ m{master process exited unexpectedly} && $opts->{'key_path'} );
-            $die_no_trace->("Bad credentials, will not retry SSH connection: $error.")     if ( $error =~ m{Permission denied} );
+            $die_no_trace->("Bad password passed, will not retry SSH connection: $error.") if ( index( $error, 'bad password' ) != -1                       && $opts->{'password'} );
+            $die_no_trace->("Bad key, will not retry SSH connection: $error.")             if ( index( $error, 'master process exited unexpectedly' ) != -1 && $opts->{'key_path'} );
+            $die_no_trace->("Bad credentials, will not retry SSH connection: $error.")     if ( index( $error, 'Permission denied' ) != -1 );
         }
 
         if ( ref $self ne 'Net::OpenSSH::More' || $ssh_error ) {
@@ -295,7 +339,7 @@ $init_ssh = sub {
         bless $self, $class if ref $self ne $class;
 
         if ( $status = $self->check_master() ) {
-            diag( { '_opts' => $opts }, "Successfully established connection to $opts->{'host'} on attempt #$attempt." ) if $attempt gt 1;
+            diag( { '_opts' => $opts }, "Successfully established connection to $opts->{'host'} on attempt #$attempt." ) if $attempt > 1;
             last;
         }
         $said->( 'the master connection did not answer a check', $attempt );
@@ -313,8 +357,7 @@ $init_ssh = sub {
         delete $opts->{'external_master'};
         delete $opts->{'ctl_path'};
 
-        local $disable_destructor = 1;
-        return $init_ssh->( $class, $opts );
+        return _without_destructor( sub { $init_ssh->( $class, $opts ) } );
     }
 
     # Publish this master's socket if nobody has yet.  _host_sock_key is given a
@@ -328,6 +371,10 @@ $init_ssh = sub {
     # it is also why this only happens when caching was asked for.
     if ( !$opts->{'no_cache'} && !$ENV{ $opts->{'_host_sock_key'} } ) {
         $self->{'master_pid'} = $self->disown_master();
+
+        # Not localized, because publishing the socket to whatever this program
+        # starts next is what this is for.
+        ## no critic (Variables::RequireLocalizedPunctuationVars)
         $ENV{ $opts->{'_host_sock_key'} } = $self->get_ctl_path();
     }
 
@@ -340,11 +387,10 @@ $init_ssh = sub {
 # Reconnects in place.  The caller holds $self and retries on it, so the new
 # master has to end up inside that object: assigning to $self here rebinds only
 # this sub's copy, and the retry then runs on the dead connection.
-my $connection_check = sub {
+sub _reconnect {
     my ($self) = @_;
-    return 1 if $self->check_master;
+
     local $@;
-    local $disable_destructor = 1;
     my $fresh = eval { $init_ssh->( ref $self, $self->{'_opts'} ) };
     return 0 if !$fresh;
 
@@ -359,6 +405,12 @@ my $connection_check = sub {
     %$fresh = ();
     $cache{ $self->{'_opts'}{'_cache_index'} } = $self if !$self->{'_opts'}{'no_cache'};
     return 1;
+}
+
+my $connection_check = sub {
+    my ($self) = @_;
+    return 1 if $self->check_master;
+    return _without_destructor( sub { _reconnect($self) } );
 };
 
 # Try calling the function.
@@ -385,20 +437,11 @@ my $call_ssh_reinit_if_check_fails = sub {
     return ( $self->$func(@args) );
 };
 
-my $post_connect = sub {
-    my ( $self, $opts ) = @_;
-
-    $self->{'persistent_shell'}->close() if $self->{'persistent_shell'};
-    undef $self->{'persistent_shell'};
-
-    return;
-};
-
 my $trim = sub {
     my ($string) = @_;
-    return '' unless length $string;
-    $string =~ s/^\s+//;
-    $string =~ s/\s+$//;
+    $string //= q{};
+    $string =~ s/\A\s+//;
+    $string =~ s/\s+\z//;
     return $string;
 };
 
@@ -413,7 +456,7 @@ my $send = sub {
     $self->{'_out'} = "";
     $line_reader = sub {
         my ( $self, $out, $stash_param ) = @_;
-        $out =~ s/[\r\n]{1,2}$//;
+        $out =~ s/[\r\n]{1,2}\z//;
         $self->{$stash_param} .= "$out\n";
         return;
       }
@@ -451,23 +494,23 @@ my $send_persistent_cmd = sub {
     # it is more straightforward to echo unique strings before and after the command.
     # This made getting the return code somewhat more complicated, as you can see below.
     # That said, it also makes you not have to worry about doing things asynchronously.
-    $self->{'expect'}->expect( $self->{'_opts'}{'expect_timeout'}, '-re', qr/BEGIN $uuid/m );
-    $self->{'expect'}->expect( $self->{'_opts'}{'expect_timeout'}, '-re', qr/EOF $uuid/m );     # If nothing is printed in timeout, give up
+    $self->{'expect'}->expect( $self->{'_opts'}{'expect_timeout'}, '-re', qr/BEGIN[ ]$uuid/m );
+    $self->{'expect'}->expect( $self->{'_opts'}{'expect_timeout'}, '-re', qr/EOF[ ]$uuid/m );     # If nothing is printed in timeout, give up
 
     # Get the actual output, remove terminal grunk
     my $message = $trim->( $self->{'expect'}->before() );
-    $message =~ s/[\r\n]{1,2}$//;                                                               # Remove 'secret newline' control chars
-    $message =~ s/\x{d}//g;                                                                     # More control chars
-    $message = Term::ANSIColor::colorstrip($message);                                           # Strip colors
+    $message =~ s/[\r\n]{1,2}\z//;                                                                # Remove 'secret newline' control chars
+    $message =~ s/\x{d}//g;                                                                       # More control chars
+    $message = Term::ANSIColor::colorstrip($message);                                             # Strip colors
 
     # Find the exit code
-    my ($code) = $message =~ m/___(\d*)___$/;
+    my ($code) = $message =~ m/___(\d*)___\z/;
     unless ( defined $code ) {
 
         # Tell the user if they've made a boo-boo
         my $possible_err = $trim->( $self->{'expect'}->before() );
         $possible_err =~ s/\s//g;
-        $die_no_trace->("Runaway multi-line string detected.  Please adjust the command passed.") if $possible_err =~ m/\>/;
+        $die_no_trace->("Runaway multi-line string detected.  Please adjust the command passed.") if index( $possible_err, '>' ) != -1;
 
         $die_no_trace->(
             "Could not determine exit code!
@@ -475,12 +518,12 @@ my $send_persistent_cmd = sub {
             Run command outside of the persistent terminal please."
         );
     }
-    $message =~ s/___(\d*)___$//g;
+    $message =~ s/___(\d*)___\z//;
 
     return ( $message, $code );
 };
 
-my $do_persistent_command = sub {
+sub _do_persistent_command {
     my ( $self, $command, $no_stderr ) = @_;
 
     if ( !$self->{'persistent_shell'} ) {
@@ -490,8 +533,8 @@ my $do_persistent_command = sub {
         # You might think that the below settings are important.
         # In most cases, they are not.
         $pty->set_raw();
-        $pty->stty( 'raw', 'icrnl', '-echo' );
-        $pty->slave->stty( 'raw', 'icrnl', '-echo' );
+        $pty->stty(qw{raw icrnl -echo});
+        $pty->slave->stty(qw{raw icrnl -echo});
 
         #Hook in expect
         $self->diag("[DEBUG][$self->{'_opts'}{'host'}] INIT expect on for PTY with pid $pid") if $self->{'_opts'}{'debug'};
@@ -526,7 +569,7 @@ my $do_persistent_command = sub {
     }
 
     return int($code);
-};
+}
 
 #######################
 # END PRIVATE METHODS #
@@ -541,7 +584,10 @@ sub new {
 
     # Set defaults, check if we can return early
     %opts = ( %defaults, %opts );
-    $opts{'_cache_index'} = "$opts{'user'}_$opts{'host'}_$opts{'port'}";
+
+    # Kept apart, because each attempt to connect builds master_opts again.
+    $opts{'_caller_master_opts'} = delete( $opts{'master_opts'} ) // [];
+    $opts{'_cache_index'}        = "$opts{'user'}_$opts{'host'}_$opts{'port'}";
 
     # A cached object is only worth having if it still reaches the machine it
     # was built for. Rebuild a host at the same address -- which is an ordinary
@@ -553,16 +599,15 @@ sub new {
         my $cached = $cache{ $opts{'_cache_index'} };
         return $cached if $far_end_answers->($cached);
 
-        local $disable_destructor = 1;
-        delete $cache{ $opts{'_cache_index'} };
+        _without_destructor( sub { delete $cache{ $opts{'_cache_index'} } } );
     }
 
     # Figure out how we're gonna login
-    $opts{'_login_method'} = $resolve_login_method->( \%opts );
+    $opts{'_login_method'} = _resolve_login_method( \%opts );
 
     # check permissions on base files if we got here
-    $check_local_perms->( "$opts{'home'}/.ssh", 0700, 1 ) if -e "$opts{'home'}/.ssh";
-    $check_local_perms->( "$opts{'home'}/.ssh/config", 0600 ) if -e "$opts{'home'}/.ssh/config";
+    $check_local_perms->( "$opts{'home'}/.ssh", $writable_by_others, 1 ) if -e "$opts{'home'}/.ssh";
+    $check_local_perms->( "$opts{'home'}/.ssh/config", $writable_by_others ) if -e "$opts{'home'}/.ssh/config";
 
     # Make the connection
     my $self = $init_ssh->( $class, \%opts );
@@ -571,8 +616,9 @@ sub new {
     # Stash opts for later
     $self->{'_opts'} = \%opts;
 
-    # Establish persistent shell, etc.
-    $post_connect->( $self, \%opts );
+    # Start with no persistent shell, so that the first command makes one.
+    $self->{'persistent_shell'}->close() if $self->{'persistent_shell'};
+    undef $self->{'persistent_shell'};
 
     return $self;
 }
@@ -603,7 +649,7 @@ sub backup_files {
             if ( $self->sftp->test_e($file) ) {
 
                 # then back it up
-                $self->{'file_backups'}{$file} = time;
+                $self->{'file_backups'}{$file} = int( Time::HiRes::time() );
                 my $bkup = $file . '.' . $self->{'file_backups'}{$file};
                 $self->diag("[INFO] Backing up '$file' to '$bkup'");
                 $self->copy( $file, $bkup );    # XXX Probably not that portable, maybe move to Linux.pm somehow?
@@ -659,8 +705,11 @@ sub DESTROY {
     my ($self) = @_;
     return if !$self->{'_perl_pid'} || $$ != $self->{'_perl_pid'} || $disable_destructor;
     $self->restore_files();
-    $ENV{SSH_AUTH_SOCK} = $self->{'_opts'}{'_restore_auth_sock'} if $self->{'_opts'}{'_restore_auth_sock'};
-    $self->{'persistent_shell'}->close()                         if $self->{'persistent_shell'};
+
+    # Not localized: this puts back what new took out of the environment.
+    ## no critic (Variables::RequireLocalizedPunctuationVars)
+    $ENV{'SSH_AUTH_SOCK'} = $self->{'_opts'}{'_restore_auth_sock'} if $self->{'_opts'}{'_restore_auth_sock'};
+    $self->{'persistent_shell'}->close()                           if $self->{'persistent_shell'};
 
     return $self->SUPER::DESTROY();
 }
@@ -668,22 +717,22 @@ sub DESTROY {
 
 sub diag {
     my ( $self, @msgs ) = @_;
-    print STDOUT "$self->{'_opts'}{'output_prefix'}$_\n" for @msgs;
+    print {*STDOUT} "$self->{'_opts'}{'output_prefix'}$_\n" for @msgs;
     return;
 }
 
 
 sub cmd {
-    my ($self)  = shift;
-    my $opts    = ref $_[0] eq 'HASH' ? shift : {};
-    my @command = @_;
+    my ( $self, @args ) = @_;
+    my $opts    = ref $args[0] eq 'HASH' ? shift @args : {};
+    my @command = @args;
 
     $die_no_trace->( 'No command specified', 'PEBCAK' ) if !@command;
 
     my $ret;
     $opts->{'use_persistent_shell'} = $self->{'_opts'}{'use_persistent_shell'} if !exists $opts->{'use_persistent_shell'};
     if ( $opts->{'use_persistent_shell'} ) {
-        $ret = $do_persistent_command->( $self, \@command, $opts->{'no_stderr'} );
+        $ret = _do_persistent_command( $self, \@command, $opts->{'no_stderr'} );
     }
     else {
         $ret = $send->( $self, undef, @command );
@@ -701,6 +750,7 @@ sub cmd_exit_code {
     return ( $self->cmd(@args) )[2];
 }
 
+
 sub sftp {
     my ($self) = @_;
 
@@ -712,7 +762,7 @@ sub sftp {
 }
 
 
-sub write {
+sub write {    ## no critic (Subroutines::ProhibitBuiltinHomonyms, Subroutines::ProhibitManyArgs)
     my ( $self, $file, $content, $mode, $owner, $group ) = @_;
 
     die '[PARAMETER] No file specified'          if !defined $file;
@@ -726,8 +776,12 @@ sub write {
     if ( defined $owner || defined $group ) {
         $owner //= $self->{'_opts'}{'user'};
         $group //= $owner;
-        $ret = $self->sftp()->chown( $file, $owner, $group );
-        warn "[WARN] Couldn't chown $file" if $ret;
+
+        # SFTP's chown takes only numeric ids, so a name needs the remote's own lookup.
+        # Not the persistent shell, because it joins the arguments without quoting them.
+        my ( $out, $err, $code ) = $self->cmd( { 'use_persistent_shell' => 0 }, 'chown', '--', "$owner:$group", $file );
+        $ret = $code == 0;
+        warn "[WARN] Couldn't chown $file: " . ( $out || $err || "chown exited $code" ) if !$ret;
     }
 
     return $ret;
@@ -740,7 +794,11 @@ sub eval_full {
     my $args = $options{args} // [];
     my $exe  = $options{exe} || '/usr/bin/perl';
 
-    require Storable;
+    # Storable, not JSON: a coderef has to cross over, and only Storable can
+    # deparse and recreate one.
+    require Storable;    ## no critic (PreferredModules)
+                         # Only this line names the variable, and a warning is fatal here.
+    no warnings 'once';
     local $Storable::Deparse = 1;
 
     my ( $in_fh, $out_fh, undef, $pid ) = $call_ssh_reinit_if_check_fails->(
@@ -753,14 +811,14 @@ sub eval_full {
     );
 
     die "Failed to connect: $!" unless ($pid);
-    print $in_fh $$ . "START_STORABLE" . unpack( "H*", Storable::freeze( { code => $code, args => $args, wantarray => wantarray() } ) ) . "STOP_STORABLE" . $$ . "\n";
-    close $in_fh;
+    print {$in_fh} $$ . "START_STORABLE" . unpack( "H*", Storable::freeze( { code => $code, args => $args, wantarray => wantarray() } ) ) . "STOP_STORABLE" . $$ . "\n";
+    close($in_fh) or die "Failed to close the input of the remote perl: $!";
 
     my $output = '';
     while ( $out_fh->sysread( $output, 4096, length($output) ) > 0 ) {
         1;
     }
-    close $out_fh;
+    close($out_fh) or die "Failed to close the output of the remote perl: $!";
     waitpid( $pid, 0 );
 
     my $result = { error => "Unable to deserialize output from remote_eval: $output" };
@@ -776,15 +834,18 @@ sub eval_full {
 
 sub cmd_stream {
     my ( $self, @cmd ) = @_;
-    my $line_reader = sub {
-        my ( $self, $out, $stash_param ) = @_;
-        $out =~ s/[\r\n]{1,2}$//;
-        $self->diag($out);
-        $self->{$stash_param} .= "$out\n";
+    return $send->(
+        $self,
+        sub {
+            my ( $self, $out, $stash_param ) = @_;
+            $out =~ s/[\r\n]{1,2}\z//;
+            $self->diag($out);
+            $self->{$stash_param} .= "$out\n";
 
-        return;
-    };
-    return $send->( $self, $line_reader, @cmd );
+            return;
+        },
+        @cmd
+    );
 }
 
 
@@ -798,11 +859,11 @@ __END__
 
 =head1 NAME
 
-Net::OpenSSH::More - Net::OpenSSH submodule with many useful features
+Net::OpenSSH::More - A subclass of Net::OpenSSH with many useful features
 
 =head1 VERSION
 
-version 1.07
+version 1.08
 
 =head1 SYNOPSIS
 
@@ -817,7 +878,7 @@ version 1.07
 
 =head1 DESCRIPTION
 
-Submodule of Net::OpenSSH that contains many methods that were
+A subclass of Net::OpenSSH that contains many methods that were
 otherwise left "as an exercise to the reader" in the parent module.
 
 Highlights:
@@ -961,11 +1022,30 @@ waiting for a machine that is still being built, whose authorized_keys is
 written well after sshd starts answering -- and lower retry_max, or pass
 no_agent, if that machine is also likely to be counting.
 
+=item
+
+master_opts - An ARRAYREF of options for the ssh of the master, as Net::OpenSSH
+takes them.  They go before the options of this module, and ssh keeps the first
+value that it reads for an option.  So they win.  By default this module checks
+no host key.  To check host keys against a file of known hosts, pass this:
+
+    master_opts => [
+        -o => 'StrictHostKeyChecking=yes',
+        -o => "UserKnownHostsFile=$known_hosts",
+    ],
+
+They apply only to a master that this object starts.  A connection from the
+cache, or a master that the environment names, keeps the options that it was
+opened with.  So pass no_cache with them, and do not set
+NET_OPENSSH_MASTER_<host>_<user>.
+
 =back
 
 =back
 
 RETURNS a Net::OpenSSH::More object.
+
+    my $ssh = Net::OpenSSH::More->new( host => 'host.test', user => 'tester', retry_max => 3 );
 
 =head3 A note on Authentication order
 
@@ -979,22 +1059,55 @@ If all methods therein fail, we will die, as nothing will likely work at that po
 It is important to be aware of this if your remove host has something like fail2ban or cPHulkd
 enabled which monitors and blocks access based on failed login attempts. If this is you,
 ensure that you have not configured things in a way as to accidentally lock yourself out
-of the remote host just because you fatfingered a connection detail in the constructor.
+of the remote host just because you mistyped a connection detail in the constructor.
 
-=head2 use_persistent_shell
+=head3 A note on file permissions
+
+Before it connects, new() checks the permissions of the files that ssh will read.
+It uses the same rule as ssh, so a mode that ssh accepts is accepted here too.
+It dies, and names the file, its mode and the bits that are not allowed, if:
+
+1) The .ssh directory in the home directory can be written by the group or by others (mode & 022).
+2) The .ssh/config file can be written by the group or by others (mode & 022).
+3) The private key can be read, written or run by the group or by others (mode & 077).
+
+So a .ssh directory of 0700, 0710, 0750 or 0755 is accepted, and so is a config of 0644.
+A key must be 0600, 0400 or stricter.
+
+=head2 use_persistent_shell($use_shell)
 
 Pass "defined but falsy/truthy" to this to enable using the persistent shell or deactivate its' use.
-Returns either the value you just set or the value it last had (if arg is not defined).
 
-=head2 copy
+=over 4
+
+=item use_shell - Bool - optional: true to use the persistent shell, false not to
+
+=back
+
+Returns Bool: the value you just set, or the value it last had if C<use_shell> is not defined.
+
+    $ssh->use_persistent_shell(0);
+
+=head2 copy($source, $dest)
 
 Copies $SOURCE file on the remote machine to $DEST on the remote machine.
 If you want to sync/copy files from remote to local or vice/versa, use
 the sftp accessor (Net::SFTP::Foreign) instead.
 
-Dies in this module, as this varies on different platforms (GNU/LINUX, Windows, etc.)
+=over 4
 
-=head2 B<backup_files (FILES)>
+=item source - Str - the path of the file to copy, on the remote machine
+
+=item dest - Str - the path of the copy, on the remote machine
+
+=back
+
+Dies in this module, as this varies on different platforms (GNU/LINUX, Windows, etc.)
+A subclass such as L<Net::OpenSSH::More::Linux> implements it.
+
+    $ssh->copy( '/etc/hosts', '/etc/hosts.orig' );
+
+=head2 backup_files(@files)
 
 Backs up files which you wish to later restore to their original state. If the file does
 not currently exist then the method will still store a reference for later file deletion.
@@ -1008,18 +1121,22 @@ to be a "non-portable" method -- use the Linux.pm subclass of this if you want t
 to actually backup files without dying, or subclass your own for Windows, however they
 choose to implement `copy` with their newfangled(?) SSH daemon.
 
-C<FILES> - LIST - File(s) to backup.
+=over 4
 
-C<STASH> - BOOL - mv files on backup instead of cp.  This will make sure FILES arg path no
-                  longer exists at all so a fresh FILE can be written during run.
+=item @files - Str - the path of each file to back up
 
-my $file = '/path/to/file.txt';
-$ssh->backup_files($file);
+=back
 
-my @files = ( '/path/to/file.txt', '/path/to/file2.txt' );
-$ssh->backup_files(@files);
+Returns nothing.  Dies when the SFTP connection cannot be made, and, in this
+module, when a file exists, because C<copy> dies here.
 
-=head2 B<restore_files (FILES)>
+    my $file = '/path/to/file.txt';
+    $ssh->backup_files($file);
+
+    my @files = ( '/path/to/file.txt', '/path/to/file2.txt' );
+    $ssh->backup_files(@files);
+
+=head2 restore_files(@files)
 
 Restores specific file(s) backed up using backup_files(), or all the backup files if none
 are specified, to their previous state.
@@ -1028,11 +1145,17 @@ If the file in question DID NOT exist when backup_files was last invoked for the
 then the file will instead be deleted, as that was the state of the file previous to
 actions taken in your test or script.
 
-C<FILES> - (Optional) - LIST - File(s) to restore.
+=over 4
 
-my $file = '/path/to/file.txt';
-$ssh->backup_files($file);
-$ssh->restore_files();
+=item @files - Str - optional: the path of each file to restore, or every file that was backed up when there is none
+
+=back
+
+Returns nothing.  Dies when the SFTP connection cannot be made.
+
+    my $file = '/path/to/file.txt';
+    $ssh->backup_files($file);
+    $ssh->restore_files();
 
 =head2 DESTROY
 
@@ -1042,20 +1165,26 @@ the parent's destructor kicks in:
 * Return early if you aren't the PID which created the object.
 * Restore any files backed up with backup_files earlier.
 
-=head2 diag
+=head2 diag(@msgs)
 
 Print a diagnostic message to STDOUT.
 Optionally prefixed by what you passed in as $opts{'output_prefix'} in the constructor.
 I use this in several places when $opts{'debug'} is passed to the constructor.
 
-ACCEPTS LIST of messages.
+=over 4
 
-RETURNS undef.
+=item @msgs - Str - each message, which gets a line of its own
+
+=back
+
+Returns nothing.
+
+    $ssh->diag('Connected');
 
 =head2 cmd
 
 Execute specified command via SSH. If first arg is HASHREF, then it uses that as options.
-Command is specifed as a LIST, as that's the easiest way to ensure escaping is done correctly.
+Command is specified as a LIST, as that's the easiest way to ensure escaping is done correctly.
 
 $opts HASHREF:
 C<no_stderr> - Boolean - Whether or not to discard STDERR.
@@ -1063,7 +1192,7 @@ C<use_operistent_shell> - Boolean - Whether or not to use the persistent shell.
 
 C<command> - LIST of components combined together to make a shell command.
 
-Returns LIST STDOUT, STDERR, and exit code from executed command.
+Returns a list of Str or Int: STDOUT, STDERR, and the exit code of the command.
 
     my ($out,$err,$ret) = $ssh->cmd(qw{ip addr show});
 
@@ -1072,7 +1201,7 @@ then commands are executed in a persistent Expect session to cut down on forks,
 and in general be more efficient.
 
 However, some things can hang this up.
-Unterminated Heredoc & strings, for instance.
+A heredoc or a string that does not end, for instance.
 Also, long running commands that emit no output will time out.
 Also, be careful with changing directory;
 this can cause unexpected side-effects in your code.
@@ -1090,25 +1219,60 @@ BUGS:
 
 In no_persist mode, stderr and stdout are merged, making the $err parameter returned less than useful.
 
-=head2 cmd_exit_code
+=head2 cmd_exit_code(@args)
 
 Same thing as cmd but only returns the exit code.
 
-=head3 B<write (FILE,CONTENT,[MOD],[OWN])>
+=over 4
+
+=item @args - the arguments of C<cmd>: an optional HASHREF of options, and the command
+
+=back
+
+Returns Int, the exit code of the command.  Dies when no command is given, as C<cmd> does.
+
+    my $code = $ssh->cmd_exit_code(qw{test -d /tmp});
+
+=head2 sftp
+
+The L<Net::SFTP::Foreign> object of the connection.  It is made on the first
+call, and the same object is returned after that.
+
+Returns a Net::SFTP::Foreign object.  Dies when the SFTP connection cannot be
+made, with the error of the connection.
+
+    my $content = $ssh->sftp->get_content('/etc/hostname');
+
+=head2 write($file, $content, $mode, $owner, $group)
 
 Write a file.
 
-C<FILE> - Absolute path to file.
-C<CONTENT> - Content to write to file.
-C<MOD> - File mode.
-C<OWN> - File owner. Defaults to the user you connected as.
-C<GRP> - File group. Defaults to OWN.
+=over 4
 
-Returns true if all actions are successful, otherwise warn/die about the error.
+=item file - Str - the absolute path of the file
+
+=item content - Str - what to write to the file
+
+=item mode - Str - optional: the mode of the file
+
+=item owner - Str - optional: the owner of the file, as a name or a number.  Defaults to the user you connected as, when C<group> is given.
+
+=item group - Str - optional: the group of the file, as a name or a number.  Defaults to C<owner>.
+
+=back
+
+The file is written over SFTP.  When C<owner> or C<group> is given, the
+remote C<chown> command then changes the owner and the group of the file.
+This command runs outside the persistent shell.
+
+Returns true when the last step succeeded: the chown when C<owner> or
+C<group> is given, and the write when they are not.
+Warns when the write or the chown fails, and says why.  Dies when C<file> or
+C<content> is not defined, or when the SFTP connection cannot be made.
 
     $ssh->write($filename,$content,'600','root');
 
-=head3 B<eval_full( options )>
+=head2 eval_full(%options)
 
 Run Perl code on the remote system and return the results.
 interpreter defaults to /usr/bin/perl.
@@ -1126,7 +1290,12 @@ B<Output>
 The output from eval_full() is based on the return value of the input
 coderef. Return context is preserved for the coderef.
 
-All error states will generate exceptions.
+Returns a list of Any: what the code returns in list context, and the first value in
+scalar context.
+
+All error states will generate exceptions: it dies when the remote perl cannot
+be started or its pipes cannot be closed, and with the error of the code when
+the code dies.
 
 B<Caveats>
 
@@ -1139,12 +1308,21 @@ B<Example>
 
     my $greeting_message = $ssh->eval_full( code => sub { return "Hello $_[0]";}, args => [$name] );
 
-=head3 cmd_stream
+=head2 cmd_stream(@cmd)
 
 Pretty much the same as running cmd() with one important caveat --
 all output is formatted with the configured prefix and *streams* to STDOUT.
 Useful for remote test harness building.
-Returns (exit_code), as in this context that should be all you care about.
+
+=over 4
+
+=item @cmd - Str - the components of the command
+
+=back
+
+Returns Int, the exit code of the command, as in this context that should be all you care about.
+
+    my $code = $ssh->cmd_stream(qw{prove -lv t/});
 
 You may be asking, "well then why not use system?" That does not support
 the prefixing I'm doing here. Essentially we provide a custom line reader
@@ -1158,7 +1336,7 @@ so if you want that, don't use this.
 
 cPanel, L.L.C. - in particularly the QA department (which the authors once were in).
 Many of the ideas for this module originated out of lessons learned from our time
-writing a ssh based remote teststuite for testing cPanel & WHM.
+writing a ssh based remote test suite for testing cPanel & WHM.
 
 Chris Eades - For the original module this evolved from at cPanel over the years.
 
@@ -1195,7 +1373,7 @@ L<Net::OpenSSH::More::Linux|Net::OpenSSH::More::Linux>
 =head1 BUGS
 
 Please report any bugs or feature requests on the bugtracker website
-L<https://github.com/troglodyne-internet-widgets/perl-Net-Openssh-More/issues>
+L<https://github.com/Troglodyne-Internet-Widgets/perl-Net-Openssh-More/issues>
 
 When submitting a bug or request, please include a test-file or a
 patch to an existing test-file that illustrates the bug or desired
@@ -1215,7 +1393,7 @@ George S. Baugh <teodesian@gmail.com>
 
 =head1 CONTRIBUTORS
 
-=for stopwords Andy Baugh Troglodyne LLC Crash test Dummy
+=for stopwords Andy Baugh Troglodyne LLC Crash test Dummy L.L.C. LLM Bot
 
 =over 4
 
@@ -1227,12 +1405,15 @@ Andy Baugh <andy@troglodyne.net>
 
 Troglodyne LLC Crash test Dummy <trogbot@troglodyne.net>
 
+=item *
+
+Troglodyne L.L.C. LLM Bot <morpheus@troglodyne.net>
+
 =back
 
 =head1 COPYRIGHT AND LICENSE
 
 Copyright (c) 2024 Troglodyne LLC
-
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -1240,8 +1421,10 @@ in the Software without restriction, including without limitation the rights
 to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
+
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
+
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE

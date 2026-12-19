@@ -20,10 +20,10 @@ sub HOOK_configure {
     $http_url =~ s![\w\-]+\@([^:]+):!https://$1/!;
     $http_url =~ s!\.git$!/tree!;
 
-    $self->builder->meta_merge('resources', {
+    $self->add_meta_resources(
         'repository' => $git_url,
         'homepage'   => $http_url,
-    });
+    );
     return 1;
 }
 

@@ -7,7 +7,7 @@ build_requires:
 configure_requires:
   ExtUtils::MakeMaker: '0'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.36, CPAN::Meta::Converter version 2.150010'
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -26,11 +26,11 @@ requires:
   B::Flags: '0.15'
   ExtUtils::Embed: '1.25'
   IPC::Run: '0'
-  Opcodes: '0'
+  Opcodes: '0.18'
   Time::HiRes: '0'
 resources:
   bugtracker: https://github.com/rurban/perl-compiler/issues
   license: http://dev.perl.org/licenses/
   repository: https://github.com/rurban/perl-compiler
-version: '1.57'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+version: '1.58'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

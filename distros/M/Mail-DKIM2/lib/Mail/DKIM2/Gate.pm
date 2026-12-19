@@ -2,11 +2,12 @@ package Mail::DKIM2::Gate;
 use strict;
 use warnings;
 
-our $VERSION = '0.37';
+our $VERSION = '0.38';
 
 use Carp ();
 use Scalar::Util qw(blessed);
 use Mail::DKIM2::Util ();
+use Mail::DKIM2::Address ();
 use Mail::DKIM2::HeaderParser;
 use Mail::DKIM2::Chain;
 use Mail::DKIM2::Verifier;
@@ -19,7 +20,7 @@ Mail::DKIM2::Gate - decide whether a front end may sign a message
 
     my $g = Mail::DKIM2::Gate->check($message,
         PubkeyCallback => $cb, SkipTimestampCheck => 0,
-        AllowNullBodyRecipe => 0);
+        AcceptLocalPass => ['gateway.example.net']);
     unless ($g->{ok}) { warn "not signing: $g->{message}" }
 
 =head1 DESCRIPTION
@@ -45,6 +46,8 @@ C<PubkeyCallback>, C<Resolver> and C<SkipTimestampCheck> are passed to the
 Verifier, C<IgnorePrefixes> to both the Verifier and the Message-Instance
 chain check (the caller's own header fields, hashed by neither end),
 C<PolicyCallback> is passed to the Verifier too,
+C<AcceptLocalPass> (new in 0.38) is passed to the Verifier too: an arrayref
+of the domains whose Null Recipes this hop accepts (see L</Null body Recipes>),
 C<AllowNullBodyRecipe> is deprecated, does nothing and will be removed (see
 L</Null body Recipes>),
 C<SigningDomain> is the C<d=> the caller will sign with: when the top
@@ -58,7 +61,7 @@ The upstream DKIM2-Signatures are verified with a Verifier that allows an
 unsigned Message-Instance above the top signature (the one the caller is about
 to sign), and the Message-Instance chain must match the content and undo
 cleanly down to m=1, including the header history below a null body Recipe.
-Every From the signed instances have had must be Authentic (-09 section
+Every From the signed instances have had must be Authentic (-11 section
 11); a From changed in an instance no upstream signature covers is not
 checked here but by L<Mail::DKIM2::Signer>, against the C<d=> it signs with.
 
@@ -78,21 +81,30 @@ are new in 0.16; C<top_null> is as in 0.15.
 =head2 Null body Recipes
 
 A null body Recipe (C<"b": null>) says the previous body cannot be recreated,
-and a verifier reports a message carrying one as a PERMERROR (-09 sections 13
-and 14.2: "has a null recipe"). A DKIM2-Signature with C<m=k> covers
+and a verifier reports a message that otherwise verifies as C<localpass>
+when it accepts the domain that set it, and as a PERMERROR when it does not
+(-11 sections 13.1 and 14.2). A DKIM2-Signature with C<m=k> covers
 Message-Instances 1 to I<k>, so every instance above the highest C<m=> of the
 valid upstream signatures is unsigned, and this hop's own: typically a list
 manager that rewrote the body beyond what a Recipe can record and added an
 unsigned instance for the outbound signer.
 
-Since 0.29 the gate passes such a null: the message will not verify
-downstream whatever this hop does, but signing records and vouches for the
-header changes this hop made. C<AllowNullBodyRecipe>, which used to be
+Since 0.29 the gate passes such a null: downstream the message is a
+C<localpass> at best, and signing records and vouches for the header
+changes this hop made. C<AllowNullBodyRecipe>, which used to be
 needed for that, is deprecated and does nothing.
 
-A null that arrived already signed fails the upstream verification, and is
-refused as C<upstream-chain> like any other broken upstream chain. The header
-history below this hop's own null must still check out.
+Section 12 lets a Signer extend only a Fully Verified message, or one
+covered by an arrangement. C<AcceptLocalPass> is that arrangement: the
+C<d=> of the signature that first covered each null instance
+(L<Mail::DKIM2::Chain/null_recipe_signers()>), matched exactly. With every
+such domain listed the upstream chain is C<localpass> and the gate passes
+it. Otherwise it is C<"PERMERROR: Message-Instance m=E<lt>xE<gt> has a null
+recipe"> and the gate refuses it as C<upstream-chain>, naming the domain
+that is not listed ("..., set by list.example.org"). A C<VerifyResult> of
+C<localpass> was accepted by the verifier that gave it and is passed. A
+C<VerifyResult> of C<pass> over such a chain is replaced by this gate's own
+verdict. The header history below a null must still check out.
 
 =cut
 
@@ -119,8 +131,8 @@ sub _deprecated_allow_null {
 sub check {
     my ($class, $message, %o) = @_;
     Mail::DKIM2::Util::check_options("$class->check", \%o,
-        qw(SigningDomain AllowNullBodyRecipe SkipTimestampCheck IgnorePrefixes
-           PubkeyCallback PolicyCallback Resolver VerifyResult));
+        qw(SigningDomain AllowNullBodyRecipe AcceptLocalPass SkipTimestampCheck
+           IgnorePrefixes PubkeyCallback PolicyCallback Resolver VerifyResult));
     # Only a true value asks for the retired behaviour: hm's handler passes
     # AllowNullBodyRecipe => 0 on every call.
     _deprecated_allow_null() if $o{AllowNullBodyRecipe};
@@ -155,10 +167,14 @@ sub check {
     # upstream-chain refusal below; on its own it is broken-mi-chain.
     my ($chain_ok, $chain_why) = (1, undef);
     my $instances_only = defined $verify_result || !$has_dk2;
+    my $refused_null;
     if ($has_dk2 || $chain->count('Message-Instance')) {
         my $v = Mail::DKIM2::Verifier->new(
             SkipTimestampCheck => $o{SkipTimestampCheck} ? 1 : 0,
             InstancesOnly      => $instances_only ? 1 : 0,
+            AcceptLocalPass    => $o{AcceptLocalPass},
+            # The verifier that gave a localpass accepted its Null Recipes.
+            AcceptAnyLocalPass => ($verify_result // '') =~ /\Alocalpass\b/ ? 1 : 0,
             ($o{PubkeyCallback} ? (PubkeyCallback => $o{PubkeyCallback}) : ()),
             ($o{PolicyCallback} ? (PolicyCallback => $o{PolicyCallback}) : ()),
             ($o{Resolver} ? (Resolver => $o{Resolver}) : ()),
@@ -169,11 +185,18 @@ sub check {
         Mail::DKIM2::HeaderParser::_read_handle($fh,
             sub { $v->PRINT($_[0]); !$v->stopped }) if $fh;
         $v->CLOSE();
-        if ($instances_only) {
-            ($chain_ok, $chain_why) = (0, $v->details)
-                unless $v->result =~ /\A(?:pass|none)\z/;
-        } else {
+        $refused_null = $v->null_recipe_refused;
+        my $null_refusal = $refused_null && $v->result eq 'permerror'
+            && $v->details eq "PERMERROR: Message-Instance m=$refused_null->{m} has a null recipe";
+        if (!$instances_only) {
             $verify_result = $v->result_detail();
+        } elsif ($has_dk2 && $verify_result =~ /\Apass\b/
+                 && ($v->result eq 'localpass' || $null_refusal)) {
+            # The caller's verdict may come from a snapshot or an older
+            # verifier: a Null Recipe the signatures cover is judged here.
+            $verify_result = $v->result_detail;
+        } elsif ($v->result !~ /\A(?:pass|localpass|none)\z/ && !($has_dk2 && $null_refusal)) {
+            ($chain_ok, $chain_why) = (0, $v->details);
         }
     }
     $verify_result //= 'none';
@@ -200,9 +223,14 @@ sub check {
              has_chain => $has_dk2, top_null => $top_null,
              top_signed => $top_signed, covered_m => $covered,
              unsigned_null => $unsigned_null);
-    if ($has_dk2 && $verify_result !~ /^pass/) {
+    # -11 section 12: an upstream chain is signed over when it is Fully
+    # Verified (pass), or has Null Recipes the verifier accepted (localpass).
+    my $upstream_ok = $verify_result =~ /\A(?:pass|localpass)\b/;
+    if ($has_dk2 && !$upstream_ok) {
+        my $by = ($refused_null && $verify_result =~ /has a null recipe\)?\z/)
+            ? ", set by $refused_null->{domain}" : '';
         @r{qw(reason message)} = ('upstream-chain',
-            "upstream DKIM2 chain result=$verify_result");
+            "upstream DKIM2 chain result=$verify_result$by");
     } elsif (!$chain_ok) {
         @r{qw(reason message)} = ('broken-mi-chain',
             "Message-Instance chain does not undo cleanly: $chain_why");

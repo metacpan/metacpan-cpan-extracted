@@ -1,13 +1,14 @@
-package Concierge v0.13.0;
+package Concierge v0.14.0;
 use v5.36;
 
-our $VERSION = 'v0.13.0';
+our $VERSION = 'v0.14.0';
 
 # ABSTRACT: Extensible service layer that manages the relationship between an application and its users
 
 use Carp qw<carp croak>;
 use JSON::PP qw< encode_json decode_json >;
 use File::Spec;
+use DBI;
 use Params::Filter qw< make_filter >;
 
 # === COMPONENT MODULES ===
@@ -16,6 +17,11 @@ use Concierge::Desk::Component;
 use Concierge::Auth;
 use Concierge::Sessions;
 use Concierge::Users;
+
+# Filename of Concierge's own SQLite store (user_keys + administrators),
+# resolved against the desk directory. Shared with Concierge::Desk::Setup,
+# which creates it at build time.
+our $CONCIERGE_DB_FILENAME = 'concierge.db';
 
 # === PARAMETER FILTERS ===
 # Shared filters for secure data segregation
@@ -98,18 +104,50 @@ sub open_desk ($class, $desk_location) {
 		backend_class	=> $concierge_config->{sessions_backend},
 	);
 
-	# Load user_keys mapping from file (or initialize empty for new desk)
-	my $user_keys_file = File::Spec->catfile($desk_location, 'user_keys.json');
-	if (-e $user_keys_file) {
-		local $/;
-		my $user_keys_fh;
-		open $user_keys_fh, "<", $user_keys_file
-			or return { success => 0, message => "Cannot read user_keys file: $!" };
-		my $user_keys_json = <$user_keys_fh>;
-		close $user_keys_fh;
-		$concierge->{user_keys} = decode_json($user_keys_json);
-	} else {
-		$concierge->{user_keys} = {};  # New desk or first run
+	# Concierge's own small SQLite store (user_keys + administrators).
+	# A desk built before this store existed will have the old
+	# user_keys.json but no concierge.db -- that desk must be rebuilt
+	# rather than migrated in place, same as the v0.5 Auth upgrade below.
+	my $legacy_user_keys_file = File::Spec->catfile($desk_location, 'user_keys.json');
+	my $concierge_db_file = File::Spec->catfile($desk_location, $CONCIERGE_DB_FILENAME);
+	if (-e $legacy_user_keys_file && !-e $concierge_db_file) {
+		croak
+			"This desk must be built again to work with v0.14+ of Concierge, "
+			. "which moved the user_keys mapping (and the new administrator "
+			. "tier) from user_keys.json into a SQLite store ($CONCIERGE_DB_FILENAME). "
+			. "Building the desk with the same original configuration will "
+			. "recreate session and credential storage; the old user_keys.json "
+			. "is no longer read and can be deleted once the desk is rebuilt.";
+	}
+
+	$concierge->{db} = DBI->connect("dbi:SQLite:dbname=$concierge_db_file", "", "", {
+		RaiseError => 0,
+		AutoCommit => 1,
+		sqlite_busy_timeout => 5000,  # wait up to 5s for another worker's
+		                              # write lock instead of failing the
+		                              # request immediately
+	});
+	unless ($concierge->{db}) {
+		return { success => 0, message => "Cannot open concierge store '$concierge_db_file': " . DBI->errstr };
+	}
+	my $schema_ok = $concierge->{db}->do(q{
+			CREATE TABLE IF NOT EXISTS user_keys (
+				user_key   TEXT PRIMARY KEY,
+				user_id    TEXT NOT NULL,
+				session_id TEXT NOT NULL
+			)
+		})
+		&& $concierge->{db}->do(q{ CREATE INDEX IF NOT EXISTS idx_user_keys_user_id ON user_keys (user_id) })
+		&& $concierge->{db}->do(q{ CREATE INDEX IF NOT EXISTS idx_user_keys_session_id ON user_keys (session_id) })
+		&& $concierge->{db}->do(q{
+			CREATE TABLE IF NOT EXISTS administrators (
+				user_id    TEXT PRIMARY KEY,
+				granted_by TEXT,
+				granted_at INTEGER
+			)
+		});
+	unless ($schema_ok) {
+		return { success => 0, message => "Cannot initialize concierge store schema: " . $concierge->{db}->errstr };
 	}
 
 	# Cleanup expired sessions and synchronize user_keys mapping
@@ -117,25 +155,18 @@ sub open_desk ($class, $desk_location) {
 	# Returns: { success => 1, deleted_count => N, active => [session_ids...] }
 
 	if ($cleanup_result->{success} && $cleanup_result->{active}) {
-		# Create lookup hash of active session_ids
-		my %active_sessions = map { $_ => 1 } @{$cleanup_result->{active}};
-
-		# Remove user_keys entries for deleted sessions
-		my $cleaned = 0;
-		for my $key (keys %{$concierge->{user_keys}}) {
-			my $session_id = $concierge->{user_keys}{$key}{session_id};
-			unless ($active_sessions{$session_id}) {
-				delete $concierge->{user_keys}{$key};
-				$cleaned++;
-			}
-		}
-
-		# Save cleaned mapping if any were removed
-		if ($cleaned > 0) {
-			$concierge->save_user_keys();
+		my @active = @{$cleanup_result->{active}};
+		if (@active) {
+			my $placeholders = join(',', ('?') x @active);
+			$concierge->{db}->do(
+				"DELETE FROM user_keys WHERE session_id NOT IN ($placeholders)",
+				undef, @active,
+			);
+		} else {
+			$concierge->{db}->do("DELETE FROM user_keys");
 		}
 	}
-	
+
 	# Instantiate users and auth from $concierge_config
 	$concierge->{users}	= Concierge::Users->new( $concierge_config->{users_config_file} );
 
@@ -239,19 +270,104 @@ sub auth {
 # CONCIERGE STATE MANAGEMENT
 # =============================================================================
 
-# Save user_keys mapping to persistent storage
-sub save_user_keys ($self) {
-    my $user_keys_file = File::Spec->catfile($self->{desk_location}, 'user_keys.json');
+# =============================================================================
+# USER_KEYS STORE - Internal SQLite-backed helpers
+# =============================================================================
+# user_key => {user_id, session_id} mapping, used by restore_user() to
+# reconstruct a User object from a cookie value. Stored in $self->{db}
+# (concierge.db) rather than in memory, so every worker process always
+# sees the latest committed state -- no reload-on-access step needed,
+# and no process-local cache to go stale across workers.
 
-#    my $json = encode_json($self->{user_keys});
-	my $json = JSON::PP->new->utf8->pretty->encode( $self->{user_keys} );
-    open my $fh, ">", $user_keys_file
-        or return { success => 0, message => "Cannot write user_keys file: $!" };
-    print $fh $json;
-    close $fh
-        or return { success => 0, message => "Error closing user_keys file: $!" };
-
+sub _user_key_store ($self, $user_key, $user_id, $session_id) {
+    my $sth = $self->{db}->prepare(
+        'INSERT OR REPLACE INTO user_keys (user_key, user_id, session_id) VALUES (?, ?, ?)'
+    );
+    return { success => 0, message => "Failed to prepare user_key insert: " . $self->{db}->errstr }
+        unless $sth;
+    $sth->execute($user_key, $user_id, $session_id)
+        or return { success => 0, message => "Failed to store user_key: " . $sth->errstr };
     return { success => 1 };
+}
+
+sub _user_key_lookup ($self, $user_key) {
+    my $sth = $self->{db}->prepare(
+        'SELECT user_id, session_id FROM user_keys WHERE user_key = ?'
+    );
+    return undef unless $sth;
+    $sth->execute($user_key) or return undef;
+    return $sth->fetchrow_hashref;  # undef if not found
+}
+
+sub _user_key_remove ($self, $user_key) {
+    my $sth = $self->{db}->prepare('DELETE FROM user_keys WHERE user_key = ?');
+    return { success => 0, message => "Failed to prepare user_key delete: " . $self->{db}->errstr }
+        unless $sth;
+    $sth->execute($user_key)
+        or return { success => 0, message => "Failed to remove user_key: " . $sth->errstr };
+    return { success => 1 };
+}
+
+# Find the user_key row for a given session_id (logout_user's lookup).
+sub _user_key_find_by_session_id ($self, $session_id) {
+    my $sth = $self->{db}->prepare(
+        'SELECT user_key, user_id FROM user_keys WHERE session_id = ? LIMIT 1'
+    );
+    return undef unless $sth;
+    $sth->execute($session_id) or return undef;
+    return $sth->fetchrow_hashref;  # undef if not found
+}
+
+# Find the user_key row for a given user_id (remove_user's lookup).
+sub _user_key_find_by_user_id ($self, $user_id) {
+    my $sth = $self->{db}->prepare(
+        'SELECT user_key, session_id FROM user_keys WHERE user_id = ? LIMIT 1'
+    );
+    return undef unless $sth;
+    $sth->execute($user_id) or return undef;
+    return $sth->fetchrow_hashref;  # undef if not found
+}
+
+# List every user_key row -- backing method for the gated list_user_keys().
+sub _user_key_list_all ($self) {
+    my $rows = $self->{db}->selectall_arrayref(
+        'SELECT user_key, user_id, session_id FROM user_keys', { Slice => {} }
+    );
+    return $rows // [];
+}
+
+# =============================================================================
+# ADMINISTRATOR TIER - Internal SQLite-backed helpers
+# =============================================================================
+# A Concierge-owned privilege tier, separate from Users' app-configurable
+# access_level field: "can this logged-in user see/operate on Concierge's
+# own internal state" (user_keys, and whatever else needs it later), not
+# "what does this app's business logic call this person." Always checked
+# live against the administrators table, never trusted from a cached
+# User-object snapshot, since privilege can be revoked mid-session.
+
+sub _is_administrator ($self, $user_id) {
+    return 0 unless defined $user_id && length $user_id;
+    my ($found) = $self->{db}->selectrow_array(
+        'SELECT 1 FROM administrators WHERE user_id = ?', undef, $user_id
+    );
+    return $found ? 1 : 0;
+}
+
+sub _administrator_count ($self) {
+    my ($count) = $self->{db}->selectrow_array('SELECT COUNT(*) FROM administrators');
+    return $count // 0;
+}
+
+# Shared gate for every administrator-only operation below: the $user
+# object must be logged in, its session must still be live right now
+# (get_session_data returns undef otherwise -- see Concierge::Desk::User),
+# and its user_id must currently appear in the administrators table.
+# Never trusts $user->is_administrator's construction-time snapshot.
+sub _require_live_administrator ($self, $user) {
+    return 0 unless $user && $user->is_logged_in;
+    return 0 unless defined $user->get_session_data;
+    return $self->_is_administrator($user->user_id);
 }
 
 
@@ -337,12 +453,10 @@ sub remove_user ($self, $user_id) {
     my $user_key_to_delete;
 
     # Search user_keys mapping for this user_id
-    for my $key (keys %{$self->{user_keys}}) {
-        if ($self->{user_keys}{$key}{user_id} eq $user_id) {
-            $session_id = $self->{user_keys}{$key}{session_id};
-            $user_key_to_delete = $key;
-            last;
-        }
+    my $found = $self->_user_key_find_by_user_id($user_id);
+    if ($found) {
+        $user_key_to_delete = $found->{user_key};
+        $session_id = $found->{session_id};
     }
 
     # Delete session if found
@@ -357,13 +471,24 @@ sub remove_user ($self, $user_id) {
 
     # Step 4: Remove from concierge user_keys mapping
     if ($user_key_to_delete) {
-        delete $self->{user_keys}{$user_key_to_delete};
-        my $save_result = $self->save_user_keys();
-        if ($save_result->{success}) {
+        my $remove_result = $self->_user_key_remove($user_key_to_delete);
+        if ($remove_result->{success}) {
             push @deleted_from, 'concierge mapping';
         } else {
             push @warnings, "Concierge mapping: failed to save";
         }
+    }
+
+    # Step 5: Revoke administrator status, if any (a removed user cannot
+    # remain an administrator; refuse only if this would leave zero
+    # administrators where at least one previously existed elsewhere --
+    # remove_user() doesn't enforce the last-administrator guard itself,
+    # since removing the account entirely is a stronger operation than
+    # revoke_administrator() and the operator performing it is trusted
+    # by virtue of being able to call remove_user() at all)
+    if ($self->_is_administrator($user_id)) {
+        $self->{db}->do('DELETE FROM administrators WHERE user_id = ?', undef, $user_id);
+        push @deleted_from, 'administrator status';
     }
 
     # Build response
@@ -595,11 +720,7 @@ sub checkin_guest ($self, $session_opts={}) {
 	});
 
 	# Store user_key mapping
-	$self->{user_keys}{$user->user_key()} = {
-		user_id    => $guest_id,
-		session_id => $session_id,
-	};
-	$self->save_user_keys();
+	$self->_user_key_store($user->user_key(), $guest_id, $session_id);
 
 	return {
 		success  => 1,
@@ -616,7 +737,7 @@ sub login_guest($self, $user_input, $guest_user_key) {
     # session data either way.
 
     # Step 1: Lookup guest's session_id from user_key mapping
-    my $guest_mapping = $self->{user_keys}{$guest_user_key};
+    my $guest_mapping = $self->_user_key_lookup($guest_user_key);
     return { success => 0, message => 'Guest user_key not found' }
         unless $guest_mapping;
 
@@ -673,8 +794,7 @@ sub login_guest($self, $user_input, $guest_user_key) {
     $self->sessions->delete_session($guest_session_id);
 
     # Step 7: Remove guest user_key mapping
-    delete $self->{user_keys}{$guest_user_key};
-    $self->save_user_keys();
+    $self->_user_key_remove($guest_user_key);
 
     return {
         success => 1,
@@ -689,7 +809,7 @@ sub restore_user ($self, $user_key) {
         unless defined $user_key && length($user_key);
 
     # Step 1: Lookup user_key in mapping
-    my $mapping = $self->{user_keys}{$user_key};
+    my $mapping = $self->_user_key_lookup($user_key);
     return { success => 0, message => 'user_key not found' }
         unless $mapping;
 
@@ -700,8 +820,7 @@ sub restore_user ($self, $user_key) {
     my $session_result = $self->sessions->get_session($session_id);
     unless ($session_result->{success}) {
         # Session gone or expired -- clean up stale mapping
-        delete $self->{user_keys}{$user_key};
-        $self->save_user_keys();
+        $self->_user_key_remove($user_key);
         return { success => 0, message => 'Session expired' };
     }
 
@@ -719,6 +838,7 @@ sub restore_user ($self, $user_key) {
             session           => $session,
             user_data         => $user_result->{user},
             user_key          => $user_key,
+            is_administrator  => $self->_is_administrator($user_id),
             _get_user_data    => $get,
             _update_user_data => $update,
             _verify_password  => $verify_password,
@@ -793,6 +913,7 @@ sub login_user ($self, $credentials, $session_opts={}) {
     my $user = Concierge::Desk::User->enable_user($user_id, {
         session           => $session,
         user_data         => $user_result->{user},
+        is_administrator  => $self->_is_administrator($user_id),
         _get_user_data    => $get,
         _update_user_data => $update,
         _verify_password  => $verify_password,
@@ -802,11 +923,7 @@ sub login_user ($self, $credentials, $session_opts={}) {
     });
 
     # Store user_key mapping
-    $self->{user_keys}{$user->user_key()} = {
-        user_id    => $user_id,
-        session_id => $session_id,
-    };
-    $self->save_user_keys();
+    $self->_user_key_store($user->user_key(), $user_id, $session_id);
 
     return {
         success => 1,
@@ -881,12 +998,10 @@ sub logout_user ($self, $session_id) {
     my $user_key_to_delete;
     my $user_id;
 
-    for my $key (keys %{$self->{user_keys}}) {
-        if ($self->{user_keys}{$key}{session_id} eq $session_id) {
-            $user_key_to_delete = $key;
-            $user_id = $self->{user_keys}{$key}{user_id};
-            last;
-        }
+    my $found = $self->_user_key_find_by_session_id($session_id);
+    if ($found) {
+        $user_key_to_delete = $found->{user_key};
+        $user_id = $found->{user_id};
     }
 
     # Step 3: Delete session from Sessions component
@@ -897,9 +1012,8 @@ sub logout_user ($self, $session_id) {
 
     # Step 4: Remove from concierge user_keys mapping
     if ($user_key_to_delete) {
-        delete $self->{user_keys}{$user_key_to_delete};
-        my $save_result = $self->save_user_keys();
-        unless ($save_result->{success}) {
+        my $remove_result = $self->_user_key_remove($user_key_to_delete);
+        unless ($remove_result->{success}) {
             return { success => 0, message => 'Session deleted but failed to update mapping' };
         }
     }
@@ -909,6 +1023,93 @@ sub logout_user ($self, $session_id) {
         message => 'Logout successful',
         session_id => $session_id,
         ($user_id ? (user_id => $user_id) : ()),
+    };
+}
+
+# =============================================================================
+# ADMINISTRATOR TIER
+# =============================================================================
+# See bootstrap_administrator() in Concierge::Desk::Setup for how the
+# very first administrator is designated -- there is no runtime path to
+# create one from nothing; grant_administrator() always requires an
+# existing administrator to act.
+
+# Grant administrator status to another existing user. Requires the
+# granting user to be a live, currently-privileged administrator.
+sub grant_administrator ($self, $granting_user, $target_user_id) {
+    return { success => 0, message => 'A logged-in administrator is required to grant administrator status' }
+        unless $self->_require_live_administrator($granting_user);
+
+    return { success => 0, message => 'target user_id is required' }
+        unless defined $target_user_id && length $target_user_id;
+
+    my $target_result = $self->users->get_user($target_user_id);
+    return { success => 0, message => "User '$target_user_id' not found" }
+        unless $target_result->{success};
+
+    if ($self->_is_administrator($target_user_id)) {
+        return {
+            success => 1,
+            message => "'$target_user_id' is already an administrator",
+            user_id => $target_user_id,
+        };
+    }
+
+    my $sth = $self->{db}->prepare(
+        'INSERT INTO administrators (user_id, granted_by, granted_at) VALUES (?, ?, ?)'
+    );
+    return { success => 0, message => "Failed to prepare administrator grant: " . $self->{db}->errstr }
+        unless $sth;
+    $sth->execute($target_user_id, $granting_user->user_id, time())
+        or return { success => 0, message => "Failed to grant administrator status: " . $sth->errstr };
+
+    return {
+        success => 1,
+        message => "'$target_user_id' granted administrator status",
+        user_id => $target_user_id,
+    };
+}
+
+# Revoke administrator status from another user. Refuses to remove the
+# last remaining administrator, so an app can never lock itself out of
+# its own administrator tier entirely.
+sub revoke_administrator ($self, $granting_user, $target_user_id) {
+    return { success => 0, message => 'A logged-in administrator is required to revoke administrator status' }
+        unless $self->_require_live_administrator($granting_user);
+
+    return { success => 0, message => 'target user_id is required' }
+        unless defined $target_user_id && length $target_user_id;
+
+    return { success => 0, message => "'$target_user_id' is not an administrator" }
+        unless $self->_is_administrator($target_user_id);
+
+    return { success => 0, message => 'Cannot revoke the last remaining administrator' }
+        if $self->_administrator_count() <= 1;
+
+    $self->{db}->do('DELETE FROM administrators WHERE user_id = ?', undef, $target_user_id)
+        or return { success => 0, message => "Failed to revoke administrator status: " . $self->{db}->errstr };
+
+    return {
+        success => 1,
+        message => "'$target_user_id' administrator status revoked",
+        user_id => $target_user_id,
+    };
+}
+
+# List every user_key mapping (user_key / user_id / session_id). Read-only,
+# administrator-only: this is Concierge's own internal cookie-to-identity
+# bookkeeping, not app user data -- see the "User Keys" and "Administrator
+# Tier" sections below for why this is gated by the administrator tier
+# rather than Users' app-configurable access_level field.
+sub list_user_keys ($self, $user) {
+    return { success => 0, message => 'A logged-in administrator is required' }
+        unless $self->_require_live_administrator($user);
+
+    my $rows = $self->_user_key_list_all();
+    return {
+        success   => 1,
+        user_keys => $rows,
+        count     => scalar(@$rows),
     };
 }
 
@@ -923,7 +1124,7 @@ between an application and its users.
 
 =head1 VERSION
 
-v0.13.0
+v0.14.0
 
 =head1 SYNOPSIS
 
@@ -1176,13 +1377,53 @@ full access to the User object's data methods.
 A guest can be converted to a logged-in user with C<login_guest()>,
 transferring any session data accumulated during the guest session.
 
+A logged-in user may additionally hold Concierge's own B<administrator>
+designation -- not a fourth participation level in the same structural
+sense as the three above (it requires being logged in, rather than
+replacing it), but a privilege flag Concierge tracks for its own
+purposes. See L</Administrator Tier> below.
+
 =head2 User Keys
 
 Each active user (guest or logged-in) is tracked by a I<user_key> -- a
 random token stored in the concierge's C<user_keys> mapping alongside the
-user's C<user_id> and C<session_id>. This mapping is persisted to
-C<user_keys.json> in the desk directory and synchronized against active
-sessions when the desk is opened.
+user's C<user_id> and C<session_id>. This mapping is persisted in
+C<concierge.db>, a small SQLite store in the desk directory, and
+synchronized against active sessions when the desk is opened.
+
+Storing this in SQLite rather than a single in-memory hash (the original
+design, backed by C<user_keys.json>) is deliberate: every read and write
+goes straight to the shared file, so a multi-worker deployment (Starman
+C<--workers N>, prefork, multiple FCGI processes) never has one worker's
+login or logout invisible to another, and SQLite's own locking closes the
+read-modify-write race that an in-memory-plus-reload approach could only
+narrow. See L</list_user_keys> for inspecting this mapping.
+
+=head2 Administrator Tier
+
+Independent of C<user_keys>, C<concierge.db> also tracks an
+B<administrator> tier -- a Concierge-owned privilege flag, deliberately
+separate from Users' app-configurable C<access_level> field. The
+distinction matters because C<access_level>'s option set is defined
+per-app via C<field_overrides> and may not even include a value meaning
+"admin"; Concierge cannot and does not infer administrator status from
+it. Administrator status instead governs visibility into Concierge's own
+internal state (currently: C<list_user_keys()>), not an app's business
+logic -- an app is free to use C<access_level> however it likes for its
+own purposes, in addition to or independent of who holds administrator
+status here.
+
+There is no runtime path to create the first administrator from
+nothing. L<Concierge::Desk::Setup/bootstrap_administrator> designates
+exactly one, one time only (it refuses to run again once any
+administrator exists), for a C<user_id> that must already be a real,
+registered user. After that, only an existing administrator can grant or
+revoke the status of another user, via C<grant_administrator()> and
+C<revoke_administrator()> below -- both require the acting user to be a
+logged-in administrator verified I<live> against the C<administrators>
+table, not a cached C<$user-E<gt>is_administrator> snapshot, since
+privilege can be revoked mid-session. C<revoke_administrator()> refuses
+to remove the last remaining administrator.
 
 =head2 Return Values
 
@@ -1294,19 +1535,6 @@ no components attached. Used internally by C<open_desk()>. Application code
 should use C<open_desk()> (or C<Concierge::Desk::Setup::build_desk()> for
 first-time setup) rather than calling this directly.
 
-=head3 save_user_keys
-
-    my $result = $concierge->save_user_keys();
-
-Writes the in-memory C<user_keys> mapping (user_key => session/user_id
-lookup data, used by C<restore_user()>) to persistent storage as JSON.
-Called automatically after any operation that changes the mapping
-(login, logout, guest promotion, user removal, etc.); applications do
-not normally need to call it directly.
-
-Returns C<< { success => 1 } >> on success, or
-C<< { success => 0, message => '...' } >> if the file cannot be written.
-
 =head2 Component Accessors
 
 =head3 auth, sessions, users
@@ -1400,6 +1628,12 @@ Auth-backed identity.
 
 =head2 Admin Operations
 
+The methods in this section are typically restricted to admin-level app
+users, but Concierge itself enforces no such restriction here -- gating
+access to them is the application's responsibility, same as any other
+app-level routing decision. Contrast with L</Administrator-Gated
+Operations> below, where Concierge itself enforces the restriction.
+
 =head3 add_user
 
     my $result = $concierge->add_user(\%user_input);
@@ -1460,6 +1694,44 @@ returns only those fields; otherwise returns all fields.
 Updates the user's record in the Users component. The C<user_id> and
 C<password> fields are filtered out and cannot be changed through this
 method.
+
+=head2 Administrator-Gated Operations
+
+Unlike L</Admin Operations> above, the methods here are enforced by
+Concierge itself: each requires its C<$granting_user> (or C<$user>)
+argument to be a logged-in, live administrator, re-verified against the
+C<administrators> table on every call rather than trusted from a cached
+C<$user-E<gt>is_administrator> snapshot. See L</Administrator Tier> for
+how administrator status is granted in the first place.
+
+=head3 grant_administrator
+
+    my $result = $concierge->grant_administrator($granting_user, $target_user_id);
+
+Grants administrator status to C<$target_user_id>, which must already
+exist as a registered user. C<$granting_user> must be a logged-in,
+currently-recognized administrator. Succeeds (without duplicating a row)
+if C<$target_user_id> is already an administrator.
+
+=head3 revoke_administrator
+
+    my $result = $concierge->revoke_administrator($granting_user, $target_user_id);
+
+Revokes C<$target_user_id>'s administrator status. C<$granting_user>
+must be a logged-in, currently-recognized administrator. Refuses to
+revoke the last remaining administrator, so an application can never
+lock itself out of its own administrator tier entirely.
+
+=head3 list_user_keys
+
+    my $result = $concierge->list_user_keys($user);
+    my @rows = @{ $result->{user_keys} };   # [{user_key, user_id, session_id}, ...]
+
+Read-only. Returns every row of the C<user_keys> mapping. C<$user> must
+be a logged-in, currently-recognized administrator. This exposes
+Concierge's own cookie-to-identity bookkeeping (not app user data), so
+it is deliberately gated by the administrator tier rather than left to
+the application the way L</Admin Operations> are.
 
 =head2 Password Operations
 

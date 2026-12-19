@@ -1,5 +1,5 @@
 package MIDI::Drummer::Tiny::Grooves;
-$MIDI::Drummer::Tiny::Grooves::VERSION = '0.7102';
+$MIDI::Drummer::Tiny::Grooves::VERSION = '0.7103';
 our $AUTHORITY = 'cpan:GENE';
 
 # ABSTRACT: Common drum grooves
@@ -434,7 +434,7 @@ MIDI::Drummer::Tiny::Grooves - Common drum grooves
 
 =head1 VERSION
 
-version 0.7102
+version 0.7103
 
 =head1 SYNOPSIS
 

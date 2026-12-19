@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A made-up cache in GPX 1.1, where the cache details sit inside
+     <extensions>. Apps such as c:geo and GSAK write this layout. -->
+<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="Geo::Cache test" xmlns:groundspeak="http://www.groundspeak.com/cache/1/0/1">
+  <metadata>
+    <name>One cache in GPX 1.1</name>
+  </metadata>
+  <wpt lat="38.030000" lon="-84.510000">
+    <time>2022-02-20T00:00:00Z</time>
+    <name>GCRB004</name>
+    <desc>Sunday Letter by DrBacchus, Traditional Cache (2/1.5)</desc>
+    <link href="https://www.geocaching.com/geocache/GCRB004">
+      <text>Sunday Letter</text>
+    </link>
+    <sym>Geocache</sym>
+    <type>Geocache|Traditional Cache</type>
+    <extensions>
+      <groundspeak:cache id="7000004" available="True" archived="False">
+        <groundspeak:name>Sunday Letter</groundspeak:name>
+        <groundspeak:placed_by>DrBacchus</groundspeak:placed_by>
+        <groundspeak:owner id="12345">DrBacchus</groundspeak:owner>
+        <groundspeak:type>Traditional Cache</groundspeak:type>
+        <groundspeak:container>Small</groundspeak:container>
+        <groundspeak:difficulty>2</groundspeak:difficulty>
+        <groundspeak:terrain>1.5</groundspeak:terrain>
+        <groundspeak:country>United States</groundspeak:country>
+        <groundspeak:state>Kentucky</groundspeak:state>
+        <groundspeak:short_description html="False">Which letter is Sunday?</groundspeak:short_description>
+        <groundspeak:long_description html="False">Count back from the first of January.</groundspeak:long_description>
+        <groundspeak:encoded_hints>Magnetic</groundspeak:encoded_hints>
+        <groundspeak:logs />
+        <groundspeak:travelbugs />
+      </groundspeak:cache>
+    </extensions>
+  </wpt>
+</gpx>

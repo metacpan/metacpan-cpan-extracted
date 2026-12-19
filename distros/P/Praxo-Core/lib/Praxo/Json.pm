@@ -43,7 +43,7 @@ sub bool {
     my ($node, $key, $fallback) = @_;
     my $value = get($node, $key);
     return $fallback ? 1 : 0 unless defined $value;
-    return is_bool($value) ? ($value ? 1 : 0) : ($value ? 1 : 0);
+    return is_bool($value) ? ($value ? 1 : 0) : ($fallback ? 1 : 0);
 }
 
 sub int {

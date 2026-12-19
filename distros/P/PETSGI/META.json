@@ -20,6 +20,10 @@
          }
       },
       "runtime" : {
+         "recommends" : {
+            "DBD::SQLite" : "0",
+            "DBI" : "0"
+         },
          "requires" : {
             "CGI::Tiny" : "1.003",
             "Digest::SHA" : "0",
@@ -51,7 +55,7 @@
          "web" : "https://github.com/oodler577/p5-PETSGI"
       }
    },
-   "version" : "0.001",
+   "version" : "0.002",
    "x_generated_by_perl" : "v5.40.0",
    "x_serialization_backend" : "Cpanel::JSON::XS version 4.38",
    "x_spdx_expression" : "Artistic-1.0-Perl OR GPL-1.0-or-later"

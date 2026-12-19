@@ -11,6 +11,10 @@ use File::Path    qw(make_path);
 use File::Spec;
 use File::Temp    qw(tempdir tempfile);
 use IPC::Open3 ();
+use POSIX ();
+use Test::Permissions qw(:revoke :guard);
+use Time::HiRes ();
+use YAML::XS ();
 
 # Destructive, pathological, and boundary-condition tests for
 # App::Test::Generator and its sub-modules.
@@ -41,6 +45,10 @@ BEGIN {
 	use_ok('App::Test::Generator::TestStrategy');
 	use_ok('App::Test::Generator::Analyzer::SideEffect');
 	use_ok('App::Test::Generator::Exporter::YAML');
+	use_ok('App::Test::Generator::BenchmarkGenerator');
+	use_ok('App::Test::Generator::LCSAJ::Coverage');
+	use_ok('App::Test::Generator::Mutation::Feedback');
+	use_ok('App::Test::Generator::PodExampleExtractor');
 }
 
 # ==================================================================
@@ -1673,5 +1681,1230 @@ subtest 'Mutator::new: path containing null byte croaks with "file not found"' =
 		'path with null byte croaks "file not found"';
 };
 
-done_testing();
+# ==================================================================
+# ROBUSTNESS SUITE: devices, full disks, hostile names, upstream
+# failures, time, resource limits
+#
+# Everything below runs the public API the way a hostile caller,
+# a broken disk or a broken dependency would.  Each group starts with
+# the list of inputs and failure states it covers.  Expectations come
+# from the POD MESSAGES sections; where a test found a bug, the module
+# was fixed and its POD updated, and the test is the regression guard.
+#
+# Work that could block forever if a guard regressed (reading a device,
+# opening a FIFO, a recursive schema) runs in a child perl that is
+# killed after $EDGE{child_timeout} seconds, so a regression fails the
+# test instead of hanging the whole suite.
+# ==================================================================
 
+Readonly my %EDGE => (
+	child_timeout     => 60,	# hard limit for one child perl
+	child_memory      => 1024 * 1024 * 1024,	# address space for one child, where BSD::Resource can cap it
+	poll_seconds      => 0.1,	# how often a child's exit is checked
+	regex_budget      => 1,	# seconds for work that is only regexes
+	parse_budget      => 10,	# seconds for work that parses with PPI
+	long_line         => 100_000,	# characters in a pathological line
+	repeat            => 20_000,	# repetitions of a pathological token
+	deep              => 5_000,	# nesting depth of a deep schema
+	too_deep_for_json => 10_000,	# nesting depth JSON refuses (limit 512)
+	big_string_bytes  => 100 * 1024 * 1024,	# "100 MB string"
+	big_corpus        => 1_000_000,	# entries in a huge corpus file
+	frozen_at         => '2030-01-01T00:00:00Z',
+	caller_alarm      => 100,	# seconds the caller's own alarm holds
+	minimum_rearm     => 1,	# run() re-arms an expired caller alarm with this
+	minutes_per_call  => 1,	# simulated time each fuzz call takes
+	iterations        => 5,
+	seed              => 11,
+	survivor_line     => 1,
+	survivor_column   => 1,
+);
+
+Readonly my $EC_LIB_DIR => File::Spec->rel2abs(File::Spec->catdir(
+	(File::Spec->splitpath(File::Spec->rel2abs($0)))[0, 1], File::Spec->updir, 'lib',
+));
+
+Readonly my $SAMPLE_PM => File::Spec->catfile($EC_LIB_DIR, qw(App Test Generator Sample Module.pm));
+
+# A module small enough to parse quickly, with something for every analyser
+Readonly my $TINY_MODULE => <<'PERL';
+package Tiny;
+
+=head1 SYNOPSIS
+
+    my $n = Tiny::double(2);   # returns 4
+
+=head2 double
+
+Doubles a number.
+
+=cut
+
+sub double {
+	my ($n) = @_;
+	return 0 if $n < 1;
+	return $n * 2;
+}
+
+1;
+PERL
+
+# A schema for the sample module's greet(), used where any valid schema will do
+Readonly my $GREET_YAML => <<'YAML';
+module: App::Test::Generator::Sample::Module
+function: greet
+input:
+  name: { type: string, position: 0 }
+output:
+  type: string
+YAML
+
+# Names a shell would act on.  If any routine passed a path through a
+# shell, the $(...) or backticks would create $CANARY in the cwd.
+Readonly my $CANARY => 'PWNED';
+Readonly my @HOSTILE_NAMES => (
+	'with space',
+	"new\nline",
+	"semi;colon \$(touch $CANARY) `touch $CANARY`",
+	"quote'\"s",
+	'-leading-dash',
+	'star*and?glob[x]',
+	'  leading spaces',
+	'>>looks like append',
+);
+
+sub _ec_verbose {
+	diag(@_) if $ENV{TEST_VERBOSE};
+	return;
+}
+
+sub _ec_spew {
+	my ($path, $content) = @_;
+	open my $fh, '>:raw', $path or die "Cannot write $path: $!";
+	print {$fh} $content;
+	close $fh or die "Cannot close $path: $!";
+	return $path;
+}
+
+sub _ec_slurp {
+	my ($path) = @_;
+	open my $fh, '<:raw', $path or die "Cannot read $path: $!";
+	local $/;
+	my $text = <$fh>;
+	close $fh;
+	return $text;
+}
+
+sub _ec_warnings_from {
+	my ($code) = @_;
+	my @warnings;
+	local $SIG{__WARN__} = sub { push @warnings, $_[0] };
+	$code->();
+	return @warnings;
+}
+
+sub _ec_fuzzer {
+	my (%over) = @_;
+	return App::Test::Generator::CoverageGuidedFuzzer->new(
+		schema     => { input => { type => 'string' } },
+		target_sub => sub { 1 },
+		iterations => $EDGE{iterations},
+		seed       => $EDGE{seed},
+		%over,
+	);
+}
+
+# The text perl gives for an errno, e.g. "No space left on device"
+sub _ec_errno_text {
+	my ($errno) = @_;
+	local $! = $errno;
+	return "$!";
+}
+
+sub _ec_dir_listing {
+	my ($dir) = @_;
+	opendir my $dh, $dir or die "Cannot list $dir: $!";
+	my @names = sort grep { $_ ne '.' && $_ ne '..' } readdir $dh;
+	closedir $dh;
+	return \@names;
+}
+
+# Run Perl code in a fresh interpreter that is killed after a time limit.
+# Its output goes to a file rather than a pipe, so it can never block on
+# a full pipe.  Where BSD::Resource can, its memory is capped too, so a
+# regression that reads /dev/urandom runs out of memory, not the machine.
+# Returns the exit status, whether it had to be killed, and the output.
+sub _ec_child {
+	my ($code, @argv) = @_;
+
+	my $dir = tempdir(CLEANUP => 1);
+	my $log = File::Spec->catfile($dir, 'child.log');
+	my $script = _ec_spew(File::Spec->catfile($dir, 'child.pl'), <<"PERL" . $code);
+BEGIN {
+	open STDOUT, '>', \$ENV{ATG_EC_LOG} or die "\$ENV{ATG_EC_LOG}: \$!";
+	open STDERR, '>&', \\*STDOUT or die "STDERR: \$!";
+	\$| = 1;
+	eval {
+		require BSD::Resource;
+		BSD::Resource::setrlimit(BSD::Resource::RLIMIT_AS(), \$ENV{ATG_EC_MEMORY}, \$ENV{ATG_EC_MEMORY});
+	};
+}
+use strict;
+use warnings;
+PERL
+
+	local $ENV{ATG_EC_LOG} = $log;
+	local $ENV{ATG_EC_MEMORY} = $EDGE{child_memory};
+	my $pid = IPC::Open3::open3(my $in, my $out, undef, $^X, "-I$EC_LIB_DIR", $script, @argv);
+	close $in;
+
+	my $deadline = Time::HiRes::time() + $EDGE{child_timeout};
+	my $finished = 0;
+	while(Time::HiRes::time() < $deadline) {
+		if(waitpid($pid, POSIX::WNOHANG()) == $pid) {
+			$finished = 1;
+			last;
+		}
+		Time::HiRes::sleep($EDGE{poll_seconds});
+	}
+	my $status = $?;
+	unless($finished) {
+		kill 'KILL', $pid;
+		waitpid($pid, 0);
+	}
+
+	my $output = -e $log ? _ec_slurp($log) : '';
+	_ec_verbose("child (finished=$finished status=$status):\n$output");
+	return { timed_out => !$finished, status => $status, output => $output };
+}
+
+# Children report one "label<TAB>result" line per operation, where the
+# result is OK or the error text with newlines flattened
+Readonly my $CHILD_REPORT => <<'PERL';
+sub report {
+	my ($label, $code) = @_;
+	my $ok = eval { $code->(); 1 };
+	(my $error = $@) =~ s/\s*\n\s*/ /g;
+	print "$label\t", ($ok ? 'OK' : $error), "\n";
+	return;
+}
+PERL
+
+sub _ec_parse_report {
+	my ($output) = @_;
+	my %result;
+	for my $line (split /\n/, $output) {
+		my ($label, $text) = split /\t/, $line, 2;
+		$result{$label} = $text if defined $text;
+	}
+	return \%result;
+}
+
+# A module tree for the routines that want lib/
+sub _ec_project {
+	my $root = tempdir(CLEANUP => 1);
+	my $lib = File::Spec->catdir($root, 'lib');
+	make_path($lib);
+	my $pm = _ec_spew(File::Spec->catfile($lib, 'Tiny.pm'), $TINY_MODULE);
+	return ($root, $lib, $pm);
+}
+
+# ------------------------------------------------------------------
+# GROUP 1: a disk that fills up mid-write
+#
+# Hostile states: ENOSPC when the buffer is flushed at close (a real
+# full device, /dev/full, on Linux); ENOSPC from close() itself through
+# Test::Mockingbird::mock_core, which reaches every Unix-like system;
+# a write layer (:encoding) that hides the failure from print and close.
+# Every routine that writes a file must report the failure, never
+# return success with a truncated file.
+# ------------------------------------------------------------------
+
+subtest 'Full disk: every writer reports ENOSPC from a real full device' => sub {
+	# Purpose: /dev/full accepts the open and fails the write.  Before the
+	# fixes, save_corpus, LCSAJ->generate, generate() and Exporter::YAML
+	# returned success and generate() even printed "Generated ...".
+	# Strategy: where the writer builds its own file name, a symlink to
+	# /dev/full is planted at that name.
+	SKIP: {
+		skip 'needs a writable /dev/full and symlinks', 9
+			unless -c '/dev/full' && -w _ && eval { symlink('', ''); 1 } && $^O ne 'MSWin32';
+
+		my $full = '/dev/full';
+		my $enospc = quotemeta(_ec_errno_text(POSIX::ENOSPC()));
+		my $dir = tempdir(CLEANUP => 1);
+
+		my $fuzzer = _ec_fuzzer();
+		$fuzzer->run();
+		my $before = scalar @{ $fuzzer->corpus };
+		throws_ok { $fuzzer->save_corpus($full) } qr/^Cannot write corpus to \Q$full\E: $enospc/,
+			'save_corpus: "Cannot write corpus to PATH: REASON"';
+		is(scalar @{ $fuzzer->corpus }, $before, 'save_corpus: the corpus in memory is untouched');
+
+		my $schema = _ec_spew(File::Spec->catfile($dir, 'greet.yml'), $GREET_YAML);
+		my ($stdout, $stderr) = capture {
+			throws_ok { App::Test::Generator->generate($schema, $full) } qr/^Cannot write \Q$full\E: $enospc/,
+				'generate: "Cannot write FILE: REASON" (the :encoding layer used to hide it)';
+		};
+		unlike($stdout, qr/Generated/, 'generate: no "Generated" line after a failed write');
+		unlike($stderr, qr/unable to close filehandle/, 'generate: a failed print closes its file (no destructor warning)');
+
+		my ($root, $lib, $pm) = _ec_project();
+		my $out = File::Spec->catdir($dir, 'lcsaj');
+		make_path(File::Spec->catdir($out, 'Tiny.pm.lcsaj'));
+		my $lcsaj_file = File::Spec->catfile($out, 'Tiny.pm.lcsaj', 'Tiny.pm.lcsaj.json');
+		symlink($full, $lcsaj_file) or die "symlink: $!";
+		throws_ok { App::Test::Generator::LCSAJ->generate($pm, $out) }
+			qr/^Cannot write LCSAJ output to \Q$lcsaj_file\E: $enospc/,
+			'LCSAJ->generate: "Cannot write LCSAJ output to PATH: REASON"';
+
+		my $paths = _ec_spew(File::Spec->catfile($dir, 'paths.json'), '[{"start":1,"end":2,"target":3}]');
+		my $hits = _ec_spew(File::Spec->catfile($dir, 'hits.json'), '{"1":1}');
+		throws_ok { App::Test::Generator::LCSAJ::Coverage::merge($paths, $hits, $full) }
+			qr/^Cannot write coverage output to \Q$full\E: $enospc/,
+			'LCSAJ::Coverage::merge: "Cannot write coverage output to FILE: REASON"';
+
+		my $schemas = File::Spec->catdir($dir, 'schemas');
+		make_path($schemas);
+		my $yml = File::Spec->catfile($schemas, 'double.yml');
+		symlink($full, $yml) or die "symlink: $!";
+		throws_ok {
+			App::Test::Generator::SchemaExtractor->new(input_file => $pm, output_dir => $schemas)->extract_all()
+		} qr/^Can't write '\Q$yml\E': '$enospc'/, q{SchemaExtractor: "Can't write 'FILE': 'REASON'"};
+
+		throws_ok { App::Test::Generator::Exporter::YAML->export({ plan => 1 }, $full) }
+			qr/^Cannot write \Q$full\E: $enospc/,
+			'Exporter::YAML: "Cannot write FILE: REASON" (YAML::XS only warns)';
+	}
+};
+
+subtest 'Full disk: close() failing with ENOSPC (mock_core) is reported by every writer' => sub {
+	# Purpose: the same guarantee where there is no /dev/full.
+	# Strategy: a child perl replaces CORE::GLOBAL::close before loading
+	# the modules (CORE::GLOBAL only affects code compiled afterwards).
+	# The mock really closes the handle, then reports ENOSPC for a handle
+	# that was open for writing, while $main::DISK_FULL is set, so reads
+	# are not disturbed.  F_GETFL is needed to tell the two apart.
+	# Exporter::YAML is not here: YAML::XS lets its handle close when it
+	# goes out of scope, which no CORE::GLOBAL::close sees.  The /dev/full
+	# subtest above covers it.
+	SKIP: {
+		skip 'F_GETFL is not available on MSWin32', 6 if $^O eq 'MSWin32';
+
+		my $dir = tempdir(CLEANUP => 1);
+		my ($root, $lib, $pm) = _ec_project();
+		my $schema = _ec_spew(File::Spec->catfile($dir, 'greet.yml'), $GREET_YAML);
+		my $paths = _ec_spew(File::Spec->catfile($dir, 'paths.json'), '[{"start":1,"end":2,"target":3}]');
+		my $hits = _ec_spew(File::Spec->catfile($dir, 'hits.json'), '{"1":1}');
+
+		my $child = _ec_child(<<'PERL' . $CHILD_REPORT . <<'PERL', $dir, $pm, $schema, $paths, $hits);
+use Fcntl qw(F_GETFL O_ACCMODE O_RDONLY);
+use POSIX ();
+use Test::Mockingbird;
+our $DISK_FULL;
+BEGIN {
+	mock_core 'close' => sub {
+		my ($real_close, $fh) = @_;
+		my $mode = defined(fileno($fh)) ? fcntl($fh, F_GETFL, 0) : undef;
+		my $ok = $real_close->($fh);
+		if($ok && $main::DISK_FULL && defined($mode) && ($mode & O_ACCMODE) != O_RDONLY) {
+			$! = POSIX::ENOSPC();
+			return 0;
+		}
+		return $ok;
+	};
+}
+use App::Test::Generator;
+use App::Test::Generator::CoverageGuidedFuzzer;
+use App::Test::Generator::LCSAJ;
+use App::Test::Generator::LCSAJ::Coverage;
+use App::Test::Generator::SchemaExtractor;
+use File::Spec;
+PERL
+my ($dir, $pm, $schema, $paths, $hits) = @ARGV;
+my $fuzzer = App::Test::Generator::CoverageGuidedFuzzer->new(
+	schema => { input => { type => 'string' } }, target_sub => sub { 1 }, iterations => 1, seed => 1,
+);
+$fuzzer->run();
+my @ops = (
+	[corpus   => sub { $fuzzer->save_corpus(File::Spec->catfile($dir, 'c.json')) }],
+	[generate => sub { App::Test::Generator->generate($schema, File::Spec->catfile($dir, 'g.t')) }],
+	[lcsaj    => sub { App::Test::Generator::LCSAJ->generate($pm, File::Spec->catdir($dir, 'l')) }],
+	[coverage => sub { App::Test::Generator::LCSAJ::Coverage::merge($paths, $hits, File::Spec->catfile($dir, 'm.json')) }],
+	[schemas  => sub { App::Test::Generator::SchemaExtractor->new(input_file => $pm, output_dir => File::Spec->catdir($dir, 's'))->extract_all() }],
+);
+for my $op (@ops) {
+	local $DISK_FULL = 1;
+	report(@{$op});
+}
+print "DONE\tOK\n";
+PERL
+
+		ok(!$child->{timed_out}, 'the child finished');
+		my $r = _ec_parse_report($child->{output});
+		my $enospc = quotemeta(_ec_errno_text(POSIX::ENOSPC()));
+		like($r->{corpus}, qr/^Cannot write corpus to .*: $enospc/, 'save_corpus');
+		like($r->{generate}, qr/^Cannot write .*g\.t: $enospc/, 'generate');
+		like($r->{lcsaj}, qr/^Cannot write LCSAJ output to .*: $enospc/, 'LCSAJ->generate');
+		like($r->{coverage}, qr/^Cannot write coverage output to .*: $enospc/, 'LCSAJ::Coverage::merge');
+		like($r->{schemas}, qr/^Can't write '.*double\.yml': '$enospc'/, 'SchemaExtractor->extract_all');
+	}
+};
+
+subtest 'Full disk: a value JSON refuses leaves the existing corpus file intact' => sub {
+	# Purpose: save_corpus used to open (and so empty) the file before
+	# encoding; a corpus JSON could not store wiped the previous save.
+	# Strategy: save a good corpus, then add an input JSON cannot hold (a
+	# code reference; POD: "encountered CODE"), save again to the same
+	# path and check the old bytes are still there.  The corpus() list is
+	# changed directly, which its POD advises against: this is the hostile
+	# caller.
+	my $dir = tempdir(CLEANUP => 1);
+	my $path = File::Spec->catfile($dir, 'corpus.json');
+	my $fuzzer = _ec_fuzzer();
+	$fuzzer->run();
+	$fuzzer->save_corpus($path);
+	my $good = _ec_slurp($path);
+
+	push @{ $fuzzer->corpus }, { input => sub { 1 }, coverage => {} };
+	throws_ok { $fuzzer->save_corpus($path) } qr/encountered CODE|cannot encode/i, 'an unstorable input croaks';
+	is(_ec_slurp($path), $good, 'the file from the previous save is unchanged');
+
+	pop @{ $fuzzer->corpus };
+	my $deep = 1;
+	$deep = [$deep] for 1 .. $EDGE{too_deep_for_json};
+	push @{ $fuzzer->corpus }, { input => $deep, coverage => {} };
+	throws_ok { $fuzzer->save_corpus($path) } qr/maximum nesting level/,
+		'an input nested past the JSON depth limit is refused with an explicit limit error';
+	is(_ec_slurp($path), $good, 'and the file is still unchanged');
+};
+
+# ------------------------------------------------------------------
+# GROUP 2: paths that are not plain files
+#
+# Hostile inputs: /dev/urandom (never ends), /dev/null (empty device),
+# a directory, a FIFO with no writer (open blocks forever), a dangling
+# symlink.  Readers must refuse them without reading; before the fixes,
+# load_corpus, LCSAJ->generate and LCSAJ::Coverage::merge read
+# /dev/urandom until memory ran out.
+# ------------------------------------------------------------------
+
+subtest 'Devices, FIFOs and directories are refused without being read' => sub {
+	SKIP: {
+		skip 'needs /dev/urandom, /dev/null and mkfifo', 34
+			unless -c '/dev/urandom' && -c '/dev/null' && $^O ne 'MSWin32';
+
+		my $dir = tempdir(CLEANUP => 1);
+		my $fifo = File::Spec->catfile($dir, 'fifo');
+		POSIX::mkfifo($fifo, oct('600')) or skip "mkfifo: $!", 34;
+		my $paths = _ec_spew(File::Spec->catfile($dir, 'paths.json'), '[{"start":1,"end":2,"target":3}]');
+		my $subdir = File::Spec->catdir($dir, 'a_directory');
+		make_path($subdir);
+
+		my $child = _ec_child($CHILD_REPORT . <<'PERL', $dir, $paths, '/dev/urandom', '/dev/null', $fifo, $subdir);
+use App::Test::Generator;
+use App::Test::Generator::CoverageGuidedFuzzer;
+use App::Test::Generator::LCSAJ;
+use App::Test::Generator::LCSAJ::Coverage;
+use App::Test::Generator::Mutation::Feedback;
+use App::Test::Generator::Mutator;
+use App::Test::Generator::PodExampleExtractor;
+use App::Test::Generator::SchemaExtractor;
+use File::Spec;
+my ($dir, $paths, @targets) = @ARGV;
+my $fuzzer = App::Test::Generator::CoverageGuidedFuzzer->new(
+	schema => { input => { type => 'string' } }, target_sub => sub { 1 }, iterations => 0,
+);
+for my $t (@targets) {
+	report("$t|load_corpus" => sub { $fuzzer->load_corpus($t) });
+	report("$t|lcsaj" => sub { App::Test::Generator::LCSAJ->generate($t, File::Spec->catdir($dir, 'l')) });
+	report("$t|coverage" => sub { App::Test::Generator::LCSAJ::Coverage::merge($paths, $t, File::Spec->catfile($dir, 'm.json')) });
+	report("$t|schema" => sub { App::Test::Generator::SchemaExtractor->new(input_file => $t, output_dir => $dir) });
+	report("$t|pod" => sub { App::Test::Generator::PodExampleExtractor->new(file => $t) });
+	report("$t|mutator" => sub { App::Test::Generator::Mutator->new(file => $t) });
+	report("$t|feedback" => sub { App::Test::Generator::Mutation::Feedback->new(mutation_results => $t) });
+	report("$t|generate" => sub { App::Test::Generator->generate($t, File::Spec->catfile($dir, 'g.t')) });
+}
+printf "corpus_size\t%d\n", scalar @{ $fuzzer->corpus };
+PERL
+
+		ok(!$child->{timed_out}, 'no routine blocked or read forever');
+		my $r = _ec_parse_report($child->{output});
+		is($r->{corpus_size}, 0, 'nothing was loaded into the corpus');
+		for my $t ('/dev/urandom', '/dev/null', $fifo, $subdir) {
+			like($r->{"$t|load_corpus"}, qr/^Cannot read corpus from \Q$t\E: not a plain file/, "load_corpus($t)");
+			like($r->{"$t|lcsaj"}, qr/^Cannot parse \Q$t\E/, "LCSAJ->generate($t)");
+			like($r->{"$t|coverage"}, qr/^Cannot read \Q$t\E: not a plain file/, "LCSAJ::Coverage::merge(..., $t)");
+			like($r->{"$t|schema"}, qr/\Q$t\E' does not exist/, "SchemaExtractor->new($t)");
+			like($r->{"$t|pod"}, qr/^File not found: \Q$t\E/, "PodExampleExtractor->new($t)");
+			like($r->{"$t|mutator"}, qr/^file not found: \Q$t\E/, "Mutator->new($t)");
+			like($r->{"$t|feedback"}, qr/^mutation_results '\Q$t\E' does not exist/, "Feedback->new($t)");
+			like($r->{"$t|generate"}, qr/^Failed to load schema from \Q$t\E/, "generate($t)");
+		}
+	}
+};
+
+subtest 'Dangling symlinks are reported as missing, not followed into a crash' => sub {
+	SKIP: {
+		skip 'symlinks are not available', 5 unless eval { symlink('', ''); 1 } && $^O ne 'MSWin32';
+		my $dir = tempdir(CLEANUP => 1);
+		my $link = File::Spec->catfile($dir, 'dangling');
+		symlink(File::Spec->catfile($dir, 'no-such-target'), $link) or die "symlink: $!";
+
+		throws_ok { App::Test::Generator::SchemaExtractor->new(input_file => $link, output_dir => $dir) }
+			qr/Input file '\Q$link\E' does not exist/, 'SchemaExtractor';
+		throws_ok { App::Test::Generator::Mutator->new(file => $link) } qr/^file not found: \Q$link\E/, 'Mutator';
+		throws_ok { App::Test::Generator::PodExampleExtractor->new(file => $link) } qr/^File not found: \Q$link\E/, 'PodExampleExtractor';
+		throws_ok { _ec_fuzzer()->load_corpus($link) } qr/^Cannot read corpus from \Q$link\E: /, 'load_corpus';
+		throws_ok { App::Test::Generator->generate($link) } qr/_load_schema\(\Q$link\E\)/, 'generate';
+	}
+};
+
+# ------------------------------------------------------------------
+# GROUP 3: empty, whitespace-only and truncated content
+#
+# Hostile inputs: a 0-byte file, a file of spaces and tabs, JSON whose
+# value is one of the upstream "failure" values null, 0 and "", and JSON
+# cut off half way (unexpected end of file).  Parsers give an empty
+# result for empty source; JSON readers croak with their documented
+# message and change nothing.
+# ------------------------------------------------------------------
+
+subtest 'Empty and whitespace-only source files give empty results, without warnings' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	for my $case (['empty', ''], ['whitespace', " \t\n  \n\t"]) {
+		my ($name, $content) = @{$case};
+		my $pm = _ec_spew(File::Spec->catfile($dir, "$name.pm"), $content);
+		my @warnings = _ec_warnings_from(sub {
+			is_deeply(App::Test::Generator::SchemaExtractor->new(input_file => $pm, output_dir => $dir)->extract_all(no_write => 1),
+				{}, "$name: SchemaExtractor finds no routines");
+			is_deeply(App::Test::Generator::PodExampleExtractor->new(file => $pm)->extract(), [], "$name: no POD examples");
+			is_deeply(scalar(App::Test::Generator::Mutator->new(file => $pm)->generate_mutants()), [], "$name: no mutants");
+			is_deeply(App::Test::Generator::LCSAJ->generate($pm, File::Spec->catdir($dir, 'lcsaj')), [], "$name: no LCSAJ paths");
+		});
+		is_deeply(\@warnings, [], "$name: no warnings");
+	}
+};
+
+subtest 'JSON readers: empty, "null"/"0"/"" payloads and truncated files' => sub {
+	# Purpose: an upstream that writes nothing, a failure value, or is
+	# cut off mid-write must not leave a half-loaded fuzzer or a
+	# Feedback object built on nothing.
+	my $dir = tempdir(CLEANUP => 1);
+	my $fuzzer = _ec_fuzzer();
+	my $good = File::Spec->catfile($dir, 'good.json');
+	$fuzzer->run();
+	$fuzzer->save_corpus($good);
+	my $truncated = substr(_ec_slurp($good), 0, int(length(_ec_slurp($good)) / 2));
+
+	my %payloads = (
+		empty      => '',
+		whitespace => " \n\t ",
+		null       => 'null',
+		zero       => '0',
+		empty_str  => '""',
+		truncated  => $truncated,
+	);
+	my $fresh = _ec_fuzzer();
+	for my $name (sort keys %payloads) {
+		my $path = _ec_spew(File::Spec->catfile($dir, "$name.json"), $payloads{$name});
+		throws_ok { $fresh->load_corpus($path) } qr/not a fuzzing corpus|malformed|unexpected|JSON|expected/i,
+			"load_corpus($name) croaks";
+		is_deeply($fresh->corpus, [], "load_corpus($name) loads nothing");
+
+		# A JSON backend may accept or refuse a top-level non-object
+		my $re = $payloads{$name} =~ /^(?:null|0|"")$/
+			? qr/^mutation_results (?:must decode to a hashref|'\Q$path\E' is not valid JSON: )/
+			: qr/^mutation_results '\Q$path\E' is not valid JSON: /;
+		throws_ok { App::Test::Generator::Mutation::Feedback->new(mutation_results => $path) } $re,
+			"Feedback->new($name) croaks with the documented message";
+	}
+
+	my $paths = _ec_spew(File::Spec->catfile($dir, 'paths.json'), '[{"start":1,"end":2,"target":3}]');
+	my $cut = _ec_spew(File::Spec->catfile($dir, 'cut.json'), '{"1":');
+	my $out = File::Spec->catfile($dir, 'merged.json');
+	throws_ok { App::Test::Generator::LCSAJ::Coverage::merge($paths, $cut, $out) } qr/malformed|unexpected|JSON/i,
+		'LCSAJ::Coverage::merge croaks on a truncated hits file';
+	ok(!-e $out, 'and writes no output');
+};
+
+# ------------------------------------------------------------------
+# GROUP 4: hostile file names
+#
+# Hostile inputs: spaces, a newline, shell metacharacters ($(...),
+# backticks, ;), quotes, a leading dash, glob characters, leading
+# spaces and '>>' (which YAML::XS::DumpFile read as an output mode).
+# Every routine must treat the name as data: the files are read and
+# written under exactly those names and no shell ever runs ($CANARY
+# never appears).  A newline in the name used to make PPI croak "API
+# CHANGE", as it took the name for source code.  Not on Windows, which
+# forbids most of these characters.
+# ------------------------------------------------------------------
+
+subtest 'File names with spaces, newlines and shell metacharacters are only data' => sub {
+	SKIP: {
+		skip 'Windows forbids these characters in file names', 9 * @HOSTILE_NAMES + 1 if $^O eq 'MSWin32';
+
+		my $dir = tempdir(CLEANUP => 1);
+		my $old_cwd = File::Spec->rel2abs(File::Spec->curdir);
+		chdir $dir or die "chdir $dir: $!";
+
+		for my $name (@HOSTILE_NAMES) {
+			my $label = $name =~ s/\n/\\n/gr;
+			# A croak here must not stop the other names being tried
+			my $ok = eval {
+				my $pm = _ec_spew(File::Spec->catfile($dir, "$name.pm"), $TINY_MODULE);
+
+				my $out = File::Spec->catdir($dir, "$name.schemas");
+				App::Test::Generator::SchemaExtractor->new(input_file => $pm, output_dir => $out)->extract_all();
+				ok(-f File::Spec->catfile($out, 'double.yml'), "[$label] SchemaExtractor reads and writes under the name");
+
+				ok(scalar @{ App::Test::Generator::PodExampleExtractor->new(file => $pm)->extract() },
+					"[$label] PodExampleExtractor reads it");
+				ok(scalar @{ scalar App::Test::Generator::Mutator->new(file => $pm)->generate_mutants() },
+					"[$label] Mutator reads it");
+				my $lcsaj_out = File::Spec->catdir($dir, "$name.lcsaj");
+				App::Test::Generator::LCSAJ->generate($pm, $lcsaj_out);
+				ok(-f File::Spec->catfile($lcsaj_out, "$name.pm.lcsaj", "$name.pm.lcsaj.json"),
+					"[$label] LCSAJ reads it and writes under the name");
+
+				my $corpus = File::Spec->catfile($dir, "$name.json");
+				my $fuzzer = _ec_fuzzer();
+				$fuzzer->run();
+				$fuzzer->save_corpus($corpus);
+				my $loaded = _ec_fuzzer();
+				$loaded->load_corpus($corpus);
+				is(scalar @{ $loaded->corpus }, scalar @{ $fuzzer->corpus }, "[$label] corpus round trip");
+
+				my $schema = _ec_spew(File::Spec->catfile($dir, "$name.yml"), $GREET_YAML);
+				my $test = File::Spec->catfile($dir, "$name.t");
+				capture { App::Test::Generator->generate($schema, $test) };
+				ok(-s $test, "[$label] generate reads the schema and writes the test");
+
+				# Relative, as only a name that starts with spaces or '>' was misread
+				App::Test::Generator::Exporter::YAML->export({ plan => 1 }, "$name.plan.yml");
+				ok(-s File::Spec->catfile($dir, "$name.plan.yml"), "[$label] Exporter::YAML writes exactly that name");
+
+				1;
+			};
+			ok($ok, "[$label] no routine died") or _ec_verbose($@);
+			ok(!-e File::Spec->catfile($dir, $CANARY), "[$label] no shell ran");
+		}
+
+		chdir $old_cwd or die "chdir $old_cwd: $!";
+		ok(!-e File::Spec->catfile($old_cwd, $CANARY), 'nothing was created in the original directory');
+	}
+};
+
+# ------------------------------------------------------------------
+# GROUP 5: permission drops (Test::Permissions)
+#
+# Hostile states: an output directory that refuses new files, an input
+# behind a directory that cannot be searched.  These complement the
+# integration.t permission tests, covering Exporter::YAML,
+# LCSAJ::Coverage and generate()'s schema loader.  Skipped when the OS
+# (or running as root) cannot revoke the permission.
+# ------------------------------------------------------------------
+
+subtest 'Permissions: writers refuse cleanly in a directory that takes no new files' => sub {
+	my $root = tempdir(CLEANUP => 1);
+	my $locked = File::Spec->catdir($root, 'locked');
+	make_path($locked);
+	my $paths = _ec_spew(File::Spec->catfile($root, 'paths.json'), '[{"start":1,"end":2,"target":3}]');
+	my $hits = _ec_spew(File::Spec->catfile($root, 'hits.json'), '{"1":1}');
+
+	# A corpus that already exists can still be rewritten: only creation is refused
+	my $existing = File::Spec->catfile($locked, 'corpus.json');
+	my $fuzzer = _ec_fuzzer();
+	$fuzzer->run();
+	$fuzzer->save_corpus($existing);
+
+	SKIP: {
+		skip_unless_can_revoke('create', 6, $root);
+		with_revoked(create => $locked, sub {
+			my $yml = File::Spec->catfile($locked, 'plan.yml');
+			throws_ok { App::Test::Generator::Exporter::YAML->export({ plan => 1 }, $yml) }
+				qr/^Can't open '\Q$yml\E' for output/, q{Exporter::YAML: "Can't open 'FILE' for output"};
+			ok(!-e $yml, 'Exporter::YAML: no file');
+
+			my $merged = File::Spec->catfile($locked, 'merged.json');
+			throws_ok { App::Test::Generator::LCSAJ::Coverage::merge($paths, $hits, $merged) }
+				qr/^Cannot write coverage output to \Q$merged\E: /, 'LCSAJ::Coverage::merge: documented message';
+			ok(!-e $merged, 'LCSAJ::Coverage::merge: no file');
+
+			lives_ok { $fuzzer->save_corpus($existing) } 'save_corpus can still rewrite an existing corpus';
+			throws_ok { $fuzzer->save_corpus(File::Spec->catfile($locked, 'new.json')) } qr/^Cannot write corpus to /,
+				'but cannot create a new one';
+		});
+	}
+};
+
+subtest 'Permissions: inputs behind an unsearchable directory' => sub {
+	my $root = tempdir(CLEANUP => 1);
+	my $hidden = File::Spec->catdir($root, 'hidden');
+	make_path($hidden);
+	my $paths = _ec_spew(File::Spec->catfile($hidden, 'paths.json'), '[{"start":1,"end":2,"target":3}]');
+	my $hits = _ec_spew(File::Spec->catfile($root, 'hits.json'), '{"1":1}');
+	my $schema = _ec_spew(File::Spec->catfile($hidden, 'greet.yml'), $GREET_YAML);
+
+	SKIP: {
+		skip_unless_can_revoke('search', 2, $root);
+		with_revoked(search => $hidden, sub {
+			throws_ok { App::Test::Generator::LCSAJ::Coverage::merge($paths, $hits, File::Spec->catfile($root, 'm.json')) }
+				qr/^Cannot read \Q$paths\E: /, 'LCSAJ::Coverage::merge: "Cannot read FILE: REASON"';
+			throws_ok { App::Test::Generator->generate($schema) } qr/_load_schema\(\Q$schema\E\): /,
+				'generate: "_load_schema(FILE): REASON"';
+		});
+	}
+};
+
+# ------------------------------------------------------------------
+# GROUP 6: upstream failures through Test::Mockingbird
+#
+# Hostile states: PPI returning undef (a parse failure); File::Slurp
+# returning undef, '' or dying with an I/O error; the JSON decoder
+# returning the failure values undef, 0, '' or dying at an unexpected
+# end of input; Config::Abstraction returning nothing; Template failing
+# to render; YAML::XS dying with ENOSPC.  Each failure must reach the
+# caller as a croak with the documented message, or as a safe empty
+# result, never as a crash in a later step or an uninitialized warning.
+# ------------------------------------------------------------------
+
+subtest 'Upstream: PPI cannot parse the file' => sub {
+	my ($root, $lib, $pm) = _ec_project();
+	mock 'PPI::Document::new' => sub { return };
+	throws_ok { App::Test::Generator::LCSAJ->generate($pm, File::Spec->catdir($root, 'l')) }
+		qr/^Cannot parse \Q$pm\E/, 'LCSAJ: "Cannot parse FILE"';
+	throws_ok { App::Test::Generator::Mutator->new(file => $pm)->generate_mutants() }
+		qr/^Unable to parse \Q$pm\E/, 'Mutator: "Unable to parse FILE"';
+	throws_ok { App::Test::Generator::SchemaExtractor->new(input_file => $pm, output_dir => $root)->extract_all() }
+		qr/^Failed to parse \Q$pm\E/, 'SchemaExtractor: "Failed to parse FILE"';
+	restore_all();
+};
+
+subtest 'Upstream: File::Slurp fails, returns nothing or a truncated file' => sub {
+	my ($root, $lib, $pm) = _ec_project();
+	my $pee = App::Test::Generator::PodExampleExtractor->new(file => $pm);
+
+	for my $value (undef, '', 0) {
+		my $label = defined $value ? "'$value'" : 'undef';
+		mock 'App::Test::Generator::PodExampleExtractor::read_file' => sub { $value };
+		my $examples;
+		my @warnings = _ec_warnings_from(sub { $examples = $pee->extract() });
+		is_deeply($examples, [], "read_file returning $label gives no examples");
+		is_deeply(\@warnings, [], "and no warnings (an undef read used to warn three times)");
+		restore_all();
+	}
+
+	my $eio = _ec_errno_text(POSIX::EIO());
+	mock 'App::Test::Generator::PodExampleExtractor::read_file' => sub { die "read_file '$pm' - sysread: $eio\n" };
+	throws_ok { $pee->extract() } qr/sysread: \Q$eio\E/, 'an I/O error from read_file reaches the caller';
+	restore_all();
+
+	mock 'App::Test::Generator::PodExampleExtractor::read_file' => sub { "=head1 SYNOPSIS\n\n    my \$x = Tiny->" };
+	lives_ok { $pee->extract() } 'a file cut off mid-statement is read without dying';
+	restore_all();
+};
+
+subtest 'Upstream: the JSON decoder in Mutation::Feedback fails' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $results = _ec_spew(File::Spec->catfile($dir, 'mutation.json'), '{"survived":[]}');
+
+	for my $value (undef, 0, '') {
+		my $label = defined $value ? "'$value'" : 'undef';
+		mock 'App::Test::Generator::Mutation::Feedback::_decode_json' => sub { $value };
+		throws_ok { App::Test::Generator::Mutation::Feedback->new(mutation_results => $results) }
+			qr/^mutation_results must decode to a hashref/, "decoder returning $label";
+		restore_all();
+	}
+
+	mock 'App::Test::Generator::Mutation::Feedback::_decode_json' => sub { die "unexpected end of string while parsing JSON string\n" };
+	throws_ok { App::Test::Generator::Mutation::Feedback->new(mutation_results => $results) }
+		qr/^mutation_results '\Q$results\E' is not valid JSON: unexpected end of string/,
+		'a decoder error names the file and keeps the reason';
+	restore_all();
+};
+
+subtest 'Upstream: Config::Abstraction or Template fail inside generate()' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $schema = _ec_spew(File::Spec->catfile($dir, 'greet.yml'), $GREET_YAML);
+	my $out = File::Spec->catfile($dir, 'greet.t');
+
+	mock 'Config::Abstraction::new' => sub { return };
+	throws_ok { App::Test::Generator->generate($schema, $out) } qr/^Failed to load schema from \Q$schema\E/,
+		'Config::Abstraction returning undef';
+	restore_all();
+
+	for my $value (undef, '', 0) {
+		my $label = defined $value ? "'$value'" : 'undef';
+		mock 'Config::Abstraction::all' => sub { $value };
+		throws_ok { App::Test::Generator->generate($schema, $out) } qr/^Failed to load schema from \Q$schema\E/,
+			"Config::Abstraction->all returning $label";
+		restore_all();
+	}
+
+	Readonly my $TT_ERROR => 'file error - test.tt: parse error - unexpected token';
+	mock 'Template::process' => sub { return 0 };
+	mock 'Template::Base::error' => sub { $TT_ERROR };
+	throws_ok { App::Test::Generator->generate($schema, $out) } qr/^\Q$TT_ERROR\E/,
+		"Template's own error is passed on";
+	restore_all();
+	ok(!-e $out, 'no test file is written for any of these');
+};
+
+subtest 'Upstream: YAML::XS dies while writing a plan' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $enospc = _ec_errno_text(POSIX::ENOSPC());
+	mock 'YAML::XS::DumpFile' => sub { die "Can't write: $enospc\n" };
+	throws_ok { App::Test::Generator::Exporter::YAML->export({ plan => 1 }, File::Spec->catfile($dir, 'p.yml')) }
+		qr/\Q$enospc\E/, 'the error reaches the caller';
+	restore_all();
+};
+
+# ------------------------------------------------------------------
+# GROUP 7: time (Test::Mockingbird::TimeTravel)
+#
+# Hostile states: a fuzz run that takes far longer, in wall-clock time,
+# than the caller's own alarm allows; a frozen clock for the default
+# seed.  TimeTravel provides now() rather than patching time(), so a
+# child perl points CORE::GLOBAL::time at now() before the fuzzer is
+# compiled.  No real time passes.
+# ------------------------------------------------------------------
+
+subtest 'TimeTravel: an expired caller alarm is re-armed at the minimum, a live one is kept' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $corpus = File::Spec->catfile($dir, 'seed.json');
+	my $child = _ec_child(<<'PERL', $EDGE{frozen_at}, $EDGE{caller_alarm}, $EDGE{minutes_per_call}, $EDGE{iterations}, $corpus);
+use Test::Mockingbird::TimeTravel qw(freeze_time advance_time now restore_all);
+BEGIN { *CORE::GLOBAL::time = sub () { Test::Mockingbird::TimeTravel::now() } }
+use App::Test::Generator::CoverageGuidedFuzzer;
+use JSON::MaybeXS ();
+my ($frozen, $caller_alarm, $minutes, $iterations, $corpus) = @ARGV;
+
+freeze_time($frozen);
+my $slow = App::Test::Generator::CoverageGuidedFuzzer->new(
+	schema => { input => { type => 'string' } }, iterations => $iterations,
+	target_sub => sub { advance_time($minutes => 'minutes'); 1 },
+);
+print "frozen\t", now(), "\n";
+$slow->save_corpus($corpus);
+open my $fh, '<', $corpus or die $!;
+print "seed\t", JSON::MaybeXS::decode_json(do { local $/; <$fh> })->{seed}, "\n";
+
+alarm $caller_alarm;
+$slow->run();
+print "slow_left\t", alarm(0), "\n";
+
+my $quick = App::Test::Generator::CoverageGuidedFuzzer->new(
+	schema => { input => { type => 'string' } }, iterations => $iterations, target_sub => sub { 1 },
+);
+alarm $caller_alarm;
+$quick->run();
+print "quick_left\t", alarm(0), "\n";
+restore_all();
+PERL
+
+	ok(!$child->{timed_out}, 'the child finished');
+	my $r = _ec_parse_report($child->{output});
+	is($r->{seed}, $r->{frozen}, 'the default seed is the current time (POD: "seed defaults to time()")');
+	SKIP: {
+		skip 'alarm() on MSWin32 always returns 0, not the time left', 3 if $^O eq 'MSWin32';
+		is($r->{slow_left}, $EDGE{minimum_rearm}, 'a caller alarm that expired during the run is re-armed at the minimum, not lost');
+		cmp_ok($r->{quick_left}, '>=', $EDGE{caller_alarm} - $EDGE{minimum_rearm},
+			'a caller alarm with time left keeps (nearly) all of it');
+		cmp_ok($r->{quick_left}, '<=', $EDGE{caller_alarm}, 'and never gains time');
+	}
+};
+
+# ------------------------------------------------------------------
+# GROUP 8: hostile values
+#
+# Hostile inputs: NUL bytes, references, typeglobs and open handles
+# where a path is expected; circular, shared and very deep schemas;
+# invalid UTF-8 in a schema, a module and a corpus; a read-only $_
+# (catches any routine that assigns to $_ without local); list versus
+# scalar context.
+# ------------------------------------------------------------------
+
+subtest 'Paths: NUL bytes, references and file handles are refused' => sub {
+	my ($root, $lib, $pm) = _ec_project();
+	open my $fh, '<', $pm or die "$pm: $!";
+	for my $case (["x\0y", 'NUL byte'], [[], 'arrayref'], [{}, 'hashref'], [\*STDIN, 'typeglob ref']) {
+		my ($bad, $label) = @{$case};
+		local $SIG{__WARN__} = sub { };	# perl itself warns about a NUL in a path
+		dies_ok { App::Test::Generator::SchemaExtractor->new(input_file => $bad, output_dir => $root) }
+			"SchemaExtractor refuses a $label";
+		dies_ok { App::Test::Generator::Mutator->new(file => $bad) } "Mutator refuses a $label";
+		dies_ok { App::Test::Generator::PodExampleExtractor->new(file => $bad) } "PodExampleExtractor refuses a $label";
+		dies_ok { App::Test::Generator::LCSAJ->generate($bad, $root) } "LCSAJ refuses a $label";
+	}
+
+	# An open handle on a real file passes Perl's -f, so it gets further
+	throws_ok { App::Test::Generator::LCSAJ->generate($fh, $root) } qr/^Cannot parse /, 'LCSAJ refuses an open handle';
+	throws_ok { App::Test::Generator::Mutator->new(file => $fh)->generate_mutants() } qr/^Unable to parse /,
+		'Mutator refuses an open handle';
+	close $fh;
+};
+
+subtest 'Schemas: circular references are refused, shared values are not' => sub {
+	# Purpose: a YAML alias to itself (&a ... *a) made generate() hang
+	# forever inside Config::Abstraction; a circular hashref gave a test
+	# file that did not compile ($VAR1).  Both now croak at once.
+	my $dir = tempdir(CLEANUP => 1);
+	my $self_ref = _ec_spew(File::Spec->catfile($dir, 'self.yml'), <<'YAML');
+module: App::Test::Generator::Sample::Module
+function: greet
+input:
+  name: &n { type: string, position: 0, memberof: [ *n ] }
+YAML
+	my $child = _ec_child($CHILD_REPORT . <<'PERL', $self_ref, File::Spec->catfile($dir, 'self.t'));
+use App::Test::Generator;
+report(yaml => sub { App::Test::Generator->generate(@ARGV) });
+PERL
+	ok(!$child->{timed_out}, 'a self-referencing YAML alias does not hang');
+	like(_ec_parse_report($child->{output})->{yaml}, qr/^Schema \Q$self_ref\E contains a circular reference/,
+		'"Schema FILE contains a circular reference"');
+
+	my $name = { type => 'string', position => 0 };
+	$name->{memberof} = [$name];
+	my %schema = (module => 'App::Test::Generator::Sample::Module', function => 'greet', input => { name => $name });
+	throws_ok { App::Test::Generator->generate({ schema => \%schema, output_file => File::Spec->catfile($dir, 'c.t') }) }
+		qr/^Schema contains a circular reference/, 'a circular schema hashref';
+	ok(!-e File::Spec->catfile($dir, 'c.t'), 'no test file is written');
+
+	my @shared = ('a', 'b');
+	%schema = (
+		module => 'App::Test::Generator::Sample::Module', function => 'greet',
+		input => {
+			name     => { type => 'string', position => 0, memberof => \@shared },
+			greeting => { type => 'string', position => 1, optional => 1, memberof => \@shared },
+		},
+	);
+	my $out = File::Spec->catfile($dir, 'shared.t');
+	capture { lives_ok { App::Test::Generator->generate({ schema => \%schema, output_file => $out }) } 'one list shared by two keys is accepted' };
+	my (undef, $stderr, $exit) = capture { system($^X, "-I$EC_LIB_DIR", '-c', $out) };
+	is($exit, 0, 'and the test written for it compiles') or _ec_verbose($stderr);
+};
+
+subtest 'Schemas: a very deep schema is handled without recursion warnings' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $name = { type => 'string', position => 0 };
+	my $node = $name;
+	$node = $node->{nested} = {} for 1 .. $EDGE{deep};
+	my $out = File::Spec->catfile($dir, 'deep.t');
+	my @warnings;
+	capture {
+		@warnings = _ec_warnings_from(sub {
+			App::Test::Generator->generate({
+				schema => { module => 'App::Test::Generator::Sample::Module', function => 'greet', input => { name => $name } },
+				output_file => $out,
+			});
+		});
+	};
+	ok(-s $out, "a schema nested $EDGE{deep} levels deep is written");
+	is_deeply([ grep { /Deep recursion/ } @warnings ], [], 'no "Deep recursion" warnings');
+};
+
+subtest 'Invalid UTF-8 in a schema, a module and a corpus' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	Readonly my $BAD_UTF8 => "\xff\xfe\xc3";
+
+	my $yml = _ec_spew(File::Spec->catfile($dir, 'latin1.yml'),
+		"module: App::Test::Generator::Sample::Module\nfunction: greet\ninput:\n  name: { type: string, position: 0, default: \"$BAD_UTF8\" }\n");
+	throws_ok { App::Test::Generator->generate($yml, File::Spec->catfile($dir, 'x.t')) }
+		qr/^Schema \Q$yml\E is not valid UTF-8/,
+		'a schema that is not UTF-8 is named as such (it used to say "input should be a hash")';
+
+	my $pm = _ec_spew(File::Spec->catfile($dir, 'Bad.pm'),
+		"package Bad;\n\n=encoding utf8\n\n=head2 f\n\nTakes $BAD_UTF8 a name.\n\n=cut\n\nsub f {\n\tmy (\$name) = \@_;\n\treturn \"$BAD_UTF8\" . \$name;\n}\n\n1;\n");
+	my @warnings = _ec_warnings_from(sub {
+		ok(App::Test::Generator::SchemaExtractor->new(input_file => $pm, output_dir => $dir)->extract_all(no_write => 1)->{f},
+			'SchemaExtractor still extracts the routine');
+		ok(scalar @{ scalar App::Test::Generator::Mutator->new(file => $pm)->generate_mutants() }, 'Mutator still mutates it');
+	});
+	is_deeply(\@warnings, [], 'no "Malformed UTF-8" warnings');
+
+	my $corpus = _ec_spew(File::Spec->catfile($dir, 'latin1.json'), qq({"corpus":[{"input":"$BAD_UTF8"}]}));
+	my $fuzzer = _ec_fuzzer();
+	$fuzzer->load_corpus($corpus);
+	is($fuzzer->corpus->[0]{input}, "\x{ff}\x{fe}\x{c3}",
+		'a corpus that is not UTF-8 is read as Latin-1 (the documented pre-0.48 format)');
+};
+
+subtest 'A read-only $_ is never assigned to' => sub {
+	# Purpose: a routine that writes to $_ without local corrupts the
+	# caller's loop variable; with $_ aliased to a constant it dies with
+	# "Modification of a read-only value attempted".
+	my ($root, $lib, $pm) = _ec_project();
+	my $schema = _ec_spew(File::Spec->catfile($root, 'greet.yml'), $GREET_YAML);
+	my $results = _ec_spew(File::Spec->catfile($root, 'm.json'),
+		'{"survived":[{"id":"NUM_BOUNDARY_15_15_x","file":"lib/Tiny.pm","description":"Numeric boundary flip < to <="}]}');
+	my $fuzzer = _ec_fuzzer();
+	my $corpus = File::Spec->catfile($root, 'c.json');
+
+	for ('read-only') {
+		lives_ok { App::Test::Generator::SchemaExtractor->new(input_file => $pm, output_dir => $root)->extract_all() } 'SchemaExtractor';
+		lives_ok { App::Test::Generator::PodExampleExtractor->new(file => $pm)->extract() } 'PodExampleExtractor';
+		lives_ok { App::Test::Generator::Mutator->new(file => $pm)->generate_mutants() } 'Mutator';
+		lives_ok { App::Test::Generator::LCSAJ->generate($pm, File::Spec->catdir($root, 'l')) } 'LCSAJ';
+		lives_ok { $fuzzer->run(); $fuzzer->minimize_corpus(); $fuzzer->save_corpus($corpus); $fuzzer->load_corpus($corpus) } 'CoverageGuidedFuzzer';
+		lives_ok { App::Test::Generator::Mutation::Feedback->new(mutation_results => $results, source_root => $root)->proposals() } 'Mutation::Feedback';
+		# The fuzzer's srand($seed) makes File::Temp repeat its names, and
+		# MSWin32 refuses to reuse a name still being deleted
+		srand();
+		lives_ok { capture { App::Test::Generator->generate($schema, File::Spec->catfile($root, 'g.t')) } } 'generate';
+		is($_, 'read-only', '$_ is unchanged');
+	}
+};
+
+subtest 'List and scalar context give the documented shapes' => sub {
+	my ($root, $lib, $pm) = _ec_project();
+	my @examples = App::Test::Generator::PodExampleExtractor->new(file => $pm)->extract();
+	is(scalar @examples, 1, 'PodExampleExtractor::extract returns one arrayref in list context');
+	returns_ok($examples[0], { type => 'arrayref' }, 'and it is an arrayref');
+
+	my $fuzzer = _ec_fuzzer();
+	my @report = $fuzzer->run();
+	is(scalar @report, 1, 'CoverageGuidedFuzzer::run returns one hashref in list context');
+	returns_ok($report[0], { type => 'hashref' }, 'and it is a hashref');
+
+	my @corpus = $fuzzer->corpus();
+	is(scalar @corpus, 1, 'corpus() returns the list itself, not its members, in list context');
+};
+
+# ------------------------------------------------------------------
+# GROUP 9: injection
+#
+# Hostile inputs: schema strings shaped to break out of the quoting of
+# the generated test or benchmark (a quote, a backslash, @{[ ]}
+# interpolation, a NUL) and run a BEGIN block; perl -c runs BEGIN
+# blocks, so a canary file would appear if any escaped.  A source path
+# with '..' after lib/ must not put LCSAJ output outside out_dir.
+# ------------------------------------------------------------------
+
+subtest 'Injection: schema strings never become code in generated files' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $canary = File::Spec->catfile($dir, $CANARY);
+	my $open = "open my \$c, '>', '$canary'";
+	my @payloads = (
+		"x'; BEGIN { $open } '",
+		"\@{[ do { $open } ]}",
+		"\\'; BEGIN { $open } #",
+		"\0\"; BEGIN { $open } \"",
+	);
+
+	my $schema = File::Spec->catfile($dir, 'inj.yml');
+	YAML::XS::DumpFile($schema, {
+		module => 'App::Test::Generator::Sample::Module', function => 'greet',
+		input => { name => { type => 'string', position => 0, default => $payloads[0], memberof => \@payloads } },
+		output => { type => 'string' },
+	});
+	my $test = File::Spec->catfile($dir, 'inj.t');
+	capture { App::Test::Generator->generate($schema, $test) };
+	my (undef, $err, $exit) = capture { system($^X, "-I$EC_LIB_DIR", '-c', $test) };
+	is($exit, 0, 'the generated test compiles') or _ec_verbose($err);
+
+	my $bench = App::Test::Generator::BenchmarkGenerator->new(schema => {
+		module => 'App::Test::Generator::Sample::Module', function => 'greet',
+		input => { name => { type => 'string', position => 0 } },
+		new => { $payloads[0] => $payloads[1], logger => $payloads[2] },
+		transforms => {
+			$payloads[0] => { input => { name => { type => 'string', position => 0, default => $payloads[3] } } },
+			$payloads[1] => {},
+			$payloads[2] => {},
+		},
+	})->generate();
+	my $script = _ec_spew(File::Spec->catfile($dir, 'bench.pl'), $bench);
+	(undef, $err, $exit) = capture { system($^X, "-I$EC_LIB_DIR", '-c', $script) };
+	is($exit, 0, 'the generated benchmark compiles') or _ec_verbose($err);
+
+	ok(!-e $canary, 'no payload ran');
+};
+
+subtest 'Injection: ".." after lib/ cannot move LCSAJ output out of out_dir' => sub {
+	my $container = tempdir(CLEANUP => 1);
+	my $project = File::Spec->catdir($container, 'project');
+	make_path(File::Spec->catdir($project, 'lib'));
+	_ec_spew(File::Spec->catfile($project, 'Tiny.pm'), $TINY_MODULE);
+	my $out = File::Spec->catdir($project, 'out');
+	my $before = _ec_dir_listing($container);
+
+	my $sneaky = File::Spec->catfile($project, 'lib', File::Spec->updir, 'Tiny.pm');
+	App::Test::Generator::LCSAJ->generate($sneaky, $out);
+	ok(-f File::Spec->catfile($out, 'Tiny.pm.lcsaj', 'Tiny.pm.lcsaj.json'), 'the output is under out_dir, by base name');
+	is_deeply(_ec_dir_listing($container), $before, 'nothing appeared beside the project');
+};
+
+# ------------------------------------------------------------------
+# GROUP 10: resource limits
+#
+# Hostile states: no file descriptors left (RLIMIT_NOFILE lowered with
+# BSD::Resource in a forked child); regexes fed long repetitive input;
+# 100 MB strings, a 1,000,000-entry corpus and structures nested past
+# JSON's limit (EXTENDED_TESTING only for the big ones).  The modules
+# have no size limits of their own; the explicit limit is JSON's nesting
+# limit, which save_corpus and load_corpus pass on.
+# ------------------------------------------------------------------
+
+subtest 'Resource limits: no file descriptors left' => sub {
+	# Strategy: lower the soft limit to the lowest free descriptor, so the
+	# next open fails with EMFILE; each routine must croak with its
+	# documented message, leave no descriptor open, and work again once
+	# the limit is restored.  Done in a forked child so this process's
+	# limit is never touched.
+	SKIP: {
+		skip 'needs BSD::Resource and fork', 12
+			if $^O eq 'MSWin32' || !eval { require BSD::Resource; BSD::Resource->import(); 1 };
+		skip 'RLIMIT_NOFILE is not available', 12
+			unless eval { BSD::Resource::RLIMIT_NOFILE(); 1 };
+
+		my ($root, $lib, $pm) = _ec_project();
+		my $results = _ec_spew(File::Spec->catfile($root, 'm.json'), '{"survived":[]}');
+		my $corpus = File::Spec->catfile($root, 'c.json');
+		my $fuzzer = _ec_fuzzer();
+		$fuzzer->run();
+		$fuzzer->save_corpus($corpus);
+		my $pee = App::Test::Generator::PodExampleExtractor->new(file => $pm);
+		my %ops = (
+			save     => sub { $fuzzer->save_corpus(File::Spec->catfile($root, 'new.json')) },
+			load     => sub { $fuzzer->load_corpus($corpus) },
+			feedback => sub { App::Test::Generator::Mutation::Feedback->new(mutation_results => $results) },
+			pod      => sub { $pee->extract() },
+			yaml     => sub { App::Test::Generator::Exporter::YAML->export({ plan => 1 }, File::Spec->catfile($root, 'p.yml')) },
+		);
+		$_->() for values %ops;	# load every lazily required module first
+		unlink File::Spec->catfile($root, 'new.json'), File::Spec->catfile($root, 'p.yml');
+
+		pipe(my $reader, my $writer) or die "pipe: $!";
+		my $pid = fork();
+		die "fork: $!" unless defined $pid;
+		if($pid == 0) {
+			close $reader;
+			my %out;
+			open my $probe, '<', $pm or die;
+			my $lowest_free = fileno($probe);
+			close $probe;
+			my $count = sub { opendir(my $d, -d '/proc/self/fd' ? '/proc/self/fd' : '/dev/fd') or return -1; my @e = readdir $d; closedir $d; scalar @e };
+			my $before = $count->();
+			my (undef, $hard) = BSD::Resource::getrlimit(BSD::Resource::RLIMIT_NOFILE());
+			BSD::Resource::setrlimit(BSD::Resource::RLIMIT_NOFILE(), $lowest_free, $hard) or POSIX::_exit(2);
+			for my $name (sort keys %ops) {
+				$out{$name} = eval { $ops{$name}->(); 'OK' } // $@;
+			}
+			BSD::Resource::setrlimit(BSD::Resource::RLIMIT_NOFILE(), $hard, $hard);
+			$out{fds_leaked} = $count->() - $before;
+			$out{recovered} = (eval { $ops{load}->(); $ops{feedback}->(); 1 }) ? 'OK' : $@;
+			for my $k (sort keys %out) {
+				(my $v = $out{$k}) =~ s/\n/ /g;
+				print {$writer} "$k\t$v\n";
+			}
+			close $writer;
+			POSIX::_exit(0);
+		}
+		close $writer;
+		my $r = _ec_parse_report(do { local $/; <$reader> });
+		waitpid($pid, 0);
+		_ec_verbose(Test::More::explain($r));
+
+		my $emfile = quotemeta(_ec_errno_text(POSIX::EMFILE()));
+		like($r->{save}, qr/^Cannot write corpus to .*: $emfile/, 'save_corpus: "Cannot write corpus to PATH: REASON"');
+		like($r->{load}, qr/^Cannot read corpus from .*: $emfile/, 'load_corpus: "Cannot read corpus from PATH: REASON"');
+		like($r->{feedback}, qr/^Cannot read mutation_results '.*': $emfile/, 'Feedback: "Cannot read mutation_results"');
+		like($r->{pod}, qr/$emfile/, 'PodExampleExtractor passes the open error on');
+		like($r->{yaml}, qr/^Can't open '.*' for output/, 'Exporter::YAML: "Can\'t open FILE for output"');
+		is($r->{fds_leaked}, 0, 'no descriptor is left open by a failed call');
+		is($r->{recovered}, 'OK', 'everything works again once descriptors are available');
+		ok(!-e File::Spec->catfile($root, 'new.json'), 'no partial corpus file');
+		ok(!-e File::Spec->catfile($root, 'p.yml'), 'no partial plan file');
+		ok(scalar @{ $fuzzer->corpus }, 'the parent fuzzer is unaffected');
+		ok(-s $corpus, 'the existing corpus file is untouched');
+		ok(defined $r->{recovered}, 'the child reported back');
+	}
+};
+
+subtest 'Regex performance: long repetitive input finishes within budget' => sub {
+	# Strategy: build lines of one token repeated tens of thousands of
+	# times, shaped to make a careless regex backtrack, and time each
+	# public entry point.  An alarm stops a regression from hanging.
+	my ($root, $lib, $pm) = _ec_project();
+	my @lines = (
+		'$x' . ('->{a}' x $EDGE{repeat}),
+		'$x' . (' ->a' x $EDGE{repeat}) . ' > 5',
+		'$x' . ('[1]' x $EDGE{repeat}) . ' =',
+		('$x' x $EDGE{repeat}) . ' >= 1.',
+	);
+	my $time = sub {
+		my ($code) = @_;
+		my $start = Time::HiRes::time();
+		local $SIG{ALRM} = sub { die "timed out\n" };
+		alarm($EDGE{parse_budget} * 2);
+		my $ok = eval { $code->(); 1 };
+		alarm 0;
+		return $ok ? Time::HiRes::time() - $start : undef;
+	};
+
+	for my $line (@lines) {
+		_ec_spew(File::Spec->catfile($lib, 'Tiny.pm'), "$line\n");
+		my $took = $time->(sub {
+			App::Test::Generator::Mutation::Feedback->new(source_root => $root, mutation_results => { survived => [
+				{ file => 'lib/Tiny.pm', id => 'NUM_BOUNDARY_1_1_x', description => 'Numeric boundary flip > to >=' },
+			] })->proposals();
+		});
+		ok(defined $took && $took < $EDGE{regex_budget},
+			sprintf('Feedback: a %d-character line is scanned in under %ds', length $line, $EDGE{regex_budget}));
+	}
+
+	my $long_pod = _ec_spew(File::Spec->catfile($root, 'Long.pm'), join('',
+		"package Long;\n=head1 SYNOPSIS\n\n    ", ('$a->' x $EDGE{repeat}), "\n\n    ", ('# => ' x $EDGE{repeat}),
+		"\n\n", (' ' x $EDGE{long_line}), "x # returns ", ('( ' x $EDGE{repeat}), "\n\n=cut\n1;\n"));
+	my $took = $time->(sub { App::Test::Generator::PodExampleExtractor->new(file => $long_pod)->extract() });
+	ok(defined $took && $took < $EDGE{regex_budget}, "PodExampleExtractor: pathological POD in under $EDGE{regex_budget}s");
+
+	for my $pattern ('^(a+)+$', '^(a|aa)+$', '(x+x+)+y') {
+		my $fuzzer = _ec_fuzzer(schema => { input => { type => 'string', matches => $pattern } }, timeout => 1);
+		$took = $time->(sub { $fuzzer->run() });
+		ok(defined $took && $took < $EDGE{regex_budget}, "CoverageGuidedFuzzer: matches => '$pattern' in under $EDGE{regex_budget}s");
+	}
+
+	my $long_code = _ec_spew(File::Spec->catfile($root, 'Code.pm'), join('',
+		"package Code;\n\n=head2 f\n\n", ('word ' x $EDGE{repeat}), "\n\n=cut\n\nsub f {\n\tmy (\$x) = \@_;\n\treturn \$x if \$x =~ /^",
+		('a?' x $EDGE{repeat}), "\$/;\n\treturn \"", ('\\"' x $EDGE{repeat}), "\";\n}\n\n1;\n"));
+	$took = $time->(sub { App::Test::Generator::SchemaExtractor->new(input_file => $long_code, output_dir => $root)->extract_all(no_write => 1) });
+	ok(defined $took && $took < $EDGE{parse_budget}, "SchemaExtractor: pathological source in under $EDGE{parse_budget}s");
+};
+
+subtest 'Resource limits: huge payloads (EXTENDED_TESTING)' => sub {
+	SKIP: {
+		skip 'set EXTENDED_TESTING=1 for the 100 MB and 1,000,000-entry tests', 6 unless $ENV{EXTENDED_TESTING};
+
+		my $dir = tempdir(CLEANUP => 1);
+
+		my $big = 'a' x $EDGE{big_string_bytes};
+		my $quoted = App::Test::Generator::perl_quote($big . q{'});
+		is(length $quoted, $EDGE{big_string_bytes} + 4, 'perl_quote handles a 100 MB string');
+		undef $quoted;
+
+		my $path = File::Spec->catfile($dir, 'big.json');
+		open my $fh, '>:raw', $path or die "$path: $!";
+		print {$fh} '{"corpus":[', join(',', map { qq({"input":$_}) } 1 .. $EDGE{big_corpus}), ']}';
+		close $fh or die "$path: $!";
+		my $fuzzer = _ec_fuzzer();
+		lives_ok { $fuzzer->load_corpus($path) } 'a 1,000,000-entry corpus loads';
+		is(scalar @{ $fuzzer->corpus }, $EDGE{big_corpus}, 'every entry is there');
+
+		my $deep = '[' x $EDGE{too_deep_for_json} . ']' x $EDGE{too_deep_for_json};
+		my $deep_file = _ec_spew(File::Spec->catfile($dir, 'deep.json'), qq({"corpus":[{"input":$deep}]}));
+		my $small = _ec_fuzzer();
+		throws_ok { $small->load_corpus($deep_file) } qr/maximum nesting level|nesting/i,
+			'a corpus nested past the JSON limit is refused with an explicit limit error';
+		is_deeply($small->corpus, [], 'and nothing is loaded');
+
+		my $string_corpus = File::Spec->catfile($dir, 'string.json');
+		push @{ $small->corpus }, { input => $big, coverage => {} };
+		$small->save_corpus($string_corpus);
+		my $back = _ec_fuzzer();
+		$back->load_corpus($string_corpus);
+		is(length $back->corpus->[0]{input}, $EDGE{big_string_bytes}, 'a 100 MB input survives a corpus round trip');
+	}
+};
+
+done_testing();

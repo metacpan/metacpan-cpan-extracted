@@ -1,0 +1,90 @@
+=head1 NAME
+
+PETSGI::Manual::AgenticDevelopment - working with a programming agent
+
+=head1 WORKFLOW
+
+Ask an agent to inspect AGENTS.md, installed POD, examples and tests.
+Specify the machine, access method, screen behavior, source of programs,
+expected data, and hosting account constraints. Require a small plan
+and review the resulting source. Have it verify emulator behavior,
+byte lengths and content, and generate a deployment checklist.
+The programmer chooses the design and accepts the result.
+
+=head1 EXAMPLE PROMPTS
+
+=over
+
+=item Create
+
+Create a PET 4032 educational virtual disk using PETdisk MAX.
+Include a welcome view, two approved historical PRGs, and a date view.
+Use the documented resource API and plain Perl CGI. Test directory,
+ranged reads and emulator execution. Supply a shared-hosting package.
+
+=item Extend
+
+Add BIRTHDAY.PRG to the conference application using a text-only Page.
+Confirm it appears on both platforms and emits the correct load address.
+
+=item Port
+
+Inspect the current target and binding interfaces. Describe the new
+machine's BASIC tokens, memory, display and access protocol. Add a
+small target plus a verified Hello World before extending widgets.
+
+=item Troubleshoot
+
+Capture the request and response, verify status, content length,
+load address and token chain. Reproduce in the supported emulator.
+Report exactly which layer fails.
+
+=item Deploy
+
+Prepare a user-local Perl CGI installation for my shared host. Identify
+dependencies, interpreter, executable permissions, private data roots,
+cache permissions and HTTP smoke tests. Avoid requiring root.
+
+=back
+
+PIN the checked-out version and keep capabilities factual.
+AI services are optional development tools and never runtime dependencies.
+Human creativity, stewardship and agency guide the project.
+
+=head1 APPLICATION ANATOMY
+
+An X16 serialcard application is distributed as a dedicated launcher PRG
+with its matching C<x16net.bin> in a ZIP, and has a corresponding server
+CGI. There is no universal client UI. The shared loader's build-time Perl
+profile (C<client/x16/serialcard/configure-loader.pl>) sets the local welcome
+screen and default endpoint; the CGI supplies the generated executable
+pages and application logic after Enter. Add a profile and explicit build
+target when creating a new launcher, and verify it in the emulator.
+Disk-based targets have different entry mechanisms.
+
+=head1 HUMAN-DIRECTED APPLICATION DEVELOPMENT
+
+The programmer defines the application behavior, target, data policy,
+style, and acceptance criteria. AI can handle the tedious translation
+into documented keywords, device adapters, platform-specific programs,
+tests, and deployment. Prefer small intelligible CGI entry points
+and separate editable data sources. An agent should inspect the checked
+out code and tests before using an API, rather than guessing.
+
+In particular, start with the matching examples: the conference disk for
+resources and ranged reads; the readers for text and pagination; Santa
+for validated forms and SQLite updates; Christmas for themed menus and
+multi-file packages; and the talk for a linear deck with contents.
+Identify the exact target, access method, loader version, and firmware.
+Keep dependencies suitable for user-local shared hosting; record what
+has actually been tested. Propose additional DSL keywords only where
+multiple applications can benefit, and document their semantics and
+implemented target support.
+
+Ask the agent to produce a runnable example, source and deployment
+steps, tests of expected and malformed requests, emulator evidence, a
+wiki update and a checkpoint including remaining limitations. The
+human reviews/accepts the result, and can modify the source without AI.
+No model or network AI service is required to run the finished program.
+
+=cut

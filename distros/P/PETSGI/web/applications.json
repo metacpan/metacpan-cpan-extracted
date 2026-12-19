@@ -1,0 +1,218 @@
+{
+  "origin": "http://89.40.31.51",
+  "platforms": [
+    {
+      "id": "x16/serialcard",
+      "machine": "Commander X16",
+      "interface": "Serial & ESP32 Network Card",
+      "status": "Emulator tested",
+      "tag": "X16 / serialcard",
+      "description": "Native BASIC pages, menus and forms delivered over x16net. Use the R49 serial-network overlay or the physical serial card. Hardware interoperability is still being validated.",
+      "guide": "x16"
+    },
+    {
+      "id": "pet40/petdisk-max",
+      "machine": "Commodore PET 4032",
+      "interface": "PETdisk MAX · IEEE-488",
+      "status": "Firmware-backed VICE tested",
+      "tag": "PET 4032 / PETdisk MAX",
+      "description": "Load tokenized BASIC from a remote virtual disk. Read-only applications and opt-in sequential form writes use separate configurations.",
+      "guide": "pet"
+    },
+    {
+      "id": "x16/meatloaf",
+      "machine": "Commander X16",
+      "interface": "Meatloaf · IEC",
+      "status": "Experimental",
+      "tag": "X16 / Meatloaf",
+      "description": "One existing conference disk service. Perl protocol fixtures pass; interactive emulator and physical IEC interoperability remain unverified.",
+      "guide": "meatloaf"
+    }
+  ],
+  "apps": [
+    {
+      "platform": "x16/serialcard",
+      "id": "hello-world",
+      "title": "Hello World",
+      "description": "Clock, welcome menu and readings.",
+      "cgi": "x16/serialcard/hello-world.cgi",
+      "prg": "PETSGI-X16.PRG",
+      "zip": "PETSGI-X16.zip"
+    },
+    {
+      "platform": "x16/serialcard",
+      "id": "catalog",
+      "title": "Catalog Pilot",
+      "description": "Browse a compact collection of program downloads.",
+      "cgi": "x16/serialcard/catalog.cgi",
+      "prg": "PETSGI-CATALOG.PRG",
+      "zip": "PETSGI-CATALOG.zip"
+    },
+    {
+      "platform": "x16/serialcard",
+      "id": "x16files",
+      "title": "X16 Files",
+      "description": "Browse the reviewed catalog of Commander X16 programs.",
+      "cgi": "x16/serialcard/x16files.cgi",
+      "prg": "PETSGI-X16FILES.PRG",
+      "zip": "PETSGI-X16FILES.zip"
+    },
+    {
+      "platform": "x16/serialcard",
+      "id": "wikipedia",
+      "title": "Wikipedia Reader",
+      "description": "Read articles and follow links on the X16.",
+      "cgi": "x16/serialcard/wikipedia.cgi",
+      "prg": "PETSGI-WIKIPEDIA.PRG",
+      "zip": "PETSGI-WIKIPEDIA.zip"
+    },
+    {
+      "platform": "x16/serialcard",
+      "id": "pod",
+      "title": "Perl Documentation",
+      "description": "Browse installed POD from the server.",
+      "cgi": "x16/serialcard/pod.cgi",
+      "prg": "PERLDOC.PRG",
+      "zip": "PERLDOC.zip"
+    },
+    {
+      "platform": "x16/serialcard",
+      "id": "readings",
+      "title": "Readings",
+      "description": "Read selected texts with pagination.",
+      "cgi": "x16/serialcard/readings.cgi",
+      "prg": "PETSGI-READINGS.PRG",
+      "zip": "PETSGI-READINGS.zip"
+    },
+    {
+      "platform": "x16/serialcard",
+      "id": "conference",
+      "title": "Conference Disk",
+      "description": "Explore shared remote disk resources.",
+      "cgi": "x16/serialcard/conference.cgi",
+      "prg": "PETSGI-FILES.PRG",
+      "zip": "PETSGI-FILES.zip"
+    },
+    {
+      "platform": "x16/serialcard",
+      "id": "christmas",
+      "title": "Christmas Edition",
+      "description": "Christmas menus, readings, music and games.",
+      "cgi": "x16/serialcard/christmas.cgi",
+      "prg": "PETSGI-CHRISTMAS.PRG",
+      "zip": "PETSGI-CHRISTMAS.zip"
+    },
+    {
+      "platform": "x16/serialcard",
+      "id": "santa",
+      "title": "Santa's Good List",
+      "description": "View and edit fictional letters and toy assignments.",
+      "cgi": "x16/serialcard/santa.cgi",
+      "prg": "PETSGI-SANTA.PRG",
+      "zip": "PETSGI-SANTA.zip",
+      "view": "santa"
+    },
+    {
+      "platform": "x16/serialcard",
+      "id": "talk",
+      "title": "Conference Talk",
+      "description": "The 39-slide executable presentation.",
+      "cgi": "x16/serialcard/talk.cgi",
+      "prg": "PETSGI-TALK.PRG",
+      "zip": "PETSGI-TALK.zip"
+    },
+    {
+      "platform": "x16/serialcard",
+      "id": "guestbook",
+      "title": "Christmas Guestbook",
+      "description": "Read greetings or sign from the native application.",
+      "cgi": "x16/serialcard/guestbook.cgi",
+      "prg": "PETSGI-GUESTBOOK.PRG",
+      "zip": "PETSGI-GUESTBOOK.zip",
+      "view": "guestbook"
+    },
+    {
+      "platform": "pet40/petdisk-max",
+      "id": "conference",
+      "title": "Conference Disk",
+      "description": "Directory and native PET demonstration programs.",
+      "cgi": "pet40/petdisk-max/conference.cgi",
+      "unit": 10,
+      "program": "HELLO"
+    },
+    {
+      "platform": "pet40/petdisk-max",
+      "id": "pilot",
+      "title": "Christmas Pilot",
+      "description": "Navigate generated PET BASIC pages and the name-entry demo.",
+      "cgi": "pet40/petdisk-max/pilot.cgi",
+      "unit": 11,
+      "program": "START"
+    },
+    {
+      "platform": "pet40/petdisk-max",
+      "id": "santa",
+      "title": "Santa's Good List",
+      "description": "Read-only shared ledger.",
+      "cgi": "pet40/petdisk-max/santa.cgi",
+      "unit": 9,
+      "program": "SANTA",
+      "view": "santa"
+    },
+    {
+      "platform": "pet40/petdisk-max",
+      "id": "santa-write",
+      "title": "Writable Santa",
+      "description": "Create, edit and check fictional letters with the write-enabled VICE beta.",
+      "cgi": "pet40/petdisk-max/santa-write.cgi",
+      "unit": 9,
+      "program": "SANTA",
+      "view": "santa",
+      "writable": true
+    },
+    {
+      "platform": "pet40/petdisk-max",
+      "id": "petdisk",
+      "title": "PETdisk MAX File Service",
+      "description": "Perl implementation of the original PHP network file service; public disk is read-only.",
+      "cgi": "pet40/petdisk-max/petdisk.cgi",
+      "unit": 8,
+      "program": "HELLO"
+    },
+    {
+      "platform": "pet40/petdisk-max",
+      "id": "guestbook",
+      "title": "Christmas Guestbook",
+      "description": "Browse and sign the shared X16/PET ledger using native sequential writes. Guestbook CFG replaces the file service on unit 8.",
+      "cgi": "pet40/petdisk-max/guestbook.cgi",
+      "view": "guestbook",
+      "unit": 8,
+      "program": "GUESTBOOK"
+    },
+    {
+      "platform": "x16/meatloaf",
+      "id": "conference",
+      "title": "Conference Disk",
+      "description": "Experimental IEC network disk service.",
+      "cgi": "x16/meatloaf/conference.cgi"
+    }
+  ],
+  "legacy": [
+    {
+      "cgi": "hello.cgi",
+      "title": "CGI diagnostic"
+    },
+    {
+      "cgi": "hello-world.cgi",
+      "title": "Legacy Hello World"
+    },
+    {
+      "cgi": "catalog.cgi",
+      "title": "Legacy Catalog"
+    },
+    {
+      "cgi": "x16files.cgi",
+      "title": "Legacy X16 Files"
+    }
+  ]
+}

@@ -1,13 +1,13 @@
 ---
 abstract: 'Facility for creating read-only scalars, arrays, hashes'
 author:
-  - 'Sanko Robinson <sanko@cpan.org> - http://sankorobinson.com/'
+  - 'Sanko Robinson'
 build_requires:
   Test::More: '0'
 configure_requires:
   Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Minilla/v3.0.1, CPAN::Meta::Converter version 2.150005'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150015'
 license: artistic_2
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -26,7 +26,7 @@ no_index:
 provides:
   Readonly:
     file: lib/Readonly.pm
-    version: '2.05'
+    version: '2.06'
   Readonly::Array:
     file: lib/Readonly.pm
   Readonly::Hash:
@@ -38,12 +38,16 @@ requires:
 resources:
   bugtracker: https://github.com/sanko/readonly/issues
   homepage: https://github.com/sanko/readonly
-  repository: git://github.com/sanko/readonly.git
-version: '2.05'
+  repository: https://github.com/sanko/readonly.git
+version: '2.06'
+x_authority: cpan:SANKO
 x_contributors:
   - 'David Steinbrunner <dsteinbrunner@pobox.com>'
-  - 'Peter Valdemar Mørch <pm@capmon.dk>'
-  - 'vti <viacheslav.t@gmail.com>'
-  - 'Ronald Schmidt <ronaldxs@software-path.com>'
   - 'Michael Ivanchenko <ivanchenko.michael.work@gmail.com>'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.016'
+  - 'Peter Valdemar Mørch <pm@capmon.dk>'
+  - 'Ronald Schmidt <ronaldxs@software-path.com>'
+  - 'Sanko Robinson <30663+sanko@users.noreply.github.com>'
+  - 'Sanko Robinson <sanko@cpan.org>'
+  - 'vti <viacheslav.t@gmail.com>'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 1

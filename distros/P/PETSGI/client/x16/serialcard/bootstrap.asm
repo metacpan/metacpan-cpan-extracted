@@ -21,6 +21,7 @@ end_program:
     bne fetch
     sec
     jsr $ff99
+    sta $1dfa       ; MEMTOP also returns the RAM bank count in A
     stx $1dfd
     sty $1dfe
     inc $1dfc
@@ -36,9 +37,10 @@ fetch:
     bra set_top
 reserve:
     ; Keep BASIC's strings and variables below the resident loader and URL.
-    ldx #$fc
+    ldx #$fa
     ldy #$1d
 set_top:
+    lda $1dfa       ; preserve the bank count for every MEMTOP write
     clc
     jsr $ff99
 done:

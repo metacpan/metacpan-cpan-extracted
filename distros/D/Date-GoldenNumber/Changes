@@ -1,0 +1,43 @@
+Revision history for Date::GoldenNumber.
+
+Date::GoldenNumber shipped inside the Date-Passover distribution from
+2001 until Date-Passover 2.05 (December 2026). Its versions in those years
+were Date::GoldenNumber's own; the history below starts where it became
+a distribution of its own.
+
+1.01 to 1.17  2001-2026, in Date-Passover
+    - golden($year): Remainder(year / 19) + 1. In 2026 (Date-Passover
+      2.00 to 2.05): strict and warnings, a check that the year is an
+      integer, years before 1 AD, Apache License 2.0.
+
+1.18  2026-12-18
+    - Tests first: reference values, the one-a-year Metonic step for
+      -1000 to 5000, agreement with DateTime::Event::Easter's
+      golden_number, the Rosh Hashanah example, and the house rules.
+
+1.19  2026-12-18
+    - golden() croaks for a reference, and for more than one year.
+
+1.20  2026-12-18
+    - Its own distribution, Date-GoldenNumber, with its own repository:
+      https://github.com/rbowen/date-goldennumber (history kept from
+      Date-Passover). Makefile.PL, MANIFEST, LICENSE (Apache 2.0).
+
+1.21  2026-12-18
+    - Documentation: a JOHN CONWAY'S DATE CALCULATIONS section (the
+      Doomsday rule in Date-DayOfWeek, and this), the history of the
+      name, and an EXAMPLE: ROSH HASHANAH section with the formula
+      Date::Passover 1.x used, corrected. The 1.x code used 1367/2160 for
+      the Monday rule (it is 23269/25920) and subtracted 29 days instead
+      of 30 to move into October, putting 30 of the years 1900-2099 a day
+      out; t/03example.t checks the corrected formula for every one of
+      those years. WHAT USES THIS MODULE says nothing on CPAN does. The
+      old home page link is gone. README regenerated.
+
+1.22  2026-12-18
+    - t/04hygiene.t checks .gitignore only in a git checkout, so the
+      tests pass from the CPAN tarball too.
+
+1.23  2026-12-18
+    - WHAT USES THIS MODULE mentions Roman Pavlov's Date::Indiction,
+      which points to this module.

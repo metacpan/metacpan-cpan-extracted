@@ -2,9 +2,9 @@
 # Mail::DKIM2::Gate and null body Recipes (0.29, -09 contract E2). A
 # signature with m=k covers instances 1..k, so an instance is uncovered when
 # its m= is above the highest m= of every valid signature: a null THIS hop
-# is introducing, which is always signed (it PERMERRORs downstream anyway,
-# but our header changes are signed). A null that the upstream domain
-# declared and signed fails upstream verification and is refused.
+# is introducing, which is always signed (a localpass downstream; our
+# header changes are signed). A null that the upstream domain
+# declared and signed is extended only when AcceptLocalPass lists that domain.
 use strict;
 use warnings;
 use Test::More;
@@ -106,10 +106,41 @@ my %cb = (PubkeyCallback => DKIM2TestKeys::pubkey_callback());
     my $msg = signed_null_list_post();
     like($msg, qr/^DKIM2-Signature: i=2; m=2;/m, 'fixture: the list signed m=2');
     my $g = Mail::DKIM2::Gate->check($msg, %cb, SigningDomain => 'test3.dkim2.com');
-    ok(!$g->{ok}, 'signed null top: refused (only our own nulls are signed)');
+    ok(!$g->{ok}, 'signed null top: refused unless AcceptLocalPass');
     is($g->{reason}, 'upstream-chain', 'signed null top: for the upstream chain');
     is($g->{verify_result}, 'permerror (PERMERROR: Message-Instance m=2 has a null recipe)',
        'signed null top: the verifier says why');
+    is($g->{message}, 'upstream DKIM2 chain result=permerror (PERMERROR: Message-Instance m=2 has a null recipe), set by test2.dkim2.com',
+       'signed null top: the message');
+    my $ok = Mail::DKIM2::Gate->check($msg, %cb, SigningDomain => 'test3.dkim2.com',
+        AcceptLocalPass => ['example.org', 'TEST2.dkim2.com.']);
+    ok($ok->{ok}, 'signed null top: signed over when AcceptLocalPass lists its d=') or diag($ok->{message});
+    is($ok->{verify_result}, 'localpass (Message-Instance m=2 has a null recipe)',
+       '... verify_result still says localpass');
+    $ok = Mail::DKIM2::Gate->check($msg, %cb, AcceptLocalPass => ['test2.dkim2.com'],
+        VerifyResult => 'localpass (Message-Instance m=2 has a null recipe)');
+    ok($ok->{ok}, '... and with the VerifyResult a caller already has') or diag($ok->{message});
+    for my $bad ('fail (FAIL: DKIM2-Signature i=2 selector sel1 incorrect signature)', 'temperror') {
+        my $no = Mail::DKIM2::Gate->check($msg, %cb, AcceptLocalPass => ['test2.dkim2.com'],
+            VerifyResult => $bad);
+        ok(!$no->{ok}, "a VerifyResult of $bad stays a refusal over a listed null");
+        is($no->{verify_result}, $bad, '... and is reported as given');
+    }
+    $ok = Mail::DKIM2::Gate->check($msg, %cb, VerifyResult => 'localpass');
+    ok($ok->{ok}, 'a localpass VerifyResult was accepted by its verifier: signed over');
+    $ok = Mail::DKIM2::Gate->check($msg, %cb, VerifyResult => 'pass');
+    ok(!$ok->{ok}, 'a pass VerifyResult over an unlisted null: refused');
+    is($ok->{reason}, 'upstream-chain', '... for the upstream chain');
+    is($ok->{verify_result}, 'permerror (PERMERROR: Message-Instance m=2 has a null recipe)',
+       '... with this gate\'s verdict');
+    for my $list ([], ['test1.dkim2.com'], ['dkim2.com'], ['sub.test2.dkim2.com']) {
+        $ok = Mail::DKIM2::Gate->check($msg, %cb, AcceptLocalPass => $list);
+        ok(!$ok->{ok}, "AcceptLocalPass [@$list]: refused");
+    }
+    ok(!eval { Mail::DKIM2::Gate->check($msg, %cb, AcceptLocalPass => 1); 1 },
+       'AcceptLocalPass that is not a list croaks');
+    is_deeply([Mail::DKIM2::Chain->from_message($msg)->null_recipe_signers],
+        [{ m => 2, domain => 'test2.dkim2.com' }], 'null_recipe_signers names m=2 and its d=');
     is($g->{top_null}, 1, 'signed null top: top_null still reported');
     is($g->{top_signed}, 1, 'signed null top: top_signed');
 }

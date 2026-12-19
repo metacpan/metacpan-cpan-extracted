@@ -4,13 +4,13 @@
       "Reini Urban <rurban@cpan.org>, Malcolm Beattie (retired)"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.36, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015",
    "license" : [
       "perl_5"
    ],
    "meta-spec" : {
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
-      "version" : "2"
+      "version" : 2
    },
    "name" : "B-C",
    "no_index" : {
@@ -41,7 +41,7 @@
             "B::Flags" : "0.15",
             "ExtUtils::Embed" : "1.25",
             "IPC::Run" : "0",
-            "Opcodes" : "0",
+            "Opcodes" : "0.18",
             "Time::HiRes" : "0"
          }
       }
@@ -58,6 +58,6 @@
          "url" : "https://github.com/rurban/perl-compiler"
       }
    },
-   "version" : "1.57",
-   "x_serialization_backend" : "JSON::PP version 2.27300_01"
+   "version" : "1.58",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

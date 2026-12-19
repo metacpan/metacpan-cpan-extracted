@@ -2,7 +2,7 @@ use strict;
 use warnings;
 use Test::More;
 use Path::Tiny;
-use lib 'lib';
+use lib "lib", "t/lib";
 
 # bin/dkim2verify -- the standalone verifier CLI, the counterpart of
 # bin/dkim2sign and of the python/go/c dkim2verify tools. Exit status is the
@@ -58,6 +58,41 @@ sub run_cli {
     my ($rc, $out) = run_cli(\"Subject: x\r\n\r\nbody\r\n", '--dns-json', 't/data/dns.json');
     is($rc, 1, 'an unsigned message exits 1');
     like($out, qr/^none\b/, '  ... and says none');
+}
+
+# localpass (a chain that verifies over a Null Recipe) is not exit 0 unless
+# the caller asks for it.
+{
+    require Mail::DKIM2;
+    require DKIM2TestKeys;
+    my $eol = "\r\n";
+    my $sign = sub {
+        my ($msg, $dom, $mf, $rt) = @_;
+        my $s = Mail::DKIM2::Signer->new(Domain => $dom, Selector => 'sel1',
+            Key => DKIM2TestKeys::private_key($dom, 'sel1'),
+            MailFrom => $mf, RcptTo => [$rt])->load($msg);
+        return $s->as_string . $eol . $msg;
+    };
+    my $plain = "From: a\@test1.dkim2.com$eol" . "Subject: x$eol$eol" . "body$eol";
+    my $one = $sign->("Message-Instance: "
+        . Mail::DKIM2::MessageInstance->calculate($plain)->as_string . $eol . $plain,
+        'test1.dkim2.com', '<a@test1.dkim2.com>', '<list@test2.dkim2.com>');
+    my $mod = $one . "footer$eol";
+    my $mi2 = Mail::DKIM2::MessageInstance->calculate($mod, $one);
+    $mi2->set_null_body_recipe;
+    my $two = $sign->("Message-Instance: " . $mi2->as_string . $eol . $mod,
+        'test2.dkim2.com', '<list@test2.dkim2.com>', '<u@test3.dkim2.com>');
+    my ($rc, $out) = run_cli(\$two, '--dns-json', 't/data/dns.json');
+    like($out, qr/^permerror \(PERMERROR: Message-Instance m=2 has a null recipe\)/,
+        'a Null Recipe is a permerror');
+    is($rc, 1, '  ... and exits 1');
+    ($rc, $out) = run_cli(\$two, '--dns-json', 't/data/dns.json', '--accept-localpass', 'test2.dkim2.com');
+    like($out, qr/^localpass \(Message-Instance m=2 has a null recipe\)/,
+        '--accept-localpass naming the domain that set it: localpass');
+    is($rc, 0, '  ... and exits 0');
+    ($rc, $out) = run_cli(\$two, '--dns-json', 't/data/dns.json', '--accept-localpass', 'test1.dkim2.com');
+    like($out, qr/^permerror /, '--accept-localpass naming another: permerror');
+    is($rc, 1, '  ... and exits 1');
 }
 
 done_testing;

@@ -4,7 +4,7 @@
       "SHINGO <shingo@cpan.org>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.60, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
    "license" : [
       "perl_5"
    ],
@@ -53,13 +53,13 @@
       "bugtracker" : {
          "web" : "https://github.com/kawamurashingo/JQ-Lite/issues"
       },
-      "homepage" : "https://kawamurashingo.github.io/JQ-Lite/",
+      "homepage" : "https://jq-lite.org",
       "repository" : {
          "type" : "git",
          "url" : "https://github.com/kawamurashingo/JQ-Lite.git",
          "web" : "https://github.com/kawamurashingo/JQ-Lite"
       }
    },
-   "version" : "2.59",
-   "x_serialization_backend" : "JSON::PP version 4.06"
+   "version" : "3.03",
+   "x_serialization_backend" : "JSON::PP version 4.16"
 }

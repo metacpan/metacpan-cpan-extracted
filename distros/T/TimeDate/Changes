@@ -1,5 +1,20 @@
 Revision history for TimeDate distribution.
 
+2.39      2026-12-18 21:57:54-07:00 America/Denver
+
+  * fix: str2time/strptime reject a year below 1000 in the YYYY-MM-DD,
+    compact YYYYMMDD and YYYY-Mon-DD forms, as the ISO ordinal and week-date
+    forms already do; Time::Local read such a year as an offset, so 0500-01-01
+    became 2400-01-01 (GH#173)
+  * test: t/epoch-zero.t and t/tz-restore.t pass on musl (Alpine) without
+    tzdata: EST5EDT carries explicit US rules, and the America/Chicago
+    lookup skips when the host has no zoneinfo data (GH#175)
+  * fix: Time::Zone also looks for zone files under perl's prefix
+    (share/zoneinfo, Termux) and, on Haiku, /boot/system/data/zoneinfo, so an
+    unknown Area/Location name is detected there; t/gh145.t skips the
+    unknown-zone checks on a host with no zoneinfo directory and the POSIX
+    rule checks when libc does not apply rule strings (GH#176)
+
 2.38      2026-12-13 21:10:42-07:00 America/Denver
 
   * compat: %Z prints an IANA zone name as given ("America/Chicago"); it was

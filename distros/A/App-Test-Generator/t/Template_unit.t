@@ -392,6 +392,77 @@ MODULE
 };
 
 # ==================================================================
+# always-dies output
+#
+# A schema whose output is always DIES can be given no generated value
+# that survives.  An explicit per-case OK (such as the BOM probe) must
+# not turn a routine that always dies into a failed survival test.
+# ==================================================================
+
+subtest 'a per-case OK does not override an always-DIES schema output' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $lib = File::Spec->catdir($dir, 'lib');
+	make_path(File::Spec->catdir($lib, 'Dying'));
+
+	my $module = File::Spec->catfile($lib, 'Dying', 'Ctor.pm');
+	open(my $mh, '>', $module) or die "cannot write $module: $!";
+	print {$mh} <<'MODULE';
+package Dying::Ctor;
+use strict;
+use warnings;
+use Carp qw(croak);
+
+sub new
+{
+	my ($class, %args) = @_;
+
+	my $db = $args{'_db'} or croak('Dying::Ctor: _db is required');
+	croak('Dying::Ctor: _db must be a Dying::Ctor object')
+		unless ref($db);
+
+	return bless { _db => $db }, $class;
+}
+1;
+MODULE
+	close($mh) or die "cannot close $module: $!";
+
+	my $harness = File::Spec->catfile($dir, 'dying.t');
+	lives_ok {
+		App::Test::Generator->generate(
+			schema => {
+				module   => 'Dying::Ctor',
+				function => 'new',
+				input    => {
+					_db => {
+						type     => 'string',
+						optional => 1,
+					},
+				},
+				output => { _STATUS => 'DIES' },
+				config => {
+					test_empty     => 1,
+					test_nuls      => 0,
+					test_non_ascii => 0,
+					test_security  => 0,
+					test_undef     => 0,
+				},
+			},
+			output_file => $harness,
+			quiet       => 1,
+		);
+	} 'generate() accepts an always-DIES schema with a string input';
+
+	my ($stdout, $stderr) = ('', '');
+	local $ENV{PERL5LIB} = join($Config{path_sep}, $lib, $ENV{PERL5LIB} // '');
+	run3([$^X, $harness], \undef, \$stdout, \$stderr);
+	my $exit = $? >> 8;
+
+	is($exit, 0, 'the generated harness passes')
+		or diag("stdout:\n$stdout\nstderr:\n$stderr");
+	unlike($stdout, qr/^not ok/m, 'no generated test failed');
+};
+
+# ==================================================================
 # sampling ceiling
 #
 # A documented maximum can be too expensive to reach in a fuzz run (a
@@ -415,6 +486,30 @@ subtest 'a sampling ceiling bounds the generated numbers' => sub {
 
 	is_deeply(\@outside, [],
 		'valid data stays between min and sample_max, not up to the documented maximum');
+};
+
+subtest 'a nested schema keyword produces no unhandled-keyword warning' => sub {
+	my ($fh, $schema) = tempfile(SUFFIX => '.yml', UNLINK => 1);
+	print $fh <<'YAML';
+module: My::Nested
+function: tally
+input:
+  rows:
+    type: arrayref
+    optional: 0
+    position: 0
+    schema:
+      type: hashref
+output:
+  type: integer
+YAML
+	close $fh;
+
+	my ($out, $err) = capture(sub { App::Test::Generator->generate($schema) });
+
+	like($out, qr/tally/, 'the harness is generated for the nested schema');
+	unlike($err, qr/unhandled schema keyword 'schema'/,
+		'the nested schema keyword is handled');
 };
 
 done_testing();

@@ -1,5 +1,49 @@
 Revision history for Concierge
 
+v0.14.0  2026-12-18
+    - BREAKING: user_keys mapping moved from user_keys.json (loaded into
+      per-process memory once at open_desk() time) to a SQLite store,
+      concierge.db, in the desk directory. The in-memory copy was the
+      root cause of a multi-worker bug: a login/guest-checkin/logout on
+      one PSGI worker was invisible to every other worker sharing the
+      same desk, since each worker's cache was populated once and never
+      informed of another worker's writes. Every read/write now goes
+      straight to SQLite, so there is no process-local cache left to go
+      stale, and no reload-before-read/write step is needed. A desk
+      built before this change has user_keys.json but no concierge.db;
+      open_desk() detects that and croaks with a rebuild instruction,
+      the same pattern used for the v0.5 Auth upgrade -- there is no
+      automated migration path.
+    - Added an administrator tier: a Concierge-owned privilege flag
+      (administrators table in concierge.db), deliberately separate from
+      Users' app-configurable access_level field, since access_level's
+      option set is fully app-defined and may not even include a value
+      meaning "admin." Concierge::Desk::Setup::bootstrap_administrator()
+      designates the first administrator one time only (succeeds only
+      while the administrators table is empty); afterwards, only an
+      existing administrator can grant or revoke the status of another
+      user, via Concierge's new grant_administrator()/
+      revoke_administrator(), which refuses to revoke the last remaining
+      administrator. Concierge::Desk::User gained a matching
+      is_administrator() snapshot accessor; all three admin-gated
+      Concierge methods re-verify live against the administrators table
+      rather than trust that snapshot.
+    - Added Concierge::list_user_keys($user), a read-only,
+      administrator-gated method for inspecting the user_key mapping
+      (user_key/user_id/session_id), replacing the previous need to open
+      and read user_keys.json by hand.
+    - Concierge::Desk::Setup::build_quick_desk() and build_desk() now
+      both create concierge.db at build time (chmod 0600, matching
+      Concierge::Auth::Pwd's and Concierge::Sessions::File's existing
+      file-permission handling) so every desk built from this version
+      onward has the new store in place before open_desk() ever runs.
+    - DBI and DBD::SQLite are now direct PREREQ_PM dependencies of
+      Concierge itself (Concierge.pm connects to concierge.db directly),
+      rather than only transitively required via Concierge::Sessions.
+      No new installation burden in practice: Concierge::Sessions already
+      required both unconditionally, regardless of which sessions
+      backend a given desk configures.
+
 v0.13.0  2026-08-04
     - BREAKING: Removed component method promotion (the 'promote' key in
       a components-block entry). Per spec V3, an added component's

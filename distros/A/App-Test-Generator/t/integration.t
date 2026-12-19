@@ -1540,6 +1540,981 @@ subtest 'PodExampleExtractor: structural validation across all lib/ modules' => 
 		or diag('untested ledger keys: ', explain \%ledger);
 };
 
+# ==================================================================
+# BLACK-BOX INTEGRATION SUITE (POD-driven)
+#
+# The subtests below exercise whole workflows through the public API
+# only.  They are grouped by the integration concern they target:
+#
+#   A. Optional dependencies (Devel::Cover, JSON::MaybeXS, JSON,
+#      Type::Params/Types::Common, BSD::Resource), in every combination
+#   B. Permission drops on the directories the pipeline reads and writes
+#   C. Sabotaged subsystems: hung or dying targets, malformed payloads
+#   D. First-time users: minimal input, unusual call orders, repeats
+#   E. Spies: the documented collaborators are called, with the
+#      documented arguments
+#   F. Concurrency: independent objects in one process
+#
+# Every expectation comes from the POD of the module under test.
+# ==================================================================
+
+use Encode ();
+use JSON::MaybeXS ();
+use Test::Permissions qw(:revoke :guard);
+use Time::HiRes ();
+
+Readonly my %INTEG => (
+	fuzz_iterations      => 4,
+	fuzz_seed            => 7,
+	fuzz_timeout_secs    => 1,
+	# A target that sleeps this long must be stopped by the 1 s timeout
+	slow_target_secs     => 5,
+	# A run with one hung call must end well before the hung call would
+	hang_bound_secs      => 4,
+	# SchemaExtractor stops a signature child after 3 s (its POD)
+	signature_bound_secs => 10,
+	child_hang_secs      => 30,
+	caller_alarm_secs    => 100,
+	# The caller's alarm must come back with most of its time left
+	caller_alarm_min     => 90,
+	string_max           => 8,
+	int_min              => -5,
+	int_max              => 5,
+);
+
+Readonly my $COVER_WARNING   => 'Devel::Cover not available; fuzzing without coverage guidance.';
+Readonly my $NO_JSON_MESSAGE => 'No JSON module available; install JSON or JSON::MaybeXS';
+Readonly my $TIMEOUT_MESSAGE => "target_sub timed out after $INTEG{fuzz_timeout_secs}s\n";
+Readonly my $SE_PREFIX       => 'App::Test::Generator::SchemaExtractor: ';
+Readonly my $CROAK_SUFFIX    => qr/ at \S+ line \d+\.?\n?\z/;
+
+# Corpus inputs that must survive a save/load round trip unchanged,
+# including text outside Latin-1 (written as escapes: the file is ASCII)
+Readonly my @ROUND_TRIP_INPUTS => ('abc', "caf\x{e9}", "\x{263a} smile", '');
+
+Readonly my $LIB_DIR => File::Spec->rel2abs(File::Spec->catdir(
+	(File::Spec->splitpath(File::Spec->rel2abs($0)))[0, 1], File::Spec->updir, 'lib',
+));
+
+# diag only when the user asks for it
+sub _verbose {
+	diag(@_) if $ENV{TEST_VERBOSE};
+	return;
+}
+
+# Run a Perl script in a fresh interpreter, with the named modules made
+# unloadable by Test::Without::Module.  A fresh process is the only way to
+# test a missing module that this test process has already loaded.
+# PERL5OPT without Devel::Cover or a -d: debugger.  cover -test puts
+# -MDevel::Cover there, and the dashboard's LCSAJ pass -d:...::LCSAJ::Runtime,
+# so every child perl has loaded it (and the JSON modules it uses) before
+# the child can hide them; a child that simulates a missing module must
+# run without it.
+sub _perl5opt_untraced {
+	return join(' ', grep { !/^-M-?Devel::Cover\b/ && !/^-d(?::|\z)/ } split(' ', $ENV{PERL5OPT} // ''));
+}
+
+sub _run_without {
+	my ($without, @argv) = @_;
+	local $ENV{PERL5OPT} = _perl5opt_untraced();
+	my @hide = @{$without} ? ('-MTest::Without::Module=' . join(',', @{$without})) : ();
+	my ($out, $err, $exit) = capture { system($^X, "-I$LIB_DIR", @hide, @argv) };
+	_verbose("child without [@{$without}] exit=$exit\nstdout: $out\nstderr: $err");
+	return ($out, $err, $exit);
+}
+
+# Turn "key=value" lines from a child script into a hash
+sub _parse_child {
+	my ($out) = @_;
+	my %h;
+	for my $line (split /\n/, $out) {
+		my ($k, $v) = split /=/, $line, 2;
+		$h{$k} = $v if defined $v;
+	}
+	return \%h;
+}
+
+sub _write_file {
+	my ($path, $content) = @_;
+	open my $fh, '>:raw', $path or die "Cannot write $path: $!";
+	print {$fh} $content;
+	close $fh or die "Cannot close $path: $!";
+	return $path;
+}
+
+# Capture every warning raised while running $code
+sub _warnings_from {
+	my ($code) = @_;
+	my @warnings;
+	local $SIG{__WARN__} = sub { push @warnings, $_[0] };
+	$code->();
+	return @warnings;
+}
+
+# Every combination of a list of optional modules: each entry is the list
+# of modules to hide
+sub _combinations {
+	my @modules = @_;
+	my @combos;
+	for my $mask (0 .. (1 << @modules) - 1) {
+		push @combos, [ grep { $mask & (1 << $_) } 0 .. $#modules ];
+	}
+	return map { [ @modules[@{$_}] ] } @combos;
+}
+
+# A child script that drives CoverageGuidedFuzzer through its documented
+# life cycle (new, run, minimize_corpus, save_corpus, load_corpus) and
+# reports each step as key=value lines.  It runs in its own directory so
+# that nothing it does can touch the project.
+Readonly my $FUZZ_CHILD => <<'END_CHILD';
+use strict;
+use warnings;
+use Encode ();
+use App::Test::Generator::CoverageGuidedFuzzer;
+
+my ($action, $workdir, $path, $iterations, $seed, $max) = @ARGV;
+chdir $workdir or die "chdir $workdir: $!";
+
+my @warnings;
+$SIG{__WARN__} = sub { push @warnings, $_[0] };
+
+my $schema = { input => { type => 'string', min => 0, max => $max } };
+my @fuzzers = map {
+	App::Test::Generator::CoverageGuidedFuzzer->new(
+		schema     => $schema,
+		target_sub => sub { return length($_[0] // '') },
+		iterations => $iterations,
+		seed       => $seed,
+	)
+} 1 .. 2;
+my $fuzzer = $fuzzers[0];
+
+if($action eq 'cycle') {
+	my $report = $fuzzer->run();
+	print "total=$report->{total_iterations}\n";
+	print "branches=$report->{branches_covered}\n";
+	my $stats = eval { $fuzzer->minimize_corpus() };
+	print defined $stats ? "minimized=$stats->{after}\n" : "minimize_error=$@";
+	print eval { $fuzzer->save_corpus($path); 1 } ? "saved=1\n" : "save_error=$@";
+} elsif($action eq 'load') {
+	if(eval { $fuzzer->load_corpus($path); 1 }) {
+		print 'loaded=', scalar(@{ $fuzzer->corpus() }), "\n";
+		print 'inputs=', join(',', map { unpack('H*', Encode::encode('UTF-8', $_->{input})) } @{ $fuzzer->corpus() }), "\n";
+	} else {
+		print "load_error=$@";
+	}
+} elsif($action eq 'resave') {
+	$fuzzer->load_corpus($path);
+	$fuzzer->save_corpus("$path.resaved");
+	print "resaved=1\n";
+}
+
+my @cover = grep { index($_, 'Devel::Cover not available') == 0 } @warnings;
+my $cover_warnings = @cover;
+print "cover_warnings=$cover_warnings\n";
+print "cover_text=$cover[0]" if @cover;
+print "other_warnings=", scalar(@warnings) - $cover_warnings, "\n";
+END_CHILD
+
+# ------------------------------------------------------------------
+# A. OPTIONAL DEPENDENCIES
+# ------------------------------------------------------------------
+
+subtest 'CoverageGuidedFuzzer: every combination of Devel::Cover, JSON::MaybeXS and JSON' => sub {
+	# Strategy: the fuzzer probes Devel::Cover in new() and picks the
+	# first JSON module it can load, caching the choice for the process.
+	# Each combination therefore runs in its own interpreter, which hides
+	# the chosen modules.  The documented contract for each combination:
+	#   - run() always works; without Devel::Cover new() warns once per
+	#     program (two fuzzers are built, one warning is expected)
+	#   - minimize_corpus() always works (Data::Dumper fingerprints
+	#     stand in for JSON)
+	#   - with either JSON module the corpus survives save/load;
+	#     with neither, both croak with the documented message
+	test_needs('Devel::Cover', 'JSON', 'JSON::MaybeXS');
+
+	my $script = _write_file(File::Spec->catfile(tempdir(CLEANUP => 1), 'fuzz_child.pl'), $FUZZ_CHILD);
+
+	for my $hidden (_combinations(qw(Devel::Cover JSON::MaybeXS JSON))) {
+		my %gone = map { $_ => 1 } @{$hidden};
+		my $label = @{$hidden} ? 'without ' . join(', ', @{$hidden}) : 'with everything installed';
+		my $have_json = !($gone{'JSON::MaybeXS'} && $gone{JSON});
+
+		subtest $label => sub {
+			my $work = tempdir(CLEANUP => 1);
+			my $corpus = File::Spec->catfile($work, 'corpus.json');
+
+			my ($out, $err, $exit) = _run_without($hidden, $script, 'cycle', $work, $corpus,
+				$INTEG{fuzz_iterations}, $INTEG{fuzz_seed}, $INTEG{string_max});
+			is($exit, 0, 'the child ran to the end');
+			my $got = _parse_child($out);
+
+			is($got->{total}, $INTEG{fuzz_iterations}, 'run() did every iteration');
+			is($got->{branches}, 0, 'no branch data outside a Devel::Cover run');
+			is($got->{cover_warnings}, $gone{'Devel::Cover'} ? 1 : 0,
+				'the Devel::Cover warning is given once per program, and only when it is missing');
+			is($got->{other_warnings}, 0, 'no other warnings');
+			like($got->{cover_text}, qr/^\Q$COVER_WARNING\E$CROAK_SUFFIX/, 'the warning text is the documented one')
+				if $gone{'Devel::Cover'};
+			ok(defined $got->{minimized}, 'minimize_corpus() works')
+				or diag($got->{minimize_error});
+
+			if($have_json) {
+				is($got->{saved}, 1, 'save_corpus() writes the file');
+				my ($lout) = _run_without($hidden, $script, 'load', $work, $corpus,
+					$INTEG{fuzz_iterations}, $INTEG{fuzz_seed}, $INTEG{string_max});
+				is(_parse_child($lout)->{loaded}, $got->{minimized},
+					'load_corpus() reads back every entry that was saved');
+			} else {
+				like($got->{save_error}, qr/^\Q$NO_JSON_MESSAGE\E$CROAK_SUFFIX/,
+					'save_corpus() croaks with the documented message');
+				ok(!-e $corpus, 'and writes nothing');
+				_write_file($corpus, '{"corpus":[]}');
+				my ($lout) = _run_without($hidden, $script, 'load', $work, $corpus,
+					$INTEG{fuzz_iterations}, $INTEG{fuzz_seed}, $INTEG{string_max});
+				like(_parse_child($lout)->{load_error}, qr/^\Q$NO_JSON_MESSAGE\E$CROAK_SUFFIX/,
+					'load_corpus() croaks with the documented message');
+			}
+		};
+	}
+};
+
+subtest 'CoverageGuidedFuzzer: a corpus moves between JSON backends unchanged' => sub {
+	# Strategy: a corpus written by a program that has only JSON::MaybeXS
+	# must load in a program that has only JSON, and the reverse.  The
+	# POD says the file is UTF-8, so text outside Latin-1 must survive.
+	test_needs('JSON', 'JSON::MaybeXS');
+
+	my $work = tempdir(CLEANUP => 1);
+	my $script = _write_file(File::Spec->catfile($work, 'fuzz_child.pl'), $FUZZ_CHILD);
+	my $expected = join(',', map { unpack('H*', Encode::encode('UTF-8', $_)) } @ROUND_TRIP_INPUTS);
+	my @args = ($INTEG{fuzz_iterations}, $INTEG{fuzz_seed}, $INTEG{string_max});
+
+	for my $route ([ 'JSON::MaybeXS' => 'JSON' ], [ 'JSON' => 'JSON::MaybeXS' ]) {
+		my ($writer, $reader) = @{$route};
+		my $corpus = File::Spec->catfile($work, "from-$writer.json" =~ s/::/-/gr);
+		_write_file($corpus, JSON::MaybeXS->new(utf8 => 1, canonical => 1)
+			->encode({ corpus => [ map { { input => $_ } } @ROUND_TRIP_INPUTS ] }));
+
+		# The writer re-saves the corpus with its own backend ...
+		my ($wout, undef, $wexit) = _run_without([ 'Devel::Cover', $reader ], $script, 'resave', $work, $corpus, @args);
+		is($wexit, 0, "a program with only $writer re-saves the corpus");
+		is(_parse_child($wout)->{resaved}, 1, 'and says so');
+
+		# ... and the reader loads that file with the other one
+		my ($rout) = _run_without([ 'Devel::Cover', $writer ], $script, 'load', $work, "$corpus.resaved", @args);
+		my $got = _parse_child($rout);
+		is($got->{loaded}, scalar(@ROUND_TRIP_INPUTS), "a program with only $reader loads every entry");
+		is($got->{inputs}, $expected, 'with the same text, in the same order');
+	}
+};
+
+subtest 'CoverageGuidedFuzzer: under an active Devel::Cover the run is coverage guided' => sub {
+	# Strategy: the POD says branch data exists only when the program was
+	# started under Devel::Cover.  Start a child that way (its database in
+	# a temporary directory) and check that branches are counted and that
+	# no "not available" warning is given.
+	test_needs('Devel::Cover');
+
+	my $work = tempdir(CLEANUP => 1);
+	my $db = File::Spec->catdir($work, 'cover_db');
+	my $code = sprintf(<<'END_CODE', @INTEG{qw(int_min int_max fuzz_iterations fuzz_seed)});
+use App::Test::Generator::CoverageGuidedFuzzer;
+my $f = App::Test::Generator::CoverageGuidedFuzzer->new(
+	schema     => { input => { type => 'integer', min => %d, max => %d } },
+	target_sub => sub { my $x = shift; return $x > 0 ? 'pos' : $x < 0 ? 'neg' : 'zero' },
+	iterations => %d,
+	seed       => %d,
+);
+print 'branches=', $f->run()->{branches_covered}, "\n";
+END_CODE
+
+	# Devel::Cover cannot run under the dashboard's -d: debugger
+	local $ENV{PERL5OPT} = _perl5opt_untraced();
+	my ($out, $err, $exit) = capture {
+		system($^X, "-I$LIB_DIR", "-MDevel::Cover=-db,$db,-silent,1", '-e', $code);
+	};
+	_verbose("stdout: $out\nstderr: $err");
+	is($exit, 0, 'the fuzzer runs under Devel::Cover');
+	cmp_ok(_parse_child($out)->{branches} // 0, '>', 0, 'branches are counted');
+	unlike($err, qr/\Q$COVER_WARNING\E/, 'no "not available" warning');
+};
+
+subtest 'SchemaExtractor: signature_for children with and without Type::Params and BSD::Resource' => sub {
+	# Strategy: with allow_signature_exec the extractor runs each
+	# signature_for declaration in a separate "perl -T".  Hiding a module
+	# in this process does not reach that child, so $^X is pointed at a
+	# wrapper that starts the real perl with Test::Without::Module.
+	# The POD says:
+	#   - with Type::Params the types come from the signature
+	#     (_source validator), with or without BSD::Resource (it only
+	#     limits memory)
+	#   - without Type::Params, or when the child prints something that
+	#     is not JSON, or hangs (stopped after 3 s), the types come from
+	#     the POD and code instead, with no error and no warning
+	#     unless verbose is set
+	plan(skip_all => 'the wrapper that hides modules from the child is a shell script')
+		if $^O eq 'MSWin32';
+	test_needs('Type::Params', 'Types::Common', 'Types::Standard', 'BSD::Resource');
+
+	my $work = tempdir(CLEANUP => 1);
+	my $module = _write_file(File::Spec->catfile($work, 'SignatureFor.pm'), <<'END_MODULE');
+package TestModule::SignatureFor;
+use Types::Standard qw(Num);
+use Type::Params qw(-sigs);
+
+signature_for add_numbers => (
+	method     => 1,
+	positional => [ Num, Num ],
+	returns    => Num,
+);
+
+sub add_numbers ( $self, $first, $second ) {
+	return $first + $second;
+}
+1;
+END_MODULE
+
+	(my $twm_inc = $INC{'Test/Without/Module.pm'}) =~ s{[/\\]Test[/\\]Without[/\\]Module\.pm\z}{};
+	my $real_perl = $^X;
+	my $n = 0;
+	my $wrapper = sub {
+		my ($body) = @_;
+		my $path = File::Spec->catfile($work, 'perl-wrapper-' . $n++);
+		_write_file($path, "#!/bin/sh\n$body\n");
+		chmod 0755, $path or die "chmod $path: $!";
+		return $path;
+	};
+	my $hiding = sub {
+		my @hide = @_;
+		return @hide
+			? $wrapper->(qq{exec "$real_perl" "-I$twm_inc" "-MTest::Without::Module=} . join(',', @hide) . q{" "$@"})
+			: $real_perl;
+	};
+	my $extract = sub {
+		my ($perl, %opts) = @_;
+		local $^X = $perl;
+		return App::Test::Generator::SchemaExtractor->new(
+			input_file           => $module,
+			allow_signature_exec => 1,
+			%opts,
+		)->extract_all(no_write => 1)->{add_numbers};
+	};
+	my $sources = sub {
+		my ($schema) = @_;
+		return join ',', map { $schema->{input}{$_}{_source} // 'none' } sort keys %{ $schema->{input} };
+	};
+
+	for my $hidden (_combinations(qw(Type::Params BSD::Resource))) {
+		my %gone = map { $_ => 1 } @{$hidden};
+		my $label = @{$hidden} ? 'child without ' . join(', ', @{$hidden}) : 'child with everything installed';
+		my $schema;
+		my @warnings = _warnings_from(sub {
+			lives_ok { $schema = $extract->($hiding->(@{$hidden}, $gone{'Type::Params'} ? 'Types::Common' : ())) }
+				"$label: extract_all lives";
+		});
+		is_deeply(\@warnings, [], "$label: no warnings");
+		is(scalar(keys %{ $schema->{input} }), 2, "$label: both arguments are found");
+		is_deeply([ map { $_->{type} } values %{ $schema->{input} } ], [ 'number', 'number' ],
+			"$label: both are numbers");
+		if($gone{'Type::Params'}) {
+			unlike($sources->($schema), qr/validator/, "$label: the types come from the POD and code");
+		} else {
+			is($sources->($schema), 'validator,validator', "$label: the types come from the signature");
+		}
+	}
+
+	my $baseline = $extract->($hiding->('Type::Params', 'Types::Common'));
+
+	# A child that prints something other than JSON
+	my $garbage = $wrapper->(q(echo '{not json'));
+	my $schema;
+	my @warnings = _warnings_from(sub { lives_ok { $schema = $extract->($garbage) } 'garbage from the child: extract_all lives' });
+	is_deeply(\@warnings, [], 'garbage from the child: no warnings');
+	is_deeply($schema->{input}, $baseline->{input}, 'garbage from the child: the POD and code types are used');
+
+	# A child that hangs: it must be stopped, not waited for
+	my $pid_file = File::Spec->catfile($work, 'hung.pid');
+	my $hang = $wrapper->(qq{echo \$\$ > "$pid_file"; exec sleep $INTEG{child_hang_secs}});
+	my $started = Time::HiRes::time();
+	@warnings = _warnings_from(sub { lives_ok { $schema = $extract->($hang, verbose => 1) } 'a hung child: extract_all lives' });
+	my $elapsed = Time::HiRes::time() - $started;
+	cmp_ok($elapsed, '<', $INTEG{signature_bound_secs}, 'a hung child: the extractor does not wait for it');
+	ok((grep { /^Signature compile timeout\b/ } @warnings), 'a hung child: verbose says it timed out')
+		or diag(Test::More::explain(\@warnings));
+	is_deeply($schema->{input}, $baseline->{input}, 'a hung child: the POD and code types are used');
+	my $child = do { open my $fh, '<', $pid_file or die "$pid_file: $!"; local $/; <$fh> };
+	chomp $child;
+	ok(!kill(0, $child), 'a hung child: the child has been stopped');
+};
+
+# ------------------------------------------------------------------
+# B. PERMISSION DROPS
+# ------------------------------------------------------------------
+
+subtest 'Permissions: SchemaExtractor output_dir that cannot be created or written' => sub {
+	# Strategy: take away create permission from the directory that would
+	# hold the schemas.  extract_all must croak with a message naming the
+	# directory or file, must leave nothing behind, and the rest of the
+	# pipeline (no_write extraction, then a writable directory feeding
+	# Generator) must still work.
+	my ($pm, $root) = _make_sample_module();
+	my $locked = File::Spec->catdir($root, 'locked');
+	make_path($locked);
+
+	SKIP: {
+		skip_unless_can_revoke('create', 6, $root);
+
+		with_revoked(create => $locked, sub {
+			my $out = File::Spec->catdir($locked, 'schemas');
+			my $extractor = App::Test::Generator::SchemaExtractor->new(input_file => $pm, output_dir => $out);
+			throws_ok { $extractor->extract_all() } qr/^mkdir \Q$out\E: /,
+				'an output_dir that cannot be created: File::Path names it';
+			ok(!-e $out, 'nothing is created');
+
+			my $schemas = $extractor->extract_all(no_write => 1);
+			ok($schemas->{add}, 'no_write extraction still works in the same directory');
+
+			my $in_locked = App::Test::Generator::SchemaExtractor->new(input_file => $pm, output_dir => $locked);
+			throws_ok { $in_locked->extract_all() } qr/^Can't open '\Q$locked\E[\/\\][^']+\.yml' for writing: /,
+				'an output_dir that cannot be written: autodie names the file';
+		});
+
+		my $good = File::Spec->catdir($root, 'good');
+		App::Test::Generator::SchemaExtractor->new(input_file => $pm, output_dir => $good)->extract_all();
+		my $yml = File::Spec->catfile($good, 'add.yml');
+		ok(-f $yml, 'a writable output_dir gets the schema afterwards');
+
+		my $test = File::Spec->catfile($root, 'add.t');
+		# Generator notes on STDERR that Sample::Calculator is not in @INC
+		capture { App::Test::Generator->generate($yml, $test) };
+		ok(-s $test, 'and Generator turns it into a test file');
+	}
+};
+
+subtest 'Permissions: Generator and LCSAJ output in a directory that refuses new files' => sub {
+	# Strategy: both write files the caller names.  A directory that
+	# refuses new files must give the documented croak, must not leave a
+	# partial file, and a writable directory must work right after.
+	my ($pm, $root) = _make_sample_module();
+	my $locked = File::Spec->catdir($root, 'locked');
+	make_path($locked);
+	my $schema = _make_schema(function => 'abs', input => 'number', output => 'number');
+
+	SKIP: {
+		skip_unless_can_revoke('create', 5, $root);
+
+		with_revoked(create => $locked, sub {
+			my $out = File::Spec->catfile($locked, 'abs.t');
+			throws_ok { App::Test::Generator->generate($schema, $out) } qr/^Cannot open \Q$out\E: /,
+				'Generator: "Cannot open FILE: REASON"';
+			ok(!-e $out, 'Generator: no partial file');
+
+			my $lcsaj_out = File::Spec->catdir($locked, 'lcsaj');
+			throws_ok { App::Test::Generator::LCSAJ->generate($pm, $lcsaj_out) } qr/^mkdir \Q$lcsaj_out\E/,
+				"LCSAJ: File::Path's mkdir message, as documented";
+		});
+
+		my $out = File::Spec->catfile($root, 'abs.t');
+		App::Test::Generator->generate($schema, $out);
+		ok(-s $out, 'Generator: a writable directory works afterwards');
+		my $lcsaj_out = File::Spec->catdir($root, 'lcsaj');
+		App::Test::Generator::LCSAJ->generate($pm, $lcsaj_out);
+		# The output mirrors the path after lib/ (LCSAJ POD, Side effects)
+		ok(-f File::Spec->catfile($lcsaj_out, 'Sample', 'Calculator.pm.lcsaj', 'Calculator.pm.lcsaj.json'),
+			'LCSAJ: a writable directory works afterwards');
+	}
+};
+
+subtest 'Permissions: CoverageGuidedFuzzer corpus in a locked or unsearchable directory' => sub {
+	# Strategy: the corpus is the fuzzer's only persistent state.  A failed
+	# save or load must croak with the documented message and leave the
+	# in-memory corpus exactly as it was, so the run can carry on.
+	my $root = tempdir(CLEANUP => 1);
+	my $locked = File::Spec->catdir($root, 'locked');
+	make_path($locked);
+
+	my $fuzzer = App::Test::Generator::CoverageGuidedFuzzer->new(
+		schema     => { input => { type => 'string', max => $INTEG{string_max} } },
+		target_sub => sub { return length($_[0] // '') },
+		iterations => $INTEG{fuzz_iterations},
+		seed       => $INTEG{fuzz_seed},
+	);
+	$fuzzer->run();
+	my @before = map { $_->{input} } @{ $fuzzer->corpus() };
+
+	SKIP: {
+		skip_unless_can_revoke('create', 3, $root);
+		with_revoked(create => $locked, sub {
+			my $path = File::Spec->catfile($locked, 'corpus.json');
+			throws_ok { $fuzzer->save_corpus($path) } qr/^Cannot write corpus to \Q$path\E: /,
+				'save_corpus: "Cannot write corpus to PATH: REASON"';
+			ok(!-e $path, 'no file is left behind');
+			is_deeply([ map { $_->{input} } @{ $fuzzer->corpus() } ], \@before, 'the corpus is unchanged');
+		});
+	}
+
+	my $saved = File::Spec->catfile($locked, 'corpus.json');
+	$fuzzer->save_corpus($saved);
+	ok(-s $saved, 'save_corpus works once the directory is writable again');
+
+	SKIP: {
+		skip_unless_can_revoke('search', 2, $root);
+		my $reader = App::Test::Generator::CoverageGuidedFuzzer->new(
+			schema     => { input => { type => 'string' } },
+			target_sub => sub { 1 },
+		);
+		with_revoked(search => $locked, sub {
+			throws_ok { $reader->load_corpus($saved) } qr/^Cannot read corpus from \Q$saved\E: /,
+				'load_corpus: "Cannot read corpus from PATH: REASON"';
+		});
+		$reader->load_corpus($saved);
+		is(scalar(@{ $reader->corpus() }), scalar(@before), 'load_corpus works once the directory is searchable again');
+	}
+};
+
+subtest 'Permissions: an input file in an unsearchable directory is reported as unreadable' => sub {
+	# Strategy: each entry point that takes a file checks it before doing
+	# any work.  A file that exists behind an unsearchable directory must
+	# not be reported as missing: that sends the user looking for the
+	# wrong problem.  A file that really is missing still is.
+	my ($pm, $root) = _make_sample_module();
+	my $hidden = File::Spec->catdir($root, 'hidden');
+	make_path($hidden);
+	my $module = File::Spec->catfile($hidden, 'Calculator.pm');
+	_write_file($module, $SAMPLE_MODULE);
+	my $results = _write_file(File::Spec->catfile($hidden, 'mutation.json'), '{"survived":[]}');
+
+	my @entry_points = (
+		[ 'SchemaExtractor', $module,
+			sub { App::Test::Generator::SchemaExtractor->new(input_file => $_[0]) },
+			qr/^\Q${SE_PREFIX}Cannot read input file '$module': \E/,
+			qr/^\Q${SE_PREFIX}Input file '\E[^']+\Q' does not exist\E/ ],
+		[ 'Mutator', $module,
+			sub { App::Test::Generator::Mutator->new(file => $_[0]) },
+			qr/^\Qcannot read $module: \E/,
+			qr/^file not found: / ],
+		[ 'PodExampleExtractor', $module,
+			sub { App::Test::Generator::PodExampleExtractor->new(file => $_[0]) },
+			qr/^\QCannot read $module: \E/,
+			qr/^File not found: / ],
+		[ 'Mutation::Feedback', $results,
+			sub { App::Test::Generator::Mutation::Feedback->new(mutation_results => $_[0]) },
+			qr/^\QCannot read mutation_results '$results': \E/,
+			qr/^mutation_results '[^']+' does not exist/ ],
+	);
+	require App::Test::Generator::PodExampleExtractor;
+	require App::Test::Generator::Mutation::Feedback;
+
+	SKIP: {
+		skip_unless_can_revoke('search', 3 * @entry_points, $root);
+		for my $entry (@entry_points) {
+			my ($name, $file, $build, $unreadable, $missing) = @{$entry};
+			with_revoked(search => $hidden, sub {
+				throws_ok { $build->($file) } $unreadable, "$name: the file is unreadable, not missing";
+			});
+			ok($build->($file), "$name: the same file works once the directory is searchable");
+			throws_ok { $build->(File::Spec->catfile($root, 'no-such-file')) } $missing,
+				"$name: a missing file is still reported as missing";
+		}
+	}
+};
+
+# ------------------------------------------------------------------
+# C. SABOTAGED SUBSYSTEMS
+# ------------------------------------------------------------------
+
+subtest 'Sabotage: a target that hangs is stopped, and the run carries on' => sub {
+	# Strategy: the first call to target_sub sleeps far longer than the
+	# timeout.  The POD says the call is stopped and recorded as a bug with
+	# the exact message "target_sub timed out after Ns", the other
+	# iterations still run, the caller's alarm is paused and restored,
+	# and $@ is left as it was.
+	my $calls = 0;
+	my $fuzzer = App::Test::Generator::CoverageGuidedFuzzer->new(
+		schema     => { input => { type => 'string' } },
+		target_sub => sub { sleep $INTEG{slow_target_secs} if ++$calls == 1; return 1 },
+		iterations => $INTEG{fuzz_iterations},
+		timeout    => $INTEG{fuzz_timeout_secs},
+		seed       => $INTEG{fuzz_seed},
+	);
+
+	local $@ = 'caller error';
+	local $SIG{ALRM} = sub { die "the caller's alarm fired\n" };
+	alarm($INTEG{caller_alarm_secs});
+	my $started = Time::HiRes::time();
+	my $report = $fuzzer->run();
+	my $elapsed = Time::HiRes::time() - $started;
+	my $left = alarm(0);
+
+	cmp_ok($elapsed, '<', $INTEG{hang_bound_secs}, 'the hung call does not hold up the run');
+	is($report->{total_iterations}, $INTEG{fuzz_iterations}, 'every iteration ran');
+	is($calls, $INTEG{fuzz_iterations}, 'target_sub was called once per iteration');
+	is($report->{bugs_found}, 1, 'one bug: the hung call');
+	is($report->{bugs}[0]{error}, $TIMEOUT_MESSAGE, 'recorded with the documented message');
+	SKIP: {
+		skip 'alarm() on MSWin32 always returns 0, not the time left', 1 if $^O eq 'MSWin32';
+		cmp_ok($left, '>=', $INTEG{caller_alarm_min}, "the caller's alarm is back, with its time left");
+	}
+	is($@, 'caller error', '$@ is left as it was');
+};
+
+subtest 'Sabotage: a target that always dies does not stop the fuzzer' => sub {
+	# Strategy: an upstream that fails every call (here: dies with an
+	# object, as some exception classes do) must not cascade.  Every
+	# valid input is recorded as a bug, and the fuzzer stays usable.
+	my $fuzzer = App::Test::Generator::CoverageGuidedFuzzer->new(
+		schema     => { input => { type => 'string' } },
+		target_sub => sub { die { code => 503, message => 'upstream unavailable' } },
+		iterations => $INTEG{fuzz_iterations},
+		seed       => $INTEG{fuzz_seed},
+	);
+	my $report;
+	lives_ok { $report = $fuzzer->run() } 'run() lives';
+	is($report->{total_iterations}, $INTEG{fuzz_iterations}, 'every iteration ran');
+	cmp_ok($report->{bugs_found}, '>', 0, 'the failures are recorded as bugs');
+	is($report->{bugs_found}, scalar(@{ $fuzzer->bugs() }), 'bugs() agrees with the report');
+	lives_ok { $fuzzer->minimize_corpus() } 'the fuzzer is still usable afterwards';
+};
+
+subtest 'Sabotage: malformed corpus files are refused whole' => sub {
+	# Strategy: load_corpus reads data written by another program.  Each
+	# malformed payload must croak with the documented message, and must
+	# add nothing: a file that is half good must not leave half a corpus.
+	my $work = tempdir(CLEANUP => 1);
+	my $fuzzer = App::Test::Generator::CoverageGuidedFuzzer->new(
+		schema     => { input => { type => 'string' } },
+		target_sub => sub { 1 },
+	);
+	my $good = _write_file(File::Spec->catfile($work, 'good.json'), '{"corpus":[{"input":"kept"}]}');
+	$fuzzer->load_corpus($good);
+
+	my %not_a_corpus = (
+		'JSON null'                 => 'null',
+		'top-level list'            => '[1,2]',
+		'corpus is a string'        => '{"corpus":"x"}',
+		'corpus is a hash'          => '{"corpus":{}}',
+		'entry is a number'         => '{"corpus":[1]}',
+		'good entry then bad entry' => '{"corpus":[{"input":"a"},7]}',
+	);
+	my %not_json = (
+		'empty file'    => '',
+		'truncated'     => '{"corpus":[{"input":',
+		'not JSON'      => 'corpus: [a]',
+	);
+	my $n = 0;
+	for my $name (sort keys %not_a_corpus) {
+		my $path = _write_file(File::Spec->catfile($work, 'bad' . $n++ . '.json'), $not_a_corpus{$name});
+		throws_ok { $fuzzer->load_corpus($path) } qr/^\QCorpus file $path is not a fuzzing corpus\E$CROAK_SUFFIX/,
+			"$name: refused with the documented message";
+	}
+	for my $name (sort keys %not_json) {
+		my $path = _write_file(File::Spec->catfile($work, 'bad' . $n++ . '.json'), $not_json{$name});
+		dies_ok { $fuzzer->load_corpus($path) } "$name: refused by the JSON module";
+	}
+	is_deeply([ map { $_->{input} } @{ $fuzzer->corpus() } ], ['kept'], 'nothing was added by any refused file');
+};
+
+subtest 'Sabotage: malformed mutation results stop generate() before it writes' => sub {
+	# Strategy: generate(mutation_results => FILE) passes the report to
+	# Mutation::Feedback.  A malformed report must croak with Feedback's
+	# documented message and no test file may be written, so a broken
+	# upstream report cannot produce a half-made harness.
+	my $work = tempdir(CLEANUP => 1);
+	my $schema = _make_schema(function => 'abs', input => 'number', output => 'number');
+	my %reports = (
+		'not JSON'                => [ '{survived', qr/^mutation_results '[^']+' is not valid JSON: / ],
+		'top-level list'          => [ '[]', qr/^mutation_results must decode to a hashref/ ],
+		'survived is a string'    => [ '{"survived":"x"}', qr/^mutation_results 'survived' must be a list of hashes/ ],
+		'survived holds a number' => [ '{"survived":[1]}', qr/^mutation_results 'survived' must be a list of hashes/ ],
+	);
+	my $n = 0;
+	for my $name (sort keys %reports) {
+		my ($content, $message) = @{ $reports{$name} };
+		my $report = _write_file(File::Spec->catfile($work, 'report' . $n . '.json'), $content);
+		my $out = File::Spec->catfile($work, 'out' . $n++ . '.t');
+		throws_ok {
+			App::Test::Generator->generate(schema_file => $schema, mutation_results => $report, output_file => $out)
+		} $message, "$name: the documented message";
+		ok(!-e $out, "$name: no test file is written");
+	}
+};
+
+subtest 'Sabotage: schema files that are not a mapping' => sub {
+	# Strategy: the POD says a schema that cannot be parsed into a hash
+	# gives "Failed to load schema from FILE".  Config::Abstraction falls
+	# back to reading such files line by line, which must not turn them
+	# into an apparently valid but empty schema.
+	my $work = tempdir(CLEANUP => 1);
+	my %files = (
+		'empty file'        => '',
+		'only a comment'    => "# nothing here\n",
+		'top-level list'    => "--- [1, 2]\n",
+		'top-level scalar'  => "--- 'abs'\n",
+	);
+	my $n = 0;
+	for my $name (sort keys %files) {
+		my $path = _write_file(File::Spec->catfile($work, 'schema' . $n++ . '.yml'), $files{$name});
+		throws_ok { App::Test::Generator->generate($path) } qr/^\QFailed to load schema from $path\E$CROAK_SUFFIX/,
+			"$name: the documented message";
+	}
+};
+
+# ------------------------------------------------------------------
+# D. FIRST-TIME USERS
+# ------------------------------------------------------------------
+
+subtest 'First use: CoverageGuidedFuzzer methods called before run()' => sub {
+	# Strategy: a new user may ask for results before fuzzing anything.
+	# Every accessor must give an empty, well-formed answer, a saved
+	# empty corpus must load as empty, and nothing may warn.
+	my $work = tempdir(CLEANUP => 1);
+	my $path = File::Spec->catfile($work, 'empty.json');
+	my $new = sub {
+		App::Test::Generator::CoverageGuidedFuzzer->new(
+			schema     => { input => { type => 'string' } },
+			target_sub => sub { 1 },
+		);
+	};
+	my @warnings = _warnings_from(sub {
+		my $fuzzer = $new->();
+		is_deeply($fuzzer->corpus(), [], 'corpus() is empty');
+		is_deeply($fuzzer->bugs(), [], 'bugs() is empty');
+		is_deeply($fuzzer->minimize_corpus(), { before => 0, after => 0, branches => 0 },
+			'minimize_corpus() reports an empty corpus');
+		lives_ok { $fuzzer->save_corpus($path) } 'save_corpus() writes an empty corpus';
+
+		my $reader = $new->();
+		$reader->load_corpus($path);
+		is_deeply($reader->corpus(), [], 'which loads as empty');
+		my $report = $reader->run();
+		returns_ok($report, { type => 'hashref' }, 'run() still gives a report');
+		is_deeply([ sort keys %{$report} ],
+			[ sort qw(total_iterations interesting_inputs corpus_size branches_covered bugs_found bugs) ],
+			'with the documented keys');
+	});
+	is_deeply([ grep { !/^\Q$COVER_WARNING\E/ } @warnings ], [], 'no warnings');
+};
+
+subtest 'First use: SchemaExtractor with only input_file, on raw and minimal modules' => sub {
+	# Strategy: a user who passes nothing but input_file must get either
+	# schemas (no_write) or the documented message naming what is
+	# missing.  Unnormalised source (CRLF line ends, no final newline, no
+	# "1;", no POD) must extract without warnings, and extracting twice
+	# must give the same answer.
+	my $work = tempdir(CLEANUP => 1);
+	my $raw = _write_file(File::Spec->catfile($work, 'Raw.pm'),
+		join("\r\n", 'package Raw;', 'sub double { my $n = shift; return $n * 2 }', 'sub greet { my ($name) = @_; return "hi $name" }'));
+	my $empty = _write_file(File::Spec->catfile($work, 'Empty.pm'), "package Empty;\n1;\n");
+
+	my @warnings = _warnings_from(sub {
+		my $extractor = App::Test::Generator::SchemaExtractor->new(input_file => $raw);
+		throws_ok { $extractor->extract_all() }
+			qr/^\Q${SE_PREFIX}output_dir must be provided to new() when writing schema files\E/,
+			'extract_all() without output_dir: the documented message';
+		my $first = $extractor->extract_all(no_write => 1);
+		is_deeply([ sort keys %{$first} ], [ qw(double greet) ], 'CRLF source without POD: both routines found');
+		my $again = App::Test::Generator::SchemaExtractor->new(input_file => $raw)->extract_all(no_write => 1);
+		is_deeply($again, $first, 'a second extractor gives the same schemas');
+		is_deeply(App::Test::Generator::SchemaExtractor->new(input_file => $empty)->extract_all(no_write => 1), {},
+			'a module with no routines gives no schemas');
+	});
+	is_deeply(\@warnings, [], 'no warnings');
+};
+
+subtest 'First use: Planner, Feedback and Mutator on empty input' => sub {
+	# Strategy: each subsystem is called with the least it accepts.  The
+	# result must be an empty but well-formed answer, never a warning about
+	# an uninitialised value, and the documented croaks must say what to
+	# do next.
+	require App::Test::Generator::Mutation::Feedback;
+	my $work = tempdir(CLEANUP => 1);
+
+	my @warnings = _warnings_from(sub {
+		my $planner = new_ok('App::Test::Generator::Planner' => [ schemas => {}, package => 'Nothing' ]);
+		is_deeply($planner->plan_all(), {}, 'Planner: no schemas, no plans');
+		my $plan = $planner->build_plan();
+		is_deeply([ sort keys %{$plan} ], [ qw(fixture groups isolation mock strategy) ],
+			'Planner: build_plan() still has its five documented keys');
+
+		my $feedback = new_ok('App::Test::Generator::Mutation::Feedback' => [ mutation_results => {} ]);
+		is_deeply($feedback->survivors(), [], 'Feedback: no survivors');
+		is_deeply($feedback->proposals(), [], 'Feedback: no proposals');
+		my $schema = { input => { n => { type => 'integer' } } };
+		is_deeply($feedback->apply_to_schema($schema), [], 'Feedback: nothing to apply');
+		is_deeply($schema, { input => { n => { type => 'integer' } } }, 'Feedback: the schema is unchanged');
+		throws_ok { $feedback->apply_to_schema('schema.yml') } qr/^apply_to_schema needs a schema hashref$CROAK_SUFFIX/,
+			'Feedback: a file name instead of a schema is refused';
+
+		my $flat = _write_file(File::Spec->catfile($work, 'Flat.pm'), "package Flat;\nsub name { 'flat' }\n1;\n");
+		my $mutator = new_ok('App::Test::Generator::Mutator' => [ file => $flat ]);
+		is_deeply([ $mutator->generate_mutants() ], [], 'Mutator: nothing to mutate, no mutants');
+		throws_ok { $mutator->apply_mutant(undef) } qr/^Workspace not prepared -- call prepare_workspace first/,
+			'Mutator: apply_mutant before prepare_workspace says what to do';
+	});
+	is_deeply(\@warnings, [], 'no warnings');
+};
+
+# ------------------------------------------------------------------
+# E. SPIES
+# ------------------------------------------------------------------
+
+subtest 'Spy: Exporter::YAML hands the plan to YAML::XS::DumpFile' => sub {
+	# Strategy: export() is documented as writing the plan with
+	# YAML::XS.  The spy lets the real write happen and records the call.
+	my $file = File::Spec->catfile(tempdir(CLEANUP => 1), 'plan.yml');
+	my $plan = { add => { getter_test => 1 } };
+	my $calls = spy('YAML::XS', 'DumpFile');
+	App::Test::Generator::Exporter::YAML->export($plan, $file);
+	my @calls = $calls->();
+	Test::Mockingbird::restore_all();
+
+	is(scalar(@calls), 1, 'DumpFile is called once');
+	is($calls[0][1], $file, 'with the file name');
+	is($calls[0][2], $plan, 'and the plan itself');
+	is_deeply(LoadFile($file), $plan, 'the file holds the plan');
+};
+
+subtest 'Spy: generate(mutation_results) passes the schema through Mutation::Feedback' => sub {
+	# Strategy: the POD says generate() turns surviving NUM_BOUNDARY
+	# mutants into min/max constraints via Mutation::Feedback.  Spy on
+	# Feedback's constructor and apply_to_schema to see that they are
+	# called once, with the report file, the schema's module and the
+	# loaded schema.
+	require App::Test::Generator::Mutation::Feedback;
+	my $work = tempdir(CLEANUP => 1);
+	my $schema = _make_schema(function => 'abs', input => 'number', output => 'number');
+	my $report = _write_file(File::Spec->catfile($work, 'mutation.json'), '{"survived":[]}');
+	my $out = File::Spec->catfile($work, 'abs.t');
+
+	my $new = spy('App::Test::Generator::Mutation::Feedback', 'new');
+	my $apply = spy('App::Test::Generator::Mutation::Feedback', 'apply_to_schema');
+	App::Test::Generator->generate(schema_file => $schema, mutation_results => $report, output_file => $out);
+	my @new = $new->();
+	my @apply = $apply->();
+	Test::Mockingbird::restore_all();
+
+	is(scalar(@new), 1, 'Feedback->new is called once');
+	my (undef, undef, %args) = @{ $new[0] };
+	is_deeply(\%args, { mutation_results => $report, module => 'builtin' },
+		'with the report and the schema module');
+	is(scalar(@apply), 1, 'apply_to_schema is called once');
+	is(ref($apply[0][2]), 'HASH', 'with the loaded schema');
+	is($apply[0][2]{function}, 'abs', 'the schema of the routine being generated');
+	ok(-s $out, 'and the test file is written');
+};
+
+subtest 'Spy: Mutator asks each documented mutation strategy, and runs those that apply' => sub {
+	# Strategy: generate_mutants() asks each of the four strategies
+	# whether it applies_to() the parsed file, and calls mutate() only on
+	# those that say yes (Mutator POD, PSEUDOCODE).  Spy on both, and work
+	# out independently which strategies apply to the fixture.
+	require PPI;
+	my ($pm, $root) = _make_sample_module();
+	my @strategies = qw(BooleanNegation ConditionalInversion NumericBoundary ReturnUndef);
+	my $doc = PPI::Document->new($pm);
+	my %applies = map {
+		$_ => ("App::Test::Generator::Mutation::$_"->new->applies_to($doc) ? 1 : 0)
+	} @strategies;
+	_verbose('strategies that apply: ', Test::More::explain(\%applies));
+
+	my $mutator = App::Test::Generator::Mutator->new(file => $pm, lib_dir => File::Spec->catdir($root, 'lib'));
+	my %asked = map { $_ => spy("App::Test::Generator::Mutation::$_", 'applies_to') } @strategies;
+	my %mutated = map { $_ => spy("App::Test::Generator::Mutation::$_", 'mutate') } @strategies;
+	my @mutants = _mutants_for($mutator, $root);
+	my %ask_calls = map { $_ => [ $asked{$_}->() ] } @strategies;
+	my %mutate_calls = map { $_ => [ $mutated{$_}->() ] } @strategies;
+	Test::Mockingbird::restore_all();
+
+	ok(scalar(@mutants), 'mutants are generated');
+	ok((grep { !$applies{$_} } @strategies), 'the fixture has a strategy that does not apply')
+		or diag('the fixture no longer tests the applies_to filter');
+	for my $strategy (@strategies) {
+		is(scalar(@{ $ask_calls{$strategy} }), 1, "$strategy: applies_to() is asked once");
+		isa_ok($ask_calls{$strategy}[0][2], 'PPI::Document', "$strategy: what it is asked about");
+		is(scalar(@{ $mutate_calls{$strategy} }), $applies{$strategy},
+			"$strategy: mutate() is called " . ($applies{$strategy} ? 'once' : 'not at all'));
+	}
+};
+
+# ------------------------------------------------------------------
+# F. CONCURRENCY
+# ------------------------------------------------------------------
+
+subtest 'Concurrency: interleaved SchemaExtractors on different modules' => sub {
+	# Strategy: build two extractors, then extract in the reverse order.
+	# Each must give exactly what it gives when used alone: an extractor
+	# keeps per-file state (package, document, POD) and must not share it.
+	my ($pm_a) = _make_sample_module();
+	my $pm_b = _write_file(File::Spec->catfile(tempdir(CLEANUP => 1), 'Other.pm'),
+		"package Other;\n\n=head2 shout\n\nUpper-case a string.\n\n=cut\n\nsub shout { my \$s = shift; return uc \$s }\n\n1;\n");
+
+	my $alone_a = App::Test::Generator::SchemaExtractor->new(input_file => $pm_a)->extract_all(no_write => 1);
+	my $alone_b = App::Test::Generator::SchemaExtractor->new(input_file => $pm_b)->extract_all(no_write => 1);
+
+	my $first = App::Test::Generator::SchemaExtractor->new(input_file => $pm_a);
+	my $second = App::Test::Generator::SchemaExtractor->new(input_file => $pm_b);
+	my $got_b = $second->extract_all(no_write => 1);
+	my $got_a = $first->extract_all(no_write => 1);
+
+	is_deeply($got_a, $alone_a, 'the first extractor gives what it gives alone');
+	is_deeply($got_b, $alone_b, 'the second extractor gives what it gives alone');
+	is($got_b->{shout}{module}, 'Other', 'each schema names its own module');
+	ok(!exists $got_b->{add}, 'no routine crosses from one module to the other');
+};
+
+subtest 'Concurrency: two Feedback objects on one report' => sub {
+	# Strategy: a report covers many modules; each Feedback object filters
+	# it to its own module.  Two objects built from the same hashref must
+	# give independent survivors and proposals, and applying one to a
+	# schema must not change the other's schema or the report.
+	require App::Test::Generator::Mutation::Feedback;
+	my $report = {
+		survived => [
+			{ id => 'NUM_BOUNDARY_3_5_<',  file => 'lib/Alpha.pm', line => 3, status => 'Survived' },
+			{ id => 'NUM_BOUNDARY_9_5_>=', file => 'lib/Beta.pm',  line => 9, status => 'Survived' },
+		],
+	};
+	my $copy = JSON::MaybeXS->new(canonical => 1)->encode($report);
+	my $alpha = App::Test::Generator::Mutation::Feedback->new(mutation_results => $report, module => 'Alpha');
+	my $beta = App::Test::Generator::Mutation::Feedback->new(mutation_results => $report, module => 'Beta');
+
+	is_deeply([ map { $_->{file} } @{ $alpha->survivors() } ], [ 'lib/Alpha.pm' ], 'Alpha sees only its survivor');
+	is_deeply([ map { $_->{file} } @{ $beta->survivors() } ], [ 'lib/Beta.pm' ], 'Beta sees only its survivor');
+	isnt($alpha->proposals(), $beta->proposals(), 'each object has its own proposals');
+
+	my $schema_a = { input => { n => { type => 'integer' } } };
+	my $schema_b = { input => { n => { type => 'integer' } } };
+	$alpha->apply_to_schema($schema_a);
+	is_deeply($schema_b, { input => { n => { type => 'integer' } } }, "applying Alpha does not touch Beta's schema");
+	is(JSON::MaybeXS->new(canonical => 1)->encode($report), $copy, 'the shared report is not changed');
+};
+
+subtest 'Concurrency: two fuzzers loading one corpus file keep separate corpora' => sub {
+	# Strategy: load the same file into two fuzzers, then minimize and run
+	# only one.  The other's corpus, bugs and statistics must not move.
+	my $work = tempdir(CLEANUP => 1);
+	my $file = _write_file(File::Spec->catfile($work, 'corpus.json'),
+		'{"corpus":[{"input":"a"},{"input":"a"},{"input":"b"}]}');
+	my @fuzzers = map {
+		App::Test::Generator::CoverageGuidedFuzzer->new(
+			schema     => { input => { type => 'string' } },
+			target_sub => sub { die "boom\n" if ($_[0] // '') eq 'b'; 1 },
+			iterations => $INTEG{fuzz_iterations},
+			seed       => $INTEG{fuzz_seed},
+		)
+	} 1 .. 2;
+	$_->load_corpus($file) for @fuzzers;
+	my ($busy, $idle) = @fuzzers;
+
+	isnt($busy->corpus(), $idle->corpus(), 'each fuzzer has its own corpus list');
+	$busy->minimize_corpus();
+	$busy->run();
+	is_deeply([ map { $_->{input} } @{ $idle->corpus() } ], [ qw(a a b) ], "the idle fuzzer's corpus is untouched");
+	is_deeply($idle->bugs(), [], "the idle fuzzer has no bugs");
+	is($idle->run()->{total_iterations}, $INTEG{fuzz_iterations}, "the idle fuzzer's statistics start from zero");
+};
+
 # The code under test waits for the PID its open3 returns.  A mock must hand
 # back a real child: on Windows waitpid on a non-child (such as $$) opens
 # that process and waits for it to exit, which never happens for ourselves.

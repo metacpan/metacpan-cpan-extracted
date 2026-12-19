@@ -4,6 +4,7 @@ use 5.036;
 use autodie qw(:io);    # covers open/close/read/write; excludes system (which legitimately fails)
 use Carp qw(croak);
 use Config;
+use Fcntl qw(S_IWUSR);
 use File::Copy::Recursive qw(dircopy);
 use File::Spec;
 use File::Temp qw(tempdir);
@@ -35,7 +36,7 @@ Readonly my $ERR_FILE_REQUIRED     => 'file required';
 Readonly my $ERR_WORKSPACE_NOT_SET => 'Workspace not prepared -- call prepare_workspace first';
 Readonly my $ERR_RELATIVE_NOT_SET  => 'Relative path not set -- call prepare_workspace first';
 
-our $VERSION = '0.54';
+our $VERSION = '0.55';
 
 =encoding utf8
 
@@ -45,7 +46,7 @@ App::Test::Generator::Mutator - Generate and apply mutation tests
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head1 SYNOPSIS
 
@@ -191,6 +192,10 @@ C<file> was not supplied.
 
 C<file> was supplied but does not exist on disk.
 
+=item C<< cannot read PATH: REASON >>
+
+The file may exist, but a directory on the way to it cannot be searched.
+
 =back
 
 The mathematical description is in L</FORMAL SPECIFICATION>.
@@ -202,7 +207,11 @@ sub new {
 
 	# file is required and must exist on disk
 	croak $ERR_FILE_REQUIRED unless defined $args{file};
-	croak "file not found: $args{file}" unless -f $args{file};
+	local $! = 0;
+	unless(-f $args{file}) {
+		croak "cannot read $args{file}: $!" if $!{EACCES};
+		croak "file not found: $args{file}";
+	}
 
 	return bless {
 		file           => $args{file},
@@ -309,8 +318,11 @@ The mathematical description is in L</FORMAL SPECIFICATION>.
 sub generate_mutants {
 	my $self = $_[0];
 
+	# PPI's parse and find, and the mutation strategies, clear $@
+	local $@;
+
 	# Parse the target file into a PPI document
-	my $doc = PPI::Document->new($self->{file}) or croak "Unable to parse $self->{file}";
+	my $doc = _ppi_document($self->{file}) or croak "Unable to parse $self->{file}";
 
 	# Build set of lines excluded by ## MUTANT_SKIP_BEGIN / ## MUTANT_SKIP_END
 	my %skip_lines;
@@ -532,6 +544,13 @@ Internal: the relative-path field was not set by C<prepare_workspace>.
 
 PPI could not parse the workspace copy of the target file.
 
+=item C<< Cannot write TARGET: REASON >>
+
+The mutated workspace copy could not be saved (a full disk, or a
+workspace directory that was changed after C<prepare_workspace>).  A
+read-only source file is not a cause: its workspace copy is made
+writable first.
+
 =item C<Can't call method "transform" on an undefined value>
 
 A Perl error, not a message from this module. C<$mutant> was C<undef>.
@@ -544,6 +563,9 @@ The mathematical description is in L</FORMAL SPECIFICATION>.
 
 sub apply_mutant {
 	my ($self, $mutant) = @_;
+
+	# PPI's parse and find, and the mutation strategies, clear $@
+	local $@;
 
 	# Workspace must be prepared before applying any mutant
 	my $workspace = $self->{_workspace}
@@ -560,11 +582,20 @@ sub apply_mutant {
 	);
 
 	# Parse the workspace copy and apply the mutation transform
-	my $doc = PPI::Document->new($target) or croak "Failed to parse $target";
+	my $doc = _ppi_document($target) or croak "Failed to parse $target";
 
 	$mutant->transform->($doc);
 
-	$doc->save($target);
+	# dircopy keeps the mode, so a read-only source gives a read-only
+	# copy.  Only the copy is made writable; the save is still checked.
+	{
+		no autodie qw(chmod);
+		my $mode = (stat $target)[2];
+		chmod(($mode & oct('7777')) | S_IWUSR, $target) if defined($mode) && !($mode & S_IWUSR);
+	}
+	$doc->save($target) or croak "Cannot write $target: $!";
+
+	return;
 }
 
 =head2 run_tests
@@ -928,6 +959,8 @@ E<0x039E> means "this call does not change the object".
     └───────────────────────────────────────────────────
 
     file? = undef                  ⇒ croak 'file required'
+    file? is in a directory that cannot be searched
+                                   ⇒ croak 'cannot read ' ⁀ file? ⁀ ': ...'
     file? is not an existing file  ⇒ croak 'file not found: ' ⁀ file?
 
 =head2 generate_mutants
@@ -996,6 +1029,7 @@ E<0x039E> means "this call does not change the object".
     workspace = undef  ⇒ croak 'Workspace not prepared -- ...'
     relative is false  ⇒ croak 'Relative path not set -- ...'
     target not parsed  ⇒ croak 'Failed to parse ' ⁀ target
+    target not saved   ⇒ croak 'Cannot write ' ⁀ target ⁀ ': ' ⁀ errno
 
 =head2 run_tests
 
@@ -1094,5 +1128,34 @@ If you use it,
 please let me know.
 
 =cut
+
+# --------------------------------------------------
+# _ppi_document
+#
+# Purpose:    Parse a Perl file with PPI.
+#
+# Entry:      $path - the file to parse.
+#
+# Exit:       Returns a PPI::Document, or undef when
+#             the file cannot be read or parsed.
+#
+# Notes:      PPI takes a file name that contains a
+#             newline for source code and croaks, so
+#             the file is read here and passed by
+#             reference.
+# --------------------------------------------------
+sub _ppi_document {
+	my ($path) = @_;
+
+	no autodie qw(open close);
+	open(my $fh, '<:raw', $path) or return;
+	my $source = do { local $/; <$fh> };
+	close($fh);
+
+	return unless defined $source;
+	# PPI::Document->new clears $@
+	local $@;
+	return PPI::Document->new(\$source, filename => $path);
+}
 
 1;

@@ -29,7 +29,6 @@
 .github/workflows/release-binaries.yml
 .github/workflows/test.yml
 .gitignore
-.worktreeinclude
 CLAUDE.md
 Changes
 LICENSE
@@ -88,6 +87,7 @@ misc/agent-context/.claude/rules/.local.agent-delegation.md
 misc/agent-context/.claude/rules/.local.board-karr.md
 misc/agent-context/.claude/rules/.local.engineering-discipline.md
 misc/agent-context/.claude/rules/.local.getty-cpan-release.md
+misc/agent-context/.claude/rules/.local.git-shared-tree.md
 misc/agent-context/.claude/rules/.local.publish-gate.md
 misc/agent-context/.claude/rules/language-parity.md
 misc/agent-context/.claude/rules/locale-simple-rules.md
@@ -161,6 +161,7 @@ t/22-locale-simple-simplenumber.t
 t/23-locale-simple-c-locale.t
 t/24-l-lang-fallback.t
 t/24-l-lang-without-lc-messages.t
+t/25-sprintf-exponent.t
 t/25-sprintf-small-iv.t
 t/25-sprintf.t
 t/26-locale-messages-helper.t

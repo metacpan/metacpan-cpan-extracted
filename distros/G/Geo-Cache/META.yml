@@ -1,16 +1,30 @@
---- #YAML:1.0
-name:                Geo-Cache
-version:             0.11
-abstract:            Classes for dealing with GeoCaches and the related data files.
-license:             ~
-author:              
-    - Rich Bowen (rbowen@rcbowen.com)
-generated_by:        ExtUtils::MakeMaker version 6.44
-distribution_type:   module
-requires:     
-    Test::More:                    0
-    Time::CTime:                   0
-    XML::Simple:                   0
+---
+abstract: 'Read geocaching.com Pocket Query files'
+author:
+  - 'Rich Bowen (rbowen@rcbowen.com)'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010'
+license: apache
 meta-spec:
-    url:     http://module-build.sourceforge.net/META-spec-v1.3.html
-    version: 1.3
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Geo-Cache
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  Carp: '0'
+  DateTime::Format::ISO8601: '0'
+  XML::LibXML: '0'
+  perl: '5.014'
+resources:
+  bugtracker: https://github.com/rbowen/geo-cache/issues
+  repository: https://github.com/rbowen/geo-cache.git
+version: '0.28'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

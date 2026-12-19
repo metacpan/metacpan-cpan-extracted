@@ -98,7 +98,7 @@
    "provides" : {
       "Hash::Util::Merge" : {
          "file" : "lib/Hash/Util/Merge.pm",
-         "version" : "v0.3.1"
+         "version" : "v0.4.1"
       }
    },
    "release_status" : "stable",
@@ -113,7 +113,7 @@
       },
       "x_security_contact" : "https://github.com/robrwo/Hash-Util-Merge/security/advisories"
    },
-   "version" : "v0.3.1",
+   "version" : "v0.4.1",
    "x_authority" : "cpan:RRWO",
    "x_contributors" : [
       "Mohammad S Anwar <mohammad.anwar@yahoo.com>"

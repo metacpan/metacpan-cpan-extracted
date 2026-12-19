@@ -96,10 +96,8 @@ use File::Spec;
 use File::Temp qw(tempdir);
 use FindBin qw($Bin);
 use Test::Most;
+use Test::Needs;
 use Time::HiRes qw(gettimeofday tv_interval);
-
-eval { require DBI; require DBD::SQLite };
-my $HAVE_SQLITE = !$@;
 
 use lib 't/lib';
 use Database::test1;   # CSV slurp backend, id => 'entry'
@@ -151,7 +149,7 @@ subtest 'SEC1: column-value SQL injection is neutralised by DBI bind params' => 
 	# rather than SQL syntax, so hostile strings must produce 0 rows, not extra
 	# rows or table destruction.
 
-	plan skip_all => 'DBD::SQLite required' unless $HAVE_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 
 	local %ENV;
 	$ENV{REQUEST_METHOD} = 'GET';
@@ -386,7 +384,7 @@ subtest 'SEC4: hostile join table name is rejected before SQL construction' => s
 	# _build_joins() validates against /^[a-zA-Z_][a-zA-Z0-9_.]*$/ and croaks
 	# "join: unsafe table name" before any SQL is built.
 
-	plan skip_all => 'DBD::SQLite required' unless $HAVE_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 
 	local %ENV;
 	$ENV{REQUEST_METHOD} = 'POST';
@@ -472,7 +470,7 @@ subtest 'SEC5: operator-hash value injection is neutralised by bind params' => s
 	# always uses bind parameters for values, the SQL is treated as literal data
 	# and produces 0 rows, not extra rows.
 
-	plan skip_all => 'DBD::SQLite required' unless $HAVE_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 
 	local %ENV;
 	$ENV{REQUEST_METHOD} = 'GET';
@@ -650,7 +648,7 @@ subtest 'SEC8: null-byte injection is rejected at every security boundary' => su
 	# In column names they fall outside the valid identifier regex.
 	# In column values they are passed as bind parameters and treated as data.
 
-	plan skip_all => 'DBD::SQLite required' unless $HAVE_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 
 	local %ENV;
 	$ENV{REQUEST_METHOD} = 'GET';
@@ -759,7 +757,7 @@ subtest 'SEC10: very long hostile inputs do not hang or crash' => sub {
 	#   (a) hostile long inputs are rejected promptly (< 2 s) by the guard
 	#   (b) very long VALUES are handled as bind params without a crash
 
-	plan skip_all => 'DBD::SQLite required' unless $HAVE_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 
 	local %ENV;
 	$ENV{REQUEST_METHOD} = 'GET';
@@ -817,7 +815,7 @@ subtest 'SEC11: query builder applies the same injection guards as direct method
 	# apply the same _build_where_conditions identifier guard as direct select
 	# methods, and must bind values as parameters.
 
-	plan skip_all => 'DBD::SQLite required' unless $HAVE_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 
 	local %ENV;
 	$ENV{REQUEST_METHOD}  = 'GET';
@@ -864,7 +862,7 @@ subtest 'SEC12: DSN with hostile content causes a safe error, not silent success
 	# connection string.  Hostile DSNs must produce a croak from DBI/the module
 	# rather than a silent no-op or unexpected behaviour.
 
-	plan skip_all => 'DBD::SQLite required' unless $HAVE_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 
 	local %ENV;
 	$ENV{REQUEST_METHOD} = 'GET';
@@ -1210,7 +1208,7 @@ subtest 'SEC17: hostile sort_by is carped and neutralised, never injected into O
 	# it carps (does NOT croak) and returns (undef, 'ASC'), so no ORDER BY is
 	# emitted and the query still completes safely with all rows intact.
 
-	plan skip_all => 'DBD::SQLite required' unless $HAVE_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 
 	local %ENV;
 	$ENV{REQUEST_METHOD} = 'GET';
@@ -1326,7 +1324,7 @@ subtest 'SEC19: each_row re-throws callback exceptions with DBI handle properly 
 	# The module calls $sth->finish() before re-throwing, so the connection is
 	# left in a valid state and the same $db object can be queried immediately after.
 
-	plan skip_all => 'DBD::SQLite required' unless $HAVE_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 
 	local %ENV;
 	$ENV{REQUEST_METHOD} = 'GET';
@@ -1367,7 +1365,7 @@ subtest 'SEC20: hostile table param in query methods is rejected' => sub {
 	# Fix: _open_table and fetchrow_hashref now validate the caller-supplied
 	# table name against $SAFE_QUALIFIED before interpolation.
 
-	plan skip_all => 'DBD::SQLite required' unless $HAVE_SQLITE;
+	test_needs 'DBI', 'DBD::SQLite';
 
 	local %ENV;
 	$ENV{REQUEST_METHOD} = 'GET';

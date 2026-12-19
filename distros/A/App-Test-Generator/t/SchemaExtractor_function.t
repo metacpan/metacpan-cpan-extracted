@@ -931,7 +931,7 @@ subtest '_detect_datetime_type() detects UNIX timestamp from numeric range' => s
 subtest '_detect_filehandle_type() detects filehandle from print()' => sub {
 	my $e = _extractor();
 	my %p;
-	$e->_detect_filehandle_type(\%p, 'fh', 'sub foo { print($fh, "hello"); }');
+	$e->_detect_filehandle_type(\%p, 'fh', 'sub foo { print($fh "hello"); }');
 	is($p{type},     'object',     'object type set');
 	is($p{semantic}, 'filehandle', 'filehandle semantic');
 };

@@ -62,8 +62,9 @@ sub clear_screen {
 sub print_line {
     my ($self, $number, $text, $stay) = @_;
     $text = '' unless defined $text;
-    $text =~ s/"/""/g;
-    return $self->line($number, qq{PRINT "$text"} . ($stay ? ';' : ''));
+    my $expression = join ';', map { $_ eq '"' ? 'CHR$(34)' : qq{"$_"} }
+        split /(")/, $text, -1;
+    return $self->line($number, 'PRINT ' . ($expression || '""') . ($stay ? ';' : ''));
 }
 
 sub source {

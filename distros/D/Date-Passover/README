@@ -149,6 +149,12 @@ SEE ALSO
      Date::Easter
      DateTime
 
+    Date::GoldenNumber used to ship in this distribution, because version
+    1.x used it. Since 2.00 Date::Passover does not need it, and in 2.07 it
+    moved to a distribution of its own, Date-GoldenNumber:
+    <https://github.com/rbowen/date-goldennumber>. Its documentation has the
+    1.x Rosh Hashanah formula, with two bugs fixed.
+
     Calendrical Calculations, by Nachum Dershowitz and Edward Reingold.
 
     The Python convertdate library, used to check the results,

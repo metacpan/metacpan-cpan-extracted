@@ -3,7 +3,7 @@ use 5.20.0;
 use strict;
 use warnings;
 
-our $VERSION = '0.37';
+our $VERSION = '0.38';
 
 use Carp ();
 
@@ -28,7 +28,7 @@ sub check_options {
     return;
 }
 
-# A base64string (-09 §2.13), FWS already removed: base64 characters,
+# A base64string (-11 §2.13), FWS already removed: base64 characters,
 # padded with "=" to a multiple of four ("MUST be padded").
 sub is_base64string {
     my ($s) = @_;
@@ -85,7 +85,7 @@ is an error and not a silently ignored setting.
 
 =head2 is_base64string($string)
 
-True if C<$string> is a base64string (-09 section 2.14) with its FWS
+True if C<$string> is a base64string (-11 section 2.14) with its FWS
 already removed: base64 characters padded with C<=> to a multiple of four.
 
 =head2 trim_wsp($string)

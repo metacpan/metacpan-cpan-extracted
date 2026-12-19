@@ -39,11 +39,11 @@ Readonly my $TEST_BOUNDARY        => 'boundary_tests';
 Readonly my $TEST_CHAINING        => 'chaining_test';
 Readonly my $TEST_BASIC           => 'basic_test';
 
-our $VERSION = '0.54';
+our $VERSION = '0.55';
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head1 DESCRIPTION
 
@@ -135,7 +135,29 @@ None beyond C<$self>.
 =head3 Returns
 
 A hashref mapping method names to test plan hashrefs, each containing
-boolean flags for the test types that should be generated.
+boolean flags for the test types that should be generated.  A flag is
+present (with the value 1) only when it applies:
+
+    flag                    set when the method's schema has
+    context_tests           output._context_aware
+    predicate_test          output.type 'boolean'
+    getter_test             accessor.type 'getter'
+    setter_test             accessor.type 'setter'
+    getset_test             accessor.type 'getset'
+    object_injection_test   accessor.type 'getset' and its first argument
+                            has type 'object'
+    boolean_set_test        accessor.type 'getset' and its first argument
+                            has type 'boolean'
+    void_context_test       output.type 'void'
+    error_handling_test     output._error_return or
+                            output.success_failure_pattern
+    boundary_tests          a non-empty _yamltest_hints
+    chaining_test           output._returns_self
+    basic_test              none of the above
+
+An C<output> that is not a hashref (such as the string C<undef>) is read as
+no output metadata.  The plans are also kept in the object, so a second
+call returns the same hashref.
 
 =head3 API specification
 
@@ -192,11 +214,14 @@ sub _plan_for_method {
 
 	my %plan;
 
+	# A schema spells "returns nothing" as the string 'undef'
+	my $output = (ref($schema->{output}) eq 'HASH') ? $schema->{output} : {};
+
 	# --------------------------------------------------
 	# Context-aware returns need both scalar and list
 	# context tests to verify correct behaviour in each
 	# --------------------------------------------------
-	if($schema->{output}{_context_aware}) {
+	if($output->{_context_aware}) {
 		$plan{$TEST_CONTEXT} = 1;
 	}
 
@@ -210,7 +235,7 @@ sub _plan_for_method {
 		if($acc_type eq $ACCESSOR_GETTER) {
 			# Boolean getters are predicates and need
 			# truthy/falsy tests in addition to getter tests
-			if(($schema->{output}{type} // '') eq $TYPE_BOOLEAN) {
+			if(($output->{type} // '') eq $TYPE_BOOLEAN) {
 				$plan{$TEST_PREDICATE} = 1;
 			}
 			$plan{$TEST_GETTER} = 1;
@@ -244,7 +269,7 @@ sub _plan_for_method {
 	# Void return type — verify the method returns nothing
 	# and does not accidentally return a useful value
 	# --------------------------------------------------
-	if(($schema->{output}{type} // '') eq $TYPE_VOID) {
+	if(($output->{type} // '') eq $TYPE_VOID) {
 		$plan{$TEST_VOID} = 1;
 	}
 
@@ -252,8 +277,8 @@ sub _plan_for_method {
 	# Error handling — verify error return conventions
 	# are tested explicitly
 	# --------------------------------------------------
-	if($schema->{output}{_error_return}
-	|| $schema->{output}{success_failure_pattern}) {
+	if($output->{_error_return}
+	|| $output->{success_failure_pattern}) {
 		$plan{$TEST_ERROR_HANDLING} = 1;
 	}
 
@@ -269,7 +294,7 @@ sub _plan_for_method {
 	# Method chaining — verify that $self is returned
 	# and that calls can be chained
 	# --------------------------------------------------
-	if($schema->{output}{_returns_self}) {
+	if($output->{_returns_self}) {
 		$plan{$TEST_CHAINING} = 1;
 	}
 
@@ -277,7 +302,7 @@ sub _plan_for_method {
 	# Boolean output — needs predicate tests regardless
 	# of whether an accessor was detected
 	# --------------------------------------------------
-	if(($schema->{output}{type} // '') eq $TYPE_BOOLEAN) {
+	if(($output->{type} // '') eq $TYPE_BOOLEAN) {
 		$plan{$TEST_PREDICATE} = 1;
 	}
 

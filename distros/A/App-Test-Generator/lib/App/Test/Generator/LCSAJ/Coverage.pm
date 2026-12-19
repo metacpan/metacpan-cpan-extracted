@@ -5,9 +5,14 @@ use warnings;
 
 use autodie qw(:all);
 use Carp qw(croak);
+use Fcntl qw(O_RDONLY);
 use JSON::MaybeXS;
+use Readonly;
 
-our $VERSION = '0.54';
+# Not defined on MSWin32, which has no FIFOs to guard against
+Readonly my $O_NONBLOCK => eval { Fcntl::O_NONBLOCK() } // 0;
+
+our $VERSION = '0.55';
 
 =head1 NAME
 
@@ -15,7 +20,7 @@ App::Test::Generator::LCSAJ::Coverage - Merge LCSAJ path data with runtime hits
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head1 DESCRIPTION
 
@@ -64,6 +69,31 @@ a C<covered> key added to each path record.
 =head3 Side effects
 
 Writes to C<$out_file>. Croaks if any file cannot be read or written.
+
+=head3 MESSAGES
+
+=over 4
+
+=item C<lcsaj_file required>, C<hits_file required>, C<out_file required>
+
+That argument was C<undef>.
+
+=item C<Cannot read FILE: REASON>
+
+C<$lcsaj_file> or C<$hits_file> could not be opened.  C<REASON> is
+C<not a plain file> for a directory, or a device such as F</dev/urandom>,
+which is refused without being read.
+
+=item C<Cannot write coverage output to FILE: REASON>
+
+C<$out_file> could not be opened for writing, or could not be written in
+full (for example a full disk).
+
+=item C<malformed JSON string ...> and similar
+
+Raised by the JSON module: an input file is not valid JSON.
+
+=back
 
 =head3 Notes
 
@@ -123,10 +153,12 @@ sub merge {
 	# reachable -- under "use autodie qw(:all)" open() never returns
 	# false on failure, it throws its own exception instead, which
 	# would silently make the "or croak" dead code.
-	no autodie qw(open);
+	no autodie qw(open close);
 	open my $fh, '>', $out_file or croak "Cannot write coverage output to $out_file: $!";
-	print $fh encode_json($paths);
-	close $fh;
+	print {$fh} encode_json($paths) or croak "Cannot write coverage output to $out_file: $!";
+	close $fh or croak "Cannot write coverage output to $out_file: $!";
+
+	return;
 }
 
 # --------------------------------------------------
@@ -156,12 +188,23 @@ sub _slurp {
 	# autodie is disabled for this open for the same reason as in
 	# merge() above -- it would otherwise make the custom "Cannot
 	# read" message unreachable dead code.
-	no autodie qw(open);
-	open my $fh, '<', $file or croak "Cannot read $file: $!";
+	no autodie qw(sysopen close);
+
+	# A device or FIFO would block or never reach end of file.  The
+	# handle is checked as well, so a file swapped in after the name
+	# check is caught; O_NONBLOCK keeps the open of a FIFO from waiting.
+	croak "Cannot read $file: not a plain file" if -e $file && !-f _;
+	sysopen(my $fh, $file, O_RDONLY | $O_NONBLOCK) or croak "Cannot read $file: $!";
+	if(!-f $fh) {
+		close $fh;
+		croak "Cannot read $file: not a plain file";
+	}
 
 	# Localise $/ to undef to slurp entire file in one read
-	local $/;
-	return <$fh>;
+	my $content = do { local $/; <$fh> };
+	close $fh;
+
+	return $content;
 }
 
 1;

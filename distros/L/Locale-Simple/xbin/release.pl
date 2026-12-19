@@ -34,7 +34,7 @@ use warnings;
 # (OIDC), so a flaky `npm publish` can never poison a dzil release.
 
 use Cwd ();
-use JSON::PP ();
+use JSON::MaybeXS ();
 use File::Spec;
 use FindBin qw($Bin);
 
@@ -88,7 +88,7 @@ sub published_version {
         or die "python-prep: PyPI ($pypi_url) answered nothing readable, publishing nothing\n";
     return undef if $code == 404;
     die "python-prep: PyPI ($pypi_url) answered status $code, publishing nothing\n" unless $code == 200;
-    my $data = eval { JSON::PP::decode_json($body) };
+    my $data = eval { JSON::MaybeXS::decode_json($body) };
     my $v = ref $data eq 'HASH' && ref $data->{info} eq 'HASH' ? $data->{info}{version} : undef;
     die "python-prep: PyPI ($pypi_url) answer has no info.version, publishing nothing\n"
         unless defined $v and length $v;

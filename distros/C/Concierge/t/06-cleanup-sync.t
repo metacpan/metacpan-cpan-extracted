@@ -44,8 +44,8 @@ subtest 'cleanup_sessions synchronizes user_keys' => sub {
     my $session_id2 = $login2->{user}->session_id();
 
     # Verify both user_keys exist
-    ok exists $concierge->{user_keys}{$user_key1}, 'user_key1 exists';
-    ok exists $concierge->{user_keys}{$user_key2}, 'user_key2 exists';
+    ok defined($concierge->_user_key_lookup($user_key1)), 'user_key1 exists';
+    ok defined($concierge->_user_key_lookup($user_key2)), 'user_key2 exists';
 
     # Manually delete one session (simulate expiration)
     $concierge->sessions->delete_session($session_id1);
@@ -55,25 +55,27 @@ subtest 'cleanup_sessions synchronizes user_keys' => sub {
     ok $cleanup_result->{success}, 'cleanup_sessions succeeds';
     ref_ok $cleanup_result->{active}, 'ARRAY', 'returns active session list';
 
-    # Now manually trigger user_keys sync (normally done in open_desk)
+    # Now manually trigger user_keys sync (same SQL open_desk() runs)
     if ($cleanup_result->{active}) {
-        my %active_sessions = map { $_ => 1 } @{$cleanup_result->{active}};
-
-        my $cleaned = 0;
-        for my $key (keys %{$concierge->{user_keys}}) {
-            my $sid = $concierge->{user_keys}{$key}{session_id};
-            unless ($active_sessions{$sid}) {
-                delete $concierge->{user_keys}{$key};
-                $cleaned++;
-            }
+        my @active = @{$cleanup_result->{active}};
+        my $before = scalar @{ $concierge->_user_key_list_all() };
+        if (@active) {
+            my $placeholders = join(',', ('?') x @active);
+            $concierge->{db}->do(
+                "DELETE FROM user_keys WHERE session_id NOT IN ($placeholders)",
+                undef, @active,
+            );
+        } else {
+            $concierge->{db}->do("DELETE FROM user_keys");
         }
+        my $after = scalar @{ $concierge->_user_key_list_all() };
 
-        is $cleaned, 1, 'one user_key cleaned';
+        is $before - $after, 1, 'one user_key cleaned';
     }
 
     # Verify user_key1 removed, user_key2 remains
-    ok !exists $concierge->{user_keys}{$user_key1}, 'user_key1 removed';
-    ok exists $concierge->{user_keys}{$user_key2}, 'user_key2 still exists';
+    ok !defined($concierge->_user_key_lookup($user_key1)), 'user_key1 removed';
+    ok defined($concierge->_user_key_lookup($user_key2)), 'user_key2 still exists';
 };
 
 subtest 'open_desk performs cleanup synchronization' => sub {
@@ -99,7 +101,7 @@ subtest 'open_desk performs cleanup synchronization' => sub {
     my $session_id = $login->{user}->session_id();
 
     # Verify user_key exists
-    ok exists $conc->{user_keys}{$user_key}, 'user_key exists after login';
+    ok defined($conc->_user_key_lookup($user_key)), 'user_key exists after login';
 
     # Manually delete session to simulate expiration
     $conc->sessions->delete_session($session_id);
@@ -109,7 +111,7 @@ subtest 'open_desk performs cleanup synchronization' => sub {
     my $conc2 = $desk2->{concierge};
 
     # Verify user_key was cleaned up
-    ok !exists $conc2->{user_keys}{$user_key}, 'user_key cleaned on desk reopening';
+    ok !defined($conc2->_user_key_lookup($user_key)), 'user_key cleaned on desk reopening';
 };
 
 subtest 'cleanup handles empty user_keys gracefully' => sub {
@@ -121,7 +123,7 @@ subtest 'cleanup handles empty user_keys gracefully' => sub {
     my $result = Concierge->open_desk($temp_dir);
 
     ok $result->{success}, 'open_desk succeeds with empty user_keys';
-    ref_ok $result->{concierge}{user_keys}, 'HASH', 'user_keys initialized as hash';
+    is scalar @{ $result->{concierge}->_user_key_list_all() }, 0, 'user_keys store is empty';
 };
 
 subtest 'cleanup preserves active user_keys' => sub {
@@ -145,7 +147,7 @@ subtest 'cleanup preserves active user_keys' => sub {
         });
     }
 
-    my $keys_before = scalar keys %{$conc->{user_keys}};
+    my $keys_before = scalar @{ $conc->_user_key_list_all() };
     is $keys_before, 3, 'three user_keys before cleanup';
 
     # Run cleanup (no expired sessions)
@@ -155,7 +157,7 @@ subtest 'cleanup preserves active user_keys' => sub {
     my $desk2 = Concierge->open_desk($temp_dir);
     my $conc2 = $desk2->{concierge};
 
-    my $keys_after = scalar keys %{$conc2->{user_keys}};
+    my $keys_after = scalar @{ $conc2->_user_key_list_all() };
     is $keys_after, 3, 'all three user_keys preserved';
 };
 

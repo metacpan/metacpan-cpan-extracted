@@ -63,3 +63,13 @@ Revision history for Perl extension Date::Passover.
 2.05  2026-12-17
     - The repository and bug tracker links point at the new
       rbowen/date-passover repository. Date::GoldenNumber is 1.17.
+
+2.06  2026-12-18
+    - Tests first: t/14goldennumber-moved.t, for moving Date::GoldenNumber
+      to its own distribution (TODO until the move).
+
+2.07  2026-12-18
+    - Date::GoldenNumber moved to its own distribution, Date-GoldenNumber
+      (https://github.com/rbowen/date-goldennumber), with its history.
+      Date::Passover has not used it since 2.00. Install Date-GoldenNumber
+      1.22 or later if you use golden().

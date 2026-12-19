@@ -4,6 +4,7 @@ author:
   - 'Nigel Horne <njh@nigelhorne.com>'
 build_requires:
   CHI: '0'
+  DBD::SQLite: '0'
   DBD::XMLSimple: '0.07'
   DBM::Deep: '0'
   Excel::Writer::XLSX: '0'
@@ -18,7 +19,7 @@ build_requires:
   Gzip::Faster: '0'
   HTML::TableExtract: '0'
   HTTP::Response: '0'
-  IPC::Run: '0'
+  IPC::Run3: '0'
   IPC::System::Simple: '0'
   JSON::MaybeXS: '0'
   LWP::UserAgent: '0'
@@ -30,7 +31,6 @@ build_requires:
   Test::Carp: '0'
   Test::Compile: '0'
   Test::DescribeMe: '0'
-  Test::Log::Abstraction: '0'
   Test::Memory::Cycle: '0'
   Test::Mockingbird: '0.14'
   Test::Most: '0'
@@ -57,6 +57,20 @@ no_index:
   directory:
     - t
     - inc
+recommends:
+  AmberDB: '0'
+  DBD::Excel: '0'
+  DBD::MariaDB: '0'
+  DBM::Deep: '0'
+  DB_File: '0'
+  File::Slurp::Remote: '0'
+  Gzip::Faster: '0'
+  HTML::TableExtract: '0'
+  JSON::MaybeXS: '0'
+  LWP::UserAgent::Cached: '0'
+  Redis: '0'
+  Redis::Fast: '0'
+  Spreadsheet::ParseXLSX: '0'
 requires:
   Carp: '0'
   Class::Abstract: '0'
@@ -65,6 +79,7 @@ requires:
   DBD::SQLite::Constants: '0'
   DBI: '1.6'
   Data::Reuse: '0'
+  Fcntl: '0'
   File::Spec: '0'
   File::Temp: '0'
   List::Util: '1.33'
@@ -84,5 +99,5 @@ requires:
 resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Database-Abstraction
   repository: git://github.com/nigelhorne/Database-Abstraction.git
-version: '0.58'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+version: '0.59'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

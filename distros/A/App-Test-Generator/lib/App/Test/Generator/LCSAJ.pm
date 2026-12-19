@@ -15,7 +15,7 @@ use Readonly;
 # --------------------------------------------------
 Readonly my $DEFAULT_OUT_DIR => 'lcsaj';
 
-our $VERSION = '0.54';
+our $VERSION = '0.55';
 
 =head1 NAME
 
@@ -45,7 +45,7 @@ calculation.
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head2 generate
 
@@ -82,8 +82,31 @@ line of the path respectively.
 
 =head3 Side effects
 
-Creates C<$out_dir> if it does not exist. Writes a C<.lcsaj.json>
-file to C<$out_dir>.
+Writes the paths to F<$out_dir/REL.lcsaj/BASE.lcsaj.json>, creating the
+directories it needs.  C<REL> is C<$file>'s path after its last F<lib/>,
+so F</src/Dist/lib/My/Mod.pm> gives F<My/Mod.pm>.  When C<$file> has no
+F<lib/> directory, or what follows it holds C<..>, C<REL> is just the base
+name.  C<BASE> is the base name.  Paths without a start or
+end, and repeated paths, are left out of the file but not out of the
+returned list.
+
+=head3 MESSAGES
+
+=over 4
+
+=item C<Cannot parse FILE>
+
+C<$file> is undefined (C<FILE> is then C<undef>), does not exist, is not a
+plain file (a directory, or a device such as F</dev/urandom>, which is not
+read), or L<PPI> could not read it.
+
+=item C<Cannot write LCSAJ output to PATH: REASON>
+
+The JSON file could not be opened for writing, or could not be written in
+full (for example a full disk).  A directory that cannot
+be created gives L<File::Path>'s own C<mkdir> message instead.
+
+=back
 
 =head3 Notes
 
@@ -121,11 +144,14 @@ split points - complex nested structures may not be fully represented.
 sub generate {
 	my ($class, $file, $out_dir) = @_;
 
+	# PPI and the analysers evaluate code; keep the caller's $@
+	local $@;
+
 	# Apply default output directory if not supplied
 	$out_dir //= $DEFAULT_OUT_DIR;
 
 	# Parse the source file — croak early with a clear message
-	my $doc = PPI::Document->new($file) or croak "Cannot parse $file";
+	my $doc = _ppi_document($file) or croak 'Cannot parse ', $file // 'undef';
 
 	# Find all named subroutines in the document
 	my $subs = $doc->find('PPI::Statement::Sub') || [];
@@ -356,7 +382,10 @@ sub _save_lcsaj {
 	# absolute path — and, on Windows, a second drive letter — inside
 	# the constructed directory name, which File::Path::make_path
 	# rejects outright ("Invalid argument"). Fall back to the basename.
-	$rel = basename($rel) if File::Spec->file_name_is_absolute($rel);
+	# The same goes for a '..' segment, which would put the output
+	# outside $dir.
+	$rel = basename($rel)
+		if File::Spec->file_name_is_absolute($rel) || grep { $_ eq '..' } split(m{[/\\]}, $rel);
 
 	my $base = basename($rel);
 
@@ -378,8 +407,40 @@ sub _save_lcsaj {
 	} @{$paths};
 
 	open my $fh, '>', $out or croak "Cannot write LCSAJ output to $out: $!";
-	print $fh encode_json(\@clean);
-	close $fh;
+	print {$fh} encode_json(\@clean) or croak "Cannot write LCSAJ output to $out: $!";
+	close $fh or croak "Cannot write LCSAJ output to $out: $!";
+}
+
+# --------------------------------------------------
+# _ppi_document
+#
+# Purpose:    Parse a Perl file with PPI.
+#
+# Entry:      $path - the file to parse.
+#
+# Exit:       Returns a PPI::Document, or undef when
+#             the file is not a plain file or cannot
+#             be read or parsed.
+#
+# Notes:      PPI takes a file name that contains a
+#             newline for source code and croaks, so
+#             the file is read here and passed by
+#             reference.  A device or FIFO is not
+#             opened: reading it could block or never
+#             end.
+# --------------------------------------------------
+sub _ppi_document {
+	my ($path) = @_;
+
+	return unless defined($path) && -f $path;
+	open(my $fh, '<:raw', $path) or return;
+	my $source = do { local $/; <$fh> };
+	close($fh);
+
+	return unless defined $source;
+	# PPI::Document->new clears $@
+	local $@;
+	return PPI::Document->new(\$source, filename => $path);
 }
 
 1;

@@ -11,6 +11,14 @@ plan skip_all => 'POSIX::tzset not available' unless eval { POSIX::tzset(); 1 };
 
 my $t = 1_700_000_000;    # 2023-11-14 22:13:20 UTC
 
+# A host without zoneinfo data (e.g. Alpine with no tzdata) resolves no IANA zone.
+# Probed before the failure tests, so the final lookup below measures the
+# post-failure state independently of this capability check.
+my $has_iana = do {
+    my $off = tz_offset('America/Chicago', $t);
+    defined $off && $off == -6 * 3600;
+};
+
 {
     local $ENV{TZ} = 'Europe/Paris';
     POSIX::tzset();
@@ -52,7 +60,8 @@ my $t = 1_700_000_000;    # 2023-11-14 22:13:20 UTC
     ok(!exists $ENV{TZ}, 'TZ stays unset after a die inside the lookup');
 }
 
-{
+SKIP: {
+    skip 'IANA time zones are not available on this host', 2 unless $has_iana;
     local $ENV{TZ} = 'Europe/Paris';
     POSIX::tzset();
     is(tz_offset('America/Chicago', $t), -6 * 3600, 'lookup still works after the failures');

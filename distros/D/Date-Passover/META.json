@@ -52,6 +52,6 @@
          "web" : "https://github.com/rbowen/date-passover"
       }
    },
-   "version" : "2.05",
+   "version" : "2.07",
    "x_serialization_backend" : "JSON::PP version 4.06"
 }

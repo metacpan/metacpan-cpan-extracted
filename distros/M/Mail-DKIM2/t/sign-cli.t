@@ -214,6 +214,11 @@ isnt($rc4, 0, 'missing --selector is an error');
         binmode $fh; my $o = do { local $/; <$fh> }; close $fh;
         isnt($? >> 8, 0, 'gate: a null top the list already signed is refused');
         like($e->slurp, qr/has a null recipe/, 'gate: ... saying why');
+        splice @cmd, -1, 0, '--accept-localpass', 'test2.dkim2.com';
+        open $fh, '-|', "@{[map { quotemeta } @cmd]} 2>$e" or die $!;
+        binmode $fh; $o = do { local $/; <$fh> }; close $fh;
+        is($? >> 8, 0, 'gate: ... and signed over with --accept-localpass') or diag $e->slurp;
+        like($o, qr/\ADKIM2-Signature: i=3;/, 'gate: ... as i=3');
     }
 
     # nd= bridge: a top signature carrying nd= may be extended only by the
@@ -236,7 +241,7 @@ isnt($rc4, 0, 'missing --selector is an error');
         or die 'no nd=';
     ($out, $rc) = $run->($ws, '--ignore-timestamps');
     is($rc, 0, 'gate: "nd = x" with whitespace around "=" is recognised and signed');
-    # Not a tampering hole: -09 §12.8 canonicalises a DKIM2-Signature field by
+    # Not a tampering hole: -11 §12.8 canonicalises a DKIM2-Signature field by
     # removing all whitespace before hashing it, so adding FWS around "=" does
     # not change what i=1's b= covers. The countersigned chain verifies, while
     # changing the domain really does break i=1 (next test).
@@ -274,7 +279,7 @@ isnt($rc4, 0, 'missing --selector is an error');
     is($rc, 0, 'gate: --ignore-timestamps accepted');
 }
 
-# --exploded (-09 section 12.5): f=exploded from i=2 on, never at i=1.
+# --exploded (-11 section 12.5): f=exploded from i=2 on, never at i=1.
 {
     my $f = sub { my ($sig) = Email::MIME->new($_[0])->header_raw('DKIM2-Signature');
                   $sig =~ /\bf=([^;]*)/ ? $1 =~ s/\s+//gr : '' };

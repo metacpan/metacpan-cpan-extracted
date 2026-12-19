@@ -1,4 +1,4 @@
-# commit: 37ccf8edbe48c223e3ca3672d44259a9fbb3ad21
+# commit: f5de2108c13cdc84a386a551e421be7795a5071b
 ---
 as_string:
   config:
@@ -16,7 +16,7 @@ as_string:
       optional: 1
       type: boolean
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: string
 browser_type:
@@ -30,7 +30,7 @@ browser_type:
     test_undef: 0
   function: browser_type
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: string
 cache:
@@ -52,7 +52,7 @@ cache:
       position: 0
       type: object
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: object
 cgi_host_url:
@@ -69,7 +69,7 @@ cgi_host_url:
     test_undef: 0
   function: cgi_host_url
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: string
 cookie:
@@ -92,10 +92,9 @@ cookie:
       optional: 0
       type: string
   module: CGI::Info
-  new: ~
+  new: {}
   output:
-    _type_confidence: medium
-    type: number
+    type: string
 documentroot:
   config:
     close_stdin: 1
@@ -107,7 +106,7 @@ documentroot:
     test_undef: 0
   function: documentroot
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: string
 domain_name:
@@ -121,7 +120,7 @@ domain_name:
     test_undef: 0
   function: domain_name
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: string
 get_cookie:
@@ -144,10 +143,9 @@ get_cookie:
       optional: 0
       type: string
   module: CGI::Info
-  new: ~
+  new: {}
   output:
-    _type_confidence: medium
-    type: number
+    type: string
 host_name:
   accessor:
     property: site
@@ -162,7 +160,7 @@ host_name:
     test_undef: 0
   function: host_name
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: string
 is_ai:
@@ -176,7 +174,7 @@ is_ai:
     test_undef: 0
   function: is_ai
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: boolean
 is_mobile:
@@ -190,7 +188,7 @@ is_mobile:
     test_undef: 0
   function: is_mobile
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     _error_handling:
       type: string
@@ -208,13 +206,13 @@ is_robot:
     test_undef: 0
   function: is_robot
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     _error_handling:
       type: string
       zero_on_error: 1
     _error_return: 'false'
-    type: integer
+    type: boolean
 is_search_engine:
   config:
     close_stdin: 1
@@ -226,13 +224,13 @@ is_search_engine:
     test_undef: 0
   function: is_search_engine
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     _error_handling:
       type: string
       zero_on_error: 1
     _error_return: 'false'
-    type: integer
+    type: boolean
 is_tablet:
   accessor:
     property: is_tablet
@@ -247,7 +245,7 @@ is_tablet:
     test_undef: 0
   function: is_tablet
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: boolean
 logdir:
@@ -272,7 +270,7 @@ logdir:
       semantic: directory
       type: string
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: string
 messages:
@@ -289,9 +287,9 @@ messages:
     test_undef: 0
   function: messages
   module: CGI::Info
-  new: ~
+  new: {}
   output:
-    type: string
+    type: arrayref
 messages_as_string:
   config:
     close_stdin: 1
@@ -303,7 +301,7 @@ messages_as_string:
     test_undef: 0
   function: messages_as_string
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: string
 new:
@@ -330,6 +328,7 @@ new:
       optional: 1
       type: boolean
     cache:
+      _omit: 1
       _source: input_spec
       optional: 1
       type: object
@@ -355,31 +354,50 @@ new:
       optional: 1
       type: integer
     logger:
+      _omit: 1
       _source: input_spec
       optional: 1
       type: object
     max_body_size:
+      _constraint_source:
+        min: input_spec
       _source: input_spec
+      min: -1
       optional: 1
       type: integer
     max_nesting_depth:
+      _constraint_source:
+        min: input_spec
       _source: input_spec
+      min: -1
       optional: 1
       type: integer
     max_params:
+      _constraint_source:
+        min: input_spec
       _source: input_spec
+      min: -1
       optional: 1
       type: integer
     max_part_headers:
+      _constraint_source:
+        min: input_spec
       _source: input_spec
+      min: -1
       optional: 1
       type: integer
     max_parts:
+      _constraint_source:
+        min: input_spec
       _source: input_spec
+      min: -1
       optional: 1
       type: integer
     max_upload_size:
+      _constraint_source:
+        min: input_spec
       _source: input_spec
+      min: -1
       optional: 1
       type: integer
     upload_dir:
@@ -390,7 +408,6 @@ new:
   output:
     isa: CGI::Info
     type: object
-  skip: constructor needs a live 'cache' object, which a fixture cannot provide
 param:
   config:
     close_stdin: 1
@@ -408,7 +425,7 @@ param:
       position: 0
       type: string
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     _list_return: 2
 params:
@@ -429,6 +446,27 @@ params:
     limits:
       _source: input_spec
       optional: 1
+      schema:
+        max_body_size:
+          min: -1
+          optional: 1
+          type: integer
+        max_nesting_depth:
+          min: -1
+          optional: 1
+          type: integer
+        max_params:
+          min: -1
+          optional: 1
+          type: integer
+        max_part_headers:
+          min: -1
+          optional: 1
+          type: integer
+        max_parts:
+          min: -1
+          optional: 1
+          type: integer
       type: hashref
     logger:
       _source: input_spec
@@ -438,35 +476,35 @@ params:
       _constraint_source:
         min: input_spec
       _source: input_spec
-      min: 0
+      min: -1
       optional: 1
       type: integer
     max_nesting_depth:
       _constraint_source:
         min: input_spec
       _source: input_spec
-      min: 0
+      min: -1
       optional: 1
       type: integer
     max_params:
       _constraint_source:
         min: input_spec
       _source: input_spec
-      min: 0
+      min: -1
       optional: 1
       type: integer
     max_part_headers:
       _constraint_source:
         min: input_spec
       _source: input_spec
-      min: 0
+      min: -1
       optional: 1
       type: integer
     max_parts:
       _constraint_source:
         min: input_spec
       _source: input_spec
-      min: 0
+      min: -1
       optional: 1
       type: integer
     upload_dir:
@@ -474,7 +512,7 @@ params:
       optional: 1
       type: string
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     _error_handling:
       exception_handling: 1
@@ -491,7 +529,7 @@ protocol:
     test_undef: 0
   function: protocol
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: string
 reset:
@@ -519,7 +557,7 @@ root_dir:
     test_undef: 0
   function: root_dir
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: string
 rootdir:
@@ -546,7 +584,7 @@ script_dir:
     test_undef: 0
   function: script_dir
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: string
 script_name:
@@ -563,7 +601,7 @@ script_name:
     test_undef: 0
   function: script_name
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: string
 script_path:
@@ -580,7 +618,7 @@ script_path:
     test_undef: 0
   function: script_path
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: string
 set_logger:
@@ -601,7 +639,7 @@ set_logger:
     logger:
       type: any
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     _returns_self: 1
     _void_context_hint: setter
@@ -627,9 +665,8 @@ status:
       position: 0
       type: integer
   module: CGI::Info
-  new: ~
+  new: {}
   output:
-    _type_confidence: low
     type: integer
 tmpdir:
   config:
@@ -647,6 +684,6 @@ tmpdir:
       optional: 1
       type: string
   module: CGI::Info
-  new: ~
+  new: {}
   output:
     type: string

@@ -73,8 +73,11 @@ DDL
 my $evh = $dbh->func('foo_inserted', 'foo_deleted', 'fb_init_event');
 ok($evh);
 
-ok($dbh->func($evh, sub { print "about to cancel"; 1 }, 'fb_register_callback'));
-ok($dbh->func($evh, 'fb_cancel_callback'));
+SKIP: {
+    skip "no event callbacks in this driver here", 2 unless $T->event_callbacks;
+    ok($dbh->func($evh, sub { print "about to cancel"; 1 }, 'fb_register_callback'));
+    ok($dbh->func($evh, 'fb_cancel_callback'));
+}
 
 my $worker = sub {
     my $table = shift;
@@ -101,6 +104,7 @@ SKIP: {
         if $ENV{AUTOMATED_TESTING};
     eval { require threads };
     skip "unable to use threads;", $how_many if $@;
+    skip "no event callbacks in this driver here", $how_many unless $T->event_callbacks;
 
     %::CNT = ();
 

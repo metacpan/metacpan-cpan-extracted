@@ -2,7 +2,7 @@ package Mail::DKIM2::MessageInstance;
 use strict;
 use warnings;
 
-our $VERSION = '0.37';
+our $VERSION = '0.38';
 
 
 use Mail::DKIM2::Fold ();
@@ -54,7 +54,7 @@ sub _chain_error_fields {
         // duplicate_number_error('Message-Instance', 'm', map { extract_mi_version($_) } @mi);
 }
 
-# -09 §3.1: two hashing algorithms are defined. Verifiers MUST implement
+# -11 §3.1: two hashing algorithms are defined. Verifiers MUST implement
 # both; Signers MAY implement either or both (we default to sha256). Each
 # is a function of the data to its raw digest, by Mail::DKIM2::Digest.
 my %HASH_ALGS = map {
@@ -64,7 +64,7 @@ my %HASH_ALGS = map {
 
 sub hash_algs { return { %HASH_ALGS } }
 
-# h= (-09 §9.3): hash-all groups joined by "|", each hash-set *(","
+# h= (-11 §9.3): hash-all groups joined by "|", each hash-set *(","
 # hash-set), and each hash-set [FWS] hash-name [FWS] ":" header-hash ":"
 # body-hash. FWS is trimmed from around the name and removed from inside the
 # base64 hashes (§2.12: a folded value may break anywhere in them); anywhere
@@ -158,7 +158,7 @@ sub get_tag {
 sub header_hash { return ($_[0]->{bits}{hashes}{ $_[1] // 'sha256' } || [])->[0] }
 sub body_hash   { return ($_[0]->{bits}{hashes}{ $_[1] // 'sha256' } || [])->[1] }
 
-# The body hash (-09 section 6.1) of a raw body string with LF or CRLF
+# The body hash (-11 section 6.1) of a raw body string with LF or CRLF
 # line ends: no Email::MIME parse, for callers that hold the body alone.
 # Streams the body through the digest a megabyte at a time (each piece
 # ending at a LF, so a CRLF is never split): a large body is never copied
@@ -216,7 +216,7 @@ sub _body_digest_feed {
     return $end;
 }
 
-# Mark the body Recipe as null per -09 §5.2: the body changed but the
+# Mark the body Recipe as null per -11 §5.2: the body changed but the
 # previous state cannot be recreated. as_string() then emits "b": null.
 sub set_null_body_recipe {
     my ($self) = @_;
@@ -226,7 +226,7 @@ sub set_null_body_recipe {
 
 # True if this instance declares the previous state non-recreatable (a null
 # "b" Recipe). Such an instance cannot be undone to a prior version. Under
-# -09 §5.1 a header Recipe can no longer be null, so only the body
+# -11 §5.1 a header Recipe can no longer be null, so only the body
 # Recipe can render an instance unrecoverable.
 sub unrecoverable {
     my ($self) = @_;
@@ -241,7 +241,7 @@ sub as_string {
     my $m = delete $data{m};
     my $hashes = delete($data{hashes}) || {};
 
-    # -09 §9.3: h= is "|" groups of "," lists of hash-sets. A parsed
+    # -11 §9.3: h= is "|" groups of "," lists of hash-sets. A parsed
     # instance writes the groups it was given; a calculated one, one list
     # with a hash-set per configured algorithm, in the signer's order
     # (default: sha256 only).
@@ -261,7 +261,7 @@ sub as_string {
     if (exists $data{rh}) {
         my $rh = delete $data{rh};
         my %encoded;
-        # -09 §5.1: header field names in the JSON Recipes MUST be lower
+        # -11 §5.1: header field names in the JSON Recipes MUST be lower
         # case (matching against the message stays case-insensitive).
         for my $h (sort keys %$rh) {
             $encoded{lc $h} = _encode_recipe_list($rh->{$h});
@@ -314,7 +314,7 @@ sub changes_header {
 
 # Convert internal Recipe list to wire format
 # Internal: [from,to] arrays for copy ranges, strings for literal content
-# Wire (draft -09 section 5): {"c": [from,to]} for a copy, {"d": [...]} for
+# Wire (draft -11 section 5): {"c": [from,to]} for a copy, {"d": [...]} for
 # literals that are UTF-8, {"u": ["base64",...]} for literals that are not.
 #
 # A literal is the raw octets of a header value or body line. One that is
@@ -363,7 +363,7 @@ sub parse {
     $header =~ s/^\s+//;
 
     # Parse tag-value format: m=N; h=...; r=... Tag-names MUST be lowercase
-    # (-09 §9) and are case-sensitive (§8), so one that is not lowercase is
+    # (-11 §9) and are case-sensitive (§8), so one that is not lowercase is
     # an unknown tag and ignored (the -08 contract, D10): "M=1" alone is a
     # missing m=. There MUST be only one of each kind, and a repeat is a
     # syntax error -- never a silent overwrite, which let a wrong h= ahead
@@ -385,11 +385,11 @@ sub parse {
     die "missing m= tag in Message-Instance header"
         unless exists $tags{m};
     die "PERMERROR: Message-Instance m=$tags{m} syntax error\n" if $dup || !$ok;
-    # -09 section 9: h= is required.
+    # -11 section 9: h= is required.
     die "PERMERROR: Message-Instance m=$tags{m} tag=h missing\n" unless exists $tags{h};
     $self->{bits}{m} = $tags{m};
 
-    # -09 section 9.3: h= is a list of hash-sets
+    # -11 section 9.3: h= is a list of hash-sets
     if (exists $tags{h}) {
         my $groups = parse_hash_groups($raw_h)
             or die "PERMERROR: Message-Instance m=$tags{m} syntax error\n";
@@ -411,13 +411,13 @@ sub parse {
             $self->{bits}{hashes}{$s->[0]} = [$s->[1], $s->[2]];
         }
         # The order h= lists them in: the order they are checked in; and
-        # its "|" groups of "," lists (-09 §9.3).
+        # its "|" groups of "," lists (-11 §9.3).
         $self->{hash_order} = [ map { $_->[0] } @$sets ];
         $self->{hash_groups} = [ map { [ map { $_->[0] } @$_ ] } @$groups ];
     }
 
     if (exists $tags{r}) {
-        # -09 §14.2: a bad base64 r= value and a post-decode JSON parse
+        # -11 §14.2: a bad base64 r= value and a post-decode JSON parse
         # failure are different errors and must stay distinct: base64
         # failure -> "syntax error" (§14.2 lists this explicitly for
         # malformed field content); JSON failure -> "contains invalid JSON".
@@ -431,7 +431,7 @@ sub parse {
         }
         # Anything wrong with the JSON document as a whole -- its syntax,
         # its keys, the shape of "h" and "b" -- is "contains invalid JSON";
-        # one bad step is "recipe <path> is invalid" (-09 §14.2, contract
+        # one bad step is "recipe <path> is invalid" (-11 §14.2, contract
         # D6), with the path b[<n>] or h.<name>[<n>]: the first bad one, b
         # before h, header names in byte order, steps in order.
         my $invalid = "PERMERROR: Message-Instance m=$tags{m} contains invalid JSON\n";
@@ -442,7 +442,7 @@ sub parse {
             die $invalid;
         }
         die $invalid unless ref $recipe_data eq 'HASH';
-        # Every key is lowercase (-09 §5): decode_tag_json has already
+        # Every key is lowercase (-11 §5): decode_tag_json has already
         # refused one that is not, and a key given twice. Other top-level
         # keys are ignored; at least one of h and b is required.
         my %top = %$recipe_data;
@@ -466,7 +466,7 @@ sub parse {
             # A non-empty object (minProperties 1); never null (section 5.1).
             die $invalid unless ref $top{h} eq 'HASH' && %{$top{h}};
             my %rh;
-            # Each key is a header field name (-09 section 5): ftext, so no
+            # Each key is a header field name (-11 section 5): ftext, so no
             # WSP. "subject " is not a name, and name matching that drops
             # WSP before a colon would take it for Subject where a stricter
             # verifier does not: it is malformed, so that every verifier
@@ -483,7 +483,7 @@ sub parse {
 }
 
 # Convert wire format Recipe list to internal format
-# Wire (-09 section 5): an array of steps, each an object with exactly one
+# Wire (-11 section 5): an array of steps, each an object with exactly one
 # key, "c", "d" or "u": {"c": [from,to]} copies, {"d": [...]} emits UTF-8
 # literals, {"u": [...]} emits base64 ones.
 # Internal: [from,to] arrays for copy ranges, strings for literal content
@@ -587,7 +587,7 @@ sub b_digest {
     return _hash_data_b64($alg, $body);
 }
 
-# -09 §3.1/§3.5: hash $data with the named (implemented) algorithm and
+# -11 §3.1/§3.6: hash $data with the named (implemented) algorithm and
 # base64-encode the result.
 sub _hash_data_b64 {
     my ($alg, $data) = @_;
@@ -778,7 +778,7 @@ sub calculate {
     my $self = bless {}, $class;
     my $prefixes = check_ignore_prefixes($opts{IgnorePrefixes});
 
-    # -09 §3.1: the signer chooses one or more hash algorithms; default
+    # -11 §3.1: the signer chooses one or more hash algorithms; default
     # is sha256 only (the signer default MUST NOT change).
     $self->{algs} = ($opts{Algs} && @{$opts{Algs}}) ? [ @{$opts{Algs}} ] : ['sha256'];
 
@@ -841,7 +841,7 @@ sub calculate {
             die "$error\n";
         }
         # No instances on either side is a first instance with Recipes
-        # (-09 section 12.1: changes made as the message enters DKIM2).
+        # (-11 section 12.1: changes made as the message enters DKIM2).
         # Verify same message by checking MI headers match
         # header_raw returns values only, so prepend the name for canonicalization
         my $canon_cur  = join(',', map { dkim2_canonicalize_header("Message-Instance: $_") } @mi_cur);
@@ -902,7 +902,7 @@ sub calculate {
     }
 
     # Hashes are always of the current (newest) version of the message,
-    # for every configured algorithm (-09 §9.3).
+    # for every configured algorithm (-11 §9.3).
     for my $alg (@{$self->{algs}}) {
         $self->{bits}{hashes}{$alg} = [ h_digest($current, $alg, $prefixes),
             $body_hash ? $body_hash->{$alg} : b_digest($current, $alg) ];
@@ -927,7 +927,7 @@ sub calculate {
         next if @cur == @prev
              && join("\n", map { dkim2_canonicalize_header($_) } @cur)
              eq join("\n", map { dkim2_canonicalize_header($_) } @prev);
-        # A Recipe key is a header field name (-09 section 5): ftext. A
+        # A Recipe key is a header field name (-11 section 5): ftext. A
         # field Email::Simple read under a name that is not one ("Y Bad:",
         # a control character) cannot have its change recorded -- a verifier
         # refuses the key -- so refuse to describe it rather than sign
@@ -938,7 +938,7 @@ sub calculate {
         my %known;
         push @{ $known{dkim2_canonicalize_header($cur[$_])} }, $_ + 1 for 0..$#cur;
         # Recipe: reconstruct @prev from @cur. Copy ranges must ascend (each
-        # starts after the last one ends, -09 §5.1), so each field of
+        # starts after the last one ends, -11 §5.1), so each field of
         # @cur is copied at most once and never out of turn: a repeat, or a
         # field the hop moved above one it left alone, goes in literally.
         # $last_end only grows, so each value's ascending index list is
@@ -976,7 +976,7 @@ sub calculate {
     # No field may be longer than MAX_FIELD_LENGTH octets, this one as it
     # is folded for the message included: a body Recipe that makes it
     # longer is given up for the null one, as over MaxRecipeLiterals.
-    # Header Recipes cannot be given up (-09 section 5.1 has no null one).
+    # Header Recipes cannot be given up (-11 section 5.1 has no null one).
     if (length($self->as_header) > MAX_FIELD_LENGTH) {
         $self->set_null_body_recipe if $rb_recipe;
         die "Message-Instance would be longer than " . MAX_FIELD_LENGTH . " octets\n"
@@ -1075,10 +1075,10 @@ sub _parse_error {
 
 # Instance $num's hash-sets against the header and body hashes the two
 # callbacks give for an algorithm ($body undef: headers only, when the body
-# is gone -- below a null body Recipe, or a DSN without it, -09 §16.4 -- and
+# is gone -- below a null body Recipe, or a DSN without it, -11 §16.4 -- and
 # a set passes on its header hash). Returns 1, or (0, $reason).
 #
-# -09 §14.7: each set passes if its hashes match, fails if one does not, and
+# -11 §14.7: each set passes if its hashes match, fails if one does not, and
 # is a PERMERROR if this verifier does not implement its algorithm; the
 # "," lists and "|" groups combine as Common::combine_sets says (D4). A set
 # reports its header hash before its body hash; sets go in h= order.
@@ -1116,13 +1116,13 @@ sub _check_hashes {
 # Rebuild the previous lines from @$old by a Recipe of [from, to] copy ranges
 # (1-based, inclusive) and literal lines. Each range must lie within @$old,
 # and the ranges must ascend: each must start after the one before it ends
-# (-09 §5.1, and the same rule for the body). The previous version is
+# (-11 §5.1, and the same rule for the body). The previous version is
 # rebuilt from this one, and a hop's change never needs a line of it twice
 # or in a different order -- a reordering is recorded literally. Without the
 # check a few bytes of header could name a copy of billions of lines.
 # Everything is checked before anything is copied.
 #
-# A bound must be a JSON integer (-09 §5 schema): {"c":["1","2"]} is
+# A bound must be a JSON integer (-11 §5 schema): {"c":["1","2"]} is
 # malformed, and every verifier in the interop set rejects it. The JSON
 # decoder gives a number an IV and a string a PV, so the distinction is
 # read off the scalar's flags -- before anything stringifies it, which
@@ -1237,7 +1237,7 @@ sub undo {
         for my $h (sort keys %$rh) {
             my $v = $rh->{$h};
             next unless defined $v;
-            # Message-Instance and DKIM2-Signature fields are not content (-09
+            # Message-Instance and DKIM2-Signature fields are not content (-11
             # section 6.2): a Recipe naming one acts on content fields of that
             # name, of which there are none, and what it rebuilds is not hashed.
             # Applying it to the received fields would let a hop rewrite the
@@ -1339,7 +1339,7 @@ Mail::DKIM2::MessageInstance - Compute, verify and undo Message-Instance headers
 
 =head1 DESCRIPTION
 
-A Message-Instance header (-09 sections 4 to 9) records the message at
+A Message-Instance header (-11 sections 4 to 9) records the message at
 one point in its journey: a hash of its header fields and a hash of its
 body, and, from the second instance on, a Recipe for turning this instance
 back into the previous one. The wire format is
@@ -1365,7 +1365,7 @@ Messages are accepted as L<Email::MIME> objects or as strings, which are
 parsed. C<verify>, C<undo> and C<chain_verifies> look at the highest
 numbered Message-Instance the message carries.
 
-This module implements draft-ietf-dkim-dkim2-spec-09; see L<Mail::DKIM2/STATUS>
+This module implements draft-ietf-dkim-dkim2-spec-11; see L<Mail::DKIM2/STATUS>
 for what that means for the wire format and the API, and
 L<Mail::DKIM2/CONVENTIONS> for the option, input and error conventions every
 module here follows.
@@ -1432,7 +1432,7 @@ Returns a new instance describing C<$msg>. With no C<$previous>, C<$msg>
 must carry no Message-Instance and the result is C<m=1>. With
 C<$previous>, both messages must carry the same existing instances; the
 result is the next C<m=> (C<m=1> when neither carries any: a first instance
-with Recipes, -09 section 12.1), with hashes of C<$msg> and Recipes that rebuild
+with Recipes, -11 section 12.1), with hashes of C<$msg> and Recipes that rebuild
 C<$previous> from it. Dies if the message cannot be processed: it already
 has 32 instances, its instances do not form a chain, or C<$previous> is
 not an earlier form of the same message.
@@ -1447,7 +1447,7 @@ C<calculate> never changes C<$msg>.
 
 Returns an C<m=1> instance for a message none of whose instances is
 signed: the hashes of C<$msg> less its Message-Instance fields, and Recipes
-that rebuild C<$previous> as it was before its first instance (-09 section
+that rebuild C<$previous> as it was before its first instance (-11 section
 12.1 lets the first instance record the changes made as the message enters
 DKIM2). C<$previous> may carry instances, a stamped C<m=1> and local ones
 over it; their whole chain must verify (C<chain_verifies>), and every one
@@ -1514,7 +1514,7 @@ function.
 
 =head2 parse_hash_groups($h_value)
 
-Splits an C<h=> value into its C<|> groups of C<,> lists (-09 section 9.3):
+Splits an C<h=> value into its C<|> groups of C<,> lists (-11 section 9.3):
 an arrayref of arrayrefs of C<[alg, header_hash, body_hash]>, with folding
 whitespace stripped from around the names and inside the hashes. Names keep
 their case (they are case-sensitive). Returns undef if any hash-set is

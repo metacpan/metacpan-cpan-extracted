@@ -3,6 +3,114 @@
 	The Perl compiler was in CORE from alpha4 until Perl 5.9.4
 	and worked quite fine with Perl 5.6 and 5.8.
 
+1.58 2026-12-18 rurban
+        * Bytecode 1.18, ByteLoader 0.13: run programs with lexicals
+          again, broken since 5.22 (cperl #438): save the op_aux items of
+          multideref, multiconcat, signature, argcheck and argelem, the pad
+          names with PL_padname_undef and PL_padname_const, the stash entries
+          which are no GVs, the COP hints and features, the split target,
+          tied hashes, cperl classes. Walk the ops without op_opt, keep the
+          syntax tree, set op_sibparent without op_moresib.
+          Re-enabled t/bytecode.t and the perlcc -B tests, new t/issue438.t.
+        * ByteLoader: run the loaded main program with perl5 5.22+, the
+          use ByteLoader set parsed_sub and newPROG() overwrote PL_main_root
+          [perl #77452]. Not needed with cperl.
+          5.37.6+ char* cop_warnings, 5.37+ struct cop_features.
+        * Bytecode: 5.44 signatures (multiparam, also named parameters) with
+          the new unop_aux_multiparam instruction, the PV of private POK
+          PVIVs (const hash keys), magic of readonly SVs (use v5.36),
+          a clear error for the perl5 class feature (methstart, initfield).
+          Bytecode passes on 5.42, 5.44, 5.44 threaded and DEBUGGING.
+        * C: perl5 5.36 - 5.44 port started: 5.37.6+ refcounted char*
+          cop_warnings (rcpv_new), 5.37.9 padname fieldinfo, 5.35.5 OOK hashes
+          without the old HvAUX at HvARRAY, SvLEN_set, PadnameOURSTASH_set,
+          multiconcat word by word via aux_items (byte lengths and both
+          strings). Refuses perl5 class fields. Still failing, see STATUS.
+        * CI: GitHub Actions for perl 5.22 - 5.44, threaded, DEBUGGING,
+          macOS and Windows (allowed to fail), with an actions.lock.
+          Removed Travis and AppVeyor.
+        * C: dump the arrays of the PADNAMELISTs and PADLISTs and the
+          sv_any of bodyless IV, UV, RV statically, not in perl_init.
+          Bodyless NV. Save the pad offset of a lexical split target
+          (5.25.7, broke the DynaLoader with XS modules).
+          No hidden mro_isa_changed_in and sv_clean_objs with a shared
+          libperl since 5.37.1.
+        * CC: 5.42 fixes: pp_iter bypassing its and (5.27.3), the sort block
+          at null->op_next (5.19.10), PP_UNSTACK with the context stack
+          (5.24), PADNAMELIST of main is no SV (5.22), G_ARRAY, no kids of
+          a CvROOT (5.31), own vivify_ref with a shared libperl.
+          t/cc.t passes with 5.42, besides the known 21, 30, 105, 106.
+        * C: no SVf_IsCOW for a static pv with threads. sv_clear did unshare
+          it as hek, every threaded binary crashed in perl_destruct (5.18+).
+        * CC: Perl_warn(aTHX_ for the unknown range/flip context with threads.
+        * C: no utf8_heavy.pl since 5.31.6, any utf8 sub failed to compile.
+          vars and warnings::register are B::C deps, loaded by the
+          DynaLoader. They pulled Carp and Exporter into every binary.
+        * ByteLoader: keep the utf8 flag of a cop label #318
+        * ByteLoader: fix the require of a .pmc with 5.38+ (module_true).
+          pp_leaveeval needs a nextstate in the lineseq, issue54.
+        * Bytecode: with DEBUGGING and Opcodes do not upgrade a BASEOP of a
+          dynamic opclass. A shift without args was blessed to a METHOP.
+        * C: signatures. argelem has the arg index as aux, no pointer.
+          argcheck lost its slurpy char (5.26 - 5.42), multiparam (5.44)
+          has a struct as aux. Every sub with a signature was broken.
+        * C: a const key in a hash list is since 5.43.9 an IV or NV with the
+          key as private shared hek. It was saved as COW pv without hek,
+          and stored in the hash with a garbage hash. %h=(1,2); $h{1}
+        * C: cophh_copy for a cop_hints_hash shared by more cops, it was
+          freed for each cop.
+        * CC: the new LOGOPs returning op_other: argdefelem, paramtest,
+          cmpchain_and, helemexistsor, anywhile. anystart, allstart.
+        * C: a Encode::XS object was saved twice with threads, recursively
+          via its mark_package. One without stash, crashing in sv_clean_objs,
+          and with a remap into the wrong xpvmg. issue305
+        * Makefile.PL: fix make test with 5.24.4, EUMM 7.1002.
+          No rule to make target 'subdirs-test_dynamic'.
+        * t: fail on wrong output of a compiled test in run_cc_test. It did
+          pass when the uncompiled was right, since 2016. Added
+          t/signatures.t
+        * t: run the C and CC tests in the CI again with perl5 5.26+
+        * C: one more refcount for the root of a static sub. undef &sub or a
+          redefinition did clear the static ops and free its aux:
+          double free with Config->import, issue201.
+        * C: no -Wnonnull warning for RX_EXTFLAGS(PM_GETRE()) with 5.44 threaded
+        * CC: -O1, -O2: the delayed FREETMPS only at the end of a statement,
+          not with temps on the stack. bless {} with 5.38, cc_o1 35.
+        * CC: -O2: the bool of an array element is no IVX, and and/or took
+          this bool as SV. cc_o2 45 failed to compile.
+        * C: do not optimize the huge init functions without the new
+          -fopt-init, enabled with -O3. gcc -O2 needs 3 min instead of 25s
+          for use Pod::Simple with a threaded 5.44.
+        * t: removed all skips on a CI, is_CI. The CI runs the author tests
+          also, the -O1, -O2, -O4 tests and t/modules.t
+        * CC: -O1, -O2 did also set -fno-taint, -fno-magic and
+          -fno-autovivify, which are to be set explicitly. Non-threaded -O2
+          read array elements unchecked then, their NVX or beyond the array.
+          -finline-ops and -fname-magic are enabled by default as
+          documented, they were off since B-C 1.37.
+          -O1 and -O2 pass all tests, removed their skips and TODOs.
+        * C: no -Wmissing-braces or unused-variable warnings in the generated
+          code with perl 5.14 - 5.44, declared Perl_new_warnings_bitfield
+          for ByteLoader with 5.43.2+.
+        * CC: -fno-magic inlined av_fetch with the index and av swapped.
+        * CC: new -O3, which is -O2 with -fno-taint and -fno-magic, new
+          t/cc_o3.t (tied lexicals are not updated, test 108 is TODO).
+          Fixed the lexicals visible to a string eval with 5.20, the pad
+          names lacked the max named index.
+        * CC: -finline-ops with a shared libperl since 5.37.1, where the pp
+          functions are hidden. Makefile.PL stores their offsets to pp_null
+          in @B::C::Config::pp_offsets. Re-install B::C whenever such a
+          libperl is rebuilt. -fno-inline-ops is independent of that.
+        * CC: a tied lexical did not call STORE, with $t = $u, $t = 1,
+          $t = $x + 1 or $t += 1. cc test 108.
+        * CC: padsv_store (5.38) as sassign. A typed lexical was always
+          assigned at run-time.
+
+1.57_01 2019-05-08 rurban
+        * C: add dynamic_copwarn to v5.29.7+, cannot initialize
+          PL_WARN_ALL|NONE statically anymore. Not added to cperl.
+        * buildcc: pass -cw
+
 1.57 2019-05-07 rurban
         * Makefile.PL: fix wrong t/modules.pm dependency
 

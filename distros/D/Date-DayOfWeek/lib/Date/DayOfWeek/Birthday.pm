@@ -8,7 +8,7 @@ require Exporter;
 @ISA = qw(Exporter);
 
 @EXPORT = qw( birthday );
-$VERSION = '1.44';
+$VERSION = '1.47';
 
 =head1 NAME
 
@@ -90,9 +90,34 @@ sub birthday {
 
 1;
 
-=head1 AUTHOR
+=head1 ERRORS
 
-Rich Bowen ( rbowen@rcbowen.com )
+These croak, so the message names the line of your code that made the call.
+
+=over 4
+
+=item birthday() takes a day, month and year, or no arguments for today
+
+There were one or two arguments, or more than three. One argument is
+allowed only when it is an object with C<day>, C<month> and C<year>
+methods.
+
+=item Not a valid date (day, month, year): ...
+
+The three values are not a real date in the Gregorian calendar: a day or
+month that is not a whole number, a month outside 1 to 12, a day outside
+the length of the month (30 February, 29 February 1900), or a year that is
+not an integer. A day, month or year of 0 or an empty string is an error,
+not today.
+
+=item Cannot get a date from ...
+
+You passed one argument that is a reference, but not a date object: it
+has no C<local_rd_values> or C<utc_rd_values> method (as DateTime and the
+DateTime::Calendar modules have), and not all of C<day>, C<month> and
+C<year>.
+
+=back
 
 =head1 SEE ALSO
 
@@ -103,6 +128,10 @@ L<Date::DayOfWeek::Nails>, L<Date::DayOfWeek::Sneeze>
 
 The Oxford Companion to the Year (Bonnie Blackburn and Leofranc
 Holford-Strevens. Oxford Press.)
+
+=head1 AUTHOR
+
+Rich Bowen ( rbowen@rcbowen.com )
 
 =cut
 

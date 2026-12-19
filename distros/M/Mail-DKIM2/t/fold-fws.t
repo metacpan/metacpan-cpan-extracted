@@ -1,6 +1,6 @@
 #!/usr/bin/perl -w
 #
-# Folding whitespace inside DKIM2 tag values (-09 §2.12): FWS may appear
+# Folding whitespace inside DKIM2 tag values (-11 §2.12): FWS may appear
 # inside a base64 string and around the colons of an s= item, and "MUST be
 # ignored when the value is used".
 #
@@ -120,7 +120,7 @@ for my $case (@cases) {
 my ($ra, $da) = verify_result($all);
 is($ra, 'pass', "every fold point at once still verifies ($da)");
 
-# --- Multi-item lists folded at the comma (-09 §2.12) -------------------
+# --- Multi-item lists folded at the comma (-11 §2.12) -------------------
 #
 # The cases above all use a single-key s=, so the value never contains a comma
 # and a fold can only land inside an item.  A signer with two keys emits
@@ -160,7 +160,7 @@ my $vis = sub {
 }
 
 # A long but valid signing domain (two 40-character labels) has no place to
-# fold: -09 §10.8's Domain allows no FWS, so a hard break inside d= made
+# fold: -11 §10.8's Domain allows no FWS, so a hard break inside d= made
 # the signer's own output fail the MAIL FROM/d= match (follow-up review F2).
 # Tokens that cannot fold stay whole on an over-long line; base64 still folds.
 {
@@ -200,7 +200,7 @@ my $vis = sub {
     is($parsed->{bits}{hashes}{sha512}[0], ('C' x 86) . '==', 'folded h= parses back');
 }
 
-# rt= is "base64string *("," base64string)" (-09 §10.6): no FWS around its
+# rt= is "base64string *("," base64string)" (-11 §10.6): no FWS around its
 # commas (a base64string cannot start with FWS), so a signer must not fold
 # there, even though the generic tag-value grammar (§8) would allow it. The
 # base64 itself may still fold. The first recipient's length slides the

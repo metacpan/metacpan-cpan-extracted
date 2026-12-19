@@ -1,0 +1,11 @@
+/*!
+  * message-compiler v11.4.16
+  * (c) 2026 kazuya kawaguchi
+  * Released under the MIT License.
+  */
+
+/*!
+  * shared v11.4.16
+  * (c) 2026 kazuya kawaguchi
+  * Released under the MIT License.
+  */

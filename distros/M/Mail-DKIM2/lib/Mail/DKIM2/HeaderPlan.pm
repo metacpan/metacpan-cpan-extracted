@@ -2,7 +2,7 @@ package Mail::DKIM2::HeaderPlan;
 use strict;
 use warnings;
 
-our $VERSION = '0.37';
+our $VERSION = '0.38';
 
 use Carp;
 use Scalar::Util qw(refaddr);
@@ -112,7 +112,7 @@ sub plan {
     my ($self, @mis) = @_;
     my $impl = Mail::DKIM2::MessageInstance::hash_algs();
     my $raw = $self->{raw};
-    # Message-Instance and DKIM2-Signature fields are not content (-09 section
+    # Message-Instance and DKIM2-Signature fields are not content (-11 section
     # 6.2): a header Recipe naming one acts on content fields of that name, of
     # which there are none, and never on the instances this walk checks.
     my $lists = { map { $_ => [[0, 1, scalar @{$raw->{$_}}]] }
@@ -291,7 +291,7 @@ An arrayref of the values of the fields named C<$name> in the header as it
 was when instance C<$m> was the highest -- the header Recipes above it
 applied -- each as Email::Simple's C<header_raw> gives it, bottom up; undef
 if a header Recipe on the way down does not undo. The Verifier reads each
-version's From fields from it (-09 section 11). New in 0.23.
+version's From fields from it (-11 section 11). New in 0.23.
 
 =head1 AUTHOR
 

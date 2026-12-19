@@ -1,68 +1,146 @@
 NAME
-
-    Geo::Cache - Object interface for GPS waypoints
-    Geo::Gpx   - Output GPS waypoints in a variety of useful and
-                   quasi-standard formats.
+    Geo::Cache - Read geocaching.com Pocket Query files
 
 SYNOPSIS
+        use Geo::Cache::File;
+        my $pq = Geo::Cache::File->new( input => 'pocket-query.gpx' );
 
+        for my $cache ( $pq->caches ) {
+            printf "%s  %-30s %s (%s/%s)  %s\n",
+                $cache->code, $cache->name, $cache->type,
+                $cache->difficulty, $cache->terrain, $cache->hint;
+        }
+
+        # Or build one by hand
         use Geo::Cache;
-        my $wpt = Geo::Cache->new(
+        my $cache = Geo::Cache->new(
+            code => 'GCGVW8',
+            name => 'Neither Hill nor Dale',
             lat  => '37.99815',
             lon  => '-85.302017',
-            time => $time,
-            name => 'GCGVW8',
-            desc => 'Neither Hill nor Dale',
-            sym  => 'geocache',
-            type => 'Geocache|Traditional Cache',
+            type => 'Traditional Cache',
         );
-        $wpt->url('http://www.geocaching.com/');
-
-        my $wpt_from_xml = Geo::Cache->new( xml => $xml, );
-
-        my $xml = $wpt->xml;
-
-        use Geo::Gpx;
-        my $gpx = Geo::Gpx->new( @waypoints );
-        my $xml = $gpx->gpx;
-        my $loc = $gpx->loc;
 
 DESCRIPTION
+    Geocaching.com sends cache data as GPX files called Pocket Queries.
+    Geo::Cache::File reads one; each cache in it is a "Geo::Cache" object
+    with the cache's name, rating, hint, description and so on.
 
-    Provide an object interface to Geocaching.com waypoints and/or
-    geocaches, using the Groundspeak GPX file as the reference for what
-    fields are valid.
+    General GPX work (tracks, routes, distances) belongs to Geo::Gpx.
 
-    Methods are provide for various of the fields that require special
-    treatment.
+METHODS
+  new( %fields )
+    Builds a cache by hand. Croaks on a field it doesn't know, so typos
+    don't pass silently.
 
-    The Geo::GPX module allows you to accumulate multiple waypoints, and
-    output the various file formats that are in use for these waypoints.
-    This currently includes GPX, Loc, and GPSDrive files. The first two
-    are generally associated with the Geocaching.com website. The
-    GPSDrive format is for use in the GPSDrive program. More
-    instructions for each will accompany some future version of this
-    module.
+  Fields
+    Each field has a method of the same name. With no argument it returns
+    the value (undef if unknown); with an argument it sets it.
+
+    code
+        The GC code, such as "GCB003".
+
+    id  Groundspeak's numeric id for the cache.
+
+    name
+        The cache's title, such as "Fairfield's First".
+
+    lat, lon
+        Coordinates, in decimal degrees.
+
+    placed
+        The date the cache was placed, as written in the file.
+
+    url The cache page.
+
+    sym The GPS symbol. "Geocache Found" means you found it; see "found".
+
+    type
+        "Traditional Cache", "Multi-cache", "Unknown (Mystery) Cache" and so
+        on.
+
+    container
+        "Micro", "Small", "Regular", "Large", "Other", "Virtual", "Not
+        chosen".
+
+    difficulty, terrain
+        Ratings from 1 to 5, as numbers ("2.0" comes back as 2).
+
+    placed_by, owner, owner_id
+        Who placed it, the owner's account name, and its id.
+
+    country, state
+        Where it is.
+
+    hint
+        The hint, in plain text. (Groundspeak calls it "encoded_hints", but
+        it isn't encoded in the file.)
+
+    short_description, long_description
+        The descriptions. "short_description_html" and
+        "long_description_html" are true when the text is HTML.
+
+    available, archived
+        True or false.
+
+  found
+    True when the file marks the cache as one you've found.
+
+  logs
+    The cache's logs as Geo::Cache::Log objects, in file order (Pocket
+    Queries put the newest first). An empty list if there are none.
+
+  attributes
+    The icons on the cache page (dogs allowed, available at all times, ...)
+    as hashrefs "{ id => 1, name => 'Dogs', inc => 1 }", in file order.
+    "inc" is 1 for yes and 0 for no. Only Groundspeak schema 1.0.1 files
+    have attributes; otherwise the list is empty.
+
+  attribute( $name_or_id )
+    1 if the cache has the attribute, 0 if it says it doesn't, undef if it
+    doesn't say. Names ignore case.
+
+        print "Bring the dog\n" if $cache->attribute('Dogs');
+
+  travelbugs
+    Trackables in the cache, as hashrefs "{ id => 23526, ref => 'TB5BE6',
+    name => 'Kiki-Woo' }".
+
+  last_found
+    The newest log that counts as a find (see "is_find" in Geo::Cache::Log),
+    or undef if nobody in the file has found it.
+
+  recent_dnfs
+    How many "Didn't find it" logs are newer than the last find. Two or
+    three in a row usually means the cache has gone missing.
+
+CHANGES FROM 0.11
+    The GC code is now "code", and "name" is the cache's title. "desc",
+    "time" and "urlname" are gone; use "name", "placed" and "url".
+
+    The "gpx", "xml", "loc" and "gpsdrive" writers are gone for now. They
+    wrote broken XML. A proper writer is coming (issue #9).
+
+SEE ALSO
+    Geo::Cache::File, which reads Pocket Query files.
+
+    Geo::Gpx, which reads and writes GPX files in general.
+
+    <https://www.geocaching.com/>
 
 AUTHOR
+    Rich Bowen (rbowen@rcbowen.com)
 
-    Rich Bowen
-    rbowen@rcbowen.com
+LICENSE
+    Copyright 2004-2026 Rich Bowen.
 
-COPYRIGHT
+    Licensed under the Apache License, Version 2.0 (the "License"); you may
+    not use this file except in compliance with the License. You may obtain
+    a copy of the License at <http://www.apache.org/licenses/LICENSE-2.0>
 
-    This program is free software; you can redistribute it and/or modify it
-    under the same terms as Perl itself.
-
-    The full text of the license can be found in the LICENSE file included
-    with this module.
-
-SUPPORT/BUGS/ETC
-
-    Please contact me at the address above with questions, patches,
-    comments, observations, amusing anecdotes, suggestions, or large
-    cash gifts. Or cache gifts, I suppose.
-
-    There's a reasonable chance that you can see the current cvs version
-    at http://cvs.rcbowen.com/
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
 

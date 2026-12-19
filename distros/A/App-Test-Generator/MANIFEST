@@ -64,6 +64,7 @@ t/Analyzer-ReturnMeta.t
 t/Analyzer-SideEffect.t
 t/app.t
 t/BenchmarkGenerator_unit.t
+t/call_forms.t
 t/cgi_security.t
 t/cli-benchmark-generator.t
 t/cli-deploy-workflows.t
@@ -117,6 +118,7 @@ t/LCSAJ-Coverage.t
 t/LCSAJ-Runtime.t
 t/LCSAJ.t
 t/LCSAJ_unit.t
+t/logic.t
 t/Model-Method.t
 t/Model-Method_unit.t
 t/modern.t
@@ -176,6 +178,7 @@ t/test_hints.t
 t/TestStrategy.t
 t/transaction.t
 t/transform_input_fields.t
+t/transition.t
 t/type_params.t
 t/unbuildable_constructor.t
 t/unit.t

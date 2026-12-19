@@ -139,7 +139,7 @@ subtest 'Guest to logged-in conversion' => sub {
     is $session_data->{cart}, ['item1', 'item2'], 'cart data transferred';
 
     # Verify guest session/key was deleted
-    ok !exists $concierge->{user_keys}{$guest_key}, 'guest user_key removed from mapping';
+    ok !defined($concierge->_user_key_lookup($guest_key)), 'guest user_key removed from mapping';
 };
 
 subtest 'Guest to logged-in conversion for an already-known user' => sub {
@@ -178,7 +178,7 @@ subtest 'Guest to logged-in conversion for an already-known user' => sub {
     is $session_data->{cart}, ['item3'], 'cart data transferred to existing user session';
 
     # Verify guest session/key was deleted
-    ok !exists $concierge->{user_keys}{$guest_key}, 'guest user_key removed from mapping';
+    ok !defined($concierge->_user_key_lookup($guest_key)), 'guest user_key removed from mapping';
 };
 
 subtest 'Guest to logged-in conversion fails on inconsistent account state' => sub {
@@ -200,7 +200,7 @@ subtest 'Guest to logged-in conversion fails on inconsistent account state' => s
     like $convert_result->{message}, qr/inconsistent state/, 'failure message explains inconsistency';
 
     # Guest mapping should be untouched since conversion never proceeded
-    ok exists $concierge->{user_keys}{$guest_key}, 'guest user_key mapping untouched';
+    ok defined($concierge->_user_key_lookup($guest_key)), 'guest user_key mapping untouched';
 };
 
 done_testing;

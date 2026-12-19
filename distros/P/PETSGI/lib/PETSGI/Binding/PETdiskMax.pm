@@ -64,8 +64,14 @@ sub normalize {
             update    => 'UPDATE',
         );
         $operation = $operation_for{lc $query->{op}} || 'BAD_REQUEST';
+        if (($operation =~ /\A(?:CREATE|APPEND|UPDATE)\z/ && $method ne 'PUT') ||
+            ($operation =~ /\A(?:DIRECTORY|STAT|READ)\z/ && $method !~ /\A(?:GET|HEAD)\z/)) {
+            $operation = 'METHOD_NOT_ALLOWED';
+        }
         $resource = defined $query->{file} ? $query->{file} : $query->{f};
         $fresh = $operation eq 'STAT' ? 1 : 0;
+        $start = _unsigned($query->{s}, 0);
+        $end = _unsigned($query->{e}, undef);
     }
     elsif ($method eq 'GET') {
         if (defined $query->{d} && $query->{d} eq '1') {
@@ -141,7 +147,14 @@ sub encode_response {
         my $res = shift;
         return $res->kind;
     } $response,
-      on directory => sub { return $self->_directory_page(shift, $request->page) },
+      on directory => sub {
+          my $dir=shift;
+          # The original non-paged directory request returns the whole list.
+          if (($request->query->{d}//'') eq '1' && !exists $request->query->{p}) {
+              return join('',map {uc($_->name)."\n"} @{$dir->entries})."\n";
+          }
+          return $self->_directory_page($dir, $request->page);
+      },
       on stat      => sub { return (shift->size || 0) . "\r\n" },
       on bytes     => sub { return shift->body },
       on empty     => sub { return '' };

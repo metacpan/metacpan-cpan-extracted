@@ -36,6 +36,15 @@ Readonly my $BUG_SUB => sub {
 	return $n;
 };
 
+Readonly my $ODD_BUG_SUB => sub {
+	my ($n) = @_;
+	die "bug: odd $n" if defined $n && $n =~ /^-?\d+$/ && $n % 2;
+	return $n;
+};
+
+# One integer argument: $INT_SCHEMA's named map is fuzzed as a single string
+Readonly my $ONE_INT_SCHEMA => { input => { type => 'integer', min => -50, max => 50 } };
+
 Readonly my $FUZZER_ITERS   => 20;
 Readonly my $FUZZER_SEED    => 99;
 Readonly my $SKIP_BEGIN_TAG => '## MUTANT_SKIP_BEGIN';
@@ -64,7 +73,7 @@ sub _temp_pm {
 }
 
 # ==================================================================
-# TRANSACTION 1: Fuzzer corpus lifecycle — Create → Run → Minimize → Save → Load
+# TRANSACTION 1: Fuzzer corpus lifecycle - Create -> Run -> Minimize -> Save -> Load
 # ==================================================================
 
 subtest 'T1a: run() populates corpus from empty state' => sub {
@@ -86,28 +95,41 @@ subtest 'T1a: run() populates corpus from empty state' => sub {
 	diag("corpus after run: $report->{corpus_size}") if $ENV{TEST_VERBOSE};
 };
 
-subtest 'T1b: minimize_corpus() reduces or preserves corpus, returns stats' => sub {
-	# Strategy: use a safe (never-dies) target so no bug entries inflate the
-	# post-minimize count.  Both paths through minimize must return the
-	# required keys and after <= before.
-	my $safe_f = App::Test::Generator::CoverageGuidedFuzzer->new(
-		schema     => $INT_SCHEMA,
-		target_sub => sub { 1 },	# never dies — no bug entries
-		iterations => $FUZZER_ITERS,
-		seed       => $FUZZER_SEED,
-	);
-	$safe_f->run();
+subtest 'T1b: minimize_corpus() returns stats, and grows only by bug inputs missing from the corpus' => sub {
+	# Strategy: minimize keeps a subset of the corpus plus every bug input,
+	# even one the corpus does not hold (the Z spec promises no
+	# after <= before).  So after <= before + the bug inputs missing from
+	# the corpus, which is after <= before when the target never dies.
+	my $fp = \&App::Test::Generator::CoverageGuidedFuzzer::_fingerprint;
+	for my $case ([ 'a target that never dies', $INT_SCHEMA, sub { 1 } ], [ 'a target that dies on odd numbers', $ONE_INT_SCHEMA, $ODD_BUG_SUB ]) {
+		my ($label, $schema, $target) = @{$case};
+		my $f = App::Test::Generator::CoverageGuidedFuzzer->new(
+			schema     => $schema,
+			target_sub => $target,
+			iterations => $FUZZER_ITERS,
+			seed       => $FUZZER_SEED,
+		);
+		$f->run();
 
-	my $before = scalar @{ $safe_f->corpus() };
-	my $stats  = $safe_f->minimize_corpus();
+		my $before = scalar @{ $f->corpus() };
+		my %in_corpus = map { ($fp->($_->{input}) => 1) } @{ $f->corpus() };
+		my $missing = grep { !$in_corpus{ $fp->($_->{input}) } } @{ $f->bugs() };
+		my $stats = $f->minimize_corpus();
 
-	ok(defined $stats->{before},   'stats has before');
-	ok(defined $stats->{after},    'stats has after');
-	ok(defined $stats->{branches}, 'stats has branches');
-	is($stats->{before}, $before, 'stats.before equals pre-minimize corpus size');
-	cmp_ok($stats->{after}, '<=', $stats->{before}, 'after <= before');
+		ok(defined $stats->{before},   "$label: stats has before");
+		ok(defined $stats->{after},    "$label: stats has after");
+		ok(defined $stats->{branches}, "$label: stats has branches");
+		is($stats->{before}, $before, "$label: stats.before equals pre-minimize corpus size");
+		is($stats->{after}, scalar @{ $f->corpus() }, "$label: stats.after equals post-minimize corpus size");
+		cmp_ok($stats->{after}, '<=', $stats->{before} + $missing, "$label: after <= before + bug inputs missing from the corpus ($missing)");
+		if(@{ $f->bugs() }) {
+			ok($missing > 0, "$label: some bug inputs were missing from the corpus, so the bound was tested");
+		} else {
+			cmp_ok($stats->{after}, '<=', $stats->{before}, "$label: with no bugs, after <= before");
+		}
 
-	diag("minimize: $stats->{before} -> $stats->{after} ($stats->{branches} branches)") if $ENV{TEST_VERBOSE};
+		diag("$label: minimize $stats->{before} -> $stats->{after} ($stats->{branches} branches, $missing missing bug inputs)") if $ENV{TEST_VERBOSE};
+	}
 };
 
 subtest 'T1c: save_corpus() + load_corpus() round-trips all inputs' => sub {
@@ -139,7 +161,7 @@ subtest 'T1c: save_corpus() + load_corpus() round-trips all inputs' => sub {
 # TRANSACTION 2: Corpus minimize idempotency
 # ==================================================================
 
-subtest 'T2: minimize_corpus() is idempotent — second call is a no-op' => sub {
+subtest 'T2: minimize_corpus() is idempotent - second call is a no-op' => sub {
 	# Strategy: minimize twice; the second call must return after=first_after,
 	# proving the algorithm converges in one pass.
 	my $f = _fuzzer(seed => 7);
@@ -175,7 +197,7 @@ subtest 'T3: bug inputs survive minimize_corpus() unconditionally' => sub {
 	my @bugs_before = @{ $f->bugs() };
 
 	SKIP: {
-		skip 'No bugs triggered in this run — seed/schema did not hit 0', 1
+		skip 'No bugs triggered in this run - seed/schema did not hit 0', 1
 			unless @bugs_before;
 
 		$f->minimize_corpus();
@@ -198,7 +220,7 @@ sub _canonical {
 }
 
 # ==================================================================
-# TRANSACTION 4: Mid-flight failure — save to unwritable path
+# TRANSACTION 4: Mid-flight failure - save to unwritable path
 # ==================================================================
 
 subtest 'T4a: save_corpus() to unwritable path leaves in-memory corpus intact' => sub {
@@ -301,7 +323,7 @@ END_PM
 	}
 };
 
-subtest 'T6b: generate_mutants → prepare_workspace → apply_mutant modifies workspace file' => sub {
+subtest 'T6b: generate_mutants -> prepare_workspace -> apply_mutant modifies workspace file' => sub {
 	# Strategy: place the target file inside a controlled lib_dir so that
 	# prepare_workspace can dircopy it.  The workspace copy must differ from
 	# the original after apply_mutant, and the original must be untouched.
@@ -433,11 +455,11 @@ subtest 'T7d: valid MUTANT_SKIP block excludes annotated lines from mutants' => 
 };
 
 # ==================================================================
-# TRANSACTION 8: Mutation level state transition (full → fast)
+# TRANSACTION 8: Mutation level state transition (full -> fast)
 # ==================================================================
 
 subtest 'T8: fast mode produces <= mutants vs full mode from same source' => sub {
-	# Strategy: same source file, same binary — only mutation_level differs.
+	# Strategy: same source file, same binary - only mutation_level differs.
 	# fast mode must dedup and remove redundant mutants, so its count cannot
 	# exceed full mode's count.
 	my $code = <<'END_PM';
@@ -476,7 +498,7 @@ END_PM
 # TRANSACTION 9: SchemaExtractor idempotency across two runs
 # ==================================================================
 
-subtest 'T9: extract_all() is idempotent — two runs produce identical YAML' => sub {
+subtest 'T9: extract_all() is idempotent - two runs produce identical YAML' => sub {
 	# Strategy: run extract_all() twice on the same source file into two
 	# separate output dirs.  Compare the YAML text for each method.
 	# Idempotency is a correctness invariant: regenerating schemas must not
@@ -527,7 +549,7 @@ subtest 'T9: extract_all() is idempotent — two runs produce identical YAML' =>
 
 subtest 'T10: extract_all() creates a missing output dir and writes YAML files' => sub {
 	# Strategy: pass a non-existent nested output dir.  SchemaExtractor must
-	# create it via make_path and write at least one YAML file — proving the
+	# create it via make_path and write at least one YAML file - proving the
 	# pipeline completes cleanly without manual setup.
 	my $source = File::Spec->catfile(
 		File::Spec->curdir(), 'lib', 'App', 'Test', 'Generator', 'Sample', 'Module.pm',
@@ -552,7 +574,7 @@ subtest 'T10: extract_all() creates a missing output dir and writes YAML files' 
 };
 
 # ==================================================================
-# T11: BenchmarkGenerator schema→generate→compile lifecycle
+# T11: BenchmarkGenerator schema->generate->compile lifecycle
 #
 # Walks the full BenchmarkGenerator lifecycle: hand-craft a schema,
 # call generate(), write the output to a temp file, compile it with
@@ -579,7 +601,7 @@ subtest 'T11a: BenchmarkGenerator generate() produces compilable output' => sub 
 	print {$fh} $code;
 	close $fh;
 
-	# Compile with perl -c — no external modules needed for builtin schema
+	# Compile with perl -c - no external modules needed for builtin schema
 	my $exit = system($^X, '-c', $path);
 	is($exit, 0, 'generated benchmark script compiles cleanly');
 
@@ -604,7 +626,7 @@ subtest 'T11b: BenchmarkGenerator generate() is deterministic (idempotent output
 };
 
 # ==================================================================
-# T12: PodExampleExtractor → eval pipeline
+# T12: PodExampleExtractor -> eval pipeline
 #
 # Write a .pm file containing both a verbatim SYNOPSIS block and an
 # annotated inline example.  Run extract(), confirm the structural
@@ -612,7 +634,7 @@ subtest 'T11b: BenchmarkGenerator generate() is deterministic (idempotent output
 # each annotated bare_expr and comparing to expected.
 # ==================================================================
 
-subtest 'T12: PodExampleExtractor extract → eval pipeline' => sub {
+subtest 'T12: PodExampleExtractor extract -> eval pipeline' => sub {
 	require App::Test::Generator::PodExampleExtractor;
 
 	my ($fh, $pm) = tempfile(SUFFIX => '.pm', UNLINK => 1);
@@ -665,7 +687,7 @@ PODPM
 };
 
 # ==================================================================
-# T13: Planner full pipeline — build_plan() → plan_all() consistency
+# T13: Planner full pipeline - build_plan() -> plan_all() consistency
 #
 # Instantiate Planner with a minimal schema that has _analysis keys.
 # Assert build_plan() returns all five expected keys and plan_all()
@@ -714,16 +736,16 @@ subtest 'T13: Planner build_plan() + plan_all() lifecycle and idempotency' => su
 };
 
 # ==================================================================
-# T14: Analyzer trio sequential composition → Model::Method
+# T14: Analyzer trio sequential composition -> Model::Method
 #
 # Pass a method body through Complexity, SideEffect, and Return
 # analyzers in sequence, feeding all evidence into a Model::Method.
 # Verify the final resolve_return_type and resolve_confidence are
 # consistent with the combined signal set.
-# Mid-flight: mock SideEffect to return empty → fewer evidence entries.
+# Mid-flight: mock SideEffect to return empty -> fewer evidence entries.
 # ==================================================================
 
-subtest 'T14: Complexity + SideEffect + Return → Model::Method evidence pipeline' => sub {
+subtest 'T14: Complexity + SideEffect + Return -> Model::Method evidence pipeline' => sub {
 	require App::Test::Generator::Analyzer::Complexity;
 	require App::Test::Generator::Analyzer::SideEffect;
 	require App::Test::Generator::Analyzer::Return;
@@ -765,7 +787,7 @@ BODY
 	# Add side-effect evidence
 	$mm->add_evidence(
 		category => 'effect',
-		signal   => 'mutates_self',
+		signal   => 'has_side_effect',
 		weight   => 2,
 	) if $s_result->{mutates_self};
 
@@ -778,10 +800,10 @@ BODY
 	my $confidence  = $mm->resolve_confidence();
 	ok(defined $return_type, 'resolve_return_type() returns a value');
 	ok(defined $confidence,  'resolve_confidence() returns a value');
-	# return $self pattern → should yield 'object'
+	# return $self pattern -> should yield 'object'
 	is($return_type, 'object', 'three-analyzer pipeline resolves return_type to object');
 
-	# Mid-flight failure: SideEffect mocked to empty → fewer evidence entries
+	# Mid-flight failure: SideEffect mocked to empty -> fewer evidence entries
 	my $mm2 = App::Test::Generator::Model::Method->new(
 		name   => 'process',
 		source => $BODY,
@@ -796,7 +818,7 @@ BODY
 };
 
 # ==================================================================
-# T15: Exporter::YAML write → reload → re-export round-trip
+# T15: Exporter::YAML write -> reload -> re-export round-trip
 #
 # Export a plan to a temp file; reload with YAML::XS::LoadFile;
 # assert is_deeply equality.  Re-export the reloaded plan to a second
@@ -805,7 +827,7 @@ BODY
 # the first file is intact.
 # ==================================================================
 
-subtest 'T15: Exporter::YAML export → reload → re-export byte-for-byte round-trip' => sub {
+subtest 'T15: Exporter::YAML export -> reload -> re-export byte-for-byte round-trip' => sub {
 	require App::Test::Generator::Exporter::YAML;
 	require YAML::XS;
 	require Test::Mockingbird;
@@ -870,6 +892,393 @@ subtest 'T15: Exporter::YAML export → reload → re-export byte-for-byte round
 	is($bytes3, $bytes1, 'first file is unmodified after mid-flight failure on second export');
 
 	done_testing();
+};
+
+# ==================================================================
+# TRANSACTIONS 16-21: concurrency, mid-flight failure and replay
+# (2026-12-18)
+#
+# Lifecycles and their rollback points:
+#   save_corpus   encode -> open -> LOCK_EX -> truncate -> write -> close
+#                 Rollback points: before the open (encode fails) and
+#                 before the truncate (lock refused) leave the old file
+#                 whole; a write that fails after the truncate puts the
+#                 old bytes back (T19c).  A write-only file has no
+#                 rollback but is still saved (T19d).
+#   load_corpus   check -> open -> LOCK_SH -> read -> decode -> append
+#                 The read is from the handle, so a file replaced after
+#                 the open is never mixed with the new one (T18).
+#   apply_mutant  workspace -> parse -> transform -> save
+#                 Nothing is written before the save (T20).
+#   Feedback      file -> new (read once) -> proposals (cached) ->
+#                 apply_to_schema (never overwrites)  (T21)
+#
+# ATG reads CORE::time(), which Test::Mockingbird::TimeTravel does not
+# replace, so the frozen clock here times only the injected intruder: it
+# shows the check and the intrusion fall in the same instant.
+# ==================================================================
+
+use App::Test::Generator::Mutant;
+use App::Test::Generator::Mutation::Feedback;
+use Capture::Tiny ();
+use Cwd ();
+use Fcntl qw(:flock);
+use Test::Mockingbird ();
+use Test::Mockingbird::TimeTravel ();
+
+Readonly my $CGF => 'App::Test::Generator::CoverageGuidedFuzzer';
+
+Readonly my %config => (
+	frozen_at     => '2026-01-01T00:00:00Z',
+	own_inputs    => [ qw(alpha beta gamma) ],
+	intruder      => 'INTRUDER',
+	replacement   => [ qw(new1 new2) ],
+	refused_write => qr/^refused: Cannot write corpus to /,
+	refused_read  => qr/^refused: Cannot read corpus from /,
+	fsize_limit   => 4096,
+	write_only    => oct('200'),
+	read_write    => oct('600'),
+	big_entries   => 200,
+	big_input_len => 100,
+	fd_dir        => '/proc/self/fd',
+	fb_file       => 'lib/TX/Cmp.pm',
+	fb_module     => 'TX::Cmp',
+);
+
+# A JSON class whose encoder dies, for an encode that fails mid-flight
+{
+	package TX::DyingJSON;
+	sub new    { return bless {}, shift }
+	sub utf8   { return $_[0] }
+	sub pretty { return $_[0] }
+	sub encode { die "TX: encoder failed\n" }
+}
+
+sub _bytes {
+	my ($path) = @_;
+	open(my $fh, '<:raw', $path) or die "Cannot read $path: $!";
+	local $/;
+	my $bytes = <$fh>;
+	close($fh);
+	return $bytes;
+}
+
+sub _fd_count {
+	return unless -d $config{fd_dir};
+	opendir(my $dh, $config{fd_dir}) or return;
+	my $n = grep { !/^\./ } readdir($dh);
+	closedir($dh);
+	return $n;
+}
+
+# A fuzzer holding exactly the given inputs
+sub _holding {
+	my (@inputs) = @_;
+	my $f = _fuzzer();
+	@{ $f->corpus } = map { { input => $_, coverage => {} } } @inputs;
+	return $f;
+}
+
+sub _saved_inputs {
+	my ($path) = @_;
+	my $f = _fuzzer();
+	@{ $f->corpus } = ();
+	$f->load_corpus($path);
+	return [ map { $_->{input} } @{ $f->corpus } ];
+}
+
+# Another process: a child perl that saves or loads $path and says what
+# happened.  A script file, not -e: MSWin32 rebuilds a command line from
+# the list, and a multi-line program with quotes does not survive it.
+sub _other_process {
+	my ($action, $path) = @_;
+	my $script = _temp_pm(<<'END_CHILD');
+use strict;
+use warnings;
+use App::Test::Generator::CoverageGuidedFuzzer;
+my ($action, $path, $intruder) = @ARGV;
+my $f = App::Test::Generator::CoverageGuidedFuzzer->new(
+	schema => { input => { type => 'string' } }, target_sub => sub { 1 }, seed => 1,
+);
+push @{ $f->corpus }, { input => $intruder, coverage => {} };
+if($action eq 'save') {
+	print eval { $f->save_corpus($path); 1 } ? 'written' : "refused: $@";
+} else {
+	@{ $f->corpus } = ();
+	print eval { $f->load_corpus($path); 1 } ? 'read ' . scalar(@{ $f->corpus }) : "refused: $@";
+}
+END_CHILD
+	srand();	# a fixed seed repeats File::Temp names in the child
+	my ($out) = Capture::Tiny::capture(sub {
+		system($^X, (map { "-I$_" } grep { !ref } @INC), $script, $action, $path, $config{intruder});
+	});
+	return $out;
+}
+
+# Runs $intruder inside the first _lock call that takes $mode, after the
+# lock is taken; returns what the intruder saw and the two frozen times
+sub _during_lock {
+	my ($mode, $transaction, $intruder) = @_;
+	my $real = \&App::Test::Generator::CoverageGuidedFuzzer::_lock;
+	my (%seen, $fired);
+	Test::Mockingbird::TimeTravel::with_frozen_time($config{frozen_at} => sub {
+		Test::Mockingbird::mock($CGF, '_lock', sub {
+			my $got = $real->(@_);
+			if(!$fired++ && ($_[1] & $mode)) {
+				$seen{locked_at} = Test::Mockingbird::TimeTravel::now();
+				%seen = (%seen, $intruder->());
+				$seen{intruded_at} = Test::Mockingbird::TimeTravel::now();
+			}
+			return $got;
+		});
+		$seen{error} = $@ unless eval { $transaction->(); 1 };
+		Test::Mockingbird::restore_all();
+	});
+	return \%seen;
+}
+
+subtest 'T16: a second writer and a reader are refused while a save holds the lock; the file is never torn' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $path = File::Spec->catfile($dir, 'corpus.json');
+	_holding('old')->save_corpus($path);
+	my $old = _bytes($path);
+	my $fds = _fd_count();
+
+	my $seen = _during_lock(LOCK_EX, sub { _holding(@{ $config{own_inputs} })->save_corpus($path) }, sub {
+		my %r = (writer => _other_process('save', $path), reader => _other_process('load', $path));
+		# The lock is taken before the truncate, so the file is still
+		# whole; MSWin32 locks are mandatory, so the bytes cannot be read
+		$r{bytes} = _bytes($path) unless $^O eq 'MSWin32';
+		return %r;
+	});
+
+	ok(!defined $seen->{error}, 'the first save completes') or diag($seen->{error});
+	like($seen->{writer}, $config{refused_write}, 'phase 1: a concurrent writer is refused');
+	like($seen->{reader}, $config{refused_read}, 'phase 1: a concurrent reader is refused');
+	SKIP: {
+		skip 'MSWin32 locks are mandatory', 1 if $^O eq 'MSWin32';
+		is($seen->{bytes}, $old, 'phase 1: locked, not yet truncated: the old file is whole');
+	}
+	is($seen->{intruded_at}, $seen->{locked_at}, 'the intrusion fell within the frozen instant');
+	is_deeply(_saved_inputs($path), $config{own_inputs}, 'phase 2: the file holds the first writer only');
+	like(_other_process('save', $path), qr/^written/, 'phase 3: once released, the other writer gets in');
+	is_deeply(_saved_inputs($path), [ $config{intruder} ], 'and its save is whole too');
+	SKIP: {
+		skip "no $config{fd_dir}", 1 unless defined $fds;
+		is(_fd_count(), $fds, 'no descriptor left open');
+	}
+};
+
+subtest 'T17: a reader holding the shared lock keeps writers out and lets readers in' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $path = File::Spec->catfile($dir, 'corpus.json');
+	_holding(@{ $config{own_inputs} })->save_corpus($path);
+	my $old = _bytes($path);
+	my $reader = _holding();
+
+	my $seen = _during_lock(LOCK_SH, sub { $reader->load_corpus($path) }, sub {
+		return (writer => _other_process('save', $path), reader => _other_process('load', $path));
+	});
+
+	ok(!defined $seen->{error}, 'the load completes') or diag($seen->{error});
+	like($seen->{writer}, $config{refused_write}, 'a writer is refused while the read is in flight');
+	is($seen->{reader}, 'read ' . scalar(@{ $config{own_inputs} }), 'a second reader shares the lock');
+	is_deeply([ map { $_->{input} } @{ $reader->corpus } ], $config{own_inputs}, 'the reader got the whole file');
+	is(_bytes($path), $old, 'the file is unchanged');
+};
+
+subtest 'T18: TOCTOU - a file replaced after the check and open is read as one whole version' => sub {
+	plan skip_all => 'MSWin32 cannot rename over an open file' if $^O eq 'MSWin32';
+	my $dir = tempdir(CLEANUP => 1);
+	my $path = File::Spec->catfile($dir, 'corpus.json');
+	my $next = File::Spec->catfile($dir, 'next.json');
+	_holding(@{ $config{own_inputs} })->save_corpus($path);
+	_holding(@{ $config{replacement} })->save_corpus($next);
+	my $reader = _holding();
+
+	my $seen = _during_lock(LOCK_SH, sub { $reader->load_corpus($path) }, sub {
+		return (renamed => rename($next, $path));
+	});
+
+	ok($seen->{renamed}, 'another process replaced the file between the open and the read');
+	ok(!defined $seen->{error}, 'the load completes') or diag($seen->{error});
+	is_deeply([ map { $_->{input} } @{ $reader->corpus } ], $config{own_inputs}, 'the reader saw the old version whole, nothing of the new');
+	is_deeply(_saved_inputs($path), $config{replacement}, 'the next load sees the new version whole');
+};
+
+subtest 'T19: save_corpus failing mid-flight - what is rolled back at each point' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $path = File::Spec->catfile($dir, 'corpus.json');
+	_holding('old')->save_corpus($path);
+	my $old = _bytes($path);
+	my $f = _holding(@{ $config{own_inputs} });
+	my $fds = _fd_count();
+
+	# a: the encode fails, before anything is opened
+	Test::Mockingbird::mock($CGF, '_load_json_module', sub { 'TX::DyingJSON' });
+	throws_ok { $f->save_corpus($path) } qr/^TX: encoder failed/, 'a: the encoder fails';
+	Test::Mockingbird::restore_all();
+	is(_bytes($path), $old, 'a: the old file is whole');
+
+	# b: the lock is refused after the open, before the truncate
+	Test::Mockingbird::mock($CGF, '_lock', sub { 0 });
+	throws_ok { $f->save_corpus($path) } qr/^Cannot write corpus to /, 'b: the lock is refused';
+	Test::Mockingbird::restore_all();
+	is(_bytes($path), $old, 'b: the old file is whole');
+
+	is_deeply([ map { $_->{input} } @{ $f->corpus } ], $config{own_inputs}, 'a, b: the corpus in memory is unchanged');
+	SKIP: {
+		skip "no $config{fd_dir}", 1 unless defined $fds;
+		is(_fd_count(), $fds, 'a, b: no descriptor left open');
+	}
+	lives_ok { $f->save_corpus($path) } 'recovery: the next save succeeds';
+	is_deeply(_saved_inputs($path), $config{own_inputs}, 'recovery: and the file is whole');
+
+	# c: the write fails after the truncate (RLIMIT_FSIZE in a child)
+	SKIP: {
+		skip 'needs BSD::Resource RLIMIT_FSIZE', 4
+			if $^O eq 'MSWin32' || !eval { require BSD::Resource; BSD::Resource::RLIMIT_FSIZE(); 1 };
+		# Re-read: save_corpus writes hash keys in Perl's random order
+		_holding('old')->save_corpus($path);
+		my $before_c = _bytes($path);
+		my $script = _temp_pm(<<'END_CHILD');
+use strict;
+use warnings;
+use BSD::Resource qw(setrlimit RLIMIT_FSIZE);
+use App::Test::Generator::CoverageGuidedFuzzer;
+my ($path, $limit, $entries, $len) = @ARGV;
+$SIG{XFSZ} = 'IGNORE';
+my $f = App::Test::Generator::CoverageGuidedFuzzer->new(
+	schema => { input => { type => 'string' } }, target_sub => sub { 1 }, seed => 1,
+);
+push @{ $f->corpus }, map { { input => 'x' x $len, coverage => {} } } 1 .. $entries;
+setrlimit(RLIMIT_FSIZE, $limit, $limit) or die "setrlimit: $!";
+print eval { $f->save_corpus($path); 1 } ? 'written' : "refused: $@";
+END_CHILD
+		srand();
+		my ($out, $err) = Capture::Tiny::capture(sub {
+			system($^X, (map { "-I$_" } grep { !ref } @INC), $script, $path, @config{qw(fsize_limit big_entries big_input_len)});
+		});
+		like($out, $config{refused_write}, 'c: the write fails and save_corpus croaks');
+		ok(-e $path, 'c: the file is still there');
+		ok(_bytes($path) eq $before_c, 'c: rolled back: the old file is whole, not a truncated stump');
+		is($err, '', 'c: no "unable to close filehandle" warning');
+	}
+
+	# d: a file that is write-only to us cannot be read for a rollback,
+	# but is still saved
+	SKIP: {
+		skip 'permissions do not stop root or MSWin32', 2 if $> == 0 || $^O eq 'MSWin32';
+		chmod($config{write_only}, $path) or die "chmod $path: $!";
+		lives_ok { $f->save_corpus($path) } 'd: a write-only file is saved';
+		chmod($config{read_write}, $path) or die "chmod $path: $!";
+		is_deeply(_saved_inputs($path), $config{own_inputs}, 'd: and is whole');
+	}
+};
+
+subtest 'T20: apply_mutant failing mid-flight leaves workspace and project whole; a fresh workspace recovers' => sub {
+	my $root = tempdir(CLEANUP => 1);
+	mkdir(File::Spec->catdir($root, 'lib')) or die $!;
+	my $project = File::Spec->catfile($root, 'lib', 'Foo.pm');
+	open(my $fh, '>', $project) or die $!;
+	print {$fh} "package Foo;\nsub f { return \$_[0] > 1 }\n1;\n";
+	close($fh);
+	my $original = _bytes($project);
+
+	my $cwd = Cwd::getcwd();
+	chdir($root) or die $!;
+	my $ok = eval {
+		my $m = App::Test::Generator::Mutator->new(file => 'lib/Foo.pm');
+		my ($real) = @{ $m->generate_mutants() };
+		my $copy = sub { File::Spec->catfile($_[0], 'lib', 'Foo.pm') };
+
+		# Phase 1: the transform rewrites the document, then dies
+		my $dying = App::Test::Generator::Mutant->new(
+			id => 'TX', description => 'dies mid-flight', original => '', line => 2,
+			transform => sub { $real->transform->($_[0]); die "TX: transform failed\n" },
+		);
+		my $ws = $m->prepare_workspace();
+		throws_ok { $m->apply_mutant($dying) } qr/^TX: transform failed/, 'phase 1: the transform dies';
+		is(_bytes($copy->($ws)), $original, 'phase 1: nothing was saved to the workspace');
+
+		# Phase 2: the save fails
+		Test::Mockingbird::mock('PPI::Document', 'save', sub { return });
+		throws_ok { $m->apply_mutant($real) } qr/^Cannot write /, 'phase 2: the save fails';
+		Test::Mockingbird::restore_all();
+		is(_bytes($copy->($ws)), $original, 'phase 2: the workspace copy is whole');
+		is(_bytes($project), $original, 'phases 1-2: the project file is never touched');
+
+		# Phase 3: replay.  prepare + apply is repeatable; apply alone stacks
+		$ws = $m->prepare_workspace();
+		$m->apply_mutant($real);
+		my $mutated = _bytes($copy->($ws));
+		isnt($mutated, $original, 'phase 3: a fresh workspace takes the mutant');
+		$ws = $m->prepare_workspace();
+		$m->apply_mutant($real);
+		is(_bytes($copy->($ws)), $mutated, 'phase 3: prepare + apply again gives the same bytes');
+		$m->apply_mutant($real);
+		isnt(_bytes($copy->($ws)), $mutated, 'phase 3: apply without prepare stacks (documented: cumulative)');
+		is(_bytes($project), $original, 'phase 3: the project file is still whole');
+		1;
+	};
+	my $err = $@;
+	Test::Mockingbird::restore_all();
+	chdir($cwd) or die $!;
+	die $err unless $ok;
+};
+
+subtest 'T21: Feedback results -> proposals -> schema: applied once, replays change nothing' => sub {
+	my $root = tempdir(CLEANUP => 1);
+	mkdir(File::Spec->catdir($root, 'lib')) or die $!;
+	mkdir(File::Spec->catdir($root, 'lib', 'TX')) or die $!;
+	open(my $src, '>', File::Spec->catfile($root, split m{/}, $config{fb_file})) or die $!;
+	print {$src} "package $config{fb_module};\nsub f { x() if \$count > 10; x() if \$count < 20 }\n1;\n";
+	close($src);
+
+	my $col = 1 + index('sub f { x() if $count > 10; x() if $count < 20 }', '$count < 20');
+	my $results = File::Spec->catfile($root, 'mutation.json');
+	my $write_results = sub {
+		open(my $fh, '>', $results) or die $!;
+		print {$fh} JSON::MaybeXS->new(canonical => 1)->encode({ survived => [
+			{ id => 'NUM_BOUNDARY_2_1_x', file => $config{fb_file}, line => 2, description => 'Numeric boundary flip > to >=' },
+			{ id => "NUM_BOUNDARY_2_${col}_x", file => $config{fb_file}, line => 2, description => 'Numeric boundary flip < to <=' },
+			@_,
+		] });
+		close($fh);
+	};
+	require JSON::MaybeXS;
+	$write_results->();
+
+	my $fb = App::Test::Generator::Mutation::Feedback->new(mutation_results => $results, source_root => $root, module => $config{fb_module});
+	my $proposals = $fb->proposals;
+	my $schema = { input => { count => { type => 'integer' } } };
+
+	my $applied = $fb->apply_to_schema($schema);
+	is_deeply([ map { "$_->{constraint}=$_->{value}" } @{$applied} ], [ 'min=11', 'max=19' ], 'phase 1: both constraints applied');
+	my $after = { %{ $schema->{input}{count} } };
+
+	is_deeply($fb->apply_to_schema($schema), [], 'phase 2: a second apply changes nothing');
+	is_deeply($schema->{input}{count}, $after, 'phase 2: the schema is as phase 1 left it');
+	my $again = App::Test::Generator::Mutation::Feedback->new(mutation_results => $results, source_root => $root, module => $config{fb_module});
+	is_deeply($again->apply_to_schema($schema), [], 'phase 2: a new object over the same results changes nothing');
+
+	# The results file changes after new(): it was read once, and the
+	# proposals are cached
+	$write_results->({ id => 'NUM_BOUNDARY_2_1_y', file => $config{fb_file}, line => 2, description => 'Numeric boundary flip > to >=' });
+	is($fb->proposals, $proposals, 'phase 3: the cached proposals are the same list');
+	is(scalar @{ $fb->survivors }, 2, 'phase 3: the survivors come from the first read');
+
+	# A decode that fails mid-flight builds nothing and leaves nothing open
+	my $fds = _fd_count();
+	Test::Mockingbird::mock('App::Test::Generator::Mutation::Feedback', '_decode_json', sub { die "TX: decode failed\n" });
+	throws_ok { App::Test::Generator::Mutation::Feedback->new(mutation_results => $results) } qr/is not valid JSON: TX: decode failed/,
+		'phase 4: the decode fails';
+	Test::Mockingbird::restore_all();
+	SKIP: {
+		skip "no $config{fd_dir}", 1 unless defined $fds;
+		is(_fd_count(), $fds, 'phase 4: no descriptor left open');
+	}
+	is_deeply($schema->{input}{count}, $after, 'phase 4: the schema is untouched');
 };
 
 done_testing();

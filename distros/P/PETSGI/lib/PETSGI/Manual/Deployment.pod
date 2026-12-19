@@ -14,9 +14,9 @@ If your provider enables the cPanel Perl Modules interface, install
 the required CPAN modules there. Use the include path that cPanel
 shows for your account. With shell access and C<cpanm> available,
 you can install an extracted PETSGI distribution and its dependencies
-into your own Perl library.
+into your own Perl library. From the extracted distribution directory run
 
-  cpanm --local-lib="$HOME/perl5" ./PETSGI-0.001
+  cpanm --local-lib="$HOME/perl5" .
 
 For that layout, put an absolute include path near the top of your
 CGI, before C<use PETSGI>. Substitute your account name.
@@ -35,6 +35,23 @@ Use Unix line endings and mark the Perl CGI executable, usually
 with C<chmod 755>. Keep application data outside the public
 document root. The CGI user needs read access to the application
 and write access to any cache directory the application uses.
+
+=head1 APPLICATION DIRECTORY
+
+The source distribution includes F<web/applications.json>, the HTML
+templates and static output, and F<tools/build-web.pl> to regenerate
+the portal for a different origin. The live reference is
+L<http://89.40.31.51/>. Deploy static files into the document root
+without deleting existing downloads. Deploy the CGI and Perl libraries
+with their source-relative layout.
+
+F<cgi-bin/web/santa.cgi> and F<cgi-bin/web/guestbook.cgi> show private
+demo SQLite databases read-only in the browser. Their native application
+links provide connection and download instructions. Do not use demo
+databases for sensitive personal data. F<cgi-bin/pet40/petdisk-max/petdisk.cgi>
+implements a dedicated file service, read-only by default, with an
+explicitly configured private PUT option. See the source docs
+F<WEB-PORTAL.md>, F<PETDISK-FILE-SERVICE.md> and F<SHARED-HOSTING.md>.
 
 =head1 PERL MODULES
 
@@ -129,16 +146,86 @@ device 8 directory and start the R49 serial-card emulator there.
 
   x16emu -rom rom.bin -serialcard -fsroot . -prg PETSGI-X16.PRG -run
 
-Enter your CGI URL at the prompt. Use a server you trust because
+Press U at the welcome screen to edit the CGI URL, then Return to connect. Use a server you trust because
 the loader runs the program it receives. See the distribution's
 F<client/x16/serialcard/README.md> for building the loader and the
 L<project wiki|https://github.com/oodler577/p5-PETSGI/wiki> for
 the demo downloads.
+
+=head1 BROWSER INFORMATION PAGES
+
+The current example CGIs can optionally use C<PETSGI::BrowserInfo>
+before application initialization. A bare CGI URL requested with an
+explicit C<Accept: text/html> returns instructions for a human using a
+browser. Native loader requests, explicit query strings, path operations
+and writes retain the machine-oriented response. The helper needs only
+the existing L<CGI::Tiny> dependency. See F<docs/BROWSER-INFO.md> for the
+metadata, links and deployment example. If copying an example to a
+different host, update its client download location and device mapping.
+
+For PET 4032, F<docs/PET-APPS.md> documents the network disk, pilot,
+native sound demonstration and both SQLite Santa entry points.
+Unit 9 uses F<santa.cgi> for read-only access. The separate
+F<santa-write.cgi> uses the same unit with the write-enabled configuration
+and modified VICE PETdisk MAX beta 2. Use a different private cache
+directory for each CGI. The write path uses sequential OPEN, PRINT#
+and CLOSE with a receipt PRG. General BASIC SAVE is unsupported.
 
 =head1 SEE ALSO
 
 L<PETSGI::Manual::Cookbook>,
 L<cPanel Perl Modules|https://docs.cpanel.net/cpanel/software/perl-modules/>,
 L<Apache CGI guide|https://httpd.apache.org/docs/2.4/howto/cgi.html>
+
+=cut
+
+=head1 SHARED HOSTING CONFERENCE APPLICATION
+
+Install PETSGI and its runtime dependencies (Perl 5.16 or newer,
+CGI::Tiny 1.003, Dispatch::Fu 1.07, Util::H2O::More 0.4.6 and core
+Digest::SHA, JSON::PP, MIME::Base64, Unicode::Normalize).
+Template Toolkit is optional for text_template. Check the host's
+actual interpreter and module installer. A user-local lib directory
+can be selected with use lib or PERL5LIB. Do not put private content
+or credentials under the document root.
+
+Copy the conference CGI scripts with executable permission (0755).
+Use the host's supported CGI directory. Set PETSGI_ROOT to an
+account-owned directory containing only approved target-specific
+programs. Set PETSGI_CACHE to a separate private writable directory
+for PETdisk MAX. Place server/conference/about.txt at the configured
+template path, adapting the CGI driver paths to your account layout.
+No root access should be necessary. The host must support binary CGI
+responses and plain HTTP if the client cannot use TLS.
+Check status, Content-Length, directory response and PRG bytes with
+curl. Consult the provider's CGI error log on failure. Apache settings
+to preserve lengths vary by provider.
+
+=cut
+
+=head1 SANTA GOOD LIST
+
+The optional Santa example requires DBI and DBD::SQLite in addition to
+the base dependencies. PET read-only connections require
+C<DBD::SQLite::Constants::SQLITE_OPEN_READONLY>. Writable Santa and
+guestbook forms need a readable F</dev/urandom> on the CGI host to
+generate submission tokens. Use the shared-host Perl installer or cpanm.
+Create the database in a private directory writable by the CGI account,
+outside the document root. Set PETSGI_SANTA_DB to its path. Initialize and
+seed it using the command in F<docs/SANTA.md>. This is a public demo with
+no authentication. Do not use actual children's data.
+
+=head2 Optional guestbook
+
+The Christmas guestbook uses DBI and DBD::SQLite, just like Santa.
+Initialize a private database with C<PETSGI::App::Guestbook-E<gt>new(db
+=E<gt> $file)-E<gt>initialize>, writable by the CGI account, and set
+C<PETSGI_GUESTBOOK_DB>. Deploy the CGI with executable permissions.
+See C<docs/GUESTBOOK.md>. The application is a shared plain HTTP demo,
+not an authenticated or moderated production guestbook.
+
+All distributed CGI entry points carry their own MIT notice, so users
+may copy and adapt the driver scripts. The distribution itself keeps
+its Perl_5 license, and third-party assets retain their original notices.
 
 =cut

@@ -25,6 +25,35 @@ The script dayofweek is installed with the modules:
     dayofweek 25 10 1971
     dayofweek 1971-10-25
 
+ROADMAP
+
+Version 2.00 will replace the three rhyme modules with one lore() function
+that reads each tradition from a data file, so new traditions need no new
+code. More than fifty weekday traditions from around the world are planned:
+wedding and washing rhymes, Akan day names, Thai day colors, the Javanese
+weton, the Aztec 260-day count, and more.
+
+The roadmap lives on GitHub:
+
+    The roadmap, as a board and a timeline (GitHub Project):
+    https://github.com/users/rbowen/projects/1
+
+    Sprints, in order (GitHub milestones):
+    https://github.com/rbowen/date-dayofweek/milestones?direction=asc&sort=due_date
+
+    Engine work that the traditions depend on (label "engine"):
+    https://github.com/rbowen/date-dayofweek/issues?q=label%3Aengine
+
+    One ticket per tradition, each with its research and a plan (label "tradition"):
+    https://github.com/rbowen/date-dayofweek/issues?q=label%3Atradition
+
+    Traditions whose sources must be checked first (label "needs-verification"):
+    https://github.com/rbowen/date-dayofweek/issues?q=label%3Aneeds-verification
+
+Each ticket lists the tickets it is blocked by. Suggestions for more
+traditions, and better sources for the ones already there, are welcome as
+new issues.
+
 INSTALLATION
 
     perl Makefile.PL

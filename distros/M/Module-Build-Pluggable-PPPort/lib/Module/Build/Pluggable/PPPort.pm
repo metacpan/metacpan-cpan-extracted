@@ -2,7 +2,7 @@ package Module::Build::Pluggable::PPPort;
 use strict;
 use warnings;
 use 5.008001;
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 use parent qw/Module::Build::Pluggable::Base/;
 use Class::Accessor::Lite (

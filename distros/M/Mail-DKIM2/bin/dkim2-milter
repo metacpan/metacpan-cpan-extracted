@@ -24,7 +24,7 @@ use Mail::DKIM2::Common qw(
 use Mail::DKIM2::Address qw(from_refusal_note);
 use Mail::DKIM2::Canon qw(should_skip);
 use Mail::DKIM2::Fold qw(fold_header);
-use Mail::DKIM2::Key qw(parse_dkim_pubkey load_private_key);
+use Mail::DKIM2::Key qw(parse_dkim_pubkey load_private_key signature_algorithm_for_key);
 use constant DKIM2_SOFTWARE => 'dkim2-milter';
 
 # X-DKIM2-Info value per draft-gondwana-dkim2-debug-header-01: a tag-list in
@@ -88,6 +88,7 @@ GetOptions(\%opts,
     'snapshot-dir=s',
     'dns-json=s',
     'allow-null-body-recipe',
+    'accept-localpass=s@',
     'max-recipe-literals=i',
     'wrap-single-part',
     'no-envelope-check',
@@ -106,6 +107,19 @@ if (defined $opts{'max-recipe-literals'} && $opts{'max-recipe-literals'} < 0) {
 warn "dkim2-milter: --allow-null-body-recipe is deprecated and does nothing: "
    . "an unsigned null body Recipe is always signed (Mail::DKIM2 0.29)\n"
     if $opts{'allow-null-body-recipe'};
+
+# The domains whose Null Recipes this host accepts (-11 section 13.1): a
+# chain that verifies with one is localpass when every domain that set one
+# is listed, and a PERMERROR otherwise.
+my @ACCEPT_LOCALPASS = grep { length }
+    map { split /[\s,]+/ } @{ $opts{'accept-localpass'} || [] };
+
+# True when this host vouches for and signs over a message that arrived with
+# the verdict $word. A localpass is one whose Null Recipes were accepted.
+sub _vouched {
+    my ($word) = @_;
+    return $word =~ /\A(?:pass|localpass|none)\z/ ? 1 : 0;
+}
 
 $opts{socket}    //= 'unix:/var/run/dkim2-milter.sock';
 $opts{algorithm} //= 'rsa-sha256';
@@ -127,7 +141,7 @@ if ($opts{'wrap-single-part'}) {
 }
 
 my $do_sign   = $opts{mode} eq 'outbound' || $opts{mode} eq 'both';
-# -09 section 14.4: the envelope must match the top signature. Only in an
+# -11 section 14.4: the envelope must match the top signature. Only in an
 # inbound transaction: that is the one the message arrived in.
 my $check_envelope = !$opts{'no-envelope-check'};
 
@@ -237,9 +251,7 @@ sub _keydir_lookup {
                 (my $selector = $file) =~ s/\.key$//;
                 my $key = eval { load_private_key("$dir/$file") };
                 if ($key) {
-                    # Detect algorithm from key type
-                    my $alg = ref($key) =~ /Ed25519/
-                        ? 'ed25519-sha256' : 'rsa-sha256';
+                    my $alg = signature_algorithm_for_key($key) // 'rsa-sha256';
                     my $config = {
                         domain    => $try,
                         selector  => $selector,
@@ -392,13 +404,13 @@ sub cb_eom {
     # X-DKIM2-Arrival says how the chain verified when the message arrived
     # from outside. Only an inbound milter on this host writes one, and it
     # never leaves: every mode removes it on sight (inbound adds its own).
-    # A verdict other than pass or none is final. The outbound milter does
-    # not sign such a message, and an inbound milter on an internal hop
+    # A verdict this host does not vouch for (_vouched) is final. The
+    # outbound milter does not sign such a message, and an inbound milter on an internal hop
     # (--no-envelope-check: it cannot see the envelope the message arrived
     # in) hands it on rather than replace it with a better one of its own.
     # The edge milter believes none: there the message is arriving from
     # outside.
-    my ($arrival_bad) = grep { !/\A(?:pass|none)\z/ }
+    my ($arrival_bad) = grep { !_vouched($_) }
                         map { /\A([a-z]{1,20})\z/ ? $1 : 'permerror' }
                         _strip_header($ctx, $priv, \$message, 'X-DKIM2-Arrival');
     undef $arrival_bad if $inbound && $check_envelope;
@@ -410,7 +422,7 @@ sub cb_eom {
     # A List-Id says the same without being asked: a list sent this copy,
     # and a list sends copies to more than one address. That covers a list
     # manager that adds no hint (stock Mailman). The Signer drops the flag
-    # from a first signature (-09 section 12.5), so an unsigned post the
+    # from a first signature (-11 section 12.5), so an unsigned post the
     # list originates as i=1 is unaffected.
     $priv->{exploded} ||= 1
         if !$inbound && substr($message, 0, index($message, "\r\n\r\n") + 2) =~ /^List-Id[ \t]*:/mi;
@@ -445,10 +457,11 @@ sub cb_eom {
         warn "dkim2-milter: verify $msgid result=$result\n";
 
         # The verdict as one word, for the hops behind us. Only pass and
-        # none are vouched for: a snapshot, an instance of ours, a wrap.
+        # none (and localpass, which --accept-localpass allowed) are vouched for: a
+        # snapshot, an instance of ours, a wrap.
         my ($arrival_word) = $result =~ /\A([a-z]+)/;
         $arrival_word = $arrival_bad // $arrival_word // 'permerror';
-        my $vouched = $arrival_word =~ /\A(?:pass|none)\z/;
+        my $vouched = _vouched($arrival_word);
         $ctx->insheader('X-DKIM2-Arrival', $arrival_word, 0);
 
         # Build the A-R and X-DKIM2-Info headers we're about to add.
@@ -682,6 +695,7 @@ sub cb_eom {
             Mail::DKIM2::Gate->check($sign_msg,
                 (defined $gate_sd ? (SigningDomain => $gate_sd) : ()),
                 (defined $arrival_verdict ? (VerifyResult => $arrival_verdict) : ()),
+                AcceptLocalPass => \@ACCEPT_LOCALPASS,
                 _gate_pubkey_cb());
         };
         unless ($gate) {
@@ -691,7 +705,7 @@ sub cb_eom {
         }
         $verify_result = $gate->{verify_result};
 
-        # -09 section 13: a message that carries DKIM2 header fields but is
+        # -11 section 13: a message that carries DKIM2 header fields but is
         # not one this hop can sign MUST NOT be sent on -- so a refusal of a
         # message with an upstream DKIM2-Signature is a 550 5.7.1 with the
         # reason (section 13.3). One with no signature (only instances this
@@ -789,8 +803,9 @@ sub cb_eom {
                    . "a=$sign_config->{algorithm} sel=$sign_config->{selector}\n";
                 # Informational: we signed over this hop's own null body
                 # Recipe (an unsigned one, our own diff's included: the gate
-                # sees this hop's instance as unsigned too). The message
-                # will PERMERROR downstream, but our header changes are signed.
+                # sees this hop's instance as unsigned too). A receiver
+                # that accepts our Null Recipes reports localpass; our header
+                # changes are signed.
                 $ctx->insheader('X-DKIM2-Info',
                     _milter_value(_dkim2_info("null-body-recipe")), 0)
                     if $gate->{unsigned_null};
@@ -802,7 +817,7 @@ sub cb_eom {
 }
 
 # Not signing, for $why: a message with a DKIM2-Signature on it is refused
-# (-09 section 13: it is not sent on by a hop that cannot sign it); one with
+# (-11 section 13: it is not sent on by a hop that cannot sign it); one with
 # none goes on without the instances this host added.
 sub _refuse {
     my ($ctx, $priv, $msgid, $why) = @_;
@@ -912,7 +927,7 @@ sub _get_sign_config {
 # --- Verification ---
 
 # _gate_pubkey_cb(): PubkeyCallback option answering from --dns-json, else real DNS.
-# The Domain Policy Record (-09 section 3.8) for the gate's Verifier, from
+# The Domain Policy Record (-11 section 3.9) for the gate's Verifier, from
 # --dns-json's records for the domains it lists, else DNS. Nothing without
 # --dns-json: the Verifier then uses DNS. (The Signer never looks it up:
 # --parent-from / the keydir parent-from file, contract E3.4.)
@@ -969,20 +984,23 @@ sub _start_verify {
     my $raw_hdrs = $priv->{raw_hdrs};
     my $state = {};
     eval {
-        my $verifier = Mail::DKIM2::Verifier->new($check_envelope ? (
-            MailFrom => '<' . ($priv->{env_from} // '') . '>',
-            RcptTo   => [ map { "<$_>" } @{ $priv->{env_rcpt} || [] } ],
-        ) : ());
-        my %cb = _gate_pubkey_cb();
-        $verifier->set_pubkey_callback($cb{PubkeyCallback}) if $cb{PubkeyCallback};
-        # Behind an inbound milter of ours that gave pass or none (an
+        # Behind an inbound milter of ours that vouched for the message (an
         # internal hop: --no-envelope-check), a Message-Instance nobody has
         # signed is this host's own -- the m=1 that milter stamped -- and
-        # not a broken chain.
-        my @arrived = map { $_->[1] } grep { lc $_->[0] eq 'x-dkim2-arrival' } @{$priv->{headers}};
-        $verifier->allow_unsigned_mi(1)
-            if !$check_envelope
-            && @arrived && !grep { !/\A\s*(?:pass|none)\s*\z/ } @arrived;
+        # not a broken chain, and a localpass is one that milter accepted.
+        my @arrived = map { $_->[1] =~ s/\A\s+//r =~ s/\s+\z//r }
+            grep { lc $_->[0] eq 'x-dkim2-arrival' } @{$priv->{headers}};
+        my $vouched = !$check_envelope && @arrived && !grep { !_vouched($_) } @arrived;
+        my $verifier = Mail::DKIM2::Verifier->new(
+            AcceptLocalPass    => \@ACCEPT_LOCALPASS,
+            AcceptAnyLocalPass => ($vouched && grep { $_ eq 'localpass' } @arrived) ? 1 : 0,
+            $check_envelope ? (
+                MailFrom => '<' . ($priv->{env_from} // '') . '>',
+                RcptTo   => [ map { "<$_>" } @{ $priv->{env_rcpt} || [] } ],
+            ) : ());
+        my %cb = _gate_pubkey_cb();
+        $verifier->set_pubkey_callback($cb{PubkeyCallback}) if $cb{PubkeyCallback};
+        $verifier->allow_unsigned_mi(1) if $vouched;
         $state->{verifier} = $verifier;
         $verifier->PRINT(join('', grep { !/\AX-DKIM2-Snapshot[ \t]*:/i } @$raw_hdrs)
                          . "\015\012");
@@ -1031,7 +1049,7 @@ sub _error_text {
 #   Outbound => 1           the instance the signer is about to sign. On a
 #                           message with no DKIM2-Signature, every instance is
 #                           this host's own and unsigned, and the copy leaves
-#                           with ONE m=1 (-09 section 12.1): hashes of what is
+#                           with ONE m=1 (-11 section 12.1): hashes of what is
 #                           sent, Recipes back to the message as it arrived.
 #                           $info->{restart} then lists the instances that
 #                           go (in $info->{strip_mi_versions} too).
@@ -1237,13 +1255,13 @@ Signs only when the envelope sender matches the configured domain.
 subdirectories named by domain, each containing key files named
 C<selector.key>.  The milter looks up the sender domain (with parent
 domain fallback) and uses the first key found.  The algorithm is
-auto-detected from the key type (RSA or Ed25519).
+auto-detected from the key type (RSA, Ed25519 or P-384).
 
 =back
 
 When signing, a message carrying an C<X-DKIM2-Exploded> header field (any
 value; Mailman and Sympa add C<X-DKIM2-Exploded: yes> to every
-distribution copy) is signed with the C<exploded> flag (-09 section 12.5),
+distribution copy) is signed with the C<exploded> flag (-11 section 12.5),
 which a signature also gets whenever the message has a C<List-Id> header
 field (a list sent it, whether or not the list manager added the hint) or
 more than one recipient; never at C<i=1>. The C<X-DKIM2-Exploded> field is
@@ -1251,14 +1269,14 @@ removed from the message before it is signed and never leaves.
 
 When the signing gate (L<Mail::DKIM2::Gate>) refuses a message that carries
 an upstream DKIM2-Signature, the milter rejects it with C<550 5.7.1> and the
-reason (-09 sections 13.1 and 13.3: a message with DKIM2 header fields that
+reason (-11 sections 13.1 and 13.3: a message with DKIM2 header fields that
 is not Fully Verified must not be sent on). A refused message with no
 signature goes on unsigned, the Message-Instances this host added removed.
 The same goes for a message the Signer refuses, such as one whose From is
-not Authentic for the signing domain (-09 section 11). New in 0.23;
+not Authentic for the signing domain (-11 section 11). New in 0.23;
 before, every refused message went on.
 
-This program implements draft-ietf-dkim-dkim2-spec-09; see L<Mail::DKIM2/STATUS>.
+This program implements draft-ietf-dkim-dkim2-spec-11; see L<Mail::DKIM2/STATUS>.
 
 =head1 KEY DIRECTORY LAYOUT
 
@@ -1323,6 +1341,10 @@ Ed25519 keys (32-byte raw or PEM-wrapped) use the C<ed25519> algorithm.
 
 =item *
 
+P-384 keys use C<nistp384-sha384>.
+
+=item *
+
 All other keys (RSA) use C<rsa-sha256>.
 
 =back
@@ -1382,6 +1404,20 @@ mail from them is signed, not verified.  For example
 C<--internal-hosts 192.0.2.0/24,2001:db8::/32>.  Not needed for clients that
 use SMTP AUTH.
 
+=item B<--accept-localpass> I<DOMAIN>[,I<DOMAIN>...]
+
+Repeatable.  The signing domains (C<d=>) whose Null Recipes this host
+accepts.  A Null Recipe says an earlier hop changed the body and the
+original cannot be rebuilt (draft -11 section 13.1).  A message that
+verifies with one is C<localpass> when every Null Recipe on it was set by a
+domain listed here, matched exactly (a listed domain does not cover its
+subdomains): Authentication-Results says C<dkim2=localpass>, and an outbound
+milter signs over it.  With a domain that is not listed the message is a
+C<permerror> (C<Message-Instance m=E<lt>xE<gt> has a null recipe>): it is
+not signed, and one that arrived with a DKIM2-Signature is rejected with
+550 5.7.1.  List only domains you trust to rewrite a body unseen, and only
+when the next hop has agreed to take such mail.
+
 =item B<--authserv-id> I<ID>
 
 The authserv-id (RFC 8601) in the C<Authentication-Results> this milter
@@ -1412,7 +1448,7 @@ C<--parent-from> does in single-domain mode.
 =item B<--parent-from> I<DOMAIN>
 
 Repeatable, single-domain mode. A parent of the signing domain whose From
-it may make Authentic (draft -09 sections 7.1 item 4 and 11.1, new in 0.29):
+it may make Authentic (draft -11 sections 7.1 item 4 and 11.1, new in 0.29):
 with C<--domain mail.example.org --parent-from example.org> a post from
 C<a@example.org> is signed. Without it such a message is refused (From not
 Authentic), and the milter makes no DNS lookup for it: a parent that does
@@ -1476,7 +1512,7 @@ with C<X-DKIM2-Info: action=restarted-unsigned-mi=m=1,...;>. The post as it
 arrived comes from those instances when the top one matches the content,
 else from the snapshot; a chain that does not undo cleanly gets no
 instance and the message is not signed. The From sent must still be
-Authentic for the signing domain (-09 section 11): without a From munge an
+Authentic for the signing domain (-11 section 11): without a From munge an
 outside author's post goes out unsigned. A post that arrived signed is
 extended with C<m=N+1> as before.
 
@@ -1492,12 +1528,13 @@ C<X-DKIM2-Info: action=removed-unsigned-mi=...;>.
 
 Deprecated in 0.29 and does nothing beyond a warning at startup. A
 Message-Instance with a null body Recipe that no upstream DKIM2-Signature
-covers (a null this host is introducing) is always signed: the message will
-be a PERMERROR at every verifier (draft -09 sections 13 and 14.2), but the
+covers (a null this host is introducing) is always signed: a verifier
+that accepts this domain's Null Recipes reports the message as C<localpass>
+(draft -11 section 13.1), any other as a PERMERROR, and the
 header changes this host made are signed.  The milter then adds the
 informational C<X-DKIM2-Info: action=null-body-recipe;>.  A null that
-arrived already signed fails the upstream verification and is refused like
-any broken upstream chain.
+arrived already signed is extended only when B<--accept-localpass> names
+the domain that set it.
 
 =item B<--wrap-single-part>
 
@@ -1513,7 +1550,7 @@ C<X-DKIM2-Info: action=wrap-single-part;>.
 
 =item B<--no-envelope-check>
 
-An inbound transaction checks the SMTP envelope against the top DKIM2-Signature (-09
+An inbound transaction checks the SMTP envelope against the top DKIM2-Signature (-11
 section 14.4): MAIL FROM must equal its C<mf=> and every RCPT TO must be in
 its C<rt=>, or the result is C<fail>. Turn that off for a milter on an
 internal hop, after an earlier one has checked the envelope the message

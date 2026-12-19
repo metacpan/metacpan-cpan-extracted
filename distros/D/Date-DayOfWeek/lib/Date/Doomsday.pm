@@ -9,7 +9,7 @@ require Exporter;
 @ISA = qw(Exporter);
 
 @EXPORT = qw( doomsday );
-$VERSION = '1.16';
+$VERSION = '1.17';
 
 # sub doomsday {{{
 
@@ -73,6 +73,25 @@ not yet exist; this is the "proleptic Gregorian calendar". Keep that in mind
 for dates from before the calendar change of the place you care about.
 Earlier versions printed a warning for years before 1583. That warning is
 gone, because the answer was the same.
+
+=head2 Edge years
+
+The weekday of doomsday in years that sit at a boundary, all tested:
+
+    Year    Doomsday
+    -400    Tuesday
+    -100    Wednesday
+    -1      Sunday
+    0       Tuesday
+    1582    Sunday
+    1752    Tuesday
+    1900    Wednesday
+    2000    Tuesday
+    2100    Sunday
+    9999    Sunday
+
+The pattern repeats every 400 years, so the doomsday of -400, 0 and 2000 is
+the same.
 
 =head1 ERRORS
 

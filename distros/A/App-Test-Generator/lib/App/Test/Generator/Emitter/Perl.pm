@@ -29,11 +29,11 @@ Readonly my $TEST_BOUNDARY        => 'boundary_tests';
 Readonly my $TYPE_OBJECT  => 'object';
 Readonly my $TYPE_BOOLEAN => 'boolean';
 
-our $VERSION = '0.54';
+our $VERSION = '0.55';
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head1 DESCRIPTION
 
@@ -75,6 +75,21 @@ The Perl package name of the module under test. Required.
 =head3 Returns
 
 A blessed hashref. Croaks if any required argument is missing.
+
+=head3 MESSAGES
+
+=over 4
+
+=item C<schema required>, C<plans required>, C<package required>
+
+That argument was not given, or was C<undef>.
+
+=item C<package 'NAME' is not a valid Perl package name>
+
+C<package> is not a name such as C<My::Module>.  It is written into the
+generated test, so anything else is refused.
+
+=back
 
 =head3 API specification
 
@@ -157,6 +172,17 @@ crash the test process.
 =head4 output
 
     { type => SCALAR }
+
+=head3 MESSAGES
+
+=over 4
+
+=item C<method 'NAME' is not a valid Perl identifier>
+
+A key of C<schema> or C<plans> is not a Perl name.  Method names are
+written into the generated test, so anything else is refused.
+
+=back
 
 =cut
 
@@ -495,7 +521,7 @@ sub _emit_boolean_test {
 	my \$result = \$obj->$method();
 	ok(defined \$result,  '$method returns a defined value');
 	ok(!ref \$result,     '$method returns a scalar');
-	ok(\$result ? 1 : 0, '$method returns a boolean-like value');
+	ok(defined(\$result) && !ref(\$result), '$method returns a boolean-like value');
 }
 END_TEST
 }
@@ -561,10 +587,11 @@ sub _emit_boundary_test {
 	my $code = '';
 	for my $value (@values) {
 		my $literal = App::Test::Generator::perl_quote($value);
+		my $name = App::Test::Generator::perl_quote("$method survives boundary input $literal");
 		$code .= <<"END_TEST";
 {
 	eval { \$obj->$method($literal) };
-	pass('$method survives boundary input $literal');
+	pass($name);
 }
 END_TEST
 	}

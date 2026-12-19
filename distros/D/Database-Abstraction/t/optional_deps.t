@@ -21,6 +21,7 @@ use Scalar::Util qw(blessed);
 use Test::Mockingbird;
 use Test::Most;
 use Test::Returns;
+use Test::Needs;
 use Test::Without::Module ();	# not applied globally yet
 
 use HTTP::Response;
@@ -28,20 +29,10 @@ use lib 't/lib';
 use Database::test1;	# test1.csv fixture
 use Database::test3;	# test3.xml fixture
 
-# ---------------------------------------------------------------------------
-# Probe for optional modules once — results drive per-section SKIP decisions.
-# Using eval {require} loads the module into %INC if present; we rely on
-# Test::Without::Module->import() removing it from %INC before each section.
-# ---------------------------------------------------------------------------
-my $DATA_DIR   = File::Spec->catfile('t', 'data');
-my $HAS_REDIS  = eval { require Redis::Fast; 1 } || eval { require Redis; 1 };
-my $HAS_RFAST  = defined $INC{'Redis/Fast.pm'};
-my $HAS_GZIP   = eval { require Gzip::Faster; Gzip::Faster->import(); 1 };
-my $HAS_DEEP   = eval { require DBM::Deep; 1 };
-my $HAS_XLSX_W = eval { require Excel::Writer::XLSX; 1 };	# writer, to create fixture
-my $HAS_XLSX_R = eval { require Spreadsheet::ParseXLSX; 1 };
-my $HAS_LWP    = eval { require LWP::UserAgent::Cached; 1 };
-my $HAS_HTML   = eval { require HTML::TableExtract; 1 };
+# Each subtest that needs a module to build its fixture uses test_needs, which
+# loads it (if present) before Test::Without::Module hides it, and skips that
+# subtest otherwise.
+my $DATA_DIR = File::Spec->catfile('t', 'data');
 
 # Inline test packages — each derived from Database::Abstraction so
 # the class name drives the table/filename lookup.
@@ -49,10 +40,11 @@ my $HAS_HTML   = eval { require HTML::TableExtract; 1 };
 { package Database::od_remote;  our @ISA = ('Database::Abstraction') }
 { package Database::od_url;     our @ISA = ('Database::Abstraction') }
 { package Database::od_deep;    our @ISA = ('Database::Abstraction') }
+{ package Database::od_amber;   our @ISA = ('Database::Abstraction') }
 { package Database::od_xlsx;    our @ISA = ('Database::Abstraction') }
 { package Database::od_gztest;  our @ISA = ('Database::Abstraction') }
 
-plan tests => 11;
+plan tests => 12;
 
 # ===========================================================================
 # Section A — Redis / Redis::Fast
@@ -82,10 +74,7 @@ subtest 'A2: Redis::Fast absent — falls back to Redis (pure-Perl)' => sub {
 		#   2. Redis::Fast was successfully loaded during the probe at the top of
 		#      this file — only then can we meaningfully hide it to exercise the
 		#      fallback code path.
-		skip 'Redis pure-Perl module not installed', 2
-			unless eval { require Redis; 1 };
-		skip 'Redis::Fast was not available during probe (no fallback to exercise)', 2
-			unless $HAS_RFAST;
+		test_needs 'Redis', 'Redis::Fast';
 
 		plan tests => 2;
 
@@ -115,8 +104,7 @@ subtest 'A2: Redis::Fast absent — falls back to Redis (pure-Perl)' => sub {
 
 subtest 'B1: Gzip::Faster absent — .csv.gz query fails with clear error' => sub {
 	SKIP: {
-		skip 'Gzip::Faster not installed (needed to create the fixture)', 2
-			unless $HAS_GZIP;
+		test_needs 'Gzip::Faster';
 
 		plan tests => 2;
 
@@ -214,8 +202,7 @@ subtest 'D1: XML::Simple absent — small XML query fails clearly' => sub {
 
 subtest 'E1: DBM::Deep absent — .dbm file query fails clearly' => sub {
 	SKIP: {
-		skip 'DBM::Deep not installed (needed to create the .dbm fixture)', 2
-			unless $HAS_DEEP;
+		test_needs 'DBM::Deep';
 
 		plan tests => 2;
 
@@ -245,15 +232,48 @@ subtest 'E1: DBM::Deep absent — .dbm file query fails clearly' => sub {
 };
 
 # ===========================================================================
+# Section E2 — AmberDB
+# ===========================================================================
+
+subtest 'E2: AmberDB absent — AmberDB table query fails clearly' => sub {
+	# Needed to create the fixture; skips this subtest when absent.
+	test_needs 'AmberDB', 'DB_File';
+
+	{
+		plan tests => 2;
+
+		my $tmpdir = tempdir(CLEANUP => 1);
+		{
+			my $adb = AmberDB->new(
+				path => { dbase_dir => $tmpdir },
+				cfg => { use_simple => 1, no_backup => 1, user => 'test' },
+			);
+			$adb->insert_id('od_amber', 'row1', 'Alice', 10);
+		}
+
+		# Hide AmberDB so _open() cannot load it.
+		Test::Without::Module->import('AmberDB');
+
+		my $db;
+		lives_ok {
+			$db = Database::od_amber->new(directory => $tmpdir)
+		} 'new() lives when AmberDB is absent';
+
+		throws_ok { $db->count() }
+			qr/Can't locate AmberDB/,
+			'count() on an AmberDB table dies when AmberDB is unavailable';
+
+		Test::Without::Module->unimport('AmberDB');
+	}
+};
+
+# ===========================================================================
 # Section F — Spreadsheet::ParseXLSX
 # ===========================================================================
 
 subtest 'F1: Spreadsheet::ParseXLSX absent — .xlsx query fails clearly' => sub {
 	SKIP: {
-		skip 'Excel::Writer::XLSX not installed (needed to create the .xlsx fixture)', 2
-			unless $HAS_XLSX_W;
-		skip 'Spreadsheet::ParseXLSX not installed (needed to confirm the absence test)', 2
-			unless $HAS_XLSX_R;
+		test_needs 'Excel::Writer::XLSX', 'Spreadsheet::ParseXLSX';
 
 		plan tests => 2;
 
@@ -314,10 +334,7 @@ subtest 'G1: LWP::UserAgent::Cached absent — url backend query fails clearly' 
 
 subtest 'H1: HTML::TableExtract absent — HTML url query fails clearly' => sub {
 	SKIP: {
-		skip 'LWP::UserAgent::Cached not installed (required for this path)', 2
-			unless $HAS_LWP;
-		skip 'HTML::TableExtract not installed (needed to confirm the absence test)', 2
-			unless $HAS_HTML;
+		test_needs 'LWP::UserAgent::Cached', 'HTML::TableExtract';
 
 		plan tests => 2;
 

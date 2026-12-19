@@ -1,6 +1,57 @@
 Revision history for PETSGI
 
-0.001
+0.002  2026-12-18
+    - Load optional DBI only when opening the database, so native CGI
+      setup pages work without SQLite; guard all optional database tests.
+    - Package the PET Guestbook as a self-contained Windows VICE beta 2
+      download, retaining the complete upstream runtime and license notices.
+    - Add a native PET 4032 Christmas Guestbook using shared SQLite,
+      bounded PETSCII input, idempotent sequential PUT and saved receipts.
+      Include a guestbook launcher, full CFG and cross-platform browser links.
+    - Add a generated application directory, per-interface connection guides,
+      full CFG examples and read-only HTML Santa and Guestbook views.
+    - Add an independent PETdisk MAX PHP-protocol file service with private
+      opt-in PUT, upstream comparison and dedicated unit 8 sample disk.
+    - Include the portal, templates, release ingredients and agent handoff
+      in the CPAN source kit; preserve the legacy flat CGI URLs.
+    - Include the writable PET Santa CGI in the distribution and check the
+      complete set of CGI entry points in the packaged test suite.
+    - Test the offline PET quick start and preserve local Perl libraries
+      in CGI tests. Keep SQLite optional for the base installation.
+    - Add opt-in writable PET Santa using native sequential firmware PUTs, shared
+      SQLite mutations, revision and duplicate-receipt checks, and a separate CGI.
+    - Add twin PET Christmas trees, native 6522 Jingle Bells, and safe PET BASIC
+      workspace relocation for chained stateless pages.
+    - Add browser information pages to all current example CGIs with client,
+      emulator, CPAN and GitHub links; preserve native wire requests.
+    - Add PET 4032 firmware-backed pilot and read-only SQLite Santa views, native
+      LOAD chaining, typed filename selectors, 40-column reverse video and pagination.
+    - Add Christmas Guestbook with native cursor list, forms and bounded SQLite storage.
+    - Separately MIT-license all distributed CGI entry points; retain library license.
+    - Explain loader payload and multi-file package limits in the 39-slide conference talk.
+    - Add application-specific X16 welcome pages and shared build profiles; Enter, URL edit and Quit.
+    - Add native X16 code highlighting for annotated Perl and BASIC deck blocks.
+    - Add the text-only conference talk and reusable slide-deck reader.
+    - Add Santa Good List SQLite application, two-step checks, and reusable form
+      descriptors with opt-in X16 POST transport. Existing client kits stay valid.
+    - Keep the X16 caller's charset mode during navigation so package progress
+      remains visible; compact installer data and avoid overwriting its progress.
+    - Use a gentler triangle-wave Jingle Bells and add a generated Carol melody.
+    - Keep the original rock audition as a selectable alternative.
+    - Simplify Christmas reading navigation to Luke and clean up example labels.
+    - Add X16 Christmas Edition, opt-in thematic cursor menus and native PSG music.
+    - Add reviewed flat multi-file package installation from immutable manifests.
+    - Preserve the reported RAM bank count and BASIC memory top during loader calls.
+    - Share X16 Files application handlers without coupling them to CGI dispatch.
+    - Repair X16 Files loader-4 distribution and reviewed standalone PRG delivery.
+    - Share X16 launch limits and stub validation between catalog preparation and CGI.
+    - Refresh catalog after review changes even when the launcher feed is unchanged.
+    - Share a conference disk application across PETdisk MAX and X16 serialcard.
+    - Add target-independent text-only Page views, a configurable Meatloaf target,
+      and a full-screen X16 directory adapter.
+    - Add developer and agent documentation, extension recipes, and PRG validation.
+
+0.001  2026-12-11
     - Prepare the first CPAN release with keyword, cookbook, and deployment manuals.
     - Use the full 80×60 text screen in all three X16 readers.
     - Add X16 Wikipedia, POD, and Readings CGIs and a shared reader DSL.

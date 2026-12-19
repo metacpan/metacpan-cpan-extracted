@@ -2,6 +2,7 @@
 use strict;
 use warnings;
 use Cwd qw(abs_path);
+use Digest::SHA;
 use Fcntl qw(:flock);
 use File::Temp qw(tempfile);
 use FindBin ();
@@ -16,8 +17,22 @@ chdir $output or die "enter catalog directory: $!\n";
 open my $lock, '>>', "$output/.refresh.lock" or die "open refresh lock: $!\n";
 exit unless flock($lock, LOCK_EX | LOCK_NB);
 
+# A feed 304 must not suppress a changed local review or audit policy.
+my $policy = Digest::SHA->new(256);
+for my $path (grep { defined } ($review, $audit, "$FindBin::RealBin/prepare-x16files.pl",
+                               "$FindBin::RealBin/../../../../lib/PETSGI/Target/X16.pm")) {
+    open my $input, '<:raw', $path or die "open $path: $!\n";
+    $policy->addfile($input);
+    close $input or die "close $path: $!\n";
+}
+my $fingerprint = $policy->hexdigest;
+my $previous = '';
+if (open my $old, '<', "$output/.review-fingerprint") {
+    chomp($previous = <$old> // '');
+    close $old;
+}
 my %headers;
-if (open my $meta, '<', "$output/.feed-last-modified") {
+if ($previous eq $fingerprint && open my $meta, '<', "$output/.feed-last-modified") {
     chomp(my $modified = <$meta> // '');
     $headers{'If-Modified-Since'} = $modified if $modified =~ /\A[\x20-\x7e]+\z/ && -s "$output/index.json";
     close $meta;
@@ -44,3 +59,8 @@ print {$meta} ($response->{headers}{'last-modified'} // ''), "\n" or die "write 
 close $meta or die "close refresh metadata: $!\n";
 rename $meta_path, "$output/.feed-last-modified" or die "publish refresh metadata: $!\n";
 
+
+my ($policy_file, $policy_path) = tempfile(DIR => $output, UNLINK => 1);
+print {$policy_file} "$fingerprint\n" or die "write review fingerprint: $!\n";
+close $policy_file or die "close review fingerprint: $!\n";
+rename $policy_path, "$output/.review-fingerprint" or die "publish review fingerprint: $!\n";

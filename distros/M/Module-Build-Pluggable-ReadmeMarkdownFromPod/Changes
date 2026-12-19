@@ -1,5 +1,16 @@
 Revision history for Perl extension Module::Build::Pluggable::ReadmeMarkdownFromPod
 
+0.05 2026-12-19T07:21:30Z
+
+    - Replace Travis CI with GitHub Actions (Linux, latest Perl).
+      Actions are pinned by commit SHA and updated by Dependabot.
+      (tokuhirom)
+    - Depend on Module::Build::Pluggable 0.11, whose test helper
+      works on Perl 5.26+ without '.' in @INC.
+      (tokuhirom)
+    - Migrate from ShipIt to Minilla.
+      (tokuhirom)
+
 0.04 2013-03-18T16:39:32
 
     - M::B modifies README.mkdn to 0444.

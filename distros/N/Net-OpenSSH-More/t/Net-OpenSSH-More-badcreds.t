@@ -1,19 +1,20 @@
+use 5.014;
 use strict;
 use warnings;
+use re '/aaxs';
 
 use Test2::V0;
-use Test2::Tools::Explain;
 use Test2::Tools::Subtest qw{subtest_streamed};
 use Test2::Plugin::NoWarnings;
 use Test::MockModule qw{strict};
 
+use File::Temp ();
 use IO::Socket::INET;
 
-use FindBin;
-
-use lib "$FindBin::Bin/../lib";
-
 use Net::OpenSSH::More;
+
+# A home of its own, so that the ~/.ssh of whoever runs this is never read.
+my $home = File::Temp::tempdir( 'CLEANUP' => 1 );
 
 # Each attempt insists on a real TCP connect before it will try to
 # authenticate, and the thing that does it is a lexical closure with no way in.
@@ -60,14 +61,16 @@ subtest_streamed "a refused credential is not retried by default" => sub {
         Net::OpenSSH::More->new(
             'host'      => '127.0.0.1',
             'port'      => $listener->sockport(),
+            'home'      => $home,
             'password'  => 'mock',
             'retry_max' => 5,
             'no_cache'  => 1,
         );
     };
 
-    like( $died, qr/Bad credentials, will not retry/, "Gave up naming the credential as the reason" );
+    like( $died, qr/Bad\ credentials,\ will\ not\ retry/, "Gave up naming the credential as the reason" );
     is( $attempts, 1, "Stopped after the first refusal rather than spending all five attempts" );
+    $mock->unmock_all();
 };
 
 subtest_streamed "retry_on_auth_failure spends the attempts instead" => sub {
@@ -82,6 +85,7 @@ subtest_streamed "retry_on_auth_failure spends the attempts instead" => sub {
         Net::OpenSSH::More->new(
             'host'                  => '127.0.0.1',
             'port'                  => $listener->sockport(),
+            'home'                  => $home,
             'password'              => 'mock',
             'retry_max'             => 3,
             'retry_interval'        => 0,
@@ -90,8 +94,11 @@ subtest_streamed "retry_on_auth_failure spends the attempts instead" => sub {
         );
     };
 
-    like( $died, qr/Failed to establish SSH connection after 3 attempts/, "Ran out of attempts rather than refusing to make them" );
+    like( $died, qr/Failed\ to\ establish\ SSH\ connection\ after\ 3\ attempts/, "Ran out of attempts rather than refusing to make them" );
     is( $attempts, 3, "Made all three attempts" );
+    $mock->unmock_all();
 };
 
 done_testing();
+
+1;

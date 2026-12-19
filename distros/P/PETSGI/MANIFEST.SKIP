@@ -1,0 +1,18 @@
+# Allow only the release source trees. Dist::Zilla generates Makefile.PL,
+# LICENSE, META files and MANIFEST as part of the build.
+^(?!(?:dist\.ini|cpanfile|MANIFEST\.SKIP|AGENTS\.md|Changes|README\.md|Makefile\.PL|LICENSE|META\.(?:json|yml)|MANIFEST)$|(?:lib|t|examples|cgi-bin|client|docs|server|web|tools)/)
+^lib/(?!(?:PETSGI\.pm|PETSGI/[A-Za-z0-9_/]+\.pm|PETSGI/Manual/(?:Keywords|Cookbook|Deployment|Extending|AgenticDevelopment|QuickStart)\.pod)$)
+^t/(?![A-Za-z0-9_-]+\.t$)
+^examples/(?!(?:[a-z0-9-]+\.cgi|check-prg\.pl|PETDISK\.CFG\.example|meatloaf\.htaccess\.example)$)
+^cgi-bin/(?!(?:x16/serialcard/(?:hello-world|catalog|x16files|wikipedia|pod|readings|conference|christmas|santa|talk|guestbook)|pet40/petdisk-max/(?:conference|pilot|santa|santa-write|petdisk|guestbook)|x16/meatloaf/conference|web/(?:santa|guestbook)|(?:hello|hello-world|catalog|x16files))\.cgi$)
+^client/(?!(?:pet40/petdisk-max/(?:README\.md|guestbook-bootstrap\.pl)|x16/(?:Makefile|serialcard/(?:Makefile|README\.md|bootstrap\.asm|loader\.p8|configure-loader\.pl)))$)
+^docs/(?!(?:[A-Z0-9-]+\.md|evidence/pet-santa-write-receipt\.png)$)
+^server/(?!conference/(?:about\.txt|SOURCES\.md)$|x16/apps/(?:catalog|hello-world|wikipedia|x16files|christmas|talk)/)
+^server/x16/apps/catalog/(?!(?:catalog\.json|build-catalog-(?:hello|countdown)\.pl)$)
+^server/x16/apps/hello-world/(?!readings/(?:rerum-novarum|magnifica-humanitas)\.txt$)
+^server/x16/apps/wikipedia/(?!app\.pl$)
+^server/x16/apps/x16files/(?!(?:app\.pl|(?:prepare|refresh)-x16files\.pl|(?:audited|reviewed)-direct\.json|x16files-details\.tt)$)
+^server/x16/apps/christmas/(?!(?:app\.pl|prepare-package\.pl)$)
+^server/x16/apps/talk/(?!(?:slides\.json)$)
+^tools/(?!(?:build-web\.pl|compare-petdisk-php\.py|make-petdisk-demo\.pl|test-pet-santa-rom\.py|test-pet-guestbook-rom\.py|make-pet-guestbook-zip\.py)$)
+^web/(?!(?:applications\.json|templates/page\.html|public/(?:index\.html|assets/(?:petsgi\.css|x16-santa\.png|pet-guestbook\.png)|(?:x16/(?:serialcard|meatloaf)|pet40/petdisk-max)/index\.html|pet40/petdisk-max/(?:PETDISK(?:-WRITE)?\.CFG\.example|PETDISK-GUESTBOOK\.CFG|PETSGI-GUESTBOOK\.bat)))$)

@@ -7,6 +7,8 @@ use Fcntl;
 use IO::Socket::IP;
 use Time::HiRes ();
 
+our $VERSION = '2.23';
+
 our @EXPORT = qw/ can_bind empty_port check_port wait_port /;
 our @EXPORT_OK = qw/ listen_socket /;
 
@@ -38,7 +40,7 @@ sub listen_socket {
     return _listen_socket($host, undef, $proto);
 }
 
-# get a empty port on 49152 .. 65535
+# get an empty port: chosen by the OS, or searched from port+1 up to 65000
 # http://www.iana.org/assignments/port-numbers
 sub empty_port {
     my ($host, $port, $proto) = @_ && ref $_[0] eq 'HASH' ? ($_[0]->{host}, $_[0]->{port}, $_[0]->{proto}) : (undef, @_);
@@ -92,6 +94,17 @@ sub check_port {
 
 }
 
+# a portable error check to support deprecation of $! for socket operations
+# on Windows in perl 5.24 and later. See the section about WSA in man perlport
+sub _no_ECONNREFUSED_error {
+  # if not on Windows
+  return ($! != ECONNREFUSED) if $^O ne 'MSWin32';
+  # if on Windows and if the new constants exist
+  return ($^E != Errno::WSAECONNRESET() and $^E != Errno::WSAECONNREFUSED()) if exists &Errno::WSAECONNRESET;
+  # if on Windows and there are no new constants
+  return ($! != ECONNREFUSED and $! != Errno::ECONNRESET());
+}
+
 sub _check_port_udp {
     my ($host, $port) = @_;
 
@@ -113,11 +126,8 @@ sub _check_port_udp {
     select $rfds, undef, $efds, 0.1;
 
     # after 0.1 second of silence, we assume that the server is up
-    my $up = defined($sock->recv(my $data, 1000)) || (
-        ($^O eq 'MSWin32')
-            ? ($^E != Errno::WSAECONNRESET() && $^E != Errno::WSAECONNREFUSED())
-            : ($! != ECONNREFUSED)
-    );
+    # _no_ECONNREFUSED_error() is a portable equivalent of $! != ECONNREFUSED
+    my $up = defined($sock->recv(my $data, 1000)) || _no_ECONNREFUSED_error();
     close $sock;
     $up;
 }
@@ -156,7 +166,7 @@ sub wait_port {
     my $waiter = _make_waiter($max_wait);
 
     while ( $waiter->() ) {
-        if ($^O eq 'MSWin32' && defined($port) ? `$^X -MTest::TCP::CheckPort -echeck_port $host $port $proto` : check_port({ host => $host, port => $port, proto => $proto })) {
+        if ($^O eq 'MSWin32' && defined($port) ? `"$^X" -MTest::TCP::CheckPort -echeck_port $host $port $proto` : check_port({ host => $host, port => $port, proto => $proto })) {
             return 1;
         }
     }
@@ -242,7 +252,14 @@ specifies the address on which the search should be performed.  Default is C<< 1
 
 =item C<< port >>
 
-Lower bound of the search for an empty port.  If omitted, the function searches for an empty port within 49152..65535.
+Where to start the search for an empty port.
+
+If omitted, the function binds to port 0 and returns the port that the OS
+picked, so the result is in the OS's ephemeral port range.
+
+If given, the ports from C<< port + 1 >> up to 65000 are tried in order and
+the first free one is returned.  A value that is not a number, or that is
+49152 or above, is treated as 49152, so the search then starts at 49153.
 
 See L<http://www.iana.org/assignments/port-numbers>
 
@@ -256,7 +273,7 @@ To maintain backwards compatibility, the function accepts scalar arguments as we
 the second parameter:
 
     my $port = empty_port(1024, 'udp');
-    # use 49152..65535 range
+    # let the OS pick the port
     my $port = empty_port(undef, 'udp');
 
 =item C<< check_port(\%args) >>

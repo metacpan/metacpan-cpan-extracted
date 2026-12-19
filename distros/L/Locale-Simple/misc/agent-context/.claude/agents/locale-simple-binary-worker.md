@@ -40,7 +40,7 @@ to `locale-simple-release-manager`.
   script covers the shared libraries.
 - **Docker on this machine:** `DOCKER_HOST=unix:///var/run/docker.sock`. The macOS
   build runs in the workflow on a macOS runner.
-- **Pack `JSON::PP` (core) as the only JSON module for `po2json`;** the CLI needs no other.
+- **Pack `JSON::MaybeXS` for `po2json`;** it may choose `JSON::PP` as its backend.
 
 ## Out of lane
 

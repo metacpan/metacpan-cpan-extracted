@@ -34,7 +34,7 @@ is(scalar @all_records, 5, 'Fetched all records');
 
 # Test fetching a specific record
 my $john_doe = $test5->fetchrow_hashref(id => 101);
-is($john_doe->{'name'}, 'John Doe', 'Fetched John Doe');
+is($john_doe->{'Name'}, 'John Doe', 'Fetched John Doe');
 
 # Test executing a simple query
 my @young_people = $test5->execute(query => 'SELECT * FROM test5 WHERE age < 30');

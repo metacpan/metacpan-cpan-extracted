@@ -4,7 +4,7 @@ AtteanX::Store::Memory2::SPOGIndex - A trie-based index for SPOG quad data
 
 =head1 VERSION
 
-This document describes AtteanX::Store::Memory2::SPOGIndex version 0.042
+This document describes AtteanX::Store::Memory2::SPOGIndex version 0.043
 
 =head1 SYNOPSIS
 
@@ -20,7 +20,7 @@ that can be used to provide efficient access to indexed quad data.
 use v5.14;
 use warnings;
 
-package AtteanX::Store::Memory2::SPOGIndex 0.042 {
+package AtteanX::Store::Memory2::SPOGIndex 0.043 {
 use Moo;
 use Type::Tiny::Role;
 use Types::Standard qw(Str Int ArrayRef HashRef ConsumerOf InstanceOf);
@@ -284,7 +284,7 @@ sub remove_prefix {
 	%{ $trie }	= ();
 }
 
-=item C<< head_values ( [ $trie ] ) >>
+=item C<< head_values ( [ $trie, [ $pos ] ] ) >>
 
 Returns an L<Attean::API::Iterator> of L<Attean::API::Term> elements
 corresponding to the first element in index-order of each quad in the
@@ -297,12 +297,13 @@ values.
 sub head_values {
 	my $self	= shift;
 	my $trie	= shift // $self->trie;
+	my $pos		= shift // 0;
 	my @values;
 	foreach my $k (sort keys %$trie) {
 		my $t		= $trie->{$k};
 		my $q		= $self->get_first_quad($t);
 		my @terms	= $self->map_quad_to_index_order($q);
-		push(@values, $terms[0]);
+		push(@values, $terms[ $pos ]);
 	}
 	return Attean::ListIterator->new( values => \@values, item_type => 'Attean::API::Term' );
 }

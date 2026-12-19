@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Exporter 'import';
 
-our @EXPORT_OK = qw(page text menu go back item cursor_menu text_file text_template);
+our @EXPORT_OK = qw(page text theme heading rule status menu go back item cursor_menu text_file text_template);
 our $current_page;
 
 sub page (&) {
@@ -22,6 +22,24 @@ sub text {
         unless defined $value && $value =~ /\A[\x20-\x7e]{0,70}\z/;
     push @{$current_page->{lines}}, $value;
 }
+
+# Presentation hints are optional; monochrome targets consume the same text.
+sub theme {
+    my ($name) = @_;
+    die "theme must be called inside page\n" unless $current_page;
+    die "unknown theme\n" unless defined $name && $name =~ /\A(?:classic|christmas)\z/;
+    $current_page->{theme} = $name;
+}
+
+sub _styled_text {
+    my ($role, $value) = @_;
+    text($value);
+    $current_page->{line_roles}{@{$current_page->{lines}}-1} = $role;
+}
+
+sub heading { _styled_text('heading', $_[0]); }
+sub rule { _styled_text('rule', '-' x 36); }
+sub status { _styled_text('status', $_[0]); }
 
 sub go {
     my (%destination) = @_;
@@ -73,8 +91,8 @@ sub cursor_menu {
     my ($options, @items) = @_;
     die "cursor_menu must be called once inside page\n"
         unless $current_page && !$current_page->{menu} && !$current_page->{cursor_menu};
-    die "cursor_menu expects options and up to 16 items\n"
-        unless ref $options eq 'HASH' && @items <= 16;
+    die "cursor_menu expects options and up to 17 items\n"
+        unless ref $options eq 'HASH' && @items <= 17;
     my $selected = $options->{selected} // 1;
     die "invalid selected row\n" unless $selected =~ /\A[1-9][0-9]*\z/
         && $selected <= (@items || 1);

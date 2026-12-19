@@ -102,4 +102,41 @@ my @notes = $first =~ /^#   - (\w+): /mg;
 is(scalar(@notes), 8, 'every untyped parameter has a note');
 is_deeply(\@notes, [ sort @notes ], 'analysis notes are sorted by parameter');
 
+# The fuzzer's seed must give the same inputs whatever the hash order:
+# rand() is drawn once per property, and a mutation picks a random key.
+# Five keys have 120 orders, so four seeds that agree are not luck.
+my @FUZZ_HASH_SEEDS = (1 .. 4);
+my $FUZZ_CHILD = <<'PERL';
+use App::Test::Generator::CoverageGuidedFuzzer;
+use JSON::MaybeXS ();
+local $SIG{__WARN__} = sub { };
+my @seen;
+my $fuzzer = App::Test::Generator::CoverageGuidedFuzzer->new(
+	schema => { input => { type => 'hashref', properties => {
+		map { $_ => { type => 'integer', min => 0, max => 999 } } qw(alpha bravo charlie delta echo)
+	} } },
+	target_sub => sub { push @seen, $_[0]; 1 },
+	seed       => 42,
+	iterations => 30,
+);
+$fuzzer->run() for 1 .. 2;
+print JSON::MaybeXS->new->canonical->encode(\@seen);
+PERL
+
+subtest 'CoverageGuidedFuzzer: a seed gives the same hashref inputs whatever the hash order' => sub {
+	my %inputs;
+	for my $seed (@FUZZ_HASH_SEEDS) {
+		my ($stdout, $stderr) = ('', '');
+		local $ENV{PERL_HASH_SEED} = $seed;
+		local $ENV{PERL_PERTURB_KEYS} = 2;
+		run3([$^X, "-I$lib", '-e', $FUZZ_CHILD], \undef, \$stdout, \$stderr);
+		is($? >> 8, 0, "the fuzzer ran with PERL_HASH_SEED=$seed") or diag($stderr);
+		$inputs{$seed} = $stdout;
+	}
+	my $first = $inputs{ $FUZZ_HASH_SEEDS[0] };
+	like($first, qr/"alpha":\d+/, 'the inputs are hashes with the schema\'s keys');
+	is(scalar(grep { $inputs{$_} eq $first } @FUZZ_HASH_SEEDS), scalar(@FUZZ_HASH_SEEDS),
+		'every hash seed gives the same inputs, in both runs');
+};
+
 done_testing();

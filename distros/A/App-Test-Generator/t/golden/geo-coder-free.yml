@@ -53,7 +53,7 @@ geocode:
       optional: 1
       type: string
   module: Geo::Coder::Free
-  new: ~
+  new: {}
   output:
     _context_aware: 1
     _error_handling:
@@ -67,7 +67,7 @@ geocode:
       type: array
     _scalar_context:
       type: scalar
-    type: string
+    type: array
 geocode_many:
   config:
     close_stdin: 1
@@ -92,7 +92,7 @@ geocode_many:
       optional: 0
       type: arrayref
   module: Geo::Coder::Free
-  new: ~
+  new: {}
   output:
     type: hashref
 new:
@@ -107,6 +107,7 @@ new:
   function: new
   input:
     cache:
+      _omit: 1
       _source: input_spec
       optional: 1
       type: object
@@ -126,7 +127,6 @@ new:
   output:
     isa: Geo::Coder::Free
     type: object
-  skip: constructor needs a live 'cache' object, which a fixture cannot provide
 provenance:
   config:
     close_stdin: 1
@@ -147,14 +147,14 @@ provenance:
       optional: 1
       type: hashref
   module: Geo::Coder::Free
-  new: ~
+  new: {}
   output:
     _context_aware: 1
     _list_context:
       type: scalar
     _scalar_context:
       type: hashref
-    type: string
+    type: arrayref
 reverse_geocode:
   config:
     close_stdin: 1
@@ -171,9 +171,9 @@ reverse_geocode:
       optional: 0
       type: string
   module: Geo::Coder::Free
-  new: ~
+  new: {}
   output:
-    type: hashref
+    type: object
 run:
   config:
     close_stdin: 1
@@ -191,8 +191,9 @@ run:
       type: arrayref
   invocant: class
   module: Geo::Coder::Free
-  new: ~
-  output: {}
+  new: {}
+  output:
+    type: boolean
 ua:
   config:
     close_stdin: 1
@@ -204,7 +205,6 @@ ua:
     test_undef: 0
   function: ua
   module: Geo::Coder::Free
-  output: {}
 valid_location:
   config:
     close_stdin: 1
@@ -221,7 +221,7 @@ valid_location:
       optional: 1
       type: string
   module: Geo::Coder::Free
-  new: ~
+  new: {}
   output:
     _success_indicator: 1
     type: boolean

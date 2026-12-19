@@ -46,10 +46,17 @@ sub doit {
     );
 }
 
+ok 1, "starting the tests";
+
+
 subtest 'v4' => sub {
     doit('127.0.0.1');
 };
 subtest 'v6' => sub {
+    # Under a harness (prove / make test), stopping the pseudo-forked server
+    # can hang on Windows. See https://github.com/tokuhirom/Test-TCP/issues/74
+    plan skip_all => "IPv6 test hangs with Windows fork emulation (#74)"
+        if $^O eq 'MSWin32';
     plan skip_all => "IPv6 not supported"
         unless eval { Socket::IPV6_V6ONLY } and can_bind("::1");
     doit('::1');

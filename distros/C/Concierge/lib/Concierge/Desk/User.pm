@@ -1,4 +1,4 @@
-package Concierge::Desk::User v0.13.0;
+package Concierge::Desk::User v0.14.0;
 use v5.36;
 
 our $VERSION = 'v0.13.0';
@@ -56,6 +56,12 @@ sub enable_user {
     $self->{is_guest} = $options->{session} && !$options->{user_data};
     $self->{is_logged_in} = $options->{session} && $options->{user_data};
 
+    # Administrator status: a Concierge-owned privilege tier, separate
+    # from any app-configurable access_level field -- see is_administrator
+    # below. Only ever true for logged-in users; the concierge-level
+    # methods that set this never pass it for guests/visitors.
+    $self->{is_administrator} = $options->{is_administrator} ? 1 : 0;
+
     return $self;  # Return blessed object directly (not wrapped)
 }
 
@@ -89,6 +95,15 @@ sub is_guest ($self) {
 
 sub is_logged_in ($self) {
     return $self->{is_logged_in} ? 1 : 0;
+}
+
+# Snapshot taken when this object was constructed (login/restore) --
+# convenience/display only. Concierge's own administrator-only methods
+# (grant_administrator, revoke_administrator, list_user_keys) never
+# trust this cached value; they re-check live against the concierge's
+# administrators table, since privilege can be revoked mid-session.
+sub is_administrator ($self) {
+    return $self->{is_administrator} ? 1 : 0;
 }
 
 # =============================================================================
@@ -246,7 +261,7 @@ Concierge::Desk::User - User object enabled by Concierge
 
 =head1 VERSION
 
-v0.13.0
+v0.14.0
 
 =head1 SYNOPSIS
 
@@ -265,9 +280,11 @@ v0.13.0
     say $user->session_id;    # random hex string
 
     # Status
-    say $user->is_logged_in;  # 1
-    say $user->is_guest;      # 0
-    say $user->is_visitor;    # 0
+    say $user->is_logged_in;     # 1
+    say $user->is_guest;         # 0
+    say $user->is_visitor;       # 0
+    say $user->is_administrator; # 0 unless granted (see Concierge's
+                                  # grant_administrator/bootstrap_administrator)
 
     # User data (from memory snapshot)
     say $user->moniker;
@@ -310,6 +327,13 @@ The available methods depend on the user's participation level:
 password operations (C<verify_password>, C<reset_password>)
 
 =back
+
+A logged-in user may additionally be a Concierge-recognized
+B<administrator> -- a privilege tier Concierge itself owns and tracks
+(separate from any app-configurable C<access_level> field in Users),
+intended for operational visibility into Concierge's own state rather
+than app business logic. See L</is_administrator> and
+L<Concierge/"Administrator Tier"> for how this is granted and checked.
 
 Logged-in user objects hold a snapshot of user data in memory. The
 C<refresh_user_data> and C<update_user_data> methods synchronize with the
@@ -410,6 +434,16 @@ Returns 1 if the user is a guest (has session, no user data).
 =head3 is_logged_in
 
 Returns 1 if the user is logged in (has session and user data).
+
+=head3 is_administrator
+
+Returns 1 if this object was constructed as a recognized administrator.
+This is a construction-time snapshot, for display/convenience only --
+Concierge's own administrator-gated methods (C<grant_administrator>,
+C<revoke_administrator>, C<list_user_keys>) always re-check live against
+the concierge's own administrators table rather than trust this cached
+value, since privilege can be revoked mid-session. See
+L<Concierge/"Administrator Tier">.
 
 =head2 Session Access
 

@@ -153,4 +153,14 @@ subtest fill => sub {
     is_deeply $got, $expect, 'add_fill';
 };
 
+subtest instruments => sub {
+    my $d = new_ok 'MIDI::Drummer::Tiny' => [
+#        verbose => 1
+    ];
+    my $got = $d->instruments('all');
+    is @$got, 49, 'instruments';
+    is $got->[0], 33, 'instruments';
+    is $got->[-1], 81, 'instruments';
+};
+
 done_testing();

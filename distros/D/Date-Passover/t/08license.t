@@ -14,7 +14,7 @@ like( slurp('LICENSE'), qr/Apache License\s+Version 2\.0, January 2004/,
     'LICENSE is the Apache License 2.0' );
 unlike( slurp('LICENSE'), qr/Artistic/, 'LICENSE has no Artistic License' );
 
-for my $pm ( 'lib/Date/Passover.pm', 'lib/Date/GoldenNumber.pm' ) {
+for my $pm ( 'lib/Date/Passover.pm' ) {
     my $text = slurp($pm);
     my ($section) = $text =~ /^=head1 LICENSE\s*\n(.*?)^=/ms;
     ok( defined $section, "$pm has a LICENSE section" );

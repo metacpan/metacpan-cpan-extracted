@@ -12,7 +12,17 @@ main {
     const uword ready = $1dff
     const uword page_name = $1e00
     const uword saved_url = $1e20
+    const bool forms_enabled = false
+    const uword form_body = $1ee0
+    ubyte[4] form_length
     str default_url = "http://89.40.31.51/cgi-bin/x16/serialcard/hello-world.cgi"
+    ; Build profiles replace only this presentation metadata and default URL.
+    str app_title = "HELLO WORLD"
+    str app_intro1 = "Your first PETSGI connection"
+    str app_intro2 = "A native program, delivered by Perl."
+    str app_motif = "*  *  *  *  *  *  *"
+    const ubyte app_bg = 6
+    const ubyte app_accent = 3
     const uword buffer_size = 4096
     const long maximum_transfer = 524288
     ; A $0801 PRG must end before I/O at $9F00. Its file includes the load address.
@@ -35,33 +45,135 @@ main {
     sub start() {
         @(ready) = 0
         @(asset_saved) = 0
-        txt.iso()
-        defer { txt.iso_off() }
+        ; A charset mode change through CHROUT also clears the X16 text screen.
+        ; Keep the caller's mode intact for resident menu/installer requests.
         if @(page_name) != 0 {
             copy_url(saved_url, &url)
             if parse_url() { stage_page() }
             @(page_name) = 0
+            if forms_enabled { @(form_body) = 0 }
             return
         }
-        if diskio.load_raw("x16net.bin", $8000) == 0 or @($8024) != 88 or @($8025) != 49 or @($8026) != 54 or @($8027) != 78 or @($8028) != 1 {
-            txt.print("Put the matching x16net.bin on device 8.\n")
-            return
+        if forms_enabled { @(form_body) = 0 }
+        ; The splash is only for the initial entry. Resident requests above
+        ; deliberately retain the delivered application's display and ABI.
+        copy_url(&default_url, &url)
+        txt.iso()
+        defer {
+            cx16.set_screen_mode(0)
+            txt.color2(1,0)
+            txt.iso_off()
         }
         repeat {
-            txt.print("Enter for ")
-            txt.print(default_url)
-            txt.print("\nPETSGI URL? ")
-            if not read_url() { return }
-            if url[0] == 0 { copy_url(&default_url, &url) }
-            if not parse_url() {
-                txt.print("Enter http://host[:port]/path (Esc exits).\n")
-            } else {
-                stage_page()
-                if @(ready) != 0 {
-                    copy_url(&url, saved_url)
-                    return
+            welcome()
+            ubyte key = txt.waitkey()
+            if key == 27 or key == 'q' or key == 'Q' { return }
+            if key == 'u' or key == 'U' {
+                edit_url()
+            } else if key == 13 {
+                cx16.set_screen_mode(0)
+                txt.iso()
+                txt.color2(1,0)
+                txt.chrout(147)
+                txt.print("Connecting to ")
+                txt.print(&url)
+                txt.print("...\n")
+                if diskio.load_raw("x16net.bin", $8000) == 0 or @($8024) != 88 or @($8025) != 49 or @($8026) != 54 or @($8027) != 78 or @($8028) != 1 {
+                    txt.print("Put the matching x16net.bin on device 8.\n")
+                } else if not parse_url() {
+                    txt.print("Enter http://host[:port]/path using U.\n")
+                } else {
+                    stage_page()
+                    if @(ready) != 0 {
+                        copy_url(&url, saved_url)
+                        return
+                    }
+                }
+                txt.print("\nPress a key to return, Q or Esc to quit.")
+                key = txt.waitkey()
+                if key == 27 or key == 'q' or key == 'Q' { return }
+            }
+        }
+    }
+
+    sub centered(str message, ubyte row, ubyte fg, ubyte bg) {
+        ubyte length = 0
+        while @(message + length) != 0 { length++ }
+        txt.color2(fg,bg)
+        txt.plot((40-length)/2, row)
+        txt.print(message)
+    }
+
+    sub band(str message, ubyte row, ubyte fg, ubyte bg) {
+        txt.color2(fg,bg)
+        txt.plot(0,row)
+        repeat 40 { txt.chrout(32) }
+        centered(message,row,fg,bg)
+    }
+
+    sub welcome() {
+        cx16.set_screen_mode(3)
+        txt.iso()
+        txt.color2(1,0)
+        txt.chrout(147)
+        band("P E T S G I",1,1,app_bg)
+        centered("COMMANDER X16 / SERIAL CARD",3,app_accent,0)
+        centered(app_motif,5,app_accent,0)
+        band(app_title,7,1,app_bg)
+        centered(app_intro1,9,1,0)
+        centered(app_intro2,10,1,0)
+        centered(app_motif,12,app_accent,0)
+        txt.color2(app_accent,0)
+        txt.plot(2,14)
+        txt.print("DESTINATION (HTTP)")
+        txt.color2(1,0)
+        ; Display the complete URL even when an alternate endpoint is long.
+        ubyte col = 2
+        ubyte row = 15
+        ubyte i = 0
+        txt.plot(col,row)
+        bool path_started = false
+        while url[i] != 0 {
+            ; Put the server and CGI path on separate display lines.
+            if not path_started and i > 7 and (url[i] == '/' or url[i] == '?') {
+                path_started = true
+                if col != 2 {
+                    col = 2
+                    row++
+                    txt.plot(col,row)
                 }
             }
+            txt.chrout(url[i])
+            i++
+            col++
+            if col == 38 {
+                col = 2
+                row++
+                txt.plot(col,row)
+            }
+        }
+        band("[ RETURN ]   ENTER",22,0,app_accent)
+        centered("[ U ]   EDIT URL",24,1,0)
+        centered("[ Q / ESC ]   QUIT",25,1,0)
+        centered("POWERED BY PERL",28,app_accent,0)
+        txt.color2(1,0)
+    }
+
+    sub edit_url() {
+        copy_url(&url, saved_url)
+        cx16.set_screen_mode(0)
+        txt.iso()
+        txt.color2(1,0)
+        txt.chrout(147)
+        txt.print("CURRENT URL:\n")
+        txt.print(saved_url)
+        txt.print("\n\nType HTTP URL; blank or Esc keeps the current URL.\nPETSGI URL? ")
+        if not read_url() or url[0] == 0 {
+            copy_url(saved_url, &url)
+        } else if not parse_url() {
+            copy_url(saved_url, &url)
+            txt.print("Invalid URL. Press a key to return.")
+            void txt.waitkey()
         }
     }
 
@@ -69,7 +181,7 @@ main {
         if not fetch() { return }
         if asset {
             @(asset_saved) = 1
-            txt.print("Saved PETSGI-DATA.BIN on device 8.\n")
+            ; The caller owns the progress display; do not overwrite it.
         } else if launch_stub {
             @(ready) = 2
         } else {
@@ -178,7 +290,10 @@ main {
             void x16net.shutdown()
             return false
         }
-        bool sent = send("GET ")
+        bool posting = forms_enabled and @(page_name) != 0 and @(form_body) != 0
+        bool sent
+        if posting { sent = send("POST ") }
+        else { sent = send("GET ") }
         if sent and @(path) != '/' { sent = send("/") }
         if sent {
             if @(page_name) == 0 {
@@ -189,7 +304,22 @@ main {
             sent = sent and send(" HTTP/1.0") and send(&crlf)
             sent = sent and send("Host: ") and send(&authority) and send(&crlf)
             sent = sent and send("X-PETSGI-Loader: 4") and send(&crlf)
+            if forms_enabled {
+                sent = sent and send("X-PETSGI-Forms: 1") and send(&crlf)
+                if posting {
+                    uword n = 0
+                    while n < 255 and @(form_body+n) != 0 { n++ }
+                    if n == 255 { sent = false }
+                    form_length[0] = (n/100) as ubyte + '0'
+                    form_length[1] = (n/10-10*(n/100)) as ubyte + '0'
+                    form_length[2] = (n-10*(n/10)) as ubyte + '0'
+                    form_length[3] = 0
+                    sent = sent and send("Content-Type: application/x-www-form-urlencoded") and send(&crlf)
+                    sent = sent and send("Content-Length: ") and send(&form_length) and send(&crlf)
+                }
+            }
             sent = sent and send("Connection: close") and send(&crlf) and send(&crlf)
+            if posting { sent = sent and send(form_body) }
         }
         bool received = false
         if sent { received = response() }

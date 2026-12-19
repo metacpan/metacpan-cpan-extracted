@@ -1,32 +1,48 @@
 ---
 abstract: 'Generate ppport.h'
 author:
-  - 'Tokuhiro Matsuno E<lt>tokuhirom AAJKLFJEF@ GMAIL COME<gt>'
+  - 'Tokuhiro Matsuno <tokuhirom AAJKLFJEF@ GMAIL COM>'
 build_requires:
-  Test::More: 0.98
-  Test::Requires: 0
+  Module::Build::Pluggable: '0.11'
+  Test::More: '0.98'
 configure_requires:
-  Module::Build: 0.38
+  Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Module::Build version 0.4003, CPAN::Meta::Converter version 2.120921'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
-  version: 1.4
+  version: '1.4'
 name: Module-Build-Pluggable-PPPort
 no_index:
   directory:
+    - t
+    - xt
     - inc
+    - share
+    - eg
+    - examples
+    - author
+    - builder
 provides:
   Module::Build::Pluggable::PPPort:
     file: lib/Module/Build/Pluggable/PPPort.pm
-    version: 0.04
+    version: '0.05'
 requires:
-  Class::Accessor::Lite: 0
-  Devel::PPPort: 3.19
-  Module::Build::Pluggable: 0.03
-  parent: 0
-  perl: 5.008001
+  Class::Accessor::Lite: '0'
+  Devel::PPPort: '3.19'
+  Module::Build::Pluggable: '0.03'
+  parent: '0'
+  perl: '5.008001'
 resources:
-  license: http://dev.perl.org/licenses/
-version: 0.04
+  bugtracker: https://github.com/tokuhirom/Module-Build-Pluggable-PPPort/issues
+  homepage: https://github.com/tokuhirom/Module-Build-Pluggable-PPPort
+  repository: https://github.com/tokuhirom/Module-Build-Pluggable-PPPort.git
+version: '0.05'
+x_contributors:
+  - 'Claude <noreply@anthropic.com>'
+  - 'Graham Knop <haarg@haarg.org>'
+  - 'Tokuhiro Matsuno <to-matsuno@sakura.ad.jp>'
+  - 'tokuhirom <tokuhirom@gmail.com>'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 1

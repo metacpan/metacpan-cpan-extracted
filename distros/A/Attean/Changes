@@ -6,6 +6,20 @@ Home page:    <https://metacpan.org/release/Attean/>
 Bug tracker:  <https://github.com/kasei/attean/issues>
 Maintainer:   Gregory Todd Williams <mailto:gwilliams@cpan.org>
 
+0.043  2026-12-18
+
+ - (Addition) Add uniq_* positional accessors to Attean::API::Model.
+ - (Update) Fix Attean::API::Model->objects accessor to correctly set the
+   iterator term type to Attean::API::TermOrTriple.
+ - (Update) Fix Attean::Algebra::Path->in_scope_variables to handle triple
+   terms.
+ - (Update) Fix bug in QueryPlanner rewriting of blank nodes to variables.
+ - (Update) Fix bugs in property path evaluation over triple term data.
+ - (Update) Make expensive type checking code conditional on
+   ATTEAN_TYPECHECK environment variable.
+ - (Update) Silence warning on type errors in
+   Attean::API::QuadPattern->matches.
+
 0.042  2026-12-06
 
  - (Addition) Add attean_explain tool.

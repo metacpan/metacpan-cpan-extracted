@@ -1,5 +1,5 @@
 use strict;
-use Test::More;
+use Test2::V0;
 
 use Hash::Util qw( lock_hash );
 use Hash::Util::Merge qw( mergemap );
@@ -9,8 +9,8 @@ my %y = (b=>2);
 
 mergemap { $a + $b } \%x, \%y;
 
-is_deeply \%x, {a => 1, c => undef}, "unchanged";
-is_deeply \%y, {b=>2}, "unchanged";
+is \%x, {a => 1, c => undef}, "unchanged";
+is \%y, {b=>2}, "unchanged";
 
 my %z = (a => 1, c => undef);
 lock_hash(%z);

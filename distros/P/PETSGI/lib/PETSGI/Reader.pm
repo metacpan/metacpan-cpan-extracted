@@ -5,10 +5,11 @@ use warnings;
 use Exporter 'import';
 use Unicode::Normalize qw(NFKD);
 use PETSGI::Page qw(page text item go back cursor_menu);
+use PETSGI::Reader::Syntax ();
 
 our $full_screen;
 
-our @EXPORT_OK = qw(reader section preformatted reader_screen reader_menu clean_text);
+our @EXPORT_OK = qw(reader section preformatted reader_screen reader_menu deck_screen clean_text);
 
 sub reader {
     my ($title, @sections) = @_;
@@ -20,7 +21,13 @@ sub section {
     return { title => $title, blocks => \@blocks, links => [] };
 }
 
-sub preformatted { return { code => $_[0] }; }
+sub preformatted {
+    my ($code, %options) = @_;
+    my $language = $options{language};
+    die "unknown preformatted language\n"
+        if defined $language && $language !~ /\A(?:perl|basic)\z/;
+    return { code => $code, defined $language ? (language => $language) : () };
+}
 
 sub clean_text {
     my ($text) = @_;
@@ -30,6 +37,7 @@ sub clean_text {
     $text =~ s/[\x{2010}-\x{2015}]/-/g;
     $text =~ s/\x{2026}/.../g;
     $text =~ s/\x{A0}/ /g;
+    $text =~ s/\x{D7}/x/g;
     $text = NFKD($text);
     $text =~ s/\p{M}//g;
     $text =~ s/[^\x20-\x7e\n\t]/?/g;
@@ -45,15 +53,23 @@ sub label {
 }
 
 sub screen_lines {
-    my ($blocks, $width) = @_;
+    my ($blocks, $width, $line_runs) = @_;
     my @lines;
     for my $block (@$blocks) {
         push @lines, '' if @lines;
         if (ref $block eq 'HASH') {
             for my $line (split /\n/, clean_text($block->{code}), -1) {
                 1 while $line =~ s/^([^\t]*)\t/$1 . (' ' x (8 - length($1) % 8))/e;
-                push @lines, $line =~ /(.{1,$width})/g if length $line;
-                push @lines, '' unless length $line;
+                if ($line_runs && $block->{language} && length $line) {
+                    my $runs = PETSGI::Reader::Syntax::highlight($block->{language}, $line);
+                    for my $row (@{PETSGI::Reader::Syntax::wrap($runs, $width)}) {
+                        $line_runs->{scalar @lines} = $row;
+                        push @lines, join '', map {$_->[1]} @$row;
+                    }
+                } else {
+                    push @lines, $line =~ /(.{1,$width})/g if length $line;
+                    push @lines, '' unless length $line;
+                }
             }
             next;
         }
@@ -150,6 +166,52 @@ sub reader_screen {
     };
     $screen->{preserve_case} = 1;
     return $screen;
+}
+
+# A slide deck is a reader document with a linear sequence of sections.
+# The initial target is the full-screen X16 reader; do not silently
+# truncate or paginate a slide intended to be presented as one screen.
+sub deck_screen {
+    my ($doc, $view, $route) = @_;
+    return unless $full_screen;
+    my $s = $view->{s} // 0;
+    my $sections = $doc->{sections};
+    my $count = @$sections;
+    die "deck exceeds 54 slides\n" if $count > 54;
+    return unless $s =~ /\A(?:0|[1-9][0-9]*)\z/ && $s < $count;
+    my $here = $route->({s => $s});
+    if (($view->{mode} // '') eq 'contents') {
+        my @choices = map {
+            [sprintf('%02d  %s', $_+1, $sections->[$_]{title}), $route->({s => $_})]
+        } 0 .. $#$sections;
+        my $menu = reader_menu('Contents - ' . $doc->{title}, \@choices,
+            {i => int($s/54)*54, row => $s%54+1}, $route, $here);
+        # The reader's menu receives a separate back destination; Quit
+        # must still be available.
+        $menu->{controls} = [item(label => 'Quit', key => 'Q')];
+        $menu->{deck_toc} = 1;
+        return $menu;
+    }
+    my @controls = (
+        ($s > 0 ? (item(label => 'Previous', key => 'P', to => go(page => $route->({s => $s-1}))),
+                   item(label => 'Previous', to => back(page => $route->({s => $s-1})))) : ()),
+        ($s+1 < $count ? item(label => 'Next', key => 'N', to => go(page => $route->({s => $s+1}))) : ()),
+        item(label => 'TOC', key => 'T', to => go(page => $route->({s => $s, mode => 'contents'}))),
+        item(label => 'Quit', key => 'Q'),
+    );
+    my $section = $sections->[$s];
+    # A presentation trades reader density for larger native text.
+    # The TOC still uses the 80-column reader menu.
+    my %body_runs;
+    my @body = screen_lines($section->{blocks}, 38, \%body_runs);
+    my @title = screen_lines([$section->{title}], 38);
+    my @lines = (sprintf('PETSGI                          %02d/%02d', $s+1, $count),
+        '', @title, '', @body);
+    die "deck slide exceeds 26 display rows\n" if @lines > 26;
+    my $body_start = 3 + @title;
+    return {full_reader => 1, deck_slide => 1, lines => \@lines,
+        line_runs => {map {($_ + $body_start) => $body_runs{$_}} keys %body_runs},
+        controls => \@controls};
 }
 
 1;

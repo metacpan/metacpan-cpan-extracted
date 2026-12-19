@@ -17,14 +17,10 @@ use strict;
 use warnings;
 
 use Test::Most;
+use Test::Needs 'DBD::SQLite';
 use File::Temp qw(tempdir);
 use File::Spec;
 use Scalar::Util qw(refaddr);
-
-BEGIN {
-	eval { require DBD::SQLite; 1 }
-		or plan skip_all => 'DBD::SQLite required';
-}
 
 # Two classes, so that one database file holds two tables and the objects
 # that read them are the normal one-class-per-table kind.

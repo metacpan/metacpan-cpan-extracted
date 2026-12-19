@@ -17,7 +17,7 @@ Readonly my %VALID_SIGNALS    => map { $_ => 1 } qw(
 	has_side_effect no_side_effect
 );
 
-our $VERSION = '0.54';
+our $VERSION = '0.55';
 
 =head1 NAME
 
@@ -25,7 +25,7 @@ App::Test::Generator::Model::Method - Evidence-based model of a single method un
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head1 DESCRIPTION
 
@@ -619,8 +619,12 @@ None beyond C<$self>.
 =head3 Returns
 
 C<chainable> if C<return_type> is C<object>, C<getter> if
-C<property>, C<constant> if C<constant>, or C<unknown> for any other
-value.
+C<property>, or C<constant> if C<constant>.
+
+C<resolve_return_type> gives only those three values.  A C<return_type>
+set by hand to anything else makes C<resolve_classification> die with
+C<invariant violation: unexpected return_type 'VALUE'> (from
+L<Carp/confess>, so with a stack trace).
 
 =head3 Side effects
 
@@ -764,6 +768,8 @@ sub absorb_legacy_output {
 			weight   => 15,
 		);
 	}
+
+	return;
 }
 
 1;

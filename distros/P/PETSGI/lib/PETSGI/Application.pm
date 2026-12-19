@@ -16,6 +16,7 @@ sub new {
 
     my %self = (
         resources        => {},
+        model            => $args{model},
         fallback         => $args{fallback},
         materializer     => $args{materializer},
         target           => $args{target} || PETSGI::Target::PET40->new,
@@ -24,7 +25,7 @@ sub new {
     );
 
     return baptise \%self, $class, qw(
-        resources fallback materializer target session_store session_resolver
+        resources fallback materializer target session_store session_resolver model
     );
 }
 

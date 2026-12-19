@@ -1,0 +1,37 @@
+Revision history for Geo::Cache
+
+0.28  2026-12-18
+    - First release of the rewrite. Reads geocaching.com Pocket Query
+      files: caches, logs, attributes and travel bugs. See 0.23-0.27
+      below for the details, and the breaking changes.
+    - Geo::Gpx is no longer a prerequisite until something uses it
+      (issue #5).
+
+0.27  (never released)
+    - Removed the old gpx(), xml(), loc() and gpsdrive() writers. They
+      wrote broken XML. #9 brings a proper writer.
+
+0.26  (never released)
+    - #4: attributes(), attribute($name_or_id) and travelbugs().
+
+0.25  (never released)
+    - #3: logs. Geo::Cache::Log, logs(), last_found(), recent_dnfs().
+      Log dates as DateTime objects through datetime().
+
+0.24  (never released)
+    - #2: Geo::Cache::File reads Pocket Query files (GPX 1.0 and 1.1,
+      Groundspeak schemas 1.0 and 1.0.1).
+    - Breaking: the GC code is now code(), and name() is the cache's
+      title. desc, time and urlname are gone. new() croaks on unknown
+      fields.
+    - found() is true for caches the file marks as found.
+
+0.23  (never released)
+    - #1: modernized. Apache 2.0 license, Perl 5.014, strict and
+      warnings, no AUTOLOAD. Dropped Time::CTime (now POSIX) and
+      XML::Simple. The version now lives in the module; it starts at
+      0.23 because the 0.11 module already said 0.22.
+    - The default url is https://coord.info/<code>, not drbacchus.com.
+
+0.11  2008-11-15
+    - Last release from the old SVN repository (see BackPAN).

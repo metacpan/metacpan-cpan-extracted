@@ -152,6 +152,14 @@ sub _definition {
     if ($type eq 's') {
         _fail('a function body is missing; try E s name return expression') unless $body =~ /\S/;
         _fail("'$name' is a Perl keyword; choose another function name") if perl_keyword($name);
+        # Perl can read bare shift ** 2 as shift applied to a typeglob.
+        # In the simple function shorthand, a lone numeric power expression
+        # unambiguously means the default argument. Do not scan/rewrite general
+        # Perl bodies, comments, quoted strings, regexes, or literal EVAL.
+        $body =~ s/\A(\h*(?:return\h+)?)shift
+            (?=\h*\*\*\h*[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)
+              (?:[eE][+-]?[0-9]+)?\h*;?\h*(?:\#[^\r\n]*)?\s*\z)
+            /$1shift()/x;
         return "sub $name {\n$body\n}";
     }
     return '@' . $name . ' = (' . _array($body) . ');' if $type eq 'a';

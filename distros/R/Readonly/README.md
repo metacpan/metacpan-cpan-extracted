@@ -1,4 +1,4 @@
-[![Build Status](https://travis-ci.org/sanko/readonly.svg?branch=master)](https://travis-ci.org/sanko/readonly)
+[![Actions Status](https://github.com/sanko/readonly/actions/workflows/linux.yaml/badge.svg?branch=main)](https://github.com/sanko/readonly/actions?workflow=linux) [![Actions Status](https://github.com/sanko/readonly/actions/workflows/windows.yaml/badge.svg?branch=main)](https://github.com/sanko/readonly/actions?workflow=windows) [![Actions Status](https://github.com/sanko/readonly/actions/workflows/osx.yaml/badge.svg?branch=main)](https://github.com/sanko/readonly/actions?workflow=osx) [![Actions Status](https://github.com/sanko/readonly/actions/workflows/freebsd.yaml/badge.svg?branch=main)](https://github.com/sanko/readonly/actions?workflow=freebsd) [![MetaCPAN Release](https://badge.fury.io/pl/Readonly.svg)](https://metacpan.org/release/Readonly)
 # NAME
 
 Readonly - Facility for creating read-only scalars, arrays, hashes
@@ -396,15 +396,9 @@ Please note that most users of Readonly no longer need to install the
 companion module Readonly::XS which is recommended but not required for perl
 5.6.x and under. Please do not force it as a requirement in new code and do
 not use the package variable `$Readonly::XSokay` in code/tests. For more, see
-["Internals" in the section on Readonly's new internals](https://metacpan.org/pod/the&#x20;section&#x20;on&#x20;Readonly&#x27;s&#x20;new&#x20;internals#Internals).
+["Internals" in the section on Readonly's new internals](https://metacpan.org/pod/the%20section%20on%20Readonly%27s%20new%20internals#Internals).
 
-There are no non-core requirements.
-
-# Bug Reports
-
-If email is better for you, [my address is mentioned below](#author) but I
-would rather have bugs sent through the issue tracker found at
-http://github.com/sanko/readonly/issues.
+There are no non-core runtime requirements.
 
 # Acknowledgements
 
@@ -419,7 +413,7 @@ function work a lot smoother under perl 5.8+.
 
 # Author
 
-Sanko Robinson &lt;sanko@cpan.org> - http://sankorobinson.com/
+Sanko Robinson
 
 CPAN ID: SANKO
 
@@ -427,7 +421,7 @@ Original author: Eric J. Roode, roode@cpan.org
 
 # License and Legal
 
-Copyright (C) 2013-2016 by Sanko Robinson &lt;sanko@cpan.org>
+Copyright (C) 2013-2027 by Sanko Robinson
 
 Copyright (c) 2001-2004 by Eric J. Roode. All Rights Reserved.
 

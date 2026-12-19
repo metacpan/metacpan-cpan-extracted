@@ -19,11 +19,11 @@ Readonly my $PENALTY_EMPTY_LIST_CONSISTENCY        => 15;
 Readonly my $PENALTY_EXCEPTION_SWALLOW_STABILITY   => 20;
 Readonly my $BONUS_BOOLEAN_STABILITY               => 5;
 
-our $VERSION = '0.54';
+our $VERSION = '0.55';
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head1 DESCRIPTION
 
@@ -115,9 +115,24 @@ A hashref with three keys:
 consistent.
 
 =item * C<risk_flags> - arrayref of string risk identifiers detected
-during analysis.
+during analysis, in this order:
+
+    flag                    set when                          penalty
+    context_sensitive       _context_aware is true            stability 25, consistency 15
+    mixed_return_types      _returns_self is true and type
+                            is not object                     consistency 30
+    implicit_error_return   _error_handling{implicit_undef}   stability 20
+    undef_on_error          _error_return is 'undef'          stability 10
+    empty_list_error        _error_handling{empty_list}       consistency 15
+    exception_swallowing    _error_handling{exception_handling}  stability 20
+
+An empty arrayref means no risk was found, and both scores are 100.
 
 =back
+
+C<$schema> is not changed.  An C<output> that is not a hashref (ATG schemas
+write "no return value" as the string C<undef>), or an C<_error_handling>
+that is not a hashref, is treated as having no metadata.
 
 =head3 Notes
 
@@ -154,7 +169,8 @@ by C<$BONUS_BOOLEAN_STABILITY> and remains 100.
 sub analyze {
 	my ($self, $schema) = @_;
 
-	my $output      = $schema->{output} || {};
+	my $output      = (ref($schema->{output}) eq 'HASH') ? $schema->{output} : {};
+	my $errors      = (ref($output->{_error_handling}) eq 'HASH') ? $output->{_error_handling} : {};
 	my @risk;
 	my $stability   = 100;
 	my $consistency = 100;
@@ -185,7 +201,7 @@ sub analyze {
 	# without an explicit return, making error paths hard
 	# to distinguish from successful empty returns
 	# --------------------------------------------------
-	if($output->{_error_handling}{implicit_undef}) {
+	if($errors->{implicit_undef}) {
 		push @risk, 'implicit_error_return';
 		$stability -= $PENALTY_IMPLICIT_UNDEF_STABILITY;
 	}
@@ -205,7 +221,7 @@ sub analyze {
 	# error, which is indistinguishable from a successful
 	# call that found no results
 	# --------------------------------------------------
-	if($output->{_error_handling}{empty_list}) {
+	if($errors->{empty_list}) {
 		push @risk, 'empty_list_error';
 		$consistency -= $PENALTY_EMPTY_LIST_CONSISTENCY;
 	}
@@ -214,7 +230,7 @@ sub analyze {
 	# Exception swallowing — function catches exceptions
 	# without rethrowing, hiding failures from the caller
 	# --------------------------------------------------
-	if($output->{_error_handling}{exception_handling}) {
+	if($errors->{exception_handling}) {
 		push @risk, 'exception_swallowing';
 		$stability -= $PENALTY_EXCEPTION_SWALLOW_STABILITY;
 	}

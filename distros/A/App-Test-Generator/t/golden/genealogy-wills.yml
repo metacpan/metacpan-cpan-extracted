@@ -18,14 +18,15 @@ new:
     config_file:
       _note: Existing file
       _source: input_spec
-      optional: 0
+      optional: 1
       semantic: existing_file
       type: string
     directory:
       _source: input_spec
-      optional: 0
+      optional: 1
       type: string
     logger:
+      _omit: 1
       _source: input_spec
       optional: 1
       type: object
@@ -33,7 +34,6 @@ new:
   output:
     isa: Genealogy::Wills
     type: object
-  skip: constructor needs a live 'logger' object, which a fixture cannot provide
 search:
   config:
     close_stdin: 1
@@ -46,18 +46,6 @@ search:
   function: search
   input:
     first:
-      _source: pod
-      optional: 1
-      type: string
-    last:
-      _source: pod
-      optional: 0
-      type: string
-    middle:
-      _source: pod
-      optional: 1
-      type: string
-    schema:
       _constraint_source:
         max: input_spec
         min: input_spec
@@ -65,17 +53,43 @@ search:
       max: 100
       min: 1
       optional: 1
-      type: integer
+      type: string
+    last:
+      _constraint_source:
+        max: input_spec
+        min: input_spec
+      _source: input_spec
+      max: 100
+      min: 1
+      optional: 0
+      type: string
+    middle:
+      _constraint_source:
+        max: input_spec
+        min: input_spec
+      _source: input_spec
+      max: 100
+      min: 1
+      optional: 1
+      type: string
     town:
-      _source: pod
+      _constraint_source:
+        max: input_spec
+        min: input_spec
+      _source: input_spec
+      max: 100
+      min: 1
       optional: 1
       type: string
     year:
-      _source: pod
+      _constraint_source:
+        min: input_spec
+      _source: input_spec
+      min: 1
       optional: 1
       type: integer
   module: Genealogy::Wills
-  new: ~
+  new: {}
   output:
     _context_aware: 1
     type: array

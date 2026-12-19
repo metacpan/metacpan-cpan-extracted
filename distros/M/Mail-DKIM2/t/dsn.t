@@ -32,7 +32,7 @@ my $CB = DKIM2TestKeys::pubkey_callback();
 # done already. The fixtures below exist to exercise the rebuild machinery,
 # not the authentication -- so they pass SkipAuthentication and the
 # authentication itself is tested separately. signed_inbound's mf= is in its
-# d= domain: -09 section 13.2 step 5 makes that part of being Provisionally
+# d= domain: -11 section 13.2 step 5 makes that part of being Provisionally
 # Verified, which generate() requires.
 my %NO_AUTH = (SkipAuthentication => 1);
 
@@ -60,6 +60,8 @@ sub forwarded_twohop {
     my $prev = Email::MIME->new($h1);
     my $cur  = Email::MIME->new($h1);
     $cur->body_set($cur->body_raw . "-- \r\nforwarder footer\r\n");
+    # -11 section 11.2: a hop that changes the body changes From too.
+    $cur->header_raw_set('From', 'Sender via forwarder <user@test2.dkim2.com>');
     my $mi = Mail::DKIM2::MessageInstance->calculate($cur, $prev);
     $cur->header_raw_prepend('Message-Instance', $mi->as_string);
     my $signer = mk_signer(domain => 'test2.dkim2.com',
@@ -239,7 +241,7 @@ sub forwarded_unchanged {
 # === generate: reflector-dsn behaviour ===
 {
     my $inbound = signed_inbound();
-    # -09 section 16.2: the DSN's d= matches the reported message's rt=
+    # -11 section 16.2: the DSN's d= matches the reported message's rt=
     # (user@test1.dkim2.com); a bouncer at test2 may not report on it.
     my $stranger = mk_signer(domain => 'test2.dkim2.com');
     ok(!eval { Mail::DKIM2::DSN->generate(Message => $inbound, Signer => $stranger,
@@ -272,7 +274,7 @@ sub forwarded_unchanged {
     is($v->result, 'pass', 'generated DSN verifies (pass)');
 }
 
-# === generate: never for a message that is not Provisionally Verified (-09 §16.2) ===
+# === generate: never for a message that is not Provisionally Verified (-11 §16.2) ===
 {
     my $inbound = "From: nobody\@origin.example\r\nTo: user\@test1.dkim2.com\r\n"
                 . "Subject: unsigned\r\n\r\nhi\r\n";
@@ -283,7 +285,7 @@ sub forwarded_unchanged {
     ) };
     ok(!$out, 'unsigned mail: no DSN');
     like($@, qr/not sending a DSN: .*not Provisionally Verified/, '... and generate says why');
-    # -09 section 13.2: timestamps are not a Provisionally Verified check,
+    # -11 section 13.2: timestamps are not a Provisionally Verified check,
     # so a DSN may report on a message too old to be Fully Verified.
     my ($ok, $why) = Mail::DKIM2::DSN->may_generate(Message => signed_inbound(), PubkeyCallback => $CB);
     ok($ok, 'an expired top signature is still Provisionally Verified') or diag $why;
@@ -395,7 +397,7 @@ sub dsn_around {
                               body => $embedded);
     return Email::MIME->create(
         attributes => { content_type => 'multipart/report', encoding => '7bit' },
-        # From the domain that signs it (-09 section 11).
+        # From the domain that signs it (-11 section 11).
         header_str => [ From => 'postmaster@' . ($o{domain} // 'test3.dkim2.com'),
                         To => 'user@test2.dkim2.com',
                         Subject => 'failure' ],
@@ -571,6 +573,46 @@ sub signed_dsn_around {
     is($auth->{alignment}, 'pass', '  ... alignment with the returned rt= passes');
     like($auth->{alignment_detail}, qr/aligned with rt= <dest\@test3\.dkim2\.com>/,
         '  ... naming the recipient it aligned with');
+}
+
+# test1 originates; test2 rewrites the body, records a Null Recipe and
+# forwards to test3. The message is a localpass.
+sub null_twohop {
+    my $raw = "From: Sender <sender\@test1.dkim2.com>\r\nTo: user\@test2.dkim2.com\r\n"
+            . "Subject: hello\r\n\r\nbody line\r\n";
+    my $sign = sub {
+        my ($msg, $domain, $mf, $rt) = @_;
+        my $signer = mk_signer(domain => $domain, mailfrom => $mf, rcptto => [$rt]);
+        $signer->PRINT($msg); $signer->CLOSE;
+        (my $sig = $signer->as_string) =~ s/\r?\n$//;
+        return "$sig\r\n$msg";
+    };
+    my $one = $sign->("Message-Instance: "
+        . Mail::DKIM2::MessageInstance->calculate(Email::MIME->new($raw))->as_string . "\r\n" . $raw,
+        'test1.dkim2.com', 'sender@test1.dkim2.com', 'user@test2.dkim2.com');
+    my $mod = $one . "rewritten\r\n";
+    my $mi2 = Mail::DKIM2::MessageInstance->calculate(Email::MIME->new($mod), Email::MIME->new($one));
+    $mi2->set_null_body_recipe;
+    return $sign->("Message-Instance: " . $mi2->as_string . "\r\n" . $mod,
+        'test2.dkim2.com', 'user@test2.dkim2.com', 'dest@test3.dkim2.com');
+}
+
+{
+    # -11 section 16.4 tests the header fields of the returned message, and
+    # its body only when present: a localpass, whose body section 16.3 has
+    # removed, authenticates as a pass does.
+    for my $headers_only (1, 0) {
+        my $auth = Mail::DKIM2::DSN->authenticate(
+            Message => signed_dsn_around(null_twohop(), domain => 'test3.dkim2.com',
+                                         headers_only => $headers_only),
+            PubkeyCallback => $CB, SkipTimestampCheck => 1,
+        );
+        my $what = $headers_only ? 'header fields only' : 'the whole message';
+        is($auth->{result}, 'localpass', "a returned localpass ($what) is reported as one")
+            or diag($auth->{details});
+        ok($auth->{ok}, '  ... and the DSN authenticates')
+            or diag("$auth->{details} / $auth->{dsn_details} / $auth->{alignment_detail}");
+    }
 }
 
 {

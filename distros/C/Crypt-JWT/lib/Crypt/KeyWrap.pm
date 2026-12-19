@@ -3,7 +3,7 @@ package Crypt::KeyWrap;
 use strict;
 use warnings;
 
-our $VERSION = '0.038';
+our $VERSION = '0.039';
 
 use Exporter 'import';
 our %EXPORT_TAGS = ( all => [qw(aes_key_wrap aes_key_unwrap gcm_key_wrap gcm_key_unwrap pbes2_key_wrap pbes2_key_unwrap ecdh_key_wrap ecdh_key_unwrap ecdhaes_key_wrap ecdhaes_key_unwrap rsa_key_wrap rsa_key_unwrap)] );
@@ -584,6 +584,9 @@ C<RSA1_5>, C<RSA-OAEP>, and C<RSA-OAEP-256> from RFC 7518 sections 4.2 and 4.3.
    #  $alg     .. algorithm name e.g. 'RSA-OAEP' (see rfc7518)
 
 Values C<$enc_cek> and C<$cek> are binary octets.
+
+B<SECURITY:> with C<RSA1_5> it croaks on invalid padding; do not reveal this
+failure to the sender (RFC 7516 section 11.5).
 
 =head2 ecdhaes_key_wrap
 

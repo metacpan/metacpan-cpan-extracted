@@ -1,11 +1,5 @@
 #!/usr/bin/env perl
 
-# DO NOT just run this without piping the STDOUT to a MIDI file player!
-#
-# This script is a friendly Unix citizen with default output to STDOUT.
-# It does *not* play audio by itself as I don't want to let
-# MIDI::Drummer::Tiny create its default "MIDI-Drummer.mid" file.
-#
 # Play audio through the `timidity` default output like this:
 #     metal.pl | timidity --output-mode=d -
 #
@@ -23,7 +17,7 @@ my $d = MIDI::Drummer::Tiny->new( file => *STDOUT{IO} );
 
 # TODO: revise the `file` attribute to accept - as a synonym for STDOUT
 
-$d->count_in(1);    # helps to prime timidity's output
+$d->count_in(1); # helps to prime timidity's output
 
 # fairly basic heavy metal drum pattern
 my %pattern = (
@@ -32,15 +26,11 @@ my %pattern = (
     $d->pedal_hh  => [qw( 0000 0000 )],
     $d->snare     => [qw( 0010 0010 )],
     $d->kick      => [qw( 1001 1001 )],
-
     # placeholder crash cymbal voices for the fills to override
     $d->crash1 => [qw( 0000 0000 )],
     $d->crash2 => [qw( 0000 0000 )],
-
     # TODO: revise add_fill() to not require placeholder voices
 );
-
-## no critic (ControlStructures::ProhibitPostfixControls)
 
 $d->sync_patterns( %pattern, duration => $d->eighth )
     for 1 .. $d->bars - 1;    # leave a bar for the fill
@@ -82,7 +72,6 @@ sub make_fill {
             $dr->snare    => qb(qw( 1010 1011 )),
             $dr->kick     => qb(qw( 1001 1000 )),
             $dr->crash1   => qb(qw( 0000 0100 )),
-
             # placeholder cymbals for any overriding fill coderefs
             $dr->closed_hh => qb(qw( 0000 0000 )),
             $dr->open_hh   => qb(qw( 0000 0000 )),
@@ -93,6 +82,5 @@ sub make_fill {
     };
 }
 
-# joins an array of (beat)strings into a single string
-# useful for add_fill()
+# joins an array of beat-strings into a single string
 sub qb { my @beats = @_; return join q() => @beats }

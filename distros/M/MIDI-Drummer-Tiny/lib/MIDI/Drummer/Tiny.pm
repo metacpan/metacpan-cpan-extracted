@@ -3,7 +3,7 @@ our $AUTHORITY = 'cpan:GENE';
 
 # ABSTRACT: Glorified metronome
 
-our $VERSION = '0.7102';
+our $VERSION = '0.7103';
 
 use 5.024;
 use strictures 2;
@@ -44,6 +44,8 @@ use constant STRAIGHT => 50;    # Swing percent
 #pod     #kick      => 36, # Override default patch
 #pod     #snare     => 40, # "
 #pod   );
+#pod
+#pod   my $instruments = $d->instruments('standard'); # kick, snare, open_hh, etc.
 #pod
 #pod   $d->metronome5;
 #pod
@@ -420,60 +422,63 @@ for my $is ( keys %attr_defaults ) {
 #pod =cut
 
 use constant PERCUSSION_START => 33;
-for my $sound ( qw(
-    click
-    bell
-    acoustic_bass
-    electric_bass
-    side_stick
-    acoustic_snare
-    clap
-    electric_snare
-    low_floor_tom
-    closed_hh
-    hi_floor_tom
-    pedal_hh
-    low_tom
-    open_hh
-    low_mid_tom
-    hi_mid_tom
-    crash1
-    hi_tom
-    ride1
-    china
-    ride_bell
-    tambourine
-    splash
-    cowbell
-    crash2
-    vibraslap
-    ride2
-    hi_bongo
-    low_bongo
-    mute_hi_conga
-    open_hi_conga
-    low_conga
-    high_timbale
-    low_timbale
-    high_agogo
-    low_agogo
-    cabasa
-    maracas
-    short_whistle
-    long_whistle
-    short_guiro
-    long_guiro
-    claves
-    hi_wood_block
-    low_wood_block
-    mute_cuica
-    open_cuica
-    mute_triangle
-    open_triangle
-) )
-{
+
+# categories: cymbals, percussion, standard, toms
+my @instruments = (
+    [ 'click', 'standard' ],
+    [ 'bell', 'standard' ],
+    [ 'acoustic_bass', 'standard' ],
+    [ 'electric_bass', 'standard' ],
+    [ 'side_stick', 'standard' ],
+    [ 'acoustic_snare', 'standard' ],
+    [ 'clap', 'standard' ],
+    [ 'electric_snare', 'standard' ],
+    [ 'low_floor_tom', 'toms' ],
+    [ 'closed_hh', 'cymbals' ],
+    [ 'hi_floor_tom', 'toms' ],
+    [ 'pedal_hh', 'cymbals' ],
+    [ 'low_tom', 'toms' ],
+    [ 'open_hh', 'cymbals' ],
+    [ 'low_mid_tom', 'toms' ],
+    [ 'hi_mid_tom', 'toms' ],
+    [ 'crash1', 'cymbals' ],
+    [ 'hi_tom', 'toms' ],
+    [ 'ride1', 'cymbals' ],
+    [ 'china', 'cymbals' ],
+    [ 'ride_bell', 'cymbals' ],
+    [ 'tambourine', 'standard' ],
+    [ 'splash', 'cymbals' ],
+    [ 'cowbell', 'cymbals' ],
+    [ 'crash2', 'cymbals' ],
+    [ 'vibraslap', 'percussion' ],
+    [ 'ride2', 'cymbals' ],
+    [ 'hi_bongo', 'percussion' ],
+    [ 'low_bongo', 'percussion' ],
+    [ 'mute_hi_conga', 'percussion' ],
+    [ 'open_hi_conga', 'percussion' ],
+    [ 'low_conga', 'percussion' ],
+    [ 'high_timbale', 'percussion' ],
+    [ 'low_timbale', 'percussion' ],
+    [ 'high_agogo', 'percussion' ],
+    [ 'low_agogo', 'percussion' ],
+    [ 'cabasa', 'percussion' ],
+    [ 'maracas', 'percussion' ],
+    [ 'short_whistle', 'percussion' ],
+    [ 'long_whistle', 'percussion' ],
+    [ 'short_guiro', 'percussion' ],
+    [ 'long_guiro', 'percussion' ],
+    [ 'claves', 'percussion' ],
+    [ 'hi_wood_block', 'percussion' ],
+    [ 'low_wood_block', 'percussion' ],
+    [ 'mute_cuica', 'percussion' ],
+    [ 'open_cuica', 'percussion' ],
+    [ 'mute_triangle', 'percussion' ],
+    [ 'open_triangle', 'percussion' ],
+);
+
+for my $instrument (map { $_->[0] } @instruments) {
     state $percussion_note;
-    has $sound => (
+    has $instrument => (
         is      => 'ro',
         isa     => PercussionNote,
         default => PERCUSSION_START + $percussion_note++,
@@ -621,6 +626,29 @@ sub note ( $self, @spec ) {
     # carp __PACKAGE__,' L',__LINE__,' ',,"$size\n";
     $self->counter( $self->counter + $size );
     return $self->score->n(@spec);
+}
+
+#pod =method instruments
+#pod
+#pod   $instruments = $d->instruments('all');
+#pod   $instruments = $d->instruments('cymbals'); # hi-hats, crashes, etc.
+#pod   $instruments = $d->instruments('percussion'); # bongos, congas, etc.
+#pod   $instruments = $d->instruments('standard'); # kick, snare, clap, etc.
+#pod   $instruments = $d->instruments('toms'); # high, mid, low, etc. toms
+#pod
+#pod Return the MIDI note numbers for the instruments.
+#pod
+#pod =cut
+
+sub instruments ( $self, $category ) {
+    my @results;
+    for my $instrument (@instruments) {
+        if ($category eq 'all' || $instrument->[1] eq $category) {
+            my $method = $instrument->[0];
+            push @results, $self->$method; # instrument MIDI number
+        }
+    }
+    return \@results;
 }
 
 #pod =method accent_note
@@ -1404,7 +1432,7 @@ MIDI::Drummer::Tiny - Glorified metronome
 
 =head1 VERSION
 
-version 0.7102
+version 0.7103
 
 =head1 SYNOPSIS
 
@@ -1421,6 +1449,8 @@ version 0.7102
     #kick      => 36, # Override default patch
     #snare     => 40, # "
   );
+
+  my $instruments = $d->instruments('standard'); # kick, snare, open_hh, etc.
 
   $d->metronome5;
 
@@ -1604,6 +1634,16 @@ Add notes to the score.
 This method takes the same arguments as L<MIDI::Simple/"Parameters for n/r/noop">.
 
 It also keeps track of the beat count with the C<counter> attribute.
+
+=head2 instruments
+
+  $instruments = $d->instruments('all');
+  $instruments = $d->instruments('cymbals'); # hi-hats, crashes, etc.
+  $instruments = $d->instruments('percussion'); # bongos, congas, etc.
+  $instruments = $d->instruments('standard'); # kick, snare, clap, etc.
+  $instruments = $d->instruments('toms'); # high, mid, low, etc. toms
+
+Return the MIDI note numbers for the instruments.
 
 =head2 accent_note
 

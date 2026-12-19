@@ -1,5 +1,56 @@
 Revision history for Database-Abstraction
 
+0.59	Fri Dec 18 09:26:04 PM EST 2026
+	[ Enhancements ]
+	- New AmberDB backend (simple mode).  A Berkeley DB Hash .db file whose
+	  values start with the AmberDB record magic is recognised before the
+	  generic BerkeleyDB check, which could only return the encoded values
+	  as opaque blobs.  It is read through AmberDB (loaded lazily, listed as
+	  recommended) and slurped like DBM::Deep.  Fields are field1..N, or
+	  the names given by the new column_names constructor argument.  Schema
+	  mode is a TODO.  The POD lists the limitations: AmberDB's API moves
+	  quickly, its record format and magic number are undocumented, and much
+	  of it overlaps with this module.
+	- directory may now be given as "hostname:path" or "user@hostname:path"
+	  (not on Windows), shorthand for host + directory.  A directory that
+	  exists locally, or an explicit host, is never split.  On Windows a
+	  UNC path (\\hostname\path) is read directly, so Samba shares work.
+	[ Bug Fixes ]
+	- limit and offset on a DBD::CSV (or DBD::Excel) query failed with
+	  "Bad limit clause!:?" because SQL::Statement cannot bind LIMIT ?.  The
+	  validated integer is now inlined for those drivers.
+	- Column names from a CSV file now keep the header's case on the DBD::CSV
+	  path, as they already did when slurped.  SQL::Statement lower-cased the
+	  names "SELECT *" expands to, so "IP" came back as "ip" for large files.
+	  This may break code that relied on lower-case keys; execute() with your
+	  own SELECT * is unchanged.
+	- new() no longer changes $!.  Its internal file probes left errno set on
+	  Haiku, which failed t/unit.t test 2.15 in
+	  https://www.cpantesters.org/cpan/report/2ef12b1a-e1ed-11f1-bed0-b8fbbe8be43b
+	  new() now localises $!.
+	- t/table_names.t failed with "Too late to run CHECK block" when
+	  Sub::Protected was first loaded by its runtime string eval.  It now
+	  loads Database::Abstraction at compile time.  See
+	  https://www.cpantesters.org/cpan/report/01e517ea-f380-11f1-82c3-87f8f8dd881d
+	- The column_names constructor argument was ignored for delimited files
+	  (CSV, PSV, TSV): only a per-call value reached the reader, so a file
+	  with no header row had its first data row taken as the column names.
+	  It now supplies the names.  It is now documented, and shared with the
+	  AmberDB backend.  Entries must be non-empty strings; names are not
+	  restricted to SQL identifiers, so names such as "Ip Address" are
+	  accepted.  New test t/column_names.t.
+	[ Security ]
+	- A remote directory (host given) may not contain control characters.
+	[ Distribution ]
+	- Optional backends are now recommended runtime prerequisites in the
+	  generated META files (including DB_File).  Fcntl is declared as a
+	  runtime dependency; DBD::SQLite and IPC::Run3 as test dependencies.
+	- POD: API SPECIFICATION added to every public method that lacked one.
+	- Test::Log::Abstraction is no longer a hard test prerequisite.  Its
+	  current release needs Perl 5.26, so installing the dependencies failed
+	  on Perl 5.22.  It is a recommended test module, and t/chi.t,
+	  t/logger.t and t/passwd.t skip without it.
+
 0.58	Mon Dec  7 09:13:53 PM EST 2026
 	[ Enhancements ]
 	- selectall_arrayref and selectall_array now collect the rows of a SQL

@@ -2,7 +2,7 @@ use strict;
 use warnings;
 
 package Locale::Simple::Scraper;
-our $VERSION = '0.201';
+our $VERSION = '0.202';
 # ABSTRACT: scraper to find translation tokens in a directory
 
 use Exporter 'import';
@@ -11,6 +11,7 @@ use File::Find;
 use Cwd;
 use Locale::Simple;
 use Data::Dumper;
+use JSON::MaybeXS ();
 use Locale::Simple::Scraper::Parser;
 
 our @EXPORT = qw(scrape);
@@ -210,8 +211,7 @@ sub scrape {
         print Dumper \@found;
     }
     elsif ( $output eq 'json' ) {
-        require JSON::PP;
-        print JSON::PP->new->canonical->encode( \@found );
+        print JSON::MaybeXS->new->canonical->convert_blessed->latin1->encode( \@found );
     }
     elsif ( $output eq 'yaml' ) {
         eval { require YAML; 1 } or die "--output yaml needs the YAML module\n";
@@ -320,7 +320,7 @@ Locale::Simple::Scraper - scraper to find translation tokens in a directory
 
 =head1 VERSION
 
-version 0.201
+version 0.202
 
 =head1 SYNOPSIS
 
@@ -382,7 +382,7 @@ Repeatable; combines with C<--ignore>.
 =item C<--output=FORMAT>
 
 Output format — C<po> (default), C<perl> (L<Data::Dumper>, keys sorted),
-C<json> (through L<JSON::PP>, keys sorted) or C<yaml> (needs the optional
+C<json> (through L<JSON::MaybeXS>, keys sorted) or C<yaml> (needs the optional
 L<YAML> module).
 
 =item C<--md5>

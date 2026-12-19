@@ -2,7 +2,7 @@ use strict;
 use warnings;
 
 package Locale::Simple::Scraper::ParserShortcuts;
-our $VERSION = '0.201';
+our $VERSION = '0.202';
 # ABSTRACT: LSS::Parser methods that are generic shortcuts to P::MGC functionality
 
 use Moo::Role;
@@ -84,7 +84,7 @@ Locale::Simple::Scraper::ParserShortcuts - LSS::Parser methods that are generic 
 
 =head1 VERSION
 
-version 0.201
+version 0.202
 
 =head1 SUPPORT
 

@@ -8,13 +8,16 @@ README.md
 SECURITY.md
 t/compile.t
 t/flattened.t
+t/jwe_decrypt_failures.t
 t/jwe_ecdh_es_cbc_hs_tv.t
+t/jws_eddsa.t
 t/jws_empty_payload.t
 t/jws_no_key.t
 t/jws_with_padding.t
 t/jwt_decode_tv.t
 t/jwt_encode_decode.t
 t/jwt_params.t
+t/jwt_verify_claims.t
 t/kw_aes.t
 t/kw_ecdh.t
 t/kw_ecdhaes.t

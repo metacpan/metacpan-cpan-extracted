@@ -4,7 +4,7 @@ use warnings;
 use utf8;
 use parent qw/Module::Build::Pluggable::Base/;
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 sub _execute {
     my ($command) = @_;
@@ -14,11 +14,20 @@ sub _execute {
 sub HOOK_configure {
     my $self = shift;
     my $repo = _find_repo(\&_execute);
-    if ($repo) {
-        $self->builder->meta_merge('resources', {'repository' => $repo});
+    if ($repo && _is_valid_url($repo)) {
+        $self->add_meta_resources(repository => $repo);
+    } elsif ($repo) {
+        $self->log_warn("Repository URL '$repo' is not a valid URL; not adding it to the metadata\n");
     } else {
         $self->log_warn("Cannot determine repository URL\n");
     }
+}
+
+# CPAN::Meta requires the repository URL to have a scheme and an authority.
+# e.g. "hub:owner/repo" (an ssh alias in ~/.ssh/config) is not a valid URL.
+sub _is_valid_url {
+    my ($url) = @_;
+    return $url =~ m{\A[A-Za-z][A-Za-z0-9+.\-]*://[^/\s]+};
 }
 
 sub _find_repo {

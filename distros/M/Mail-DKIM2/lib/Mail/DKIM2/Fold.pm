@@ -3,7 +3,7 @@ use 5.20.0;
 use strict;
 use warnings;
 
-our $VERSION = '0.37';
+our $VERSION = '0.38';
 
 use Carp ();
 use Mail::DKIM2::Util ();
@@ -155,13 +155,13 @@ sub _dkim2_fold_feed {
 }
 
 # May the field fold between $prev and $next, in state $st (_dkim2_fold_feed,
-# fed up to and including $prev)? The grammars (-09 §9, §10) allow FWS
+# fed up to and including $prev)? The grammars (-11 §9, §10) allow FWS
 # inside a base64string (§2.13) and in a few list positions, and nowhere in
 # a Domain, selector, algorithm or hash name, so only these are offered:
 #   - between two base64 characters of mf=, rt=, r=, of an h= digest (after
 #     the hash name's ":"), or of an s= signature value (after both ":"s);
 #   - on either side of a ":" in s= and h=, and of a "," or "|" joining
-#     their members (-09 §9.3, §10.9);
+#     their members (-11 §9.3, §10.9);
 #   - after a "," in any other list but rt=: f= allows FWS around commas,
 #     and an unknown tag's x-tag-value allows FWS between characters
 #     (X-DKIM2-Info's hn= list folds here too). rt= is

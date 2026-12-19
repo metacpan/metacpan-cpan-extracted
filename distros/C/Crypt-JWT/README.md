@@ -102,7 +102,9 @@ Named arguments:
         ES256K              public ECC key, see ES256
         ES384               public ECC key, see ES256
         ES512               public ECC key, see ES256
-        EdDSA               public Ed25519 key
+        Ed25519             public Ed25519 key
+        Ed448               public Ed448 key
+        EdDSA               public Ed25519 or Ed448 key
 
         JWE alg header      key value
         ------------------  ----------------------------------
@@ -405,6 +407,16 @@ Named arguments:
 
     `undef` (default) - do not verify 'jti' claim
 
+- verify\_claims
+
+    **Since: 0.039** HASH ref with checks of other claims (e.g. `nonce`, `azp`):
+
+        verify_claims => { nonce => $expected, azp => qr/^client/, amr => sub { ... } }
+
+    Each check (CODE ref, Regexp ref or Scalar) works like `verify_jti`; if
+    the claim is missing or the check is `undef`, verification fails. Claims
+    having their own `verify_XXX` option are not allowed here.
+
 - verify\_iat
 
     **NOTE:** `verify_iat` is asymmetric with `verify_nbf`/`verify_exp`.
@@ -448,7 +460,7 @@ Named arguments:
 
 - ignore\_claims
 
-    `1` - do not check claims (iat, exp, nbf, iss, aud, sub, jti), **BEWARE: DANGEROUS, INSECURE.**
+    `1` - do not check claims (iat, exp, nbf, iss, aud, sub, jti, verify\_claims), **BEWARE: DANGEROUS, INSECURE.**
 
     `0` (default) - check claims
 
@@ -540,7 +552,11 @@ Named arguments:
         ES256K ...  ECDSA + SHA256 signature
         ES384  ...  ECDSA + SHA384 signature
         ES512  ...  ECDSA + SHA512 signature
-        EdDSA  ...  Ed25519 signature
+        Ed25519 ... Ed25519 signature (RFC 9864)
+        Ed448  ...  Ed448 signature (RFC 9864)
+        EdDSA  ...  Ed25519 or Ed448 signature (deprecated by RFC 9864, still supported)
+
+    **Since: 0.039** `Ed25519` and `Ed448`; `EdDSA` with Ed448 keys.
 
 - enc
 
@@ -579,7 +595,9 @@ Named arguments:
         ES256K              private ECC key, see ES256
         ES384               private ECC key, see ES256
         ES512               private ECC key, see ES256
-        EdDSA               private Ed25519 key
+        Ed25519             private Ed25519 key
+        Ed448               private Ed448 key
+        EdDSA               private Ed25519 or Ed448 key
 
         JWE alg header      key value
         ------------------  ----------------------------------
@@ -669,7 +687,7 @@ Named arguments:
 
     **NOTE:** takes effect only when the `payload` argument is a HASH ref;
     silently ignored for string/ARRAY-ref payloads. Same applies to
-    `relative_exp` and `relative_nbf`.
+    `relative_exp`, `relative_nbf` and `auto_jti`.
 
 - relative\_exp
 
@@ -680,6 +698,18 @@ Named arguments:
 
     Set the `nbf` (Not Before) claim to current time + `relative_nbf`
     value (in seconds). See note under `auto_iat` about HASH-ref payloads.
+
+- auto\_jti
+
+    **Since: 0.039**
+
+    `1` - set the `jti` (JWT ID) claim to a random UUID version 4
+    (e.g. `6b442cc8-8889-471f-a94d-33ab0c7a4d21`). A `jti` value already
+    present in the payload is overwritten.
+
+    `0` (default) - do not set the `jti` claim.
+
+    See note under `auto_iat` about HASH-ref payloads.
 
 # SECURITY CONSIDERATIONS
 
@@ -741,6 +771,14 @@ RSA-OAEP, RSA-OAEP-256, and RSA1\_5 - both signing/encryption and
 verification/decryption. RSA keys with smaller moduli are rejected. This
 matches RFC 7518 section 3.3: "A key of size 2048 bits or larger MUST be
 used with these algorithms".
+
+## RSA1\_5 key encryption
+
+**Since: 0.039** `decode_jwt` does not reveal `RSA1_5` padding or key
+length errors (RFC 7516 section 11.5, Bleichenbacher attack); such tokens
+fail with `JWE: tag mismatch`. The RSA decryption itself is not
+constant-time, so if you do not need `RSA1_5` exclude it via
+`accepted_alg`.
 
 # SEE ALSO
 

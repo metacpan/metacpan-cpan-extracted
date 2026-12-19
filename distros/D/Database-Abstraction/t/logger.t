@@ -8,6 +8,7 @@ use FindBin qw($Bin);
 use File::Temp;
 use File::Spec;
 use Test::Most tests => 33;
+use Test::Needs 'Test::Log::Abstraction';
 use Test::Log::Abstraction;
 
 use lib 't/lib';

@@ -1,5 +1,14 @@
 Revision history for Locale-Simple
 
+0.202     2026-12-18 01:56:21Z
+  - Perl: active direct IO::All and JSON::PP use is replaced by Path::Tiny
+    and JSON::MaybeXS; UTF-8 output remains compatible.
+  - t/72 reads the shell start files ENV and BASH_ENV of its fake tools from
+    their process environment, so Solaris ksh93, which sets ENV itself, no
+    longer fails it.
+  - sprintf: e, E, g and G show two exponent digits on an older Windows perl
+    too (MSVCRT writes 1.2e-004), with the same field width as elsewhere.
+
 0.201     2026-12-15 05:54:11Z
   - Domain and language names such as __proto__, constructor and prototype
     are ordinary names in the JavaScript package: loading translations no

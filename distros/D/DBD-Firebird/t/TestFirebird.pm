@@ -30,17 +30,34 @@ sub import {
 
 use constant test_conf => 't/tests-setup.tmp.conf';
 use constant test_mark => 't/tests-setup.tmp.OK';
-use constant dbd => 'DBD::Firebird';
+
+# the driver to test: DBD::FirebirdFFI when DBD_FIREBIRD_TEST_FFI asks for it
+# or only that one is being installed (perl Makefile.PL --ffi)
+sub dbd {
+    my $self = shift;
+    return $ENV{DBD_FIREBIRD_TEST_FFI} || ref $self && $self->{ffi}
+        ? 'DBD::FirebirdFFI' : 'DBD::Firebird';
+}
 
 sub new {
     my $class = shift;
     my $self = bless {@_}, $class;
 
     $self->read_cached_configs;
+    $self->set_dsn_driver;
 
     $self->check_credentials;
 
     return $self;
+}
+
+# the test DSN names the driver to test: some tests connect with it directly
+sub set_dsn_driver {
+    my $self = shift;
+    return unless defined $self->{tdsn};
+    ( my $driver = $self->dbd ) =~ s/^DBD:://;
+    $self->{tdsn} =~ s/^dbi:Firebird\w*:/dbi:$driver:/i;
+    return;
 }
 
 sub check_credentials {
@@ -127,6 +144,30 @@ sub connect_to_database {
     return ($dbh, $error_str);
 }
 
+=head2 is_ffi
+
+True when the tests run through DBD::FirebirdFFI.
+
+=head2 event_callbacks
+
+  plan skip_all => '...' unless $T->event_callbacks;
+
+False when the driver under test has no event callbacks on this platform.
+
+=cut
+
+sub event_callbacks {
+    my $self = shift;
+    return 1 unless $self->is_ffi;
+    require DBD::FirebirdFFI;
+    return DBD::FirebirdFFI->event_callbacks;
+}
+
+sub is_ffi {
+    my $self = shift;
+    return $self->dbd eq 'DBD::FirebirdFFI';
+}
+
 =head2 tests_init
 
 Read the configurations from the L<tests-setup.conf> file, and checks if
@@ -195,6 +236,7 @@ sub check_and_set_cached_configs {
     }
 
     $self->save_configs;
+    $self->set_dsn_driver;
 
     return $error_str;
 }
@@ -241,7 +283,7 @@ sub check_dsn {
             or die "Can't parse DBI DSN '$dsn'";
 
     return if $scheme !~ m{dbi}i;        # wrong scheme name
-    return if $driver ne q(Firebird);    # wrong driver name
+    return if $driver !~ /^Firebird(?:FFI)?\z/;    # wrong driver name
     return if !$driver_dsn;              # wrong driver DSN
 
     return $dsn;

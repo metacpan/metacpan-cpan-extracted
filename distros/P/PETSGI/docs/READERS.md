@@ -3,7 +3,7 @@
 Build with `make -C client/x16 readers PROG8C=/path/to/prog8c`. For each
 application, copy its PRG from `client/x16/serialcard/.readers` and keep
 `x16net.bin` beside it. Use a writable device 8. Run with the R49
-serial-card emulator and press Enter at the URL prompt.
+serial-card emulator and press Enter on the welcome screen.
 
 | CGI | PRG | Initial content |
 | --- | --- | --- |
@@ -76,3 +76,25 @@ An application calling the loader through the existing SYS entry can check
 $1DFB for asset success. Leave $1DFF for executable page or PRG status.
 Temporary files and backup names are private to the loader's working directory.
 
+
+
+### X16 Files executable catalog
+
+Use `make x16files` in `client/x16/serialcard`. The resulting program
+defaults to `x16files.cgi` and advertises loader 4. The catalog validates
+each reviewed PRG before publishing, pins its SHA-256, and checks the
+digest and launch profile again before serving. `PETSGI::Target::X16`
+provides `prg_limit($launch, $loader)`, `validate_prg($bytes, $launch,
+$loader)` and `prg_file($path, launch => $launch, loader => $loader)`.
+The original no-option reader uses the resident BASIC page profile.
+
+A standalone stub consists of one linked BASIC line containing a SYS
+entry into its accompanying machine code, optionally followed by REM.
+The loader checks the startup structure; a successful check is not
+an execution test or a guarantee of safety. Loader 3 receives a BASIC
+upgrade message for a reviewed large PRG. Loader 4 receives its exact
+binary bytes, writes them in 4 KiB blocks to device 8, and restores the
+normal BASIC memory limit before auto-loading and executing the file.
+Small interactive pages remain limited to 4 KiB, and 512 KiB assets
+remain data. Ordinary large multi-line BASIC programs need a distinct
+standalone launch profile.

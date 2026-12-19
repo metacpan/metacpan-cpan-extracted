@@ -1,12 +1,14 @@
 LICENSE
-ChangeLog
+Changes
 Makefile.PL
 README
 MANIFEST
-
 lib/Date/SundayLetter.pm
-
 t/01load.t
 t/02parameter.t
 t/03letter.t
-
+t/04reference.t
+t/05errors.t
+t/06hygiene.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

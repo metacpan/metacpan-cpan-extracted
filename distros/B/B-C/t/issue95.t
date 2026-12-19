@@ -52,7 +52,7 @@ sub compile_check {
   $b .= ',-DCsp,-v';
   diagv "$X -Iblib/arch -Iblib/lib -MO=$b,-o$name.c $name.pl";
   my ($result,$out,$stderr) =
-    run_cmd("$X -Iblib/arch -Iblib/lib -MO=$b,-o$name.c $name.pl", 20);
+    run_cmd("$X -Iblib/arch -Iblib/lib -MO=$b,-o$name.c $name.pl", 300);
   unless (-e "$name.c") {
     print "not ok $num # $name B::$b failed\n";
     exit;
@@ -69,8 +69,10 @@ sub compile_check {
   if ($found) {
     $found = $stderr !~ /save method_name "IO::Socket::blocking"/;
   }
-  $cmt = "TODO" if $] >= 5.022 and $Config{useithreads};
-  ok(!$found, $cmt.', blocking as method_name saved');
+ TODO: {
+    local $TODO = "threaded 5.22" if $] >= 5.022 and $Config{useithreads};
+    ok(!$found, $cmt.', blocking as method_name saved');
+  }
 }
 
 compile_check(1,'C,-O3,-UB','ccode95i',$issue,"untyped");

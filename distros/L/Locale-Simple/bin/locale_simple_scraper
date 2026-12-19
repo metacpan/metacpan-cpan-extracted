@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # PODNAME: locale_simple_scraper
 # ABSTRACT: Command line tool for finding tokens in code
-our $VERSION = '0.201';
+our $VERSION = '0.202';
 
 
 use strict;
@@ -34,7 +34,7 @@ locale_simple_scraper - Command line tool for finding tokens in code
 
 =head1 VERSION
 
-version 0.201
+version 0.202
 
 =head1 SYNOPSIS
 

@@ -1,14 +1,15 @@
 #!/usr/bin/perl
 #
-# Standalone DKIM2 verifier CLI (draft-ietf-dkim-dkim2-spec-09).
+# Standalone DKIM2 verifier CLI (draft-ietf-dkim-dkim2-spec-11).
 #
 # Reads a message, verifies its DKIM2-Signature chain and Message-Instance
 # chain with Mail::DKIM2::Verifier, prints the result, and exits with the
-# verdict: 0 for pass, 75 (EX_TEMPFAIL) for temperror, 1 for anything else.
+# verdict: 0 for pass (and for localpass with --accept-localpass), 75
+# (EX_TEMPFAIL) for temperror, 1 for anything else.
 # The counterpart of dkim2sign, and of python/dkim2verify.py and c/dkim2verify.
 #
 #   dkim2verify [--dns-json PATH] [--ignore-timestamps] [--ignore-prefix P]...
-#               [--allow-unsigned-mi] [MESSAGE|-]
+#               [--allow-unsigned-mi] [--accept-localpass D]... [MESSAGE|-]
 #
 # Keys come from DNS unless --dns-json names an interop dns.json, in which case
 # domains listed there are answered from the file and the rest still from DNS.
@@ -22,13 +23,15 @@ use lib -d "$FindBin::Bin/../lib/Mail/DKIM2" ? "$FindBin::Bin/../lib" : ();   # 
 
 use Mail::DKIM2::Key qw(parse_dkim_pubkey);
 use Mail::DKIM2::Verifier;
+use Mail::DKIM2::Gate;
 
-my ($dns_json, $ignore_ts, $allow_unsigned, @prefixes);
+my ($dns_json, $ignore_ts, $allow_unsigned, @accept_localpass, @prefixes);
 GetOptions(
     'dns-json=s'         => \$dns_json,
     'ignore-timestamps'  => \$ignore_ts,
     'ignore-prefix=s'    => \@prefixes,
     'allow-unsigned-mi'  => \$allow_unsigned,
+    'accept-localpass=s' => \@accept_localpass,
     'help|h'             => sub { print _usage(); exit 0 },
 ) or die _usage();
 
@@ -60,10 +63,11 @@ if ($dns_json) {
     };
 }
 
-my $v = Mail::DKIM2::Verifier->new(%opts)->load($raw);
+my $v = Mail::DKIM2::Verifier->new(%opts, AcceptLocalPass => \@accept_localpass)->load($raw);
 my $result = $v->result;
 say $v->result_detail;
-exit($result eq 'pass' ? 0 : $result eq 'temperror' ? 75 : 1);
+exit 0 if $result eq 'pass' || $result eq 'localpass';
+exit($result eq 'temperror' ? 75 : 1);
 
 sub _usage {
     return <<"USAGE";
@@ -73,8 +77,11 @@ usage: $0 [options] [MESSAGE|-]
       --ignore-timestamps  do not fail a signature for its t= age
       --ignore-prefix P    treat header fields starting with P as unhashed (repeatable)
       --allow-unsigned-mi  permit a Message-Instance above the top signature
+      --accept-localpass D accept a Null Recipe set by signing domain D
+                           (repeatable): localpass, where any other domain's
+                           is a PERMERROR
   -h, --help
 
-Exit status: 0 pass, 75 temperror, 1 otherwise.
+Exit status: 0 pass or localpass, 75 temperror, 1 otherwise.
 USAGE
 }

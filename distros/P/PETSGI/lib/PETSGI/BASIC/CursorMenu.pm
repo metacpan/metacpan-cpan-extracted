@@ -21,9 +21,13 @@ sub render {
     $program->line(10, "M=$menu->{selected}");
     $program->line(20, 'GOSUB 1000');
     $draw->('PRINT CHR$(147);');
-    for my $text (@{$page->{lines}}) {
+    for my $i (0 .. $#{$page->{lines}}) {
+        my $text = $page->{lines}[$i];
         die "cursor page line exceeds target width\n" if length($text) >= $target{columns};
-        $draw->('PRINT ' . (quote_text($text) || '""'));
+        my $line = quote_text($text) || '""';
+        $line = 'CHR$(18);' . $line . ';CHR$(146)'
+            if $target{reverse_heading} && ($page->{line_roles}{$i} // '') eq 'heading';
+        $draw->('PRINT ' . $line);
     }
     my $index = 0;
     my @actions;
@@ -35,7 +39,9 @@ sub render {
         my $row = ++$index;
         my $action = 2000 + $row * 10;
         my $label = quote_text($item->{label});
-        $draw->(qq{IF M=$row THEN PRINT ">";$label});
+        $draw->($target{reverse_selected}
+            ? qq{IF M=$row THEN PRINT CHR\$(18);">";$label;CHR\$(146)}
+            : qq{IF M=$row THEN PRINT ">";$label});
         $draw->(qq{IF M<>$row THEN PRINT " ";$label});
         if (defined $item->{key} || $item->{back}) {
             my $condition = $item->{back} ? 'K$="B" OR K$=CHR$(157)' : qq{K\$="$item->{key}"};
@@ -59,6 +65,7 @@ sub render {
     $draw->('RETURN');
     $program->line(90, 'GOTO 30');
     $program->line(@$_) for @{$target{shared} // []};
+    $target{prepare}->($program) if $target{prepare};
     return $program->prg;
 }
 

@@ -6,9 +6,9 @@ use Test::More;
 use utf8;
 
 use FindBin qw($Bin);
-use JSON::PP ();
-
 use Locale::Simple;
+use JSON::MaybeXS ();
+use Path::Tiny;
 
 binmode Test::More->builder->$_, ':encoding(UTF-8)' for qw( output failure_output todo_output );
 
@@ -19,11 +19,7 @@ binmode Test::More->builder->$_, ':encoding(UTF-8)' for qw( output failure_outpu
 # without an argument stays as it is, extra arguments are ignored, and neither
 # warns. python/test.py runs the same rows.
 
-my $vectors = do {
-	open my $fh, '<:raw', $Bin.'/data/sprintf.json' or die 'sprintf.json: '.$!;
-	local $/;
-	JSON::PP->new->utf8->decode(<$fh>);
-};
+my $vectors = JSON::MaybeXS->new->utf8->decode( path($Bin.'/data/sprintf.json')->slurp_raw );
 my @rows = ( @{ $vectors->{rows} }, @{ $vectors->{perl_python_rows} } );
 
 l_nolocales(1);

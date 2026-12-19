@@ -7,7 +7,7 @@ Attean::ListIterator - Iterator implementation backed by a list/array of values
 
 =head1 VERSION
 
-This document describes Attean::ListIterator version 0.042
+This document describes Attean::ListIterator version 0.043
 
 =head1 SYNOPSIS
 
@@ -49,7 +49,7 @@ iterator.
 
 =cut
 
-package Attean::ListIterator 0.042 {
+package Attean::ListIterator 0.043 {
 	use Moo;
 	use Scalar::Util qw(blessed);
 	use Type::Tiny::Role;
@@ -62,10 +62,12 @@ package Attean::ListIterator 0.042 {
 	
 	sub BUILD {
 		my $self	 = shift;
-		my $role	= $self->item_type;
-		foreach my $item (@{ $self->values }) {
-			if (Role::Tiny->is_role($role)) {
-				die "ListIterator item <$item> is not a $role" unless (blessed($item) and $item->does($role));
+		if ($ENV{ATTEAN_TYPECHECK}) {
+			my $role	= $self->item_type;
+			foreach my $item (@{ $self->values }) {
+				if (Role::Tiny->is_role($role)) {
+					die "ListIterator item <$item> is not a $role" unless (blessed($item) and $item->does($role));
+				}
 			}
 		}
 	}
@@ -110,6 +112,7 @@ fully consumed or until C<< reset >> is called.
 		return scalar(@{ $self->values }) - $self->current;
 	}
 	
+# 	with 'Attean::API::Iterator';
 	with 'Attean::API::RepeatableIterator';
 }
 

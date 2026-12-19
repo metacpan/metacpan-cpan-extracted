@@ -3,7 +3,7 @@ package PETSGI;
 use strict;
 use warnings;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 sub run {
     my ($class, %args) = @_;
@@ -45,9 +45,19 @@ __END__
 
 PETSGI - CGI-first gateway framework for native Commodore applications
 
+=head1 GETTING STARTED
+
+PETSGI lets a Perl application serve generated Commodore BASIC programs
+and data through CGI. A PET can request a file from a virtual disk.
+A Commander X16 can fetch a new executable page when you choose a menu
+item. The Perl application runs on the server.
+
+Try L<PETSGI::Manual::QuickStart> to generate your first PET program
+locally. The example below is a CGI for the X16 serial card.
+
 =head1 BETA STATUS
 
-PETSGI 0.001 is a beta release. Keywords may be added, renamed, or removed.
+PETSGI 0.002 is a beta release. Keywords may be added, renamed, or removed.
 Their meaning and the steps for setting up an application may change from
 release to release. Check F<Changes> and the documentation for the version
 you install.
@@ -75,6 +85,15 @@ Install this script in a Perl CGI directory and enter its HTTP URL
 in the X16 loader. See L<PETSGI::Manual::Deployment> for the interpreter,
 include path, web server and emulator setup.
 
+=head1 SHARED APPLICATIONS
+
+See L<PETSGI::Manual::QuickStart> for a resource-based application.
+The conference example uses C<PETSGI::App::Conference> and separates the
+same Perl views from the machine target and access method. See
+L<PETSGI::Manual::Extending> for new targets, bindings and program
+sources, and L<PETSGI::Manual::AgenticDevelopment> for agent-assisted
+development and verification.
+
 =head1 DESCRIPTION
 
 PETSGI separates application and page descriptions from transport and
@@ -85,10 +104,12 @@ objects use L<Util::H2O::More>.
 The executable-page demo was tested in the Commander X16 emulator with
 the R49 ROM and serial-network overlay. The examples include a program
 catalog, a Wikipedia reader, a reader for installed Perl POD, and Readings.
-The Perl suite exercises the experimental PETdisk MAX and Meatloaf
-bindings and the PET40 and C64 BASIC renderers. Future work can add more
-platform and access-method combinations while reusing the shared page
-and reader descriptions where the targets support them.
+The PET 4032 examples include a pilot and two Santa CGIs. One is
+read-only. The other accepts sequential writes through an opt-in
+firmware path tested in modified VICE. Physical PETdisk MAX writes
+remain unverified. The X16 form examples use HTTP POST. The optional
+SQLite demos are for fictional data and have no authentication.
+See L<PETSGI::Manual::Deployment> for requirements and limitations.
 
 =head1 DOCUMENTATION
 
@@ -107,5 +128,15 @@ Recipes for executable BASIC pages, menus and readers.
 Module requirements and setup on shared hosting and Apache.
 
 =back
+
+=head1 AUTHOR
+
+Brett Estrade E<lt>oodler@cpan.orgE<gt>
+
+=head1 COPYRIGHT AND LICENSE
+
+Copyright 2026 Brett Estrade. The Perl library is distributed under
+the same terms as Perl 5 itself. The example CGI entry points include
+their own MIT notices. Third-party material retains its original terms.
 
 =cut

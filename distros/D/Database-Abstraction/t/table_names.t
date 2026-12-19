@@ -14,9 +14,12 @@ use warnings;
 use File::Spec;
 use File::Temp qw(tempdir);
 use Test::Most;
+use Test::Needs qw(DBI DBD::SQLite);
 
-eval { require DBI; require DBD::SQLite; 1 }
-	or plan skip_all => 'DBD::SQLite not available';
+# Load at compile time: the subclasses below are made with a runtime string
+# eval, and loading Sub::Protected (via Log::Abstraction) that late warns "Too
+# late to run CHECK block".
+use Database::Abstraction;
 
 # Each is the name of a field Database::Abstraction keeps in the object.
 my @NAMES = qw(data id directory berkeley logger cache no_entry columns);

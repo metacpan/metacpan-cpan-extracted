@@ -1,5 +1,54 @@
 Revision history for Mail::DKIM2
 
+0.38    2026-12-18
+        draft-ietf-dkim-dkim2-spec-11 (with draft-ietf-dkim-dkim2-dns-04,
+        draft-gondwana-dkim2-authres-03 and
+        draft-gondwana-dkim2-debug-header-04). Section 3.4 is new, so
+        -09's sections 3.4 to 3.8 are 3.5 to 3.9.
+        - nistp384-sha384 (section 3.4): ECDSA over P-384 with SHA-384,
+          key records with k=nistp384. Signed and verified; a Signer given
+          a P-384 key picks it. Needs CryptX's Crypt::PK::ECC.
+        - localpass (sections 13.1, 14.2): the Verifier takes
+          AcceptLocalPass => [domains], the domains whose Null Recipes
+          this receiver accepts. A message that verifies and has a Null
+          Recipe under a signature is "localpass", details
+          "Message-Instance m=<x> has a null recipe", when every domain
+          that set one is listed. Otherwise it is "PERMERROR:
+          Message-Instance m=<x> has a null recipe" as before, now found
+          after every other check. The domain is the d= of the signature
+          that first covered the instance, matched exactly.
+          Verifier->null_recipe_instance and null_recipe_refused name the
+          instance and the domain; provisionally_verified is true for a
+          localpass.
+        - The same list everywhere a message is verified: Gate
+          AcceptLocalPass, dkim2-milter, dkim2sign and dkim2verify
+          --accept-localpass DOMAIN, accept_localpass in the DKIM2Verify
+          and DKIM2Sign handlers. A localpass is signed over; the
+          DKIM2Verify handler stamps and snapshots it as it does a pass.
+          The Gate refuses a null from any other domain as
+          upstream-chain, with "set by <domain>" in the message.
+          dkim2verify exits 0 for a localpass.
+        - DSN->authenticate, DSN->may_send and Validate accept a Null
+          Recipe from any domain (Verifier AcceptAnyLocalPass).
+        - A body change needs a From change (section 11.2): an instance
+          above m=1 with a Body Recipe other than the Null Recipe must
+          have a Recipe for From. The Verifier gives "PERMERROR:
+          Message-Instance m=<x> From header field is unchanged", and the
+          Signer refuses with the same text. An instance that keeps a From
+          already Authentic for the hop's d= passes.
+          INCOMPATIBLE for a list that adds a footer and keeps the
+          author's From: rewrite From, or record a Null Recipe.
+        - Hop->next_instance(Outbound => 1) on a signed message replaces
+          the unsigned instances above the signatures with one, when the
+          message would leave with more than one. The stock-Mailman route
+          (dkim2-milter --wrap-single-part) now sends one instance for the
+          wrap and the list's changes, where it sent two.
+        - DKIM2Verify's Authentication-Results follow authres-03:
+          header.d is the d= of the i=1 signature, and header.i is given
+          only for a failure, as the i= of the signature at fault.
+          Verifier->failure_sequence gives that number.
+        - Key::key_fits_algorithm.
+
 0.37    2026-12-12
         Security: two faults reported against 0.36 (CPAN, 2026-12-10),
         siblings of the split_tag_list trim fixed in 0.35.

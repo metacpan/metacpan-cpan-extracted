@@ -6,12 +6,9 @@ use warnings;
 use File::Spec;
 use File::Temp qw(tempdir);
 use Test::Most;
+use Test::Needs qw(DBI DBD::SQLite);
 use Test::Warn;
 
-eval { require DBI; require DBD::SQLite };
-if($@) {
-	plan skip_all => 'DBD::SQLite not available';
-}
 
 # ---- SQLite fixture ----
 

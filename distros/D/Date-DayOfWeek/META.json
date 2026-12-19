@@ -60,6 +60,6 @@
          "web" : "https://github.com/rbowen/date-dayofweek"
       }
    },
-   "version" : "1.30",
+   "version" : "1.42",
    "x_serialization_backend" : "JSON::PP version 4.06"
 }

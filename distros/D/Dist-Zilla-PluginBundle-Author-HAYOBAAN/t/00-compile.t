@@ -5,11 +5,18 @@ use warnings;
 
 use Test::More;
 
-plan tests => 5 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+plan tests => 12 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 my @module_files = (
+    'Dist/Zilla/Plugin/Author/HAYOBAAN/CheckCopyrightYear.pm',
+    'Dist/Zilla/Plugin/Author/HAYOBAAN/CheckPerlTidy.pm',
+    'Dist/Zilla/Plugin/Author/HAYOBAAN/HelpTests.pm',
     'Dist/Zilla/Plugin/Author/HAYOBAAN/LinkCheck.pm',
+    'Dist/Zilla/Plugin/Author/HAYOBAAN/ManPages.pm',
+    'Dist/Zilla/Plugin/Author/HAYOBAAN/NamingTests.pm',
     'Dist/Zilla/Plugin/Author/HAYOBAAN/NextVersion.pm',
+    'Dist/Zilla/Plugin/Author/HAYOBAAN/PodStructureTests.pm',
+    'Dist/Zilla/Plugin/Author/HAYOBAAN/ScriptUnusedVarsTests.pm',
     'Dist/Zilla/PluginBundle/Author/HAYOBAAN.pm',
     'Pod/Weaver/PluginBundle/Author/HAYOBAAN.pm',
     'Pod/Weaver/Section/Author/HAYOBAAN/Bugs.pm'

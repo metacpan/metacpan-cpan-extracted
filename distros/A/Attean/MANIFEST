@@ -131,6 +131,7 @@ lib/Test/Attean/MutableETagCacheableQuadStore.pm
 lib/Test/Attean/MutableQuadStore.pm
 lib/Test/Attean/MutableTimeCacheableQuadStore.pm
 lib/Test/Attean/MutableTripleStore.pm
+lib/Test/Attean/PositionalTermAccessingQuadStore.pm
 lib/Test/Attean/QuadStore.pm
 lib/Test/Attean/RDFSyntaxTestSuite.pm
 lib/Test/Attean/SPARQLSuite.pm
@@ -241,3 +242,4 @@ xt-conformance/sparql12-memory-simpleeval.t
 xt-conformance/sparql12-memory.t
 xt/pod-coverage.t
 xt/pod.t
+SIGNATURE                                Public-key signature (added by MakeMaker)

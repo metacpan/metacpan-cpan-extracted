@@ -11,7 +11,7 @@ use App::Test::Generator::Planner::Fixture;
 use App::Test::Generator::Planner::Mock;
 use App::Test::Generator::Planner::Grouping;
 
-our $VERSION = '0.54';
+our $VERSION = '0.55';
 
 # Accessor type strings used in plan_all() strategy mapping
 Readonly my $ACCESSOR_GET      => 'get';
@@ -23,7 +23,7 @@ Readonly my $OUTPUT_BOOLEAN => 'boolean';
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head2 new
 
@@ -133,7 +133,8 @@ sub plan_all {
 		}
 
 		# Boolean output type requires a predicate test
-		if($schema->{output}->{type} && $schema->{output}->{type} eq $OUTPUT_BOOLEAN) {
+		my $output = $schema->{output};
+		if((ref($output) eq 'HASH') && (($output->{type} // '') eq $OUTPUT_BOOLEAN)) {
 			$plan{boolean_test} = 1;
 		}
 

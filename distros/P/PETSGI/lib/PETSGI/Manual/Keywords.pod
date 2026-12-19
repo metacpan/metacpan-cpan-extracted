@@ -4,7 +4,7 @@ PETSGI::Manual::Keywords - PETSGI page and reader keyword reference
 
 =head1 BUILDING PAGES
 
-  use PETSGI::Page qw(page text menu go back item cursor_menu
+  use PETSGI::Page qw(page text theme heading rule status menu go back item cursor_menu
                        text_file text_template);
 
 =head2 page
@@ -22,6 +22,25 @@ operate on the page being built.
 Appends a line of up to 70 printable ASCII characters. An empty
 string adds a blank line. Individual layouts can have narrower space
 available.
+
+=head2 theme, heading, rule, status
+
+  page {
+      theme 'christmas';
+      heading 'WELCOME';
+      rule;
+      status 'CHOOSE A PROGRAM';
+      cursor_menu({}, item(label => 'Quit', key => 'Q'));
+  };
+
+C<theme> selects optional presentation metadata. Supported values are
+C<classic> and C<christmas>. C<heading> and C<status> add printable
+text with a role; C<rule> adds a 36-character separator. They retain
+their ordinary text meaning on renderers without styling. The X16
+Christmas cursor-menu renderer consumes these hints and draws an
+80-by-60 text layout with native colors and an illuminated tree.
+The classic menu and other targets retain their current renderer.
+Themes do not alter downloaded PRG or asset bytes.
 
 =head2 text_file
 
@@ -95,7 +114,7 @@ renderers exercised by the Perl fixtures.
 =head1 READERS
 
   use PETSGI::Reader qw(reader section preformatted reader_screen
-                         reader_menu clean_text);
+                         reader_menu deck_screen clean_text);
 
 The document and section constructors describe content independently
 of display and transport. The shipped reader applications use the X16
@@ -118,10 +137,15 @@ pairs for its section-links menu.
 
 =head2 preformatted
 
-  my $code = preformatted("  PRINT 42\n  END");
+  my $code = preformatted("  PRINT 42\n  END", language => 'basic');
 
 Creates a block that preserves case, indentation and explicit line
 breaks. The reader expands tabs and wraps lines at the display width.
+Optionally specify C<language =E<gt> 'perl'> or C<language =E<gt> 'basic'>
+for syntax highlighting. The X16 deck renderer supports those styles:
+keywords, strings, variables, numbers and comments get contrasting native
+colors. Other readers retain the plain text. The small display lexer is
+not a full Perl or BASIC parser, and the text itself is never executed.
 
 =head2 reader_screen
 
@@ -145,6 +169,29 @@ a token. The view uses C<i> for the zero-based start of a menu window
 and C<row> for its selected row. The route callback generates menu
 navigation tokens.
 
+=head2 deck_screen
+
+  my $doc = reader('My talk',
+      section('Introduction', 'Hello.'),
+      section('Code', preformatted("  print 42;")));
+  my $view = {s => 0};
+  my $route = sub {
+      my ($v) = @_;
+      return (($v->{mode} // '') eq 'contents' ? 'toc-' : 'slide-')
+          . $v->{s};
+  };
+  my $screen = deck_screen($doc, $view, $route);
+
+Treats reader sections as a linear slide deck. Slides use 40 columns and the
+table of contents uses 80 columns. The X16
+loader-4 renderer uses one screen per section, with previous (P or B/Left),
+next (N), contents (T), and quit (Q). The contents highlights the current
+slide and supports Up/Down and Return. The caller resolves the returned
+page tokens; no session is needed. Invalid slide indexes return undef.
+The helper is limited to 54 slides and 26 rendered rows per slide;
+oversized content raises an error instead of dropping text. Currently
+only the loader-4 full-screen X16 reader is implemented.
+
 =head2 clean_text
 
   my $ascii = clean_text($paragraph);
@@ -156,5 +203,60 @@ remaining non-ASCII characters with a question mark.
 =head1 SEE ALSO
 
 L<PETSGI>, L<PETSGI::Manual::Cookbook>, L<PETSGI::Manual::Deployment>
+
+=cut
+
+=head1 TEXT-ONLY APPLICATION VIEWS
+
+Application::view accepts a Page description containing only text,
+including content from text_file and text_template. Context compiles
+these lines to BASIC using the target's load address and width.
+Interactive menu descriptions need a target-specific renderer;
+do not assume every X16 widget is available on PET.
+
+=cut
+
+=head1 EDITABLE FORMS (X16 EXPERIMENT)
+
+  use PETSGI::Form qw(form field submit cancel);
+
+  my $editor = form {
+      field name => label => 'CHILD NAME', maxlength => 22,
+          value => 'HOLLY', required => 1;
+      field toy1 => label => 'FIRST TOY', maxlength => 22;
+      field toy2 => label => 'SECOND TOY', maxlength => 22;
+      submit 'SAVE THIS LETTER?', action => 'save',
+          hidden => { id => 17, rev => 2, nonce => 'example' };
+      cancel 'RETURN', page => 'list_1';
+  };
+
+C<form> constructs a semantic description with up to three fields.
+C<field> accepts a unique parameter name, a label, an initial value,
+a maximum length (1 to 24) and an optional required flag. The initial
+X16 prototype accepts uppercase letters, digits, spaces, periods,
+apostrophes and dashes. C<submit> names a query-selector action and
+optional hidden values. C<cancel> names the destination for abandoning the
+form. An empty form represents a confirmation-only action. The combined
+URL-encoded payload must fit 254 bytes. The X16 renderer builds a local
+field editor and confirmation prompt. The opt-in form loader makes POST
+requests to the CGI; the adapter passes the decoded fields to Perl.
+Validate every request on the server, including hidden fields.
+
+C<PETSGI::Form> and the application database logic are independent of the
+screen size and access method. The supplied form renderer and POST ABI
+are X16 serial-card only. The PET Santa example implements its own
+BASIC 4.0 input screens and a PETdisk MAX sequential write to
+C<PETFORM.SEQ>. See F<docs/PET-APPS.md> for its opt-in setup.
+
+=head2 progress
+
+  use PETSGI::Widget qw(progress);
+  my $widget = progress('LETTERS CHECKED', 24, 30);
+
+Returns a descriptive hash with label, current, total, and integer percent.
+The current count cannot exceed the total. A zero total yields zero percent.
+The Santa X16 renderer draws a native color progress bar.
+
+See F<docs/SANTA.md> for the complete application and deployment example.
 
 =cut

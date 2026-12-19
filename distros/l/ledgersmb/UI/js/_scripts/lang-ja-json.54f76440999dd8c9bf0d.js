@@ -1,0 +1,1 @@
+"use strict";(function(){var s={},e=this||window,i=e.webpackChunkledgersmb_js=e.webpackChunkledgersmb_js||[];i.registerAbsMids?i.registerAbsMids(s):(i.absMidsWaiting=i.absMidsWaiting||[]).push(s)})(),(self.webpackChunkledgersmb_js=self.webpackChunkledgersmb_js||[]).push([["lang-ja-json"],{87980(s){s.exports={}}}]);

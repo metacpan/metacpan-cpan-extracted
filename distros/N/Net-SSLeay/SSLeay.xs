@@ -2194,35 +2194,41 @@ int ssl_ctx_set_cert_cb_invoke(SSL *ssl, void *arg)
 
 time_t ASN1_TIME_timet(ASN1_TIME *asn1t, time_t *gmtoff) {
     struct tm t;
-    const char *p = (const char*) asn1t->data;
+#if (OPENSSL_VERSION_NUMBER >= 0x1010000f && !defined(LIBRESSL_VERSION_NUMBER)) || (LIBRESSL_VERSION_NUMBER >= 0x2070000fL)
+    const char *p = (const char*) ASN1_STRING_get0_data(asn1t);
+#else
+    const char *p = (const char*) ASN1_STRING_data(asn1t);
+#endif
+    int asn1t_length = ASN1_STRING_length(asn1t);
+    int asn1t_type = ASN1_STRING_type(asn1t);
     size_t msec = 0, tz = 0, i, l;
     time_t result;
     int adj = 0;
 
-    if (asn1t->type == V_ASN1_UTCTIME) {
-	if (asn1t->length<12 || asn1t->length>17) return 0;
-	if (asn1t->length>12) tz = 12;
+    if (asn1t_type == V_ASN1_UTCTIME) {
+	if (asn1t_length<12 || asn1t_length>17) return 0;
+	if (asn1t_length>12) tz = 12;
     } else {
-	if (asn1t->length<14) return 0;
-	if (asn1t->length>14) {
+	if (asn1t_length<14) return 0;
+	if (asn1t_length>14) {
 	    if (p[14] == '.') {
 		msec = 14;
-		for(i=msec+1;i<asn1t->length && p[i]>='0' && p[i]<='9';i++) ;
-		if (i<asn1t->length) tz = i;
+		for(i=msec+1;i<(size_t)asn1t_length && p[i]>='0' && p[i]<='9';i++) ;
+		if (i<(size_t)asn1t_length) tz = i;
 	    } else {
 		tz = 14;
 	    }
 	}
     }
 
-    l = msec ? msec : tz ? tz : asn1t->length;
+    l = msec ? msec : tz ? tz : (size_t)asn1t_length;
     for(i=0;i<l;i++) {
 	if (p[i]<'0' || p[i]>'9') return 0;
     }
 
     /* extract data and time */
     OPENSSL_cleanse(&t, sizeof(t));
-    if (asn1t->type == V_ASN1_UTCTIME) { /* YY - two digit year */
+    if (asn1t_type == V_ASN1_UTCTIME) { /* YY - two digit year */
 	t.tm_year = (p[0]-'0')*10 + (p[1]-'0');
 	if (t.tm_year < 70) t.tm_year += 100;
 	i=2;
@@ -2242,11 +2248,11 @@ time_t ASN1_TIME_timet(ASN1_TIME *asn1t, time_t *gmtoff) {
     if (tz) {
 	/* TZ is 'Z' or [+-]DDDD and after TZ the string must stop*/
 	if (p[tz] == 'Z') {
-	    if (asn1t->length>tz+1 ) return 0;
-	} else if (asn1t->length<tz+5 || (p[tz]!='-' && p[tz]!='+')) {
+	    if ((size_t)asn1t_length>tz+1 ) return 0;
+	} else if ((size_t)asn1t_length<tz+5 || (p[tz]!='-' && p[tz]!='+')) {
 	    return 0;
 	} else {
-	    if (asn1t->length>tz+5 ) return 0;
+	    if ((size_t)asn1t_length>tz+5 ) return 0;
 	    for(i=tz+1;i<tz+5;i++) {
 		if (p[i]<'0' || p[i]>'9') return 0;
 	    }
@@ -2454,7 +2460,7 @@ SSL_CTX_v2_new()
 
 #endif
 #endif
-#ifndef OPENSSL_NO_SSL3
+#if !defined(OPENSSL_NO_SSL3) && OPENSSL_VERSION_NUMBER < 0x40000000L
 
 SSL_CTX *
 SSL_CTX_v3_new()
@@ -2472,7 +2478,7 @@ SSL_CTX_v23_new()
      OUTPUT:
      RETVAL
 
-#if !defined(OPENSSL_NO_TLS1_METHOD)
+#if !defined(OPENSSL_NO_TLS1_METHOD) && OPENSSL_VERSION_NUMBER < 0x40000000L
 
 SSL_CTX *
 SSL_CTX_tlsv1_new()
@@ -2481,9 +2487,24 @@ SSL_CTX_tlsv1_new()
      OUTPUT:
      RETVAL
 
+#else
+#if (OPENSSL_VERSION_NUMBER >= 0x40000000L)
+
+SSL_CTX *
+SSL_CTX_tlsv1_new()
+     CODE:
+     RETVAL = SSL_CTX_new(TLS_method());
+     if (RETVAL) {
+          SSL_CTX_set_min_proto_version(RETVAL, TLS1_VERSION);
+          SSL_CTX_set_max_proto_version(RETVAL, TLS1_VERSION);
+     }
+     OUTPUT:
+     RETVAL
+
+#endif
 #endif
 
-#if (OPENSSL_VERSION_NUMBER >= 0x10001001L && !defined(OPENSSL_NO_TLS1_1_METHOD)) /* OpenSSL 1.0.1-beta1 */
+#if (OPENSSL_VERSION_NUMBER >= 0x10001001L && OPENSSL_VERSION_NUMBER < 0x40000000L && !defined(OPENSSL_NO_TLS1_1_METHOD)) /* OpenSSL 1.0.1-beta1 */
 
 SSL_CTX *
 SSL_CTX_tlsv1_1_new()
@@ -2492,9 +2513,24 @@ SSL_CTX_tlsv1_1_new()
      OUTPUT:
      RETVAL
 
+#else
+#if (OPENSSL_VERSION_NUMBER >= 0x40000000L)
+
+SSL_CTX *
+SSL_CTX_tlsv1_1_new()
+     CODE:
+     RETVAL = SSL_CTX_new(TLS_method());
+     if (RETVAL) {
+          SSL_CTX_set_min_proto_version(RETVAL, TLS1_1_VERSION);
+          SSL_CTX_set_max_proto_version(RETVAL, TLS1_1_VERSION);
+     }
+     OUTPUT:
+     RETVAL
+
+#endif
 #endif
 
-#if (OPENSSL_VERSION_NUMBER >= 0x10001001L && !defined(OPENSSL_NO_TLS1_2_METHOD)) /* OpenSSL 1.0.1-beta1 */
+#if (OPENSSL_VERSION_NUMBER >= 0x10001001L && OPENSSL_VERSION_NUMBER < 0x40000000L && !defined(OPENSSL_NO_TLS1_2_METHOD)) /* OpenSSL 1.0.1-beta1 */
 
 SSL_CTX *
 SSL_CTX_tlsv1_2_new()
@@ -2503,6 +2539,21 @@ SSL_CTX_tlsv1_2_new()
      OUTPUT:
      RETVAL
 
+#else
+#if (OPENSSL_VERSION_NUMBER >= 0x40000000L)
+
+SSL_CTX *
+SSL_CTX_tlsv1_2_new()
+     CODE:
+     RETVAL = SSL_CTX_new(TLS_method());
+     if (RETVAL) {
+          SSL_CTX_set_min_proto_version(RETVAL, TLS1_2_VERSION);
+          SSL_CTX_set_max_proto_version(RETVAL, TLS1_2_VERSION);
+     }
+     OUTPUT:
+     RETVAL
+
+#endif
 #endif
 
 SSL_CTX *
@@ -3195,6 +3246,27 @@ SSL_get_peer_cert_chain(s)
 	    x = sk_X509_value(chain, i);
 	    XPUSHs(sv_2mortal(newSViv(PTR2IV(x))));
 	}
+
+#if (!defined(LIBRESSL_VERSION_NUMBER) && (OPENSSL_VERSION_NUMBER >= 0x1010000fL)) || (defined(LIBRESSL_VERSION_NUMBER) && (LIBRESSL_VERSION_NUMBER >= 0x3050000fL)) /* OpenSSL >= 1.1.0, LibreSSL >= 3.5.0 */
+
+void
+SSL_get0_verified_chain(s)
+     SSL *              s
+    PREINIT:
+        STACK_OF(X509) *chain = NULL;
+        X509 *x;
+	int i;
+    PPCODE:
+	chain = SSL_get0_verified_chain(s);
+	if( chain == NULL ) {
+	    XSRETURN_EMPTY;
+	}
+	for (i=0; i<sk_X509_num(chain); i++) {
+	    x = sk_X509_value(chain, i);
+	    XPUSHs(sv_2mortal(newSViv(PTR2IV(x))));
+	}
+
+#endif
 
 void
 SSL_set_verify(s,mode,callback)
@@ -3932,13 +4004,29 @@ X509_check_ip_asc(X509 *cert, const char *address, unsigned int flags = 0)
 
 #endif
 
-X509_NAME*
-X509_get_issuer_name(cert)
-     X509 *      cert
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L /* OpenSSL >= 4.0.0 */
 
-X509_NAME*
-X509_get_subject_name(cert)
-     X509 *      cert
+const X509_NAME *
+X509_get_issuer_name(X509 *cert)
+
+#else
+
+X509_NAME *
+X509_get_issuer_name(X509 *cert)
+
+#endif
+
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L /* OpenSSL >= 4.0.0 */
+
+const X509_NAME *
+X509_get_subject_name(X509 *cert)
+
+#else
+
+X509_NAME *
+X509_get_subject_name(X509 *cert)
+
+#endif
 
 void *
 X509_get_ex_data(cert,idx)
@@ -4134,14 +4222,41 @@ X509_NAME_cmp(const X509_NAME *a, const X509_NAME *b)
 int
 X509_NAME_entry_count(X509_NAME *name)
 
-X509_NAME_ENTRY *
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L /* OpenSSL >= 4.0.0 */
+
+const X509_NAME_ENTRY *
 X509_NAME_get_entry(X509_NAME *name, int loc)
+
+#else
+
+const X509_NAME_ENTRY *
+X509_NAME_get_entry(X509_NAME *name, int loc)
+
+#endif
+
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L /* OpenSSL >= 4.0.0 */
+
+const ASN1_STRING *
+X509_NAME_ENTRY_get_data(X509_NAME_ENTRY *ne)
+
+#else
 
 ASN1_STRING *
 X509_NAME_ENTRY_get_data(X509_NAME_ENTRY *ne)
 
+#endif
+
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L /* OpenSSL >= 4.0.0 */
+
+const ASN1_OBJECT *
+X509_NAME_ENTRY_get_object(X509_NAME_ENTRY *ne)
+
+#else
+
 ASN1_OBJECT *
 X509_NAME_ENTRY_get_object(X509_NAME_ENTRY *ne)
+
+#endif
 
 void
 X509_CRL_free(X509_CRL *x)
@@ -4161,8 +4276,17 @@ X509_CRL_sort(X509_CRL *x)
 long
 X509_CRL_get_version(X509_CRL *x)
 
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L /* OpenSSL >= 4.0.0 */
+
+const X509_NAME *
+X509_CRL_get_issuer(X509_CRL *x)
+
+#else
+
 X509_NAME *
 X509_CRL_get_issuer(X509_CRL *x)
+
+#endif
 
 #if (OPENSSL_VERSION_NUMBER >= 0x1010000f && !defined(LIBRESSL_VERSION_NUMBER)) || (LIBRESSL_VERSION_NUMBER >= 0x2070000fL)
 
@@ -4295,8 +4419,17 @@ X509_REQ_new()
 void
 X509_REQ_free(X509_REQ *x)
 
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L /* OpenSSL >= 4.0.0 */
+
+const X509_NAME *
+X509_REQ_get_subject_name(X509_REQ *x)
+
+#else
+
 X509_NAME *
 X509_REQ_get_subject_name(X509_REQ *x)
+
+#endif
 
 int
 X509_REQ_set_subject_name(X509_REQ *x, X509_NAME *name)
@@ -4350,7 +4483,11 @@ P_X509_REQ_get_attr(req,n)
         X509_ATTRIBUTE * att;
         int count, i;
         ASN1_STRING * s;
-	ASN1_TYPE * t;
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L /* OpenSSL >= 4.0.0 */
+        const ASN1_TYPE * t;
+#else
+        ASN1_TYPE * t;
+#endif
     PPCODE:
         att = X509_REQ_get_attr(req,n);
 	count = X509_ATTRIBUTE_count(att);
@@ -4469,7 +4606,11 @@ P_X509_copy_extensions(x509_req,x509,override=1)
     PREINIT:
         STACK_OF(X509_EXTENSION) *exts = NULL;
         X509_EXTENSION *ext, *tmpext;
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L /* OpenSSL >= 4.0.0 */
+        const ASN1_OBJECT *obj;
+#else
         ASN1_OBJECT *obj;
+#endif
         int i, idx, ret = 1;
     PPCODE:
         if (!x509 || !x509_req) XSRETURN_IV(0);
@@ -4483,8 +4624,7 @@ P_X509_copy_extensions(x509_req,x509,override=1)
                 if (override) continue; /* don't override existing extension */
                 /* Delete all extensions of same type */
                 do {
-                    tmpext = X509_get_ext(x509, idx);
-                    X509_delete_ext(x509, idx);
+                    tmpext = X509_delete_ext(x509, idx);
                     X509_EXTENSION_free(tmpext);
                     idx = X509_get_ext_by_OBJ(x509, obj, -1);
                 } while (idx != -1);
@@ -4583,7 +4723,11 @@ X509_get_subjectAltNames(cert)
 	X509 *      cert
 	PREINIT:
 	int                    i, j, count = 0;
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L /* OpenSSL >= 4.0.0 */
+	const X509_EXTENSION   *subjAltNameExt = NULL;
+#else
 	X509_EXTENSION         *subjAltNameExt = NULL;
+#endif
 	STACK_OF(GENERAL_NAME) *subjAltNameDNs = NULL;
 	GENERAL_NAME           *subjAltNameDN  = NULL;
 	int                    num_gnames;
@@ -4651,7 +4795,11 @@ X509_get_subjectAltNames(cert)
                          EXTEND(SP, 2);
                          count++;
                          PUSHs(sv_2mortal(newSViv(subjAltNameDN->type)));
-                         PUSHs(sv_2mortal(newSVpv((const char*)subjAltNameDN->d.ip->data, subjAltNameDN->d.ip->length)));
+#if (OPENSSL_VERSION_NUMBER >= 0x1010000f && !defined(LIBRESSL_VERSION_NUMBER)) || (LIBRESSL_VERSION_NUMBER >= 0x2070000fL)
+                         PUSHs(sv_2mortal(newSVpv((const char*)ASN1_STRING_get0_data(subjAltNameDN->d.ip), ASN1_STRING_length(subjAltNameDN->d.ip))));
+#else
+                         PUSHs(sv_2mortal(newSVpv((const char*)ASN1_STRING_data(subjAltNameDN->d.ip), ASN1_STRING_length(subjAltNameDN->d.ip))));
+#endif
                          break;
 
                      }
@@ -4817,19 +4965,44 @@ X509_get_ext_by_NID(x,nid,loc=-1)
 	int nid
 	int loc
 
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L /* OpenSSL >= 4.0.0 */
+
+const X509_EXTENSION *
+X509_get_ext(X509 *x, int loc)
+
+#else
+
 X509_EXTENSION *
-X509_get_ext(x,loc)
-	X509* x
-	int loc
+X509_get_ext(X509 *x, int loc)
+
+#endif
 
 int
 X509_EXTENSION_get_critical(X509_EXTENSION *ex)
 
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L /* OpenSSL >= 4.0.0 */
+
+const ASN1_OCTET_STRING *
+X509_EXTENSION_get_data(X509_EXTENSION *ne)
+
+#else
+
 ASN1_OCTET_STRING *
 X509_EXTENSION_get_data(X509_EXTENSION *ne)
 
+#endif
+
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L /* OpenSSL >= 4.0.0 */
+
+const ASN1_OBJECT *
+X509_EXTENSION_get_object(X509_EXTENSION *ex)
+
+#else
+
 ASN1_OBJECT *
 X509_EXTENSION_get_object(X509_EXTENSION *ex)
+
+#endif
 
 int
 X509_get_ext_count(X509 *x)
@@ -4843,10 +5016,17 @@ X509_CRL_get_ext_by_NID(x,ni,loc=-1)
         int ni
         int loc
 
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L /* OpenSSL >= 4.0.0 */
+
+const X509_EXTENSION *
+X509_CRL_get_ext(X509_CRL *x, int loc)
+
+#else
+
 X509_EXTENSION *
-X509_CRL_get_ext(x,loc)
-   X509_CRL* x
-   int loc
+X509_CRL_get_ext(X509_CRL *x, int loc)
+
+#endif
 
 void
 X509V3_EXT_print(ext,flags=0,utf8_decode=0)
@@ -4978,8 +5158,17 @@ X509_STORE_set1_param(ctx, pm)
 
 #endif
 
+#if defined(LIBRESSL_VERSION_NUMBER) && LIBRESSL_VERSION_NUMBER >= 0x4000000fL /* LibreSSL >= 4.0.0 */
+
+const X509_LOOKUP_METHOD *
+X509_LOOKUP_hash_dir()
+
+#else
+
 X509_LOOKUP_METHOD *
 X509_LOOKUP_hash_dir()
+
+#endif
 
 void
 X509_LOOKUP_add_dir(lookup, dir, type)
@@ -5096,7 +5285,26 @@ P_ASN1_STRING_get(s,utf8_decode=0)
         if (utf8_decode) sv_utf8_decode(u8);
         XPUSHs(sv_2mortal(u8));
 
-#if (OPENSSL_VERSION_NUMBER >= 0x1010000f && !defined(LIBRESSL_VERSION_NUMBER)) || (LIBRESSL_VERSION_NUMBER >= 0x2070000fL)
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L /* OpenSSL >= 4.0.0 */
+
+const ASN1_TIME *
+X509_get0_notBefore(const X509 *cert)
+
+const ASN1_TIME *
+X509_get0_notAfter(const X509 *cert)
+
+ASN1_TIME *
+X509_getm_notBefore(X509 *cert)
+	ALIAS:
+		X509_get_notBefore = 1
+
+ASN1_TIME *
+X509_getm_notAfter(X509 *cert)
+	ALIAS:
+		X509_get_notAfter = 1
+
+#else /* Really an #elif */
+#if (OPENSSL_VERSION_NUMBER >= 0x1010000fL && !defined(LIBRESSL_VERSION_NUMBER)) || (LIBRESSL_VERSION_NUMBER >= 0x2070000fL) /* OpenSSL >= 1.1.0, LibreSSL >= 2.7.0 */
 
 const ASN1_TIME *
 X509_get0_notBefore(const X509 *cert)
@@ -5114,7 +5322,7 @@ X509_getm_notAfter(const X509 *cert)
 	ALIAS:
 		X509_get_notAfter = 1
 
-#else /* plain get_ is deprecated */
+#else /* OpenSSL < 1.1.0, LibreSSL < 2.7.0 */
 
 ASN1_TIME *
 X509_get_notBefore(X509 *cert)
@@ -5128,7 +5336,8 @@ X509_get_notAfter(X509 *cert)
 		X509_get0_notAfter = 1
 		X509_getm_notAfter = 2
 
-#endif
+#endif /* OpenSSL < 1.1.0, LibreSSL < 2.7.0 */
+#endif /* OpenSSL >= 4.0.0 */
 
 ASN1_TIME *
 X509_gmtime_adj(s, adj)
@@ -5190,15 +5399,20 @@ P_ASN1_TIME_get_isotime(tm)
      ASN1_TIME_to_generalizedtime(tm,&tmp);
      if (tmp) {
        if (ASN1_GENERALIZEDTIME_check(tmp)) {
-         if (strlen((char*)tmp->data)>=14 && strlen((char*)tmp->data)<200) {
+#if (OPENSSL_VERSION_NUMBER >= 0x1010000f && !defined(LIBRESSL_VERSION_NUMBER)) || (LIBRESSL_VERSION_NUMBER >= 0x2070000fL)
+         const char *tmp_data = (const char*)ASN1_STRING_get0_data(tmp);
+#else
+         const char *tmp_data = (const char*)ASN1_STRING_data(tmp);
+#endif
+         if (strlen(tmp_data)>=14 && strlen(tmp_data)<200) {
            strcpy (buf,"yyyy-mm-ddThh:mm:ss");
-           strncpy(buf,   (char*)tmp->data,   4);
-           strncpy(buf+5, (char*)tmp->data+4, 2);
-           strncpy(buf+8, (char*)tmp->data+6, 2);
-           strncpy(buf+11,(char*)tmp->data+8, 2);
-           strncpy(buf+14,(char*)tmp->data+10,2);
-           strncpy(buf+17,(char*)tmp->data+12,2);
-           if (strlen((char*)tmp->data)>14) strcat(buf+19,(char*)tmp->data+14);
+           strncpy(buf,   tmp_data,   4);
+           strncpy(buf+5, tmp_data+4, 2);
+           strncpy(buf+8, tmp_data+6, 2);
+           strncpy(buf+11,tmp_data+8, 2);
+           strncpy(buf+14,tmp_data+10,2);
+           strncpy(buf+17,tmp_data+12,2);
+           if (strlen(tmp_data)>14) strcat(buf+19,tmp_data+14);
          }
        }
        ASN1_GENERALIZEDTIME_free(tmp);
@@ -5211,7 +5425,6 @@ P_ASN1_TIME_set_isotime(tm,str)
      ASN1_TIME *tm
      const char *str
      PREINIT:
-     ASN1_TIME t;
      char buf[256];
      int i,rv;
      CODE:
@@ -5233,22 +5446,27 @@ P_ASN1_TIME_set_isotime(tm,str)
      buf[14] = '\0';
      if (strlen(str)>19 && strlen(str)<200) strcat(buf,str+19);
 
-     /* WORKAROUND: ASN1_TIME_set_string() not available in 0.9.8 !!!*/
-     /* in 1.0.0 we would simply: rv = ASN1_TIME_set_string(tm,buf); */
-     t.length = strlen(buf);
-     t.data = (unsigned char *)buf;
-     t.flags = 0;
-     t.type = V_ASN1_UTCTIME;
-     if (!ASN1_TIME_check(&t)) {
-        t.type = V_ASN1_GENERALIZEDTIME;
-        if (!ASN1_TIME_check(&t)) XSRETURN_UNDEF;
+     /* ASN1_TIME_set_string() not available in 0.9.8 */
+#if OPENSSL_VERSION_NUMBER >= 0x10000000L
+     rv = ASN1_TIME_set_string(tm, buf);
+     if (!rv) XSRETURN_UNDEF;
+#else
+     {
+        ASN1_TIME t;
+        t.length = strlen(buf);
+        t.data = (unsigned char *)buf;
+        t.flags = 0;
+        t.type = V_ASN1_UTCTIME;
+        if (!ASN1_TIME_check(&t)) {
+           t.type = V_ASN1_GENERALIZEDTIME;
+           if (!ASN1_TIME_check(&t)) XSRETURN_UNDEF;
+        }
+        tm->type = t.type;
+        tm->flags = t.flags;
+        if (!ASN1_STRING_set(tm,t.data,t.length)) XSRETURN_UNDEF;
+        rv = 1;
      }
-     tm->type = t.type;
-     tm->flags = t.flags;
-     if (!ASN1_STRING_set(tm,t.data,t.length)) XSRETURN_UNDEF;
-     rv = 1;
-
-     /* end of ASN1_TIME_set_string() reimplementation */
+#endif
 
      ST(0) = sv_newmortal();
      sv_setiv(ST(0), rv); /* 1 = success, undef = failure */
@@ -5600,7 +5818,7 @@ SSLv2_method()
 #endif
 #endif
 
-#ifndef OPENSSL_NO_SSL3
+#if !defined(OPENSSL_NO_SSL3) && OPENSSL_VERSION_NUMBER < 0x40000000L
 
 const SSL_METHOD *
 SSLv3_method()
@@ -5616,7 +5834,7 @@ SSLv23_server_method()
 const SSL_METHOD *
 SSLv23_client_method()
 
-#if !defined(OPENSSL_NO_TLS1_METHOD)
+#if !defined(OPENSSL_NO_TLS1_METHOD) && OPENSSL_VERSION_NUMBER < 0x40000000L
 
 const SSL_METHOD *
 TLSv1_method()
@@ -5629,7 +5847,7 @@ TLSv1_client_method()
 
 #endif
 
-#if (OPENSSL_VERSION_NUMBER >= 0x10001001L && !defined(OPENSSL_NO_TLS1_1_METHOD)) /* OpenSSL 1.0.1-beta1 */
+#if (OPENSSL_VERSION_NUMBER >= 0x10001001L && OPENSSL_VERSION_NUMBER < 0x40000000L && !defined(OPENSSL_NO_TLS1_1_METHOD)) /* OpenSSL 1.0.1-beta1 */
 
 const SSL_METHOD *
 TLSv1_1_method()
@@ -5642,7 +5860,7 @@ TLSv1_1_client_method()
 
 #endif
 
-#if (OPENSSL_VERSION_NUMBER >= 0x10001001L && !defined(OPENSSL_NO_TLS1_2_METHOD)) /* OpenSSL 1.0.1-beta1 */
+#if (OPENSSL_VERSION_NUMBER >= 0x10001001L && OPENSSL_VERSION_NUMBER < 0x40000000L && !defined(OPENSSL_NO_TLS1_2_METHOD)) /* OpenSSL 1.0.1-beta1 */
 
 const SSL_METHOD *
 TLSv1_2_method()
@@ -6854,13 +7072,15 @@ SSL_set_state(ssl,state)
      SSL *	ssl
      int        state
   CODE:
-#if OPENSSL_VERSION_NUMBER >= 0x10100000L
+#if OPENSSL_VERSION_NUMBER >= 0x10100000L /* OpenSSL >= 1.1.0 */
       /* not available */
-#elif defined(OPENSSL_NO_SSL_INTERN)
+#else /* Really an #elif */
+#if defined(OPENSSL_NO_SSL_INTERN)
    SSL_set_state(ssl,state);
 #else
   ssl->state = state;
-#endif
+#endif /* defined(OPENSSL_NO_SSL_INTERN) */
+#endif /* OpenSSL >= 1.1.0 */
 
 #if OPENSSL_VERSION_NUMBER < 0x10100000L
 long
@@ -7409,20 +7629,22 @@ SSL_get_keyblock_size(s)
 	int md_size = -1;
 	c = s->enc_read_ctx->cipher;
 	iv_length = EVP_CIPHER_iv_length(c);
-#if OPENSSL_VERSION_NUMBER >= 0x10001000L
+#if OPENSSL_VERSION_NUMBER >= 0x10001000L /* OpenSSL >= 1.0.1 */
 	if (EVP_CIPHER_mode(c) == EVP_CIPH_GCM_MODE ||
 	    EVP_CIPHER_mode(c) == EVP_CIPH_CCM_MODE)
 		iv_length = 4;
 	h = NULL;
 	if (s->s3)
 	    md_size = s->s3->tmp.new_mac_secret_size;
-#elif OPENSSL_VERSION_NUMBER >= 0x00909000L
+#else /* Really an #elif */
+#if OPENSSL_VERSION_NUMBER >= 0x00909000L /* OpenSSL >= 0.9.9 */
 	h = EVP_MD_CTX_md(s->read_hash);
 	md_size = EVP_MD_size(h);
 #else
 	h = s->read_hash;
 	md_size = EVP_MD_size(h);
-#endif
+#endif /* OpenSSL >= 0.9.9 */
+#endif /* OpenSSL >= 1.0.1 */
 	/* No digest if e.g., AEAD cipher */
 	RETVAL = (md_size >= 0) ? (2 * (EVP_CIPHER_key_length(c) +
 				       md_size +
@@ -8116,7 +8338,11 @@ void
 X509_get_X509_PUBKEY(x)
    const X509 *x
    PREINIT:
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L /* OpenSSL >= 4.0.0 */
+   const X509_PUBKEY *pkey;
+#else
    X509_PUBKEY *pkey;
+#endif
    STRLEN len;
    unsigned char *pc, *pi;
    PPCODE:

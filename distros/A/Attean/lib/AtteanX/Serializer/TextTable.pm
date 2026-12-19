@@ -4,7 +4,7 @@ AtteanX::Serializer::TextTable - SPARQL Results TSV Serializer
 
 =head1 VERSION
 
-This document describes AtteanX::Serializer::TextTable version 0.042
+This document describes AtteanX::Serializer::TextTable version 0.043
 
 =head1 SYNOPSIS
 
@@ -35,7 +35,7 @@ This document describes AtteanX::Serializer::TextTable version 0.042
 use v5.14;
 use warnings;
 
-package AtteanX::Serializer::TextTable 0.042 {
+package AtteanX::Serializer::TextTable 0.043 {
 	use Moo;
 	use Types::Standard qw(Str Bool ArrayRef);
 	use Encode qw(encode);
@@ -125,6 +125,9 @@ L<IO::Handle> object C<< $fh >>.
 		my $self	= shift;
 		my $value	= shift;
 		return '' unless (blessed($value));
+		if ($value->does('Attean::API::TriplePattern')) {
+			return '<<( ' . join(' ', map { $self->_serialize_value($_) } $value->values) . ' )>>';
+		}
 		my $lex		= $value->value;
 		if ($value->does('Attean::API::IRI')) {
 			# this shortening to something like a prefixed name is a heuristic

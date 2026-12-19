@@ -5,7 +5,7 @@ use strict;
 #use warnings;
 #no warnings 'uninitialized';
 package Readonly;
-our $VERSION = '2.05';
+our $VERSION = '2.06';
 $VERSION = eval $VERSION;
 
 # Autocroak (Thanks, MJD)
@@ -876,13 +876,7 @@ companion module Readonly::XS which is recommended but not required for perl
 not use the package variable C<$Readonly::XSokay> in code/tests. For more, see
 L<the section on Readonly's new internals/Internals>.
 
-There are no non-core requirements.
-
-=head1 Bug Reports
-
-If email is better for you, L<my address is mentioned below|/"Author"> but I
-would rather have bugs sent through the issue tracker found at
-http://github.com/sanko/readonly/issues.
+There are no non-core runtime requirements.
 
 =head1 Acknowledgements
 
@@ -897,7 +891,7 @@ function work a lot smoother under perl 5.8+.
 
 =head1 Author
 
-Sanko Robinson <sanko@cpan.org> - http://sankorobinson.com/
+Sanko Robinson
 
 CPAN ID: SANKO
 
@@ -905,11 +899,17 @@ Original author: Eric J. Roode, roode@cpan.org
 
 =head1 License and Legal
 
-Copyright (C) 2013-2016 by Sanko Robinson <sanko@cpan.org>
+Copyright (C) 2013-2027 by Sanko Robinson
 
 Copyright (c) 2001-2004 by Eric J. Roode. All Rights Reserved.
 
 This module is free software; you can redistribute it and/or modify it under
 the same terms as Perl itself.
+
+=begin stopwords
+
+readonly recurse scalarize nonmodifiable typeglob tglob -ing const-related const
+
+=end stopwords
 
 =cut

@@ -1,0 +1,35 @@
+[% PROCESS 'elements.html' %]
+<body class="lsmb [% dojo_theme %]">
+  <form data-dojo-type="lsmb/Form"
+        id="part-adjust-setup"
+        action="inventory.pl"
+        method="post">
+    <div class="listtop">[% text('Adjustment Details'); %]</div>
+    <div class="two-column-grid" style="width: fit-content">
+        [% INCLUDE input element_data = {
+                name  = "transdate"
+                size  = "12"
+                value = transdate
+                type  = "date"
+                label = text('Date')
+        } %]
+        [% INCLUDE input element_data = {
+                name  = "source"
+                class = "control_code"
+                size  = "20"
+                value = source
+                type  = "text"
+                label = text('Source')
+        } %]
+    </div>
+    <div id="button_div">
+        [% INCLUDE button element_data = {
+                name  = "__action"
+                type  = "submit"
+                text  = text('Continue')
+                class = "submit"
+                value = "enter_adjust"
+        } %]
+    </div>
+  </form>
+</body>

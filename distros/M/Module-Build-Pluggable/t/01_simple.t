@@ -5,6 +5,7 @@ use Test::More;
 use File::Spec;
 use lib File::Spec->rel2abs('t/lib/');
 use File::Path;
+use lib File::Spec->rel2abs('.');
 use t::Util;
 
 BEGIN {
@@ -36,7 +37,7 @@ is($Module::Build::Pluggable::T1::CONFIGURE_CALLED, 1);
 
 # I think here need to fork to refresh, but i'm lazy.
 ok(-f 'Build');
-do 'Build';
+do './Build';
 is($Module::Build::Pluggable::T1::BUILD_CALLED, 1);
 
 done_testing;

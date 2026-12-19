@@ -7,7 +7,7 @@ use parent 'App::Test::Generator::Mutation::Base';
 use App::Test::Generator::Mutant;
 use PPI;
 
-our $VERSION = '0.54';
+our $VERSION = '0.55';
 
 =head1 NAME
 
@@ -16,7 +16,7 @@ with undef to expose missing undef-return checks in the test suite
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head1 METHODS
 
@@ -62,6 +62,8 @@ whose first token is C<return>), false otherwise.
 
 sub applies_to {
 	my ($self, $doc) = @_;
+	# PPI's find and the eval around each mutant clear $@
+	local $@;
 
 	# PPI >= 1.270 classifies return as PPI::Statement::Break rather
 	# than the dedicated PPI::Statement::Return class -- scan the whole
@@ -139,6 +141,9 @@ otherwise; its C<line_content> field holds the raw source text of the
 mutated line. Both are consumed by
 L<App::Test::Generator::Mutator>'s fast-mode dedup.
 
+If a mutant cannot be built, C<mutate> warns C<Failed to construct mutant ID: ERROR>
+and carries on without it.
+
 =head3 API specification
 
 =head4 input
@@ -168,6 +173,8 @@ L<App::Test::Generator::Mutator>'s fast-mode dedup.
 
 sub mutate {
 	my ($self, $doc) = @_;
+	# PPI's find and the eval around each mutant clear $@
+	local $@;
 
 	# PPI >= 1.270 classifies return statements as PPI::Statement::Break
 	# rather than PPI::Statement::Return -- use a custom predicate

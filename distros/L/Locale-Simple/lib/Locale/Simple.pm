@@ -1,6 +1,6 @@
 package Locale::Simple;
 # ABSTRACT: Short gettext helpers with one API for Perl, Python, JavaScript, PHP, Go and Rust
-our $VERSION = '0.201';
+our $VERSION = '0.202';
 use strict;
 use warnings;
 
@@ -8,6 +8,7 @@ use Exporter 'import';
 use Locale::TextDomain 1.23 (); # to ensure we get the right version of gettext_dumb
 use Locale::gettext_dumb qw(:locale_h :libintl_h);
 use POSIX qw' setlocale ';
+use Path::Tiny qw( path );
 
 our @EXPORT = qw(
 
@@ -124,16 +125,35 @@ sub _placeholder {
 		return _unsigned64( $number, $flags, $pad, $width, $precision, $conversion, @values[ 0 .. $#values - 1 ] )
 			if $number < 0 && $number != -9**9**9;
 	}
-	return CORE::sprintf( '%'.$flags.( defined $width ? $width : '' ).$tail, @values )
+	return _exponent( CORE::sprintf( '%'.$flags.( defined $width ? $width : '' ).$tail, @values ),
+		$conversion, $flags, defined $width && $width eq '*' ? $values[0] : $width )
 		unless defined $pad && defined $width;
 	# '<char>: the formatted value is filled up to the width with that character.
 	my $size = $width eq '*' ? shift @values : $width;
 	my $left = $flags =~ tr/-// || $size < 0;
 	$flags =~ tr/-0//d;
-	my $body = CORE::sprintf( '%'.$flags.$tail, @values );
+	my $body = _exponent( CORE::sprintf( '%'.$flags.$tail, @values ), $conversion );
 	my $fill = abs($size) - length $body;
 	return $body if $fill <= 0;
 	return $left ? $body.( $pad x $fill ) : ( $pad x $fill ).$body;
+}
+
+# e E g G: the CRT of an older Windows perl (MSVCRT, Strawberry 5.24) writes
+# at least three exponent digits, 1.2e-004 where every other runtime shows
+# 1.2e-04. The zeros in front of the last two digits go, a real third digit
+# (e+308) stays. $text is the CRT output, padded to $size by $flags already:
+# the padding grows by the dropped digits, so the field is as wide as with two
+# exponent digits. Without a dropped digit $text comes back as it is.
+sub _exponent {
+	my ( $text, $conversion, $flags, $size ) = @_;
+	return $text unless $conversion =~ /[eEgG]/ && $text =~ s/([eE][-+])0+([0-9]{2})(?![0-9])/$1$2/;
+	no warnings qw( numeric uninitialized );
+	$size = int $size;
+	my $fill = abs($size) - length $text;
+	return $text if $fill <= 0;
+	return $flags =~ /-/ || $size < 0 ? $text.( ' ' x $fill )
+		: $flags =~ /0/ ? $text =~ s/^([-+ ]?)/$1.( '0' x $fill )/er
+		: ( ' ' x $fill ).$text;
 }
 
 # The IV size of this perl: pack j is a Perl IV (no Config_heavy.pl to load).
@@ -233,10 +253,8 @@ sub l_lang {
 # write dry: UTF-8 with LF line ends on every platform (:raw drops :crlf)
 sub wd {
 	return if $nowrite;
-	open my $fh, '>>:raw:encoding(UTF-8)', $dry
-	  or die 'cannot append to '.$dry.': '.$!;
-	print $fh join("\n",@_)."\n\n";
-	close $fh;
+	eval { path($dry)->append_utf8( join("\n",@_)."\n\n" ) };
+	die 'cannot append to '.$dry.': '.$! if $@;
 }
 
 # l(msgid,...)
@@ -304,7 +322,7 @@ Locale::Simple - Short gettext helpers with one API for Perl, Python, JavaScript
 
 =head1 VERSION
 
-version 0.201
+version 0.202
 
 =head1 SYNOPSIS
 

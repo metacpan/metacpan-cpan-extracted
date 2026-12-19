@@ -7,7 +7,7 @@ Attean::QuadModel - RDF model backed by a quad-store
 
 =head1 VERSION
 
-This document describes Attean::QuadModel version 0.042
+This document describes Attean::QuadModel version 0.043
 
 =head1 SYNOPSIS
 
@@ -38,7 +38,7 @@ quad-store.
 
 =cut
 
-package Attean::QuadModel 0.042 {
+package Attean::QuadModel 0.043 {
 	use Moo;
 	use Scalar::Util qw(reftype);
 	use namespace::clean;
@@ -121,12 +121,22 @@ Delegates to the underlying store if the store consumes Attean::API::CostPlanner
 		return;
 	}
 	
+	sub uniq_subjects {
+		my $self	= shift;
+		if ($self->store->does('Attean::API::PositionalTermAccessingQuadStore')) {
+			return $self->store->uniq_subjects();
+		}
+		# NOTE: not SUPER:: because it's not in @ISA, it's in the Attean::API::Model role,
+		# which is flattened into this class rather than inherited by it.
+		return $self->Attean::API::Model::uniq_subjects();
+	}
+
 	with 'Attean::API::Model';
 	with 'Attean::API::CostPlanner';
 }
 
 
-package Attean::MutableQuadModel 0.042 {
+package Attean::MutableQuadModel 0.043 {
 	use Moo;
 	extends 'Attean::QuadModel';
 	
@@ -136,6 +146,16 @@ package Attean::MutableQuadModel 0.042 {
 		required => 1,
 		handles	=> [qw(size count_quads count_quads_estimate add_quad remove_quad get_graphs create_graph drop_graph clear_graph add_iter)],
 	);
+
+	sub uniq_subjects {
+		my $self	= shift;
+		if ($self->store->does('Attean::API::PositionalTermAccessingQuadStore')) {
+			return $self->store->uniq_subjects();
+		}
+		# NOTE: not SUPER:: because it's not in @ISA, it's in the Attean::API::Model role,
+		# which is flattened into this class rather than inherited by it.
+		return $self->Attean::API::Model::uniq_subjects();
+	}
 
 	with 'Attean::API::MutableModel';
 }

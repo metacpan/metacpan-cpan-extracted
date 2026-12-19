@@ -4,8 +4,10 @@
       "Tokuhiro Matsuno <tokuhirom AAJKLFJEF@ GMAIL COM>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v0.4.0",
-   "license" : "perl_5",
+   "generated_by" : "Minilla/v3.3.2",
+   "license" : [
+      "perl_5"
+   ],
    "meta-spec" : {
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
       "version" : "2"
@@ -19,23 +21,23 @@
          "share",
          "eg",
          "examples",
-         "author"
+         "author",
+         "builder"
       ]
    },
    "prereqs" : {
       "configure" : {
          "requires" : {
-            "CPAN::Meta" : "0",
-            "CPAN::Meta::Prereqs" : "0",
-            "Module::Build" : "0.38"
+            "Module::Build::Tiny" : "0.035"
          }
       },
       "develop" : {
          "requires" : {
             "Test::CPAN::Meta" : "0",
-            "Test::MinimumVersion" : "0.10108",
+            "Test::MinimumVersion::Fast" : "0.04",
+            "Test::PAUSE::Permissions" : "0.07",
             "Test::Pod" : "1.41",
-            "Test::Spellunker" : "v0.2.2"
+            "Test::Spellunker" : "v0.2.7"
          }
       },
       "runtime" : {
@@ -62,7 +64,7 @@
    "provides" : {
       "Module::Build::Pluggable" : {
          "file" : "lib/Module/Build/Pluggable.pm",
-         "version" : "0.10"
+         "version" : "0.11"
       },
       "Module::Build::Pluggable::Base" : {
          "file" : "lib/Module/Build/Pluggable/Base.pm"
@@ -72,7 +74,7 @@
       },
       "Module::Build::Pluggable::Repository" : {
          "file" : "lib/Module/Build/Pluggable/Repository.pm",
-         "version" : "0.10"
+         "version" : "0.11"
       },
       "Module::Build::Pluggable::Util" : {
          "file" : "lib/Module/Build/Pluggable/Util.pm"
@@ -88,12 +90,16 @@
       },
       "homepage" : "https://github.com/tokuhirom/Module-Build-Pluggable",
       "repository" : {
-         "url" : "git://github.com/tokuhirom/Module-Build-Pluggable.git",
+         "type" : "git",
+         "url" : "https://github.com/tokuhirom/Module-Build-Pluggable.git",
          "web" : "https://github.com/tokuhirom/Module-Build-Pluggable"
       }
    },
-   "version" : "0.10",
+   "version" : "0.11",
    "x_contributors" : [
-      "tokuhirom <tokuhirom@gmail.com>"
-   ]
+      "Claude <noreply@anthropic.com>",
+      "Tokuhiro Matsuno <tokuhirom@gmail.com>"
+   ],
+   "x_serialization_backend" : "JSON::PP version 4.16",
+   "x_static_install" : 1
 }

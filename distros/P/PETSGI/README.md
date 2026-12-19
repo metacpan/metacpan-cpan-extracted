@@ -1,18 +1,52 @@
 # PETSGI
 
-PETSGI serves executable BASIC pages from an ordinary Perl CGI. The working demo
-uses the Commander X16 emulator with an R49 ROM, the serial-network overlay, and
-the x16net driver. Press Enter in the loader to open the demo. The server supplies
-the menu, clock, and two short readings.
+PETSGI turns Perl views into executable Commodore BASIC programs. A PET
+4032 can load a program by name from a virtual disk. A Commander X16 with
+a serial network card can fetch the next page from a CGI. The server runs
+the Perl code. The client runs the BASIC it receives.
 
 - [Quick start and project wiki](https://github.com/oodler577/p5-PETSGI/wiki)
 - [X16 loader and build](client/x16/serialcard/README.md)
 - [CGI and example pages](cgi-bin/x16/serialcard/hello-world.cgi)
 
-In a Git checkout, install the prerequisites in `cpanfile` and run `make test`.
-In an unpacked CPAN distribution, use `perl Makefile.PL` and `make test`.
-The installed manuals are `PETSGI::Manual::Keywords`,
-`PETSGI::Manual::Cookbook`, and `PETSGI::Manual::Deployment`.
+## Install and try it
+
+Use Perl 5.16 or newer. Install the published release with `cpanm PETSGI`.
+To test an unpacked CPAN distribution, run `cpanm .` in its top directory,
+or install its prerequisites and run `perl Makefile.PL`, `make`,
+`make test` and `make install`. In a Git checkout install dependencies
+with `cpanm --installdeps .` and run `make test`.
+
+Run `perldoc PETSGI::Manual::QuickStart` or open the
+[offline example](lib/PETSGI/Manual/QuickStart.pod). It generates HELLO.PRG
+in memory and prints its PET load address, `$0401`. You can try it without
+a web server, emulator or SQLite. See the installed Keywords, Cookbook and
+Deployment manuals for the DSL, recipes and hosting instructions.
+The CGI scripts, supporting data and client sources are in the source
+archive. Installing the modules does not deploy those files to a server.
+
+## Live application directory
+
+Visit [the demo server](http://89.40.31.51/) for all available CGI URLs,
+per-interface instructions, ZIP and PRG downloads, and read-only browser
+views of Santa and the guestbook. Signing or editing is done on native clients.
+See [portal sources and deployment](docs/WEB-PORTAL.md), the
+[PETdisk MAX file service](docs/PETDISK-FILE-SERVICE.md) and the
+[release handoff](docs/RELEASE-HANDOFF.md).
+
+## Post-conference examples
+
+- [PET 4032](docs/PET-APPS.md) includes the pilot, read-only Santa and
+  opt-in writable Santa on modified VICE. Both Santa configurations use
+  unit 9. The writable configuration uses a separate CGI and sequential
+  writes. Physical PETdisk MAX writes are unverified.
+- [X16 Santa](docs/SANTA.md) uses a native form and HTTP POST. The two
+  platforms can share one private SQLite database of fictional records.
+  These demos have no authentication. Keep the database outside the web root.
+- [Browser information pages](docs/BROWSER-INFO.md) explain how to run
+  each example when opening a plain CGI URL with an HTML browser.
+
+## Building from source
 
 Release maintainers can run `make prepare` after installing Dist::Zilla and
 the author dependencies reported by `dzil authordeps --missing`. The target
@@ -31,15 +65,31 @@ snapshot supplied request and resource classes, CGI adapters, the Meatloaf
 binding, and tests. The project wiki describes the supported profiles.
 The X16 loader uses [x16net](https://github.com/retrodores/x16net).
 
-## Catholic social teaching
+### Conference presentation on the X16
 
-Leo XIII's *Rerum Novarum* §20 teaches that employers owe workers justice and
-must respect their dignity. Leo XIV's *Magnifica Humanitas* §105 calls for
-clear responsibility for the people who design and use AI.
-[Leo XIII](https://www.vatican.va/content/leo-xiii/en/encyclicals/documents/hf_l-xiii_enc_15051891_rerum-novarum.html)
-· [Leo XIV](https://press.vatican.va/content/leo-xiv/en/encyclicals/documents/20260515-magnifica-humanitas.html)
+The [text-only conference talk](docs/TALK.md) demonstrates a reusable
+reader deck, with previous/next, highlighted contents and quit. Launch
+[PETSGI-TALK.zip](http://89.40.31.51/downloads/PETSGI-TALK.zip) with the
+R49 serialcard emulator overlay. The editable JSON contains all 39
+slides, including code examples. See [AGENTS.md](AGENTS.md) and
+PETSGI::Manual::AgenticDevelopment for the human-directed, agent-assisted
+workflow, example selection, verification and shared-hosting deployment.
 
-In PETSGI we apply those teachings by keeping the program legible to the people
-who maintain and host it, and by giving the person at the X16 a choice of server,
-page, and when to quit. The CGI's [reading files](server/x16/apps/hello-world/readings) contain
-short attributed paraphrases and examples of how the project applies them.
+
+### Christmas guestbook
+
+The [PET 4032 Guestbook](docs/PET-GUESTBOOK.md) signs and reads the same
+SQLite data with a firmware-backed PETdisk MAX connection. The
+[read-only browser view](http://89.40.31.51/cgi-bin/web/guestbook.cgi)
+links to both native clients.
+
+[PETSGI-GUESTBOOK.zip](http://89.40.31.51/downloads/PETSGI-GUESTBOOK.zip):
+a native X16 greeting book with pagination, cursor highlighting and a
+SQLite-backed POST form. See [deployment and limits](docs/GUESTBOOK.md).
+
+### Licensing of CGI entry points
+
+Every distributed .cgi script in cgi-bin/ and examples/ is separately
+licensed under MIT (full notice in each file) for convenient application
+reuse. The PETSGI Perl distribution retains its Perl_5 license; original
+third-party programs, music, and assets retain their own licenses.

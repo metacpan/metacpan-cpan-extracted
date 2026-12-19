@@ -2,60 +2,59 @@
 use strict;
 use warnings;
 
-use 5.020;
+use 5.014;
 
 use ExtUtils::MakeMaker;
 
 my %WriteMakefileArgs = (
-  "ABSTRACT" => "Net::OpenSSH submodule with many useful features",
+  "ABSTRACT" => "A subclass of Net::OpenSSH with many useful features",
   "AUTHOR" => "George S. Baugh <george\@troglodyne.net>",
   "CONFIGURE_REQUIRES" => {
     "ExtUtils::MakeMaker" => 0
   },
   "DISTNAME" => "Net-OpenSSH-More",
   "LICENSE" => "mit",
-  "MIN_PERL_VERSION" => "5.020",
+  "MIN_PERL_VERSION" => "5.014",
   "NAME" => "Net::OpenSSH::More",
   "PREREQ_PM" => {
-    "Data::Dumper" => 0,
     "Data::UUID" => 0,
     "Expect" => 0,
     "Fcntl" => 0,
     "File::HomeDir" => 0,
     "File::Slurper" => 0,
     "File::Temp" => 0,
-    "IO::Pty" => 0,
     "IO::Socket::INET" => 0,
     "IO::Socket::INET6" => 0,
-    "IO::Stty" => 0,
-    "List::Util" => "1.33",
-    "Moo" => "1.005",
+    "IPC::System::Simple" => 0,
+    "List::Util" => 0,
     "Net::DNS::Resolver" => 0,
     "Net::IP" => 0,
     "Net::OpenSSH" => 0,
+    "Net::SFTP::Foreign" => 0,
     "Storable" => 0,
     "Term::ANSIColor" => 0,
     "Time::HiRes" => 0,
+    "autovivification" => 0,
     "parent" => 0,
+    "re" => 0,
     "strict" => 0,
     "warnings" => 0
   },
   "TEST_REQUIRES" => {
     "Capture::Tiny" => 0,
     "File::Spec" => 0,
-    "FindBin" => 0,
     "IO::Handle" => 0,
     "IPC::Open3" => 0,
+    "Net::DNS" => 0,
     "POSIX" => 0,
     "Test2::Plugin::NoWarnings" => 0,
     "Test2::Tools::Explain" => 0,
     "Test2::Tools::Subtest" => 0,
     "Test2::V0" => 0,
     "Test::MockModule" => 0,
-    "Test::More" => 0,
-    "lib" => 0
+    "Test::More" => 0
   },
-  "VERSION" => "1.07",
+  "VERSION" => "1.08",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -64,7 +63,6 @@ my %WriteMakefileArgs = (
 
 my %FallbackPrereqs = (
   "Capture::Tiny" => 0,
-  "Data::Dumper" => 0,
   "Data::UUID" => 0,
   "Expect" => 0,
   "Fcntl" => 0,
@@ -72,18 +70,17 @@ my %FallbackPrereqs = (
   "File::Slurper" => 0,
   "File::Spec" => 0,
   "File::Temp" => 0,
-  "FindBin" => 0,
   "IO::Handle" => 0,
-  "IO::Pty" => 0,
   "IO::Socket::INET" => 0,
   "IO::Socket::INET6" => 0,
-  "IO::Stty" => 0,
   "IPC::Open3" => 0,
-  "List::Util" => "1.33",
-  "Moo" => "1.005",
+  "IPC::System::Simple" => 0,
+  "List::Util" => 0,
+  "Net::DNS" => 0,
   "Net::DNS::Resolver" => 0,
   "Net::IP" => 0,
   "Net::OpenSSH" => 0,
+  "Net::SFTP::Foreign" => 0,
   "POSIX" => 0,
   "Storable" => 0,
   "Term::ANSIColor" => 0,
@@ -94,8 +91,9 @@ my %FallbackPrereqs = (
   "Test::MockModule" => 0,
   "Test::More" => 0,
   "Time::HiRes" => 0,
-  "lib" => 0,
+  "autovivification" => 0,
   "parent" => 0,
+  "re" => 0,
   "strict" => 0,
   "warnings" => 0
 );

@@ -74,6 +74,8 @@ t/gh12.t
 t/gh125.t
 t/gh145.t
 t/gh153.t
+t/gh173.t
+t/gh176.t
 t/gh9.t
 t/ghsa-7m4f-whitespace.t
 t/ghsa-978p-9q5g-2633.t
@@ -107,6 +109,7 @@ t/tzn-cache-bound.t
 t/undef-zone.t
 t/wkyr.t
 t/zone.t
+t/zoneinfo-candidates.t
 xt/author/00-compile.t
 xt/author/distmeta.t
 xt/author/minimum-version.t

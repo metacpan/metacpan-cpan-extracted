@@ -3,10 +3,15 @@ package App::Test::Generator::Mutation::Feedback;
 use strict;
 use warnings;
 use Carp qw(croak carp);
+use Fcntl qw(O_RDONLY);
 use File::Spec;
-use JSON::MaybeXS qw(decode_json);
+use JSON::MaybeXS ();
+use Readonly;
 
-our $VERSION = '0.54';
+# Not defined on MSWin32, which has no FIFOs to guard against
+Readonly my $O_NONBLOCK => eval { Fcntl::O_NONBLOCK() } // 0;
+
+our $VERSION = '0.55';
 
 =head1 NAME
 
@@ -15,7 +20,7 @@ cases and schema constraints
 
 =head1 VERSION
 
-Version 0.54
+Version 0.55
 
 =head1 SYNOPSIS
 
@@ -101,8 +106,40 @@ Defaults to the current directory.
 
 =head3 Returns
 
-A blessed hashref.  Croaks when C<mutation_results> is missing, unreadable or
-not valid JSON, and when no module file can be matched but C<module> is set.
+A blessed hashref.  Croaks when C<mutation_results> is missing, unreadable,
+not valid JSON or not a hash.  A C<module> that matches no survivor is not an
+error: L</survivors> is then empty.
+
+=head3 MESSAGES
+
+=over 4
+
+=item C<mutation_results is required>
+
+C<mutation_results> was not given, or was C<undef>.
+
+=item C<mutation_results 'FILE' does not exist>
+
+The name given is not a plain file.
+
+=item C<Cannot read mutation_results 'FILE': REASON>
+
+The file exists but could not be opened, or a directory on the way to it
+cannot be searched.
+
+=item C<mutation_results 'FILE' is not valid JSON: REASON>
+
+The file is not JSON.
+
+=item C<mutation_results must decode to a hashref>
+
+The file, or the reference given, is not a hash.
+
+=item C<mutation_results 'survived' must be a list of hashes>
+
+The C<survived> entry is not a list, or one of its entries is not a hash.
+
+=back
 
 =head3 API SPECIFICATION
 
@@ -121,6 +158,28 @@ declared for it.
 
     { type => OBJECT, isa => 'App::Test::Generator::Mutation::Feedback' }
 
+=head4 domains
+
+Tested by F<t/domain.t>.
+
+=over 4
+
+=item * C<mutation_results>: absent or C<undef> gives
+C<mutation_results is required>.  A name that is not a plain file, including
+C<''> and a directory, gives C<does not exist>; a file that is not JSON gives
+C<is not valid JSON>; JSON or a reference that is not a hash (a number, a
+list, a code reference) gives C<must decode to a hashref>.
+
+=item * C<survived>: absent, C<undef> or C<[]> is a run with no survivors.  A
+hash, or a list with an entry that is not a hash, croaks.
+
+=item * C<module>: C<undef> or C<''> keeps every survivor.  A name keeps the
+survivors whose file ends in its path, with or without a leading F<./>.
+Matching is case sensitive, and a parent namespace matches nothing.  Since
+the match is on the end of the path, C<T> also matches F<lib/FB/T.pm>.
+
+=back
+
 =head2 survivors
 
 Return the survivors from the results, filtered to the configured module.
@@ -130,6 +189,9 @@ Return the survivors from the results, filtered to the configured module.
 =head3 Returns
 
 An arrayref of survivor hashrefs, in the order they appear in the results.
+An entry whose C<file> and C<id> repeat an earlier one is left out, so a
+report that lists a survivor twice gives one proposal for it.  An entry
+with no C<status> counts as C<Survived>.
 
 =head3 API SPECIFICATION
 
@@ -185,6 +247,24 @@ proposals.
 
     { type => ARRAYREF, items => { type => HASHREF } }
 
+=head4 domains
+
+Tested by F<t/domain.t>.
+
+=over 4
+
+=item * Operators: C<< > >> gives C<min> = literal + 1, C<< >= >> gives C<min> =
+literal, C<< < >> gives C<max> = literal - 1, C<< <= >> gives C<max> = literal.
+C<==> and C<!=> give a C<manual> proposal.
+
+=item * Literals: any integer, including 0, negative and large ones.
+C<values> is literal - 1, literal and literal + 1.  A decimal literal gives
+a C<manual> proposal.
+
+=item * A hash element such as C<< $self->{size} >> is named by its last key.
+
+=back
+
 =head2 apply_to_schema
 
 Merge constraint proposals into a schema.
@@ -210,7 +290,18 @@ arrayref means nothing could be applied; the C<proposals> are still available
 for reporting.
 
 Constraints already present on the field are left alone, as are proposals
-whose parameter has no matching input field.
+whose parameter has no matching input field.  A schema whose C<input> is not
+a hashref gets an empty arrayref.
+
+=head3 MESSAGES
+
+=over 4
+
+=item C<apply_to_schema needs a schema hashref>
+
+C<$schema> is not a hashref.
+
+=back
 
 =head3 API SPECIFICATION
 
@@ -224,6 +315,21 @@ whose parameter has no matching input field.
 =head4 output
 
     { type => ARRAYREF, items => { type => HASHREF } }
+
+=head4 domains
+
+Tested by F<t/domain.t>.
+
+=over 4
+
+=item * C<$schema>: anything but a hashref croaks.  No C<input>, or an
+C<input> that is not a hash, gives C<[]>.
+
+=item * Field names match without regard to case or to characters other than
+letters and digits.  A C<min> and a C<max> can both be added to one field.
+A defined value, even 0, is kept; an C<undef> one is replaced.
+
+=back
 
 =head1 AUTHOR
 
@@ -250,6 +356,7 @@ my $COMPARISON_RE = qr{
 	)
 	\s*(?<op>>=|<=|==|!=|>|<)\s*
 	(?<num>-?\d+(?:\.\d+)?)
+	(?![\w.])
 }x;
 
 sub new {
@@ -260,21 +367,33 @@ sub new {
 
 	my $results = $args{mutation_results};
 	if(!ref($results)) {
+		local $! = 0;
 		croak "mutation_results '$results' does not exist"
-			unless -f $results;
+			unless -f $results || $!{EACCES};
 
-		open(my $fh, '<', $results)
+		# Checked again on the handle: a FIFO swapped in after the -f test
+		# would otherwise block the read
+		sysopen(my $fh, $results, O_RDONLY | $O_NONBLOCK)
 			or croak "Cannot read mutation_results '$results': $!";
+		if(!-f $fh) {
+			close($fh);
+			croak "mutation_results '$results' does not exist";
+		}
 		my $raw = do { local $/; <$fh> };
 		close($fh);
 
-		$results = eval { decode_json($raw) };
+		local $@;
+		$results = eval { _decode_json($raw) };
 		croak "mutation_results '$args{mutation_results}' is not valid JSON: $@"
 			if $@;
 	}
 
 	croak 'mutation_results must decode to a hashref'
 		unless ref($results) eq 'HASH';
+
+	my $survived = $results->{survived} // [];
+	croak "mutation_results 'survived' must be a list of hashes"
+		if ref($survived) ne 'ARRAY' || grep { ref($_) ne 'HASH' } @{$survived};
 
 	return bless {
 		results     => $results,
@@ -288,8 +407,8 @@ sub survivors {
 
 	my %seen;
 	my @survivors = grep {
-		(my $status = $_->{status} // 'Survived') eq 'Survived'
-			&& !$seen{ $_->{id} // '' }++
+		($_->{status} // 'Survived') eq 'Survived'
+			&& !$seen{ $_->{file} // '' }{ $_->{id} // '' }++
 	} @{ $self->{results}{survived} || [] };
 
 	return [ grep { $self->_matches_module($_) } @survivors ];
@@ -316,7 +435,6 @@ sub apply_to_schema {
 	}
 
 	my @applied;
-	my %already;
 	foreach my $proposal (@{ $self->proposals }) {
 		next unless $proposal->{kind} eq 'constraint';
 
@@ -329,7 +447,6 @@ sub apply_to_schema {
 		foreach my $constraint (sort keys %{ $proposal->{constraint} }) {
 			my $value = $proposal->{constraint}{$constraint};
 			next if exists($spec->{$constraint}) && defined($spec->{$constraint});
-			next if $already{"$field\0$constraint"}++;
 
 			$spec->{$constraint} = $value;
 			$spec->{_constraint_source} = {
@@ -416,7 +533,7 @@ sub _numeric_comparison {
 		next unless $+{op} eq $original;
 
 		my $distance = (defined($column) && length($column))
-			? abs(($-[0] + index($&, $+{op}) + 1) - $column)
+			? abs(($-[2] + 1) - $column)
 			: 0;
 
 		next if defined($best_distance) && ($distance >= $best_distance);
@@ -481,6 +598,13 @@ sub _normalise {
 	$name =~ s/[^a-z0-9]//g;
 
 	return $name;
+}
+
+# allow_nonref: older JSON backends croak on a top-level scalar, which
+# would be reported as invalid JSON rather than as not a hashref
+sub _decode_json {
+	my ($raw) = @_;
+	return JSON::MaybeXS->new(utf8 => 1, allow_nonref => 1)->decode($raw);
 }
 
 1;

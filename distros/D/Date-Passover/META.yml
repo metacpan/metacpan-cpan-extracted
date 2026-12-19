@@ -27,5 +27,5 @@ requires:
 resources:
   bugtracker: https://github.com/rbowen/date-passover/issues
   repository: https://github.com/rbowen/date-passover.git
-version: '2.05'
+version: '2.07'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

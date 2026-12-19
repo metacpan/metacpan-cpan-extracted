@@ -10,8 +10,8 @@ my $corpus = path('corpus/DZT')->absolute;
 
 my $wd = tempd;
 
-my $tzil = Builder->from_config( { dist_root => "$corpus" }, );
+my $tzil = Builder->from_config({ dist_root => "$corpus" },);
 
-ok( $tzil->build, "build dist with \@Author::HAYOBAAN" );
+ok($tzil->build, "build dist with \@Author::HAYOBAAN");
 
 done_testing;

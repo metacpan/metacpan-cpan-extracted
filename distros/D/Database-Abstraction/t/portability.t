@@ -6,6 +6,7 @@ use warnings;
 use File::Spec;
 use File::Temp qw(tempdir);
 use Test::Most;
+use Test::Needs qw(DBI DBD::SQLite);
 use Test::NoWarnings;
 use Test::Returns;
 
@@ -13,12 +14,7 @@ use Test::Returns;
 # This exercises the dsn constructor path, dialect detection,
 # SQLite PRAGMA setup, and schema introspection over a DSN connection.
 
-eval { require DBI; require DBD::SQLite };
-if ($@) {
-	plan skip_all => 'DBD::SQLite not available';
-} else {
-	plan tests => 24;
-}
+plan tests => 24;
 
 {
 	package Database::porttest;

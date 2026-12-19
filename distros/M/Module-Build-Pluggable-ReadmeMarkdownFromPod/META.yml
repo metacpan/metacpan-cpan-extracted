@@ -1,32 +1,46 @@
 ---
 abstract: 'Make README.mkdn from POD.'
 author:
-  - 'Tokuhiro Matsuno E<lt>tokuhirom AAJKLFJEF@ GMAIL COME<gt>'
+  - 'Tokuhiro Matsuno <tokuhirom AAJKLFJEF@ GMAIL COM>'
 build_requires:
-  Test::More: 0.98
-  Test::Requires: 0
+  Test::More: '0.98'
+  Test::Requires: '0'
 configure_requires:
-  Module::Build: 0.38
+  Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Module::Build version 0.4003, CPAN::Meta::Converter version 2.120921'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
-  version: 1.4
+  version: '1.4'
 name: Module-Build-Pluggable-ReadmeMarkdownFromPod
 no_index:
   directory:
+    - t
+    - xt
     - inc
+    - share
+    - eg
+    - examples
+    - author
+    - builder
 provides:
   Module::Build::Pluggable::ReadmeMarkdownFromPod:
     file: lib/Module/Build/Pluggable/ReadmeMarkdownFromPod.pm
-    version: 0.04
+    version: '0.05'
 requires:
-  Class::Accessor::Lite: 0
-  Module::Build::Pluggable: 0.09
-  Pod::Markdown: 0
-  parent: 0
-  perl: 5.010001
+  Class::Accessor::Lite: '0'
+  Module::Build::Pluggable: '0.11'
+  Pod::Markdown: '0'
+  parent: '0'
+  perl: '5.010001'
 resources:
-  license: http://dev.perl.org/licenses/
-version: 0.04
+  bugtracker: https://github.com/tokuhirom/Module-Build-Pluggable-ReadmeMarkdownFromPod/issues
+  homepage: https://github.com/tokuhirom/Module-Build-Pluggable-ReadmeMarkdownFromPod
+  repository: https://github.com/tokuhirom/Module-Build-Pluggable-ReadmeMarkdownFromPod.git
+version: '0.05'
+x_contributors:
+  - 'Claude <noreply@anthropic.com>'
+  - 'Tokuhiro Matsuno <tokuhirom@gmail.com>'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 1

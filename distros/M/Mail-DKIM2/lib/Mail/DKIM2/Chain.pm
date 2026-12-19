@@ -2,7 +2,7 @@ package Mail::DKIM2::Chain;
 use strict;
 use warnings;
 
-our $VERSION = '0.37';
+our $VERSION = '0.38';
 
 use Carp ();
 use Mail::DKIM2::Util ();
@@ -17,6 +17,7 @@ use Mail::DKIM2::Common qw(
     unkeyable_signature_error
     valid_sequence
 );
+use Mail::DKIM2::Address ();
 use Mail::DKIM2::HeaderParser;
 use Mail::DKIM2::Signature;
 use Mail::DKIM2::MessageInstance;
@@ -196,7 +197,7 @@ sub instance {
 }
 
 # covered_m(): the highest m= any signature names, or 0. A DKIM2-Signature
-# with m=k covers instances 1 to k (-09 section 10.2), so every instance
+# with m=k covers instances 1 to k (-11 section 10.2), so every instance
 # above this is one nobody has signed yet.
 sub covered_m {
     my ($self) = @_;
@@ -206,6 +207,43 @@ sub covered_m {
         $covered = 0 + $m if $m > $covered;
     }
     return $covered;
+}
+
+# null_recipe_signers(): for each instance a signature covers that has a
+# Null Recipe, ascending, { m => its m=, domain => the d= of the signature
+# that first covered it } -- the lowest i= whose m= is at least that m=, the
+# hop that answers for the instance (-11 section 11 picks the signature for
+# a changed From the same way). An instance that does not parse has none.
+sub null_recipe_signers {
+    my ($self) = @_;
+    my @sigs = grep { defined $_->version } $self->signatures;
+    my @found;
+    for my $m ($self->instance_numbers) {
+        my $mi = $self->instance($m);
+        next unless $mi && $mi->unrecoverable;
+        my ($first) = grep { $_->version >= $m } @sigs;
+        next unless $first;
+        push @found, { m => $m, domain => $first->domain };
+    }
+    return @found;
+}
+
+# unaccepted_null_recipes(\@domains): the null_recipe_signers entries whose
+# domain is not one of @domains. The match is exact, as A-labels, whatever
+# the case: a listed domain does not cover its subdomains.
+sub unaccepted_null_recipes {
+    my ($self, $domains) = @_;
+    Carp::croak("AcceptLocalPass must be an arrayref of domains")
+        if defined $domains && ref $domains ne 'ARRAY';
+    my %ok = map { _domain_key($_) => 1 } @{ $domains || [] };
+    return grep { !$ok{ _domain_key($_->{domain}) } } $self->null_recipe_signers;
+}
+
+sub _domain_key {
+    my ($domain) = @_;
+    my $key = Mail::DKIM2::Address::to_alabel($domain // '') =~ tr/A-Z/a-z/r;
+    $key =~ s/\.\z//;
+    return $key;
 }
 
 # unsigned_instances(): the m= of every instance above covered_m, ascending.
@@ -232,6 +270,21 @@ sub instances_changing {
     return @changing;
 }
 
+# body_changes_keeping_from($above, $upto): the m= of every instance with
+# $above < m <= $upto, m=1 excepted, that has a Body Recipe other than the
+# Null Recipe and no header Recipe for From. -11 section 11.2 requires a From
+# change in such an instance. An instance that does not parse is not listed.
+sub body_changes_keeping_from {
+    my ($self, $above, $upto) = @_;
+    $above //= 0;
+    $upto  //= $self->top_instance // 0;
+    my @keeping = grep {
+        my $mi = $_ >= 2 && $_ > $above && $_ <= $upto ? $self->instance($_) : undef;
+        $mi && $mi->changes->{body} eq 'changed' && !$mi->changes_header('From');
+    } $self->instance_numbers;
+    return @keeping;
+}
+
 # --- Whether it is a chain ---
 
 # numbering_error(%opts): the PERMERROR for a chain whose fields cannot be
@@ -252,7 +305,7 @@ sub numbering_error {
 }
 
 # structure_error(%opts): numbering_error, then the gaps and the coverage
-# the numbers give (-09 section 14.2; C9, f to h): every instance from m=1
+# the numbers give (-11 section 14.2; C9, f to h): every instance from m=1
 # to the highest there is or the highest the top signature names; no
 # instance above every signature's m= (unless AllowUnsigned: a signer holds
 # the instance it is about to sign); every signature from i=1 to the
@@ -391,7 +444,21 @@ order, or the highest (undef if none).
 =head2 covered_m()
 
 The highest C<m=> any signature names, or 0: instances 1 to that are signed
-(-09 section 10.2).
+(-11 section 10.2).
+
+=head2 null_recipe_signers()
+
+One C<< { m => $m, domain => $d } >> for each Message-Instance a signature
+covers that has a Null Recipe, in ascending C<m=> order: C<$d> is the C<d=>
+of the lowest C<i=> signature whose C<m=> is at least C<$m>, the hop that
+added the instance. New in 0.38.
+
+=head2 unaccepted_null_recipes(\@domains)
+
+The L</null_recipe_signers()> entries whose domain is not in C<@domains>.
+A domain matches exactly, as an A-label and whatever its case; a listed
+domain does not cover its subdomains. The Verifier's C<AcceptLocalPass>
+decides with it. New in 0.38.
 
 =head2 unsigned_instances()
 
@@ -404,7 +471,13 @@ The C<m=> of every instance above C<$above> (default 0) and no higher than
 C<$upto> (default the top) that has a header Recipe for the field named
 C<$name>: the hops that say they changed it. C<m=1> never counts, and an
 instance that does not parse says nothing. The Signer and the Verifier use
-it to decide which signature answers for a From (-09 section 11).
+it to decide which signature answers for a From (-11 section 11).
+
+=head2 body_changes_keeping_from([$above], [$upto])
+
+The C<m=> of every instance in that range (as C<instances_changing>) that
+has a Body Recipe other than the Null Recipe and no header Recipe for
+From (-11 section 11.2). New in 0.38.
 
 =head2 numbering_error(%options)
 
@@ -415,7 +488,7 @@ fields out of it, for a caller that has had them checked already.
 
 =head2 structure_error(%options)
 
-C<numbering_error>, then (-09 section 14.2) a missing Message-Instance, an
+C<numbering_error>, then (-11 section 14.2) a missing Message-Instance, an
 instance above every signature's C<m=> ("is not signed"), and a missing
 DKIM2-Signature. C<< AllowUnsigned => 1 >> permits the unsigned instance,
 for a signer that holds the one it is about to sign; C<< Signatures => 0 >>
