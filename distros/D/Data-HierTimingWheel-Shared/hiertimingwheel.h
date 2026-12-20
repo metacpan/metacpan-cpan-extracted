@@ -33,6 +33,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/file.h>
+#include <sys/eventfd.h>
 #include <sys/syscall.h>
 #include <linux/futex.h>
 #include <pthread.h>
@@ -65,6 +66,7 @@
 #define HW_MAX_CAP      0x1000000U    /* 2^24 concurrent timers (index fits uint32, < HW_NIL) */
 #define HW_NIL          0xFFFFFFFFU   /* empty list link / free-list terminator */
 #define HW_OP_CLEAR     1u            /* hdr->op: a clear is in progress */
+#define HW_ADVANCE_SHORT 32
 
 #define HW_ERR(fmt, ...) do { if (errbuf) snprintf(errbuf, HW_ERR_BUFLEN, fmt, ##__VA_ARGS__); } while (0)
 
@@ -105,7 +107,10 @@ struct HwHeader {
     uint32_t slotless_rdepth;         /* readers holding with no reader-slot (documented residual) */
     uint64_t stat_ops;                /* 88 */
     uint32_t op;                      /* 96  HW_OP_* in progress, 0 = none (carved from the pad) */
-    uint8_t  _pad[156];               /* 100..255 */
+    uint32_t _pad1;
+    uint64_t next_due;
+    uint64_t next_due_ops;             /* a different stat_ops invalidates the cached deadline */
+    uint8_t  _pad[136];
 };
 typedef struct HwHeader HwHeader;
 
@@ -141,6 +146,7 @@ typedef struct HwHandle {
     size_t        mmap_size;
     char         *path;          /* backing file path (strdup'd) */
     int           backing_fd;    /* memfd or reopened-fd to close on destroy, -1 for file/anon */
+    int           notify_fd;
     uint32_t      my_slot_idx;   /* UINT32_MAX if all slots taken (no recovery for this handle) */
     uint32_t      cached_pid;    /* getpid() cached at last slot claim */
     uint32_t      cached_fork_gen; /* hw_fork_gen value at last slot claim */
@@ -572,6 +578,8 @@ static inline int hw_compute_ticks(uint32_t num_slots, uint32_t num_levels, uint
 static inline uint32_t *hw_slots(HwHandle *h) { return (uint32_t *)((char *)h->base + h->slots_off); }
 static inline HwTimer  *hw_timer(HwHandle *h, uint64_t i) { return (HwTimer *)((char *)h->base + h->timers_off) + i; }
 static inline uint64_t  hw_num_bucket(HwHandle *h) { return (uint64_t)h->num_levels * h->num_slots; }
+/* one store even on 32-bit targets: a writer killed mid-store must not tear the clock */
+static inline void      hw_set_now(HwHandle *h, uint64_t now) { __atomic_store_n(&h->hdr->now, now, __ATOMIC_RELAXED); }
 
 static inline void hw_init_header(void *base, uint32_t num_slots, uint32_t num_levels, uint32_t capacity, uint64_t total) {
     HwLayout L = hw_layout_for(num_slots, num_levels, capacity);
@@ -616,37 +624,6 @@ static inline uint64_t hw_timers_max(HwHandle *h) {
 #define HW_TIMER_OK(h, i)  ((uint32_t)(i) != HW_NIL && (uint64_t)(i) < (uint64_t)(h)->capacity)
 #define HW_BUCKET_OK(h, b) ((uint32_t)(b) != HW_NIL && (uint64_t)(b) < hw_num_bucket(h))
 
-static inline HwHandle *hw_setup(void *base, size_t map_size,
-                                 const char *path, int backing_fd) {
-    HwHeader *hdr = (HwHeader *)base;
-    HwHandle *h = (HwHandle *)calloc(1, sizeof(HwHandle));
-    if (!h) {
-        munmap(base, map_size);
-        if (backing_fd >= 0) close(backing_fd);
-        return NULL;
-    }
-    h->hdr          = hdr;
-    h->base         = base;
-    h->reader_slots = (HwReaderSlot *)((uint8_t *)base + sizeof(HwHeader));  /* trusted layout, not the peer-writable header offset */
-    h->occ          = (uint64_t *)((uint8_t *)base + hw_layout_for(0, 0, 0).occ);  /* occ offset is geometry-independent (trusted) */
-    h->slots_off    = hdr->slots_off;   /* single validated read of each geometry field */
-    h->timers_off   = hdr->timers_off;
-    h->num_slots    = hdr->num_slots;
-    h->num_levels   = hdr->num_levels;
-    h->capacity     = hdr->capacity;
-    hw_compute_ticks(h->num_slots, h->num_levels, h->tick);   /* validate_header ensured no overflow */
-    h->mmap_size    = map_size;
-    /* Layer B: clamp the cached capacity to the number of timers that actually fit */
-    {
-        uint64_t fit = hw_timers_max(h);
-        if ((uint64_t)h->capacity > fit) h->capacity = (uint32_t)fit;
-    }
-    h->path         = path ? strdup(path) : NULL;
-    h->backing_fd   = backing_fd;
-    h->my_slot_idx  = UINT32_MAX;
-    return h;
-}
-
 /* Validate a mapped header (shared by hw_create reopen and hw_open_fd). */
 static inline int hw_validate_header(const HwHeader *hdr, uint64_t file_size) {
     if (hdr->magic != HW_MAGIC) return 0;
@@ -664,6 +641,41 @@ static inline int hw_validate_header(const HwHeader *hdr, uint64_t file_size) {
     if (hdr->slots_off != L.slots) return 0;
     if (hdr->timers_off != L.timers) return 0;
     return 1;
+}
+
+static inline HwHandle *hw_setup(void *base, size_t map_size,
+                                 const char *path, int backing_fd, char *errbuf) {
+    HwHeader hdr;
+    memcpy(&hdr, base, sizeof hdr);   /* a peer can rewrite the header after the caller validated it */
+    HwHandle *h = NULL;
+    if (!hw_validate_header(&hdr, map_size)) HW_ERR("invalid hierarchical timing-wheel file");
+    else h = (HwHandle *)calloc(1, sizeof(HwHandle));
+    if (!h) {
+        munmap(base, map_size);
+        if (backing_fd >= 0) close(backing_fd);
+        return NULL;
+    }
+    h->hdr          = (HwHeader *)base;
+    h->base         = base;
+    h->reader_slots = (HwReaderSlot *)((uint8_t *)base + sizeof(HwHeader));  /* trusted layout, not the peer-writable header offset */
+    h->occ          = (uint64_t *)((uint8_t *)base + hw_layout_for(0, 0, 0).occ);  /* occ offset is geometry-independent (trusted) */
+    h->slots_off    = hdr.slots_off;
+    h->timers_off   = hdr.timers_off;
+    h->num_slots    = hdr.num_slots;
+    h->num_levels   = hdr.num_levels;
+    h->capacity     = hdr.capacity;
+    hw_compute_ticks(h->num_slots, h->num_levels, h->tick);   /* validate_header ensured no overflow */
+    h->mmap_size    = map_size;
+    /* Layer B: clamp the cached capacity to the number of timers that actually fit */
+    {
+        uint64_t fit = hw_timers_max(h);
+        if ((uint64_t)h->capacity > fit) h->capacity = (uint32_t)fit;
+    }
+    h->path         = path ? strdup(path) : NULL;
+    h->backing_fd   = backing_fd;
+    h->notify_fd    = -1;
+    h->my_slot_idx  = UINT32_MAX;
+    return h;
 }
 
 /* validate the requested wheel geometry + timer capacity */
@@ -795,7 +807,7 @@ static HwHandle *hw_create(const char *path, uint64_t num_slots, uint64_t num_le
                     }
                     hw_init_header(base, (uint32_t)num_slots, (uint32_t)num_levels, (uint32_t)capacity, total);
                     flock(fd, LOCK_UN); close(fd);
-                    return hw_setup(base, map_size, path, -1);
+                    return hw_setup(base, map_size, path, -1, errbuf);
                 }
                 if (((HwHeader *)base)->magic == 0 && (uint64_t)st.st_size == total
                     && st.st_uid == geteuid()) {
@@ -805,12 +817,12 @@ static HwHandle *hw_create(const char *path, uint64_t num_slots, uint64_t num_le
                 HW_ERR("invalid hierarchical timing-wheel file"); munmap(base, map_size); flock(fd, LOCK_UN); close(fd); return NULL;
             }
             flock(fd, LOCK_UN); close(fd);
-            return hw_setup(base, map_size, path, -1);
+            return hw_setup(base, map_size, path, -1, errbuf);
         }
     }
     hw_init_header(base, (uint32_t)num_slots, (uint32_t)num_levels, (uint32_t)capacity, total);
     if (fd >= 0) { flock(fd, LOCK_UN); close(fd); }
-    return hw_setup(base, map_size, path, -1);
+    return hw_setup(base, map_size, path, -1, errbuf);
 }
 
 static HwHandle *hw_create_memfd(const char *name, uint64_t num_slots, uint64_t num_levels, uint64_t capacity, char *errbuf) {
@@ -830,7 +842,7 @@ static HwHandle *hw_create_memfd(const char *name, uint64_t num_slots, uint64_t 
     void *base = mmap(NULL, (size_t)total, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);
     if (base == MAP_FAILED) { HW_ERR("mmap: %s", strerror(errno)); close(fd); return NULL; }
     hw_init_header(base, (uint32_t)num_slots, (uint32_t)num_levels, (uint32_t)capacity, total);
-    return hw_setup(base, (size_t)total, NULL, fd);
+    return hw_setup(base, (size_t)total, NULL, fd, errbuf);
 }
 
 static HwHandle *hw_open_fd(int fd, char *errbuf) {
@@ -851,7 +863,7 @@ static HwHandle *hw_open_fd(int fd, char *errbuf) {
     }
     int myfd = fcntl(fd, F_DUPFD_CLOEXEC, 0);
     if (myfd < 0) { HW_ERR("fcntl: %s", strerror(errno)); munmap(base, ms); return NULL; }
-    return hw_setup(base, ms, NULL, myfd);
+    return hw_setup(base, ms, NULL, myfd, errbuf);
 }
 
 static void hw_destroy(HwHandle *h) {
@@ -870,10 +882,33 @@ static void hw_destroy(HwHandle *h) {
         __atomic_compare_exchange_n(&h->reader_slots[h->my_slot_idx].pid,
                 &expected, 0, 0, __ATOMIC_RELEASE, __ATOMIC_RELAXED);
     }
+    if (h->notify_fd >= 0) close(h->notify_fd);
     if (h->backing_fd >= 0) close(h->backing_fd);
     if (h->base) munmap(h->base, h->mmap_size);
     free(h->path);
     free(h);
+}
+
+static int hw_create_eventfd(HwHandle *h) {
+    if (h->notify_fd >= 0) return h->notify_fd;
+    int fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    if (fd >= 0) h->notify_fd = fd;
+    return fd;
+}
+
+static int hw_notify(HwHandle *h) {
+    if (h->notify_fd < 0) return 0;
+    uint64_t v = 1;
+    ssize_t n;
+    do { n = write(h->notify_fd, &v, sizeof(v)); } while (n < 0 && errno == EINTR);
+    return n == sizeof(v);
+}
+
+static int hw_eventfd_consume(HwHandle *h, uint64_t *v) {
+    if (h->notify_fd < 0) return 0;
+    ssize_t n;
+    do { n = read(h->notify_fd, v, sizeof(*v)); } while (n < 0 && errno == EINTR);
+    return n == sizeof(*v);
 }
 
 static inline int hw_msync(HwHandle *h) {
@@ -966,7 +1001,7 @@ static int64_t hw_add_locked(HwHandle *h, uint64_t delay, uint64_t payload) {
  * (caller holds the write lock) */
 static int hw_cancel_locked(HwHandle *h, uint64_t id) {
     uint32_t idx = (uint32_t)(id & 0xFFFFFFFFu);
-    uint32_t gen = (uint32_t)((id >> 32) & 0x7FFFFFFFu);
+    uint64_t gen = id >> 32;
     if (!HW_TIMER_OK(h, idx)) return 0;
     HwTimer *tm = hw_timer(h, idx);
     if (!(tm->state & 1u)) return 0;                       /* free / already fired */
@@ -977,53 +1012,170 @@ static int hw_cancel_locked(HwHandle *h, uint64_t id) {
     return 1;
 }
 
+static uint64_t hw_next_due_locked(HwHandle *h) {
+    HwHeader *hdr = h->hdr;
+    if (!hdr->count) return 0;
+    if (hdr->next_due && hdr->next_due_ops == hdr->stat_ops) return hdr->next_due;
+    uint64_t now = hdr->now, best = 0;
+    for (uint32_t i = 0; i < h->capacity; i++) {
+        HwTimer *tm = hw_timer(h, i);
+        if (!(tm->state & 1u)) continue;
+        uint64_t tick = tm->expiry;
+        if (tick <= now) tick = now < UINT64_MAX ? now + 1 : now;
+        if (!best || tick < best) best = tick;
+    }
+    return best;
+}
+
 /* re-bin every timer in level-k's now-current bucket into a finer level (called
  * when `now` has just reached a multiple of tick[k]).  If level k also wrapped,
  * cascade level k+1 first (top-down) so higher levels feed into this one. */
-static void hw_cascade(HwHandle *h, uint32_t k, uint64_t now) {
+static void hw_cascade(HwHandle *h, uint32_t k, uint64_t now, uint64_t *active) {
     uint32_t S = h->num_slots;
     uint64_t slot = (now / h->tick[k]) % S;
-    if (slot == 0 && k + 1 < h->num_levels) hw_cascade(h, k + 1, now);   /* level k wrapped too */
+    if (slot == 0 && k + 1 < h->num_levels) hw_cascade(h, k + 1, now, active);
     uint64_t b = (uint64_t)k * S + slot;
     uint32_t t = hw_slots(h)[b];
     hw_slots(h)[b] = HW_NIL;                               /* detach the whole list */
+    if (active) active[b >> 6] &= ~(UINT64_C(1) << (b & 63));
     uint64_t guard = 0;
     while (HW_TIMER_OK(h, t) && guard++ <= (uint64_t)h->capacity) {
         HwTimer *tm = hw_timer(h, t);
         uint32_t nx = tm->next;
-        if (tm->state & 1u)                                /* re-insert into a lower level (or level-0 current slot) */
-            hw_link(h, t, hw_bucket_for(h, tm->expiry, now));
+        if (tm->state & 1u) {
+            uint64_t dest = hw_bucket_for(h, tm->expiry, now);
+            hw_link(h, t, dest);
+            if (active) active[dest >> 6] |= UINT64_C(1) << (dest & 63);
+        }
         t = nx;
     }
+}
+
+static uint64_t hw_fire_tick(HwHandle *h, uint64_t now, uint64_t *out, uint64_t out_cap, uint64_t *active) {
+    uint64_t fired = 0, b = now % h->num_slots;
+    if (!b && h->num_levels > 1) hw_cascade(h, 1, now, active);
+    if (active) active[b >> 6] &= ~(UINT64_C(1) << (b & 63));
+    uint32_t t = hw_slots(h)[b];
+    uint64_t guard = 0;
+    while (HW_TIMER_OK(h, t) && guard++ <= (uint64_t)h->capacity) {
+        HwTimer *tm = hw_timer(h, t);
+        if (!(tm->state & 1u)) break;
+        uint32_t nx = tm->next;
+        hw_unlink(h, t);
+        hw_free(h, t);
+        if (h->hdr->count) h->hdr->count--;
+        if (fired < out_cap) out[fired++] = tm->payload;
+        t = nx;
+    }
+    return fired;
 }
 
 /* advance the wheel by `ticks`, collecting fired payloads into out[] (capped at
  * out_cap); returns the number fired.  (caller holds the write lock) */
 static uint64_t hw_advance_locked(HwHandle *h, uint64_t ticks, uint64_t *out, uint64_t out_cap) {
     uint64_t fired = 0;
-    uint32_t S = h->num_slots;
-    if (S == 0 || h->num_levels == 0) return 0;
+    if (!h->num_slots || !h->num_levels) return 0;
     for (uint64_t j = 0; j < ticks; j++) {
         uint64_t now = h->hdr->now + 1;
-        if (now % S == 0 && h->num_levels > 1)             /* level 0 wrapped -> cascade higher levels down */
-            hw_cascade(h, 1, now);
-        uint64_t b = now % S;                              /* level-0 current slot (tick[0]==1) */
-        uint32_t t = hw_slots(h)[b];
-        uint64_t guard = 0;
-        while (HW_TIMER_OK(h, t) && guard++ <= (uint64_t)h->capacity) {
-            HwTimer *tm = hw_timer(h, t);
-            if (!(tm->state & 1u)) break;                  /* Layer B: corrupt link into a freed node */
-            uint32_t nx = tm->next;
-            hw_unlink(h, t);                               /* every timer in level-0's current slot is due now */
-            hw_free(h, t);
-            if (h->hdr->count) h->hdr->count--;
-            if (fired < out_cap) out[fired++] = tm->payload;   /* cap BOTH the write and the count */
-            t = nx;
-        }
-        /* The tick is done only once it has fired; a writer killed before this has it rerun. */
+        fired += hw_fire_tick(h, now, out ? out + fired : NULL, out_cap - fired, NULL);
+        /* A writer killed before committing the tick leaves it to be rerun. */
         __atomic_signal_fence(__ATOMIC_SEQ_CST);
-        h->hdr->now = now;
+        hw_set_now(h, now);
     }
+    return fired;
+}
+
+static uint64_t hw_bucket_visits(HwHandle *h, uint32_t level, uint64_t now, uint64_t tick) {
+    uint64_t span = h->tick[level];
+    uint64_t visits = tick / span - now / span;
+    return visits < h->num_slots ? visits : h->num_slots;
+}
+
+static uint32_t hw_count_due(HwHandle *h, uint64_t now, uint64_t tick) {
+    uint64_t buckets = 0;
+    uint32_t due = 0, ns = h->num_slots;
+    for (uint32_t k = 0; k < h->num_levels; k++)
+        buckets += hw_bucket_visits(h, k, now, tick);
+    if (buckets >= h->capacity) {
+        for (uint32_t i = 0; i < h->capacity; i++) {
+            HwTimer *tm = hw_timer(h, i);
+            if ((tm->state & 1u) && tm->expiry <= tick) due++;
+        }
+        return due;
+    }
+
+    for (uint32_t k = 0; k < h->num_levels; k++) {
+        uint64_t cur = (now / h->tick[k]) % ns;
+        uint64_t visits = hw_bucket_visits(h, k, now, tick);
+        for (uint64_t j = 1; j <= visits; j++) {
+            uint64_t b = (uint64_t)k * ns + (cur + j) % ns;
+            uint32_t t = hw_slots(h)[b];
+            for (uint32_t seen = 0; HW_TIMER_OK(h, t) && seen < h->capacity; seen++) {
+                HwTimer *tm = hw_timer(h, t);
+                if (!(tm->state & 1u) || tm->bucket != b) break;
+                if (tm->expiry <= tick && ++due == h->capacity) return due;
+                t = tm->next;
+            }
+        }
+    }
+    return due;
+}
+
+static uint64_t hw_first_active(const uint64_t *active, uint64_t start, uint64_t end) {
+    while (start < end) {
+        uint64_t word = active[start >> 6] & (UINT64_MAX << (start & 63));
+        if (word) {
+            uint64_t bucket = (start & ~UINT64_C(63)) + (uint64_t)__builtin_ctzll(word);
+            return bucket < end ? bucket : end;
+        }
+        start = (start | 63) + 1;
+    }
+    return end;
+}
+
+static uint64_t hw_advance_to_locked(HwHandle *h, uint64_t now, uint64_t tick,
+                                    uint64_t *active, uint64_t *out, uint32_t cap) {
+    uint64_t fired = 0;
+    if (tick - now <= HW_ADVANCE_SHORT) return hw_advance_locked(h, tick - now, out, cap);
+    uint32_t ns = h->num_slots;
+    uint64_t buckets = hw_num_bucket(h);
+    memset(active, 0, ((buckets + 63) / 64) * sizeof(*active));
+    if (h->capacity < buckets) {
+        for (uint32_t i = 0; i < h->capacity; i++) {
+            HwTimer *tm = hw_timer(h, i);
+            uint32_t b = tm->bucket;
+            if ((tm->state & 1u) && HW_BUCKET_OK(h, b)) active[b >> 6] |= UINT64_C(1) << (b & 63);
+        }
+    } else {
+        for (uint64_t b = 0; b < buckets; b++)
+            if (HW_TIMER_OK(h, hw_slots(h)[b])) active[b >> 6] |= UINT64_C(1) << (b & 63);
+    }
+
+    for (uint64_t visits = (uint64_t)h->capacity * h->num_levels; now < tick && visits; visits--) {
+        uint64_t distance = tick - now;
+        int visit = 0;
+        for (uint32_t k = 0; k < h->num_levels; k++) {
+            uint64_t span = h->tick[k], offset = now % span;
+            if (span - offset > distance) continue;
+            uint64_t first = (uint64_t)k * ns, end = first + ns;
+            uint64_t cur = first + (now / span) % ns;
+            uint64_t bucket = hw_first_active(active, cur + 1, end);
+            if (bucket == end) {
+                bucket = hw_first_active(active, first, cur + 1);
+                if (bucket == cur + 1) continue;
+                bucket += ns;
+            }
+            uint64_t next = (bucket - cur) * span - offset;
+            if (next <= distance) { distance = next; visit = 1; }
+        }
+        if (!visit) break;
+        now += distance;
+        hw_set_now(h, now - 1);
+        fired += hw_fire_tick(h, now, out ? out + fired : NULL, cap - fired, active);
+        __atomic_signal_fence(__ATOMIC_SEQ_CST);
+        hw_set_now(h, now);
+    }
+    hw_set_now(h, tick);
     return fired;
 }
 
@@ -1063,6 +1215,7 @@ static inline void hw_clear_locked(HwHandle *h) {
  * on the free list, and recount.  Idempotent. */
 static void hw_repair_locked(HwHandle *h) {
     HwHeader *hdr = h->hdr;
+    hdr->next_due = 0;
     if (hdr->op == HW_OP_CLEAR) { hw_clear_locked(h); return; }
     uint64_t nb = hw_buckets_max(h), cap = h->capacity, count = 0, now = hdr->now;
     uint64_t tmax = hw_timers_max(h);

@@ -6,12 +6,16 @@ use autodie;
 use feature qw(say);
 use Path::Tiny;
 use File::Basename;
+use File::Temp ();
+use Encode qw(encode_utf8);
+use IO::Compress::Gzip qw(gzip $GzipError);
 use File::Spec::Functions  qw(catdir catfile);
 use List::Util             qw(any);
 use Hash::Util             qw(lock_hash);
 use IO::Uncompress::Gunzip qw(gunzip $GunzipError);
 use YAML::XS               qw(Load LoadFile DumpFile);
 use JSON::XS;
+use Pheno::Ranker::Compare::Compact qw(is_compact);
 
 #use Data::Dumper;
 
@@ -31,10 +35,43 @@ sub serialize_hashes {
     my $arg             = shift;
     my $data            = $arg->{data};
     my $export_basename = $arg->{export_basename};
-    write_json(
-        { data => $data->{$_}, filepath => qq/$export_basename.$_.json/ } )
-      for keys %{$data};
+    for my $kind (keys %$data) {
+        my $file = "$export_basename.$kind.json" . ($arg->{gzip} ? '.gz' : '');
+        if ( is_compact($data->{$kind}) ) {
+            _write_reference_vectors( $file, $data->{$kind} );
+        }
+        else {
+            write_json({ data => $data->{$kind}, filepath => $file });
+        }
+    }
     return 1;
+}
+
+sub _write_reference_vectors {
+    my ( $file, $rows ) = @_;
+    my $tmp = File::Temp->new( DIR => dirname($file) );
+    # Match the text-mode JSON writer on Windows.
+    my $gzip = $file =~ /\.gz\z/;
+    binmode $tmp, ':crlf' if !$gzip && $^O eq 'MSWin32';
+    my $out = $gzip ? gzip_writer($tmp) : $tmp;
+    my $json = JSON::XS->new->utf8->canonical->pretty;
+    my $separator = '';
+    print {$out} '{' or die "Cannot write <$file>: $!";
+    # Encode one member at a time, keeping JSON::XS's indentation and escaping
+    # without building a second full-size copy of the reference in memory.
+    for my $id (sort keys %$rows) {
+        my $member = $json->encode({$id => $rows->record($id)});
+        $member =~ s/\A\{//;
+        $member =~ s/\n\}\n\z//;
+        print {$out} $separator, $member or die "Cannot write <$file>: $!";
+        $separator = ',';
+    }
+    print {$out} ($separator ? "\n}\n" : "}\n") or die "Cannot write <$file>: $!";
+    if ($gzip) {
+        $out->close or die "Cannot finish <$file>: $GzipError";
+    }
+    close $tmp;
+    rename $tmp->filename, $file;
 }
 
 sub write_alignment {
@@ -133,7 +170,11 @@ sub write_json {
 
     # Note that canonical DOES not match the order of nsort from Sort::Naturally
     my $json = JSON::XS->new->utf8->canonical->pretty->encode($json_data);
-    path($file)->spew($json);
+    if ($file =~ /\.gz\z/i) {
+        gzip \$json => $file or die "Cannot gzip <$file>: $GzipError";
+    } else {
+        path($file)->spew($json);
+    }
     return 1;
 }
 
@@ -146,13 +187,27 @@ sub write_yaml {
     return 1;
 }
 
+sub gzip_writer {
+    my ($destination) = @_;
+    my $writer = IO::Compress::Gzip->new($destination)
+      or die "Cannot open gzip output <$destination>: $GzipError";
+    return $writer;
+}
+
 sub write_array2txt {
     my $arg  = shift;
     my $file = $arg->{filepath};
     my $data = $arg->{data};
 
-    # Watch out for RAM usage!!!
-    path($file)->spew_utf8( join( "\n", @$data ) . "\n" );
+    if ($file =~ /\.gz\z/i) {
+        my $out = gzip_writer($file);
+        for my $line (@$data) {
+            $out->print(encode_utf8("$line\n")) or die "Cannot write <$file>: $GzipError";
+        }
+        $out->close or die "Cannot finish <$file>: $GzipError";
+    } else {
+        path($file)->spew_utf8( join( "\n", @$data ) . "\n" );
+    }
     return 1;
 }
 

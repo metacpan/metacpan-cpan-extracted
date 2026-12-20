@@ -4,6 +4,7 @@ use lib 'lib';
 use Test2::V0;
 use File::Temp qw(tempdir);
 use JSON::PP qw(decode_json encode_json);
+use DBI;
 
 use Concierge::Desk::Setup;
 use Concierge;
@@ -123,6 +124,52 @@ subtest 'open_desk dies for a pre-v0.14 desk (user_keys.json, no concierge.db)' 
         'error names the new SQLite store';
     like $error, qr/user_keys\.json.*no longer read/is,
         'error explains the old file is no longer read';
+};
+
+subtest 'open_desk fails when the concierge store cannot be opened' => sub {
+    use File::Spec;
+    my $broken_dir = tempdir(CLEANUP => 1);
+    Concierge::Desk::Setup::build_quick_desk($broken_dir);
+
+    # Replace the valid concierge.db file with a directory of the same
+    # name -- DBI->connect's attempt to open it as a SQLite file then
+    # fails immediately, rather than succeeding and failing later.
+    my $db_file = File::Spec->catfile($broken_dir, $Concierge::CONCIERGE_DB_FILENAME);
+    unlink $db_file;
+    mkdir $db_file or die "Cannot create directory at '$db_file': $!";
+
+    my $result = Concierge->open_desk($broken_dir);
+    ok !$result->{success}, 'open_desk fails instead of dying';
+    like $result->{message}, qr/Cannot open concierge store/, 'message names the failure';
+};
+
+subtest 'open_desk fails when the concierge store schema cannot be initialized' => sub {
+    my $test_dir = tempdir(CLEANUP => 1);
+    Concierge::Desk::Setup::build_quick_desk($test_dir);
+
+    # A chmod-0444 file was tried first to force this write to fail, but
+    # that's environment-sensitive: CI runners commonly execute as root,
+    # which bypasses Unix permission enforcement entirely (chmod still
+    # sets the bits correctly, but root's writes succeed regardless), so
+    # the schema-init step silently succeeded instead of failing under
+    # CI. Overriding DBD::SQLite::db::do -- the package that actually
+    # implements do() for SQLite handles, not the generic DBI::db -- to
+    # fail one specific statement works everywhere, root or not.
+    no warnings 'redefine';
+    my $real_do = \&DBD::SQLite::db::do;
+    local *DBD::SQLite::db::do = sub {
+        my ($dbh, $sql, @rest) = @_;
+        if ($sql =~ /CREATE TABLE IF NOT EXISTS administrators/) {
+            $dbh->set_err(1, 'simulated schema init failure');
+            return 0;
+        }
+        return $real_do->($dbh, $sql, @rest);
+    };
+
+    my $result = Concierge->open_desk($test_dir);
+    ok !$result->{success}, 'open_desk fails instead of dying';
+    like $result->{message}, qr/Cannot initialize concierge store schema/, 'message names the failure';
+    like $result->{message}, qr/simulated schema init failure/, 'message includes the underlying DBI error';
 };
 
 subtest 'open_desk runs cleanup_sessions' => sub {

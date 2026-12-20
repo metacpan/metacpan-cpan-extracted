@@ -31,29 +31,29 @@ $expected[6] = 99.5;   # flat index 6 == multi-index (1,2) in a (3,4) row-major 
 
     # ---- every mutator croaks on the (now read-only) producer handle ----
     ok !eval { $a->set(0, 0, 1); 1 },              'set on frozen handle croaks';
-    like $@, qr/frozen|read-only/,                 'set frozen message';
+    like $@, qr/frozen \(read-only\)/,                 'set frozen message';
     ok !eval { $a->set_flat(0, 1); 1 },            'set_flat on frozen handle croaks';
-    like $@, qr/frozen|read-only/,                 'set_flat frozen message';
+    like $@, qr/frozen \(read-only\)/,                 'set_flat frozen message';
     ok !eval { $a->fill(1); 1 },                   'fill on frozen handle croaks';
-    like $@, qr/frozen|read-only/,                 'fill frozen message';
+    like $@, qr/frozen \(read-only\)/,                 'fill frozen message';
     ok !eval { $a->zero; 1 },                      'zero on frozen handle croaks';
-    like $@, qr/frozen|read-only/,                 'zero frozen message';
+    like $@, qr/frozen \(read-only\)/,                 'zero frozen message';
     ok !eval { $a->reshape(4, 3); 1 },             'reshape on frozen handle croaks';
-    like $@, qr/frozen|read-only/,                 'reshape frozen message';
+    like $@, qr/frozen \(read-only\)/,                 'reshape frozen message';
     ok !eval { $a->add_scalar(1); 1 },             'add_scalar on frozen handle croaks';
-    like $@, qr/frozen|read-only/,                 'add_scalar frozen message';
+    like $@, qr/frozen \(read-only\)/,                 'add_scalar frozen message';
     ok !eval { $a->mul_scalar(2); 1 },             'mul_scalar on frozen handle croaks';
-    like $@, qr/frozen|read-only/,                 'mul_scalar frozen message';
+    like $@, qr/frozen \(read-only\)/,                 'mul_scalar frozen message';
     ok !eval { $a->update_from_bytes("x" x 96); 1 }, 'update_from_bytes on frozen handle croaks';
-    like $@, qr/frozen|read-only/,                 'update_from_bytes frozen message';
+    like $@, qr/frozen \(read-only\)/,                 'update_from_bytes frozen message';
     {
         my $other = Data::NDArray::Shared->new(undef, "f64", 12);
         ok !eval { $a->add($other); 1 },           'add on frozen handle croaks';
-        like $@, qr/frozen|read-only/,             'add frozen message';
+        like $@, qr/frozen \(read-only\)/,             'add frozen message';
         ok !eval { $a->subtract($other); 1 },      'subtract on frozen handle croaks';
-        like $@, qr/frozen|read-only/,             'subtract frozen message';
+        like $@, qr/frozen \(read-only\)/,             'subtract frozen message';
         ok !eval { $a->multiply($other); 1 },      'multiply on frozen handle croaks';
-        like $@, qr/frozen|read-only/,             'multiply frozen message';
+        like $@, qr/frozen \(read-only\)/,             'multiply frozen message';
     }
     ok !eval { $a->freeze; 1 },                    'freeze on an already-read-only handle croaks';
     like $@, qr/read-only/,                        'freeze-again message';
@@ -74,11 +74,11 @@ $expected[6] = 99.5;   # flat index 6 == multi-index (1,2) in a (3,4) row-major 
     ok !$A->readonly, "A's own local readonly flag was never set (freeze happened via B)";
     ok !eval { $A->set(0, 0, 1); 1 },
         'A is still refused: the post-wrlock seal re-check catches it';
-    like $@, qr/frozen|read-only/, 'post-wrlock seal re-check message';
+    like $@, qr/frozen \(read-only\)/, 'post-wrlock seal re-check message';
   SKIP: {
-        skip 'PDL not installed', 2 unless eval { require PDL; 1 };
+        skip 'XS built without PDL', 2 unless Data::NDArray::Shared::built_with_pdl();
         ok !eval { $A->as_pdl_alias; 1 }, 'alias through a previously attached handle refuses the seal';
-        like $@, qr/frozen|read-only/, 'alias reports the shared seal';
+        like $@, qr/frozen \(read-only\)/, 'alias reports the shared seal';
     }
 }
 
@@ -150,19 +150,14 @@ $expected[6] = 99.5;   # flat index 6 == multi-index (1,2) in a (3,4) row-major 
     ok !eval { $ro->freeze; 1 },         'freeze on read-only view croaks';
     like $@, qr/read-only/,              'freeze-on-readonly message';
 
-    # ---- PDL interop on a frozen/read-only handle (skip gracefully if PDL is absent) ----
   SKIP: {
-        my $have_pdl = eval { require PDL; PDL->import; 1 };
-        skip 'PDL not installed', 6 unless $have_pdl;
-
-        # as_pdl_alias MUST refuse: a zero-copy alias over a PROT_READ mapping
-        # cannot be made safe against every PDL write path (verified: PDL's own
-        # read-only flag blocks .=/+=/inplace ops, but $piddle->set(...) pokes
-        # the buffer directly and bypasses it) -- so it must croak, not crash.
+        skip 'XS built without PDL', 2 unless Data::NDArray::Shared::built_with_pdl();
         ok !eval { $ro->as_pdl_alias; 1 }, 'as_pdl_alias on a frozen handle croaks (not crash)';
-        like $@, qr/frozen|read-only/, 'as_pdl_alias frozen message';
+        like $@, qr/frozen \(read-only\)/, 'as_pdl_alias frozen message';
+    }
 
-        # to_pdl is the safe (copying) alternative and must still work read-only.
+  SKIP: {
+        skip 'PDL not installed', 3 unless eval { require PDL; 1 };
         my $p = $ro->to_pdl;
         isa_ok $p, 'PDL', 'to_pdl still works on a read-only handle';
         is_deeply [ $p->dims ], [ 4, 3 ], 'to_pdl dims are reverse(shape)';
@@ -210,20 +205,20 @@ $expected[6] = 99.5;   # flat index 6 == multi-index (1,2) in a (3,4) row-major 
 
     # the reverse direction (mutating INTO the frozen receiver) is still refused
     ok !eval { $Bro->add($M); 1 }, 'add() INTO a frozen receiver still croaks';
-    like $@, qr/frozen|read-only/, 'add-into-frozen message';
+    like $@, qr/frozen \(read-only\)/, 'add-into-frozen message';
 }
 
 # ---- refuse a read-write reopen of a sealed file (new() and new_from_fd()) ----
 ok !eval { Data::NDArray::Shared->new($path, "f64", 3, 4); 1 },
     'read-write reopen of a sealed file is refused';
-like $@, qr/frozen|read-only/, 'read-write reopen message';
+like $@, qr/frozen \(read-only\)/, 'read-write reopen message';
 
 {
-    open my $fh, '<', $path or die "open $path: $!";
+    open my $fh, '+<', $path or die "open $path: $!";
     my $fd = fileno $fh;
     ok !eval { Data::NDArray::Shared->new_from_fd($fd); 1 },
         'new_from_fd on a sealed file is refused';
-    like $@, qr/frozen|read-only/, 'new_from_fd-on-sealed message';
+    like $@, qr/frozen \(read-only\)/, 'new_from_fd-on-sealed message';
     close $fh;
 }
 

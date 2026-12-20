@@ -1,5 +1,8 @@
 Revision history for PDL-ML-Engine-TensorRT-EdgeLLM
 
+0.016  2026-12-19
+        - Add async, session, and memory management APIs.
+
 0.015  2026-12-11
         - Trim filler wording in documentation.
 

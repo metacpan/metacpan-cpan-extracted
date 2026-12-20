@@ -1,0 +1,25 @@
+{
+  "name": "birthday",
+  "title": "Monday's child: the birth-day rhyme",
+  "summary": "A child's nature from the weekday of their birth.",
+  "region": "England, and English-speaking countries",
+  "rows": {
+    "sunday": [
+      "The child that is born on the Sabbath day",
+      "is great, and good, and fair, and gay."
+    ],
+    "monday": "Monday's child is fair of face.",
+    "tuesday": "Tuesday's child is full of grace.",
+    "wednesday": "Wednesday's child is full of woe.",
+    "thursday": "Thursday's child has far to go.",
+    "friday": "Friday's child is loving and giving.",
+    "saturday": "Saturday's child works hard for his living."
+  },
+  "full_text": "Monday's child is fair of face.\nTuesday's child is full of grace.\nWednesday's child is full of woe.\nThursday's child has far to go.\nFriday's child is loving and giving.\nSaturday's child works hard for his living.\nThe child that is born on the Sabbath day\nis great, and good, and fair, and gay.",
+  "notes": "The wording is the one Date::DayOfWeek::Birthday has used since 2001. Other versions end the Sabbath line with 'bonny and blithe and good and gay' or 'witty and wise and good and gay'. Issues #1 and #2 check the wording against sources and add the variants.",
+  "sources": [
+    { "url": "https://en.wikipedia.org/wiki/Monday%27s_Child", "note": "Gives the rhyme and its variants; the wording here is not yet checked against it." },
+    { "citation": "Bonnie Blackburn and Leofranc Holford-Strevens, The Oxford Companion to the Year (Oxford University Press, 1999)", "note": "Cited by Date::DayOfWeek 1.x; not rechecked." }
+  ],
+  "verified": false
+}

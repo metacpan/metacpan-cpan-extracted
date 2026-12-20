@@ -1,5 +1,8 @@
 Revision history for Data-Queue-Shared
 
+0.13  2026-12-19
+    - Data::Queue::Shared::Rec: lock-free queue of fixed-size byte records.
+
 0.12  2026-11-25
     - New v2 file format: recreate existing backing files. Str queues reserve
       their slots when created.

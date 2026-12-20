@@ -4,16 +4,18 @@ use strict;
 use warnings;
 use autodie;
 use feature qw(say);
+use Encode qw(encode_utf8);
+use File::Temp ();
+use IO::Compress::Gzip qw(gzip $GzipError);
+use Pheno::Ranker::IO ();
 
-use Sort::Naturally qw(nsort);
-
-use Pheno::Ranker::Metrics;
+use Pheno::Ranker::Compare::Packed qw(prepare_cohort);
 
 use Exporter 'import';
 our @EXPORT_OK = qw(cohort_comparison);
 
 sub cohort_comparison {
-    my ( $ref_binary_hash, $self ) = @_;
+    my ( $ref_binary_hash, $self, $cohort ) = @_;
     my $out_file          = $self->{out_file};
     my $similarity_metric = $self->{similarity_metric_cohort};
     my $matrix_format     = $self->{matrix_format} || 'dense';
@@ -25,42 +27,28 @@ sub cohort_comparison {
     say "Performing COHORT comparison"
       if ( $self->{debug} || $self->{verbose} );
 
-    # Define the subroutine to be used
-    my %similarity_function = (
-        'hamming' => \&hd_fast,
-        'jaccard' => \&jaccard_similarity_formatted
-    );
+    $cohort //= prepare_cohort( $ref_binary_hash, $similarity_metric, undef, $self->{cohort_engine} );
+    my ( $ids, $metric, $similarity_diagonal ) = @{$cohort}{qw(ids score diagonal)};
+    my $score_row = $cohort->{row};
+    my $num_items = scalar @$ids;
 
-    # Define values for diagonal elements depending on metric
-    my %similarity_diagonal = (
-        'hamming' => 0,
-        'jaccard' => 1
-    );
+    # Only the packed pair scorer needs a cache for the lower triangle.
+    my $switch = defined($score_row) || $cohort->{cached_pairs} || $num_items > $max_items;
 
-    # Use previous hashes to define stuff
-    my $metric              = $similarity_function{$similarity_metric};
-    my $similarity_diagonal = $similarity_diagonal{$similarity_metric};
-
-    # Sorting keys of the hash
-    my @ids     = nsort( keys %{$ref_binary_hash} );
-    my @strings = map { $ref_binary_hash->{$_}{binary_digit_string_weighted} } @ids;
-    my $num_items = scalar @ids;
-
-    # Define $switch for going from RAM to all calculations
-    my $switch = $num_items > $max_items ? 1 : 0;
-
+    say "Cohort engine: $cohort->{engine}" if $self->{verbose};
     say "RAM efficient mode is: "
       . ( $switch ? "on" : "off" )
       . " (max_matrix_records_in_ram: $max_items)"
       if ( $self->{debug} || $self->{verbose} );
+    say "Using precomputed pair intersections" if $cohort->{cached_pairs} && $self->{verbose};
 
     if ( $matrix_format eq 'mtx' ) {
         _write_matrix_market(
             {
                 out_file            => $out_file,
-                ids                 => \@ids,
-                strings             => \@strings,
+                ids                 => $ids,
                 metric              => $metric,
+                score_row           => $score_row,
                 similarity_diagonal => $similarity_diagonal,
                 verbose             => $self->{verbose},
             }
@@ -69,58 +57,60 @@ sub cohort_comparison {
         return 1;
     }
 
-    # Opening file for output
-    open( my $fh, '>:encoding(UTF-8)', $out_file );
-    say $fh "\t", join "\t", @ids;
+    my $compressed = $out_file =~ /\.gz\z/i;
+    my $fh;
+    if ($compressed) {
+        $fh = Pheno::Ranker::IO::gzip_writer($out_file);
+    } else {
+        open( $fh, '>:encoding(UTF-8)', $out_file );
+    }
+    my $write_row = sub {
+        my $line = join("\t", @_) . "\n";
+        if ($compressed) {
+            $line =~ s/\n/\r\n/g if $^O eq 'MSWin32';
+            $fh->print(encode_utf8($line)) or die "Cannot write <$out_file>: $GzipError";
+        } else {
+            print {$fh} $line;
+        }
+    };
+    $write_row->('', @$ids);
 
     # Initialize matrix for storing similarity
     my @matrix;
 
     # Iterate over items (I elements)
-    for my $i ( 0 .. $#ids ) {
-        say "Calculating <" . $ids[$i] . "> against the cohort..."
+    for my $i ( 0 .. $#$ids ) {
+        say "Calculating <" . $ids->[$i] . "> against the cohort..."
           if $self->{verbose};
-        my $str1 = $strings[$i];
-
-        my @row = ( $ids[$i] );
-
-        # Iterate for pairwise comparisons (J elements)
-        for my $j ( 0 .. $#ids ) {
-            my $str2 = $strings[$j];
-            my $similarity;
-
-            if ($switch) {
-
-                # For large datasets compute upper and lower triange
-                $similarity =
-                  $i == $j ? $similarity_diagonal : $metric->( $str1, $str2 );
+        if ($score_row) {
+            $write_row->($ids->[$i], @{ $score_row->($i, 0) });
+            next;
+        }
+        my @row = ( $ids->[$i] );
+        for my $j ( 0 .. $#$ids ) {
+            if ( $i == $j ) {
+                push @row, $similarity_diagonal;
+            }
+            elsif ( !$switch && $j < $i ) {
+                push @row, $matrix[$j][$i];
             }
             else {
-                if ( $i == $j ) {
-
-                    # Similarity for diagonal elements
-                    $similarity = $similarity_diagonal;
-                }
-                elsif ( $j > $i ) {
-
-                    # Compute similarity for large cohorts or upper triangle
-                    $similarity = $metric->( $str1, $str2 );
-                    $matrix[$i][$j] = $similarity;
-                }
-                else {
-                    # Use precomputed similarity from lower triangle
-                    $similarity = $matrix[$j][$i];
-                }
+                # RAM-efficient mode recomputes the lower triangle.
+                my $similarity = $metric->( $i, $j );
+                $matrix[$i][$j] = $similarity unless $switch;
+                push @row, $similarity;
             }
-
-            push @row, $similarity;
         }
 
-        say $fh join "\t", @row;
+        $write_row->(@row);
     }
 
     # Close the file handle
-    close $fh;
+    if ($compressed) {
+        $fh->close or die "Cannot finish <$out_file>: $GzipError";
+    } else {
+        close $fh;
+    }
 
     # Inform about the completion of the matrix computation
     say "Matrix saved to <$out_file>" if ( $self->{debug} || $self->{verbose} );
@@ -131,13 +121,23 @@ sub _write_matrix_market {
     my $arg                 = shift;
     my $out_file            = $arg->{out_file};
     my $ids                 = $arg->{ids};
-    my $strings             = $arg->{strings};
     my $metric              = $arg->{metric};
+    my $score_row           = $arg->{score_row};
     my $similarity_diagonal = $arg->{similarity_diagonal};
     my $verbose             = $arg->{verbose};
     my $num_items           = scalar @$ids;
 
-    open( my $fh, '+>:encoding(UTF-8)', $out_file );
+    # Matrix Market needs a seekable header for the final nonzero count.
+    # Gzip streams cannot seek backwards, so spool only this format to disk.
+    my $compressed = $out_file =~ /\.gz\z/i;
+    my $fh;
+    if ($compressed) {
+        $fh = File::Temp->new;
+        binmode $fh, ':crlf' if $^O eq 'MSWin32';
+        binmode $fh, ':encoding(UTF-8)';
+    } else {
+        open( $fh, '+>:encoding(UTF-8)', $out_file );
+    }
     say $fh '%%MatrixMarket matrix coordinate real symmetric';
     say $fh '% Generated by Pheno-Ranker';
     say $fh '% IDs use 1-based matrix indexes: % id <index> <identifier>';
@@ -152,12 +152,13 @@ sub _write_matrix_market {
     for my $i ( 0 .. $#$ids ) {
         say "Calculating <" . $ids->[$i] . "> against the cohort..."
           if $verbose;
-        my $str1 = $strings->[$i];
 
         # Matrix Market symmetric coordinate format stores one triangle only.
+        my $scores = $score_row && $score_row->($i, $i);
         for my $j ( $i .. $#$ids ) {
-            my $similarity =
-              $i == $j ? $similarity_diagonal : $metric->( $str1, $strings->[$j] );
+            my $similarity = $i == $j ? $similarity_diagonal
+              : $scores ? $scores->[$j]
+              : $metric->( $i, $j );
             next if $similarity == 0;
 
             printf {$fh} "%d %d %s\n", $i + 1, $j + 1, $similarity;
@@ -167,6 +168,11 @@ sub _write_matrix_market {
 
     seek $fh, $size_line_offset, 0;
     printf {$fh} "%20d %20d %20d\n", $num_items, $num_items, $nonzero_count;
+    if ($compressed) {
+        seek $fh, 0, 0;
+        binmode $fh, ':raw';
+        gzip $fh => $out_file or die "Cannot gzip <$out_file>: $GzipError";
+    }
     close $fh;
 
     return 1;

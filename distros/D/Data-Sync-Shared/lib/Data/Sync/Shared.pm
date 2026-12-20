@@ -1,7 +1,7 @@
 package Data::Sync::Shared;
 use strict;
 use warnings;
-our $VERSION = '0.11';
+our $VERSION = '0.12';
 
 require XSLoader;
 XSLoader::load('Data::Sync::Shared', $VERSION);
@@ -22,7 +22,7 @@ XSLoader::load('Data::Sync::Shared', $VERSION);
 # Guard objects -- auto-release on scope exit
 
 package Data::Sync::Shared::RWLock::Guard {
-    our $VERSION = '0.11';   # indexable package: PAUSE needs a version here too
+    our $VERSION = '0.12';   # indexable package: PAUSE needs a version here too
     sub DESTROY {
         # Only the process that took the lock may release it: after fork the
         # child inherits the guard object, and its global destruction would
@@ -46,7 +46,7 @@ sub Data::Sync::Shared::RWLock::wrlock_guard {
 }
 
 package Data::Sync::Shared::Condvar::Guard {
-    our $VERSION = '0.11';   # indexable package: PAUSE needs a version here too
+    our $VERSION = '0.12';   # indexable package: PAUSE needs a version here too
     sub DESTROY {
         # Only the process that took the mutex may release it -- see the note
         # on RWLock::Guard::DESTROY.
@@ -103,7 +103,7 @@ sub Data::Sync::Shared::Semaphore::acquire_guard {
 }
 
 package Data::Sync::Shared::Semaphore::Guard {
-    our $VERSION = '0.11';   # indexable package: PAUSE needs a version here too
+    our $VERSION = '0.12';   # indexable package: PAUSE needs a version here too
     sub DESTROY {
         # Only the process that took the permits may release them: a forked
         # child's global destruction would otherwise release permits it never
@@ -201,8 +201,8 @@ limiting (connection pools, worker slots).
 =item L<Data::Sync::Shared::Barrier> - rendezvous point
 
 N processes call C<wait>; all block until the last one arrives, then all
-proceed. Returns true for one "leader" process. Generation counter tracks
-how many times the barrier has tripped.
+proceed. Returns true for one "leader" process. Generation counter advances
+on each trip and reset.
 
 =item L<Data::Sync::Shared::RWLock> - reader-writer lock
 
@@ -247,7 +247,8 @@ provides only a non-blocking C<try_lock>)
 
 RWLock, Condvar and Once recover locks left by dead owners. RWLock also
 tracks reader processes. A dead Semaphore holder's permits are not restored;
-a missing Barrier party needs a timeout followed by C<reset>.
+a missing Barrier party needs a timeout followed by C<reset>. A party's
+registered arrival still counts for its round if the party dies.
 
 Reader-slot exhaustion (slotless readers): dead-process recovery attributes a
 crashed lock holder's contribution through its reader-slot. The slot table holds
@@ -353,17 +354,50 @@ C<$parties> must be >= 2.
     my $r = $bar->wait($timeout); # with timeout
 
 Returns: 1 = leader (last to arrive), 0 = non-leader, -1 = timeout.
-A zero timeout (C<< wait(0) >>) is a non-blocking probe: it returns C<-1> if the
-party would have to block, B<without> breaking the barrier. On a positive
-timeout that actually elapses the barrier is permanently broken: C<wait> returns
+A zero timeout (C<< wait(0) >>) returns C<-1> and leaves the barrier unchanged.
+On a positive timeout that actually elapses the barrier is permanently broken: C<wait> returns
 C<-1> for the timing-out party and all other waiters, and every subsequent
 C<wait> also returns C<-1> until C<reset> is called.
 
-    my $gen = $bar->generation;    # how many times barrier has tripped
+    my $gen = $bar->arrive;
+    my ($gen, $leader) = $bar->arrive;
+
+C<arrive> registers one arrival without waiting and returns the generation
+joined. In list context the second value is C<1> for the last arrival and C<0>
+otherwise. A broken barrier returns C<-1> (C<(-1, 0)> in list context).
+The last arrival advances the generation and wakes waiters.
+
+    my $gen = $bar->generation;    # advances on each trip and reset
     my $n   = $bar->arrived;       # currently arrived count
     my $n   = $bar->parties;       # party count
     $bar->is_broken;               # true if timeout broke the barrier
     $bar->reset;                   # clear broken state + bump generation
+
+For an event loop, create the eventfd before forking or give each participating
+handle its own dup of one nonblocking eventfd. Each completed round signals it once,
+whether the last party calls C<wait> or C<arrive>.
+
+    use EV;
+
+    my $gen = $bar->arrive;
+    die "broken barrier" if $gen < 0;
+    my $check = sub {
+        my ($watch) = @_;
+        return if $bar->generation == $gen;
+        $watch->stop;
+        render_frame();
+    };
+    my $watch = EV::io($bar->fileno, EV::READ, sub {
+        $bar->eventfd_consume;
+        $check->($_[0]);
+    });
+    $check->($watch);
+
+An eventfd is a single shared counter, and a releaser killed before signalling
+leaves it unsignalled. With multiple consumers, or to survive that, each party
+must also check C<generation> from a recurring loop callback.
+C<reset> also advances the generation, so coordinate resets with the watcher.
+Timeouts and resets leave the eventfd counter unchanged.
 
 =head2 Data::Sync::Shared::RWLock
 

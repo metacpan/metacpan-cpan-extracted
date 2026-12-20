@@ -9,7 +9,7 @@ eval { require Test::Kwalitee; Test::Kwalitee->import('kwalitee_ok'); 1 }
 # Only `make distdir` writes META.*, so from a checkout the metadata indicators pass vacuously.
 chdir "$FindBin::Bin/.." or die $!;
 plan skip_all => 'not a release directory: run this inside the make distdir output'
-    if -d '.git';
+    if -e '.git';
 ok -f $_, "$_ ships" for qw(META.yml META.json);
 
 # Test::Kwalitee skips CPANTS' separate-license indicator as experimental.

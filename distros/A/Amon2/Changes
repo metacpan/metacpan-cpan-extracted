@@ -1,5 +1,25 @@
 Revision history for Perl module Amon2
 
+6.19 2026-12-19T17:17:42Z
+
+    - Use three-argument open in Amon2::Setup::VC::Git, which made
+      xt/02_perlcritic.t fail
+    - List the modules the tests need via Test::Requires as develop
+      requirements, so `cpanm --installdeps --with-develop .` installs
+      everything `minil release` needs
+    - Drop unused suggested dependencies HTML::StickyQuery, HTTP::Session,
+      HTTP::Session::Store::OnMemory and Amon2::Plugin::Web::HTTPSession
+    - Require Perl 5.24 or later (the Perl toolchain minimum).
+    - CI: test on Perl 5.44, 5.42 and 5.24.
+    - Add a security policy (SECURITY.md) (fixes #141)
+    - Generated View class no longer modifies the shared Text::Xslate config,
+      so Web and Admin views in a Large flavor app keep their own template
+      paths (#144, fixes #47)
+    - Fix random failures in t/600_plugins/013_websocket.t by parsing the
+      handshake and frames incrementally (#145, fixes #125)
+    - Pin GitHub Actions to commit SHAs and add Dependabot config (#143)
+    - Replace the Travis CI badge with GitHub Actions; remove stale README.mkdn
+
 6.18 2026-02-28T04:24:21Z
 
     - Switch setup templates to use Plack::Middleware::Session with CSRF tests

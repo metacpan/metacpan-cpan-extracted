@@ -32,7 +32,7 @@ requires		'namespace::clean'				=> 0;
 requires		'Plack'							=> '1.0054';
 requires		'Try::Tiny'						=> 0;
 requires		'Types::Standard'				=> 0;
-requires		'Config::JFDI'					=> 0;
+requires		'Config::ZOMG'					=> 0;
 
 resources(
 	'homepage'   => "https://metacpan.org/release/AtteanX-Endpoint/",

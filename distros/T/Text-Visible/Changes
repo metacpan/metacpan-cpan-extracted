@@ -1,0 +1,7 @@
+Revision history for Perl extension Text-Visible
+
+0.01 2026-12-20T08:27:00Z
+
+    - initial version: the table of the characters of cat-v, and the
+      converter which cat-v and cdif use
+

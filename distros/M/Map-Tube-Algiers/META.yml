@@ -22,7 +22,7 @@ no_index:
 provides:
   Map::Tube::Algiers:
     file: lib/Map/Tube/Algiers.pm
-    version: v0.1.0
+    version: v0.1.1
 requires:
   File::Share: '0'
   Map::Tube: v5.0.1
@@ -32,5 +32,5 @@ requires:
 resources:
   bugtracker: https://github.com/gwselke/Map-Tube-Algiers/issues
   repository: https://github.com/gwselke/Map-Tube-Algiers.git
-version: v0.1.0
+version: v0.1.1
 x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

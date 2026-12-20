@@ -183,6 +183,38 @@ subtest 'restore_user restores guest' => sub {
     is $data->{cart}, ['item1'], 'session data preserved';
 };
 
+subtest "restore_user's own logout closure terminates the session" => sub {
+    # restore_user() builds its own _logout closure (distinct from the one
+    # login_user()/checkin_guest() originally built) -- exercise it
+    # directly so the restored object's own closure is proven wired, not
+    # just the original login/checkin one.
+
+    my $login = $concierge->login_user({
+        user_id  => 'sessiontest',
+        password => 'testpass123',
+    });
+    my $user_key   = $login->{user}->user_key();
+    my $session_id = $login->{user}->session_id();
+
+    my $restored = $concierge->restore_user($user_key)->{user};
+    ok $restored->logout(), 'restored logged-in user logs itself out';
+    ok !defined($concierge->_user_key_lookup($user_key)),
+        'user_key mapping removed after restored logout';
+    ok !$concierge->sessions->get_session($session_id)->{success},
+        'session gone after restored logout';
+
+    my $guest_result      = $concierge->checkin_guest();
+    my $guest_key         = $guest_result->{user}->user_key();
+    my $guest_session_id  = $guest_result->{user}->session_id();
+
+    my $restored_guest = $concierge->restore_user($guest_key)->{user};
+    ok $restored_guest->logout(), 'restored guest logs itself out';
+    ok !defined($concierge->_user_key_lookup($guest_key)),
+        'guest user_key mapping removed after restored logout';
+    ok !$concierge->sessions->get_session($guest_session_id)->{success},
+        'guest session gone after restored logout';
+};
+
 subtest 'restore_user fails for invalid key' => sub {
     my $result = $concierge->restore_user('nonexistent_key');
     ok !$result->{success}, 'fails for unknown key';

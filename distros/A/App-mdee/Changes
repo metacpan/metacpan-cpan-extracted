@@ -1,5 +1,22 @@
 Revision history for Perl extension App-mdee
 
+1.41 2026-12-20T06:57:56Z
+
+    - -1 .. -9 are the same as -C1 .. -C9 (number of columns), as in
+      nup and pr
+
+1.40 2026-12-20T05:10:40Z
+
+    - When only one column fits, --lateral is turned off, as in nup
+      -A, unless --nup is given
+    - A single pane without pages has no border, and the text is
+      folded to the width of the screen
+    - Images are shown in herdr, which takes them but does not tell
+      its name; they are sent by their data, as herdr drops a large
+      image sent by its path
+    - The tests pass with Term::ANSIColor::Concise 3.09, which puts
+      the erase line after the reset only for a color with background
+
 1.39 2026-12-16T05:10:08Z
 
     - Options of your own are read from ~/.config/mdee/mdeerc, the

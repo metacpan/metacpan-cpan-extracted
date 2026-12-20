@@ -5,7 +5,7 @@ use Carp ();
 use Scalar::Util ();
 use Data::Shared::Manifest ();
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 our @CARP_NOT = qw(Data::Shared Data::Shared::Manifest Data::Shared::Storage
                    Data::Shared::Composite);

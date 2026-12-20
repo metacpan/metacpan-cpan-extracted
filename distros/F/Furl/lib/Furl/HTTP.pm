@@ -4,7 +4,7 @@ use warnings;
 use base qw/Exporter/;
 use 5.008001;
 
-our $VERSION = '3.16';
+our $VERSION = '3.17';
 
 use Carp ();
 use Furl::ConnectionCache;
@@ -260,7 +260,12 @@ sub request {
     if ($host =~ /[^A-Za-z0-9._-]/) {
         _requires('Net/IDN/Encode.pm',
             'Internationalized Domain Name (IDN)');
-        $host = Net::IDN::Encode::domain_to_ascii($host);
+        my $ascii_host = eval { Net::IDN::Encode::domain_to_ascii($host) };
+        unless (defined $ascii_host) {
+            (my $err = $@) =~ s/ at \S+ line \d+\.?\n?\z//;
+            return $self->_r500("Cannot convert host name to ASCII (IDN): $err");
+        }
+        $host = $ascii_host;
     }
 
     my $proxy = $self->{proxy};
@@ -990,7 +995,6 @@ sub _r500 {
         [
             'Content-Length' => length($message),
             'X-Internal-Response' => 1,
-            # XXX ^^ EXPERIMENTAL header. Do not depend to this.
         ], $message
     );
 }
@@ -1248,6 +1252,11 @@ HTTP request headers. e.g. C<< headers => [ 'Accept-Encoding' => 'gzip' ] >>.
 
 Content to request.
 
+If you pass a file handle, open it in binary mode (e.g. C<< open my $fh, '<:raw', $file >>).
+Otherwise, on Windows, the CRLF line endings are translated while reading,
+and the request body becomes shorter than the C<Content-Length> calculated
+from the file size.
+
 =item write_file : FileHandle
 
 If this parameter is set, the response content will be saved here instead of in the response object.
@@ -1267,12 +1276,6 @@ It's like a C<:content_cb> in L<LWP::UserAgent>.
 Overrides the instance-wide C<max_decompressed_size> given to C<new> for this request.
 
 =back
-
-The C<request()> method assumes the first argument to be an instance
-of C<HTTP::Request> if the arguments are an odd number:
-
-    my $req = HTTP::Request->new(...);
-    my @res = $furl->request($req); # allowed
 
 You must encode all the queries or this method will die, saying
 C<Wide character in ...>.

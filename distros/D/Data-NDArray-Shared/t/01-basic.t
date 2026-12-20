@@ -481,4 +481,18 @@ unlink $iu;
     pass 'double DESTROY did not crash';
 }
 
+{
+    package CountFetch;
+    sub TIESCALAR { my $n = 0; bless \$n, shift }
+    sub FETCH { ${$_[0]}++; 2 }
+}
+for my $dtype (qw(f64 i32 u8)) {
+    my $s = Data::NDArray::Shared->new(undef, $dtype, 2)->fill(3);
+    tie my $operand, 'CountFetch';
+    $s->add_scalar($operand);
+    $s->mul_scalar($operand);
+    is ${tied $operand}, 2, "$dtype scalar ops fetch a tied operand once each";
+    is_deeply $s->to_list, [10, 10], "$dtype scalar ops use the fetched value";
+}
+
 done_testing;

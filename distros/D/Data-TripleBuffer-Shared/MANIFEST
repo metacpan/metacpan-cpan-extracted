@@ -1,0 +1,29 @@
+.github/workflows/ci.yml
+.gitignore
+Changes
+eg/cross_process.pl
+eg/pdl_points.pl
+lib/Data/TripleBuffer/Shared.pm
+Makefile.PL
+MANIFEST
+MANIFEST.SKIP
+ppport.h
+README
+Shared.xs
+t/01-basic.t
+t/02-sharing.t
+t/03-pdl.t
+t/04-recover.t
+t/05-layout-fields.t
+t/06-layout-format.t
+t/07-layout-publish.t
+triplebuffer.h
+xt/asan.t
+xt/kwalitee.t
+xt/pod.t
+xt/recovery_hooks.t
+xt/stress.t
+xt/valgrind.t
+xt/wake_latency.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

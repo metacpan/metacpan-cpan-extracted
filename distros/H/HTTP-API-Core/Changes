@@ -1,5 +1,10 @@
 Revision history for HTTP-API-Core
 
+1.19  2026-12-19
+    - Support Perl 5.8.8 and later while preserving the 1.x API (#310).
+    - Require Time::Local 1.1901 or later for post-2038 Retry-After dates
+      on 64-bit builds. Declare build and test prerequisites for older Perl.
+
 1.18  2026-12-15
     - Reject malformed diagnostic option lists, unknown options and
       reference-valued flags or body limits before formatting, without

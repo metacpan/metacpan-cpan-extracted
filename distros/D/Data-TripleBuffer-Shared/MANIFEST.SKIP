@@ -1,0 +1,21 @@
+^\.git/
+^\.superpowers/
+\bblib/
+\bpm_to_blib$
+^Makefile$
+^Makefile\.old$
+^MYMETA\.
+^MANIFEST\.bak$
+^Shared\.c$
+\.o$
+\.bs$
+^[^/]+\.tar\.gz$
+~$
+
+# local tool artifacts / built dists (not shipped)
+(^|/)\.pcg($|/)
+(^|/)\.claude($|/)
+^Data-TripleBuffer-Shared-[0-9][0-9.]*/
+^Data-TripleBuffer-Shared-[0-9][0-9.]*\.tar\.gz$
+^\.(agents|aws|codex)(/|$)
+^\.git$

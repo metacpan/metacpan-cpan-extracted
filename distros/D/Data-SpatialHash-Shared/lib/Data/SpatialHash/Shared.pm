@@ -1,7 +1,7 @@
 package Data::SpatialHash::Shared;
 use strict;
 use warnings;
-our $VERSION = '0.07';
+our $VERSION = '0.08';
 require XSLoader;
 XSLoader::load('Data::SpatialHash::Shared', $VERSION);
 
@@ -167,6 +167,23 @@ radius. C<move_many> takes C<[handle,x,y]> or C<[handle,x,y,z]> rows and
 returns the count successfully moved; freed/invalid handles and malformed rows
 are skipped.
 
+    my $handles = $s->insert_packed($ids, $coords [, $radii [, $dims]]);
+
+C<insert_packed> inserts under one write lock. C<$ids> contains stored values
+packed as C<q*> (signed 64-bit). Optional C<$radii> is C<d*> with one interaction
+radius per point (omit or pass C<undef> for zero). Returns one C<L*> (unsigned
+32-bit) handle per point, with C<0xffffffff> for a full pool or invalid radius.
+
+    my $moved = $s->move_packed($handles, $coords [, $dims]);
+
+C<move_packed> takes C<L*> handles under one write lock and returns C<C*> bytes,
+one per handle, with 1 for a successful move and 0 for an invalid or freed handle.
+
+All packed methods use native byte order. Pack interleaved coordinates as C<d*>
+(doubles), two or three per point. C<$dims> defaults to 3 when Z wraps and 2
+otherwise. Partial records and mismatched vector lengths croak.
+Pass a matching PDL piddle's bytes directly as C<${ $pdl-E<gt>get_dataref }>.
+
 Handles are entry slot indices starting at B<0>, and B<0 is false in
 Perl>.  The very first insert into a fresh hash returns handle C<0>.
 Always test the result with C<defined $h>, never for truthiness:
@@ -230,6 +247,18 @@ query still croaks (after freeing the partial result).  This is purely a
 lock-amortization win for callers issuing many queries per critical section (for
 example a per-tick collision broad-phase across many actors): one
 C<rdlock>/C<rdunlock> pair for the batch instead of one per query.
+
+    my ($counts, $ids) = $s->query_radius_packed($coords, $radius [, $dims]);
+
+C<query_radius_packed> runs the batch under one read lock using the same
+finite, non-negative radius for each point. It returns C<Q*> (unsigned 64-bit)
+counts in query order and concatenated C<q*> stored values.
+
+    my ($counts, $ids) = $s->query_radius_packed_radii($coords, $radii [, $dims]);
+
+C<query_radius_packed_radii> takes one C<d*> search radius per point and returns
+the same packed result. A negative or non-finite radius yields a zero count for
+that query.
 
 =head3 Collision pairs
 
@@ -438,7 +467,7 @@ locking at all>.
 C<freeze> takes the write lock, marks the spatial hash B<permanently
 immutable> (there is no unfreeze -- rebuild the file to change it), and
 flushes the seal to disk. A frozen spatial hash rejects every mutator
-(C<insert>, C<insert_many>, C<insert_geo>, C<move>, C<move_many>,
+(C<insert>, C<insert_many>, C<insert_packed>, C<insert_geo>, C<move>, C<move_many>, C<move_packed>,
 C<move_geo>, C<remove>, C<set_value>, C<set_radius>, C<clear>) with a croak,
 and a read-write reopen (C<< new($path, ...) >> or C<new_from_fd>) of a
 sealed file is B<refused> -- so a shipped artifact can never be silently
@@ -449,7 +478,8 @@ B<requires it to be frozen> (it croaks on a file that was never C<freeze>d).
 Because a sealed spatial hash's entries and geometry are immutable, every
 accessor and query method -- C<has>, C<value>, C<get_radius>, C<position>,
 C<position_geo>, C<count>, C<query_cell>, C<query_aabb>, C<query_radius>,
-C<query_radius_many>, C<query_knn>, C<query_geo_radius>, C<each_in_radius>,
+C<query_radius_many>, C<query_radius_packed>, C<query_radius_packed_radii>,
+C<query_knn>, C<query_geo_radius>, C<each_in_radius>,
 C<each_pair_within>, C<each_colliding_pair>, and C<stats> -- reads it
 B<directly, taking no reader lock>. The mapping is never written, so a
 read-only view works from a read-only file descriptor or a read-only
@@ -489,7 +519,8 @@ The recovering process also repairs what the dead writer left half done: it
 rebuilds every bucket chain, the free list and C<count> from the live-entry
 bitmap and each live entry's stored position. An interrupted C<insert> or
 C<remove> then reads as either done or not done. An interrupted C<clear>,
-C<insert_many> or C<move_many> can be partly applied, and a C<move> killed
+C<insert_many>, C<insert_packed>, C<move_many> or C<move_packed> can be partly
+applied, and a C<move> killed
 while it was writing the new position can leave that entry at a per-axis mix
 of its old and new coordinates, indexed where it now is. The repair takes time
 proportional to C<max_entries>.
@@ -502,13 +533,13 @@ unlikely in practice but cannot be ruled out.
 
 Reader-slot exhaustion (slotless readers): dead-process recovery attributes a
 crashed lock holder's contribution through its reader-slot. The slot table holds
-1024 entries (one per concurrent reader process). If more than that many reader
-processes share one mapping at once, a reader that cannot claim a slot proceeds
+1024 entries (one per open handle that has taken a lock). If more than that many
+handles share one mapping at once, a reader that cannot claim a slot proceeds
 "slotless" -- it still takes the read lock but leaves no per-process record. If
 such a slotless reader is then killed while holding the read lock, its share of
 the lock cannot be attributed to a dead process, so writer recovery cannot
 reclaim it and writers may block until the mapping is recreated. Reaching this
-needs more than 1024 concurrent reader processes on one mapping plus a crash in
+needs more than 1024 such handles on one mapping plus a crash in
 the brief read-lock window; the dead-process slot reclaim keeps the table from
 filling with stale entries, so in practice it is very unlikely.
 

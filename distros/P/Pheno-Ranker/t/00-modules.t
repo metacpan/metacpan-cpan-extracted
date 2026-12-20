@@ -5,6 +5,7 @@ use lib qw(./lib ../lib t/lib);
 
 use File::Spec::Functions qw(catfile);
 use File::Temp qw(tempdir tempfile);
+use Scalar::Util qw(weaken);
 use Test::Exception;
 use Test::More;
 use Test::PhenoRanker qw(fixture temp_output_file);
@@ -420,6 +421,15 @@ subtest 'PXF interpretation restructuring handles supported shapes' => sub {
       'PXF interpretation restructuring honors excluded interpretations';
 };
 
+subtest 'Inline Jaccard releases its result after the last strong reference' => sub {
+    my $result = Pheno::Ranker::Metrics::c_jaccard_similarity( '1111', '0011', 4 );
+    my $weak = $result;
+    weaken($weak);
+    is_deeply $weak, [ 0.5, 2 ], 'the caller owns a valid result';
+    undef $result;
+    ok !defined $weak, 'the C function retains no reference to the array';
+};
+
 subtest 'Metrics helpers cover error branches and pure Perl fallbacks' => sub {
     is hd_fast( '1010', '0011' ), 2, 'hd_fast returns hamming distance';
     throws_ok { hd_fast( '10', '101' ) } qr/same length/, 'hd_fast rejects unequal lengths';
@@ -448,6 +458,54 @@ subtest 'Metrics helpers cover error branches and pure Perl fallbacks' => sub {
     my $stats = add_stats( [ 1, 2, 3, 4 ] );
     is $stats->{count}, 4, 'add_stats records count';
     is $stats->{sum},   10, 'add_stats records sum';
+};
+
+subtest 'Vector positions follow the final reference vocabulary' => sub {
+    my $weights = { 'color.Red' => 3, 'size.Tall' => 2 };
+    my ( $global, $records ) = create_glob_and_ref_hashes(
+        [
+            { id => 'A', color => 'Red',  size => 'Tall' },
+            { id => 'B', color => 'Blue' },
+            { id => 'C', color => 'Red',  size => 'Short' },
+        ],
+        $weights,
+        {
+            format               => 'JSON',
+            primary_key          => 'id',
+            include_terms        => [],
+            exclude_terms        => ['id'],
+            array_terms_regex_qr => qr/^\w+:\d+/,
+        },
+    );
+    is_deeply $global,
+      { 'color.Blue' => 1, 'color.Red' => 3, 'size.Short' => 1, 'size.Tall' => 2 },
+      'later records can introduce earlier positions and repeat weighted variables';
+
+    my $vectors = create_binary_digit_string( 'export', $weights, $global, $records );
+    my %expected = (
+        A => [ '0101', '0111011' ],
+        B => [ '1000', '1000000' ],
+        C => [ '0110', '0111100' ],
+    );
+    for my $id ( sort keys %expected ) {
+        my $row = $vectors->{$id};
+        is_deeply [ @$row{qw(binary_digit_string binary_digit_string_weighted)} ],
+          $expected{$id}, "$id: exact bit positions and weighted spans";
+        is Pheno::Ranker::Compare::_base64_to_binary(
+            $row->{zlib_base64_binary_digit_string_weighted}, 7
+          ), $expected{$id}[1], "$id: weighted export uses the same positions";
+    }
+
+    my $subset = create_binary_digit_string(
+        undef, $weights, { 'color.Red' => 3, 'size.Tall' => 2 },
+        { %$records, T => { 'color.Green' => 1, 'size.Tall' => 2 }, empty => {} },
+    );
+    is $subset->{C}{binary_digit_string_weighted}, '11100', 'ignore unsampled variables';
+    is $subset->{B}{binary_digit_string}, '00', 'no retained variables yields a zero vector';
+    is $subset->{T}{binary_digit_string_weighted}, '00011', 'ignore target-only variables';
+    is $subset->{empty}{binary_digit_string_weighted}, '00000', 'empty record retains full width';
+    my $empty = create_binary_digit_string( undef, undef, {}, $records );
+    is $empty->{A}{binary_digit_string}, '', 'empty vocabulary yields an empty vector';
 };
 
 subtest 'Compare helpers cover deterministic transforms and exports' => sub {

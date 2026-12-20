@@ -4,7 +4,7 @@
       "Tokuhiro Matsuno < tokuhirom @A gmail DOT. com>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.1.23",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "perl_5"
    ],
@@ -49,15 +49,16 @@
          "requires" : {
             "Class::Accessor::Lite" : "0.05",
             "Net::DNS" : "0.68",
+            "Socket" : "1.97",
             "parent" : "0",
-            "perl" : "5.008008"
+            "perl" : "5.024"
          }
       }
    },
    "provides" : {
       "Net::DNS::Paranoid" : {
          "file" : "lib/Net/DNS/Paranoid.pm",
-         "version" : "0.11"
+         "version" : "0.12"
       }
    },
    "release_status" : "stable",
@@ -72,10 +73,12 @@
          "web" : "https://github.com/tokuhirom/Net-DNS-Paranoid"
       }
    },
-   "version" : "0.11",
+   "version" : "0.12",
    "x_contributors" : [
       "Anirvan Chatterjee <anirvan@users.noreply.github.com>",
+      "Claude <noreply@anthropic.com>",
       "Graham TerMarsch <graham@howlingfrog.com>",
+      "Max Maischein <corion@corion.net>",
       "Tokuhiro Matsuno <tokuhirom@gmail.com>"
    ],
    "x_serialization_backend" : "JSON::PP version 4.16",

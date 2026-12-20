@@ -6,8 +6,13 @@ MANIFEST
 MANIFEST.SKIP
 README.md
 lib/PDL/ML/Engine/LibTorch.pm
+lib/PDL/ML/Engine/LibTorch/AdamW.pm
+lib/PDL/ML/Engine/LibTorch/LoRA.pm
+lib/PDL/ML/Engine/LibTorch/Tensor.pm
 libtorch_bridge.cc
 libtorch_bridge.h
 t/00-load.t
+t/01-tensor-autograd-lora.t
+t/02-compliance.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

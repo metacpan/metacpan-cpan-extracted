@@ -15,3 +15,6 @@ hooks = [
     "make -C docs",
 ]
 do_not_upload_to_cpan = 0
+
+[FileGatherer]
+exclude_match = [ '^\.superpowers/' ]

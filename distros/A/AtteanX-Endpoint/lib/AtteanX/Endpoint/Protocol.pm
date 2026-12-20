@@ -7,7 +7,7 @@ AtteanX::Endpoint::Protocol - SPARQL 1.2 Protocol
 
 =head1 VERSION
 
-This document describes AtteanX::Endpoint::Protocol version 0.004
+This document describes AtteanX::Endpoint::Protocol version 0.005
 
 =head1 SYNOPSIS
 
@@ -40,7 +40,7 @@ The L<Attean::API::IRI> of the graph in the model that represents the default gr
 
 =cut
 
-package AtteanX::Endpoint::Protocol 0.004 {
+package AtteanX::Endpoint::Protocol 0.005 {
 	use Moo;
 	use Attean;
 	use Encode qw(encode_utf8);

@@ -33,7 +33,7 @@ cat-v \[ オプション \] 引数 ...
 
 # VERSION
 
-Version 1.06
+Version 1.07
 
 # DESCRIPTION
 
@@ -98,7 +98,15 @@ Version 1.06
     sp    m      \040  \x{2420}  ␠   SYMBOL FOR SPACE
     del   m      \177  \x{2421}  ␡   SYMBOL FOR DELETE
     nbsp  s      \240  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    nnbsp s  \x{202F}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    ensp  s  \x{2002}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    emsp  s  \x{2003}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    thinsp s \x{2009}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    hairsp s \x{200A}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    zwsp  s  \x{200B}  \x{237D}  ⍽   SHOULDERED OPEN BOX
     fwsp  s  \x{3000}  \x{303C}  〼  MASU MARK
+
+`nnbsp`、`ensp`、`emsp`、`thinsp`、`hairsp`、`zwsp` は、それぞれNARROW NO-BREAK SPACE、EN SPACE、EM SPACE、THIN SPACE、HAIR SPACE、ZERO WIDTH SPACEです。ZERO WIDTH SPACEには幅がなく、1列で表示されます。
 
 `fwsp` は、画面上で2列を占める全角の表意文字空白（U+3000）です。デフォルトの記号も2列幅なので、レイアウトは維持されます。別の文字に置き換える場合は、同じ幅の文字を選んでください。
 
@@ -137,11 +145,11 @@ Version 1.06
 
     上記のリストの名前を使用して、文字タイプごとに指定します。タブを変換せずにエスケープを変換したい場合は、以下を使用します
 
-        cat-v -c tab=0 -c esc=s
+        cat-v -c ht=0 -c esc=s
 
-    複数の項目を同時に指定することができます。以下の例では、`tab` と `bel` を 0 に設定し、`esc` を `s` に設定します。
+    複数の項目を同時に指定することができます。以下の例では、`ht` と `bel` を 0 に設定し、`esc` を `s` に設定します。
 
-        cat-v -c tab=bel=0,esc=s
+        cat-v -c ht=bel=0,esc=s
 
     名前に `all` が指定された場合、その値は全ての文字タイプに適用されます。以下のコマンドは全ての文字を `s` に設定し、その後 `nul`、`nl`、`np`、`sp`、`del` を `m` に設定し、`esc` を無効にします。これがデフォルトの状態です。
 
@@ -269,6 +277,10 @@ GITリポジトリから：
 - [https://github.com/tecolicom/App-cat-v.git](https://github.com/tecolicom/App-cat-v.git)
 
     Gitリポジトリ。
+
+- [Text::Visible](https://metacpan.org/pod/Text%3A%3AVisible)
+
+    文字と変換の表。[App::sdif](https://metacpan.org/pod/App%3A%3Asdif)の**cdif**と共有されています。
 
 - [App::optex::util::filter](https://metacpan.org/pod/App%3A%3Aoptex%3A%3Autil%3A%3Afilter)
 

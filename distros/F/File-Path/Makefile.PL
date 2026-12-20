@@ -28,6 +28,7 @@ my %WriteMakefileArgs = (
         'Errno'                 => 0,
         'Fcntl'                 => 0,
         'File::Spec::Functions' => 0,
+        'POSIX'                 => 0,
         'SelectSaver'           => 0,
         'Test::Simple'          => 0.44,
     },

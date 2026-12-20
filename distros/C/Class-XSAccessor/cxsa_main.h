@@ -1,6 +1,10 @@
 #ifndef cxsa_main_h_
 #define cxsa_main_h_
 
+#ifndef PERL_NO_GET_CONTEXT
+#define PERL_NO_GET_CONTEXT
+#endif
+
 #include "EXTERN.h"
 #include "perl.h"
 #include "ppport.h"
@@ -33,8 +37,7 @@ struct autoxs_hashkey_str {
    */
 };
 
-autoxs_hashkey * get_hashkey(pTHX_ const char* key, const I32 len);
-I32 get_internal_array_index(I32 object_ary_idx);
+autoxs_hashkey * get_hashkey(pTHX_ const char* key, const STRLEN keylen, bool is_utf8);
 
 /* Macro to encapsulate fetching of a hashkey struct pointer for the actual
  * XSUBs */
@@ -48,12 +51,5 @@ I32 get_internal_array_index(I32 object_ary_idx);
 extern autoxs_hashkey * CXSAccessor_last_hashkey;
 extern autoxs_hashkey * CXSAccessor_hashkeys;
 extern HashTable* CXSAccessor_reverse_hashkeys;
-
-extern U32 CXSAccessor_no_arrayindices;
-extern U32 CXSAccessor_free_arrayindices_no;
-extern I32* CXSAccessor_arrayindices;
-
-extern U32 CXSAccessor_reverse_arrayindices_length;
-extern I32* CXSAccessor_reverse_arrayindices;
 
 #endif

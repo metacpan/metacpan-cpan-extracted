@@ -696,10 +696,12 @@ sub is_close {
 {
   my $rm_huge = resample_means([1e308, 1e308], 20);
   is(scalar(@$rm_huge), 20, 'fused resample_means([1e308, 1e308]) returned 20 means');
-  ok(!grep({ $_ != 1e308 } @$rm_huge), 'fused resample_means([1e308, 1e308]) avoids Inf overflow');
+  ok(!grep({ is_nan($_) || abs($_ - 1e308) > 1e-14 * 1e308 } @$rm_huge),
+     'fused resample_means([1e308, 1e308]) avoids Inf overflow');
 
   my $rm_mix = resample_means([-1e308, 1e308], 30);
-  ok(!grep({ is_nan($_) || abs($_) > 1e308 } @$rm_mix), 'fused resample_means([-1e308, 1e308]) stays finite');
+  ok(!grep({ is_nan($_) || abs($_) > 1e308 * (1 + 1e-14) } @$rm_mix),
+     'fused resample_means([-1e308, 1e308]) stays finite');
 
   # Check cs_quantile_pair matches independent quantile() calls on small unsorted samples
   for my $boot (

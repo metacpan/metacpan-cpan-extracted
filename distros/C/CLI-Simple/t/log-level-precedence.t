@@ -28,6 +28,8 @@ my $commands = {
 subtest 'application default' => sub {
   local @ARGV = ('plain');
 
+  no warnings 'once'; ## no critic
+
   my $cli = Local::LogLevelTest->new(
     option_specs => ['log-level=s'],
     commands     => $commands,
@@ -40,6 +42,8 @@ subtest 'application default' => sub {
 subtest 'command-specific level' => sub {
   local @ARGV = ('logged');
 
+  no warnings 'once'; ## no critic
+
   my $cli = Local::LogLevelTest->new(
     option_specs => ['log-level=s'],
     commands     => $commands,
@@ -51,6 +55,8 @@ subtest 'command-specific level' => sub {
 
 subtest 'explicit CLI level' => sub {
   local @ARGV = ( '--log-level', 'warn', 'logged' );
+
+  no warnings 'once'; ## no critic
 
   my $cli = Local::LogLevelTest->new(
     option_specs => ['log-level=s'],

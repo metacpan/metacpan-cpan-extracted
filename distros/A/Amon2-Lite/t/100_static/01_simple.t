@@ -42,7 +42,7 @@ test_psgi($app, sub {
         my $res = $cb->(GET '/static/foo.js');
         like $res->content, qr/function/;
         is $res->content_length, 20;
-        is $res->content_type, 'application/javascript';
+        is $res->content_type, 'text/javascript';
     }
 });
 

@@ -1,14 +1,14 @@
 package JSON::API::v1::Roles::TO_JSON;
-our $VERSION = '0.002';
-use Moose::Role;
-use namespace::autoclean;
+our $VERSION = '0.004';
+# ABSTRACT: A role for objects that can be encoded as JSON
 
-# ABSTRACT: An interface for Objects to adhere to
+use v5.26;
+use Object::Pad;
+use Carp qw(croak);
 
-requires qw(
-    TO_JSON
-);
+role JSON::API::v1::Roles::TO_JSON;
 
+method TO_JSON;
 
 1;
 
@@ -20,27 +20,17 @@ __END__
 
 =head1 NAME
 
-JSON::API::v1::Roles::TO_JSON - An interface for Objects to adhere to
+JSON::API::v1::Roles::TO_JSON - A role for objects that can be encoded as JSON
 
 =head1 VERSION
 
-version 0.002
+version 0.004
 
 =head1 SYNOPSIS
 
+    use Foo;
+
 =head1 DESCRIPTION
-
-This role implements an interface to which consumers must adhere to. It defines
-several methods that L<JSON::API::v1> namespaced objects must implement
-to support the JSON API v1 specifications.
-
-=head1 AUTHOR
-
-Wesley Schwengle
-
-=head1 LICENSE and COPYRIGHT
-
-Wesley Schwengle, 2017.
 
 =head1 AUTHOR
 

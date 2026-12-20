@@ -1,8 +1,8 @@
 package Sub::Retry;
 use strict;
 use warnings;
-use 5.008001;
-our $VERSION = '0.06';
+use 5.024;
+our $VERSION = '0.07';
 use parent qw/Exporter/;
 use Time::HiRes qw/sleep/;
 
@@ -12,24 +12,28 @@ sub retry {
     my ( $times, $delay, $code, $retry_if ) = @_;
 
     my $err;
-    $retry_if ||= sub { $err = $@ };
+    $retry_if ||= sub { $err };
+
     my $n = 0;
     while ( $times-- > 0 ) {
         $n++;
         if (wantarray) {
             my @ret = eval { $code->($n) };
+            $err = $@;
             unless ($retry_if->(@ret)) {
                 return @ret;
             }
         }
         elsif (not defined wantarray) {
             eval { $code->($n) };
+            $err = $@;
             unless ($retry_if->()) {
                 return;
             }
         }
         else {
             my $ret = eval { $code->($n) };
+            $err = $@;
             unless ($retry_if->($ret)) {
                 return $ret;
             }
@@ -56,7 +60,9 @@ Sub::Retry - retry $n times
     my $ua = LWP::UserAgent->new();
     my $res = retry 3, 1, sub {
         my $n = shift;
-        $ua->post('http://example.com/api/foo/bar');
+        my $res = $ua->post('http://example.com/api/foo/bar');
+        die $res->dump if !$res->is_success;
+        $res;
     };
 
 =head1 DESCRIPTION
@@ -85,6 +91,20 @@ You can also customize the retry condition. In that case C<< \&retry_if >> speci
         my $res = shift;
         defined $res ? 0 : 1;
     };
+
+If every attempt is judged a failure, C<retry> throws the exception from the
+last attempt if it died. Otherwise (C<< \&retry_if >> kept returning true even
+though the code did not die) it returns a false value; the return value of the
+last attempt is B<not> returned. If you need it, keep it yourself:
+
+    my $last;
+    my $res = retry 3, 1, sub {
+        $last = $ua->get($url);
+    }, sub {
+        my $res = shift;
+        !$res->is_success;
+    };
+    die "giving up: " . $last->status_line unless $res;
 
 =back
 

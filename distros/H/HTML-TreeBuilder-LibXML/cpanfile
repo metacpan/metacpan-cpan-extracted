@@ -1,4 +1,4 @@
-requires 'perl', '5.008001';
+requires 'perl', '5.024';
 
 requires 'HTML::TreeBuilder::XPath', '0.14';
 requires 'LWP::UserAgent', 6;

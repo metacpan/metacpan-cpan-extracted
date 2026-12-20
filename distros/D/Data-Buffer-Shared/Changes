@@ -1,5 +1,11 @@
 Revision history for Data-Buffer-Shared
 
+0.11  2026-12-19
+    - load_acquire and store_release; the POD states the ordering of lock-free ops.
+    - as_pdl_alias: zero-copy PDL view of numeric buffers.
+    - Str setters croak on a value longer than the element size.
+    - A nested lock_rd no longer deadlocks behind a waiting writer.
+
 0.10  2026-10-16
     - Fix inherited locks and validate attached segment layouts.
     - Preserve eventfd ownership and handle empty bulk operations.

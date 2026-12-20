@@ -9,6 +9,7 @@ build_requires:
   ExtUtils::MakeMaker: '0'
   Fcntl: '0'
   File::Spec::Functions: '0'
+  POSIX: '0'
   SelectSaver: '0'
   Test::Simple: '0.44'
 configure_requires:
@@ -34,5 +35,5 @@ resources:
   homepage: http://thenceforward.net/perl/modules/File-Path/
   license: http://dev.perl.org/licenses/
   repository: https://github.com/jkeenan/File-Path.git
-version: '2.23'
+version: '2.24'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

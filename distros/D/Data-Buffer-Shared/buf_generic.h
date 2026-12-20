@@ -270,7 +270,7 @@ static inline void buf_claim_reader_slot(BufHandle *h) {
  * SIGKILLed while parked leaves rwait over-counted -> at most a spurious wake
  * (harmless); it can never under-count, so no wakeup is lost. */
 static inline void buf_park(BufHandle *h) {
-    __atomic_add_fetch(&h->hdr->rwait, 1, __ATOMIC_RELAXED);
+    __atomic_add_fetch(&h->hdr->rwait, 1, __ATOMIC_SEQ_CST);
 }
 static inline void buf_unpark(BufHandle *h) {
     __atomic_sub_fetch(&h->hdr->rwait, 1, __ATOMIC_RELAXED);
@@ -305,9 +305,9 @@ static inline void buf_rdepth_dec(BufHandle *h) {
      * which nothing ever recovers, so every future writer would block forever. */
     if (h->slotless_held > 0) {
         h->slotless_held--;
-        __atomic_sub_fetch(&h->hdr->slotless_rdepth, 1, __ATOMIC_RELEASE);
+        __atomic_sub_fetch(&h->hdr->slotless_rdepth, 1, __ATOMIC_SEQ_CST);
     } else if (h->my_slot_idx != UINT32_MAX) {
-        __atomic_sub_fetch(&h->reader_slots[h->my_slot_idx].rdepth, 1, __ATOMIC_RELEASE);
+        __atomic_sub_fetch(&h->reader_slots[h->my_slot_idx].rdepth, 1, __ATOMIC_SEQ_CST);
     }
 }
 
@@ -315,7 +315,7 @@ static inline void buf_rdepth_dec(BufHandle *h) {
  * after every rdepth decrement so a released read lock lets the writer re-scan
  * promptly instead of waiting out its timeout. */
 static inline void buf_reader_wake_drain(BufHandle *h) {
-    if (__atomic_load_n(&h->hdr->wlock, __ATOMIC_ACQUIRE) != 0) {
+    if (__atomic_load_n(&h->hdr->wlock, __ATOMIC_SEQ_CST) != 0) {
         __atomic_add_fetch(&h->hdr->drain_seq, 1, __ATOMIC_RELEASE);
         syscall(SYS_futex, &h->hdr->drain_seq, FUTEX_WAKE, 1, NULL, NULL, 0);
     }
@@ -333,8 +333,8 @@ static inline void buf_recover_stale_lock(BufHeader *hdr, uint32_t observed_wloc
     if (seq & 1)
         __atomic_store_n(&hdr->seq, seq + 1, __ATOMIC_RELEASE);
     __atomic_add_fetch(&hdr->stat_recoveries, 1, __ATOMIC_RELAXED);
-    __atomic_store_n(&hdr->wlock, 0, __ATOMIC_RELEASE);
-    if (__atomic_load_n(&hdr->rwait, __ATOMIC_RELAXED) > 0)
+    __atomic_store_n(&hdr->wlock, 0, __ATOMIC_SEQ_CST);
+    if (__atomic_load_n(&hdr->rwait, __ATOMIC_SEQ_CST) > 0)
         syscall(SYS_futex, &hdr->wlock, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
 }
 
@@ -356,6 +356,11 @@ static inline void buf_recover_after_timeout(BufHandle *h) {
 static inline void buf_rwlock_rdlock(BufHandle *h) {
     BufHeader *hdr = h->hdr;
     buf_claim_reader_slot(h);
+    /* Already holding: a writer cannot be past its drain, and gating here would deadlock with it. */
+    if (h->rd_held > 0) {
+        buf_rdepth_inc(h);
+        return;
+    }
     for (int spin = 0; ; spin++) {
         uint32_t cur = __atomic_load_n(&hdr->wlock, __ATOMIC_ACQUIRE);
         if (cur == 0) {
@@ -385,7 +390,7 @@ static inline void buf_rwlock_rdlock(BufHandle *h) {
             continue;
         }
         buf_park(h);
-        cur = __atomic_load_n(&hdr->wlock, __ATOMIC_RELAXED);
+        cur = __atomic_load_n(&hdr->wlock, __ATOMIC_SEQ_CST);
         if (cur != 0) {
             long rc = syscall(SYS_futex, &hdr->wlock, FUTEX_WAIT, cur,
                               &buf_lock_timeout, NULL, 0);
@@ -428,7 +433,7 @@ static inline void buf_rwlock_wrlock(BufHandle *h) {
             continue;
         }
         buf_park(h);
-        uint32_t cur = __atomic_load_n(&hdr->wlock, __ATOMIC_RELAXED);
+        uint32_t cur = __atomic_load_n(&hdr->wlock, __ATOMIC_SEQ_CST);
         if (cur != 0) {
             long rc = syscall(SYS_futex, &hdr->wlock, FUTEX_WAIT, cur,
                               &buf_lock_timeout, NULL, 0);
@@ -488,8 +493,8 @@ static inline void buf_rwlock_wrlock(BufHandle *h) {
 }
 
 static inline void buf_rwlock_wrunlock(BufHandle *h) {
-    __atomic_store_n(&h->hdr->wlock, 0, __ATOMIC_RELEASE);
-    if (__atomic_load_n(&h->hdr->rwait, __ATOMIC_RELAXED) > 0)
+    __atomic_store_n(&h->hdr->wlock, 0, __ATOMIC_SEQ_CST);
+    if (__atomic_load_n(&h->hdr->rwait, __ATOMIC_SEQ_CST) > 0)
         syscall(SYS_futex, &h->hdr->wlock, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
 }
 
@@ -594,13 +599,14 @@ static int buf_reserve(int fd, uint64_t size) {
     return -1;
 }
 
-static int buf_header_geometry_valid(const BufHeader *hdr, uint64_t size) {
+static int buf_header_geometry_valid(const BufHeader *hdr, uint64_t size,
+                                     uint64_t capacity, uint32_t elem_size) {
     uint64_t data_off = sizeof(BufHeader) +
         (uint64_t)BUF_READER_SLOTS * sizeof(BufReaderSlot) + BUF_OCC_BYTES;
     return hdr->reader_slots_off == sizeof(BufHeader) &&
         hdr->data_off == data_off && hdr->total_size == size &&
-        hdr->elem_size != 0 && size >= data_off &&
-        hdr->capacity <= (size - data_off) / hdr->elem_size;
+        elem_size != 0 && size >= data_off &&
+        capacity <= (size - data_off) / elem_size;
 }
 
 static BufHandle *buf_create_map(const char *path, uint64_t capacity,
@@ -624,13 +630,9 @@ static BufHandle *buf_create_map(const char *path, uint64_t capacity,
     uint64_t reader_slots_size = (uint64_t)BUF_READER_SLOTS * sizeof(BufReaderSlot);
     uint64_t occ_off = reader_slots_off + reader_slots_size;     /* occupancy bitmap */
     uint64_t data_off = occ_off + BUF_OCC_BYTES; /* cache-aligned */
-    if (elem_size > 0 && capacity > (UINT64_MAX - data_off) / elem_size) {
-        snprintf(errbuf, BUF_ERR_BUFLEN, "buffer size overflow");
-        flock(fd, LOCK_UN);
-        close(fd);
-        return NULL;
-    }
-    uint64_t total_size = data_off + capacity * elem_size;
+    /* Refused only when initializing: on attach the stored capacity wins. */
+    int size_overflow = elem_size > 0 && capacity > (UINT64_MAX - data_off) / elem_size;
+    uint64_t total_size = size_overflow ? UINT64_MAX : data_off + capacity * elem_size;
 
     struct stat st;
     if (fstat(fd, &st) < 0) {
@@ -669,6 +671,12 @@ static BufHandle *buf_create_map(const char *path, uint64_t capacity,
                       && probe == 0);
     }
     int reserved = 0;
+    if (may_resize && size_overflow) {
+        snprintf(errbuf, BUF_ERR_BUFLEN, "buffer size overflow");
+        flock(fd, LOCK_UN);
+        close(fd);
+        return NULL;
+    }
     if (may_resize && (uint64_t)st.st_size < total_size) {
         if (ftruncate(fd, (off_t)total_size) < 0) {
             snprintf(errbuf, BUF_ERR_BUFLEN, "ftruncate(%s): %s", path, strerror(errno));
@@ -718,6 +726,10 @@ static BufHandle *buf_create_map(const char *path, uint64_t capacity,
         /* Also not gated on `created`: the resize above deliberately declines to
          * grow a file it cannot prove is uninitialized, so a created file can
          * still reach here undersized. Refuse rather than zero past the mapping. */
+        if (size_overflow) {
+            snprintf(errbuf, BUF_ERR_BUFLEN, "buffer size overflow");
+            goto fail;
+        }
         if ((uint64_t)st.st_size < total_size) {
             snprintf(errbuf, BUF_ERR_BUFLEN, "%s: file too small to initialize", path);
             goto fail;
@@ -792,7 +804,8 @@ static BufHandle *buf_create_map(const char *path, uint64_t capacity,
                      path, hdr->elem_size, elem_size);
             goto fail;
         }
-        if (!buf_header_geometry_valid(hdr, (uint64_t)st.st_size)) {
+        capacity = __atomic_load_n(&hdr->capacity, __ATOMIC_RELAXED);
+        if (!buf_header_geometry_valid(hdr, (uint64_t)st.st_size, capacity, elem_size)) {
             snprintf(errbuf, BUF_ERR_BUFLEN, "%s: corrupt header (data doesn't fit in file)", path);
             goto fail;
         }
@@ -808,11 +821,11 @@ static BufHandle *buf_create_map(const char *path, uint64_t capacity,
         return NULL;
     }
     h->hdr = hdr;
-    h->data = (char *)base + hdr->data_off;
+    h->data = (char *)base + data_off;
     h->reader_slots = (BufReaderSlot *)((char *)base + sizeof(BufHeader));  /* trusted layout, not the peer-writable header offset */
     h->occ = (uint64_t *)((char *)base + sizeof(BufHeader) + reader_slots_size);  /* trusted layout offset */
-    h->capacity = hdr->capacity;    /* cache validated geometry; peer can't grow it under us */
-    h->elem_size = hdr->elem_size;
+    h->capacity = capacity;
+    h->elem_size = elem_size;
     h->my_slot_idx = UINT32_MAX;
     h->mmap_size = (size_t)st.st_size;
     h->path = strdup(path);
@@ -875,8 +888,8 @@ static BufHandle *buf_create_anon(uint64_t capacity, uint32_t elem_size,
     h->data = (char *)base + data_off;
     h->reader_slots = (BufReaderSlot *)((char *)base + reader_slots_off);
     h->occ = (uint64_t *)((char *)base + occ_off);
-    h->capacity = hdr->capacity;    /* cache validated geometry */
-    h->elem_size = hdr->elem_size;
+    h->capacity = capacity;
+    h->elem_size = elem_size;
     h->my_slot_idx = UINT32_MAX;
     h->mmap_size = (size_t)total_size;
     h->path = NULL;
@@ -952,8 +965,8 @@ static BufHandle *buf_create_memfd(const char *name, uint64_t capacity,
     h->data = (char *)base + data_off;
     h->reader_slots = (BufReaderSlot *)((char *)base + reader_slots_off);
     h->occ = (uint64_t *)((char *)base + occ_off);
-    h->capacity = hdr->capacity;    /* cache validated geometry */
-    h->elem_size = hdr->elem_size;
+    h->capacity = capacity;
+    h->elem_size = elem_size;
     h->my_slot_idx = UINT32_MAX;
     h->mmap_size = (size_t)total_size;
     h->path = NULL;
@@ -1011,7 +1024,9 @@ static BufHandle *buf_open_fd(int fd, uint32_t elem_size, uint32_t variant_id,
         goto fail;
     }
     uint64_t reader_slots_size = (uint64_t)BUF_READER_SLOTS * sizeof(BufReaderSlot);
-    if (!buf_header_geometry_valid(hdr, (uint64_t)st.st_size)) {
+    uint64_t data_off = sizeof(BufHeader) + reader_slots_size + BUF_OCC_BYTES;
+    uint64_t capacity = __atomic_load_n(&hdr->capacity, __ATOMIC_RELAXED);
+    if (!buf_header_geometry_valid(hdr, (uint64_t)st.st_size, capacity, elem_size)) {
         snprintf(errbuf, BUF_ERR_BUFLEN, "fd=%d: corrupt header", fd);
         goto fail;
     }
@@ -1032,11 +1047,11 @@ static BufHandle *buf_open_fd(int fd, uint32_t elem_size, uint32_t variant_id,
             return NULL;
         }
         h->hdr = hdr;
-        h->data = (char *)base + hdr->data_off;
+        h->data = (char *)base + data_off;
         h->reader_slots = (BufReaderSlot *)((char *)base + sizeof(BufHeader));  /* trusted layout, not the peer-writable header offset */
         h->occ = (uint64_t *)((char *)base + sizeof(BufHeader) + reader_slots_size);  /* trusted layout offset */
-        h->capacity = hdr->capacity;    /* cache validated geometry */
-        h->elem_size = hdr->elem_size;
+        h->capacity = capacity;
+        h->elem_size = elem_size;
         h->my_slot_idx = UINT32_MAX;
         h->mmap_size = (size_t)st.st_size;
         h->path = NULL;
@@ -1235,7 +1250,7 @@ static int BUF_FN(set_raw)(BufHandle *h, uint64_t byte_off, uint64_t nbytes, con
     char *data = (char *)h->data;
     int nested = buf_write_locked(h);
     if (!nested) { buf_rwlock_wrlock(h); buf_seqlock_write_begin(&h->hdr->seq); }
-    memcpy(data + byte_off, in, (size_t)nbytes);
+    memmove(data + byte_off, in, (size_t)nbytes);
     if (!nested) { buf_seqlock_write_end(&h->hdr->seq); buf_rwlock_wrunlock(h); }
     return 1;
 }
@@ -1281,60 +1296,56 @@ static int BUF_FN(set)(BufHandle *h, uint64_t idx, const char *val, uint32_t len
     char *data = (char *)h->data;
     int nested = buf_write_locked(h);
     if (!nested) { buf_rwlock_wrlock(h); buf_seqlock_write_begin(&hdr->seq); }
-    memset(data + idx * esz, 0, esz);
-    uint32_t copy_len = len < esz ? len : esz;
-    memcpy(data + idx * esz, val, copy_len);
+    memmove(data + idx * esz, val, len);
+    memset(data + idx * esz + len, 0, esz - len);
     if (!nested) { buf_seqlock_write_end(&hdr->seq); buf_rwlock_wrunlock(h); }
     return 1;
 }
 
-#elif defined(BUF_IS_FLOAT)
+#else
 
+#ifdef BUF_IS_FLOAT
 /* Float/double: GCC __atomic builtins don't support FP types.
  * Use same-sized integer atomic load/store + memcpy for lock-free access. */
 
 #if BUF_ELEM_SIZE == 4
-typedef uint32_t BUF_PASTE(BUF_PREFIX, _uint_t);
+#define BUF_ATOMIC_TYPE uint32_t
 #elif BUF_ELEM_SIZE == 8
-typedef uint64_t BUF_PASTE(BUF_PREFIX, _uint_t);
+#define BUF_ATOMIC_TYPE uint64_t
 #else
 #error "BUF_IS_FLOAT requires BUF_ELEM_SIZE of 4 or 8"
 #endif
+#else
+#define BUF_ATOMIC_TYPE BUF_ELEM_TYPE
+#endif
 
-static int BUF_FN(get)(BufHandle *h, uint64_t idx, BUF_ELEM_TYPE *out) {
-    if (idx >= h->capacity) return 0;
-    typedef BUF_PASTE(BUF_PREFIX, _uint_t) uint_t;
-    uint_t *idata = (uint_t *)h->data;
-    uint_t tmp = __atomic_load_n(&idata[idx], __ATOMIC_RELAXED);
-    memcpy(out, &tmp, sizeof(BUF_ELEM_TYPE));
-    return 1;
-}
+#define BUF_DEFINE_LOAD(name, order) \
+    static int BUF_FN(name)(BufHandle *h, uint64_t idx, BUF_ELEM_TYPE *out) { \
+        if (idx >= h->capacity) return 0; \
+        BUF_ATOMIC_TYPE *data = (BUF_ATOMIC_TYPE *)h->data; \
+        BUF_ATOMIC_TYPE tmp = __atomic_load_n(&data[idx], order); \
+        memcpy(out, &tmp, sizeof(BUF_ELEM_TYPE)); \
+        return 1; \
+    }
 
-static int BUF_FN(set)(BufHandle *h, uint64_t idx, BUF_ELEM_TYPE val) {
-    if (idx >= h->capacity) return 0;
-    typedef BUF_PASTE(BUF_PREFIX, _uint_t) uint_t;
-    uint_t *idata = (uint_t *)h->data;
-    uint_t tmp;
-    memcpy(&tmp, &val, sizeof(BUF_ELEM_TYPE));
-    __atomic_store_n(&idata[idx], tmp, __ATOMIC_RELAXED);
-    return 1;
-}
+#define BUF_DEFINE_STORE(name, order) \
+    static int BUF_FN(name)(BufHandle *h, uint64_t idx, BUF_ELEM_TYPE val) { \
+        if (idx >= h->capacity) return 0; \
+        BUF_ATOMIC_TYPE *data = (BUF_ATOMIC_TYPE *)h->data; \
+        BUF_ATOMIC_TYPE tmp; \
+        memcpy(&tmp, &val, sizeof(BUF_ELEM_TYPE)); \
+        __atomic_store_n(&data[idx], tmp, order); \
+        return 1; \
+    }
 
-#else /* integer types */
+BUF_DEFINE_LOAD(get, __ATOMIC_RELAXED)
+BUF_DEFINE_LOAD(load_acquire, __ATOMIC_ACQUIRE)
+BUF_DEFINE_STORE(set, __ATOMIC_RELAXED)
+BUF_DEFINE_STORE(store_release, __ATOMIC_RELEASE)
 
-static int BUF_FN(get)(BufHandle *h, uint64_t idx, BUF_ELEM_TYPE *out) {
-    if (idx >= h->capacity) return 0;
-    BUF_ELEM_TYPE *data = (BUF_ELEM_TYPE *)h->data;
-    *out = __atomic_load_n(&data[idx], __ATOMIC_RELAXED);
-    return 1;
-}
-
-static int BUF_FN(set)(BufHandle *h, uint64_t idx, BUF_ELEM_TYPE val) {
-    if (idx >= h->capacity) return 0;
-    BUF_ELEM_TYPE *data = (BUF_ELEM_TYPE *)h->data;
-    __atomic_store_n(&data[idx], val, __ATOMIC_RELAXED);
-    return 1;
-}
+#undef BUF_DEFINE_LOAD
+#undef BUF_DEFINE_STORE
+#undef BUF_ATOMIC_TYPE
 
 #endif /* BUF_IS_FIXEDSTR */
 
@@ -1416,10 +1427,12 @@ static void BUF_FN(fill)(BufHandle *h, const char *val, uint32_t len) {
     char *data = (char *)h->data;
     int nested = buf_write_locked(h);
     if (!nested) { buf_rwlock_wrlock(h); buf_seqlock_write_begin(&hdr->seq); }
-    uint32_t copy_len = len < esz ? len : esz;
-    memset(data, 0, (size_t)h->capacity * esz);
-    for (uint64_t i = 0; i < h->capacity; i++)
-        memcpy(data + i * esz, val, copy_len);
+    if (h->capacity > 0) {
+        memmove(data, val, len);
+        memset(data + len, 0, esz - len);
+        for (uint64_t i = 1; i < h->capacity; i++)
+            memcpy(data + i * esz, data, esz);
+    }
     if (!nested) { buf_seqlock_write_end(&hdr->seq); buf_rwlock_wrunlock(h); }
 }
 
@@ -1508,7 +1521,7 @@ static int BUF_FN(add_slice)(BufHandle *h, uint64_t from, uint64_t count,
 /* ---- Diagnostics ---- */
 
 static inline uint64_t BUF_FN(capacity)(BufHandle *h) {
-    return h->hdr->capacity;
+    return h->capacity;
 }
 
 static inline uint64_t BUF_FN(mmap_size)(BufHandle *h) {
@@ -1516,7 +1529,7 @@ static inline uint64_t BUF_FN(mmap_size)(BufHandle *h) {
 }
 
 static inline uint32_t BUF_FN(elem_size)(BufHandle *h) {
-    return h->hdr->elem_size;
+    return h->elem_size;
 }
 
 /* ---- Raw pointer access (for passing to external C/XS code) ---- */

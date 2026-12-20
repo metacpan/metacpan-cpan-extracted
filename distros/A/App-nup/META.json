@@ -4,7 +4,7 @@
       "Kazumasa Utashiro"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.1.29",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "mit"
    ],
@@ -62,11 +62,11 @@
    "provides" : {
       "App::nup" : {
          "file" : "lib/App/nup.pm",
-         "version" : "2.02"
+         "version" : "2.03"
       },
       "App::optex::up" : {
          "file" : "lib/App/optex/up.pm",
-         "version" : "2.02"
+         "version" : "2.03"
       }
    },
    "release_status" : "stable",
@@ -81,7 +81,7 @@
          "web" : "https://github.com/tecolicom/App-nup"
       }
    },
-   "version" : "2.02",
+   "version" : "2.03",
    "x_contributors" : [
       "Kazumasa Utashiro <kaz@utashiro.com>",
       "renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>"

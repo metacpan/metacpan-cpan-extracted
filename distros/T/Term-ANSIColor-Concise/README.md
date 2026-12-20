@@ -25,7 +25,7 @@ Term::ANSIColor::Concise - Produce ANSI terminal sequence by concise notation
 
 # VERSION
 
-Version 3.08
+Version 3.09
 
 # DESCRIPTION
 
@@ -84,7 +84,9 @@ provides an interface to handle colors in command line options.
 
 - **ansi\_pair**(_spec_)
 
-    Produces introducer and recovery sequences for the given spec.
+    Produces introducer and recovery sequences for the given spec.  The
+    recovery sequence has _Erase Line_ after _RESET_ when the color has
+    background (see ["RESET SEQUENCE"](#reset-sequence)).
 
     An additional third value indicates if the introducer includes an Erase Line
     sequence.  This gives a hint that the sequence is necessary for empty strings.
@@ -183,7 +185,7 @@ to use.
 
 Combination of 0..5 for 216 RGB values:
 
-    Deep          Light
+    Strong         Weak
     <----------------->
     000 111 222 333 444 : Black
     500 511 522 533 544 : Red
@@ -592,10 +594,17 @@ of colored text at the bottom of the screen.
 
 However, on some terminals, including Apple\_Terminal, the _Erase Line_
 sequence clears the text at the cursor position when it is at the
-rightmost column of the screen.  In other words, the rightmost character
-sometimes mysteriously disappears when it is the last character in the
-colored region.  If you do not like this behavior, set the module variable
-`$NO_RESET_EL` or the `ANSICOLOR_NO_RESET_EL` environment variable.
+rightmost column of the screen.  In other words, the
+rightmost character sometimes mysteriously disappears when it is the
+last character in the colored region.
+
+So the _Erase Line_ is produced only when the color has a
+background (`40`-`47`, `100`-`107` or `48` in the sequence), the
+only one the terminal leaves on the new line.  A color without
+background, such as `R` or `<red>`, is followed by the _RESET_
+alone.  To have no _Erase Line_ for a background either, set the
+module variable `$NO_RESET_EL` or the `ANSICOLOR_NO_RESET_EL`
+environment variable.
 
 The _Erase Line_ sequence `{EL}` clears the line from the cursor position to
 the end of the line, which means filling the area with the background color.
@@ -628,7 +637,8 @@ the environment variable `ANSICOLOR_RGB24` is set or `COLORTERM` is
 
 If the module variable `$NO_RESET_EL` is set, or the
 `ANSICOLOR_NO_RESET_EL` environment variable is set, the _Erase Line_ sequence is not
-produced with the RESET code.  See ["RESET SEQUENCE"](#reset-sequence).
+produced with the RESET code, which is otherwise produced for a color
+with background.  See ["RESET SEQUENCE"](#reset-sequence).
 
 The environment variable `TAC_COLOR_PACKAGE` selects the
 implementation of color calculation, `ColorObject` (default) or

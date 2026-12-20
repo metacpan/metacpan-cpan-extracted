@@ -1,5 +1,14 @@
 Revision history for Perl extension HTML::Escape
 
+1.12 2026-12-19T15:04:47Z
+
+    - Require perl 5.24 or later, the oldest version the Perl toolchain supports.
+    - Test on GitHub Actions (perl 5.44, 5.42 and 5.24) instead of Travis CI.
+    - Remove unused build prerequisites (Module::Build::Pluggable::PPPort,
+      Devel::PPPort, Test::Requires) and list Test::More as a test prerequisite.
+      (haarg, #9)
+    - Declare Module::Build as a configure prerequisite in cpanfile.
+
 1.11 2021-09-27T04:11:20Z
 
     commit 239b88f865305b59f7d193f0431fcd5c03df3dd3

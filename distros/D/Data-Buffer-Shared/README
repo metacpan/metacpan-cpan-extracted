@@ -68,7 +68,9 @@ DESCRIPTION
 
     The "Str" variant stores each value in a fixed $max_len-byte slot,
     NUL-padded, and trims trailing NULs on the way out. Values longer than
-    $max_len are truncated to it. Embedded and leading NULs are preserved, so
+    $max_len cause "set", "set_slice", and "fill" to croak before writing.
+    "set" and nonempty "set_slice" return false for out-of-range destinations
+    before checking lengths. Embedded and leading NULs are preserved, so
     "a\0b" round-trips exactly -- but trailing NULs do not: "abc\0" reads back
     as "abc", and a value that is all NULs reads back as the empty string. For
     binary payloads that may end in NUL, store an explicit length alongside
@@ -110,8 +112,9 @@ DESCRIPTION
     -- except when the file is already gone, which is what you asked for, so a
     cleanup path may safely run twice.
 
-    "memfd" is an alias of "fd": both return the descriptor held by "new_memfd"
-    and "new_from_fd" handles, or "undef" for "new" and "new_anon" handles.
+    "memfd" is an alias of "fd": both return the descriptor held by
+    "new_memfd" and "new_from_fd" handles, or "undef" for "new" and "new_anon"
+    handles.
 
   API
     Replace "xx" with variant prefix: "i8", "u8", "i16", "u16", "i32", "u32",
@@ -128,6 +131,11 @@ DESCRIPTION
     success:
 
         $buf->set_slice($from, @values);  # bulk write (write-locked)
+
+    Numeric variants also have:
+
+        my $v = $buf->load_acquire($idx);         # acquire load, undef out of bounds
+        my $ok = $buf->store_release($idx, $val); # release store, false out of bounds
 
     Integer variants also have:
 
@@ -160,6 +168,16 @@ DESCRIPTION
 
     The scalar aliases mapped bytes and keeps the buffer alive. For a coherent
     view, hold a read lock and have peers write under the write lock.
+
+    "$buf->as_pdl_alias" returns a writable 1-D PDL piddle of "capacity"
+    elements with the numeric variant's type. The piddle keeps the mapping
+    alive and accesses it without locking. This method is available on numeric
+    variants built with PDL 2.100 or newer. "get_dataref" on the piddle caches
+    a copy on first use; read current data with piddle operations or
+    "get_raw".
+
+    Data::Buffer::Shared::built_with_pdl() reports whether XS was built with
+    PDL alias support.
 
     Cross-process notification (all variants):
 
@@ -195,20 +213,31 @@ DESCRIPTION
         buf_xx_lock_rd $buf;    # read lock
         buf_xx_unlock_rd $buf;  # read unlock
 
-    Write locks are non-recursive and non-upgradable: calling "lock_wr"
-    while holding "lock_rd" on the same handle, or calling "lock_wr" twice
-    without an intervening "unlock_wr", self-deadlocks. Closing a handle
-    releases the locks it acquired in the current process.
+    Write locks are non-recursive and non-upgradable: calling "lock_wr" while
+    holding "lock_rd" on the same handle, or calling "lock_wr" twice without
+    an intervening "unlock_wr", self-deadlocks. Closing a handle releases the
+    locks it acquired in the current process.
 
 CONCURRENCY AND CRASH SAFETY
-    Single-element numeric get/set and the atomic counter operations
-    ("incr"/"decr"/"add"/"cas"/"cmpxchg"/"atomic_and"/"atomic_or"/"atomic_xor"
-    ) are lock-free and safe to call concurrently from any number of
-    processes. Bulk reads ("slice", "get_raw") are guarded by a seqlock and
-    retry if a writer holding the write lock intervenes. Bulk writes
-    ("set_slice", "fill", "clear", "set_raw") and the explicit
-    "lock_wr"/"unlock_wr" region take a write lock. Lock-free numeric
-    operations bypass these locks and the seqlock.
+    Numeric lock-free operations bypass the rwlock and seqlock. Their memory
+    orders are:
+
+    *   Relaxed: "get", "set", "incr", "decr", "add", "atomic_and",
+        "atomic_or", "atomic_xor", and each element update in "add_slice".
+
+    *   Acquire: "load_acquire".
+
+    *   Release: "store_release".
+
+    *   Acquire-release on success, relaxed on failure: "cas" and "cmpxchg".
+
+    An acquire load that observes a release store on the same element makes
+    the publishing process's preceding writes visible to the acquiring
+    process. "set_slice", "fill", "clear", "set_raw", and "Str" "set" take the
+    write lock and advance the seqlock. "slice", "get_raw", and "Str" "get"
+    retry under the seqlock without taking a read lock. These methods reuse a
+    write lock already held through "lock_wr". Use "lock_rd" and "unlock_rd"
+    to hold the rwlock for reading explicitly.
 
     The write/read lock is a write-preferring futex read-write lock with
     dead-process recovery: if a process crashes while holding the lock,
@@ -298,8 +327,8 @@ SECURITY
     killed while holding the read lock, its share of the lock cannot be
     attributed to a dead process, so writer recovery cannot reclaim it and
     writers may block until the mapping is recreated. Reaching this needs more
-    than 1024 concurrent handles on one mapping plus a crash in the
-    brief read-lock window; the dead-process slot reclaim keeps the table from
+    than 1024 concurrent handles on one mapping plus a crash in the brief
+    read-lock window; the dead-process slot reclaim keeps the table from
     filling with stale entries, so in practice it is very unlikely. Those
     preconditions cover the live-process route only. The count lives in the
     mapping and "new" validates the geometry, not this transient value, so a

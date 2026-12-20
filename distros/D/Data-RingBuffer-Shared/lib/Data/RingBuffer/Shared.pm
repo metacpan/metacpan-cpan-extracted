@@ -1,13 +1,14 @@
 package Data::RingBuffer::Shared;
 use strict;
 use warnings;
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 require XSLoader;
 XSLoader::load('Data::RingBuffer::Shared', $VERSION);
 
 sub CLONE_SKIP { 1 }  # blessed C-pointer handle: never clone into ithreads (double-free)
 @Data::RingBuffer::Shared::Int::ISA = ('Data::RingBuffer::Shared');
 @Data::RingBuffer::Shared::F64::ISA = ('Data::RingBuffer::Shared');
+@Data::RingBuffer::Shared::Rec::ISA = ('Data::RingBuffer::Shared');
 
 sub to_list {
     my ($self) = @_;
@@ -81,6 +82,8 @@ B<Linux-only>. Requires 64-bit Perl.
 
 =item C<Data::RingBuffer::Shared::F64> - double values
 
+=item C<Data::RingBuffer::Shared::Rec> - fixed-size packed byte records
+
 =back
 
 =head1 METHODS
@@ -91,6 +94,16 @@ B<Linux-only>. Requires 64-bit Perl.
     $r = Data::RingBuffer::Shared::Int->new(undef, $capacity);
     $r = Data::RingBuffer::Shared::Int->new_memfd($name, $cap);
     $r = Data::RingBuffer::Shared::Int->new_from_fd($fd);
+
+    $r = Data::RingBuffer::Shared::Rec->new($path, $capacity, $record_size, $mode);
+    $r = Data::RingBuffer::Shared::Rec->new_memfd($name, $capacity, $record_size);
+    $r = Data::RingBuffer::Shared::Rec->new_from_fd($fd);
+    $r = Data::RingBuffer::Shared::Rec->new_readonly($path);
+
+For Rec, pass C<undef> as the path for an anonymous ring. The optional file
+mode defaults to C<0600>. Reopening by path requires the stored record size.
+C<new_readonly> opens a file read-only: C<write>, C<clear>, C<sync>, C<unlink>
+and C<wait_for> croak on it.
 
 The descriptor you pass to C<new_from_fd> is duplicated
 (C<F_DUPFD_CLOEXEC>), so it stays yours to close and closing it does not
@@ -108,6 +121,10 @@ gets an OOM kill rather than a croak.
 
 Returns a sequence number. Overwrites oldest when full.
 
+Rec requires exactly C<record_size> bytes. Writers serialize per slot with a
+PID-based futex lock. Readers copy atomic words and check the slot's publication
+sequence again before returning the record.
+
 =head2 Read
 
     my $val = $ring->latest;       # most recent (undef if empty)
@@ -116,12 +133,19 @@ Returns a sequence number. Overwrites oldest when full.
 
     my @all = $ring->to_list;      # starting window, oldest first
 
+    my $packed = $ring->latest_multi($n);  # Rec only
+
+Returns up to C<$n> newest records as one byte string, oldest first.
+Returns an empty string if no records were requested or available, or
+C<undef> if any selected record could not be read intact.
+
 =head2 Status
 
     $ring->size;       # entries in buffer (max = capacity)
     $ring->capacity;
     $ring->head;       # next write position (monotonic)
     $ring->count;      # total writes (for wait_for)
+    $ring->record_size; # Rec only, bytes per record
 
 =head2 Waiting
 
@@ -130,6 +154,7 @@ Returns a sequence number. Overwrites oldest when full.
 
 Returns 1 if new data arrived (count != expected), 0 on timeout. An omitted
 or negative timeout waits indefinitely; Perl signal handlers run during waits.
+Requires a writable handle to register as a waiter.
 
 =head2 Lifecycle
 
@@ -161,8 +186,8 @@ C<writes>, C<overwrites>, C<mmap_size>.
 
 Writers claim unique positions with an atomic increment of the head counter,
 so multiple writer and reader processes may share one buffer concurrently.
-Writers serialize on each slot using atomics; a stalled writer can delay another
-writer until the recovery timeout. A full buffer overwrites the oldest slot.
+Int and F64 writers serialize on each slot using atomics. Rec writers use a
+PID-based futex lock per slot. A full buffer overwrites the oldest slot.
 
 Each slot carries a publication sequence used as a seqlock. A reader loads the
 sequence, copies the value, then re-checks the sequence; if a write was in
@@ -170,11 +195,11 @@ progress or the slot has since been overwritten, the read is retried and
 ultimately reports "no value" (C<latest> and C<read_seq> return C<undef>). A
 reader therefore never observes a torn or half-written value.
 
-If a writer crashes mid-write, its slot is left marked in-progress. Readers skip
-that slot (returning C<undef>) rather than block, and after a short recovery
-timeout a later writer reclaims the slot and overwrites the partial data. The
-buffer as a whole stays usable. C<wait_for> blocks on a futex over an internal
-wake counter, so a crashed waiter cannot stall writers either.
+If a writer crashes mid-write, readers skip the in-progress slot. Int and
+F64 writers can reclaim it after a short timeout. Rec writers reclaim a slot
+when its owner was in their PID namespace and the owner PID no longer exists.
+PID reuse or an unreaped owner can delay recovery. C<wait_for> rechecks the
+count at least every two seconds even if a writer exits before waking it.
 
 C<clear> is B<not> concurrency-safe: call it only when no other process is
 using the buffer.

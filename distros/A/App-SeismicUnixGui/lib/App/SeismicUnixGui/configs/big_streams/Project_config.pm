@@ -27,13 +27,25 @@ package App::SeismicUnixGui::configs::big_streams::Project_config;
  TODO Load all the defined directories into the environment on the
  first use of this program  
 
+ Nov 2026 Added madagascar option
+
+B<Version 1.0.3, December 17, 2026>
+
+Added support for Madagascar Regularly Sampled Format (RSF) data.
+C<DATA_SEISMIC_RSF()> returns the project path for RSF files. When
+Madagascar is selected in C<Project.config>, C<make_local_dirs()> creates
+both the Madagascar working directory and the RSF data directory.
+
 =head2 Declare variables in namespace
 
  
 =cut
 
 use Moose;
-our $VERSION = '1.0.2';
+use File::Copy qw(copy);
+use File::Spec;
+use Carp qw(croak);
+our $VERSION = '1.0.3';
 
 use aliased 'App::SeismicUnixGui::misc::manage_dirs_by';
 use App::SeismicUnixGui::misc::control '0.0.3';
@@ -64,11 +76,10 @@ my $Project = {
 	_date                => '',
 	_geomaps_is_selected => '',
 	_geopsy_is_selected  => '',
-#	_gmt_is_selected     => '',
-	#	_gpr_is_selected              => '',
-	_grass__is_selected  => '',
+	_grass_is_selected   => '',
 	_matlab_is_selected  => '',
 	_immodpg_is_selected => '',
+	_madagascar_is_selected=>'',
 	_r_is_selected       => '',
 	_sqlite_is_selected  => '',
 	_line                => '',
@@ -99,12 +110,6 @@ my $Project = {
 	_GMT_GEOMAPS                  => '',
 	_GOOGLE_GEOMAPS               => '',	
 	_GRASS_GEOMAPS                => '',
-	#	_DATA_GPR                     => '',
-	#	_DATA_GPR_SEGY                => '',
-	#	_DATA_GPR_SEGY_RAW            => '',
-	#	_DATA_GPR_SU                  => '',
-	#	_DATA_GPR_SU_RAW              => '',
-	#	_DATA_GPR_TXT                 => '',
 	_DATA_SEISMIC              => '',
 	_DATA_SEISMIC_BIN          => '',
 	_DATA_SEISMIC_DAT          => '',
@@ -113,6 +118,7 @@ my $Project = {
 	_DATA_SEISMIC_PASSCAL_SEGY => '',
 	_DATA_SEISMIC_R            => '',
 	_DATA_SEISMIC_RSEIS        => '',
+	_DATA_SEISMIC_RSF          => '',
 	_DATA_SEISMIC_SAC          => '',
 	_DATA_SEISMIC_SEG2         => '',
 	_DATA_SEISMIC_SEGB         => '',
@@ -138,11 +144,10 @@ my $Project = {
 	_GEOPSY_PICKS_RAW          => '',
 	_GEOPSY_PROFILES           => '',
 	_GEOPSY_TARGETS            => '',
-	_GIF_SEISMIC               => '',
 	_ISOLA                     => '',
-	_JPEG                      => '',
 	_C_SEISMIC                 => '',
 	_CPP_SEISMIC               => '',
+	_MADAGASCAR                => '',
 	_MATLAB_GEOMAPS            => '',
 	_MATLAB_WELL               => '',
 	_MATLAB_SEISMIC            => '',
@@ -153,10 +158,8 @@ my $Project = {
 	_PL_SEISMIC                => '',
 	_PL_SEISMIC_SPECFEM2D      => '',
 	_PL_GEOMAPS                => '',
-	#	_PL_GPR                       => '',
 	_PL_RESISTIVITY_SURFACE       => '',
 	_PL_WELL                      => '',
-	_PNG                          => '',
 	_PROJECT_HOME                 => '',
 	_RESISTIVITY_SURFACE          => '',
 	_R_GAMMA_WELL                 => '',
@@ -182,18 +185,8 @@ my $Project = {
 =cut
 
 sub _get_home {
-	my ($self) = @_;
-	my $home_directory;
-
-	use Shell qw(echo);
-
-	$home_directory = ` echo \$HOME`;
-	chomp $home_directory;
-
-	my $HOME = $home_directory;
-
-	return ($HOME);
-
+    return $ENV{HOME} if defined $ENV{HOME} && length $ENV{HOME};
+    croak 'HOME environment variable is not set';
 }
 
 =head2 sub _get_ACTIVE_PROJECT{
@@ -204,13 +197,7 @@ PATH to the defatul Project.config
 =cut
 
 sub _get_ACTIVE_PROJECT {
-	my ($self) = @_;
-	my $ACTIVE_PROJECT;
-
-	my $HOME = _get_home();
-
-	$ACTIVE_PROJECT = $HOME . '/.L_SU/configuration/active';
-	return ($ACTIVE_PROJECT);
+    return File::Spec->catdir(_get_home(), '.L_SU', 'configuration', 'active');
 }
 
 =head2 sub _basic_dirs
@@ -220,143 +207,28 @@ sub _get_ACTIVE_PROJECT {
 =cut
 
 sub _basic_dirs {
-	my ($self) = @_;
+    my $active_dir = _get_ACTIVE_PROJECT();
+    my $config = File::Spec->catfile($active_dir, 'Project.config');
 
-	my $ACTIVE_PROJECT = _get_ACTIVE_PROJECT();
+    unless (-f $config) {
+        my $default = File::Spec->catfile($GLOBAL_CONFIG_LIB, 'Project.config');
+        croak "Default configuration not found: $default" unless -f $default;
+        $manage_dirs_by->make_dir($active_dir);
+        copy($default, $config)
+            or croak "Cannot copy $default to $config: $!";
+    }
 
-	my $prog_name        = '';
-	my $prog_name_new    = 'Project';
-	# my $prog_name_old    = 'Project_Variables';
-	my $prog_name_config = '';
+    my ($names, $values) = $readfiles->configs($config);
+    croak "Invalid configuration: $config"
+        unless ref($names) eq 'ARRAY' && ref($values) eq 'ARRAY';
 
-# 	if ( -e $prog_name_old . '.config' ) {
+    croak "Configuration names and values have different lengths: $config"
+        unless @$names == @$values;
 
-#    # CASE 1 check local directory first LEGACY Project_Variables file
-# #   print("1. CASE 1 Project_config,_basic_dirs,using local $prog_name_old.config\n");
-
-# 		$prog_name = $prog_name_old;
-
-# #		print("L 233 Project_config,_basic_dirs,using local $prog_name_old.config \n");
-# 		$prog_name_config = $prog_name_old . '.config';
-# 		my ( $ref_DIR_FUNCTION, $ref_DIR ) =
-# 		  $readfiles->configs( ( $prog_name . '.config' ) );
-# 		$Project->{_ref_DIR} = $ref_DIR;
-
-# 	#		print(" 1. Project_config,basic_dirs,ref_DIR:@{$Project->{_ref_DIR}}\n");
-# 		$Project->{_ref_DIR_FUNCTION} = $ref_DIR_FUNCTION;
-# 		_change_basic_dirs();
-
-# 	}
-#	elsif ( -e $prog_name_new . '.config' ) {
-#
-#		# CASE2 check local directory for Project.config
-#		# deprecated 10.27.24
-#		# lcoal directory should not exist
-#
-#		$prog_name =
-#		  $prog_name_new;    # system uses $GLOBAL_CONFIG_LIB.'/'.$prog_name_new
-#		$prog_name_config = $prog_name_new . '.config';    # i.e. Project.config
-#
-#	}
-    if ( -e $ACTIVE_PROJECT . '/' . $prog_name_new . '.config' ) {
-
-		# CASE 3 check user configuration directory for Project.config
-
-#print("CASE 3 Project_config,_basic_dirs,using local $prog_name_new.config\n");
-# print("3. Project_config,_basic_dirs,using local $ACTIVE_PROJECT/$prog_name_new.config\n");
-		$prog_name =
-		  $prog_name_new;    # system uses $GLOBAL_CONFIG_LIB.'/'.$prog_name_new
-		$prog_name_config =
-			$ACTIVE_PROJECT . '/'
-		  . $prog_name_new
-		  . '.config'
-		  ;    
-		  
-#		print("L 267 Project_config,_basic_dirs, /home/gom/.L_SU/configuration/active/Project.config\n");
-		my ( $ref_DIR_FUNCTION, $ref_DIR ) = $readfiles->configs(
-			( $ACTIVE_PROJECT . '/' . $prog_name_new . '.config' ) );
-
-		# parameter widget values
-		$Project->{_ref_DIR} = $ref_DIR;
-
-	    # print(" 2. Project_config,_basic_dirs,ref_DIR:@{$Project->{_ref_DIR}}\n");
-
-		# parameter widget labels/names
-		$Project->{_ref_DIR_FUNCTION} = $ref_DIR_FUNCTION;
-
-# print(" 3. Project_config,_basic_dirs,ref_DIR:@{$Project->{_ref_DIR_FUNCTION}}\n");
-
-		_change_basic_dirs();
-
-	}
-	else {
-
-		# CASE 4 If nothing exists so you will have to
-		# a. create the correct files and directories
-		# B. set THE PATH NAME as the user configuration path
-		# copy a default Project configuration file from
-		# the GLOBAL_LIBS directory defined in
-		# L_SU_global_constants.pm
-#		print("CASE 4 roject_config, _basic_dirs, no configuration files exist\n");
-
-		use File::Copy;
-		my $ACTIVE_PROJECT = _get_ACTIVE_PROJECT();
-
-#	 print(" Project_config, _basic_dirs, ACTIVE_PROJECT: $ACTIVE_PROJECT\n");
-		my $PATH_N_file = $ACTIVE_PROJECT . '/Project.config';
-
-#		print("Project_config,PATH_N_file 	: $PATH_N_file\n");
-		my $default_Project_config = $GLOBAL_CONFIG_LIB . '/Project.config';
-
-		# make the default configuration directory for the user
-		$manage_dirs_by->make_dir($ACTIVE_PROJECT);
-		copy( $default_Project_config, $PATH_N_file );
-
-#		print(
-#"Project_config, _basic_dirs, Project.config in ~user/.L_SU/configuration/active dir. created\n"
-#		);
-	}
-	
-
-# print("1. Project_config,_basic_dirs, prog_name_config: $prog_name_config \n");
-
-	if ( length $prog_name) {    # safe condition
-#	    print("L 316 Project_config,_basic_dirs,reading $prog_name_config\n");
-		my ( $ref_DIR_FUNCTION, $ref_DIR ) =
-		  $readfiles->configs( ($prog_name_config) );
-		$Project->{_ref_DIR} = $ref_DIR;
-
-#	print("4. Project_config,_basic_dirs,ref_DIR: @{$Project->{_ref_DIR}}\n");
-		$Project->{_ref_DIR_FUNCTION} = $ref_DIR_FUNCTION;
-		_change_basic_dirs();
-	}
-	else {    # 4. If nothing exists so you will have to
-			  # a. create the correct files and directories
-			  # B. set THE PATH NAME as the user configuration path
-			  # copy a default Project configuration file from
-			  # the GLOBAL_LIBS directory defined in
-			  # L_SU_global_constants.pm
-#		 print ("Project_config, _basic_dirs, no configuration files exist\n");
-
-		use File::Copy;
-		my $ACTIVE_PROJECT = _get_ACTIVE_PROJECT();
-
-	 # print(" Project_config, _basic_dirs, ACTIVE_PROJECT: $ACTIVE_PROJECT\n");
-		my $PATH_N_file = $ACTIVE_PROJECT . '/Project.config';
-
-		# print("Project_config,PATH_N_file 	: $PATH_N_file\n");
-		my $default_Project_config = $GLOBAL_CONFIG_LIB . '/Project.config';
-
-		# make the default configuration directory for the user
-		$manage_dirs_by->make_dir($ACTIVE_PROJECT);
-		copy( $default_Project_config, $PATH_N_file );
-
-# print ("Project_config, _basic_dirs, Project.config in user configuration dir. created\n");
-
-		# print("3. Project_config,_basic_dirs,$prog_name_config is missing\n");
-	}
-
-	return ();
+    $Project->{_ref_DIR_FUNCTION} = $names;
+    $Project->{_ref_DIR} = $values;
+    _change_basic_dirs();
+    return ();
 }
 
 =head2 _set_dirs
@@ -366,8 +238,8 @@ sub _basic_dirs {
 sub _set_dirs {
 	my ($self) = @_;
 
-	_basic_dirs();
-	_system_dirs();
+    _basic_dirs();
+    _system_dirs();
 
 	return ();
 }
@@ -378,72 +250,7 @@ sub _set_dirs {
 =cut
 
 sub basic_dirs {
-	my ($self) = @_;
-
-	# Find out HOME directory and configuration path for user
-	my $ACTIVE_PROJECT = _get_ACTIVE_PROJECT();
-
-	#	print(" Project_config, _basic_dirs, ACTIVE_PROJECT: $ACTIVE_PROJECT\n");
-
-	my $prog_name        = '';
-	my $prog_name_new    = 'Project';
-	# my $prog_name_old    = 'Project_Variables';
-	my $prog_name_config = '';
-
-# 	# 1. check local directory first,  LEGACY Project_Variables file
-# refactored 1.17.26 deprecated no local Project_Variables file will be read
-# 	if ( -e $prog_name_old . '.config' ) {
-
-# 		$prog_name = $prog_name_old;
-
-# #		print("L390 Project_config,basic_dirs,using local $prog_name.config\n");
-# 		$prog_name_config = $prog_name_old . '.config';
-
-# 		my ( $ref_DIR_FUNCTION, $ref_DIR ) =
-# 		  $readfiles->configs( ( $prog_name . '.config' ) );
-# 		$Project->{_ref_DIR} = $ref_DIR;
-
-# #	print(" 1. L 397 Project_config,basic_dirs,ref_DIR:@{$Project->{_ref_DIR}}\n");
-# 		$Project->{_ref_DIR_FUNCTION} = $ref_DIR_FUNCTION;
-# 		_change_basic_dirs();
-
-# 		# 2. then, check local directory for Project.config
-# 	}
-# # deprecated 10.27.24 no local Project.config file will be read
-# #	elsif ( -e $prog_name_new . '.config' ) {
-# #
-# #		$prog_name = $prog_name_new;
-# #		my ( $ref_DIR_FUNCTION, $ref_DIR ) =
-# ##				print(
-# ##		" L 408 Project_config,basic_dirs,ref_DIR:@{$Project->{_ref_DIR}}\n");
-# #		  $readfiles->configs( ( $prog_name . '.config' ) );
-# #		$Project->{_ref_DIR} = $ref_DIR;
-# #
-# #		$Project->{_ref_DIR_FUNCTION} = $ref_DIR_FUNCTION;
-# #		_change_basic_dirs();
-# #
-# #		# in local user configuration directory
-# #	}
-# 	els
-	if ( -e ( $ACTIVE_PROJECT . '/' . $prog_name_new . '.config' ) ) {
-
-		$prog_name = $prog_name_new;
-
-#        print("L 420 Project_config,basic_dirs,using $ACTIVE_PROJECT/$prog_name.config\n");
-		my ( $ref_DIR_FUNCTION, $ref_DIR ) = $readfiles->configs(
-			( $ACTIVE_PROJECT . '/' . $prog_name_new . '.config' ) );
-		$Project->{_ref_DIR} = $ref_DIR;
-
-#	 print(" L424 2.Project_config,basic_dirs,ref_DIR:@{$Project->{_ref_DIR}}\n");
-		$Project->{_ref_DIR_FUNCTION} = $ref_DIR_FUNCTION;
-		_change_basic_dirs();
-
-		# in user configuration directory : TODO incomplete
-	}
-	else {
-		print("3. Project_config,_basic_dirs,$prog_name_config is missing\n");
-	}
-	return ();
+    return _basic_dirs();
 }
 
 =head2  Up-to-date
@@ -461,21 +268,15 @@ sub _change_basic_dirs {
 	my ( $HOME,          $PROJECT_HOME, $site, $spare_dir );
 	my ( $geomaps_logic, $geopsy_logic, $matlab_logic );
 	my ( $gmt_logic,     $grass_logic );
-	my ( $immodpg_logic, $r_logic, $sqlite_logic, );
-
-	# TODO my ()$matlab,$fast,$immodpg,gmt);
+	my ( $immodpg_logic, $madagascar_logic, $r_logic, $sqlite_logic, );
 
 	my $length = scalar @{ $Project->{_ref_DIR} };
 
-#print(" L 458. Project_config,_change_basic_dirs,ref_DIR:@{$Project->{_ref_DIR}}\n");
-
 	for ( my $i = 0, my $j = 0 ; $i < $length ; $i++, $j = $j + 2 ) {
 
-# print(" 6. Project_config,make_local_dirs,ref_DIR:@{$Project->{_ref_DIR}}[$i]\n");
 		$CFG[$j] = @{ $Project->{_ref_DIR_FUNCTION} }[$i];
 		$CFG[ ( $j + 1 ) ] = @{ $Project->{_ref_DIR} }[$i];
 
-		# print("$CFG[$j] = $CFG[($j+1)]\n");
 	}
 
 	$HOME         = $CFG[1];
@@ -483,35 +284,28 @@ sub _change_basic_dirs {
 	$site         = $CFG[5];
 #	print("L 472 Project_config,make_local_dirs,PROJECT_HOME=$PROJECT_HOME\n");
 
-	# use scalar ref
 	$spare_dir = $control->empty_directory( \$CFG[7] );
 	$date      = $CFG[9];
 	$component = $CFG[11];
 	$line      = $CFG[13];
 	$subUser   = $CFG[15];
 
-	# for (my $i=0; $i < 21; $i++ ) {
 	# print("Project_config,CFG[($i)],CFG[($i+1)]: $CFG[$i], $CFG[($i+1)]\n");
-	# }
 	$geomaps_logic = $control->set_str2logic( $CFG[17] );
 	$geopsy_logic  = $control->set_str2logic( $CFG[19] );
 	$gmt_logic     = $control->set_str2logic( $CFG[21] );
 
-	#	$gpr_logic     = $control->set_str2logic( $CFG[23] );
 	$grass_logic   = $control->set_str2logic( $CFG[23] );
-	$matlab_logic  = $control->set_str2logic( $CFG[25] );
-	$immodpg_logic = $control->set_str2logic( $CFG[27] );
-	$r_logic       = $control->set_str2logic( $CFG[29] );
+	$madagascar_logic = $control->set_str2logic( $CFG[25] );
+	$matlab_logic  = $control->set_str2logic( $CFG[27] );
+	$immodpg_logic = $control->set_str2logic( $CFG[29] );
+	$r_logic       = 0;
 	$sqlite_logic  = $control->set_str2logic( $CFG[31] );
 
 #print("L495 Project_config,_change_basic_dirs PROJECT_HOME=$Project->{_PROJECT_HOME}\n");
 # print("1. Project_config,_change_basic_dirs spare_dir=----$spare_dir----\n");
 
-=head2
-
- a conversion  
- from hydraulic fracturing format
- into seismic format
+=head2 Convert hydraulic fracturing format to seismic format
  
 =cut
 
@@ -522,38 +316,16 @@ sub _change_basic_dirs {
 	my $spare_dir_bck = $spare_dir;
 
 	# print("Project_config, change_basic_dirs, spare_dir_bck: $spare_dir\n\n");
-
 	$date      = $site_bck;
 	$stage     = $component_bck;
 	$component = $date_bck;
 	$process   = $line_bck;
 	$line      = $spare_dir_bck;
 
-# =head3 for old-stype Project_Variable files 
-# eprecated 1.17.26
-
-#  defaults in the local directory
-
-# =cut
-# 
-# 	my $old_configuration_file = './Project_Variables.pm';
-
-# 	if ( -e $old_configuration_file ) {
 
 # 		# print ("Looking for old-style configuration file\n\n");
 # 		# print("Using old-style configuration file\n\n");
 
-# 		use aliased 'App::SeismicUnixGui::misc::Project_Variables';
-
-# 		my $Project_Variables = Project_Variables->new();
-# 		($date)         = $Project_Variables->date();
-# 		($line)         = $Project_Variables->line();
-# 		($component)    = $Project_Variables->component();
-# 		($stage)        = $Project_Variables->stage();
-# 		($process)      = $Project_Variables->process();
-# 		($PROJECT_HOME) = $Project_Variables->PROJECT_HOME();
-# 		$subUser = '';    #only in  new configuration files;
-# 	}
 
 	$Project->{_HOME}                = $HOME;
 	$Project->{_date}                = $date;
@@ -566,9 +338,9 @@ sub _change_basic_dirs {
 	$Project->{_geomaps_is_selected} = $geomaps_logic;
 	$Project->{_geopsy_is_selected}  = $geopsy_logic;
 
-	#	$Project->{_gpr_is_selected}     = $gpr_logic;
 	$Project->{_grass_is_selected}   = $grass_logic;
 	$Project->{_gmt_is_selected}     = $gmt_logic;
+	$Project->{_madagascar_is_selected}  = $madagascar_logic;
 	$Project->{_matlab_is_selected}  = $matlab_logic;
 	$Project->{_immodpg_is_selected} = $immodpg_logic;
 	$Project->{_r_is_selected}       = $r_logic;
@@ -599,7 +371,7 @@ sub _system_dirs {
 	$PROJECT_HOME =~ s/\'//g;
 
 #  print(" L 587 Project_config, _system_dirs, After PROJECT_HOME $PROJECT_HOME\n");
-  # print(" Project_config, _system_dirs, Before subUser: $subUser \n");
+  #print(" Project_config, _system_dirs, Before subUser: $subUser \n");
 
 	if ( length $subUser ) {
 		$subUser =~ s/\'//g;
@@ -609,16 +381,14 @@ sub _system_dirs {
 		# print("New L_SU project detected: Project_config, _system_dirs\n");
 	}
 
-	# META-DATA FILE STRUCTURE
 	my $DATE_LINE_COMPONENT_STAGE_PROCESS =
 	  $date . '/' . $line . '/' . $component . '/' . $stage . '/' . $process;
 	$DATE_LINE_COMPONENT_STAGE_PROCESS =~ s/\'//g;
 
-	# BASE DATA TYPES : default is SURFACE
+	# print("Project_config, _system_dirs,DATE_LINE_COMPONENT_STAGE_PROCESS=$DATE_LINE_COMPONENT_STAGE_PROCESS\n");
+
 	my $GEOMAPS = $PROJECT_HOME . '/geomaps';
 
-	#	my $GEOTECH             = $PROJECT_HOME . '/geotech';
-	#	my $GPR                 = $PROJECT_HOME . '/gpr';
 	my $WELL                = $PROJECT_HOME . '/well';
 	my $SEISMIC             = $PROJECT_HOME . '/seismics';
 	my $GAMMA_WELL          = $WELL . '/gamma';
@@ -627,25 +397,19 @@ sub _system_dirs {
 	my $RESISTIVITY_WELL    = $WELL . '/resistivity';
 	my $SEISMIC_WELL        = $WELL . '/seismics';
 
-	#	my $DATA_GPR                 = $GPR . '/data';
-#	my $DATA_WELL                = $WELL . '/data';
 	my $DATA_SEISMIC             = $SEISMIC . '/data';
 	my $DATA_RESISTIVITY_SURFACE = $RESISTIVITY_SURFACE . '/data';    # legacy
 	my $DATA_GEOMAPS             = $GEOMAPS . '/data';
 
-	#	my $DATA_TYPE                = 'raw/text';
 
-	# TOOL DATA TYPES
 	my $DATA_GAMMA_WELL       = $GAMMA_WELL . '/data';
 	my $DATA_GEOTECH_WELL     = $GEOTECH_WELL . '/data';
 	my $DATA_RESISTIVITY_WELL = $RESISTIVITY_WELL . '/data';
 	my $DATA_SEISMIC_WELL     = $SEISMIC_WELL . '/data';
 
-	# database
 	my $SEISMIC_SQLITE = $SEISMIC . '/sqlite';
 	my $SQLITE_SEISMIC = $SEISMIC . '/sqlite';
 
-	# DATABASES
 	my $DATABASE_SEISMIC_SQLITE =
 		$SEISMIC_SQLITE . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
@@ -655,21 +419,18 @@ sub _system_dirs {
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# FAST DIRECTORY for TOMOGRAPHIC MODELING
 	my $FAST_TOMO =
 		$SEISMIC
 	  . '/fast_tomo/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# GEOPSY DIRECTORY SURFACE WAVE MODELING
 	my $GEOPSY =
 		$SEISMIC
 	  . '/geopsy/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# GEOPSY DIRECTORY FORWARD MODELING DISPERSION CURVES
 	my $GEOPSY_EARTH_MODEL =
 		$SEISMIC
 	  . '/geopsy/'
@@ -678,7 +439,6 @@ sub _system_dirs {
 	  . 'dispersion_model' .'/'
 	  . 'earth_model' ; 
 
-	# GEOPSY DIRECTORY FORWARD MODELING DISPERSION CURVES
 	my $GEOPSY_FORWARD_MODEL =
 		$SEISMIC
 	  . '/geopsy/'
@@ -723,47 +483,15 @@ sub _system_dirs {
 	  . $subUser . '/'
 	  . 'targets';
 
-	# IMAGES
-	#	my $IMAGES_GPR     = $GPR . '/images';
 	my $IMAGES_SEISMIC  = $SEISMIC . '/images';
 	my $IMAGES_WELL     = $WELL . '/images';
 	my $GEOMAPS_IMAGES  = $GEOMAPS . '/images';
 
-	#	my $GIF_GPR =
-	#		$IMAGES_GPR . '/' . 'gif' . '/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
-	#	  . $subUser;
 	my $GIF_SEISMIC =
 		$IMAGES_SEISMIC . '/' . 'gif' . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# JPEG IMAGE STORAGE DIRECTORY
-	my $JPEG =
-		$IMAGES_SEISMIC . '/' . 'jpeg/' . '/'
-	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
-	  . $subUser;
-
-	#	my $JPEG_GPR =
-	#		$IMAGES_GPR . '/' . 'jpeg/' . '/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
-	#	  . $subUser;
-
-	# PNG IMAGE STORAGE DIRECTORY
-	my $PNG =
-		$IMAGES_SEISMIC . '/' . 'png' . '/'
-	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
-	  . $subUser;
-
-	#	my $PNG_GPR =
-	#		$IMAGES_GPR . '/' . 'png' . '/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
-	#	  . $subUser;
-	#
-	#	my $PS_GPR =
-	#		$IMAGES_GPR . '/' . 'ps' . '/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
-	#	  . $subUser;
 
 	my $PS_SEISMIC =
 		$IMAGES_SEISMIC . '/' . 'ps' . '/'
@@ -775,42 +503,41 @@ sub _system_dirs {
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# ISOLA DIRECTORY
 	my $ISOLA =
 		$SEISMIC
 	  . '/isola/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# GMT SEISMIC
 	my $GMT_SEISMIC =
 	  $SEISMIC . '/gmt/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 
-	# GMT GEOMAPS
 	my $GMT_GEOMAPS =
 	  $GEOMAPS . '/gmt/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 
-	# GOOGLE GEOMAPS
 	my $GOOGLE_GEOMAPS =
 		$GEOMAPS
 	  . '/google/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# GRASS GEOMAPS
 	my $GRASS_GEOMAPS =
 		$GEOMAPS
 	  . '/grass/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# PROGRAMMING LANGUAGES
 	my $C_SEISMIC =
 	  $SEISMIC . '/c/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 	my $CPP_SEISMIC =
 	  $SEISMIC . '/cpp/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 
-	# MATLAB DIRECTORIES
+	my $MADAGASCAR =
+		$SEISMIC
+	  . '/madagascar/'
+	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
+	  . $subUser;
+
 	my $MATLAB_SEISMIC =
 		$SEISMIC
 	  . '/matlab/'
@@ -824,30 +551,23 @@ sub _system_dirs {
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# MMODPG DIRECTORY
 	my $MMODPG =
 		$SEISMIC
 	  . '/mmodpg/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# IMMODPG DIRECTORY
 	my $IMMODPG =
 		$SEISMIC
 	  . '/mmodpg/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# IMMODPG INVISIBLE sub DIRECTORY
 	my $IMMODPG_INVISIBLE =
 	  ("$SEISMIC/mmodpg/$DATE_LINE_COMPONENT_STAGE_PROCESS/$subUser/.immodpg");
 
-	# FAST DIRECTORY for 2D RAYTRACING
 	my $MOD2D_TOMO = $SEISMIC . '/fast_tomo/All/mod2d';
 
-	#	# PERL DIRECTORIES
-	#	my $PL_GPR =
-	#	  $GPR . '/pl/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 
 	my $PL_RESISTIVITY_SURFACE =
 		$RESISTIVITY_SURFACE . '/pl/'
@@ -865,7 +585,6 @@ sub _system_dirs {
 	my $PL_WELL =
 	  $WELL . '/pl/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 
-	# R DIRECTORIES
 	my $R_RESISTIVITY_WELL =
 		$RESISTIVITY_WELL . '/r/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
@@ -881,85 +600,41 @@ sub _system_dirs {
 	my $R_WELL =
 	  $WELL . '/r/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 
-# RAYGUI DIRECTORY for 2D RAYTRACING
-# my $RAYGUI = $SEISMIC . '/raygui/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
-
-	# RAYINVR DIRECTORY for 2D RAYTRACING
 	my $RAYINVR =
 		$SEISMIC
 	  . '/rayinvr/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	#	# SH DIRECTORY FOR GPR
-	#	my $SH_GPR =
-	#	  $GPR . '/sh/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 
-	# SH DIRECTORY
 	my $SH_SEISMIC =
 	  $SEISMIC . '/sh/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 
-	# WELL RESITIVITY DATA in TXT format
 	my $DATA_RESISTIVITY_WELL_TXT =
 		$DATA_RESISTIVITY_WELL . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/txt' . '/'
 	  . $subUser;
 
-	# SURFACE RESITIVITY
 	my $DATA_RESISTIVITY_SURFACE_TXT =
 		$DATA_RESISTIVITY_SURFACE . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/txt' . '/'
 	  . $subUser;
 
-	# WELL RESITIVITY DATA in TXT format
 	my $DATA_GAMMA_WELL_TXT =
 		$DATA_GAMMA_WELL . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/txt' . '/'
 	  . $subUser;
 
-	# GEOTECH WELL DATA in TXT format
 	my $DATA_GEOTECH_WELL_TXT =
 		$DATA_GEOTECH_WELL . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/txt' . '/'
 	  . $subUser;
 
-	# GEOTECH WELL DATA in XLformat
 	my $DATA_GEOTECH_WELL_XL =
 		$DATA_GEOTECH_WELL . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/xl' . '/'
 	  . $subUser;
-	  
-	#	# GPR DIRECTORY
-	#	my $DATA_GPR_SEGY =
-	#		$DATA_GPR . '/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/segy' . '/'
-	#	  . $subUser;
 
-	#	# GPR DIRECTORY
-	#	my $DATA_GPR_SEGY_RAW =
-	#		$DATA_GPR . '/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/segy' . '/'
-	#	  . $subUser . '/' . 'raw';
-	#
-	#	# GPR DIRECTORY
-	#	my $DATA_GPR_SU =
-	#		$DATA_GPR . '/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/su' . '/'
-	#	  . $subUser;
-
-	# GPR DIRECTORY
-	#	my $DATA_GPR_SU_RAW =
-	#		$DATA_GPR . '/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/su' . '/'
-	#	  . $subUser . '/' . 'raw';
-
-	#	# GPR DIRECTORY
-	#	my $DATA_GPR_TXT =
-	#		$DATA_GPR . '/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/txt' . '/'
-	#	  . $subUser;
-
-	# SEISMIC DIRECTORY
 	my $DATA_SEISMIC_BIN =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/bin' . '/'
@@ -970,198 +645,158 @@ sub _system_dirs {
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/dat' . '/'
 	  . $subUser;
 
-	# INNOVATION INTEGRATION
 	my $DATA_SEISMIC_ININT =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/inint' . '/'
 	  . $subUser;
 
-	# MATLAB SEISMIC DIRECTORY
 	my $DATA_SEISMIC_MATLAB =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/matlab' . '/'
 	  . $subUser;
 
-	# PASSCAL SEGY DIRECTORY
 	my $DATA_SEISMIC_PASSCAL_SEGY =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/passcal_segy' . '/'
 	  . $subUser;
 
-	# R DIRECTORY
 	my $DATA_SEISMIC_R =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/r' . '/'
 	  . $subUser;
 
-	# SAC DIRECTORY
-	# RSEIS DIRECTORY
 	my $DATA_SEISMIC_RSEIS =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/rseis' . '/'
 	  . $subUser;
 
-	# SAC DIRECTORY
 	my $DATA_SEISMIC_SAC =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/sac' . '/'
 	  . $subUser;
 
-	# SEG2 DIRECTORY
 	my $DATA_SEISMIC_SEG2 =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/seg2' . '/'
 	  . $subUser;
 
-	# SEGB DIRECTORY
 	my $DATA_SEISMIC_SEGB =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/segb' . '/'
 	  . $subUser;
 
-	# SEGD DIRECTORY
 	my $DATA_SEISMIC_SEGD =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/segd' . '/'
 	  . $subUser;
 
-	# SIERRA SEGY DIRECTORY
 	my $DATA_SEISMIC_SIERRA_SEGY =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/sierra_segy' . '/'
 	  . $subUser;
 
-	# SU DIRECTORY
+	my $DATA_SEISMIC_RSF =
+		$DATA_SEISMIC . '/'
+	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/rsf' . '/'
+	  . $subUser;
+
 	my $DATA_SEISMIC_SU =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/su' . '/'
 	  . $subUser;
 
-	# SU DIRECTORY
 	my $DATA_SEISMIC_SU_RAW = $DATA_SEISMIC_SU . '/' . 'raw';
 
-	# SEGY DIRECTORY
 	my $DATA_SEISMIC_SEGY =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . 'segy' . '/'
 	  . $subUser;
 
-	# SEGY DIRECTORY
 	my $DATA_SEISMIC_SEGY_RAW = $DATA_SEISMIC_SEGY . '/' . 'raw';
 
-	# SEISMIC VELOCITY DIRECTORY
 	my $DATA_SEISMIC_VEL =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/vel' . '/'
 	  . $subUser;
 
-	# SEISMIC WELL DATA TEXT DIRECTORY
 	my $DATA_SEISMIC_WELL_SYNSEIS =
 		$DATA_SEISMIC_WELL . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/synseis' . '/'
 	  . $subUser;
 
-	# RAW TXT DIRECTORY
 	my $DATA_SEISMIC_TXT =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/txt' . '/'
 	  . $subUser;
 	  
-	 # XL DIRECTORY
 	my $DATA_SEISMIC_XL =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/xl' . '/'
 	  . $subUser;
 
-	# GEOMAPS GOOGLE DIRECTORY
 	my $DATA_GEOMAPS_GOOGLE =
 		$DATA_GEOMAPS . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/google' . '/'
 	  . $subUser;
 
-	# GEOMAPS TEXT DIRECTORY
 	my $DATA_GEOMAPS_TEXT =
 		$DATA_GEOMAPS . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/text' . '/'
 	  . $subUser;
 
-	# print("2. Project_config,DATA_GEOMAPS_TEXT=$DATA_GEOMAPS_TEXT\n");
-
-	# GEOMAPS TOPOGRAPHY DIRECTORY
 	my $DATA_GEOMAPS_TOPO =
 		$DATA_GEOMAPS . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/topo' . '/'
 	  . $subUser;
 
-	# GEOMAPS BIN DIRECTORY
 	my $DATA_GEOMAPS_BIN =
 		$DATA_GEOMAPS . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/bin' . '/'
 	  . $subUser;
 
-#	# GEOMAPS IMAGES DIRECTORY
-#	my $GEOMAPS_IMAGES =
-#		$GEOMAPS_IMAGES . '/'
-#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
-#	  . $subUser;
-
-	# GEOMAPS IMAGES DIRECTORY
 	my $GEOMAPS_IMAGES_JPEG =
 		$GEOMAPS_IMAGES . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/jpeg' . '/'
 	  . $subUser;
 
-	# GEOMAPS IMAGES DIRECTORY
 	my $GEOMAPS_IMAGES_PNG =
 		$GEOMAPS_IMAGES  . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/png' . '/'
 	  . $subUser;
 
-	# GEOMAPS IMAGES DIRECTORY
 	my $GEOMAPS_IMAGES_TIF =
 		$GEOMAPS_IMAGES  . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/tif' . '/'
 	  . $subUser;
 
-	# GEOMAPS IMAGES DIRECTORY
 	my $GEOMAPS_IMAGES_PS =
 		$GEOMAPS_IMAGES . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/ps' . '/'
 	  . $subUser;
 
-	# GEOMAPS TEMP DIRECTORY
 	my $TEMP_DATA_GEOMAPS =
 		$DATA_GEOMAPS . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/temp' . '/'
 	  . $subUser;
 
-	# TEMPORARY SEISMIC DATA DIRECTORY
 	my $TEMP_DATA_SEISMIC =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/temp' . '/'
 	  . $subUser;
 
-	# TEMPORARY SEISMIC DATA DIRECTORY
 	my $TEMP_DATA_SEISMIC_SU = $DATA_SEISMIC_SU . '/.temp' . '/' . $subUser;
 
-	# TOMO TEMP DIRECTORY
 	my $TEMP_FAST_TOMO = $FAST_TOMO . '/temp' . '/' . $subUser;
-
-	# GENERIC WELL DATA DIRECTORY
-#	$DATA_WELL =
-#		$WELL . '/data' . '/'
-#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
-#	  . $subUser;
 
 	$Project->{_DATA_GEOMAPS}        = $DATA_GEOMAPS;
 	$Project->{_DATA_GEOMAPS_BIN}    = $DATA_GEOMAPS_BIN;
@@ -1197,6 +832,7 @@ sub _system_dirs {
 	$Project->{_DATA_SEISMIC_PASSCAL_SEGY} = $DATA_SEISMIC_PASSCAL_SEGY;
 	$Project->{_DATA_SEISMIC_R}            = $DATA_SEISMIC_R;
 	$Project->{_DATA_SEISMIC_RSEIS}        = $DATA_SEISMIC_RSEIS;
+	$Project->{_DATA_SEISMIC_RSF}          = $DATA_SEISMIC_RSF;
 	$Project->{_DATA_SEISMIC_SAC}          = $DATA_SEISMIC_SAC;
 	$Project->{_DATA_SEISMIC_SEG2}         = $DATA_SEISMIC_SEG2;
 	$Project->{_DATA_SEISMIC_SEGB}         = $DATA_SEISMIC_SEGB;
@@ -1212,11 +848,9 @@ sub _system_dirs {
 	$Project->{_DATA_SEISMIC_WELL_SYNSEIS} = $DATA_SEISMIC_WELL_SYNSEIS;
 	$Project->{_DATA_SEISMIC_XL}           = $DATA_SEISMIC_XL;
 	$Project->{_DATABASE_SEISMIC_SQLITE}   = $DATABASE_SEISMIC_SQLITE;
-#	$Project->{_DATA_WELL}                 = $DATA_WELL;
 	$Project->{_FAST_TOMO}                 = $FAST_TOMO;
 	
 	$Project->{_GEOPSY}                    = $GEOPSY;
-	# GEOPSY DIRECTORY FORWARD MODELING DISPERSION CURVES
 	$Project->{_GEOPSY_FORWARD_MODEL}      = $GEOPSY_FORWARD_MODEL;
 	$Project->{_GEOPSY_EARTH_MODEL}        = $GEOPSY_EARTH_MODEL;
 	$Project->{_GEOPSY_MAKEUP}             = $GEOPSY_MAKEUP;
@@ -1226,7 +860,6 @@ sub _system_dirs {
 	$Project->{_GEOPSY_PROFILES}           = $GEOPSY_PROFILES;
 	$Project->{_GEOPSY_TARGETS}            = $GEOPSY_TARGETS;
 
-	$Project->{_GIF_SEISMIC}               = $GIF_SEISMIC;
 	$Project->{_GMT_SEISMIC}               = $GMT_SEISMIC;
 	$Project->{_GMT_GEOMAPS}               = $GMT_GEOMAPS;
 	$Project->{_GOOGLE_GEOMAPS}            = $GOOGLE_GEOMAPS;	
@@ -1234,24 +867,21 @@ sub _system_dirs {
 	$Project->{_IMMODPG}           = $IMMODPG;
 	$Project->{_IMMODPG_INVISIBLE} = $IMMODPG_INVISIBLE;
 	$Project->{_ISOLA}             = $ISOLA;
-	$Project->{_JPEG}              = $JPEG;
 	$Project->{_C_SEISMIC}         = $C_SEISMIC;
 	$Project->{_CPP_SEISMIC}       = $CPP_SEISMIC;
+	$Project->{_MADAGASCAR}        = $MADAGASCAR;	
 	$Project->{_MATLAB_GEOMAPS}    = $MATLAB_GEOMAPS;
 	$Project->{_MATLAB_WELL}       = $MATLAB_WELL;
 	$Project->{_MATLAB_SEISMIC}    = $MATLAB_SEISMIC;
 	$Project->{_MMODPG}            = $MMODPG;
 	$Project->{_MOD2D_TOMO}        = $MOD2D_TOMO;
 
-	#	$Project->{_PL_GPR} = $PL_GPR;
 
 	# print("Project_config,_system_dirs,PL_SEISMIC = $PL_SEISMIC\n");
 	$Project->{_PL_GEOMAPS} = $PL_GEOMAPS;
 	$Project->{_PL_WELL}    = $PL_WELL;
 
-	$Project->{_PNG} = $PNG;
 
-	#	$Project->{_PS_GPR}                 = $PS_GPR;
 	$Project->{_PL_RESISTIVITY_SURFACE} = $PL_RESISTIVITY_SURFACE;
 	$Project->{_PL_SEISMIC}             = $PL_SEISMIC;
 	$Project->{_PL_SEISMIC_SPECFEM2D}   = $PL_SEISMIC_SPECFEM2D;
@@ -1296,22 +926,14 @@ sub system_dirs {
 	my $subUser      = $Project->{_subUser};
 
 #    print("L1236 $PROJECT_HOME\n");
-	# META-DATA FILE STRUCTRUE
 	my $DATE_LINE_COMPONENT_STAGE_PROCESS =
 	  $date . '/' . $line . '/' . $component . '/' . $stage . '/' . $process;
 
-	# GPR DATA
-	#	my $GPR      = $PROJECT_HOME . '/gpr';
-	#	my $DATA_GPR = $GPR . '/data';
-
-	# GEOGRAPHIC DATA
 	my $GEOMAPS      = $PROJECT_HOME . '/geomaps';
 	my $DATA_GEOMAPS = $GEOMAPS . '/data';
 
-	# SURFACE DATA
 	my $SURFACE = $PROJECT_HOME . '/surface';    # legacy
 
-	# DATA CATEGORIES BY TOOL collected at the surface (default)
 	my $RESISTIVITY = $PROJECT_HOME . '/resistivity';
 
 	# print("Project_config,RESISTIVITY=$RESISTIVITY\n");
@@ -1324,12 +946,7 @@ sub system_dirs {
 	my $SEISMIC      = $PROJECT_HOME . '/seismics';
 	my $DATA_SEISMIC = $SEISMIC . '/data';
 
-	#	my $DATA_TYPE = 'raw/text';
-	#	 DATA CATEGORIES for GPR
-
-	# DATA CATEGORIES by TOOL collected in a WELL
 	my $WELL             = $PROJECT_HOME . '/well';
-#	my $DATA_WELL        = $WELL . '/data';
 	my $GAMMA_WELL       = $WELL . '/gamma';
 	my $GEOTECH_WELL     = $WELL . '/geotech';
 	my $SEISMIC_WELL     = $WELL . '/seismics';
@@ -1340,18 +957,11 @@ sub system_dirs {
 	my $DATA_RESISTIVITY_WELL = $RESISTIVITY_WELL . '/data';
 	my $DATA_SEISMIC_WELL     = $SEISMIC_WELL . '/data';
 
-	# DATA CATEGORIES by TOOL collected over water
 
-	# DATA CATEGORIES by TOOL collected by air
-
-	# database
 	my $SEISMIC_SQLITE = $SEISMIC . '/sqlite';
 	my $SQLITE_SEISMIC = $SEISMIC . '/sqlite';
 
-	# SOFTWARE ANTELOPE
-	#	my $ANTELOPE = $SEISMIC . '/antelope';
 
-	# DATABASES
 	my $DATABASE_SEISMIC_SQLITE =
 		$SEISMIC_SQLITE . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
@@ -1361,21 +971,18 @@ sub system_dirs {
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# FAST DIRECTORY for TOMOGRAPHIC MODELING
 	my $FAST_TOMO =
 		$SEISMIC
 	  . '/fast_tomo/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# GEOPSY DIRECTORY SURFACE WAVE MODELING
 	my $GEOPSY =
 		$SEISMIC
 	  . '/geopsy/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# GEOPSY DIRECTORY EARTH MODEL
 	my $GEOPSY_EARTH_MODEL =
 		$SEISMIC
 	  . '/geopsy/'
@@ -1384,7 +991,6 @@ sub system_dirs {
 	  . 'dispersion_model' .'/'
 	  . 'earth_model';
 
-	# GEOPSY DIRECTORY FORWARD MODELING DISPERSION CURVES
 	my $GEOPSY_FORWARD_MODEL =
 		$SEISMIC
 	  . '/geopsy/'
@@ -1393,7 +999,6 @@ sub system_dirs {
 	  . 'dispersion_model' . '/'
 	  . 'mode';	
 
-	# GEOPSY DIRECTORY FORWARD MODELING DISPERSION CURVES
 	my $GEOPSY_MAKEUP =
 		$SEISMIC
 	  . '/geopsy/'
@@ -1401,7 +1006,6 @@ sub system_dirs {
 	  . $subUser . '/'
 	  . 'makeup';	
 
-	# GEOPSY PARAMETERS DIRECTORY
 	my $GEOPSY_PARAMS =
 		$SEISMIC
 	  . '/geopsy/'
@@ -1431,59 +1035,17 @@ sub system_dirs {
 	  . $subUser . '/'
 	  . 'targets';
 
-	# IMAGES
 	my $IMAGES_SEISMIC = $SEISMIC . '/images';
-	#	my $IMAGES_GPR     = $GPR . '/images';
 	my $IMAGES_WELL    = $WELL . '/images';
 	my $GEOMAPS_IMAGES  = $GEOMAPS . '/images';
 
-	#	my $GIF_GPR =
-	#		$IMAGES_GPR . '/gif' . '/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
-	#	  . $subUser;
 
-	my $GIF_SEISMIC =
-		$IMAGES_SEISMIC . '/gif' . '/'
-	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
-	  . $subUser;
-
-	# JPEG IMAGE STORAGE DIRECTORY
-	my $JPEG_SEISMIC =
-		$IMAGES_SEISMIC
-	  . '/jpeg/'
-	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
-	  . $subUser;
-
-	# LIBRE IMPRESS SEISMIC STORAGE DIRECTORY
 	my $LIBRE_IMPRESS_SEISMIC =
 		$IMAGES_SEISMIC
 	  . '/libre_impress/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	#	my $JPEG_GPR =
-	#		$IMAGES_GPR
-	#	  . '/jpeg/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
-	#	  . $subUser;
-
-	# PNG IMAGE STORAGE DIRECTORY
-	my $PNG =
-		$IMAGES_SEISMIC . '/png/'
-	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
-	  . $subUser;
-
-	#	my $PNG_GPR =
-	#		$IMAGES_GPR . '/png/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
-	#	  . $subUser;
-
-	my $PNG_SEISMIC = $PNG;
-
-	#	my $PS_GPR =
-	#		$IMAGES_GPR . '/' . 'ps' . '/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
-	#	  . $subUser;
 
 	my $PS_SEISMIC =
 		$IMAGES_SEISMIC . '/' . 'ps' . '/'
@@ -1495,42 +1057,41 @@ sub system_dirs {
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# ISOLA DIRECTORY
 	my $ISOLA =
 		$SEISMIC
 	  . '/isola/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# GMT SEISMIC
 	my $GMT_SEISMIC =
 	  $SEISMIC . '/gmt/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 
-	# GMT GEOMAPS
 	my $GMT_GEOMAPS =
 	  $GEOMAPS . '/gmt/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 
-	 # GOOGLE GEOMAPS
 	my $GOOGLE_GEOMAPS =
 		$GEOMAPS
 	  . '/google/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# GRASS GEOMAPS
 	my $GRASS_GEOMAPS =
 		$GEOMAPS
 	  . '/grass/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser; 
 
-	# PROGRAMMING LANGUAGES
 	my $C_SEISMIC =
 	  $SEISMIC . '/c/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 	my $CPP_SEISMIC =
 	  $SEISMIC . '/cpp/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 
-	# MATLAB DIRECTORIES
+	my $MADAGASCAR =
+	   $SEISMIC
+	  . '/madagascar/'
+	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
+	  . $subUser;
+
 	my $MATLAB_SEISMIC =
 		$SEISMIC
 	  . '/matlab/'
@@ -1544,21 +1105,18 @@ sub system_dirs {
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# MMODPG DIRECTORY
 	my $MMODPG =
 		$SEISMIC
 	  . '/mmodpg/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# IMMODPG DIRECTORY
 	my $IMMODPG =
 		$SEISMIC
 	  . '/mmodpg/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	# IMMODPG DIRECTORY
 	my $IMMODPG_INVISIBLE =
 		$SEISMIC
 	  . '/mmodpg/'
@@ -1568,12 +1126,8 @@ sub system_dirs {
 
  # print("Project_config,system_dirs, IMMODPG_INVISIBLE: $IMMODPG_INVISIBLE\n");
 
-	# FAST DIRECTORY for 2D RAYTRACING
 	my $MOD2D_TOMO = $SEISMIC . '/fast_tomo/All/mod2d';
 
-	# PERL DIRECTORIES
-	#	my $PL_GPR =
-	#	  $GPR . '/pl/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 	my $PL_RESISTIVITY_SURFACE =
 		$RESISTIVITY_SURFACE . '/pl/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
@@ -1591,7 +1145,6 @@ sub system_dirs {
 	
 	my $PL_SEISMIC_SPECFEM2D = $PL_SEISMIC . '/specfem2d';
 
-	# R DIRECTORIES
 	my $R_RESISTIVITY_WELL =
 		$RESISTIVITY_WELL . '/r/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
@@ -1607,79 +1160,41 @@ sub system_dirs {
 	my $R_WELL =
 	  $WELL . '/r/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 
-# RAYGUI DIRECTORY for 2D RAYTRACING
-#	my $RAYGUI = $SEISMIC . '/raygui/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 
-	# RAYINVR DIRECTORY for 2D RAYTRACING
 	my $RAYINVR =
 		$SEISMIC
 	  . '/rayinvr/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
 	  . $subUser;
 
-	#	# SH DIRECTORY
-	#	my $SH_GPR =
-	#	  $GPR . '/sh/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 	my $SH_SEISMIC =
 	  $SEISMIC . '/sh/' . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/' . $subUser;
 
-	#	# GPR DATA
-	#	my $DATA_GPR_SEGY =
-	#		$DATA_GPR . '/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/segy' . '/'
-	#	  . $subUser;
-	#
-	#	my $DATA_GPR_SEGY_RAW =
-	#		$DATA_GPR_SEGY . '/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/segy' . '/'
-	#	  . $subUser;
-	#
-	#	my $DATA_GPR_SU =
-	#		$DATA_GPR . '/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/su' . '/'
-	#	  . $subUser;
-	#
-	#	my $DATA_GPR_SU_RAW =
-	#		$DATA_GPR_SU . '/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/su' . '/'
-	#	  . $subUser;
-	#
-	#	my $DATA_GPR_TXT =
-	#		$DATA_GPR . '/'
-	#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/txt' . '/'
-	#	  . $subUser;
-
-	# WELL RESITIVITY DATA in TXT format
 	my $DATA_RESISTIVITY_WELL_TXT =
 		$DATA_RESISTIVITY_WELL . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/txt' . '/'
 	  . $subUser;
 
-	# SURFACE RESITIVITY
 	my $DATA_RESISTIVITY_SURFACE_TXT =
 		$DATA_RESISTIVITY_SURFACE . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/txt' . '/'
 	  . $subUser;
 
-	# WELL RESITIVITY DATA in TXT format
 	my $DATA_GAMMA_WELL_TXT =
 		$DATA_GAMMA_WELL . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/txt' . '/'
 	  . $subUser;
 
-	# WELL GEOTECH DATA in TXT format
 	my $DATA_GEOTECH_WELL_TXT =
 		$DATA_GEOTECH_WELL . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/txt' . '/'
 	  . $subUser;
 	  
-	# WELL GEOTECH DATA in XL format
 	my $DATA_GEOTECH_WELL_XL =
 		$DATA_GEOTECH_WELL . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/xl' . '/'
 	  . $subUser;  
 	  
-	# SEISMIC BIN  and DAT DIRECTORY
 	my $DATA_SEISMIC_BIN =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/bin' . '/'
@@ -1690,122 +1205,106 @@ sub system_dirs {
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/dat' . '/'
 	  . $subUser;
 
-	# INNOVATION INTEGRATION
 	my $DATA_SEISMIC_ININT =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/inint' . '/'
 	  . $subUser;
 
-	# MATLAB SEISMIC DIRECTORY
 	my $DATA_SEISMIC_MATLAB =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/matlab' . '/'
 	  . $subUser;
 
-	# PASSCAL SEGY DIRECTORY
 	my $DATA_SEISMIC_PASSCAL_SEGY =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/passcal_segy' . '/'
 	  . $subUser;
 
-	# R DIRECTORY
 	my $DATA_SEISMIC_R =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/r' . '/'
 	  . $subUser;
 
-	# SAC DIRECTORY
-	# RSEIS DIRECTORY
 	my $DATA_SEISMIC_RSEIS =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/rseis' . '/'
 	  . $subUser;
 
-	# SAC DIRECTORY
+	my $DATA_SEISMIC_RSF =
+		$DATA_SEISMIC . '/'
+	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/rsf' . '/'
+	  . $subUser;
+
 	my $DATA_SEISMIC_SAC =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/sac' . '/'
 	  . $subUser;
 
-	# SEG2 DIRECTORY
 	my $DATA_SEISMIC_SEG2 =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/seg2' . '/'
 	  . $subUser;
 
-	# SEGB DIRECTORY
 	my $DATA_SEISMIC_SEGB =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/segb' . '/'
 	  . $subUser;
 
-	# SEGD DIRECTORY
 	my $DATA_SEISMIC_SEGD =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/segd' . '/'
 	  . $subUser;
 
-	# SIERRA SEGY DIRECTORY
 	my $DATA_SEISMIC_SIERRA_SEGY =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/sierra_segy' . '/'
 	  . $subUser;
 
-	# SU DIRECTORY
 	my $DATA_SEISMIC_SU =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/su' . '/'
 	  . $subUser;
 
-	# SU RAW DIRECTORY
 	my $DATA_SEISMIC_SU_RAW = $DATA_SEISMIC_SU . '/' . 'raw';
 
-	# SEGY DIRECTORY
 	my $DATA_SEISMIC_SEGY =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/segy' . '/'
 	  . $subUser;
 
-	# SEGY DIRECTORY
 	my $DATA_SEISMIC_SEGY_RAW = $DATA_SEISMIC_SEGY . '/' . 'raw';
 
-	# SEISMIC VELOCITY DIRECTORY
 	my $DATA_SEISMIC_VEL =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/vel' . '/'
 	  . $subUser;
 
-	# RAW TXT DIRECTORY
 	my $DATA_SEISMIC_TXT =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/txt' . '/'
 	  . $subUser;
 	  
-	# XL DIRECTORY
 	my $DATA_SEISMIC_XL =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/xl' . '/'
 	  . $subUser;
 
-	# WELL TEXT DIRECTORY
 	my $DATA_SEISMIC_WELL_SYNSEIS =
 		$DATA_SEISMIC_WELL . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/synseis' . '/'
 	  . $subUser;
 
-	# GEOMAPS GOOGLE DIRECTORY
 	my $DATA_GEOMAPS_GOOGLE =
 		$DATA_GEOMAPS . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/google' . '/'
 	  . $subUser;
 
-	# GEOMAPS TEXT DIRECTORY
 	my $DATA_GEOMAPS_TEXT =
 		$DATA_GEOMAPS . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/text' . '/'
@@ -1813,69 +1312,53 @@ sub system_dirs {
 
 	# print("2. Project_config,DATA_GEOMAPS_TEXT=$DATA_GEOMAPS_TEXT\n");
 
-	# GEOMAPS TOPOGRAPHY DIRECTORY
 	my $DATA_GEOMAPS_TOPO =
 		$DATA_GEOMAPS . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/topo' . '/'
 	  . $subUser;
 
-	# GEOMAPS BIN DIRECTORY
 	my $DATA_GEOMAPS_BIN =
 		$DATA_GEOMAPS . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/bin' . '/'
 	  . $subUser;
 
-	# GEOMAPS IMAGES DIRECTORY
 	my $GEOMAPS_IMAGES_JPEG =
 		$GEOMAPS_IMAGES . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/jpeg' . '/'
 	  . $subUser;
 
-	# GEOMAPS IMAGES DIRECTORY
 	my $GEOMAPS_IMAGES_PNG =
 		$GEOMAPS_IMAGES . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/png' . '/'
 	  . $subUser;
 
-	# GEOMAPS IMAGES DIRECTORY
 	my $GEOMAPS_IMAGES_TIF =
 		$GEOMAPS_IMAGES . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/tif' . '/'
 	  . $subUser;
 
-	# GEOMAPS IMAGES DIRECTORY
 	my $GEOMAPS_IMAGES_PS =
 		$GEOMAPS_IMAGES . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS
 	  . '/ps' . '/'
 	  . $subUser;
 
-	# GEOMAPS TEMP DIRECTORY
 	my $TEMP_DATA_GEOMAPS =
 		$DATA_GEOMAPS . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/temp' . '/'
 	  . $subUser;
 
-	# TEMPORARY SEISMIC DATA DIRECTORY
 	my $TEMP_DATA_SEISMIC =
 		$DATA_SEISMIC . '/'
 	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/temp' . '/'
 	  . $subUser;
 
-	# TEMPORARY SEISMIC SU DATA DIRECTORY
 	my $TEMP_DATA_SEISMIC_SU = $DATA_SEISMIC_SU . '/.temp' . '/' . $subUser;
 
-	# TOMO TEMP DIRECTORY
 	my $TEMP_FAST_TOMO = $FAST_TOMO . '/temp' . '/' . $subUser;
-
-	# WELL DATA DIRECTORY
-#	$DATA_WELL =
-#		$WELL . '/data' . '/'
-#	  . $DATE_LINE_COMPONENT_STAGE_PROCESS . '/'
-#	  . $subUser;
 
 	$Project->{_DATA_GEOMAPS_GOOGLE} = $DATA_GEOMAPS_GOOGLE;
 	$Project->{_DATA_GEOMAPS_TEXT}   = $DATA_GEOMAPS_TEXT;
@@ -1915,6 +1398,7 @@ sub system_dirs {
 	$Project->{_DATA_SEISMIC_PASSCAL_SEGY} = $DATA_SEISMIC_PASSCAL_SEGY;
 	$Project->{_DATA_SEISMIC_R}            = $DATA_SEISMIC_R;
 	$Project->{_DATA_SEISMIC_RSEIS}        = $DATA_SEISMIC_RSEIS;
+	$Project->{_DATA_SEISMIC_RSF}          = $DATA_SEISMIC_RSF;
 	$Project->{_DATA_SEISMIC_SAC}          = $DATA_SEISMIC_SAC;
 	$Project->{_DATA_SEISMIC_SEG2}         = $DATA_SEISMIC_SEG2;
 	$Project->{_DATA_SEISMIC_SEGB}         = $DATA_SEISMIC_SEGB;
@@ -1930,7 +1414,6 @@ sub system_dirs {
 	$Project->{_DATA_SEISMIC_WELL_SYNSEIS} = $DATA_SEISMIC_WELL_SYNSEIS;
 	$Project->{_DATA_SEISMIC_XL}           = $DATA_SEISMIC_XL;
 	$Project->{_DATABASE_SEISMIC_SQLITE}   = $DATABASE_SEISMIC_SQLITE;
-#	$Project->{_DATA_WELL}                 = $DATA_WELL;
 	$Project->{_FAST_TOMO}                 = $FAST_TOMO;
 	$Project->{_GEOPSY}                    = $GEOPSY;
 	$Project->{_GEOPSY_EARTH_MODEL}        = $GEOPSY_EARTH_MODEL;
@@ -1942,17 +1425,12 @@ sub system_dirs {
 	$Project->{_GEOPSY_PROFILES}           = $GEOPSY_PROFILES;
 	$Project->{_GEOPSY_TARGETS}            = $GEOPSY_TARGETS;
 
-	#	$Project->{_GIF_GPR}                   = $GIF_GPR;
-	$Project->{_GIF_SEISMIC} = $GIF_SEISMIC;
-
-	#	$Project->{_GPR}                       = $GPR;
 	$Project->{_ISOLA} = $ISOLA;
 
-	#	$Project->{_JPEG_GPR}                  = $JPEG_GPR;
-	$Project->{_JPEG_SEISMIC}          = $JPEG_SEISMIC;
 	$Project->{_LIBRE_IMPRESS_SEISMIC} = $LIBRE_IMPRESS_SEISMIC;
 	$Project->{_C_SEISMIC}             = $C_SEISMIC;
 	$Project->{_CPP_SEISMIC}           = $CPP_SEISMIC;
+	$Project->{_MADAGASCAR}            = $MADAGASCAR;	
 	$Project->{_MATLAB_GEOMAPS}        = $MATLAB_GEOMAPS;
 	$Project->{_MATLAB_WELL}           = $MATLAB_WELL;
 	$Project->{_MATLAB_SEISMIC}        = $MATLAB_SEISMIC;
@@ -1960,19 +1438,14 @@ sub system_dirs {
 	$Project->{_IMMODPG_INVISIBLE}     = $IMMODPG_INVISIBLE;
 	$Project->{_MOD2D_TOMO}            = $MOD2D_TOMO;
 
-	#	$Project->{_PL_GPR}                	   = $PL_GPR;
 	$Project->{_PL_RESISTIVITY_SURFACE} = $PL_RESISTIVITY_SURFACE;
 	$Project->{_PL_SEISMIC}             = $PL_SEISMIC;
 	$Project->{_PL_SEISMIC_SPECFEM2D}   = $PL_SEISMIC_SPECFEM2D;
 	$Project->{_PY_SEISMIC}             = $PY_SEISMIC;
 	$Project->{_PL_GEOMAPS}             = $PL_GEOMAPS;
 	$Project->{_PL_WELL}                = $PL_WELL;
-	$Project->{_PNG}                    = $PNG;
 
-	#	$Project->{_PNG_GPR}               	   = $PNG_GPR;
-	$Project->{_PNG_SEISMIC} = $PNG_SEISMIC;
 
-	#	$Project->{_PS_GPR}                    = $PS_GPR;
 	$Project->{_PS_SEISMIC}            = $PS_SEISMIC;
 	$Project->{_PS_WELL}               = $PS_WELL;
 	$Project->{_RESISTIVITY_SURFACE}   = $RESISTIVITY_SURFACE;
@@ -1994,132 +1467,64 @@ sub system_dirs {
 }
 
 sub date {
-	_basic_dirs();
-
-	my $date = $Project->{_date};
-	return ($date);
+    _basic_dirs();
+    return $Project->{_date};
 }
 
 sub CPP_SEISMIC {
-	_set_dirs();
-	my $CPP_SEISMIC = $Project->{_CPP_SEISMIC};
-	return ($CPP_SEISMIC);
+    _set_dirs();
+    return $Project->{_CPP_SEISMIC};
 }
 
 sub DATA_GAMMA_WELL {
-	_set_dirs();
-
-	my $DATA_GAMMA_WELL = $Project->{_DATA_GAMMA_WELL};
-	return ($DATA_GAMMA_WELL);
+    _set_dirs();
+    return $Project->{_DATA_GAMMA_WELL};
 }
 
 sub DATA_GAMMA_WELL_TXT {
-	_set_dirs();
-
-	my $DATA_GAMMA_WELL_TXT = $Project->{_DATA_GAMMA_WELL_TXT};
-	return ($DATA_GAMMA_WELL_TXT);
+    _set_dirs();
+    return $Project->{_DATA_GAMMA_WELL_TXT};
 }
 
 sub DATA_GEOMAPS {
-	_set_dirs();
-
-	my $DATA_GEOMAPS = $Project->{_DATA_GEOMAPS};
-	return ($DATA_GEOMAPS);
+    _set_dirs();
+    return $Project->{_DATA_GEOMAPS};
 }
 
 sub DATA_GEOMAPS_BIN {
-	_set_dirs();
-
-	my $DATA_GEOMAPS_BIN = $Project->{_DATA_GEOMAPS_BIN};
-	return ($DATA_GEOMAPS_BIN);
+    _set_dirs();
+    return $Project->{_DATA_GEOMAPS_BIN};
 }
 
 sub DATA_GEOMAPS_GOOGLE {
-	_set_dirs();
-
-	my $DATA_GEOMAPS_GOOGLE = $Project->{_DATA_GEOMAPS_GOOGLE};
-
-#print("4. Project_config,DATA_GEOMAPS_GOOGLE=$DATA_GEOMAPS_GOOGLE\n");
-	return ($DATA_GEOMAPS_GOOGLE);
+    _set_dirs();
+    return $Project->{_DATA_GEOMAPS_GOOGLE};
 }
 
 sub DATA_GEOMAPS_TEXT {
-	_set_dirs();
-
-	my $DATA_GEOMAPS_TEXT = $Project->{_DATA_GEOMAPS_TEXT};
-
-#print("4. Project_config,DATA_GEOMAPS_TEXT,DATA_GEOMAPS_TEXT=$DATA_GEOMAPS_TEXT\n");
-	return ($DATA_GEOMAPS_TEXT);
+    _set_dirs();
+    return $Project->{_DATA_GEOMAPS_TEXT};
 }
 
 sub DATA_GEOMAPS_TOPO {
-	_set_dirs();
-
-	my $DATA_GEOMAPS_TOPO = $Project->{_DATA_GEOMAPS_TOPO};
-	return ($DATA_GEOMAPS_TOPO);
+    _set_dirs();
+    return $Project->{_DATA_GEOMAPS_TOPO};
 }
 
 sub DATA_GEOTECH_WELL_TXT {
-	_set_dirs();
-
-	my $DATA_GEOTECH_WELL_TXT = $Project->{_DATA_GEOTECH_WELL_TXT};
-	return ($DATA_GEOTECH_WELL_TXT);
+    _set_dirs();
+    return $Project->{_DATA_GEOTECH_WELL_TXT};
 }
 
 sub DATA_GEOTECH_WELL_XL {
-	_set_dirs();
-
-	my $DATA_GEOTECH_WELL_XL = $Project->{_DATA_GEOTECH_WELL_XL};
-	return ($DATA_GEOTECH_WELL_XL);
+    _set_dirs();
+    return $Project->{_DATA_GEOTECH_WELL_XL};
 }
 
-sub DATA_GPR {
-	_set_dirs();
-
-	my $DATA_GPR = $Project->{_DATA_GPR};
-	return ($DATA_GPR);
-}
-
-sub DATA_GPR_SEGY {
-	_set_dirs();
-
-	my $DATA_GPR_SEGY = $Project->{_DATA_GPR_SEGY};
-	return ($DATA_GPR_SEGY);
-}
-
-sub DATA_GPR_SEGY_RAW {
-	_set_dirs();
-
-	my $DATA_GPR_SEGY_RAW = $Project->{_DATA_GPR_SEGY_RAW};
-	return ($DATA_GPR_SEGY_RAW);
-}
-
-sub DATA_GPR_SU {
-	_set_dirs();
-
-	my $DATA_GPR_SU = $Project->{_DATA_GPR_SU};
-	return ($DATA_GPR_SU);
-}
-
-sub DATA_GPR_SU_RAW {
-	_set_dirs();
-
-	my $DATA_GPR_SU_RAW = $Project->{_DATA_GPR_SU_RAW};
-	return ($DATA_GPR_SU_RAW);
-}
-
-sub DATA_GPR_TXT {
-	_set_dirs();
-
-	my $DATA_GPR_TXT = $Project->{_DATA_GPR_TXT};
-	return ($DATA_GPR_TXT);
-}
 
 sub DATA_RESISTIVITY_SURFACE {
-	_set_dirs();
-
-	my $DATA_RESISTIVITY_SURFACE = $Project->{_DATA_RESISTIVITY_SURFACE};
-	return ($DATA_RESISTIVITY_SURFACE);
+    _set_dirs();
+    return $Project->{_DATA_RESISTIVITY_SURFACE};
 }
 
 sub DATA_RESISTIVITY_SURFACE_TXT {
@@ -2130,251 +1535,160 @@ sub DATA_RESISTIVITY_SURFACE_TXT {
 }
 
 sub DATA_RESISTIVITY_WELL {
-	_set_dirs();
-
-	my $DATA_RESISTIVITY_WELL = $Project->{_DATA_RESISTIVITY_WELL};
-	return ($DATA_RESISTIVITY_WELL);
+    _set_dirs();
+    return $Project->{_DATA_RESISTIVITY_WELL};
 }
 
 sub DATA_RESISTIVITY_WELL_TXT {
-	_set_dirs();
-
-	my $DATA_RESISTIVITY_WELL_TXT = $Project->{_DATA_RESISTIVITY_WELL_TXT};
-	return ($DATA_RESISTIVITY_WELL_TXT);
+    _set_dirs();
+    return $Project->{_DATA_RESISTIVITY_WELL_TXT};
 }
 
 sub DATA_SEISMIC_BIN {
-	_set_dirs();
-
-	my $DATA_SEISMIC_BIN = $Project->{_DATA_SEISMIC_BIN};
-	return ($DATA_SEISMIC_BIN);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_BIN};
 }
 
 sub DATA_SEISMIC_DAT {
-	_set_dirs();
-
-	my $DATA_SEISMIC_DAT = $Project->{_DATA_SEISMIC_DAT};
-	return ($DATA_SEISMIC_DAT);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_DAT};
 }
 
 sub DATA_SEISMIC_ININT {
-	_set_dirs();
-
-	my $DATA_SEISMIC_ININT = $Project->{_DATA_SEISMIC_ININT};
-	return ($DATA_SEISMIC_ININT);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_ININT};
 }
 
 sub DATA_SEISMIC_MATLAB {
-	_set_dirs();
-
-	my $DATA_SEISMIC_MATLAB = $Project->{_DATA_SEISMIC_MATLAB};
-	return ($DATA_SEISMIC_MATLAB);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_MATLAB};
 }
 
 sub DATA_SEISMIC_XL {
-	_set_dirs();
-
-	my $DATA_SEISMIC_XL = $Project->{_DATA_SEISMIC_XL};
-	return ($DATA_SEISMIC_XL);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_XL};
 }
 
 sub GEOMAPS_IMAGES {
-	_set_dirs();
-
-	my $GEOMAPS_IMAGES = $Project->{_GEOMAPS_IMAGES};
-	return ($GEOMAPS_IMAGES);
+    _set_dirs();
+    return $Project->{_GEOMAPS_IMAGES};
 }
 
 sub GEOMAPS_IMAGES_JPEG {
-	_set_dirs();
-
-	my $GEOMAPS_IMAGES_JPEG = $Project->{_GEOMAPS_IMAGES_JPEG};
-	return ($GEOMAPS_IMAGES_JPEG);
+    _set_dirs();
+    return $Project->{_GEOMAPS_IMAGES_JPEG};
 }
 
 sub GEOMAPS_IMAGES_PNG {
-	_set_dirs();
-
-	my $GEOMAPS_IMAGES_PNG = $Project->{_GEOMAPS_IMAGES_PNG};
-	return ($GEOMAPS_IMAGES_PNG);
+    _set_dirs();
+    return $Project->{_GEOMAPS_IMAGES_PNG};
 }
 
 sub GEOMAPS_IMAGES_TIF {
-	_set_dirs();
-
-	my $GEOMAPS_IMAGES_TIF = $Project->{_GEOMAPS_IMAGES_TIF};
-	return ($GEOMAPS_IMAGES_TIF);
+    _set_dirs();
+    return $Project->{_GEOMAPS_IMAGES_TIF};
 }
 
 sub GEOMAPS_IMAGES_PS {
-	_set_dirs();
-
-	my $GEOMAPS_IMAGES_PS = $Project->{_GEOMAPS_IMAGES_PS};
-	return ($GEOMAPS_IMAGES_PS);
+    _set_dirs();
+    return $Project->{_GEOMAPS_IMAGES_PS};
 }
 
-sub GPR {
-	_set_dirs();
-
-	my $GPR = $Project->{_GPR};
-	return ($GPR);
-}
 
 sub HOME {
-	_set_dirs();
-
-	my $HOME = $Project->{_HOME};
-	return ($HOME);
+    _set_dirs();
+    return $Project->{_HOME};
 }
 
 sub PROJECT_HOME {
-	_set_dirs();
-
-	my $PROJECT_HOME = $Project->{_PROJECT_HOME};
-	return ($PROJECT_HOME);
+    _set_dirs();
+    return $Project->{_PROJECT_HOME};
 }
 
 sub GMT_SEISMIC {
-	_set_dirs();
-
-	my $GMT_SEISMIC = $Project->{_GMT_SEISMIC};
-	return ($GMT_SEISMIC);
+    _set_dirs();
+    return $Project->{_GMT_SEISMIC};
 }
 
 sub GMT_GEOMAPS {
-	_set_dirs();
-
-	my $GMT_GEOMAPS = $Project->{_GMT_GEOMAPS};
-	return ($GMT_GEOMAPS);
+    _set_dirs();
+    return $Project->{_GMT_GEOMAPS};
 }
 
 sub GOOGLE_GEOMAPS {
-	_set_dirs();
-
-	my $GOOGLE_GEOMAPS = $Project->{_GOOGLE_GEOMAPS};
-	return ($GOOGLE_GEOMAPS);
+    _set_dirs();
+    return $Project->{_GOOGLE_GEOMAPS};
 }
 
 sub GRASS_GEOMAPS {
-	_set_dirs();
-
-	my $GRASS_GEOMAPS = $Project->{_GRASS_GEOMAPS};
-	return ($GRASS_GEOMAPS);
+    _set_dirs();
+    return $Project->{_GRASS_GEOMAPS};
 }
 
-#sub DATA_GPR_SEGY {
-#	_basic_dirs();
-#	_system_dirs();
-#
-#	my $DATA_GPR_SEGY = $Project->{_DATA_GPR_SEGY};
-#	return ($DATA_GPR_SEGY);
-#}
-#
-#sub DATA_GPR_SEGY_RAW {
-#	_basic_dirs();
-#	_system_dirs();
-#
-#	my $DATA_GPR_SEGYY_RAW = $Project->{_DATA_GPR_SEGYY_RAW};
-#	return ($DATA_GPR_SEGYY_RAW);
-#}
-#
-#sub DATA_GPR_SU {
-#	_basic_dirs();
-#	_system_dirs();
-#
-#	my $DATA_GPR_SU = $Project->{_DATA_GPR_SU};
-#	return ($DATA_GPR_SU);
-#}
-#
-#sub DATA_GPR_SU_RAW {
-#	_basic_dirs();
-#	_system_dirs();
-#	my $DATA_GPR_SU_RAW = $Project->{_DATA_GPR_SU_RAW};
-#	return ($DATA_GPR_SU_RAW);
-#}
-#
-#sub DATA_GPR_TXT {
-#	_basic_dirs();
-#	_system_dirs();
-#	my $DATA_GPR_TXT = $Project->{_DATA_GPR_TXT};
-#	return ($DATA_GPR_TXT);
-#}
 
 sub DATA_SEISMIC {
-	_set_dirs();
-
-	my $DATA_SEISMIC = $Project->{_DATA_SEISMIC};
-	return ($DATA_SEISMIC);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC};
 }
 
 sub DATA_SEISMIC_PASSCAL_SEGY {
-	_set_dirs();
-
-	my $DATA_SEISMIC_PASSCAL_SEGY = $Project->{_DATA_SEISMIC_PASSCAL_SEGY};
-	return ($DATA_SEISMIC_PASSCAL_SEGY);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_PASSCAL_SEGY};
 }
 
 sub DATA_SEISMIC_R {
-	_set_dirs();
-
-	my $DATA_SEISMIC_R = $Project->{_DATA_SEISMIC_R};
-	return ($DATA_SEISMIC_R);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_R};
 }
 
 sub DATA_SEISMIC_RSEIS {
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_RSEIS};
+}
+sub DATA_SEISMIC_RSF {
 	_set_dirs();
 
-	my $DATA_SEISMIC_RSEIS = $Project->{_DATA_SEISMIC_RSEIS};
-	return ($DATA_SEISMIC_RSEIS);
+	my $DATA_SEISMIC_RSF = $Project->{_DATA_SEISMIC_RSF};
+
+	$control->set_infection($DATA_SEISMIC_RSF);
+	$DATA_SEISMIC_RSF = $control->get_ticksBgone;
+
+	return ($DATA_SEISMIC_RSF);
 }
 
 sub DATA_SEISMIC_SAC {
-	_set_dirs();
-
-	my $DATA_SEISMIC_SAC = $Project->{_DATA_SEISMIC_SAC};
-	return ($DATA_SEISMIC_SAC);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_SAC};
 }
 
 sub DATA_SEISMIC_SEG2 {
-	_set_dirs();
-
-	my $DATA_SEISMIC_SEG2 = $Project->{_DATA_SEISMIC_SEG2};
-	return ($DATA_SEISMIC_SEG2);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_SEG2};
 }
 
 sub DATA_SEISMIC_SEGB {
-	_set_dirs();
-
-	my $DATA_SEISMIC_SEGB = $Project->{_DATA_SEISMIC_SEGB};
-	return ($DATA_SEISMIC_SEGB);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_SEGB};
 }
 
 sub DATA_SEISMIC_SEGD {
-	_set_dirs();
-
-	my $DATA_SEISMIC_SEGD = $Project->{_DATA_SEISMIC_SEGD};
-	return ($DATA_SEISMIC_SEGD);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_SEGD};
 }
 
 sub DATA_SEISMIC_SEGY {
-	_set_dirs();
-
-	my $DATA_SEISMIC_SEGY = $Project->{_DATA_SEISMIC_SEGY};
-	return ($DATA_SEISMIC_SEGY);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_SEGY};
 }
 
 sub DATA_SEISMIC_SEGY_RAW {
-	_set_dirs();
-
-	my $DATA_SEISMIC_SEGY_RAW = $Project->{_DATA_SEISMIC_SEGY_RAW};
-	return ($DATA_SEISMIC_SEGY_RAW);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_SEGY_RAW};
 }
 
 sub DATA_SEISMIC_SIERRA_SEGY {
-	_set_dirs();
-
-	my $DATA_SEISMIC_SIERRA_SEGY = $Project->{_DATA_SEISMIC_SIERRA_SEGY};
-	return ($DATA_SEISMIC_SIERRA_SEGY);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_SIERRA_SEGY};
 }
 
 sub DATA_SEISMIC_SU {
@@ -2389,234 +1703,152 @@ sub DATA_SEISMIC_SU {
 }
 
 sub DATA_SEISMIC_SU_RAW {
-	_set_dirs();
-	my $DATA_SEISMIC_SU_RAW = $Project->{_DATA_SEISMIC_SU_RAW};
-	return ($DATA_SEISMIC_SU_RAW);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_SU_RAW};
 }
 
 sub DATA_SEISMIC_TXT {
-	_set_dirs();
-	my $DATA_SEISMIC_TXT = $Project->{_DATA_SEISMIC_TXT};
-	return ($DATA_SEISMIC_TXT);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_TXT};
 }
 
 sub DATA_SEISMIC_VEL {
-	_set_dirs();
-	my $DATA_SEISMIC_VEL = $Project->{_DATA_SEISMIC_VEL};
-	return ($DATA_SEISMIC_VEL);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_VEL};
 }
 
 sub DATABASE_SEISMIC_SQLITE {
-	_set_dirs();
-	my $DATABASE_SEISMIC_SQLITE = $Project->{_DATABASE_SEISMIC_SQLITE};
-	return ($DATABASE_SEISMIC_SQLITE);
+    _set_dirs();
+    return $Project->{_DATABASE_SEISMIC_SQLITE};
 }
 
 sub DATA_SEISMIC_WELL {
-	_set_dirs();
-	my $DATA_SEISMIC_WELL = $Project->{_DATA_SEISMIC_WELL};
-	return ($DATA_SEISMIC_WELL);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_WELL};
 }
 
 sub DATA_SEISMIC_WELL_SYNSEIS {
-	_set_dirs();
-	my $DATA_SEISMIC_WELL_SYNSEIS = $Project->{_DATA_SEISMIC_WELL_SYNSEIS};
-	return ($DATA_SEISMIC_WELL_SYNSEIS);
+    _set_dirs();
+    return $Project->{_DATA_SEISMIC_WELL_SYNSEIS};
 }
 
-#sub DATA_WELL {
-#	_set_dirs();
-#	my $DATA_WELL = $Project->{_DATA_WELL};
-#	return ($DATA_WELL);
-#}
 
 sub FAST_TOMO {
-	_set_dirs();
-	my $FAST_TOMO = $Project->{_FAST_TOMO};
-
-	# This subroutine returns the value of FAST_TOMO
-	#print ("\n$FAST_TOMO\n");
-	return ($FAST_TOMO);
+    _set_dirs();
+    return $Project->{_FAST_TOMO};
 }
 
 sub GEOPSY {
-	_set_dirs();
-	my $GEOPSY = $Project->{_GEOPSY};
-	return ($GEOPSY);
+    _set_dirs();
+    return $Project->{_GEOPSY};
 }
 
 sub GEOPSY_EARTH_MODEL {
-	_set_dirs();
-	my $GEOPSY_EARTH_MODEL = $Project->{_GEOPSY_EARTH_MODEL};
-	return ($GEOPSY_EARTH_MODEL);
+    _set_dirs();
+    return $Project->{_GEOPSY_EARTH_MODEL};
 }
 
 sub GEOPSY_FORWARD_MODEL {
-	_set_dirs();
-	my $GEOPSY_FORWARD_MODEL = $Project->{_GEOPSY_FORWARD_MODEL};
-	return ($GEOPSY_FORWARD_MODEL);
+    _set_dirs();
+    return $Project->{_GEOPSY_FORWARD_MODEL};
 }
 
 sub GEOPSY_MAKEUP {
-	_set_dirs();
-	my $GEOPSY_MAKEUP = $Project->{_GEOPSY_MAKEUP};
-	return ($GEOPSY_MAKEUP);
+    _set_dirs();
+    return $Project->{_GEOPSY_MAKEUP};
 }
 
 sub GEOPSY_PARAMS {
-	_set_dirs();
-	my $GEOPSY_PARAMS = $Project->{_GEOPSY_PARAMS};
-	return ($GEOPSY_PARAMS);
+    _set_dirs();
+    return $Project->{_GEOPSY_PARAMS};
 }
 
 sub GEOPSY_PICKS {
-	_set_dirs();
-	my $GEOPSY_PICKS = $Project->{_GEOPSY_PICKS};
-	return ($GEOPSY_PICKS);
+    _set_dirs();
+    return $Project->{_GEOPSY_PICKS};
 }
 
 sub GEOPSY_PICKS_RAW {
-	_set_dirs();
-	my $GEOPSY_PICKS_RAW = $Project->{_GEOPSY_PICKS_RAW};
-	return ($GEOPSY_PICKS_RAW);
+    _set_dirs();
+    return $Project->{_GEOPSY_PICKS_RAW};
 }
 
 sub GEOPSY_PROFILES {
-	_set_dirs();
-	my $GEOPSY_PROFILES = $Project->{_GEOPSY_PROFILES};
-	return ($GEOPSY_PROFILES);
+    _set_dirs();
+    return $Project->{_GEOPSY_PROFILES};
 }
 
 sub GEOPSY_TARGETS {
-	_set_dirs();
-	my $GEOPSY_TARGETS = $Project->{_GEOPSY_TARGETS};
-	return ($GEOPSY_TARGETS);
+    _set_dirs();
+    return $Project->{_GEOPSY_TARGETS};
 }
 
-#sub GIF_GPR {
-#	_basic_dirs();
-#	_system_dirs();
-#	my $GIF_GPR = $Project->{_GIF_GPR};
-#	return ($GIF_GPR);
-#}
-
-sub GIF_SEISMIC {
-	_set_dirs();
-	my $GIF_SEISMIC = $Project->{_GIF_SEISMIC};
-	return ($GIF_SEISMIC);
-}
 
 sub ISOLA {
-	_set_dirs();
-	my $ISOLA = $Project->{_ISOLA};
-	return ($ISOLA);
+    _set_dirs();
+    return $Project->{_ISOLA};
 }
 
-#sub JPEG {
-#	_basic_dirs();
-#	_system_dirs();
-#	my $JPEG = $Project->{_JPEG};
-#	return ($JPEG);
-#}
-
-#sub JPEG_GPR {
-#	_basic_dirs();
-#	_system_dirs();
-#	my $JPEG_GPR = $Project->{_JPEG_GPR};
-#	return ($JPEG_GPR);
-#}
-
-sub JPEG_SEISMIC {
-	_set_dirs();
-	my $JPEG_SEISMIC = $Project->{_JPEG_SEISMIC};
-	return ($JPEG_SEISMIC);
-}
 
 sub LIBRE_IMPRESS_SEISMIC {
-	_set_dirs();
-	my $LIBRE_IMPRESS_SEISMIC = $Project->{_LIBRE_IMPRESS_SEISMIC};
-	return ($LIBRE_IMPRESS_SEISMIC);
+    _set_dirs();
+    return $Project->{_LIBRE_IMPRESS_SEISMIC};
 }
 
 sub C_SEISMIC {
-	_set_dirs();
-	my $C_SEISMIC = $Project->{_C_SEISMIC};
-	return ($C_SEISMIC);
+    _set_dirs();
+    return $Project->{_C_SEISMIC};
+}
+
+sub MADAGASCAR {
+    _set_dirs();
+    return $Project->{_MADAGASCAR};
 }
 
 sub MATLAB_GEOMAPS {
-	_set_dirs();
-	my $MATLAB_GEOMAPS = $Project->{_MATLAB_GEOMAPS};
-	return ($MATLAB_GEOMAPS);
+    _set_dirs();
+    return $Project->{_MATLAB_GEOMAPS};
 }
 
 sub MATLAB_SEISMIC {
-	_set_dirs();
-	my $MATLAB_SEISMIC = $Project->{_MATLAB_SEISMIC};
-	return ($MATLAB_SEISMIC);
+    _set_dirs();
+    return $Project->{_MATLAB_SEISMIC};
 }
 
 sub MATLAB_WELL {
-	_set_dirs();
-	my $MATLAB_WELL = $Project->{_MATLAB_WELL};
-	return ($MATLAB_WELL);
+    _set_dirs();
+    return $Project->{_MATLAB_WELL};
 }
 
 sub MMODPG {
-	_set_dirs();
-
-	my $MMODPG = $Project->{_MMODPG};
-	return ($MMODPG);
+    _set_dirs();
+    return $Project->{_MMODPG};
 }
 
 sub IMMODPG {
-	_set_dirs();
-
-	my $IMMODPG = $Project->{_IMMODPG};
-
-	return ($IMMODPG);
+    _set_dirs();
+    return $Project->{_IMMODPG};
 }
 
 sub IMMODPG_INVISIBLE {
-	_set_dirs();
-
-	my $IMMODPG_INVISIBLE = $Project->{_IMMODPG_INVISIBLE};
-	return ($IMMODPG_INVISIBLE);
-
+    _set_dirs();
+    return $Project->{_IMMODPG_INVISIBLE};
 }
 
 sub MOD2D_TOMO {
-	_set_dirs();
-	my $MOD2D_TOMO = $Project->{_MOD2D_TOMO};
-	return ($MOD2D_TOMO);
+    _set_dirs();
+    return $Project->{_MOD2D_TOMO};
 }
 
 sub PL_GEOMAPS {
-	_set_dirs();
-	my $PL_GEOMAPS = $Project->{_PL_GEOMAPS};
-	return ($PL_GEOMAPS);
+    _set_dirs();
+    return $Project->{_PL_GEOMAPS};
 }
 
-#sub PL_GPR {
-#	_basic_dirs();
-#	_system_dirs();
-#	my $PL_GPR = $Project->{_PL_GPR};
-#	return ($PL_GPR);
-#}
 
 sub PL_RESISTIVITY_SURFACE {
-	_set_dirs();
-	my $PL_RESISTIVITY_SURFACE = $Project->{_PL_RESISTIVITY_SURFACE};
-
-	#	my $PL_RESISTIVITY_SURFACE_h= $Project->{_PL_RESISTIVITY_SURFACE};
-	#	control->set_infection($PL_RESISTIVITY_SURFACE_h);
-	#	my $PL_RESISTIVITY_SURFACE = $control->get_ticksBgone;
-
-# This subroutine returns the value of PL_RESISTIVITY_SURFACE
-#	print(
-#"\nProject_config, PL_RESISTIVITY_SURFACE,PL_RESISTIVITY_SURFACE: $PL_RESISTIVITY_SURFACE\n"
-#	);
-	return ($PL_RESISTIVITY_SURFACE);
+    _set_dirs();
+    return $Project->{_PL_RESISTIVITY_SURFACE};
 }
 
 sub PL_SEISMIC {
@@ -2625,18 +1857,13 @@ sub PL_SEISMIC {
 	control->set_infection($PL_SEISMIC_h);
 	my $PL_SEISMIC = $control->get_ticksBgone;
 
-	# This subroutine returns the value of PL_SEISMIC
 	# print ("\nProject_config, PL_SEISMIC,PL_SEISMIC: $PL_SEISMIC\n");
 	return ($PL_SEISMIC);
 }
 
 sub PL_SEISMIC_SPECFEM2D {
-	_set_dirs();
-	my $PL_SEISMIC_SPECFEM2D = $Project->{_PL_SEISMIC_SPECFEM2D};
-
-	# This subroutine returns the value of PL_SEISMIC_SPECFEM2D
-	# print ("\nProject_config, PL_SEISMIC_SPECFEM2D,PL_SEISMIC_SPECFEM2D: $PL_SEISMIC_SPECFEM2D\n");
-	return ($PL_SEISMIC_SPECFEM2D);
+    _set_dirs();
+    return $Project->{_PL_SEISMIC_SPECFEM2D};
 }
 
 sub PY_SEISMIC {
@@ -2645,147 +1872,96 @@ sub PY_SEISMIC {
 	control->set_infection($PY_SEISMIC_h);
 	my $PY_SEISMIC = $control->get_ticksBgone;
 
-	# This subroutine returns the value of PY_SEISMIC
 	# print ("\nProject_config, PY_SEISMIC,PY_SEISMIC: $PY_SEISMIC\n");
 	return ($PY_SEISMIC);
 }
 
 sub PL_WELL {
-	_set_dirs();
-	my $PL_WELL = $Project->{_PL_WELL};
-	return ($PL_WELL);
+    _set_dirs();
+    return $Project->{_PL_WELL};
 }
 
-sub PNG {
-	_set_dirs();
-	my $PNG = $Project->{_PNG};
-	return ($PNG);
-}
-
-#sub PNG_GPR {
-#	_basic_dirs();
-#	_system_dirs();
-#	my $PNG_GPR = $Project->{_PNG_GPR};
-#	return ($PNG_GPR);
-#}
-
-sub PNG_SEISMIC {
-	_set_dirs();
-	my $PNG_SEISMIC = $Project->{_PNG_SEISMIC};
-	return ($PNG_SEISMIC);
-}
 
 sub RESISTIVITY_SURFACE {
-	_set_dirs();
-	my $RESISTIVITY_SURFACE = $Project->{_RESISTIVITY_SURFACE};
-	return ($RESISTIVITY_SURFACE);
+    _set_dirs();
+    return $Project->{_RESISTIVITY_SURFACE};
 }
 
 sub R_GAMMA_WELL {
-	_set_dirs();
-	my $R_GAMMA_WELL = $Project->{_R_GAMMA_WELL};
-	return ($R_GAMMA_WELL);
+    _set_dirs();
+    return $Project->{_R_GAMMA_WELL};
 }
 
 sub R_RESISTIVITY_SURFACE {
-	_set_dirs();
-	my $R_RESISTIVITY_SURFACE = $Project->{_R_RESISTIVITY_SURFACE};
-	return ($R_RESISTIVITY_SURFACE);
+    _set_dirs();
+    return $Project->{_R_RESISTIVITY_SURFACE};
 }
 
 sub R_RESISTIVITY_WELL {
-	_set_dirs();
-	my $R_RESISTIVITY_WELL = $Project->{_R_RESISTIVITY_WELL};
-	return ($R_RESISTIVITY_WELL);
+    _set_dirs();
+    return $Project->{_R_RESISTIVITY_WELL};
 }
 
 sub R_SEISMIC {
-	_set_dirs();
-	my $R_SEISMIC = $Project->{_R_SEISMIC};
-	return ($R_SEISMIC);
+    _set_dirs();
+    return $Project->{_R_SEISMIC};
 }
 
 sub R_WELL {
-	_set_dirs();
-	my $R_WELL = $Project->{_R_WELL};
-	return ($R_WELL);
+    _set_dirs();
+    return $Project->{_R_WELL};
 }
 
-#sub SH_GPR {
-#	_basic_dirs();
-#	_system_dirs();
-#	my $SH_GPR = $Project->{_SH_GPR};
-#	return ($SH_GPR);
-#}
 
 sub SH_SEISMIC {
-	_set_dirs();
-	my $SH_SEISMIC = $Project->{_SH_SEISMIC};
-	return ($SH_SEISMIC);
+    _set_dirs();
+    return $Project->{_SH_SEISMIC};
 }
 
-#sub PS_GPR {
-#	_basic_dirs();
-#	_system_dirs();
-#	my $PS_GPR = $Project->{_PS_GPR};
-#	return ($PS_GPR);
-#}
 
 sub PS_SEISMIC {
-	_set_dirs();
-	my $PS_SEISMIC = $Project->{_PS_SEISMIC};
-	return ($PS_SEISMIC);
+    _set_dirs();
+    return $Project->{_PS_SEISMIC};
 }
 
 sub PS_WELL {
-	_set_dirs();
-	my $PS_WELL = $Project->{_PS_WELL};
-	return ($PS_WELL);
+    _set_dirs();
+    return $Project->{_PS_WELL};
 }
 
 sub RAYINVR {
-	_set_dirs();
-	my $RAYINVR = $Project->{_RAYINVR};
-
-	# This subroutine returns the value of RAYINVR
-	#print ("\n$RAYINVR\n");
-	return ($RAYINVR);
+    _set_dirs();
+    return $Project->{_RAYINVR};
 }
 
 sub SURFACE {
-	_set_dirs();
-	my $SURFACE = $Project->{_SURFACE};
-	return ($SURFACE);
+    _set_dirs();
+    return $Project->{_SURFACE};
 }
 
 sub TEMP_DATA_GEOMAPS {
-	_set_dirs();
-	my $TEMP_DATA_GEOMAPS = $Project->{_TEMP_DATA_GEOMAPS};
-	return ($TEMP_DATA_GEOMAPS);
+    _set_dirs();
+    return $Project->{_TEMP_DATA_GEOMAPS};
 }
 
 sub TEMP_DATA_SEISMIC {
-	_set_dirs();
-	my $TEMP_DATA_SEISMIC = $Project->{_TEMP_DATA_SEISMIC};
-	return ($TEMP_DATA_SEISMIC);
+    _set_dirs();
+    return $Project->{_TEMP_DATA_SEISMIC};
 }
 
 sub TEMP_DATA_SEISMIC_SU {
-	_set_dirs();
-	my $TEMP_DATA_SEISMIC_SU = $Project->{_TEMP_DATA_SEISMIC_SU};
-	return ($TEMP_DATA_SEISMIC_SU);
+    _set_dirs();
+    return $Project->{_TEMP_DATA_SEISMIC_SU};
 }
 
 sub TEMP_FAST_TOMO {
-	_set_dirs();
-	my $TEMP_FAST_TOMO = $Project->{_TEMP_FAST_TOMO};
-	return ($TEMP_FAST_TOMO);
+    _set_dirs();
+    return $Project->{_TEMP_FAST_TOMO};
 }
 
 sub WELL {
-	_set_dirs();
-	my $WELL = $Project->{_WELL};
-	return ($WELL);
+    _set_dirs();
+    return $Project->{_WELL};
 }
 
 =head2 Creates necessary directories
@@ -2793,14 +1969,11 @@ sub WELL {
 
 sub make_local_dirs {
 
-	# Always create basic types
 	my $PROJECT_HOME = $Project->{_PROJECT_HOME};
 	
 #	print("Project_config,L2633,$PROJECT_HOME\n");
 	$manage_dirs_by->make_dir($PROJECT_HOME);
 
-	# BY data type
-	# CATEGORY GEOMAPS images and data
 	my $DATA_GEOMAPS        = $Project->{_DATA_GEOMAPS};
 	my $DATA_GEOMAPS_GOOGLE = $Project->{_DATA_GEOMAPS_GOOGLE};	
 	my $DATA_GEOMAPS_TEXT   = $Project->{_DATA_GEOMAPS_TEXT};
@@ -2808,7 +1981,7 @@ sub make_local_dirs {
 	my $DATA_SEISMIC_MATLAB = $Project->{_DATA_SEISMIC_MATLAB};
 	my $DATA_SEISMIC_XL     = $Project->{_DATA_SEISMIC_XL};
 	my $GEOMAPS_IMAGES      = $Project->{_GEOMAPS_IMAGES};
-	my $GEOMAPS_BIN         = $Project->{_GEOMAPS_BIN};
+	my $GEOMAPS_BIN         = $Project->{_DATA_GEOMAPS_BIN};
 	my $GEOMAPS_IMAGES_JPEG = $Project->{_GEOMAPS_IMAGES_JPEG};
 	my $GEOMAPS_IMAGES_PNG  = $Project->{_GEOMAPS_IMAGES_PNG};
 	my $GEOMAPS_IMAGES_TIF  = $Project->{_GEOMAPS_IMAGES_TIF};
@@ -2828,26 +2001,21 @@ sub make_local_dirs {
 	my $GRASS_GEOMAPS  = $Project->{_GRASS_GEOMAPS};
 	my $GMT_SEISMIC    = $Project->{_GMT_SEISMIC};
 
-	# pl programs and geomaps
 	my $PL_GEOMAPS        = $Project->{_PL_GEOMAPS};
 	my $TEMP_DATA_GEOMAPS = $Project->{_TEMP_DATA_GEOMAPS};
 
-	# matlab and geomaps
+	my $MADAGASCAR = $Project->{_MADAGASCAR};
+
 	my $MATLAB_GEOMAPS = $Project->{_MATLAB_GEOMAPS};
 
-	# matlab and seismic is default
 	my $MATLAB_SEISMIC = $Project->{_MATLAB_SEISMIC};
 
-	# CATEGORY well data and R and Perl and Matlab
 	my $MATLAB_WELL = $Project->{_MATLAB_WELL};
 
-	# CATEGORY resistivity surface data and Perl
 	my $PL_RESISTIVITY_SURFACE = $Project->{_PL_RESISTIVITY_SURFACE};
 
-	# sh scripts and seismic
 	my $SH_SEISMIC = $Project->{_SH_SEISMIC};
 
-	#CATEGORY SEISMIC DATA and programming language for R
 	my $R_SEISMIC      = $Project->{_R_SEISMIC};
 	my $DATA_SEISMIC_R = $Project->{_DATA_SEISMIC_R};
 
@@ -2885,6 +2053,17 @@ sub make_local_dirs {
 		$manage_dirs_by->make_dir($DATA_SEISMIC_R);
 	}
 
+
+if ( $Project->{_madagascar_is_selected} ) {
+
+    $manage_dirs_by->make_dir($MADAGASCAR);
+
+    my $DATA_SEISMIC_RSF =
+        $Project->{_DATA_SEISMIC_RSF};
+
+    $manage_dirs_by->make_dir($DATA_SEISMIC_RSF);
+}
+
 	if ( $Project->{_matlab_is_selected} ) {
 		$manage_dirs_by->make_dir($MATLAB_SEISMIC);
 		$manage_dirs_by->make_dir($DATA_SEISMIC_MATLAB);
@@ -2894,107 +2073,70 @@ sub make_local_dirs {
 		$manage_dirs_by->make_dir($MATLAB_GEOMAPS);
 	}
 
-	# Always create
 	$manage_dirs_by->make_dir($SH_SEISMIC);
 
-	# CATEGORY well data and R and Perl and Matlab
-#	my $R_WELL  = $Project->{_R_WELL};
 	my $WELL    = $Project->{_WELL};
-#	my $PL_WELL = $Project->{_PL_WELL};
 
-	# $manage_dirs_by->make_dir($R_WELL)
 	$manage_dirs_by->make_dir($WELL);
 
-	# pl programs and wells
-	# $manage_dirs_by->make_dir($PL_WELL);
-	# matlab programs and wells
-	$manage_dirs_by->make_dir($MATLAB_WELL);
 
-	# CATEGORY well and images
-#	my $PS_WELL = $Project->{_PS_WELL};
+	my $PS_WELL = $Project->{_PS_WELL};
 
-	# $manage_dirs_by->make_dir($PS_WELL);
 
-	# CATEGORY seismic data
 	my $DATA_SEISMIC = $Project->{_DATA_SEISMIC};
 
-	# CATEGORY seismics and images
-	my $PS_SEISMIC            = $Project->{_PS_SEISMIC};
-	my $GIF_SEISMIC           = $Project->{_GIF_SEISMIC};
-	my $JPEG_SEISMIC          = $Project->{_JPEG_SEISMIC};
+	my $PS_SEISMIC            = $Project->{_PS_WELL};
 	my $LIBRE_IMPRESS_SEISMIC = $Project->{_LIBRE_IMPRESS_SEISMIC};
-	my $PNG_SEISMIC           = $Project->{_PNG_SEISMIC};
 	my $PL_SEISMIC            = $Project->{_PL_SEISMIC};
 	my $PL_SEISMIC_SPECFEM2D  = $Project->{_PL_SEISMIC_SPECFEM2D};
 	my $PY_SEISMIC            = $Project->{_PY_SEISMIC};
 
-	# $manage_dirs_by->make_dir($GIF_SEISMIC);
 
-	# Always create imag efiles
-	$manage_dirs_by->make_dir($JPEG_SEISMIC);
 	$manage_dirs_by->make_dir($LIBRE_IMPRESS_SEISMIC);
-	$manage_dirs_by->make_dir($PNG_SEISMIC);
 	$manage_dirs_by->make_dir($PS_SEISMIC);
+    $manage_dirs_by->make_dir($PS_WELL);
 
-	# $manage_dirs_by->make_dir($TEMP_DATA_SEISMIC);
-
-#	my $DATA_SEISMIC_DAT  = $Project->{_DATA_SEISMIC_DAT};
 	my $DATA_SEISMIC_SEG2 = $Project->{_DATA_SEISMIC_SEG2};
 	my $DATA_SEISMIC_SEGB = $Project->{_DATA_SEISMIC_SEGB};
 	my $DATA_SEISMIC_SEGD = $Project->{_DATA_SEISMIC_SEGD};
 
-	# Always create
-	# $manage_dirs_by->make_dir($DATA_SEISMIC_DAT);
 	$manage_dirs_by->make_dir($DATA_SEISMIC_SEG2);
 	$manage_dirs_by->make_dir($DATA_SEISMIC_SEGB);
 
-	#  Format segd and seismic data
 	$manage_dirs_by->make_dir($DATA_SEISMIC_SEGD);
 	
-	# For xl data
 	$manage_dirs_by->make_dir($DATA_SEISMIC_XL);	
 
-	# Format nint and seismic data
-#	my $DATA_SEISMIC_ININT = $Project->{_DATA_SEISMIC_ININT};
 
-	# gmt programs with map and seismic data
 	if ( $Project->{_gmt_is_selected} ) {
 		$manage_dirs_by->make_dir($GMT_GEOMAPS);
 	}
 
-	# grass programs with map  data
 	if ( $Project->{_grass_is_selected} ) {
 		$manage_dirs_by->make_dir($GRASS_GEOMAPS);
 	}
 	
-	# google programs with map  data
 	if ( $Project->{_geomaps_is_selected} ) {
 		$manage_dirs_by->make_dir($GOOGLE_GEOMAPS);
 	}
 
-	# By programs
-	# sqlite
 	my $DATABASE_SEISMIC_SQLITE = $Project->{_DATABASE_SEISMIC_SQLITE};
 
 	if ( $Project->{_sqlite_is_selected} ) {
 		$manage_dirs_by->make_dir($DATABASE_SEISMIC_SQLITE);
 	}
 
-	# sioseis
-
-	# mmodpg-deprecated
 	my $MMODPG            = $Project->{_MMODPG};
 	my $IMMODPG_INVISIBLE = $Project->{_IMMODPG_INVISIBLE};
 
-	if ( $Project->{_mmodpg_is_selected} ) {
+	# if ( $Project->{_mmodpg_is_selected} ) {
 
-		print("Project_config,IMMODPG= $MMODPG\n");
-		$manage_dirs_by->make_dir($MMODPG);
-		$manage_dirs_by->make_dir($IMMODPG_INVISIBLE);
+	# 	print("Project_config,IMMODPG= $MMODPG\n");
+	# 	$manage_dirs_by->make_dir($MMODPG);
+	# 	$manage_dirs_by->make_dir($IMMODPG_INVISIBLE);
 
-	}
+	# }
 
-	# immodpg
 	my $IMMODPG = $Project->{_IMMODPG};
 
 	if ( $Project->{_immodpg_is_selected} ) {
@@ -3004,102 +2146,65 @@ sub make_local_dirs {
 
 	}
 
-	# fast tomography
 	my $TEMP_FAST_TOMO = $Project->{_TEMP_FAST_TOMO};
 
-	# $manage_dirs_by->make_dir($TEMP_FAST_TOMO);
-
-	# isola
 	my $ISOLA = $Project->{_ISOLA};
 
-	# pl programs and surface resistitivy data
-	# Always create
 	$manage_dirs_by->make_dir($PL_RESISTIVITY_SURFACE);
 
-	# pl programs and seismic data
-	# Always create
 	$manage_dirs_by->make_dir($PL_SEISMIC);
 	$manage_dirs_by->make_dir($PL_SEISMIC_SPECFEM2D);
 
-    # SUG_py programs and seismic data
-	# Always create
 	$manage_dirs_by->make_dir($PY_SEISMIC);
 
-	# Format segy and seismic data
 	my $DATA_SEISMIC_SEGY     = $Project->{_DATA_SEISMIC_SEGY};
 	my $DATA_SEISMIC_SEGY_RAW = $Project->{_DATA_SEISMIC_SEGY_RAW};
 
-	# Always create
 	$manage_dirs_by->make_dir($DATA_SEISMIC_SEGY);
 
-	# Format passcal segy and seismic data
 	my $DATA_SEISMIC_PASSCAL_SEGY = $Project->{_DATA_SEISMIC_PASSCAL_SEGY};
 
-	# Format sierra segy and seismic data
 	my $DATA_SEISMIC_SIERRA_SEGY = $Project->{_DATA_SEISMIC_SIERRA_SEGY};
 
-	# Format sac and seismic data
 	my $DATA_SEISMIC_SAC = $Project->{_DATA_SEISMIC_SAC};
 
-	# $manage_dirs_by->make_dir($DATA_SEISMIC_SAC);
-
-	# Format su and seismic data
 	my $DATA_SEISMIC_SU      = $Project->{_DATA_SEISMIC_SU};
 	my $DATA_SEISMIC_SU_RAW  = $Project->{_DATA_SEISMIC_SU_RAW};
 	my $TEMP_DATA_SEISMIC_SU = $Project->{_TEMP_DATA_SEISMIC_SU};
 
-	# Always create
 	$manage_dirs_by->make_dir($DATA_SEISMIC_SU);
 	$manage_dirs_by->make_dir($DATA_SEISMIC_SEGY_RAW);
+	$manage_dirs_by->make_dir($DATA_SEISMIC_SU_RAW);
 
-	# Format txt and seismic data
 	my $DATA_SEISMIC_TXT = $Project->{_DATA_SEISMIC_TXT};
 
-	# Always create
 	$manage_dirs_by->make_dir($DATA_SEISMIC_TXT);
 	$manage_dirs_by->make_dir($DATA_SEISMIC_XL);	
 
-	#Format bin	 and seismic data
 	my $DATA_SEISMIC_BIN = $Project->{_DATA_SEISMIC_BIN};
 
-	# Always create
 	$manage_dirs_by->make_dir($DATA_SEISMIC_BIN);
 
-	# CATEGORY resistivity data
-	# location surface
-	# and program R
 	my $R_RESISTIVITY_SURFACE    = $Project->{_R_RESISTIVITY_SURFACE};
 	my $DATA_RESISTIVITY_SURFACE = $Project->{_DATA_RESISTIVITY_SURFACE};
 	my $DATA_RESISTIVITY_SURFACE_TXT =
 	  $Project->{_DATA_RESISTIVITY_SURFACE_TXT};
 
-	# $manage_dirs_by->make_dir($R_RESISTIVITY_SURFACE);
 	$manage_dirs_by->make_dir($DATA_RESISTIVITY_SURFACE);
 	$manage_dirs_by->make_dir($DATA_RESISTIVITY_SURFACE_TXT);
 
-	# CATEGORY resistivity data
-	# location well
-	# and program R
 	my $R_RESISTIVITY_WELL        = $Project->{_R_RESISTIVITY_WELL};
 	my $DATA_RESISTIVITY_WELL     = $Project->{_DATA_RESISTIVITY_WELL};
 	my $DATA_RESISTIVITY_WELL_TXT = $Project->{_DATA_RESISTIVITY_WELL_TXT};
 
-	# CATEGORY resistivity data
-	# location surface
-	# and program PL
 	$manage_dirs_by->make_dir($PL_RESISTIVITY_SURFACE);
 
-	# CATEGORY GEOTECH well data
-	# location well
 	my $DATA_GEOTECH_WELL_TXT = $Project->{_DATA_GEOTECH_WELL_TXT};
 	$manage_dirs_by->make_dir($DATA_GEOTECH_WELL_TXT);
 	
-	# CATEGORY GEOTECH well data
-	# location well
 	my $DATA_GEOTECH_WELL_XL = $Project->{_DATA_GEOTECH_WELL_XL};
 	$manage_dirs_by->make_dir($DATA_GEOTECH_WELL_XL);
 
-	# Always create new wells and their data
 	my $DATA_SEISMIC_WELL_SYNSEIS = $Project->{_DATA_SEISMIC_WELL_SYNSEIS};
 	$manage_dirs_by->make_dir($DATA_SEISMIC_WELL_SYNSEIS);
 
@@ -3116,7 +2221,7 @@ max index = number of input variables -1
 sub get_max_index {
 	my ($self) = @_;
 
-	my $max_index = 14;
+	my $max_index = 15;
 
 	return ($max_index);
 }
@@ -3131,82 +2236,33 @@ sub get_max_index {
 =cut
 
 sub update_configuration_files {
-	my ($self) = @_;
+    my ($self) = @_;
 
-	my $home_directory;
+    my $home = _get_home();
+    my $active = _get_ACTIVE_PROJECT();
+    my $source = File::Spec->catfile($active, 'Project.config');
+    croak "Active configuration not found: $source" unless -f $source;
 
-	use Shell qw(echo);
+    my ($names, $values) = $readfiles->configs($source);
+    croak "Invalid configuration: $source"
+        unless ref($values) eq 'ARRAY';
 
-	$home_directory = ` echo \$HOME`;
-	chomp $home_directory;
+    my $project_site = defined($values->[2]) && length($values->[2])
+        ? $values->[2]
+        : $var->{_no_dir};
 
-	my $HOME = $home_directory;
+    $dirs->set_path($project_site);
+    my $project_name = $dirs->get_last_dirInpath();
+    $control->set_infection($project_name);
+    $project_name = $control->get_ticksBgone();
 
-	use File::Copy;
-
-	my $ACTIVE_CONFIGURATION = $HOME . '/.L_SU/configuration/active';
-	my $inbound              = $ACTIVE_CONFIGURATION . '/Project.config';
-
-	my $project = {
-		_names_aref         => '',
-		_values_aref        => '',
-		_check_buttons_aref => '',
-	};
-#	print("L 2965 Project_config, $inbound\n");
-	my ( $names_aref, $values_aref ) = $readfiles->configs($inbound);
-
-	$project->{_names_aref}  = $names_aref;
-	$project->{_values_aref} = $values_aref;
-	my $Project_site = @{ $project->{_values_aref} }[2];
-
-#	my $PROJECT_PATH = @{ $project->{_values_aref} }[1];
-#	print("Project_config, update_configuration_files, Project site= $Project_site\n");
-# print("Project_config, update_configuration_files,project->{_values_aref:@{$project->{_values_aref}}\n");
-
-	if ( !( length($Project_site) ) ) {
-
-		$Project_site = $var->{_no_dir};
-
-		$dirs->set_path($Project_site);
-		my $Project_name = $dirs->get_last_dirInpath();
-		$control->set_infection($Project_name);
-		$Project_name = $control->get_ticksBgone();
-
-# print("Project_config,update_configuration_file, PROJECT_PATH: $PROJECT_PATH\n");
-# print("Project_config,update_configuration_file, Project_name: $Project_name \n");
-
-		my $FROM_project_config = $inbound;
-		my $TO_project_config =
-		  $HOME . '/.L_SU/configuration/' . $Project_name . '/Project.config';
-
-# print("Project_config,update_configuration_files copying from $FROM_project_config to $TO_project_config\n");
-		copy( $FROM_project_config, $TO_project_config );
-
-	}
-	elsif ( length $Project_site ) {
-
-		$dirs->set_path($Project_site);
-		my $Project_name = $dirs->get_last_dirInpath();
-		$control->set_infection($Project_name);
-		$Project_name = $control->get_ticksBgone();
-
-# print("Project_config,update_configuration_file, PROJECT_PATH: $PROJECT_PATH\n");
-# print("Project_config,update_configuration_file, Project_name: $Project_name \n");
-
-		my $FROM_project_config = $inbound;
-		my $TO_project_config =
-		  $HOME . '/.L_SU/configuration/' . $Project_name . '/Project.config';
-
-# print("Project_config,update_configuration_files copying from $FROM_project_config to $TO_project_config\n");
-		copy( $FROM_project_config, $TO_project_config );
-
-	}
-	else {
-		print(
-			"Project_config, update_configuration_files. unexpected value \n");
-	}
-
-	return ();
+    croak 'Cannot determine project name' unless defined($project_name) && length($project_name);
+    my $destination_dir = File::Spec->catdir($home, '.L_SU', 'configuration', $project_name);
+    $manage_dirs_by->make_dir($destination_dir);
+    my $destination = File::Spec->catfile($destination_dir, 'Project.config');
+    copy($source, $destination)
+        or croak "Cannot copy $source to $destination: $!";
+    return ();
 }
 
 1;

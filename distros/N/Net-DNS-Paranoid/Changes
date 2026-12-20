@@ -1,5 +1,26 @@
 Revision history for Perl extension Net::DNS::Paranoid
 
+0.12 2026-12-19T15:29:01Z
+
+    - Fix POD so that the spelling test (xt/minilla/spelling.t) passes
+    - Add IPv6 support (Corion, #10): AAAA records are looked up when a host
+      has no A record, and IPv6 literals are accepted. Only global unicast
+      addresses are allowed; loopback, IPv4-mapped, NAT64, 6to4, unique
+      local, link-local, multicast and other special-purpose ranges are
+      rejected. Both A and AAAA records are always checked; IPv4 addresses
+      are still returned first, so dual-stack hosts resolve as before. Hosts
+      with only AAAA records now resolve to IPv6 addresses (previously [])
+    - Require Perl 5.24 or later (the Perl toolchain minimum).
+    - CI: test on Perl 5.44, 5.42 and 5.24.
+    - Strip trailing dots from host names before matching them against
+      blocked_hosts / whitelisted_hosts
+    - Update the list of special-purpose IPv4 ranges (100.64.0.0/10,
+      192.0.0.0/24, 198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24,
+      240.0.0.0/4)
+    - Honor the $timeout argument of resolve(); it was ignored and
+      $dns->timeout was always used
+    - Add GitHub Actions CI (Linux, Perl 5.44 and 5.42) with SHA-pinned actions and dependabot
+
 0.11 2024-07-25T03:06:53Z
 
     re-relese

@@ -12,9 +12,12 @@ lib/Pheno/Ranker.pm
 lib/Pheno/Ranker/CLI.pm
 lib/Pheno/Ranker/Compare.pm
 lib/Pheno/Ranker/Compare/Alignment.pm
+lib/Pheno/Ranker/Compare/Compact.pm
 lib/Pheno/Ranker/Compare/Encoding.pm
+lib/Pheno/Ranker/Compare/Inverted.pm
 lib/Pheno/Ranker/Compare/Matrix.pm
 lib/Pheno/Ranker/Compare/Ontology.pm
+lib/Pheno/Ranker/Compare/Packed.pm
 lib/Pheno/Ranker/Compare/Prepare.pm
 lib/Pheno/Ranker/Compare/Prune.pm
 lib/Pheno/Ranker/Compare/Rank.pm
@@ -50,6 +53,10 @@ t/06-csv2pheno-ranker.t
 t/07-bff-pxf-simulator.t
 t/09-cli.t
 t/10-precomputed-labels.t
+t/11-cohort-metrics.t
+t/12-compact-reference.t
+t/13-gzip-output.t
+t/14-inverted-cohort.t
 t/data/cars.json
 t/data/cars_config.yaml
 t/data/cars_matrix.txt

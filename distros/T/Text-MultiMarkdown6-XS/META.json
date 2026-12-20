@@ -56,6 +56,6 @@
          "web" : "https://github.com/briandfoy/text-multimarkdown6-xs"
       }
    },
-   "version" : "6.001",
+   "version" : "6.003",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

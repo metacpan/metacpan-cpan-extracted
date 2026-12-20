@@ -1,0 +1,274 @@
+=encoding utf8
+
+=head1 NAME
+
+Date::DayOfWeek::Lore::Authoring - how to add a weekday tradition
+
+=head1 DESCRIPTION
+
+A weekday tradition (a rhyme, a set of day names, a list of omens) is one
+JSON data file and one test. It needs no Perl code. This guide says what
+goes in each, and the order to do it in.
+
+The planned traditions each have a ticket on GitHub, with the research and
+a plan: L<https://github.com/rbowen/date-dayofweek/issues?q=label%3Atradition>.
+
+=head1 THE FILE
+
+A tradition is C<lib/Date/DayOfWeek/Lore/E<lt>nameE<gt>.json>, in UTF-8.
+The name is lower-case letters, digits and underscores, and the C<name>
+inside the file must match it.
+
+    {
+      "name":      "wedding",
+      "title":     "Wedding days",
+      "summary":   "Which weekday to marry on.",
+      "region":    "England, Ireland, United States",
+      "era":       "in print by 1906",
+      "cycle":     "weekday",
+      "rows":      { "monday": "Monday for wealth", ... },
+      "full_text": "Monday for wealth,\nTuesday for health, ...",
+      "notes":     "Wording differs between sources; see variants.",
+      "sources":   [ { "url": "https://...", "grade": "B", "note": "..." } ],
+      "verified":  true
+    }
+
+C<name>, C<title>, C<rows> and C<sources> are required. Everything else is
+optional. A key the format does not know is an error, so a misspelling is
+caught when the file loads. L<Date::DayOfWeek::Lore/The file format> is the
+full reference.
+
+=head1 ROWS
+
+C<rows> has one entry per position in the tradition's cycle. For the
+weekday cycle the keys are C<sunday> to C<saturday>.
+
+=over 4
+
+=item A line of text
+
+    "monday": "Monday for wealth"
+
+=item A list of lines
+
+For a day with more than one line, such as the Sabbath child:
+
+    "sunday": [ "And the child that is born on the Sabbath day",
+                "Is bonny and blithe, and good and gay." ]
+
+=item An object with C<text>
+
+For a day that has more than its text, such as a name and its meaning:
+
+    "friday": { "text": "Kofi", "meaning": "fertility" }
+
+=back
+
+Leave a day out if the tradition says nothing about it. Do not invent a
+line to fill the week.
+
+=head1 EXTRA INPUTS
+
+Some traditions need more than the weekday. All of these are declared in
+the data file; no tradition needs code of its own.
+L<Date::DayOfWeek::Lore/The file format> has the full rules.
+
+=over 4
+
+=item Options: male and female names, birth order, twins
+
+Declare each option and its values, then key the row by the values:
+
+    "options": { "sex": [ "m", "f" ] },
+    "rows": {
+      "friday": { "m": "Kofi", "f": "Afua", "meaning": "fertility" }
+    }
+
+C<lore( ..., 'akan', sex =E<gt> 'f' )> gives C<Afua>. Without C<sex>,
+C<lore()> gives both, C<Kofi / Afua>. A value of one option can hold a row
+keyed by another (twin, then sex). A value may appear in only one option.
+C<hour> and C<variant> are not option names; they have their own keys.
+
+=item Splits: a day divided at an hour
+
+The Burmese and Thai Wednesday:
+
+    "splits": {
+      "wednesday": { "hour": 18, "before": "wednesday_day", "after": "wednesday_night" }
+    },
+    "rows": { "wednesday_day": "...", "wednesday_night": "...", ... }
+
+The split day has no row of its own; its two halves do. C<hour =E<gt> 18>
+or later is C<after>.
+
+=item Conditions: Tuesday the 13th, the last Friday
+
+    "conditions": [
+      { "weekday": "tuesday", "day": 13, "text": "..." },
+      { "weekday": "friday",  "nth": -1, "text": "The last Friday of the month ..." }
+    ]
+
+A condition has a C<weekday> and at least one of C<day>, C<month> and
+C<nth> (1 to 5, or -1 to -5 counting from the end of the month, but not
+with C<day>). Its C<text> is a row, and any other keys are extra fields
+(C<where>, say). On a date that matches, the condition is the answer, even
+when the weekday also has a row. A tradition made only of conditions may
+have empty C<rows>. Conditions work on the weekday cycle only.
+
+=item Variants: other wordings
+
+    "variants": {
+      "baltimore": { "title": "...", "rows": { ... }, "sources": [ ... ] }
+    }
+
+C<lore( ..., variant =E<gt> 'baltimore' )> reads the variant's rows
+instead of the main ones. A variant has its own complete C<rows> (they do
+not fall back to the main rows), and may have its own C<title>,
+C<summary>, C<sources>, C<notes> and C<verified>.
+
+=item Partial coverage
+
+Leave the other days out. C<lore()> gives C<undef> for them.
+
+=back
+
+Moon phases are not supported: they need an astronomical calculation, not
+a calendar rule.
+
+=head1 CYCLES
+
+The default cycle is C<weekday>. A tradition on another cycle (a
+four-day market week, a 260-day count) names it in C<cycle>, and its rows
+use that cycle's position names. Cycles are their own data files in
+C<lib/Date/DayOfWeek/Cycle/>, with a length, the position names in order,
+and an anchor: one date and the position it has. See
+L<Date::DayOfWeek::Cycle>.
+
+An anchor must come from a source, and must be checked against at least
+one more date from a different source before the cycle ships.
+
+=head1 SOURCES
+
+Every tradition needs at least one source. Each source is an object with a
+C<url> or a C<citation> (book, page, year), and may have a C<grade> and a
+C<note>:
+
+=over 4
+
+=item A
+
+A scholarly or period source that you opened and read: a folklore
+collection, a journal article, an ethnography.
+
+=item B
+
+A secondary source that names its own sources (a cited encyclopedia
+article, a cultural institution's page).
+
+=item C
+
+A popular site or blog. Good as a pointer, not as proof.
+
+=back
+
+Put the source you took the wording from first.
+
+=head1 VERIFIED AND UNVERIFIED
+
+Set C<"verified": true> only when the exact wording was read in a source
+of grade A or B. Otherwise set it to false and say what is missing in
+C<notes>. Tickets whose sources are weak carry the C<needs-verification>
+label; settle those before the tradition ships.
+
+Do not correct or "improve" the wording of a rhyme. Old spellings and
+grammar stay as the source has them.
+
+=head1 TEXT, SCRIPTS AND TRANSLATIONS
+
+Files are UTF-8. For a tradition not in English, give the original text
+(in its own script, with a transliteration in a separate field where that
+helps) and an English translation. For example:
+
+    "monday": { "text": "Kwadwo", "female": "Adwoa", "meaning": "peace" }
+
+    "tuesday": { "text": "En martes, ni te cases ni te embarques",
+                 "english": "On Tuesday, neither marry nor set sail" }
+
+Say in C<notes> who translated it, if the translation is not from a
+source.
+
+=head1 TESTS
+
+Every tradition has its own test, C<t/lore/E<lt>nameE<gt>.t>, made from
+the template C<t/lore/TEMPLATE.t>: copy it, replace C<CHANGE_ME> with the
+name, and fill in known dates from the sources with the exact text for
+each. Check every weekday you rely on.
+
+C<t/20lore-files.t> also checks every shipped file: it loads, it passes the
+format checks, it has a source, and every row can be reached from some
+date. It also checks that the list in
+L<Date::DayOfWeek::Lore/Traditions in this distribution> matches the files.
+
+=head1 HOW A TRADITION IS ADDED
+
+Write the tests first, then the data. In order:
+
+=over 4
+
+=item 1.
+
+Read the ticket and its sources. Settle anything under "Before building".
+
+=item 2.
+
+Write C<t/lore/E<lt>nameE<gt>.t> from the template, with known dates. Add
+it to F<MANIFEST>. Wrap what cannot pass yet in a C<TODO> block, so the
+suite stays green. Commit.
+
+=item 3.
+
+Write C<lib/Date/DayOfWeek/Lore/E<lt>nameE<gt>.json>. Add it to
+F<MANIFEST> and to the list in L<Date::DayOfWeek::Lore/Traditions in this
+distribution>. Remove the C<TODO>. Run C<prove -Ilib t/ t/lore/>. Commit,
+with C<Fixes #N> for the ticket.
+
+=back
+
+Every commit bumps the version (see L</VERSION NUMBERS>) and adds a
+F<Changes> entry.
+
+=head1 VERSION NUMBERS
+
+Every commit bumps the distribution's version by one step and adds an
+entry to F<Changes>; a module file's own C<$VERSION> is bumped whenever
+that file changes.
+
+The 2.x series uses three digits after the dot: 2.000, 2.001, 2.002, and
+so on to 2.999. CPAN compares versions as decimal numbers, so 2.101 would
+sort below 2.22, and 2.100 would equal 2.1. Never shorten the digits.
+
+=head1 SEE ALSO
+
+L<Date::DayOfWeek::Lore>, L<Date::DayOfWeek::Cycle>,
+L<Date::DayOfWeek::DataFile>, L<Date::DayOfWeek>
+
+=head1 AUTHOR
+
+Rich Bowen (rbowen@rcbowen.com)
+
+=head1 LICENSE
+
+Copyright 2001-2026 Rich Bowen.
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may
+not use this file except in compliance with the License. You may obtain a
+copy of the License in the F<LICENSE> file, or at
+L<https://www.apache.org/licenses/LICENSE-2.0>.
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations
+under the License.
+
+=cut

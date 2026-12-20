@@ -43,4 +43,15 @@ for my $case (@cases) {
     close $fh;
 }
 
+{
+    my $huge = "$dir/huge";
+    { my $buf = Data::Buffer::Shared::I64->new($huge, 4); $buf->set(1, 7) }
+    my $buf = eval { Data::Buffer::Shared::I64->new($huge, ~0) };
+    ok($buf, 'attach ignores an overflowing requested capacity') or diag $@;
+    is($buf && $buf->capacity, 4, 'attach uses the stored capacity');
+    is($buf && $buf->get(1), 7, 'attach sees the stored data');
+    ok(!eval { Data::Buffer::Shared::I64->new("$dir/new-huge", ~0) }, 'create still refuses it');
+    like($@, qr/buffer size overflow/, 'create reports the overflow');
+}
+
 done_testing;

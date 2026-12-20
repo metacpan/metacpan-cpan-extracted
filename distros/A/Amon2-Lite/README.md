@@ -1,3 +1,4 @@
+[![Actions Status](https://github.com/tokuhirom/Amon2-Lite/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/tokuhirom/Amon2-Lite/actions?workflow=test)
 # NAME
 
 Amon2::Lite - Sinatra-ish framework on Amon2!
@@ -48,11 +49,11 @@ This is a Sinatra-ish wrapper for Amon2.
 
 - \[EXPERIMENTAL\] `__PACKAGE__->enable_session(%args)`
 
-    This method enables [Plack::Middleware::Session](https://metacpan.org/pod/Plack::Middleware::Session).
+    This method enables [Plack::Middleware::Session](https://metacpan.org/pod/Plack%3A%3AMiddleware%3A%3ASession).
 
     `%args` would be pass to enabled to `Plack::Middleware::Session->new`.
 
-    The default state class is [Plack::Session::State::Cookie](https://metacpan.org/pod/Plack::Session::State::Cookie), and store class is [Plack::Session::Store::File](https://metacpan.org/pod/Plack::Session::Store::File).
+    The default state class is [Plack::Session::State::Cookie](https://metacpan.org/pod/Plack%3A%3ASession%3A%3AState%3A%3ACookie), and store class is [Plack::Session::Store::File](https://metacpan.org/pod/Plack%3A%3ASession%3A%3AStore%3A%3AFile).
 
     This option enables a response filter, that adds ` Cache-Control: private ` header.
 
@@ -97,7 +98,7 @@ This is a Sinatra-ish wrapper for Amon2.
 
     You can use any template engine with Amon2::Lite. You can overwrite create\_view method same as normal Amon2.
 
-    This is a example to use [Text::MicroTemplate::File](https://metacpan.org/pod/Text::MicroTemplate::File).
+    This is a example to use [Text::MicroTemplate::File](https://metacpan.org/pod/Text%3A%3AMicroTemplate%3A%3AFile).
 
         use Tiffany::Text::MicroTemplate::File;
 
@@ -136,7 +137,7 @@ This is a Sinatra-ish wrapper for Amon2.
 
 # AUTHOR
 
-Tokuhiro Matsuno <tokuhirom AAJKLFJEF@ GMAIL COM>
+Tokuhiro Matsuno &lt;tokuhirom AAJKLFJEF@ GMAIL COM>
 
 # SEE ALSO
 

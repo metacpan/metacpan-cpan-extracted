@@ -12,6 +12,7 @@ our @EXPORT = qw(
     new_attribute
     new_relationship
     new_meta
+    new_jsonapi
 );
 
 sub new_resource {
@@ -49,6 +50,11 @@ sub new_meta {
     return JSON::API::v1::MetaObject->new(@_);
 }
 
+
+sub new_jsonapi {
+    require JSON::API::v1::JSONAPI;
+    return JSON::API::v1::JSONAPI->new(@_);
+}
 
 1;
 

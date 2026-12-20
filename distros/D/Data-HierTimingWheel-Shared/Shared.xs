@@ -33,6 +33,34 @@
     sv_bless(ref, gv_stashpv(class, GV_ADD)); \
     RETVAL = ref
 
+static int parse_ticks(pTHX_ SV *value, UV *ticks) {
+    SvGETMAGIC(value);
+    if (SvAMAGIC(value)) {
+        SV *numeric = AMG_CALLun(value, numer);
+        if (numeric) {
+            value = numeric;
+            SvGETMAGIC(value);
+        }
+    }
+    if (SvROK(value)) {
+        *ticks = PTR2UV(SvRV(value));
+        return 1;
+    }
+
+    NV n = 0;
+    if (!SvIOK(value)) n = SvNV_nomg(value);
+    if (SvIOK(value)) {
+        if (!SvIsUV(value) && SvIVX(value) < 0) return -1;
+        *ticks = SvUV_nomg(value);
+        return 1;
+    }
+
+    if (!Perl_isfinite(n) || n > (NV)UINT64_MAX || n >= (NV)UINT64_MAX + 1) return 0;
+    if (n < 0) return -1;
+    *ticks = (UV)n;
+    return 1;
+}
+
 MODULE = Data::HierTimingWheel::Shared  PACKAGE = Data::HierTimingWheel::Shared
 
 PROTOTYPES: DISABLE
@@ -47,12 +75,12 @@ new(class, path = &PL_sv_undef, num_slots = 256, num_levels = 4, capacity = 0, .
   PREINIT:
     char errbuf[HW_ERR_BUFLEN];
   CODE:
-    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
-    if (capacity < 1)
-        croak("Data::HierTimingWheel::Shared->new: capacity must be >= 1");
     /* Optional 6th arg: file mode for a newly-created file-backed segment
      * (default 0600, owner-only). Pass e.g. 0660 for cross-user sharing. */
-    mode_t mode = (items > 5 && (SvGETMAGIC(ST(5)), SvOK(ST(5)))) ? (mode_t)SvUV(ST(5)) : 0600;
+    mode_t mode = (items > 5 && (SvGETMAGIC(ST(5)), SvOK(ST(5)))) ? (mode_t)SvUV_nomg(ST(5)) : 0600;
+    if (capacity < 1)
+        croak("Data::HierTimingWheel::Shared->new: capacity must be >= 1");
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
     HwHandle *h = hw_create(p, (uint64_t)num_slots, (uint64_t)num_levels, (uint64_t)capacity, mode, errbuf);
     if (!h) croak("Data::HierTimingWheel::Shared->new: %s", errbuf[0] ? errbuf : "out of memory");
     MAKE_OBJ(class, h);
@@ -69,7 +97,7 @@ new_memfd(class, name = &PL_sv_undef, num_slots = 256, num_levels = 4, capacity 
   PREINIT:
     char errbuf[HW_ERR_BUFLEN];
   CODE:
-    const char *nm = (SvGETMAGIC(name), SvOK(name)) ? SvPV_nolen(name) : NULL;   /* undef -> default label */
+    const char *nm = (SvGETMAGIC(name), SvOK(name)) ? SvPV_nomg_nolen(name) : NULL;   /* undef -> default label */
     if (capacity < 1)
         croak("Data::HierTimingWheel::Shared->new_memfd: capacity must be >= 1");
     HwHandle *h = hw_create_memfd(nm, (uint64_t)num_slots, (uint64_t)num_levels, (uint64_t)capacity, errbuf);
@@ -103,26 +131,39 @@ DESTROY(self)
 UV
 add(self, delay, payload)
     SV *self
-    UV delay
+    SV *delay
     UV payload
   PREINIT:
     EXTRACT(self);
-    int64_t id;
   CODE:
+    UV wait = 0;
+    int parsed = parse_ticks(aTHX_ delay, &wait);
+    REEXTRACT(self);
+    if (!parsed) croak("Data::HierTimingWheel::Shared->add: delay must be finite and within the tick range");
+    if (parsed < 0 || !wait) wait = 1;
+    uint64_t max_delay = h->tick[h->num_levels] - 1;
+    if (wait > max_delay)
+        croak("Data::HierTimingWheel::Shared->add: delay %" UVuf " exceeds the wheel range (max %" UVuf "); use more levels or slots",
+              wait, (UV)max_delay);
     hw_rwlock_wrlock(h);
-    id = hw_add_locked(h, (uint64_t)delay, (uint64_t)payload);
-    __atomic_fetch_add(&h->hdr->stat_ops, 1, __ATOMIC_RELAXED);
-    hw_rwlock_wrunlock(h);
-    if (id == -2) {
-        if (delay > (UV)IV_MAX && SvIOKp(ST(1)) && !SvIsUV(ST(1))) {
-            hw_rwlock_wrlock(h);
-            id = hw_add_locked(h, 1, (uint64_t)payload);
-            hw_rwlock_wrunlock(h);
-        } else
-            croak("Data::HierTimingWheel::Shared->add: delay %" UVuf " exceeds the wheel range (max %" UVuf "); use more levels or slots",
-                  (UV)delay, (UV)(h->tick[h->num_levels] - 1));
+    uint64_t now = h->hdr->now;
+    if (wait > UINT64_MAX - now) {
+        hw_rwlock_wrunlock(h);
+        croak("Data::HierTimingWheel::Shared->add: deadline exceeds the tick range");
     }
+    int known = !h->hdr->count ||
+                (h->hdr->next_due && h->hdr->next_due_ops == h->hdr->stat_ops);
+    uint64_t previous = h->hdr->count ? h->hdr->next_due : 0;
+    int64_t id = hw_add_locked(h, wait, (uint64_t)payload);
+    uint64_t ops = __atomic_add_fetch(&h->hdr->stat_ops, 1, __ATOMIC_RELAXED);
+    int earlier = !previous || now + wait < previous;
+    if (id >= 0 && known) {
+        h->hdr->next_due = earlier ? now + wait : previous;
+        h->hdr->next_due_ops = ops;
+    }
+    hw_rwlock_wrunlock(h);
     if (id < 0) croak("Data::HierTimingWheel::Shared->add: timer pool is full (capacity %u)", (unsigned)h->capacity);
+    if (!known || earlier) hw_notify(h);
     RETVAL = (UV)id;
   OUTPUT:
     RETVAL
@@ -142,23 +183,93 @@ cancel(self, timer_id)
     RETVAL
 
 void
-advance(self, ticks = 1)
+advance(self, count = NULL)
     SV *self
-    UV ticks
+    SV *count
   PREINIT:
     EXTRACT(self);
   PPCODE:
     {
-        REEXTRACT(self);   /* `ticks = 1` is converted after PREINIT, so its magic already ran */
+        UV ticks = 1;
+        int parsed = count ? parse_ticks(aTHX_ count, &ticks) : 1;
+        SPAGAIN;
+        SP -= items;
+        REEXTRACT(self);
+        if (!parsed) croak("Data::HierTimingWheel::Shared->advance: ticks must be finite and within the tick range");
+        if (parsed < 0) XSRETURN_EMPTY;
         uint64_t *out = NULL, fired = 0, i, cap = h->capacity;
         if (cap) { Newx(out, (size_t)cap, uint64_t); SAVEFREEPV(out); }   /* alloc BEFORE the lock */
         hw_rwlock_wrlock(h);
+        if ((uint64_t)ticks > UINT64_MAX - h->hdr->now) {
+            hw_rwlock_wrunlock(h);
+            croak("Data::HierTimingWheel::Shared->advance: target exceeds the tick range");
+        }
         fired = cap ? hw_advance_locked(h, (uint64_t)ticks, out, cap) : 0;
         __atomic_fetch_add(&h->hdr->stat_ops, 1, __ATOMIC_RELAXED);
         hw_rwlock_wrunlock(h);
         EXTEND(SP, (SSize_t)fired);
         for (i = 0; i < fired; i++) PUSHs(sv_2mortal(newSVuv((UV)out[i])));   /* Perl alloc AFTER unlock */
     }
+
+void
+advance_to(self, target)
+    SV *self
+    SV *target
+  PREINIT:
+    EXTRACT(self);
+  PPCODE:
+    UV tick;
+    int parsed = parse_ticks(aTHX_ target, &tick);
+    SPAGAIN;
+    SP -= items;
+    REEXTRACT(self);
+    if (!parsed) croak("Data::HierTimingWheel::Shared->advance_to: tick must be finite and within the tick range");
+    if (parsed < 0) XSRETURN_EMPTY;
+
+    hw_rwlock_wrlock(h);
+    uint64_t now = h->hdr->now;
+    if (tick <= now) {
+        hw_rwlock_wrunlock(h);
+        XSRETURN_EMPTY;
+    }
+    if (!h->hdr->count) {
+        hw_set_now(h, tick);
+        __atomic_fetch_add(&h->hdr->stat_ops, 1, __ATOMIC_RELAXED);
+        hw_rwlock_wrunlock(h);
+        XSRETURN_EMPTY;
+    }
+
+    uint32_t cap = hw_count_due(h, now, tick);
+    uint64_t *out = cap ? malloc((size_t)cap * sizeof(*out)) : NULL;
+    int skip = tick - now > HW_ADVANCE_SHORT;
+    uint64_t *scratch = skip
+                      ? malloc((size_t)((hw_num_bucket(h) + 63) / 64) * sizeof(*scratch)) : NULL;
+    if ((cap && !out) || (skip && !scratch)) {
+        hw_rwlock_wrunlock(h);
+        free(scratch);
+        free(out);
+        croak("Data::HierTimingWheel::Shared->advance_to: out of memory");
+    }
+    uint64_t fired = hw_advance_to_locked(h, now, tick, scratch, out, cap);
+    __atomic_fetch_add(&h->hdr->stat_ops, 1, __ATOMIC_RELAXED);
+    hw_rwlock_wrunlock(h);
+    free(scratch);
+    if (out) SAVEDESTRUCTOR(free, out);
+    EXTEND(SP, (SSize_t)fired);
+    for (uint64_t i = 0; i < fired; i++) PUSHs(sv_2mortal(newSVuv((UV)out[i])));
+
+SV *
+next_due(self)
+    SV *self
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    hw_rwlock_rdlock(h);
+    uint64_t tick = hw_next_due_locked(h);
+    hw_rwlock_rdunlock(h);
+    RETVAL = tick ? newSVuv((UV)tick) : &PL_sv_undef;
+  OUTPUT:
+    RETVAL
 
 UV
 now(self)
@@ -286,6 +397,58 @@ memfd(self)
   OUTPUT:
     RETVAL
 
+IV
+eventfd(self)
+    SV *self
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    RETVAL = hw_create_eventfd(h);
+    if (RETVAL < 0) croak("eventfd: %s", strerror(errno));
+  OUTPUT:
+    RETVAL
+
+void
+eventfd_set(self, fd)
+    SV *self
+    int fd
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    if (h->notify_fd >= 0 && h->notify_fd != fd) close(h->notify_fd);
+    h->notify_fd = fd;
+
+IV
+fileno(self)
+    SV *self
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    RETVAL = h->notify_fd;
+  OUTPUT:
+    RETVAL
+
+bool
+notify(self)
+    SV *self
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    RETVAL = hw_notify(h);
+  OUTPUT:
+    RETVAL
+
+SV *
+eventfd_consume(self)
+    SV *self
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    uint64_t v;
+    RETVAL = hw_eventfd_consume(h, &v) ? newSVuv((UV)v) : &PL_sv_undef;
+  OUTPUT:
+    RETVAL
+
 void
 sync(self)
     SV *self
@@ -304,7 +467,7 @@ unlink(self, ...)
             croak("Data::HierTimingWheel::Shared->unlink(%s): %s", h->path, strerror(errno));
     } else if (items >= 2 && (SvGETMAGIC(ST(1)), SvOK(ST(1)))) {
         {
-            const char *up = SvPV_nolen(ST(1));
+            const char *up = SvPV_nomg_nolen(ST(1));
             if (unlink(up) != 0 && errno != ENOENT)
                 croak("Data::HierTimingWheel::Shared->unlink(%s): %s", up, strerror(errno));
         }

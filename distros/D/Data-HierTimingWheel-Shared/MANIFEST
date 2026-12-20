@@ -11,6 +11,10 @@ Shared.xs
 t/01-basic.t
 t/02-recover.t
 t/03-model.t
+t/04-advance-to.t
+t/05-eventfd.t
+t/06-attach-race.t
+t/data/released-0.05.htw
 xt/asan.t
 xt/crash_recovery.t
 xt/eg_runs.t

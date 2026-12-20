@@ -2,7 +2,7 @@ package HTML::Escape;
 use strict;
 use warnings;
 use 5.008005;
-our $VERSION = '1.11';
+our $VERSION = '1.12';
 use parent qw/Exporter/;
 
 my $use_xs = 0;

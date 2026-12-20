@@ -1,7 +1,10 @@
 package App::SeismicUnixGui::misc::help;
 
 use Moose;
-our $VERSION = '0.0.1';
+our $VERSION = '0.0.2';
+use File::Basename qw(dirname);
+use File::Spec;
+my $reader = File::Spec->rel2abs(File::Spec->catfile(dirname(__FILE__), 'pod_reader.pl'));
 
 =head1 DOCUMENTATION
 
@@ -18,6 +21,11 @@ our $VERSION = '0.0.1';
  USED FOR: 
 
  BASED ON: 
+
+=head2 CHANGES and their DATES
+
+V0.0.2 December 18, 2026. Open right-click help in the local POD reader.
+Set L_SU_CLASSIC_POD=1 to use the original tkpod application.
 
 =cut
 
@@ -116,8 +124,8 @@ sub _program_name {
             $name_sref = \$alias->{iTopMute};
         }
 
-        if ( $$program_name_sref eq $superflow_names->{_iVelAnalysis} ) {
-            $name_sref = \$alias->{iVelAnalysis};
+        if ( $$program_name_sref eq $superflow_names->{_iVelocityAnalysis} ) {
+            $name_sref = \$alias->{iVelocityAnalysis};
         }
 
         if ( $$program_name_sref eq $superflow_names->{_ProjectVariables} ) {
@@ -165,8 +173,15 @@ sub tkpod {
 
     if ( ${ $help->{_program_name_sref} } ) {
 
-#        print("help, tkpod, ${$help->{_program_name_sref}}\n");
-        system("tkpod ${$help->{_program_name_sref}} &\n\n");
+        my $file = ${ $help->{_program_name_sref} };
+        my @cmd = !$ENV{L_SU_CLASSIC_POD} && -r $reader && -f $file
+            ? ($^X, $reader, $file) : ('tkpod', $file);
+        # Quote each argument for the asynchronous shell launch.
+        for (@cmd) {
+            s/'/'"'"'/g;
+            $_ = "'$_'";
+        }
+        system(join(' ', @cmd) . ' &');
 
     }
     else {

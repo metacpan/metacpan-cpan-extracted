@@ -1,6 +1,6 @@
 package App::nup;
 
-our $VERSION = "2.02";
+our $VERSION = "2.03";
 
 1;
 =encoding utf-8
@@ -11,7 +11,7 @@ nup - n-up, multi-column paged output for commands and files
 
 =head1 VERSION
 
-Version 2.02
+Version 2.03
 
 =head1 SYNOPSIS
 
@@ -31,6 +31,7 @@ Version 2.02
      -L  --lateral          pages or files in one row, scrolled sideways
      -H  --filename         show filename headers (default: on)
      -C  --pane=#[,#]       number of columns, and rows (e.g., 2,2)
+     -1 .. -9               same as -C1 .. -C9
      -P  --page=#           page height in lines
      -S  --pane-width=#     pane width (default: 85)
      -w  --width=#          output width
@@ -178,7 +179,8 @@ B<--paginate> to re-enable if needed.
 
 Automatically disable page mode when only one column fits the
 terminal.  This is useful when using C<nup> as C<MANPAGER>,
-where single-column page splitting wastes space.
+where single-column page splitting wastes space.  The border is not drawn
+then (C<none>), unless C<--bs> is given.
 
 =item B<-L>, B<--lateral>
 
@@ -297,6 +299,10 @@ Set the number of columns (panes), and the number of rows when it is
 given after a comma.  For example, C<-C2> creates 2 columns, and
 C<-C2,3> creates 2 columns and 3 rows.
 
+=item B<-1> .. B<-9>
+
+Same as C<-C1> .. C<-C9>: C<-2> creates 2 columns, as C<pr -2> does.
+
 =item B<-R> I<N>, B<--row>=I<N>
 
 Set the number of rows.
@@ -346,7 +352,8 @@ without C<--> as C<--column-opts=--tabstop=4>.
 
 =item B<--bs>=I<STYLE>, B<--border-style>=I<STYLE>
 
-Set the border style. Default is C<heavy-box>.
+Set the border style. Default is C<heavy-box>, and C<none> with
+C<-A> in one column.
 
 =item B<--ls>=I<STYLE>, B<--line-style>=I<STYLE>
 
@@ -562,6 +569,17 @@ to split the screen when the number of rows is set, as in C<-C2,2>:
 
 The C<-w> option gives the width in place of the terminal.
 
+In a pane of L<herdr|https://herdr.dev> (C<HERDR_PANE_ID> is set),
+the last column is kept for the scroll bar of herdr, but not on the
+alternate screen, where the pane is one column wider than the terminal
+tells.  When the output goes to C<less> on the alternate screen, which
+is not the case with C<-X> (C<--no-init>) or C<-F>
+(C<--quit-if-one-screen>) in the pager command or in C<LESS>, C<nup>
+asks C<herdr pane layout> for the width of the pane, and makes the
+output a column wider, to the right end of the pane.  The default
+pager C<less -F +Gg> has C<-F>: set C<NUP_PAGER> to C<less> without
+it, as C<less +Gg>, for this to work.
+
 =head1 LESS INTEGRATION
 
 C<nup> is made to be used with C<less>.  It sets environment
@@ -747,6 +765,26 @@ Default: C<-R>.  Required for ANSI color sequences.
 
 Default: C<mK>.  Recognizes SGR (C<m>) and erase line (C<K>)
 sequences.
+
+=item C<LESSUTFCHARDEF>
+
+Default: C<E000-F8FF:p,F0000-FFFFD:p,100000-10FFFD:p>.  Shows the
+characters of the Private Use Area, such as the Apple logo at the end
+of C<man> of macOS, as they are, which C<less> shows as C<< <U+F8FF> >>
+and breaks the border.  If you set C<LESSUTFCHARDEF> yourself, it is
+used instead, so include these ranges in it.  C<less> requires the
+definitions in ascending order of the codepoints, as in
+C<200D:c,E000-F8FF:p,F0000-FFFFD:p,100000-10FFFD:p>.
+
+=item C<ANSICOLOR_NO_RESET_EL>
+
+Default: C<1>, when the output goes to a pager.  It is for the colors
+of the output, not for C<less>: the erase line (C<ESC[K>) after the
+end of a color, which L<Term::ANSIColor::Concise> puts by default,
+takes away the character in the last column of the screen, as the
+right side of the border, when C<less> wraps the lines (without
+C<-L>).  The lines of C<nup> are as wide as the screen, and do not
+need it.  See RESET SEQUENCE in L<Term::ANSIColor::Concise>.
 
 =back
 

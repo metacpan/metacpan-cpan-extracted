@@ -12,7 +12,7 @@ BEGIN {
 use Term::ANSIColor::Concise qw(ansi_color ansi_color_24 ansi_code);
 
 use constant {
-    RESET => "\e[m\e[K",
+    RESET => "\e[m",   # no EL without a background (t/09_reset_el.t)
 };
 
 sub rgb24(&) {

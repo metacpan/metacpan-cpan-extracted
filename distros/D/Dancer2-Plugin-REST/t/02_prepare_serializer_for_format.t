@@ -43,10 +43,11 @@ my @tests = (
         content_type => qr'application/json',
         response => $json
     },
-    {
-        path => '/foo.dump',
-        content_type => qr'text/x-data-dumper',
-        response => $dump
+    # now disabled by default
+    {   
+        path         => '/foo.dump',
+        content_type => qr'application/json',
+        response     => $json
     },
     {
         path => '/foo.yml',

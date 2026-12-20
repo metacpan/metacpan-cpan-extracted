@@ -1,21 +1,16 @@
 #!perl
-use 5.006;
+use 5.010;
 use strict;
 use warnings;
 use Test::More;
+use lib 't/lib';
+use SequenceChecks;
 
 use Math::Recaman;
-
-my @sequence = @Math::Recaman::a008336_checks;
-my $size = scalar(@sequence);
-
-plan tests => $size+2;
+$Math::Recaman::USING_BIGINT=0;
 
 is(Math::Recaman::recaman_a008336(0), 0, "Correctly got 0 back for invalid input");
-Math::Recaman::recaman_a008336($size, sub {
-  my $got      = shift;
-  my $count    = shift;
-  my $expected = shift @sequence;
-  is($got, $expected, "Number $count of the sequence is $expected");
-});
-is(scalar(@sequence), 0, "We exhausted our list");
+check_sequence(\&Math::Recaman::recaman_a008336, \@Math::Recaman::a008336_checks);
+is($Math::Recaman::USING_BIGINT, 0, "Forced not using Math::BigInt");
+
+done_testing();

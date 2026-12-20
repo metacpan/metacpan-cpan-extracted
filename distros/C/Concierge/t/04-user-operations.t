@@ -66,6 +66,29 @@ subtest 'add_user prevents duplicates' => sub {
     ok !$result->{success}, 'fails on duplicate user_id';
 };
 
+subtest 'add_user rolls back Users registration when Auth enroll fails' => sub {
+    # Enroll the user_id directly in Auth only, bypassing Users entirely,
+    # so add_user()'s own users->register_user() call succeeds (fresh
+    # user_id in Users) while its subsequent auth->enroll() call fails
+    # (Concierge::Auth::Pwd refuses to re-enroll an existing ID) --
+    # exercising add_user()'s rollback branch, which the plain
+    # 'prevents duplicates' case above never reaches (that one fails at
+    # the users->register_user() step instead).
+    $concierge->auth->enroll('rollback_test', 'preexisting_pw');
+
+    my $result = $concierge->add_user({
+        user_id  => 'rollback_test',
+        moniker  => 'RollbackTest',
+        password => 'newpassword1',
+    });
+
+    ok !$result->{success}, 'add_user fails when Auth enroll rejects the already-used id';
+    like $result->{message}, qr/previously used/i, 'message passed through from Auth';
+
+    my $lookup = $concierge->users->get_user('rollback_test');
+    ok !$lookup->{success}, 'Users record was rolled back, not left orphaned';
+};
+
 subtest 'verify_user checks existence' => sub {
     my $result = $concierge->verify_user('alice');
 

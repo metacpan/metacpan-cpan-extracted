@@ -29,7 +29,7 @@ ansisubstr - substr command handling ANSI terminal sequences
 
 =head1 VERSION
 
-Version 0.01
+Version 0.02
 
 =head1 DESCRIPTION
 
@@ -67,8 +67,12 @@ A negative I<OFFSET> counts from the end of the line.
 
 =item *
 
-Without I<LENGTH>, the range goes to the end of the line.  A negative
-I<LENGTH> leaves that many columns at the end.
+Without I<LENGTH>, or with an empty I<LENGTH> as C<''>, the range
+goes to the end of the line.  A negative I<LENGTH> leaves that many
+columns at the end.
+
+    $ echo abcdefgh | ansisubstr 5 '' XYZ
+    abcdeXYZ
 
 =item *
 
@@ -200,6 +204,17 @@ then.
 =head1 INSTALL
 
     $ cpanm App::ansisubstr
+
+=head1 BUGS
+
+Each line is processed separately.  A color continued from the
+previous line is not known, so a replacement in it is not colored.
+
+A carriage return in the middle of a line is not handled.  The columns
+after it are counted wrong, and the text around the range may be lost.
+
+When a wide character with a modifier, as an emoji with a skin tone,
+is split at an end of the range, the modifier is lost.
 
 =head1 SEE ALSO
 

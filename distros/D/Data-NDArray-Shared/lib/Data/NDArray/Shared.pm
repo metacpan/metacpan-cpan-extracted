@@ -2,7 +2,7 @@ package Data::NDArray::Shared;
 use strict;
 use warnings;
 use Carp ();
-our $VERSION = '0.07';
+our $VERSION = '0.08';
 require XSLoader;
 XSLoader::load('Data::NDArray::Shared', $VERSION);
 
@@ -84,16 +84,12 @@ sub update_from_pdl {
     return $self;
 }
 
-# Zero-copy: a PDL ndarray ALIASING this array's shared mmap, built via PDL's C
-# API (PDL_DONTTOUCHDATA, so PDL never frees/reallocates our mapping).  In-place
-# PDL ops write straight through (visible to every sharing process); reads see
-# live data.  NO locking -- coordinate access yourself.  The array is kept alive
-# while the piddle lives.  Needs PDL at BUILD time (the C path); croaks otherwise.
 sub as_pdl_alias {
     my ($self) = @_;
+    Carp::croak('Data::NDArray::Shared: as_pdl_alias unavailable (built without PDL)')
+        unless built_with_pdl();
     _require_pdl();
     my $typenum = _pdl_ctor($self->dtype)->()->enum;        # PDL type number for our dtype
-    # _alias_pdl_create croaks if the module was built without PDL (no C path).
     my $p = $self->_alias_pdl_create($typenum, [ reverse $self->shape ]);   # dims in PDL order
     return $p;
 }
@@ -237,6 +233,9 @@ C<< ($path, $dtype, @shape) >>. C<new_memfd> takes the memfd label as its
 leading argument instead of a path (C<undef> for an unnamed memfd):
 C<< ($name, $dtype, @shape) >>.
 
+C<@shape> is row-major (slowest dimension first). C<as_pdl_alias> and C<to_pdl>
+present reversed dims (fastest first), so use shape C<[h,w]> for PDL dims C<[w,h]>.
+
 C<@shape> must have 1 to 8 dimensions, each C<< >= 1 >>. The constructor croaks
 on an B<unknown dtype>, on B<no dimensions> or a B<zero/negative dimension>, on
 B<more than 8 dimensions>, or if the implied data buffer
@@ -360,6 +359,14 @@ All read immutable (or reshape-updated) header fields. C<size> (aliased
 C<numel>) and C<itemsize> never change; C<shape>/C<strides>/C<ndim> change only
 under C<reshape>.
 
+    my $base = $a->ptr;
+    my $element = $a->ptr_at(@idx);
+
+C<ptr> returns the data base address as a UV. C<ptr_at> returns the address
+of the element at the full multi-index as a UV, with the same checks as C<get>.
+Keep the array alive while using either pointer and coordinate access yourself.
+On a C<new_readonly> handle, the memory is mapped C<PROT_READ>.
+
 =head2 Lifecycle
 
     $a->path; $a->memfd; $a->sync; $a->unlink;   # or Class->unlink($path)
@@ -370,6 +377,32 @@ as C<< Class->unlink($path) >>); C<path> returns the backing path (C<undef> for
 anonymous, memfd, or fd-reopened arrays); C<memfd> returns the backing descriptor
 -- the memfd of a C<new_memfd> array or the dup'd fd of a C<new_from_fd> array,
 and -1 for file-backed or anonymous arrays.
+
+=head2 eventfd
+
+    $a->eventfd;  $a->eventfd_set($fd);  $a->fileno;
+    $a->notify;   $a->eventfd_consume;
+
+C<eventfd> creates a non-blocking eventfd (once) and returns it. The handle owns
+its eventfd: it closes it on destruction or when C<eventfd_set> installs another,
+so pass C<eventfd_set> a descriptor of its own (e.g. a C<dup>). C<fileno> returns
+it, or -1. C<notify> adds 1 to it; C<eventfd_consume> returns and resets the
+count, or C<undef> if none is pending.
+
+=head2 Change notification
+
+    my $gen = $a->generation;
+    $a->touch;
+    my $next = $a->wait_for_change($gen, $timeout_seconds);
+
+C<generation> reads the shared 32-bit counter with acquire ordering. Successful
+write-locked mutations advance it with release ordering, wrapping at 2**32.
+C<touch> advances it without taking the array lock, for writes via C<ptr> or
+C<as_pdl_alias>. It croaks on a frozen array. Call C<notify> to signal the eventfd.
+C<wait_for_change> returns a generation different from C<$gen>, or C<undef> on
+timeout. Omit the timeout, pass C<undef>, or pass a negative value to wait
+indefinitely. Zero polls.
+On a frozen array, it returns immediately with the final generation if it differs, otherwise C<undef>.
 
 =head1 STATS
 
@@ -445,10 +478,10 @@ C<PDL_DONTTOUCHDATA> ndarray over our memory): an B<in-place> PDL operation
 shared memory -- visible to every process that maps it -- and reads see live
 data. The array is kept alive for as long as the piddle.
 
-This one method needs PDL at B<build> time (it is compiled against PDL's C API):
-if the module was installed without PDL present it C<croak>s, while the copy
-methods above keep working through a runtime C<require PDL>. Reinstall with PDL
-installed to enable it.
+C<get_dataref> caches a copy on first use. Use C<buffer()> or piddle operations to read current data.
+
+This method requires PDL 2.100 or newer at build time. The copy methods load
+PDL at runtime.
 
 B<Caveats.> The alias B<bypasses the rwlock>: you must coordinate access
 yourself (no other process mutating concurrently), as with any unlocked
@@ -458,6 +491,10 @@ C<to_pdl>/C<from_pdl> when you want an independent, resizable copy.
 
 C<as_pdl_alias> refuses frozen arrays; use C<to_pdl> for a safe copy.
 Discard aliases before C<freeze>, since they bypass the seal as well as the lock.
+
+=item * C<< Data::NDArray::Shared::built_with_pdl() >>
+
+Returns true if the XS was built with support for C<as_pdl_alias>.
 
 =item * C<< $bytes = $array->buffer >>
 
@@ -494,6 +531,8 @@ C<reshape>, C<add_scalar>, C<mul_scalar>, C<add>, C<subtract>, C<multiply>,
 C<update_from_bytes>) with a croak, and a read-write reopen (C<< new($path,
 ...) >>) of a sealed file is B<refused> -- so a shipped artifact can never be
 silently mutated out from under its readers.
+
+Pointers obtained via C<ptr> or C<ptr_at> before C<freeze> still point into a writable mapping.
 
 C<new_readonly($path)> maps the file C<O_RDONLY> / C<PROT_READ> and B<requires
 it to be frozen> (it croaks on a file that was never C<freeze>d). Because a

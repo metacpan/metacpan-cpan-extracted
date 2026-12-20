@@ -1,0 +1,82 @@
+#!/usr/bin/env perl
+
+use 5.010;
+use strict;
+use warnings;
+use Getopt::Long qw(GetOptions);
+use PDL::ML::Profile qw(
+    profile_linear
+    profile_conv2d
+    profile_attention
+    profile_transformer_block
+    profile_safetensors
+    profile_gguf
+    profile_onnx
+    format_summary
+);
+
+my $mode = shift @ARGV // '';
+my %opts;
+GetOptions(
+    'batch=i'             => \$opts{batch},
+    'seq-len=i'           => \$opts{seq_len},
+    'in-features=i'       => \$opts{in_features},
+    'out-features=i'      => \$opts{out_features},
+    'in-channels=i'       => \$opts{in_channels},
+    'out-channels=i'      => \$opts{out_channels},
+    'out-height=i'        => \$opts{out_height},
+    'out-width=i'         => \$opts{out_width},
+    'kernel-size=i'       => \$opts{kernel_size},
+    'groups=i'            => \$opts{groups},
+    'num-heads=i'         => \$opts{num_heads},
+    'kv-heads=i'          => \$opts{kv_heads},
+    'head-dim=i'          => \$opts{head_dim},
+    'hidden-size=i'       => \$opts{hidden_size},
+    'intermediate-size=i' => \$opts{intermediate_size},
+    'dtype=s'             => \$opts{dtype},
+    'bias!'               => \$opts{bias},
+    'gated-mlp!'          => \$opts{gated_mlp},
+) or die "Usage: pdl-ml-profile <linear|conv2d|attention|transformer|file> [options]\n";
+
+# Drop undef keys so defaults in PDL::ML::Profile apply
+delete $opts{$_} for grep { !defined $opts{$_} } keys %opts;
+
+my $res;
+if ($mode eq 'linear') {
+    $res = profile_linear(%opts);
+} elsif ($mode eq 'conv2d') {
+    $res = profile_conv2d(%opts);
+} elsif ($mode eq 'attention') {
+    $res = profile_attention(%opts);
+} elsif ($mode eq 'transformer') {
+    $res = profile_transformer_block(%opts);
+} elsif ($mode eq 'file') {
+    my $path = shift @ARGV or die "Usage: pdl-ml-profile file <path.{safetensors,gguf,onnx}>\n";
+    if ($path =~ /\.safetensors\z/i) {
+        $res = profile_safetensors($path);
+    } elsif ($path =~ /\.gguf\z/i) {
+        $res = profile_gguf($path);
+    } elsif ($path =~ /\.onnx\z/i) {
+        $res = profile_onnx($path);
+    } else {
+        die "Unsupported file extension: $path\n";
+    }
+} else {
+    die "Usage: pdl-ml-profile <linear|conv2d|attention|transformer|file> [options]\n";
+}
+
+print format_summary($res), "\n";
+
+__END__
+
+=head1 NAME
+
+pdl-ml-profile - CLI wrapper for PDL::ML::Profile
+
+=head1 SYNOPSIS
+
+    pdl-ml-profile linear --in-features 2048 --out-features 2048 --seq-len 256 --dtype FP16
+    pdl-ml-profile transformer --hidden-size 4096 --intermediate-size 11008 --num-heads 32 --kv-heads 8 --dtype FP16
+    pdl-ml-profile file model.safetensors
+
+=cut

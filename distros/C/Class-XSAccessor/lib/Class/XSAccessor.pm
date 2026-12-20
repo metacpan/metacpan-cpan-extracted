@@ -6,7 +6,7 @@ use Carp qw/croak/;
 use Class::XSAccessor::Heavy;
 use XSLoader;
 
-our $VERSION = '1.19';
+our $VERSION = '1.20';
 
 XSLoader::load('Class::XSAccessor', $VERSION);
 
@@ -78,7 +78,15 @@ sub _generate_method {
   croak("Cannot use undef as a hash key for generating an XS $type accessor. (Sub: $subname)")
     if not defined $hashkey;
 
-  $subname = "${caller_pkg}::$subname" if $subname !~ /::/;
+  croak("Hash key length exceeds maximum supported length (10000000). (Sub: $subname)")
+    if length($hashkey) > 10_000_000;
+
+  if (index($subname, "\0") != -1) {
+    croak("Subroutine name contains embedded NUL byte");
+  }
+
+  $subname = "${caller_pkg}::$subname" if $subname !~ /::/ && $subname !~ /'/;
+  $subname =~ s/'/::/g;
 
   Class::XSAccessor::Heavy::check_sub_existence($subname) if not $opts->{replace};
   no warnings 'redefine'; # don't warn about an explicitly requested redefine
@@ -281,7 +289,7 @@ The following example demonstrates an lvalue accessor:
 
 =head1 CAVEATS
 
-Probably won't work for objects based on I<tied> hashes. But that's a strange thing to do anyway.
+Objects based on I<tied> or restricted hashes (and tied arrays) are supported via automatic fallback to Perl's standard hash/array APIs, while the fast paths target ordinary hashes and arrays.
 
 Scary code exploiting strange XS features.
 
@@ -309,15 +317,19 @@ but it will be recycled when the same class, or a similar class, is loaded again
 
 =back
 
-=head1 AUTHOR
+=head1 AUTHORS
 
-Steffen Mueller E<lt>smueller@cpan.orgE<gt>
+=over
 
-chocolateboy E<lt>chocolate@cpan.orgE<gt>
+=item * Steffen Mueller E<lt>cpan@steffen-mueller.netE<gt>
+
+=item * chocolateboy E<lt>chocolate@cpan.orgE<gt>
+
+=back
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (C) 2008, 2009, 2010, 2011, 2012, 2013 by Steffen Mueller
+Copyright (C) 2008-2026 by Steffen Mueller
 
 This library is free software; you can redistribute it and/or modify
 it under the same terms as Perl itself, either Perl version 5.8 or,

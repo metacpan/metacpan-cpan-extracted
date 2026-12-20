@@ -3,32 +3,32 @@ use strict;
 use warnings;
 use parent qw(SQL::Maker::Select);
 
-## Oracle doesn't have the LIMIT clause.
+# Oracle (12c or later) uses the SQL standard row limiting clause instead of
+# LIMIT. It is applied after ORDER BY, so paging follows the given order.
 sub as_sql_limit {
-    return '';
+    my $self = shift;
+
+    my $limit = $self->{limit};
+    return '' unless defined $limit;
+
+    # Same checks as SQL::Maker::Select#as_sql_limit.
+    die "Non-numerics in limit clause ($limit)" if $limit =~ /\D/;
+
+    my $offset = $self->{offset} ? int($self->{offset}) : 0;
+    return sprintf("OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", $offset, $limit)
+         . $self->new_line;
 }
 
-## Override as_sql to emulate the LIMIT clause.
-sub as_sql {
-    my $stmt   = shift;
-    my $limit  = $stmt->{limit};
-    my $offset = $stmt->{offset};
+1;
+__END__
 
-    if (defined $limit && defined $offset) {
-        $stmt->add_select( \"ROW_NUMBER() OVER (ORDER BY 1) R" );
-    }
+=head1 NAME
 
-    my $sql = $stmt->SUPER::as_sql(@_);
+SQL::Maker::Select::Oracle - SQL::Maker::Select for Oracle
 
-    if (defined $limit) {
-        $sql = "SELECT * FROM ( $sql ) WHERE ";
-        if (defined $offset) {
-            $sql = $sql . " R BETWEEN $offset + 1 AND $limit + $offset";
-        } else {
-            $sql = $sql . " rownum <= $limit";
-        }
-    }
-    return $sql;
-}
+=head1 DESCRIPTION
 
-'base code from Data::ObjectDriver::SQL::Oracle';
+Writes C<limit> and C<offset> as C<OFFSET n ROWS FETCH NEXT m ROWS ONLY>,
+which needs Oracle Database 12c or later.
+
+=cut

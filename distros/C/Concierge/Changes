@@ -1,5 +1,50 @@
 Revision history for Concierge
 
+v0.14.2  2026-12-20
+    - Fixed a GitHub Actions CI failure (t/02-open-desk.t) introduced in
+      v0.14.1: the new open_desk() schema-init-failure test used
+      chmod 0444 to force a SQLite write to fail, but CI's containers
+      (perldocker/perl-tester, via the project's "CI Makefile" workflow)
+      execute as root, which bypasses Unix permission enforcement
+      entirely -- chmod still sets the bits correctly, but root's writes
+      succeed regardless, so the test's premise silently failed across
+      all three Perl versions in the matrix (5.36, 5.42, latest).
+      Replaced the permission-based trick with a temporary override of
+      DBD::SQLite::db::do (the package that actually implements do() for
+      SQLite handles, not the generic DBI::db) to fail one specific SQL
+      statement, which works identically regardless of process
+      privilege. Confirmed green across all three CI jobs after the fix.
+
+v0.14.1  2026-12-19
+    - Fixed a Windows test failure (t/01-build-desk.t): the concierge.db
+      permission-bits assertion added in v0.14.0 compared stat() against
+      0600, which Windows cannot represent (no POSIX permission bits) --
+      chmod 0600 there just leaves the file at Windows' default 0666.
+      The assertion is now skipped on MSWin32, matching the existing
+      precedent in Concierge::Auth::Pwd and Concierge::Sessions::File,
+      neither of which assert exact stat bits in their own test suites
+      for the same reason. Confirmed via three independent CPAN Testers
+      Windows/Strawberry Perl reports (5.36.3, 5.42.3 x2), all showing
+      the identical single failure.
+    - Removed a redundant, unreachable 'return if DESTROY' guard from
+      Concierge::Desk::UnavailableComponent's and
+      Concierge::Desk::DeferredComponent's AUTOLOAD: both classes
+      already define an explicit sub DESTROY, which Perl's method
+      resolution always finds directly, so AUTOLOAD is never actually
+      reached for DESTROY. No behavior change; the empty DESTROY subs
+      are now marked with Devel::Cover's "uncoverable subroutine"
+      pragma instead of carrying unexplained coverage gaps.
+    - Substantially expanded test coverage following a cpancover.com
+      Devel::Cover report (80% overall at v0.14.0): added tests for
+      build_desk()'s own backend validation, add_user()'s rollback
+      path, restore_user()'s own logout closure, DB-failure branches
+      across _user_key_store/_user_key_remove, logout_user,
+      grant_administrator, revoke_administrator, and open_desk()'s
+      store-open/schema-init failures, plus UnavailableComponent's
+      name/reason fallback defaults. No production behavior changes
+      from this work -- test-only, aside from the DESTROY cleanup
+      above.
+
 v0.14.0  2026-12-18
     - BREAKING: user_keys mapping moved from user_keys.json (loaded into
       per-process memory once at open_desk() time) to a SQLite store,

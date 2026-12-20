@@ -1,7 +1,7 @@
-package Concierge v0.14.0;
+package Concierge v0.14.2;
 use v5.36;
 
-our $VERSION = 'v0.14.0';
+our $VERSION = 'v0.14.2';
 
 # ABSTRACT: Extensible service layer that manages the relationship between an application and its users
 
@@ -1124,7 +1124,7 @@ between an application and its users.
 
 =head1 VERSION
 
-v0.14.0
+v0.14.2
 
 =head1 SYNOPSIS
 
@@ -1474,6 +1474,21 @@ Methods never C<die> during normal operation. The one exception is
 C<open_desk()>, which uses C<Carp::croak> to locate the problem -- either
 the desk directory does not exist, or a non-optional added component (see
 L</Additional Components>) fails to load.
+
+=head2 Multi-Worker / Multi-Process Deployments
+
+Concierge is safe to run behind multiple workers or processes sharing the
+same desk -- e.g. Starman C<--workers N>, a prefork server, or several
+FCGI processes. All of Concierge's own shared state (the C<user_keys>
+mapping, the administrator tier) lives in C<concierge.db>, a SQLite store
+every worker reads and writes directly, so no worker ever holds a stale,
+process-local view of who is currently logged in. This has been the
+intent since C<user_keys> was introduced; it was only fully realized as
+of v0.14.0, after a multi-worker staleness bug (a login/logout on one
+worker invisible to another, from an earlier design that cached the
+mapping in memory once per process) surfaced under a test application
+with concurrent users and was fixed by moving the mapping into
+C<concierge.db>. See L</User Keys> for the storage mechanism in detail.
 
 =head2 Architecture
 

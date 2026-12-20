@@ -283,6 +283,46 @@ SHARING A ROOT
     Configure topology from one coordinator and let the workers open the
     result; that is the pattern the revision protocol is built for.
 
+Passing handles to exec'd workers
+  Data::Shared->open_fd($fd)
+    Reads the segment header without mapping it and calls the matching
+    native "new_from_fd". ReqRep segments open as server handles. The caller
+    retains ownership of $fd.
+
+  Data::Shared->export_fds(name => $handle, ...)
+    Returns a "name=fd,name=fd" string for writable memfd or file-backed
+    handles. Names are unique and match "[A-Za-z0-9_]+". The caller owns the
+    exported descriptors and can close the parent's copies after fork. For
+    handles that expose only a backing path, export verifies that the opened
+    file matches the mapping. Export croaks if identity cannot be verified
+    for a relative or absolute path. Sharded and path-only HashMaps croak.
+    Backends may require resize seals. Eventfds are local to each handle.
+
+  Data::Shared->import_fds([$spec])
+    Returns a hashref of native handles. An omitted or undefined spec uses
+    "DATA_SHARED_FDS". Import consumes the listed descriptors once the spec
+    has passed syntax validation.
+
+    For example, with the same modules available to both interpreters:
+
+        use POSIX ();
+        use Data::Shared ();
+        use Data::Buffer::Shared::I64 ();
+
+        my $buffer = Data::Buffer::Shared::I64->new_memfd('work', 16);
+        my $spec = Data::Shared->export_fds(buffer => $buffer);
+        defined(my $pid = fork()) or die "fork: $!";
+        if (!$pid) {
+            $ENV{DATA_SHARED_FDS} = $spec;
+            exec {$^X} $^X, '-MData::Shared', '-e',
+                'Data::Shared->import_fds->{buffer}->set(0, 42)'
+                or POSIX::_exit(127);
+        }
+        POSIX::close($_) for $spec =~ /=(\d+)/g;
+        waitpid($pid, 0);
+        die "worker failed: $?" if $?;
+        print $buffer->get(0), "\n";
+
 PATH FORMAT
     Components are separated by "/". A leading "/" is optional, repeated and
     trailing slashes are tolerated, and the empty path addresses the root

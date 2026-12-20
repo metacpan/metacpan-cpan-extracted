@@ -1,28 +1,30 @@
-use utf8;
-
 package JSON::API::v1::JSONAPI;
-our $VERSION = '0.002';
-use Moose;
-use namespace::autoclean;
-use Carp qw(croak);
-
+our $VERSION = '0.004';
 # ABSTRACT: A JSON API jsonapi object
 
-sub TO_JSON {
-    my $self = shift;
+use v5.26;
+use Object::Pad;
 
+class JSON::API::v1::JSONAPI :does(JSON::API::v1::Roles::TO_JSON)
+    :does(JSON::API::v1::Roles::MetaObject);
+use Carp qw(croak);
+
+field $version :param = '1.1';
+field $ext     :param = undef;
+field $profile :param = undef;
+
+method version { $version }
+
+method TO_JSON {
     return {
-        version => "1.0",
+        version => "$version",
+        defined $ext     ? (ext => [ map { "$_" } @$ext ])         : (),
+        defined $profile ? (profile => [ map { "$_" } @$profile ]) : (),
         $self->has_meta_object ? (meta => $self->meta_object) : (),
-    }
+    };
 }
 
-with qw(
-    JSON::API::v1::Roles::TO_JSON
-    JSON::API::v1::Roles::MetaObject
-);
-
-__PACKAGE__->meta->make_immutable;
+1;
 
 __END__
 
@@ -36,7 +38,7 @@ JSON::API::v1::JSONAPI - A JSON API jsonapi object
 
 =head1 VERSION
 
-version 0.002
+version 0.004
 
 =head1 SYNOPSIS
 
@@ -47,10 +49,12 @@ version 0.002
 
 =head1 DESCRIPTION
 
-This module attempts to make a Moose object behave like a JSON API object as
-defined by L<jsonapi.org>. This object adheres to the v1 specification.
+This module implements a JSON API object as defined by L<jsonapi.org>. This
+object adheres to the v1 specification.
 
-This object will always return that the highest supported version is C<1.0>
+The C<version> is the highest version of the specification supported and
+defaults to C<1.1>. C<ext> and C<profile> are lists of URIs of the applied
+extensions and profiles.
 
 =head1 ATTRIBUTES
 

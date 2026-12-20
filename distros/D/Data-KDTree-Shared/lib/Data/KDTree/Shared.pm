@@ -1,7 +1,7 @@
 package Data::KDTree::Shared;
 use strict;
 use warnings;
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 require XSLoader;
 XSLoader::load('Data::KDTree::Shared', $VERSION);
 
@@ -44,7 +44,7 @@ queries.
 Points are B<appended in O(1)> and each carries a user-supplied 64-bit B<id>
 (defaulting to its insertion index). To keep queries fast regardless of insertion
 order, the tree is B<bulk-built balanced> (median split on a cycling axis) the
-first time it is queried after any insert, so query recursion is O(log n) deep --
+first time it is queried after an edit, so query recursion is O(log n) deep --
 there is no risk of a degenerate, deep tree from sorted inserts.
 
 Because the points live in a shared mapping, B<several processes build and query
@@ -87,17 +87,31 @@ full filesystem makes them croak instead; on tmpfs and memfd that commits the
 segment's memory at once, and a memory cgroup too small for it gets an OOM
 kill rather than a croak.
 
-=head2 Adding points
+=head2 Editing points
 
     my $i = $kd->add(\@coords);          # id defaults to the insertion index
     my $i = $kd->add(\@coords, $id);     # attach an explicit 64-bit id
+    my $n = $kd->add_packed($ids, $coords);
+    my $removed = $kd->remove($id);
+    my $moved = $kd->move($id, \@coords);
     $kd->build;                          # (optional) force a rebuild now
 
 C<add> appends one point (an array reference of exactly C<$dims> finite
 coordinates) with an optional integer C<$id> and returns its insertion index; it
 croaks if the tree is full or a coordinate is missing or non-finite. C<build>
 forces the balanced tree to be (re)built immediately; you rarely need it, since
-queries build automatically after inserts.
+queries build automatically after edits.
+
+C<add_packed> appends a batch under one write lock and returns the number added.
+C<$ids> uses C<pack('Q*', ...)> and C<$coords> uses C<pack('d*', ...)> with
+C<$dims> consecutive finite doubles per point. A malformed or oversized batch
+croaks before publishing any points.
+
+C<remove> removes every point carrying C<$id> and returns true if found, false
+otherwise. It frees capacity and may reassign insertion indices.
+
+C<move> sets every point carrying C<$id> to the given finite coordinates and
+returns true if found, false otherwise.
 
 =head2 Queries
 
@@ -105,19 +119,34 @@ queries build automatically after inserts.
     my @knn   = $kd->knn(\@point, $m);       # up to $m nearest, closest first
     my @ids   = $kd->range(\@lo, \@hi);      # ids whose coords lie in [lo, hi] per axis
     my @ball  = $kd->radius(\@point, $r);    # { id, dist } within Euclidean distance $r
+    my ($ids, $dists) = $kd->knn_packed($coords, $k);
+    my ($ball_ids, $ball_dists, $counts) = $kd->radius_packed($coords, $r);
 
 C<nearest> returns the single closest point as C<< { id => ..., dist => ... } >>
 (Euclidean distance), or C<undef> if the index is empty. C<knn> returns up to
 C<$m> such hash references sorted by increasing distance. C<range> returns a plain
 list of the ids of every point inside the axis-aligned box with corners C<\@lo>
 and C<\@hi> (order unspecified). C<radius> returns C<< { id, dist } >> hash
-references for every point within Euclidean distance C<$r>, closest first. All
+references for every point within Euclidean distance C<$r>, closest first. Their
 query points and box corners are array references of exactly C<$dims> finite
 coordinates.
 
+C<knn_packed> takes consecutive query points as C<pack('d*', ...)> and returns
+flat C<Q*> ids and C<d*> Euclidean distances, closest first within each group of
+C<min($k, count)> results in query order.
+
+C<radius_packed> takes the same packed query points and returns flat C<Q*> ids,
+C<d*> Euclidean distances, and one C<L*> count per query. Results within C<$r>
+are closest first in each group.
+
+The binary templates are native-endian: C<Q*> is unsigned 64-bit, C<L*> is
+unsigned 32-bit, and C<d*> is native double.
+
+Pass the bytes of a matching physical PDL piddle as C<< ${ $pdl->get_dataref } >>.
+
 =head2 Introspection and lifecycle
 
-    $kd->count;         # number of points added
+    $kd->count;         # number of live points
     $kd->capacity;      # maximum number of points
     $kd->dims;          # number of dimensions
     $kd->clear;         # remove all points
@@ -152,16 +181,16 @@ consumers open it B<read-only> and query it with B<no locking at all>.
 C<freeze> takes the write lock, force-completes any balanced-tree build still
 pending (so a frozen tree is never left C<dirty>), marks the tree B<permanently
 immutable> (there is no unfreeze -- rebuild the file to change it), and flushes
-the seal to disk. A frozen tree rejects every mutator (C<add>, C<build>,
-C<clear>) with a croak, and a read-write reopen (C<< new($path, ...) >>) of a
+the seal to disk. A frozen tree rejects every mutator with a croak, and a
+read-write reopen (C<< new($path, ...) >>) of a
 sealed file is B<refused> -- so a shipped artifact can never be silently mutated
 out from under its readers.
 
 C<new_readonly($path)> maps the file C<O_RDONLY> / C<PROT_READ> and B<requires it
 to be frozen> (it croaks on a file that was never C<freeze>d). Because C<freeze>
 guarantees the balanced tree is already built, and a sealed tree's points and
-links are immutable, C<nearest>, C<knn>, C<range>, C<radius>, C<count> and
-C<stats> read them B<directly, taking no reader lock and never rebuilding> --
+links are immutable, queries, C<count> and C<stats> read them
+B<directly, taking no reader lock and never rebuilding> --
 the mapping is never written, so a read-only view works from a read-only file
 descriptor or a read-only filesystem, and any number of processes can share one
 C<PROT_READ> mapping. C<frozen> and C<readonly> report the two states.
@@ -180,7 +209,7 @@ the family: a B<backing file>, an B<anonymous mapping inherited across
 C<fork>>, or a B<memfd> passed to an unrelated process and reopened with C<<
 new_from_fd($fd) >>. The descriptor you pass is duplicated
 (C<F_DUPFD_CLOEXEC>), so it stays yours to close and closing it does not
-disturb the handle. Any process can add points; the first query after an add
+disturb the handle. Any process can edit points; the first query after an edit
 rebuilds the shared tree once (under the write lock), and subsequent queries
 run concurrently under the read lock.
 
@@ -195,20 +224,20 @@ the mapping.
 =head1 CRASH SAFETY
 
 Mutation is guarded by a futex-based write-preferring rwlock with PID-encoded
-ownership and dead-owner recovery. Adds are short bounded appends and the bulk
-build runs entirely under the write lock, so a crash leaves the index consistent
-up to the last completed operation (a crash mid-build simply leaves it marked for
-rebuild). B<Limitation>: PID reuse is not detected (very unlikely in practice).
+ownership and dead-owner recovery. Appends publish the new count once the points
+are written. Recovery finishes a published remove or move and marks an interrupted
+build for rebuilding. B<Limitation>: PID reuse is not detected (very unlikely in
+practice).
 
 Reader-slot exhaustion (slotless readers): dead-process recovery attributes a
 crashed lock holder's contribution through its reader-slot. The slot table holds
-1024 entries (one per concurrent reader process). If more than that many reader
-processes share one mapping at once, a reader that cannot claim a slot proceeds
+1024 entries (one per open handle in each reader process). If more than that many
+handles share one mapping at once, a reader that cannot claim a slot proceeds
 "slotless" -- it still takes the read lock but leaves no per-process record. If
 such a slotless reader is then killed while holding the read lock, its share of
 the lock cannot be attributed to a dead process, so writer recovery cannot
 reclaim it and writers may block until the mapping is recreated. Reaching this
-needs more than 1024 concurrent reader processes on one mapping plus a crash in
+needs more than 1024 concurrent reader handles on one mapping plus a crash in
 the brief read-lock window; the dead-process slot reclaim keeps the table from
 filling with stale entries, so in practice it is very unlikely.
 

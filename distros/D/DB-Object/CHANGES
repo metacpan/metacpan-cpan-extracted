@@ -1,5 +1,9 @@
 Revision history for Perl module DB::Object
 
+v1.12.1 2026-12-17T21:19:38+0900
+    - Corrected the method fetchall_arrayref() in DB::Object::Statement where it did not
+      return an error when an error occurred and data was returned.
+
 v1.12.0 2026-11-03T11:45:02+0900
     - Improved DB::Object::Tables, and other modules in their access of the database object.
     - Fixed `DB::Object::Query::format_statement()` and `DB::Object::Postgres::Query::format_statement()` to properly handle `DB::Object::Statement` objects supplied as column values in `INSERT` queries.

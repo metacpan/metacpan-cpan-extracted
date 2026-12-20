@@ -1,0 +1,7 @@
+Revision history for PDL-ML-A2A
+
+0.001   2026-12-10
+        - Initial release: pure-Perl Agent-to-Agent (A2A) protocol
+          implementation with AgentCard, JSON-RPC 2.0 Server/Client,
+          and pluggable Transport::GRPC adapter using core JSON::PP
+          and HTTP::Tiny.

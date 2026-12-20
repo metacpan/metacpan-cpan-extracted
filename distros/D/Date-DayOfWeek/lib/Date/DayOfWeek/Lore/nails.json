@@ -1,0 +1,24 @@
+{
+  "name": "nails",
+  "title": "Cutting your nails: what each weekday brings",
+  "summary": "What cutting your fingernails on each day of the week will bring.",
+  "region": "England",
+  "rows": {
+    "sunday": [
+      "Cut your nails on a Sunday, you cut them for evil,",
+      "For all the next week you'll be ruled by the devil."
+    ],
+    "monday": "Cut your nails on a Monday, cut them for news.",
+    "tuesday": "Cut your nails on a Tuesday, a new pair of shoes.",
+    "wednesday": "Cut your nails on a Wednesday, cut them for health.",
+    "thursday": "Cut your nails on a Thursday, cut them for wealth.",
+    "friday": "Cut your nails on a Friday, cut them for woe.",
+    "saturday": "Cut your nails on a Saturday, a journey to go."
+  },
+  "full_text": "Cut your nails on a Monday, cut them for news.\nCut your nails on a Tuesday, a new pair of shoes.\nCut your nails on a Wednesday, cut them for health.\nCut your nails on a Thursday, cut them for wealth.\nCut your nails on a Friday, cut them for woe.\nCut your nails on a Saturday, a journey to go.\nCut your nails on a Sunday, you cut them for evil,\nFor all the next week you'll be ruled by the devil.",
+  "notes": "The wording is the one Date::DayOfWeek::Nails has used since 2001. Issue #11 checks it against sources and adds the Sunday variants.",
+  "sources": [
+    { "citation": "Bonnie Blackburn and Leofranc Holford-Strevens, The Oxford Companion to the Year (Oxford University Press, 1999)", "note": "Cited by Date::DayOfWeek 1.x, which says the book does not give the rhyme's origin; not rechecked." }
+  ],
+  "verified": false
+}

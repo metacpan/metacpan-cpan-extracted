@@ -46,6 +46,7 @@ WriteMakefile(
     'File::ShareDir::Install' => 0,
     },
   TEST_REQUIRES => {
+      'File::Which' => '1.27',
       'Role::Tiny' => '2.002005',
       'Test::Exit' => '0.11',
       'Test::Output' => '1.036',
@@ -67,51 +68,55 @@ WriteMakefile(
       'provides'=>{
                       'CLI::Simple'=>{
                                          'file'=>'lib/CLI/Simple.pm',
-                                         'version'=>'2.7.1'
+                                         'version'=>'2.8.0'
                                        },
+                      'CLI::Simple::Completion'=>{
+                                                     'file'=>'lib/CLI/Simple/Completion.pm',
+                                                     'version'=>'2.8.0'
+                                                   },
                       'CLI::Simple::Constants'=>{
                                                     'file'=>'lib/CLI/Simple/Constants.pm',
-                                                    'version'=>'2.7.1'
+                                                    'version'=>'2.8.0'
                                                   },
                       'CLI::Simple::DumpSpec'=>{
                                                    'file'=>'lib/CLI/Simple/DumpSpec.pm',
-                                                   'version'=>'2.7.1'
+                                                   'version'=>'2.8.0'
                                                  },
                       'CLI::Simple::Helpers'=>{
                                                   'file'=>'lib/CLI/Simple/Helpers.pm',
-                                                  'version'=>'2.7.1'
+                                                  'version'=>'2.8.0'
                                                 },
                       'CLI::Simple::Migrate'=>{
                                                   'file'=>'lib/CLI/Simple/Migrate.pm',
-                                                  'version'=>'2.7.1'
+                                                  'version'=>'2.8.0'
                                                 },
                       'CLI::Simple::Modulino'=>{
                                                    'file'=>'lib/CLI/Simple/Modulino.pm',
-                                                   'version'=>'2.7.1'
+                                                   'version'=>'2.8.0'
                                                  },
                       'CLI::Simple::Options'=>{
                                                   'file'=>'lib/CLI/Simple/Options.pm',
-                                                  'version'=>'2.7.1'
+                                                  'version'=>'2.8.0'
                                                 },
                       'CLI::Simple::Scaffold'=>{
                                                    'file'=>'lib/CLI/Simple/Scaffold.pm',
-                                                   'version'=>'2.7.1'
+                                                   'version'=>'2.8.0'
                                                  },
                       'CLI::Simple::Shell'=>{
                                                 'file'=>'lib/CLI/Simple/Shell.pm',
-                                                'version'=>'2.7.1'
+                                                'version'=>'2.8.0'
                                               },
                       'CLI::Simple::TempDir'=>{
                                                   'file'=>'lib/CLI/Simple/TempDir.pm',
-                                                  'version'=>'2.7.1'
+                                                  'version'=>'2.8.0'
                                                 },
                       'CLI::Simple::TempFile'=>{
                                                    'file'=>'lib/CLI/Simple/TempFile.pm',
-                                                   'version'=>'2.7.1'
+                                                   'version'=>'2.8.0'
                                                  },
                       'CLI::Simple::Utils'=>{
                                                 'file'=>'lib/CLI/Simple/Utils.pm',
-                                                'version'=>'2.7.1'
+                                                'version'=>'2.8.0'
                                               }
                     },
       'resources'=>{

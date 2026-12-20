@@ -1,0 +1,6 @@
+{
+  "name": "something_else",
+  "title": "The name inside does not match the file name",
+  "rows": { "monday": "x" },
+  "sources": [ { "citation": "Test data only." } ]
+}

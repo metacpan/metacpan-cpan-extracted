@@ -5,9 +5,8 @@ use warnings;
 use autodie;
 use feature qw(say);
 use JSON::XS;
-use Sort::Naturally qw(nsort);
 use Pheno::Ranker::IO;
-use Pheno::Ranker::Metrics;
+use Pheno::Ranker::Compare::Packed qw(prepare_cohort);
 use Exporter 'import';
 our @EXPORT = qw(binary_hash2graph cytoscape2graph);
 use constant DEVEL_MODE => 0;
@@ -27,30 +26,25 @@ sub binary_hash2graph {
     my $graph_stats         = $arg->{graph_stats};
     my $graph_min_weight    = $arg->{graph_min_weight};
     my $graph_max_weight    = $arg->{graph_max_weight};
-    my @ids                 = nsort( keys %$ref_binary_hash );
-    my @strings             = map { $ref_binary_hash->{$_}{binary_digit_string_weighted} } @ids;
-    my %similarity_function = (
-        hamming => \&hd_fast,
-        jaccard => \&jaccard_similarity_formatted,
-    );
-    my $metric = $similarity_function{$metric_name};
+    my $cohort = $arg->{cohort} // prepare_cohort( $ref_binary_hash, $metric_name, undef, $arg->{cohort_engine} );
+    my ( $ids, $metric, $score_row ) = @{$cohort}{qw(ids score row)};
 
-    my @nodes = map { { data => { id => $_ } } } @ids;
+    my @nodes = map { { data => { id => $_ } } } @$ids;
     my @edges;
 
-    for my $i ( 0 .. $#ids ) {
-        say "Creating graph edges for <" . $ids[$i] . ">..." if $verbose;
-        my $str1 = $strings[$i];
+    for my $i ( 0 .. $#$ids ) {
+        say "Creating graph edges for <" . $ids->[$i] . ">..." if $verbose;
 
-        for my $j ( $i + 1 .. $#ids ) {
-            my $weight = $metric->( $str1, $strings[$j] );
+        my $scores = $score_row && $score_row->($i, $i + 1);
+        for my $j ( $i + 1 .. $#$ids ) {
+            my $weight = $scores ? $scores->[$j] : $metric->( $i, $j );
             next unless _keep_edge( $weight, $graph_min_weight, $graph_max_weight );
 
             push @edges,
               {
                 data => {
-                    source => $ids[$i],
-                    target => $ids[$j],
+                    source => $ids->[$i],
+                    target => $ids->[$j],
                     weight => $weight,
                 }
               };

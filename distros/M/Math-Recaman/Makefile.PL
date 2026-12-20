@@ -1,4 +1,4 @@
-use 5.006;
+use 5.010;
 use strict;
 use warnings;
 use ExtUtils::MakeMaker;
@@ -9,29 +9,38 @@ my %WriteMakefileArgs = (
     VERSION_FROM     => 'lib/Math/Recaman.pm',
     ABSTRACT_FROM    => 'lib/Math/Recaman.pm',
     LICENSE          => 'artistic_2',
-    MIN_PERL_VERSION => '5.006',
+    MIN_PERL_VERSION => '5.010',
     CONFIGURE_REQUIRES => {
         'ExtUtils::MakeMaker' => '0',
     },
     TEST_REQUIRES => {
-        'Test::More' => '0',
+        'Test::More' => '0.88', # done_testing
+        'File::Temp' => '0',
     },
     PREREQ_PM => {
-        #'ABC'              => '1.6',
-        #'Foo::Bar::Module' => '5.0401',
     },
     EXE_FILES => [
         'bin/recaman',
     ],
     META_MERGE => {
         'meta-spec' => { version => 2 },
+        resources   => {
+            repository => {
+                type => 'git',
+                url  => 'https://github.com/simonwistow/Math-Recaman.git',
+                web  => 'https://github.com/simonwistow/Math-Recaman',
+            },
+            bugtracker => {
+                web => 'https://github.com/simonwistow/Math-Recaman/issues',
+            },
+        },
         prereqs     => {
             runtime   => {
                 suggests => {
                     'Set::IntSpan' => '1.0',
                     'SVG' => '2.60',
                     'MIDI::Simple' => '0.80',
-                    'IO::String' => '1.03',
+                    'Math::BigInt' => '1.0',
                 },
             },
         },

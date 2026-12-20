@@ -1,0 +1,15 @@
+{
+  "name": "test_shapes",
+  "title": "Every row shape (test)",
+  "rows": {
+    "sunday": [ "And the child that is born on the Sabbath day", "Is bonny and blithe, and good and gay." ],
+    "friday": { "text": "Kofi", "meaning": "fertility" },
+    "saturday": { "text": [ "Line one", "Line two" ], "note": "a list inside an object" }
+  },
+  "sources": [ { "citation": "Test data only, no source." } ],
+  "verified": false,
+  "variants": {},
+  "options": {},
+  "splits": {},
+  "conditions": []
+}

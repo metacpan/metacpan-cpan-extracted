@@ -11,6 +11,8 @@ examples/quickstart.pl
 lib/PDL/IO/Arrow.pm
 t/00-load.t
 t/01-arrow-parquet-roundtrip.t
+t/02-streaming-strings-nulls.t
+t/03-pdl-io-interop.t
 lib/PDL/Demos/Arrow.pm
 examples/bigquery_parquet.pl
 META.yml                                 Module YAML meta-data (added by MakeMaker)

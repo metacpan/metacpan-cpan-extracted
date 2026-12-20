@@ -19,6 +19,14 @@
 
 #include "XSParseKeyword.h"
 
+#ifdef HAVE_PDL
+#include <pdlcore.h>
+static Core *PDL;
+#define BUF_PDL_TYPE(type) PDL_ ## type
+#else
+#define BUF_PDL_TYPE(type) 0
+#endif
+
 /* ---- as_scalar magic: prevent use-after-free by preventing buffer DESTROY
  * while the returned scalar ref is alive. We attach magic to the inner SV that
  * holds a reference to the buffer's underlying handle -- the REFERENT (SvRV),
@@ -67,6 +75,76 @@ static const MGVTBL buf_scalar_magic_vtbl = {
  * Data::CuckooFilter::Shared already carries. */
 #define REREAD_CLASS() \
     class = SvPV_nolen(ST(0))
+
+#ifdef HAVE_PDL
+static void buf_pdl_nofree(pdl *p, Size_t param) {
+    dTHX;
+    p->data = NULL;
+    SvREFCNT_dec(INT2PTR(SV *, param));
+}
+
+static Core *buf_boot_pdl(pTHX) {
+    perl_require_pv("PDL/Lite.pm");
+    Core *core = __atomic_load_n(&PDL, __ATOMIC_ACQUIRE);
+    if (core) return core;
+    SV *coresv = get_sv("PDL::SHARE", 0);
+    core = coresv ? INT2PTR(Core *, SvIV(coresv)) : NULL;
+    if (!core)
+        croak("Data::Buffer::Shared: PDL::Core not loadable (needed for as_pdl_alias)");
+    if (core->Version != PDL_CORE_VERSION)
+        croak("Data::Buffer::Shared: please rebuild against the installed PDL (Core version mismatch)");
+    __atomic_store_n(&PDL, core, __ATOMIC_RELEASE);
+    return core;
+}
+#endif
+
+static SV *buf_as_pdl_alias(pTHX_ SV *self_sv, const char *classname, int datatype) {
+    EXTRACT_BUF(classname, self_sv);
+#ifdef HAVE_PDL
+    Core *core = buf_boot_pdl(aTHX);
+    REEXTRACT_BUF(classname, self_sv);
+    if (h->capacity > (uint64_t)PTRDIFF_MAX / h->elem_size)
+        croak("%s: buffer too large for as_pdl_alias", classname);
+    PDL_Indx dim = (PDL_Indx)h->capacity;
+    SV *result = newSV(0);
+    pdl *p = core->pdlnew();
+    if (!p) {
+        SvREFCNT_dec(result);
+        croak("%s: PDL->pdlnew failed", classname);
+    }
+    p->datatype = (pdl_datatypes)datatype;
+    pdl_error err = core->setdims(p, &dim, 1);
+    if (err.error) {
+        core->destroy(p);
+        SvREFCNT_dec(result);
+        croak("%s: PDL->setdims failed", classname);
+    }
+    SV *owner = SvREFCNT_inc(SvRV(self_sv));
+    p->data = h->data;
+    p->nbytes = p->nvals * h->elem_size;
+    p->state |= PDL_DONTTOUCHDATA | PDL_ALLOCATED;
+    err = core->add_deletedata_magic(p, buf_pdl_nofree, (Size_t)PTR2UV(owner));
+    if (err.error) {
+        SvREFCNT_dec(owner);
+        core->destroy(p);
+        SvREFCNT_dec(result);
+        croak("%s: PDL->add_deletedata_magic failed", classname);
+    }
+    core->SetSV_PDL(result, p);
+    return result;
+#else
+    PERL_UNUSED_VAR(h);
+    PERL_UNUSED_ARG(datatype);
+    croak("%s: as_pdl_alias unavailable (built without PDL)", classname);
+#endif
+}
+
+static uint32_t buf_str_checked_len(pTHX_ STRLEN len, uint32_t elem_size) {
+    if (len > elem_size)
+        croak("Data::Buffer::Shared::Str: string length %" UVuf " exceeds element size %u",
+              (UV)len, elem_size);
+    return (uint32_t)len;
+}
 
 /* ---- Generic keyword build functions ---- */
 
@@ -275,7 +353,7 @@ DEFINE_FLOAT_KW_HOOKS(str, "Str")
     REGISTER_KW(variant, get_raw,   PKG "::get_raw"); \
     REGISTER_KW(variant, set_raw,   PKG "::set_raw");
 
-MODULE = Data::Buffer::Shared    PACKAGE = Data::Buffer::Shared::I8
+MODULE = Data::Buffer::Shared    PACKAGE = Data::Buffer::Shared
 PROTOTYPES: DISABLE
 
 BOOT:
@@ -291,6 +369,17 @@ BOOT:
     REGISTER_FLOAT_KWS(f32, "Data::Buffer::Shared::F32")
     REGISTER_FLOAT_KWS(f64, "Data::Buffer::Shared::F64")
     REGISTER_FLOAT_KWS(str, "Data::Buffer::Shared::Str")
+
+bool
+built_with_pdl()
+    CODE:
+#ifdef HAVE_PDL
+        RETVAL = 1;
+#else
+        RETVAL = 0;
+#endif
+    OUTPUT:
+        RETVAL
 
 INCLUDE: xs/i8.xs
 INCLUDE: xs/u8.xs

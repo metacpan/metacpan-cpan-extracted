@@ -71,7 +71,7 @@ my $alias_superflow_names_h = {
 	SetProject        => 'SetProject',
 	iPick             => 'iPick',
 	iSpectralAnalysis => 'iSpectralAnalysis',
-	iVelAnalysis      => 'iVA',
+	iVelocityAnalysis => 'iVelocityAnalysis',
 	iTopMute          => 'iTopMute',
 	iBottomMute       => 'iBottomMute',
 	Project           => 'Project',
@@ -98,8 +98,7 @@ my $alias_superflow_spec_names_h = {
 	SetProject        => 'SetProject',
 	iPick             => 'iPick',
 	iSpectralAnalysis => 'iSpectralAnalysis',
-	iVelAnalysis      => 'iVA',
-	iVA               => 'iVA',
+	iVelocityAnalysis => 'iVelocityAnalysis',
 	iTopMute          => 'iTopMute',
 	iBottomMute       => 'iBottomMute',
 	Project           => 'Project',
@@ -135,8 +134,7 @@ my $superflow_names_h = {
 	_iPick             => 'iPick',
 	_SetProject        => 'SetProject',
 	_iSpectralAnalysis => 'iSpectralAnalysis',
-	_iVelAnalysis      => 'iVelAnalysis',
-	_iVA               => 'iVA',
+	_iVelocityAnalysis => 'iVelocityAnalysis',
 	_iTopMute          => 'iTopMute',
 	_iBottomMute       => 'iBottomMute',
 	_Project           => 'Project',
@@ -162,7 +160,7 @@ $superflow_names_gui[0]  = 'Project';
 $superflow_names_gui[1]  = 'Sseg2su';
 $superflow_names_gui[2]  = 'Sucat';
 $superflow_names_gui[3]  = 'iSpectralAnalysis';
-$superflow_names_gui[4]  = 'iVelAnalysis';
+$superflow_names_gui[4]  = 'iVelocityAnalysis';
 $superflow_names_gui[5]  = 'iTopMute';
 $superflow_names_gui[6]  = 'iBottomMute';
 $superflow_names_gui[7]  = 'fk';
@@ -188,7 +186,7 @@ my $superflow_names_gui_h ={
 	_Sseg2su   			=> 'Sseg2su',
 	_Sucat     			=> 'Sucat',
 	_iSpectralAnalysis  => 'iSpectralAnalysis',
-	_iVelAnalysis       => 'iVelAnalysis',
+	_iVelocityAnalysis  => 'iVelocityAnalysis',
 	_iTopMute        	=> 'iTopMute',
 	_iBottomMute  	    => 'iBottomMute',
 	_fk                 => 'fk',
@@ -212,7 +210,7 @@ $superflow_names[0]  = 'fk';
 $superflow_names[1]  = 'ProjectVariables';
 $superflow_names[2]  = 'SetProject';
 $superflow_names[3]  = 'iSpectralAnalysis';
-$superflow_names[4]  = 'iVelAnalysis';
+$superflow_names[4]  = 'iVelocityAnalysis';
 $superflow_names[5]  = 'iTopMute';
 $superflow_names[6]  = 'iBottomMute';
 $superflow_names[7]  = 'Project';
@@ -237,7 +235,7 @@ $alias_superflow_names[0]  = 'Sudipfilt';
 $alias_superflow_names[1]  = 'SetProject';
 $alias_superflow_names[2]  = 'SetProject';
 $alias_superflow_names[3]  = 'iSpectralAnalysis';
-$alias_superflow_names[4]  = 'iVA';
+$alias_superflow_names[4]  = 'iVelocityAnalysis';
 $alias_superflow_names[5]  = 'iTopMute';
 $alias_superflow_names[6]  = 'iBottomMute';
 $alias_superflow_names[7]  = 'Project';
@@ -283,7 +281,7 @@ $superflow_config_names[0]  = 'Sudipfilt';
 $superflow_config_names[1]  = 'ProjectVariables';
 $superflow_config_names[2]  = 'ProjectVariables';
 $superflow_config_names[3]  = 'iSpectralAnalysis';
-$superflow_config_names[4]  = 'iVA';
+$superflow_config_names[4]  = 'iVelocityAnalysis';
 $superflow_config_names[5]  = 'iTopMute';
 $superflow_config_names[6]  = 'iBottomMute';
 $superflow_config_names[7]  = 'Project';
@@ -308,7 +306,7 @@ $alias_superflow_config_names[0]  = 'Sudipfilt';
 $alias_superflow_config_names[1]  = 'Project_Variables';
 $alias_superflow_config_names[2]  = 'Project# make last_Variables';
 $alias_superflow_config_names[3]  = 'iSpectralAnalysis';
-$alias_superflow_config_names[4]  = 'iVA';
+$alias_superflow_config_names[4]  = 'iVelocityAnalysis';
 $alias_superflow_config_names[5]  = 'iTopMute';
 $alias_superflow_config_names[6]  = 'iBottomMute';
 $alias_superflow_config_names[7]  = 'Project';
@@ -386,7 +384,11 @@ my $help_menubutton_type_h = { _About             => 'About',
 							   _Tutorial          => 'Tutorial',
 };
 
-my $purpose = { _geopsy => 'geopsy', };
+my $purpose = { 
+	_geopsy => 'geopsy', 
+	_generic=> 'generic',
+};
+
 
 my $var = {
 	_1_character            => '1',
@@ -483,7 +485,7 @@ my $var = {
 	_one_character                 => '1',
 	_one_pixel                     => '1',
 	_one_pixel_borderwidth         => '1',
-	_program_title                 => 'SeismicUnixGui V0.87.6',
+	_program_title                 => 'SeismicUnixGui V0.88.0',
 	_project_selector_title        => 'Project Selector',
 	_l_suplot_title                => 'L_suplot',
 	_project_selector_title        => 'Project Selector',
@@ -577,6 +579,7 @@ sub get_developer_sunix_category_h {
 		_segyread      => $developer_sunix_categories[0],
 		_segyscan      => $developer_sunix_categories[0],
 		_segywrite     => $developer_sunix_categories[0],
+		_sfsegyread    => $developer_sunix_categories[0],
 		_suoldtonew    => $developer_sunix_categories[0],
 		_supack1       => $developer_sunix_categories[0],
 		_supack2       => $developer_sunix_categories[0],
@@ -622,6 +625,7 @@ sub get_developer_sunix_category_h {
 		_segyhdrmod   => $developer_sunix_categories[4],
 		_segyhdrs     => $developer_sunix_categories[4],
 		_setbhed      => $developer_sunix_categories[4],
+		_sfget        => $developer_sunix_categories[4],
 		_su3dchart    => $developer_sunix_categories[4],
 		_suabshw      => $developer_sunix_categories[4],
 		_suaddhead    => $developer_sunix_categories[4],
@@ -794,6 +798,7 @@ sub get_developer_sunix_category_h {
 		_pswigb          => $developer_sunix_categories[2],
 		_pswigp          => $developer_sunix_categories[2],
 		_scmap           => $developer_sunix_categories[2],
+		_sfimage         => $developer_sunix_categories[2],
 		_spsplot         => $developer_sunix_categories[2],
 		_supscontour     => $developer_sunix_categories[2],
 		_supscube        => $developer_sunix_categories[2],
@@ -818,13 +823,14 @@ sub get_developer_sunix_category_h {
 		_xpicker         => $developer_sunix_categories[2],		
 		_xwigb           => $developer_sunix_categories[2],
 
+		_sfwindow => $developer_sunix_categories[11],
 		_suflip  => $developer_sunix_categories[11],
 		_sugain  => $developer_sunix_categories[11],
 		_sugprfb => $developer_sunix_categories[11],
 		_sukill  => $developer_sunix_categories[11],
 		_sumute  => $developer_sunix_categories[11],
-		_suramp  => $developer_sunix_categories[11],
 		_supad   => $developer_sunix_categories[11],
+		_suramp  => $developer_sunix_categories[11],
 		_susort  => $developer_sunix_categories[11],
 		_susplit => $developer_sunix_categories[11],
 		_suvcat  => $developer_sunix_categories[11],
@@ -855,16 +861,17 @@ sub get_developer_sunix_category_h {
 		_dctcomp     => $developer_sunix_categories[14],
 		_suamp       => $developer_sunix_categories[14],
 		_succepstrum => $developer_sunix_categories[14],
+		_succwt      => $developer_sunix_categories[14],
 		_sucepstrum  => $developer_sunix_categories[14],
 		_sucwt       => $developer_sunix_categories[14],
-		_succwt      => $developer_sunix_categories[14],
 		_sufft       => $developer_sunix_categories[14],
 		_sugabor     => $developer_sunix_categories[14],
-		_suicepstrum => $developer_sunix_categories[14],
 		_suhilb      => $developer_sunix_categories[14],
+		_suicepstrum => $developer_sunix_categories[14],
 		_suifft      => $developer_sunix_categories[14],
 		_suminphase  => $developer_sunix_categories[14],		
 		_suphasevel  => $developer_sunix_categories[14],
+		_suradon     => $developer_sunix_categories[14],
 		_suspecfk    => $developer_sunix_categories[14],
 		_suspecfx    => $developer_sunix_categories[14],
 		_sutaup      => $developer_sunix_categories[14],
@@ -883,12 +890,13 @@ sub get_developer_sunix_category_h {
 }
 
 my @sunix_data_programs = (
-	"ctrlstrip",   "data_in",       "data_out",  "dt1tosu",
-	"segbread",    "segdread",      "segyread",  "segyscan",
-	"segywrite",   "suoldtonew",    "supack1",   "supack2",
-	"suswapbytes", "suunpack1",     "suunpack2", "wpc1uncomp2",
-	"wpccompress", "wpcuncompress", "wptcomp",   "wptuncomp",
-	"wtcomp",      "wtuncomp",
+	"sfsegyread",
+	"ctrlstrip", "data_in", "data_out", "dt1tosu",
+	"segbread", "segdread", "segyread", "segyscan",
+	"segywrite", "suoldtonew", "supack1", "supack2",
+	"suswapbytes", "suunpack1", "suunpack2", "wpc1uncomp2",
+	"wpccompress", "wpcuncompress", "wptcomp", "wptuncomp",
+	"wtcomp", "wtuncomp",
 );
 
 my @sunix_datum_programs =
@@ -904,6 +912,7 @@ my @sunix_filter_programs = (
 );
 
 my @sunix_header_programs = (
+	"sfget",
 	"segyclean", "segyhdrmod", "segyhdrs", "setbhed",
 	"su3dchart", "suabshw", "suaddhead", "suaddstatics",
 	"suahw", "suascii", "suazimuth", "sucdpbin",
@@ -971,6 +980,7 @@ my @sunix_picks_programs = (
 );
 
 my @sunix_plot_programs = (
+	"sfimage",
     "elaps", "lcmap", "lprop", "psbbox",
 	"pscontour", "pscube", "pscubecontour", "psepsi",
 	"psgraph", "psimage", "pslabel", "psmanager",
@@ -984,6 +994,7 @@ my @sunix_plot_programs = (
 );
 
 my @sunix_shapeNcut_programs = (
+	"sfwindow",
 	"suflip", "sugain", "sugprfb", "sukill", "sumute", "susort",
 	"suramp",
 	"susplit", "suwind", "supad", "suvcat",
@@ -1004,6 +1015,7 @@ my @sunix_transform_programs = (
 	"suhilb",
 	"suicepstrum", "suifft", "suphasevel", "suspecfk",
 	"suminphase",
+	"suradon",
 	"suspecfx", "sutaup",
 );
 

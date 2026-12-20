@@ -50,7 +50,7 @@ if ($AUTHOR_TESTING) {
 
 # Not using Test::More simply because it's too much hassle to
 # hack around issues with running in parallel.
-print "1.." . ($NumThreads*3 + 1) . "\n";
+print "1.." . ($NumThreads*3 + 5) . "\n";
 
 use threads;
 use Class::XSAccessor;
@@ -65,6 +65,45 @@ foreach (1..$NumThreads) {
 $_->join for @t;
 
 print "ok - all reaped\n";
+
+# Pre-thread CV cloning + undef &sub reuse across threads->create()
+{
+  Class::XSAccessor->import(
+    class   => 'PreThreadObj',
+    getters => { get_x => 'x' },
+  );
+  Class::XSAccessor->import(
+    class   => 'PreThreadReuse',
+    getters => { pp => 'k', cnst => 'k', rekey => 'old_k' },
+  );
+
+  undef &PreThreadReuse::pp;
+  eval 'sub PreThreadReuse::pp { "pure_perl" }';
+  die $@ if $@;
+
+  undef &PreThreadReuse::cnst;
+  eval 'sub PreThreadReuse::cnst () { 99 }';
+  die $@ if $@;
+
+  undef &PreThreadReuse::rekey;
+  Class::XSAccessor->import(
+    replace => 1,
+    class   => 'PreThreadReuse',
+    getters => { rekey => 'new_k' },
+  );
+
+  my $res = threads->create(sub {
+    my $o1 = bless { x => 'hello' }, 'PreThreadObj';
+    my $o2 = bless { old_k => 'OLD', new_k => 'NEW' }, 'PreThreadReuse';
+    return [ $o1->get_x, PreThreadReuse::pp(), PreThreadReuse::cnst(), $o2->rekey ];
+  })->join();
+  my ($r_x, $r_pp, $r_cnst, $r_rekey) = @$res;
+
+  print(($r_x     eq 'hello'     ? 'ok' : 'not ok') . " - pre-thread hash getter in child\n");
+  print(($r_pp    eq 'pure_perl' ? 'ok' : 'not ok') . " - undef+redefine pure-perl sub in child\n");
+  print(($r_cnst  == 99          ? 'ok' : 'not ok') . " - undef+redefine constant sub in child\n");
+  print(($r_rekey eq 'NEW'       ? 'ok' : 'not ok') . " - undef+redefine XS getter new key in child\n");
+}
 
 # DONE
 

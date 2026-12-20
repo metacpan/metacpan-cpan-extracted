@@ -1,0 +1,30 @@
+{
+  "wycheproof": {
+    "url": "https://github.com/C2SP/wycheproof",
+    "commit": "cb2308fa39a7451e03405ef4796d62dc9924d82d",
+    "path": "testvectors_v1",
+    "sha256": {
+      "mldsa_44_sign_seed_test.json": "cc12df1c6c7dd5591195151ed2ae98708bf5de2df24bb06dc00b031f7c60b8cd",
+      "mldsa_44_verify_test.json": "f70759c95146ff3057ae9708438f6e8d25ba822e3af11d2e87bb20d9a9c39d0e",
+      "mldsa_65_sign_seed_test.json": "e26b2bb9ab8d45ed570ba6828c7e40b6fa3e1545bb8bc2c449c77531760133e0",
+      "mldsa_65_verify_test.json": "1ca235f61928421a173a171780beb00264ae9155dc33c52a11e1766cc7979034",
+      "mldsa_87_sign_seed_test.json": "6e801c2916fee64e71cd845928513726cdbfe688ef41be4544e472e4d8742c8e",
+      "mldsa_87_verify_test.json": "54adffe10f6dad7941ffd97f77ad4e5c85cb3a54d44cf5ce1c95cb1757b9ba14"
+    }
+  },
+  "nist": {
+    "url": "https://github.com/usnistgov/ACVP-Server",
+    "commit": "c719d09ba78c58c8a2083f0967c23fafb2e088bc",
+    "path": "gen-val/json-files",
+    "sha256": {
+      "ML-DSA-keyGen-FIPS204/expectedResults.json": "2de20e48f07d0e3895b84197917f564504670f17c368a36eae1eed4bc20dbf85",
+      "ML-DSA-keyGen-FIPS204/prompt.json": "e452891e6849605ece0dedaf0d4cd216cda283abd950d7503921e7b46a3f7953",
+      "ML-DSA-sigGen-FIPS204/expectedResults.json": "17bf0355c6e30c58bf2947d01c1018c0290cb675faf1801a480ab2887e435261",
+      "ML-DSA-sigGen-FIPS204/prompt.json": "ac916a58f4db15d30684686deaec4426b8d713932f0389ff2728e93abd7f62d6",
+      "ML-DSA-sigGen-FIPS204-tr1/expectedResults.json": "944cc5224d1b310f6998f965e28f50dff91ca6179efc57dd6e20e74c2c6b9d07",
+      "ML-DSA-sigGen-FIPS204-tr1/prompt.json": "86899023a5ecea4885771516b1e89bd2b480313d21aff820075a2a73f05c9dbf",
+      "ML-DSA-sigVer-FIPS204/expectedResults.json": "09404115e6ae01df4d7da39d26923f5e7d0f4f4aa8337968e06151ec322e4013",
+      "ML-DSA-sigVer-FIPS204/prompt.json": "c079f98addbde09bb8a577fa37683fa592a32e82ea116f1de21c91eda8c8c9bb"
+    }
+  }
+}

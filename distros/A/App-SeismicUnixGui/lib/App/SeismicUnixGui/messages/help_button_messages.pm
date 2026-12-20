@@ -156,13 +156,13 @@ sub set_pdf {
 		if ( $item eq 'InstallationGuide' ) {
 
 			$help_button_messages->{_item} =
-			  'SeismicUnixGuiInstallationGuide0.87.6.pdf';
+			  'SeismicUnixGuiInstallationGuide0.88.0.pdf';
 
 		}
 		elsif ( $item eq 'Tutorial' ) {
 
 			$help_button_messages->{_item} =
-			  'SeismicUnixGuiTutorial0.87.6.pdf';
+			  'SeismicUnixGuiTutorial0.88.0.pdf';
 			
 			
 		} else{

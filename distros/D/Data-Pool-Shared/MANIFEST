@@ -34,6 +34,10 @@ t/pod_synopsis.t
 t/version_check.t
 t/07-foreign-invocant.t
 t/08-failure-cleanup.t
+t/09-slot-align.t
+t/10-slot-meta.t
+t/11-slot-pdl.t
+t/12-tied-args.t
 xt/abi_skew.t
 xt/asan.t
 xt/atomic_alignment.t

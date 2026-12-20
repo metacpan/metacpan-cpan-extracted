@@ -27,7 +27,7 @@
       },
       "configure" : {
          "requires" : {
-            "ExtUtils::MakeMaker" : "0"
+            "ExtUtils::MakeMaker" : "6.64"
          }
       },
       "runtime" : {
@@ -37,8 +37,14 @@
             "MIME::Base64" : "0",
             "Scalar::Util" : "0",
             "Time::HiRes" : "0",
-            "Time::Local" : "0",
-            "perl" : "5.010"
+            "Time::Local" : "1.1901",
+            "perl" : "5.008008"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0.98",
+            "parent" : "0"
          }
       }
    },
@@ -54,6 +60,6 @@
          "web" : "https://github.com/kawamurashingo/HTTP-API-Core"
       }
    },
-   "version" : "1.18",
+   "version" : "1.19",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

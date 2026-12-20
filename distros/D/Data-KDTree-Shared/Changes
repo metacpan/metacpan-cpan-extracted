@@ -1,5 +1,11 @@
 Revision history for Data-KDTree-Shared
 
+0.06  2026-12-19
+    - remove and move.
+    - add_packed, knn_packed and radius_packed: batch calls on packed strings.
+    - radius croaks on a NaN radius.
+    - Upgrade all processes sharing a live tree together.
+
 0.05  2026-10-16
     - Include decimal-coordinate points on radius boundaries.
     - Reject missing and undefined coordinates.

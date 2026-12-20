@@ -18,7 +18,7 @@ ansisubstr - substr command handling ANSI terminal sequences
 
 # VERSION
 
-Version 0.01
+Version 0.02
 
 # DESCRIPTION
 
@@ -49,8 +49,13 @@ The command takes no file argument, as [colrm(1)](http://man.he.net/man1/colrm) 
 Columns are counted from 0, following the rules of Perl's `substr`.
 
 - A negative _OFFSET_ counts from the end of the line.
-- Without _LENGTH_, the range goes to the end of the line.  A negative
-_LENGTH_ leaves that many columns at the end.
+- Without _LENGTH_, or with an empty _LENGTH_ as `''`, the range
+goes to the end of the line.  A negative _LENGTH_ leaves that many
+columns at the end.
+
+        $ echo abcdefgh | ansisubstr 5 '' XYZ
+        abcdeXYZ
+
 - If a part of the range is outside of the line, the part inside is
 used.  If the whole range is outside, the line is printed as it is
 when there is a _REPLACEMENT_, and an empty line is printed when
@@ -158,6 +163,17 @@ the inherited colors.
 # INSTALL
 
     $ cpanm App::ansisubstr
+
+# BUGS
+
+Each line is processed separately.  A color continued from the
+previous line is not known, so a replacement in it is not colored.
+
+A carriage return in the middle of a line is not handled.  The columns
+after it are counted wrong, and the text around the range may be lost.
+
+When a wide character with a modifier, as an emoji with a skin tone,
+is split at an end of the range, the modifier is lost.
 
 # SEE ALSO
 

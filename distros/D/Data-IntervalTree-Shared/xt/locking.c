@@ -35,7 +35,7 @@ static long lock_syscall(long n, uint32_t *word, int op, uint32_t val,
 
 static ItHandle *tree(const char *path, uint32_t capacity) {
     char err[IT_ERR_BUFLEN];
-    ItHandle *h = it_create(path, capacity, 0600, err);
+    ItHandle *h = it_create(path, capacity, 0600, 0, err);
     if (!h) { fprintf(stderr, "%s\n", err); exit(1); }
     return h;
 }

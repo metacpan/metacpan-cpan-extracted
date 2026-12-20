@@ -4,7 +4,7 @@
       "Simon Wistow <simon@thegestalt.org>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
    "license" : [
       "artistic_2"
    ],
@@ -32,22 +32,33 @@
       },
       "runtime" : {
          "requires" : {
-            "perl" : "5.006"
+            "perl" : "5.010"
          },
          "suggests" : {
-            "IO::String" : "1.03",
             "MIDI::Simple" : "0.80",
+            "Math::BigInt" : "1.0",
             "SVG" : "2.60",
             "Set::IntSpan" : "1.0"
          }
       },
       "test" : {
          "requires" : {
-            "Test::More" : "0"
+            "File::Temp" : "0",
+            "Test::More" : "0.88"
          }
       }
    },
    "release_status" : "stable",
-   "version" : "1.6",
-   "x_serialization_backend" : "JSON::PP version 4.06"
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/simonwistow/Math-Recaman/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/simonwistow/Math-Recaman.git",
+         "web" : "https://github.com/simonwistow/Math-Recaman"
+      }
+   },
+   "version" : "1.7",
+   "x_serialization_backend" : "JSON::PP version 4.18"
 }

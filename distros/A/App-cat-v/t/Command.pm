@@ -1,27 +1,24 @@
 package Command;
 
-use parent "App::cdif::Command";
-
-use v5.14;
+use v5.26;
 use warnings;
 use utf8;
-use Carp;
-use Data::Dumper;
+use Command::Run;
 
 $ENV{PERL5LIB} = join ':', @INC;
 
 sub new {
     my $class = shift;
-    my $obj = $class->SUPER::new();
-    $obj->command([ $^X, qw(-Ilib), @_ ]);
-    $obj;
+    bless { command => [ $^X, qw(-Ilib), @_ ] }, $class;
 }
 
 sub exec {
     my $obj = shift;
     my $stdin = shift;
-    $obj->setstdin($stdin) if defined $stdin;
-    my $result = $obj->update->data;
+    my $result = Command::Run->new(
+	command => $obj->{command},
+	defined $stdin ? (stdin => $stdin) : (),
+    )->run->{data};
     $result =~ s/ +$//mg;
     $result;
 }

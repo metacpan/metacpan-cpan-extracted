@@ -33,7 +33,7 @@ cat-v \[ 옵션 \] args ...
 
 # VERSION
 
-Version 1.06
+Version 1.07
 
 # DESCRIPTION
 
@@ -98,7 +98,15 @@ Version 1.06
     sp    m      \040  \x{2420}  ␠   SYMBOL FOR SPACE
     del   m      \177  \x{2421}  ␡   SYMBOL FOR DELETE
     nbsp  s      \240  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    nnbsp s  \x{202F}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    ensp  s  \x{2002}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    emsp  s  \x{2003}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    thinsp s \x{2009}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    hairsp s \x{200A}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    zwsp  s  \x{200B}  \x{237D}  ⍽   SHOULDERED OPEN BOX
     fwsp  s  \x{3000}  \x{303C}  〼  MASU MARK
+
+`nnbsp`, `ensp`, `emsp`, `thinsp`, `hairsp` 및 `zwsp`는 좁은 비분리 공백, EN 공백, EM 공백, 얇은 공백, 머리카락 두께의 공백 및 너비 0의 공백을 의미합니다. ZERO WIDTH SPACE는 너비가 없으며, 한 열로 표시됩니다.
 
 `fwsp`는 전체 너비 표의 문자 공백(U+3000)으로, 화면에서 두 열을 차지합니다. 기본 기호도 너비가 두 열이므로 레이아웃이 유지됩니다. 이를 다른 문자로 대체할 경우, 너비가 동일한 문자를 선택하십시오.
 
@@ -137,11 +145,11 @@ Version 1.06
 
     위 목록의 이름을 사용하여 문자 유형별로 지정할 수 있습니다. 탭을 변환하지 않고 이스케이프 문자를 변환하려면 다음을 사용하세요.
 
-        cat-v -c tab=0 -c esc=s
+        cat-v -c ht=0 -c esc=s
 
-    여러 항목을 동시에 지정할 수 있습니다. 다음 예에서는 `tab` 및 `bel`을 0으로, `esc`를 `s`로 설정합니다.
+    여러 항목을 동시에 지정할 수 있습니다. 다음 예제에서는 `ht`와 `bel`을 0으로, `esc`를 `s`로 설정합니다.
 
-        cat-v -c tab=bel=0,esc=s
+        cat-v -c ht=bel=0,esc=s
 
     이름으로 `all`이 지정된 경우, 해당 값은 모든 문자 유형에 적용됩니다. 다음 명령은 모든 문자를 `s`로 설정한 다음, `nul`, `nl`, `np`, `sp` 및 `del`를 `m`으로 설정하고 `esc`를 비활성화합니다. 이것이 기본 상태입니다.
 
@@ -269,6 +277,10 @@ GIT 리포지토리에서:
 - [https://github.com/tecolicom/App-cat-v.git](https://github.com/tecolicom/App-cat-v.git)
 
     Git 리포지토리.
+
+- [Text::Visible](https://metacpan.org/pod/Text%3A%3AVisible)
+
+    문자 및 변환에 대한 표는 [App::sdif](https://metacpan.org/pod/App%3A%3Asdif)의 **cdif**와 공유됩니다.
 
 - [App::optex::util::filter](https://metacpan.org/pod/App%3A%3Aoptex%3A%3Autil%3A%3Afilter)
 

@@ -18,7 +18,7 @@ version of main
 
 Set text to find and change
 
-=item sudocpm_nameNnumber.pm
+=item sudoc2pm_nameNcategory.pm
 
 Name of the program
 and its program-group number
@@ -35,7 +35,7 @@ Will automatically be linked
 to opening relevant directories.
 
 ONLY sudoc2pm_pt2.pl uses this file
-but after sudoc2pm_pt1.pl is run
+and after sudoc2pm_pt1.pl is run
 susynlv 7
 
 =item sudoc2pm_pt1.pl
@@ -50,18 +50,18 @@ You will need to
 exists for the program in the 
 "Stripped"  directory
 
-1. populate the following file:
-~/developer/code/sunix/nameNnumber.txt
+1. Manually populate the following file:
+~/developer/code/sunix/nameNcategory.txt
 
-e.g., sukdmig3d 6
+e.g., sukdmig3d migration
 
 The first item is the module name
-The second item list is theThe name of the number of
+The second item list is the The name of
 the program group (migration=6)
-You can take these definitions from the
-module: sudocpm_nameNnumber.pm
+You will take these definitions using the
+module: sudoc2pm_nameNcategory.pm
 
- Program group names and numbers:
+Program group names and numbers:
 
 $developer_sunix_categories[0]  = 'data'; 22
 $developer_sunix_categories[1]  = 'datum'; 4
@@ -84,14 +84,13 @@ $developer_sunix_categories[17] = '';
 total modules: 290, of which 2 are for linux commands
 Total Tools; 13 2-linux, 1-C, 1 sioseis, 1 fortran
 
+Note: Run this command from the command line in the directory
+where this program resides e.g., perl sudoc2pt_pt1.pl
 
-
-2. Finally, before your run sudoc2pm.pt1.pl enter a line in
+2. Automatically, sudoc2pm.pt1.pl will enter a line in
 L_SU_global_constants.pm e.g., 
 
   _sukdmig3d    => $developer_sunix_categories[6],
-  
- (TODO: these lines can be written by sudoc2pm_pt1.pl)
 
 =item sudoc2pm_pt2.pl
 
@@ -103,7 +102,7 @@ After running sudoc2pm_pt1.pl but BEFORE
 running sudoc2pm_pt2.pl:
 
 1. populate the following
-file if needed:
+file ONLY IF needed:
 
 ~/developer/Stripped/group_name/program_name_changes.txt
 
@@ -127,6 +126,8 @@ program_name.config
 e.g.,
 ~/configs/statsMath/suop.config
 
+Note: Run this command from the command line in the directory
+where this program resides e.g., perl sudoc2pt_pt1.pl
 
 =item
 
@@ -141,7 +142,7 @@ Add the following lines in L_SU_path.pm:
 	 	_sukdmig3d => $global_libs_w_slash->{_specs} . '/'
 	  . $developer_sunix_categories[6],
 	  
-	 (TODO: these lines can be written by sudoc2pm_pt2.pl)
+	 (TODO: these lines should be written by sudoc2pm_pt2.pl)
 
 =back
 

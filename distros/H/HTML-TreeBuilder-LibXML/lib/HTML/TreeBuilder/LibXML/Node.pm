@@ -71,12 +71,62 @@ sub as_HTML {
     # second best is to call toStringC14N(1), which generates valid HTML (eg. no auto closed <div/>), 
     # but dies on some cases with "Failed to convert doc to string in doc->toStringC14N" error.
     # so we fallback to toString()
+    #
+    # Both of them escape <, > and & in the content of <script> and <style>,
+    # which is wrong for HTML (raw text elements). So temporarily replace
+    # that content with placeholders and put the raw text back afterwards.
+    my $node = $_[0]->{node};
+    my $restore = _protect_raw_text($node);
+    my $output;
     {
         local $@; # protect existing $@
-        my $output = eval { $_[0]->{node}->toStringC14N(1) };
-        return $_[0]->{node}->toString if ($@ or $output eq '');
-        return $output;
+        $output = eval { $node->toStringC14N(1) };
+        $output = $node->toString if ($@ or $output eq '');
     }
+    if ($restore) {
+        $restore->{restore}->();
+        my $raw = $restore->{raw};
+        $output =~ s/\Q$restore->{marker}\E(\d+)\Q$restore->{marker}\E/$raw->[$1]/g;
+    }
+    return $output;
+}
+
+# If $node has <script> or <style> elements, replaces their content with
+# "${marker}N${marker}" placeholders (N is an index into @raw) and returns
+# { marker => $marker, raw => \@raw, restore => $code }. Calling $code puts
+# the original child nodes back.
+sub _protect_raw_text {
+    my $node = shift;
+    my $xpath = 'descendant-or-self::*[local-name()="script" or local-name()="style"]';
+    return unless $node->nodeType == XML::LibXML::XML_ELEMENT_NODE()
+               && $node->exists($xpath);
+
+    my $marker = sprintf '__HTML_TreeBuilder_LibXML_%08x__', int rand 0xffffffff;
+    my (@raw, @saved);
+    for my $elem ($node->findnodes($xpath)) {
+        my @children = $elem->childNodes;
+        my $text = join '', map { $_->data } grep {
+            $_->nodeType == XML::LibXML::XML_TEXT_NODE()
+                || $_->nodeType == XML::LibXML::XML_CDATA_SECTION_NODE()
+        } @children;
+        next if $text eq '';
+        push @raw, $text;
+        $elem->removeChildNodes;
+        $elem->appendText($marker . $#raw . $marker);
+        push @saved, [$elem, \@children];
+    }
+    return unless @raw;
+    return {
+        marker  => $marker,
+        raw     => \@raw,
+        restore => sub {
+            for (@saved) {
+                my ($elem, $children) = @$_;
+                $elem->removeChildNodes;
+                $elem->appendChild($_) for @$children;
+            }
+        },
+    };
 }
 
 sub tag {

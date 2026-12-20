@@ -188,8 +188,3 @@ print "\n", "-" x 40, "\n";
 print "Calendar for current BS month\n";
 print "-" x 40, "\n";
 $today->print_calendar();
-
-print "\n";
-print "Devanagari calendar\n";
-print "-" x 40, "\n";
-$today->print_calendar(devanagari => 1);

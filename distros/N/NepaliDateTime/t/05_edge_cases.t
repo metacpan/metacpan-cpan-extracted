@@ -606,12 +606,21 @@ subtest 'strftime %U – week number for known Sunday start' => sub {
 
 # ===========================================================================
 # 25. strftime %z and %Z on plain Date (not DateTime)
+# A Date has no time-of-day, so it carries no UTC offset — like Python's
+# date class, %z/%Z render empty.  (Before v0.04 they were hardcoded to
+# +0545/NST, which is a zone label the date-only object cannot justify.)
 # ===========================================================================
 
 subtest 'strftime %z and %Z on Date object' => sub {
     my $d = NepaliDateTime::Date->new(2081, 3, 15);
-    is($d->strftime('%z'), '+0545', '%z on Date = +0545');
-    is($d->strftime('%Z'), 'NST',   '%Z on Date = NST');
+    is($d->strftime('%z'), '', '%z on Date is empty (naive, like Python date)');
+    is($d->strftime('%Z'), '', '%Z on Date is empty (naive, like Python date)');
+
+    # ... while DateTime objects render their real zone (t/02 covers the
+    # full set; this is the contrast check).
+    my $dt = NepaliDateTime::DateTime->new(2081, 3, 15, 14, 30, 0);
+    is($dt->strftime('%z'), '+0545', 'but %z on DateTime = +0545');
+    is($dt->strftime('%Z'), 'NST',   'but %Z on DateTime = NST');
 };
 
 # ===========================================================================
@@ -637,9 +646,18 @@ subtest 'strptime – %a abbreviated weekday token' => sub {
 # 27. strptime – error paths
 # ===========================================================================
 
-subtest 'strptime – missing year dies (Date)' => sub {
-    ok(dies { NepaliDateTime::Date->strptime('03-15', '%m-%d') },
-       'strptime without year dies');
+subtest 'strptime – missing year defaults to 1975 (Date)' => sub {
+    # Python nepali_datetime defaults a missing year to 1975 (MINYEAR),
+    # and the POD documents strptime('Wednesday 15 Asar', '%A %d %B').
+    my $d = NepaliDateTime::Date->strptime('03-15', '%m-%d');
+    is($d->year,  1975, 'strptime without year defaults to 1975');
+    is($d->month,   3, 'strptime without year month');
+    is($d->day,    15, 'strptime without year day');
+
+    my $d2 = NepaliDateTime::Date->strptime('Wednesday 15 Asar', '%A %d %B');
+    is($d2->year,  1975, 'POD example: weekday+month-name, no year -> 1975');
+    is($d2->month,    3, 'POD example: month (Asar)');
+    is($d2->day,     15, 'POD example: day');
 };
 
 subtest 'strptime – missing month dies (Date)' => sub {
@@ -670,9 +688,10 @@ subtest 'strptime – bad field value dies after parsing' => sub {
 # 28. strptime – DateTime error paths
 # ===========================================================================
 
-subtest 'strptime – DateTime missing year dies' => sub {
-    ok(dies { NepaliDateTime::DateTime->strptime('03-15 10:00:00', '%m-%d %H:%M:%S') },
-       'DateTime strptime without year dies');
+subtest 'strptime – DateTime missing year defaults to 1975' => sub {
+    my $dt = NepaliDateTime::DateTime->strptime('03-15 10:00:00', '%m-%d %H:%M:%S');
+    is($dt->year, 1975, 'DateTime strptime without year defaults to 1975');
+    is($dt->hour, 10,   'DateTime strptime without year keeps time');
 };
 
 subtest 'strptime – DateTime no-match dies' => sub {

@@ -1,11 +1,11 @@
 # -*- perl -*-
 ##----------------------------------------------------------------------------
 ## SQL API Abstraction - ~/lib/m
-## Version v1.12.0
+## Version v1.12.1
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2017/07/19
-## Modified 2026/09/26
+## Modified 2026/12/17
 ## All rights reserved
 ## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
@@ -36,7 +36,7 @@ BEGIN
     use Wanted;
     our $PLACEHOLDER_REGEXP = qr/(?<![?\w])\?(?![?\w])/;
     our $EXCEPTION_CLASS    = 'DB::Object::Exception';
-    our $VERSION = 'v1.12.0';
+    our $VERSION = 'v1.12.1';
 };
 
 use strict;
@@ -680,7 +680,10 @@ sub connect
     my $this  = shift( @_ );
     my $class = ref( $this ) || $this;
     my $base_class = $this->base_class;
-    my $opts  = $this->_get_args_as_hash( @_ );
+    # Since we delete arguments to single out unsupported parameters, we work on a
+    # shallow copy of the hash provided.
+    my $args  = $this->_get_args_as_hash( @_ );
+    my $opts  = { %$args };
     # We pass the arguments so that debug and other init parameters can be set early
     my $that  = ref( $this ) ? $this : $this->Module::Generic::new( debug => $opts->{debug} );
     my $param = $that->_connection_params2hash( $opts ) || return( $this->error( "No valid connection parameters found" ) );
@@ -4056,7 +4059,7 @@ In future release, other operators than C<=> will be implemented for C<JSON> and
 
 =head1 VERSION
 
-    v1.12.0
+    v1.12.1
 
 =head1 DESCRIPTION
 

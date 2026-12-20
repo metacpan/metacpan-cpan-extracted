@@ -1,6 +1,3 @@
-author_scripts/benchmark.pl
-author_scripts/constructor_benchmark.pl
-author_scripts/refcount_constructor.pl
 Changes
 cxsa_hash_table.c
 cxsa_hash_table.h
@@ -8,7 +5,6 @@ cxsa_locking.c
 cxsa_locking.h
 cxsa_main.c
 cxsa_main.h
-cxsa_memory.c
 cxsa_memory.h
 lib/Class/XSAccessor.pm
 lib/Class/XSAccessor/Array.pm
@@ -18,6 +14,7 @@ MANIFEST			This list of files
 MurmurHashNeutral2.h
 ppport.h
 README
+README.md
 t/01hash_basic.t
 t/02hash_accessor.t
 t/03hash_predicate.t
@@ -28,6 +25,14 @@ t/07hash_boolean.t
 t/08hash_entersub.t
 t/09hash_use_hash.t
 t/10hash_lvalue.t
+t/12hash_utf8_keys.t
+t/13hash_tied_restricted.t
+t/14magic_overload.t
+t/15refcounts_leaks.t
+t/16contexts.t
+t/17entersub_reentrancy.t
+t/18constructor_compat.t
+t/19taint.t
 t/31array_basic.t
 t/32array_accessor.t
 t/33array_predicate.t
@@ -39,9 +44,17 @@ t/38array_use_hash.t
 t/39array_lvalue.t
 t/40hash_bad_call.t
 t/41array_bad_call.t
-t/50reentrant_goto_sigsegv.t
+t/42array_tied.t
+t/50reentrant_goto.t
 t/70bad_arguments.t
+t/71_security_xsa02.t
+t/72_security_xsa03.t
+t/73_security_xsa05.t
+t/74_security_xsa11.t
+t/75_security_xsa04.t
+t/76_array_getter_predicate.t
 t/80threadbomb.t
+t/81array_threadbomb.t
 XS/Array.xs
 XS/Hash.xs
 XS/HashCACompat.xs

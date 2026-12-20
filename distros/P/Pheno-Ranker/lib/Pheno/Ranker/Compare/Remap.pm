@@ -8,7 +8,7 @@ use Hash::Fold fold => { array_delimiter => ':' };
 use List::Util qw(first);
 use Pheno::Ranker::Compare::Ontology qw(add_hpo_ascendants);
 use Pheno::Ranker::Compare::Prune
-  qw(prune_excluded_included set_excluded_phenotypicFeatures);
+  qw(prune_excluded_included set_excluded_phenotypicFeatures prune_keys_with_weight_zero);
 
 use Exporter 'import';
 our @EXPORT_OK =
@@ -136,9 +136,9 @@ sub remap_hash {
           if defined $hash->{$label};
     }
 
-    # *** IMPORTANT ***
-    # We have to return an object {} when undef
-    return \%out_hash // {};
+    # Apply the same exclusions to reference and target variable counts.
+    prune_keys_with_weight_zero(\%out_hash) if defined $weight;
+    return \%out_hash;
 }
 
 sub normalize_nested_array_indexes {

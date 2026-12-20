@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "1.39";
+our $VERSION = "1.41";
 
 1;
 =encoding utf-8
@@ -15,7 +15,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 1.39
+Version 1.41
 
 =head1 SYNOPSIS
 
@@ -60,6 +60,7 @@ Version 1.39
     --hm --heading-markup=# enable markup in headings (all/bold/...)
          --show=#           set field visibility (e.g., italic=1)
      -C  --pane=#[,#]       number of columns, and rows
+     -1 .. -9               same as -C1 .. -C9
      -R  --row=#            number of rows
      -G  --grid=#           grid layout (e.g., 2x3)
      -P  --page=#           page height in lines
@@ -178,10 +179,11 @@ in multi-column layout with page-by-page pagination — content is
 split into terminal-height pages viewed through a pager.
 
 When only one column fits, B<mdee> still uses nup for formatting
-(borders, document layout) but disables page-by-page splitting,
-so the content scrolls continuously in the pager.  This avoids
-wasted space from page breaks on narrow terminals while
-maintaining the same visual appearance.
+(document layout) but disables page-by-page splitting, so the
+content scrolls continuously in the pager.  This avoids wasted space
+from page breaks on narrow terminals.  The border is not drawn then
+(C<none>), unless C<--bs> is given, and the text is as wide as the
+screen, but the run-in width (see C<--runin>).
 
 To force page-by-page pagination even in single-column layout,
 specify C<--nup> explicitly.  The C<--pane-width> (C<-S>) option
@@ -873,9 +875,10 @@ Put all the pages in one row, given to L<nup(1)|App::nup> as its
 C<--lateral>.  The screen shows as many pages as without it, and
 space and C<b> of C<less> move by the screen as usual, while C<h> and
 C<l> move by one page; see L<nup(1)|App::nup> for the keys and the
-build of C<less> that keeps the pages at the edge of the screen.  A
-single pane goes to nup as well, so that the pages can be shifted one
-by one.  It is ignored with C<-o>, which writes the pages as without
+build of C<less> that keeps the pages at the edge of the screen.  When
+only one column fits, there is nothing to put on the right, and it is
+turned off: the pages go to the pager as without it, unless C<--nup>
+is given.  It is ignored with C<-o>, which writes the pages as without
 it.  It cannot be used with C<--width>, and nup refuses it with rows
 (C<-C2,2>, C<-R>, C<-G>) and PDF output (C<-T>).
 With C<--parallel>, the files go on to the right in the same way,
@@ -890,9 +893,15 @@ Set the number of columns (panes).  The number of rows may follow
 after a comma: C<-C2,2> is 2 columns and 2 rows on a page, the same
 as C<-C2 -R2>.  When not specified (or 0),
 the number of columns is calculated from the output width
-(C<--width>, default terminal width) and C<--pane-width>.  If only 1 column fits, nup formatting (borders
-etc.) is preserved but pagination is handled by the pager instead.
+(C<--width>, default terminal width) and C<--pane-width>.  If only 1 column fits, nup formatting
+is preserved but pagination is handled by the pager instead, without
+the border.
 Use C<--nup> to force nup's native pagination even in single column.
+
+=item B<-1> .. B<-9>
+
+Same as C<-C1> .. C<-C9>: C<-2> makes 2 columns, as C<pr -2> and
+C<nup -2> do.
 
 =item B<-R> I<N>, B<--row>=I<N>
 
@@ -917,7 +926,8 @@ columns is given by C<--pane> or C<--parallel>.
 
 =item B<--bs>=I<STYLE>, B<--border-style>=I<STYLE>
 
-Set the border style.
+Set the border style.  Default is the one of L<nup(1)|App::nup>, and C<none>
+when only one column fits and the pages go to the pager.
 
 =item B<-->[B<no->]B<page-number>
 
@@ -1067,8 +1077,9 @@ still sent to the terminal, and the program at the other end shows
 the rows, as C<mdee -f file.md | LESSUTFCHARDEF=10EEEE:p less -R>
 does.
 
-=item * The terminal is iTerm2 3.7.3 or later, Ghostty or kitty, and
-takes the images.
+=item * The terminal is iTerm2 3.7.3 or later, Ghostty, kitty, or
+L<herdr|https://herdr.dev> with C<kitty_graphics>
+in its configuration, and takes the images.
 
 =item * The pager is C<less> 632 or later, which supports
 C<LESSUTFCHARDEF>.
@@ -1082,7 +1093,9 @@ machine by its path, which it does not on another one, over ssh.  It
 is identified by its name, which comes over ssh as well.  When it does
 not tell its name, or when the output is a pipe, it is identified from
 the environment: C<TERM_PROGRAM=iTerm.app> and C<TERM_PROGRAM_VERSION>,
-C<TERM_PROGRAM=ghostty>, or C<TERM=xterm-kitty>.  A terminal started
+C<TERM_PROGRAM=ghostty>, or C<TERM=xterm-kitty>.  herdr, which does not
+tell its name, is identified by C<HERDR_ENV>, when it takes the
+images.  A terminal started
 from another one (for example, by C<open -a> from iTerm2) may inherit
 the wrong C<TERM_PROGRAM>.  Use C<--no-image> in that case.
 
@@ -1145,8 +1158,8 @@ off, shows the image again.
 Without B<--image-inline>, the images are in the text when C<less> is
 715 or later and the terminal tells that it takes them (see
 L</Conditions>): by C<file> when it reads the files, and by C<data>
-when it does not, on another machine, or in herdr, which does not read
-the files.  Otherwise, or with
+when it does not, on another machine, or in herdr, which drops a large
+image sent by its path.  Otherwise, or with
 B<--image-inline=none>, they are sent to the terminal once, and again
 by C<less> when it switches to the alternate screen (see
 C<LESS_TERMCAP_ti> in L</Less Environment Variables>).

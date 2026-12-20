@@ -1,5 +1,14 @@
 Revision history for Perl extension App-ansisubstr
 
+0.02 2026-12-20T08:40:04Z
+
+    - An empty LENGTH is to the end of the line, so that the end of
+      the line can be given with a REPLACEMENT, or in multiple sets
+    - Removing a part of a colored text leaves no empty pair of color
+      sequences
+    - BUGS in the manual
+    - Exit with 0 after --help
+
 0.01 2026-12-11T08:35:31Z
 
     - initial version

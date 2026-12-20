@@ -6,7 +6,7 @@ use warnings;
 use Data::Dumper;
 use Plack::Request;
 use Plack::Builder;
-use Config::JFDI;
+use Config::ZOMG;
 use Carp qw(confess);
 use AtteanX::Endpoint;
 use LWP::MediaTypes qw(add_type);
@@ -38,7 +38,7 @@ if (my $file = $ENV{RDF_ENDPOINT_FILE}) {
 			update		=> 1,
         }
     };
-} elsif ($config = eval { Config::JFDI->open( name => "AtteanX::Endpoint") }) {
+} elsif ($config = eval { Config::ZOMG->open( name => "AtteanX::Endpoint") }) {
 } else {
 	$config	= {
 		store	=> "Memory",

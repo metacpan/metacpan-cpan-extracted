@@ -1,0 +1,24 @@
+{
+  "name": "sneeze",
+  "title": "Sneezing: what each weekday foretells",
+  "summary": "What a sneeze on each day of the week foretells.",
+  "region": "England",
+  "rows": {
+    "sunday": [
+      "Sneeze on a Sunday, your safety seek:",
+      "The devil will have you the whole of the week."
+    ],
+    "monday": "If you sneeze on a Monday, you sneeze for danger.",
+    "tuesday": "Sneeze on a Tuesday, kiss a stranger.",
+    "wednesday": "Sneeze on a Wednesday, sneeze for a letter.",
+    "thursday": "Sneeze on a Thursday something better.",
+    "friday": "Sneeze on a Friday, sneeze for sorrow.",
+    "saturday": "Sneeze on a Saturday, see your sweetheart tomorrow."
+  },
+  "full_text": "If you sneeze on a Monday, you sneeze for danger.\nSneeze on a Tuesday, kiss a stranger.\nSneeze on a Wednesday, sneeze for a letter.\nSneeze on a Thursday something better.\nSneeze on a Friday, sneeze for sorrow.\nSneeze on a Saturday, see your sweetheart tomorrow.\nSneeze on a Sunday, your safety seek:\nThe devil will have you the whole of the week.",
+  "notes": "The wording is the one Date::DayOfWeek::Sneeze has used since 2001. Issue #13 checks it against sources and adds the Saturday variants.",
+  "sources": [
+    { "citation": "Bonnie Blackburn and Leofranc Holford-Strevens, The Oxford Companion to the Year (Oxford University Press, 1999)", "note": "Cited by Date::DayOfWeek 1.x; not rechecked." }
+  ],
+  "verified": false
+}

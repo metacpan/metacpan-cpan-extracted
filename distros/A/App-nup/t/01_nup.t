@@ -164,6 +164,17 @@ subtest 'pane option' => sub {
     like $out, qr/-C 2/, 'pane option via short form';
 };
 
+subtest 'digit options' => sub {
+    like nup('-2 date'), qr/-C 2 .*-- date$/, '-2 is -C 2';
+    like nup('-9 date'), qr/-C 9 .*-- date$/, '-9 is -C 9';
+    like nup('-3 -C 2 date'), qr/-C 3 -C 2 .*-- date$/, 'in the order given with -C';
+    like nup('-1 script/nup'), qr/-C 1 .*script\/nup/, 'in the file view';
+    like nup('script/nup -2'), qr/-C 2 .*script\/nup/, 'after a file name';
+    like nup('-e -2 date'), qr/-C 2 .*-- date$/, 'in the command mode';
+    unlike nup('-- -2'), qr/-C 2/, 'not after --';
+    unlike nup('--no-pane2 date'), qr/-C 2/, '--no-pane2 gives nothing';
+};
+
 subtest 'row option' => sub {
     my $out = nup('-R 3 date');
     like $out, qr/-R 3/, 'row option via short form';
@@ -288,6 +299,8 @@ subtest 'marks of --lateral' => sub {
     unlike nup('script/nup'), qr/%[LR]|--mark/, 'no mark without -L';
     unlike nup('script/nup cpanfile'), qr/%[LR]|--mark/, 'no mark without -L, two files';
     unlike nup('-L -F script/nup'), qr/%[LR]|--mark/, 'no mark when -L is turned off';
+    unlike nup('-L --no-lateral script/nup'), qr/%[LR]|--mark/, 'no mark with --no-lateral after -L';
+    like nup('--no-lateral -L script/nup'), $mark, 'the marks with -L after --no-lateral';
     like nup('-L --no-page-number script/nup'), qr/--label 'S= %L%R ' --mark/,
         'the marks without the page number';
     like nup('-L --no-page-number script/nup cpanfile'), qr/--label 'NW= %L%R \@1' --mark/,
@@ -531,6 +544,24 @@ subtest 'debug and dryrun' => sub {
             like $out, qr/\Aoptex .*-- ansicolumn script\/nup\n\z/, 'without optex: the command of nup';
             like $err, qr/^debug: optex not found/m, 'without optex: told';
         }
+    }
+};
+
+# less shows the Private Use Area characters (the Apple logo U+F8FF at
+# the end of man of macOS) as <U+F8FF>, which breaks the border;
+# LESSUTFCHARDEF makes them printable, unless it is set already
+subtest 'LESSUTFCHARDEF' => sub {
+    my $pua = 'E000-F8FF:p,F0000-FFFFD:p,100000-10FFFD:p';
+    {
+        local $ENV{LESSUTFCHARDEF};
+        delete $ENV{LESSUTFCHARDEF};
+        my(undef, $err) = nup_debug('-dn', 'script/nup');
+        like($err, qr/^debug: .*LESSUTFCHARDEF=\Q$pua\E$/m, 'default');
+    }
+    {
+        local $ENV{LESSUTFCHARDEF} = 'F8FF:p';
+        my(undef, $err) = nup_debug('-dn', 'script/nup');
+        like($err, qr/^debug: .*LESSUTFCHARDEF=F8FF:p$/m, 'kept as set');
     }
 };
 

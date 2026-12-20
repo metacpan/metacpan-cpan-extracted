@@ -9,7 +9,7 @@ use File::Temp qw(tempdir);
 use Test::More;
 use PDL::Types ();
 
-our $VERSION = '0.003';
+our $VERSION = '0.004';
 our @EXPORT  = qw(is_runner_compliant is_estimator_compliant);
 
 sub is_runner_compliant {

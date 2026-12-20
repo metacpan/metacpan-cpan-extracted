@@ -62,10 +62,9 @@ SV* c_jaccard_similarity(char* str1, char* str2, int length) {
     av_push(av, newSVnv(similarity));  /* push similarity (double) */
     av_push(av, newSViv(intersection));  /* push intersection (int) */
     
-    /* Wrap the array in a reference and increment the reference count.
-       Do not call sv_2mortal on the resulting RV. */
-    SV* rv = newRV_inc((SV*)av);
-    return rv;
+    /* Transfer newAV's initial reference to the RV. Inline::C already
+       calls sv_2mortal on the returned RV. */
+    return newRV_noinc((SV*)av);
 }
 
 /* 

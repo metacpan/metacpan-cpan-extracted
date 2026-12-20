@@ -56,6 +56,14 @@ my $is_msvc    = $Config{cc} =~ /\bcl(?:\.exe)?\z/i;
 # _GNU_SOURCE exposes clock_gettime and the recursive mutex initializers.
 my @defines = $is_windows ? ( '-DWIN32' ) : ( '-D_GNU_SOURCE' );
 
+# The library uses two names that the BSDs don't have. It never locks
+# the mutexes and only uses the clock for statistics, so the standard
+# versions work.
+push @defines,
+	'-DCLOCK_MONOTONIC_RAW=CLOCK_MONOTONIC',
+	'-DPTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP=PTHREAD_MUTEX_INITIALIZER'
+	if $^O =~ /\A(?:free|open|net)bsd\z/;
+
 # Upstream builds with gnu11. MSVC needs /utf-8 for the library's
 # non-ASCII string literals.
 my $ccflags = $Config{ccflags} . ( $is_msvc ? ' /utf-8' : ' -std=gnu11' );

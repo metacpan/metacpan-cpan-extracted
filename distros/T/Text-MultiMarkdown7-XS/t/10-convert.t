@@ -127,4 +127,14 @@ subtest 'empty input' => sub {
 	ok( defined $html, 'empty text converts to a defined value' );
 	};
 
+subtest 'NUL characters' => sub {
+	my $text  = qq{[a](/u "t\0} . 'B' x 500 . qq{")};
+	my $title = "t\x{FFFD}" . 'B' x 500;
+	like( multimarkdown7( $text ), qr/title="\Q$title\E"/,
+		'a NUL in a link title becomes U+FFFD' );
+
+	like( multimarkdown7( "a\0b *c*" ), qr{\A<p>a\x{FFFD}b <em>c</em></p>\s*\z},
+		'a NUL in a paragraph becomes U+FFFD' );
+	};
+
 done_testing();

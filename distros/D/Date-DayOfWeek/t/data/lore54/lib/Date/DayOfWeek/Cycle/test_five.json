@@ -1,0 +1,8 @@
+{
+  "name": "test_five",
+  "title": "A five-day test cycle (the shape of the Javanese pasaran)",
+  "length": 5,
+  "names": [ "legi", "pahing", "pon", "wage", "kliwon" ],
+  "anchor": { "date": "2008-05-06", "position": "wage" },
+  "sources": [ { "citation": "Test data only. The anchor is the one checked in issue #31 (6 May 2008 = Selasa Wage)." } ]
+}

@@ -1,0 +1,7 @@
+Revision history for PDL-ML-NDArray
+
+0.001   2026-12-11
+        - Initial release: device-resident tensor abstraction (PDL::ML::NDArray)
+          converting to/from PDL ndarrays with pluggable device backends
+          (CPU/PDL with reverse-mode autograd, LibTorch CUDA/MPS/ROCm slot,
+          and GGML/MLX extension points).

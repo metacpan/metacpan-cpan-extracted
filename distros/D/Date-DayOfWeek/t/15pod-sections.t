@@ -12,6 +12,9 @@ my %module = (
     'lib/Date/DayOfWeek/Birthday.pm'  => 'Date::DayOfWeek::Birthday',
     'lib/Date/DayOfWeek/Nails.pm'     => 'Date::DayOfWeek::Nails',
     'lib/Date/DayOfWeek/Sneeze.pm'    => 'Date::DayOfWeek::Sneeze',
+    'lib/Date/DayOfWeek/DataFile.pm'  => 'Date::DayOfWeek::DataFile',
+    'lib/Date/DayOfWeek/Lore.pm'      => 'Date::DayOfWeek::Lore',
+    'lib/Date/DayOfWeek/Cycle.pm'     => 'Date::DayOfWeek::Cycle',
 );
 
 my @sections = ( qw( NAME SYNOPSIS DESCRIPTION FUNCTIONS ERRORS ),
@@ -38,7 +41,7 @@ for my $file ( sort keys %module ) {
     # Every exported function has a =head2 entry and appears in the SYNOPSIS
     # or the FUNCTIONS section
     my @functions;
-    push @functions, split ' ', $1 while $text =~ /^\@EXPORT(?:_OK)?\s*=\s*qw\(\s*([^)]*)\)/mg;
+    push @functions, split ' ', $1 while $text =~ /^(?:our\s+)?\@EXPORT(?:_OK)?\s*=\s*qw\(\s*([^)]*)\)/mg;
     ok( scalar @functions, "$name exports something" );
     for my $function (@functions) {
         like( $text, qr/^=head2 \Q$function\E$/m, "$name: $function has a =head2 entry" );

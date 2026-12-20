@@ -3,18 +3,16 @@ abstract: 'Get information from $dbh'
 author:
   - 'Tokuhiro Matsuno <tokuhirom AAJKLFJEF@ GMAIL COM>'
 build_requires:
-  Test::More: 0.98
-  Test::Requires: 0
+  Test::More: '0.98'
+  Test::Requires: '0'
 configure_requires:
-  CPAN::Meta: 0
-  CPAN::Meta::Prereqs: 0
-  Module::Build: 0.38
+  Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Minilla/v0.5.5, CPAN::Meta::Converter version 2.130880'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
-  version: 1.4
+  version: '1.4'
 name: DBIx-Inspector
 no_index:
   directory:
@@ -25,10 +23,11 @@ no_index:
     - eg
     - examples
     - author
+    - builder
 provides:
   DBIx::Inspector:
     file: lib/DBIx/Inspector.pm
-    version: 0.12
+    version: '0.13'
   DBIx::Inspector::Column:
     file: lib/DBIx/Inspector/Column.pm
   DBIx::Inspector::Column::Pg:
@@ -47,24 +46,32 @@ provides:
     file: lib/DBIx/Inspector/ForeignKey/Pg.pm
   DBIx::Inspector::Iterator:
     file: lib/DBIx/Inspector/Iterator.pm
+  DBIx::Inspector::Iterator::Array:
+    file: lib/DBIx/Inspector/Iterator/Array.pm
   DBIx::Inspector::Iterator::Null:
     file: lib/DBIx/Inspector/Iterator/Null.pm
   DBIx::Inspector::Table:
     file: lib/DBIx/Inspector/Table.pm
   DBIx::Inspector::Table::Pg:
     file: lib/DBIx/Inspector/Table/Pg.pm
+  DBIx::Inspector::UniqueKey:
+    file: lib/DBIx/Inspector/UniqueKey.pm
 requires:
-  Class::Accessor::Lite: 0.05
-  DBI: 0
-  Module::Load: 0
-  perl: 5.008001
+  Class::Accessor::Lite: '0.05'
+  DBI: '0'
+  Module::Load: '0'
+  perl: '5.024'
 resources:
   bugtracker: https://github.com/tokuhirom/DBIx-Inspector/issues
   homepage: https://github.com/tokuhirom/DBIx-Inspector
-  repository: git://github.com/tokuhirom/DBIx-Inspector.git
-version: 0.12
+  repository: https://github.com/tokuhirom/DBIx-Inspector.git
+version: '0.13'
 x_contributors:
-  - 'makamaka <makamaka.donzoko@gmail.com>'
+  - 'Alexandr Ciornii <alexchorny@gmail.com>'
+  - 'Claude <noreply@anthropic.com>'
   - 'Masahiro Chiba <chiba@everqueue.com>'
+  - 'Tokuhiro Matsuno <tokuhirom@gmail.com>'
   - 'hatyuki29 <hatyuki29@gmail.com>'
-  - 'tokuhirom <tokuhirom@gmail.com>'
+  - 'makamaka <makamaka.donzoko@gmail.com>'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 1

@@ -1,0 +1,27 @@
+---
+abstract: 'Pure-Perl agent runtime (turn loop, tools, context, tracing) for PDL::ML'
+author:
+  - 'C.J. Collier <cjac@google.com>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: PDL-ML-Agent
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  JSON::PP: '0'
+  perl: '5.016'
+resources:
+  bugtracker: https://github.com/PDLPorters/PDL-ML-Agent/issues
+  repository: https://github.com/PDLPorters/PDL-ML-Agent.git
+version: '0.001'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

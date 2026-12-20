@@ -6,7 +6,10 @@
 extern "C" {
 #endif
 /* dtype codes: 0=f32, 1=f64, 2=i32, 3=i64 */
-typedef struct pdl_torch_mod pdl_torch_mod;
+typedef struct pdl_torch_mod    pdl_torch_mod;
+typedef struct pdl_torch_tensor pdl_torch_tensor;
+typedef struct pdl_torch_optim  pdl_torch_optim;
+
 pdl_torch_mod* pdl_torch_load(const char* pt_path, int use_cuda, char* errbuf, size_t errlen);
 void           pdl_torch_free(pdl_torch_mod* mod);
 int            pdl_torch_input_count(pdl_torch_mod* mod);
@@ -22,6 +25,75 @@ void           pdl_torch_free_buf(float* buf);
 void           pdl_torch_free_raw(void* buf);
 void           pdl_torch_free_dims(int64_t* dims);
 int            pdl_torch_has_cuda(void);
+int            pdl_torch_has_mps(void);
+void           pdl_torch_manual_seed(uint64_t seed);
+
+/* Opaque device-resident torch::Tensor handle API */
+pdl_torch_tensor* pdl_torch_tensor_from_raw(
+                    const void* data, int dtype,
+                    const int64_t* dims, int ndims,
+                    const char* device, int requires_grad,
+                    char* errbuf, size_t errlen);
+pdl_torch_tensor* pdl_torch_tensor_zeros(
+                    const int64_t* dims, int ndims, int dtype,
+                    const char* device, int requires_grad,
+                    char* errbuf, size_t errlen);
+pdl_torch_tensor* pdl_torch_tensor_ones(
+                    const int64_t* dims, int ndims, int dtype,
+                    const char* device, int requires_grad,
+                    char* errbuf, size_t errlen);
+pdl_torch_tensor* pdl_torch_tensor_randn(
+                    const int64_t* dims, int ndims, int dtype,
+                    const char* device, int requires_grad,
+                    char* errbuf, size_t errlen);
+void              pdl_torch_tensor_free(pdl_torch_tensor* t);
+int               pdl_torch_tensor_to_cpu_raw(
+                    pdl_torch_tensor* t,
+                    void** out_data, int* out_dtype,
+                    int64_t** out_dims, int* out_ndims, size_t* out_nbytes,
+                    char* errbuf, size_t errlen);
+pdl_torch_tensor* pdl_torch_tensor_to_device(
+                    pdl_torch_tensor* t, const char* device,
+                    char* errbuf, size_t errlen);
+uint64_t          pdl_torch_tensor_data_ptr(pdl_torch_tensor* t);
+int               pdl_torch_tensor_info(
+                    pdl_torch_tensor* t,
+                    int* out_dtype, int64_t** out_dims, int* out_ndims,
+                    int* out_req_grad, char* devbuf, size_t devlen);
+
+/* Tensor ops (preserve torch::autograd graph) */
+/* binop: 0=add, 1=sub, 2=mul, 3=div */
+pdl_torch_tensor* pdl_torch_tensor_binop(int op, pdl_torch_tensor* a, pdl_torch_tensor* b, char* errbuf, size_t errlen);
+pdl_torch_tensor* pdl_torch_tensor_scalar_op(int op, pdl_torch_tensor* a, double scalar, int swap, char* errbuf, size_t errlen);
+/* unary: 0=neg, 1=relu, 2=sigmoid, 3=gelu, 4=silu */
+pdl_torch_tensor* pdl_torch_tensor_unary(int op, pdl_torch_tensor* a, char* errbuf, size_t errlen);
+pdl_torch_tensor* pdl_torch_tensor_matmul(pdl_torch_tensor* a, pdl_torch_tensor* b, char* errbuf, size_t errlen);
+pdl_torch_tensor* pdl_torch_tensor_transpose(pdl_torch_tensor* a, int64_t dim0, int64_t dim1, char* errbuf, size_t errlen);
+pdl_torch_tensor* pdl_torch_tensor_reshape(pdl_torch_tensor* a, const int64_t* dims, int ndims, char* errbuf, size_t errlen);
+/* reduce: 0=sum, 1=mean, 2=max, 3=min */
+pdl_torch_tensor* pdl_torch_tensor_reduce(int op, pdl_torch_tensor* a, char* errbuf, size_t errlen);
+int64_t           pdl_torch_tensor_argmax(pdl_torch_tensor* a, char* errbuf, size_t errlen);
+pdl_torch_tensor* pdl_torch_tensor_softmax(pdl_torch_tensor* a, int64_t dim, char* errbuf, size_t errlen);
+pdl_torch_tensor* pdl_torch_tensor_layer_norm(pdl_torch_tensor* a, double eps, char* errbuf, size_t errlen);
+pdl_torch_tensor* pdl_torch_tensor_mse_loss(pdl_torch_tensor* pred, pdl_torch_tensor* target, char* errbuf, size_t errlen);
+pdl_torch_tensor* pdl_torch_tensor_cross_entropy(pdl_torch_tensor* logits, pdl_torch_tensor* targets, char* errbuf, size_t errlen);
+
+/* Autograd */
+int               pdl_torch_tensor_backward(pdl_torch_tensor* t, char* errbuf, size_t errlen);
+pdl_torch_tensor* pdl_torch_tensor_grad(pdl_torch_tensor* t, char* errbuf, size_t errlen);
+pdl_torch_tensor* pdl_torch_tensor_detach(pdl_torch_tensor* t, char* errbuf, size_t errlen);
+void              pdl_torch_tensor_zero_grad(pdl_torch_tensor* t);
+void              pdl_torch_tensor_set_requires_grad(pdl_torch_tensor* t, int req);
+
+/* AdamW Optimizer */
+pdl_torch_optim*  pdl_torch_adamw_new(
+                    pdl_torch_tensor** params, int nparams,
+                    double lr, double beta1, double beta2, double eps, double weight_decay,
+                    char* errbuf, size_t errlen);
+int               pdl_torch_adamw_step(pdl_torch_optim* opt, char* errbuf, size_t errlen);
+void              pdl_torch_adamw_zero_grad(pdl_torch_optim* opt);
+void              pdl_torch_adamw_free(pdl_torch_optim* opt);
+
 #ifdef __cplusplus
 }
 #endif

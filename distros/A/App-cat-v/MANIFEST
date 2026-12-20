@@ -26,6 +26,8 @@ t/03_fwsp.sh
 t/03_fwsp.t
 t/Command.pm
 t/fwsp.txt
+t/misc.txt
+t/spaces.txt
 t/week-tab.txt
 t/week.txt
 META.yml

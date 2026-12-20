@@ -51,6 +51,10 @@ package App::SeismicUnixGui::misc::green_flow;
 =head3 SEISMIC UNIX NOTES
 
 =head2 CHANGES and their DATES
+
+ V 0.0.5 December 17, 2026 Show the flow name and title in black
+ after a successful file open.
+
  refactoring of 2017 version of L_SU.pl
  V 0.0.2 removed unused methods in comments
  
@@ -69,7 +73,7 @@ sub sunix_select (subroutine is only active in neutral_flow.pm)
 =cut 
 
 use Moose;
-our $VERSION = '0.0.4';
+our $VERSION = '0.0.5';
 
 use aliased 'App::SeismicUnixGui::misc::L_SU_global_constants';
 use aliased 'App::SeismicUnixGui::configs::big_streams::Project_config';
@@ -2188,10 +2192,12 @@ sub FileDialog_button {
 
 				# Place names of the programs at the top of the color listbox
 				$flow_name_color_w->configure(
+					-disabledforeground => $var->{_my_black},
 					-text => $color_flow_href->{$_flow_name_in_color} );
 
 				# Place names of the programs at the head of the GUI
 				$color_flow_href->{_flowNsuperflow_name_w}->configure(
+					-disabledforeground => $var->{_my_black},
 					-text => $color_flow_href->{_big_stream_name_in} );
 
 				# populate gui, and bot param_flow and param_widgets namespaces

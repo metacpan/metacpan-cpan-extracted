@@ -13,6 +13,9 @@ t/02-concurrent.t
 t/03-frozen.t
 t/04-recover.t
 t/05-unlink-failure.t
+t/06-window.t
+t/07-window-fork.t
+t/08-edges.t
 xt/asan.t
 xt/crash_recovery.t
 xt/destroy_during_call.t

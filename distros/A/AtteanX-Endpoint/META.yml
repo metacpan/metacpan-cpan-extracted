@@ -29,7 +29,7 @@ no_index:
     - xt
 requires:
   Attean: 0.041
-  Config::JFDI: 0
+  Config::ZOMG: 0
   File::ShareDir: 0
   HTML::HTML5::Writer: 0
   HTTP::Negotiate: 0
@@ -50,4 +50,4 @@ resources:
   homepage: https://metacpan.org/release/AtteanX-Endpoint/
   license: http://dev.perl.org/licenses/
   repository: https://github.com/kasei/atteanx-endpoint/
-version: '0.004'
+version: '0.005'

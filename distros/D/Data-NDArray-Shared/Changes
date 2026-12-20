@@ -1,5 +1,10 @@
 Revision history for Data-NDArray-Shared
 
+0.08  2026-12-19
+    - ptr, ptr_at, eventfd notification and a change counter (wait_for_change).
+    - as_pdl_alias works with get_dataref and update_data_from; needs PDL 2.100.
+    - Upgrade all processes sharing a live array together.
+
 0.07  2026-10-16
     - Distinguish copied files from aliases during arithmetic.
     - Keep PDL aliases alive and reject incompatible or frozen backing files.

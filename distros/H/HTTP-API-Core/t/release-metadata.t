@@ -12,7 +12,8 @@ my $makefile = do {
 
 like $makefile, qr/ABSTRACT_FROM\s*=>\s*'lib\/HTTP\/API\/Core\.pm'/, 'abstract comes from the main module';
 like $makefile, qr/LICENSE\s*=>\s*'perl_5'/, 'distribution license is declared';
-like $makefile, qr/MIN_PERL_VERSION\s*=>\s*'5\.010'/, 'minimum Perl version is declared';
+like $makefile, qr/MIN_PERL_VERSION\s*=>\s*'5\.008008'/, 'minimum Perl version is declared';
+like $makefile, qr/'Time::Local'\s*=>\s*'1\.1901'/, 'require post-2038 date support on 64-bit Perl 5.8.8';
 like $makefile, qr{https://github\.com/kawamurashingo/HTTP-API-Core}, 'repository metadata is declared';
 
 my %manifest = %{ maniread('MANIFEST') };

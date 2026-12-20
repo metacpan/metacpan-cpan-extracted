@@ -1,7 +1,7 @@
 package Data::IntervalTree::Shared;
 use strict;
 use warnings;
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 require XSLoader;
 XSLoader::load('Data::IntervalTree::Shared', $VERSION);
 
@@ -36,7 +36,7 @@ Data::IntervalTree::Shared - shared-memory interval tree (overlap / stabbing que
 
 =head1 DESCRIPTION
 
-An B<interval tree> in shared memory: a set of integer intervals C<[lo, hi]> that
+An B<interval tree> in shared memory: a set of intervals C<[lo, hi]> that
 answers B<overlap> and B<stabbing> queries far faster than scanning every
 interval -- "which stored intervals contain point C<p>?" and "which overlap the
 range C<[lo, hi]>?". It complements L<Data::SegmentTree::Shared> (range-aggregate
@@ -45,16 +45,16 @@ this one indexes a B<set of intervals> for containment/overlap. Classic uses:
 scheduling and calendar conflict detection, IP-range to owner lookup, genomic
 feature overlap, and "what is active at time C<t>".
 
-Endpoints are B<signed 64-bit integers> (timestamps, IP addresses, genomic
-coordinates -- exact, with no floating-point edge cases). Each interval carries a
-user-supplied 64-bit B<id> (defaulting to its insertion index), returned with
+Endpoints default to B<signed 64-bit integers>. Floating-point timestamps
+can use B<binary64> endpoints. Each interval carries a 64-bit B<id>
+(defaulting to its slot index at insertion), returned with
 every match. Internally it is an B<augmented balanced binary search tree> keyed
 by the low endpoint, each node caching the maximum high endpoint of its subtree
 so a query prunes whole subtrees that end before it.
 
-Intervals are B<appended in O(1)> and the balanced tree is B<bulk-built on the
-first query> after any insert, so query recursion is O(log n + k) deep (k =
-matches) regardless of insertion order -- no risk of a degenerate, deep tree.
+Intervals are B<added in O(1)> and the balanced tree is B<bulk-built on the
+first query> after a successful edit. Query recursion is O(log n)
+deep regardless of insertion order.
 Because the intervals live in a shared mapping, B<several processes build and
 query one index>: any process that opens the same backing file, inherits the
 anonymous mapping across C<fork>, or reopens a passed memfd sees the same
@@ -72,7 +72,9 @@ bytes and a fixed header.
 
     my $it = Data::IntervalTree::Shared->new($path, $capacity, $mode);
     my $it = Data::IntervalTree::Shared->new(undef, $capacity);
+    my $it = Data::IntervalTree::Shared->new($path, $capacity, endpoints => 'f64');
     my $it = Data::IntervalTree::Shared->new_memfd($name, $capacity);
+    my $it = Data::IntervalTree::Shared->new_memfd($name, $capacity, endpoints => 'f64');
     my $it = Data::IntervalTree::Shared->new_from_fd($fd);
     my $ro = Data::IntervalTree::Shared->new_readonly($path);   # frozen file, read-only
 
@@ -82,8 +84,13 @@ file or memfd the stored geometry wins and the caller's argument does not
 resize it, though it is still range-checked and an out-of-range value croaks;
 reopening a B<sealed> (frozen) file read-write is refused -- use
 C<new_readonly> instead (see L</"FROZEN (READ-ONLY) MODE">). An optional file
-B<mode> may be passed as the last argument to C<new> (e.g. C<0660>)
+B<mode> may be passed as the third argument to C<new> (e.g. C<0660>)
 for cross-user sharing; it defaults to C<0600> (owner-only).
+
+C<endpoints> accepts C<i64> (the default for new trees) or C<f64>. For
+C<new>, it goes after the optional file mode. An existing tree supplies its
+stored mode, and a conflicting explicit option croaks. In C<f64> mode,
+endpoints and query points accept both infinities and reject NaN.
 
 C<new> and C<new_memfd> create a new segment sparse: pages are allocated as
 they are first written, and once the filesystem is full, an C<add> or query
@@ -93,17 +100,28 @@ so a full filesystem makes them croak instead; on tmpfs and memfd that commits
 the segment's memory at once, and a memory cgroup too small for it gets an OOM
 kill rather than a croak.
 
-=head2 Adding intervals
+=head2 Editing intervals
 
-    my $i = $it->add($lo, $hi);          # id defaults to the insertion index
+    my $i = $it->add($lo, $hi);          # id defaults to the slot index at insertion
     my $i = $it->add($lo, $hi, $id);     # attach an explicit 64-bit id
+    my $removed = $it->remove($id);
+    my $updated = $it->update($id, $lo, $hi);
     $it->build;                          # (optional) force a rebuild now
 
-C<add> appends one interval with integer endpoints C<$lo E<lt>= $hi> (croaks
-otherwise) and an optional integer C<$id>, returning its insertion index; it
-croaks if the tree is full. Intervals are treated as B<closed> (both endpoints
-inclusive). C<build> forces the balanced tree to be (re)built immediately; you
-rarely need it, since queries build automatically after inserts.
+C<add> appends one interval with C<$lo E<lt>= $hi> and an optional integer
+C<$id>, returning its slot index. It croaks if the tree is full or the
+endpoints are reversed. Intervals are B<closed> (both endpoints inclusive).
+Default ids can repeat after removals.
+
+C<remove($id)> removes every interval with that id and fills gaps with
+intervals from the tail, preserving their ids. It returns true if any
+interval was removed, false if the id was absent.
+
+C<update($id, $lo, $hi)> replaces the endpoints of every interval with
+that id. It returns true if the id was found, false if it was absent, and
+croaks if C<$lo E<gt> $hi>.
+
+C<build> completes a pending rebuild immediately. Queries do this automatically.
 
 =head2 Queries
 
@@ -119,7 +137,7 @@ stab is exactly C<overlaps($p, $p)>.
 
 =head2 Introspection and lifecycle
 
-    $it->count;         # number of intervals added
+    $it->count;         # number of live intervals
     $it->capacity;      # maximum number of intervals
     $it->clear;         # remove all intervals
     $it->stats;         # { count, capacity, dirty, ops, mmap_size, frozen, readonly }
@@ -142,8 +160,8 @@ the family: a B<backing file>, an B<anonymous mapping inherited across
 C<fork>>, or a B<memfd> passed to an unrelated process and reopened with C<<
 new_from_fd($fd) >>. The descriptor you pass is duplicated
 (C<F_DUPFD_CLOEXEC>), so it stays yours to close and closing it does not
-disturb the handle. Any process can add intervals; the first query after an
-add rebuilds the shared tree once (under the write lock), and subsequent
+disturb the handle. Any process can edit intervals. The first query that
+finds a pending rebuild runs it under the write lock, and subsequent
 queries run concurrently under the read lock.
 
 =head1 FROZEN (READ-ONLY) MODE
@@ -164,10 +182,9 @@ consumers open it B<read-only> and query it with B<no locking at all>.
 C<freeze> takes the write lock, force-completes any balanced-tree build still
 pending (so a frozen tree is never left C<dirty>), marks the tree B<permanently
 immutable> (there is no unfreeze -- rebuild the file to change it), and flushes
-the seal to disk. A frozen tree rejects every mutator (C<add>, C<build>,
-C<clear>) with a croak, and a read-write reopen (C<< new($path, ...) >>) of a
-sealed file is B<refused> -- so a shipped artifact can never be silently mutated
-out from under its readers.
+the seal to disk. A frozen tree rejects every mutator (C<add>, C<remove>,
+C<update>, C<build>, C<clear>) with a croak, and refuses a read-write reopen
+(C<< new($path, ...) >>).
 
 C<new_readonly($path)> maps the file C<O_RDONLY> / C<PROT_READ> and B<requires it
 to be frozen> (it croaks on a file that was never C<freeze>d). Because
@@ -188,7 +205,7 @@ filesystem: the lock is a Linux futex (process-local to one kernel), and the
 =head1 SECURITY
 
 Backing files are created with mode C<0600> (owner-only) by default; pass an
-explicit octal mode (e.g. C<0660>) as the last argument to C<new> for cross-user
+explicit octal mode (e.g. C<0660>) as the third argument to C<new> for cross-user
 sharing. The file is opened with C<O_NOFOLLOW> and C<O_EXCL>, and the header is
 validated on attach. Any process granted write access is trusted not to corrupt
 the mapping.
@@ -196,10 +213,11 @@ the mapping.
 =head1 CRASH SAFETY
 
 Mutation is guarded by a futex-based write-preferring rwlock with PID-encoded
-ownership and dead-owner recovery. Adds are short bounded appends and the bulk
-build runs entirely under the write lock, so a crash leaves the index consistent
-up to the last completed operation (a crash mid-build simply leaves it marked for
-rebuild). B<Limitation>: PID reuse is not detected (very unlikely in practice).
+ownership and dead-owner recovery. An interrupted add survives only if it
+published the count. Recovery finishes a pending tail move and removal,
+reapplies a pending endpoint update, or completes a pending clear. An
+interrupted build remains pending for the next query. B<Limitation>: PID
+reuse is not detected (very unlikely in practice).
 
 Reader-slot exhaustion (slotless readers): dead-process recovery attributes a
 crashed lock holder's contribution through its reader-slot. The slot table holds

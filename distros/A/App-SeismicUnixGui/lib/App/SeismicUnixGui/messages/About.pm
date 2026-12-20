@@ -1,6 +1,6 @@
 package App::SeismicUnixGui;
 
-$VERSION = '0.87.6';
+$VERSION = '0.88.0';
 use strict;
 use warnings;
 

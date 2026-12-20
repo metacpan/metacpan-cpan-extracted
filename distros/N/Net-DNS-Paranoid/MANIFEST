@@ -7,6 +7,8 @@ cpanfile
 lib/Net/DNS/Paranoid.pm
 t/00_compile.t
 t/01_simple.t
+t/02_host_check.t
+t/03_ipv6.t
 t/MockResolver.pm
 xt/02_perlcritic.t
 META.yml

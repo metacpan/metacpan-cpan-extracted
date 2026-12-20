@@ -11,7 +11,7 @@ use Praxo::Models ();
 use Praxo::Errors qw(praxo_error);
 
 our @EXPORT_OK = qw(
-    MultiSink FilterSink MemoryStore CheckpointAllowlist PathChecker
+    MultiSink FilterSink PiiRedactedSink MemoryStore CheckpointAllowlist PathChecker
     ContextBudget estimate_tokens truncate_to_tokens compact_context
 );
 
@@ -37,6 +37,27 @@ sub new {
 sub emit {
     my ($self, $event) = @_;
     $self->{sink}->emit($event) if $self->{predicate}->($event);
+}
+
+package Praxo::Runtime::PiiRedactedSink;
+
+sub new {
+    my ($class, $sink, $redactor) = @_;
+    if (!defined $redactor) {
+        require Praxo::Middleware;
+        $redactor = Praxo::Middleware::PiiRedactor->new();
+    }
+    return bless { sink => $sink, redactor => $redactor }, $class;
+}
+
+sub emit {
+    my ($self, $event) = @_;
+    return if !defined $self->{sink};
+    my %copy = %$event;
+    if (defined $copy{data}) {
+        $copy{data} = $self->{redactor}->redact_value($event->{data});
+    }
+    $self->{sink}->emit(\%copy);
 }
 
 package Praxo::Runtime::MemoryStore;

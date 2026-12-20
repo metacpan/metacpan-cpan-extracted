@@ -94,4 +94,21 @@ use Data::Buffer::Shared::Str;
     is($vals[0], 12345, 'as_scalar keeps buffer alive after scope exit');
 }
 
+{
+    package FetchCounter;
+    sub TIESCALAR { my ($class, $v) = @_; bless { v => $v, n => 0 }, $class }
+    sub FETCH { $_[0]{n}++; $_[0]{v} }
+}
+
+{
+    require File::Temp;
+    my $dir = File::Temp::tempdir(CLEANUP => 1);
+    tie my $path, 'FetchCounter', "$dir/tied";
+    my $b = Data::Buffer::Shared::I64->new($path, 4);
+    is((tied $path)->{n}, 1, 'new fetches a tied path once');
+    tie my $name, 'FetchCounter', 'tied';
+    my $m = Data::Buffer::Shared::Str->new_memfd($name, 4, 8);
+    is((tied $name)->{n}, 1, 'new_memfd fetches a tied name once');
+}
+
 done_testing;

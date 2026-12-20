@@ -70,4 +70,21 @@ ok defined($s->insert(0, 0, 1)), 'map still usable after a dying callback (lock 
         'callback inserts are present and consistent';
 }
 
+{
+    package CountFetch;
+    sub TIESCALAR { my ($c, $v) = @_; bless { v => $v, n => 0 }, $c }
+    sub FETCH { $_[0]{n}++; $_[0]{v} }
+}
+{
+    require File::Temp;
+    my $dir = File::Temp::tempdir(CLEANUP => 1);
+    my $tied = tie my $path, 'CountFetch', "$dir/fetch.sph";
+    my $m = Data::SpatialHash::Shared->new($path, 16, 0, 1);
+    is $tied->{n}, 1, 'new fetches a tied path once';
+    $m->freeze;
+    $tied->{n} = 0;
+    Data::SpatialHash::Shared->new_readonly($path);
+    is $tied->{n}, 1, 'new_readonly fetches a tied path once';
+}
+
 done_testing;

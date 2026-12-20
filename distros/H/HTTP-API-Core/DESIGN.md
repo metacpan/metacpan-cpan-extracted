@@ -227,7 +227,7 @@ The foundation includes:
 
 These capabilities form the stable baseline of the project.
 
-Future development should improve and extend this foundation without unnecessarily expanding the role of the core.
+Future development should preserve and refine this foundation under the long-term maintenance policy.
 
 ## Compatibility policy
 
@@ -254,14 +254,48 @@ If a public interface must change incompatibly, the change should be deliberate,
 
 Bug fixes may change behavior when the previous behavior was clearly incorrect, unsafe, or inconsistent with documented semantics. Such changes should include regression tests and release notes.
 
+## Long-term maintenance policy (effective after v1.18)
+
+Proactive feature expansion ends with v1.18. The core is functionally mature;
+the default for subsequent changes is stabilization and maintenance, not growth.
+
+* Prioritize security fixes, demonstrated defects, compatibility, documentation,
+  and necessary tooling maintenance.
+* Preserve documented 1.x contracts, Perl 5.8.8 compatibility, transport
+  independence, and minimal mandatory runtime dependencies.
+* Avoid speculative features, metric-only refactoring, feature-count competition,
+  and unnecessary major releases. Refactor only for a concrete maintenance,
+  correctness, or security benefit.
+* New public capabilities are exceptional: require demonstrated cross-service
+  need, no reasonable solution outside the core, satisfaction of every feature
+  decision criterion below, regression tests, documentation, and explicit
+  maintainer approval. The non-goals remain outside the core.
+* Changes to this policy require explicit maintainer review and documented
+  justification. Compatibility exceptions must follow the compatibility policy.
+* Release when meaningful changes warrant it, not to meet a version-number or
+  coverage target.
+
+### Transition to steady-state maintenance
+
+Track the transition in [issue #306](https://github.com/kawamurashingo/HTTP-API-Core/issues/306).
+Confirm CPAN publication, reconcile outstanding roadmap work, resolve known
+critical defects, verify public contracts and distribution tests, validate
+representative real-world integrations, and verify that another maintainer can
+understand, test, fix and prepare a release using documented procedures.
+Observe operational stability for approximately three to six months. Review
+progress in the first half of 2027 and target formal transition during 2027
+only if the criteria are met. These are planning targets, not release deadlines.
+
+Maintenance is not abandonment. Preserve reproducibility, knowledge transfer,
+and the ability of downstream users to replace the library.
+
 ## Development direction
 
-Post-1.0 development should prioritize refinement over feature count.
+Post-1.0 development should prioritize refinement over feature count. After v1.18, the long-term maintenance policy above governs all proposals.
 
 Good candidates include:
 
 * improving diagnostics and error context
-* supporting additional broadly applicable HTTP API patterns
 * improving interoperability with alternate transports
 * strengthening tests around edge cases
 * improving documentation and examples
@@ -284,7 +318,7 @@ Before adding a feature to the core, ask:
 6. Can it be added without unnecessarily breaking existing users?
 7. Does it preserve the project's small, boring, dependency-light character?
 
-If several answers are no, the feature probably belongs in an extension or service-specific client instead of the core.
+After v1.18, all seven answers must be yes before a new feature can be considered. This is necessary but not sufficient: the exceptional-feature requirements in the long-term maintenance policy also apply.
 
 ## Changes to existing APIs
 

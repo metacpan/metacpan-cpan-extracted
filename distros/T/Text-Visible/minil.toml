@@ -1,0 +1,12 @@
+name           = "Text-Visible"
+badges         = [ 'github-actions/test', 'metacpan' ]
+authority      = "cpan:UTASHIRO"
+
+module_maker   = "ModuleBuildTiny"
+static_install = "auto"
+
+[FileGatherer]
+exclude_match = [ '^\.superpowers/' ]
+
+[release]
+branch = "main"

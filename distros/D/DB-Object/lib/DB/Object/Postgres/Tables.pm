@@ -586,8 +586,8 @@ EOT
             type            => ( substr( $ref->{data_type}, 0, 1 ) eq '_' ? substr( $ref->{data_type}, 1 ) : $ref->{data_type} ),
             # table_object    => $self,
         };
-        $self->{type} = $ref->{table_type} if( !$self->{type} );
-        $self->{schema} = $ref->{schema_name} if( !$self->{schema} );
+        $self->{type}   = $ref->{table_type}   if( !$self->{type} );
+        $self->{schema} = $ref->{schema_name}  if( !$self->{schema} );
         $self->{parent} = $ref->{table_parent} if( !$self->{table_parent} );
         if( $ref->{index_name} &&
             !CORE::exists( $index->{ $ref->{index_name} } ) )

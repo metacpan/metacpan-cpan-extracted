@@ -1,0 +1,7 @@
+Revision history for Data-TripleBuffer-Shared
+
+0.02  2026-12-19
+    - Struct-layout frames: named fields published together.
+
+0.01  2026-12-19
+    - Initial release.

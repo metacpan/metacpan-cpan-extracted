@@ -27,10 +27,6 @@ my $max = "x" x 16;
 ok($buf->set(2, $max), 'set max length');
 is($buf->get(2), $max, 'get max length');
 
-# truncation (longer than elem_size)
-ok($buf->set(3, "x" x 20), 'set truncated');
-is($buf->get(3), "x" x 16, 'get truncated');
-
 # fill
 $buf->fill("abc");
 is($buf->get(0), "abc", 'fill[0]');

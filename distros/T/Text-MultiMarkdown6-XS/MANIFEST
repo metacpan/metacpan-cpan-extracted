@@ -89,6 +89,7 @@ t/00-load.t
 t/10-convert.t
 t/20-options.t
 t/30-corpus.t
+t/40-crash.t
 t/corpus/docs-maruku-unittest/abbreviations.html
 t/corpus/docs-maruku-unittest/abbreviations.text
 t/corpus/docs-maruku-unittest/alt.html

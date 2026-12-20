@@ -29,7 +29,7 @@ DESCRIPTION
     Points are appended in O(1) and each carries a user-supplied 64-bit id
     (defaulting to its insertion index). To keep queries fast regardless of
     insertion order, the tree is bulk-built balanced (median split on a
-    cycling axis) the first time it is queried after any insert, so query
+    cycling axis) the first time it is queried after an edit, so query
     recursion is O(log n) deep -- there is no risk of a degenerate, deep tree
     from sorted inserts.
 
@@ -71,22 +71,38 @@ METHODS
     commits the segment's memory at once, and a memory cgroup too small for it
     gets an OOM kill rather than a croak.
 
-  Adding points
+  Editing points
         my $i = $kd->add(\@coords);          # id defaults to the insertion index
         my $i = $kd->add(\@coords, $id);     # attach an explicit 64-bit id
+        my $n = $kd->add_packed($ids, $coords);
+        my $removed = $kd->remove($id);
+        my $moved = $kd->move($id, \@coords);
         $kd->build;                          # (optional) force a rebuild now
 
     "add" appends one point (an array reference of exactly $dims finite
     coordinates) with an optional integer $id and returns its insertion index;
     it croaks if the tree is full or a coordinate is missing or non-finite.
     "build" forces the balanced tree to be (re)built immediately; you rarely
-    need it, since queries build automatically after inserts.
+    need it, since queries build automatically after edits.
+
+    "add_packed" appends a batch under one write lock and returns the number
+    added. $ids uses "pack('Q*', ...)" and $coords uses "pack('d*', ...)" with
+    $dims consecutive finite doubles per point. A malformed or oversized batch
+    croaks before publishing any points.
+
+    "remove" removes every point carrying $id and returns true if found, false
+    otherwise. It frees capacity and may reassign insertion indices.
+
+    "move" sets every point carrying $id to the given finite coordinates and
+    returns true if found, false otherwise.
 
   Queries
         my $near  = $kd->nearest(\@point);       # { id, dist } or undef if empty
         my @knn   = $kd->knn(\@point, $m);       # up to $m nearest, closest first
         my @ids   = $kd->range(\@lo, \@hi);      # ids whose coords lie in [lo, hi] per axis
         my @ball  = $kd->radius(\@point, $r);    # { id, dist } within Euclidean distance $r
+        my ($ids, $dists) = $kd->knn_packed($coords, $k);
+        my ($ball_ids, $ball_dists, $counts) = $kd->radius_packed($coords, $r);
 
     "nearest" returns the single closest point as "{ id => ..., dist => ... }"
     (Euclidean distance), or "undef" if the index is empty. "knn" returns up
@@ -94,11 +110,25 @@ METHODS
     a plain list of the ids of every point inside the axis-aligned box with
     corners "\@lo" and "\@hi" (order unspecified). "radius" returns "{ id,
     dist }" hash references for every point within Euclidean distance $r,
-    closest first. All query points and box corners are array references of
+    closest first. Their query points and box corners are array references of
     exactly $dims finite coordinates.
 
+    "knn_packed" takes consecutive query points as "pack('d*', ...)" and
+    returns flat "Q*" ids and "d*" Euclidean distances, closest first within
+    each group of "min($k, count)" results in query order.
+
+    "radius_packed" takes the same packed query points and returns flat "Q*"
+    ids, "d*" Euclidean distances, and one "L*" count per query. Results
+    within $r are closest first in each group.
+
+    The binary templates are native-endian: "Q*" is unsigned 64-bit, "L*" is
+    unsigned 32-bit, and "d*" is native double.
+
+    Pass the bytes of a matching physical PDL piddle as "${ $pdl->get_dataref
+    }".
+
   Introspection and lifecycle
-        $kd->count;         # number of points added
+        $kd->count;         # number of live points
         $kd->capacity;      # maximum number of points
         $kd->dims;          # number of dimensions
         $kd->clear;         # remove all points
@@ -134,19 +164,19 @@ FROZEN (READ-ONLY) MODE
     still pending (so a frozen tree is never left "dirty"), marks the tree
     permanently immutable (there is no unfreeze -- rebuild the file to change
     it), and flushes the seal to disk. A frozen tree rejects every mutator
-    ("add", "build", "clear") with a croak, and a read-write reopen
-    ("new($path, ...)") of a sealed file is refused -- so a shipped artifact
-    can never be silently mutated out from under its readers.
+    with a croak, and a read-write reopen ("new($path, ...)") of a sealed file
+    is refused -- so a shipped artifact can never be silently mutated out from
+    under its readers.
 
     new_readonly($path) maps the file "O_RDONLY" / "PROT_READ" and requires it
     to be frozen (it croaks on a file that was never "freeze"d). Because
     "freeze" guarantees the balanced tree is already built, and a sealed
-    tree's points and links are immutable, "nearest", "knn", "range",
-    "radius", "count" and "stats" read them directly, taking no reader lock
-    and never rebuilding -- the mapping is never written, so a read-only view
-    works from a read-only file descriptor or a read-only filesystem, and any
-    number of processes can share one "PROT_READ" mapping. "frozen" and
-    "readonly" report the two states.
+    tree's points and links are immutable, queries, "count" and "stats" read
+    them directly, taking no reader lock and never rebuilding -- the mapping
+    is never written, so a read-only view works from a read-only file
+    descriptor or a read-only filesystem, and any number of processes can
+    share one "PROT_READ" mapping. "frozen" and "readonly" report the two
+    states.
 
     Portability. The on-disk format is native binary (native-endian 64-bit
     words), so a frozen file may be copied only between machines of the same
@@ -162,8 +192,8 @@ SHARING ACROSS PROCESSES
     "fork", or a memfd passed to an unrelated process and reopened with
     new_from_fd($fd). The descriptor you pass is duplicated
     ("F_DUPFD_CLOEXEC"), so it stays yours to close and closing it does not
-    disturb the handle. Any process can add points; the first query after an
-    add rebuilds the shared tree once (under the write lock), and subsequent
+    disturb the handle. Any process can edit points; the first query after an
+    edit rebuilds the shared tree once (under the write lock), and subsequent
     queries run concurrently under the read lock.
 
 SECURITY
@@ -175,22 +205,21 @@ SECURITY
 
 CRASH SAFETY
     Mutation is guarded by a futex-based write-preferring rwlock with
-    PID-encoded ownership and dead-owner recovery. Adds are short bounded
-    appends and the bulk build runs entirely under the write lock, so a crash
-    leaves the index consistent up to the last completed operation (a crash
-    mid-build simply leaves it marked for rebuild). Limitation: PID reuse is
-    not detected (very unlikely in practice).
+    PID-encoded ownership and dead-owner recovery. Appends publish the new
+    count once the points are written. Recovery finishes a published remove or
+    move and marks an interrupted build for rebuilding. Limitation: PID reuse
+    is not detected (very unlikely in practice).
 
     Reader-slot exhaustion (slotless readers): dead-process recovery
     attributes a crashed lock holder's contribution through its reader-slot.
-    The slot table holds 1024 entries (one per concurrent reader process). If
-    more than that many reader processes share one mapping at once, a reader
-    that cannot claim a slot proceeds "slotless" -- it still takes the read
-    lock but leaves no per-process record. If such a slotless reader is then
-    killed while holding the read lock, its share of the lock cannot be
+    The slot table holds 1024 entries (one per open handle in each reader
+    process). If more than that many handles share one mapping at once, a
+    reader that cannot claim a slot proceeds "slotless" -- it still takes the
+    read lock but leaves no per-process record. If such a slotless reader is
+    then killed while holding the read lock, its share of the lock cannot be
     attributed to a dead process, so writer recovery cannot reclaim it and
     writers may block until the mapping is recreated. Reaching this needs more
-    than 1024 concurrent reader processes on one mapping plus a crash in the
+    than 1024 concurrent reader handles on one mapping plus a crash in the
     brief read-lock window; the dead-process slot reclaim keeps the table from
     filling with stale entries, so in practice it is very unlikely.
 

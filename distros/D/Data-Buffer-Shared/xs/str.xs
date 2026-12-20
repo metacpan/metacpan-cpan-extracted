@@ -7,7 +7,7 @@ new(char* class, SV* path, UV capacity, UV str_len, UV file_mode = 0600)
         char errbuf[BUF_ERR_BUFLEN];
         /* Capture the PV here, after every INPUT conversion has run its get-magic:
            a typemap-captured char* would dangle if a later arg's magic realloced it. */
-        const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
+        const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
         if (str_len > 0xFFFFFFFFU) croak("Data::Buffer::Shared::Str->new: max length exceeds 2^32");
         BufHandle* buf = buf_str_create(p, (uint64_t)capacity, (uint32_t)str_len, (mode_t)file_mode, errbuf);
         if (!buf) croak("Data::Buffer::Shared::Str: %s", errbuf[0] ? errbuf : "unknown error");
@@ -46,7 +46,8 @@ set(SV* self_sv, UV idx, SV* val_sv)
         STRLEN vlen;
         const char *vstr = SvPV(val_sv, vlen);
         REEXTRACT_BUF("Data::Buffer::Shared::Str", self_sv);
-        RETVAL = buf_str_set(h, (uint64_t)idx, vstr, (uint32_t)(vlen < h->elem_size ? vlen : h->elem_size));
+        if (idx >= h->capacity) XSRETURN_NO;
+        RETVAL = buf_str_set(h, (uint64_t)idx, vstr, buf_str_checked_len(aTHX_ vlen, h->elem_size));
     OUTPUT:
         RETVAL
 
@@ -77,6 +78,7 @@ set_slice(SV* self_sv, UV from, ...)
         EXTRACT_BUF("Data::Buffer::Shared::Str", self_sv);
         UV count = items - 2;
         if (count == 0) XSRETURN_YES;
+        if (count > h->capacity || from > h->capacity - count) XSRETURN_NO;
         uint32_t esz = h->elem_size;
         char *tmp;
         Newxz(tmp, count * esz, char);
@@ -84,8 +86,7 @@ set_slice(SV* self_sv, UV from, ...)
         for (UV i = 0; i < count; i++) {
             STRLEN vlen;
             const char *vstr = SvPV(ST(i + 2), vlen);
-            uint32_t copy_len = (uint32_t)(vlen < esz ? vlen : esz);
-            memcpy(tmp + i * esz, vstr, copy_len);
+            memcpy(tmp + i * esz, vstr, buf_str_checked_len(aTHX_ vlen, esz));
         }
         REEXTRACT_BUF("Data::Buffer::Shared::Str", self_sv);
         RETVAL = buf_str_set_slice(h, (uint64_t)from, (uint64_t)count, tmp);
@@ -99,7 +100,7 @@ fill(SV* self_sv, SV* val_sv)
         STRLEN vlen;
         const char *vstr = SvPV(val_sv, vlen);
         REEXTRACT_BUF("Data::Buffer::Shared::Str", self_sv);
-        buf_str_fill(h, vstr, (uint32_t)(vlen < h->elem_size ? vlen : h->elem_size));
+        buf_str_fill(h, vstr, buf_str_checked_len(aTHX_ vlen, h->elem_size));
 
 UV
 capacity(SV* self_sv)
@@ -242,7 +243,7 @@ new_memfd(char* class, SV* name, UV capacity, UV str_len)
         char errbuf[BUF_ERR_BUFLEN];
         /* Capture the PV here, after every INPUT conversion has run its get-magic:
            a typemap-captured char* would dangle if a later arg's magic realloced it. */
-        const char *nm = (SvGETMAGIC(name), SvOK(name)) ? SvPV_nolen(name) : NULL;
+        const char *nm = (SvGETMAGIC(name), SvOK(name)) ? SvPV_nomg_nolen(name) : NULL;
         if (str_len > 0xFFFFFFFFU) croak("Data::Buffer::Shared::Str->new_memfd: max length exceeds 2^32");
         BufHandle* buf = buf_str_create_memfd(nm, (uint64_t)capacity, (uint32_t)str_len, errbuf);
         if (!buf) croak("Data::Buffer::Shared::Str: %s", errbuf[0] ? errbuf : "unknown error");
@@ -342,8 +343,8 @@ stats(SV* self_sv)
     CODE:
         EXTRACT_BUF("Data::Buffer::Shared::Str", self_sv);
         HV *hv = newHV();
-        hv_store(hv, "capacity",   8, newSVuv((UV)h->hdr->capacity), 0);
-        hv_store(hv, "elem_size",  9, newSVuv((UV)h->hdr->elem_size), 0);
+        hv_store(hv, "capacity",   8, newSVuv((UV)h->capacity), 0);
+        hv_store(hv, "elem_size",  9, newSVuv((UV)h->elem_size), 0);
         hv_store(hv, "mmap_size",  9, newSVuv((UV)h->mmap_size), 0);
         hv_store(hv, "variant_id",10, newSVuv((UV)h->hdr->variant_id), 0);
         hv_store(hv, "recoveries",10, newSVuv((UV)__atomic_load_n(&h->hdr->stat_recoveries, __ATOMIC_RELAXED)), 0);

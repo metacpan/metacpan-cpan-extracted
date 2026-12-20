@@ -1,0 +1,7 @@
+Revision history for PDL-ML-Vision
+
+0.001   2026-12-10
+        - Initial release: pure-Perl/PDL TorchVision analog with
+          PDL::ML::Vision::Transforms (compose, to_tensor, hwc_to_chw,
+          chw_to_hwc, normalize, center_crop, resize_nearest,
+          imagenet/clip/siglip presets) and PDL::ML model loading.

@@ -114,6 +114,10 @@ METHODS
     argument instead of a path ("undef" for an unnamed memfd): "($name,
     $dtype, @shape)".
 
+    @shape is row-major (slowest dimension first). "as_pdl_alias" and "to_pdl"
+    present reversed dims (fastest first), so use shape "[h,w]" for PDL dims
+    "[w,h]".
+
     @shape must have 1 to 8 dimensions, each ">= 1". The constructor croaks on
     an unknown dtype, on no dimensions or a zero/negative dimension, on more
     than 8 dimensions, or if the implied data buffer ("product(shape) *
@@ -231,6 +235,15 @@ METHODS
     "numel") and "itemsize" never change; "shape"/"strides"/"ndim" change only
     under "reshape".
 
+        my $base = $a->ptr;
+        my $element = $a->ptr_at(@idx);
+
+    "ptr" returns the data base address as a UV. "ptr_at" returns the address
+    of the element at the full multi-index as a UV, with the same checks as
+    "get". Keep the array alive while using either pointer and coordinate
+    access yourself. On a "new_readonly" handle, the memory is mapped
+    "PROT_READ".
+
   Lifecycle
         $a->path; $a->memfd; $a->sync; $a->unlink;   # or Class->unlink($path)
 
@@ -240,6 +253,32 @@ METHODS
     ("undef" for anonymous, memfd, or fd-reopened arrays); "memfd" returns the
     backing descriptor -- the memfd of a "new_memfd" array or the dup'd fd of
     a "new_from_fd" array, and -1 for file-backed or anonymous arrays.
+
+  eventfd
+        $a->eventfd;  $a->eventfd_set($fd);  $a->fileno;
+        $a->notify;   $a->eventfd_consume;
+
+    "eventfd" creates a non-blocking eventfd (once) and returns it. The handle
+    owns its eventfd: it closes it on destruction or when "eventfd_set"
+    installs another, so pass "eventfd_set" a descriptor of its own (e.g. a
+    "dup"). "fileno" returns it, or -1. "notify" adds 1 to it;
+    "eventfd_consume" returns and resets the count, or "undef" if none is
+    pending.
+
+  Change notification
+        my $gen = $a->generation;
+        $a->touch;
+        my $next = $a->wait_for_change($gen, $timeout_seconds);
+
+    "generation" reads the shared 32-bit counter with acquire ordering.
+    Successful write-locked mutations advance it with release ordering,
+    wrapping at 2**32. "touch" advances it without taking the array lock, for
+    writes via "ptr" or "as_pdl_alias". It croaks on a frozen array. Call
+    "notify" to signal the eventfd. "wait_for_change" returns a generation
+    different from $gen, or "undef" on timeout. Omit the timeout, pass
+    "undef", or pass a negative value to wait indefinitely. Zero polls. On a
+    frozen array, it returns immediately with the final generation if it
+    differs, otherwise "undef".
 
 STATS
     stats() returns a hashref describing the array:
@@ -309,10 +348,11 @@ PDL INTEROP
         shared memory -- visible to every process that maps it -- and reads
         see live data. The array is kept alive for as long as the piddle.
 
-        This one method needs PDL at build time (it is compiled against PDL's
-        C API): if the module was installed without PDL present it "croak"s,
-        while the copy methods above keep working through a runtime "require
-        PDL". Reinstall with PDL installed to enable it.
+        "get_dataref" caches a copy on first use. Use buffer() or piddle
+        operations to read current data.
+
+        This method requires PDL 2.100 or newer at build time. The copy
+        methods load PDL at runtime.
 
         Caveats. The alias bypasses the rwlock: you must coordinate access
         yourself (no other process mutating concurrently), as with any
@@ -324,6 +364,10 @@ PDL INTEROP
         "as_pdl_alias" refuses frozen arrays; use "to_pdl" for a safe copy.
         Discard aliases before "freeze", since they bypass the seal as well as
         the lock.
+
+    *   Data::NDArray::Shared::built_with_pdl()
+
+        Returns true if the XS was built with support for "as_pdl_alias".
 
     *   "$bytes = $array->buffer"
 
@@ -358,6 +402,9 @@ FROZEN (READ-ONLY) MODE
     "multiply", "update_from_bytes") with a croak, and a read-write reopen
     ("new($path, ...)") of a sealed file is refused -- so a shipped artifact
     can never be silently mutated out from under its readers.
+
+    Pointers obtained via "ptr" or "ptr_at" before "freeze" still point into a
+    writable mapping.
 
     new_readonly($path) maps the file "O_RDONLY" / "PROT_READ" and requires it
     to be frozen (it croaks on a file that was never "freeze"d). Because a

@@ -1,0 +1,7 @@
+Revision history for PDL-ML-Agent
+
+0.001   2026-12-10
+        - Initial release: pure-Perl agent runtime (ToolRegistry with
+          approval hooks, Context with budget compaction & JSONL
+          transcripts, Loop turn driver, and Trace logger) using core
+          JSON::PP.

@@ -1,7 +1,7 @@
-package Concierge::Desk::DeferredComponent v0.14.0;
+package Concierge::Desk::DeferredComponent v0.14.2;
 use v5.36;
 
-our $VERSION = 'v0.13.0';
+our $VERSION = 'v0.14.2';
 
 # ABSTRACT: Stand-in that defers a 'defer' component's real construction until first use
 
@@ -21,7 +21,6 @@ sub AUTOLOAD {
 
     my $called = $AUTOLOAD;
     $called =~ s/.*:://;
-    return if $called eq 'DESTROY';   # never fall through to build-on-teardown
 
     unless ($self->{_real}) {
         my $comp;
@@ -46,14 +45,17 @@ sub AUTOLOAD {
     return $self->{_real}->$called(@_);
 }
 
-# Explicit no-op DESTROY. Without this, object teardown would invoke
-# AUTOLOAD for 'DESTROY' (Perl calls AUTOLOAD for a missing DESTROY just
-# like any other missing method); the 'return if DESTROY' guard above
-# only prevents AUTOLOAD from returning early in that case, it does not
-# avoid the AUTOLOAD call itself -- and critically, without this, object
-# teardown at the end of every test/request would itself trigger the
-# deferred build.
-sub DESTROY { }
+# Explicit no-op DESTROY, so object teardown resolves directly to this
+# method instead of falling through to AUTOLOAD for 'DESTROY' (Perl
+# invokes AUTOLOAD for a missing DESTROY just like any other missing
+# method) -- critically, without this, object teardown at the end of
+# every test/request would itself trigger the deferred build. Since this
+# sub exists, normal method resolution always finds it first --
+# untestable by design (object teardown timing isn't something a test
+# can observe from outside), not a coverage gap.
+sub DESTROY {
+    # uncoverable subroutine
+}
 
 1;
 
@@ -65,7 +67,7 @@ Concierge::Desk::DeferredComponent - Stand-in that defers a 'defer' component's 
 
 =head1 VERSION
 
-v0.14.0
+v0.14.2
 
 =head1 SYNOPSIS
 

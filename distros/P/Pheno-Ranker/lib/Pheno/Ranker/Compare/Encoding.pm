@@ -8,36 +8,74 @@ use MIME::Base64 qw(encode_base64 decode_base64);
 
 use Exporter 'import';
 our @EXPORT_OK =
-  qw(create_binary_digit_string binary_to_base64 _base64_to_binary);
+  qw(build_variable_index encode_records create_binary_digit_string binary_to_base64 _base64_to_binary);
+
+sub build_variable_index {
+    my ( $glob_hash, $weight ) = @_;
+
+    # Assign positions only after all reference records have been seen and
+    # any sampling is complete. A later key could sort before an earlier one.
+    # Sorting once gives every reference and target the same column order,
+    # independent of record order and Perl's hash iteration order.
+    # For [Blue, Green, Red, Short, Tall], Red is at position 2 and Tall at 4.
+    my @keys = sort keys %$glob_hash;
+    my %position;
+    @position{@keys} = ( 0 .. $#keys );
+    my $index = {
+        keys     => \@keys,
+        position => \%position,
+        zeros    => '0' x scalar @keys,
+    };
+
+    # If only Red has weight 3, its bit expands to 111 and Tall moves to
+    # position 6: 00101 becomes 0011101. Precompute each span's start and
+    # replacement string so a record never needs to scan the entire vocabulary.
+    if ( defined $weight ) {
+        my $zeros = '';
+        my @spans;
+        for my $key (@keys) {
+            my $width = $glob_hash->{$key};
+            push @spans, [ length($zeros), '1' x $width ];
+            $zeros .= '0' x $width;
+        }
+        $index->{spans}          = \@spans;
+        $index->{weighted_zeros} = $zeros;
+    }
+    return $index;
+}
 
 sub create_binary_digit_string {
     my ( $export, $weight, $glob_hash, $cmp_hash ) = @_;
+    my $index = build_variable_index( $glob_hash, $weight );
+    return encode_records( $export, $index, $cmp_hash );
+}
+
+sub encode_records {
+    my ( $export, $index, $cmp_hash ) = @_;
+    my $position = $index->{position};
+    my $spans    = $index->{spans};
     my %out_hash;
 
-    # *** IMPORTANT ***
-    # Being a nested for, keys %{$glob_hash} does not need sorting
-    # BUT, we sort to follow the same order as serialized (sorted)
-    my @sorted_keys_glob_hash = sort keys %{$glob_hash};
+    for my $individual_id ( keys %$cmp_hash ) {
+        my $binary_str          = $index->{zeros};
+        my $binary_str_weighted = $index->{weighted_zeros};
 
-    # IDs of each indidividual
-    for my $individual_id ( keys %{$cmp_hash} ) {    # no need to sort
-
-        # One-hot encoding = Representing categorical data as numerical
-        my ( $binary_str, $binary_str_weighted ) = ('') x 2;
-
-        for my $key (@sorted_keys_glob_hash) {
-            my $has_value = exists $cmp_hash->{$individual_id}{$key};
-            $binary_str .= $has_value ? '1' : '0';
-            if ( defined $weight ) {
-                $binary_str_weighted .=
-                  $has_value
-                  ? ( '1' x $glob_hash->{$key} )
-                  : ( '0' x $glob_hash->{$key} );
+        # Start with a full-length zero vector and look up only the record's
+        # own keys. Red and Tall turn 00000 into 00101 in either order; absent
+        # variables already have the correct bit. With 30 keys in a record
+        # and 7,000 in the reference, this takes 30 lookups instead of 7,000.
+        # Target-only and sampled-out keys have no position. Position 0 is valid.
+        for my $key ( keys %{ $cmp_hash->{$individual_id} } ) {
+            my $pos = $position->{$key};
+            next unless defined $pos;
+            substr( $binary_str, $pos, 1 ) = '1';
+            if ($spans) {
+                my ( $start, $ones ) = @{ $spans->[$pos] };
+                substr( $binary_str_weighted, $start, length($ones) ) = $ones;
             }
         }
 
-        # If weight is not defined, simply assign the unweighted string once.
-        $binary_str_weighted = $binary_str unless defined $weight;
+        $binary_str_weighted = $binary_str unless $spans;
 
         $out_hash{$individual_id}{binary_digit_string} = $binary_str;
         $out_hash{$individual_id}{binary_digit_string_weighted} =
@@ -45,12 +83,12 @@ sub create_binary_digit_string {
 
         if ( defined $export ) {
 
-            # Convert string => raw bytes > zlib-compres => Base64
+            # Pack the full-length strings before compressing and encoding.
             $out_hash{$individual_id}{zlib_base64_binary_digit_string} =
               binary_to_base64($binary_str);
 
             $out_hash{$individual_id}{zlib_base64_binary_digit_string_weighted}
-              = defined $weight
+              = $spans
               ? binary_to_base64($binary_str_weighted)
               : $out_hash{$individual_id}{zlib_base64_binary_digit_string};
         }

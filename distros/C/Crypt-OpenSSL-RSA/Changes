@@ -1,5 +1,13 @@
 Revision history for Perl extension Crypt::OpenSSL::RSA.
 
+  [Bug Fixes]
+  - PR #208: Can no longer parse RSA private keys with additional text
+  - POD documentation: Fix incorrect synopsis variables, PEM headers,
+  and sign/verify docs lacked return value and parameter descriptions.
+  Examples use 2048-bits and SHA256 is the documented default.
+  - Remove redundant BEGIN eval block for Crypt::OpenSSL::Bignum as
+  it is now a required prerequisite.
+
 0.41 Apr 24 2026
 
   [Bug Fixes]

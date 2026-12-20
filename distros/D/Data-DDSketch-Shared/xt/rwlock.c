@@ -25,7 +25,7 @@ static uint64_t recovered_count;
 static void *recover(void *arg) {
     (void)arg;
     dd_rwlock_rdlock(recovery_peer);
-    recovered_count = recovery_peer->hdr->total_count;
+    recovered_count = recovery_peer->hdr->summary.total_count;
     dd_rwlock_rdunlock(recovery_peer);
     __atomic_store_n(&recovery_done, 1, __ATOMIC_RELEASE);
     return NULL;
@@ -38,12 +38,12 @@ static void *contend(void *arg) {
     for (unsigned i = 0; i < ROUNDS; i++) {
         if (idx < 2) {
             dd_rwlock_wrlock(h);
-            dd_insert_locked(h, 2.0, 1);
+            dd_insert_locked(h, 0, 2.0);
             h->hdr->stat_ops++;
             dd_rwlock_wrunlock(h);
         } else {
             dd_rwlock_rdlock(h);
-            if (h->hdr->sum != 2.0 * (double)h->hdr->total_count)
+            if (h->hdr->summary.sum != 2.0 * (double)h->hdr->summary.total_count)
                 __atomic_store_n(&failed, 1, __ATOMIC_RELAXED);
             dd_rwlock_rdunlock(h);
         }
@@ -54,7 +54,7 @@ static void *contend(void *arg) {
 int main(void) {
     alarm(30);
     char err[DD_ERR_BUFLEN];
-    DdHandle *h = dd_create_memfd("rwlock-test", .01, 2048, err);
+    DdHandle *h = dd_create_memfd("rwlock-test", .01, 2048, 0.0, 0, err);
     assert(h);
 
     int ready[2];
@@ -75,10 +75,10 @@ int main(void) {
     assert(kill(child, SIGKILL) == 0);
     while (dd_pid_alive((uint32_t)child)) sched_yield();
     dd_rwlock_wrlock(h);   /* recover the unreaped dead reader */
-    dd_insert_locked(h, 2.0, 1);
+    dd_insert_locked(h, 0, 2.0);
     dd_rwlock_wrunlock(h);
     assert(waitpid(child, NULL, 0) == child);
-    assert(h->hdr->total_count == 1);
+    assert(h->hdr->summary.total_count == 1);
 
     dd_rwlock_rdlock(h);
     child = fork();
@@ -92,7 +92,7 @@ int main(void) {
     assert(kill(child, SIGKILL) == 0);
     while (dd_pid_alive((uint32_t)child)) sched_yield();
     dd_rwlock_rdlock(h);   /* recovering while reading must not wait on itself */
-    assert(h->hdr->sum == 2.0);
+    assert(h->hdr->summary.sum == 2.0);
     dd_rwlock_rdunlock(h);
     dd_rwlock_rdunlock(h);
     assert(waitpid(child, NULL, 0) == child);
@@ -109,7 +109,7 @@ int main(void) {
     if (!child) {
         close(ready[0]);
         dd_rwlock_wrlock(h);
-        dd_pos(h)[h->bias]++;   /* killed between the bucket and total updates */
+        dd_pos(h, 0)[h->bias]++;   /* killed between the bucket and total updates */
         assert(write(ready[1], "r", 1) == 1);
         pause();
         _exit(2);
@@ -147,16 +147,18 @@ int main(void) {
     }
     pthread_barrier_destroy(&start);
     assert(!failed);
-    assert(h->hdr->total_count == 2 * ROUNDS);
+    assert(h->hdr->summary.total_count == 2 * ROUNDS);
     assert(h->hdr->stat_ops == 2 * ROUNDS);
-    assert(h->hdr->sum == 4.0 * ROUNDS);
+    assert(h->hdr->summary.sum == 4.0 * ROUNDS);
 
     int fd = dup(h->backing_fd);
     assert(fd >= 0);
     void *base = mmap(NULL, h->mmap_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     assert(base != MAP_FAILED);
+    DdGeometry g;
+    assert(dd_validate_header(base, h->mmap_size, &g));
     fail_path_copy = 1;
-    assert(dd_setup(base, h->mmap_size, "backing.dd", fd) == NULL);
+    assert(dd_setup(base, &g, "backing.dd", fd) == NULL);
     assert(fcntl(fd, F_GETFD) == -1 && errno == EBADF);
     unsigned char resident;
     assert(mincore(base, 4096, &resident) == -1 && errno == ENOMEM);

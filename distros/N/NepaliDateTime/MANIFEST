@@ -6,6 +6,7 @@ lib/NepaliDateTime/Data.pm
 lib/NepaliDateTime/Date.pm
 lib/NepaliDateTime/DateTime.pm
 LICENSE
+Makefile.PL
 MANIFEST			This list of files
 MANIFEST.SKIP
 README.md
@@ -14,5 +15,8 @@ t/02_datetime.t
 t/03_strftime_strptime.t
 t/04_data.t
 t/05_edge_cases.t
+t/06_calendar_alignment.t
+t/07_audit.t
+t/08_tz_intervals_robustness.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

@@ -4,7 +4,7 @@
 
 =head2 SYNOPSIS 
 
- PERL PROGRAM NAME: L_SUV0.87.6.pl 
+ PERL PROGRAM NAME: L_SU.pl 
  AUTHOR: 	Juan Lorenzo
  DATE: 		June 22 2017 
 
@@ -57,6 +57,8 @@
  
  V0.82.3 April 2023, ready for automatic installation and Earthscope summer program 
  V0.82.4,5 27 April 2023, Improved: "How to install environment variables"
+ V0.88.0 make flow windows and parameter boxes resizable without revealing background
+ colors
 
  
 =cut
@@ -71,6 +73,21 @@
 
 =head2 CHANGES and their DATES
 
+ V0.88.2 December 17, 2026
+    Start with gray flow labels. Opening a valid file turns its name
+    and the shared title black for the rest of the session.
+
+ V0.88.1 December 17, 2026
+    Display the top flow title and the four flow names in black when
+    the labels are disabled, including after a name changes.
+
+ V0.88.0 December 17, 2026
+    Stage 1: Refactored _set_prog_group by replacing 16 if/elsif
+    branches with a hash that maps Seismic Unix program groups
+    to their corresponding listbox widgets. This simplifies
+    maintenance and preserves all existing program groups,
+    error handling, GUI functionality and resizing behavior.
+
 =cut 
 
 =head2 Notes from bash
@@ -78,7 +95,7 @@
 =cut 
 
 use Moose;
-our $VERSION = '0.82.6';
+our $VERSION = '0.88.2';
 
 extends 'App::SeismicUnixGui::misc::gui_history' => { -version => 0.0.2 };
 use aliased 'App::SeismicUnixGui::misc::gui_history';
@@ -1478,7 +1495,7 @@ $parameters_pane = $work_frame->Scrolled(
 	-background => $var->{_my_purple},
 	-relief     => 'groove',
 	-scrollbars => "e",
-	-sticky     => 'ns',
+	-sticky     => 'nsew',
 
 	#-width			=> 400,
 	#-padx			=> 10,
@@ -1546,7 +1563,7 @@ $flow_control_frame = $work_frame->Frame(
 	-relief      => 'groove',
 #	-width       => '250',
 		-width       => '400',
-	-background  => 'pink',
+	-background  => 'white',
 );
 
 =head2 workflow_control_frame
@@ -1562,7 +1579,7 @@ my $flow_control_frame_names4top_row = $flow_control_frame->Frame(
 
 	#-width       	=> '400',
 	-height     => '1',
-	-background => 'purple',
+	-background => 'white',
 );
 
 my $flow_control_frame_top_row = $flow_control_frame->Frame(
@@ -1571,7 +1588,7 @@ my $flow_control_frame_top_row = $flow_control_frame->Frame(
 
 	#-width       	=> '400',
 	-height     => '150',
-	-background => 'purple',
+	-background => 'white',
 );
 
 my $flow_control_frame_names4bottom_row = $flow_control_frame->Frame(
@@ -1580,7 +1597,7 @@ my $flow_control_frame_names4bottom_row = $flow_control_frame->Frame(
 
 	#-width       	=> '400',
 	-height     => '1',
-	-background => 'purple',
+	-background => 'white',
 );
 
 my $flow_control_frame_bottom_row = $flow_control_frame->Frame(
@@ -1589,7 +1606,7 @@ my $flow_control_frame_bottom_row = $flow_control_frame->Frame(
 
 	#-width       	=> '400',
 	-height     => '150',
-	-background => 'purple',
+	-background => 'white',
 );
 
 =head2 workflow_control_frame
@@ -1603,7 +1620,7 @@ $main_href->{_flow_name_grey_w} = $flow_control_frame_names4top_row->Label(
 	-activeforeground   => $var->{_my_white},
 	-activebackground   => $var->{_my_dark_grey},
 	-anchor             => 'w',
-	-background         => $var->{_my_yellow},
+	-background         => $var->{_my_light_grey},
 	-border             => $var->{_no_pixel},
 	-disabledforeground => $var->{_my_dark_grey},
 	-font               => $arial_italic_medium,
@@ -1621,7 +1638,7 @@ $main_href->{_flow_name_pink_w} = $flow_control_frame_names4top_row->Label(
 	-activeforeground   => $var->{_my_white},
 	-activebackground   => $var->{_my_dark_grey},
 	-anchor             => 'w',
-	-background         => $var->{_my_yellow},
+	-background         => $var->{_my_light_grey},
 	-border             => $var->{_no_pixel},
 	-disabledforeground => $var->{_my_dark_grey},
 	-font               => $arial_italic_medium,
@@ -1639,7 +1656,7 @@ $main_href->{_flow_name_green_w} = $flow_control_frame_names4bottom_row->Label(
 	-activeforeground   => $var->{_my_white},
 	-activebackground   => $var->{_my_dark_grey},
 	-anchor             => 'w',
-	-background         => $var->{_my_yellow},
+	-background         => $var->{_my_light_grey},
 	-border             => $var->{_no_pixel},
 	-disabledforeground => $var->{_my_dark_grey},
 	-font               => $arial_italic_medium,
@@ -1656,7 +1673,7 @@ $main_href->{_flow_name_blue_w} = $flow_control_frame_names4bottom_row->Label(
 	-activeforeground   => $var->{_my_white},
 	-activebackground   => $var->{_my_dark_grey},
 	-anchor             => 'w',
-	-background         => $var->{_my_yellow},
+	-background         => $var->{_my_light_grey},
 	-border             => $var->{_no_pixel},
 	-disabledforeground => $var->{_my_dark_grey},
 	-font               => $arial_italic_medium,
@@ -1977,15 +1994,16 @@ $parameter_titles_label->pack(
 
 # work frame belongs to L_SU frame
 $work_frame->pack(
-	-side => "left",
-	-fill => "y",
+	-side   => "left",
+	-fill   => "both",
+	-expand => 1,
 );
 
 #  work pane contains the following
 $parameters_pane->pack(
-	-side => "left",
-	-fill => "y",
-
+	-side   => "left",
+	-fill   => "both",
+	-expand => 1,
 );
 
 $flow_control_frame->pack(
@@ -2129,8 +2147,9 @@ $sunix_well_programs_listbox->pack(
 );
 
 ( $main_href->{_parameter_values_frame} )->pack(
-	-side => "left",
-	-fill => "both",
+	-side   => "left",
+	-fill   => "both",
+	-expand => 1,
 );
 
 # pack contents of control frame
@@ -2142,8 +2161,8 @@ $flow_control_frame_names4top_row->pack(
 
 $flow_control_frame_top_row->pack(
 	-side   => "top",
-	-fill   => "x",
-	-expand => 0,
+	-fill   => "both",
+	-expand => 1,
 );
 
 $flow_control_frame_names4bottom_row->pack(
@@ -2159,41 +2178,49 @@ $flow_control_frame_bottom_row->pack(
 );
 
 ( $main_href->{_flow_name_grey_w} )->pack(
-	-side => "left",
-	-fill => "x",
+	-side   => "left",
+	-fill   => "x",
+	-expand => 1,
 );
 
 ( $main_href->{_flow_name_pink_w} )->pack(
-	-side => "right",
-	-fill => "x",
+	-side   => "right",
+	-fill   => "x",
+	-expand => 1,
 );
 
 ( $main_href->{_flow_listbox_grey_w} )->pack(
-	-side => "left",
-	-fill => "x",
+	-side   => "left",
+	-fill   => "both",
+	-expand => 1,
 );
 
 ( $main_href->{_flow_listbox_pink_w} )->pack(
-	-side => "left",
-	-fill => "x",
+	-side   => "left",
+	-fill   => "both",
+	-expand => 1,
 );
 
 ( $main_href->{_flow_name_green_w} )->pack(
-	-side => "left",
-	-fill => "x",
+	-side   => "left",
+	-fill   => "x",
+	-expand => 1,
 );
 
 ( $main_href->{_flow_name_blue_w} )->pack(
-	-side => "right",
-	-fill => "x",
+	-side   => "right",
+	-fill   => "x",
+	-expand => 1,
 );
 ( $main_href->{_flow_listbox_green_w} )->pack(
-	-side => "left",
-	-fill => "y",
+	-side   => "left",
+	-fill   => "both",
+	-expand => 1,
 );
 ( $main_href->{_flow_listbox_blue_w} )->pack(
-	-fill => "y",
-	-side => "left",
+	-side   => "left",
+	-fill   => "both",
+	-expand => 1,
 );
 
 # send widgets to the L_SU package from the current perl program
@@ -2577,53 +2604,27 @@ sub _set_prog_group {
 
 	my ($prog_group) = @_;
 
-	if ( $prog_group eq 'data' ) {
-		$main_href->{_sunix_listbox} = $sunix_data_programs_listbox;
-	}
-	elsif ( $prog_group eq 'datum' ) {
-		$main_href->{_sunix_listbox} = $sunix_datum_programs_listbox;
-	}
-	elsif ( $prog_group eq 'plot' ) {
-		$main_href->{_sunix_listbox} = $sunix_plot_programs_listbox;
-	}
-	elsif ( $prog_group eq 'filter' ) {
-		$main_href->{_sunix_listbox} = $sunix_filter_programs_listbox;
-	}
-	elsif ( $prog_group eq 'header' ) {
-		$main_href->{_sunix_listbox} = $sunix_header_programs_listbox;
-	}
-	elsif ( $prog_group eq 'inversion' ) {
-		$main_href->{_sunix_listbox} = $sunix_inversion_programs_listbox;
-	}
-	elsif ( $prog_group eq 'migration' ) {
-		$main_href->{_sunix_listbox} = $sunix_migration_programs_listbox;
-	}
-	elsif ( $prog_group eq 'model' ) {
-		$main_href->{_sunix_listbox} = $sunix_model_programs_listbox;
-	}
-	elsif ( $prog_group eq 'NMO_Vel_Stk' ) {
-		$main_href->{_sunix_listbox} = $sunix_NMO_Vel_Stk_programs_listbox;
-	}
-	elsif ( $prog_group eq 'par' ) {
-		$main_href->{_sunix_listbox} = $sunix_par_programs_listbox;
-	}
-	elsif ( $prog_group eq 'picks' ) {
-		$main_href->{_sunix_listbox} = $sunix_picks_programs_listbox;
-	}
-	elsif ( $prog_group eq 'shapeNcut' ) {
-		$main_href->{_sunix_listbox} = $sunix_shapeNcut_programs_listbox;
-	}
-	elsif ( $prog_group eq 'shell' ) {
-		$main_href->{_sunix_listbox} = $sunix_shell_programs_listbox;
-	}
-	elsif ( $prog_group eq 'statsMath' ) {
-		$main_href->{_sunix_listbox} = $sunix_statsMath_programs_listbox;
-	}
-	elsif ( $prog_group eq 'transform' ) {
-		$main_href->{_sunix_listbox} = $sunix_transform_programs_listbox;
-	}
-	elsif ( $prog_group eq 'well' ) {
-		$main_href->{_sunix_listbox} = $sunix_well_programs_listbox;
+	my %program_listbox = (
+		data        => $sunix_data_programs_listbox,
+		datum       => $sunix_datum_programs_listbox,
+		plot        => $sunix_plot_programs_listbox,
+		filter      => $sunix_filter_programs_listbox,
+		header      => $sunix_header_programs_listbox,
+		inversion   => $sunix_inversion_programs_listbox,
+		migration   => $sunix_migration_programs_listbox,
+		model       => $sunix_model_programs_listbox,
+		NMO_Vel_Stk => $sunix_NMO_Vel_Stk_programs_listbox,
+		par         => $sunix_par_programs_listbox,
+		picks       => $sunix_picks_programs_listbox,
+		shapeNcut   => $sunix_shapeNcut_programs_listbox,
+		shell       => $sunix_shell_programs_listbox,
+		statsMath   => $sunix_statsMath_programs_listbox,
+		transform   => $sunix_transform_programs_listbox,
+		well        => $sunix_well_programs_listbox,
+	);
+
+	if ( exists $program_listbox{$prog_group} ) {
+		$main_href->{_sunix_listbox} = $program_listbox{$prog_group};
 	}
 	else {
 		print("main,_set_prog_group, no prog_group\n");

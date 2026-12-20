@@ -1,6 +1,310 @@
 Revision History for NepaliDateTime
 
 
+0.07 2026-12-19
+
+    - Replace non-core E<equiv> POD entity in lib/NepaliDateTime.pm with '='
+      for compatibility with older Pod::Checker releases
+    - Automatically derive the CPAN version badge in README.md from $VERSION
+      in lib/NepaliDateTime.pm inside tools/gen_readme.pl (`make readme`)
+    - Raise minimum supported Perl version to 5.30.0 across Makefile.PL,
+      cpanfile, documentation, and GitHub Actions CI workflows (removing
+      Perl 5.12)
+    - Add .gitattributes enforcing LF line endings across all platforms
+    - Refresh RELEASING.md with shell/PowerShell cleanup commands and
+      version-agnostic release steps
+    - Bump version to 0.07 across all modules
+
+
+0.06 2026-12-19
+
+    BUG FIXES (UTC, TIME ZONES, INTERVALS, AND VALIDATION)
+
+    - Fix IEEE 754 microsecond truncation and carry bugs in
+      DateTime->from_timestamp() and DateTime->add_seconds(): fractional
+      seconds are now rounded to the nearest microsecond (e.g. .29 produces
+      290000 instead of 289999) and carry cleanly into the next second when
+      rounding reaches 1_000_000
+    - Fix mixed Date/DateTime comparison asymmetry and $swap handling:
+      comparing a plain NepaliDateTime::Date with a NepaliDateTime::DateTime
+      (or non-object) now croaks symmetrically on both sides instead of
+      silently ignoring time/zone on Date == DateTime and crashing on
+      DateTime == Date
+    - Validate Gregorian calendar dates in Date->from_ad() and
+      DateTime->from_ad_datetime(): impossible dates such as 2023-02-29 or
+      2024-02-30 now croak instead of silently overflowing into March
+    - Validate numeric arguments in DateTime->add_minutes(), add_hours(),
+      add_seconds(), Date->from_ordinal(), Date->from_timestamp(),
+      DateTime->from_timestamp(), Date->is_valid(), days_in_month_for(),
+      and constructors using Scalar::Util::looks_like_number (rejecting
+      undef, non-numeric strings, NaN, and Inf cleanly without warnings)
+    - Reject trailing newlines in Date->from_iso() and strptime() by
+      anchoring patterns with \A...\z instead of ^...$
+    - strptime(): support ISO-8601 'Z' UTC designator in %z and croak when
+      both %z and %Z appear and disagree (e.g. "+05:45 UTC")
+    - DateTime->replace(): support time_zone => 'NST'|'UTC' (re-labelling
+      wall time without shifting the instant) and croak on unknown field
+      names in both Date->replace() and DateTime->replace()
+    - Validate weekday (0..6) and positive occurrence count ($n >= 1) in
+      nth_weekday_of_month(), last_weekday_of_month(), next_weekday(), and
+      prev_weekday()
+    - Make constructors in min(), max(), replace(), clone(), add_days(), and
+      add_seconds() subclass-safe (using ref($self) / $class)
+
+    DOCUMENTATION (PERL POD GUIDELINES & README)
+
+    - Rewrite POD across NepaliDateTime, NepaliDateTime::Data,
+      NepaliDateTime::Date, and NepaliDateTime::DateTime to follow Perl POD
+      guidelines (perlpodstyle): clean =head2 method headings so all L<...>
+      links resolve with 0 errors and 0 warnings under Pod::Checker,
+      standard VERSION / OVERLOADED OPERATORS / SEE ALSO / COPYRIGHT AND
+      LICENSE sections, and removal of the duplicate =head1 NAME in Data.pm
+    - Fix inaccurate POD examples (2081-03-15 is Saturday, not Wednesday;
+      day_of_year is 78, not 77; days_until from 2081-01-01 is 77, not 76;
+      %I on date-only is 12, not 00; removed broken \$dt escapes in
+      DateTime.pm verbatim POD)
+    - Expand lib/NepaliDateTime.pm POD into a comprehensive, example-rich
+      guide covering all Date and DateTime APIs, and regenerate README.md
+      directly from it via tools/gen_readme.pl (or `make readme`),
+      automatically injecting Linux, macOS, Windows, and CPAN badges
+
+    CI, TESTS, AND CLEANUP
+
+    - Split GitHub Actions CI into per-OS workflows (.github/workflows/
+      ci-linux.yml, ci-macos.yml, ci-windows.yml) and add separate Linux,
+      macOS, and Windows CI status badges to README.md
+    - Add t/08_tz_intervals_robustness.t covering UTC/NST boundary
+      crossings, interval zone-invariance, IEEE 754 microsecond rounding,
+      mixed-type comparison symmetry, strict validation with zero warnings,
+      and Pod::Checker verification (suite: 202 subtests across 8 files)
+    - Remove unnecessary/redundant files (examples/test.pl and
+      .github/workflows/test.yml), update tools/gen_readme.pl (excluded from
+      the CPAN tarball via MANIFEST.SKIP), add an optional `make readme`
+      target in Makefile.PL, and clean up cpanfile and MANIFEST
+    - Bump version to 0.06 across all modules
+
+
+0.05 2026-12-19
+
+    Production-audit release: fixes all 16 defects found by the
+    comprehensive 0.04 code audit (3 High, 8 Medium, 5 Low).  Calendar
+    data and BS-AD conversion were verified exhaustively against the
+    Python reference implementation (all 46,022 days, both directions,
+    zero mismatches) and are unchanged; every fix below has a
+    regression test in t/07_audit.t.
+
+    HIGH-SEVERITY FIXES
+
+    - DateTime->add_months() / add_years() preserve the time of day and
+      the zone instead of resetting both.  The implementations are now
+      overridden in NepaliDateTime::DateTime and rebuild through
+      replace(); previously a UTC datetime was silently relabelled NST
+      (changing the instant it represents) and the clock was reset to
+      00:00:00
+    - Mixed date/datetime subtraction now dies on both sides instead of
+      silently ignoring the datetime's time of day: "date - datetime"
+      used to return a plausible day count computed from the date parts
+      alone (matching Python, which raises TypeError for the mix)
+    - "number - date" and "number - datetime" (e.g. 5 - $date) die with
+      "unsupported operand" instead of returning a nonsense date
+    - Fractional field values are rejected: Date->new(2081, 3, 15.5),
+      DateTime->new(2081, 3, 15, 14.5, 0, 0) and $date + 1.5 now croak
+      with a clear message.  Previously such objects were silently
+      accepted with accessors, displays and arithmetic disagreeing.
+      is_valid() and days_in_month_for() apply the same integer rules
+
+    MEDIUM-SEVERITY FIXES
+
+    - strptime() now understands the %z and %Z directives that
+      strftime() and isoformat() emit.  %z accepts +05:45 / +0545 and
+      +00:00 / +0000 (any other offset croaks: the module models only
+      NST and UTC); %Z accepts the literal names NST and UTC.  On
+      DateTime::strptime the parsed zone becomes the object's zone, so
+      ISO-8601 strings round-trip in one step.  Previously a format
+      containing %z matched the literal text '%z' and failed
+    - Parsed time fields are range-validated even when only a date is
+      returned: strptime('2081-03-15 25:99', '%Y-%m-%d %H:%M') now
+      croaks instead of silently discarding the impossible time.  A
+      stray line that used the minute value as the month when the
+      format had no month directive was removed; such formats now croak
+      "month not found" as documented
+    - combine($datetime) keeps the source datetime's time of day and
+      zone label when the time arguments are omitted (the time used to
+      be silently dropped to midnight)
+    - Negative fractional Unix timestamps no longer lose sub-second
+      precision: from_timestamp(-800000000.25) round-trips exactly
+      (int() truncated toward zero; POSIX::floor() is now used in both
+      Date and DateTime).  Positive fractional timestamps are unchanged
+    - add_seconds() with a fractional argument carries the fraction
+      into the microsecond field: add_seconds(0.5) advances half a
+      second instead of none
+    - Undefined constructor arguments now croak with a clean
+      field-specific message instead of first emitting an "Use of
+      uninitialized value" warning
+
+    LOW-SEVERITY FIXES
+
+    - now() and utcnow() populate the microsecond field from the
+      system clock's sub-second part (Time::HiRes); previously both
+      were always truncated to whole seconds
+    - print_calendar() emits ANSI colour codes only when STDOUT is a
+      terminal; redirected or piped output stays plain ASCII (the
+      escape sequences used to appear literally in files)
+    - fiscal_quarter() documentation rewritten: the FQ3/FQ4 narrative
+      was garbled (the code was and is correct)
+    - Supported-range documentation states the exact maximum AD date:
+      2100-12-30 = AD 2044-04-12 (was "2044-04-13 approx.")
+    - %y documentation states the two-digit-year convention and its
+      round-trip window (yy <= 89 reads as 2000+yy, yy >= 90 as
+      1900+yy, matching Python nepali_datetime; the strftime/strptime
+      %y round-trip is stable for BS 1990-2089)
+    - Makefile.PL: stray "(SUMAN)" removed from the AUTHOR field;
+      Time::HiRes added to PREREQ_PM (core since Perl 5.8)
+
+    TESTS
+
+    - t/07_audit.t (added in the audit) converted from TODO-blocked
+      reproductions to enforcing tests and extended: exhaustive
+      BS-AD-BS round-trip over all 46,022 days, add_months clamp
+      semantics, week_of_year properties, timestamp boundary epochs,
+      zone boundary crossings, zone parsing (%z/%Z), mixed-type
+      operator errors, combine() time/zone carry-over, and ANSI/tty
+      behaviour.  Suite: 200+ tests, all passing
+
+0.04 2026-12-19
+
+    - Remove the Devanagari calendar rendering: print_calendar() and
+      print_year_calendar() now print an English calendar only
+      * the devanagari, devanagari_width, zero_pad and full_names options
+        are no longer accepted and croak with an explanatory message
+        naming the removed option, the removal version and the
+        English-only behaviour
+      * reason: the cell columns of a Devanagari calendar could not be
+        aligned reliably. Real-world renderers advance Devanagari
+        inconsistently (one column per codepoint, one per shaped grapheme,
+        or double width), so no space-padded layout lines up everywhere;
+        the 0.03 zero-padded layout (०१ … ३१) avoided that but was not the
+        calendar users wanted, and still left the weekday-name cells
+        dependent on renderer behaviour the module cannot detect.
+        Rather than ship a calendar that renders misaligned for part of
+        the audience, the feature is withdrawn
+      * Devanagari output is unaffected everywhere else:
+        format_devanagari(), strftime() with the %K/%N/%D directives,
+        month_name_np(), day_name_np() etc. keep working as before
+    - Remove month_name_np_abbr() and the MONTH_NP_ABBR / WDAY_NP_ABBR
+      tables from NepaliDateTime::Data (they had been added in 0.03
+      solely for the Devanagari calendar headers)
+    - The English calendar keeps its 0.03 fixes: right-justified cells
+      exactly like the Python nepali_datetime calendar(), a centred
+      title, and no trailing space on the final partial week row
+    - t/06_calendar_alignment.t rewritten for the English-only calendar:
+      _pad_cell right-justification, byte-identical Python-layout rows,
+      exact cell edges at custom widths (3, 5, 6, 8), croak messages for
+      the removed options, and an alignment sweep over every month of
+      1975-2100 (1,512 calendars)
+    - examples/demo.pl: drop the Devanagari calendar demonstration
+    - README.md rewritten as a full user-facing example guide (this is the
+      file MetaCPAN renders on the release page): installation, quick
+      start, and verified copy-paste examples for every feature group —
+      creating dates, accessors, BS<->AD conversion, arithmetic and
+      operator overloading, fiscal year, weekday searches, formatting
+      (incl. the Devanagari strftime directives), parsing, the English
+      calendar, datetimes and utility functions; every sample output in
+      it was produced by running the snippet against this distribution
+    - Fix a documentation bug dating back to 0.02: the README and the main
+      module's SYNOPSIS called strftime_np() on a NepaliDateTime::Date
+      object, but strftime_np() is a NepaliDateTime::DateTime alias —
+      Date objects have strftime() (the snippets now use it and pass)
+    - Fix the NepaliDateTime::DateTime link in README.md (it pointed at
+      the Date POD)
+    - Document Dr Suman Khanal as AUTHOR (with COPYRIGHT) in the
+      NepaliDateTime::Date and NepaliDateTime::DateTime PODs and in a new
+      NepaliDateTime::Data POD block, matching NepaliDateTime.pm,
+      README.md, LICENSE and Makefile.PL
+    - RELEASING.md added for the maintainer (stepwise CPAN release guide;
+      excluded from the CPAN distribution via MANIFEST.SKIP)
+    - MANIFEST: add the missing Makefile.PL entry (absent since 0.02, so
+      make dist produced tarballs that could not be installed — caught by
+      a make disttest rehearsal; the distdir, METAs and full test suite
+      are now verified inside the tarball before upload)
+    - Fix the utcnow() UTC wall-time labelling bug (inherited from Python
+      nepali_datetime, which also prints UTC wall time with a +05:45
+      label): utcnow() and from_timestamp($t, utc => 1) returned UTC
+      wall time in an object that claimed +05:45/NST everywhere.
+      NepaliDateTime::DateTime is now zone-aware, following Dave Rolsky's
+      DateTime and Python's timezone-aware datetimes (Python 3.12
+      deprecated naive utcnow() for exactly this confusion):
+      * utcnow()/from_timestamp(..., utc => 1) objects are labelled UTC:
+        isoformat() ends +00:00, tzname() is 'UTC', utcoffset() is 0
+      * new methods: time_zone(), utcoffset() (seconds), is_utc() and
+        set_time_zone('NST'|'UTC'), which converts in place preserving
+        the instant, like DateTime's set_time_zone
+      * from_timestamp() also accepts time_zone => 'UTC'|'NST'
+      * to_timestamp() uses the object's own zone; now() and utcnow()
+        describe the same instant
+      * comparisons and subtraction are instant-based and correct across
+        zones (NST 22:55 and UTC 17:10 of the same moment compare equal
+        and subtract to zero)
+      * the zone survives add_seconds/add_minutes/add_hours/add_days,
+        replace() and clone()
+      * strftime %z/%Z report the object's zone (+0545 NST / +0000 UTC);
+        on plain Date objects they now render empty, like Python's date
+        class (previously hardcoded +0545/NST there too)
+      * use NepaliDateTime::DateTime now loads NepaliDateTime::Date by
+        itself (the parent was -norequire)
+      * t/02: zone-label checks and a new zone-awareness subtest;
+        t/05: Date %z/%Z test updated to the new semantics
+    - Version bumped to 0.04
+
+0.03 2026-12-05
+
+    - Fix misaligned month tables in print_calendar() for both English and
+      Devanagari output:
+      * weekday-name cells are now right-justified to the same width as the
+        day-number cells, so every column shares its right edge with the
+        weekday name above it (matches the Python nepali_datetime calendar())
+      * the Devanagari day grid is now STRUCTURALLY aligned: every day cell
+        is the same number of spaces followed by exactly two zero-padded
+        Devanagari digits (०१ … ३१), so all day cells are composed
+        identically and the columns line up under any renderer that
+        advances Devanagari uniformly — one column per codepoint,
+        double-width, or a proportional editor/chat font (Devanagari digits
+        are tabular in practically every font).  Previously a " १" cell
+        advanced differently from a "३१" cell on such renderers, staggering
+        the grid (the English calendar was unaffected, being pure ASCII);
+        pass zero_pad => 0 for the classic space-padded day numbers
+      * widths are counted per Devanagari CODEPOINT (devanagari_width
+        columns each, default 1) — the advance of terminals and text views
+        without Devanagari shaping — for weekday-name padding and title
+        centring; a terminal that advances Devanagari differently can pass
+        a matching devanagari_width
+      * the Devanagari calendar uses the shortened everyday month and
+        weekday names (मंसिर, आइत, सोम, मंगल, बुध, बिही, शुक्र, शनि, …) so the
+        headers fit the grid columns; pass full_names => 1 for the full
+        Sanskritic names (वैशाख, आइतबार, …), truncated grapheme-safely if
+        they do not fit
+      * new accessor month_name_np_abbr() returns the shortened Nepali
+        month name (जेठ, साउन, फागुन, …)
+      * weekday names are no longer truncated mid-cluster (substr() by
+        codepoints split matras from their base consonant, e.g.
+        "शुक्रबार" became "शुक्रब"); truncation now happens on grapheme
+        boundaries and only when the name does not fit the cell width
+      * the month/year title is centred by display width (previously by
+        codepoint count, which misplaced Devanagari titles)
+      * the final, partial week row no longer ends with a trailing space
+    - print_calendar(): honour the documented "highlight" option (pass
+      highlight => 0 to disable today's ANSI highlight)
+    - strptime(): default the year to 1975 (MINYEAR) when the format has no
+      year directive, matching the Python nepali_datetime behaviour and the
+      documented example strptime('Wednesday 15 Asar', '%A %d %B')
+    - days_in_month_for(): also work when called as a class method on the
+      NepaliDateTime::DateTime subclass
+    - t/06_calendar_alignment.t: new test file covering cell alignment for
+      every month of 1975-2100 in English and Devanagari modes: exact cell
+      edges at the model advance, the zero-padded day structure, and the
+      structural lattice of full day rows at several Devanagari advances
+      (1, 1.2, 1.5 and 2 columns per codepoint)
+
 0.02 2026-07-17 23:56:40 +0545
 
     - had to increase version to upload to PAUSE, initial upload failed

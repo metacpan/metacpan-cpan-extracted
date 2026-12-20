@@ -5,10 +5,18 @@ Date::Doomsday calculates doomsday for a particular year.
 Date::DayOfWeek uses the doomsday algorithm to calculate the day 
 of the week for any given date.
 
-Date::DayOfWeek::Birthday, Date::DayOfWeek::Sneeze and
-Date::DayOfWeek::Nails are three modules illustrating some of the
-things that have been believed, at some point in history, as
-attributes of the various days of the week.
+Date::DayOfWeek::Lore reads weekday traditions: things that have been
+believed, at some point in history, about the days of the week. Each
+tradition is a data file, so a new one needs no new code. Three ship with
+2.000: the birth-day rhyme ("Monday's child is fair of face"), cutting
+your nails, and sneezing. Date::DayOfWeek::Birthday, ::Nails and ::Sneeze
+are still there, as short ways to read those three.
+
+    use Date::DayOfWeek qw(lore);
+    print lore( 18, 12, 2026, 'birthday' );   # Friday's child is loving and giving.
+
+    my $day = Date::DayOfWeek->new( 18, 12, 2026 );
+    print $day->dayname, ': ', $day->lore('sneeze'), "\n";
 
 Doomsday is a cute little idea invented by Dr John Conway that makes it very
 easy to figure out the day of the week for any date.
@@ -24,14 +32,21 @@ The script dayofweek is installed with the modules:
 
     dayofweek 25 10 1971
     dayofweek 1971-10-25
+    dayofweek --lore birthday 2026-12-18
+    dayofweek --list
 
 ROADMAP
 
-Version 2.00 will replace the three rhyme modules with one lore() function
-that reads each tradition from a data file, so new traditions need no new
-code. More than fifty weekday traditions from around the world are planned:
+Version 2.000 has the lore() function and the first three traditions as
+data files. More than fifty weekday traditions from around the world are
+planned:
 wedding and washing rhymes, Akan day names, Thai day colors, the Javanese
 weton, the Aztec 260-day count, and more.
+
+Version numbers in the 2.x series use three digits after the dot: 2.000,
+2.001, 2.002 and so on. CPAN compares versions as decimal numbers, so this
+keeps every release sorting after the one before it (2.101 would sort below
+2.22).
 
 The roadmap lives on GitHub:
 
@@ -53,6 +68,11 @@ The roadmap lives on GitHub:
 Each ticket lists the tickets it is blocked by. Suggestions for more
 traditions, and better sources for the ones already there, are welcome as
 new issues.
+
+How to add a tradition is in Date::DayOfWeek::Lore::Authoring
+(perldoc Date::DayOfWeek::Lore::Authoring). The work is test-driven: the
+first commit for each ticket adds the tests it must make pass, and the
+code or data comes after.
 
 INSTALLATION
 

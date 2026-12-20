@@ -1,7 +1,7 @@
 package Data::TimingWheel::Shared;
 use strict;
 use warnings;
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 require XSLoader;
 XSLoader::load('Data::TimingWheel::Shared', $VERSION);
 
@@ -74,7 +74,7 @@ distinct ticks fit in one rotation (1..2^24). C<$capacity> is the maximum
 number of concurrent timers (1..2^24). For O(1) firing, choose C<$num_slots>
 at least as large as your longest common delay so most timers fire within one
 rotation. Memory is C<num_slots * 4 + capacity * 32> bytes plus a fixed
-header. C<new> and C<new_memfd> croak on out-of-range arguments. When
+16 KiB header. C<new> and C<new_memfd> croak on out-of-range arguments. When
 reopening an existing file or memfd the stored geometry wins and the caller's
 arguments do not resize it -- but they are still range-checked, so an
 out-of-range value croaks. An optional file B<mode> may be passed as the last
@@ -95,7 +95,8 @@ gets an OOM kill rather than a croak.
 
 C<add> schedules a timer to fire C<$delay> ticks from now (a delay below 1,
 including a negative delay, is treated as 1) carrying the integer C<$payload>,
-and returns an opaque timer id; it croaks if the timer pool is full. C<cancel>
+and returns an opaque timer id. A delay above the signed 64-bit maximum
+or a full timer pool causes C<add> to croak. C<cancel>
 removes a still-pending timer by its id, returning 1 if it was cancelled or 0 if
 it had already fired or the id is not active. A timer id carries a generation
 tag, so a stale id does not cancel a reused slot until the tag wraps after 2^31
@@ -112,6 +113,14 @@ came due during those ticks, in fire order.
 Timers that fire are removed from the wheel automatically. Cost is O(ticks +
 fired) plus, for long timers, one visit per rotation.
 
+    my @due = $tw->advance_to($tick);
+
+C<advance_to> moves to absolute tick C<$tick>, skipping empty spans, and
+returns the same payloads in the same order as repeated C<advance> calls.
+A tick at or before C<now> returns an empty list. A non-finite tick or one
+above the unsigned 64-bit maximum causes C<advance_to> to croak.
+C<add> and C<advance> croak if the resulting tick exceeds the 64-bit clock.
+
 =head2 Introspection and lifecycle
 
     $tw->now;           # absolute tick count since creation (or last clear)
@@ -122,11 +131,45 @@ fired) plus, for long timers, one visit per rotation.
     $tw->stats;         # { now, count, num_slots, capacity, cur, ops, mmap_size }
     $tw->path; $tw->memfd; $tw->sync; $tw->unlink;
 
+    my $tick = $tw->next_due;
+
+C<next_due> returns the exact earliest pending tick, or C<undef> if empty.
+It may scan the timer pool when the cached deadline is unavailable.
+
 C<clear> cancels every timer and resets the tick counter. C<sync> flushes the
 mapping to its backing store (a no-op for anonymous and memfd wheels); C<unlink>
 removes the backing file (also callable as C<< Class->unlink($path) >>); C<path>
 returns the backing path (C<undef> for anonymous, memfd, or fd-reopened wheels)
 and C<memfd> the backing descriptor.
+
+=head2 eventfd
+
+    my $fd = $tw->eventfd;
+
+C<eventfd> creates a nonblocking, close-on-exec eventfd or returns the one
+already attached. C<add> signals it when the new timer is strictly earlier
+than all pending timers, the wheel was empty, or the earliest deadline is
+uncached. A producer can exit after publishing a timer and before signaling, so
+re-arm from C<next_due> after every advance.
+
+    $tw->eventfd_set($fd);
+
+C<eventfd_set> takes ownership of an existing nonblocking eventfd and closes
+the previous one if different. Pass C<-1> to detach. The descriptor is
+handle-local, inherited across C<fork>, and closed when the handle is destroyed.
+
+    my $fd = $tw->fileno;
+
+C<fileno> returns the attached descriptor or C<-1>.
+
+    my $sent = $tw->notify;
+
+C<notify> increments the eventfd counter and returns true on success.
+
+    my $count = $tw->eventfd_consume;
+
+C<eventfd_consume> reads the eventfd counter, returning C<undef> if there is no
+descriptor or the read would block or fails.
 
 =head1 SHARING ACROSS PROCESSES
 
@@ -176,12 +219,12 @@ the brief read-lock window; the dead-process slot reclaim keeps the table from
 filling with stale entries, so in practice it is very unlikely.
 
 An interrupted create is recovered too. A creator killed after the backing
-file is sized but before its header is committed leaves a full-size, all-zero
-file. C<new> re-initializes such a file automatically, but only when it is
-exactly the size the requested geometry needs, is owned by your effective uid,
-and is still entirely zero -- a file holding data is never re-initialized. If
-the creator got as far as writing part of the header, the file cannot be told
-apart from a corrupt one and C<new> croaks with C<incomplete timing-wheel file
+file is sized but before it writes to it leaves a full-size, all-zero file.
+C<new> re-initializes such a file automatically, but only when it is exactly
+the size the requested geometry needs, is owned by your effective uid, and is
+still entirely zero -- a file holding data is never re-initialized. If the
+creator had begun initializing the file, it cannot be told apart from a
+corrupt one and C<new> croaks with C<incomplete timing-wheel file
 left by an interrupted create; remove it and retry>. A file left behind by an
 interrupted create never held data, so removing it is safe -- but a file whose
 header was corrupted after the fact reaches the same croak, so confirm it is

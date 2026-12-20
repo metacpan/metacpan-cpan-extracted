@@ -1,0 +1,21 @@
+^\.git(?:/|$)
+^\.github/
+^\.superpowers/
+\bblib/
+\bpm_to_blib$
+^Makefile$
+^Makefile\.old$
+^MYMETA\.
+^MANIFEST\.bak$
+(^|/)\.gitignore$
+^Shared\.c$
+\.o$
+\.bs$
+^[^/]+\.tar\.gz$
+~$
+
+# local tool artifacts / built dists (not shipped)
+(^|/)\.pcg($|/)
+(^|/)\.claude($|/)
+^Data-Struct-Shared-[0-9][0-9.]*/
+^Data-Struct-Shared-[0-9][0-9.]*\.tar\.gz$

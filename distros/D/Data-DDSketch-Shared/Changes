@@ -1,5 +1,9 @@
 Revision history for Data-DDSketch-Shared
 
+0.06  2026-12-19
+    - window and buckets options: quantiles over a rotating time window.
+    - add, add_many, merge, quantile and the summaries take an optional time.
+
 0.05  2026-10-16
     - Recover dead writers during concurrent reads.
     - Fix shared-lock wakeups and frozen-data publication.

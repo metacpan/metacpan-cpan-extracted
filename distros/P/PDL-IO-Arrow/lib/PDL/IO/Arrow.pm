@@ -8,9 +8,10 @@ use Exporter 'import';
 use PDL::Core;
 use PDL::Types;
 use PDL::Slices;
+use PDL::Bad;
 use XSLoader;
 
-our $VERSION = '0.016';
+our $VERSION = '0.017';
 
 XSLoader::load('PDL::IO::Arrow', $VERSION);
 
@@ -31,6 +32,8 @@ our @EXPORT_OK = qw(
     warrow
     rparquet
     wparquet
+    open_arrow_stream
+    open_parquet_stream
     arrow2pdl_type
     pdl2arrow_type
 );
@@ -86,21 +89,10 @@ sub pdl2arrow_type {
 sub _read_format {
     my ($source, $format, %opts) = @_;
     croak 'Source file path is required' unless defined $source;
-    my $cols = _xs_read_pdls($source, $format, \%PDL_ENUM);
+    my %masks;
+    my $cols = _xs_read_pdls($source, $format, \%PDL_ENUM, $opts{columns}, \%masks);
     my $fmt_name = ($format == FORMAT_PARQUET) ? 'parquet' : 'arrow';
-    if (ref($cols) eq 'HASH') {
-        for my $col (keys %$cols) {
-            my $pdl = $cols->{$col};
-            if (ref($pdl) && eval { $pdl->isa('PDL') }) {
-                $pdl->sethdr({
-                    name   => $col,
-                    format => $fmt_name,
-                    meta   => { source => $source },
-                });
-            }
-        }
-    }
-    return $cols;
+    return _apply_masks_and_hdr($cols, \%masks, $fmt_name, $source);
 }
 
 sub _write_format {
@@ -109,10 +101,66 @@ sub _write_format {
     croak 'Destination path is required' unless defined $dest;
 
     my @names = sort keys %$columns;
-    my @pdls  = map { $columns->{$_}->flat } @names;
-    _xs_write_pdls($dest, $format, \@names, \@pdls);
+    my (@vals, @masks);
+    for my $name (@names) {
+        my $v = $columns->{$name};
+        if (ref($v) eq 'ARRAY') {
+            push @vals,  $v;
+            push @masks, undef;
+        } else {
+            my $flat = $v->flat;
+            push @vals,  $flat;
+            push @masks, ($flat->badflag ? $flat->isgood->byte : undef);
+        }
+    }
+    _xs_write_pdls($dest, $format, \@names, \@vals, \@masks);
     return 1;
 }
+
+sub _apply_masks_and_hdr {
+    my ($cols, $masks, $fmt_name, $source) = @_;
+    return $cols unless ref($cols) eq 'HASH';
+    for my $col (keys %$cols) {
+        my $val = $cols->{$col};
+        if (ref($val) && eval { $val->isa('PDL') }) {
+            if (exists $masks->{$col}) {
+                $val = $val->setbadif($masks->{$col} == 0);
+                $cols->{$col} = $val;
+            }
+            $val->sethdr({
+                name   => $col,
+                format => $fmt_name,
+                meta   => { source => $source },
+            });
+        }
+    }
+    return $cols;
+}
+
+sub open_arrow_stream {
+    my ($source, %opts) = @_;
+    croak 'Source file path is required' unless defined $source;
+    my $batch_size = $opts{batch_size} // 65536;
+    my $ptr = _xs_stream_open($source, FORMAT_ARROW, $opts{columns}, $batch_size);
+    return bless {
+        _ptr     => $ptr,
+        source   => $source,
+        format   => 'arrow',
+    }, 'PDL::IO::Arrow::Stream';
+}
+
+sub open_parquet_stream {
+    my ($source, %opts) = @_;
+    croak 'Source file path is required' unless defined $source;
+    my $batch_size = $opts{batch_size} // 65536;
+    my $ptr = _xs_stream_open($source, FORMAT_PARQUET, $opts{columns}, $batch_size);
+    return bless {
+        _ptr     => $ptr,
+        source   => $source,
+        format   => 'parquet',
+    }, 'PDL::IO::Arrow::Stream';
+}
+
 
 sub rarrow {
     my ($source, %opts) = @_;
@@ -133,6 +181,48 @@ sub wparquet {
     my ($columns, $dest, %opts) = @_;
     return _write_format($columns, $dest, FORMAT_PARQUET, %opts);
 }
+
+
+package PDL::IO::Arrow::Stream;
+
+use strict;
+use warnings;
+
+sub next_batch {
+    my ($self) = @_;
+    return undef unless $self->{_ptr};
+    my %masks;
+    my $batch = PDL::IO::Arrow::_xs_stream_next($self->{_ptr}, \%PDL_ENUM, \%masks);
+    return undef unless defined $batch;
+    return PDL::IO::Arrow::_apply_masks_and_hdr($batch, \%masks, $self->{format}, $self->{source});
+}
+
+sub export_c_stream {
+    my ($self) = @_;
+    return PDL::IO::Arrow::_xs_stream_export_c_stream($self->{_ptr});
+}
+
+sub free_c_stream {
+    my ($class, $c_ptr) = @_;
+    PDL::IO::Arrow::_xs_c_stream_free($c_ptr) if $c_ptr;
+    return 1;
+}
+
+sub close {
+    my ($self) = @_;
+    if ($self->{_ptr}) {
+        PDL::IO::Arrow::_xs_stream_close($self->{_ptr});
+        $self->{_ptr} = 0;
+    }
+    return 1;
+}
+
+sub DESTROY {
+    my ($self) = @_;
+    $self->close;
+}
+
+sub CLONE_SKIP { 1 }
 
 1;
 
@@ -231,7 +321,7 @@ C<$filename> via C<libparquet> and returns a hashref mapping column names to
 
 =for ref
 
-Write a hashref of named PDL ndarrays to an Apache Parquet file.
+Write a hashref of named PDL ndarrays (or UTF-8 arrayrefs) to an Apache Parquet file.
 
 =for usage
 
@@ -239,10 +329,28 @@ Write a hashref of named PDL ndarrays to an Apache Parquet file.
 
 =for example
 
-  wparquet({ id => long([1, 2, 3]), val => double([0.5, 1.5, 2.5]) }, 'out.parquet');
+  wparquet({ id => long([1, 2, 3]), label => ['a', undef, 'c'] }, 'out.parquet');
 
-Writes the named L<PDL> ndarrays in C<\%columns> to an Apache Parquet file at
+Writes the named L<PDL> ndarrays (preserving C<badflag> values as Arrow nulls)
+and UTF-8 string arrayrefs in C<\%columns> to an Apache Parquet file at
 C<$filename> via C<libparquet>.
+
+=head2 open_parquet_stream / open_arrow_stream
+
+=for ref
+
+Open a streaming RecordBatch reader over a Parquet or Arrow IPC file with
+optional column projection and batch sizing.
+
+=for usage
+
+  my $st = open_parquet_stream($filename, columns => ['id', 'text'], batch_size => 8192);
+  while (my $batch = $st->next_batch) { ... }
+  $st->close;
+
+Returns a C<PDL::IO::Arrow::Stream> object supporting C<next_batch()>,
+C<export_c_stream()> (Arrow C Data Interface C<ArrowArrayStream*>),
+C<free_c_stream($ptr)>, and C<close()>.
 
 =head2 arrow2pdl_type
 

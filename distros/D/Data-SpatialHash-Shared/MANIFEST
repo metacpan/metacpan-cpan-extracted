@@ -48,6 +48,7 @@ t/22-recover.t
 t/pod_synopsis.t
 t/version_check.t
 t/23-foreign-invocant.t
+t/24-packed.t
 xt/asan.t
 xt/cloexec_exec.t
 xt/concurrent_open.t

@@ -5,7 +5,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 # VERSION
 
-Version 1.39
+Version 1.41
 
 # SYNOPSIS
 
@@ -50,6 +50,7 @@ Version 1.39
     --hm --heading-markup=# enable markup in headings (all/bold/...)
          --show=#           set field visibility (e.g., italic=1)
      -C  --pane=#[,#]       number of columns, and rows
+     -1 .. -9               same as -C1 .. -C9
      -R  --row=#            number of rows
      -G  --grid=#           grid layout (e.g., 2x3)
      -P  --page=#           page height in lines
@@ -165,10 +166,11 @@ in multi-column layout with page-by-page pagination — content is
 split into terminal-height pages viewed through a pager.
 
 When only one column fits, **mdee** still uses nup for formatting
-(borders, document layout) but disables page-by-page splitting,
-so the content scrolls continuously in the pager.  This avoids
-wasted space from page breaks on narrow terminals while
-maintaining the same visual appearance.
+(document layout) but disables page-by-page splitting, so the
+content scrolls continuously in the pager.  This avoids wasted space
+from page breaks on narrow terminals.  The border is not drawn then
+(`none`), unless `--bs` is given, and the text is as wide as the
+screen, but the run-in width (see `--runin`).
 
 To force page-by-page pagination even in single-column layout,
 specify `--nup` explicitly.  The `--pane-width` (`-S`) option
@@ -815,9 +817,10 @@ bold text, etc.).
     `--lateral`.  The screen shows as many pages as without it, and
     space and `b` of `less` move by the screen as usual, while `h` and
     `l` move by one page; see [nup(1)](https://metacpan.org/pod/App%3A%3Anup) for the keys and the
-    build of `less` that keeps the pages at the edge of the screen.  A
-    single pane goes to nup as well, so that the pages can be shifted one
-    by one.  It is ignored with `-o`, which writes the pages as without
+    build of `less` that keeps the pages at the edge of the screen.  When
+    only one column fits, there is nothing to put on the right, and it is
+    turned off: the pages go to the pager as without it, unless `--nup`
+    is given.  It is ignored with `-o`, which writes the pages as without
     it.  It cannot be used with `--width`, and nup refuses it with rows
     (`-C2,2`, `-R`, `-G`) and PDF output (`-T`).
     With `--parallel`, the files go on to the right in the same way,
@@ -832,9 +835,15 @@ bold text, etc.).
     after a comma: `-C2,2` is 2 columns and 2 rows on a page, the same
     as `-C2 -R2`.  When not specified (or 0),
     the number of columns is calculated from the output width
-    (`--width`, default terminal width) and `--pane-width`.  If only 1 column fits, nup formatting (borders
-    etc.) is preserved but pagination is handled by the pager instead.
+    (`--width`, default terminal width) and `--pane-width`.  If only 1 column fits, nup formatting
+    is preserved but pagination is handled by the pager instead, without
+    the border.
     Use `--nup` to force nup's native pagination even in single column.
+
+- **-1** .. **-9**
+
+    Same as `-C1` .. `-C9`: `-2` makes 2 columns, as `pr -2` and
+    `nup -2` do.
 
 - **-R** _N_, **--row**=_N_
 
@@ -859,7 +868,8 @@ bold text, etc.).
 
 - **--bs**=_STYLE_, **--border-style**=_STYLE_
 
-    Set the border style.
+    Set the border style.  Default is the one of [nup(1)](https://metacpan.org/pod/App%3A%3Anup), and `none`
+    when only one column fits and the pages go to the pager.
 
 - **--**\[**no-**\]**page-number**
 
@@ -995,8 +1005,9 @@ no `-o` or `--cat-v` (see below for paper).  Through a pipe, the image data is
 still sent to the terminal, and the program at the other end shows
 the rows, as `mdee -f file.md | LESSUTFCHARDEF=10EEEE:p less -R`
 does.
-- The terminal is iTerm2 3.7.3 or later, Ghostty or kitty, and
-takes the images.
+- The terminal is iTerm2 3.7.3 or later, Ghostty, kitty, or
+[herdr](https://herdr.dev) with `kitty_graphics`
+in its configuration, and takes the images.
 - The pager is `less` 632 or later, which supports
 `LESSUTFCHARDEF`.
 
@@ -1007,7 +1018,9 @@ machine by its path, which it does not on another one, over ssh.  It
 is identified by its name, which comes over ssh as well.  When it does
 not tell its name, or when the output is a pipe, it is identified from
 the environment: `TERM_PROGRAM=iTerm.app` and `TERM_PROGRAM_VERSION`,
-`TERM_PROGRAM=ghostty`, or `TERM=xterm-kitty`.  A terminal started
+`TERM_PROGRAM=ghostty`, or `TERM=xterm-kitty`.  herdr, which does not
+tell its name, is identified by `HERDR_ENV`, when it takes the
+images.  A terminal started
 from another one (for example, by `open -a` from iTerm2) may inherit
 the wrong `TERM_PROGRAM`.  Use `--no-image` in that case.
 
@@ -1066,8 +1079,8 @@ off, shows the image again.
 Without **--image-inline**, the images are in the text when `less` is
 715 or later and the terminal tells that it takes them (see
 ["Conditions"](#conditions)): by `file` when it reads the files, and by `data`
-when it does not, on another machine, or in herdr, which does not read
-the files.  Otherwise, or with
+when it does not, on another machine, or in herdr, which drops a large
+image sent by its path.  Otherwise, or with
 **--image-inline=none**, they are sent to the terminal once, and again
 by `less` when it switches to the alternate screen (see
 `LESS_TERMCAP_ti` in ["Less Environment Variables"](#less-environment-variables)).

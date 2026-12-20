@@ -1,5 +1,30 @@
 Revision history for JSON-API-v1
 
+0.004     2026-12-19 14:44:11Z
+
+    * Keep the first attribute of a class on the line of its name, so that
+      the packages the dist provides are found right, and test it
+
+0.003     2026-12-19 14:19:47Z
+
+    * Port to Object::Pad
+    * The document takes meta and links, and writes them with jsonapi on
+      both data and error documents; a document with only meta has no data
+    * A resource takes links and relationships
+    * A resource id is written as a string, and 0 is a valid id
+    * The status of an error is written as a string
+    * A relationship takes a list of resource identifiers
+    * Links has first, last, prev, next, about and self, and turns a URI into
+      a string
+    * id and type cannot be attribute names
+    * An error object needs at least one member
+    * Links takes the link object members (href, rel, describedby, title,
+      type, hreflang) and has type and describedby
+    * The jsonapi object has version, which defaults to 1.1, ext and profile
+    * A relationship with data undef says data is null
+    * included is only written with data, and the document takes it in the
+      constructor
+
 0.002     2020-07-24 14:44:46Z
 
     * Fix CPAN testers dependency errors

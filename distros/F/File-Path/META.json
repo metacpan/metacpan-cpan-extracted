@@ -45,6 +45,7 @@
             "Errno" : "0",
             "Fcntl" : "0",
             "File::Spec::Functions" : "0",
+            "POSIX" : "0",
             "SelectSaver" : "0",
             "Test::Simple" : "0.44"
          }
@@ -65,6 +66,6 @@
          "web" : "https://github.com/jkeenan/File-Path"
       }
    },
-   "version" : "2.23",
+   "version" : "2.24",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

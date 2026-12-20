@@ -1,5 +1,8 @@
 Revision history for PDL-ML-Engine-LibTorch
 
+0.016  2026-12-19
+        - Add PDL::ML::Engine::LibTorch::Tensor, autograd, AdamW optimizer, and LoRA adapter support.
+
 0.015  2026-12-11
         - Require -std=c++20 and align Alien::LibTorch prerequisite floor to 0.003 in Makefile.PL.
         - Probe multiarch lib directories before -ltorch -ltorch_cpu and omit -lc10 when libc10.* is absent.

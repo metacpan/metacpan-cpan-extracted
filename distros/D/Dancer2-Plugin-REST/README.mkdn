@@ -4,7 +4,7 @@ Dancer2::Plugin::REST - A plugin for writing RESTful apps with Dancer2
 
 # VERSION
 
-version 1.03
+version 2.00
 
 # SYNOPSIS
 
@@ -38,27 +38,12 @@ email: "john.foo@example.com"
 
 This plugin helps you write a RESTful webservice with Dancer2.
 
-# CONFIGURATION
-
-## serializers
-
-The default format serializer hash which maps a given `:format` to 
-a `Dancer2::Serializer::*` serializer. Unless overriden in the 
-configuration, it defaults to:
-
-```
-serializers:
-  json: JSON
-  yml:  YAML
-  dump: Dumper
-```
-
 # KEYWORDS
 
 ## prepare\_serializer\_for\_format
 
 When this pragma is used, a before filter is set by the plugin to automatically
-change the serializer when a format is detected in the URI.
+change the serializer format is detected in the URI.
 
 That means that each route you define with a **:format** param or captures token 
 will trigger a serializer definition, if the format is known.
@@ -68,6 +53,26 @@ handlers, without explicitly handling the outgoing data format.
 
 Regexp routes will use the file-extension from captures->{'format'} to determine
 the serialization format.
+
+Also, if a serializer has not been explicitly given in the configuration, 
+it'll be automatically set to [Dancer2::Serializer::Mutable](https://metacpan.org/pod/Dancer2%3A%3ASerializer%3A%3AMutable) with 
+its configuration set to
+
+```
+    engines:
+            serializer:
+                    Mutable: 
+                            mapping: 
+                                    text/x-yaml:      YAML
+                                    text/x-json:      JSON
+                                    application/json: JSON
+                                    text/html:        AsIs
+```
+
+Note that this is almost its default configuration, with the main difference 
+being the serializing of `text/html`, which is set as a passthrough by 
+`Danver2::Plugin::REST` to allow endpoints to send serialized data when 
+asked and plain ol' HTML pages when not.
 
 ## resource
 
@@ -204,8 +209,7 @@ This module is released under the same terms as Perl itself.
 
 # AUTHORS
 
-This module has been written by Alexis Sukrieh `<sukria@sukria.net>` and Franck
-Cuny.
+This module has been written by Alexis Sukrieh `<sukria@sukria.net>` and Franck Cuny, and maintained by Yanick Champoux. [![endorse](http://api.coderwall.com/yanick/endorsecount.png)](http://coderwall.com/yanick)
 
 # SEE ALSO
 

@@ -40,6 +40,7 @@
 #define QUEUE_MODE_STR    1
 #define QUEUE_MODE_INT32  2
 #define QUEUE_MODE_INT16  3
+#define QUEUE_MODE_REC    4
 #define QUEUE_ERR_BUFLEN  (PATH_MAX + 256)
 #define QUEUE_SPIN_LIMIT  32
 /* Period of the safety retries in the wait loops, and the longest wait before a lock holder is checked. */
@@ -66,7 +67,7 @@ typedef struct {
     uint64_t arena_cap;      /* 40: str mode: arena byte capacity; int: 0 */
     uint64_t pidns;          /* 48: creator's PID namespace inode, 0 if unknown */
     uint32_t pidns_mixed;    /* 56: set once a process of another PID namespace attaches */
-    uint8_t  _pad0[4];       /* 60-63 */
+    uint32_t record_size;    /* 60: Rec only */
 
     /* ---- Cache line 1 (64-127): head / consumer hot ---- */
     uint64_t head;           /* 64: consumer position */
@@ -130,6 +131,11 @@ typedef struct {
     int16_t  _pad;
 } QueueInt16Slot;  /* 8 bytes */
 
+typedef struct {
+    uint64_t sequence;
+    uint64_t data[];
+} QueueRecSlot;
+
 /* Str slot: arena pointer + length + skip (for FIFO arena free) */
 typedef struct {
     uint32_t arena_off;
@@ -152,6 +158,8 @@ typedef struct {
     size_t       mmap_size;
     uint32_t     capacity;
     uint32_t     cap_mask;   /* capacity - 1 */
+    uint32_t     record_size;
+    size_t       slot_size;
     uint64_t     arena_cap;
     char        *copy_buf;   /* for str pop: buffer to copy string before unlock */
     uint32_t     copy_buf_cap;
@@ -162,6 +170,7 @@ typedef struct {
     double       lock_timeout; /* Str: seconds to wait for the mutex, < 0 for no limit */
     int          fail_errno;
     int          same_pidns;   /* this process sees the creator's PIDs */
+    bool         readonly;
 } QueueHandle;
 
 /* An operation that did nothing for a reason in h->fail_errno. */
@@ -434,27 +443,41 @@ static inline void queue_wake_producers(QueueHeader *hdr) {
 
 #define QUEUE_FORMAT_ERR "queue file format v%u, this module uses v%u; recreate the queue"
 
-typedef struct { uint32_t cap; uint64_t arena_off, arena_cap, total_size; } QueueGeometry;
+typedef struct {
+    uint32_t cap, record_size;
+    uint64_t slot_size, arena_off, arena_cap, total_size;
+} QueueGeometry;
 
-static uint64_t queue_slot_size(uint32_t mode) {
+static uint64_t queue_slot_size(uint32_t mode, uint32_t record_size) {
     return mode == QUEUE_MODE_INT   ? sizeof(QueueIntSlot)
          : mode == QUEUE_MODE_INT32 ? sizeof(QueueInt32Slot)
          : mode == QUEUE_MODE_INT16 ? sizeof(QueueInt16Slot)
+         : mode == QUEUE_MODE_REC   ? sizeof(QueueRecSlot) + (((uint64_t)record_size + 7) & ~(uint64_t)7)
          :                            sizeof(QueueStrSlot);
 }
 
-static int queue_geometry(uint32_t capacity, uint32_t mode, uint64_t arena_cap_hint,
+static int queue_geometry(uint32_t capacity, uint32_t mode, uint64_t size_hint,
                           QueueGeometry *g, char *errbuf) {
     g->cap = queue_next_pow2(capacity);
     if (g->cap == 0) { QUEUE_ERR("invalid capacity"); return 0; }
-    if (mode > QUEUE_MODE_INT16) { QUEUE_ERR("unknown mode %u", mode); return 0; }
-    uint64_t slots_end = sizeof(QueueHeader) + (uint64_t)g->cap * queue_slot_size(mode);
+    if (mode > QUEUE_MODE_REC) { QUEUE_ERR("unknown mode %u", mode); return 0; }
+    if (mode == QUEUE_MODE_REC && (!size_hint || size_hint > UINT32_MAX)) {
+        QUEUE_ERR("invalid record_size"); return 0;
+    }
+    g->record_size = mode == QUEUE_MODE_REC ? (uint32_t)size_hint : 0;
+    g->slot_size = queue_slot_size(mode, g->record_size);
+    uint64_t limit = SIZE_MAX < INT64_MAX ? SIZE_MAX : INT64_MAX;
+    if (g->cap > (limit - sizeof(QueueHeader)) / g->slot_size) {
+        QUEUE_ERR("capacity * slot size overflow"); return 0;
+    }
+    uint64_t slots_end = sizeof(QueueHeader) + (uint64_t)g->cap * g->slot_size;
     g->arena_off = g->arena_cap = 0;
     g->total_size = slots_end;
     if (mode == QUEUE_MODE_STR) {
         g->arena_off = (slots_end + 7) & ~(uint64_t)7;
-        g->arena_cap = arena_cap_hint < 4096 ? 4096 : arena_cap_hint > UINT32_MAX ? UINT32_MAX : arena_cap_hint;
+        g->arena_cap = size_hint < 4096 ? 4096 : size_hint > UINT32_MAX ? UINT32_MAX : size_hint;
         g->total_size = g->arena_off + g->arena_cap;
+        if (g->total_size > limit) { QUEUE_ERR("arena too large to map"); return 0; }
     }
     return 1;
 }
@@ -470,6 +493,7 @@ static void queue_init_new_header(void *base, const QueueGeometry *g, uint32_t m
     hdr->arena_off  = g->arena_off;
     hdr->arena_cap  = g->arena_cap;
     hdr->pidns      = queue_pidns();
+    hdr->record_size = g->record_size;
     hdr->arena_populated = reserved >= g->total_size ? (uint32_t)g->arena_cap : 0;
     #define INIT_SEQ(STYPE) do { \
         STYPE *s = (STYPE *)((char *)base + sizeof(QueueHeader)); \
@@ -479,6 +503,11 @@ static void queue_init_new_header(void *base, const QueueGeometry *g, uint32_t m
     else if (mode == QUEUE_MODE_INT32) INIT_SEQ(QueueInt32Slot);
     else if (mode == QUEUE_MODE_INT16) INIT_SEQ(QueueInt16Slot);
     #undef INIT_SEQ
+    if (mode == QUEUE_MODE_REC) {
+        char *slots = (char *)base + sizeof(QueueHeader);
+        for (uint32_t i = 0; i < g->cap; i++)
+            ((QueueRecSlot *)(slots + i * g->slot_size))->sequence = i;
+    }
     /* Publish magic LAST, as a release store: it is the commit point, so a
        creator killed before it leaves magic==0 and never a file mistaken for
        a valid one.  A kill during the field stores leaves one to remove by
@@ -487,37 +516,54 @@ static void queue_init_new_header(void *base, const QueueGeometry *g, uint32_t m
     __atomic_thread_fence(__ATOMIC_SEQ_CST);
 }
 
-static int queue_header_valid(const QueueHeader *hdr, uint32_t mode, uint64_t size) {
-    uint64_t slot_size = queue_slot_size(mode);
-    if (!(hdr->magic == QUEUE_MAGIC && hdr->version == QUEUE_VERSION && hdr->mode == mode
-          && hdr->capacity >= 2 && (hdr->capacity & (hdr->capacity - 1)) == 0
-          && hdr->total_size == size && hdr->slots_off == sizeof(QueueHeader)
-          && hdr->capacity <= (hdr->total_size - hdr->slots_off) / slot_size))
+static int queue_header_valid(const QueueHeader *hdr, uint32_t mode, uint64_t size,
+                              QueueGeometry *g) {
+    if (__atomic_load_n(&hdr->magic, __ATOMIC_ACQUIRE) != QUEUE_MAGIC) return 0;
+    uint32_t cap = __atomic_load_n(&hdr->capacity, __ATOMIC_RELAXED);
+    uint32_t record_size = mode == QUEUE_MODE_REC
+        ? __atomic_load_n(&hdr->record_size, __ATOMIC_RELAXED) : 0;
+    uint64_t slot_size = queue_slot_size(mode, record_size);
+    if (!(hdr->version == QUEUE_VERSION && hdr->mode == mode &&
+          cap >= 2 && (cap & (cap - 1)) == 0 &&
+          hdr->total_size == size && hdr->slots_off == sizeof(QueueHeader) &&
+          cap <= (size - sizeof(QueueHeader)) / slot_size))
         return 0;
-    if (mode != QUEUE_MODE_STR) return 1;
-    uint64_t slots_end = hdr->slots_off + (uint64_t)hdr->capacity * slot_size;
-    return hdr->arena_cap >= 4096 && (hdr->arena_off & 7) == 0 && hdr->arena_off >= slots_end
-        && hdr->arena_off <= hdr->total_size && hdr->arena_cap <= hdr->total_size - hdr->arena_off;
+    uint64_t slots_end = sizeof(QueueHeader) + (uint64_t)cap * slot_size;
+    uint64_t arena_off = 0, arena_cap = 0;
+    if (mode == QUEUE_MODE_REC && (!record_size || slots_end != size)) return 0;
+    if (mode == QUEUE_MODE_STR) {
+        arena_off = __atomic_load_n(&hdr->arena_off, __ATOMIC_RELAXED);
+        arena_cap = __atomic_load_n(&hdr->arena_cap, __ATOMIC_RELAXED);
+        if (arena_cap < 4096 || (arena_off & 7) || arena_off < slots_end
+            || arena_off > size || arena_cap > size - arena_off) return 0;
+    }
+    *g = (QueueGeometry){cap, record_size, slot_size, arena_off, arena_cap, size};
+    return 1;
 }
 
-static QueueHandle *queue_handle_new(void *base, size_t map_size, const char *path, int backing_fd) {
+static QueueHandle *queue_handle_new(void *base, const QueueGeometry *g, const char *path,
+                                    int backing_fd, bool readonly) {
     QueueHeader *hdr = (QueueHeader *)base;
     QueueHandle *h = (QueueHandle *)calloc(1, sizeof(QueueHandle));
     if (!h) return NULL;
     h->hdr          = hdr;
-    h->slots        = (char *)base + hdr->slots_off;
-    h->arena        = hdr->mode == QUEUE_MODE_STR ? (char *)base + hdr->arena_off : NULL;
-    h->mmap_size    = map_size;
-    h->capacity     = hdr->capacity;
-    h->cap_mask     = hdr->capacity - 1;
-    h->arena_cap    = hdr->arena_cap;
+    h->slots        = (char *)base + sizeof(QueueHeader);
+    h->arena        = g->arena_off ? (char *)base + g->arena_off : NULL;
+    h->mmap_size    = (size_t)g->total_size;
+    h->capacity     = g->cap;
+    h->cap_mask     = g->cap - 1;
+    h->record_size  = g->record_size;
+    h->slot_size    = (size_t)g->slot_size;
+    h->arena_cap    = g->arena_cap;
     h->path         = path ? strdup(path) : NULL;
+    if (path && !h->path) { free(h); return NULL; }
     h->notify_fd    = -1;
     h->backing_fd   = backing_fd;
     h->lock_timeout = -1;
+    h->readonly = readonly;
     uint64_t ns = queue_pidns();
     h->same_pidns = ns && ns == hdr->pidns;
-    if (!h->same_pidns) __atomic_store_n(&hdr->pidns_mixed, 1, __ATOMIC_SEQ_CST);
+    if (!readonly && !h->same_pidns) __atomic_store_n(&hdr->pidns_mixed, 1, __ATOMIC_SEQ_CST);
     return h;
 }
 
@@ -578,11 +624,11 @@ static int queue_reserve(int fd, uint64_t size) {
 }
 
 static QueueHandle *queue_create(const char *path, uint32_t capacity,
-                                  uint32_t mode, uint64_t arena_cap_hint,
+                                  uint32_t mode, uint64_t size_hint,
                                   mode_t file_mode, char *errbuf) {
     if (errbuf) errbuf[0] = '\0';
     QueueGeometry g;
-    if (!queue_geometry(capacity, mode, arena_cap_hint, &g, errbuf)) return NULL;
+    if (!queue_geometry(capacity, mode, size_hint, &g, errbuf)) return NULL;
     uint64_t total_size = g.total_size;
 
     int anonymous = (path == NULL);
@@ -620,6 +666,10 @@ static QueueHandle *queue_create(const char *path, uint32_t capacity,
             QUEUE_ERR("%s: invalid (not a regular file)", path);
             flock(fd, LOCK_UN); close(fd); return NULL;
         }
+        if ((uint64_t)st.st_size > SIZE_MAX) {
+            QUEUE_ERR("%s: file too large to map", path);
+            flock(fd, LOCK_UN); close(fd); return NULL;
+        }
 
         int is_new = (st.st_size == 0);
 
@@ -655,7 +705,7 @@ static QueueHandle *queue_create(const char *path, uint32_t capacity,
         QueueHeader *hdr = (QueueHeader *)base;
 
         if (!is_new) {
-            if (!queue_header_valid(hdr, mode, (uint64_t)st.st_size)) {
+            if (!queue_header_valid(hdr, mode, (uint64_t)st.st_size, &g)) {
                 /* Recover an abandoned mid-init file: a creator killed
                  * between the ftruncate and the header init leaves a
                  * full-size, all-zero (magic==0) file that would brick every
@@ -687,6 +737,10 @@ static QueueHandle *queue_create(const char *path, uint32_t capacity,
             }
             flock(fd, LOCK_UN);
             close(fd);
+            if (mode == QUEUE_MODE_REC && g.record_size != size_hint) {
+                QUEUE_ERR("record_size does not match existing queue");
+                munmap(base, map_size); return NULL;
+            }
             goto setup_handle;
         }
 
@@ -696,18 +750,18 @@ static QueueHandle *queue_create(const char *path, uint32_t capacity,
     }
 
 setup_handle:;
-    QueueHandle *h = queue_handle_new(base, map_size, path, -1);
+    QueueHandle *h = queue_handle_new(base, &g, path, -1, false);
     if (!h) munmap(base, map_size);
     return h;
 }
 
 /* Create queue backed by memfd -- shareable via fd passing (SCM_RIGHTS) */
 static QueueHandle *queue_create_memfd(const char *name, uint32_t capacity,
-                                        uint32_t mode, uint64_t arena_cap_hint,
+                                        uint32_t mode, uint64_t size_hint,
                                         char *errbuf) {
     if (errbuf) errbuf[0] = '\0';
     QueueGeometry g;
-    if (!queue_geometry(capacity, mode, arena_cap_hint, &g, errbuf)) return NULL;
+    if (!queue_geometry(capacity, mode, size_hint, &g, errbuf)) return NULL;
     uint64_t total_size = g.total_size;
 
     int fd = memfd_create(name ? name : "queue", MFD_CLOEXEC | MFD_ALLOW_SEALING);
@@ -733,13 +787,13 @@ static QueueHandle *queue_create_memfd(const char *name, uint32_t capacity,
     }
 
     queue_init_new_header(base, &g, mode, reserved);
-    QueueHandle *h = queue_handle_new(base, (size_t)total_size, NULL, fd);
+    QueueHandle *h = queue_handle_new(base, &g, NULL, fd, false);
     if (!h) { munmap(base, (size_t)total_size); close(fd); }
     return h;
 }
 
 /* Open queue from an existing fd (memfd received via SCM_RIGHTS or dup) */
-static QueueHandle *queue_open_fd(int fd, uint32_t mode, char *errbuf) {
+static QueueHandle *queue_attach_fd(int fd, uint32_t mode, const char *readonly_path, char *errbuf) {
     if (errbuf) errbuf[0] = '\0';
 
     struct stat st;
@@ -750,6 +804,10 @@ static QueueHandle *queue_open_fd(int fd, uint32_t mode, char *errbuf) {
 
     if (!S_ISREG(st.st_mode)) {
         QUEUE_ERR("fd %d: invalid (not a regular file)", fd);
+        return NULL;
+    }
+    if ((uint64_t)st.st_size > SIZE_MAX) {
+        QUEUE_ERR("fd %d: file too large to map", fd);
         return NULL;
     }
 
@@ -766,14 +824,15 @@ static QueueHandle *queue_open_fd(int fd, uint32_t mode, char *errbuf) {
     }
 
     size_t map_size = (size_t)st.st_size;
-    void *base = mmap(NULL, map_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    void *base = mmap(NULL, map_size, readonly_path ? PROT_READ : PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (base == MAP_FAILED) {
         QUEUE_ERR("mmap(fd=%d): %s", fd, strerror(errno));
         return NULL;
     }
 
     QueueHeader *hdr = (QueueHeader *)base;
-    if (!queue_header_valid(hdr, mode, (uint64_t)st.st_size)) {
+    QueueGeometry g;
+    if (!queue_header_valid(hdr, mode, (uint64_t)st.st_size, &g)) {
         if (hdr->version != QUEUE_VERSION)
             QUEUE_ERR("fd %d: " QUEUE_FORMAT_ERR, fd, hdr->version, QUEUE_VERSION);
         else
@@ -783,15 +842,27 @@ static QueueHandle *queue_open_fd(int fd, uint32_t mode, char *errbuf) {
     }
 
     /* Dup the fd so caller retains ownership of the original */
-    int myfd = fcntl(fd, F_DUPFD_CLOEXEC, 0);
-    if (myfd < 0) {
+    int myfd = readonly_path ? -1 : fcntl(fd, F_DUPFD_CLOEXEC, 0);
+    if (!readonly_path && myfd < 0) {
         QUEUE_ERR("fcntl(F_DUPFD_CLOEXEC): %s", strerror(errno));
         munmap(base, map_size);
         return NULL;
     }
 
-    QueueHandle *h = queue_handle_new(base, map_size, NULL, myfd);
-    if (!h) { munmap(base, map_size); close(myfd); }
+    QueueHandle *h = queue_handle_new(base, &g, readonly_path, myfd, readonly_path != NULL);
+    if (!h) { munmap(base, map_size); if (myfd >= 0) close(myfd); }
+    return h;
+}
+
+static QueueHandle *queue_open_fd(int fd, uint32_t mode, char *errbuf) {
+    return queue_attach_fd(fd, mode, NULL, errbuf);
+}
+
+static QueueHandle *queue_open_readonly(const char *path, uint32_t mode, char *errbuf) {
+    int fd = open(path, O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);
+    if (fd < 0) { QUEUE_ERR("open(%s): %s", path, strerror(errno)); return NULL; }
+    QueueHandle *h = queue_attach_fd(fd, mode, path, errbuf);
+    close(fd);
     return h;
 }
 
@@ -808,29 +879,23 @@ static void queue_destroy(QueueHandle *h) {
 }
 
 /* ================================================================
- * Int queue macro template: Vyukov bounded MPMC (lock-free)
- *
- * DEFINE_INT_QUEUE(prefix, SlotType, ValType, SeqType, DiffType)
- *   generates: queue_<prefix>_try_push, try_pop, push_wait, pop_wait,
- *              peek, size, clear
+ * Fixed-slot queues: Vyukov bounded MPMC
  * ================================================================ */
 
-#define DEFINE_INT_QUEUE(PFX, SLOT, VTYPE, STYPE, DTYPE)                      \
+#define DEFINE_SLOT_QUEUE(PFX, SLOT, PUSH, POP, STYPE, DTYPE, CHECK_PEEK)       \
                                                                                \
-static inline int queue_##PFX##_try_push(QueueHandle *h, VTYPE value) {       \
+static inline int queue_##PFX##_try_push(QueueHandle *h, PUSH value) {          \
     QueueHeader *hdr = h->hdr;                                                \
-    SLOT *slots = (SLOT *)h->slots;                                           \
-    uint32_t mask = h->cap_mask;                                              \
     uint64_t pos = __atomic_load_n(&hdr->tail, __ATOMIC_RELAXED);             \
     int spins = 0;                                                            \
     for (;;) {                                                                \
-        SLOT *slot = &slots[pos & mask];                                      \
+        SLOT *slot = queue_##PFX##_slot(h, pos);                                \
         STYPE seq = __atomic_load_n(&slot->sequence, __ATOMIC_ACQUIRE);       \
         DTYPE diff = (DTYPE)(seq - (STYPE)pos);                               \
         if (diff == 0) {                                                      \
             if (__atomic_compare_exchange_n(&hdr->tail, &pos, pos + 1,        \
                     1, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {                 \
-                slot->value = value;                                          \
+                queue_##PFX##_store(h, slot, value);                            \
                 __atomic_store_n(&slot->sequence, (STYPE)(pos + 1),           \
                                  __ATOMIC_RELEASE);                           \
                 /* Order publication before the waiter-count read. */       \
@@ -855,20 +920,18 @@ static inline int queue_##PFX##_try_push(QueueHandle *h, VTYPE value) {       \
     }                                                                         \
 }                                                                             \
                                                                                \
-static inline int queue_##PFX##_try_pop(QueueHandle *h, VTYPE *value) {       \
+static inline int queue_##PFX##_try_pop(QueueHandle *h, POP value) {            \
     QueueHeader *hdr = h->hdr;                                                \
-    SLOT *slots = (SLOT *)h->slots;                                           \
-    uint32_t mask = h->cap_mask;                                              \
     uint64_t pos = __atomic_load_n(&hdr->head, __ATOMIC_RELAXED);             \
     int spins = 0;                                                            \
     for (;;) {                                                                \
-        SLOT *slot = &slots[pos & mask];                                      \
+        SLOT *slot = queue_##PFX##_slot(h, pos);                                \
         STYPE seq = __atomic_load_n(&slot->sequence, __ATOMIC_ACQUIRE);       \
         DTYPE diff = (DTYPE)(seq - (STYPE)(pos + 1));                         \
         if (diff == 0) {                                                      \
             if (__atomic_compare_exchange_n(&hdr->head, &pos, pos + 1,        \
                     1, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {                 \
-                *value = slot->value;                                         \
+                if (value) queue_##PFX##_load(h, slot, value);                  \
                 __atomic_store_n(&slot->sequence,                             \
                     (STYPE)(pos + h->capacity), __ATOMIC_RELEASE);            \
                 __atomic_add_fetch(&hdr->stat_pop_ok, 1, __ATOMIC_SEQ_CST);  \
@@ -899,14 +962,14 @@ static inline void queue_##PFX##_handoff(QueueHandle *h, bool producer) {     \
     if (!__atomic_load_n(waiters, __ATOMIC_RELAXED)) return;                 \
     uint64_t pos = __atomic_load_n(producer ? &hdr->tail : &hdr->head,        \
                                    __ATOMIC_RELAXED);                        \
-    SLOT *slot = &((SLOT *)h->slots)[pos & h->cap_mask];                       \
+    SLOT *slot = queue_##PFX##_slot(h, pos);                                    \
     STYPE seq = __atomic_load_n(&slot->sequence, __ATOMIC_ACQUIRE);           \
     if ((DTYPE)(seq - (STYPE)(pos + (producer ? 0 : 1))) < 0) return;         \
     if (producer) queue_wake_producers(hdr);                                  \
     else queue_wake_consumers(hdr);                                           \
 }                                                                             \
                                                                                \
-static int queue_##PFX##_push_wait(QueueHandle *h, VTYPE value,               \
+static int queue_##PFX##_push_wait(QueueHandle *h, PUSH value,                  \
                                     double timeout) {                          \
     if (queue_##PFX##_try_push(h, value)) return 1;                           \
     if (timeout == 0) return 0;                                               \
@@ -947,7 +1010,7 @@ static int queue_##PFX##_push_wait(QueueHandle *h, VTYPE value,               \
     }                                                                         \
 }                                                                             \
                                                                                \
-static int queue_##PFX##_pop_wait(QueueHandle *h, VTYPE *value,               \
+static int queue_##PFX##_pop_wait(QueueHandle *h, POP value,                    \
                                    double timeout) {                           \
     if (queue_##PFX##_try_pop(h, value)) return 1;                            \
     if (timeout == 0) return 0;                                               \
@@ -985,14 +1048,13 @@ static int queue_##PFX##_pop_wait(QueueHandle *h, VTYPE *value,               \
     }                                                                         \
 }                                                                             \
                                                                                \
-static inline int queue_##PFX##_peek(QueueHandle *h, VTYPE *value) {          \
-    SLOT *slots = (SLOT *)h->slots;                                           \
+static inline int queue_##PFX##_peek(QueueHandle *h, POP value) {               \
     uint64_t pos = __atomic_load_n(&h->hdr->head, __ATOMIC_ACQUIRE);          \
-    SLOT *slot = &slots[pos & h->cap_mask];                                   \
+    SLOT *slot = queue_##PFX##_slot(h, pos);                                    \
     STYPE seq = __atomic_load_n(&slot->sequence, __ATOMIC_ACQUIRE);           \
     if ((DTYPE)(seq - (STYPE)(pos + 1)) == 0) {                               \
-        *value = slot->value;                                                 \
-        return 1;                                                             \
+        queue_##PFX##_load(h, slot, value);                                     \
+        return !CHECK_PEEK || seq == __atomic_load_n(&slot->sequence, __ATOMIC_RELAXED); \
     }                                                                         \
     return 0;                                                                 \
 }                                                                             \
@@ -1006,9 +1068,20 @@ static inline uint64_t queue_##PFX##_size(QueueHandle *h) {                   \
 }                                                                             \
                                                                                \
 static void queue_##PFX##_clear(QueueHandle *h) {                             \
-    VTYPE tmp;                                                                \
-    while (queue_##PFX##_try_pop(h, &tmp)) {}                                 \
+    while (queue_##PFX##_try_pop(h, NULL)) {}                                   \
 }
+
+#define DEFINE_INT_QUEUE(PFX, SLOT, VTYPE, STYPE, DTYPE)                      \
+static inline SLOT *queue_##PFX##_slot(QueueHandle *h, uint64_t pos) {        \
+    return &((SLOT *)h->slots)[pos & h->cap_mask];                            \
+}                                                                             \
+static inline void queue_##PFX##_store(QueueHandle *h, SLOT *slot, VTYPE v) { \
+    slot->value = v;                                                         \
+}                                                                             \
+static inline void queue_##PFX##_load(QueueHandle *h, SLOT *slot, VTYPE *v) { \
+    *v = slot->value;                                                        \
+}                                                                             \
+DEFINE_SLOT_QUEUE(PFX, SLOT, VTYPE, VTYPE *, STYPE, DTYPE, 0)
 
 /* Instantiate for Int (64-bit seq + 64-bit value = 16 bytes/slot) */
 DEFINE_INT_QUEUE(int, QueueIntSlot, int64_t, uint64_t, int64_t)
@@ -1018,6 +1091,30 @@ DEFINE_INT_QUEUE(int32, QueueInt32Slot, int32_t, uint32_t, int32_t)
 
 /* Instantiate for Int16 (32-bit seq + 16-bit value = 8 bytes/slot) */
 DEFINE_INT_QUEUE(int16, QueueInt16Slot, int16_t, uint32_t, int32_t)
+
+static inline QueueRecSlot *queue_rec_slot(QueueHandle *h, uint64_t pos) {
+    return (QueueRecSlot *)((char *)h->slots + (pos & h->cap_mask) * h->slot_size);
+}
+
+/* Peek may race with slot reuse; observing a new word must expose the new sequence. */
+static inline void queue_rec_store(QueueHandle *h, QueueRecSlot *slot, const char *value) {
+    for (size_t off = 0; off < h->record_size; off += sizeof(uint64_t)) {
+        uint64_t bits = 0;
+        size_t bytes = h->record_size - off;
+        memcpy(&bits, value + off, bytes < sizeof(bits) ? bytes : sizeof(bits));
+        __atomic_store_n(&slot->data[off / sizeof(bits)], bits, __ATOMIC_RELEASE);
+    }
+}
+
+static inline void queue_rec_load(QueueHandle *h, QueueRecSlot *slot, char *value) {
+    for (size_t off = 0; off < h->record_size; off += sizeof(uint64_t)) {
+        uint64_t bits = __atomic_load_n(&slot->data[off / sizeof(bits)], __ATOMIC_ACQUIRE);
+        size_t bytes = h->record_size - off;
+        memcpy(value + off, &bits, bytes < sizeof(bits) ? bytes : sizeof(bits));
+    }
+}
+
+DEFINE_SLOT_QUEUE(rec, QueueRecSlot, const char *, char *, uint64_t, int64_t, 1)
 
 /* ================================================================
  * Str queue: mutex-protected with circular arena

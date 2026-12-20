@@ -13,11 +13,12 @@ open my $in, '<', "$root/queue.h" or die $!;
 my $header = do { local $/; <$in> };
 close $in;
 # Pause a worker after reservation so its peer publishes/releases first.
-$header =~ s/slot->value = value;/if (value == 41) reserve_gate(0); slot->value = value;/
+$header =~ s/slot->value = v;/if (v == 41) reserve_gate(0); slot->value = v;/
     or die 'cannot locate push reservation';
-$header =~ s/\*value = slot->value;/if (slot->value == 41) reserve_gate(1); *value = slot->value;/
+$header =~ s/\*v = slot->value;/if (slot->value == 41) reserve_gate(1); *v = slot->value;/
     or die 'cannot locate pop reservation';
-$header =~ s/(SLOT \*slot = &\(\(SLOT \*\)h->slots\)\[pos & h->cap_mask\];)/reserve_gate(2); $1/;
+$header =~ s/(queue_\#\#PFX\#\#_handoff\(.*?)(SLOT \*slot = queue_\#\#PFX\#\#_slot\(h, pos\);)/${1}reserve_gate(2); $2/s
+    or die 'cannot locate waiter handoff';
 open my $out, '>', "$dir/queue.h" or die $!;
 print {$out} $header;
 close $out;

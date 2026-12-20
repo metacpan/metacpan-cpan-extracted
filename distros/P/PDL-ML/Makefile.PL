@@ -12,6 +12,7 @@ WriteMakefile(
     ABSTRACT_FROM      => 'lib/PDL/ML.pm',
     LICENSE            => 'perl_5',
     MIN_PERL_VERSION   => '5.010',
+    EXE_FILES          => ['bin/pdl-ml-profile'],
     CONFIGURE_REQUIRES => {
         'ExtUtils::MakeMaker' => '6.52',
         'PDL'                 => '2.093',

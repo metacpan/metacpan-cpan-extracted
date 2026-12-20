@@ -245,7 +245,7 @@ SKIP: {
 	'<p><img src="a.png"></p>', '', '<p><img src="missing.png"></p>', '',
 	'```{.note}', 'x', '```', '');
     my @l = split /\n/, mdee_out("$base,$img", $md);
-    my($fence) = map { /^\e\[[0-9;]*m```\e\[m\e\[K(\e\[[0-9;]*m)\{\.note\}/ } @l;
+    my($fence) = map { /^\e\[[0-9;]*m```\e\[m(?:\e\[K)?(\e\[[0-9;]*m)\{\.note\}/ } @l;
     my($shown) = grep { /a\.png/ } @l;
     my($missing) = grep { /missing\.png/ } @l;
     ok($fence, 'the info string has a color');
@@ -259,7 +259,7 @@ SKIP: {
 	'![logo](a.png)', '', '[![badge](a.png)](https://example.com/)', '',
 	'![none](missing.png)', '', '```{.note}', 'x', '```', '');
     my @l = split /\n/, mdee_out("$base,$img", $md);
-    my($fence) = map { /^\e\[[0-9;]*m```\e\[m\e\[K(\e\[[0-9;]*m)\{\.note\}/ } @l;
+    my($fence) = map { /^\e\[[0-9;]*m```\e\[m(?:\e\[K)?(\e\[[0-9;]*m)\{\.note\}/ } @l;
     my($logo)  = grep { /logo/ } @l;
     my($badge) = grep { /badge/ } @l;
     my($none)  = grep { /none/ } @l;

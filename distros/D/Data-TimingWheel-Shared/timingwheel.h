@@ -32,6 +32,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/file.h>
+#include <sys/eventfd.h>
 #include <sys/syscall.h>
 #include <linux/futex.h>
 #include <pthread.h>
@@ -62,6 +63,10 @@
 #define TW_MAX_CAP      0x1000000U    /* 2^24 concurrent timers (index fits uint32, < TW_NIL) */
 #define TW_NIL          0xFFFFFFFFU   /* empty list link / free-list terminator */
 #define TW_OP_CLEAR     1u            /* hdr->op: a clear is in progress */
+#define TW_OP_ADVANCE_ROUNDS 2u
+#define TW_OP_ADVANCE_CLOCK  3u
+#define TW_ROUNDS_ADJUSTED (UINT64_C(1) << 63)
+#define TW_ADVANCE_SHORT 32
 
 #define TW_ERR(fmt, ...) do { if (errbuf) snprintf(errbuf, TW_ERR_BUFLEN, fmt, ##__VA_ARGS__); } while (0)
 
@@ -102,7 +107,11 @@ struct TwHeader {
     uint32_t slotless_rdepth;         /* readers holding with no reader-slot (documented residual) */
     uint64_t stat_ops;                /* 88 */
     uint32_t op;                      /* 96  TW_OP_* in progress, 0 = none (was padding) */
-    uint8_t  _pad[156];               /* 100..255 */
+    uint32_t _pad1;
+    uint64_t next_due;
+    uint64_t next_due_ops;             /* a different stat_ops invalidates the cached deadline */
+    uint64_t advance_tick;
+    uint8_t  _pad[128];
 };
 typedef struct TwHeader TwHeader;
 
@@ -135,6 +144,7 @@ typedef struct TwHandle {
     size_t        mmap_size;
     char         *path;          /* backing file path (strdup'd) */
     int           backing_fd;    /* memfd or reopened-fd to close on destroy, -1 for file/anon */
+    int           notify_fd;
     uint32_t      my_slot_idx;   /* UINT32_MAX if all slots taken (no recovery for this handle) */
     uint32_t      cached_pid;    /* getpid() cached at last slot claim */
     uint32_t      cached_fork_gen; /* tw_fork_gen value at last slot claim */
@@ -603,28 +613,48 @@ static inline uint64_t tw_timers_max(TwHandle *h) {
  * the generation in bits 1..31, bumped on each (re)activation and wrapping
  * after 2^31 reuses of a single slot. */
 #define TW_ID_INDEX(id)      ((uint32_t)((uint64_t)(id) & 0xFFFFFFULL))
-#define TW_ID_GEN(id)        ((uint32_t)((uint64_t)(id) >> 24))
+#define TW_ID_GEN(id)        ((uint64_t)(id) >> 24)
 #define TW_MAKE_ID(gen, idx) (((uint64_t)(gen) << 24) | (uint64_t)(uint32_t)(idx))
 #define TW_TIMER_ACTIVE(tm)  ((tm)->state & 1u)
 #define TW_TIMER_GEN(tm)     ((tm)->state >> 1)
 
+/* Validate a mapped header (shared by tw_create reopen and tw_open_fd). */
+static inline int tw_validate_header(const TwHeader *hdr, uint64_t file_size) {
+    if (hdr->magic != TW_MAGIC) return 0;
+    if (hdr->version != TW_VERSION) return 0;
+    if (hdr->num_slots < TW_MIN_SLOTS || hdr->num_slots > TW_MAX_SLOTS) return 0;
+    if (hdr->capacity < TW_MIN_CAP || hdr->capacity > TW_MAX_CAP) return 0;
+    if (hdr->cur >= hdr->num_slots) return 0;
+    if (hdr->count > hdr->capacity) return 0;
+    if (hdr->total_size != file_size) return 0;
+    if (hdr->total_size != tw_total_size(hdr->num_slots, hdr->capacity)) return 0;
+    TwLayout L = tw_layout_for(hdr->num_slots, hdr->capacity);
+    if (hdr->reader_slots_off != L.reader_slots) return 0;
+    if (hdr->slots_off != L.slots) return 0;
+    if (hdr->timers_off != L.timers) return 0;
+    return 1;
+}
+
 static inline TwHandle *tw_setup(void *base, size_t map_size,
                                  const char *path, int backing_fd, char *errbuf) {
-    TwHeader *hdr = (TwHeader *)base;
-    TwHandle *h = (TwHandle *)calloc(1, sizeof(TwHandle));
+    TwHeader hdr;
+    memcpy(&hdr, base, sizeof hdr);   /* a peer can rewrite the header after the caller validated it */
+    TwHandle *h = NULL;
+    if (!tw_validate_header(&hdr, map_size)) TW_ERR("invalid timing-wheel file");
+    else h = (TwHandle *)calloc(1, sizeof(TwHandle));
     if (!h) {
         munmap(base, map_size);
         if (backing_fd >= 0) close(backing_fd);
         return NULL;
     }
-    h->hdr          = hdr;
+    h->hdr          = (TwHeader *)base;
     h->base         = base;
     h->reader_slots = (TwReaderSlot *)((uint8_t *)base + sizeof(TwHeader));  /* trusted layout, not the peer-writable header offset */
     h->occ          = (uint64_t *)((uint8_t *)base + tw_layout_for(0, 0).occ);  /* trusted layout offset (occ is geometry-independent) */
-    h->slots_off    = hdr->slots_off;   /* single validated read of each geometry field */
-    h->timers_off   = hdr->timers_off;
-    h->num_slots    = hdr->num_slots;
-    h->capacity     = hdr->capacity;
+    h->slots_off    = hdr.slots_off;
+    h->timers_off   = hdr.timers_off;
+    h->num_slots    = hdr.num_slots;
+    h->capacity     = hdr.capacity;
     h->mmap_size    = map_size;
     /* Layer B: clamp the cached capacity to the number of timers that actually fit */
     {
@@ -651,25 +681,9 @@ static inline TwHandle *tw_setup(void *base, size_t map_size,
         return NULL;
     }
     h->backing_fd   = backing_fd;
+    h->notify_fd    = -1;
     h->my_slot_idx  = UINT32_MAX;
     return h;
-}
-
-/* Validate a mapped header (shared by tw_create reopen and tw_open_fd). */
-static inline int tw_validate_header(const TwHeader *hdr, uint64_t file_size) {
-    if (hdr->magic != TW_MAGIC) return 0;
-    if (hdr->version != TW_VERSION) return 0;
-    if (hdr->num_slots < TW_MIN_SLOTS || hdr->num_slots > TW_MAX_SLOTS) return 0;
-    if (hdr->capacity < TW_MIN_CAP || hdr->capacity > TW_MAX_CAP) return 0;
-    if (hdr->cur >= hdr->num_slots) return 0;
-    if (hdr->count > hdr->capacity) return 0;
-    if (hdr->total_size != file_size) return 0;
-    if (hdr->total_size != tw_total_size(hdr->num_slots, hdr->capacity)) return 0;
-    TwLayout L = tw_layout_for(hdr->num_slots, hdr->capacity);
-    if (hdr->reader_slots_off != L.reader_slots) return 0;
-    if (hdr->slots_off != L.slots) return 0;
-    if (hdr->timers_off != L.timers) return 0;
-    return 1;
 }
 
 /* validate the requested wheel resolution + timer capacity */
@@ -872,11 +886,34 @@ static void tw_destroy(TwHandle *h) {
         __atomic_compare_exchange_n(&h->reader_slots[h->my_slot_idx].pid,
                 &expected, 0, 0, __ATOMIC_RELEASE, __ATOMIC_RELAXED);
     }
+    if (h->notify_fd >= 0) close(h->notify_fd);
     if (h->backing_fd >= 0) close(h->backing_fd);
     if (h->base) munmap(h->base, h->mmap_size);
     free(h->unlink_path);
     free(h->path);
     free(h);
+}
+
+static int tw_create_eventfd(TwHandle *h) {
+    if (h->notify_fd >= 0) return h->notify_fd;
+    int fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    if (fd >= 0) h->notify_fd = fd;
+    return fd;
+}
+
+static int tw_notify(TwHandle *h) {
+    if (h->notify_fd < 0) return 0;
+    uint64_t v = 1;
+    ssize_t n;
+    do { n = write(h->notify_fd, &v, sizeof(v)); } while (n < 0 && errno == EINTR);
+    return n == sizeof(v);
+}
+
+static int tw_eventfd_consume(TwHandle *h, uint64_t *v) {
+    if (h->notify_fd < 0) return 0;
+    ssize_t n;
+    do { n = read(h->notify_fd, v, sizeof(*v)); } while (n < 0 && errno == EINTR);
+    return n == sizeof(*v);
 }
 
 static inline int tw_msync(TwHandle *h) {
@@ -1000,6 +1037,138 @@ static inline uint64_t tw_slots_max(TwHandle *h) {
     return ns > smax ? smax : ns;                          /* Layer B */
 }
 
+static uint64_t tw_slot_distance(TwHandle *h, uint32_t cur, uint32_t slot) {
+    return slot > cur ? slot - cur : (uint64_t)h->num_slots + slot - cur;
+}
+
+static uint64_t tw_next_due_locked(TwHandle *h) {
+    TwHeader *hdr = h->hdr;
+    if (!hdr->count) return 0;
+    if (hdr->next_due && hdr->next_due_ops == hdr->stat_ops) return hdr->next_due;
+    uint64_t now = hdr->now, best = 0;
+    uint32_t cur = hdr->cur % h->num_slots;
+    for (uint32_t i = 0; i < h->capacity; i++) {
+        TwTimer *tm = tw_timer(h, i);
+        if (!TW_TIMER_ACTIVE(tm) || tm->slot >= h->num_slots) continue;
+        uint64_t first = tw_slot_distance(h, cur, tm->slot);
+        uint64_t room = UINT64_MAX - now;
+        uint64_t tick = first > room || tm->rounds > (room - first) / h->num_slots
+                      ? UINT64_MAX : now + first + tm->rounds * h->num_slots;
+        if (!best || tick < best) best = tick;
+    }
+    return best;
+}
+
+typedef struct {
+    uint64_t elapsed;
+    uint32_t timer;
+    uint32_t order;
+} TwDue;
+
+static int tw_due_cmp(const void *a, const void *b) {
+    const TwDue *x = a, *y = b;
+    if (x->elapsed != y->elapsed) return x->elapsed < y->elapsed ? -1 : 1;
+    return (x->order > y->order) - (x->order < y->order);
+}
+
+static void tw_finish_advance(TwHandle *h) {
+    TwHeader *hdr = h->hdr;
+    uint64_t tick = hdr->advance_tick;
+    if (hdr->op == TW_OP_ADVANCE_ROUNDS) {
+        uint64_t now = hdr->now, elapsed = tick >= now ? tick - now : 0;
+        uint32_t cur = hdr->cur % h->num_slots;
+        for (uint32_t i = 0; i < h->capacity; i++) {
+            TwTimer *tm = tw_timer(h, i);
+            uint64_t rounds = tm->rounds;
+            if (!TW_TIMER_ACTIVE(tm) || tm->slot >= h->num_slots || (rounds & TW_ROUNDS_ADJUSTED)) continue;
+            uint64_t first = tw_slot_distance(h, cur, tm->slot);
+            if (first > elapsed) continue;
+            uint64_t visits = 1 + (elapsed - first) / h->num_slots;
+            if (visits > rounds) visits = rounds;
+            /* The high bit makes a completed subtraction safe to replay after a crash. */
+            __atomic_store_n(&tm->rounds, (rounds - visits) | TW_ROUNDS_ADJUSTED, __ATOMIC_RELAXED);
+        }
+        __atomic_thread_fence(__ATOMIC_SEQ_CST);
+        hdr->op = TW_OP_ADVANCE_CLOCK;
+        __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    }
+    hdr->now = tick;
+    hdr->cur = (uint32_t)(tick % h->num_slots);
+    for (uint32_t i = 0; i < h->capacity; i++) {
+        TwTimer *tm = tw_timer(h, i);
+        if (tm->rounds & TW_ROUNDS_ADJUSTED) tm->rounds &= ~TW_ROUNDS_ADJUSTED;
+    }
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    hdr->op = 0;
+}
+
+static uint32_t tw_find_due(TwHandle *h, uint64_t elapsed, TwDue *due, uint32_t cap) {
+    if (!cap) return 0;
+    TwHeader *hdr = h->hdr;
+    uint32_t ns = h->num_slots, cur = hdr->cur % ns;
+    uint32_t limit = elapsed < ns ? (uint32_t)elapsed : ns;
+    int scan_timers = h->capacity < limit;
+    uint32_t candidates = scan_timers ? h->capacity : limit;
+    uint32_t found = 0, *slots = tw_slots(h);
+    for (uint32_t i = 0; i < candidates; i++) {
+        uint64_t first = (uint64_t)i + 1;
+        uint32_t slot;
+        if (scan_timers) {
+            TwTimer *tm = tw_timer(h, i);
+            slot = tm->slot;
+            if (!TW_TIMER_ACTIVE(tm) || slot >= ns || slots[slot] != i) continue;
+            first = tw_slot_distance(h, cur, slot);
+            if (first > limit) continue;
+        } else {
+            slot = (cur + first) % ns;
+        }
+        uint32_t t = slots[slot];
+        for (uint32_t visited = 0; TW_TIMER_OK(h, t) && visited < h->capacity; visited++) {
+            TwTimer *tm = tw_timer(h, t);
+            if (!TW_TIMER_ACTIVE(tm) || tm->slot != slot) break;
+            uint64_t rounds = tm->rounds;
+            if (rounds <= (elapsed - first) / ns) {
+                if (due) due[found] = (TwDue){first + rounds * ns, t, found};
+                if (++found == cap) return found;
+            }
+            t = tm->next;
+        }
+    }
+    return found;
+}
+
+static uint64_t tw_advance_to_locked(TwHandle *h, uint64_t now, uint64_t tick,
+                                    TwDue *due, uint64_t *out, uint32_t cap) {
+    TwHeader *hdr = h->hdr;
+    uint64_t elapsed = tick - now;
+    uint32_t fired = 0;
+    if (hdr->count && elapsed <= TW_ADVANCE_SHORT) return tw_advance_locked(h, elapsed, out, cap);
+    if (cap) {
+        uint32_t found = tw_find_due(h, elapsed, due, cap);
+        qsort(due, found, sizeof(*due), tw_due_cmp);
+        for (uint32_t i = 0; i < found; i++) {
+            uint32_t t = due[i].timer;
+            TwTimer *tm = tw_timer(h, t);
+            if (!TW_TIMER_ACTIVE(tm)) continue;
+            out[fired++] = tm->payload;
+            tw_unlink(h, t);
+            tw_free(h, t);
+            if (hdr->count) hdr->count--;
+        }
+    }
+    if (hdr->count) {
+        hdr->advance_tick = tick;
+        __atomic_thread_fence(__ATOMIC_SEQ_CST);
+        hdr->op = TW_OP_ADVANCE_ROUNDS;
+        __atomic_thread_fence(__ATOMIC_SEQ_CST);
+        tw_finish_advance(h);
+    } else {
+        __atomic_store_n(&hdr->now, tick, __ATOMIC_RELAXED);
+        hdr->cur = (uint32_t)(tick % h->num_slots);
+    }
+    return fired;
+}
+
 /* reset to an empty wheel: rethread the free list, clear the buckets, reset time.
  * (caller holds the write lock) */
 static inline void tw_clear_locked(TwHandle *h) {
@@ -1031,7 +1200,10 @@ static inline void tw_clear_locked(TwHandle *h) {
  * and re-derive count and cur.  Idempotent. */
 static void tw_repair_locked(TwHandle *h) {
     TwHeader *hdr = h->hdr;
+    hdr->next_due = 0;
     if (hdr->op == TW_OP_CLEAR) { tw_clear_locked(h); return; }
+    if (hdr->op == TW_OP_ADVANCE_ROUNDS || hdr->op == TW_OP_ADVANCE_CLOCK)
+        tw_finish_advance(h);
     uint64_t ns = tw_slots_max(h), cap = h->capacity, count = 0;
     uint64_t tmax = tw_timers_max(h);
     if (cap > tmax) cap = tmax;

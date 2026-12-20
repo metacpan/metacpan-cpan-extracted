@@ -4,7 +4,7 @@
  * Spatial index over points in up to 16 dimensions: nearest-neighbour,
  * k-nearest, axis-aligned box (range), and radius (ball) queries.  Points are
  * appended in O(1) and a balanced tree is bulk-built by median split on the
- * first query after any insert, so query recursion stays O(log n) deep
+ * first query after any edit, so query recursion stays O(log n) deep
  * regardless of insertion order.  The points and tree live in a shared mapping
  * so several processes build and query one index; a write-preferring futex
  * rwlock with reader-slot dead-process recovery guards mutation, and queries
@@ -90,7 +90,7 @@ struct KdHeader {
     uint32_t magic, version;          /* 0,4 */
     uint32_t dims;                    /* 8   number of spatial dimensions */
     uint32_t capacity;                /* 12  max points */
-    uint64_t count;                   /* 16  points inserted */
+    uint64_t count;                   /* 16  live points */
     uint32_t root;                    /* 24  root node index, or KD_NIL when empty */
     uint32_t dirty;                   /* 28  1 if the tree needs a (re)build before querying */
     uint64_t node_stride;             /* 32  bytes per node (dims*8 + 16) */
@@ -104,11 +104,17 @@ struct KdHeader {
     uint32_t slotless_rdepth;         /* readers holding with no reader-slot (documented residual) */
     uint64_t stat_ops;                /* 88 */
     uint8_t  sealed;                  /* 96  0 = mutable, 1 = frozen (read-only; lock-free reads) */
-    uint8_t  _pad[159];               /* 97..255 */
+    uint8_t  _pad[3];                 /* 97..99 */
+    uint32_t edit_op;                 /* 100  zero when no edit needs replay */
+    uint64_t edit_step;               /* 104  pending remove: last index and slot + 1 */
+    uint64_t edit_id;                 /* 112 */
+    double   edit_coords[KD_MAX_DIMS]; /* 120 */
+    uint8_t  _pad2[8];                /* 248..255 */
 };
 typedef struct KdHeader KdHeader;
 
 _Static_assert(sizeof(KdHeader) == 256, "KdHeader must be 256 bytes");
+_Static_assert(offsetof(KdHeader, edit_op) == 100, "KdHeader edit journal offset");
 
 /* Node layout (variable, stride = dims*8 + 16, always 8-aligned):
  *   [dims doubles: coords][uint64 payload id][uint32 left][uint32 right]      */
@@ -202,6 +208,8 @@ static inline int kd_pid_alive(uint32_t pid) {
     return !kd_pid_is_zombie(pid); /* kill() also succeeds for a zombie -> treat as dead */
 }
 
+static void kd_replay_edit(KdHandle *h, uint32_t end);
+
 /* Force-recover a stale WRITE lock left by a dead writer (held or mid-drain).
  * CAS to OUR pid to hold the lock while fixing shared state, then release.
  * Using our pid (not a bare WRITER_BIT sentinel) means a subsequent recovering
@@ -214,8 +222,11 @@ static inline void kd_recover_stale_lock(KdHandle *h, uint32_t observed_wlock) {
         return;
     /* Rebuild after an interrupted mutable write; a published seal already
      * guarantees complete links, and its readers must remain lock-free. */
-    if (!__atomic_load_n(&hdr->sealed, __ATOMIC_ACQUIRE))
+    if (!__atomic_load_n(&hdr->sealed, __ATOMIC_ACQUIRE)) {
+        /* An armed edit was published only after the dead writer drained readers. */
+        kd_replay_edit(h, h->capacity);
         __atomic_store_n(&hdr->dirty, 1, __ATOMIC_RELEASE);
+    }
     __atomic_store_n(&hdr->wlock, 0, __ATOMIC_RELEASE);
     if (__atomic_load_n(&hdr->rwait, __ATOMIC_RELAXED) > 0)
         syscall(SYS_futex, &hdr->wlock, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
@@ -561,26 +572,37 @@ static inline uint32_t *kd_left(KdHandle *h, uint64_t i)  { return (uint32_t *)(
 static inline uint32_t *kd_right(KdHandle *h, uint64_t i) { return (uint32_t *)(kd_node(h, i) + (uint64_t)h->dims * sizeof(double) + sizeof(uint64_t) + sizeof(uint32_t)); }
 static inline uint32_t *kd_idx(KdHandle *h) { return (uint32_t *)((char *)h->base + h->idx_off); }
 
-/* Layer B trusted bound: number of nodes guaranteed within the real mapping.
- * Equals capacity for a valid tree; every child index read from shared memory is
- * checked against it so a corrupt link can never drive an access out of bounds. */
-static inline uint64_t kd_nodes_max(KdHandle *h) {
-    if (h->nodes_off >= h->mmap_size || h->node_stride == 0) return 0;
-    return (h->mmap_size - h->nodes_off) / h->node_stride;
-}
 #define KD_NODE_OK(h, i) ((uint32_t)(i) != KD_NIL && (uint64_t)(i) < (uint64_t)(h)->capacity)
 
+static inline uint32_t kd_count(KdHandle *h) {
+    /* The count publishes appended nodes even if the appender dies before unlocking. */
+    uint64_t count = __atomic_load_n(&h->hdr->count, __ATOMIC_ACQUIRE);
+    return count > h->capacity ? h->capacity : (uint32_t)count;
+}
+
 static inline KdHandle *kd_setup(void *base, size_t map_size,
-                                 const char *path, int backing_fd) {
+                                 const char *path, int backing_fd, char *errbuf) {
     KdHeader *hdr = (KdHeader *)base;
+    uint32_t dims = __atomic_load_n(&hdr->dims, __ATOMIC_RELAXED);
+    uint32_t capacity = __atomic_load_n(&hdr->capacity, __ATOMIC_RELAXED);
+    KdLayout layout = kd_layout_for(dims, capacity);
+    if (dims < KD_MIN_DIMS || dims > KD_MAX_DIMS ||
+        capacity < KD_MIN_CAP || capacity > KD_MAX_CAP || layout.total != map_size) {
+        KD_ERR("invalid k-d tree geometry");
+        munmap(base, map_size);
+        if (backing_fd >= 0) close(backing_fd);
+        return NULL;
+    }
     KdHandle *h = (KdHandle *)calloc(1, sizeof(KdHandle));
     if (!h) {
+        KD_ERR("out of memory");
         munmap(base, map_size);
         if (backing_fd >= 0) close(backing_fd);
         return NULL;
     }
     h->path = path ? strdup(path) : NULL;
     if (path && !h->path) {
+        KD_ERR("out of memory");
         munmap(base, map_size);
         if (backing_fd >= 0) close(backing_fd);
         free(h);
@@ -593,17 +615,12 @@ static inline KdHandle *kd_setup(void *base, size_t map_size,
      * dims/capacity, so compute it from trusted constants, not the peer header. */
     h->occ          = (uint64_t *)((uint8_t *)base + sizeof(KdHeader)
                                    + (uint64_t)KD_READER_SLOTS * sizeof(KdReaderSlot));
-    h->nodes_off    = hdr->nodes_off;   /* single validated read of each geometry field */
-    h->idx_off      = hdr->idx_off;
-    h->node_stride  = hdr->node_stride;
-    h->dims         = hdr->dims;
-    h->capacity     = hdr->capacity;
+    h->nodes_off    = layout.nodes;
+    h->idx_off      = layout.idx;
+    h->node_stride  = kd_stride(dims);
+    h->dims         = dims;
+    h->capacity     = capacity;
     h->mmap_size    = map_size;
-    /* Layer B: clamp the cached capacity to the number of nodes that actually fit */
-    {
-        uint64_t fit = kd_nodes_max(h);
-        if ((uint64_t)h->capacity > fit) h->capacity = (uint32_t)fit;
-    }
     h->backing_fd   = backing_fd;
     h->my_slot_idx  = UINT32_MAX;
     return h;
@@ -611,11 +628,11 @@ static inline KdHandle *kd_setup(void *base, size_t map_size,
 
 /* Validate a mapped header (shared by kd_create reopen and kd_open_fd). */
 static inline int kd_validate_header(const KdHeader *hdr, uint64_t file_size) {
-    if (hdr->magic != KD_MAGIC) return 0;
+    if (__atomic_load_n(&hdr->magic, __ATOMIC_ACQUIRE) != KD_MAGIC) return 0;
     if (hdr->version != KD_VERSION) return 0;
     if (hdr->dims < KD_MIN_DIMS || hdr->dims > KD_MAX_DIMS) return 0;
     if (hdr->capacity < KD_MIN_CAP || hdr->capacity > KD_MAX_CAP) return 0;
-    if (hdr->count > hdr->capacity) return 0;
+    if (__atomic_load_n(&hdr->count, __ATOMIC_ACQUIRE) > hdr->capacity) return 0;
     if (hdr->node_stride != kd_stride(hdr->dims)) return 0;
     if (hdr->total_size != file_size) return 0;
     if (hdr->total_size != kd_total_size(hdr->dims, hdr->capacity)) return 0;
@@ -751,7 +768,7 @@ static KdHandle *kd_create(const char *path, uint64_t dims, uint64_t capacity, m
                     }
                     kd_init_header(base, (uint32_t)dims, (uint32_t)capacity, total);
                     flock(fd, LOCK_UN); close(fd);
-                    return kd_setup(base, map_size, path, -1);
+                    return kd_setup(base, map_size, path, -1, errbuf);
                 }
                 if (((KdHeader *)base)->magic == 0 && (uint64_t)st.st_size == total
                     && st.st_uid == geteuid()) {
@@ -765,12 +782,12 @@ static KdHandle *kd_create(const char *path, uint64_t dims, uint64_t capacity, m
                 munmap(base, map_size); flock(fd, LOCK_UN); close(fd); return NULL;
             }
             flock(fd, LOCK_UN); close(fd);
-            return kd_setup(base, map_size, path, -1);
+            return kd_setup(base, map_size, path, -1, errbuf);
         }
     }
     kd_init_header(base, (uint32_t)dims, (uint32_t)capacity, total);
     if (fd >= 0) { flock(fd, LOCK_UN); close(fd); }
-    return kd_setup(base, map_size, path, -1);
+    return kd_setup(base, map_size, path, -1, errbuf);
 }
 
 static KdHandle *kd_create_memfd(const char *name, uint64_t dims, uint64_t capacity, char *errbuf) {
@@ -790,7 +807,7 @@ static KdHandle *kd_create_memfd(const char *name, uint64_t dims, uint64_t capac
     void *base = mmap(NULL, (size_t)total, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);
     if (base == MAP_FAILED) { KD_ERR("mmap: %s", strerror(errno)); close(fd); return NULL; }
     kd_init_header(base, (uint32_t)dims, (uint32_t)capacity, total);
-    return kd_setup(base, (size_t)total, NULL, fd);
+    return kd_setup(base, (size_t)total, NULL, fd, errbuf);
 }
 
 static KdHandle *kd_open_fd(int fd, char *errbuf) {
@@ -815,7 +832,7 @@ static KdHandle *kd_open_fd(int fd, char *errbuf) {
     }
     int myfd = fcntl(fd, F_DUPFD_CLOEXEC, 0);
     if (myfd < 0) { KD_ERR("fcntl: %s", strerror(errno)); munmap(base, ms); return NULL; }
-    return kd_setup(base, ms, NULL, myfd);
+    return kd_setup(base, ms, NULL, myfd, errbuf);
 }
 
 /* Open a FROZEN (sealed) file read-only: O_RDONLY + PROT_READ, no lock ever.
@@ -847,8 +864,8 @@ static KdHandle *kd_open_readonly(const char *path, char *errbuf) {
         KD_ERR("%s is not frozen: call ->freeze on the producer before opening read-only", path);
         munmap(base, ms); return NULL;
     }
-    KdHandle *h = kd_setup(base, ms, path, -1);   /* munmaps on OOM */
-    if (!h) { KD_ERR("out of memory"); return NULL; }
+    KdHandle *h = kd_setup(base, ms, path, -1, errbuf);
+    if (!h) return NULL;
     h->readonly = 1;
     return h;
 }
@@ -894,7 +911,7 @@ static void kd_build_locked(KdHandle *h);
  * read-write reopen is refused. */
 static int kd_freeze(KdHandle *h) {
     kd_rwlock_wrlock(h);
-    if (h->hdr->dirty) kd_build_locked(h);
+    if (__atomic_load_n(&h->hdr->dirty, __ATOMIC_ACQUIRE)) kd_build_locked(h);
     __atomic_store_n(&h->hdr->sealed, 1, __ATOMIC_RELEASE);
     kd_rwlock_wrunlock(h);
     if (h->path || h->backing_fd >= 0) return kd_msync(h);
@@ -905,7 +922,7 @@ static int kd_freeze(KdHandle *h) {
  * k-d tree operations (callers hold the lock)
  *
  * Points are appended O(1) and marked dirty; a balanced tree is bulk-built by
- * median split on the first query after any insert, so query recursion is
+ * median split on the first query after any edit, so query recursion is
  * O(log n) deep whatever the insertion order.  Nearest / k-nearest use a bounded
  * max-heap with plane-distance pruning; range and radius prune by the splitting
  * plane.  Every child index read from shared memory is bounds-checked.
@@ -919,20 +936,70 @@ static inline double kd_dist2_to(KdHandle *h, uint64_t node, const double *q) {
     return s;
 }
 
-/* append a point; returns its slot index, or -1 if the tree is full.  Marks the
- * tree dirty so the next query rebuilds a balanced tree.  (caller holds wrlock) */
-static int64_t kd_add_locked(KdHandle *h, const double *coords, uint64_t payload) {
-    uint64_t slot = h->hdr->count;
-    if (slot >= h->capacity) return -1;                   /* full */
-    double *c = kd_coords(h, slot);
-    for (uint32_t d = 0; d < h->dims; d++) c[d] = coords[d];
+static inline void kd_write_point(KdHandle *h, uint32_t slot, const void *coords, uint64_t payload) {
+    memcpy(kd_coords(h, slot), coords, h->dims * sizeof(double));
     *kd_payload(h, slot) = payload;
     *kd_left(h, slot)    = KD_NIL;
     *kd_right(h, slot)   = KD_NIL;
-    /* Dirty before the count: a kill between costs a rebuild, never a counted point outside the tree. */
+}
+
+static inline void kd_publish_append(KdHandle *h, uint32_t count) {
     h->hdr->dirty = 1;
-    __atomic_store_n(&h->hdr->count, slot + 1, __ATOMIC_RELEASE);
-    return (int64_t)slot;
+    __atomic_store_n(&h->hdr->count, count, __ATOMIC_RELEASE);
+}
+
+enum { KD_EDIT_REMOVE = 1, KD_EDIT_MOVE };
+
+static void kd_finish_remove_step(KdHandle *h, uint64_t step, uint32_t count) {
+    uint32_t slot = (uint32_t)step - 1;
+    uint32_t last = (uint32_t)(step >> 32);
+    if (slot <= last && last < h->capacity && (count == last || count == last + 1)) {
+        /* The old tail remains intact until the step is committed. */
+        if (slot != last) kd_write_point(h, slot, kd_coords(h, last), *kd_payload(h, last));
+        __atomic_store_n(&h->hdr->count, last, __ATOMIC_RELEASE);
+    }
+    __atomic_store_n(&h->hdr->edit_step, 0, __ATOMIC_RELEASE);
+}
+
+static void kd_replay_edit(KdHandle *h, uint32_t end) {
+    KdHeader *hdr = h->hdr;
+    uint32_t op = __atomic_load_n(&hdr->edit_op, __ATOMIC_ACQUIRE);
+    if (op != KD_EDIT_REMOVE && op != KD_EDIT_MOVE) return;
+
+    hdr->dirty = 1;
+    uint64_t step = __atomic_load_n(&hdr->edit_step, __ATOMIC_ACQUIRE);
+    if (op == KD_EDIT_REMOVE && step) kd_finish_remove_step(h, step, kd_count(h));
+
+    uint32_t count = kd_count(h);
+    uint64_t id = hdr->edit_id;
+    if (end > count) end = count;
+    /* In reverse order, any tail swapped into a hole has already been checked. */
+    for (uint32_t i = end; i > 0; i--) {
+        uint32_t slot = i - 1;
+        if (*kd_payload(h, slot) != id) continue;
+        if (op == KD_EDIT_MOVE) {
+            memcpy(kd_coords(h, slot), hdr->edit_coords, h->dims * sizeof(double));
+        } else {
+            step = ((uint64_t)(count - 1) << 32) | i;
+            __atomic_exchange_n(&hdr->edit_step, step, __ATOMIC_ACQ_REL);
+            kd_finish_remove_step(h, step, count);
+            count--;
+        }
+    }
+    __atomic_store_n(&hdr->edit_op, 0, __ATOMIC_RELEASE);
+}
+
+static int kd_edit_locked(KdHandle *h, uint64_t id, const double *coords) {
+    uint32_t end = kd_count(h);
+    while (end && *kd_payload(h, end - 1) != id) end--;
+    if (!end) return 0;
+
+    h->hdr->edit_id = id;
+    h->hdr->edit_step = 0;
+    if (coords) memcpy(h->hdr->edit_coords, coords, h->dims * sizeof(double));
+    __atomic_exchange_n(&h->hdr->edit_op, coords ? KD_EDIT_MOVE : KD_EDIT_REMOVE, __ATOMIC_ACQ_REL);
+    kd_replay_edit(h, end);
+    return 1;
 }
 
 /* ---- balanced bulk build (median split on a cycling axis) ---- */
@@ -959,10 +1026,9 @@ static uint32_t kd_build_rec(KdHandle *h, uint32_t *idx, int64_t lo, int64_t hi,
     return node;
 }
 
-/* (re)build a balanced tree over all inserted points (caller holds wrlock) */
+/* (re)build a balanced tree over all live points (caller holds wrlock) */
 static void kd_build_locked(KdHandle *h) {
-    uint64_t n = __atomic_load_n(&h->hdr->count, __ATOMIC_ACQUIRE);
-    if (n > h->capacity) n = h->capacity;                 /* Layer B */
+    uint32_t n = kd_count(h);
     if (n == 0) { h->hdr->root = KD_NIL; __atomic_store_n(&h->hdr->dirty, 0, __ATOMIC_RELEASE); return; }
     uint32_t *idx = kd_idx(h);                             /* scratch region inside the mapping */
     for (uint64_t i = 0; i < n; i++) idx[i] = (uint32_t)i;

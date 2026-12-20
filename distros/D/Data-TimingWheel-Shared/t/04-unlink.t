@@ -32,4 +32,27 @@ for my $reopen (0, 1) {
 }
 chdir $cwd or die $!;
 
+{
+    package Local::CountFetch;
+    sub TIESCALAR { my ($class, $value) = @_; bless { value => $value, fetches => 0 }, $class }
+    sub FETCH { $_[0]{fetches}++; $_[0]{value} }
+}
+
+{
+    my $file = "$dir/tied.tw";
+    my $counter = tie my $path, 'Local::CountFetch', $file;
+    my $mode_counter = tie my $mode, 'Local::CountFetch', 0600;
+    my $w = Data::TimingWheel::Shared->new($path, 8, 1, $mode);
+    is $counter->{fetches}, 1, 'new fetches a tied path once';
+    is $mode_counter->{fetches}, 1, 'new fetches a tied mode once';
+    undef $w;
+    $counter->{fetches} = 0;
+    Data::TimingWheel::Shared->unlink($path);
+    is $counter->{fetches}, 1, 'class unlink fetches a tied path once';
+    ok !-e $file, 'class unlink removes the tied path';
+    my $name_counter = tie my $name, 'Local::CountFetch', 'tied';
+    my $m = Data::TimingWheel::Shared->new_memfd($name, 8, 1);
+    is $name_counter->{fetches}, 1, 'new_memfd fetches a tied name once';
+}
+
 done_testing;

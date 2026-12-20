@@ -246,8 +246,10 @@ Methods never `die` or `croak` during normal operation (the one exception is
 `open_desk()`, which croaks if the desk directory does not exist, or if a
 non-optional added component -- see
 [Extensibility](#extensibility-bring-your-own) above -- fails to load).
-This makes Concierge safe to use in event-loop and persistent-process
-environments.
+This makes Concierge safe to use in event-loop, persistent-process, and
+multi-worker environments (e.g. Starman `--workers N`) -- see
+"Multi-Worker / Multi-Process Deployments" in `perldoc Concierge` for how
+shared state stays consistent across workers.
 
 ## Installation
 
@@ -283,7 +285,7 @@ perldoc Concierge::Users   # user records, field schema, backends
 
 ## Status
 
-Under active development (v0.13.0). API may change before 1.0.
+Under active development (v0.14.2). API may change before 1.0.
 
 ## Author
 

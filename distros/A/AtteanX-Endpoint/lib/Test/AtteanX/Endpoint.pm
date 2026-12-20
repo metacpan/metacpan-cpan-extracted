@@ -4,7 +4,7 @@ Test::AtteanX::Endpoint - Shared code for testing AtteanX::Endpoint
 
 =head1 VERSION
 
-This document describes Test::AtteanX::Endpoint version 0.004
+This document describes Test::AtteanX::Endpoint version 0.005
 
 =head1 SYNOPSIS
 
@@ -26,7 +26,7 @@ use v5.14;
 use warnings;
 
 package Test::AtteanX::Endpoint {
-	our $VERSION	= "0.004";
+	our $VERSION	= "0.005";
 
 	use Attean::RDF;
 	use AtteanX::Endpoint;

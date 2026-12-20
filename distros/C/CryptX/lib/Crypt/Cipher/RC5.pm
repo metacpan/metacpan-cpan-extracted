@@ -4,7 +4,7 @@ package Crypt::Cipher::RC5;
 
 use strict;
 use warnings;
-our $VERSION = '0.092';
+our $VERSION = '0.093';
 
 use base qw(Crypt::Cipher);
 

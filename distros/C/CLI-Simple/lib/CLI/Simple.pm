@@ -19,7 +19,7 @@ use English qw(-no_match_vars);
 use FindBin qw($RealBin $RealScript);
 use File::Basename qw(basename);
 use File::Which qw(which);
-use Getopt::Long qw(:config no_ignore_case);
+use Getopt::Long qw(GetOptionsFromArray :config no_ignore_case);
 use IO::Interactive;
 use List::Util qw(none pairs any);
 use Scalar::Util qw(reftype);
@@ -27,7 +27,7 @@ use Role::Tiny::With;
 
 with qw(CLI::Simple::TempFile CLI::Simple::TempDir CLI::Simple::Options);
 
-our $VERSION = '2.7.1';
+our $VERSION = '2.8.0';
 
 our $GETOPT_EXIT_ON_ERROR = $TRUE;
 our $GETOPT_STATUS;
@@ -123,6 +123,7 @@ sub _validate_manifest {
     abbreviations   => 'SCALAR',
     version         => 'SCALAR',
     distribution    => 'SCALAR',
+    help            => 'SCALAR',
   );
 
   die sprintf "ERROR: manifest %s must contain a YAML mapping\n", $filename
@@ -146,12 +147,15 @@ sub _validate_manifest {
       if !ref $value || reftype($value) ne $expected;
   }
 
-  foreach my $section (qw(options extra_options)) {
-    foreach my $value ( @{ $manifest->{$section} // [] } ) {
-      die sprintf "ERROR: manifest key '%s' in %s must contain scalar values\n", $section, $filename
-        if ref $value;
-    }
+  $class->normalize_option_specs( $manifest->{options} // [] );
+
+  foreach my $value ( @{ $manifest->{extra_options} // [] } ) {
+    die sprintf "ERROR: manifest key 'extra_options' in %s must contain scalar values\n", $filename
+      if ref $value;
   }
+
+  die "ERROR: manifest help must be auto or pod\n"
+    if exists $manifest->{help} && !any { $manifest->{help} eq $_ } qw(auto pod);
 
   return;
 }
@@ -187,7 +191,8 @@ sub _load_manifest {
     }
 
     # Options belong to a single global namespace, including aliases.
-    foreach my $spec ( @{ $additional->{options} // [] } ) {
+    foreach my $declaration ( @{ $additional->{options} // [] } ) {
+      my $spec = ref $declaration ? $declaration->{spec} : $declaration;
       my ($names) = $spec =~ /\A([\w|-]+)/xsm;
       die sprintf "ERROR: invalid option specification '%s' in %s\n", $spec, $yaml_file
         if !$names;
@@ -200,7 +205,7 @@ sub _load_manifest {
         $option_owner{$accessor} = $yaml_file;
       }
 
-      push @{ $manifest->{options} }, $spec;
+      push @{ $manifest->{options} }, $declaration;
     }
 
     foreach my $name ( keys %{ $additional->{default_options} // {} } ) {
@@ -257,33 +262,221 @@ sub _normalize_manifest {
       if exists $commands->{$cmd};
   }
 
-  my %selective_roles;
+  my ( undef, $options ) = $class->normalize_option_specs( $manifest->{options} // [] );
 
-  foreach my $cmd ( keys %{$roles} ) {
-    my $value = $roles->{$cmd};
+  my $tree = {
+    roles    => {},
+    metadata => {},
+    scoped   => {},
+    children => { q{} => { map { $_ => $_ } keys %{$commands} } },
+  };
 
-    my @roles = choose {
-      return @{$value}
-        if ref $value && reftype($value) eq 'ARRAY';
+  $class->_normalize_role_commands( $roles, q{}, [], {}, $options, $tree );
 
-      return ($value)
-        if !ref $value;
-
-      die sprintf "ERROR: invalid roles specification for command '%s'\n", $cmd;
-    };
-
-    foreach my $role (@roles) {
-      die sprintf "ERROR: invalid role '%s' for command '%s'\n", $role, $cmd
-        if !_is_class_name($role);
+  if ( keys %{ $tree->{children} } > 1 ) {
+    my %known = ( %{$commands}, %{ $tree->{roles} } );
+    foreach my $name ( keys %{ $tree->{children}{q{}} } ) {
+      die sprintf "ERROR: invalid root command name '%s'\n", $name
+        if $name !~ /\A[\w][\w-]*\z/xsm || $name eq 'help';
     }
 
-    $selective_roles{$cmd} = \@roles;
+    my $aliases = $manifest->{alias}{commands} // {};
+    foreach my $name ( keys %{$aliases} ) {
+      die sprintf "ERROR: invalid command alias '%s'\n", $name
+        if $name !~ /\A[\w][\w-]*\z/xsm || $name eq 'help';
+
+      my $target = $aliases->{$name};
+      die sprintf "ERROR: invalid command alias target for '%s'\n", $name
+        if !defined $target || ref $target || !exists $known{$target};
+    }
+  }
+
+  foreach my $cmd ( keys %{ $tree->{metadata} } ) {
+    my $entry     = $tree->{metadata}{$cmd};
+    my %available = map { $_ => 1 } @{ $entry->{options} };
+    foreach my $name ( @{ $entry->{required} } ) {
+      die sprintf "ERROR: required option '%s' is not available for '%s'\n", $name, $cmd
+        if $tree->{scoped}{$name} && !$available{$name};
+    }
   }
 
   $manifest->{_commands} = $commands;
-  $manifest->{_roles}    = \%selective_roles;
+  $manifest->{_roles}    = $tree->{roles};
+  $manifest->{_metadata} = $tree->{metadata};
+  $manifest->{_scoped}   = $tree->{scoped};
+  $manifest->{_children} = $tree->{children};
 
   return;
+}
+
+########################################################################
+sub _normalize_role_commands {
+########################################################################
+  my ( $class, $nodes, $parent, $inherited_roles, $inherited, $options, $tree ) = @_;
+
+  foreach my $name ( sort keys %{$nodes} ) {
+    die sprintf "ERROR: invalid subcommand name '%s'\n", $name
+      if $parent && $name !~ /\A[\w][\w-]*\z/xsm;
+
+    my $path = $parent ? "$parent $name" : $name;
+    die sprintf "ERROR: duplicate command path '%s'\n", $path
+      if exists $tree->{roles}{$path};
+
+    my $value = $nodes->{$name};
+    my %entry;
+    my $children;
+
+    if ( ref $value && reftype($value) eq 'HASH' ) {
+      %entry = %{$value};
+
+      foreach my $key ( keys %entry ) {
+        die sprintf "ERROR: unknown role attribute '%s' for '%s'\n", $key, $path
+          if !any { $key eq $_ } qw(role description options required commands);
+      }
+
+      $value = delete $entry{role};
+      if ( exists $entry{commands} ) {
+        $children = delete $entry{commands};
+        die sprintf "ERROR: commands for '%s' must be a nonempty mapping\n", $path
+          if !ref $children || reftype($children) ne 'HASH' || !keys %{$children};
+      }
+
+      die sprintf "ERROR: missing role for '%s'\n", $path
+        if !defined $value && !@{$inherited_roles} && !defined $children;
+
+      die sprintf "ERROR: invalid description for '%s'\n", $path
+        if ref $entry{description};
+
+      if ( defined $children ) {
+        die sprintf "ERROR: invalid command name '%s' for a command group\n", $name
+          if $name !~ /\A[\w][\w-]*\z/xsm;
+      }
+    }
+
+    my @roles = @{$inherited_roles};
+    if ( defined $value ) {
+      my @additional = choose {
+        return @{$value}
+          if ref $value && reftype($value) eq 'ARRAY';
+
+        return ($value)
+          if !ref $value;
+
+        die sprintf "ERROR: invalid roles specification for command '%s'\n", $path;
+      };
+
+      foreach my $role (@additional) {
+        die sprintf "ERROR: invalid role '%s' for command '%s'\n", $role, $path
+          if !defined $role || ref $role || !_is_class_name($role);
+
+        if ( !any { $_ eq $role } @roles ) {
+          push @roles, $role;
+        }
+      }
+    }
+
+    # Preserve flat declarations; a group itself need not implement a handler.
+    die sprintf "ERROR: missing role for '%s'\n", $path
+      if !@roles && !defined $children;
+
+    foreach my $key (qw(options required)) {
+      my $names = $entry{$key} // [];
+      die sprintf "ERROR: %s for '%s' must be an array\n", $key, $path
+        if !ref $names || reftype($names) ne 'ARRAY';
+
+      my @names = @{ $inherited->{$key} // [] };
+      foreach my $option ( @{$names} ) {
+        die sprintf "ERROR: invalid option reference for '%s'\n", $path
+          if !defined $option || ref $option;
+
+        ( my $canonical = $option ) =~ s/-/_/gxsm;
+        die sprintf "ERROR: unknown option '%s' for '%s'\n", $option, $path
+          if !exists $options->{$canonical};
+
+        if ( !any { $_ eq $canonical } @names ) {
+          push @names, $canonical;
+        }
+
+        if ( $key eq 'options' ) {
+          $tree->{scoped}{$canonical} = 1;
+        }
+      }
+      $entry{$key} = \@names;
+    }
+
+    $tree->{children}{$parent}{$name} = $path;
+    $tree->{roles}{$path}             = \@roles;
+    $tree->{metadata}{$path}          = \%entry;
+
+    if ( defined $children ) {
+      $class->_normalize_role_commands( $children, $path, \@roles, \%entry, $options, $tree );
+    }
+  }
+
+  return;
+}
+
+########################################################################
+sub _resolve_command_path {
+########################################################################
+  my ( $class, $tree, $aliases, $args, $abbreviations, $help ) = @_;
+
+  my $path     = q{};
+  my $consumed = 0;
+
+  my %roots = %{ $tree->{q{}} };
+  foreach my $alias ( keys %{$aliases} ) {
+    $roots{$alias} = $aliases->{$alias};
+  }
+
+  my $word      = $args->[0] // q{};
+  my $candidate = $roots{$word};
+
+  if ( !defined $candidate && $word && $abbreviations ) {
+    my @matches = grep {/\A\Q$word\E/xsm} sort keys %roots;
+    return ( q{}, 0, sprintf "Ambiguous command '%s'; could match: %s", $word, join q{, }, @matches )
+      if @matches > 1;
+    if (@matches) {
+      $candidate = $roots{ $matches[0] };
+    }
+  }
+
+  if ( defined $candidate ) {
+    $path = $candidate;
+    $consumed++;
+  }
+  elsif ( !$help && $AUTO_DEFAULT && keys %roots == 1 ) {
+    ($path) = values %roots;
+  }
+  elsif ( !$help && !$word && exists $roots{default} ) {
+    $path = $roots{default};
+  }
+  elsif ($word) {
+    return ( q{}, 0, sprintf "Unknown command: %s", $word );
+  }
+
+  while ( $path && exists $tree->{$path} && $consumed < @{$args} ) {
+    $word = $args->[$consumed];
+    my $children = $tree->{$path};
+    $candidate = $children->{$word};
+
+    if ( !defined $candidate && $abbreviations ) {
+      my @matches = grep {/\A\Q$word\E/xsm} sort keys %{$children};
+      return ( $path, $consumed, sprintf "Ambiguous command '%s %s'; could match: %s", $path, $word, join q{, }, @matches )
+        if @matches > 1;
+      if (@matches) {
+        $candidate = $children->{ $matches[0] };
+      }
+    }
+
+    return ( $path, $consumed, sprintf "Unknown command: %s %s", $path, $word )
+      if !defined $candidate;
+
+    $path = $candidate;
+    $consumed++;
+  }
+
+  return ( $path, $consumed, undef );
 }
 
 ########################################################################
@@ -296,21 +489,156 @@ sub _manifest {
 }
 
 ########################################################################
+sub _manifest_options {
+########################################################################
+  my ( $class, $manifest ) = @_;
+
+  my $declarations = $manifest->{options}         // [];
+  my $alias        = $manifest->{alias}           // {};
+  my $defaults     = $manifest->{default_options} // {};
+
+  # Preserve the single parse for unscoped legacy manifests and internal
+  # commands, which inspect the entire manifest.
+  return ( $declarations, $alias, $defaults )
+    if ( !keys %{ $manifest->{_scoped} }
+    && !any { @{ $_->{required} // [] } } values %{ $manifest->{_metadata} } )
+    || ( @ARGV && exists $INTERNAL_COMMANDS{ $ARGV[0] } );
+
+  my ( $specs, $metadata ) = $class->normalize_option_specs($declarations);
+  my %aliases = %{ $manifest->{alias}{options} // {} };
+  my %canonical;
+
+  foreach my $name ( keys %{$metadata} ) {
+    my ($names) = $metadata->{$name}{spec} =~ /\A([\w|-]+)/xsm;
+    foreach my $alias ( split /[|]/xsm, $names ) {
+      $canonical{$alias} = $name;
+    }
+  }
+
+  my @discovery = @{$specs};
+  foreach my $alias ( keys %aliases ) {
+    my $name = $canonical{ $aliases{$alias} };
+    next if !defined $name || exists $canonical{$alias};
+    my ($suffix) = $metadata->{$name}{spec} =~ /\A[\w|-]+(.*)\z/xsm;
+    push @discovery, $alias . $suffix;
+  }
+
+  if ( $class->_use_logger && !exists $canonical{'log-level'} ) {
+    push @discovery, 'log-level=s';
+  }
+
+  my @args = @ARGV;
+  my %ignored;
+  {
+    local $SIG{__WARN__} = sub { return; };
+    GetOptionsFromArray( \@args, \%ignored, @discovery );
+  }
+
+  my $command;
+  if ( keys %{ $manifest->{_children} } > 1 ) {
+    my $help
+      = $ignored{help}
+      || ( $args[0] // q{} ) eq 'help'
+      || any { ( $aliases{$_} // q{} ) eq 'help' && $ignored{$_} } keys %aliases;
+    if ( ( $args[0] // q{} ) eq 'help' ) {
+      shift @args;
+    }
+    ($command) = $class->_resolve_command_path(
+      $manifest->{_children},
+      $manifest->{alias}{commands} // {},
+      \@args, $manifest->{abbreviations}, $help,
+    );
+  }
+  else {
+    $command = $args[0] // q{};
+    my $help = $ignored{help} || $command eq 'help';
+    $command = $args[1] // q{} if $command eq 'help';
+    my %command_aliases = %{ $manifest->{alias}{commands} // {} };
+    $command = $command_aliases{$command} // $command;
+    my %commands = ( %{ $manifest->{_commands} }, %{ $manifest->{_roles} } );
+
+    if ( !exists $commands{$command} && ( !$help || $command ) ) {
+      if ( !$help && $AUTO_DEFAULT && keys %commands == 1 ) {
+        ($command) = keys %commands;
+      }
+      elsif ( !$command && exists $commands{default} ) {
+        $command = 'default';
+      }
+      elsif ( $command && $manifest->{abbreviations} ) {
+        my @matches = grep {/\A\Q$command\E/xsm} ( keys %commands, keys %command_aliases );
+        if ( @matches == 1 ) {
+          $command = $command_aliases{ $matches[0] } // $matches[0];
+        }
+      }
+    }
+  }
+
+  my $entry    = $manifest->{_metadata}{$command} // {};
+  my %required = map { $_ => 1 } @{ $entry->{required} // [] };
+  my %active   = map { $_ => 1 } $class->_manifest_option_names( $manifest, $command, $metadata );
+
+  my @declarations;
+  foreach my $spec ( @{$specs} ) {
+    my ($name) = $spec =~ /\A([\w-]+)/xsm;
+    $name =~ s/-/_/gxsm;
+    next if !$active{$name};
+
+    my %attributes = %{ $metadata->{$name} };
+    delete @attributes{qw(inferred_type collection)};
+    $attributes{required} = 1 if $required{$name};
+    push @declarations, \%attributes;
+  }
+
+  my %alias = %{ $manifest->{alias} // {} };
+  $alias{options} = {
+    map  { $_ => $aliases{$_} }
+    grep { !exists $canonical{ $aliases{$_} } || $active{ $canonical{ $aliases{$_} } } } keys %aliases
+  };
+
+  my %defaults = %{ $manifest->{default_options} // {} };
+  foreach my $name ( keys %{$metadata} ) {
+    delete $defaults{$name} if !$active{$name};
+  }
+
+  return ( \@declarations, \%alias, \%defaults, keys %{ $manifest->{_children} } > 1 ? $command : undef );
+}
+
+########################################################################
+sub _manifest_option_names {
+########################################################################
+  my ( $class, $manifest, $command, $metadata ) = @_;
+
+  my $entry     = $manifest->{_metadata}{$command} // {};
+  my %available = map { $_ => 1 } @{ $entry->{options} // [] };
+
+  return grep { !$manifest->{_scoped}{$_} || $available{$_} } keys %{$metadata};
+}
+
+########################################################################
 sub main {
 ########################################################################
   my ($class) = @_;
 
   my $manifest = $class->_manifest;
+  my ( $options, $alias, $defaults, $selection )
+    = $manifest
+    ? $class->_manifest_options($manifest)
+    : ( [], {}, {} );
 
   my $cli = $class->new(
-    option_specs      => $manifest ? ( $manifest->{options} // [] )           : [],
-    alias             => $manifest ? ( $manifest->{alias} // {} )             : {},
-    default_options   => $manifest ? ( $manifest->{default_options} // {} )   : {},
-    extra_options     => $manifest ? ( $manifest->{extra_options} // [] )     : [],
-    commands          => $manifest ? {}                                       : { default => \&usage },
-    manifest_commands => $manifest ? ( $manifest->{_commands} // {} )         : {},
-    command_roles     => $manifest ? ( $manifest->{_roles} // {} )            : {},
-    abbreviations     => $manifest ? ( $manifest->{abbreviations} // $FALSE ) : $FALSE,
+    options            => $options,
+    alias              => $alias,
+    default_options    => $defaults,
+    extra_options      => $manifest ? ( $manifest->{extra_options} // [] )     : [],
+    commands           => $manifest ? {}                                       : { default => \&usage },
+    manifest_commands  => $manifest ? ( $manifest->{_commands} // {} )         : {},
+    command_roles      => $manifest ? ( $manifest->{_roles} // {} )            : {},
+    abbreviations      => $manifest ? ( $manifest->{abbreviations} // $FALSE ) : $FALSE,
+    manifest_selection => $selection,
+    manifest_tree      => $manifest && keys %{ $manifest->{_children} } > 1 ? $manifest->{_children} : undef,
+    manifest_help      => $manifest
+      && ( $manifest->{help} // 'auto' ) eq 'auto'
+      && $class->can('usage') == __PACKAGE__->can('usage') ? $manifest->{_metadata} : undef,
   );
 
   return $cli->run;
@@ -570,8 +898,9 @@ sub new {
   # my $options = { %{$default_options} };
   my $options = {};
 
-  if ( $class->_use_logger && none { $_ eq 'log-level' } @{$option_specs} ) {
+  if ( $class->_use_logger && !exists $option_metadata->{log_level} ) {
     push @{$option_specs}, 'log-level=s';
+    $option_metadata->{log_level} = { spec => 'log-level=s', type => 'string' };
   }
 
   # if we have an option alias, make sure the option alias spec is set too
@@ -589,7 +918,7 @@ sub new {
         croak sprintf 'ERROR: no such option defined: %s', $name if !$spec;
 
         # Pull just the specifier part (e.g., '=s', ':i', '!', '+', etc.)
-        my ($spec_part) = $spec =~ /^\Q$name\E(?:[|].)?([^\w-].*)?$/xsm;
+        my ($spec_part) = $spec =~ /^\Q$name\E(?:[|][\w-]+)*([^\w-].*)?$/xsm;
 
         $spec_part ||= q{};
 
@@ -709,8 +1038,61 @@ sub new {
 
   $self->set_help_sections($help_sections);
 
+  if ( $args{manifest_tree} ) {
+    my @positionals  = @ARGV;
+    my $help_command = ( $positionals[0] // q{} ) eq 'help';
+    my $help         = ( $self->can('get_help') && $self->get_help ) || $help_command;
+
+    if ($help_command) {
+      shift @positionals;
+    }
+
+    my ( $path, $consumed, $error )
+      = $class->_resolve_command_path( $args{manifest_tree}, $alias->{commands} // {}, \@positionals, $abbreviations, $help, );
+
+    croak "$error\n"
+      if defined $error;
+
+    croak "ERROR: command changed during option parsing; use complete option names\n"
+      if defined $args{manifest_selection} && $path ne $args{manifest_selection};
+
+    # A branch is a namespace rather than an executable command. Show its
+    # children without composing the role or requiring execution options.
+    if ( $help || ( $path && exists $args{manifest_tree}{$path} ) || ( !$path && $AUTO_HELP ) ) {
+      if ( defined $args{manifest_help} ) {
+        $self->_manifest_usage( $path, $commands, $args{manifest_help}, $option_metadata, $alias, $args{manifest_tree}, );
+        return _leave($SUCCESS);
+      }
+
+      $self->set__program("$RealBin/$RealScript");
+      $self->set__usage_input($usage_input);
+      $self->usage;
+      return _leave($SUCCESS);
+    }
+
+    splice @positionals, 0, $consumed;
+    @ARGV = $path ? ( $path, @positionals ) : ();
+  }
+
+  if ( defined $args{manifest_help}
+    && ( ( $self->can('get_help') && $self->get_help ) || ( $ARGV[0] // q{} ) eq 'help' )
+    && !exists $commands->{help} ) {
+    my $command = $ARGV[0] // q{};
+    $command = $ARGV[1]                  // q{} if $command eq 'help';
+    $command = $command_target{$command} // $command;
+    if ( $command && !exists $commands->{$command} && $abbreviations ) {
+      my @matches = grep {/\A\Q$command\E/xsm} keys %{$commands};
+      $command = $command_target{ $matches[0] } // $matches[0] if @matches == 1;
+    }
+    croak sprintf "Unknown command: %s\n", $command
+      if $command && !exists $commands->{$command};
+
+    $self->_manifest_usage( $command, $commands, $args{manifest_help}, $option_metadata, $alias );
+    return _leave($SUCCESS);
+  }
+
   # AUTO_DEFAULT uses the only command as the default
-  if ( $AUTO_DEFAULT && scalar keys %{$commands} == 1 ) {
+  if ( !$args{manifest_tree} && $AUTO_DEFAULT && scalar keys %{$commands} == 1 ) {
     my ($command) = keys %{$commands};
 
     if ( @ARGV && $ARGV[0] ne $command ) {
@@ -745,6 +1127,11 @@ sub new {
   $self->set__usage_input($usage_input);
 
   if ( $command eq 'help' || ( $self->can('get_help') && $self->get_help ) ) {
+    if ( defined $args{manifest_help} && !exists $commands->{help} ) {
+      $self->_manifest_usage( q{}, $commands, $args{manifest_help}, $option_metadata, $alias );
+      return _leave($SUCCESS);
+    }
+
     # custom help function?
 
     my $help = $commands->{help};
@@ -775,7 +1162,7 @@ sub new {
       require Role::Tiny;
       Role::Tiny->apply_roles_to_package( $class, @{$roles} );
 
-      ( my $method = "cmd_$target_command" ) =~ s/-/_/gxsm;
+      ( my $method = "cmd_$target_command" ) =~ s/[ -]/_/gxsm;
 
       die sprintf "ERROR: roles for command '%s' do not implement %s\n", $target_command, $method
         if !$class->can($method);
@@ -1170,6 +1557,73 @@ sub default_command {
 }
 
 ########################################################################
+sub _manifest_usage {
+########################################################################
+  my ( $self, $command, $commands, $metadata, $options, $alias, $tree ) = @_;
+
+  my $program = $ENV{MODULINO_WRAPPER} // $RealScript;
+  my $group   = $tree && exists $tree->{$command};
+  printf "Usage: %s%s [options]%s\n", $program,
+    $command            ? " $command"              : q{},
+    $group || !$command ? ' <command> [arguments]' : ' [arguments]';
+
+  if ($command) {
+    my $entry       = $metadata->{$command} // {};
+    my $description = $entry->{description};
+    if ( defined $description ) {
+      printf "\n%s\n", $description;
+    }
+  }
+  if ( !$command || $group ) {
+    my %children = $group ? %{ $tree->{$command} } : map { $_ => $_ } keys %{$commands};
+    if ( !$command && $tree ) {
+      foreach my $aka ( keys %{ $alias->{commands} // {} } ) {
+        $children{$aka} = $alias->{commands}{$aka};
+      }
+    }
+
+    print "\nCommands:\n";
+    foreach my $name ( sort keys %children ) {
+      next if !$command && $name eq 'default';
+      my $entry = $metadata->{ $children{$name} } // {};
+      printf "  %-24s %s\n", $name, $entry->{description} // q{};
+    }
+  }
+
+  print "\nOptions:\n" if keys %{$options};
+  foreach my $name ( sort keys %{$options} ) {
+    my $entry = $options->{$name};
+    my ( $names, $suffix ) = $entry->{spec} =~ /\A([\w|-]+)(.*)\z/xsm;
+    my @names   = split /[|]/xsm, $names;
+    my %seen    = map { $_ => 1 } @names;
+    my $aliases = $alias->{options} // {};
+    foreach my $aka ( sort keys %{$aliases} ) {
+      if ( $seen{ $aliases->{$aka} } && !$seen{$aka} ) {
+        push @names, $aka;
+      }
+    }
+    my $label = join q{, }, map { ( length $_ == 1 ? '-' : '--' ) . $_ } @names;
+    my $type  = $entry->{type} // 'value';
+    if ( $suffix =~ /\A=/xsm ) {
+      $label .= sprintf ' <%s>', $type;
+    }
+    elsif ( $suffix =~ /\A:/xsm ) {
+      $label .= sprintf ' [%s]', $type;
+    }
+    elsif ( $suffix eq '!' ) {
+      $label .= sprintf ', --no-%s', ( split /[|]/xsm, $names )[0];
+    }
+    my $description = $entry->{description} // q{};
+    if ( $entry->{required} ) {
+      $description .= ' (required)';
+    }
+    printf "  %-24s %s\n", $label, $description;
+  }
+
+  return;
+}
+
+########################################################################
 sub usage {
 ########################################################################
   my ($self) = @_;
@@ -1313,6 +1767,12 @@ sub validate_command {
 sub _cmd_generate_completion {
 ########################################################################
   my ( $class, $commands, $option_specs ) = @_;
+
+  my $manifest = $class->_manifest;
+  if ( $manifest && ( keys %{ $manifest->{_children} } > 1 || keys %{ $manifest->{_scoped} } ) ) {
+    require CLI::Simple::Completion;
+    return CLI::Simple::Completion::generate( $class, $manifest, $option_specs );
+  }
 
   no strict 'refs'; ## no critic
   my $stash = \%{ $class . '::' };
@@ -1477,9 +1937,9 @@ CLI::Simple - a lightweight, low-friction, extensible framework for command-line
 
  1;
 
-# role-based CLI Application (2.0.0)
+ # role-based CLI Application (2.0.0)
 
-# create a YAML manifest C<my-script.yml> in your project root:
+ # create a YAML manifest C<my-script.yml> in your project root:
 
   ---
   roles:
@@ -1490,7 +1950,7 @@ CLI::Simple - a lightweight, low-friction, extensible framework for command-line
     - verbose|v
     - output|o=s
 
-# create a main module
+ # create a main module
 
   package My::Script;
 
@@ -1503,7 +1963,7 @@ CLI::Simple - a lightweight, low-friction, extensible framework for command-line
 
   1;
 
-# create implementation roles
+ # create implementation roles
 
   package My::Script::Role::Frobnicate;
 
@@ -1585,7 +2045,7 @@ with application-ready values.
 
 =head1 VERSION
 
-This documentation refers to version 2.7.1.
+This documentation refers to version 2.8.0.
 
 =head1 FEATURES
 
@@ -1885,6 +2345,112 @@ C<default-options> and C<extra-options> are not.
 
 Unknown manifest keys and values that do not match the expected
 section types cause an error when the manifest is loaded.
+
+=head3 Generated Manifest Help
+
+Manifest applications generate help from declared commands and options.
+Existing scalar role and option declarations remain valid; descriptions
+are optional. Set C<help: pod> in the primary manifest to retain the
+POD-based help path. Programmatic applications retain their existing help
+behavior.
+
+For descriptive, command-specific options, declare each option once:
+
+  options:
+    - help|h
+    - profile=s
+    - spec: name=s
+      description: Resource name
+  roles:
+    list:
+      role: MyApp::Role::List
+      description: List resources
+    create:
+      role: MyApp::Role::Create
+      description: Create a resource
+      options:
+        - name
+      required:
+        - name
+
+Options not referenced by any command's C<options> list are global.
+A command's C<options> list references canonical option names (hyphenated
+or underscored), not additional Getopt specifications. C<required> may
+reference any option available to that command. Existing option type and
+validation metadata is also supported in the option mappings.
+
+C<myapp -h> lists commands and global options; C<myapp create -h> displays
+the options for that command. Help does not compose roles or invoke
+application initialization. Options belonging exclusively to another
+command are rejected by Getopt::Long. A preliminary parse of a copy of
+the arguments identifies the command when scoped options are present;
+the actual parse applies only the selected options.
+
+
+=head3 Hierarchical Commands
+
+A role declaration may have a C<commands> mapping. A command containing
+children is a group; invoking it without a subcommand displays help for
+its immediate children without loading roles or validating required
+execution options.
+
+  options:
+    - help|h
+    - profile=s
+    - site-id=i
+    - commenter-id=i
+    - reason=s
+  roles:
+    commenter:
+      role: MyApp::Role::Commenter
+      description: Manage commenters
+      options:
+        - site-id
+      required:
+        - site-id
+      commands:
+        list:
+          description: List commenters
+        ban:
+          description: Ban a commenter
+          options:
+            - commenter-id
+            - reason
+          required:
+            - commenter-id
+
+C<myapp commenter ban> dispatches to C<cmd_commenter_ban>. Each command
+path segment is separated by an underscore in the Perl method name;
+hyphens in command names are normalized to underscores as usual. The
+command accessor returns the complete canonical path, e.g.
+C<commenter ban>, and C<get_args> returns only arguments following the
+leaf command.
+
+Global options, ancestor options and ancestor required options apply
+to descendants. A child can inherit the parent role by omitting
+C<role>, or declare additional roles. Only roles along the selected
+path are composed. Groups may also omit their role if their leaves
+provide one. Leaf commands must have at least one effective role.
+
+Options may occur before, between, or after command path segments,
+subject to the normal Getopt::Long rules. For example:
+
+  myapp --profile sandbox commenter --site-id 7 ban --commenter-id 5
+
+C<myapp -h> lists root commands; C<myapp commenter -h> lists
+subcommands; C<myapp commenter ban -h> lists applicable options.
+C<help commenter ban> is equivalent to C<commenter ban -h>.
+When enabled, command abbreviations are resolved independently
+at each level. Existing command aliases may target a group or a
+complete command path. The root name C<help> is reserved for framework
+help in a hierarchical manifest.
+
+Flat role declarations and legacy commands continue to work.
+For manifest-driven completion, C<-generate-completion> emits a
+standalone Bash completion function using the normalized command tree
+and applicable options. The generated script does not invoke Perl or
+compose roles at completion time.
+
 
 =head2 Loading Multiple Manifests
 
@@ -2458,6 +3024,11 @@ To use them in your script:
 
 =head1 ADDING USAGE TO YOUR SCRIPTS
 
+Manifest-driven applications generate contextual help from their
+declared commands, descriptions and options by default. Set
+C<help: pod> in the primary manifest to use the POD-based help
+described in this section.
+
 To provide built-in usage/help output, include a C<=head1 SYNOPSIS>
 or C<=head1 USAGE> section in your script's POD:
 
@@ -2555,10 +3126,14 @@ L</The init-run Lifecycle>.
 
 =head2 -generate-completion
 
-Generates a bash completion script for the script's commands and
-options, derived from the live object state. Bash completions are a
-feature that allows the shell to automatically finish commands, file
-paths, and options when you press the Tab key.
+Generates a Bash completion script for the application's commands
+and options. For manifests with hierarchical commands or scoped
+options, completion is generated from the normalized command tree
+and the options available at each command level. Other applications
+retain the existing object-based completion mechanism.
+
+The generated script is standalone and does not invoke Perl at
+completion time.
 
   my-script -generate-completion > \
     ~/.local/share/bash-completion/completions/my-script

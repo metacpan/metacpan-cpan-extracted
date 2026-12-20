@@ -4,11 +4,14 @@ MANIFEST
 MANIFEST.SKIP
 Makefile.PL
 README.md
+bin/pdl-ml-profile
 lib/PDL/Demos/ML.pm
 lib/PDL/ML.pm
 lib/PDL/ML/Engine/Trivial.pm
+lib/PDL/ML/Profile.pm
 lib/Test/PDL/ML.pm
 t/01-ml.t
 t/02-trivial-compliance.t
+t/03-profile.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

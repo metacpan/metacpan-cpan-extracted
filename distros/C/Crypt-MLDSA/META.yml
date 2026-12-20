@@ -1,0 +1,40 @@
+---
+abstract: 'Detached signatures with pure ML-DSA'
+author:
+  - 'Stig Palmquist'
+build_requires:
+  Digest::SHA: '0'
+  IO::Uncompress::Gunzip: '0'
+  JSON::PP: '0'
+  Storable: '0'
+  Test::More: '0'
+configure_requires:
+  Dist::Build: '0.025'
+dynamic_config: 0
+generated_by: 'App::ModuleBuildTiny version 0.051, CPAN::Meta::Converter version 2.150013'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Crypt-MLDSA
+provides:
+  Crypt::MLDSA:
+    file: lib/Crypt/MLDSA.pm
+    version: '0.001'
+  Crypt::MLDSA::PrivateKey:
+    file: lib/Crypt/MLDSA/PrivateKey.pm
+    version: '0.001'
+  Crypt::MLDSA::PublicKey:
+    file: lib/Crypt/MLDSA/PublicKey.pm
+    version: '0.001'
+requires:
+  Crypt::SysRandom: '0.009'
+  XSLoader: '0'
+  perl: '5.024'
+resources:
+  bugtracker: https://github.com/stigtsp/Crypt-MLDSA/issues
+  repository: https://github.com/stigtsp/Crypt-MLDSA.git
+version: '0.001'
+x_generated_by_perl: v5.44.0
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_spdx_expression: 'Artistic-1.0-Perl OR GPL-1.0-or-later'

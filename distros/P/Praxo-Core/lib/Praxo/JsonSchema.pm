@@ -21,17 +21,30 @@ sub _visit {
     return unless ref($schema) eq 'HASH';
     my $type = $schema->{type} // '';
     if (!defined($data)) {
-        push @$errors, { path => $path, message => "expected $type, got null" } if $type ne '';
+        if ($type ne '') {
+            push @$errors, { path => $path, message => "expected $type, got null" };
+        } else {
+            _check_enum($schema, $data, $path, $errors);
+        }
         return;
     }
-    if ($type eq 'object') { _visit_object($schema, $data, $path, $errors); return }
-    if ($type eq 'array') { _visit_array($schema, $data, $path, $errors); return }
+    if ($type eq 'object') {
+        _visit_object($schema, $data, $path, $errors);
+        _check_enum($schema, $data, $path, $errors) if ref($data) eq 'HASH';
+        return;
+    }
+    if ($type eq 'array') {
+        _visit_array($schema, $data, $path, $errors);
+        _check_enum($schema, $data, $path, $errors) if ref($data) eq 'ARRAY';
+        return;
+    }
     if ($type eq 'string') { _visit_string($schema, $data, $path, $errors); return }
     if ($type eq 'number' || $type eq 'integer') {
         _visit_number($schema, $type, $data, $path, $errors);
         return;
     }
     if ($type eq 'boolean') { _visit_boolean($schema, $data, $path, $errors); return }
+    if ($type eq '') { _check_enum($schema, $data, $path, $errors); return }
 }
 
 sub _visit_object {
@@ -65,10 +78,12 @@ sub _visit_array {
         return;
     }
     my $items = $schema->{items};
-    return unless ref($items) eq 'HASH';
-    for my $index (0 .. $#$data) {
-        _visit($items, $data->[$index], "$path\[$index\]", $errors);
+    if (ref($items) eq 'HASH') {
+        for my $index (0 .. $#$data) {
+            _visit($items, $data->[$index], "$path\[$index\]", $errors);
+        }
     }
+    _check_enum($schema, $data, $path, $errors);
 }
 
 sub _visit_string {

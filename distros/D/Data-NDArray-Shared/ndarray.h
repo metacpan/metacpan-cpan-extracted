@@ -31,6 +31,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/file.h>
+#include <sys/eventfd.h>
 #include <sys/syscall.h>
 #include <sys/random.h>
 #include <linux/futex.h>
@@ -57,6 +58,7 @@
 #define NDA_OCC_BYTES   ((uint64_t)NDA_OCC_WORDS * 8)      /* 128 bytes */
 #define NDA_MAX_DIMS     8
 #define NDA_MAX_BYTES    ((uint64_t)1 << 40)   /* 1 TiB cap on the data buffer */
+#define NDA_GENERATION_STEP (UINT64_C(1) << 32)
 
 #define NDA_ERR(fmt, ...) do { if (errbuf) snprintf(errbuf, NDA_ERR_BUFLEN, fmt, ##__VA_ARGS__); } while (0)
 
@@ -129,12 +131,22 @@ struct NdaHeader {
     uint32_t drain_seq;               /* 200  futex bumped by a reader releasing under a draining writer (wakes it) */
     uint32_t slotless_rdepth;         /* 204  readers holding with no reader-slot (documented residual) */
     uint64_t stat_ops;                /* 208 */
-    uint8_t  sealed;                  /* 216  0 = mutable, 1 = frozen (read-only; lock-free reads) */
-    uint8_t  _pad[39];                /* 217..255 */
+    union {
+        uint64_t publication;         /* 216  seal and generation change atomically on freeze */
+        struct {
+            uint8_t  sealed;          /* 216  0 = mutable, 1 = frozen */
+            uint8_t  _pad[3];         /* 217..219 */
+            uint32_t generation;     /* 220  publication futex */
+        };
+    };
+    uint32_t generation_waiters;      /* 224  parked generation-waiter hint */
+    uint8_t  _reserved[28];           /* 228..255 */
 };
 typedef struct NdaHeader NdaHeader;
 
 _Static_assert(sizeof(struct NdaHeader) == 256, "NdaHeader must be 256 bytes");
+_Static_assert(offsetof(NdaHeader, sealed) == 216 && offsetof(NdaHeader, generation) == 220,
+               "NdaHeader publication layout changed");
 
 /* ---- Process-local handle ---- */
 
@@ -154,6 +166,7 @@ typedef struct NdaHandle {
     size_t         mmap_size;
     char          *path;          /* backing file path (strdup'd) */
     int            backing_fd;    /* memfd or reopened-fd to close on destroy, -1 for file/anon */
+    int            notify_fd;
     uint32_t       my_slot_idx;   /* UINT32_MAX if all slots taken (no recovery for this handle) */
     uint32_t       cached_pid;    /* getpid() cached at last slot claim */
     uint32_t       cached_fork_gen; /* nda_fork_gen value at last slot claim */
@@ -248,13 +261,77 @@ static inline int nda_shape_ok(const NdaHeader *hdr, uint64_t size) {
     return 1;
 }
 
+static inline int nda_sealed(const NdaHeader *hdr) {
+    return (uint8_t)__atomic_load_n(&hdr->publication, __ATOMIC_ACQUIRE) != 0;
+}
+
 /* A reshape killed part-way leaves ndim/shape/strides mixed; the element count
  * never changes, so fall back to its 1-D view. */
-static inline void nda_repair_shape_locked(NdaHandle *h) {
-    if (nda_shape_ok(h->hdr, h->size)) return;
+static inline int nda_repair_shape_locked(NdaHandle *h) {
+    if (nda_sealed(h->hdr) || nda_shape_ok(h->hdr, h->size)) return 0;
     h->hdr->ndim = 1;
     h->hdr->shape[0] = h->size;
     h->hdr->strides[0] = 1;
+    return 1;
+}
+
+static inline uint32_t nda_generation(NdaHandle *h) {
+    return (uint32_t)(__atomic_load_n(&h->hdr->publication, __ATOMIC_ACQUIRE) >> 32);
+}
+
+static inline int nda_generation_final(NdaHandle *h) {
+    return h->readonly || nda_sealed(h->hdr);
+}
+
+static inline void nda_generation_wake(NdaHandle *h) {
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    if (__atomic_load_n(&h->hdr->generation_waiters, __ATOMIC_RELAXED) != 0)
+        syscall(SYS_futex, &h->hdr->generation, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
+}
+
+static inline int nda_touch(NdaHandle *h) {
+    if (h->readonly) return 0;
+    uint64_t state = __atomic_load_n(&h->hdr->publication, __ATOMIC_RELAXED);
+    do {
+        if ((uint8_t)state) return 0;
+    } while (!__atomic_compare_exchange_n(&h->hdr->publication, &state, state + NDA_GENERATION_STEP,
+                                          1, __ATOMIC_RELEASE, __ATOMIC_RELAXED));
+    nda_generation_wake(h);
+    return 1;
+}
+
+/* A dead waiter leaves an overcount, which only costs extra wakes. */
+static inline long nda_generation_wait(NdaHandle *h, uint32_t expected, int op,
+                                       const struct timespec *timeout) {
+    NdaHeader *hdr = h->hdr;
+    uint32_t count = __atomic_load_n(&hdr->generation_waiters, __ATOMIC_RELAXED);
+    while (count != UINT32_MAX &&
+           !__atomic_compare_exchange_n(&hdr->generation_waiters, &count, count + 1,
+                                        1, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {}
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    long rc = 0;
+    if (!nda_generation_final(h) && nda_generation(h) == expected)
+        rc = syscall(SYS_futex, &hdr->generation, op, expected, timeout, NULL, FUTEX_BITSET_MATCH_ANY);
+
+    /* A saturated hint stays set because later waiters may be uncounted. */
+    count = __atomic_load_n(&hdr->generation_waiters, __ATOMIC_RELAXED);
+    while (count != 0 && count != UINT32_MAX &&
+           !__atomic_compare_exchange_n(&hdr->generation_waiters, &count, count - 1,
+                                        1, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {}
+    return rc;
+}
+
+static inline void nda_rwlock_wrunlock(NdaHandle *h) {
+    NdaHeader *hdr = h->hdr;
+    __atomic_store_n(&hdr->wlock, 0, __ATOMIC_RELEASE);
+    if (__atomic_load_n(&hdr->rwait, __ATOMIC_RELAXED) > 0)
+        syscall(SYS_futex, &hdr->wlock, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
+}
+
+static inline void nda_rwlock_wrcommit(NdaHandle *h) {
+    __atomic_fetch_add(&h->hdr->publication, NDA_GENERATION_STEP, __ATOMIC_RELEASE);
+    nda_rwlock_wrunlock(h);
+    nda_generation_wake(h);
 }
 
 /* Force-recover a stale WRITE lock left by a dead writer (held or mid-drain).
@@ -269,9 +346,9 @@ static inline void nda_recover_stale_lock(NdaHandle *h, uint32_t observed_wlock)
         return;
     /* A torn shape implies the dead writer had drained every reader. */
     nda_repair_shape_locked(h);
-    __atomic_store_n(&hdr->wlock, 0, __ATOMIC_RELEASE);
-    if (__atomic_load_n(&hdr->rwait, __ATOMIC_RELAXED) > 0)
-        syscall(SYS_futex, &hdr->wlock, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
+    /* The dead writer, or a recoverer that died before committing, may have written. */
+    if (nda_sealed(h->hdr)) nda_rwlock_wrunlock(h);
+    else nda_rwlock_wrcommit(h);
 }
 
 static const struct timespec nda_lock_timeout = { NDA_LOCK_TIMEOUT_SEC, 0 };
@@ -545,13 +622,6 @@ static inline void nda_rwlock_wrlock(NdaHandle *h) {
     }
 }
 
-static inline void nda_rwlock_wrunlock(NdaHandle *h) {
-    NdaHeader *hdr = h->hdr;
-    __atomic_store_n(&hdr->wlock, 0, __ATOMIC_RELEASE);
-    if (__atomic_load_n(&hdr->rwait, __ATOMIC_RELAXED) > 0)
-        syscall(SYS_futex, &hdr->wlock, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
-}
-
 /* ================================================================
  * Layout math + data access
  *
@@ -584,7 +654,10 @@ static inline char *nda_data(NdaHandle *h) {
 static inline uint64_t nda_flat_offset(NdaHandle *h, const uint64_t *idx, uint32_t ndim) {
     const uint64_t *st = h->hdr->strides;
     uint64_t off = 0;
-    for (uint32_t d = 0; d < ndim; d++) off += idx[d] * st[d];
+    for (uint32_t d = 0; d < ndim; d++) {
+        if (st[d] && idx[d] > (UINT64_MAX - off) / st[d]) return h->size;
+        off += idx[d] * st[d];
+    }
     return off;
 }
 
@@ -776,6 +849,7 @@ static inline NdaHandle *nda_setup(void *base, size_t map_size,
     h->mmap_size    = map_size;
     h->path         = path ? strdup(path) : NULL;
     h->backing_fd   = backing_fd;
+    h->notify_fd    = -1;
     h->my_slot_idx  = UINT32_MAX;
     if (st) { h->device = st->st_dev; h->inode = st->st_ino; }
     return h;
@@ -811,8 +885,8 @@ static NdaHandle *nda_setup_rw(void *base, size_t map_size, const char *path, in
     NdaHandle *h = nda_setup(base, map_size, path, backing_fd, st);
     if (h && !nda_shape_ok(h->hdr, h->size)) {
         nda_rwlock_wrlock(h);
-        nda_repair_shape_locked(h);
-        nda_rwlock_wrunlock(h);
+        if (nda_repair_shape_locked(h)) nda_rwlock_wrcommit(h);
+        else nda_rwlock_wrunlock(h);
     }
     return h;
 }
@@ -941,7 +1015,7 @@ static NdaHandle *nda_create(const char *path, int dtype,
                 }
                 NDA_ERR("invalid ndarray file"); munmap(base, map_size); flock(fd, LOCK_UN); close(fd); return NULL;
             }
-            if (((NdaHeader *)base)->sealed) {
+            if (nda_sealed((NdaHeader *)base)) {
                 NDA_ERR("%s is frozen (read-only); open it with new_readonly", path);
                 munmap(base, map_size); flock(fd, LOCK_UN); close(fd); return NULL;
             }
@@ -993,7 +1067,7 @@ static NdaHandle *nda_open_fd(int fd, char *errbuf) {
     if (!nda_validate_fixed((NdaHeader *)base, (uint64_t)stt.st_size)) {
         NDA_ERR("invalid ndarray"); munmap(base, ms); return NULL;
     }
-    if (((NdaHeader *)base)->sealed) {
+    if (nda_sealed((NdaHeader *)base)) {
         NDA_ERR("this ndarray is frozen (read-only); open it with new_readonly");
         munmap(base, ms); return NULL;
     }
@@ -1018,10 +1092,32 @@ static void nda_destroy(NdaHandle *h) {
         __atomic_compare_exchange_n(&h->reader_slots[h->my_slot_idx].pid,
                 &expected, 0, 0, __ATOMIC_RELEASE, __ATOMIC_RELAXED);
     }
+    if (h->notify_fd >= 0) close(h->notify_fd);
     if (h->backing_fd >= 0) close(h->backing_fd);
     if (h->base) munmap(h->base, h->mmap_size);
     free(h->path);
     free(h);
+}
+
+static int nda_create_eventfd(NdaHandle *h) {
+    if (h->notify_fd >= 0) return h->notify_fd;
+    int efd = eventfd(0, EFD_NONBLOCK|EFD_CLOEXEC);
+    if (efd < 0) return -1;
+    h->notify_fd = efd;
+    return efd;
+}
+
+static int nda_notify(NdaHandle *h) {
+    if (h->notify_fd < 0) return 0;
+    uint64_t v = 1;
+    return write(h->notify_fd, &v, sizeof(v)) == sizeof(v);
+}
+
+static int64_t nda_eventfd_consume(NdaHandle *h) {
+    if (h->notify_fd < 0) return -1;
+    uint64_t v = 0;
+    if (read(h->notify_fd, &v, sizeof(v)) != sizeof(v)) return -1;
+    return (int64_t)v;
 }
 
 static inline int nda_msync(NdaHandle *h) {
@@ -1053,7 +1149,7 @@ static NdaHandle *nda_open_readonly(const char *path, char *errbuf) {
     if (!nda_validate_header((NdaHeader *)base, (uint64_t)st.st_size)) {
         NDA_ERR("%s: invalid ndarray file", path); munmap(base, ms); return NULL;
     }
-    if (!((NdaHeader *)base)->sealed) {
+    if (!nda_sealed((NdaHeader *)base)) {
         NDA_ERR("%s is not frozen: call ->freeze on the producer before opening read-only", path);
         munmap(base, ms); return NULL;
     }
@@ -1069,8 +1165,13 @@ static NdaHandle *nda_open_readonly(const char *path, char *errbuf) {
  * and a read-write reopen is refused. */
 static int nda_freeze(NdaHandle *h) {
     nda_rwlock_wrlock(h);
-    h->hdr->sealed = 1;
-    nda_rwlock_wrunlock(h);
+    if (nda_sealed(h->hdr)) {
+        nda_rwlock_wrunlock(h);
+    } else {
+        __atomic_fetch_add(&h->hdr->publication, NDA_GENERATION_STEP + 1, __ATOMIC_RELEASE);
+        nda_rwlock_wrunlock(h);
+        nda_generation_wake(h);
+    }
     if (h->path || h->backing_fd >= 0) return nda_msync(h);  /* durability for file/memfd-backed */
     return 0;   /* anonymous: the seal lives in shared memory (visible to forks); nothing to flush */
 }

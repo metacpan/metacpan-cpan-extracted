@@ -1,44 +1,75 @@
-use utf8;
-
 package JSON::API::v1::Relationship;
-our $VERSION = '0.002';
-use Moose;
-use namespace::autoclean;
-use Carp qw(croak);
-use List::Util qw(any);
-
-our @CARP_NOT;
-
+our $VERSION = '0.004';
 # ABSTRACT: A JSON API Relationship object according to jsonapi v1 specification
 
-has data => (
-    is        => 'ro',
-    isa       => 'Defined',
-    predicate => 'has_data',
-);
+use v5.26;
+use Object::Pad;
 
-sub TO_JSON {
-    my $self = shift;
+class JSON::API::v1::Relationship :does(JSON::API::v1::Roles::TO_JSON)
+    :does(JSON::API::v1::Roles::MetaObject)
+    :does(JSON::API::v1::Roles::Links);
 
-    if (!$self->has_data && !$self->has_links && !$self->has_meta_object) {
+use Carp qw(croak);
+
+field $data;
+field $null;
+
+method has_data {
+    return 0 unless defined $data;
+    return 1 if ref $data eq 'ARRAY';
+    return 1 if keys %$data;
+    return 0;
+}
+
+method add_data {
+    croak "Unable to add members to a to-many relationship" if ref $data eq 'ARRAY';
+    my %args = @_;
+    $data //= {};
+    $null = 0;
+    foreach (keys %args) {
+        $data->{$_} = $args{$_};
+    }
+    return;
+}
+
+sub _identifier {
+    my $identifier = shift;
+    my %rv = %$identifier;
+    foreach (qw(id type)) {
+        croak("Unable to represent a resource identifier, $_ is missing")
+            unless defined $rv{$_} && length $rv{$_};
+    }
+    $rv{id} = "$rv{id}";
+    return \%rv;
+}
+
+method TO_JSON {
+    if (!$self->has_data && !defined $data && !$null && !$self->has_links && !$self->has_meta_object) {
         croak("Unable to continue, you don't have data, links or meta set");
     }
-
+    my @data;
+    @data = (data => undef) if $null;
+    if (defined $data) {
+        @data = (data => ref $data eq 'ARRAY' ? [ map { _identifier($_) } @$data ] : _identifier($data))
+            if $self->has_data || ref $data eq 'ARRAY';
+    }
     return {
-        $self->has_links       ? (links => $self->links)       : (),
-        $self->has_data        ? (data  => $self->data)        : (),
+        $self->has_links       ? (links => $self->links)  : (),
+        @data,
         $self->has_meta_object ? (meta  => $self->meta_object) : (),
     };
 }
 
-with qw(
-    JSON::API::v1::Roles::TO_JSON
-    JSON::API::v1::Roles::Links
-    JSON::API::v1::Roles::MetaObject
-);
+ADJUSTPARAMS {
+    my $args = shift;
+    if (exists $args->{data}) {
+        my $given = delete $args->{data};
+        $null = !defined $given;
+        $data = ref $given eq 'ARRAY' ? [ @$given ] : $given ? { %$given } : undef;
+    }
+}
 
-
-__PACKAGE__->meta->make_immutable;
+1;
 
 __END__
 
@@ -52,14 +83,14 @@ JSON::API::v1::Relationship - A JSON API Relationship object according to jsonap
 
 =head1 VERSION
 
-version 0.002
+version 0.004
 
 =head1 SYNOPSIS
 
 =head1 DESCRIPTION
 
-This module attempts to make a Moose object behave like a JSON API object as
-defined by L<jsonapi.org>. This object adheres to the v1 specification
+This module implements a JSON API object as defined by L<jsonapi.org>. This
+object adheres to the v1 specification
 
 =head1 ATTRIBUTES
 

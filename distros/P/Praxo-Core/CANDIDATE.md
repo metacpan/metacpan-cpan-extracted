@@ -30,13 +30,16 @@ A missing Policy rejects with `AGENT_POLICY_REQUIRED`; omitted scope rejects wit
 sinks, Policy, model calls or tools. An explicit `[]` scope is valid and permits
 no tools. `allow_no_policy` and `allow_all_tools` are independent opt-outs and do
 not disable an existing Policy, approval, selector, cancellation or resource
-limit. `all_registered_tools` snapshots registry names at assembly.
+limit. `all_registered_tools` snapshots registry names and binds the
+corresponding tool instances at assembly. Later same-name replacement does not
+change advertised specs or execution, and later names do not widen scope.
 
 ## Execution Semantics
 
-- `Praxo::Candidate::Runner` freezes Policy, opt-out, require flags and scope
-  names at construction. Later mutation of the source options cannot remove a
-  retained Policy, disable a require flag or widen the retained scope.
+- `Praxo::Candidate::Runner` freezes Policy, opt-out, require flags, scope
+  names, registry tool instances and advertised specs at construction. Later
+  mutation of the source options or registry cannot remove a retained Policy,
+  disable a require flag, widen the retained scope or replace bound tools.
 - Effective configuration is copied and validated at every run entry.
 - Final authorized call ids, names and arguments rewrite the recorded assistant
   tool-call history; results pair by the effective id and the original proposal

@@ -6,7 +6,7 @@ use Carp ();
 
 require Exporter;
 
-our $VERSION = '1.10';
+our $VERSION = '1.11';
 
 our @ISA = qw(Exporter);
 our @EXPORT_OK = qw(

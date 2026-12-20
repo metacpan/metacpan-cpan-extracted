@@ -32,6 +32,11 @@ t/06-foreign-invocant.t
 t/07-wait-signals.t
 t/08-list.t
 t/09-wait-race.t
+t/10-rec.t
+t/11-rec-recovery.t
+t/12-wait-recheck.t
+t/13-rec-lock.t
+t/14-args.t
 xt/abi_skew.t
 xt/asan.t
 xt/cloexec.t

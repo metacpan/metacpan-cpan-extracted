@@ -1,0 +1,74 @@
+{
+   "abstract" : "Detached signatures with pure ML-DSA",
+   "author" : [
+      "Stig Palmquist"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "App::ModuleBuildTiny version 0.051",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Crypt-MLDSA",
+   "prereqs" : {
+      "configure" : {
+         "requires" : {
+            "Dist::Build" : "0.025"
+         }
+      },
+      "develop" : {
+         "requires" : {
+            "App::ModuleBuildTiny" : "0.051",
+            "ExtUtils::CBuilder" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Crypt::SysRandom" : "0.009",
+            "XSLoader" : "0",
+            "perl" : "5.024"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Digest::SHA" : "0",
+            "IO::Uncompress::Gunzip" : "0",
+            "JSON::PP" : "0",
+            "Storable" : "0",
+            "Test::More" : "0"
+         }
+      }
+   },
+   "provides" : {
+      "Crypt::MLDSA" : {
+         "file" : "lib/Crypt/MLDSA.pm",
+         "version" : "0.001"
+      },
+      "Crypt::MLDSA::PrivateKey" : {
+         "file" : "lib/Crypt/MLDSA/PrivateKey.pm",
+         "version" : "0.001"
+      },
+      "Crypt::MLDSA::PublicKey" : {
+         "file" : "lib/Crypt/MLDSA/PublicKey.pm",
+         "version" : "0.001"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/stigtsp/Crypt-MLDSA/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/stigtsp/Crypt-MLDSA.git",
+         "web" : "https://github.com/stigtsp/Crypt-MLDSA"
+      }
+   },
+   "version" : "0.001",
+   "x_generated_by_perl" : "v5.44.0",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.85",
+   "x_spdx_expression" : "Artistic-1.0-Perl OR GPL-1.0-or-later"
+}

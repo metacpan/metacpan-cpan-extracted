@@ -1,0 +1,12 @@
+.superpowers/
+/blib/
+/Makefile
+/Makefile.old
+/pm_to_blib
+/MYMETA.*
+/MANIFEST.bak
+/Shared.c
+*.o
+*.bs
+*.tar.gz
+/Data-TripleBuffer-Shared-*/

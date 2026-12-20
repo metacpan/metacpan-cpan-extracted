@@ -1,0 +1,10 @@
+^\.
+^(_build|blib)/
+^Build(\.bat)?$
+^MYMETA\.
+^Crypt-MLDSA-
+^crypt-mldsa-design\.md$
+^lib/Crypt/MLDSA\.c$
+\.(o|obj|bak|tmp)$
+~$
+^dist\.json$

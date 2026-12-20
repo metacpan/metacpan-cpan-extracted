@@ -4,8 +4,10 @@ author:
   - 'SHINGO <shingo@cpan.org>'
 build_requires:
   ExtUtils::MakeMaker: '0'
+  Test::More: '0.98'
+  parent: '0'
 configure_requires:
-  ExtUtils::MakeMaker: '0'
+  ExtUtils::MakeMaker: '6.64'
 dynamic_config: 1
 generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
 license: perl
@@ -23,11 +25,11 @@ requires:
   MIME::Base64: '0'
   Scalar::Util: '0'
   Time::HiRes: '0'
-  Time::Local: '0'
-  perl: '5.010'
+  Time::Local: '1.1901'
+  perl: '5.008008'
 resources:
   bugtracker: https://github.com/kawamurashingo/HTTP-API-Core/issues
   homepage: https://github.com/kawamurashingo/HTTP-API-Core
   repository: https://github.com/kawamurashingo/HTTP-API-Core.git
-version: '1.18'
+version: '1.19'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

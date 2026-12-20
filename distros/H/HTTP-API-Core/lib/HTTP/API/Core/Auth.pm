@@ -36,7 +36,8 @@ sub api_key_auth {
     die "api_key auth option names must be scalars\n"
         if grep { ref($_) ne '' } @_[ grep { $_ % 2 == 0 } 0 .. $#_ ];
     my (%args) = @_;
-    my $in = delete($args{in}) // 'header';
+    my $in = delete $args{in};
+    $in = 'header' unless defined $in;
     my $name = delete $args{name};
     my $value = delete $args{value};
     die "unknown api_key auth option: $_\n" for sort keys %args;

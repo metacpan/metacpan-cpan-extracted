@@ -1,35 +1,65 @@
-\B.metadata
-\B.project
-\B.FileHistory.txt
-\B.Makefile.PL.swp
-\bchain.sh
+(^|/)\.metadata/
+(^|/)\.project$
+(^|/)\.FileHistory\.txt
+(^|/)\.Makefile\.PL\.swp
+\bchain\.sh
 \bjunk
-\bjunk.pl
-\bCHANGES
-\bMYMETA\.
-\btbd.pl
-\bcpan-upload.sh
+\bjunk\.pl
+\btbd\.pl
+\bcpan-upload\.sh
 \btbd
 # Skip temporary, backup files,
 # and directories
 \bblib_bck/
-\B.bashrc
-\B.itemp_
-\B.temp
-\B.tbd
-\B.exists
-\B.num_samples
-\B.vscode/
+(^|/)\.bashrc
+(^|/)\.itemp_
+(^|/)\.temp
+(^|/)\.tbd
+(^|/)\.exists
+(^|/)\.num_samples
+(^|/)\.vscode/
 \barchive/
 \btbd/
 \bbck/
 \btemp/
-\bclean_unwanted_subdirectory.pl
+\bclean_unwanted_subdirectory\.pl
 \bdocumentation_conversion/
 # Skip git-related files
-\B.git$
-\B.git/
-\B.gitignore
+(^|/)\.git$
+(^|/)\.git/
+(^|/)\.gitignore$
 # Skip Makemaker generated and utility files.
 \bblib\/
 \bworking\simages/
+^Makefile$
+^Makefile\.old$
+^MANIFEST\.bak$
+^pm_to_blib$
+^MYMETA\.
+
+# Editor temporary files
+\.sw[pox]$
+~$
+\.bak$
+
+# Python generated files
+(^|/)__pycache__/
+\.py[co]$
+
+# Local development scripts
+^myChain\.sh$
+
+# Local backups, workspace settings and runtime output
+^lib/App/SeismicUnixGui/c/synseis/src/synseis_bck\.c$
+^lib/App/SeismicUnixGui/configs/big_streams/Project_config_bck\.pm$
+^lib/App/SeismicUnixGui/developer/code/sunix/archive-sfwindow-V1czak/L_SU_global_constants\.pm$
+^lib/App/SeismicUnixGui/developer/code/sunix/archive-sfwindow-V1czak/L_SU_path\.pm$
+^lib/App/SeismicUnixGui/developer/code/sunix/archive-sfwindow-V1czak/sfdoc\.pm$
+^lib/App/SeismicUnixGui/developer/code/sunix/archive-sfwindow-V1czak/sfdoc2pm_pt1\.pl$
+^lib/App/SeismicUnixGui/geopsy/pl\.code-workspace$
+^lib/App/SeismicUnixGui/geopsy/temp\.pm$
+^lib/App/SeismicUnixGui/script/gui_history\.txt$
+^lib/App/SeismicUnixGui/script/snowflake\.log$
+
+# Local archive utility
+(^|/)tar_clean_SUG\.sh$

@@ -34,7 +34,7 @@ cat-v \[ options \] args ...
 
 # VERSION
 
-Version 1.06
+Version 1.07
 
 # DESCRIPTION
 
@@ -112,7 +112,18 @@ for Unicode mark, and `0` for no conversion.
     sp    m      \040  \x{2420}  ␠   SYMBOL FOR SPACE
     del   m      \177  \x{2421}  ␡   SYMBOL FOR DELETE
     nbsp  s      \240  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    nnbsp s  \x{202F}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    ensp  s  \x{2002}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    emsp  s  \x{2003}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    thinsp s \x{2009}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    hairsp s \x{200A}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    zwsp  s  \x{200B}  \x{237D}  ⍽   SHOULDERED OPEN BOX
     fwsp  s  \x{3000}  \x{303C}  〼  MASU MARK
+
+The `nnbsp`, `ensp`, `emsp`, `thinsp`, `hairsp` and `zwsp` are
+NARROW NO-BREAK SPACE, EN SPACE, EM SPACE, THIN SPACE, HAIR SPACE and
+ZERO WIDTH SPACE.  ZERO WIDTH SPACE has no width, and is shown in one
+column.
 
 The `fwsp` is the full-width IDEOGRAPHIC SPACE (U+3000), which
 occupies two columns on the display.  The default symbol is also
@@ -163,12 +174,12 @@ characters
     Use the names in the list above to specify by character type.  If you
     want to convert escapes without converting tabs, use the following
 
-        cat-v -c tab=0 -c esc=s
+        cat-v -c ht=0 -c esc=s
 
     Multiple items can be specified at the same time.  The following
-    example sets `tab` and `bel` to 0 and `esc` to `s`.
+    example sets `ht` and `bel` to 0 and `esc` to `s`.
 
-        cat-v -c tab=bel=0,esc=s
+        cat-v -c ht=bel=0,esc=s
 
     If `all` is specified for the name, the value applies to all
     character types.  The following command sets all characters to `s`,
@@ -333,6 +344,11 @@ From GIT repository:
 - [https://github.com/tecolicom/App-cat-v.git](https://github.com/tecolicom/App-cat-v.git)
 
     Git repository.
+
+- [Text::Visible](https://metacpan.org/pod/Text%3A%3AVisible)
+
+    The table of the characters and the conversion, shared with **cdif**
+    of [App::sdif](https://metacpan.org/pod/App%3A%3Asdif).
 
 - [App::optex::util::filter](https://metacpan.org/pod/App%3A%3Aoptex%3A%3Autil%3A%3Afilter)
 

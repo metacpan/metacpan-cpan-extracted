@@ -1029,14 +1029,23 @@ void mmd_export_token_html(DString * out, const char * source, token * t, scratc
 			print_const("<div class=\"TOC\">\n");
 
 			// Define range
-			if (t->child->child->type == TOC) {
+			// In a list item, the list marker comes before the TOC line
+			temp_token = t->child;
+
+			while (temp_token && temp_token->type != LINE_TOC) {
+				temp_token = temp_token->next;
+			}
+
+			temp_token = temp_token ? temp_token->child : NULL;
+
+			if (!temp_token || temp_token->type == TOC) {
 				temp_short = 1;
 				temp_short2 = 6;
 			} else {
-				temp_short = source[t->start + 6] - '0';
+				temp_short = source[temp_token->start + 6] - '0';
 
-				if (t->child->child->type == TOC_RANGE) {
-					temp_short2 = source[t->start + 8] - '0';
+				if (temp_token->type == TOC_RANGE) {
+					temp_short2 = source[temp_token->start + 8] - '0';
 				} else {
 					temp_short2 = temp_short;
 				}
@@ -2083,7 +2092,6 @@ parse_citation:
 		default:
 			fprintf(stderr, "Unknown token type: %d (%lu:%lu)\n", t->type, t->start, t->len);
 			token_describe(t, source);
-			exit(0);
 			break;
 	}
 

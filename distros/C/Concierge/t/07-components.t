@@ -176,4 +176,17 @@ subtest 'Concierge::Desk::UnavailableComponent' => sub {
         'own DESTROY runs cleanly at teardown instead of falling through to AUTOLOAD';
 };
 
+subtest 'Concierge::Desk::UnavailableComponent falls back when name/reason are omitted' => sub {
+    # Every production call site always passes both name and reason, but
+    # the constructor is public -- a caller (or a future call site) that
+    # omits either argument should still get a sensible message rather
+    # than "Component '' unavailable: ".
+    my $comp = Concierge::Desk::UnavailableComponent->new;
+
+    my $result = $comp->whatever;
+    ok !$result->{success}, 'AUTOLOAD still returns a failure hashref';
+    like $result->{message}, qr/\(unknown\)/, 'falls back to (unknown) for a missing name';
+    like $result->{message}, qr/\(unknown reason\)/, 'falls back to (unknown reason) for a missing reason';
+};
+
 done_testing;

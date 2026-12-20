@@ -5,7 +5,7 @@ nup - n-up, multi-column paged output for commands and files
 
 # VERSION
 
-Version 2.01
+Version 2.02
 
 # SYNOPSIS
 
@@ -25,6 +25,7 @@ Version 2.01
      -L  --lateral          pages or files in one row, scrolled sideways
      -H  --filename         show filename headers (default: on)
      -C  --pane=#[,#]       number of columns, and rows (e.g., 2,2)
+     -1 .. -9               same as -C1 .. -C9
      -P  --page=#           page height in lines
      -S  --pane-width=#     pane width (default: 85)
      -w  --width=#          output width
@@ -164,7 +165,8 @@ to `ansicolumn` as they were; give them by `--ac` now.
 
     Automatically disable page mode when only one column fits the
     terminal.  This is useful when using `nup` as `MANPAGER`,
-    where single-column page splitting wastes space.
+    where single-column page splitting wastes space.  The border is not drawn
+    then (`none`), unless `--bs` is given.
 
 - **-L**, **--lateral**
 
@@ -279,6 +281,10 @@ to `ansicolumn` as they were; give them by `--ac` now.
     given after a comma.  For example, `-C2` creates 2 columns, and
     `-C2,3` creates 2 columns and 3 rows.
 
+- **-1** .. **-9**
+
+    Same as `-C1` .. `-C9`: `-2` creates 2 columns, as `pr -2` does.
+
 - **-R** _N_, **--row**=_N_
 
     Set the number of rows.
@@ -324,7 +330,8 @@ to `ansicolumn` as they were; give them by `--ac` now.
 
 - **--bs**=_STYLE_, **--border-style**=_STYLE_
 
-    Set the border style. Default is `heavy-box`.
+    Set the border style. Default is `heavy-box`, and `none` with
+    `-A` in one column.
 
 - **--ls**=_STYLE_, **--line-style**=_STYLE_
 
@@ -526,6 +533,17 @@ to split the screen when the number of rows is set, as in `-C2,2`:
 
 The `-w` option gives the width in place of the terminal.
 
+In a pane of [herdr](https://herdr.dev) (`HERDR_PANE_ID` is set),
+the last column is kept for the scroll bar of herdr, but not on the
+alternate screen, where the pane is one column wider than the terminal
+tells.  When the output goes to `less` on the alternate screen, which
+is not the case with `-X` (`--no-init`) or `-F`
+(`--quit-if-one-screen`) in the pager command or in `LESS`, `nup`
+asks `herdr pane layout` for the width of the pane, and makes the
+output a column wider, to the right end of the pane.  The default
+pager `less -F +Gg` has `-F`: set `NUP_PAGER` to `less` without
+it, as `less +Gg`, for this to work.
+
 # LESS INTEGRATION
 
 `nup` is made to be used with `less`.  It sets environment
@@ -697,6 +715,26 @@ These are set for `less`, when they are not set already:
 
     Default: `mK`.  Recognizes SGR (`m`) and erase line (`K`)
     sequences.
+
+- `LESSUTFCHARDEF`
+
+    Default: `E000-F8FF:p,F0000-FFFFD:p,100000-10FFFD:p`.  Shows the
+    characters of the Private Use Area, such as the Apple logo at the end
+    of `man` of macOS, as they are, which `less` shows as `<U+F8FF>`
+    and breaks the border.  If you set `LESSUTFCHARDEF` yourself, it is
+    used instead, so include these ranges in it.  `less` requires the
+    definitions in ascending order of the codepoints, as in
+    `200D:c,E000-F8FF:p,F0000-FFFFD:p,100000-10FFFD:p`.
+
+- `ANSICOLOR_NO_RESET_EL`
+
+    Default: `1`, when the output goes to a pager.  It is for the colors
+    of the output, not for `less`: the erase line (`ESC[K`) after the
+    end of a color, which [Term::ANSIColor::Concise](https://metacpan.org/pod/Term%3A%3AANSIColor%3A%3AConcise) puts by default,
+    takes away the character in the last column of the screen, as the
+    right side of the border, when `less` wraps the lines (without
+    `-L`).  The lines of `nup` are as wide as the screen, and do not
+    need it.  See RESET SEQUENCE in [Term::ANSIColor::Concise](https://metacpan.org/pod/Term%3A%3AANSIColor%3A%3AConcise).
 
 `-L` adds its keys to `LESSKEY_CONTENT`, after those already in
 it.  See `-L` in ["General Options"](#general-options).

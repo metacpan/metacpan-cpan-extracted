@@ -36,6 +36,10 @@
          "requires" : {
             "DBI" : "1.41",
             "perl" : "5.008001"
+         },
+         "suggests" : {
+            "Crypt::URandom" : "0",
+            "CryptX" : "0"
          }
       },
       "test" : {
@@ -62,6 +66,6 @@
          "web" : "https://github.com/mariuz/perl-dbd-firebird"
       }
    },
-   "version" : "1.78",
+   "version" : "1.81",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

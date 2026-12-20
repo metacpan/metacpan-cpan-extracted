@@ -35,6 +35,8 @@ requires:
   File::ShareDir::ProjectDistDir: '1.000009'
   Graph: '0.9727'
   Hash::Fold: '0'
+  IO::Compress::Gzip: '0'
+  IO::Uncompress::Gunzip: '0'
   Inline::C: '0.82'
   JSON::Validator: '5.14'
   JSON::XS: '4.03'
@@ -54,6 +56,6 @@ resources:
   homepage: https://github.com/CNAG-Biomedical-Informatics/pheno-ranker
   license: http://www.opensource.org/licenses/artistic-license-2.0
   repository: https://github.com/CNAG-Biomedical-Informatics/pheno-ranker.git
-version: '1.09'
+version: '1.10'
 x_contributors: []
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -8,7 +8,7 @@ build_requires:
 configure_requires:
   Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Minilla/v3.1.29, CPAN::Meta::Converter version 2.150013'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -27,7 +27,7 @@ no_index:
 provides:
   App::ansisubstr:
     file: lib/App/ansisubstr.pm
-    version: '0.01'
+    version: '0.02'
 requires:
   Encode: '0'
   Getopt::EX::Hashed: '1.05'
@@ -41,7 +41,7 @@ resources:
   bugtracker: https://github.com/tecolicom/App-ansisubstr/issues
   homepage: https://github.com/tecolicom/App-ansisubstr
   repository: https://github.com/tecolicom/App-ansisubstr.git
-version: '0.01'
+version: '0.02'
 x_authority: cpan:UTASHIRO
 x_contributors:
   - 'Kazumasa Utashiro <kaz@utashiro.com>'

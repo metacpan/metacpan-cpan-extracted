@@ -21,7 +21,7 @@ my $flow_type        = $get->flow_type_href();
 
 my $DATA_SEISMIC_SU = $Project->DATA_SEISMIC_SU();    # output data directory
 my $PL_SEISMIC        = $Project->PL_SEISMIC();
-my $max_index       = $sutaup->get_max_index();
+my $max_index         = 17;
 
 my $sutaup_spec =  {
     _CONFIG	 				=> $PL_SEISMIC,
@@ -36,7 +36,7 @@ my $sutaup_spec =  {
     _flow_type_aref        => '',
     _has_infile            => $true,
     _has_pipe_in           => $true,
-    _has_outpar          => $false,
+    _has_outpar            => $false,
     _has_pipe_out          => $true,
     _has_redirect_in       => $true,
     _has_redirect_out      => $true,
@@ -286,7 +286,7 @@ sub get_suffix_aref {
 
     }
     else {
-        print("$sutaup_spec, get_suffix_aref, missing suffix_aref\n");
+        print("sutaup_spec, get_suffix_aref, missing suffix_aref\n");
         return ();
     }
 

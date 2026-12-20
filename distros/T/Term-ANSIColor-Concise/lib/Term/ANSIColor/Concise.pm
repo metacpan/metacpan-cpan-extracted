@@ -2,7 +2,7 @@
 
 package Term::ANSIColor::Concise;
 
-our $VERSION = "3.08";
+our $VERSION = "3.09";
 
 use v5.14;
 use warnings;
@@ -434,7 +434,7 @@ sub ansi_pair {
                 EL . RESET;
             }
         } else {
-            if ($NO_RESET_EL) {
+            if ($NO_RESET_EL or not has_background($start)) {
                 RESET;
             } else {
                 RESET . EL;
@@ -442,6 +442,23 @@ sub ansi_pair {
         }
     };
     ($start, $end, $el);
+}
+
+# Whether the SGR sequences set a background color: 40-47, 100-107
+# and 48.  The numbers of a color (38, 48 and 58 with 5;N or 2;R;G;B)
+# are not taken for effects.
+sub has_background {
+    for my $sgr ($_[0] =~ /\e\[([\d;:]*)m/g) {
+        my @p = split /;/, $sgr;
+        while (defined(my $p = shift @p)) {
+            return 1 if $p =~ /^(?:4[0-8]|10[0-7])(?::|$)/;
+            if ($p =~ /^(?:38|58)$/) {
+                my $type = shift(@p) // '';
+                splice @p, 0, $type eq '5' ? 1 : $type eq '2' ? 3 : 0;
+            }
+        }
+    }
+    0;
 }
 
 # Perl 5.38 drops "state $cache = {}" given as an argument when called
@@ -553,7 +570,7 @@ Term::ANSIColor::Concise - Produce ANSI terminal sequence by concise notation
 
 =head1 VERSION
 
-Version 3.08
+Version 3.09
 
 
 =head1 DESCRIPTION
@@ -617,7 +634,9 @@ use this interface with an original cache.
 
 =item B<ansi_pair>(I<spec>)
 
-Produces introducer and recovery sequences for the given spec.
+Produces introducer and recovery sequences for the given spec.  The
+recovery sequence has I<Erase Line> after I<RESET> when the color has
+background (see L</RESET SEQUENCE>).
 
 An additional third value indicates if the introducer includes an Erase Line
 sequence.  This gives a hint that the sequence is necessary for empty strings.
@@ -719,7 +738,7 @@ C<t> and C<v> are the same as C<T> and C<V>.
 
 Combination of 0..5 for 216 RGB values:
 
-    Deep          Light
+    Strong         Weak
     <----------------->
     000 111 222 333 444 : Black
     500 511 522 533 544 : Red
@@ -1149,10 +1168,17 @@ of colored text at the bottom of the screen.
 
 However, on some terminals, including Apple_Terminal, the I<Erase Line>
 sequence clears the text at the cursor position when it is at the
-rightmost column of the screen.  In other words, the rightmost character
-sometimes mysteriously disappears when it is the last character in the
-colored region.  If you do not like this behavior, set the module variable
-C<$NO_RESET_EL> or the C<ANSICOLOR_NO_RESET_EL> environment variable.
+rightmost column of the screen.  In other words, the
+rightmost character sometimes mysteriously disappears when it is the
+last character in the colored region.
+
+So the I<Erase Line> is produced only when the color has a
+background (C<40>-C<47>, C<100>-C<107> or C<48> in the sequence), the
+only one the terminal leaves on the new line.  A color without
+background, such as C<R> or C<< <red> >>, is followed by the I<RESET>
+alone.  To have no I<Erase Line> for a background either, set the
+module variable C<$NO_RESET_EL> or the C<ANSICOLOR_NO_RESET_EL>
+environment variable.
 
 The I<Erase Line> sequence C<{EL}> clears the line from the cursor position to
 the end of the line, which means filling the area with the background color.
@@ -1190,7 +1216,8 @@ C<truecolor> or C<24bit>.
 
 If the module variable C<$NO_RESET_EL> is set, or the
 C<ANSICOLOR_NO_RESET_EL> environment variable is set, the I<Erase Line> sequence is not
-produced with the RESET code.  See L</RESET SEQUENCE>.
+produced with the RESET code, which is otherwise produced for a color
+with background.  See L</RESET SEQUENCE>.
 
 The environment variable C<TAC_COLOR_PACKAGE> selects the
 implementation of color calculation, C<ColorObject> (default) or

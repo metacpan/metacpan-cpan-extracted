@@ -38,6 +38,7 @@ sub _apply_defaults {
     my %defaults = (
         append_prefixes           => [],
         cli                       => 0,
+        cohort_engine             => 'auto',
         exclude_terms             => [],
         hpo_file                  => catfile( $self->share_dir, 'db', 'hp.json' ),
         include_terms             => [],

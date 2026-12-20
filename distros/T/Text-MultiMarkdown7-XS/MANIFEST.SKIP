@@ -95,3 +95,4 @@ Text-MultiMarkdown7-XS-.*
 ^\.claude
 
 ^tools/
+^plans/

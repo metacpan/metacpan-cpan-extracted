@@ -5,8 +5,8 @@
  * intervals contain a point (stabbing), or overlap a query range.  Backed by an
  * augmented balanced BST -- keyed by the low endpoint, each node carrying the
  * maximum high endpoint of its subtree so a query prunes subtrees that end
- * before it.  Intervals are appended in O(1) and the balanced tree is bulk-built
- * on the first query after any insert (so query recursion stays O(log n) deep
+ * before it.  Intervals are added in O(1) and the balanced tree is bulk-built
+ * on the first query that finds it dirty (so query recursion stays O(log n) deep
  * regardless of insertion order).  The intervals and tree live in a shared
  * mapping so several processes build and query one index; a write-preferring
  * futex rwlock with reader-slot dead-process recovery guards mutation, and
@@ -30,6 +30,7 @@
 #include <signal.h>
 #include <stdio.h>
 #include <math.h>
+#include <float.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/file.h>
@@ -47,6 +48,7 @@
  * ================================================================ */
 
 #define IT_MAGIC        0x52545649  /* IntervalTree */
+#define IT_MAGIC_F64    0x46545649
 #define IT_VERSION      2   /* 2: added the occupancy bitmap region (layout change) */
 #define IT_ERR_BUFLEN   (PATH_MAX + 256)
 #ifndef IT_READER_SLOTS
@@ -89,8 +91,8 @@ typedef struct {
 struct ItHeader {
     uint32_t magic, version;          /* 0,4 */
     uint32_t capacity;                /* 8   max intervals */
-    uint32_t _pad0;                   /* 12 */
-    uint64_t count;                   /* 16  intervals inserted */
+    uint32_t f64;                     /* 12  0 = signed integer, 1 = binary64 */
+    uint64_t count;                   /* 16  live intervals */
     uint32_t root;                    /* 24  root node index, or IT_NIL when empty */
     uint32_t dirty;                   /* 28  1 if the tree needs a (re)build before querying */
     uint64_t nodes_off;               /* 32  offset of the node array */
@@ -103,7 +105,16 @@ struct ItHeader {
     uint32_t slotless_rdepth;         /* readers holding with no reader-slot (documented residual) */
     uint64_t stat_ops;                /* 80 */
     uint8_t  sealed;                  /* 88  0 = mutable, 1 = frozen (read-only; lock-free reads) */
-    uint8_t  _pad[167];               /* 89..255 */
+    uint8_t  _pad[7];
+    uint32_t _pad1;                   /* 96  must be zero (unreleased sparse layout) */
+    uint8_t  _pad2[36];
+    uint32_t edit;
+    uint32_t move_count;               /* count before the pending tail move, or 0 */
+    uint32_t move_to;
+    uint32_t _pad3;
+    uint64_t edit_id;
+    int64_t  edit_lo, edit_hi;
+    uint8_t  _pad4[80];
 };
 typedef struct ItHeader ItHeader;
 
@@ -131,6 +142,7 @@ typedef struct ItHandle {
     uint64_t      nodes_off;     /* validated offsets, cached: never re-read from the peer-writable header */
     uint64_t      idx_off;
     uint32_t      capacity;      /* cached */
+    int           f64;
     size_t        mmap_size;
     char         *path;          /* backing file path (strdup'd) */
     int           backing_fd;    /* memfd or reopened-fd to close on destroy, -1 for file/anon */
@@ -208,6 +220,8 @@ static inline int it_pid_alive(uint32_t pid) {
     return !it_pid_is_zombie(pid); /* kill() also succeeds for a zombie -> treat as dead */
 }
 
+static void it_recover_edit(ItHandle *h);
+
 /* Force-recover a stale WRITE lock left by a dead writer (held or mid-drain).
  * CAS to OUR pid to hold the lock while fixing shared state, then release.
  * Using our pid (not a bare WRITER_BIT sentinel) means a subsequent recovering
@@ -218,8 +232,9 @@ static inline void it_recover_stale_lock(ItHandle *h, uint32_t observed_wlock) {
     if (!__atomic_compare_exchange_n(&hdr->wlock, &observed_wlock,
             mypid, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED))
         return;
-    /* We now hold the write lock as mypid.  No additional shared state needs
-     * repair here (this module has no seqlock); just release the lock. */
+    /* An edit is published only after the dead writer drained its readers. */
+    if (__atomic_load_n(&hdr->edit, __ATOMIC_ACQUIRE) && !hdr->sealed)
+        it_recover_edit(h);
     __atomic_store_n(&hdr->wlock, 0, __ATOMIC_SEQ_CST);
     if (__atomic_load_n(&hdr->rwait, __ATOMIC_SEQ_CST) > 0)
         syscall(SYS_futex, &hdr->wlock, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
@@ -536,12 +551,13 @@ static inline uint64_t it_total_size(uint32_t capacity) {
     return it_layout_for(capacity).total;
 }
 
-static inline void it_init_header(void *base, uint32_t capacity, uint64_t total) {
+static inline void it_init_header(void *base, uint32_t capacity, uint64_t total, int f64) {
     ItLayout L = it_layout_for(capacity);
     ItHeader *hdr = (ItHeader *)base;
     memset(base, 0, (size_t)L.nodes);   /* header + reader slots; node data is written on add */
     hdr->version          = IT_VERSION;
     hdr->capacity         = capacity;
+    hdr->f64              = f64;
     hdr->count            = 0;
     hdr->root             = IT_NIL;
     hdr->dirty            = 0;
@@ -553,7 +569,7 @@ static inline void it_init_header(void *base, uint32_t capacity, uint64_t total)
        creator killed before it leaves magic==0 and never a file mistaken for
        a valid one.  A kill during the field stores leaves one to remove by
        hand. */
-    __atomic_store_n(&hdr->magic, IT_MAGIC, __ATOMIC_RELEASE);
+    __atomic_store_n(&hdr->magic, f64 ? IT_MAGIC_F64 : IT_MAGIC, __ATOMIC_RELEASE);
     __atomic_thread_fence(__ATOMIC_SEQ_CST);
 }
 
@@ -570,8 +586,16 @@ static inline uint64_t it_nodes_max(ItHandle *h) {
 }
 #define IT_NODE_OK(h, i) ((uint32_t)(i) != IT_NIL && (uint64_t)(i) < (uint64_t)(h)->capacity)
 
+static inline int it_endpoint_mode(const ItHeader *hdr) {
+    uint32_t magic = __atomic_load_n(&hdr->magic, __ATOMIC_ACQUIRE);
+    uint32_t f64 = __atomic_load_n(&hdr->f64, __ATOMIC_RELAXED);
+    if (magic == IT_MAGIC && f64 == 0) return 0;
+    if (magic == IT_MAGIC_F64 && f64 == 1) return 1;
+    return -1;
+}
+
 static inline ItHandle *it_setup(void *base, size_t map_size,
-                                 const char *path, int backing_fd) {
+                                 const char *path, int backing_fd, int mode) {
     ItHeader *hdr = (ItHeader *)base;
     ItHandle *h = (ItHandle *)calloc(1, sizeof(ItHandle));
     if (!h) {
@@ -589,7 +613,8 @@ static inline ItHandle *it_setup(void *base, size_t map_size,
      * never range-checked (it_build_locked writes capacity*4 bytes at it_idx). */
     {
         uint32_t cap = __atomic_load_n(&hdr->capacity, __ATOMIC_ACQUIRE);
-        if (cap < IT_MIN_CAP || cap > IT_MAX_CAP ||
+        int f64 = it_endpoint_mode(hdr);
+        if (f64 < 0 || (mode >= 0 && mode != f64) || cap < IT_MIN_CAP || cap > IT_MAX_CAP ||
             it_total_size(cap) != (uint64_t)map_size) {
             munmap(base, map_size);
             if (backing_fd >= 0) close(backing_fd);
@@ -601,6 +626,7 @@ static inline ItHandle *it_setup(void *base, size_t map_size,
         h->nodes_off = L.nodes;
         h->idx_off   = L.idx;
         h->capacity  = cap;
+        h->f64       = f64;
     }
     h->mmap_size    = map_size;
     /* Layer B: clamp the cached capacity to the number of nodes that actually fit */
@@ -616,7 +642,7 @@ static inline ItHandle *it_setup(void *base, size_t map_size,
 
 /* Validate a mapped header (shared by it_create reopen and it_open_fd). */
 static inline int it_validate_header(const ItHeader *hdr, uint64_t file_size) {
-    if (__atomic_load_n(&hdr->magic, __ATOMIC_ACQUIRE) != IT_MAGIC) return 0;
+    if (it_endpoint_mode(hdr) < 0 || hdr->_pad1) return 0;
     if (hdr->version != IT_VERSION) return 0;
     if (hdr->capacity < IT_MIN_CAP || hdr->capacity > IT_MAX_CAP) return 0;
     if (hdr->count > hdr->capacity) return 0;
@@ -690,7 +716,7 @@ static int it_reserve(int fd, uint64_t size) {
     return -1;
 }
 
-static ItHandle *it_create(const char *path, uint64_t capacity, mode_t mode, char *errbuf) {
+static ItHandle *it_create(const char *path, uint64_t capacity, mode_t mode, int endpoints, char *errbuf) {
     if (!it_validate_args(capacity, errbuf)) return NULL;
 
     uint64_t total = it_total_size((uint32_t)capacity);
@@ -751,9 +777,9 @@ static ItHandle *it_create(const char *path, uint64_t capacity, mode_t mode, cha
                         IT_ERR("%s: cannot reserve %llu bytes: %s", path, (unsigned long long)total, strerror(errno));
                         munmap(base, map_size); flock(fd, LOCK_UN); close(fd); return NULL;
                     }
-                    it_init_header(base, (uint32_t)capacity, total);
+                    it_init_header(base, (uint32_t)capacity, total, endpoints == 1);
                     flock(fd, LOCK_UN); close(fd);
-                    return it_setup(base, map_size, path, -1);
+                    return it_setup(base, map_size, path, -1, endpoints);
                 }
                 if (((ItHeader *)base)->magic == 0 && (uint64_t)st.st_size == total
                     && st.st_uid == geteuid()) {
@@ -762,20 +788,24 @@ static ItHandle *it_create(const char *path, uint64_t capacity, mode_t mode, cha
                 }
                 IT_ERR("invalid interval tree file"); munmap(base, map_size); flock(fd, LOCK_UN); close(fd); return NULL;
             }
+            if (endpoints >= 0 && endpoints != it_endpoint_mode((ItHeader *)base)) {
+                IT_ERR("endpoints mode does not match the existing tree");
+                munmap(base, map_size); flock(fd, LOCK_UN); close(fd); return NULL;
+            }
             if (__atomic_load_n(&((ItHeader *)base)->sealed, __ATOMIC_ACQUIRE)) {
                 IT_ERR("%s is frozen (read-only); open it with new_readonly", path);
                 munmap(base, map_size); flock(fd, LOCK_UN); close(fd); return NULL;
             }
             flock(fd, LOCK_UN); close(fd);
-            return it_setup(base, map_size, path, -1);
+            return it_setup(base, map_size, path, -1, endpoints);
         }
     }
-    it_init_header(base, (uint32_t)capacity, total);
+    it_init_header(base, (uint32_t)capacity, total, endpoints == 1);
     if (fd >= 0) { flock(fd, LOCK_UN); close(fd); }
-    return it_setup(base, map_size, path, -1);
+    return it_setup(base, map_size, path, -1, endpoints);
 }
 
-static ItHandle *it_create_memfd(const char *name, uint64_t capacity, char *errbuf) {
+static ItHandle *it_create_memfd(const char *name, uint64_t capacity, int endpoints, char *errbuf) {
     if (!it_validate_args(capacity, errbuf)) return NULL;
 
     uint64_t total = it_total_size((uint32_t)capacity);
@@ -791,8 +821,14 @@ static ItHandle *it_create_memfd(const char *name, uint64_t capacity, char *errb
     (void)fcntl(fd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW);
     void *base = mmap(NULL, (size_t)total, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);
     if (base == MAP_FAILED) { IT_ERR("mmap: %s", strerror(errno)); close(fd); return NULL; }
-    it_init_header(base, (uint32_t)capacity, total);
-    return it_setup(base, (size_t)total, NULL, fd);
+    it_init_header(base, (uint32_t)capacity, total, endpoints == 1);
+    return it_setup(base, (size_t)total, NULL, fd, endpoints);
+}
+
+static int it_has_magic(int fd) {
+    uint32_t magic;
+    return pread(fd, &magic, sizeof magic, offsetof(ItHeader, magic)) == (ssize_t)sizeof magic &&
+           (magic == IT_MAGIC || magic == IT_MAGIC_F64);
 }
 
 static ItHandle *it_open_fd(int fd, char *errbuf) {
@@ -801,8 +837,7 @@ static ItHandle *it_open_fd(int fd, char *errbuf) {
     if (fstat(fd, &st) < 0) { IT_ERR("fstat: %s", strerror(errno)); return NULL; }
     if ((uint64_t)st.st_size < sizeof(ItHeader)) { IT_ERR("too small"); return NULL; }
     /* before mmap: a creator may truncate the file until it has set magic */
-    uint32_t magic;
-    if (pread(fd, &magic, sizeof magic, offsetof(ItHeader, magic)) != (ssize_t)sizeof magic || magic != IT_MAGIC) {
+    if (!it_has_magic(fd)) {
         IT_ERR("invalid interval tree table"); return NULL;
     }
     size_t ms = (size_t)st.st_size;
@@ -817,7 +852,7 @@ static ItHandle *it_open_fd(int fd, char *errbuf) {
     }
     int myfd = fcntl(fd, F_DUPFD_CLOEXEC, 0);
     if (myfd < 0) { IT_ERR("fcntl: %s", strerror(errno)); munmap(base, ms); return NULL; }
-    return it_setup(base, ms, NULL, myfd);
+    return it_setup(base, ms, NULL, myfd, -1);
 }
 
 /* Open a FROZEN (sealed) file read-only: O_RDONLY + PROT_READ, no lock ever.
@@ -833,8 +868,7 @@ static ItHandle *it_open_readonly(const char *path, char *errbuf) {
     if (fstat(fd, &st) < 0) { IT_ERR("fstat %s: %s", path, strerror(errno)); close(fd); return NULL; }
     if ((uint64_t)st.st_size < sizeof(ItHeader)) { IT_ERR("%s: file too small", path); close(fd); return NULL; }
     /* before mmap: a creator may truncate the file until it has set magic */
-    uint32_t magic;
-    if (pread(fd, &magic, sizeof magic, offsetof(ItHeader, magic)) != (ssize_t)sizeof magic || magic != IT_MAGIC) {
+    if (!it_has_magic(fd)) {
         IT_ERR("%s: invalid interval tree file", path); close(fd); return NULL;
     }
     size_t ms = (size_t)st.st_size;
@@ -848,7 +882,7 @@ static ItHandle *it_open_readonly(const char *path, char *errbuf) {
         IT_ERR("%s is not frozen: call ->freeze on the producer before opening read-only", path);
         munmap(base, ms); return NULL;
     }
-    ItHandle *h = it_setup(base, ms, path, -1);   /* munmaps on OOM */
+    ItHandle *h = it_setup(base, ms, path, -1, -1);   /* munmaps on OOM */
     if (!h) { IT_ERR("out of memory"); return NULL; }
     h->readonly = 1;
     return h;
@@ -905,37 +939,161 @@ static int it_freeze(ItHandle *h) {
 /* ================================================================
  * Interval-tree operations (callers hold the lock)
  *
- * Intervals are appended O(1) and marked dirty; a balanced BST keyed by the low
- * endpoint is bulk-built on the first query after any insert (sorted once by lo,
+ * Inserts and endpoint updates mark the tree dirty; a balanced BST keyed by the low
+ * endpoint is bulk-built on the next query (sorted once by lo,
  * then median-split), so query recursion is O(log n) deep whatever the insertion
  * order.  Each node carries max_hi = the maximum hi endpoint over its whole
  * subtree, so a query can prune a subtree whose intervals all end before it.
  * Every child index read from shared memory is bounds-checked.
  * ================================================================ */
 
+_Static_assert(sizeof(double) == 8 && DBL_MANT_DIG == 53 && DBL_MAX_EXP == 1024,
+               "intervaltree.h: requires IEEE binary64 doubles");
+
+static inline double it_double(int64_t bits) {
+    double value;
+    memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
+static inline int64_t it_double_bits(double value) {
+    int64_t bits;
+    memcpy(&bits, &value, sizeof(bits));
+    return bits;
+}
+
+/* Order the binary64 bits numerically, with both zeros comparing equal. */
+static inline int64_t it_endpoint_key(int f64, int64_t bits) {
+    if (!f64 || bits >= 0) return bits;
+    return bits == INT64_MIN ? 0 : bits ^ INT64_MAX;
+}
+
 /* one snapshotted matching interval, for a query result */
 typedef struct { uint64_t id; int64_t lo, hi; } ItRes;
 
-/* append an interval [lo,hi] with a payload id; returns its slot, or -1 if the
- * tree is full.  Marks the tree dirty so the next query rebuilds.  (caller holds wrlock) */
+enum { IT_EDIT_REMOVE = 1, IT_EDIT_UPDATE, IT_EDIT_CLEAR };
+
+static inline uint32_t it_count(ItHandle *h) {
+    uint64_t n = h->hdr->count;
+    return n > h->capacity ? h->capacity : (uint32_t)n;
+}
+
+static inline void it_begin_edit(ItHeader *hdr, uint32_t edit) {
+    __atomic_store_n(&hdr->edit, edit, __ATOMIC_RELEASE);
+    __atomic_thread_fence(__ATOMIC_RELEASE);
+}
+
+static inline void it_end_edit(ItHeader *hdr) {
+    __atomic_store_n(&hdr->edit, 0, __ATOMIC_RELEASE);
+}
+
+#ifdef IT_TEST_EDIT
+enum ItTestEditPhase {
+    IT_TEST_EDIT_PUBLISHED, IT_TEST_MOVE_PUBLISHED, IT_TEST_MOVE_COPIED,
+    IT_TEST_MOVE_COUNTED, IT_TEST_MOVE_CLEARED, IT_TEST_UPDATE_WRITTEN,
+    IT_TEST_CLEAR_COUNTED
+};
+static void it_test_edit(ItHeader *hdr, enum ItTestEditPhase phase);
+#define IT_TEST_EDIT_STOP(hdr, phase) it_test_edit(hdr, phase)
+#else
+#define IT_TEST_EDIT_STOP(hdr, phase) ((void)0)
+#endif
+
+static inline void it_reset(ItHeader *hdr) {
+    hdr->count = 0;
+    IT_TEST_EDIT_STOP(hdr, IT_TEST_CLEAR_COUNTED);
+    hdr->root = IT_NIL;
+    hdr->dirty = 0;
+}
+
+static void it_finish_move(ItHandle *h) {
+    ItHeader *hdr = h->hdr;
+    uint32_t count = __atomic_load_n(&hdr->move_count, __ATOMIC_ACQUIRE);
+    uint32_t to = hdr->move_to;
+    if (count <= h->capacity && to < count) {
+        uint32_t tail = count - 1;
+        /* The source stays intact until the move can no longer be replayed. */
+        if (to != tail) *it_node(h, to) = *it_node(h, tail);
+        IT_TEST_EDIT_STOP(hdr, IT_TEST_MOVE_COPIED);
+        __atomic_thread_fence(__ATOMIC_RELEASE);
+        hdr->count = tail;
+        IT_TEST_EDIT_STOP(hdr, IT_TEST_MOVE_COUNTED);
+    }
+    __atomic_store_n(&hdr->move_count, 0, __ATOMIC_RELEASE);
+    __atomic_thread_fence(__ATOMIC_RELEASE);
+    IT_TEST_EDIT_STOP(hdr, IT_TEST_MOVE_CLEARED);
+}
+
+static void it_apply_edit(ItHandle *h, uint32_t edit, uint32_t slot, uint32_t count) {
+    ItHeader *hdr = h->hdr;
+    uint64_t id = hdr->edit_id;
+    hdr->dirty = 1;
+    while (slot < count) {
+        ItNode *nd = it_node(h, slot);
+        if (nd->payload == id) {
+            if (edit == IT_EDIT_REMOVE) {
+                hdr->move_to = slot;
+                __atomic_store_n(&hdr->move_count, count, __ATOMIC_RELEASE);
+                __atomic_thread_fence(__ATOMIC_RELEASE);
+                IT_TEST_EDIT_STOP(hdr, IT_TEST_MOVE_PUBLISHED);
+                it_finish_move(h);
+                count--;
+                continue;
+            }
+            nd->lo = hdr->edit_lo;
+            nd->hi = hdr->edit_hi;
+            IT_TEST_EDIT_STOP(hdr, IT_TEST_UPDATE_WRITTEN);
+        }
+        slot++;
+    }
+}
+
+static void it_recover_edit(ItHandle *h) {
+    ItHeader *hdr = h->hdr;
+    uint32_t edit = __atomic_load_n(&hdr->edit, __ATOMIC_ACQUIRE);
+    if (edit == IT_EDIT_CLEAR) {
+        it_reset(hdr);
+    } else if (edit == IT_EDIT_REMOVE || edit == IT_EDIT_UPDATE) {
+        if (edit == IT_EDIT_REMOVE) it_finish_move(h);
+        it_apply_edit(h, edit, 0, it_count(h));
+    }
+    it_end_edit(hdr);
+}
+
 static int64_t it_add_locked(ItHandle *h, int64_t lo, int64_t hi, uint64_t payload) {
-    uint64_t slot = h->hdr->count;
-    if (slot >= h->capacity) return -1;                   /* full */
+    ItHeader *hdr = h->hdr;
+    uint32_t slot = it_count(h);
+    if (slot >= h->capacity) return -1;
     ItNode *nd = it_node(h, slot);
     nd->lo = lo; nd->hi = hi; nd->max_hi = hi; nd->payload = payload;
     nd->left = IT_NIL; nd->right = IT_NIL;
-    /* Dirty before the count: a kill between costs a rebuild, never a counted node outside the tree. */
-    h->hdr->dirty = 1;
+    hdr->dirty = 1;
     __atomic_thread_fence(__ATOMIC_RELEASE);
-    h->hdr->count = slot + 1;
+    hdr->count = slot + 1;
     return (int64_t)slot;
+}
+
+static int it_edit_id_locked(ItHandle *h, uint64_t id, uint32_t edit, int64_t lo, int64_t hi) {
+    ItHeader *hdr = h->hdr;
+    uint32_t count = it_count(h), slot = 0;
+    while (slot < count && it_node(h, slot)->payload != id) slot++;
+    if (slot == count) return 0;
+    hdr->edit_id = id;
+    hdr->edit_lo = lo;
+    hdr->edit_hi = hi;
+    it_begin_edit(hdr, edit);
+    IT_TEST_EDIT_STOP(hdr, IT_TEST_EDIT_PUBLISHED);
+    it_apply_edit(h, edit, slot, count);
+    it_end_edit(hdr);
+    return 1;
 }
 
 /* ---- balanced bulk build (sort once by lo, median split, augment max_hi) ---- */
 static int it_cmp_lo(const void *pa, const void *pb, void *arg) {
     ItHandle *h = (ItHandle *)arg;
     uint32_t a = *(const uint32_t *)pa, b = *(const uint32_t *)pb;
-    int64_t la = it_node(h, a)->lo, lb = it_node(h, b)->lo;
+    int64_t la = IT_NODE_OK(h, a) ? it_endpoint_key(h->f64, it_node(h, a)->lo) : INT64_MAX;
+    int64_t lb = IT_NODE_OK(h, b) ? it_endpoint_key(h->f64, it_node(h, b)->lo) : INT64_MAX;
     if (la < lb) return -1;
     if (la > lb) return  1;
     return (a < b) ? -1 : (a > b ? 1 : 0);                /* stable tiebreak */
@@ -947,25 +1105,26 @@ static uint32_t it_build_rec(ItHandle *h, uint32_t *idx, int64_t lo, int64_t hi)
     if (lo > hi) return IT_NIL;
     int64_t mid = lo + (hi - lo) / 2;
     uint32_t node = idx[mid];
+    if (!IT_NODE_OK(h, node)) return IT_NIL;
     uint32_t l = it_build_rec(h, idx, lo, mid - 1);
     uint32_t r = it_build_rec(h, idx, mid + 1, hi);
     ItNode *nd = it_node(h, node);
     nd->left = l; nd->right = r;
     int64_t mx = nd->hi;
-    if (l != IT_NIL && it_node(h, l)->max_hi > mx) mx = it_node(h, l)->max_hi;
-    if (r != IT_NIL && it_node(h, r)->max_hi > mx) mx = it_node(h, r)->max_hi;
+    if (l != IT_NIL && it_endpoint_key(h->f64, it_node(h, l)->max_hi) > it_endpoint_key(h->f64, mx))
+        mx = it_node(h, l)->max_hi;
+    if (r != IT_NIL && it_endpoint_key(h->f64, it_node(h, r)->max_hi) > it_endpoint_key(h->f64, mx))
+        mx = it_node(h, r)->max_hi;
     nd->max_hi = mx;
     return node;
 }
 
-/* (re)build a balanced tree over all inserted intervals (caller holds wrlock) */
+/* (re)build a balanced tree over live intervals (caller holds wrlock) */
 static void it_build_locked(ItHandle *h) {
-    uint64_t n = h->hdr->count;
-    if (n > h->capacity) n = h->capacity;                 /* Layer B */
-    if (n == 0) { h->hdr->root = IT_NIL; __atomic_thread_fence(__ATOMIC_RELEASE); h->hdr->dirty = 0; return; }
-    uint32_t *idx = it_idx(h);                             /* scratch region inside the mapping */
-    for (uint64_t i = 0; i < n; i++) idx[i] = (uint32_t)i;
-    qsort_r(idx, (size_t)n, sizeof(uint32_t), it_cmp_lo, h);   /* sort by lo once (subranges stay sorted) */
+    uint32_t *idx = it_idx(h);
+    uint32_t n = it_count(h);
+    for (uint32_t i = 0; i < n; i++) idx[i] = i;
+    qsort_r(idx, n, sizeof(*idx), it_cmp_lo, h);
     h->hdr->root = it_build_rec(h, idx, 0, (int64_t)n - 1);
     __atomic_thread_fence(__ATOMIC_RELEASE);
     h->hdr->dirty = 0;
@@ -982,31 +1141,29 @@ static void it_overlaps_rec(ItHandle *h, uint32_t node, int64_t ql, int64_t qh, 
                                   * this budget never trips on legitimate data. */
     (*budget)--;
     ItNode *nd = it_node(h, node);
-    if (nd->max_hi < ql) return;                          /* whole subtree ends before ql -> prune */
-    it_overlaps_rec(h, nd->left, ql, qh, depth + 1, out, cnt, cap, budget);   /* left subtree may overlap */
-    if (nd->lo <= qh && nd->hi >= ql && *cnt < cap) {     /* this interval overlaps [ql,qh] */
-        out[*cnt].id = nd->payload; out[*cnt].lo = nd->lo; out[*cnt].hi = nd->hi; (*cnt)++;
-    }
-    if (nd->lo <= qh)                                     /* right lo's >= node.lo; skip if node.lo > qh */
+    if (it_endpoint_key(h->f64, nd->max_hi) < ql) return;
+    it_overlaps_rec(h, nd->left, ql, qh, depth + 1, out, cnt, cap, budget);
+    if (it_endpoint_key(h->f64, nd->lo) <= qh) {
+        if (it_endpoint_key(h->f64, nd->hi) >= ql && *cnt < cap) {
+            out[*cnt].id = nd->payload; out[*cnt].lo = nd->lo; out[*cnt].hi = nd->hi; (*cnt)++;
+        }
         it_overlaps_rec(h, nd->right, ql, qh, depth + 1, out, cnt, cap, budget);
+    }
 }
 
 static uint64_t it_overlaps_locked(ItHandle *h, int64_t ql, int64_t qh, ItRes *out, uint64_t cap) {
     uint64_t cnt = 0;
     uint64_t budget = 2 * (uint64_t)h->capacity + 1;   /* valid tree visits each node once (<=2n+1 calls) */
-    it_overlaps_rec(h, h->hdr->root, ql, qh, 0, out, &cnt, cap, &budget);
+    it_overlaps_rec(h, h->hdr->root, it_endpoint_key(h->f64, ql), it_endpoint_key(h->f64, qh),
+                    0, out, &cnt, cap, &budget);
     return cnt;
 }
 
 /* reset to an empty tree (caller holds the write lock) */
 static inline void it_clear_locked(ItHandle *h) {
-    /* Dirty first: a kill at any point then reads as not cleared (rebuilt) or cleared. */
-    h->hdr->dirty = 1;
-    __atomic_thread_fence(__ATOMIC_RELEASE);
-    h->hdr->count = 0;
-    h->hdr->root  = IT_NIL;
-    __atomic_thread_fence(__ATOMIC_RELEASE);
-    h->hdr->dirty = 0;
+    it_begin_edit(h->hdr, IT_EDIT_CLEAR);
+    it_reset(h->hdr);
+    it_end_edit(h->hdr);
 }
 
 #endif /* IT_H */

@@ -31,7 +31,9 @@ no_index:
     - inc
 recommends:
   DBD::Excel: '0.06'
+  Database::Abstraction: '0.59'
   Excel::Writer::XLSX: '1.09'
+  JSON::MaybeXS: '0'
   threads: '0'
 requires:
   Carp: '0'
@@ -40,7 +42,6 @@ requires:
   Database::Abstraction: '0.57'
   File::Spec: '0'
   File::Temp: '0'
-  JSON::MaybeXS: '0'
   List::Util: '1.33'
   Log::Abstraction: '0.33'
   Object::Configure: '0'
@@ -55,5 +56,5 @@ requires:
 resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Database-Join
   repository: https://github.com/nigelhorne/Database-Join.git
-version: 0.011.4
-x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+version: 0.012.0
+x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

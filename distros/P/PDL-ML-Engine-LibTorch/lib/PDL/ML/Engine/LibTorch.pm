@@ -8,7 +8,7 @@ use Scalar::Util qw(blessed);
 use PDL::LiteF;
 use XSLoader;
 
-our $VERSION = '0.015';
+our $VERSION = '0.016';
 XSLoader::load('PDL::ML::Engine::LibTorch', $VERSION);
 
 sub engine_name     { return 'libtorch'; }
@@ -16,7 +16,11 @@ sub backend_version { return $VERSION; }
 sub integer_type    { return PDL::longlong(); }
 
 sub available_devices {
-  return has_cuda() ? ('cuda', 'cpu') : ('cpu');
+  my @devs;
+  push @devs, 'cuda' if has_cuda();
+  push @devs, 'mps'  if has_mps();
+  push @devs, 'cpu';
+  return @devs;
 }
 
 sub load {

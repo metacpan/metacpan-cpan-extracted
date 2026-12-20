@@ -28,7 +28,19 @@ my:project
 	:bug-database			<https://github.com/kasei/atteanx-endpoint/issues> ;
 	:download-page			<http://search.cpan.org/dist/AtteanX-Endpoint/> ;
 	:download-mirror		<http://kasei.us/code/files/> ;
-	:release				my:v_0-001 , my:v_0-002 , my:v_0-003 , my:v_0-004 ;
+	:release				my:v_0-001 , my:v_0-002 , my:v_0-003 , my:v_0-004 , my:v_0-005 ;
+	.
+
+my:v_0-005
+	a					:Version ;
+	dc:issued			"2026-12-19"^^xsd:date ;
+	:revision			"0.005" ;
+	dcterms:replaces	my:v_0-004 ;
+	dcs:changeset [
+		dcs:versus my:v_0-004 ;
+		dcs:item
+			[ a dcs:Update ; rdfs:label "Replace Config::JFDI with Config::ZOMG." ]
+	]
 	.
 
 my:v_0-004

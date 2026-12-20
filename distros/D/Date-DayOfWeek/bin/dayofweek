@@ -3,18 +3,27 @@ use strict;
 use warnings;
 use Getopt::Long qw( GetOptions );
 use Pod::Usage qw( pod2usage );
-use Date::DayOfWeek qw( dayofweek dayname valid_date );
+use Date::DayOfWeek qw( dayofweek dayname valid_date lore traditions tradition_info );
+use Date::DayOfWeek::Cycle qw( cycle_position );
 use Date::Doomsday qw( doomsday );
 
-my ( $number, $doom, $help );
+my ( $number, $doom, $help, $lore, $list, $info, $cycle, $sex, $hour, $variant, @option );
 
 # A negative year such as -44 looks like an option, so unknown words that
 # start with a dash are passed through and checked below.
 Getopt::Long::Configure('pass_through');
 GetOptions(
-    'number|n'    => \$number,
-    'doomsday|d'  => \$doom,
-    'help|h|?'    => \$help,
+    'number|n'   => \$number,
+    'doomsday|d' => \$doom,
+    'help|h|?'   => \$help,
+    'lore|l=s'   => \$lore,
+    'list'       => \$list,
+    'info=s'     => \$info,
+    'cycle|c=s'  => \$cycle,
+    'sex=s'      => \$sex,
+    'hour=s'     => \$hour,
+    'variant=s'  => \$variant,
+    'option=s'   => \@option,
 ) or pod2usage(2);
 pod2usage( -verbose => 1, -exitval => 0 ) if $help;
 
@@ -25,6 +34,74 @@ for my $arg (@ARGV) {
     next if $arg =~ /^-\d+$/ || $arg =~ /^-\d+-\d{1,2}-\d{1,2}$/;
     print STDERR "Unknown option: $arg\n";
     pod2usage(2);
+}
+
+# Which options go together
+sub usage { pod2usage( -message => shift, -exitval => 2 ) }
+my $modes = grep {defined} $lore, $info, ( $list ? 1 : undef );
+usage('Use one of --lore, --list and --info at a time.') if $modes > 1;
+usage('--cycle goes with --list or with a date, not with --lore or --info.')
+    if defined $cycle && ( defined $lore || defined $info );
+my %opt;
+$opt{sex}     = $sex     if defined $sex;
+$opt{hour}    = $hour    if defined $hour;
+$opt{variant} = $variant if defined $variant;
+for (@option) {
+    my ( $k, $v ) = /^([^=]+)=(.*)$/ or usage("--option takes NAME=VALUE, not '$_'.");
+    $opt{$k} = $v;
+}
+usage('--sex, --hour, --variant and --option go with --lore NAME.') if %opt && ( !defined $lore || $lore eq 'all' );
+usage('--number and --doomsday give a weekday; they do not go with --lore, --list, --info or --cycle.')
+    if ( $number || $doom ) && ( $modes || defined $cycle );
+
+# Errors from the lore functions end "at ... line N."; the message is enough.
+sub fail {
+    my $msg = shift;
+    $msg =~ s/ at \S+ line \d+\.?\n?\z//;
+    chomp $msg;
+    print STDERR "dayofweek: $msg\n";
+    exit 1;
+}
+
+if ($list) {
+    usage('--list takes no date.') if @ARGV;
+    my @names = eval { defined $cycle ? traditions( cycle => $cycle ) : traditions() };
+    fail($@) if $@;
+    my ($width) = sort { $b <=> $a } map {length} @names;
+    for my $name (@names) {
+        my $i = tradition_info($name);
+        printf "%-*s  %s%s\n", $width, $name, $i->{title}, defined $i->{region} ? " ($i->{region})" : '';
+    }
+    exit 0;
+}
+
+if ( defined $info ) {
+    usage('--info takes no date.') if @ARGV;
+    my $i = eval { tradition_info($info) } or fail($@);
+    my @lines;
+    my $line = sub { push @lines, sprintf( "%-9s %s", "$_[0]:", $_[1] ) if defined $_[1] && length $_[1] };
+    $line->( Title   => $i->{title} );
+    $line->( Name    => $i->{name} );
+    $line->( Summary => $i->{summary} );
+    $line->( Region  => $i->{region} );
+    $line->( Era     => $i->{era} );
+    $line->( Cycle   => $i->{cycle} );
+    $line->( Verified => $i->{verified} ? 'yes' : 'no' );
+    $line->( Options => join '; ', map { "$_ (" . join( ', ', @{ $i->{options}{$_} } ) . ')' } sort keys %{ $i->{options} } );
+    $line->( Splits => join '; ',
+        map { my $s = $i->{splits}{$_}; "$_ at $s->{hour}: $s->{before}, $s->{after}" } sort keys %{ $i->{splits} } );
+    $line->( Variants => join ', ', @{ $i->{variants} } );
+    $line->( Notes => $i->{notes} );
+    push @lines, 'Sources:';
+    for my $s ( @{ $i->{sources} } ) {
+        my $where = join ', ', grep {defined} $s->{citation}, $s->{url};
+        $where .= " (grade $s->{grade})" if defined $s->{grade};
+        push @lines, "  $where";
+        push @lines, "    $s->{note}" if defined $s->{note};
+    }
+    print map {"$_\n"} @lines;
+    print "\n$i->{full_text}\n" if defined $i->{full_text};
+    exit 0;
 }
 
 my ( $day, $month, $year );
@@ -58,6 +135,27 @@ unless ( valid_date( $day, $month, $year ) ) {
     exit 1;
 }
 
+if ( defined $lore ) {
+    if ( $lore eq 'all' ) {
+        my $all = eval { lore( $day, $month, $year ) } or fail($@);
+        print "$_: $all->{$_}\n" for sort keys %$all;
+    }
+    else {
+        my $text = eval { lore( $day, $month, $year, $lore, %opt ) };
+        fail($@) if $@;
+        print "$text\n" if defined $text;
+    }
+    exit 0;
+}
+
+if ( defined $cycle ) {
+    my $position = eval { scalar cycle_position( $cycle, $day, $month, $year ) };
+    fail($@) if $@;
+    print "$position\n";
+    exit 0;
+}
+
+
 if ($doom) {
     my $dd = doomsday($year);
     print $number ? $dd : dayname($dd), "\n";
@@ -81,6 +179,14 @@ dayofweek - print the day of the week for a date
     dayofweek --number 25 10 1971 # 1 (0 is Sunday, 6 is Saturday)
     dayofweek --doomsday 1971     # the weekday of doomsday in 1971 (Sunday)
 
+    dayofweek --lore birthday 2026-12-18   # Friday's child is loving and giving.
+    dayofweek --lore all 2026-12-18        # every tradition: name: text
+    dayofweek --lore akan --sex f 2026-12-18
+    dayofweek --lore mahabote --hour 20 2026-12-23
+    dayofweek --cycle weekday 2026-12-18   # friday
+    dayofweek --list                       # every tradition
+    dayofweek --info birthday              # its title, sources and full text
+
 =head1 OPTIONS
 
 =over 4
@@ -93,11 +199,50 @@ Print the weekday as a number from 0 (Sunday) to 6 (Saturday) instead of a name.
 
 Print the weekday of Conway's doomsday for the year of the date.
 
+=item B<--lore> NAME, B<-l> NAME
+
+Print what the tradition NAME says about the date (see
+L<Date::DayOfWeek::Lore>). Prints nothing if it says nothing about that
+day. With NAME C<all>, prints every tradition that has something to say,
+one per line, as C<name: text>, sorted by name.
+
+=item B<--sex> VALUE
+
+=item B<--hour> HOUR
+
+=item B<--variant> NAME
+
+=item B<--option> NAME=VALUE
+
+Options for B<--lore> NAME, passed to C<lore()>: C<--sex f> for male and
+female names, C<--hour 20> for a tradition that splits a day at an hour,
+C<--variant baltimore> for another wording, and C<--option NAME=VALUE> for
+any other option the tradition has (C<--option twin=elder>). B<--info>
+lists a tradition's options. Not with C<--lore all>.
+
+=item B<--cycle> NAME, B<-c> NAME
+
+With a date, print the date's position in the cycle NAME (C<weekday> is
+built in). With B<--list>, list only the traditions on that cycle.
+
+=item B<--list>
+
+List every tradition, one per line: its name, title and region.
+
+=item B<--info> NAME
+
+Print what is known about the tradition NAME: title, region, era, cycle,
+whether the wording is verified, its options, split days, variants, notes
+and sources, then its full text.
+
 =item B<--help>, B<-h>
 
 Print this message.
 
 =back
+
+Use one of B<--lore>, B<--list> and B<--info> at a time. B<--number> and
+B<--doomsday> do not go with them or with B<--cycle>.
 
 =head1 DESCRIPTION
 
@@ -126,10 +271,17 @@ The date does not exist, such as 30 February or 29 February 1900. The
 message C<dayofweek: not a valid date: day D, month M, year Y> is printed
 on standard error, and nothing is printed on standard output.
 
+Also: there is no tradition or cycle of that name (the message suggests
+the closest name when there is one), or an option or its value is not one
+the tradition takes. The message, starting C<dayofweek:>, is on standard
+error.
+
 =item C<2>
 
-The command line could not be understood: an unknown option, or a number
-of arguments that is not 0, 1 or 3. The usage is printed on standard error.
+The command line could not be understood: an unknown option, a number of
+arguments that is not 0, 1 or 3, options that do not go together, a date
+after B<--list> or B<--info>, or B<--option> without C<=>. The usage is
+printed on standard error.
 
 =back
 

@@ -7,5 +7,9 @@ MANIFEST.SKIP
 README.md
 t/00-load.t
 t/01-serve.t
+lib/PDL/ML/Serve/MemoryGuard.pm
+lib/PDL/ML/Serve/Adapter/Gemini.pm
+lib/PDL/ML/Serve/Adapter/OpenAI.pm
+t/02-protocols-and-guard.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

@@ -1,3 +1,85 @@
+Sat Dec 19 07:50:21 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.8.0]:
+	* VERSION: bump
+	* README.md: generated
+	* release-notes.md: updated
+	* release-notes/release-notes-2.8.0.md: new
+
+	[build system]:
+	* .includes/bash-completion.mk: updated by CPAN::Maker::Bootstrapper
+	* .includes/test.mk: likewise
+	* Makefile: likewise
+
+Sat Dec 19 05:15:53 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.7.2-3]:
+
+	[code]:
+	* lib/CLI/Simple.pm.in
+	(_manifest_options)
+	- use shared option scope helper
+	(_manifest_option_names): new
+	(new)
+	- pass complete command map to internal commands
+	(_cmd_generate_completion)
+	- delegate hierarchical and scoped completion
+	* lib/CLI/Simple/Completion.pm.in: new
+
+	[tests]:
+	* test-requires: +File::Which
+	* t/24-manifest-completion.t: new
+	* t/log-level-precedence.t: quiet 'used only once' warning
+
+	[2.7.2-2]:
+	* lib/CLI/Simple.pm.in
+	(_normalize_manifest)
+	- normalize hierarchical role declarations
+	(_normalize_role_commands): new
+	(_resolve_command_path): new
+	(_manifest_options)
+	- resolve command path and inherited options
+	(main)
+	- pass manifest_tree and manifest_selection to constructor
+	(new)
+	- resolve hierarchical commands
+	- dispatch leaf commands
+	- display contextual help
+	(_manifest_usage)
+	- accept command tree
+	- display immediate subcommands and applicable options
+	* lib/CLI/Simple/Constants.pm.in
+	(@VALID_OPTIONS): +manifest_tree, manifest_selection
+	* t/23-hierarchical-commands.t: new
+
+	[2.7.2-1]:
+	* README.md: generated
+
+	[build system]:
+	* .includes/builder.mk: modified
+	* .includes/git.mk: modified
+	* .includes/perl.mk: modified
+	* .includes/test.mk: modified
+	* Makefile: modified
+	* project.mk: modified
+
+	[code]:
+	* lib/CLI/Simple.pm.in
+	- generate contextual manifest help
+	- support command metadata and scoped options
+	* lib/CLI/Simple/Constants.pm.in: + manifest_help
+	* lib/CLI/Simple/Options.pm.in: support option mappings in arrays
+
+	[tests]:
+	* t/22-manifest-help.t: new
+	* t/cli-simple-manifest.t: update invalid role test
+	* t/cli-simple-selective-roles.t: likewise
+
+Mon Dec 14 05:03:47 2026  Rob Lauer  <rclauer@gmail.com> 
+
+	[2.7.2]:
+	* VERSION: bump
+
 Tue Dec  1 16:27:54 2026  Rob Lauer  <rclauer@gmail.com>
 
 	[2.7.1]:

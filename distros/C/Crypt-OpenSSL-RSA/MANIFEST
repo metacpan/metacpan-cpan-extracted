@@ -6,6 +6,7 @@ LICENSE
 Makefile.PL
 MANIFEST
 MANIFEST.SKIP
+META.yml
 README.md
 RSA.pm
 RSA.xs
@@ -23,6 +24,7 @@ t/key_lifecycle.t
 t/keygen.t
 t/openssl_der.t
 t/padding.t
+t/parse_text_key.t
 t/pkcs1_sign.t
 t/private_crypt.t
 t/private_encrypt.t
@@ -35,5 +37,4 @@ t/z_perl_minimum_version.t
 t/z_pod-coverage.t
 t/z_pod.t
 typemap
-META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

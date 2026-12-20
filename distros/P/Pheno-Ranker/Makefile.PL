@@ -36,6 +36,8 @@ WriteMakefile(
         'JSON::XS'                       => '4.03',
         'YAML::XS'                       => '0.88',
         'Path::Tiny'                     => '0.144',
+        'IO::Compress::Gzip'             => 0,
+        'IO::Uncompress::Gunzip'         => 0,
         'Term::ANSIColor'                => '5.01',
         'Text::CSV_XS'                   => '1.50',
         'Sort::Naturally'                => '1.03',

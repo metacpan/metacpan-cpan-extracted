@@ -23,6 +23,8 @@ t/07-components.t
 t/09-defer-components.t
 t/10-administrator-tier.t
 t/11-user-keys-multiworker.t
+t/12-internal-db-failures.t
+t/lib/DBFailureProxy.pm
 xt/session-timeout.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

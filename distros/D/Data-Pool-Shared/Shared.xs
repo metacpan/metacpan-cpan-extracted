@@ -9,6 +9,43 @@ static int pool_wait_interrupted(void) { dTHX; return PL_sig_pending != 0; }
 #define POOL_WAIT_INTERRUPTED() pool_wait_interrupted()
 #include "pool.h"
 
+#ifdef HAVE_PDL
+#include <pdlcore.h>
+
+static void pool_pdl_nofree(pdl *p, Size_t param) {
+    dTHX;
+    p->data = NULL;
+    SvREFCNT_dec(INT2PTR(SV *, param));
+}
+
+static Core *pool_boot_pdl(pTHX) {
+    static Core *cached_core;
+    load_module(PERL_LOADMOD_NOIMPORT, newSVpvs("PDL::Lite"), NULL);
+    SV *coresv = get_sv("PDL::SHARE", 0);
+    Core *core = coresv ? INT2PTR(Core *, SvIV(coresv)) : NULL;
+    if (!core) croak("Data::Pool::Shared: PDL::Core not loadable (needed for slot_pdl)");
+    if (core != __atomic_load_n(&cached_core, __ATOMIC_RELAXED)) {
+        if (core->Version != PDL_CORE_VERSION)
+            croak("Data::Pool::Shared: please rebuild against the installed PDL (Core version mismatch)");
+        __atomic_store_n(&cached_core, core, __ATOMIC_RELAXED);
+    }
+    return core;
+}
+
+typedef struct {
+    const char *name;
+    size_t size;
+    size_t align;
+} PoolPDLType;
+
+static const PoolPDLType pool_pdl_types[PDL_NTYPES] = {
+#define X(sym, ctype, ppsym, shortctype, badval, realctype, name, ...) \
+    [sym] = { #name, sizeof(ctype), _Alignof(ctype) },
+    PDL_TYPELIST_ALL(X)
+#undef X
+};
+#endif
+
 static XS(XS_Data__Pool__Shared_alloc);
 static XS(XS_Data__Pool__Shared_try_alloc);
 static XS(XS_Data__Pool__Shared_set);
@@ -89,6 +126,11 @@ static void pool_allocation_cleanup(pTHX_ void *offset) {
     h = INT2PTR(PoolHandle*, SvIV(SvRV(sv))); \
     if (h != h0) croak("Data::Pool::Shared object replaced or destroyed during the call")
 
+static const char *pool_class_name(pTHX_ SV *class) {
+    SV *copy = sv_2mortal(newSVsv(class));
+    return SvPV_nolen(copy);
+}
+
 #define MAKE_OBJ(class, handle) \
     SV *obj = newSViv(PTR2IV(handle)); \
     SV *ref = newRV_noinc(obj); \
@@ -103,6 +145,49 @@ static void pool_allocation_cleanup(pTHX_ void *offset) {
 #define CHECK_ALLOCATED(h, slot) \
     if (!pool_is_allocated(h, slot)) \
         croak("slot %" UVuf " is not allocated", (UV)(slot))
+
+static int pool_parse_uint(pTHX_ SV *sv, UV *value) {
+    SvGETMAGIC(sv);
+    if (!SvOK(sv)) return 0;
+    STRLEN len;
+    const char *str = SvPV_nomg(sv, len);
+    return grok_number(str, len, value) == IS_NUMBER_IN_UV;
+}
+
+static PoolOptions pool_parse_options(pTHX_ const char *who, I32 first, I32 count, bool with_mode) {
+    PoolOptions options = { .mode = 0600 };
+    if (with_mode && count % 2) {
+        SV *sv = PL_stack_base[first];
+        SvGETMAGIC(sv);
+        if (SvOK(sv)) {
+            if (!looks_like_number(sv))
+                croak("%s: expected a mode or option pairs", who);
+            options.mode = (mode_t)SvUV_nomg(sv);
+        }
+        first++;
+        count--;
+    }
+    if (count % 2) croak("%s: expected option pairs", who);
+    for (I32 i = 0; i < count; i += 2) {
+        STRLEN len;
+        const char *key = SvPV(PL_stack_base[first + i], len);
+        SV *value = PL_stack_base[first + i + 1];
+        UV number;
+        if (len == 5 && memEQ(key, "align", 5)) {
+            if (!pool_parse_uint(aTHX_ value, &number) || number == 0 || number > UINT32_MAX)
+                croak("%s: align must be a positive integer", who);
+            options.align = (uint32_t)number;
+        } else if (len == 9 && memEQ(key, "meta_size", 9)) {
+            if (!pool_parse_uint(aTHX_ value, &number) || number > UINT32_MAX)
+                croak("%s: meta_size must be an integer between 0 and %" UVuf, who, (UV)UINT32_MAX);
+            options.meta_size = (uint32_t)number;
+            options.meta_size_set = true;
+        } else {
+            croak("%s: unknown option '%s'", who, key);
+        }
+    }
+    return options;
+}
 
 
 static int64_t pool_perl_alloc(pTHX_ SV *self, PoolHandle *h, double timeout) {
@@ -145,33 +230,39 @@ PROTOTYPES: DISABLE
 
 SV *
 new(class, path, capacity, elem_size, ...)
-    const char *class
+    SV *class
     SV *path
     UV capacity
     UV elem_size
   PREINIT:
     char errbuf[POOL_ERR_BUFLEN];
   CODE:
-    mode_t mode = (items > 4 && (SvGETMAGIC(ST(4)), SvOK(ST(4)))) ? (mode_t)SvUV(ST(4)) : 0600;
-    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
-    PoolHandle *h = pool_create(p, capacity, (uint32_t)elem_size, POOL_VAR_RAW, mode, errbuf);
-    if (!h) croak("Data::Pool::Shared->new: %s", errbuf[0] ? errbuf : "out of memory");
-    MAKE_OBJ(class, h);
+    const char *who = "Data::Pool::Shared->new";
+    PoolOptions options = pool_parse_options(aTHX_ who, ax + 4, items - 4, true);
+    const char *klass = pool_class_name(aTHX_ class);
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
+    PoolHandle *h = pool_create(p, capacity, elem_size, POOL_VAR_RAW, &options, errbuf);
+    if (!h) croak("%s: %s", who, errbuf[0] ? errbuf : "out of memory");
+    MAKE_OBJ(klass, h);
   OUTPUT:
     RETVAL
 
 SV *
-new_memfd(class, name, capacity, elem_size)
-    const char *class
-    const char *name
+new_memfd(class, name, capacity, elem_size, ...)
+    SV *class
+    SV *name
     UV capacity
     UV elem_size
   PREINIT:
     char errbuf[POOL_ERR_BUFLEN];
   CODE:
-    PoolHandle *h = pool_create_memfd(name, capacity, (uint32_t)elem_size, POOL_VAR_RAW, errbuf);
-    if (!h) croak("Data::Pool::Shared->new_memfd: %s", errbuf[0] ? errbuf : "out of memory");
-    MAKE_OBJ(class, h);
+    const char *who = "Data::Pool::Shared->new_memfd";
+    PoolOptions options = pool_parse_options(aTHX_ who, ax + 4, items - 4, false);
+    const char *klass = pool_class_name(aTHX_ class);
+    const char *nm = SvPV_nolen(name);
+    PoolHandle *h = pool_create_memfd(nm, capacity, elem_size, POOL_VAR_RAW, &options, errbuf);
+    if (!h) croak("%s: %s", who, errbuf[0] ? errbuf : "out of memory");
+    MAKE_OBJ(klass, h);
   OUTPUT:
     RETVAL
 
@@ -364,6 +455,42 @@ set(self, slot, data)
     if (len < h->elem_size)
         memset(pool_slot_ptr(h, slot) + len, 0, h->elem_size - len);
 
+SV *
+meta(self, slot)
+    SV *self
+    UV slot
+  PREINIT:
+    EXTRACT_POOL(self);
+  CODE:
+    CHECK_SLOT(h, slot);
+    CHECK_ALLOCATED(h, slot);
+    RETVAL = newSVpvn((const char *)pool_meta_ptr(h, slot), h->meta_size);
+  OUTPUT:
+    RETVAL
+
+void
+set_meta(self, slot, data)
+    SV *self
+    UV slot
+    SV *data
+  PREINIT:
+    EXTRACT_POOL(self);
+  CODE:
+    CHECK_SLOT(h, slot);
+    CHECK_ALLOCATED(h, slot);
+    STRLEN len;
+    const char *bytes = SvPVbyte(data, len);
+    REEXTRACT_POOL(self);
+    CHECK_SLOT(h, slot);
+    CHECK_ALLOCATED(h, slot);
+    if (len > h->meta_size)
+        croak("Data::Pool::Shared->set_meta: data exceeds meta_size");
+    if (h->meta_size) {
+        uint8_t *ptr = pool_meta_ptr(h, slot);
+        memmove(ptr, bytes, len);
+        memset(ptr + len, 0, h->meta_size - len);
+    }
+
 bool
 is_allocated(self, slot)
     SV *self
@@ -382,7 +509,7 @@ capacity(self)
   PREINIT:
     EXTRACT_POOL(self);
   CODE:
-    RETVAL = (UV)h->hdr->capacity;
+    RETVAL = (UV)h->capacity;
   OUTPUT:
     RETVAL
 
@@ -392,7 +519,27 @@ elem_size(self)
   PREINIT:
     EXTRACT_POOL(self);
   CODE:
-    RETVAL = h->hdr->elem_size;
+    RETVAL = h->elem_size;
+  OUTPUT:
+    RETVAL
+
+UV
+align(self)
+    SV *self
+  PREINIT:
+    EXTRACT_POOL(self);
+  CODE:
+    RETVAL = h->align;
+  OUTPUT:
+    RETVAL
+
+UV
+meta_size(self)
+    SV *self
+  PREINIT:
+    EXTRACT_POOL(self);
+  CODE:
+    RETVAL = h->meta_size;
   OUTPUT:
     RETVAL
 
@@ -560,8 +707,10 @@ stats(self)
   CODE:
     HV *hv = newHV();
     PoolHeader *hdr = h->hdr;
-    hv_store(hv, "capacity", 8, newSVuv((UV)hdr->capacity), 0);
-    hv_store(hv, "elem_size", 9, newSVuv(hdr->elem_size), 0);
+    hv_store(hv, "capacity", 8, newSVuv((UV)h->capacity), 0);
+    hv_store(hv, "elem_size", 9, newSVuv(h->elem_size), 0);
+    hv_store(hv, "align", 5, newSVuv(h->align), 0);
+    hv_store(hv, "meta_size", 9, newSVuv(h->meta_size), 0);
     hv_store(hv, "used", 4, newSVuv((UV)__atomic_load_n(&hdr->used, __ATOMIC_RELAXED)), 0);
     hv_store(hv, "available", 9,
         newSVuv((UV)pool_available(h)), 0);
@@ -650,7 +799,7 @@ allocated_slots(self)
     uint64_t cap = h->capacity;
     uint32_t nwords = h->bitmap_words;
     for (uint32_t widx = 0; widx < nwords; widx++) {
-        uint64_t word = __atomic_load_n(&h->bitmap[widx], __ATOMIC_RELAXED);
+        uint64_t word = __atomic_load_n(&h->bitmap[widx], __ATOMIC_ACQUIRE);
         while (word) {
             int bit = __builtin_ctzll(word);
             uint64_t slot = (uint64_t)widx * 64 + bit;
@@ -686,6 +835,20 @@ data_ptr(self)
   OUTPUT:
     RETVAL
 
+UV
+meta_ptr(self, slot)
+    SV *self
+    UV slot
+  PREINIT:
+    EXTRACT_POOL(self);
+  CODE:
+    CHECK_SLOT(h, slot);
+    CHECK_ALLOCATED(h, slot);
+    if (!h->meta_size) croak("Data::Pool::Shared->meta_ptr: pool has no slot metadata");
+    RETVAL = PTR2UV(pool_meta_ptr(h, slot));
+  OUTPUT:
+    RETVAL
+
 SV *
 slot_sv(self, slot)
     SV *self
@@ -711,6 +874,108 @@ slot_sv(self, slot)
   OUTPUT:
     RETVAL
 
+bool
+built_with_pdl()
+  CODE:
+#ifdef HAVE_PDL
+    RETVAL = true;
+#else
+    RETVAL = false;
+#endif
+  OUTPUT:
+    RETVAL
+
+SV *
+slot_pdl(self, slot, ...)
+    SV *self
+    UV slot
+  PREINIT:
+    EXTRACT_POOL(self);
+  CODE:
+#ifdef HAVE_PDL
+    {
+        const char *who = "Data::Pool::Shared->slot_pdl";
+        CHECK_SLOT(h, slot);
+        CHECK_ALLOCATED(h, slot);
+        uint32_t elem_size = h->elem_size;
+        int datatype;
+        switch (h->variant_id) {
+            case POOL_VAR_I64: datatype = PDL_LL; break;
+            case POOL_VAR_I32: datatype = PDL_L; break;
+            case POOL_VAR_F64: datatype = PDL_D; break;
+            case POOL_VAR_RAW: datatype = -1; break;
+            default: croak("%s: unsupported pool variant", who);
+        }
+
+        PDL_Indx one_dim = 1, ndims = 1;
+        PDL_Indx *dims = &one_dim;
+        if (datatype < 0) {
+            if (items < 4) croak("%s: raw slots require a PDL type name and dimensions", who);
+            STRLEN len;
+            const char *name = SvPV(ST(2), len);
+            for (int i = 0; i < PDL_NTYPES; i++) {
+                const char *candidate = pool_pdl_types[i].name;
+                if (strlen(candidate) == len && memEQ(candidate, name, len)) {
+                    datatype = i;
+                    break;
+                }
+            }
+            if (datatype < 0) croak("%s: unknown PDL type '%s'", who, name);
+            ndims = items - 3;
+            Newx(dims, ndims, PDL_Indx);
+            SAVEFREEPV(dims);
+            UV remaining = elem_size / pool_pdl_types[datatype].size;
+            for (PDL_Indx i = 0; i < ndims; i++) {
+                UV dim;
+                if (!pool_parse_uint(aTHX_ ST(i + 3), &dim) || dim == 0)
+                    croak("%s: dimensions must be positive integers", who);
+                if (dim > remaining || dim > PTRDIFF_MAX)
+                    croak("%s: dimensions exceed elem_size", who);
+                dims[i] = (PDL_Indx)dim;
+                remaining /= dim;
+            }
+        } else if (items != 2) {
+            croak("%s: typed slots take only the slot index", who);
+        }
+
+        Core *PDL = pool_boot_pdl(aTHX);
+        REEXTRACT_POOL(self);
+        CHECK_SLOT(h, slot);
+        CHECK_ALLOCATED(h, slot);
+        uint8_t *data = pool_slot_ptr(h, slot);
+        if (PTR2UV(data) % pool_pdl_types[datatype].align)
+            croak("%s: slot is misaligned for this PDL type", who);
+
+        SV *owner = sv_2mortal(newRV_inc(SvRV(self)));
+        pdl *p = PDL->pdlnew();
+        if (!p) croak("%s: PDL->pdlnew failed", who);
+        p->datatype = (pdl_datatypes)datatype;
+        pdl_error err = PDL->setdims(p, dims, ndims);
+        if (err.error) {
+            PDL->destroy(p);
+            croak("%s: PDL->setdims failed", who);
+        }
+        p->nbytes = p->nvals * pool_pdl_types[datatype].size;
+        p->data = data;
+        p->state |= PDL_DONTTOUCHDATA | PDL_ALLOCATED;
+        err = PDL->add_deletedata_magic(p, pool_pdl_nofree, (Size_t)PTR2UV(owner));
+        if (err.error) {
+            PDL->destroy(p);
+            croak("%s: PDL->add_deletedata_magic failed", who);
+        }
+        SvREFCNT_inc_simple_void_NN(owner);
+        RETVAL = newSV(0);
+        PDL->SetSV_PDL(RETVAL, p);
+    }
+#else
+    PERL_UNUSED_VAR(h);
+    PERL_UNUSED_VAR(slot);
+    croak("Data::Pool::Shared: slot_pdl needs the module built with PDL installed");
+    RETVAL = &PL_sv_undef;
+#endif
+  OUTPUT:
+    RETVAL
+
 
 MODULE = Data::Pool::Shared  PACKAGE = Data::Pool::Shared::I64
 
@@ -718,31 +983,37 @@ PROTOTYPES: DISABLE
 
 SV *
 new(class, path, capacity, ...)
-    const char *class
+    SV *class
     SV *path
     UV capacity
   PREINIT:
     char errbuf[POOL_ERR_BUFLEN];
   CODE:
-    mode_t mode = (items > 3 && (SvGETMAGIC(ST(3)), SvOK(ST(3)))) ? (mode_t)SvUV(ST(3)) : 0600;
-    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
-    PoolHandle *h = pool_create(p, capacity, sizeof(int64_t), POOL_VAR_I64, mode, errbuf);
-    if (!h) croak("Data::Pool::Shared::I64->new: %s", errbuf[0] ? errbuf : "out of memory");
-    MAKE_OBJ(class, h);
+    const char *who = "Data::Pool::Shared::I64->new";
+    PoolOptions options = pool_parse_options(aTHX_ who, ax + 3, items - 3, true);
+    const char *klass = pool_class_name(aTHX_ class);
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
+    PoolHandle *h = pool_create(p, capacity, sizeof(int64_t), POOL_VAR_I64, &options, errbuf);
+    if (!h) croak("%s: %s", who, errbuf[0] ? errbuf : "out of memory");
+    MAKE_OBJ(klass, h);
   OUTPUT:
     RETVAL
 
 SV *
-new_memfd(class, name, capacity)
-    const char *class
-    const char *name
+new_memfd(class, name, capacity, ...)
+    SV *class
+    SV *name
     UV capacity
   PREINIT:
     char errbuf[POOL_ERR_BUFLEN];
   CODE:
-    PoolHandle *h = pool_create_memfd(name, capacity, sizeof(int64_t), POOL_VAR_I64, errbuf);
-    if (!h) croak("Data::Pool::Shared::I64->new_memfd: %s", errbuf[0] ? errbuf : "out of memory");
-    MAKE_OBJ(class, h);
+    const char *who = "Data::Pool::Shared::I64->new_memfd";
+    PoolOptions options = pool_parse_options(aTHX_ who, ax + 3, items - 3, false);
+    const char *klass = pool_class_name(aTHX_ class);
+    const char *nm = SvPV_nolen(name);
+    PoolHandle *h = pool_create_memfd(nm, capacity, sizeof(int64_t), POOL_VAR_I64, &options, errbuf);
+    if (!h) croak("%s: %s", who, errbuf[0] ? errbuf : "out of memory");
+    MAKE_OBJ(klass, h);
   OUTPUT:
     RETVAL
 
@@ -875,31 +1146,37 @@ PROTOTYPES: DISABLE
 
 SV *
 new(class, path, capacity, ...)
-    const char *class
+    SV *class
     SV *path
     UV capacity
   PREINIT:
     char errbuf[POOL_ERR_BUFLEN];
   CODE:
-    mode_t mode = (items > 3 && (SvGETMAGIC(ST(3)), SvOK(ST(3)))) ? (mode_t)SvUV(ST(3)) : 0600;
-    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
-    PoolHandle *h = pool_create(p, capacity, sizeof(double), POOL_VAR_F64, mode, errbuf);
-    if (!h) croak("Data::Pool::Shared::F64->new: %s", errbuf[0] ? errbuf : "out of memory");
-    MAKE_OBJ(class, h);
+    const char *who = "Data::Pool::Shared::F64->new";
+    PoolOptions options = pool_parse_options(aTHX_ who, ax + 3, items - 3, true);
+    const char *klass = pool_class_name(aTHX_ class);
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
+    PoolHandle *h = pool_create(p, capacity, sizeof(double), POOL_VAR_F64, &options, errbuf);
+    if (!h) croak("%s: %s", who, errbuf[0] ? errbuf : "out of memory");
+    MAKE_OBJ(klass, h);
   OUTPUT:
     RETVAL
 
 SV *
-new_memfd(class, name, capacity)
-    const char *class
-    const char *name
+new_memfd(class, name, capacity, ...)
+    SV *class
+    SV *name
     UV capacity
   PREINIT:
     char errbuf[POOL_ERR_BUFLEN];
   CODE:
-    PoolHandle *h = pool_create_memfd(name, capacity, sizeof(double), POOL_VAR_F64, errbuf);
-    if (!h) croak("Data::Pool::Shared::F64->new_memfd: %s", errbuf[0] ? errbuf : "out of memory");
-    MAKE_OBJ(class, h);
+    const char *who = "Data::Pool::Shared::F64->new_memfd";
+    PoolOptions options = pool_parse_options(aTHX_ who, ax + 3, items - 3, false);
+    const char *klass = pool_class_name(aTHX_ class);
+    const char *nm = SvPV_nolen(name);
+    PoolHandle *h = pool_create_memfd(nm, capacity, sizeof(double), POOL_VAR_F64, &options, errbuf);
+    if (!h) croak("%s: %s", who, errbuf[0] ? errbuf : "out of memory");
+    MAKE_OBJ(klass, h);
   OUTPUT:
     RETVAL
 
@@ -948,31 +1225,37 @@ PROTOTYPES: DISABLE
 
 SV *
 new(class, path, capacity, ...)
-    const char *class
+    SV *class
     SV *path
     UV capacity
   PREINIT:
     char errbuf[POOL_ERR_BUFLEN];
   CODE:
-    mode_t mode = (items > 3 && (SvGETMAGIC(ST(3)), SvOK(ST(3)))) ? (mode_t)SvUV(ST(3)) : 0600;
-    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
-    PoolHandle *h = pool_create(p, capacity, sizeof(int32_t), POOL_VAR_I32, mode, errbuf);
-    if (!h) croak("Data::Pool::Shared::I32->new: %s", errbuf[0] ? errbuf : "out of memory");
-    MAKE_OBJ(class, h);
+    const char *who = "Data::Pool::Shared::I32->new";
+    PoolOptions options = pool_parse_options(aTHX_ who, ax + 3, items - 3, true);
+    const char *klass = pool_class_name(aTHX_ class);
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
+    PoolHandle *h = pool_create(p, capacity, sizeof(int32_t), POOL_VAR_I32, &options, errbuf);
+    if (!h) croak("%s: %s", who, errbuf[0] ? errbuf : "out of memory");
+    MAKE_OBJ(klass, h);
   OUTPUT:
     RETVAL
 
 SV *
-new_memfd(class, name, capacity)
-    const char *class
-    const char *name
+new_memfd(class, name, capacity, ...)
+    SV *class
+    SV *name
     UV capacity
   PREINIT:
     char errbuf[POOL_ERR_BUFLEN];
   CODE:
-    PoolHandle *h = pool_create_memfd(name, capacity, sizeof(int32_t), POOL_VAR_I32, errbuf);
-    if (!h) croak("Data::Pool::Shared::I32->new_memfd: %s", errbuf[0] ? errbuf : "out of memory");
-    MAKE_OBJ(class, h);
+    const char *who = "Data::Pool::Shared::I32->new_memfd";
+    PoolOptions options = pool_parse_options(aTHX_ who, ax + 3, items - 3, false);
+    const char *klass = pool_class_name(aTHX_ class);
+    const char *nm = SvPV_nolen(name);
+    PoolHandle *h = pool_create_memfd(nm, capacity, sizeof(int32_t), POOL_VAR_I32, &options, errbuf);
+    if (!h) croak("%s: %s", who, errbuf[0] ? errbuf : "out of memory");
+    MAKE_OBJ(klass, h);
   OUTPUT:
     RETVAL
 
@@ -1105,41 +1388,47 @@ PROTOTYPES: DISABLE
 
 SV *
 new(class, path, capacity, max_len, ...)
-    const char *class
+    SV *class
     SV *path
     UV capacity
     UV max_len
   PREINIT:
     char errbuf[POOL_ERR_BUFLEN];
   CODE:
-    mode_t mode = (items > 4 && (SvGETMAGIC(ST(4)), SvOK(ST(4)))) ? (mode_t)SvUV(ST(4)) : 0600;
-    if (max_len == 0) croak("Data::Pool::Shared::Str->new: max_len must be > 0");
+    const char *who = "Data::Pool::Shared::Str->new";
+    PoolOptions options = pool_parse_options(aTHX_ who, ax + 4, items - 4, true);
+    const char *klass = pool_class_name(aTHX_ class);
+    if (max_len == 0) croak("%s: max_len must be > 0", who);
     if (max_len > (UV)(UINT32_MAX - sizeof(uint32_t)))
-        croak("Data::Pool::Shared::Str->new: max_len too large");
+        croak("%s: max_len too large", who);
     uint32_t elem_size = (uint32_t)(sizeof(uint32_t) + max_len);
-    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
-    PoolHandle *h = pool_create(p, capacity, elem_size, POOL_VAR_STR, mode, errbuf);
-    if (!h) croak("Data::Pool::Shared::Str->new: %s", errbuf[0] ? errbuf : "out of memory");
-    MAKE_OBJ(class, h);
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
+    PoolHandle *h = pool_create(p, capacity, elem_size, POOL_VAR_STR, &options, errbuf);
+    if (!h) croak("%s: %s", who, errbuf[0] ? errbuf : "out of memory");
+    MAKE_OBJ(klass, h);
   OUTPUT:
     RETVAL
 
 SV *
-new_memfd(class, name, capacity, max_len)
-    const char *class
-    const char *name
+new_memfd(class, name, capacity, max_len, ...)
+    SV *class
+    SV *name
     UV capacity
     UV max_len
   PREINIT:
     char errbuf[POOL_ERR_BUFLEN];
   CODE:
-    if (max_len == 0) croak("Data::Pool::Shared::Str->new_memfd: max_len must be > 0");
+    const char *who = "Data::Pool::Shared::Str->new_memfd";
+    PoolOptions options = pool_parse_options(aTHX_ who, ax + 4, items - 4, false);
+    const char *klass = pool_class_name(aTHX_ class);
+    if (max_len == 0) croak("%s: max_len must be > 0", who);
     if (max_len > (UV)(UINT32_MAX - sizeof(uint32_t)))
-        croak("Data::Pool::Shared::Str->new_memfd: max_len too large");
+        croak("%s: max_len too large", who);
     uint32_t elem_size = (uint32_t)(sizeof(uint32_t) + max_len);
-    PoolHandle *h = pool_create_memfd(name, capacity, elem_size, POOL_VAR_STR, errbuf);
-    if (!h) croak("Data::Pool::Shared::Str->new_memfd: %s", errbuf[0] ? errbuf : "out of memory");
-    MAKE_OBJ(class, h);
+    const char *nm = SvPV_nolen(name);
+    PoolHandle *h = pool_create_memfd(nm, capacity, elem_size, POOL_VAR_STR, &options, errbuf);
+    if (!h) croak("%s: %s", who, errbuf[0] ? errbuf : "out of memory");
+    MAKE_OBJ(klass, h);
   OUTPUT:
     RETVAL
 
@@ -1196,6 +1485,6 @@ max_len(self)
   PREINIT:
     EXTRACT_POOL(self);
   CODE:
-    RETVAL = h->hdr->elem_size > sizeof(uint32_t) ? h->hdr->elem_size - sizeof(uint32_t) : 0;
+    RETVAL = h->elem_size > sizeof(uint32_t) ? h->elem_size - sizeof(uint32_t) : 0;
   OUTPUT:
     RETVAL

@@ -8,16 +8,14 @@ build_requires:
   HTTP::Message::PSGI: '0'
   HTTP::Request::Common: '0'
   HTTP::Response: '0'
-  Plack::Test: '0'
-  Plack::Util: '0'
   Test::More: '0.98'
   Test::Requires: '0'
   Test::WWW::Mechanize: '0'
   Tiffany: '0'
 configure_requires:
-  Module::Build: '0.38'
+  Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Minilla/v2.1.1, CPAN::Meta::Converter version 2.141520'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -36,10 +34,10 @@ no_index:
 provides:
   Amon2::Lite:
     file: lib/Amon2/Lite.pm
-    version: '0.13'
+    version: '0.14'
   Amon2::Setup::Flavor::Lite:
     file: lib/Amon2/Setup/Flavor/Lite.pm
-    version: '0.13'
+    version: '0.14'
 requires:
   Amon2: '3.25'
   Amon2::Config::Simple: '0'
@@ -47,21 +45,25 @@ requires:
   Amon2::Setup::Flavor: '0'
   Amon2::Web: '0'
   Data::Section::Simple: '0.03'
-  Plack::App::File: '0'
+  FindBin: '1.51'
+  Plack: '1.0054'
   Plack::Middleware::Session: '0'
-  Plack::Session::State::Cookie: '0'
   Router::Simple: '0.13'
   Text::Xslate: '2.0010'
   Text::Xslate::Bridge::TT2Like: '0.00010'
   parent: '0'
-  perl: '5.008008'
+  perl: '5.024'
 resources:
   bugtracker: https://github.com/tokuhirom/Amon2-Lite/issues
   homepage: https://github.com/tokuhirom/Amon2-Lite
-  repository: git://github.com/tokuhirom/Amon2-Lite.git
-version: '0.13'
+  repository: https://github.com/tokuhirom/Amon2-Lite.git
+version: '0.14'
 x_contributors:
-  - 'Syohei YOSHIDA <syohex@gmail.com>'
+  - 'Claude <noreply@anthropic.com>'
   - 'Kosuke Asami <tfortress58@gmail.com>'
-  - 'moznion <moznion@gmail.com>'
+  - 'Shohei YOSHIDA <syohex@gmail.com>'
   - 'Tokuhiro Matsuno <tokuhirom@gmail.com>'
+  - 'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>'
+  - 'moznion <moznion@gmail.com>'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 1

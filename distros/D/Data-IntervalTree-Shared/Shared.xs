@@ -25,11 +25,15 @@
     h = INT2PTR(ItHandle*, SvIV(SvRV(sv))); \
     if (h != h0) croak("Data::IntervalTree::Shared object replaced or destroyed during the call")
 
-#define MAKE_OBJ(class, handle) \
+/* Blessed into the base class first so a dying '""' overload on the class
+ * still frees the handle through DESTROY of the mortal. */
+#define MAKE_OBJ(handle) \
     SV *obj = newSViv(PTR2IV(handle)); \
-    SV *ref = newRV_noinc(obj); \
+    SV *ref = sv_2mortal(newRV_noinc(obj)); \
+    sv_bless(ref, gv_stashpvs("Data::IntervalTree::Shared", GV_ADD)); \
+    class = SvPV_nolen(ST(0)); \
     sv_bless(ref, gv_stashpv(class, GV_ADD)); \
-    RETVAL = ref
+    RETVAL = SvREFCNT_inc_simple_NN(ref)
 
 /* Take a lock suitable for a query: read lock if the tree is already built,
  * otherwise upgrade to the write lock and (re)build a balanced tree.  Returns 1
@@ -46,25 +50,62 @@ static void it_query_unlock(ItHandle *h, int wr) {
     if (wr) it_rwlock_wrunlock(h); else it_rwlock_rdunlock(h);
 }
 
+static uint64_t it_query(ItHandle *h, int64_t lo, int64_t hi, ItRes *res) {
+    if (h->readonly) return it_overlaps_locked(h, lo, hi, res, h->capacity);
+    int wr = it_query_lock(h);
+    uint64_t got = it_overlaps_locked(h, lo, hi, res, h->capacity);
+    it_query_unlock(h, wr);
+    return got;
+}
+
+static int it_parse_endpoints(pTHX_ const char *method, SV *key, SV *value) {
+    STRLEN len;
+    const char *k = SvPV(key, len);
+    if (len != 9 || !memEQ(k, "endpoints", 9))
+        croak("Data::IntervalTree::Shared->%s: expected endpoints option", method);
+    const char *v = SvPV(value, len);
+    if (len == 3 && memEQ(v, "f64", 3)) return 1;
+    if (len == 3 && memEQ(v, "i64", 3)) return 0;
+    croak("Data::IntervalTree::Shared->%s: endpoints must be i64 or f64", method);
+}
+
+static int64_t it_input_endpoint(pTHX_ int f64, SV *sv, const char *method) {
+    if (!f64) return (int64_t)SvIV(sv);
+    double value = (double)SvNV(sv);
+    if (isnan(value)) croak("Data::IntervalTree::Shared->%s: endpoint must not be NaN", method);
+    return it_double_bits(value);
+}
+
+static void it_check_range(pTHX_ int f64, int64_t lo, int64_t hi, const char *method) {
+    if (it_endpoint_key(f64, lo) <= it_endpoint_key(f64, hi)) return;
+    if (f64)
+        croak("Data::IntervalTree::Shared->%s: lo (%" NVgf ") > hi (%" NVgf ")",
+              method, (NV)it_double(lo), (NV)it_double(hi));
+    croak("Data::IntervalTree::Shared->%s: lo (%" IVdf ") > hi (%" IVdf ")", method, (IV)lo, (IV)hi);
+}
+
 /* sort matching intervals by lo ascending (tiebreak hi, then id) */
-static int it_res_cmp(const void *pa, const void *pb) {
+static int it_res_cmp(const void *pa, const void *pb, void *arg) {
     const ItRes *a = (const ItRes *)pa, *b = (const ItRes *)pb;
-    if (a->lo != b->lo) return a->lo < b->lo ? -1 : 1;
-    if (a->hi != b->hi) return a->hi < b->hi ? -1 : 1;
+    int f64 = *(const int *)arg;
+    int64_t la = it_endpoint_key(f64, a->lo), lb = it_endpoint_key(f64, b->lo);
+    if (la != lb) return la < lb ? -1 : 1;
+    int64_t ha = it_endpoint_key(f64, a->hi), hb = it_endpoint_key(f64, b->hi);
+    if (ha != hb) return ha < hb ? -1 : 1;
     return (a->id < b->id) ? -1 : (a->id > b->id ? 1 : 0);
 }
 
 /* push the matched intervals (sorted) as { id, lo, hi } hashrefs; must run after
  * the query lock is released (builds Perl values). */
-#define PUSH_RESULTS(res, got) STMT_START {                        \
+#define PUSH_RESULTS(res, got, f64) STMT_START {                   \
     uint64_t _i;                                                   \
-    if (got) qsort(res, (size_t)(got), sizeof(ItRes), it_res_cmp); \
+    if (got) qsort_r(res, (size_t)(got), sizeof(ItRes), it_res_cmp, &(f64)); \
     EXTEND(SP, (SSize_t)(got));                                    \
     for (_i = 0; _i < (got); _i++) {                              \
         HV *hv = newHV();                                          \
         hv_stores(hv, "id", newSVuv((UV)(res)[_i].id));            \
-        hv_stores(hv, "lo", newSViv((IV)(res)[_i].lo));            \
-        hv_stores(hv, "hi", newSViv((IV)(res)[_i].hi));            \
+        hv_stores(hv, "lo", (f64) ? newSVnv((NV)it_double((res)[_i].lo)) : newSViv((IV)(res)[_i].lo)); \
+        hv_stores(hv, "hi", (f64) ? newSVnv((NV)it_double((res)[_i].hi)) : newSViv((IV)(res)[_i].hi)); \
         PUSHs(sv_2mortal(newRV_noinc((SV *)hv)));                  \
     }                                                              \
 } STMT_END
@@ -87,35 +128,40 @@ new(class, path = &PL_sv_undef, capacity = 0, ...)
      * (default 0600, owner-only). Pass e.g. 0660 for cross-user sharing.
      * Resolved BEFORE the path PV is captured: this get-magic runs arbitrary
      * Perl that could realloc/free that PV, so the path is captured last. */
-    mode_t mode = (items > 3 && (SvGETMAGIC(ST(3)), SvOK(ST(3)))) ? (mode_t)SvUV(ST(3)) : 0600;
-    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
-    ItHandle *h = it_create(p, (uint64_t)capacity, mode, errbuf);
+    if (items > 6) croak("Data::IntervalTree::Shared->new: expected path, capacity, optional mode and endpoints");
+    int have_mode = items == 4 || items == 6;
+    mode_t mode = (have_mode && (SvGETMAGIC(ST(3)), SvOK(ST(3)))) ? (mode_t)SvUV_nomg(ST(3)) : 0600;
+    int option = 3 + have_mode;
+    int endpoints = items > option ? it_parse_endpoints(aTHX_ "new", ST(option), ST(option + 1)) : -1;
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
+    ItHandle *h = it_create(p, (uint64_t)capacity, mode, endpoints, errbuf);
     if (!h) croak("Data::IntervalTree::Shared->new: %s", errbuf[0] ? errbuf : "out of memory");
-    /* Re-read the class PV from ST(0) now that all argument magic (capacity,
-     * mode, path) has run: xsubpp captured `class` in the INPUT section,
-     * before that magic, and the magic can realloc or free the PV it points
-     * into.  SvPV_nolen, NOT SvPV_nomg: an overloaded class must stringify
-     * through its '""' overload. */
-    class = SvPV_nolen(ST(0));
-    MAKE_OBJ(class, h);
+    /* MAKE_OBJ re-reads the class PV from ST(0) now that all argument magic
+     * (capacity, mode, path) has run: xsubpp captured `class` in the INPUT
+     * section, before that magic, and the magic can realloc or free the PV it
+     * points into.  SvPV_nolen, NOT SvPV_nomg: an overloaded class must
+     * stringify through its '""' overload. */
+    MAKE_OBJ(h);
   OUTPUT:
     RETVAL
 
 SV *
-new_memfd(class, name = &PL_sv_undef, capacity = 0)
+new_memfd(class, name = &PL_sv_undef, capacity = 0, ...)
     const char *class
     SV *name
     UV capacity
   PREINIT:
     char errbuf[IT_ERR_BUFLEN];
   CODE:
-    const char *nm = (SvGETMAGIC(name), SvOK(name)) ? SvPV_nolen(name) : NULL;   /* undef -> default label */
     if (capacity < 1)
         croak("Data::IntervalTree::Shared->new_memfd: capacity must be >= 1");
-    ItHandle *h = it_create_memfd(nm, (uint64_t)capacity, errbuf);
+    if (items > 3 && items != 5)
+        croak("Data::IntervalTree::Shared->new_memfd: expected name, capacity and optional endpoints");
+    int endpoints = items == 5 ? it_parse_endpoints(aTHX_ "new_memfd", ST(3), ST(4)) : -1;
+    const char *nm = (SvGETMAGIC(name), SvOK(name)) ? SvPV_nomg_nolen(name) : NULL;   /* undef -> default label */
+    ItHandle *h = it_create_memfd(nm, (uint64_t)capacity, endpoints, errbuf);
     if (!h) croak("Data::IntervalTree::Shared->new_memfd: %s", errbuf[0] ? errbuf : "out of memory");
-    class = SvPV_nolen(ST(0));   /* re-read after argument magic; see new() */
-    MAKE_OBJ(class, h);
+    MAKE_OBJ(h);
   OUTPUT:
     RETVAL
 
@@ -128,8 +174,7 @@ new_from_fd(class, fd)
   CODE:
     ItHandle *h = it_open_fd(fd, errbuf);
     if (!h) croak("Data::IntervalTree::Shared->new_from_fd: %s", errbuf[0] ? errbuf : "out of memory");
-    class = SvPV_nolen(ST(0));   /* re-read after argument magic; see new() */
-    MAKE_OBJ(class, h);
+    MAKE_OBJ(h);
   OUTPUT:
     RETVAL
 
@@ -145,12 +190,11 @@ new_readonly(class, path)
        so queries take no reader-slot / rwlock traffic and any number of
        processes can share one PROT_READ mapping (same architecture; the
        magic rejects a wrong-endian file). */
-    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
     if (!p) croak("Data::IntervalTree::Shared->new_readonly: path is required");
     ItHandle *h = it_open_readonly(p, errbuf);
     if (!h) croak("Data::IntervalTree::Shared->new_readonly: %s", errbuf);
-    class = SvPV_nolen(ST(0));   /* re-read after argument magic; see new() */
-    MAKE_OBJ(class, h);
+    MAKE_OBJ(h);
   OUTPUT:
     RETVAL
 
@@ -166,8 +210,8 @@ DESTROY(self)
 UV
 add(self, lo, hi, id = &PL_sv_undef)
     SV *self
-    IV lo
-    IV hi
+    SV *lo
+    SV *hi
     SV *id
   PREINIT:
     EXTRACT(self);
@@ -175,20 +219,67 @@ add(self, lo, hi, id = &PL_sv_undef)
     uint64_t payload;
   CODE:
     if (h->readonly) croak("Data::IntervalTree::Shared->add: tree is frozen (read-only)");
-    if (lo > hi) croak("Data::IntervalTree::Shared->add: lo (%" IVdf ") > hi (%" IVdf ")", (IV)lo, (IV)hi);
+    int f64 = h->f64;
+    int64_t low = it_input_endpoint(aTHX_ f64, lo, "add");
+    int64_t high = it_input_endpoint(aTHX_ f64, hi, "add");
+    it_check_range(aTHX_ f64, low, high, "add");
     /* resolve the id BEFORE locking: SvUV on a tied/overloaded SV can run Perl
      * code that dies, and a longjmp past the wrlock would strand it on a live PID. */
     int have_id = (SvGETMAGIC(id), SvOK(id));
-    uint64_t id_val = have_id ? (uint64_t)SvUV(id) : 0;
+    uint64_t id_val = have_id ? (uint64_t)SvUV_nomg(id) : 0;
     REEXTRACT(self);
     it_rwlock_wrlock(h);
     if (h->hdr->sealed) { it_rwlock_wrunlock(h); croak("Data::IntervalTree::Shared->add: tree is frozen (read-only)"); }
-    payload = have_id ? id_val : h->hdr->count;   /* default id = insertion index */
-    slot = it_add_locked(h, (int64_t)lo, (int64_t)hi, payload);
+    payload = have_id ? id_val : it_count(h);
+    slot = it_add_locked(h, low, high, payload);
     h->hdr->stat_ops++;   /* protected by the write lock */
     it_rwlock_wrunlock(h);
     if (slot < 0) croak("Data::IntervalTree::Shared->add: tree is full (capacity %u)", (unsigned)h->capacity);
     RETVAL = (UV)slot;
+  OUTPUT:
+    RETVAL
+
+bool
+remove(self, id)
+    SV *self
+    SV *id
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    if (h->readonly) croak("Data::IntervalTree::Shared->remove: tree is frozen (read-only)");
+    if (SvGETMAGIC(id), !SvOK(id)) croak("Data::IntervalTree::Shared->remove: id is required");
+    uint64_t id_val = (uint64_t)SvUV_nomg(id);
+    REEXTRACT(self);
+    it_rwlock_wrlock(h);
+    if (h->hdr->sealed) { it_rwlock_wrunlock(h); croak("Data::IntervalTree::Shared->remove: tree is frozen (read-only)"); }
+    RETVAL = it_edit_id_locked(h, id_val, IT_EDIT_REMOVE, 0, 0);
+    h->hdr->stat_ops++;
+    it_rwlock_wrunlock(h);
+  OUTPUT:
+    RETVAL
+
+bool
+update(self, id, lo, hi)
+    SV *self
+    SV *id
+    SV *lo
+    SV *hi
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    if (h->readonly) croak("Data::IntervalTree::Shared->update: tree is frozen (read-only)");
+    int f64 = h->f64;
+    int64_t low = it_input_endpoint(aTHX_ f64, lo, "update");
+    int64_t high = it_input_endpoint(aTHX_ f64, hi, "update");
+    it_check_range(aTHX_ f64, low, high, "update");
+    if (SvGETMAGIC(id), !SvOK(id)) croak("Data::IntervalTree::Shared->update: id is required");
+    uint64_t id_val = (uint64_t)SvUV_nomg(id);
+    REEXTRACT(self);
+    it_rwlock_wrlock(h);
+    if (h->hdr->sealed) { it_rwlock_wrunlock(h); croak("Data::IntervalTree::Shared->update: tree is frozen (read-only)"); }
+    RETVAL = it_edit_id_locked(h, id_val, IT_EDIT_UPDATE, low, high);
+    h->hdr->stat_ops++;
+    it_rwlock_wrunlock(h);
   OUTPUT:
     RETVAL
 
@@ -207,45 +298,44 @@ build(self)
 void
 stab(self, point)
     SV *self
-    IV point
+    SV *point
   PREINIT:
     EXTRACT(self);
   PPCODE:
     {
-        ItRes *res = NULL;
-        uint64_t got = 0, cap = h->capacity;
-        if (cap) { Newx(res, (size_t)cap, ItRes); SAVEFREEPV(res); }   /* alloc BEFORE the lock */
-        if (h->readonly) {   /* frozen: freeze() force-built the tree, so it is never dirty here -- lock-free, no build */
-            got = cap ? it_overlaps_locked(h, (int64_t)point, (int64_t)point, res, cap) : 0;
-        } else {
-            int wr = it_query_lock(h);
-            got = cap ? it_overlaps_locked(h, (int64_t)point, (int64_t)point, res, cap) : 0;
-            it_query_unlock(h, wr);
-        }
-        PUSH_RESULTS(res, got);
+        int f64 = h->f64;
+        int64_t p = it_input_endpoint(aTHX_ f64, point, "stab");
+        REEXTRACT(self);
+        ItRes *res;
+        Newx(res, (size_t)h->capacity, ItRes);
+        SAVEFREEPV(res);
+        uint64_t got = it_query(h, p, p, res);
+        SPAGAIN;
+        SP -= items;
+        PUSH_RESULTS(res, got, f64);
     }
 
 void
 overlaps(self, lo, hi)
     SV *self
-    IV lo
-    IV hi
+    SV *lo
+    SV *hi
   PREINIT:
     EXTRACT(self);
   PPCODE:
     {
-        ItRes *res = NULL;
-        uint64_t got = 0, cap = h->capacity;
-        if (lo > hi) croak("Data::IntervalTree::Shared->overlaps: lo (%" IVdf ") > hi (%" IVdf ")", (IV)lo, (IV)hi);
-        if (cap) { Newx(res, (size_t)cap, ItRes); SAVEFREEPV(res); }   /* alloc BEFORE the lock */
-        if (h->readonly) {   /* frozen: freeze() force-built the tree, so it is never dirty here -- lock-free, no build */
-            got = cap ? it_overlaps_locked(h, (int64_t)lo, (int64_t)hi, res, cap) : 0;
-        } else {
-            int wr = it_query_lock(h);
-            got = cap ? it_overlaps_locked(h, (int64_t)lo, (int64_t)hi, res, cap) : 0;
-            it_query_unlock(h, wr);
-        }
-        PUSH_RESULTS(res, got);
+        int f64 = h->f64;
+        int64_t low = it_input_endpoint(aTHX_ f64, lo, "overlaps");
+        int64_t high = it_input_endpoint(aTHX_ f64, hi, "overlaps");
+        it_check_range(aTHX_ f64, low, high, "overlaps");
+        REEXTRACT(self);
+        ItRes *res;
+        Newx(res, (size_t)h->capacity, ItRes);
+        SAVEFREEPV(res);
+        uint64_t got = it_query(h, low, high, res);
+        SPAGAIN;
+        SP -= items;
+        PUSH_RESULTS(res, got, f64);
     }
 
 void
@@ -389,7 +479,7 @@ unlink(self, ...)
             croak("Data::IntervalTree::Shared->unlink(%s): %s", h->path, strerror(errno));
     } else if (items >= 2 && (SvGETMAGIC(ST(1)), SvOK(ST(1)))) {
         {
-            const char *up = SvPV_nolen(ST(1));
+            const char *up = SvPV_nomg_nolen(ST(1));
             if (unlink(up) != 0 && errno != ENOENT)
                 croak("Data::IntervalTree::Shared->unlink(%s): %s", up, strerror(errno));
         }

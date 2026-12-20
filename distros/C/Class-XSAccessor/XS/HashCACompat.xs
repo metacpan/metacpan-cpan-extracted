@@ -1,14 +1,7 @@
 #include "ppport.h"
 
-## we want hv_fetch but with the U32 hash argument of hv_fetch_ent, so do it ourselves...
-#ifdef hv_common_key_len
-#define CXSA_HASH_FETCH(hv, key, len, hash) hv_common_key_len((hv), (key), (len), HV_FETCH_JUST_SV, NULL, (hash))
-#else
-#define CXSA_HASH_FETCH(hv, key, len, hash) hv_fetch(hv, key, len, 0)
-#endif
-
 #ifndef croak_xs_usage
-#define croak_xs_usage(cv,msg) croak(aTHX_ "Usage: %s(%s)", GvNAME(CvGV(cv)), msg)
+#define croak_xs_usage(cv,msg) croak("Usage: %s(%s)", GvNAME(CvGV(cv)), msg)
 #endif
 
 MODULE = Class::XSAccessor        PACKAGE = Class::XSAccessor
@@ -49,6 +42,7 @@ array_setter_init(self, ...)
     }
 
     if ((hashAssignRes = hv_store((HV*)SvRV(self), readfrom->key, readfrom->len, newvalue, readfrom->hash))) {
+      sp = PL_stack_base + ax - 1;
       PUSHs(*hashAssignRes);
     }
     else {
@@ -89,6 +83,7 @@ array_setter(self, ...)
     }
 
     if ((hashAssignRes = hv_store((HV*)SvRV(self), readfrom->key, readfrom->len, newvalue, readfrom->hash))) {
+      sp = PL_stack_base + ax - 1;
       PUSHs(*hashAssignRes);
     }
     else {
@@ -110,8 +105,10 @@ array_accessor_init(self, ...)
     CXAH_OPTIMIZE_ENTERSUB(array_accessor);
     if (items == 1) {
       SV** svp;
-      if ((svp = CXSA_HASH_FETCH((HV *)SvRV(self), readfrom->key, readfrom->len, readfrom->hash)))
+      if ((svp = CXSA_HASH_FETCH((HV *)SvRV(self), readfrom->key, readfrom->len, readfrom->hash))) {
+        sp = PL_stack_base + ax - 1;
         PUSHs(*svp);
+      }
       else
         XSRETURN_UNDEF;
     }
@@ -156,8 +153,10 @@ array_accessor(self, ...)
     CXA_CHECK_HASH(self);
     if (items == 1) {
       SV** svp;
-      if ((svp = CXSA_HASH_FETCH((HV *)SvRV(self), readfrom->key, readfrom->len, readfrom->hash)))
+      if ((svp = CXSA_HASH_FETCH((HV *)SvRV(self), readfrom->key, readfrom->len, readfrom->hash))) {
+        sp = PL_stack_base + ax - 1;
         PUSHs(*svp);
+      }
       else
         XSRETURN_UNDEF;
     }
@@ -197,11 +196,13 @@ _newxs_compat_setter(namesv, keysv)
     char *name;
     char *key;
     STRLEN namelen, keylen;
+    bool is_utf8;
   PPCODE:
     name = SvPV(namesv, namelen);
     key = SvPV(keysv, keylen);
+    is_utf8 = cBOOL(SvUTF8(keysv));
     /* WARNING: If this is called in your code, you're doing it WRONG! */
-    INSTALL_NEW_CV_HASH_OBJ(name, CXAH(array_setter_init), key, keylen);
+    INSTALL_NEW_CV_HASH_OBJ(name, CXAH(array_setter_init), key, keylen, is_utf8);
 
 void
 _newxs_compat_accessor(namesv, keysv)
@@ -211,9 +212,11 @@ _newxs_compat_accessor(namesv, keysv)
     char *name;
     char *key;
     STRLEN namelen, keylen;
+    bool is_utf8;
   PPCODE:
     name = SvPV(namesv, namelen);
     key = SvPV(keysv, keylen);
+    is_utf8 = cBOOL(SvUTF8(keysv));
     /* WARNING: If this is called in your code, you're doing it WRONG! */
-    INSTALL_NEW_CV_HASH_OBJ(name, CXAH(array_accessor_init), key, keylen);
+    INSTALL_NEW_CV_HASH_OBJ(name, CXAH(array_accessor_init), key, keylen, is_utf8);
 

@@ -1,0 +1,13 @@
+{
+  "name": "test_twins",
+  "title": "Two options at once (test)",
+  "summary": "Test-only data: a row chosen by twin, then by sex.",
+  "options": { "twin": [ "elder", "younger" ], "sex": [ "m", "f" ] },
+  "rows": {
+    "friday": {
+      "elder":   { "m": "Elder boy",   "f": "Elder girl" },
+      "younger": { "m": "Younger boy", "f": "Younger girl" }
+    }
+  },
+  "sources": [ { "citation": "Test data only." } ]
+}

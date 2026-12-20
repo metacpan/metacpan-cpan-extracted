@@ -1,10 +1,13 @@
 package NepaliDateTime::Data;
 
+use v5.30;
 use strict;
 use warnings;
 use utf8;
 
-our $VERSION = '0.01';
+our $VERSION = '0.07';
+
+=encoding utf8
 
 =head1 NAME
 
@@ -12,8 +15,12 @@ NepaliDateTime::Data - Calendar data and constants for NepaliDateTime
 
 =head1 DESCRIPTION
 
-Internal module: BS calendar table, conversion constants, name tables.
-Not intended for direct use.
+Internal data tables for L<NepaliDateTime>, containing Bikram Sambat (B.S.)
+month lengths for BS 1975–2100, cumulative day offsets, conversion constants,
+English and Devanagari month/weekday name tables, and Devanagari digits.
+
+Not intended for direct use; see L<NepaliDateTime::Date> and
+L<NepaliDateTime::DateTime>.
 
 =cut
 
@@ -211,3 +218,21 @@ our @WDAY_NP       = ("आइतबार","सोमबार","मंगलब
 our @DIGIT_NP      = split //, "०१२३४५६७८९";
 
 1;
+
+=head1 SEE ALSO
+
+L<NepaliDateTime>, L<NepaliDateTime::Date>, L<NepaliDateTime::DateTime>
+
+=head1 AUTHOR
+
+Dr Suman Khanal <suman81765@gmail.com>
+
+=head1 COPYRIGHT AND LICENSE
+
+This software is copyright (c) 2026 by Dr Suman Khanal.
+
+This is free software, licensed under the MIT (X11) License.
+The full text of the license can be found in the F<LICENSE> file included
+with this distribution.
+
+=cut

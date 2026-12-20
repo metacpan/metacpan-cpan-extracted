@@ -1,5 +1,8 @@
 Revision history for Data-Shared
 
+0.03  2026-12-19
+    - open_fd, export_fds and import_fds: hand handles to exec'd workers.
+
 0.02  2026-11-17
     - A backend older than its required version is reported like a missing one, naming the version to install; tests skip it instead of failing.
 

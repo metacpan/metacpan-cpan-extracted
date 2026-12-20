@@ -1,5 +1,20 @@
 Revision history for Perl extension Amon2::Lite
 
+0.14 2026-12-19T15:48:30Z
+
+    - Require Perl 5.24 or later (the Perl toolchain minimum).
+    - CI: test on Perl 5.44, 5.42 and 5.24.
+    - Fixed generated Lite flavor tests and this dist's tests on Perl 5.26+
+      ('.' is no longer in @INC). Require FindBin 1.51.
+      (syohex)
+    - Require Plack 1.0054 and follow the newer Plack::MIME content type
+      for .js files (text/javascript).
+      (syohex)
+    - Migrated the build to Minilla's ModuleBuildTiny module maker.
+      (syohex)
+    - CI: moved to GitHub Actions (Linux, latest Perl), pinned actions to
+      commit SHAs, added Dependabot; removed .travis.yml.
+
 0.13 2014-08-28T09:41:58Z
 
     - Fixed deps.

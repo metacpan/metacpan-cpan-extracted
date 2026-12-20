@@ -305,12 +305,12 @@ subtest 'invalid selective role specification' => sub {
 ---
 roles:
   foo:
-    role: Local::Role::Foo
+    unsupported: Local::Role::Foo
 YAML
 
   eval { CLI::Simple->_load_manifest( 'Local::App::InvalidSpec', $manifest ); };
 
-  like( $@, qr/invalid roles specification for command 'foo'/, 'non-scalar and non-array role specification rejected' );
+  like( $@, qr/unknown role attribute 'unsupported' for 'foo'/, 'unknown role attribute rejected' );
 
   return;
 };

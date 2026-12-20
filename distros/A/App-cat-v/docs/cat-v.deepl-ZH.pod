@@ -35,7 +35,7 @@ cat-v [ 选项 ] args ...
 
 =head1 VERSION
 
-Version 1.06
+Version 1.07
 
 =head1 DESCRIPTION
 
@@ -106,7 +106,15 @@ C<cat-v> 命令可将空白和控制字符可视化，同时保留显示可显�
     sp    m      \040  \x{2420}  ␠   SYMBOL FOR SPACE
     del   m      \177  \x{2421}  ␡   SYMBOL FOR DELETE
     nbsp  s      \240  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    nnbsp s  \x{202F}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    ensp  s  \x{2002}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    emsp  s  \x{2003}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    thinsp s \x{2009}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    hairsp s \x{200A}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    zwsp  s  \x{200B}  \x{237D}  ⍽   SHOULDERED OPEN BOX
     fwsp  s  \x{3000}  \x{303C}  〼  MASU MARK
+
+C<nnbsp>、C<ensp>、C<emsp>、C<thinsp>、C<hairsp> 和 C<zwsp> 分别表示窄型不可分隔空格、EN 空格、EM 空格、细空格、发丝空格和零宽度空格。 零宽度空格没有宽度，显示时占一列。
 
 C<fwsp> 表示全宽表意符空格（U+3000），在屏幕上占用两列空间。默认符号的宽度也是两列，因此布局得以保留。若要用其他字符替换它，请选择宽度相同的字符。
 
@@ -147,11 +155,11 @@ C<fwsp> 表示全宽表意符空格（U+3000），在屏幕上占用两列空间
 
 使用上面列表中的名称来指定字符类型。如果要转换转义字符而不转换制表符，请使用以下命令
 
-    cat-v -c tab=0 -c esc=s
+    cat-v -c ht=0 -c esc=s
 
-可以同时指定多个项目。下面的示例将 C<tab> 和 C<bel> 设置为 0，将 C<esc> 设置为 C<s>。
+可以同时指定多个项目。以下示例将 C<ht> 和 C<bel> 设置为 0，并将 C<esc> 设置为 C<s>。
 
-    cat-v -c tab=bel=0,esc=s
+    cat-v -c ht=bel=0,esc=s
 
 如果名称指定为 C<all>，则该值适用于所有字符类型。以下命令将所有字符设置为 C<s>，然后将 C<nul>、C<nl>、C<np>、C<sp> 和 C<del> 设置为 C<m>，并禁用 C<esc>。这是默认状态。
 
@@ -287,6 +295,10 @@ Tab 字符默认为展开字符。要明确禁用它，请使用 B<-T> 或 B<--n
 =item L<https://github.com/tecolicom/App-cat-v.git>
 
 Git 仓库。
+
+=item L<Text::Visible>
+
+该字符表及其转换规则与 L<App::sdif> 中的 B<cdif> 共享。
 
 =item L<App::optex::util::filter>
 

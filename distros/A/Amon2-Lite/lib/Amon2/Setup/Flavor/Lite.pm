@@ -24,7 +24,7 @@ use lib File::Spec->catdir(dirname(__FILE__), 'extlib', 'lib', 'perl5');
 use lib File::Spec->catdir(dirname(__FILE__), 'lib');
 use Amon2::Lite;
 
-our $VERSION = '0.13';
+our $VERSION = '0.14';
 
 # put your configuration here
 sub load_config {
@@ -146,6 +146,8 @@ our @EXPORT = qw//;
     $self->write_file('t/01_root.t', <<'...');
 use strict;
 use warnings;
+use FindBin;
+use lib "$FindBin::Bin/..";
 use utf8;
 use t::Util;
 use Plack::Test;

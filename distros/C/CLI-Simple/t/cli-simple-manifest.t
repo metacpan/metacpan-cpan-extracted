@@ -161,7 +161,7 @@ sub write_manifest {
 ########################################################################
 
 {
-  my $yaml = write_manifest( roles => { foo => { role => 'CLI::Simple::Test::RoleA', }, }, );
+  my $yaml = write_manifest( roles => { foo => { unsupported => 'CLI::Simple::Test::RoleA', }, }, );
 
   {
 
@@ -178,7 +178,7 @@ sub write_manifest {
     $@;
   };
 
-  like( $err, qr/invalid roles specification for command 'foo'/, 'invalid selective role specification rejected', );
+  like( $err, qr/unknown role attribute 'unsupported' for 'foo'/, 'invalid selective role specification rejected', );
 }
 
 ########################################################################

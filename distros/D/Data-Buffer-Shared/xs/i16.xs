@@ -7,7 +7,7 @@ new(char* class, SV* path, UV capacity, UV file_mode = 0600)
         char errbuf[BUF_ERR_BUFLEN];
         /* Capture the PV here, after every INPUT conversion has run its get-magic:
            a typemap-captured char* would dangle if a later arg's magic realloced it. */
-        const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
+        const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
         BufHandle* buf = buf_i16_create(p, (uint64_t)capacity, (mode_t)file_mode, errbuf);
         if (!buf) croak("Data::Buffer::Shared::I16: %s", errbuf[0] ? errbuf : "unknown error");
         REREAD_CLASS();
@@ -39,6 +39,24 @@ set(SV* self_sv, UV idx, IV val)
     CODE:
         EXTRACT_BUF("Data::Buffer::Shared::I16", self_sv);
         RETVAL = buf_i16_set(h, (uint64_t)idx, (int16_t)val);
+    OUTPUT:
+        RETVAL
+
+SV*
+load_acquire(SV* self_sv, UV idx)
+    CODE:
+        EXTRACT_BUF("Data::Buffer::Shared::I16", self_sv);
+        int16_t val;
+        if (!buf_i16_load_acquire(h, (uint64_t)idx, &val)) XSRETURN_UNDEF;
+        RETVAL = newSViv(val);
+    OUTPUT:
+        RETVAL
+
+bool
+store_release(SV* self_sv, UV idx, IV val)
+    CODE:
+        EXTRACT_BUF("Data::Buffer::Shared::I16", self_sv);
+        RETVAL = buf_i16_store_release(h, (uint64_t)idx, (int16_t)val);
     OUTPUT:
         RETVAL
 
@@ -84,7 +102,7 @@ SV*
 incr(SV* self_sv, UV idx)
     CODE:
         EXTRACT_BUF("Data::Buffer::Shared::I16", self_sv);
-        if (idx >= h->hdr->capacity) croak("Data::Buffer::Shared::I16: index out of bounds");
+        if (idx >= h->capacity) croak("Data::Buffer::Shared::I16: index out of bounds");
         RETVAL = newSViv(buf_i16_incr(h, (uint64_t)idx));
     OUTPUT:
         RETVAL
@@ -93,7 +111,7 @@ SV*
 decr(SV* self_sv, UV idx)
     CODE:
         EXTRACT_BUF("Data::Buffer::Shared::I16", self_sv);
-        if (idx >= h->hdr->capacity) croak("Data::Buffer::Shared::I16: index out of bounds");
+        if (idx >= h->capacity) croak("Data::Buffer::Shared::I16: index out of bounds");
         RETVAL = newSViv(buf_i16_decr(h, (uint64_t)idx));
     OUTPUT:
         RETVAL
@@ -102,7 +120,7 @@ SV*
 add(SV* self_sv, UV idx, IV delta)
     CODE:
         EXTRACT_BUF("Data::Buffer::Shared::I16", self_sv);
-        if (idx >= h->hdr->capacity) croak("Data::Buffer::Shared::I16: index out of bounds");
+        if (idx >= h->capacity) croak("Data::Buffer::Shared::I16: index out of bounds");
         RETVAL = newSViv(buf_i16_add(h, (uint64_t)idx, (int16_t)delta));
     OUTPUT:
         RETVAL
@@ -253,7 +271,7 @@ SV*
 cmpxchg(SV* self_sv, UV idx, IV expected, IV desired)
     CODE:
         EXTRACT_BUF("Data::Buffer::Shared::I16", self_sv);
-        if (idx >= h->hdr->capacity) croak("Data::Buffer::Shared::I16: index out of bounds");
+        if (idx >= h->capacity) croak("Data::Buffer::Shared::I16: index out of bounds");
         RETVAL = newSViv(buf_i16_cmpxchg(h, (uint64_t)idx, (int16_t)expected, (int16_t)desired));
     OUTPUT:
         RETVAL
@@ -262,7 +280,7 @@ SV*
 atomic_and(SV* self_sv, UV idx, IV mask)
     CODE:
         EXTRACT_BUF("Data::Buffer::Shared::I16", self_sv);
-        if (idx >= h->hdr->capacity) croak("Data::Buffer::Shared::I16: index out of bounds");
+        if (idx >= h->capacity) croak("Data::Buffer::Shared::I16: index out of bounds");
         RETVAL = newSViv(buf_i16_atomic_and(h, (uint64_t)idx, (int16_t)mask));
     OUTPUT:
         RETVAL
@@ -271,7 +289,7 @@ SV*
 atomic_or(SV* self_sv, UV idx, IV mask)
     CODE:
         EXTRACT_BUF("Data::Buffer::Shared::I16", self_sv);
-        if (idx >= h->hdr->capacity) croak("Data::Buffer::Shared::I16: index out of bounds");
+        if (idx >= h->capacity) croak("Data::Buffer::Shared::I16: index out of bounds");
         RETVAL = newSViv(buf_i16_atomic_or(h, (uint64_t)idx, (int16_t)mask));
     OUTPUT:
         RETVAL
@@ -280,7 +298,7 @@ SV*
 atomic_xor(SV* self_sv, UV idx, IV mask)
     CODE:
         EXTRACT_BUF("Data::Buffer::Shared::I16", self_sv);
-        if (idx >= h->hdr->capacity) croak("Data::Buffer::Shared::I16: index out of bounds");
+        if (idx >= h->capacity) croak("Data::Buffer::Shared::I16: index out of bounds");
         RETVAL = newSViv(buf_i16_atomic_xor(h, (uint64_t)idx, (int16_t)mask));
     OUTPUT:
         RETVAL
@@ -291,7 +309,7 @@ new_memfd(char* class, SV* name, UV capacity)
         char errbuf[BUF_ERR_BUFLEN];
         /* Capture the PV here, after every INPUT conversion has run its get-magic:
            a typemap-captured char* would dangle if a later arg's magic realloced it. */
-        const char *nm = (SvGETMAGIC(name), SvOK(name)) ? SvPV_nolen(name) : NULL;
+        const char *nm = (SvGETMAGIC(name), SvOK(name)) ? SvPV_nomg_nolen(name) : NULL;
         BufHandle* buf = buf_i16_create_memfd(nm, (uint64_t)capacity, errbuf);
         if (!buf) croak("Data::Buffer::Shared::I16: %s", errbuf[0] ? errbuf : "unknown error");
         REREAD_CLASS();
@@ -333,6 +351,13 @@ as_scalar(SV* self_sv)
         MAGIC *mg = sv_magicext(inner, NULL, PERL_MAGIC_ext, &buf_scalar_magic_vtbl, NULL, 0);
         mg->mg_obj = SvREFCNT_inc_simple_NN(SvRV(self_sv));  /* pin the REFERENT (handle), not the RV container: undef $buf clears the container in place and would otherwise free the mapping while inner aliases it */
         RETVAL = newRV_noinc(inner);
+    OUTPUT:
+        RETVAL
+
+SV*
+as_pdl_alias(SV* self_sv)
+    CODE:
+        RETVAL = buf_as_pdl_alias(aTHX_ self_sv, "Data::Buffer::Shared::I16", BUF_PDL_TYPE(S));
     OUTPUT:
         RETVAL
 
@@ -405,8 +430,8 @@ stats(SV* self_sv)
     CODE:
         EXTRACT_BUF("Data::Buffer::Shared::I16", self_sv);
         HV *hv = newHV();
-        hv_store(hv, "capacity",   8, newSVuv((UV)h->hdr->capacity), 0);
-        hv_store(hv, "elem_size",  9, newSVuv((UV)h->hdr->elem_size), 0);
+        hv_store(hv, "capacity",   8, newSVuv((UV)h->capacity), 0);
+        hv_store(hv, "elem_size",  9, newSVuv((UV)h->elem_size), 0);
         hv_store(hv, "mmap_size",  9, newSVuv((UV)h->mmap_size), 0);
         hv_store(hv, "variant_id",10, newSVuv((UV)h->hdr->variant_id), 0);
         hv_store(hv, "recoveries",10, newSVuv((UV)__atomic_load_n(&h->hdr->stat_recoveries, __ATOMIC_RELAXED)), 0);

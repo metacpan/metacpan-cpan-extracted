@@ -1,7 +1,7 @@
 package Data::Queue::Shared;
 use strict;
 use warnings;
-our $VERSION = '0.12';
+our $VERSION = '0.13';
 
 require XSLoader;
 XSLoader::load('Data::Queue::Shared', $VERSION);
@@ -13,6 +13,7 @@ XSLoader::load('Data::Queue::Shared', $VERSION);
   Data::Queue::Shared::Int16
   Data::Queue::Shared::Int32
   Data::Queue::Shared::Str
+  Data::Queue::Shared::Rec
 ); }
 
 # Keyword API hint activation (requires XS::Parse::Keyword)
@@ -134,6 +135,12 @@ publication state machine instead of a shared mutex, and measures
 32-byte payloads, single box). Use that if your messages share an upper
 bound and you want lock-free-style scaling.
 
+=item C<Data::Queue::Shared::Rec> - fixed-size packed byte records
+
+Uses the Int variant's per-slot reservation and FIFO publication. Push
+methods require exactly C<record_size> bytes per value. Pop and peek
+return byte strings.
+
 =back
 
 =head2 Features
@@ -165,6 +172,9 @@ bound and you want lock-free-style scaling.
     my $q = Data::Queue::Shared::Str->new($path, $capacity);
     my $q = Data::Queue::Shared::Str->new($path, $capacity, $arena_bytes);
 
+    my $q = Data::Queue::Shared::Rec->new($path, $capacity, $record_size, $mode);
+    my $q = Data::Queue::Shared::Rec->new_readonly($path);
+
 Creates or opens a shared queue backed by file C<$path>.
 C<$capacity> is rounded up to the next power of 2.
 When opening an existing file, parameters are read from the stored header.
@@ -172,13 +182,17 @@ Multiple processes can open the same file simultaneously.
 All processes sharing a queue must run the same module version. Files created
 by 0.11 or older must be recreated; opening one croaks.
 
+Rec accepts an optional file mode (default C<0600>). Reopening by path
+requires the stored record size. C<new_readonly> permits peek and status
+operations on an existing Rec file.
+
 Pass C<undef> for C<$path> to create an anonymous queue using
 C<MAP_SHARED|MAP_ANONYMOUS>. Anonymous queues are shared with child
 processes via C<fork()> but cannot be opened by unrelated processes.
 
 C<new> and C<new_memfd> reserve the segment when they create it, so a full
 filesystem makes them croak instead of a later write dying with SIGBUS. An
-Int, Int32 or Int16 queue reserves all of it. A Str queue reserves its header
+Int, Int32, Int16 or Rec queue reserves all of it. A Str queue reserves its header
 and slots and allocates its arena as pushes first reach it: on Linux 5.14 or
 later, a push the filesystem has no room for returns false with C<$!> set to
 C<ENOSPC>. C<DATA_QUEUE_SHARED_SPARSE=0> reserves a Str arena at creation too,
@@ -191,6 +205,7 @@ rather than a croak.
     my $q = Data::Queue::Shared::Int->new_memfd($name, $capacity);
     my $q = Data::Queue::Shared::Str->new_memfd($name, $capacity);
     my $q = Data::Queue::Shared::Str->new_memfd($name, $cap, $arena);
+    my $q = Data::Queue::Shared::Rec->new_memfd($name, $capacity, $record_size);
 
 Creates a queue backed by C<memfd_create(2)>. No filesystem path -- the
 backing memory is identified by a file descriptor. Use C<memfd()> to
@@ -199,6 +214,7 @@ retrieve the fd and pass it to other processes via C<SCM_RIGHTS>
 
     my $q2 = Data::Queue::Shared::Int->new_from_fd($fd);
     my $q2 = Data::Queue::Shared::Str->new_from_fd($fd);
+    my $q2 = Data::Queue::Shared::Rec->new_from_fd($fd);
 
 Opens a queue from a received memfd. The fd is dup'd internally
 (C<F_DUPFD_CLOEXEC>), so it stays yours to close and closing it does not
@@ -227,6 +243,7 @@ arena capacity. Any single string is likewise bounded by the arena capacity
 C<peek> returns the front element without removing it (C<undef> if empty).
 For Int, this is a best-effort snapshot (racy in concurrent MPMC).
 For Str, this is exact (mutex-protected).
+For Rec, an overlapping slot reuse can return C<undef>.
 
 =head3 Deque operations (Str only)
 
@@ -273,7 +290,8 @@ take its total stored bytes past it; the first element comes regardless.
 
 C<push_wait_multi> pushes all values, blocking if the queue is full.
 C<$timeout> is seconds (C<-1> = infinite, C<0> = try once) and bounds the
-whole call: once it has run out, each remaining value gets one try.
+whole call: once it has run out, it stops at the first value that does not fit.
+Rec batch pushes validate every record length before publishing any records.
 
 =head3 Status
 
@@ -281,6 +299,7 @@ whole call: once it has run out, each remaining value gets one try.
     my $cap = $q->capacity;     # max elements
     my $ok  = $q->is_empty;
     my $ok  = $q->is_full;
+    my $len = $q->record_size;  # Rec only, bytes per record
 
 =head3 Management
 
@@ -340,8 +359,8 @@ lock of a holder that died. Processes in different PID namespaces cannot see
 each other's PIDs, so once they share a queue the first check waits 2
 seconds. An operation cut short by its process's death
 either took full effect or left no trace: no element is partially written,
-duplicated or lost. Integer queues cannot recover a worker
-killed after reserving a slot; recreate the queue after such a crash.
+duplicated or lost. Integer and Rec queues cannot recover a worker killed
+after reserving a slot. Recreate the queue after such a crash.
 C<sync> flushes pages; it does not make operations transactional across a
 system crash.
 

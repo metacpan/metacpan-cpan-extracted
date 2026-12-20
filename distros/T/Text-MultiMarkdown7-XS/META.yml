@@ -27,5 +27,5 @@ resources:
   bugtracker: https://github.com/briandfoy/text-multimarkdown7-xs/issues
   homepage: https://github.com/briandfoy/text-multimarkdown7-xs
   repository: https://github.com/briandfoy/text-multimarkdown7-xs
-version: '7.001'
+version: '7.003'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -42,6 +42,10 @@ over the first parameter input (base_file_name)
 
 =head2 CHANGES and their DATES
 
+  V0.0.5 December 17, 2026
+  Resolve rsf files under DATA_SEISMIC_RSF. Stop command generation
+  on missing base names or unsupported paths. Handle both segy and sgy.
+
   Version 0.02 July 22 2018 added subs: 
   	suffix_type, inbound  _get_inbound
   	_get_suffix, _get_DIR
@@ -59,7 +63,8 @@ over the first parameter input (base_file_name)
 =cut 
 
 use Moose;
-our $VERSION = '0.0.4';
+use App::SeismicUnixGui::misc::SeismicUnix qw($rsf $suffix_rsf);
+our $VERSION = '0.0.5';
 
 =head2 Instantiation
 
@@ -98,7 +103,7 @@ my $data_in = {
 =head2 subroutine _get_DIR
 	
   send PATH for suffix_type
-  suffix_type can be su txt sgy or su
+  suffix_type can be rsf, su, txt, segy or sgy
   
 
 =cut
@@ -112,7 +117,7 @@ sub _get_DIR {
 
 
 		my $control = control->new();
-		use App::SeismicUnixGui::misc::SeismicUnix qw($seg2 $segb $segd $segy $sgy $ps $su $txt $bin);
+		use App::SeismicUnixGui::misc::SeismicUnix qw($rsf $seg2 $segb $segd $segy $sgy $ps $su $txt $bin);
 
 		my $DIR;
 
@@ -128,6 +133,10 @@ sub _get_DIR {
 			$DIR = $DATA_SEISMIC_SU;
 
 		}
+		elsif ( $suffix_type eq $rsf ) {
+			$DIR = $Project->DATA_SEISMIC_RSF();
+		}
+
 		elsif ( $suffix_type eq $bin ) {
 
 			my ($DATA_SEISMIC_BIN) = $Project->DATA_SEISMIC_BIN();
@@ -212,7 +221,7 @@ sub _get_suffix {
 	if ( length $data_in->{_suffix_type} ) {
 
 		use App::SeismicUnixGui::misc::SeismicUnix
-		  qw($suffix_bin $suffix_segb $suffix_seg2 $suffix_segd $suffix_sgd $suffix_segy $suffix_sgy $suffix_ps $suffix_su $suffix_txt $sgy $ps $su $txt $bin);
+		  qw($rsf $suffix_bin $suffix_segb $suffix_seg2 $suffix_segd $suffix_sgd $suffix_segy $suffix_sgy $suffix_ps $suffix_su $suffix_txt $sgy $ps $su $txt $bin);
 
 		my $suffix;
 		my $suffix_type = $data_in->{_suffix_type};
@@ -232,6 +241,11 @@ sub _get_suffix {
 
 			$suffix = $suffix_ps;
 
+		}
+		elsif ( $suffix_type eq $rsf ) {
+
+			$suffix = $suffix_rsf;
+			
 		}
 		elsif ( $suffix_type eq $bin ) {
 
@@ -258,9 +272,9 @@ sub _get_suffix {
 			$suffix = $suffix_sgy;
 
 		}
-		elsif ( $suffix_type eq $bin ) {
+		elsif ( $suffix_type eq $segy ) {
 
-			$suffix = $suffix_bin;
+			$suffix = $suffix_segy;
 
 		}
 		elsif ( $suffix_type eq $txt ) {
@@ -319,7 +333,7 @@ my $newline = '
 
 =head2 subroutine _get_inbound
 
-  suffix_type can be su txt sgy or su
+  suffix_type can be rsf, su, txt, segy or sgy
   if it is empty then assume that you are accessing
   the local directory
 
@@ -341,7 +355,9 @@ sub _get_inbound {
 		$file = $data_in->{_base_file_name};
 
 		$DIR     = _get_DIR();
+		die "data_in: no project directory for suffix_type=$data_in->{_suffix_type}\n" unless defined $DIR && length $DIR;
 		$suffix  = _get_suffix();
+		die "data_in: invalid suffix_type=$data_in->{_suffix_type}\n" unless defined $suffix;
 		$inbound = '"'.$DIR . '/' . $file . $suffix.'"';
 
 		# print ("data_in,get_inbound inbound: $inbound\n");
@@ -355,6 +371,7 @@ sub _get_inbound {
 		$file = $data_in->{_base_file_name};
 
 		$DIR     = _get_DIR();
+		die "data_in: no project directory for suffix_type=$data_in->{_suffix_type}\n" unless defined $DIR && length $DIR;
 		$inbound = '"'.$DIR . '/' . $file.'"';
 
 		# print ("2. data_in,_get_outbound outbound: $outbound\n");
@@ -362,7 +379,7 @@ sub _get_inbound {
 
 	}
 	else {
-		print("data_in, missing base file name  \n");
+		die "data_in: set base_file_name before running the flow.\n";
 	}
 }
 
@@ -448,7 +465,7 @@ sub full_file_name {
 
 =head2 subroutine get_inbound
 
-  suffix_type can be su txt sgy or su
+  suffix_type can be rsf, su, txt, segy or sgy
 
 =cut
 
@@ -468,7 +485,9 @@ sub get_inbound {
 		$file = $data_in->{_base_file_name};
 
 		$DIR     = _get_DIR();
+		die "data_in: no project directory for suffix_type=$data_in->{_suffix_type}\n" unless defined $DIR && length $DIR;
 		$suffix  = _get_suffix();
+		die "data_in: invalid suffix_type=$data_in->{_suffix_type}\n" unless defined $suffix;
 		$inbound = $DIR . '/' . $file . $suffix;
 
 		#print ("data_in,get_inbound inbound: $inbound\n");
@@ -484,7 +503,9 @@ sub get_inbound {
 		Assume that the expected output is PL_SEISMIC-- as default\n"
 		);
 		$DIR     = _get_DIR();
+		die "data_in: no project directory for suffix_type=$data_in->{_suffix_type}\n" unless defined $DIR && length $DIR;
 		$suffix  = _get_suffix();
+		die "data_in: invalid suffix_type=$data_in->{_suffix_type}\n" unless defined $suffix;
 		$inbound = $DIR . '/' . $file . $suffix;
 		return ($inbound);
 

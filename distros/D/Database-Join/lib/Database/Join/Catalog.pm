@@ -12,7 +12,7 @@ use Params::Validate::Strict qw(validate_strict);
 use Readonly;
 use Scalar::Util qw(blessed);
 
-use version; our $VERSION = version->declare('0.011.4');
+use version; our $VERSION = version->declare('0.012.0');
 
 # What a caller needs to know about a database before it opens a table of it
 # through Database::Abstraction, and the one write it may need: a table of
@@ -286,13 +286,15 @@ sub message { return $_[0]->{message} }
 
 __END__
 
+=encoding utf8
+
 =head1 NAME
 
 Database::Join::Catalog - List a database's tables and columns, and write a table as SQLite
 
 =head1 VERSION
 
-0.011.4
+0.012.0
 
 =head1 SYNOPSIS
 
@@ -338,50 +340,89 @@ Arguments that are wrong croak with a plain message.
 
     my $names = Database::Join::Catalog->tables(file => $path);
 
+=head3 DESCRIPTION
+
+Lists the tables of one database.  Use it to find out what a database holds
+before you build a C<Database::Abstraction> object for each table you want.
+Nothing is changed in the database.
+
 =head3 API SPECIFICATION
 
-=head4 INPUT
+=head4 Input
 
     file:     string, a SQLite file; or
     dsn:      string, a DBI data source (SQLite, MariaDB, MySQL)
     username: string, optional (dsn only)
     password: string, optional (dsn only)
 
-=head4 OUTPUT
+=head4 Output
 
 An arrayref of the table names, sorted by name.  For SQLite, the user tables
 (not C<sqlite_*>); for MariaDB and MySQL, those of the connection's database.
 A file that is not a SQLite database croaks at stage C<query>; one that is not
 there, at stage C<connect>.
 
+=head3 EXAMPLE
+
+    my $names = Database::Join::Catalog->tables(file => 'store.db');
+    print "$_\n" for @{$names};     # customers, orders, ...
+
+=head3 MESSAGES
+
+See L</MESSAGES>.  A database that cannot be opened or queried croaks with a
+L</Database::Join::Catalog::Error>.
+
 =head2 schema
 
     my $tables = Database::Join::Catalog->schema(dsn => $dsn, username => $u, password => $p);
 
+=head3 DESCRIPTION
+
+Like L</tables>, but also gives each table's column names, in the order the
+table declares them.  MariaDB and MySQL list the tables of the database the
+connection uses.  Any other driver (not SQLite, MariaDB or MySQL) croaks.
+
 =head3 API SPECIFICATION
 
-=head4 INPUT
+=head4 Input
 
 As L</tables>.
 
-=head4 OUTPUT
+=head4 Output
 
 An arrayref of C<< { name => $table, columns => [ $column, ... ] } >>, sorted by
 table name, each table's columns in their declared order.  Croaks as
 L</tables>, and with C<error_driver_unsupported> for another driver.
 
+=head3 EXAMPLE
+
+    for my $table (@{ Database::Join::Catalog->schema(file => 'store.db') }) {
+        printf "%s: %s\n", $table->{name}, join(', ', @{ $table->{columns} });
+    }
+
+=head3 MESSAGES
+
+See L</MESSAGES>; C<error_driver_unsupported> is specific to this method.
+
 =head2 table_info
 
     my $info = Database::Join::Catalog->table_info(dsn => $dsn, table => 'orders');
 
+=head3 DESCRIPTION
+
+Describes one table: its columns in declared order and its primary key.
+L<Database::Abstraction>'s C<columns()> sorts the names alphabetically, so use
+this when the order of the columns matters, for example to write a file whose
+columns are in the same order as the original.
+
 =head3 API SPECIFICATION
 
-=head4 INPUT
+=head4 Input
 
     file or dsn, username, password: as tables
     table:    string, required
 
-=head4 OUTPUT
+=head4 Output
 
 C<< { columns => [ ... ], primary_key => [ ... ] } >>: the columns in the
 table's declared order (L<Database::Abstraction>'s C<columns()> is
@@ -389,21 +430,38 @@ alphabetical), and the primary key's columns, empty when it has none or the
 driver does not say.  A database that cannot be reached croaks at stage
 C<connect>; a table it does not have, at stage C<query>.
 
+=head3 EXAMPLE
+
+    my $info = Database::Join::Catalog->table_info(file => 'store.db', table => 'orders');
+    print "key: @{ $info->{primary_key} }\n";
+    print "columns: @{ $info->{columns} }\n";
+
+=head3 MESSAGES
+
+See L</MESSAGES>; C<error_table_required> is specific to this method.
+
 =head2 write_sqlite
 
     Database::Join::Catalog->write_sqlite(file => 'out.db', table => 'data',
         columns => [ 'id', 'name' ], rows => \@rows);
 
+=head3 DESCRIPTION
+
+Writes rows you already hold in memory to a new SQLite file.  Every column is
+stored as text, because the caller's values carry no type.  The file is
+created only if it does not exist, so an existing file is never overwritten.
+If anything goes wrong while writing, the partly written file is deleted.
+
 =head3 API SPECIFICATION
 
-=head4 INPUT
+=head4 Input
 
     file:    string, required; a name that does not exist yet
     table:   string, optional (default 'data')
     columns: arrayref of strings, required, at least one
     rows:    arrayref of hashrefs, optional; each row's values by column name
 
-=head4 OUTPUT
+=head4 Output
 
 1.  Makes a SQLite file with one table whose columns are TEXT, in the order
 given, and one row for each element of C<rows> (a missing value is NULL).
@@ -411,35 +469,85 @@ Names are quoted, so any column name is safe.  The rows go in one transaction.
 Croaks with C<error_file_exists> rather than replace a file, and leaves no
 file behind when the write fails.
 
+=head3 EXAMPLE
+
+    Database::Join::Catalog->write_sqlite(
+        file    => 'people.db',
+        table   => 'people',
+        columns => [ 'entry', 'name' ],
+        rows    => [ { entry => 'a1', name => 'Alice' }, { entry => 'b2', name => 'Bob' } ],
+    );
+
+=head3 MESSAGES
+
+See L</MESSAGES>; C<error_file_exists>, C<error_columns_required> and
+C<error_row_not_hash> are specific to the write methods.
+
 =head2 sqlite_bytes
 
     my $bytes = Database::Join::Catalog->sqlite_bytes(columns => \@columns, rows => \@rows);
 
+=head3 DESCRIPTION
+
+The same as L</write_sqlite>, but the file is returned as a string instead of
+being kept, for a caller that wants to send or store the bytes itself.  The
+temporary file it uses is always deleted.
+
 =head3 API SPECIFICATION
 
-=head4 INPUT
+=head4 Input
 
 As L</write_sqlite>, without C<file>.
 
-=head4 OUTPUT
+=head4 Output
 
 The SQLite file's contents, made in a temporary file that is removed
 afterwards, whether or not the write succeeds.
+
+=head3 EXAMPLE
+
+    my $bytes = Database::Join::Catalog->sqlite_bytes(
+        columns => [ 'entry', 'name' ],
+        rows    => [ { entry => 'a1', name => 'Alice' } ],
+    );
+    open(my $out, '>:raw', 'copy.db') or die $!;
+    print {$out} $bytes;
+    close $out;
+
+=head3 MESSAGES
+
+As L</write_sqlite>, and C<error_temp_file> when the temporary file cannot be
+made.
 
 =head2 available_driver
 
     my $driver = Database::Join::Catalog->available_driver('MariaDB', 'mysql');
 
+=head3 DESCRIPTION
+
+Tells you which database driver is installed, so that you can choose a DSN
+without trying to connect.  Give the names in the order you prefer them.
+
 =head3 API SPECIFICATION
 
-=head4 INPUT
+=head4 Input
 
     @names: DBD driver names, in order of preference
 
-=head4 OUTPUT
+=head4 Output
 
 The first whose C<DBD::> module loads, or undef.  A name that is not a
 driver name is skipped, never loaded.
+
+=head3 EXAMPLE
+
+    my $driver = Database::Join::Catalog->available_driver('MariaDB', 'mysql')
+        or die "No MariaDB or MySQL driver is installed\n";
+    my $dsn = "dbi:$driver:database=shop;host=db";
+
+=head3 MESSAGES
+
+None.  An unusable name is skipped, and no driver at all gives undef.
 
 =head1 Database::Join::Catalog::Error
 
@@ -449,21 +557,172 @@ message (C<"$err">), and:
     $err->stage     # 'connect' or 'query'
     $err->message   # the driver's message
 
+Catch it with C<eval>, and test it with C<blessed> and C<isa>:
+
+    use Scalar::Util qw(blessed);
+    my $names = eval { Database::Join::Catalog->tables(file => 'missing.db') };
+    if (blessed($@) && $@->isa('Database::Join::Catalog::Error')) {
+        print 'Failed at the ', $@->stage, " stage: $@\n";
+    }
+
 =head1 MESSAGES
 
-    error_source_required    -- neither file nor dsn (or write_sqlite without file)
-    error_source_both        -- both file and dsn
-    error_driver_unsupported -- schema() or tables() for a driver other than SQLite, MariaDB, MySQL
-    error_table_required     -- table_info() without a table, or an empty table name
-    error_columns_required   -- write_sqlite() or sqlite_bytes() without columns
-    error_row_not_hash       -- an element of rows is not a hashref
-    error_file_exists        -- write_sqlite() to a name that exists
-    error_temp_file          -- sqlite_bytes() could not make its temporary file
-    error_no_reason          -- the driver failed without a message (connect returned undef)
+Each message below is a plain C<croak>, except the two stages of
+L</Database::Join::Catalog::Error>.
+
+=over 4
+
+=item C<error_source_required>
+
+B<When:> You gave neither C<file> nor C<dsn> (or C<write_sqlite> had no C<file>).
+
+B<Fix:> Say which database you mean, with C<file> or C<dsn>.
+
+=item C<error_source_both>
+
+B<When:> You gave both C<file> and C<dsn>.
+
+B<Fix:> Give one of them.
+
+=item C<error_driver_unsupported>
+
+B<When:> C<schema> or C<tables> was asked about a driver that is not SQLite,
+MariaDB or MySQL.
+
+B<Fix:> Use one of those drivers, or list the tables some other way.
+
+=item C<error_table_required>
+
+B<When:> C<table_info> had no C<table>, or the table name was empty.
+
+B<Fix:> Give the table's name.
+
+=item C<error_columns_required>
+
+B<When:> C<write_sqlite> or C<sqlite_bytes> had no C<columns>, or the list was empty.
+
+B<Fix:> Give at least one column name.
+
+=item C<error_row_not_hash>
+
+B<When:> An element of C<rows> is not a hashref.  The message gives its
+position, counting from zero.
+
+B<Fix:> Make each row a hashref of values by column name.
+
+=item C<error_file_exists>
+
+B<When:> C<write_sqlite> was given a C<file> that already exists.
+
+B<Fix:> Choose a new name, or delete the old file first.  This module never
+replaces a file.
+
+=item C<error_temp_file>
+
+B<When:> C<sqlite_bytes> could not make or read its temporary file.
+
+B<Fix:> Check that the temporary directory exists, is writable and has space.
+
+=item C<error_no_reason>
+
+B<When:> The driver failed to connect but gave no message.
+
+B<Fix:> Check the DSN, user name and password, and that the server is running.
+
+=back
+
+=head1 COMMON PITFALLS
+
+=over 4
+
+=item Give C<file> or C<dsn>, not both
+
+Giving both croaks with C<error_source_both>.  There is no rule that picks one.
+
+=item A SQLite C<file> must already exist
+
+A C<file> is opened read-only, so a misspelled name gives a C<connect> error
+and does not make a new, empty database.
+
+=item Every column written is text
+
+C<write_sqlite> and C<sqlite_bytes> store all values as C<TEXT>.  A number comes
+back as text, and compares as text unless you cast it (see
+L<Database::Join/COMMON PITFALLS>).
+
+=item Column order from C<table_info> is not the order from C<columns()>
+
+C<table_info> keeps the order in the table's definition.  C<columns()> of
+L<Database::Abstraction> sorts the names alphabetically.
+
+=item C<primary_key> may be empty
+
+An empty list means the table has no key, or the driver does not report one.
+
+=back
+
+=head1 ENCODING
+
+Text is stored as UTF-8, so non-ASCII text and emoji are safe in table names,
+column names and values.  To read such a file back as characters, open it
+with C<sqlite_unicode> on (C<DBD::SQLite>'s own option); without it you get the
+UTF-8 bytes.  Names are quoted, so they may hold spaces, quotes and other
+punctuation.  Values are always passed as bind parameters, never put into the
+SQL text.
 
 =head1 SEE ALSO
 
 L<Database::Join>, L<Database::Abstraction>
+
+=head1 FORMAL SPECIFICATION
+
+    -- Z notation: the files written by write_sqlite and sqlite_bytes.
+    ─── Catalog ──────────────────────────────────────────────────────
+    file    : STRING
+    columns : seq1 STRING
+    rows    : seq (STRING ⇸ STRING)
+    ──────────────────────────────────────────────────────────────────
+
+    write_sqlite
+    ΔFileSystem
+    c? : Catalog
+    ──────────────────────────────────────────────────────────────────
+    pre:  c?.file ∉ dom files
+    post: ok   ⟹ files' = files ∪ { c?.file ↦ tableOf(c?) }
+          fail ⟹ files' = files        -- a partial file is removed
+
+    sqlite_bytes
+    ΞFileSystem
+    c? : Catalog;  bytes! : BYTES
+    ──────────────────────────────────────────────────────────────────
+    post: bytes! = contents(tableOf(c?))
+          files' = files                -- the temporary file is always removed
+
+    -- tables, schema, table_info and available_driver do not change state:
+    ΞDatabase
+
+=head1 STATE DIAGRAM
+
+This module keeps no state between calls; the only thing that changes is the
+file that C<write_sqlite> makes.
+
+    +--------------+  write_sqlite, file free   +-------------+
+    |  NO FILE     |--------------------------->|  WRITING    |
+    +--------------+                            +------+------+
+          ^   ^                                        |
+          |   |   write fails: delete partial file     |
+          |   +----------------------------------------+
+          |                                            | all rows committed
+          |                                     +------v------+
+          |        (file deleted by the caller) |  FILE EXISTS|
+          +-------------------------------------+  (kept)     |
+                                                +------+------+
+                                                       |
+            write_sqlite, same name: croak error_file_exists
+            (no change of state)
+
+    sqlite_bytes follows the same path, but always returns to NO FILE:
+    the temporary file is read into a string and then deleted.
 
 =head1 AUTHOR
 

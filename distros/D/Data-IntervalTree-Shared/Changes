@@ -1,5 +1,10 @@
 Revision history for Data-IntervalTree-Shared
 
+0.06  2026-12-19
+    - remove and update.
+    - endpoints => 'f64' for floating-point endpoints.
+    - Upgrade all processes sharing a live tree together.
+
 0.05  2026-10-16
     - Fix shared-lock wakeups and interrupted-write publication.
     - Wake writers when reclaiming dead reader slots.

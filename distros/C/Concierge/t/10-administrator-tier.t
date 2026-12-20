@@ -1,11 +1,13 @@
 #!/usr/bin/env perl
 use v5.36;
 use lib 'lib';
+use lib 't/lib';
 use Test2::V0;
 use File::Temp qw(tempdir);
 
 use Concierge::Desk::Setup;
 use Concierge;
+use DBFailureProxy;
 
 # Setup test desk
 my $test_dir = tempdir(CLEANUP => 1);
@@ -195,6 +197,51 @@ subtest 'remove_user clears dangling administrator status' => sub {
 
     $concierge->remove_user('dave');
     ok !$concierge->_is_administrator('dave'), 'dave no longer appears in the administrators table';
+};
+
+subtest 'grant_administrator fails gracefully when the concierge store prepare fails' => sub {
+    # Alice (a live administrator) grants bob -- but the INSERT's
+    # prepare() is made to fail. DBFailureProxy still passes through the
+    # earlier SELECT-based admin checks to the real handle, so this
+    # isolates the prepare-failure branch specifically.
+    local $concierge->{db} = DBFailureProxy->new($concierge->{db});
+    $concierge->{db}{fail_prepare} = qr/INSERT INTO administrators/;
+
+    my $login_alice = $concierge->login_user({ user_id => 'alice', password => 'alicepass1' });
+    my $result = $concierge->grant_administrator($login_alice->{user}, 'bob');
+
+    ok !$result->{success}, 'grant_administrator fails instead of dying';
+    like $result->{message}, qr/Failed to prepare administrator grant/, 'message names the failure';
+    ok !$concierge->_is_administrator('bob'), 'bob was not granted administrator status';
+};
+
+subtest 'grant_administrator fails gracefully when the concierge store execute fails' => sub {
+    local $concierge->{db} = DBFailureProxy->new($concierge->{db});
+    $concierge->{db}{fail_execute} = qr/INSERT INTO administrators/;
+
+    my $login_alice = $concierge->login_user({ user_id => 'alice', password => 'alicepass1' });
+    my $result = $concierge->grant_administrator($login_alice->{user}, 'bob');
+
+    ok !$result->{success}, 'grant_administrator fails instead of dying';
+    like $result->{message}, qr/Failed to grant administrator status/, 'message names the failure';
+    ok !$concierge->_is_administrator('bob'), 'bob was not granted administrator status';
+};
+
+subtest 'revoke_administrator fails gracefully when the concierge store do() fails' => sub {
+    # Need a second administrator alongside alice so the last-administrator
+    # guard doesn't short-circuit before reaching the do() call.
+    $concierge->add_user({ user_id => 'erin', moniker => 'Erin', password => 'erinpass12' });
+    my $login_alice = $concierge->login_user({ user_id => 'alice', password => 'alicepass1' });
+    my $grant = $concierge->grant_administrator($login_alice->{user}, 'erin');
+    ok $grant->{success}, 'erin granted administrator status for this test' or diag $grant->{message};
+
+    local $concierge->{db} = DBFailureProxy->new($concierge->{db});
+    $concierge->{db}{fail_do} = qr/DELETE FROM administrators/;
+
+    my $result = $concierge->revoke_administrator($login_alice->{user}, 'erin');
+    ok !$result->{success}, 'revoke_administrator fails instead of dying';
+    like $result->{message}, qr/Failed to revoke administrator status/, 'message names the failure';
+    ok $concierge->_is_administrator('erin'), 'erin remains an administrator after the failed revoke';
 };
 
 done_testing;

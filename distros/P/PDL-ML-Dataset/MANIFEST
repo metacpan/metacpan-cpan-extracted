@@ -1,0 +1,10 @@
+Changes
+Makefile.PL
+MANIFEST
+MANIFEST.SKIP
+README.md
+lib/PDL/ML/Dataset.pm
+lib/PDL/ML/DataLoader.pm
+t/02-dataset-dataloader.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

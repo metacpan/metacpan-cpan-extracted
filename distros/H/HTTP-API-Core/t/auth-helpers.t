@@ -39,6 +39,12 @@ sub capture_client {
 }
 
 {
+    my ($api, $seen) = capture_client(api_key_auth(in => undef, name => 'X-Key', value => '0'));
+    $api->get('/users');
+    is $seen->[0][2]{headers}{'X-Key'}, '0', 'undefined placement defaults to header and preserves zero';
+}
+
+{
     my ($api, $seen) = capture_client(api_key_auth(in => 'query', name => 'api_key', value => 'key 123'));
     $api->get('/users', query => { page => 2 });
     like $seen->[0][1], qr/[?&]api_key=key%20123(?:&|$)/, 'query API key is percent encoded';
@@ -56,6 +62,7 @@ sub capture_client {
     my @bad = (
         [ sub { bearer_auth('') }, qr/non-empty/ ],
         [ sub { basic_auth('user', undef) }, qr/password is required/ ],
+        [ sub { api_key_auth(in => '0', name => 'x', value => 'y') }, qr/header or query/ ],
         [ sub { api_key_auth(in => 'cookie', name => 'x', value => 'y') }, qr/header or query/ ],
         [ sub { api_key_auth(name => '', value => 'y') }, qr/name must be a non-empty/ ],
     );

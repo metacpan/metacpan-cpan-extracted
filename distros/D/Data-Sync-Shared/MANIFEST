@@ -48,6 +48,8 @@ t/pod_synopsis.t
 t/version_check.t
 t/10-foreign-invocant.t
 t/11-wakeups.t
+t/12-barrier-arrive.t
+t/13-arguments.t
 xt/acquire_n_stress.t
 xt/asan.t
 xt/cloexec_exec.t

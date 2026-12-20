@@ -12,6 +12,10 @@ t/01-basic.t
 t/02-recover.t
 t/03-timer-ids.t
 t/04-unlink.t
+t/05-advance-to.t
+t/06-eventfd.t
+t/07-attach-race.t
+t/data/released-0.05.tw
 xt/asan.t
 xt/crash_recovery.t
 xt/eg_runs.t

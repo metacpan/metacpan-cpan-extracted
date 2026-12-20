@@ -1,5 +1,6 @@
 package Date::DayOfWeek::Birthday;
 use Date::DayOfWeek qw();
+use Date::DayOfWeek::Lore ();
 
 use strict;
 use warnings;
@@ -8,7 +9,7 @@ require Exporter;
 @ISA = qw(Exporter);
 
 @EXPORT = qw( birthday );
-$VERSION = '1.47';
+$VERSION = '2.000';
 
 =head1 NAME
 
@@ -64,6 +65,13 @@ the three numbers. With no arguments, the answer is for today.
 
 The rhyme for Sunday has two lines. They are joined with a newline.
 
+Since version 2.000 the text comes from the C<birthday> data file, and
+C<birthday()> is a short way of calling
+C<< Date::DayOfWeek::Lore::lore( $day, $month, $year, 'birthday' ) >>. Use
+L<Date::DayOfWeek::Lore/lore> for the other traditions, and for options.
+C<lore()> joins Sunday's two lines with a space; C<birthday()> keeps the
+newline it has always used.
+
 The date has to exist, in the Gregorian calendar. A date such as 30 February
 (or 29 February 1900), too many or too few arguments, or a non-numeric part
 makes it croak. Earlier versions quietly used today's date if the day, month
@@ -72,20 +80,9 @@ or year was 0 or empty.
 =cut
 
 sub birthday {
-    my ($day, $month, $year) = Date::DayOfWeek::_date_or_today( 'birthday', @_ );
-    my $dayofweek = Date::DayOfWeek::dayofweek( $day, $month, $year );
-   
-    my @days = (
-    "The child that is born on the Sabbath day\nis great, and good, and fair, and gay.",
-    "Monday's child is fair of face.",
-    "Tuesday's child is full of grace.",
-    "Wednesday's child is full of woe.",
-    "Thursday's child has far to go.",
-    "Friday's child is loving and giving.",
-    "Saturday's child works hard for his living.",
-    );
-
-    return $days[$dayofweek];
+    my @date = Date::DayOfWeek::_date_or_today( 'birthday', @_ );
+    my ( $text, %extra ) = Date::DayOfWeek::Lore::lore( @date, 'birthday' );
+    return $extra{lines} ? join( "\n", @{ $extra{lines} } ) : $text;
 }
 
 1;
@@ -122,6 +119,8 @@ C<year>.
 =head1 SEE ALSO
 
 L<Date::Doomsday>
+
+L<Date::DayOfWeek::Lore>, which reads this and every other tradition.
 
 L<Date::DayOfWeek>, and the other rhymes: L<Date::DayOfWeek::Birthday>,
 L<Date::DayOfWeek::Nails>, L<Date::DayOfWeek::Sneeze>

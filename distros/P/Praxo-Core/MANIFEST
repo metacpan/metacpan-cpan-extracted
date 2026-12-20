@@ -19,6 +19,7 @@ conformance/run.pl
 tests/run.pl
 tests/authorization.pl
 tests/candidate.pl
+tests/candidate_binding.pl
 tests/execution.pl
 tests/kelivela_adapter_test.pl
 tests/portable_config.pl

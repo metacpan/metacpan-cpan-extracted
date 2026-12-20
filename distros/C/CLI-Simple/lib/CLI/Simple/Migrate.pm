@@ -12,7 +12,7 @@ use English qw(-no_match_vars);
 use parent qw(Exporter);
 our @EXPORT_OK = qw(_cmd_migrate);
 
-our $VERSION = '2.7.1';
+our $VERSION = '2.8.0';
 
 ########################################################################
 sub _cmd_migrate {

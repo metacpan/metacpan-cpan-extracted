@@ -42,6 +42,7 @@
 
 #define RING_VAR_INT  0
 #define RING_VAR_F64  1
+#define RING_VAR_REC  2
 
 /* Bounded wait for an abandoned WRITING mark (~2s, matches sister-module
  * SHM_LOCK_TIMEOUT_SEC). Without per-slot PID tracking we can't detect a
@@ -50,6 +51,12 @@
  * writer is dead/abandoned and CAS-takes the slot, overwriting any
  * partial data. Readers detect the epoch change via the seqlock retry. */
 #define RING_WRITER_RECOVERY_SEC 2
+#define RING_WAIT_RECHECK_SEC 2
+
+#define RING_WRITER_PID_MASK   UINT32_C(0x003fffff)
+#define RING_WRITER_EPOCH_STEP UINT32_C(0x00400000)
+#define RING_WRITER_EPOCH_MASK UINT32_C(0x7fc00000)
+#define RING_WRITER_WAITING    UINT32_C(0x80000000)
 
 /* ================================================================
  * Header (128 bytes)
@@ -80,15 +87,29 @@ _Static_assert(sizeof(RingHeader) == 128, "RingHeader must be 128 bytes");
 #endif
 
 typedef struct {
+    uint64_t state;
+    uint32_t pid;
+    uint32_t reserved;
+} RingWriter;
+
+#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+_Static_assert(sizeof(RingWriter) == 16, "RingWriter must be 16 bytes");
+#endif
+
+typedef struct {
     RingHeader *hdr;
     uint8_t    *data;
     uint64_t   *seq;           /* per-slot publication sequence (cap entries) */
+    RingWriter *writers;
     size_t      mmap_size;
+    size_t      stride;
     uint32_t    elem_size;
+    uint32_t    variant_id;
     uint64_t    capacity;      /* cached at attach; header is peer-writable */
     char       *path;
     int         notify_fd;
     int         backing_fd;
+    bool        readonly;
 } RingHandle;
 
 /* ================================================================
@@ -96,7 +117,139 @@ typedef struct {
  * ================================================================ */
 
 static inline uint8_t *ring_slot(RingHandle *h, uint64_t seq) {
-    return h->data + (seq % h->capacity) * h->elem_size;
+    return h->data + (seq % h->capacity) * h->stride;
+}
+
+#ifndef MADV_WIPEONFORK
+#define MADV_WIPEONFORK 18
+#endif
+
+typedef struct {
+    uint32_t pidns;
+    uint32_t pid;
+} RingProcess;
+
+static uint32_t ring_pidns(void) {
+    struct stat st;
+    return stat("/proc/self/ns/pid", &st) == 0 && (uint64_t)st.st_ino <= UINT32_MAX
+        ? (uint32_t)st.st_ino : 0;
+}
+
+static RingProcess ring_self(void) {
+    static RingProcess *cache;
+    static bool uncached;
+    RingProcess *saved = __atomic_load_n(&cache, __ATOMIC_ACQUIRE);
+    if (saved) {
+        uint32_t pid = __atomic_load_n(&saved->pid, __ATOMIC_ACQUIRE);
+        if (pid) return (RingProcess){__atomic_load_n(&saved->pidns, __ATOMIC_RELAXED), pid};
+    }
+    RingProcess self = {ring_pidns(), (uint32_t)getpid()};
+    if (!saved && !__atomic_load_n(&uncached, __ATOMIC_RELAXED)) {
+        size_t len = sizeof(*saved);
+        RingProcess *page = mmap(NULL, len, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0);
+        if (page != MAP_FAILED && madvise(page, len, MADV_WIPEONFORK) == 0) {
+            if (__atomic_compare_exchange_n(&cache, &saved, page, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+                saved = page;
+            else
+                munmap(page, len);
+        } else {
+            if (page != MAP_FAILED) munmap(page, len);
+            __atomic_store_n(&uncached, true, __ATOMIC_RELAXED);
+        }
+    }
+    if (saved) {
+        __atomic_store_n(&saved->pidns, self.pidns, __ATOMIC_RELAXED);
+        __atomic_store_n(&saved->pid, self.pid, __ATOMIC_RELEASE);
+    }
+    return self;
+}
+
+typedef struct {
+    uint64_t held;
+    time_t   since;
+} RingLockWait;
+
+/* An owner whose PID namespace is unknown is probed only after holding the slot for a while. */
+static inline bool ring_writer_dead(uint64_t state, uint32_t pidns, bool settled) {
+    uint32_t owner = (uint32_t)state & RING_WRITER_PID_MASK;
+    uint32_t owner_ns = (uint32_t)(state >> 32);
+    bool same = pidns && owner_ns == pidns;
+    bool unknown = !pidns || !owner_ns;
+    return owner && (same || (unknown && settled)) &&
+        kill((pid_t)owner, 0) == -1 && errno == ESRCH;
+}
+
+static bool ring_writer_settled(uint64_t state, uint32_t pidns, RingLockWait *wait) {
+    if (pidns && (uint32_t)(state >> 32)) return false;
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC_COARSE, &now);
+    uint64_t held = state & ~(uint64_t)RING_WRITER_WAITING;
+    if (held != wait->held) { wait->held = held; wait->since = now.tv_sec; }
+    return now.tv_sec - wait->since >= RING_WRITER_RECOVERY_SEC;
+}
+
+/* Returns EINTR after every interrupted or timed-out wait, so the caller can run signal handlers. */
+static int ring_writer_lock(RingWriter *writer, RingLockWait *wait) {
+    RingProcess self = ring_self();
+    if (self.pid > RING_WRITER_PID_MASK) return EOVERFLOW;
+
+    const struct timespec recheck = {0, 10000000};
+    uint64_t state = __atomic_load_n(&writer->state, __ATOMIC_ACQUIRE);
+    for (;;) {
+        uint32_t owner = (uint32_t)state & RING_WRITER_PID_MASK;
+        if (!owner || ring_writer_dead(state, self.pidns, ring_writer_settled(state, self.pidns, wait))) {
+            /* Publish the PID, namespace and acquisition tag in the same CAS. */
+            uint32_t epoch = ((uint32_t)state + RING_WRITER_EPOCH_STEP) & RING_WRITER_EPOCH_MASK;
+            uint64_t next = ((uint64_t)self.pidns << 32) | epoch |
+                (state & RING_WRITER_WAITING) | self.pid;
+            if (__atomic_compare_exchange_n(&writer->state, &state, next, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+                __atomic_store_n(&writer->pid, self.pid, __ATOMIC_RELAXED);
+                return 0;
+            }
+            continue;
+        }
+        uint64_t waiting = state | RING_WRITER_WAITING;
+        if (waiting != state &&
+            !__atomic_compare_exchange_n(&writer->state, &state, waiting, 0, __ATOMIC_ACQUIRE, __ATOMIC_ACQUIRE))
+            continue;
+        uint32_t pid = __atomic_load_n(&writer->pid, __ATOMIC_RELAXED);
+        state = __atomic_load_n(&writer->state, __ATOMIC_ACQUIRE);
+        if (state != waiting) continue;
+        if (syscall(SYS_futex, &writer->pid, FUTEX_WAIT, pid, &recheck, NULL, 0) < 0) {
+            if (errno == EINTR || errno == ETIMEDOUT) return EINTR;
+            if (errno != EAGAIN) return errno;
+        }
+        state = __atomic_load_n(&writer->state, __ATOMIC_ACQUIRE);
+    }
+}
+
+static inline void ring_writer_unlock(RingWriter *writer) {
+    __atomic_store_n(&writer->pid, 0, __ATOMIC_RELAXED);
+    uint64_t state = __atomic_fetch_and(&writer->state, RING_WRITER_EPOCH_MASK, __ATOMIC_RELEASE);
+    if (state & RING_WRITER_WAITING)
+        syscall(SYS_futex, &writer->pid, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
+}
+
+static int ring_store_record(RingHandle *h, uint64_t pos, const uint8_t *val, RingLockWait *wait) {
+    uint64_t idx = pos % h->capacity;
+    RingWriter *writer = &h->writers[idx];
+    int err = ring_writer_lock(writer, wait);
+    if (err) return err;
+
+    uint64_t mark = (pos + 1) << 1;
+    if ((__atomic_load_n(&h->seq[idx], __ATOMIC_RELAXED) & ~(uint64_t)1) <= mark) {
+        __atomic_store_n(&h->seq[idx], mark | 1, __ATOMIC_RELAXED);
+        uint64_t *slot = (uint64_t *)ring_slot(h, pos);
+        for (size_t off = 0; off < h->elem_size; off += sizeof(*slot)) {
+            uint64_t bits = 0;
+            size_t bytes = h->elem_size - off;
+            memcpy(&bits, val + off, bytes < sizeof(bits) ? bytes : sizeof(bits));
+            __atomic_store_n(slot++, bits, __ATOMIC_RELEASE);
+        }
+        __atomic_store_n(&h->seq[idx], mark, __ATOMIC_RELEASE);
+    }
+    ring_writer_unlock(writer);
+    return 0;
 }
 
 /* ================================================================
@@ -110,10 +263,7 @@ static inline uint8_t *ring_slot(RingHandle *h, uint64_t seq) {
  * to detect mid-write tearing.
  * ================================================================ */
 
-static inline uint64_t ring_write(RingHandle *h, const void *val, uint32_t vlen) {
-    RingHeader *hdr = h->hdr;
-    /* Claim a unique position via fetch_add -- ring overwrites, no capacity check. */
-    uint64_t pos = __atomic_fetch_add(&hdr->head, 1, __ATOMIC_ACQ_REL);
+static inline void ring_write_numeric(RingHandle *h, uint64_t pos, const void *val, uint32_t vlen) {
     uint64_t slot_idx = pos % h->capacity;
     uint64_t my_writing = ((pos + 1) << 1) | 1;   /* odd: writing for pos */
     uint64_t my_done    = (pos + 1) << 1;         /* even: pos is committed */
@@ -195,18 +345,40 @@ static inline uint64_t ring_write(RingHandle *h, const void *val, uint32_t vlen)
         /* A writer paused after the ownership check can still overwrite a
          * recovered payload if it resumes after the recovery timeout. */
     }
+}
 
+static inline void ring_publish(RingHandle *h) {
+    RingHeader *hdr = h->hdr;
     /* Count publication and waiter registration share one seq-cst order. */
     uint64_t cnt = __atomic_add_fetch(&hdr->count, 1, __ATOMIC_SEQ_CST);
-    if (cnt > hdr->capacity)
+    if (cnt > h->capacity)
         __atomic_add_fetch(&hdr->stat_overwrites, 1, __ATOMIC_RELAXED);
     __atomic_add_fetch(&hdr->stat_writes, 1, __ATOMIC_RELAXED);
     if (__atomic_load_n(&hdr->waiters, __ATOMIC_SEQ_CST) > 0) {
         __atomic_add_fetch(&hdr->wake_seq, 1, __ATOMIC_RELEASE);
         syscall(SYS_futex, &hdr->wake_seq, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
     }
+}
 
+static inline uint64_t ring_claim(RingHandle *h) {
+    return __atomic_fetch_add(&h->hdr->head, 1, __ATOMIC_ACQ_REL);
+}
+
+static inline uint64_t ring_write(RingHandle *h, const void *val, uint32_t vlen) {
+    uint64_t pos = ring_claim(h);
+    ring_write_numeric(h, pos, val, vlen);
+    ring_publish(h);
     return pos;
+}
+
+static int ring_write_record(RingHandle *h, const void *val, uint64_t *pos) {
+    RingLockWait wait = {0, 0};
+    int err;
+    *pos = ring_claim(h);
+    while ((err = ring_store_record(h, *pos, val, &wait)) == EINTR)
+        ;
+    if (!err) ring_publish(h);
+    return err;
 }
 
 /* ================================================================
@@ -229,19 +401,28 @@ static inline int ring_read_seq(RingHandle *h, uint64_t seq, void *out) {
         if (s1 & 1) continue;           /* writer in progress: spin and retry */
         if (s1 != expected) return 0;   /* stale epoch (overwritten) */
         /* The payload acquire orders the epoch re-check after the value load. */
-        uint64_t bits = __atomic_load_n((uint64_t *)(h->data + slot_idx * h->elem_size), __ATOMIC_ACQUIRE);
-        uint64_t s2 = __atomic_load_n(&h->seq[slot_idx], __ATOMIC_RELAXED);
-        if (s1 == s2) {
-            memcpy(out, &bits, sizeof(bits));
-            return 1;
+        uint64_t *slot = (uint64_t *)(h->data + slot_idx * h->stride);
+        if (h->variant_id != RING_VAR_REC) {
+            uint64_t bits = __atomic_load_n(slot, __ATOMIC_ACQUIRE);
+            if (s1 == __atomic_load_n(&h->seq[slot_idx], __ATOMIC_RELAXED)) {
+                memcpy(out, &bits, sizeof(bits));
+                return 1;
+            }
+            continue;
         }
+        for (size_t off = 0; off < h->elem_size; off += sizeof(*slot)) {
+            uint64_t bits = __atomic_load_n(slot++, __ATOMIC_ACQUIRE);
+            size_t bytes = h->elem_size - off;
+            memcpy((uint8_t *)out + off, &bits, bytes < sizeof(bits) ? bytes : sizeof(bits));
+        }
+        if (s1 == __atomic_load_n(&h->seq[slot_idx], __ATOMIC_RELAXED)) return 1;
     }
     return 0;  /* too much contention to get a clean read */
 }
 
 /* Read the nth most recent value (0=latest, 1=previous, ...).
  * Returns 1 on success, 0 if n >= available entries or slot is unstable. */
-static inline int ring_read_latest(RingHandle *h, uint32_t n, void *out) {
+static inline int ring_read_latest(RingHandle *h, uint64_t n, void *out) {
     uint64_t head = __atomic_load_n(&h->hdr->head, __ATOMIC_ACQUIRE);
     if (head == 0) return 0;
     uint64_t avail = head < h->capacity ? head : h->capacity;
@@ -259,7 +440,7 @@ static inline uint64_t ring_head(RingHandle *h) {
 
 static inline uint64_t ring_size(RingHandle *h) {
     uint64_t head = __atomic_load_n(&h->hdr->head, __ATOMIC_ACQUIRE);
-    return head < h->hdr->capacity ? head : h->hdr->capacity;
+    return head < h->capacity ? head : h->capacity;
 }
 
 /* ================================================================
@@ -286,6 +467,7 @@ static inline int ring_remaining(const struct timespec *dl, struct timespec *rem
 /* Returns -1 on syscall errors, with waiters balanced before handling signals. */
 static inline int ring_wait_until(RingHandle *h, uint64_t expected_count, const struct timespec *dl) {
     if (__atomic_load_n(&h->hdr->count, __ATOMIC_ACQUIRE) != expected_count) return 1;
+    const struct timespec recheck = {RING_WAIT_RECHECK_SEC, 0};
     struct timespec rem;
 
     for (;;) {
@@ -295,13 +477,13 @@ static inline int ring_wait_until(RingHandle *h, uint64_t expected_count, const 
         uint64_t cur = __atomic_load_n(&h->hdr->count, __ATOMIC_SEQ_CST);
         int error = 0;
         if (cur == expected_count) {
-            struct timespec *pts = NULL;
+            const struct timespec *pts = &recheck;
             if (dl) {
                 if (!ring_remaining(dl, &rem)) {
                     __atomic_sub_fetch(&h->hdr->waiters, 1, __ATOMIC_RELAXED);
-                    return 0;
+                    return __atomic_load_n(&h->hdr->count, __ATOMIC_ACQUIRE) != expected_count;
                 }
-                pts = &rem;
+                if (rem.tv_sec < RING_WAIT_RECHECK_SEC) pts = &rem;
             }
             if (syscall(SYS_futex, &h->hdr->wake_seq, FUTEX_WAIT, seq, pts, NULL, 0) < 0)
                 error = errno;
@@ -310,6 +492,8 @@ static inline int ring_wait_until(RingHandle *h, uint64_t expected_count, const 
         if (error && error != EAGAIN && error != ETIMEDOUT) { errno = error; return -1; }
         if (__atomic_load_n(&h->hdr->count, __ATOMIC_ACQUIRE) != expected_count) return 1;
         if (dl && !ring_remaining(dl, &rem)) return 0;
+        /* A signal caught just before FUTEX_WAIT interrupts nothing; let the caller dispatch it. */
+        if (error == ETIMEDOUT) { errno = EINTR; return -1; }
     }
 }
 
@@ -327,35 +511,49 @@ static inline int ring_wait(RingHandle *h, uint64_t expected_count, double timeo
 
 #define RING_ERR(fmt, ...) do { if (errbuf) snprintf(errbuf, RING_ERR_BUFLEN, fmt, ##__VA_ARGS__); } while(0)
 
-/* Layout offsets:
- *   seq_off  = sizeof(RingHeader)                        (128)
- *   data_off = sizeof(RingHeader) + capacity * sizeof(uint64_t)
- *   total    = data_off + capacity * elem_size
- */
+typedef struct {
+    uint64_t capacity, data_off, writers_off, total, stride;
+    uint32_t elem_size;
+} RingGeometry;
+
 static inline uint64_t ring_seq_off(void) { return sizeof(RingHeader); }
-static inline uint64_t ring_data_off(uint64_t capacity) {
-    return sizeof(RingHeader) + capacity * sizeof(uint64_t);
+
+static int ring_geometry(uint64_t capacity, uint32_t elem_size, uint32_t variant_id,
+                         RingGeometry *g, char *errbuf) {
+    if (!capacity) { RING_ERR("capacity must be > 0"); return 0; }
+    if (!elem_size) { RING_ERR("elem_size must be > 0"); return 0; }
+    bool rec = variant_id == RING_VAR_REC;
+    uint64_t stride = rec ? ((uint64_t)elem_size + 7) & ~(uint64_t)7 : elem_size;
+    uint64_t slot_bytes = sizeof(uint64_t) + stride + (rec ? sizeof(RingWriter) : 0);
+    uint64_t limit = SIZE_MAX < INT64_MAX ? SIZE_MAX : INT64_MAX;
+    if (capacity > (limit - sizeof(RingHeader)) / slot_bytes) {
+        RING_ERR("capacity * elem_size overflow"); return 0;
+    }
+    g->capacity = capacity;
+    g->elem_size = elem_size;
+    g->stride = stride;
+    g->data_off = sizeof(RingHeader) + capacity * sizeof(uint64_t);
+    g->writers_off = g->data_off + capacity * stride;
+    g->total = sizeof(RingHeader) + capacity * slot_bytes;
+    return 1;
 }
 
-static inline void ring_init_header(void *base, uint64_t total,
-                                     uint32_t elem_size, uint32_t variant_id,
-                                     uint64_t capacity) {
+static void ring_init_header(void *base, const RingGeometry *g, uint32_t variant_id) {
     RingHeader *hdr = (RingHeader *)base;
-    memset(base, 0, (size_t)total);
+    memset(base, 0, (size_t)g->total);
     hdr->version    = RING_VERSION;
-    hdr->elem_size  = elem_size;
+    hdr->elem_size  = g->elem_size;
     hdr->variant_id = variant_id;
-    hdr->capacity   = capacity;
-    hdr->total_size = total;
+    hdr->capacity   = g->capacity;
+    hdr->total_size = g->total;
     hdr->seq_off    = ring_seq_off();
-    hdr->data_off   = ring_data_off(capacity);
+    hdr->data_off   = g->data_off;
     __atomic_thread_fence(__ATOMIC_SEQ_CST);
     /* Publish magic LAST, as a release store: it is the commit point, so a
        creator killed before it leaves magic==0 and never a file mistaken for
        a valid one.  A kill during the field stores leaves one to remove by
        hand. */
     __atomic_store_n(&hdr->magic, RING_MAGIC, __ATOMIC_RELEASE);
-
 }
 
 /* Fixed element size for each supported variant; zero for unknown variants. */
@@ -369,32 +567,36 @@ static inline uint32_t ring_variant_elem_size(uint32_t variant_id) {
 
 /* Validate a mapped header (shared by ring_create reopen and ring_open_fd). */
 static inline int ring_validate_header(const RingHeader *hdr, uint64_t file_size,
-                                        uint32_t expected_variant) {
+                                        uint32_t expected_variant, RingGeometry *g) {
     if (__atomic_load_n(&hdr->magic, __ATOMIC_ACQUIRE) != RING_MAGIC) return 0;
     if (hdr->version != RING_VERSION) return 0;
     if (hdr->variant_id != expected_variant) return 0;
-    if (hdr->elem_size == 0 || hdr->capacity == 0) return 0;
-    /* Pin elem_size to the variant's fixed element size (see above). */
-    if (hdr->elem_size != ring_variant_elem_size(expected_variant)) return 0;
-    /* capacity * 8 + capacity * elem_size + header must fit in uint64_t */
-    if (hdr->capacity > (UINT64_MAX - sizeof(RingHeader)) / (sizeof(uint64_t) + hdr->elem_size)) return 0;
-    if (hdr->total_size != file_size) return 0;
-    if (hdr->seq_off  != ring_seq_off()) return 0;
-    if (hdr->data_off != ring_data_off(hdr->capacity)) return 0;
-    if (hdr->total_size != hdr->data_off + hdr->capacity * hdr->elem_size) return 0;
+    uint32_t elem_size = __atomic_load_n(&hdr->elem_size, __ATOMIC_RELAXED);
+    uint64_t capacity = __atomic_load_n(&hdr->capacity, __ATOMIC_RELAXED);
+    if (expected_variant != RING_VAR_REC && elem_size != ring_variant_elem_size(expected_variant)) return 0;
+    RingGeometry stored;
+    if (!ring_geometry(capacity, elem_size, expected_variant, &stored, NULL)) return 0;
+    if (stored.total != file_size || hdr->total_size != file_size ||
+        hdr->seq_off != ring_seq_off() || hdr->data_off != stored.data_off) return 0;
+    *g = stored;
     return 1;
 }
 
-static inline RingHandle *ring_setup(void *base, size_t ms, const char *path, int bfd) {
-    RingHeader *hdr = (RingHeader *)base;
+static inline RingHandle *ring_setup(void *base, const RingGeometry *g, uint32_t variant_id,
+                                    const char *path, int bfd, bool readonly) {
+    size_t ms = (size_t)g->total;
     RingHandle *h = (RingHandle *)calloc(1, sizeof(RingHandle));
     if (!h) { munmap(base, ms); if (bfd >= 0) close(bfd); return NULL; }
-    h->hdr = hdr;
-    h->seq = (uint64_t *)((uint8_t *)base + hdr->seq_off);
-    h->data = (uint8_t *)base + hdr->data_off;
+    h->hdr = (RingHeader *)base;
+    h->seq = (uint64_t *)((uint8_t *)base + ring_seq_off());
+    h->data = (uint8_t *)base + g->data_off;
+    if (variant_id == RING_VAR_REC) h->writers = (RingWriter *)((uint8_t *)base + g->writers_off);
     h->mmap_size = ms;
-    h->elem_size = hdr->elem_size;
-    h->capacity = hdr->capacity;
+    h->elem_size = g->elem_size;
+    h->capacity = g->capacity;
+    h->stride = (size_t)g->stride;
+    h->variant_id = variant_id;
+    h->readonly = readonly;
     h->path = path ? strdup(path) : NULL;
     if (path && !h->path) {
         munmap(base, ms); if (bfd >= 0) close(bfd); free(h); return NULL;
@@ -462,13 +664,9 @@ static RingHandle *ring_create(const char *path, uint64_t capacity,
                                 uint32_t elem_size, uint32_t variant_id,
                                 mode_t mode, char *errbuf) {
     if (errbuf) errbuf[0] = '\0';
-    if (capacity == 0) { RING_ERR("capacity must be > 0"); return NULL; }
-    if (elem_size == 0) { RING_ERR("elem_size must be > 0"); return NULL; }
-    if (capacity > (UINT64_MAX - sizeof(RingHeader)) / (sizeof(uint64_t) + elem_size)) {
-        RING_ERR("capacity * elem_size overflow"); return NULL;
-    }
-
-    uint64_t total = ring_data_off(capacity) + capacity * elem_size;
+    RingGeometry g;
+    if (!ring_geometry(capacity, elem_size, variant_id, &g, errbuf)) return NULL;
+    uint64_t total = g.total;
     int anonymous = (path == NULL);
     int fd = -1;
     size_t map_size;
@@ -484,6 +682,10 @@ static RingHandle *ring_create(const char *path, uint64_t capacity,
         if (flock(fd, LOCK_EX) < 0) { RING_ERR("flock: %s", strerror(errno)); close(fd); return NULL; }
         struct stat st;
         if (fstat(fd, &st) < 0) { RING_ERR("fstat: %s", strerror(errno)); flock(fd, LOCK_UN); close(fd); return NULL; }
+        if ((uint64_t)st.st_size > SIZE_MAX) {
+            RING_ERR("%s: file too large to map", path);
+            flock(fd, LOCK_UN); close(fd); return NULL;
+        }
         int is_new = (st.st_size == 0);
         if (!is_new && (uint64_t)st.st_size < sizeof(RingHeader)) {
             RING_ERR("%s: file too small (%lld)", path, (long long)st.st_size);
@@ -523,7 +725,7 @@ static RingHandle *ring_create(const char *path, uint64_t capacity,
             flock(fd, LOCK_UN); close(fd); return NULL;
         }
         if (!is_new) {
-            if (!ring_validate_header((RingHeader *)base, (uint64_t)st.st_size, variant_id)) {
+            if (!ring_validate_header((RingHeader *)base, (uint64_t)st.st_size, variant_id, &g)) {
                 /* Recover an abandoned mid-init file: a creator killed
                  * between the ftruncate and the header init leaves a
                  * full-size, all-zero (magic==0) file that would brick every
@@ -540,9 +742,7 @@ static RingHandle *ring_create(const char *path, uint64_t capacity,
                         RING_ERR("%s: cannot reserve %llu bytes: %s", path, (unsigned long long)total, strerror(errno));
                         munmap(base, map_size); flock(fd, LOCK_UN); close(fd); return NULL;
                     }
-                    ring_init_header(base, total, elem_size, variant_id, capacity);
-                    flock(fd, LOCK_UN); close(fd);
-                    return ring_setup(base, map_size, path, -1);
+                    goto initialize;
                 }
                 if (((RingHeader *)base)->magic == 0 && (uint64_t)st.st_size == total
                     && st.st_uid == geteuid()) {
@@ -552,24 +752,27 @@ static RingHandle *ring_create(const char *path, uint64_t capacity,
                 RING_ERR("invalid ring file"); munmap(base, map_size); flock(fd, LOCK_UN); close(fd); return NULL;
             }
             flock(fd, LOCK_UN); close(fd);
-            return ring_setup(base, map_size, path, -1);
+            if (variant_id == RING_VAR_REC && g.elem_size != elem_size) {
+                RING_ERR("record_size does not match existing ring");
+                munmap(base, map_size);
+                return NULL;
+            }
+            return ring_setup(base, &g, variant_id, path, -1, false);
         }
     }
-    ring_init_header(base, total, elem_size, variant_id, capacity);
+initialize:
+    ring_init_header(base, &g, variant_id);
     if (fd >= 0) { flock(fd, LOCK_UN); close(fd); }
-    return ring_setup(base, map_size, path, -1);
+    return ring_setup(base, &g, variant_id, path, -1, false);
 }
 
 static RingHandle *ring_create_memfd(const char *name, uint64_t capacity,
                                       uint32_t elem_size, uint32_t variant_id,
                                       char *errbuf) {
     if (errbuf) errbuf[0] = '\0';
-    if (capacity == 0) { RING_ERR("capacity must be > 0"); return NULL; }
-    if (elem_size == 0) { RING_ERR("elem_size must be > 0"); return NULL; }
-    if (capacity > (UINT64_MAX - sizeof(RingHeader)) / (sizeof(uint64_t) + elem_size)) {
-        RING_ERR("capacity * elem_size overflow"); return NULL;
-    }
-    uint64_t total = ring_data_off(capacity) + capacity * elem_size;
+    RingGeometry g;
+    if (!ring_geometry(capacity, elem_size, variant_id, &g, errbuf)) return NULL;
+    uint64_t total = g.total;
     int fd = memfd_create(name ? name : "ring", MFD_CLOEXEC | MFD_ALLOW_SEALING);
     if (fd < 0) { RING_ERR("memfd_create: %s", strerror(errno)); return NULL; }
     if (ftruncate(fd, (off_t)total) < 0) { RING_ERR("ftruncate: %s", strerror(errno)); close(fd); return NULL; }
@@ -580,14 +783,15 @@ static RingHandle *ring_create_memfd(const char *name, uint64_t capacity,
     (void)fcntl(fd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW);
     void *base = mmap(NULL, (size_t)total, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);
     if (base == MAP_FAILED) { RING_ERR("mmap: %s", strerror(errno)); close(fd); return NULL; }
-    ring_init_header(base, total, elem_size, variant_id, capacity);
-    return ring_setup(base, (size_t)total, NULL, fd);
+    ring_init_header(base, &g, variant_id);
+    return ring_setup(base, &g, variant_id, NULL, fd, false);
 }
 
-static RingHandle *ring_open_fd(int fd, uint32_t variant_id, char *errbuf) {
+static RingHandle *ring_attach_fd(int fd, uint32_t variant_id, const char *readonly_path, char *errbuf) {
     if (errbuf) errbuf[0] = '\0';
     struct stat st;
     if (fstat(fd, &st) < 0) { RING_ERR("fstat: %s", strerror(errno)); return NULL; }
+    if ((uint64_t)st.st_size > SIZE_MAX) { RING_ERR("file too large to map"); return NULL; }
     if ((uint64_t)st.st_size < sizeof(RingHeader)) { RING_ERR("too small"); return NULL; }
     /* before mmap: a creator may truncate the file until it has set magic */
     uint32_t magic;
@@ -595,14 +799,28 @@ static RingHandle *ring_open_fd(int fd, uint32_t variant_id, char *errbuf) {
         RING_ERR("invalid ring"); return NULL;
     }
     size_t ms = (size_t)st.st_size;
-    void *base = mmap(NULL, ms, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);
+    void *base = mmap(NULL, ms, readonly_path ? PROT_READ : PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);
     if (base == MAP_FAILED) { RING_ERR("mmap: %s", strerror(errno)); return NULL; }
-    if (!ring_validate_header((RingHeader *)base, (uint64_t)st.st_size, variant_id)) {
+    RingGeometry g;
+    if (!ring_validate_header((RingHeader *)base, (uint64_t)st.st_size, variant_id, &g)) {
         RING_ERR("invalid ring"); munmap(base, ms); return NULL;
     }
+    if (readonly_path) return ring_setup(base, &g, variant_id, readonly_path, -1, true);
     int myfd = fcntl(fd, F_DUPFD_CLOEXEC, 0);
     if (myfd < 0) { RING_ERR("fcntl: %s", strerror(errno)); munmap(base, ms); return NULL; }
-    return ring_setup(base, ms, NULL, myfd);
+    return ring_setup(base, &g, variant_id, NULL, myfd, false);
+}
+
+static RingHandle *ring_open_fd(int fd, uint32_t variant_id, char *errbuf) {
+    return ring_attach_fd(fd, variant_id, NULL, errbuf);
+}
+
+static RingHandle *ring_open_readonly(const char *path, uint32_t variant_id, char *errbuf) {
+    int fd = open(path, O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);
+    if (fd < 0) { RING_ERR("open %s: %s", path, strerror(errno)); return NULL; }
+    RingHandle *h = ring_attach_fd(fd, variant_id, path, errbuf);
+    close(fd);
+    return h;
 }
 
 static void ring_destroy(RingHandle *h) {
@@ -619,8 +837,13 @@ static void ring_clear(RingHandle *h) {
     uint64_t cap = h->capacity;
     /* Reset per-slot seq: otherwise new writes at pos=0 look stale against
      * old high seq marks. */
-    for (uint64_t i = 0; i < cap; i++)
+    for (uint64_t i = 0; i < cap; i++) {
         __atomic_store_n(&h->seq[i], 0, __ATOMIC_RELAXED);
+        if (h->writers) {
+            __atomic_store_n(&h->writers[i].state, 0, __ATOMIC_RELAXED);
+            __atomic_store_n(&h->writers[i].pid, 0, __ATOMIC_RELAXED);
+        }
+    }
     __atomic_store_n(&h->hdr->head, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&h->hdr->count, 0, __ATOMIC_RELEASE);
     __atomic_add_fetch(&h->hdr->wake_seq, 1, __ATOMIC_RELEASE);

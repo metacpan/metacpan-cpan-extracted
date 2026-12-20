@@ -1,44 +1,59 @@
-use utf8;
-
 package JSON::API::v1::MetaObject;
-our $VERSION = '0.002';
-use Moose;
-use namespace::autoclean;
-
+our $VERSION = '0.004';
 # ABSTRACT: A JSON API Meta object according to jsonapi v1 specification
 
-has members => (
-    is      => 'ro',
-    isa     => 'HashRef',
-    traits  => ['Hash'],
-    lazy    => 1,
-    default => sub { {} },
-    handles => {
-        has_member       => 'exists',
-        get_member       => 'get',
-        set_member       => 'set',
-        add_member       => 'set',
-        clear_member     => 'delete',
-        get_member_names => 'keys',
-    },
-);
+use v5.26;
+use Object::Pad;
 
-sub TO_JSON {
-    my $self = shift;
+class JSON::API::v1::MetaObject :does(JSON::API::v1::Roles::TO_JSON);
+use Carp qw(croak);
 
-    my %rv;
-    foreach ($self->get_member_names) {
-        $rv{$_} = $self->get_member($_);
+
+field %members;
+
+ADJUSTPARAMS {
+    my $args = shift;
+
+    foreach (keys %$args) {
+        $self->add_member($_, $args->{$_});
     }
-    return \%rv;
 }
 
-with qw(
-    JSON::API::v1::Roles::TO_JSON
-);
+method has_member {
+    my $k = shift;
+    return exists $members{$k} ? 1 : 0;
+}
 
+method get_member {
+    my $k = shift;
+    return $members{$k} if $self->has_member($k);
+    croak "Unable to get member '$k'";
+}
 
-__PACKAGE__->meta->make_immutable;
+method set_member {
+    my ($k, $v) = @_;
+    $members{$k} = $v;
+}
+
+method add_member {
+    $self->set_member(@_);
+}
+
+method clear_member {
+    my $k = shift;
+    delete $members{$k} if $self->has_member($k);
+    return;
+}
+
+method get_member_names {
+    return keys %members;
+}
+
+method TO_JSON {
+    return \%members;
+}
+
+1;
 
 __END__
 
@@ -52,14 +67,14 @@ JSON::API::v1::MetaObject - A JSON API Meta object according to jsonapi v1 speci
 
 =head1 VERSION
 
-version 0.002
+version 0.004
 
 =head1 SYNOPSIS
 
 =head1 DESCRIPTION
 
-This module attempts to make a Moose object behave like a JSON API object as
-defined by L<jsonapi.org>. This object adheres to the v1 specification
+This module implements a JSON API object as defined by L<jsonapi.org>. This
+object adheres to the v1 specification
 
 =head1 ATTRIBUTES
 

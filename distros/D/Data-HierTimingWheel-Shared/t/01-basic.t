@@ -241,6 +241,28 @@ ok -e $cu, 'backing file exists';
 Data::HierTimingWheel::Shared->unlink($cu);
 ok !-e $cu, 'class-method unlink removed the file';
 
+{
+    package Local::CountFetch;
+    sub TIESCALAR { my ($class, $v) = @_; bless { v => $v, n => 0 }, $class }
+    sub FETCH { $_[0]{n}++; $_[0]{v} }
+    sub STORE {}
+}
+{
+    my $tp = tie my $tied_path, 'Local::CountFetch', $cu;
+    my $tm = tie my $tied_mode, 'Local::CountFetch', 0600;
+    my $w = Data::HierTimingWheel::Shared->new($tied_path, 8, 2, 16, $tied_mode);
+    is $tp->{n}, 1, 'new fetches a tied path once';
+    is $tm->{n}, 1, 'new fetches a tied mode once';
+    my $tn = tie my $tied_name, 'Local::CountFetch', 'htw';
+    Data::HierTimingWheel::Shared->new_memfd($tied_name, 8, 2, 16);
+    is $tn->{n}, 1, 'new_memfd fetches a tied name once';
+    undef $w;
+    $tp->{n} = 0;
+    Data::HierTimingWheel::Shared->unlink($tied_path);
+    is $tp->{n}, 1, 'class unlink fetches a tied path once';
+    ok !-e $cu, 'class unlink with a tied path removed the file';
+}
+
 # DESTROY
 {
     my $i = Data::HierTimingWheel::Shared->new(undef, 8, 2, 8);

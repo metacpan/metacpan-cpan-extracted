@@ -14,7 +14,7 @@ use version 0.77 ( );
 use strict;
 use warnings;
 
-our $VERSION = version->declare('v0.1.0');
+our $VERSION = version->declare('v0.1.1');
 
 =encoding utf8
 
@@ -37,7 +37,7 @@ with 'Map::Tube';
   use Map::Tube::Algiers;
   my $tube = Map::Tube::Algiers->new( );
 
-  my $route = $tube->get_shortest_route( 'xxxxxxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxxxxxxxx' );
+  my $route = $tube->get_shortest_route( 'Sidi Dris', 'Oued Smar' );
 
   print "Route: $route\n";
 

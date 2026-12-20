@@ -8,6 +8,7 @@ use Test2::V1 '-ipP';
 use NepaliDateTime::Date;
 use NepaliDateTime::DateTime;
 use NepaliDateTime::Data;
+use Scalar::Util qw(refaddr);
 
 # ---------------------------------------------------------------------------
 # 1. Construction & accessors  (Python: test_init)
@@ -82,6 +83,106 @@ subtest 'utcnow() (Python: test_utcnow)' => sub {
     isa_ok($utc, 'NepaliDateTime::DateTime');
     ok($utc->year  >= 1975 && $utc->year  <= 2100, 'utcnow year in range');
     ok($utc->month >= 1    && $utc->month <= 12,   'utcnow month in range');
+
+    # Zone-aware labelling (v0.04): utcnow() wall time is UTC and the
+    # object now says so.  (Python >= 3.12 deprecated naive utcnow() for
+    # exactly the confusion this prevents; Python's nepali_datetime still
+    # shows UTC wall time labelled +05:45 — the bug this port fixes.)
+    is($utc->tzname(),           'UTC',    'utcnow tzname is UTC');
+    is($utc->time_zone(),        'UTC',    'utcnow time_zone is UTC');
+    is($utc->utcoffset_string(), '+00:00', 'utcnow utcoffset_string +00:00');
+    is($utc->utcoffset(),        0,        'utcnow utcoffset is 0s');
+    ok($utc->is_utc(),  'utcnow is_utc true');
+    like($utc->isoformat(), qr/\+00:00\z/, 'utcnow isoformat labelled +00:00');
+
+    is($nst->tzname(),           'NST',    'now tzname is NST');
+    is($nst->utcoffset_string(), '+05:45', 'now utcoffset_string +05:45');
+    is($nst->utcoffset(),        20700,   'now utcoffset is 20700s');
+    ok(!$nst->is_utc(), 'now is_utc false');
+    like($nst->isoformat(), qr/\+05:45\z/, 'now isoformat labelled +05:45');
+
+    # Same instant, two zones: both constructors describe the same moment
+    # (within a second of clock race).
+    my $t = time();
+    ok(abs(NepaliDateTime::DateTime->now()->to_timestamp()      - $t) <= 1,
+       'now() describes the current instant');
+    ok(abs(NepaliDateTime::DateTime->utcnow()->to_timestamp() - $t) <= 1,
+       'utcnow() describes the current instant');
+};
+
+# ---------------------------------------------------------------------------
+# 4b. zone awareness – modelled on Dave Rolsky's DateTime: set_time_zone
+#     converts in place preserving the instant, comparisons across zones
+#     compare instants.  (Python: aware datetimes, astimezone.)
+# ---------------------------------------------------------------------------
+subtest 'time zones: instants, set_time_zone, cross-zone compare' => sub {
+    my $t    = 1719249000;    # fixed epoch: 2081-03-10 17:10:00 UTC
+    my $nst  = NepaliDateTime::DateTime->from_timestamp($t);
+    my $utc  = NepaliDateTime::DateTime->from_timestamp($t, utc => 1);
+    my $utc2 = NepaliDateTime::DateTime->from_timestamp($t, time_zone => 'UTC');
+
+    # Both objects describe the same instant
+    is($nst->to_timestamp(),  $t, 'NST to_timestamp == epoch');
+    is($utc->to_timestamp(),  $t, 'UTC to_timestamp == epoch');
+    is($utc2->to_timestamp(), $t, 'time_zone => "UTC" option == epoch');
+    is($utc2->isoformat(), $utc->isoformat(), 'utc opt and time_zone opt agree');
+
+    # The UTC wall time really is gmtime($t)
+    my @gm = gmtime($t);
+    is($utc->hour(),   $gm[2], 'UTC wall hour is the gmtime hour');
+    is($utc->minute(), $gm[1], 'UTC wall minute is the gmtime minute');
+    is($utc->second(), $gm[0], 'UTC wall second is the gmtime second');
+    like($utc->isoformat(), qr/\+00:00\z/, 'UTC object labelled +00:00');
+
+    # Cross-zone comparisons and subtraction are instant-based
+    ok($nst == $utc, 'same instant across zones compares equal');
+    is($nst - $utc, 0, 'cross-zone subtraction is 0');
+    is($nst <=> $utc, 0, 'cross-zone <=> is 0');
+    ok($nst >= $utc && $nst <= $utc, 'cross-zone <= and >= hold');
+
+    # set_time_zone converts in place, preserving the instant
+    my $conv = $utc->clone()->set_time_zone('NST');
+    is($conv->time_zone(), 'NST', 'converted zone is NST');
+    is($conv->to_timestamp(), $t, 'set_time_zone preserves the instant');
+    ok($conv == $utc, 'converted object equals the original instant');
+    like($conv->isoformat(), qr/\+05:45\z/, 'converted isoformat labelled +05:45');
+
+    # Wall time shifted by exactly +05:45 (midnight rollover tolerated)
+    my $wall = sub { $_[0]->hour()*3600 + $_[0]->minute()*60 + $_[0]->second() };
+    my $diff = $wall->($conv) - $wall->($utc);
+    $diff += 86400 while $diff <= -43200;
+    $diff -= 86400 while $diff >   43200;
+    is($diff, 20700, 'NST wall time is exactly 5:45 ahead of UTC wall time');
+
+    # In-place semantics (Rolsky's DateTime set_time_zone returns the object)
+    my $back = $conv->set_time_zone('UTC');
+    is(refaddr($back), refaddr($conv), 'set_time_zone modifies the object in place');
+    is($back->to_timestamp(), $t, 'round trip to UTC preserves the instant');
+    is($back->isoformat(), $utc->isoformat(), 'round trip restores the original wall time');
+
+    # The zone survives derived objects
+    is($utc->add_hours(3)->tzname(),  'UTC', 'add_hours preserves the zone');
+    is($utc->add_days(2)->tzname(),   'UTC', 'add_days preserves the zone');
+    is($utc->add_seconds(90)->tzname(), 'UTC', 'add_seconds preserves the zone');
+    is($utc->replace(year => 2082)->tzname(), 'UTC', 'replace preserves the zone');
+    is($utc->clone()->tzname(), 'UTC', 'clone preserves the zone');
+    is($nst->clone()->tzname(), 'NST', 'clone preserves NST');
+
+    # strftime %z / %Z reflect the object's zone
+    is($nst->strftime('%z'), '+0545', 'strftime %z for NST');
+    is($nst->strftime('%Z'), 'NST',   'strftime %Z for NST');
+    is($utc->strftime('%z'), '+0000', 'strftime %z for UTC');
+    is($utc->strftime('%Z'), 'UTC',   'strftime %Z for UTC');
+
+    # Plain Date objects render empty %z/%Z (like Python's date class)
+    is(NepaliDateTime::Date->new(2081, 3, 15)->strftime('%z'), '', 'Date %z is empty');
+    is(NepaliDateTime::Date->new(2081, 3, 15)->strftime('%Z'), '', 'Date %Z is empty');
+
+    # Invalid zones croak
+    like(dies { NepaliDateTime::DateTime->now()->set_time_zone('Mars') },
+         qr/time_zone/, 'set_time_zone with an invalid zone croaks');
+    like(dies { NepaliDateTime::DateTime->from_timestamp($t, time_zone => 'Mars') },
+         qr/time_zone/, 'from_timestamp with an invalid zone croaks');
 };
 
 # ---------------------------------------------------------------------------

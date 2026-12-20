@@ -1,7 +1,7 @@
 package Data::HierTimingWheel::Shared;
 use strict;
 use warnings;
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 require XSLoader;
 XSLoader::load('Data::HierTimingWheel::Shared', $VERSION);
 
@@ -115,7 +115,16 @@ if it was cancelled or 0 if it had already fired or the id is not active.
 C<advance> moves the wheel forward by C<$ticks> ticks (default 1) and returns the
 list of payloads of every timer that came due during those ticks, in fire order.
 Timers that fire are removed automatically. Cost is O(ticks + fired) amortised;
-cascades happen only when a level rolls over.
+cascades happen only when a level rolls over. A negative C<$ticks> advances
+nothing.
+
+    my @due = $tw->advance_to($tick);
+
+C<advance_to> moves to absolute tick C<$tick>, skipping empty spans, and
+returns the same payloads in the same order as repeated C<advance> calls.
+A tick at or before C<now> returns an empty list. A non-finite tick or one
+above the unsigned 64-bit maximum causes C<advance_to> to croak.
+C<add> and C<advance> croak if the resulting tick exceeds the 64-bit clock.
 
 =head2 Introspection and lifecycle
 
@@ -129,11 +138,45 @@ cascades happen only when a level rolls over.
     $tw->stats;         # { now, count, num_slots, num_levels, max_delay, capacity, ops, mmap_size }
     $tw->path; $tw->memfd; $tw->sync; $tw->unlink;
 
+    my $tick = $tw->next_due;
+
+C<next_due> returns the exact earliest pending tick, or C<undef> if empty.
+It may scan the timer pool when the cached deadline is unavailable.
+
 C<clear> cancels every timer and resets the tick counter. C<sync> flushes the
 mapping to its backing store (a no-op for anonymous and memfd wheels); C<unlink>
 removes the backing file (also callable as C<< Class->unlink($path) >>); C<path>
 returns the backing path (C<undef> for anonymous, memfd, or fd-reopened wheels)
 and C<memfd> the backing descriptor.
+
+=head2 eventfd
+
+    my $fd = $tw->eventfd;
+
+C<eventfd> creates a nonblocking, close-on-exec eventfd or returns the one
+already attached. C<add> signals it when the new timer is strictly earlier
+than all pending timers, the wheel was empty, or the earliest deadline is
+uncached. A producer can exit after publishing a timer and before signaling, so
+bound every wait, even on an empty wheel, and re-arm from C<next_due> after it.
+
+    $tw->eventfd_set($fd);
+
+C<eventfd_set> takes ownership of an existing nonblocking eventfd and closes
+the previous one if different. Pass C<-1> to detach. The descriptor is
+handle-local, inherited across C<fork>, and closed when the handle is destroyed.
+
+    my $fd = $tw->fileno;
+
+C<fileno> returns the attached descriptor or C<-1>.
+
+    my $sent = $tw->notify;
+
+C<notify> increments the eventfd counter and returns true on success.
+
+    my $count = $tw->eventfd_consume;
+
+C<eventfd_consume> reads the eventfd counter, returning C<undef> if there is no
+descriptor or the read would block or fails.
 
 =head1 SHARING ACROSS PROCESSES
 
@@ -162,9 +205,10 @@ ownership and dead-owner recovery. The process that recovers the lock re-files
 every pending timer by its expiry and rebuilds the free list and C<count> from
 the rest, so an interrupted C<add> or C<cancel> has either taken effect or not,
 and a cascade interrupted part-way loses no timer; this takes time proportional
-to the number of buckets plus C<capacity>. An interrupted C<advance> loses the
-timers it had already fired, whose payloads died with it, and the tick it was
-on runs again. C<clear> marks itself in progress in the header first;
+to the number of buckets plus C<capacity>. An interrupted C<advance> or
+C<advance_to> loses the timers it had already fired, whose payloads died with
+it, and stops the clock before the tick it was on, which the next advance runs
+again. C<clear> marks itself in progress in the header first;
 if its writer dies part-way, the process that recovers the lock runs the
 C<clear> again from the start. B<Limitation>: PID reuse is not detected (very
 unlikely in practice).
@@ -182,12 +226,12 @@ the brief read-lock window; the dead-process slot reclaim keeps the table from
 filling with stale entries, so in practice it is very unlikely.
 
 An interrupted create is recovered too. A creator killed after the backing
-file is sized but before its header is committed leaves a full-size, all-zero
-file. C<new> re-initializes such a file automatically, but only when it is
-exactly the size the requested geometry needs, is owned by your effective uid,
-and is still entirely zero -- a file holding data is never re-initialized. If
-the creator got as far as writing part of the header, the file cannot be told
-apart from a corrupt one and C<new> croaks with C<incomplete hierarchical
+file is sized but before it starts writing leaves a full-size, all-zero file.
+C<new> re-initializes such a file automatically, but only when it is exactly
+the size the requested geometry needs, is owned by your effective uid, and is
+still entirely zero -- a file holding data is never re-initialized. If the
+creator got as far as writing to the file, it cannot be told apart from a
+corrupt one and C<new> croaks with C<incomplete hierarchical
 timing-wheel file left by an interrupted create; remove it and retry>. A file
 left behind by an interrupted create never held data, so removing it is safe
 -- but a file whose header was corrupted after the fact reaches the same

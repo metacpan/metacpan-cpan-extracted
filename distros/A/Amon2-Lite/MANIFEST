@@ -6,6 +6,7 @@ README.md
 cpanfile
 lib/Amon2/Lite.pm
 lib/Amon2/Setup/Flavor/Lite.pm
+minil.toml
 t/00_compile.t
 t/100_static/01_simple.t
 t/100_static/static/foo

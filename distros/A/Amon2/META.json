@@ -4,7 +4,7 @@
       "Tokuhiro Matsuno <tokuhirom@gmail.com>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.1.29",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "perl_5"
    ],
@@ -33,11 +33,46 @@
       },
       "develop" : {
          "requires" : {
+            "Amon2::DBI" : "0",
+            "AnyEvent" : "0",
+            "App::Prove" : "0",
+            "Crypt::Rijndael" : "0",
+            "DBD::SQLite" : "1.33",
+            "DBI" : "0",
+            "File::Temp" : "0",
+            "File::Which" : "0",
+            "File::pushd" : "0",
+            "Furl" : "0",
+            "HTML::FillInForm::Lite" : "0",
+            "JSON" : "0",
+            "LWP::UserAgent" : "0",
+            "Module::Find" : "0.10",
+            "Module::Functions" : "0",
+            "Mouse" : "0.95",
+            "Plack::Middleware::ReverseProxy" : "0",
+            "Plack::Middleware::Session" : "0",
+            "Plack::Session" : "0.14",
+            "Plack::Session::Store::File" : "0",
+            "Protocol::WebSocket" : "0.00906",
+            "Protocol::WebSocket::Handshake::Client" : "0",
+            "Router::Boom" : "0.03",
+            "Router::Simple" : "0",
+            "Router::Simple::Sinatraish" : "0",
+            "Starlet" : "0",
+            "Teng" : "0.18",
             "Test::CPAN::Meta" : "0",
             "Test::MinimumVersion::Fast" : "0.04",
             "Test::PAUSE::Permissions" : "0.07",
             "Test::Pod" : "1.41",
-            "Test::Spellunker" : "v0.2.7"
+            "Test::Spellunker" : "v0.2.7",
+            "Test::TCP" : "0",
+            "Test::WWW::Mechanize::PSGI" : "0",
+            "Text::MicroTemplate" : "0",
+            "Text::MicroTemplate::Extended" : "0",
+            "Text::MicroTemplate::File" : "0",
+            "Tiffany" : "0",
+            "Twiggy" : "0",
+            "Twiggy::Server" : "0"
          }
       },
       "runtime" : {
@@ -73,11 +108,10 @@
             "URI::QueryParam" : "0",
             "mro" : "0",
             "parent" : "0.223",
-            "perl" : "5.014000"
+            "perl" : "5.024"
          },
          "suggests" : {
             "AnyEvent::Handle" : "0",
-            "HTTP::Session" : "0",
             "Protocol::WebSocket" : "0.00906",
             "Protocol::WebSocket::Frame" : "0",
             "Protocol::WebSocket::Handshake::Server" : "0"
@@ -91,7 +125,6 @@
          "suggests" : {
             "Amon2::DBI" : "0",
             "Amon2::Plugin::LogDispatch" : "0",
-            "Amon2::Plugin::Web::HTTPSession" : "0",
             "AnyEvent" : "0",
             "AnyEvent::Socket" : "0",
             "App::Prove" : "0",
@@ -101,9 +134,7 @@
             "File::Which" : "0",
             "File::pushd" : "0",
             "Furl" : "0",
-            "HTML::StickyQuery" : "0",
             "HTTP::Request::Common" : "0",
-            "HTTP::Session::Store::OnMemory" : "0",
             "Module::Find" : "0",
             "Module::Functions" : "0",
             "Plack::Builder" : "0",
@@ -125,7 +156,7 @@
    "provides" : {
       "Amon2" : {
          "file" : "lib/Amon2.pm",
-         "version" : "6.18"
+         "version" : "6.19"
       },
       "Amon2::Config::Simple" : {
          "file" : "lib/Amon2/Config/Simple.pm"
@@ -168,15 +199,15 @@
       },
       "Amon2::Setup::Flavor::Basic" : {
          "file" : "lib/Amon2/Setup/Flavor/Basic.pm",
-         "version" : "6.18"
+         "version" : "6.19"
       },
       "Amon2::Setup::Flavor::Large" : {
          "file" : "lib/Amon2/Setup/Flavor/Large.pm",
-         "version" : "6.18"
+         "version" : "6.19"
       },
       "Amon2::Setup::Flavor::Minimum" : {
          "file" : "lib/Amon2/Setup/Flavor/Minimum.pm",
-         "version" : "6.18"
+         "version" : "6.19"
       },
       "Amon2::Setup::VC::Git" : {
          "file" : "lib/Amon2/Setup/VC/Git.pm"
@@ -224,7 +255,7 @@
          "web" : "https://github.com/tokuhirom/Amon"
       }
    },
-   "version" : "6.18",
+   "version" : "6.19",
    "x_contributors" : [
       "Adrian <adrian@investometrica.com>",
       "Fuji, Goro <g.psy.va@gmail.com>",
@@ -248,6 +279,7 @@
       "Yuki Ibe <yibe@yibe.org>",
       "Zak B. Elep <zakame@zakame.net>",
       "clicktx <clicktx@gmail.com>",
+      "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
       "dragon3 <ryuzo.yamamoto@gmail.com>",
       "hatyuki <hatyuki29@gmail.com>",
       "hiratara <hiratara@cpan.org>",

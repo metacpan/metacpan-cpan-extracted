@@ -1,5 +1,16 @@
 Revision history for Perl extension App-cat-v
 
+1.07 2026-12-20T08:46:56Z
+
+    - The table of characters and the conversion move to Text::Visible,
+      which cdif uses as well
+    - Six special spaces (nnbsp, ensp, emsp, thinsp, hairsp, zwsp) are
+      shown
+    - Characters are replaced before tabs are expanded, so that a tab
+      after a symbol of another width (an escape shown with -c esc=1)
+      lines up
+    - perl 5.26 or later is required
+
 1.06 2026-11-17T10:31:52Z
 
     - add fwsp to visualize IDEOGRAPHIC SPACE (U+3000) as MASU MARK

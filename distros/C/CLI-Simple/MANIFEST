@@ -2,6 +2,7 @@ bin/cli-simple
 bin/create-modulino
 ChangeLog
 lib/CLI/Simple.pm
+lib/CLI/Simple/Completion.pm
 lib/CLI/Simple/Constants.pm
 lib/CLI/Simple/DumpSpec.pm
 lib/CLI/Simple/Helpers.pm
@@ -42,6 +43,9 @@ t/18-options-finalization-constructor.t
 t/19-options-slurp.t
 t/20-options-slurp-constructor.t
 t/21-command-normalization.t
+t/22-manifest-help.t
+t/23-hierarchical-commands.t
+t/24-manifest-completion.t
 t/cli-simple-manifest.t
 t/cli-simple-selective-roles.t
 t/lib/CLISimpleHelpBoth.pm

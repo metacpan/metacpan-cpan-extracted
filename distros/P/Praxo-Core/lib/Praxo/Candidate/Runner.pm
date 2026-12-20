@@ -33,6 +33,7 @@ sub _assembly_governance {
     my ($source) = @_;
     return undef
         unless blessed($source) && $source->isa('Praxo::Candidate::Options');
+    my $registry = _snapshot_registry($source->{tools});
     my %assembly = (
         policy => $source->{policy},
         allow_no_policy => $source->{allow_no_policy},
@@ -40,21 +41,34 @@ sub _assembly_governance {
         require_policy => $source->{require_policy},
         require_tool_scope => $source->{require_tool_scope},
         scope_provided => defined($source->{allowed_tools}) ? 1 : 0,
+        registry => $registry,
     );
     if ($assembly{scope_provided}) {
         $assembly{scope} = _copy($source->{allowed_tools});
     } elsif ($source->{allow_all_tools} && !$source->{require_tool_scope}) {
-        $assembly{scope} = [ _registered_names($source->{tools}) ];
+        $assembly{scope} = [
+            $registry
+                ? sort map { $_->{name} } @{ $registry->specs }
+                : ()
+        ];
     }
     return \%assembly;
 }
 
-sub _registered_names {
+sub _snapshot_registry {
     my ($registry) = @_;
-    return () unless $registry;
-    my $tools = $registry->{tools};
-    return () unless ref($tools) eq 'HASH';
-    return sort keys %$tools;
+    return undef unless $registry;
+    my $all = $registry->{tools};
+    return Praxo::Candidate::RegistrySnapshot->new({}, [])
+        unless ref($all) eq 'HASH';
+    my @specs = map { _copy($_) } sort { $a->{name} cmp $b->{name} }
+        @{ $registry->specs };
+    my %tools;
+    for my $spec (@specs) {
+        my $name = $spec->{name};
+        $tools{$name} = $registry->get($name);
+    }
+    return Praxo::Candidate::RegistrySnapshot->new(\%tools, \@specs);
 }
 
 sub _snapshot {
@@ -94,12 +108,12 @@ sub _snapshot {
         Praxo::Errors::praxo_error('AGENT_INVALID_OPTIONS',
             'scope must contain tool names') unless $valid;
     }
-    my $registry = $source->{tools};
+    my $registry = $assembly ? $assembly->{registry} : _snapshot_registry($source->{tools});
     my @names;
     if (defined $scope) {
         @names = @{ _copy($scope) };
     } elsif ($registry) {
-        @names = sort keys %{ $registry->{tools} // {} };
+        @names = sort map { $_->{name} } @{ $registry->specs };
     }
     my %effective = %$source;
     $effective{policy} = $policy;
@@ -133,13 +147,13 @@ sub _snapshot {
         }, ref($context);
     }
     if ($registry) {
-        my $all = $registry->{tools} // {};
-        my %tools;
-        for my $name (@names) {
-            $tools{$name} = $all->{$name} if exists $all->{$name};
-        }
         my %allowed = map { $_ => 1 } @names;
         my @specs = grep { $allowed{ $_->{name} } } @{ $registry->specs };
+        my %tools;
+        for my $spec (@specs) {
+            my $name = $spec->{name};
+            $tools{$name} = $registry->get($name);
+        }
         $effective{tools} = Praxo::Candidate::RegistrySnapshot->new(\%tools, \@specs);
     } else {
         $effective{tools} = Praxo::Candidate::RegistrySnapshot->new({}, []);
@@ -379,7 +393,8 @@ use Praxo::Errors ();
 
 sub new {
     my ($class, $tools, $specs) = @_;
-    return bless { tools => $tools, specs => $specs }, $class;
+    my @sorted = sort { $a->{name} cmp $b->{name} } @$specs;
+    return bless { tools => $tools, specs => \@sorted }, $class;
 }
 
 sub get {

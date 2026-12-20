@@ -1,0 +1,5 @@
+name = "Amon2-Lite"
+badges = ["github-actions/test.yml"]
+module_maker="ModuleBuildTiny"
+static_install = "auto"
+

@@ -115,6 +115,66 @@ DEFINE_Q_KW(str, "Str", size, 1, build_kw_1arg)
 #define OPT_ARG(n) (items > (n) && (SvGETMAGIC(ST(n)), SvOK(ST(n))))
 #define STR_TOO_BIG "Data::Queue::Shared::Str: string too big (exceeds arena capacity or 2GB limit)"
 #define STR_OOM "Data::Queue::Shared::Str: out of memory"
+#define REC_CLASS "Data::Queue::Shared::Rec"
+#define REC_WRITABLE(method) \
+    if (h->readonly) croak(REC_CLASS "->" method ": structure is read-only")
+
+static const char *rec_bytes(pTHX_ SV *value, uint32_t record_size) {
+    STRLEN len;
+    if (!SvGMAGICAL(value) && !SvOK(value)) croak(REC_CLASS ": expected packed record bytes");
+    const char *bytes = SvPVbyte(value, len);
+    if (len != record_size) croak(REC_CLASS ": invalid record length (expected %u bytes)", record_size);
+    return bytes;
+}
+
+static UV rec_push_batch(pTHX_ SV *self, QueueHandle *h, I32 first, U32 count, double timeout) {
+    if (!count) return 0;
+    struct timespec dl, rem;
+    if (timeout > 0) queue_make_deadline(timeout, &dl);
+    QueueHandle *h0 = h;
+    uint32_t record_size = h->record_size;
+    const char **args;
+    Newx(args, count, const char *);
+    SAVEFREEPV(args);
+    for (U32 i = 0; i < count; i++) {
+        const char *bytes = rec_bytes(aTHX_ PL_stack_base[first + i], record_size);
+        SV *copy = sv_2mortal(newSVpvn(bytes, record_size));
+        args[i] = SvPVX_const(copy);
+    }
+    REEXTRACT_HANDLE(REC_CLASS, self);
+    if (h->record_size != record_size) croak(REC_CLASS ": record_size changed during the call");
+
+    UV pushed = 0;
+    for (; pushed < count; pushed++) {
+        double t = timeout;
+        if (timeout > 0)
+            t = queue_remaining_time(&dl, &rem)
+                ? (double)rem.tv_sec + (double)rem.tv_nsec * 1e-9 : 0;
+        if (!queue_rec_push_wait(h, args[pushed], t)) break;
+    }
+    return pushed;
+}
+
+static SV *rec_read(pTHX_ QueueHandle *h, double timeout, bool peek) {
+    STRLEN len = h->record_size;
+    SV *sv = sv_2mortal(newSV(len + 1));
+    char *out = SvPVX(sv);
+    if (!(peek ? queue_rec_peek(h, out) : queue_rec_pop_wait(h, out, timeout))) return &PL_sv_undef;
+    out[len] = '\0';
+    SvCUR_set(sv, len);
+    SvPOK_only(sv);
+    return sv;
+}
+
+static SV **rec_pop_batch(pTHX_ QueueHandle *h, SV **sp, UV count, double timeout) {
+    for (UV i = 0; i < count; i++) {
+        SV *sv = rec_read(aTHX_ h, timeout, false);
+        if (sv == &PL_sv_undef) break;
+        XPUSHs(sv);
+        timeout = 0;
+    }
+    return sp;
+}
 
 /* $! after a Str operation that did nothing: its reason, or 0 for a plain full or empty queue. */
 static void str_errno(QueueHandle *h, int r) {
@@ -423,6 +483,7 @@ unlink(self_or_class, ...)
     if (sv_isobject(self_or_class) && sv_derived_from(self_or_class, "Data::Queue::Shared::Int")) {
         QueueHandle *h = INT2PTR(QueueHandle*, SvIV(SvRV(self_or_class)));
         if (!h) croak("Attempted to use a destroyed object");
+        if (h->readonly) croak("Data::Queue::Shared::Int->unlink: structure is read-only");
         path = h->path;
     } else {
         if (items < 2) croak("Usage: Data::Queue::Shared::Int->unlink($path)");
@@ -545,6 +606,7 @@ sync(self)
   PREINIT:
     EXTRACT_HANDLE("Data::Queue::Shared::Int", self);
   CODE:
+    if (h->readonly) croak("Data::Queue::Shared::Int->sync: structure is read-only");
     if (queue_sync(h) != 0)
         croak("msync: %s", strerror(errno));
 
@@ -1139,3 +1201,208 @@ MODULE = Data::Queue::Shared  PACKAGE = Data::Queue::Shared::Int16
 PROTOTYPES: DISABLE
 
 INCLUDE_COMMAND: $^X -e "use strict; my \$t = do{local \$/; open my \$f,'<','Shared.xs' or die; <\$f>}; my (\$int_section) = \$t =~ /^(MODULE.*?PACKAGE = Data::Queue::Shared::Int\n.*?)^MODULE/ms; \$int_section =~ s/Data::Queue::Shared::Int(?!\\d)/Data::Queue::Shared::Int16/g; \$int_section =~ s/queue_int_/queue_int16_/g; \$int_section =~ s/QUEUE_MODE_INT(?!\\d)/QUEUE_MODE_INT16/g; \$int_section =~ s/int64_t/int16_t/g; \$int_section =~ s/^MODULE.*\\n//m; \$int_section =~ s/^BOOT:\\n(?:.*\\n)*?\\/\\* XSMARKER.*\\n//m; print \$int_section"
+
+
+MODULE = Data::Queue::Shared  PACKAGE = Data::Queue::Shared::Rec
+
+PROTOTYPES: DISABLE
+
+SV *
+new(class, path, capacity, record_size, ...)
+    const char *class
+    SV *path
+    UV capacity
+    UV record_size
+  PREINIT:
+    char errbuf[QUEUE_ERR_BUFLEN];
+  CODE:
+    if (capacity > UINT32_MAX) croak(REC_CLASS "->new: invalid capacity");
+    mode_t fmode = OPT_ARG(4) ? (mode_t)SvUV_nomg(ST(4)) : 0600;
+    STRLEN len;
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg(path, len) : NULL;
+    QueueHandle *h = queue_create(p, (uint32_t)capacity, QUEUE_MODE_REC, record_size, fmode, errbuf);
+    if (!h) croak(REC_CLASS "->new: %s", errbuf[0] ? errbuf : "out of memory");
+    MAKE_OBJ(class, h);
+  OUTPUT:
+    RETVAL
+
+SV *
+new_memfd(class, name, capacity, record_size)
+    const char *class
+    SV *name
+    UV capacity
+    UV record_size
+  PREINIT:
+    char errbuf[QUEUE_ERR_BUFLEN];
+  CODE:
+    if (capacity > UINT32_MAX) croak(REC_CLASS "->new_memfd: invalid capacity");
+    STRLEN len;
+    const char *nm = (SvGETMAGIC(name), SvOK(name)) ? SvPV_nomg(name, len) : NULL;
+    QueueHandle *h = queue_create_memfd(nm, (uint32_t)capacity, QUEUE_MODE_REC, record_size, errbuf);
+    if (!h) croak(REC_CLASS "->new_memfd: %s", errbuf[0] ? errbuf : "out of memory");
+    MAKE_OBJ(class, h);
+  OUTPUT:
+    RETVAL
+
+SV *
+new_readonly(class, path)
+    const char *class
+    SV *path
+  PREINIT:
+    char errbuf[QUEUE_ERR_BUFLEN];
+  CODE:
+    STRLEN len;
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg(path, len) : NULL;
+    if (!p) croak(REC_CLASS "->new_readonly: path is required");
+    QueueHandle *h = queue_open_readonly(p, QUEUE_MODE_REC, errbuf);
+    if (!h) croak(REC_CLASS "->new_readonly: %s", errbuf[0] ? errbuf : "out of memory");
+    MAKE_OBJ(class, h);
+  OUTPUT:
+    RETVAL
+
+UV
+record_size(self)
+    SV *self
+  PREINIT:
+    EXTRACT_HANDLE(REC_CLASS, self);
+  CODE:
+    RETVAL = h->record_size;
+  OUTPUT:
+    RETVAL
+
+bool
+push(self, value)
+    SV *self
+    SV *value
+  PREINIT:
+    EXTRACT_HANDLE(REC_CLASS, self);
+  CODE:
+    REC_WRITABLE("push");
+    const char *bytes = rec_bytes(aTHX_ value, h->record_size);
+    REEXTRACT_HANDLE(REC_CLASS, self);
+    RETVAL = queue_rec_try_push(h, bytes);
+  OUTPUT:
+    RETVAL
+
+bool
+push_wait(self, value, ...)
+    SV *self
+    SV *value
+  PREINIT:
+    EXTRACT_HANDLE(REC_CLASS, self);
+  CODE:
+    REC_WRITABLE("push_wait");
+    double timeout = OPT_ARG(2) ? SvNV_nomg(ST(2)) : -1;
+    REEXTRACT_HANDLE(REC_CLASS, self);
+    const char *bytes = rec_bytes(aTHX_ value, h->record_size);
+    REEXTRACT_HANDLE(REC_CLASS, self);
+    RETVAL = queue_rec_push_wait(h, bytes, timeout);
+  OUTPUT:
+    RETVAL
+
+void
+pop(self)
+    SV *self
+  PREINIT:
+    EXTRACT_HANDLE(REC_CLASS, self);
+  PPCODE:
+    REC_WRITABLE("pop");
+    SPAGAIN;
+    SP -= items;
+    XPUSHs(rec_read(aTHX_ h, 0, false));
+
+void
+pop_wait(self, ...)
+    SV *self
+  PREINIT:
+    EXTRACT_HANDLE(REC_CLASS, self);
+  PPCODE:
+    REC_WRITABLE("pop_wait");
+    double timeout = OPT_ARG(1) ? SvNV_nomg(ST(1)) : -1;
+    REEXTRACT_HANDLE(REC_CLASS, self);
+    SPAGAIN;
+    SP -= items;
+    XPUSHs(rec_read(aTHX_ h, timeout, false));
+
+void
+peek(self)
+    SV *self
+  PREINIT:
+    EXTRACT_HANDLE(REC_CLASS, self);
+  PPCODE:
+    SPAGAIN;
+    SP -= items;
+    XPUSHs(rec_read(aTHX_ h, 0, true));
+
+UV
+push_multi(self, ...)
+    SV *self
+  PREINIT:
+    EXTRACT_HANDLE(REC_CLASS, self);
+  CODE:
+    REC_WRITABLE("push_multi");
+    RETVAL = rec_push_batch(aTHX_ self, h, ax + 1, items - 1, 0);
+  OUTPUT:
+    RETVAL
+
+UV
+push_wait_multi(self, timeout, ...)
+    SV *self
+    double timeout
+  PREINIT:
+    EXTRACT_HANDLE(REC_CLASS, self);
+  CODE:
+    REC_WRITABLE("push_wait_multi");
+    RETVAL = rec_push_batch(aTHX_ self, h, ax + 2, items - 2, timeout);
+  OUTPUT:
+    RETVAL
+
+void
+pop_multi(self, count)
+    SV *self
+    UV count
+  PREINIT:
+    EXTRACT_HANDLE(REC_CLASS, self);
+  PPCODE:
+    REC_WRITABLE("pop_multi");
+    SPAGAIN;
+    SP -= items;
+    SP = rec_pop_batch(aTHX_ h, SP, count < h->capacity ? count : h->capacity, 0);
+
+void
+pop_wait_multi(self, count, ...)
+    SV *self
+    UV count
+  PREINIT:
+    EXTRACT_HANDLE(REC_CLASS, self);
+  PPCODE:
+    REC_WRITABLE("pop_wait_multi");
+    double timeout = OPT_ARG(2) ? SvNV_nomg(ST(2)) : -1;
+    REEXTRACT_HANDLE(REC_CLASS, self);
+    SPAGAIN;
+    SP -= items;
+    SP = rec_pop_batch(aTHX_ h, SP, count < h->capacity ? count : h->capacity, timeout);
+
+void
+drain(self, ...)
+    SV *self
+  PREINIT:
+    EXTRACT_HANDLE(REC_CLASS, self);
+  PPCODE:
+    REC_WRITABLE("drain");
+    UV count = OPT_ARG(1) ? SvUV_nomg(ST(1)) : UINT32_MAX;
+    REEXTRACT_HANDLE(REC_CLASS, self);
+    SPAGAIN;
+    SP -= items;
+    SP = rec_pop_batch(aTHX_ h, SP, count, 0);
+
+void
+clear(self)
+    SV *self
+  PREINIT:
+    EXTRACT_HANDLE(REC_CLASS, self);
+  CODE:
+    REC_WRITABLE("clear");
+    queue_rec_clear(h);
+
+INCLUDE_COMMAND: $^X -e "use strict; my \$t = do{local \$/; open my \$f,'<','Shared.xs' or die; <\$f>}; my (\$int_section) = \$t =~ /^(MODULE.*?PACKAGE = Data::Queue::Shared::Int\n.*?)^MODULE/ms; for my \$xs (split /\n\n/, \$int_section) { next unless \$xs =~ /\A[\w *]+\n(?:new_from_fd|memfd|DESTROY|size|capacity|is_empty|is_full|unlink|path|stats|sync|eventfd|eventfd_set|fileno|eventfd_consume|notify)\(/; \$xs =~ s/Data::Queue::Shared::Int/Data::Queue::Shared::Rec/g; \$xs =~ s/queue_int_size/queue_rec_size/g; \$xs =~ s/QUEUE_MODE_INT/QUEUE_MODE_REC/g; print qq{\$xs\n\n} }"

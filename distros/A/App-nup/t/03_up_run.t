@@ -86,6 +86,23 @@ subtest 'pager environment' => sub {
     }
 };
 
+# The Erase Line after a reset takes away the text in the last column
+# of the screen (see RESET SEQUENCE in Term::ANSIColor::Concise): no
+# EL in the output to a pager, unless the user tells otherwise.  The
+# border has a background here, for which Term::ANSIColor::Concise
+# puts EL (since 3.09, only for a background)
+subtest 'no erase line for a pager' => sub {
+    local %ENV = %ENV;
+    delete $ENV{ANSICOLOR_NO_RESET_EL};
+    like(run(q(-Mup --no-pager --cm BORDER=R/W -- echo hello))->stdout, qr/\e\[K/,
+         'erase line without a pager');
+    unlike(run(q(-Mup --pager=cat --cm BORDER=R/W -- echo hello))->stdout, qr/\e\[K/,
+           'no erase line with a pager');
+    local $ENV{ANSICOLOR_NO_RESET_EL} = 0;
+    like(run(q(-Mup --pager=cat --cm BORDER=R/W -- echo hello))->stdout, qr/\e\[K/,
+         'erase line with ANSICOLOR_NO_RESET_EL=0');
+};
+
 # Test --lateral: all the pages in one row, however wide it becomes
 subtest 'lateral' => sub {
     use File::Temp ();
@@ -528,6 +545,19 @@ subtest 'auto-paginate with lateral' => sub {
     $r = run_apart('-Mup --debug=1 --dryrun -L -w 80 -- ansicolumn FILE');
     like $r->stderr, qr/^debug: paginate=1 \(--lateral\) lateral=1 /m,
         'without -A: -L is kept in one column';
+};
+
+# -A with one column: no pages, and no border of the panes either
+# (none), unless --bs is given
+subtest 'auto-paginate without border' => sub {
+    my $r = run_apart('-Mup --dryrun -A -w 80 -- ansicolumn FILE');
+    like $r->stdout, qr/ --bs=none .* -C1 .*--no-page /, 'one column: no border';
+    $r = run_apart('-Mup --dryrun -A --bs=round-box -w 80 -- ansicolumn FILE');
+    like $r->stdout, qr/ --bs=round-box /, 'one column: --bs given is used';
+    $r = run_apart('-Mup --dryrun -A -w 200 -- ansicolumn FILE');
+    like $r->stdout, qr/ --bs=heavy-box /, 'two columns: the border is heavy-box';
+    $r = run_apart('-Mup --dryrun -C1 -w 80 -- ansicolumn FILE');
+    like $r->stdout, qr/ --bs=heavy-box /, 'one column without -A: the border is heavy-box';
 };
 
 done_testing;

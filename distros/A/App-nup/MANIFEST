@@ -14,6 +14,7 @@ t/01_nup.t
 t/02_up_options.t
 t/03_up_run.t
 t/04_rcfile.t
+t/05_herdr.t
 t/Util.pm
 t/runner/README.md
 t/runner/Runner.pm

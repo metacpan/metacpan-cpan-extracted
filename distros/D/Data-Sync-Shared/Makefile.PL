@@ -5,8 +5,8 @@ unless ($^O eq 'linux') {
     print "OS unsupported: Data::Sync::Shared requires Linux\n";
     exit 0;
 }
-if ($Config{ivsize} < 8) {
-    print "OS unsupported: Data::Sync::Shared requires 64-bit integers (ivsize >= 8)\n";
+if ($Config{ivsize} < 8 || $Config{ptrsize} < 8) {
+    print "OS unsupported: Data::Sync::Shared requires a 64-bit perl (ivsize and ptrsize >= 8)\n";
     exit 0;
 }
 

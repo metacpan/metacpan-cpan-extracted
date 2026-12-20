@@ -33,7 +33,9 @@
       "runtime" : {
          "recommends" : {
             "DBD::Excel" : "0.06",
+            "Database::Abstraction" : "0.59",
             "Excel::Writer::XLSX" : "1.09",
+            "JSON::MaybeXS" : "0",
             "threads" : "0"
          },
          "requires" : {
@@ -43,7 +45,6 @@
             "Database::Abstraction" : "0.57",
             "File::Spec" : "0",
             "File::Temp" : "0",
-            "JSON::MaybeXS" : "0",
             "List::Util" : "1.33",
             "Log::Abstraction" : "0.33",
             "Object::Configure" : "0",
@@ -58,6 +59,14 @@
          }
       },
       "test" : {
+         "recommends" : {
+            "AmberDB" : "0",
+            "App::Test::Generator" : "0.46",
+            "DB_File" : "0",
+            "IPC::Run3" : "0",
+            "Test::Which" : "0",
+            "YAML::XS" : "0"
+         },
          "requires" : {
             "DBD::CSV" : "0",
             "Test::DescribeMe" : "0",
@@ -87,6 +96,6 @@
          "web" : "https://github.com/nigelhorne/Database-Join"
       }
    },
-   "version" : "0.011.4",
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "version" : "0.012.0",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

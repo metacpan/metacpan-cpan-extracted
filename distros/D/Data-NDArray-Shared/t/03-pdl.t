@@ -104,7 +104,8 @@ use Scalar::Util qw(weaken);
 }
 
 # ---- as_pdl_alias: zero-copy, bidirectional ----
-{
+SKIP: {
+    skip 'XS built without PDL', 5 unless Data::NDArray::Shared::built_with_pdl();
     my $z = Data::NDArray::Shared->new(undef, "f64", 5);
     $z->set_flat($_, $_) for 0 .. 4;
     my $al = $z->as_pdl_alias;
@@ -122,7 +123,8 @@ use Scalar::Util qw(weaken);
 # The data must really alias the shared mmap (PDL_DONTTOUCHDATA), so every in-place
 # op writes through -- not just the one lucky case. (A datasv-aliasing approach
 # silently detached here, dropping writes; this block pins the contract.)
-{
+SKIP: {
+    skip 'XS built without PDL', 20 unless Data::NDArray::Shared::built_with_pdl();
     for my $dt (qw(f64 f32 i64 i32 i16 i8 u32 u16 u8)) {
         my $a = Data::NDArray::Shared->new(undef, $dt, 4);
         $a->set_flat($_, $_ + 1) for 0 .. 3;            # [1,2,3,4]
@@ -145,7 +147,8 @@ use Scalar::Util qw(weaken);
 }
 
 # ---- alias keepalive: the alias keeps the mapping alive ----
-{
+SKIP: {
+    skip 'XS built without PDL', 1 unless Data::NDArray::Shared::built_with_pdl();
     my $z = Data::NDArray::Shared->new(undef, "i16", 3);
     $z->fill(7);
     my $al = $z->as_pdl_alias;
@@ -161,23 +164,26 @@ use Scalar::Util qw(weaken);
 }
 
 # Header replacement and derived views must retain the mapping independently.
-for my $slice (0, 1) {
-    my $a = Data::NDArray::Shared->new(undef, 'i32', 3)->fill(7);
-    my $weak = $a;
-    weaken $weak;
-    my $al = $a->as_pdl_alias;
-    undef $a;
-    $al->sethdr({});
-    $al = $al->slice('1:2') if $slice;
-    ok defined($weak), "alias retains its owner after header replacement (slice=$slice)";
-  SKIP: {
-        skip 'mapping was released', 1 unless defined $weak;
-        $al .= 8;
-        is_deeply [ $al->list ], [ (8) x ($slice ? 2 : 3) ],
-            'alias still reads and writes its retained mapping';
+SKIP: {
+    skip 'XS built without PDL', 6 unless Data::NDArray::Shared::built_with_pdl();
+    for my $slice (0, 1) {
+        my $a = Data::NDArray::Shared->new(undef, 'i32', 3)->fill(7);
+        my $weak = $a;
+        weaken $weak;
+        my $al = $a->as_pdl_alias;
+        undef $a;
+        $al->sethdr({});
+        $al = $al->slice('1:2') if $slice;
+        ok defined($weak), "alias retains its owner after header replacement (slice=$slice)";
+      SKIP: {
+            skip 'mapping was released', 1 unless defined $weak;
+            $al .= 8;
+            is_deeply [ $al->list ], [ (8) x ($slice ? 2 : 3) ],
+                'alias still reads and writes its retained mapping';
+        }
+        undef $al;
+        ok !defined($weak), 'mapping owner is released with the last PDL view';
     }
-    undef $al;
-    ok !defined($weak), 'mapping owner is released with the last PDL view';
 }
 
 done_testing;

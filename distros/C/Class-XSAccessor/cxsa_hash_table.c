@@ -19,7 +19,7 @@
 #define CXSA_string_hash(str, len) CXSA_MurmurHashNeutral2(str, len, 12345678)
 
 HashTable*
-CXSA_HashTable_new(UV size, NV threshold) {
+CXSA_HashTable_new(pTHX_ UV size, NV threshold) {
     HashTable* table;
 
     if ((size < 2) || (size & (size - 1))) {
@@ -30,24 +30,25 @@ CXSA_HashTable_new(UV size, NV threshold) {
         croak("invalid threshold: expected 0.0 < threshold < 1.0, got %f", threshold);
     }
 
-    table = (HashTable*)cxa_zmalloc(sizeof(HashTable));
+    cxa_zmalloc(table, 1, HashTable);
 
     table->size = size;
     table->threshold = threshold;
     table->items = 0;
 
-    table->array = (HashTableEntry**)cxa_zmalloc(size * sizeof(HashTableEntry*));
+    cxa_zmalloc(table->array, size, HashTableEntry*);
 
     return table;
 }
 
 HashTableEntry*
-CXSA_HashTable_find(HashTable* table, const char* key, STRLEN len) {
+CXSA_HashTable_find(HashTable* table, const char* key, I32 len) {
     HashTableEntry* entry;
-    UV index = CXSA_string_hash(key, len) & (table->size - 1);
+    const STRLEN bytelen = (STRLEN)(len < 0 ? -len : len);
+    UV index = CXSA_string_hash(key, (int)bytelen) & (table->size - 1);
 
     for (entry = table->array[index]; entry; entry = entry->next) {
-        if (strcmp(entry->key, key) == 0)
+        if (entry->len == len && memcmp(entry->key, key, bytelen) == 0)
             break;
     }
 
@@ -63,7 +64,7 @@ CXSA_HashTable_delete(HashTable* table, const char* key, STRLEN len) {
 
     void * retval = NULL;
     for (entry = table->array[index]; entry; prev = entry, entry = entry->next) {
-        if (strcmp(entry->key, key) == 0) {
+        if (entry->len == len && memcmp(entry->key, key, len) == 0) {
 
             if (prev) {
                 prev->next = entry->next;
@@ -84,13 +85,13 @@ CXSA_HashTable_delete(HashTable* table, const char* key, STRLEN len) {
 */
 
 void *
-CXSA_HashTable_fetch(HashTable* table, const char* key, STRLEN len) {
+CXSA_HashTable_fetch(HashTable* table, const char* key, I32 len) {
     HashTableEntry const * const entry = CXSA_HashTable_find(table, key, len);
     return entry ? entry->value : NULL;
 }
 
 void *
-CXSA_HashTable_store(HashTable* table, const char* key, STRLEN len, void * value) {
+CXSA_HashTable_store(pTHX_ HashTable* table, const char* key, I32 len, void * value) {
     void * retval = NULL;
     HashTableEntry* entry = CXSA_HashTable_find(table, key, len);
 
@@ -98,12 +99,13 @@ CXSA_HashTable_store(HashTable* table, const char* key, STRLEN len, void * value
         retval = entry->value;
         entry->value = value;
     } else {
-        const UV index = CXSA_string_hash(key, len) & (table->size - 1);
-        entry = (HashTableEntry*)cxa_malloc(sizeof(HashTableEntry));
+        const STRLEN bytelen = (STRLEN)(len < 0 ? -len : len);
+        const UV index = CXSA_string_hash(key, (int)bytelen) & (table->size - 1);
+        cxa_malloc(entry, 1, HashTableEntry);
+        cxa_malloc(entry->key, (bytelen + 1), char);
 
-        entry->key = (char*)cxa_malloc( (len+1) );
-        cxa_memcpy((void*)entry->key, (void*)key, len+1);
-        /*Copy(key, entry->key, len+1, char);*/
+        cxa_memcpy((char*) entry->key, (char*) key, bytelen, char);
+        ((char*) entry->key)[bytelen] = '\0';
         entry->len   = len;
         entry->value = value;
         entry->next  = table->array[index];
@@ -112,7 +114,7 @@ CXSA_HashTable_store(HashTable* table, const char* key, STRLEN len, void * value
         ++(table->items);
 
         if (((NV)table->items / (NV)table->size) > table->threshold)
-            CXSA_HashTable_grow(table);
+            CXSA_HashTable_grow(aTHX_ table);
     }
 
     return retval;
@@ -120,14 +122,14 @@ CXSA_HashTable_store(HashTable* table, const char* key, STRLEN len, void * value
 
 /* double the size of the array */
 void
-CXSA_HashTable_grow(HashTable* table) {
+CXSA_HashTable_grow(pTHX_ HashTable* table) {
     HashTableEntry** array = table->array;
     const UV oldsize = table->size;
     UV newsize = oldsize * 2;
     UV i;
 
-    array = (HashTableEntry**)cxa_realloc((void*)array, sizeof(HashTableEntry*)*newsize);
-    cxa_memzero(&array[oldsize], (newsize-oldsize)*sizeof(HashTableEntry*));
+    cxa_realloc(array, newsize, HashTableEntry*);
+    cxa_memzero(&array[oldsize], newsize - oldsize, HashTableEntry*);
 
     /*Renew(array, newsize, HashTableEntry*);
     Zero(&array[oldsize], newsize - oldsize, HashTableEntry*);
@@ -144,7 +146,8 @@ CXSA_HashTable_grow(HashTable* table) {
         current_entry_ptr = array + oldsize;
 
         for (entry_ptr = array, entry = *array; entry; entry = *entry_ptr) {
-            UV index = CXSA_string_hash(entry->key, entry->len) & (newsize - 1);
+            const STRLEN e_bytelen = (STRLEN)(entry->len < 0 ? -entry->len : entry->len);
+            UV index = CXSA_string_hash(entry->key, (int)e_bytelen) & (newsize - 1);
 
             if (index != i) {
                 *entry_ptr = entry->next;
@@ -159,7 +162,8 @@ CXSA_HashTable_grow(HashTable* table) {
 }
 
 void
-CXSA_HashTable_clear(HashTable *table, bool do_release_values) {
+CXSA_HashTable_clear(pTHX_ HashTable *table, bool do_release_values) {
+    PERL_UNUSED_CONTEXT;
     if (table && table->items) {
         HashTableEntry** const array = table->array;
         UV riter = table->size - 1;
@@ -191,9 +195,9 @@ CXSA_HashTable_clear(HashTable *table, bool do_release_values) {
 }
 
 void
-CXSA_HashTable_free(HashTable* table, bool do_release_values) {
+CXSA_HashTable_free(pTHX_ HashTable* table, bool do_release_values) {
     if (table) {
-        CXSA_HashTable_clear(table, do_release_values);
+        CXSA_HashTable_clear(aTHX_ table, do_release_values);
         cxa_free(table->array);
         cxa_free(table);
     }

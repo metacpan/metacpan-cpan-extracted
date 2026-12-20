@@ -28,25 +28,25 @@ no_index:
 provides:
   Net::EmptyPort:
     file: lib/Net/EmptyPort.pm
-    version: '2.23'
+    version: '2.24'
   Test::TCP:
     file: lib/Test/TCP.pm
-    version: '2.23'
+    version: '2.24'
   Test::TCP::CheckPort:
     file: lib/Test/TCP/CheckPort.pm
-    version: '2.23'
+    version: '2.24'
 requires:
   IO::Socket::INET: '0'
   IO::Socket::IP: '0'
   Test::More: '0'
   Test::SharedFork: '0.29'
   Time::HiRes: '0'
-  perl: '5.014'
+  perl: '5.024'
 resources:
   bugtracker: https://github.com/tokuhirom/Test-TCP/issues
   homepage: https://github.com/tokuhirom/Test-TCP
   repository: https://github.com/tokuhirom/Test-TCP.git
-version: '2.23'
+version: '2.24'
 x_contributors:
   - 'Alex Vandiver <alex@chmrr.net>'
   - 'Andrii Melnykov <andy.melnikov@gmail.com>'

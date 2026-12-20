@@ -34,10 +34,13 @@
          "requires" : {
             "Carp" : "0",
             "Exporter" : "0",
+            "File::Spec" : "0",
             "Getopt::Long" : "0",
+            "JSON::PP" : "0",
             "Pod::Usage" : "0",
             "Scalar::Util" : "0",
-            "perl" : "5.006"
+            "Storable" : "0",
+            "perl" : "5.014"
          }
       },
       "test" : {
@@ -60,6 +63,6 @@
          "web" : "https://github.com/rbowen/date-dayofweek"
       }
    },
-   "version" : "1.42",
+   "version" : "2.000",
    "x_serialization_backend" : "JSON::PP version 4.06"
 }

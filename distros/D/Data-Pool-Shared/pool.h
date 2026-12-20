@@ -72,7 +72,8 @@ typedef struct {
     uint64_t data_off;       /* 32: offset to slot data */
     uint64_t bitmap_off;     /* 40: offset to allocation bitmap */
     uint64_t owners_off;     /* 48: offset to per-slot owner PIDs */
-    uint8_t  _pad0[8];       /* 56-63 */
+    uint32_t align;          /* 56: requested payload alignment, or 0 */
+    uint32_t meta_size;      /* 60: bytes after each payload */
 
     /* ---- Cache line 1 (64-127): mutable state ---- */
     uint32_t used;           /* 64: allocated count (futex word) */
@@ -103,11 +104,22 @@ typedef struct {
     uint32_t    bitmap_words;
     uint64_t    capacity;    /* cached-at-attach geometry (peer may corrupt hdr->capacity) */
     uint32_t    elem_size;   /* cached-at-attach geometry (peer may corrupt hdr->elem_size) */
+    uint32_t    variant_id;
+    uint32_t    align;
+    uint32_t    meta_size;
+    size_t      slot_stride;
     char       *path;
     int         notify_fd;
     int         backing_fd;
     uint32_t    scan_hint;
 } PoolHandle;
+
+typedef struct {
+    uint32_t align;
+    uint32_t meta_size;
+    bool     meta_size_set;
+    mode_t   mode;
+} PoolOptions;
 
 /* ================================================================
  * Utility
@@ -167,13 +179,17 @@ static inline int pool_remaining_time(const struct timespec *deadline,
  * ================================================================ */
 
 static inline uint8_t *pool_slot_ptr(PoolHandle *h, uint64_t slot) {
-    return h->data + slot * h->elem_size;
+    return h->data + slot * h->slot_stride;
+}
+
+static inline uint8_t *pool_meta_ptr(PoolHandle *h, uint64_t slot) {
+    return pool_slot_ptr(h, slot) + h->elem_size;
 }
 
 static inline int pool_is_allocated(PoolHandle *h, uint64_t slot) {
     uint32_t widx = (uint32_t)(slot / 64);
     int bit = (int)(slot % 64);
-    uint64_t word = __atomic_load_n(&h->bitmap[widx], __ATOMIC_RELAXED);
+    uint64_t word = __atomic_load_n(&h->bitmap[widx], __ATOMIC_ACQUIRE);
     return (word >> bit) & 1;
 }
 
@@ -203,7 +219,7 @@ static inline int64_t pool_try_alloc(PoolHandle *h) {
             if (__atomic_compare_exchange_n(&h->owners[slot], &unowned, mypid,
                     0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
                 __atomic_add_fetch(&h->hdr->used, 1, __ATOMIC_RELEASE);
-                memset(pool_slot_ptr(h, slot), 0, h->elem_size);
+                memset(pool_slot_ptr(h, slot), 0, (size_t)h->elem_size + h->meta_size);
                 uint64_t new_word = __atomic_or_fetch(&h->bitmap[widx],
                         (uint64_t)1 << bit, __ATOMIC_RELEASE);
                 __atomic_add_fetch(&h->hdr->stat_allocs, 1, __ATOMIC_RELAXED);
@@ -244,7 +260,7 @@ static inline int64_t pool_alloc(PoolHandle *h, double timeout) {
     for (;;) {
         if (POOL_WAIT_INTERRUPTED()) { errno = EINTR; return -2; }
         uint32_t cur_used = __atomic_load_n(&hdr->used, __ATOMIC_RELAXED);
-        if ((uint64_t)cur_used < hdr->capacity) {
+        if ((uint64_t)cur_used < h->capacity) {
             slot = pool_try_alloc(h);
             if (slot >= 0) return slot;
         }
@@ -259,7 +275,7 @@ static inline int64_t pool_alloc(PoolHandle *h, double timeout) {
         __atomic_thread_fence(__ATOMIC_SEQ_CST);
 
         cur_used = __atomic_load_n(&hdr->used, __ATOMIC_ACQUIRE);
-        if ((uint64_t)cur_used >= hdr->capacity) {
+        if ((uint64_t)cur_used >= h->capacity) {
             /* Rescan at least every second: a recover_stale killed mid-slot can leave
              * `used` one high, so a full-looking pool may hold a free slot. */
             struct timespec recheck = { 1, 0 }, *pts = &recheck;
@@ -374,7 +390,7 @@ static inline int pool_alloc_n(PoolHandle *h, uint64_t *out, uint32_t count,
 
     /* count > capacity can never be satisfied: fail fast rather than grab the
      * whole pool and block forever. */
-    if ((uint64_t)count > h->hdr->capacity) return 0;
+    if ((uint64_t)count > h->capacity) return 0;
 
     PoolHeader *hdr = h->hdr;
     struct timespec deadline, remaining;
@@ -413,7 +429,7 @@ static inline int pool_alloc_n(PoolHandle *h, uint64_t *out, uint32_t count,
 /* capacity - used, never wrapping: `used` can run one high (see pool_alloc) */
 static inline uint64_t pool_available(PoolHandle *h) {
     uint64_t used = __atomic_load_n(&h->hdr->used, __ATOMIC_RELAXED);
-    return used >= h->hdr->capacity ? 0 : h->hdr->capacity - used;
+    return used >= h->capacity ? 0 : h->capacity - used;
 }
 
 /* ================================================================
@@ -462,62 +478,14 @@ static inline uint32_t pool_recover_stale(PoolHandle *h) {
 }
 
 /* ================================================================
- * Layout calculation
- * ================================================================ */
-
-static inline void pool_calc_layout(uint64_t capacity, uint32_t elem_size,
-                                     uint64_t *bitmap_off, uint64_t *owners_off,
-                                     uint64_t *data_off, uint64_t *total_size) {
-    uint64_t bwords = (capacity + 63) / 64;
-    uint64_t bitmap_sz = bwords * 8;
-    uint64_t owners_sz = POOL_ALIGN8(capacity * 4);
-    uint64_t data_sz   = (uint64_t)capacity * elem_size;
-
-    *bitmap_off   = sizeof(PoolHeader);
-    *owners_off   = *bitmap_off + bitmap_sz;
-    *data_off     = *owners_off + owners_sz;
-    *total_size   = *data_off + data_sz;
-}
-
-/* ================================================================
- * Header initialization (shared by pool_create and pool_create_memfd)
- * ================================================================ */
-
-static inline void pool_init_header(void *base, uint64_t total,
-                                     uint32_t elem_size, uint32_t variant_id,
-                                     uint64_t capacity, uint64_t bm_off,
-                                     uint64_t own_off, uint64_t dat_off) {
-    PoolHeader *hdr = (PoolHeader *)base;
-    memset(base, 0, (size_t)total);
-    hdr->version    = POOL_VERSION;
-    hdr->elem_size  = elem_size;
-    hdr->variant_id = variant_id;
-    hdr->capacity   = capacity;
-    hdr->total_size = total;
-    hdr->data_off   = dat_off;
-    hdr->bitmap_off = bm_off;
-    hdr->owners_off = own_off;
-    __atomic_thread_fence(__ATOMIC_SEQ_CST);
-    /* Publish magic LAST, as a release store: it is the commit point, so a
-       creator killed before it leaves magic==0 and never a file mistaken for
-       a valid one.  A kill during the field stores leaves one to remove by
-       hand. */
-    __atomic_store_n(&hdr->magic, POOL_MAGIC, __ATOMIC_RELEASE);
-
-}
-
-/* ================================================================
  * Create / Open / Close
  * ================================================================ */
 
 #define POOL_ERR(fmt, ...) do { if (errbuf) snprintf(errbuf, POOL_ERR_BUFLEN, fmt, ##__VA_ARGS__); } while(0)
 
-/* Max capacity to prevent bitmap_words (uint32_t) truncation */
-#define POOL_MAX_CAPACITY ((uint64_t)UINT32_MAX * 64)
+#define POOL_MAX_FILE_CAPACITY ((uint64_t)UINT32_MAX * 64)
+#define POOL_CAPACITY_ERROR "capacity exceeds UINT32_MAX (4294967295)"
 
-/* Fixed element width for the typed variants; 0 for RAW/STR (caller-chosen).
- * A crafted file could pair a typed variant_id with a wrong elem_size and drive
- * the typed accessors past a slot or into a misaligned atomic; pin it here. */
 static inline uint32_t pool_variant_elem_size(uint32_t variant_id) {
     switch (variant_id) {
         case POOL_VAR_I64: case POOL_VAR_F64: return 8;
@@ -526,54 +494,105 @@ static inline uint32_t pool_variant_elem_size(uint32_t variant_id) {
     }
 }
 
-/* Validate header: magic, version, variant, sizes, AND layout offsets. */
-static inline int pool_validate_header(const PoolHeader *hdr, uint64_t file_size,
-                                        uint32_t expected_variant) {
-    if (hdr->magic != POOL_MAGIC) return 0;
-    if (hdr->version != POOL_VERSION) return 0;
-    if (hdr->variant_id != expected_variant) return 0;
-    { uint32_t w = pool_variant_elem_size(hdr->variant_id);
-      if (w && hdr->elem_size != w) return 0; }   /* typed variant: elem_size must match its fixed width */
-    if (hdr->capacity == 0 || hdr->capacity > POOL_MAX_CAPACITY) return 0;
-    if (hdr->elem_size == 0) return 0;
-    /* Full-layout overflow check, identical to the one the create paths apply:
-     * total = header + bitmap + owners + data. Counting only sizeof(PoolHeader)
-     * here was weaker than at creation, so a crafted header could wrap
-     * total_size mod 2^64, satisfy the equality checks below, and leave the
-     * derived slot pointers far outside the mapping.
-     * capacity <= POOL_MAX_CAPACITY (checked above) bounds the bitmap/owners
-     * products, so computing the overhead cannot itself overflow. */
-    {   uint64_t overhead = sizeof(PoolHeader)
-                          + ((hdr->capacity + 63) / 64) * 8
-                          + POOL_ALIGN8(hdr->capacity * 4);
-        if (hdr->capacity > (UINT64_MAX - overhead) / hdr->elem_size) return 0;
-    }
-    if (hdr->total_size != file_size) return 0;
+static inline int pool_valid_align(uint32_t align, uint32_t variant_id) {
+    uint32_t width = pool_variant_elem_size(variant_id);
+    long page_size = sysconf(_SC_PAGESIZE);
+    return align && align >= width && !(align & (align - 1))
+        && page_size > 0 && align <= (uint64_t)page_size;
+}
 
-    uint64_t bm_off, own_off, dat_off, total;
-    pool_calc_layout(hdr->capacity, hdr->elem_size, &bm_off, &own_off, &dat_off, &total);
+static inline int pool_calc_layout(PoolHeader *hdr, size_t *stride) {
+    uint64_t align = hdr->align ? hdr->align : pool_variant_elem_size(hdr->variant_id);
+    uint64_t mask = align ? align - 1 : 0;
+    uint64_t slot_size = (uint64_t)hdr->elem_size + hdr->meta_size;
+    uint64_t slot_stride = (slot_size + mask) & ~mask;
 
-    if (hdr->bitmap_off != bm_off) return 0;
-    if (hdr->owners_off != own_off) return 0;
-    if (hdr->data_off   != dat_off) return 0;
-    if (hdr->total_size != total)   return 0;
+    hdr->bitmap_off = sizeof(PoolHeader);
+    hdr->owners_off = hdr->bitmap_off + ((hdr->capacity + 63) / 64) * 8;
+    hdr->data_off = (hdr->owners_off + POOL_ALIGN8(hdr->capacity * 4) + mask) & ~mask;
+    if (hdr->data_off > PTRDIFF_MAX
+        || hdr->capacity > ((uint64_t)PTRDIFF_MAX - hdr->data_off) / slot_stride)
+        return 0;
+    hdr->total_size = hdr->data_off + hdr->capacity * slot_stride;
+    *stride = (size_t)slot_stride;
     return 1;
 }
 
-static inline PoolHandle *pool_setup_handle(void *base, size_t map_size,
-                                             const char *path, int backing_fd) {
+static inline int pool_prepare_header(uint64_t capacity, uint64_t elem_size,
+                                      uint32_t variant_id, const PoolOptions *options,
+                                      PoolHeader *hdr, size_t *stride, char *errbuf) {
+    if (capacity == 0) { POOL_ERR("capacity must be > 0"); return 0; }
+    if (elem_size == 0) { POOL_ERR("elem_size must be > 0"); return 0; }
+    if (elem_size > UINT32_MAX) { POOL_ERR("elem_size too large"); return 0; }
+    if (capacity > UINT32_MAX) { POOL_ERR(POOL_CAPACITY_ERROR); return 0; }
+    if (options->align && !pool_valid_align(options->align, variant_id)) {
+        POOL_ERR("align must be a power of two between the natural alignment and the page size");
+        return 0;
+    }
+    hdr->version = POOL_VERSION;
+    hdr->capacity = capacity;
+    hdr->elem_size = (uint32_t)elem_size;
+    hdr->variant_id = variant_id;
+    hdr->align = options->align;
+    hdr->meta_size = options->meta_size;
+    if (!pool_calc_layout(hdr, stride)) {
+        POOL_ERR("pool layout size overflow"); return 0;
+    }
+    return 1;
+}
+
+static inline void pool_init_header(void *base, const PoolHeader *layout) {
     PoolHeader *hdr = (PoolHeader *)base;
+    memset(base, 0, (size_t)layout->total_size);
+    memcpy(hdr, layout, offsetof(PoolHeader, used));
+    /* Publish magic last so an interrupted initialization cannot pass validation. */
+    __atomic_store_n(&hdr->magic, POOL_MAGIC, __ATOMIC_RELEASE);
+}
+
+static inline int pool_validate_header(const PoolHeader *hdr, uint64_t file_size,
+                                        uint32_t expected_variant, size_t *stride) {
+    if (hdr->magic != POOL_MAGIC || hdr->version != POOL_VERSION) return 0;
+    if (hdr->variant_id != expected_variant) return 0;
+    uint32_t width = pool_variant_elem_size(expected_variant);
+    if (width && hdr->elem_size != width) return 0;
+    if (hdr->capacity == 0 || hdr->capacity > POOL_MAX_FILE_CAPACITY) return 0;
+    if (hdr->elem_size == 0) return 0;
+    if (hdr->align && !pool_valid_align(hdr->align, expected_variant)) return 0;
+    if (hdr->total_size != file_size) return 0;
+
+    PoolHeader expected = *hdr;
+    return pool_calc_layout(&expected, stride)
+        && hdr->bitmap_off == expected.bitmap_off
+        && hdr->owners_off == expected.owners_off
+        && hdr->data_off == expected.data_off
+        && hdr->total_size == expected.total_size;
+}
+
+static inline void pool_read_header(const PoolHeader *hdr, PoolHeader *snapshot) {
+    snapshot->magic = __atomic_load_n(&hdr->magic, __ATOMIC_ACQUIRE);
+    size_t offset = offsetof(PoolHeader, version);
+    memcpy((uint8_t *)snapshot + offset, (const uint8_t *)hdr + offset,
+           offsetof(PoolHeader, used) - offset);
+}
+
+static inline PoolHandle *pool_setup_handle(void *base, const PoolHeader *layout,
+                                             size_t stride, const char *path, int backing_fd) {
+    size_t map_size = (size_t)layout->total_size;
     PoolHandle *h = (PoolHandle *)calloc(1, sizeof(PoolHandle));
     if (!h) { munmap(base, map_size); if (backing_fd >= 0) close(backing_fd); return NULL; }
 
-    h->hdr         = hdr;
-    h->bitmap      = (uint64_t *)((uint8_t *)base + hdr->bitmap_off);
-    h->owners      = (uint32_t *)((uint8_t *)base + hdr->owners_off);
-    h->data        = (uint8_t *)base + hdr->data_off;
+    h->hdr         = (PoolHeader *)base;
+    h->bitmap      = (uint64_t *)((uint8_t *)base + layout->bitmap_off);
+    h->owners      = (uint32_t *)((uint8_t *)base + layout->owners_off);
+    h->data        = (uint8_t *)base + layout->data_off;
     h->mmap_size   = map_size;
-    h->bitmap_words = (uint32_t)((hdr->capacity + 63) / 64);
-    h->capacity    = hdr->capacity;   /* validated at attach; use cached copy for all indexing/bounds */
-    h->elem_size   = hdr->elem_size;  /* validated at attach; use cached copy for all slot addressing */
+    h->bitmap_words = (uint32_t)((layout->capacity + 63) / 64);
+    h->capacity    = layout->capacity;
+    h->elem_size   = layout->elem_size;
+    h->variant_id  = layout->variant_id;
+    h->align       = layout->align;
+    h->meta_size   = layout->meta_size;
+    h->slot_stride = stride;
     h->path        = path ? strdup(path) : NULL;
     h->notify_fd   = -1;
     h->backing_fd  = backing_fd;
@@ -584,14 +603,20 @@ static inline PoolHandle *pool_setup_handle(void *base, size_t map_size,
 
 /* Securely obtain a fd: create exclusively (O_CREAT|O_EXCL|O_NOFOLLOW at mode,
  * default 0600), or attach an existing file (O_RDWR|O_NOFOLLOW, no O_CREAT). */
-static int pool_secure_open(const char *path, mode_t mode, char *errbuf) {
+static int pool_secure_open(const char *path, mode_t mode, bool can_create, char *errbuf) {
     for (int attempt = 0; attempt < 100; attempt++) {
-        int fd = open(path, O_RDWR|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC, mode);
-        if (fd >= 0) { (void)fchmod(fd, mode); return fd; }   /* exact mode: umask narrowed the O_EXCL create */
-        if (errno != EEXIST) { POOL_ERR("create %s: %s", path, strerror(errno)); return -1; }
-        fd = open(path, O_RDWR|O_NOFOLLOW|O_CLOEXEC);
+        if (can_create) {
+            int fd = open(path, O_RDWR|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC, mode);
+            if (fd >= 0) return fd;
+            if (errno != EEXIST) { POOL_ERR("create %s: %s", path, strerror(errno)); return -1; }
+        }
+        int fd = open(path, O_RDWR|O_NOFOLLOW|O_CLOEXEC);
         if (fd >= 0) return fd;
-        if (errno == ENOENT) continue;   /* creator unlinked between our two opens; retry */
+        if (errno == ENOENT) {
+            if (can_create) continue;   /* creator unlinked between our two opens; retry */
+            POOL_ERR(POOL_CAPACITY_ERROR);
+            return -1;
+        }
         POOL_ERR("open %s: %s", path, strerror(errno));  /* ELOOP => symlink rejected */
         return -1;
     }
@@ -632,25 +657,21 @@ static int pool_reserve(int fd, uint64_t size) {
 }
 
 static PoolHandle *pool_create(const char *path, uint64_t capacity,
-                                uint32_t elem_size, uint32_t variant_id,
-                                mode_t mode, char *errbuf) {
+                                uint64_t elem_size, uint32_t variant_id,
+                                const PoolOptions *options, char *errbuf) {
     if (errbuf) errbuf[0] = '\0';
 
-    if (capacity == 0) { POOL_ERR("capacity must be > 0"); return NULL; }
-    if (elem_size == 0) { POOL_ERR("elem_size must be > 0"); return NULL; }
-    if (capacity > POOL_MAX_CAPACITY) { POOL_ERR("capacity too large"); return NULL; }
-    {   /* full-layout overflow check: total = header + bitmap + owners + data.
-           capacity <= POOL_MAX_CAPACITY bounds the bitmap/owners products. */
-        uint64_t overhead = sizeof(PoolHeader) + ((capacity + 63) / 64) * 8 + POOL_ALIGN8(capacity * 4);
-        if (capacity > (UINT64_MAX - overhead) / elem_size) {
-            POOL_ERR("capacity * elem_size overflow"); return NULL;
-        }
-    }
-
-    uint64_t bm_off, own_off, dat_off, total;
-    pool_calc_layout(capacity, elem_size, &bm_off, &own_off, &dat_off, &total);
+    /* Oversized requests can still attach a pool written by an older release. */
+    bool can_create = capacity <= UINT32_MAX;
+    PoolHeader layout = {0};
+    size_t stride = 0;
+    if ((!path || can_create)
+        && !pool_prepare_header(capacity, elem_size, variant_id, options, &layout, &stride, errbuf))
+        return NULL;
+    uint64_t total = layout.total_size;
 
     int fd = -1;
+    mode_t mode = options->mode;
     int anonymous = (path == NULL);
     size_t map_size;
     void *base;
@@ -664,7 +685,7 @@ static PoolHandle *pool_create(const char *path, uint64_t capacity,
             return NULL;
         }
     } else {
-        fd = pool_secure_open(path, mode, errbuf);
+        fd = pool_secure_open(path, mode, can_create, errbuf);
         if (fd < 0) return NULL;
 
         if (flock(fd, LOCK_EX) < 0) {
@@ -679,9 +700,17 @@ static PoolHandle *pool_create(const char *path, uint64_t capacity,
         }
 
         int is_new = (st.st_size == 0);
+        if (is_new && !can_create) {
+            POOL_ERR(POOL_CAPACITY_ERROR);
+            flock(fd, LOCK_UN); close(fd); return NULL;
+        }
 
         if (!is_new && (uint64_t)st.st_size < sizeof(PoolHeader)) {
             POOL_ERR("%s: file too small (%lld)", path, (long long)st.st_size);
+            flock(fd, LOCK_UN); close(fd); return NULL;
+        }
+        if ((uint64_t)st.st_size > PTRDIFF_MAX) {
+            POOL_ERR("%s: file too large", path);
             flock(fd, LOCK_UN); close(fd); return NULL;
         }
 
@@ -710,14 +739,17 @@ static PoolHandle *pool_create(const char *path, uint64_t capacity,
         }
 
         if (!is_new) {
-            if (!pool_validate_header((PoolHeader *)base, (uint64_t)st.st_size, variant_id)) {
+            PoolHeader existing = {0};
+            size_t existing_stride;
+            pool_read_header((PoolHeader *)base, &existing);
+            if (!pool_validate_header(&existing, map_size, variant_id, &existing_stride)) {
                 /* Recover an abandoned mid-init file: a creator killed
                  * between the ftruncate and the header init leaves a
                  * full-size, all-zero (magic==0) file that would brick every
                  * future open of this path.  Re-initialize ONLY when it is
                  * exactly our size, still uninitialized, and owned by us;
                  * anything else still errors. */
-                if (((PoolHeader *)base)->magic == 0 && (uint64_t)st.st_size == total
+                if (can_create && existing.magic == 0 && map_size == total
                     && st.st_uid == geteuid() && pool_file_is_zero(fd, map_size)) {
                     if (fchmod(fd, mode) < 0) {
                         POOL_ERR("%s: fchmod: %s", path, strerror(errno));
@@ -727,17 +759,16 @@ static PoolHandle *pool_create(const char *path, uint64_t capacity,
                         POOL_ERR("%s: cannot reserve %llu bytes: %s", path, (unsigned long long)total, strerror(errno));
                         munmap(base, map_size); flock(fd, LOCK_UN); close(fd); return NULL;
                     }
-                    pool_init_header(base, total, elem_size, variant_id, capacity,
-                                     bm_off, own_off, dat_off);
+                    pool_init_header(base, &layout);
                     flock(fd, LOCK_UN); close(fd);
-                    return pool_setup_handle(base, map_size, path, -1);
+                    return pool_setup_handle(base, &layout, stride, path, -1);
                 }
-                if (((PoolHeader *)base)->magic == 0 && (uint64_t)st.st_size == total
+                if (can_create && existing.magic == 0 && map_size == total
                     && st.st_uid == geteuid())
                     POOL_ERR("%s: incomplete pool file left by an interrupted create; remove it and retry", path);
-                else if (((PoolHeader *)base)->magic == POOL_MAGIC && ((PoolHeader *)base)->version != POOL_VERSION)
+                else if (existing.magic == POOL_MAGIC && existing.version != POOL_VERSION)
                     POOL_ERR("%s: pool file format version %u is not supported by this build (format %u); recreate it with this version",
-                             path, ((PoolHeader *)base)->version, POOL_VERSION);
+                             path, existing.version, POOL_VERSION);
                 else
                     POOL_ERR("%s: invalid or incompatible pool file", path);
                 munmap(base, map_size); flock(fd, LOCK_UN); close(fd); return NULL;
@@ -745,49 +776,45 @@ static PoolHandle *pool_create(const char *path, uint64_t capacity,
             /* Attaching an existing file must match the requested geometry, else
              * a caller that grew capacity/elem_size in code but kept the old file
              * would silently get the old (smaller) pool (shmget-style EINVAL). */
-            PoolHeader *ehdr = (PoolHeader *)base;
-            if (ehdr->capacity != capacity || ehdr->elem_size != elem_size) {
-                POOL_ERR("%s: geometry mismatch (file capacity=%llu elem_size=%u; requested capacity=%llu elem_size=%u)",
-                         path, (unsigned long long)ehdr->capacity, ehdr->elem_size,
-                         (unsigned long long)capacity, elem_size);
+            if (existing.capacity != capacity || existing.elem_size != elem_size) {
+                POOL_ERR("%s: geometry mismatch (file capacity=%llu elem_size=%u; requested capacity=%llu elem_size=%llu)",
+                         path, (unsigned long long)existing.capacity, existing.elem_size,
+                         (unsigned long long)capacity, (unsigned long long)elem_size);
+                munmap(base, map_size); flock(fd, LOCK_UN); close(fd); return NULL;
+            }
+            if ((options->align && existing.align != options->align)
+                || (options->meta_size_set && existing.meta_size != options->meta_size)) {
+                POOL_ERR("%s: geometry mismatch (file align=%u meta_size=%u)",
+                         path, existing.align, existing.meta_size);
                 munmap(base, map_size); flock(fd, LOCK_UN); close(fd); return NULL;
             }
             flock(fd, LOCK_UN);
             close(fd);
-            return pool_setup_handle(base, map_size, path, -1);
+            return pool_setup_handle(base, &existing, existing_stride, path, -1);
         }
     }
 
     /* Initialize header -- flock still held for file-backed new files */
-    pool_init_header(base, total, elem_size, variant_id, capacity,
-                     bm_off, own_off, dat_off);
+    pool_init_header(base, &layout);
 
     if (fd >= 0) {
         flock(fd, LOCK_UN);
         close(fd);
     }
 
-    return pool_setup_handle(base, map_size, path, -1);
+    return pool_setup_handle(base, &layout, stride, path, -1);
 }
 
 static PoolHandle *pool_create_memfd(const char *name, uint64_t capacity,
-                                      uint32_t elem_size, uint32_t variant_id,
-                                      char *errbuf) {
+                                      uint64_t elem_size, uint32_t variant_id,
+                                const PoolOptions *options, char *errbuf) {
     if (errbuf) errbuf[0] = '\0';
 
-    if (capacity == 0) { POOL_ERR("capacity must be > 0"); return NULL; }
-    if (elem_size == 0) { POOL_ERR("elem_size must be > 0"); return NULL; }
-    if (capacity > POOL_MAX_CAPACITY) { POOL_ERR("capacity too large"); return NULL; }
-    {   /* full-layout overflow check: total = header + bitmap + owners + data.
-           capacity <= POOL_MAX_CAPACITY bounds the bitmap/owners products. */
-        uint64_t overhead = sizeof(PoolHeader) + ((capacity + 63) / 64) * 8 + POOL_ALIGN8(capacity * 4);
-        if (capacity > (UINT64_MAX - overhead) / elem_size) {
-            POOL_ERR("capacity * elem_size overflow"); return NULL;
-        }
-    }
-
-    uint64_t bm_off, own_off, dat_off, total;
-    pool_calc_layout(capacity, elem_size, &bm_off, &own_off, &dat_off, &total);
+    PoolHeader layout = {0};
+    size_t stride;
+    if (!pool_prepare_header(capacity, elem_size, variant_id, options, &layout, &stride, errbuf))
+        return NULL;
+    uint64_t total = layout.total_size;
 
     int fd = memfd_create(name ? name : "pool", MFD_CLOEXEC | MFD_ALLOW_SEALING);
     if (fd < 0) { POOL_ERR("memfd_create: %s", strerror(errno)); return NULL; }
@@ -811,10 +838,9 @@ static PoolHandle *pool_create_memfd(const char *name, uint64_t capacity,
         close(fd); return NULL;
     }
 
-    pool_init_header(base, total, elem_size, variant_id, capacity,
-                     bm_off, own_off, dat_off);
+    pool_init_header(base, &layout);
 
-    return pool_setup_handle(base, (size_t)total, NULL, fd);
+    return pool_setup_handle(base, &layout, stride, NULL, fd);
 }
 
 static PoolHandle *pool_open_fd(int fd, uint32_t variant_id, char *errbuf) {
@@ -828,6 +854,10 @@ static PoolHandle *pool_open_fd(int fd, uint32_t variant_id, char *errbuf) {
 
     if ((uint64_t)st.st_size < sizeof(PoolHeader)) {
         POOL_ERR("fd %d: too small (%lld)", fd, (long long)st.st_size);
+        return NULL;
+    }
+    if ((uint64_t)st.st_size > PTRDIFF_MAX) {
+        POOL_ERR("fd %d: too large", fd);
         return NULL;
     }
 
@@ -845,10 +875,13 @@ static PoolHandle *pool_open_fd(int fd, uint32_t variant_id, char *errbuf) {
         return NULL;
     }
 
-    if (!pool_validate_header((PoolHeader *)base, (uint64_t)st.st_size, variant_id)) {
-        if (((PoolHeader *)base)->magic == POOL_MAGIC && ((PoolHeader *)base)->version != POOL_VERSION)
+    PoolHeader existing = {0};
+    size_t stride;
+    pool_read_header((PoolHeader *)base, &existing);
+    if (!pool_validate_header(&existing, map_size, variant_id, &stride)) {
+        if (existing.magic == POOL_MAGIC && existing.version != POOL_VERSION)
             POOL_ERR("fd %d: pool file format version %u is not supported by this build (format %u)",
-                     fd, ((PoolHeader *)base)->version, POOL_VERSION);
+                     fd, existing.version, POOL_VERSION);
         else
             POOL_ERR("fd %d: invalid or incompatible pool", fd);
         munmap(base, map_size);
@@ -862,7 +895,7 @@ static PoolHandle *pool_open_fd(int fd, uint32_t variant_id, char *errbuf) {
         return NULL;
     }
 
-    return pool_setup_handle(base, map_size, NULL, myfd);
+    return pool_setup_handle(base, &existing, stride, NULL, myfd);
 }
 
 static void pool_destroy(PoolHandle *h) {

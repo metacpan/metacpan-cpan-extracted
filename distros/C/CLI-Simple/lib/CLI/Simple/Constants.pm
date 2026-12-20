@@ -5,7 +5,7 @@ use warnings;
 
 use parent qw(Exporter);
 
-our $VERSION = '2.7.1';
+our $VERSION = '2.8.0';
 
 use Readonly;
 
@@ -134,6 +134,9 @@ Readonly::Array our @VALID_OPTIONS => qw(
   extra_options
   help_sections
   manifest_commands
+  manifest_help
+  manifest_tree
+  manifest_selection
   option_specs
   options
   temp_dir

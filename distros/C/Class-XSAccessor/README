@@ -19,7 +19,12 @@ SYNOPSIS
           foo => 'foo',
           bar => 'bar',
         },
-        predicates => {
+        # "predicates" is an alias for "defined_predicates"
+        defined_predicates => {
+          defined_foo => 'foo',
+          defined_bar => 'bar',
+        },
+        exists_predicates => {
           has_foo => 'foo',
           has_bar => 'bar',
         },
@@ -47,9 +52,10 @@ SYNOPSIS
 
 DESCRIPTION
     Class::XSAccessor implements fast read, write and read/write accessors
-    in XS. Additionally, it can provide predicates such as "has_foo()" for
-    testing whether the attribute "foo" is defined in the object. It only
-    works with objects that are implemented as ordinary hashes.
+    in XS. Additionally, it can provide predicates such as has_foo() for
+    testing whether the attribute "foo" exists in the object (which is
+    different from "is defined within the object"). It only works with
+    objects that are implemented as ordinary hashes.
     Class::XSAccessor::Array implements the same interface for objects that
     use arrays for their internal representation.
 
@@ -65,7 +71,7 @@ DESCRIPTION
       }
 
     That means they can be called on objects and classes but will not clone
-    objects entirely. Parameters to "new()" are added to the object.
+    objects entirely. Parameters to new() are added to the object.
 
     The XS accessor methods are between 3 and 4 times faster than typical
     pure-Perl accessors in some simple benchmarking. The lower factor
@@ -87,6 +93,11 @@ DESCRIPTION
     seems like a really superfluous thing to you, then consider a large
     class hierarchy with interfaces such as PPI. These methods are provided
     by the "true" and "false" options - see the synopsis.
+
+    "defined_predicates" check whether a given object attribute is defined.
+    "predicates" is an alias for "defined_predicates" for compatibility with
+    older versions of "Class::XSAccessor". "exists_predicates" checks
+    whether the given attribute exists in the object using "exists".
 
 OPTIONS
     In addition to specifying the types and names of accessors, additional
@@ -139,8 +150,9 @@ LVALUES
       print $address->zip_code, "\n"; # prints 76135
 
 CAVEATS
-    Probably won't work for objects based on *tied* hashes. But that's a
-    strange thing to do anyway.
+    Objects based on *tied* or restricted hashes (and tied arrays) are
+    supported via automatic fallback to Perl's standard hash/array APIs,
+    while the fast paths target ordinary hashes and arrays.
 
     Scary code exploiting strange XS features.
 
@@ -165,13 +177,13 @@ SEE ALSO
 
     *   AutoXS
 
-AUTHOR
-    Steffen Mueller <smueller@cpan.org>
+AUTHORS
+    *   Steffen Mueller <cpan@steffen-mueller.net>
 
-    chocolateboy <chocolate@cpan.org>
+    *   chocolateboy <chocolate@cpan.org>
 
 COPYRIGHT AND LICENSE
-    Copyright (C) 2008, 2009, 2010, 2011, 2012 by Steffen Mueller
+    Copyright (C) 2008-2026 by Steffen Mueller
 
     This library is free software; you can redistribute it and/or modify it
     under the same terms as Perl itself, either Perl version 5.8 or, at your

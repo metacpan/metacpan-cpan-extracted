@@ -1,0 +1,10 @@
+{
+  "name": "test_market",
+  "title": "A tradition on the five-day test cycle",
+  "cycle": "test_five",
+  "rows": {
+    "legi": "Legi line",
+    "wage": { "text": "Wage line", "meaning": "a test field" }
+  },
+  "sources": [ { "citation": "Test data only." } ]
+}

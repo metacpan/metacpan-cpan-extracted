@@ -22,6 +22,7 @@ t/detach.t
 t/disembowel.t
 t/guts.t
 t/issue-12.t
+t/issue-14.t
 t/matches.t
 t/parent.t
 t/postinsert.t

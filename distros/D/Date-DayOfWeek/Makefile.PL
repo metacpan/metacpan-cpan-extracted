@@ -8,13 +8,17 @@ WriteMakefile(
     'ABSTRACT_FROM'    => 'lib/Date/DayOfWeek.pm',
     'AUTHOR'           => 'Rich Bowen <rbowen@rcbowen.com>',
     'LICENSE'          => 'apache_2_0',
-    'MIN_PERL_VERSION' => '5.006',
+    'MIN_PERL_VERSION' => '5.014',
     'EXE_FILES'        => ['bin/dayofweek'],
+    'test'             => { TESTS => 't/*.t t/lore/*.t' },
     'PREREQ_PM'        => {
         'Carp'         => 0,
         'Exporter'     => 0,
         'Scalar::Util' => 0,
         'Getopt::Long' => 0,
+        'File::Spec'   => 0,
+        'JSON::PP'     => 0,
+        'Storable'     => 0,
         'Pod::Usage'   => 0,
     },
     'TEST_REQUIRES' => {

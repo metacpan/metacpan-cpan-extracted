@@ -1,27 +1,7 @@
 #include "ppport.h"
 
-## we want hv_fetch but with the U32 hash argument of hv_fetch_ent, so do it ourselves...
-
-#ifdef hv_common_key_len
-
-# define CXSA_HASH_FETCH(hv, key, len, hash) \
-      hv_common_key_len((hv), (key), (len), HV_FETCH_JUST_SV, NULL, (hash))
-# define CXSA_HASH_FETCH_LVALUE(hv, key, len, hash) \
-      hv_common_key_len((hv), (key), (len), (HV_FETCH_JUST_SV|HV_FETCH_LVALUE), NULL, (hash))
-# define CXSA_HASH_EXISTS(hv, key, len, hash) \
-      hv_common_key_len((hv), (key), (len), HV_FETCH_ISEXISTS, NULL, (hash))
-
-#else
-
-# define CXSA_HASH_FETCH(hv, key, len, hash) hv_fetch((hv), (key), (len), 0)
-# define CXSA_HASH_FETCH_LVALUE(hv, key, len, hash) hv_fetch((hv), (key), (len), 1)
-# define CXSA_HASH_EXISTS(hv, key, len, hash) hv_exists((hv), (key), (len))
-
-#endif
-
-
 #ifndef croak_xs_usage
-#define croak_xs_usage(cv,msg) croak(aTHX_ "Usage: %s(%s)", GvNAME(CvGV(cv)), msg)
+#define croak_xs_usage(cv,msg) croak("Usage: %s(%s)", GvNAME(CvGV(cv)), msg)
 #endif
 
 MODULE = Class::XSAccessor        PACKAGE = Class::XSAccessor
@@ -37,8 +17,10 @@ getter(self)
   PPCODE:
     CXA_CHECK_HASH(self);
     CXAH_OPTIMIZE_ENTERSUB(getter);
-    if ((svp = CXSA_HASH_FETCH((HV *)SvRV(self), readfrom->key, readfrom->len, readfrom->hash)))
-      PUSHs(*svp);
+    if (LIKELY((svp = cxsa_hash_fetch_fast(aTHX_ (HV *)SvRV(self), readfrom)) != NULL)) {
+      ST(0) = *svp;
+      XSRETURN(1);
+    }
     else
       XSRETURN_UNDEF;
 
@@ -49,20 +31,11 @@ lvalue_accessor(self)
     /* Get the const hash key struct from the global storage */
     const autoxs_hashkey * readfrom = CXAH_GET_HASHKEY;
     SV** svp;
-    SV* sv;
   PPCODE:
     CXA_CHECK_HASH(self);
     CXAH_OPTIMIZE_ENTERSUB(lvalue_accessor);
-    if ((svp = CXSA_HASH_FETCH_LVALUE((HV *)SvRV(self), readfrom->key, readfrom->len, readfrom->hash))) {
-      sv = *svp;
-      sv_upgrade(sv, SVt_PVLV);
-      sv_magic(sv, 0, PERL_MAGIC_ext, Nullch, 0);
-      SvSMAGICAL_on(sv);
-      LvTYPE(sv) = '~';
-      SvREFCNT_inc(sv);
-      LvTARG(sv) = SvREFCNT_inc(sv);
-      SvMAGIC(sv)->mg_virtual = &cxsa_lvalue_acc_magic_vtable;
-      ST(0) = sv;
+    if (LIKELY((svp = cxsa_hash_fetch_lvalue_fast(aTHX_ (HV *)SvRV(self), readfrom)) != NULL)) {
+      ST(0) = *svp;
       XSRETURN(1);
     }
     else
@@ -78,9 +51,11 @@ setter(self, newvalue)
   PPCODE:
     CXA_CHECK_HASH(self);
     CXAH_OPTIMIZE_ENTERSUB(setter);
-    if (NULL == hv_store((HV*)SvRV(self), readfrom->key, readfrom->len, newSVsv(newvalue), readfrom->hash))
-      croak("Failed to write new value to hash.");
-    PUSHs(newvalue);
+    CXSA_HASH_STORE((HV*)SvRV(self), readfrom, newvalue);
+    if (GIMME_V == G_VOID)
+      XSRETURN_EMPTY;
+    ST(0) = newvalue;
+    XSRETURN(1);
 
 void
 chained_setter(self, newvalue)
@@ -92,9 +67,11 @@ chained_setter(self, newvalue)
   PPCODE:
     CXA_CHECK_HASH(self);
     CXAH_OPTIMIZE_ENTERSUB(chained_setter);
-    if (NULL == hv_store((HV*)SvRV(self), readfrom->key, readfrom->len, newSVsv(newvalue), readfrom->hash))
-      croak("Failed to write new value to hash.");
-    PUSHs(self);
+    CXSA_HASH_STORE((HV*)SvRV(self), readfrom, newvalue);
+    if (GIMME_V == G_VOID)
+      XSRETURN_EMPTY;
+    ST(0) = self;
+    XSRETURN(1);
 
 void
 accessor(self, ...)
@@ -108,13 +85,17 @@ accessor(self, ...)
     CXAH_OPTIMIZE_ENTERSUB(accessor);
     if (items > 1) {
       SV* newvalue = ST(1);
-      if (NULL == hv_store((HV*)SvRV(self), readfrom->key, readfrom->len, newSVsv(newvalue), readfrom->hash))
-        croak("Failed to write new value to hash.");
-      PUSHs(newvalue);
+      CXSA_HASH_STORE((HV*)SvRV(self), readfrom, newvalue);
+      if (GIMME_V == G_VOID)
+        XSRETURN_EMPTY;
+      ST(0) = newvalue;
+      XSRETURN(1);
     }
     else {
-      if ((svp = CXSA_HASH_FETCH((HV *)SvRV(self), readfrom->key, readfrom->len, readfrom->hash)))
-        PUSHs(*svp);
+      if (LIKELY((svp = cxsa_hash_fetch_fast(aTHX_ (HV *)SvRV(self), readfrom)) != NULL)) {
+        ST(0) = *svp;
+        XSRETURN(1);
+      }
       else
         XSRETURN_UNDEF;
     }
@@ -131,13 +112,17 @@ chained_accessor(self, ...)
     CXAH_OPTIMIZE_ENTERSUB(chained_accessor);
     if (items > 1) {
       SV* newvalue = ST(1);
-      if (NULL == hv_store((HV*)SvRV(self), readfrom->key, readfrom->len, newSVsv(newvalue), readfrom->hash))
-        croak("Failed to write new value to hash.");
-      PUSHs(self);
+      CXSA_HASH_STORE((HV*)SvRV(self), readfrom, newvalue);
+      if (GIMME_V == G_VOID)
+        XSRETURN_EMPTY;
+      ST(0) = self;
+      XSRETURN(1);
     }
     else {
-      if ((svp = CXSA_HASH_FETCH((HV *)SvRV(self), readfrom->key, readfrom->len, readfrom->hash)))
-        PUSHs(*svp);
+      if (LIKELY((svp = cxsa_hash_fetch_fast(aTHX_ (HV *)SvRV(self), readfrom)) != NULL)) {
+        ST(0) = *svp;
+        XSRETURN(1);
+      }
       else
         XSRETURN_UNDEF;
     }
@@ -151,7 +136,7 @@ exists_predicate(self)
   PPCODE:
     CXA_CHECK_HASH(self);
     CXAH_OPTIMIZE_ENTERSUB(exists_predicate);
-    if ( CXSA_HASH_EXISTS((HV *)SvRV(self), readfrom->key, readfrom->len, readfrom->hash) != NULL )
+    if (cxsa_hash_exists_fast(aTHX_ (HV *)SvRV(self), readfrom))
       XSRETURN_YES;
     else
       XSRETURN_NO;
@@ -166,10 +151,13 @@ defined_predicate(self)
   PPCODE:
     CXA_CHECK_HASH(self);
     CXAH_OPTIMIZE_ENTERSUB(defined_predicate);
-    if ( ((svp = CXSA_HASH_FETCH((HV *)SvRV(self), readfrom->key, readfrom->len, readfrom->hash))) && SvOK(*svp) )
-      XSRETURN_YES;
-    else
-      XSRETURN_NO;
+    if ((svp = cxsa_hash_fetch_fast(aTHX_ (HV *)SvRV(self), readfrom))) {
+      SV *sv = *svp;
+      SvGETMAGIC(sv);
+      if (SvOK(sv))
+        XSRETURN_YES;
+    }
+    XSRETURN_NO;
 
 void
 constructor(class, ...)
@@ -178,27 +166,47 @@ constructor(class, ...)
     int iStack;
     HV* hash;
     SV* obj;
-    const char* classname;
+    HV* stash;
   PPCODE:
     CXAH_OPTIMIZE_ENTERSUB(constructor);
 
-    classname = SvROK(class) ? sv_reftype(SvRV(class), 1) : SvPV_nolen_const(class);
+    if (UNLIKELY(!SvOK(class))) {
+      croak("Can't call constructor on an undefined value");
+    }
+
+    if (SvROK(class)) {
+      SV* const referent = SvRV(class);
+      if (UNLIKELY(!SvOBJECT(referent))) {
+        croak("Can't call constructor on an unblessed reference");
+      }
+      stash = SvSTASH(referent);
+    }
+    else {
+      stash = gv_stashsv(class, GV_ADD);
+    }
+
+    if (UNLIKELY(!stash)) {
+      croak("Can't bless into an invalid package");
+    }
+
+    if (UNLIKELY(items > 1 && !(items & 1))) {
+      croak("Uneven number of arguments to constructor.");
+    }
+
     hash = newHV();
-    obj = sv_bless(newRV_noinc((SV *)hash), gv_stashpv(classname, 1));
+    obj = sv_2mortal(sv_bless(newRV_noinc((SV *)hash), stash));
 
     if (items > 1) {
-      /* if @_ - 1 (for $class) is even: most compilers probably convert items % 2 into this, but just in case */
-      if (items & 1) {
-        for (iStack = 1; iStack < items; iStack += 2) {
-          /* we could check for the hv_store_ent return value, but perl doesn't in this situation (see pp_anonhash) */
-          (void)hv_store_ent(hash, ST(iStack), newSVsv(ST(iStack+1)), 0);
-        }
-      } else {
-        croak("Uneven number of arguments to constructor.");
+      if (items >= 13)
+        hv_ksplit(hash, (IV)((items - 1) >> 1));
+      for (iStack = 1; iStack < items; iStack += 2) {
+        /* we could check for the hv_store_ent return value, but perl doesn't in this situation (see pp_anonhash) */
+        (void)hv_store_ent(hash, ST(iStack), newSVsv(ST(iStack+1)), 0);
       }
     }
 
-    PUSHs(sv_2mortal(obj));
+    ST(0) = obj;
+    XSRETURN(1);
 
 void
 constant_false(self)
@@ -233,13 +241,15 @@ test(self, ...)
     CXAH_OPTIMIZE_ENTERSUB_TEST(test);
     if (items > 1) {
       SV* newvalue = ST(1);
-      if (NULL == hv_store((HV*)SvRV(self), readfrom->key, readfrom->len, newSVsv(newvalue), readfrom->hash))
-        croak("Failed to write new value to hash.");
+      CXSA_HASH_STORE((HV*)SvRV(self), readfrom, newvalue);
+      sp = PL_stack_base + ax - 1;
       PUSHs(newvalue);
     }
     else {
-      if ((svp = CXSA_HASH_FETCH((HV *)SvRV(self), readfrom->key, readfrom->len, readfrom->hash)))
+      if ((svp = cxsa_hash_fetch_fast(aTHX_ (HV *)SvRV(self), readfrom))) {
+        sp = PL_stack_base + ax - 1;
         PUSHs(*svp);
+      }
       else
         XSRETURN_UNDEF;
     }
@@ -257,26 +267,27 @@ newxs_getter(namesv, keysv)
     char *name;
     char *key;
     STRLEN namelen, keylen;
+    bool is_utf8;
   PPCODE:
     name = SvPV(namesv, namelen);
     key = SvPV(keysv, keylen);
+    is_utf8 = cBOOL(SvUTF8(keysv));
     switch (ix) {
     case 0: /* newxs_getter */
-      INSTALL_NEW_CV_HASH_OBJ(name, CXAH(getter), key, keylen);
+      INSTALL_NEW_CV_HASH_OBJ(name, CXAH(getter), key, keylen, is_utf8);
       break;
     case 1: { /* newxs_lvalue_accessor */
-        CV* cv;
-        INSTALL_NEW_CV_HASH_OBJ(name, CXAH(lvalue_accessor), key, keylen);
+        INSTALL_NEW_CV_HASH_OBJ(name, CXAH(lvalue_accessor), key, keylen, is_utf8);
         /* Make the CV lvalue-able. "cv" was set by the previous macro */
         CvLVALUE_on(cv);
       }
       break;
     case 2:
     case 3:
-      INSTALL_NEW_CV_HASH_OBJ(name, CXAH(defined_predicate), key, keylen);
+      INSTALL_NEW_CV_HASH_OBJ(name, CXAH(defined_predicate), key, keylen, is_utf8);
       break;
     case 4:
-      INSTALL_NEW_CV_HASH_OBJ(name, CXAH(exists_predicate), key, keylen);
+      INSTALL_NEW_CV_HASH_OBJ(name, CXAH(exists_predicate), key, keylen, is_utf8);
       break;
     default:
       croak("Invalid alias of newxs_getter called");
@@ -294,20 +305,22 @@ newxs_setter(namesv, keysv, chained)
     char *name;
     char *key;
     STRLEN namelen, keylen;
+    bool is_utf8;
   PPCODE:
     name = SvPV(namesv, namelen);
     key = SvPV(keysv, keylen);
+    is_utf8 = cBOOL(SvUTF8(keysv));
     if (ix == 0) { /* newxs_setter */
-    if (chained)
-      INSTALL_NEW_CV_HASH_OBJ(name, CXAH(chained_setter), key, keylen);
-    else
-      INSTALL_NEW_CV_HASH_OBJ(name, CXAH(setter), key, keylen);
+      if (chained)
+        INSTALL_NEW_CV_HASH_OBJ(name, CXAH(chained_setter), key, keylen, is_utf8);
+      else
+        INSTALL_NEW_CV_HASH_OBJ(name, CXAH(setter), key, keylen, is_utf8);
     }
     else { /* newxs_accessor */
       if (chained)
-        INSTALL_NEW_CV_HASH_OBJ(name, CXAH(chained_accessor), key, keylen);
+        INSTALL_NEW_CV_HASH_OBJ(name, CXAH(chained_accessor), key, keylen, is_utf8);
       else
-        INSTALL_NEW_CV_HASH_OBJ(name, CXAH(accessor), key, keylen);
+        INSTALL_NEW_CV_HASH_OBJ(name, CXAH(accessor), key, keylen, is_utf8);
     }
 
 void
@@ -342,9 +355,11 @@ newxs_test(namesv, keysv)
     char *name;
     char *key;
     STRLEN namelen, keylen;
+    bool is_utf8;
   PPCODE:
     name = SvPV(namesv, namelen);
     key = SvPV(keysv, keylen);
-    INSTALL_NEW_CV_HASH_OBJ(name, CXAH(test), key, keylen);
+    is_utf8 = cBOOL(SvUTF8(keysv));
+    INSTALL_NEW_CV_HASH_OBJ(name, CXAH(test), key, keylen, is_utf8);
 
 

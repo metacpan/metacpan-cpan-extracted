@@ -1,22 +1,66 @@
 Revision history for Math-Recaman
 
-1.6    2024-07-12
-        Fix a bug if you don't pass any flags in.
+1.7    2026-12-19
+        - Make it so you can pass flags in one by one.
+        - Minor docs improvements.
+        - Add a CONTRIBUTING.md file.
+        - Add comments to SVG and MIDI files with a note on the options used
+          to generate the file.
+        - Fix the tests on Perl 5.26 and later, which no longer have . in @INC.
+        - Share the tests' helper code in t/lib and remove the unused
+          boilerplate test.
+        - Fix which side of the number line SVG arcs are drawn on. The
+          side-choice flag now has two options, and the old names backwards
+          and mod still work:
+          * over-under, the default, puts arcs going up above the line and
+            arcs going down below it.
+          * alternate puts every other arc above the line.
+        - Color arcs by whether they go up or down from the previous number.
+        - Draw each SVG arc from the number it starts at to the one it ends at.
+        - Add an animation=animated flag for SVGs which draws each arc in
+          turn, with configurable duration (default 500ms) and pause flags.
+        - Move drawing and playing the sequence into Math::Recaman::SVG and
+          Math::Recaman::MIDI so they can be used and tested directly.
+        - MIDI files no longer need IO::String.
+        - Unknown or invalid flags, and flags for modes which take none, are
+          now errors (the unreleased animate flag is replaced by
+          animation=animated).
+        - Fix SVGs of the A008336 sequence having no width or height, and
+          getting broken colors with color-mode=gradient, when Math::BigInt is
+          installed.
+        - Refuse to draw SVGs wider than the new max-width flag (default
+          1,000,000 pixels) rather than trying to draw millions of dots.
+        - Colors can also be given as #rgb or rgb(r,g,b), including for
+          gradients.
+        - "recaman 0" prints no numbers rather than the first 71.
+        - The SVG and MIDI comments list the flags in a consistent order.
+        - Use Math::BigInt for the A008336 sequence if it is installed.
+        - Fix typos and out of date links in the docs, report bugs on GitHub.
+        - Set the version to 1.7 everywhere.
+        - Add GitHub Actions CI and release workflows.
+        - Require Perl 5.10 or later, the oldest version that is tested.
+        - Regenerate the examples with the fixed arcs, and add examples of
+          alternating arcs, a gradient and an animation.
+        - Add a layout=spiral flag for SVGs which puts the numbers around a
+          Sacks spiral instead of along a number line, and a max-dots flag to
+          stop that drawing enormous images. Add spiral examples.
+
+1.6    2024-07-13
+        - Fix a bug if you don't pass any flags in.
 
 1.5    2024-07-13
-        Fix the date of 1.0 in the Changes file.
-        Work out the size of the SVG canvas properly.
-        Update the POD to be more useful.
-        Standardize where the sequence checks are sourced from.
-        Add the ability to pass in flags to the various modes. This allows:
-        - Changing the tempo of the midi file.
-        - Changing the stride size of the number line in SVG.
-        - Change the width of the arcs.
-        - Change the colors of the arcs.
-        - Change how the arcs are drawn above and below the line.
-        - Arcs to be drawn as semi circles and make that the default.
-        - Arcs to be colored in a gradient.
+        - Fix the date of 1.0 in the Changes file.
+        - Work out the size of the SVG canvas properly.
+        - Update the POD to be more useful.
+        - Standardize where the sequence checks are sourced from.
+        - Add the ability to pass in flags to the various modes. This allows:
+          * Changing the tempo of the midi file.
+          * Changing the stride size of the number line in SVG.
+          * Change the width of the arcs.
+          * Change the colors of the arcs.
+          * Change how the arcs are drawn above and below the line.
+          * Arcs to be drawn as semi circles and make that the default.
+          * Arcs to be colored in a gradient.
 
 1.0    2024-06-24
-        First version, released on an unsuspecting and uncaring world.
-
+        - First version, released on an unsuspecting and uncaring world.

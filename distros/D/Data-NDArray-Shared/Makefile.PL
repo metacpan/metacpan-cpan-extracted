@@ -1,21 +1,18 @@
 use ExtUtils::MakeMaker;
 use Config;
 unless ($^O eq 'linux') { print "OS unsupported: requires Linux\n"; exit 0 }
-if ($Config{ivsize} < 8) { print "OS unsupported: requires 64-bit\n"; exit 0 }
+if ($Config{ivsize} < 8 || $Config{ptrsize} < 8) { print "OS unsupported: requires 64-bit\n"; exit 0 }
+if ($Config{byteorder} !~ /^1234/) { print "OS unsupported: requires little-endian\n"; exit 0 }
 use Devel::PPPort; Devel::PPPort::WriteFile();
 
-# Optional build-time dependency on PDL: if PDL::Core::Dev is available we compile
-# the zero-copy as_pdl_alias against PDL's C API (a real PDL_DONTTOUCHDATA external-
-# data ndarray, so in-place PDL ops write straight through to the shared mmap).
-# Without PDL the module still builds; as_pdl_alias then croaks, and the copy
-# methods (to_pdl/from_pdl/...) keep working via a runtime `require PDL`.
 my ($DEFINE, $INC) = ('-D_GNU_SOURCE', '-I.');
-if (eval { require PDL::Core::Dev; 1 }) {
+my $pdl_min = '2.100';
+if (eval { require PDL; PDL->VERSION($pdl_min); require PDL::Core::Dev; 1 }) {
     $DEFINE .= ' -DHAVE_PDL';
     $INC    .= ' ' . PDL::Core::Dev::PDL_INCLUDE();   # for <pdlcore.h>
     print "PDL found: building the zero-copy as_pdl_alias C path\n";
 } else {
-    print "PDL not found: as_pdl_alias will be unavailable (copy methods still work via runtime PDL)\n";
+    print "PDL $pdl_min or newer with PDL::Core::Dev is required for as_pdl_alias\n";
 }
 
 WriteMakefile(

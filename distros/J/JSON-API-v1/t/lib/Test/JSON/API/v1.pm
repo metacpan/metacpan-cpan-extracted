@@ -4,8 +4,6 @@ use warnings;
 
 # ABSTRACT: A base test pacakge for JSON::API::v1
 
-use namespace::autoclean ();
-
 use Import::Into;
 
 sub import {
@@ -19,9 +17,6 @@ sub import {
     Test::Most->import::into($caller_level, @TEST_DEEP_LIST_UTILS);
 
     my @imports = qw(
-        namespace::autoclean
-        Sub::Override
-        Test::Mock::One
         Test::JSON::API::v1::Object
         Test::JSON::API::v1::Util
         JSON::XS

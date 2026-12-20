@@ -1,0 +1,13 @@
+{
+  "name": "test_thirteenth",
+  "title": "Unlucky dates (test)",
+  "summary": "Test-only data: only some dates have anything to say.",
+  "region": "Spain, Greece, Italy, English-speaking countries",
+  "rows": {},
+  "conditions": [
+    { "weekday": "tuesday", "day": 13, "text": "Tuesday the 13th: neither marry nor set sail." },
+    { "weekday": "friday",  "day": 13, "text": "Friday the 13th.", "where": "English-speaking countries" },
+    { "weekday": "friday",  "day": 17, "text": "Friday the 17th.", "where": "Italy" }
+  ],
+  "sources": [ { "citation": "Test data only." } ]
+}

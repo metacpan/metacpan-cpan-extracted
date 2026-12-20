@@ -2,14 +2,16 @@ package Data::Shared;
 use strict;
 use warnings;
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 # Report mount-time errors at the caller across the manifest lock.
 our @CARP_NOT = qw(Data::Shared Data::Shared::Manifest Data::Shared::Storage
                    Data::Shared::Composite);
 
 use Carp ();
+use Fcntl qw(O_RDWR O_NOFOLLOW O_NONBLOCK);
 use overload ();
+use POSIX ();
 use Scalar::Util qw(blessed refaddr weaken);
 use parent 'Exporter';
 our @EXPORT_OK = qw(
@@ -568,6 +570,169 @@ sub open_readonly {
     my ($class, $dir, %opt) = @_;
     Carp::croak('Data::Shared: unknown read-only option') if grep { $_ ne 'strict' } keys %opt;
     return _open_root($class, $dir, readonly => 1, %opt);
+}
+
+my $FD_NAME = qr/\w+/a;
+
+sub Data::Shared::FD::valid_fd {
+    my ($fd) = @_;
+    return defined $fd && !ref $fd && $fd =~ /\A[0-9]+\z/ && $fd <= 2147483647;
+}
+
+sub Data::Shared::FD::header_word {
+    my ($header, $offset, $spec, $fd) = @_;
+    Carp::croak("Data::Shared: open_fd: short header for $spec on fd $fd")
+        if length($header) < $offset + 4;
+    return unpack('L', substr($header, $offset, 4));
+}
+
+sub Data::Shared::FD::target {
+    my ($fd) = @_;
+    my $header = Data::Shared::FD::read_header($fd);
+    my $magic = unpack('L', $header);
+    my $format = Data::Shared::Registry::fd_format($magic)
+        or Carp::croak(sprintf 'Data::Shared: open_fd: unknown magic 0x%08x on fd %d', $magic, $fd);
+    my ($spec, $offset, $variants) = @$format;
+    if ($variants) {
+        my $id = Data::Shared::FD::header_word($header, $offset, $spec, $fd);
+        my $variant = $id <= $#$variants ? $variants->[$id] : undef;
+        Carp::croak("Data::Shared: open_fd: unknown $spec variant $id on fd $fd")
+            unless defined $variant;
+        $spec .= ":$variant";
+    }
+    my $target = Data::Shared::Registry::resolve_spec($spec);
+    # Buffer::Str revalidates the on-disk element width at attach time.
+    my @args = $spec eq 'buffer:Str' ? Data::Shared::FD::header_word($header, 12, $spec, $fd) : ();
+    return ($target, @args);
+}
+
+sub Data::Shared::FD::mapping_address {
+    my ($handle, $target) = @_;
+    my $key = ($target->{entry} // {})->{key} // '';
+    return $handle->ptr if $key eq 'buffer' && $handle->can('ptr');
+    return $handle->data_ptr if $key eq 'pool' && $handle->can('data_ptr');
+    if ($target->{class} eq 'Data::Struct::Shared' && $handle->can('layout') && $handle->can('ptr')) {
+        my @layout = @{ $handle->layout };
+        while (@layout) {
+            my ($field, $type) = splice @layout, 0, 2;
+            return $handle->ptr($field) if $type =~ /\[/ && $type !~ /\Astr\[/;
+        }
+    }
+    return undef;
+}
+
+# btrfs reports a per-subvolume st_dev, while /proc/self/maps shows the superblock device.
+sub Data::Shared::FD::fs_device {
+    my ($fd) = @_;
+    CORE::open(my $info, '<', "/proc/self/fdinfo/$fd") or return;
+    my ($mount) = map { /\Amnt_id:\s*([0-9]+)/ ? $1 : () } <$info>;
+    return unless defined $mount;
+    CORE::open(my $mounts, '<', '/proc/self/mountinfo') or return;
+    while (my $line = <$mounts>) {
+        return ($1, $2) if $line =~ /\A\Q$mount\E [0-9]+ ([0-9]+):([0-9]+) /;
+    }
+    return;
+}
+
+sub open_fd {
+    my ($class, $fd) = @_;
+    Carp::croak('Data::Shared: open_fd: expected a non-negative integer file descriptor')
+        unless @_ == 2 && Data::Shared::FD::valid_fd($fd);
+    my ($target, @args) = Data::Shared::FD::target($fd);
+    Data::Shared::Storage::_load($target);
+    my $backend = $target->{class};
+    Carp::croak("Data::Shared: open_fd: $backend has no new_from_fd")
+        unless $backend->can('new_from_fd');
+    return $backend->new_from_fd(0 + $fd, @args);
+}
+
+sub export_fds {
+    my ($class, @pairs) = @_;
+    Carp::croak('Data::Shared: export_fds: expected name/handle pairs') if @pairs % 2;
+    my (%seen, @spec, @fds);
+    my $ok = eval {
+        while (@pairs) {
+            my ($name, $handle) = splice @pairs, 0, 2;
+            Carp::croak('Data::Shared: export_fds: invalid name')
+                unless defined $name && !ref $name && $name =~ /\A$FD_NAME\z/;
+            Carp::croak("Data::Shared: export_fds: duplicate name '$name'") if $seen{$name}++;
+            Carp::croak("Data::Shared: export_fds: '$name' requires a shared handle")
+                unless blessed($handle);
+            Carp::croak("Data::Shared: export_fds: '$name' is read-only")
+                if ($handle->can('readonly') && $handle->readonly)
+                || ($handle->can('frozen') && $handle->frozen);
+            my $accessor = $handle->can('memfd') || $handle->can('fd');
+            my $fd = $accessor ? $handle->$accessor() : undef;
+            my ($file, $path);
+            unless (Data::Shared::FD::valid_fd($fd)) {
+                $path = $handle->can('path') ? $handle->path : undef;
+                Carp::croak("Data::Shared: export_fds: '$name' has no file descriptor or backing path")
+                    unless defined $path && length $path;
+                Carp::croak("Data::Shared: export_fds: '$name' cannot export sharded or path-only HashMap handles")
+                    if $handle->can('new_sharded');
+                sysopen($file, $path, O_RDWR | O_NOFOLLOW | O_NONBLOCK)
+                    or Carp::croak("Data::Shared: export_fds: '$name': open '$path': $!");
+                Carp::croak("Data::Shared: export_fds: '$name': '$path' is not a regular file")
+                    unless -f $file;
+                $fd = fileno($file);
+            }
+            my ($target) = Data::Shared::FD::target($fd);
+            my $backend = $target->{class};
+            Carp::croak("Data::Shared: export_fds: '$name' has no new_from_fd")
+                unless $backend->can('new_from_fd');
+            Carp::croak("Data::Shared: export_fds: '$name' reopens as $backend, expected " . ref($handle))
+                unless $handle->isa($backend);
+            my $check_seals = $target->{entry} && $target->{entry}{fd_resize_seals};
+            Data::Shared::FD::check_resize_seals($fd, $name) if $check_seals;
+            if (defined $path) {
+                my $address = Data::Shared::FD::mapping_address($handle, $target);
+                my $match = $address
+                    ? Data::Shared::FD::mapping_matches($fd, $address, Data::Shared::FD::fs_device($fd))
+                    : -1;
+                Carp::croak("Data::Shared: export_fds: '$name': '$path' no longer names the mapped segment")
+                    if $match == 0;
+                if ($match < 0) {
+                    my $hint = $check_seals ? '; use a sealed memfd' : '';
+                    Carp::croak("Data::Shared: export_fds: '$name': cannot verify backing file identity for '$path'$hint");
+                }
+            }
+            push @fds, Data::Shared::FD::dup_for_exec($fd, $name);
+            push @spec, "$name=$fds[-1]";
+        }
+        1;
+    };
+    unless ($ok) {
+        my $error = $@;
+        POSIX::close($_) for @fds;
+        Carp::croak($error);
+    }
+    return join ',', @spec;
+}
+
+sub import_fds {
+    my ($class, $spec) = @_;
+    $spec //= $ENV{DATA_SHARED_FDS};
+    Carp::croak('Data::Shared: import_fds: expected a descriptor spec')
+        unless @_ <= 2 && defined $spec && !ref $spec;
+    my (%fds, %handles);
+    for my $pair (split /,/, $spec, -1) {
+        Carp::croak('Data::Shared: import_fds: invalid descriptor spec')
+            unless $pair =~ /\A($FD_NAME)=([0-9]+)\z/ && Data::Shared::FD::valid_fd($2);
+        my ($name, $fd) = ($1, 0 + $2);
+        Carp::croak("Data::Shared: import_fds: duplicate name '$name'") if exists $fds{$name};
+        $fds{$name} = $fd;
+    }
+    my %inherited = map { $_ => 1 } values %fds;
+    my $ok = eval {
+        # Verify all inherited numbers before a constructor can reuse a closed fd.
+        Data::Shared::FD::prepare_import($_) for keys %inherited;
+        $handles{$_} = $class->open_fd($fds{$_}) for sort keys %fds;
+        1;
+    };
+    my $error = $@;
+    POSIX::close($_) for keys %inherited;
+    Carp::croak($error) unless $ok;
+    return \%handles;
 }
 
 sub dir      { return $_[0]{dir} }
@@ -1640,6 +1805,50 @@ Workers that must notice teardown should reopen.
 
 Configure topology from one coordinator and let the workers open the
 result; that is the pattern the revision protocol is built for.
+
+=head1 Passing handles to exec'd workers
+
+=head2 Data::Shared->open_fd($fd)
+
+Reads the segment header without mapping it and calls the matching native
+C<new_from_fd>. ReqRep segments open as server handles. The caller retains
+ownership of C<$fd>.
+
+=head2 Data::Shared->export_fds(name => $handle, ...)
+
+Returns a C<name=fd,name=fd> string for writable memfd or file-backed
+handles. Names are unique and match C<[A-Za-z0-9_]+>. The caller owns the exported
+descriptors and can close the parent's copies after fork. For handles
+that expose only a backing path, export verifies that the opened file
+matches the mapping. Export croaks if identity cannot be verified for
+a relative or absolute path. Sharded and path-only HashMaps croak.
+Backends may require resize seals. Eventfds are local to each handle.
+
+=head2 Data::Shared->import_fds([$spec])
+
+Returns a hashref of native handles. An omitted or undefined spec uses
+C<DATA_SHARED_FDS>. Import consumes the listed descriptors once the spec
+has passed syntax validation.
+
+For example, with the same modules available to both interpreters:
+
+    use POSIX ();
+    use Data::Shared ();
+    use Data::Buffer::Shared::I64 ();
+
+    my $buffer = Data::Buffer::Shared::I64->new_memfd('work', 16);
+    my $spec = Data::Shared->export_fds(buffer => $buffer);
+    defined(my $pid = fork()) or die "fork: $!";
+    if (!$pid) {
+        $ENV{DATA_SHARED_FDS} = $spec;
+        exec {$^X} $^X, '-MData::Shared', '-e',
+            'Data::Shared->import_fds->{buffer}->set(0, 42)'
+            or POSIX::_exit(127);
+    }
+    POSIX::close($_) for $spec =~ /=(\d+)/g;
+    waitpid($pid, 0);
+    die "worker failed: $?" if $?;
+    print $buffer->get(0), "\n";
 
 =head1 PATH FORMAT
 

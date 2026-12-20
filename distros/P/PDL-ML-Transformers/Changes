@@ -1,0 +1,6 @@
+Revision history for PDL-ML-Transformers
+
+0.001   2026-12-10
+        - Initial release: pure-Perl HuggingFace transformers inference
+          analog (AutoConfig, AutoTokenizer, AutoProcessor, chat
+          templates, and pipeline) using core JSON::PP and PDL::ML.

@@ -400,7 +400,7 @@ but do not run yet
 my $program_ss = $Synseis[1];
 @items = ($program_ss, $out, $output_synthetic_seismogram );
 $flow[1] = $run->modules( \@items );
-print  "$flow[1]\n";
+#print  "$flow[1]\n";
 
 # create zrhoreg.bin
 @items = ( $a2b[1], $in, $a2b_inbound[1], $out, $a2b_outbound[1] );

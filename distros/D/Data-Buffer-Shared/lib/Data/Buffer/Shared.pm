@@ -1,7 +1,7 @@
 package Data::Buffer::Shared;
 use strict;
 use warnings;
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 require XSLoader;
 XSLoader::load('Data::Buffer::Shared', $VERSION);
@@ -120,7 +120,10 @@ B<Linux-only>. Requires 64-bit Perl.
 
 The C<Str> variant stores each value in a fixed C<$max_len>-byte slot,
 B<NUL-padded>, and trims trailing NULs on the way out. Values longer than
-C<$max_len> are truncated to it. Embedded and leading NULs are preserved, so
+C<$max_len> cause C<set>, C<set_slice>, and C<fill> to croak before writing.
+C<set> and nonempty C<set_slice> return false for out-of-range destinations
+before checking lengths.
+Embedded and leading NULs are preserved, so
 C<"a\0b"> round-trips exactly -- but B<trailing> NULs do not: C<"abc\0"> reads
 back as C<"abc">, and a value that is all NULs reads back as the empty string.
 For binary payloads that may end in NUL, store an explicit length alongside the
@@ -182,6 +185,11 @@ it writes a run of elements starting at C<$from> and returns true on success:
 
     $buf->set_slice($from, @values);  # bulk write (write-locked)
 
+Numeric variants also have:
+
+    my $v = $buf->load_acquire($idx);         # acquire load, undef out of bounds
+    my $ok = $buf->store_release($idx, $val); # release store, false out of bounds
+
 Integer variants also have:
 
     my $n = buf_xx_incr $buf, $idx;          # atomic increment, returns new value
@@ -213,6 +221,15 @@ Zero-copy:
 
 The scalar aliases mapped bytes and keeps the buffer alive. For a coherent
 view, hold a read lock and have peers write under the write lock.
+
+C<< $buf->as_pdl_alias >> returns a writable 1-D PDL piddle of C<capacity>
+elements with the numeric variant's type. The piddle keeps the mapping
+alive and accesses it without locking. This method is available on numeric
+variants built with PDL 2.100 or newer. C<get_dataref> on the piddle caches a
+copy on first use; read current data with piddle operations or C<get_raw>.
+
+C<Data::Buffer::Shared::built_with_pdl()> reports whether XS was built with
+PDL alias support.
 
 Cross-process notification (all variants):
 
@@ -255,13 +272,29 @@ releases the locks it acquired in the current process.
 
 =head1 CONCURRENCY AND CRASH SAFETY
 
-Single-element numeric get/set and the atomic counter operations
-(C<incr>/C<decr>/C<add>/C<cas>/C<cmpxchg>/C<atomic_and>/C<atomic_or>/C<atomic_xor>)
-are lock-free and safe to call concurrently from any number of processes. Bulk
-reads (C<slice>, C<get_raw>) are guarded by a seqlock and retry if a writer
-holding the write lock intervenes. Bulk writes (C<set_slice>, C<fill>, C<clear>,
-C<set_raw>) and the explicit C<lock_wr>/C<unlock_wr> region take a write lock.
-Lock-free numeric operations bypass these locks and the seqlock.
+Numeric lock-free operations bypass the rwlock and seqlock. Their memory
+orders are:
+
+=over
+
+=item * Relaxed: C<get>, C<set>, C<incr>, C<decr>, C<add>, C<atomic_and>,
+C<atomic_or>, C<atomic_xor>, and each element update in C<add_slice>.
+
+=item * Acquire: C<load_acquire>.
+
+=item * Release: C<store_release>.
+
+=item * Acquire-release on success, relaxed on failure: C<cas> and C<cmpxchg>.
+
+=back
+
+An acquire load that observes a release store on the same element makes
+the publishing process's preceding writes visible to the acquiring process.
+C<set_slice>, C<fill>, C<clear>, C<set_raw>, and C<Str> C<set> take the write
+lock and advance the seqlock. C<slice>, C<get_raw>, and C<Str> C<get> retry
+under the seqlock without taking a read lock. These methods reuse a write
+lock already held through C<lock_wr>. Use C<lock_rd> and C<unlock_rd> to
+hold the rwlock for reading explicitly.
 
 The write/read lock is a write-preferring futex read-write lock with
 dead-process recovery: if a process crashes while holding the lock, another

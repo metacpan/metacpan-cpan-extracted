@@ -1,0 +1,7 @@
+Revision history for PDL-ML-Dataset
+
+0.001   2026-12-11
+        - Initial release: PDL::ML::DataFrame (columnar relational ops and
+          2-D PDL matrix handoff), PDL::ML::Dataset (multi-shard streaming
+          JSONL/Parquet/Hub pipelines with reservoir shuffle), and
+          PDL::ML::DataLoader (mini-batch stacking and token-ID padding).

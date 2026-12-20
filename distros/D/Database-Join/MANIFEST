@@ -15,11 +15,13 @@ t/30-add-database.t
 t/40-filters.t
 t/50-logic-proofs.t
 t/aggregate.t
+t/all-fuzz.t
 t/base-criteria.t
 t/catalog.t
 t/cgi_security.t
 t/cities.t
 t/collision-prefix.t
+t/da059.t
 t/data-flow.t
 t/data/cities.csv
 t/data/djjson_a.json
@@ -52,10 +54,11 @@ t/lib/Database/test1.pm
 t/lib/Database/test2.pm
 t/lib/Database/xljoin_a.pm
 t/lib/Database/xljoin_b.pm
+t/list-ops.t
 t/logic.t
-t/nested-dj-result.t
 t/mariadb.t
 t/mariadb_live.t
+t/nested-dj-result.t
 t/path.t
 t/pod.t
 t/pushdown.t

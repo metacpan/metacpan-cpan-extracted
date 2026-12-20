@@ -54,7 +54,6 @@ AUTHOR: Juan Lorenzo (Perl module only)
  (Suradon does not have this problem.)					
 
 
-
  Credits: CWP: Gabriel Alvarez, 1995.
 
  Reference:       
@@ -74,13 +73,11 @@ forward_via_fk=1
 
 forward_via_tx=2
 
-compute_via_in=number
+# compute_via_in=number
 
 outbound_pickfile=pick
 
-dp=1
-vmin=1
-vmax=2
+removed option for compute via_in  on Nov 2026
 
 =head2 CHANGES and their DATES
 
@@ -96,7 +93,7 @@ my $var          = $get->var();
 my $empty_string = $var->{_empty_string};
 
 my $sutaup = {
-    _compute_via_in    => '',
+    # _compute_via_in    => '',
     _dp                => '',
     _dt                => '',
     _dx                => '',
@@ -156,7 +153,7 @@ sub note {
 
 sub clear {
 
-    $sutaup->{_compute_via_in}    = '';
+    # $sutaup->{_compute_via_in}    = '';
     $sutaup->{_dp}                = '';
     $sutaup->{_dt}                = '';
     $sutaup->{_dx}                = '';
@@ -182,27 +179,27 @@ sub clear {
     $sutaup->{_note}              = '';
 }
 
-=head2 sub compute_via_in 
+# =head2 sub compute_via_in 
 
 
-=cut
+# =cut
 
-sub compute_via_in {
+# sub compute_via_in {
 
-    my ( $self, $compute_via_in ) = @_;
-    if ( $compute_via_in ne $empty_string ) {
+#     my ( $self, $compute_via_in ) = @_;
+#     if ( $compute_via_in ne $empty_string ) {
 
-        $sutaup->{_compute_via_in} = $compute_via_in;
-        $sutaup->{_note} =
-          $sutaup->{_note} . ' compute_via_in=' . $sutaup->{_compute_via_in};
-        $sutaup->{_Step} =
-          $sutaup->{_Step} . ' compute_via_in=' . $sutaup->{_compute_via_in};
+#         $sutaup->{_compute_via_in} = $compute_via_in;
+#         $sutaup->{_note} =
+#           $sutaup->{_note} . ' compute_via_in=' . $sutaup->{_compute_via_in};
+#         $sutaup->{_Step} =
+#           $sutaup->{_Step} . ' compute_via_in=' . $sutaup->{_compute_via_in};
 
-    }
-    else {
-        print("sutaup, compute_via_in, missing compute_via_in,\n");
-    }
-}
+#     }
+#     else {
+#         print("sutaup, compute_via_in, missing compute_via_in,\n");
+#     }
+# }
 
 =head2 sub dp 
 
@@ -757,7 +754,7 @@ max index = number of input variables -1
 
 sub get_max_index {
     my ($self) = @_;
-    my $max_index = 18;
+    my $max_index = 17;
 
     return ($max_index);
 }

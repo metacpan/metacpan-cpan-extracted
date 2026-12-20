@@ -46,6 +46,11 @@ with most of the features of the first: it calls the client library through
 [FFI::Platypus](https://metacpan.org/pod/FFI::Platypus), so it needs no C
 compiler and no Firebird headers; see `perldoc DBD::FirebirdFFI`.
 
+`DBD::FirebirdPP` (`dbi:FirebirdPP:`) is a first prototype of a driver in Perl
+only: it speaks the Firebird wire protocol itself and does not need the client
+library either. ARRAY columns, events, the services API and some other features
+are still missing; see `perldoc DBD::FirebirdPP`.
+
 ## Installation
 
 From CPAN:
@@ -68,6 +73,17 @@ library, Perl 5.10 or newer and FFI::Platypus:
 cpanm --configure-args=--ffi DBD::Firebird
 # or in a source checkout
 perl Makefile.PL --ffi
+```
+
+Without the client library as well, install only the prototype
+`DBD::FirebirdPP` (DSN `dbi:FirebirdPP:`). It needs Perl 5.10 or newer with
+64-bit integers, on Windows also Crypt::URandom, and a server of Firebird 3.0
+or later:
+
+```sh
+cpanm --configure-args=--pp DBD::Firebird
+# or in a source checkout
+perl Makefile.PL --pp
 ```
 
 ### Linux

@@ -1,0 +1,83 @@
+NAME
+
+    Crypt::MLDSA - Detached signatures with pure ML-DSA
+
+SYNOPSIS
+
+        use Crypt::MLDSA;
+    
+        my $sk = Crypt::MLDSA::PrivateKey->generate('ML-DSA-65');
+        my $pk = $sk->public_key;
+    
+        my $message = 'payload';
+        my $context = 'example.org/v1';
+        my $sig = $sk->sign($message, $context);
+    
+        die "Invalid signature\n" unless $pk->verify($sig, $message, $context);
+    
+        # Store and restore keys
+        my $seed = $sk->export_seed;    # 32 secret bytes
+        my $raw  = $pk->export_raw;     # 1952 bytes
+    
+        $sk = Crypt::MLDSA::PrivateKey->from_seed('ML-DSA-65', $seed);
+        $pk = Crypt::MLDSA::PublicKey->from_raw('ML-DSA-65', $raw);
+
+DESCRIPTION
+
+    Crypt::MLDSA signs and verifies messages with ML-DSA, the post-quantum
+    signature algorithm of FIPS 204
+    <https://doi.org/10.6028/NIST.FIPS.204>, using the bundled mldsa-native
+    library. It implements pure ML-DSA with randomized signing.
+
+    Sign with a private key and verify with its public key. Signatures are
+    detached: they do not contain the message.
+
+ Signing and verification
+
+    Messages, signatures and contexts are byte strings. Encode text before
+    signing it. undef, references, globs and characters above 255 raise an
+    exception.
+
+    The context is at most 255 bytes and binds a signature to its purpose.
+    Verification needs the same context as signing. It defaults to ''.
+
+    verify returns false for an invalid signature, including one of the
+    wrong length. Every other error raises an exception.
+
+ Keys
+
+    Constructors return Crypt::MLDSA::PrivateKey or Crypt::MLDSA::PublicKey
+    objects even when called on a subclass.
+
+    Keys survive a native fork. Perl threads and the emulated fork on
+    Windows do not inherit them. Storable cannot serialize them.
+
+ Sizes in bytes
+
+        Parameter set    Public key    Signature    Private seed
+        ML-DSA-44              1312         2420              32
+        ML-DSA-65              1952         3309              32
+        ML-DSA-87              2592         4627              32
+
+ Crypt::MLDSA->backend_info
+
+    Returns a hash reference describing the build: module version,
+    mldsa-native release and commit, parameter sets, build options and
+    randomness provider. implementation is portable C, AVX2, NEON, or
+    NEON+SHA3.
+
+AUTHOR
+
+    Stig Palmquist
+
+LICENSE
+
+    The bindings are licensed under the same terms as Perl itself.
+
+    mldsa-native <https://github.com/pq-code-package/mldsa-native> is
+    available under Apache-2.0, ISC or MIT. Its documentation is licensed
+    under CC BY 4.0 <https://creativecommons.org/licenses/by/4.0/>.
+
+    Test vectors come from the National Institute of Standards and
+    Technology (t/vectors/nist/LICENSE) and Wycheproof (Apache-2.0).
+

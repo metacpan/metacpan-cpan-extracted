@@ -15,6 +15,12 @@ package App::SeismicUnixGui::big_streams::iShow_picks;
 
 =head2 NOTES
 
+=head2 CHANGES and their DATES
+
+December 19, 2026 (0.0.2)
+
+Restore the purpose constants for Geopsy and handle an unset plot purpose.
+
 
 =cut
 
@@ -25,7 +31,7 @@ package App::SeismicUnixGui::big_streams::iShow_picks;
 =cut
 
 use Moose;
-our $VERSION = '0.0.1';
+our $VERSION = '0.0.2';
 use aliased 'App::SeismicUnixGui::misc::L_SU_global_constants';
 use App::SeismicUnixGui::misc::control '0.0.3';
 use aliased 'App::SeismicUnixGui::misc::control';
@@ -468,7 +474,7 @@ sub calcNdisplay {
 
 =cut
 
-  if ($iShow_picks->{_purpose} eq $purpose->{_geopsy}) {
+  if (defined $iShow_picks->{_purpose} and $iShow_picks->{_purpose} eq $purpose->{_geopsy}) {
 
     # for suximage
      $run->flow( \$flow[2] );
@@ -648,7 +654,7 @@ sub offset_type {
     
     $iShow_picks->{_offset_type} = $offset_type if defined($offset_type);
 
-    print(" header type is $iShow_picks->{_offset_type}\n\n");
+    # print(" header type is $iShow_picks->{_offset_type}\n\n");
 }
 
 1;

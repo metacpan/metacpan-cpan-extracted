@@ -26,6 +26,16 @@ sub name { $_[0]->{name} }
 sub description { $_[0]->{description} }
 sub invoke { $_[0]->{function}->($_[1]) }
 
+sub spec {
+    my ($self) = @_;
+    return Praxo::Models::tool_spec(
+        name => $self->{name},
+        description => $self->{description},
+        parameters => $self->{parameters},
+        risk => $self->{risk},
+    );
+}
+
 package Praxo::Agent::ToolRegistry;
 
 sub new {
@@ -50,22 +60,26 @@ sub get {
 sub specs {
     my ($self) = @_;
     my @specs = map {
-        my $name = ref($_) ? $_->name : $_->{name};
-        my $description = ref($_) ? $_->description : $_->{description};
-        my ($parameters, $risk);
-        if (ref($_) && ref($_) ne 'HASH') {
-            $parameters = $_->can('parameters') ? $_->parameters : $_->{parameters};
-            $risk = $_->can('risk') ? $_->risk : $_->{risk};
+        if (ref($_) && ref($_) ne 'HASH' && $_->can('spec')) {
+            $_->spec;
         } else {
-            $parameters = $_->{parameters};
-            $risk = $_->{risk};
+            my $name = ref($_) ? $_->name : $_->{name};
+            my $description = ref($_) ? $_->description : $_->{description};
+            my ($parameters, $risk);
+            if (ref($_) && ref($_) ne 'HASH') {
+                $parameters = $_->can('parameters') ? $_->parameters : $_->{parameters};
+                $risk = $_->can('risk') ? $_->risk : $_->{risk};
+            } else {
+                $parameters = $_->{parameters};
+                $risk = $_->{risk};
+            }
+            Praxo::Models::tool_spec(
+                name => $name,
+                description => $description,
+                parameters => $parameters,
+                risk => $risk,
+            )
         }
-        Praxo::Models::tool_spec(
-            name => $name,
-            description => $description,
-            parameters => $parameters,
-            risk => $risk,
-        )
     } values %{ $self->{tools} };
     return [ sort { $a->{name} cmp $b->{name} } @specs ];
 }

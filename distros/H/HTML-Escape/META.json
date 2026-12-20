@@ -4,7 +4,7 @@
       "Goro Fuji"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.1.12",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "perl_5"
    ],
@@ -28,18 +28,12 @@
    "prereqs" : {
       "build" : {
          "requires" : {
-            "Devel::PPPort" : "3.20",
-            "ExtUtils::CBuilder" : "0",
-            "Module::Build::Pluggable::PPPort" : "0.04",
-            "Test::More" : "0.98",
-            "Test::Requires" : "0"
+            "ExtUtils::CBuilder" : "0"
          }
       },
       "configure" : {
          "requires" : {
-            "Devel::PPPort" : "3.20",
-            "Module::Build" : "0.4005",
-            "Module::Build::Pluggable::PPPort" : "0.01"
+            "Module::Build" : "0.4005"
          }
       },
       "develop" : {
@@ -56,14 +50,19 @@
             "Exporter" : "0",
             "XSLoader" : "0",
             "parent" : "0",
-            "perl" : "5.008008"
+            "perl" : "5.024"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0.98"
          }
       }
    },
    "provides" : {
       "HTML::Escape" : {
          "file" : "lib/HTML/Escape.pm",
-         "version" : "1.11"
+         "version" : "1.12"
       },
       "HTML::Escape::PurePerl" : {
          "file" : "lib/HTML/Escape/PurePerl.pm"
@@ -76,18 +75,21 @@
       },
       "homepage" : "https://github.com/tokuhirom/HTML-Escape",
       "repository" : {
-         "url" : "git://github.com/tokuhirom/HTML-Escape.git",
+         "type" : "git",
+         "url" : "https://github.com/tokuhirom/HTML-Escape.git",
          "web" : "https://github.com/tokuhirom/HTML-Escape"
       }
    },
-   "version" : "1.11",
+   "version" : "1.12",
    "x_contributors" : [
       "Aaron Crane <arc@cpan.org>",
+      "Claude <noreply@anthropic.com>",
       "Fuji, Goro <fuji.goro@dena.jp>",
+      "Graham Knop <haarg@haarg.org>",
       "Harald Jörg <haj@posteo.de>",
       "Shlomi Fish <shlomif@shlomifish.org>",
       "Tokuhiro Matsuno <tokuhirom@gmail.com>"
    ],
-   "x_serialization_backend" : "JSON::PP version 4.02",
+   "x_serialization_backend" : "JSON::PP version 4.16",
    "x_static_install" : 0
 }

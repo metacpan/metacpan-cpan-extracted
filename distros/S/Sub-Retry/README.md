@@ -10,7 +10,9 @@ Sub::Retry - retry $n times
     my $ua = LWP::UserAgent->new();
     my $res = retry 3, 1, sub {
         my $n = shift;
-        $ua->post('http://example.com/api/foo/bar');
+        my $res = $ua->post('http://example.com/api/foo/bar');
+        die $res->dump if !$res->is_success;
+        $res;
     };
 
 # DESCRIPTION
@@ -23,7 +25,7 @@ Sub::Retry provides the function named 'retry'.
 
     This function calls `\&code`. If the code throws exception, this function retry `$n_times` after `$delay` seconds.
 
-    Return value of this function is the return value of `\&code`. This function cares [wantarray](http://search.cpan.org/perldoc?wantarray).
+    Return value of this function is the return value of `\&code`. This function cares [wantarray](https://metacpan.org/pod/wantarray).
 
     You can also customize the retry condition. In that case `\&retry_if` specify CodeRef. The CodeRef arguments is return value the same. (Default: retry condition is throws exception)
 
@@ -38,9 +40,23 @@ Sub::Retry provides the function named 'retry'.
             defined $res ? 0 : 1;
         };
 
+    If every attempt is judged a failure, `retry` throws the exception from the
+    last attempt if it died. Otherwise (`\&retry_if` kept returning true even
+    though the code did not die) it returns a false value; the return value of the
+    last attempt is **not** returned. If you need it, keep it yourself:
+
+        my $last;
+        my $res = retry 3, 1, sub {
+            $last = $ua->get($url);
+        }, sub {
+            my $res = shift;
+            !$res->is_success;
+        };
+        die "giving up: " . $last->status_line unless $res;
+
 # AUTHOR
 
-Tokuhiro Matsuno <tokuhirom AAJKLFJEF GMAIL COM>
+Tokuhiro Matsuno &lt;tokuhirom AAJKLFJEF GMAIL COM>
 
 # LICENSE
 

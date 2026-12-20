@@ -75,6 +75,10 @@ t/16-unlink-enoent.t
 t/17-fork-state.t
 t/18-empty-and-eventfd.t
 t/19-header-validation.t
+t/20-memory-ordering.t
+t/21-pdl-alias.t
+t/22-str-length.t
+t/23-nested-read-lock.t
 t/pod_synopsis.t
 t/version_check.t
 xs/f32.xs

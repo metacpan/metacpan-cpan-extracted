@@ -1,0 +1,20 @@
+{
+  "name": "test_mahabote",
+  "title": "Eight days, with Wednesday split at 6 pm (test)",
+  "summary": "Test-only data in the shape of the Burmese Mahabote.",
+  "region": "Myanmar",
+  "splits": {
+    "wednesday": { "hour": 18, "before": "wednesday_day", "after": "wednesday_night" }
+  },
+  "rows": {
+    "sunday": { "text": "Garuda", "planet": "Sun" },
+    "monday": { "text": "Tiger", "planet": "Moon" },
+    "tuesday": { "text": "Lion", "planet": "Mars" },
+    "wednesday_day": { "text": "Tusked elephant", "planet": "Mercury" },
+    "wednesday_night": { "text": "Tuskless elephant", "planet": "Rahu" },
+    "thursday": { "text": "Rat", "planet": "Jupiter" },
+    "friday": { "text": "Guinea pig", "planet": "Venus" },
+    "saturday": { "text": "Naga", "planet": "Saturn" }
+  },
+  "sources": [ { "citation": "Test data only." } ]
+}

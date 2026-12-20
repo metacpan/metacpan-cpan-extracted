@@ -1,5 +1,9 @@
 Revision history for Data::RingBuffer::Shared
 
+0.09  2026-12-19
+    - Data::RingBuffer::Shared::Rec: fixed-size byte records.
+    - wait_for survives a writer dying before the wake and runs signal handlers.
+
 0.08  2026-10-16
     - Fix payload publication and retain a consistent to_list window.
     - Dispatch signals safely during waits without extending their timeout.

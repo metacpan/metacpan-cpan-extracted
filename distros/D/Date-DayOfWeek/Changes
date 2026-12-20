@@ -1,6 +1,134 @@
 Revision history for Date::DayOfWeek (Date::Doomsday, Date::DayOfWeek::Birthday,
 Date::DayOfWeek::Nails, Date::DayOfWeek::Sneeze).
 
+2.000  2026-12-19
+    - Issue #58: Birthday, Nails and Sneeze are now data files
+      (lib/Date/DayOfWeek/Lore/birthday.json, nails.json, sneeze.json),
+      the first three traditions shipped. The wording is the same as
+      before, word for word. birthday(), nails() and sneeze() are kept
+      as short ways of calling lore(), and still join Sunday's two lines
+      with a newline; lore() joins them with a space. The three are
+      marked not verified until issues #1, #2, #11 and #13 check them
+      against sources.
+    - This is the 2.000 release. Since 1.42 on CPAN: data files and
+      cycles (1.43-1.45), the authoring guide (1.47), lore() and the
+      listing functions (1.49), extra inputs (1.50), the date object
+      (1.53) and the bin/dayofweek lore options (1.54). Every module is
+      2.000. The 2.x series counts 2.000, 2.001, 2.002 and so on.
+    - make test runs t/lore/*.t too.
+
+1.54
+    - Issue #59: bin/dayofweek --lore NAME (or all), --list, --info NAME
+      and --cycle NAME, with --sex, --hour, --variant and --option
+      NAME=VALUE for --lore. An unknown tradition or cycle, or a bad
+      option value, prints "dayofweek: ..." (with "did you mean") and
+      exits 1; options that do not go together exit 2. The TODO tests
+      from 1.52 for #59 now pass.
+
+1.53
+    - Issue #56: the date object. Date::DayOfWeek->new( d, m, y ), a
+      YYYY-MM-DD date, a date object, or nothing for today, with an
+      optional hour => N. Methods day, month, year, hour, dayofweek,
+      dayname, lore (the hour goes to traditions that split a day),
+      traditions, cycle and cycles. Stringifies to YYYY-MM-DD. lore,
+      traditions and cycles still work as plain functions. The TODO
+      tests from 1.52 for #56 now pass.
+
+1.52
+    - Sprint 4 (release 2.000), tests first, in TODO blocks:
+      t/23rhymes-data.t and t/lore/{birthday,nails,sneeze}.t for issue
+      #58 (the three rhymes as data files, every module at 2.000);
+      t/24object.t for issue #56 (the date object); t/25script-lore.t
+      for issue #59 (bin/dayofweek --lore, --list, --info, --cycle and
+      the option flags). t/21lore.t and t/22extra-inputs.t now look
+      only at the test_ traditions, so they keep passing once real
+      traditions ship.
+
+1.51
+    - Date::DayOfWeek::Lore NAME says it reads the traditions, not just
+      loads them, since it now has lore().
+
+1.50
+    - Issue #55: extra inputs, all declared in the data file. options
+      (male and female names, twins, birth order; a row keyed by an
+      option's values, nested if needed), splits (a day divided at an
+      hour, such as the Burmese Wednesday), conditions (Tuesday the
+      13th, the last Friday of the month, a day and month), and variants
+      (other wordings, each with complete rows and its own sources).
+      lore( ..., sex => 'f' ), hour => 20, variant => 'baltimore'; left
+      out, every choice comes back, joined with ' / '. The validator
+      checks every new key, and lore() and lore_values() check option
+      values. tradition_info() reports options, variants, splits and
+      conditions. The authoring guide has an EXTRA INPUTS section.
+      t/20lore-files.t counts a split day's halves as reachable. The
+      TODO tests from 1.48 for #55 now pass. Date::DayOfWeek::Lore is
+      1.50.
+
+1.49
+    - Issue #54: lore(), traditions(), tradition_info(), lore_values()
+      and cycles() in Date::DayOfWeek::Lore, also exported on request by
+      Date::DayOfWeek. lore() takes a day, month and year, a date
+      object, or nothing for today, then a tradition name; with no name
+      it returns every tradition with something to say about the day.
+      An unknown name suggests the closest one ("did you mean").
+      traditions() filters on any field, by string or qr//. The TODO
+      tests from 1.48 for #54 now pass. One expectation was wrong: 23
+      December 2026 is a wage day on the test cycle, so the
+      every-tradition test uses 24 December. Date::DayOfWeek::Lore is
+      1.49.
+
+1.48
+    - Sprint 3, tests first, in TODO blocks. t/21lore.t for issue #54:
+      lore() by date and name, a date object, today, list context, days
+      with no row, another cycle, every tradition for a day, traditions()
+      and its filters, tradition_info(), lore_values(), cycles(), the
+      re-export from Date::DayOfWeek, and the errors (including "did you
+      mean"). t/22extra-inputs.t for issue #55: options (one, and one
+      inside another), an hour split, date conditions (day, day and month,
+      nth weekday of the month), variants, their errors, and the
+      validator. Test-only traditions are in t/data/lore54/ and
+      t/data/lore55/.
+
+1.47
+    - Issue #60: Date::DayOfWeek::Lore::Authoring, the guide to adding a
+      tradition (file format, rows, cycles, sources and grades, verified
+      wording, scripts and translations, tests, the tests-first order, and
+      the 2.x version numbers). The per-tradition test template is
+      t/lore/TEMPLATE.t. The Lore POD lists the traditions shipped (none
+      yet). The TODO tests from 1.46 now pass for real. Date::DayOfWeek::Lore
+      is 1.47. README points to the guide.
+
+1.46
+    - Issue #60, tests first: t/20lore-files.t checks every shipped
+      tradition (loads, validates, has a source, every row reachable from
+      a date), and has TODO tests for the authoring guide, the list of
+      traditions in the Lore POD, and the per-tradition test template.
+      From now on each ticket's tests come first, in TODO blocks.
+
+1.45
+    - Issue #53: cycle arithmetic. New Date::DayOfWeek::Cycle
+      (cycle_position, cycle_names, cycle_info, rd_from_date). A date
+      becomes a Rata Die day number, then a position in a cycle with a
+      length, position names and an anchor date. The seven-day week is the
+      built-in cycle 'weekday' and agrees with dayofweek() for every day of
+      1600-2400. Other cycles are JSON files in Date/DayOfWeek/Cycle/.
+      Traditions may name any cycle; their rows are checked against it.
+      Date::DayOfWeek::Lore is 1.45.
+
+1.44
+    - Issue #52: the data file format and loader for weekday traditions.
+      New Date::DayOfWeek::Lore (lore_names, lore_data, validate_lore) and
+      Date::DayOfWeek::DataFile (find_data_files, read_data_file). A
+      tradition is a JSON file in Date/DayOfWeek/Lore/ on @INC; every file
+      is checked when it is loaded, and a misspelled key is an error. No
+      traditions ship yet: test data is in t/data/.
+    - Needs Perl 5.14 or later (JSON::PP is in core from 5.14).
+
+1.43
+    - README: the 2.x series will use three digits after the dot (2.000,
+      2.001, ...), so every release sorts after the one before it on CPAN.
+      Version 2.000 is the planned lore() release.
+
 1.42
     - Fix (issue #62): a date object is now read through local_rd_values
       first, then utc_rd_values, then day, month and year. Before, a

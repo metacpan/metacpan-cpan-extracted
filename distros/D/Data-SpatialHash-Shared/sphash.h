@@ -145,6 +145,7 @@ typedef struct SpatialHandle {
     uint32_t       cached_pid;   /* getpid() cached at last slot claim */
     uint32_t       cached_fork_gen; /* sph_fork_gen value at last slot claim */
     uint32_t       slotless_held; /* read-locks this process holds with no reader-slot */
+    double         cell_size;       /* validated at attach */
     double         world[3];        /* cached wrap extents (0 = no wrap on axis) */
     int64_t        wrap_cells[3];   /* ceil(world/cell) per axis, 0 = no wrap */
     int            wrap;            /* nonzero if any axis wraps */
@@ -190,7 +191,7 @@ static inline double sph_axis_delta(double a, double b, double world) {
 }
 /* raw integer cell of a position (no wrap) -- used for box-corner span math */
 static inline void sph_cell_raw(const SpatialHandle *h, const double pos[3], int64_t cell[3]) {
-    double cs = h->hdr->cell_size;
+    double cs = h->cell_size;
     cell[0] = sph_floor_cell(pos[0], cs);
     cell[1] = sph_floor_cell(pos[1], cs);
     cell[2] = sph_floor_cell(pos[2], cs);
@@ -716,11 +717,12 @@ static inline SpatialHandle *sph_setup(void *base, size_t map_size,
     h->notify_fd    = -1;
     h->backing_fd   = backing_fd;
     h->my_slot_idx  = UINT32_MAX;
+    h->cell_size    = hdr->cell_size;
     h->wrap = (hdr->flags & SPH_FLAG_WRAP) ? 1 : 0;
     for (int i = 0; i < 3; i++) {
         h->world[i]      = h->wrap ? hdr->world[i] : 0.0;
         h->wrap_cells[i] = (h->wrap && hdr->world[i] > 0.0)
-            ? (int64_t)floor(hdr->world[i] / hdr->cell_size + 0.5) : 0;   /* exact: extent is a multiple */
+            ? (int64_t)floor(h->world[i] / h->cell_size + 0.5) : 0;   /* exact: extent is a multiple */
     }
     return h;
 }
@@ -1329,6 +1331,7 @@ typedef struct { int64_t *vals; size_t n, cap; } sph_collect_t;
 
 static int sph_collect_push(sph_collect_t *c, int64_t v) {
     if (c->n == c->cap) {
+        if (c->cap > SIZE_MAX / sizeof(*c->vals) / 2) return 0;
         size_t nc = c->cap ? c->cap * 2 : 64;
         int64_t *nv = (int64_t *)realloc(c->vals, nc * sizeof(int64_t));
         if (!nv) return 0;
@@ -1494,7 +1497,7 @@ static uint32_t sph_knn_walk(SpatialHandle *h, const int64_t C[3], const double 
 
 static void sph_knn_scan(SpatialHandle *h, const double c[3], int dims,
                          sph_cand_t *heap, uint32_t *n, uint32_t k) {
-    double cs = h->hdr->cell_size;
+    double cs = h->cell_size;
     if (h->hdr->count > h->max_entries / 4) {
         for (uint32_t idx = 0; idx < h->max_entries; idx++) {
             if (!sph_is_live(h, idx)) continue;
@@ -1537,7 +1540,7 @@ static int sph_query_knn(SpatialHandle *h, const double c[3], uint32_t k, int di
     if (h->wrap) goto scan_live;  /* wrapped shells would revisit entries */
     {
     int64_t center[3]; sph_cell_of(h, cc, center);
-    double cs = h->hdr->cell_size;
+    double cs = h->cell_size;
     uint32_t seen = 0;                 /* live, cell-matched entries examined */
     uint64_t scan_budget = (uint64_t)h->bitmap_words + total;
     if (scan_budget < 4096) scan_budget = 4096;
@@ -1621,7 +1624,7 @@ static int sph_pair_to_collect(int64_t va, int64_t vb, void *ctx) {
    bucketed by their full 3D cell) or the world wraps in z, else 2D.
    Returns SPH_Q_OK / OOM / TOOBIG. */
 static int sph_pairs(SpatialHandle *h, double fixed_r, sph_pair_cb emit, void *ctx) {
-    double cs = h->hdr->cell_size;
+    double cs = h->cell_size;
     uint32_t me = h->max_entries;
     int collide = (fixed_r < 0.0);
     /* one pass: largest radius (collision reach) + whether any entry is 3D, so the

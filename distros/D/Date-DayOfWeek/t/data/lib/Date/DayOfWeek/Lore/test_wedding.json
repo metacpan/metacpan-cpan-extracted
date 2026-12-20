@@ -1,0 +1,21 @@
+{
+  "name": "test_wedding",
+  "title": "Wedding days (test copy)",
+  "summary": "A test-only tradition with the shape of the wedding rhyme.",
+  "region": "England",
+  "era": "in print by 1906",
+  "cycle": "weekday",
+  "rows": {
+    "monday": "Monday for wealth",
+    "tuesday": "Tuesday for health",
+    "wednesday": "Wednesday the best day of all",
+    "thursday": "Thursday for crosses",
+    "friday": "Friday for losses",
+    "saturday": "Saturday for no luck at all"
+  },
+  "full_text": "Monday for wealth,\nTuesday for health,\nWednesday the best day of all.\nThursday for crosses,\nFriday for losses,\nSaturday for no luck at all.",
+  "sources": [
+    { "url": "https://en.wikipedia.org/wiki/Monday%27s_Child", "grade": "B", "note": "Test data only." }
+  ],
+  "verified": true
+}

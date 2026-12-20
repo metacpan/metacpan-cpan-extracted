@@ -1,7 +1,7 @@
 package Data::Pool::Shared;
 use strict;
 use warnings;
-our $VERSION = '0.11';
+our $VERSION = '0.12';
 
 require XSLoader;
 XSLoader::load('Data::Pool::Shared', $VERSION);
@@ -18,7 +18,7 @@ sub CLONE_SKIP { 1 }  # blessed C-pointer handle: never clone into ithreads (dou
 # Guard -- auto-free on scope exit
 
 package Data::Pool::Shared::Guard {
-    our $VERSION = '0.11';   # indexable package: PAUSE needs a version here too
+    our $VERSION = '0.12';   # indexable package: PAUSE needs a version here too
     sub DESTROY {
         my $self = shift;
         # only the creating process frees the slot: after fork the child inherits
@@ -206,6 +206,15 @@ The descriptor you pass to C<new_from_fd> is duplicated
 (C<F_DUPFD_CLOEXEC>), so it stays yours to close and closing it does not
 disturb the pool.
 
+All variants accept trailing C<< align => $n >> and C<< meta_size => $bytes >>
+options to C<new> and C<new_memfd>. For C<new>, put the optional positional
+file mode before these pairs. Use an undefined path for an anonymous pool.
+C<align> must be a power of two from the natural alignment (1 for raw and Str,
+4 for I32, 8 for I64 and F64) through the system page size. C<meta_size>
+reserves that many bytes per slot (0 through 2**32 - 1). Existing files keep
+their layout, and any explicitly supplied layout option must match. New
+pools support up to 2**32 - 1 slots.
+
 C<new> and C<new_memfd> reserve the whole segment when they create one, so a
 full filesystem makes them croak instead of dying with C<SIGBUS> while the
 segment is initialized; set C<DATA_POOL_SHARED_SPARSE=1> to skip the
@@ -257,6 +266,12 @@ typed variants inherit it.
     my $val = $pool->get($idx);         # read slot
     $pool->set($idx, $val);             # write slot
 
+    my $bytes = $pool->meta($idx);      # read meta_size bytes
+    $pool->set_meta($idx, $bytes);      # zero-pad short values, croak on overflow
+
+Metadata is zeroed when a slot is allocated and shares the payload's
+allocation checks.
+
 For I64/I32 variants:
 
     my $ok  = $pool->cas($idx, $old, $new);     # atomic CAS, returns bool
@@ -280,7 +295,12 @@ integer. Use with L<FFI::Platypus>, OpenGL C<_c> functions, or XS
 code that needs a C<void*>.
 
 C<data_ptr> returns the base of the contiguous data region. Slots
-are laid out as C<data_ptr + idx * elem_size>.
+without layout options are at C<data_ptr + idx * elem_size>. Use C<ptr>
+to account for metadata and alignment padding.
+
+    my $ptr = $pool->meta_ptr($idx);    # metadata address (UV)
+
+C<meta_ptr> croaks when the pool has no metadata.
 
 B<Warning>: The returned pointer becomes dangling if the pool object
 is destroyed. Do not use after the pool goes out of scope.
@@ -307,11 +327,29 @@ C<free()>/re-allocation), use the return value directly or hold a reference:
 
 To modify the slot, use C<set()>.
 
+    my $piddle = $pool->slot_pdl($idx);                       # I64, I32, F64
+    my $piddle = $pool->slot_pdl($idx, $pdl_type_name, @dims); # raw
+
+Returns a writable PDL view over the slot and keeps the mapping alive.
+Typed slots have one element. For raw slots, use a PDL type name such as
+C<double> and positive dimensions in PDL order that fit in C<elem_size>.
+The slot address must be aligned for the type. Keep the slot allocated
+and coordinate concurrent access while using the view. Let Perl destroy the
+pool after the last view is released. Requires PDL 2.100 or later at build time.
+C<get_dataref> on the view caches a copy on first use; read current data with
+piddle operations or C<get>.
+
+    my $has_pdl = Data::Pool::Shared::built_with_pdl();
+
+Returns true if the XS was built with PDL support.
+
 =head2 Status
 
     my $ok  = $pool->is_allocated($idx);
     my $cap = $pool->capacity;
     my $esz = $pool->elem_size;
+    my $n   = $pool->align;             # requested payload alignment, or 0
+    my $m   = $pool->meta_size;         # metadata bytes per slot
     my $n   = $pool->used;              # allocated count
     my $n   = $pool->available;         # free count
     my $pid = $pool->owner($idx);       # PID of allocator
@@ -364,6 +402,10 @@ approximate under concurrency.
 
 =item C<elem_size> -- bytes per slot (immutable)
 
+=item C<align> -- requested payload alignment, or 0 for the default layout
+
+=item C<meta_size> -- metadata bytes per slot
+
 =item C<used> -- currently allocated slot count
 
 =item C<available> -- currently free slot count (C<capacity - used>)
@@ -388,9 +430,9 @@ approximate under concurrency.
 
 Backing files are created with mode C<0600> (owner-only) by default, so only
 the creating user can open and attach them. To share a backing file across
-users, pass an explicit octal file mode such as C<0660> as the last argument
-to C<new>; the mode is applied when the file is created, and when a file left
-behind by an interrupted create is re-initialized (see L</CRASH SAFETY>); a
+users, pass an explicit octal file mode such as C<0660> to C<new> before
+any option pairs. The mode is applied when the file is created, and when a
+file left behind by an interrupted create is re-initialized (see L</CRASH SAFETY>); a
 file already in use keeps its own permissions. The file is opened with
 C<O_NOFOLLOW>, so a symlink planted at the path is refused, and created with
 C<O_EXCL>; the on-disk header is validated when the file is attached. Any

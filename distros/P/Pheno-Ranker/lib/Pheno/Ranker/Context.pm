@@ -6,7 +6,7 @@ use warnings;
 use Moo;
 
 my @FIELDS = qw(
-  age align array_regex_qr array_terms_regex_qr config_file debug
+  age align array_regex_qr array_terms_regex_qr cohort_engine config_file debug
   exclude_terms exclude_variables_regex_qr format id_correspondence
   graph_max_weight graph_min_weight include_terms max_matrix_records_in_ram
   matrix_format max_number_vars max_out

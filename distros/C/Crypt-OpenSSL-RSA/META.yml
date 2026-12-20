@@ -21,7 +21,7 @@ no_index:
 provides:
   Crypt::OpenSSL::RSA:
     file: RSA.pm
-    version: '0.41'
+    version: '0.42'
 requires:
   Crypt::OpenSSL::Bignum: '0'
   Crypt::OpenSSL::Random: '0'
@@ -31,5 +31,5 @@ resources:
   homepage: https://github.com/cpan-authors/Crypt-OpenSSL-RSA
   license: https://dev.perl.org/licenses/
   repository: https://github.com/cpan-authors/Crypt-OpenSSL-RSA.git
-version: '0.41'
+version: '0.42'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

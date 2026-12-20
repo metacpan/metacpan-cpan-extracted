@@ -30,6 +30,11 @@
     h = INT2PTR(SyncHandle*, SvIV(SvRV(sv))); \
     if (h != h0) croak("Data::Sync::Shared object replaced or destroyed during the call")
 
+static uint32_t sync_u32_arg(pTHX_ UV v, const char *func, const char *name) {
+    if (v > UINT32_MAX) croak("%s: %s must be at most %u", func, name, (unsigned)UINT32_MAX);
+    return (uint32_t)v;
+}
+
 #define MAKE_OBJ(class, handle) \
     SV *obj = newSViv(PTR2IV(handle)); \
     SV *ref = newRV_noinc(obj); \
@@ -48,10 +53,13 @@ new(class, path, max, ...)
   PREINIT:
     char errbuf[SYNC_ERR_BUFLEN];
   CODE:
-    uint32_t initial = (items > 3 && (SvGETMAGIC(ST(3)), SvOK(ST(3)))) ? (uint32_t)SvUV(ST(3)) : (uint32_t)max;
-    mode_t mode = (items > 4 && (SvGETMAGIC(ST(4)), SvOK(ST(4)))) ? (mode_t)SvUV(ST(4)) : 0600;
-    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
-    SyncHandle *h = sync_create(p, SYNC_TYPE_SEMAPHORE, (uint32_t)max, initial, mode, errbuf);
+    const char *fn = "Data::Sync::Shared::Semaphore->new";
+    uint32_t max32 = sync_u32_arg(aTHX_ max, fn, "max");
+    uint32_t initial = (items > 3 && (SvGETMAGIC(ST(3)), SvOK(ST(3))))
+        ? sync_u32_arg(aTHX_ SvUV_nomg(ST(3)), fn, "initial") : max32;
+    mode_t mode = (items > 4 && (SvGETMAGIC(ST(4)), SvOK(ST(4)))) ? (mode_t)SvUV_nomg(ST(4)) : 0600;
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
+    SyncHandle *h = sync_create(p, SYNC_TYPE_SEMAPHORE, max32, initial, mode, errbuf);
     if (!h) croak("Data::Sync::Shared::Semaphore->new: %s", errbuf[0] ? errbuf : "out of memory");
     MAKE_OBJ(class, h);
   OUTPUT:
@@ -65,8 +73,11 @@ new_memfd(class, name, max, ...)
   PREINIT:
     char errbuf[SYNC_ERR_BUFLEN];
   CODE:
-    uint32_t initial = (items > 3 && (SvGETMAGIC(ST(3)), SvOK(ST(3)))) ? (uint32_t)SvUV(ST(3)) : (uint32_t)max;
-    SyncHandle *h = sync_create_memfd(name, SYNC_TYPE_SEMAPHORE, (uint32_t)max, initial, errbuf);
+    const char *fn = "Data::Sync::Shared::Semaphore->new_memfd";
+    uint32_t max32 = sync_u32_arg(aTHX_ max, fn, "max");
+    uint32_t initial = (items > 3 && (SvGETMAGIC(ST(3)), SvOK(ST(3))))
+        ? sync_u32_arg(aTHX_ SvUV_nomg(ST(3)), fn, "initial") : max32;
+    SyncHandle *h = sync_create_memfd(name, SYNC_TYPE_SEMAPHORE, max32, initial, errbuf);
     if (!h) croak("Data::Sync::Shared::Semaphore->new_memfd: %s", errbuf[0] ? errbuf : "out of memory");
     MAKE_OBJ(class, h);
   OUTPUT:
@@ -102,7 +113,7 @@ acquire(self, ...)
     EXTRACT_HANDLE("Data::Sync::Shared::Semaphore", self);
     double timeout = -1;
   CODE:
-    if (items > 1 && (SvGETMAGIC(ST(1)), SvOK(ST(1)))) timeout = SvNV(ST(1));
+    if (items > 1 && (SvGETMAGIC(ST(1)), SvOK(ST(1)))) timeout = SvNV_nomg(ST(1));
     REEXTRACT(self);
     RETVAL = sync_sem_acquire(h, timeout);
   OUTPUT:
@@ -126,7 +137,7 @@ acquire_n(self, n, ...)
     EXTRACT_HANDLE("Data::Sync::Shared::Semaphore", self);
     double timeout = -1;
   CODE:
-    if (items > 2 && (SvGETMAGIC(ST(2)), SvOK(ST(2)))) timeout = SvNV(ST(2));
+    if (items > 2 && (SvGETMAGIC(ST(2)), SvOK(ST(2)))) timeout = SvNV_nomg(ST(2));
     REEXTRACT(self);
     /* n is a UV: reject n > max up front. Otherwise a huge n truncates to uint32,
      * and any n above the semaphore max makes the wait condition (cur >= n)
@@ -145,7 +156,7 @@ try_acquire_n(self, n)
   PREINIT:
     EXTRACT_HANDLE("Data::Sync::Shared::Semaphore", self);
   CODE:
-    RETVAL = sync_sem_try_acquire_n(h, (uint32_t)n);
+    RETVAL = n <= UINT32_MAX && sync_sem_try_acquire_n(h, (uint32_t)n);
   OUTPUT:
     RETVAL
 
@@ -156,7 +167,8 @@ release(self, ...)
     EXTRACT_HANDLE("Data::Sync::Shared::Semaphore", self);
   CODE:
     if (items > 1) {
-        uint32_t n = (uint32_t)SvUV(ST(1));
+        UV wide = SvUV(ST(1));
+        uint32_t n = wide > UINT32_MAX ? UINT32_MAX : (uint32_t)wide;
         REEXTRACT(self);
         sync_sem_release_n(h, n);
     } else {
@@ -323,9 +335,10 @@ new(class, path, parties, ...)
   PREINIT:
     char errbuf[SYNC_ERR_BUFLEN];
   CODE:
-    mode_t mode = (items > 3 && (SvGETMAGIC(ST(3)), SvOK(ST(3)))) ? (mode_t)SvUV(ST(3)) : 0600;
-    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
-    SyncHandle *h = sync_create(p, SYNC_TYPE_BARRIER, (uint32_t)parties, 0, mode, errbuf);
+    uint32_t parties32 = sync_u32_arg(aTHX_ parties, "Data::Sync::Shared::Barrier->new", "parties");
+    mode_t mode = (items > 3 && (SvGETMAGIC(ST(3)), SvOK(ST(3)))) ? (mode_t)SvUV_nomg(ST(3)) : 0600;
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
+    SyncHandle *h = sync_create(p, SYNC_TYPE_BARRIER, parties32, 0, mode, errbuf);
     if (!h) croak("Data::Sync::Shared::Barrier->new: %s", errbuf[0] ? errbuf : "out of memory");
     MAKE_OBJ(class, h);
   OUTPUT:
@@ -339,7 +352,8 @@ new_memfd(class, name, parties)
   PREINIT:
     char errbuf[SYNC_ERR_BUFLEN];
   CODE:
-    SyncHandle *h = sync_create_memfd(name, SYNC_TYPE_BARRIER, (uint32_t)parties, 0, errbuf);
+    uint32_t parties32 = sync_u32_arg(aTHX_ parties, "Data::Sync::Shared::Barrier->new_memfd", "parties");
+    SyncHandle *h = sync_create_memfd(name, SYNC_TYPE_BARRIER, parties32, 0, errbuf);
     if (!h) croak("Data::Sync::Shared::Barrier->new_memfd: %s", errbuf[0] ? errbuf : "out of memory");
     MAKE_OBJ(class, h);
   OUTPUT:
@@ -375,11 +389,23 @@ wait(self, ...)
     EXTRACT_HANDLE("Data::Sync::Shared::Barrier", self);
     double timeout = -1;
   CODE:
-    if (items > 1 && (SvGETMAGIC(ST(1)), SvOK(ST(1)))) timeout = SvNV(ST(1));
+    if (items > 1 && (SvGETMAGIC(ST(1)), SvOK(ST(1)))) timeout = SvNV_nomg(ST(1));
     REEXTRACT(self);
     RETVAL = sync_barrier_wait(h, timeout);
   OUTPUT:
     RETVAL
+
+void
+arrive(self)
+    SV *self
+  PREINIT:
+    EXTRACT_HANDLE("Data::Sync::Shared::Barrier", self);
+  PPCODE:
+    uint32_t generation;
+    int result = sync_barrier_arrive(h, &generation);
+    EXTEND(SP, 2);
+    mPUSHi(result < 0 ? -1 : (IV)generation);
+    if (GIMME_V == G_ARRAY) mPUSHi(result == 1);
 
 UV
 generation(self)
@@ -407,7 +433,7 @@ parties(self)
   PREINIT:
     EXTRACT_HANDLE("Data::Sync::Shared::Barrier", self);
   CODE:
-    RETVAL = h->hdr->param;
+    RETVAL = h->barrier_parties;
   OUTPUT:
     RETVAL
 
@@ -534,7 +560,7 @@ stats(self)
   CODE:
     HV *hv = newHV();
     SyncHeader *hdr = h->hdr;
-    hv_store(hv, "parties", 7, newSVuv(hdr->param), 0);
+    hv_store(hv, "parties", 7, newSVuv(h->barrier_parties), 0);
     hv_store(hv, "arrived", 7, newSVuv(sync_barrier_arrived(h)), 0);
     hv_store(hv, "generation", 10, newSVuv(sync_barrier_generation(h)), 0);
     hv_store(hv, "waiters", 7, newSVuv((UV)__atomic_load_n(&hdr->waiters, __ATOMIC_RELAXED)), 0);
@@ -557,8 +583,8 @@ new(class, path, ...)
   PREINIT:
     char errbuf[SYNC_ERR_BUFLEN];
   CODE:
-    mode_t mode = (items > 2 && (SvGETMAGIC(ST(2)), SvOK(ST(2)))) ? (mode_t)SvUV(ST(2)) : 0600;
-    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
+    mode_t mode = (items > 2 && (SvGETMAGIC(ST(2)), SvOK(ST(2)))) ? (mode_t)SvUV_nomg(ST(2)) : 0600;
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
     SyncHandle *h = sync_create(p, SYNC_TYPE_RWLOCK, 0, 0, mode, errbuf);
     if (!h) croak("Data::Sync::Shared::RWLock->new: %s", errbuf[0] ? errbuf : "out of memory");
     MAKE_OBJ(class, h);
@@ -859,8 +885,8 @@ new(class, path, ...)
   PREINIT:
     char errbuf[SYNC_ERR_BUFLEN];
   CODE:
-    mode_t mode = (items > 2 && (SvGETMAGIC(ST(2)), SvOK(ST(2)))) ? (mode_t)SvUV(ST(2)) : 0600;
-    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
+    mode_t mode = (items > 2 && (SvGETMAGIC(ST(2)), SvOK(ST(2)))) ? (mode_t)SvUV_nomg(ST(2)) : 0600;
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
     SyncHandle *h = sync_create(p, SYNC_TYPE_CONDVAR, 0, 0, mode, errbuf);
     if (!h) croak("Data::Sync::Shared::Condvar->new: %s", errbuf[0] ? errbuf : "out of memory");
     MAKE_OBJ(class, h);
@@ -936,7 +962,7 @@ wait(self, ...)
     EXTRACT_HANDLE("Data::Sync::Shared::Condvar", self);
     double timeout = -1;
   CODE:
-    if (items > 1 && (SvGETMAGIC(ST(1)), SvOK(ST(1)))) timeout = SvNV(ST(1));
+    if (items > 1 && (SvGETMAGIC(ST(1)), SvOK(ST(1)))) timeout = SvNV_nomg(ST(1));
     REEXTRACT(self);
     RETVAL = sync_condvar_wait(h, timeout);
   OUTPUT:
@@ -1086,8 +1112,8 @@ new(class, path, ...)
   PREINIT:
     char errbuf[SYNC_ERR_BUFLEN];
   CODE:
-    mode_t mode = (items > 2 && (SvGETMAGIC(ST(2)), SvOK(ST(2)))) ? (mode_t)SvUV(ST(2)) : 0600;
-    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
+    mode_t mode = (items > 2 && (SvGETMAGIC(ST(2)), SvOK(ST(2)))) ? (mode_t)SvUV_nomg(ST(2)) : 0600;
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
     SyncHandle *h = sync_create(p, SYNC_TYPE_ONCE, 0, 0, mode, errbuf);
     if (!h) croak("Data::Sync::Shared::Once->new: %s", errbuf[0] ? errbuf : "out of memory");
     MAKE_OBJ(class, h);
@@ -1137,7 +1163,7 @@ enter(self, ...)
     EXTRACT_HANDLE("Data::Sync::Shared::Once", self);
     double timeout = -1;
   CODE:
-    if (items > 1 && (SvGETMAGIC(ST(1)), SvOK(ST(1)))) timeout = SvNV(ST(1));
+    if (items > 1 && (SvGETMAGIC(ST(1)), SvOK(ST(1)))) timeout = SvNV_nomg(ST(1));
     REEXTRACT(self);
     RETVAL = sync_once_enter(h, timeout);
   OUTPUT:

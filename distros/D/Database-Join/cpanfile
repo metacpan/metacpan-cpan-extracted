@@ -8,7 +8,6 @@ requires 'DBI';
 requires 'Database::Abstraction', '0.57';
 requires 'File::Spec';
 requires 'File::Temp';
-requires 'JSON::MaybeXS';
 requires 'List::Util', '1.33';
 requires 'Log::Abstraction', '0.33';
 requires 'Object::Configure';
@@ -20,7 +19,9 @@ requires 'Sub::Protected';
 requires 'autodie';
 requires 'version';
 recommends 'DBD::Excel', '0.06';
+recommends 'Database::Abstraction', '0.59';
 recommends 'Excel::Writer::XLSX', '1.09';
+recommends 'JSON::MaybeXS';
 recommends 'threads';
 
 on 'test' => sub {
@@ -36,11 +37,18 @@ on 'test' => sub {
 	requires 'Test::Warn';
 	requires 'Test::Without::Module';
 	requires 'Text::xSV::Slurp';
+	recommends 'AmberDB';
+	recommends 'App::Test::Generator', '0.46';
+	recommends 'DB_File';
+	recommends 'IPC::Run3';
+	recommends 'Test::Which';
+	recommends 'YAML::XS';
 };
 
 on 'develop' => sub {
 	requires 'Devel::Cover';
 	requires 'Perl::Critic';
 	requires 'Test::Pod';
-	requires 'Test::Pod::Coverage';
+	requires 'Test::EOF';
+	requires 'Test::EOL';
 };

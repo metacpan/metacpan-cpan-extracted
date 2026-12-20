@@ -68,4 +68,52 @@ for my $dims (1, 2, 16) {
     is $kd->count, 1, 'undefined tied coordinate does not append';
 }
 
+{
+    my $path = "$dir/tied.kd";
+    my $tp = tie my $tied_path, 'Local::Coordinate', $path;
+    my $tm = tie my $tied_mode, 'Local::Coordinate', 0600;
+    my $kd = Data::KDTree::Shared->new($tied_path, 1, 2, $tied_mode);
+    is $tp->{fetches}, 1, 'new fetches a tied path once';
+    is $tm->{fetches}, 1, 'new fetches a tied mode once';
+    $kd->add([1], 1);
+    $kd->freeze;
+    $tp->{fetches} = 0;
+    my $ro = Data::KDTree::Shared->new_readonly($tied_path);
+    is $tp->{fetches}, 1, 'new_readonly fetches a tied path once';
+    undef $ro;
+    undef $kd;
+    $tp->{fetches} = 0;
+    Data::KDTree::Shared->unlink($tied_path);
+    is $tp->{fetches}, 1, 'class unlink fetches a tied path once';
+    ok !-e $path, 'class unlink removes the tied path';
+
+    my $tn = tie my $tied_name, 'Local::Coordinate', 'tied';
+    Data::KDTree::Shared->new_memfd($tied_name, 1, 2);
+    is $tn->{fetches}, 1, 'new_memfd fetches a tied name once';
+}
+
+{
+    package Local::Points;
+    sub TIEARRAY { bless { size => $_[1], sizes => 0 }, $_[0] }
+    sub FETCHSIZE { ++$_[0]{sizes}; $_[0]{size} }
+    sub FETCH { 0 }
+}
+{
+    my $kd = Data::KDTree::Shared->new(undef, 2, 2);
+    my $t = tie my @point, 'Local::Points', 3;
+    eval { $kd->add(\@point, 1) };
+    like $@, qr/expected 2 coordinates, got 3/, 'tied array of the wrong length is rejected';
+    is $t->{sizes}, 1, 'a rejected tied array is sized once';
+}
+
+{
+    my $kd = Data::KDTree::Shared->new(undef, 1, 2);
+    $kd->add([0], 1);
+    my $nan = 'NaN' + 0;
+    eval { $kd->radius([0], $nan) };
+    like $@, qr/radius must be >= 0/, 'radius rejects a NaN radius';
+    eval { $kd->radius_packed(pack('d', 0), $nan) };
+    like $@, qr/radius must be >= 0/, 'radius_packed rejects a NaN radius';
+}
+
 done_testing;

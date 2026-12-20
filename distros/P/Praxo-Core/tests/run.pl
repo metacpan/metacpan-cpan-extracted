@@ -41,6 +41,16 @@ my $errors = Praxo::JsonSchema::validate($schema, {});
 is(scalar @$errors, 1, 'schema required');
 is($errors->[0]{path}, '$.name', 'schema path');
 is(scalar @{ Praxo::JsonSchema::validate($schema, { name => 'ok' }) }, 0, 'schema valid');
+my $untyped_enum = Praxo::Json::parse('{"enum":["a",null,{"x":1},[1]]}');
+is(scalar @{ Praxo::JsonSchema::validate($untyped_enum, 'a') }, 0, 'schema untyped enum string');
+is(scalar @{ Praxo::JsonSchema::validate($untyped_enum, undef) }, 0, 'schema untyped enum null');
+is(scalar @{ Praxo::JsonSchema::validate($untyped_enum, { x => 1.0 }) }, 0, 'schema untyped enum object');
+is(scalar @{ Praxo::JsonSchema::validate($untyped_enum, [1.0]) }, 0, 'schema untyped enum array');
+is(scalar @{ Praxo::JsonSchema::validate($untyped_enum, 'b') }, 1, 'schema untyped enum reject');
+is(scalar @{ Praxo::JsonSchema::validate(Praxo::Json::parse('{"enum":[]}'), 'b') }, 0, 'schema empty enum');
+is(scalar @{ Praxo::JsonSchema::validate(Praxo::Json::parse('{"type":"number","enum":[1]}'), 1.0) }, 0, 'schema numeric enum');
+is(scalar @{ Praxo::JsonSchema::validate(Praxo::Json::parse('{"type":"number","enum":[1]}'), JSON::PP::true) }, 1, 'schema bool enum reject');
+is(scalar @{ Praxo::JsonSchema::validate(Praxo::Json::parse('{"type":"object","enum":[{"x":1}]}'), { x => 1.0 }) }, 0, 'schema object enum');
 
 my $manifest = Praxo::Plugin::parse_manifest(
     '{"schemaVersion":1,"id":"com.example.echo","version":"1.0.0",'
@@ -136,6 +146,24 @@ sub emit {
         if $_[1]{type} eq 'run.started';
 }
 sub types { $_[0]{types} }
+
+package main;
+
+my $pii_target = TestSink->new;
+my $pii_sink = Praxo::Runtime::PiiRedactedSink->new($pii_target);
+my $pii_event = {
+    type => 'tool.call',
+    session_id => 's1',
+    run_id => 'run-1',
+    data => {
+        email => 'a@b.com',
+        nested => ['415-555-2671', { ssn => '123-45-6789' }],
+    },
+};
+$pii_sink->emit($pii_event);
+is($pii_target->events->[0]{data}{email}, '[REDACTED:email]', 'pii sink email');
+is($pii_target->events->[0]{data}{nested}[1]{ssn}, '[REDACTED:ssn]', 'pii sink nested');
+is($pii_event->{data}{email}, 'a@b.com', 'pii sink preserves original');
 
 package TestModel;
 sub new { bless { steps => $_[1], next => 0, requests => [] }, shift }
@@ -811,6 +839,22 @@ is(
     'delegate invalid',
 );
 
+package SpecProviderTool;
+sub new { bless { name => 'custom', description => 'Custom tool' }, shift }
+sub name { $_[0]->{name} }
+sub description { $_[0]->{description} }
+sub invoke { $_[1] }
+sub spec {
+    return Praxo::Models::tool_spec(
+        name => $_[0]->{name},
+        description => $_[0]->{description},
+        parameters => { type => 'object', properties => { value => { type => 'string' } } },
+        risk => 'read',
+    );
+}
+
+package main;
+
 my $schema_registry = Praxo::Agent::ToolRegistry->new;
 $schema_registry->register(Praxo::Agent::FuncTool->new(
     'record',
@@ -823,9 +867,14 @@ $schema_registry->register(Praxo::Agent::FuncTool->new(
     },
     'write',
 ));
-my $schema_spec = $schema_registry->specs->[0];
-is($schema_spec->{parameters}{required}[0], 'target', 'tool schema parameters');
-is($schema_spec->{risk}, 'write', 'tool schema risk');
+$schema_registry->register(SpecProviderTool->new);
+my $schema_specs = $schema_registry->specs;
+is(scalar @$schema_specs, 2, 'tool spec count');
+is($schema_specs->[0]{name}, 'custom', 'tool spec provider order');
+is($schema_specs->[0]{parameters}{properties}{value}{type}, 'string', 'tool spec provider parameters');
+is($schema_specs->[0]{risk}, 'read', 'tool spec provider risk');
+is($schema_specs->[1]{parameters}{required}[0], 'target', 'tool schema parameters');
+is($schema_specs->[1]{risk}, 'write', 'tool schema risk');
 
 my $interrupt_steps = [
     {
@@ -1103,6 +1152,8 @@ require "$FindBin::Bin/authorization.pl";
 authorization_tests();
 require "$FindBin::Bin/candidate.pl";
 candidate_tests();
+require "$FindBin::Bin/candidate_binding.pl";
+candidate_binding_tests();
 require "$FindBin::Bin/execution.pl";
 execution_tests();
 require "$FindBin::Bin/portable_config.pl";

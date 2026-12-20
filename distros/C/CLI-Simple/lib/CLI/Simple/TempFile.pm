@@ -10,7 +10,7 @@ use Scalar::Util qw(blessed reftype);
 
 my %GENERATED_ACCESSORS;
 
-our $VERSION = '2.7.1';
+our $VERSION = '2.8.0';
 
 ########################################################################
 sub create_temp_file {

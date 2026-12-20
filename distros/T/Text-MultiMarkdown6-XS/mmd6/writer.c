@@ -630,7 +630,7 @@ attr * attr_new(char * key, char * value) {
 		len--;
 	}
 
-	if (value[len - 1] == '"') {
+	if (len && value[len - 1] == '"') {
 		value[len - 1] = '\0';
 	}
 
@@ -1174,7 +1174,7 @@ footnote * footnote_new(const char * source, token * label, token * content, boo
 					// Trim trailing newlines
 					walker = content->tail;
 
-					while (walker) {
+					while (walker && walker != content) {
 						switch (walker->type) {
 							case TEXT_NL:
 							case TEXT_NL_SP:
@@ -2528,10 +2528,17 @@ void abbreviation_from_bracket(const char * source, scratch_pad * scratch, token
 
 
 void read_table_column_alignments(const char * source, token * table, scratch_pad * scratch) {
-	token * walker = table->child->child;
+	token * walker = table->child;
 
 	scratch->table_alignment[0] = '\0';
 	scratch->table_column_count = 0;
+
+	// In a list item, the list marker comes before the header
+	while (walker && walker->type != BLOCK_TABLE_HEADER) {
+		walker = walker->next;
+	}
+
+	walker = walker ? walker->child : NULL;
 
 	if (walker == NULL) {
 		return;
@@ -2550,7 +2557,7 @@ void read_table_column_alignments(const char * source, token * table, scratch_pa
 
 	walker = walker->child;
 
-	while (walker) {
+	while (walker && counter < kMaxTableColumns - 1) {
 		switch (walker->type) {
 			case TABLE_CELL:
 				align = scan_alignment_string(&source[walker->start]);

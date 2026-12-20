@@ -1,0 +1,29 @@
+---
+abstract: 'Vision transforms, pluggable CV backends (OpenCV/PDL), and model loading for PDL::ML'
+author:
+  - 'C.J. Collier <cjac@google.com>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+configure_requires:
+  ExtUtils::MakeMaker: '6.52'
+  PDL: '2.093'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: PDL-ML-Vision
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  PDL: '2.093'
+  PDL::ML: '0.002'
+  perl: '5.016'
+resources:
+  bugtracker: https://github.com/PDLPorters/PDL-ML-Vision/issues
+  repository: https://github.com/PDLPorters/PDL-ML-Vision.git
+version: '0.001'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

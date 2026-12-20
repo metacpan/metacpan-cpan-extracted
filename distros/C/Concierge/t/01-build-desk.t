@@ -26,7 +26,11 @@ subtest 'build_quick_desk basic functionality' => sub {
 
     my $db_file = File::Spec->catfile($test_dir, $Concierge::CONCIERGE_DB_FILENAME);
     ok -f $db_file, 'concierge.db created';
-    is +(stat $db_file)[2] & 07777, 0600, 'concierge.db permissions are 0600';
+    SKIP: {
+        skip 'Windows has no POSIX permission bits to check', 1
+            if $^O eq 'MSWin32';
+        is +(stat $db_file)[2] & 07777, 0600, 'concierge.db permissions are 0600';
+    }
 };
 
 subtest 'build_quick_desk validates required parameters' => sub {
@@ -306,6 +310,55 @@ subtest 'build_desk error cases' => sub {
     # Missing base_dir, other keys present
     my $r3 = Concierge::Desk::Setup::build_desk({ sessions => { backend => 'database' } });
     ok !$r3->{success}, 'fails when base_dir missing even if other keys are present';
+};
+
+subtest 'build_desk backend validation (distinct from validate_setup_config)' => sub {
+    # build_desk() runs its own inline backend checks as it resolves each
+    # component, independently of validate_setup_config() -- the two are
+    # not wired together, so each needs its own coverage.
+
+    my $r1 = Concierge::Desk::Setup::build_desk({ base_dir => tempdir(CLEANUP => 1) });
+    ok !$r1->{success}, 'fails when auth.backend missing';
+    like $r1->{message}, qr/Missing auth\.backend/, 'error mentions auth.backend';
+
+    my $r2 = Concierge::Desk::Setup::build_desk({
+        base_dir => tempdir(CLEANUP => 1),
+        auth     => { backend => 'bogus' },
+    });
+    ok !$r2->{success}, 'fails when auth.backend is unknown';
+    like $r2->{message}, qr/Unknown auth\.backend: bogus/, 'error names the unknown auth backend';
+
+    my $r3 = Concierge::Desk::Setup::build_desk({
+        base_dir => tempdir(CLEANUP => 1),
+        auth     => { backend => 'pwd' },
+    });
+    ok !$r3->{success}, 'fails when sessions.backend missing';
+    like $r3->{message}, qr/Missing sessions\.backend/, 'error mentions sessions.backend';
+
+    my $r4 = Concierge::Desk::Setup::build_desk({
+        base_dir => tempdir(CLEANUP => 1),
+        auth     => { backend => 'pwd' },
+        sessions => { backend => 'bogus' },
+    });
+    ok !$r4->{success}, 'fails when sessions.backend is unknown';
+    like $r4->{message}, qr/Unknown sessions\.backend: bogus/, 'error names the unknown sessions backend';
+
+    my $r5 = Concierge::Desk::Setup::build_desk({
+        base_dir => tempdir(CLEANUP => 1),
+        auth     => { backend => 'pwd' },
+        sessions => { backend => 'database' },
+    });
+    ok !$r5->{success}, 'fails when users.backend missing';
+    like $r5->{message}, qr/Missing users\.backend/, 'error mentions users.backend';
+
+    my $r6 = Concierge::Desk::Setup::build_desk({
+        base_dir => tempdir(CLEANUP => 1),
+        auth     => { backend => 'pwd' },
+        sessions => { backend => 'database' },
+        users    => { backend => 'bogus' },
+    });
+    ok !$r6->{success}, 'fails when users.backend is unknown';
+    like $r6->{message}, qr/Unknown users\.backend: bogus/, 'error names the unknown users backend';
 };
 
 subtest 'build_desk can be opened' => sub {

@@ -1,9 +1,14 @@
-.git
-.svg
-.midi
-pm_to_blib
-blib
-Makefile
-MYMETA.
-.tar.gz
-.DS_Store
+# Regular expressions for files to leave out of the distribution, matched against relative paths
+^\.git/
+^\.github/
+^\.gitignore$
+(^|/)\.DS_Store$
+^blib/
+^pm_to_blib$
+^Makefile(\.old)?$
+^MYMETA\.
+^Math-Recaman-
+\.tar\.gz$
+^cover_db/
+# SVG and MIDI files generated while trying things out (but not the ones in examples/)
+^[^/]+\.(svg|midi)$

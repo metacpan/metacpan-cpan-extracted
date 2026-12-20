@@ -1,5 +1,6 @@
 package Date::DayOfWeek::Sneeze;
 use Date::DayOfWeek qw();
+use Date::DayOfWeek::Lore ();
 
 use strict;
 use warnings;
@@ -10,7 +11,7 @@ our ( @ISA, @EXPORT, $VERSION );
 @ISA = qw(Exporter);
 
 @EXPORT = qw( sneeze );
-$VERSION = '1.47';
+$VERSION = '2.000';
 
 =head1 NAME
 
@@ -51,6 +52,13 @@ the three numbers. With no arguments, the answer is for today.
 
 The rhyme for Sunday has two lines. They are joined with a newline.
 
+Since version 2.000 the text comes from the C<sneeze> data file, and
+C<sneeze()> is a short way of calling
+C<< Date::DayOfWeek::Lore::lore( $day, $month, $year, 'sneeze' ) >>. Use
+L<Date::DayOfWeek::Lore/lore> for the other traditions, and for options.
+C<lore()> joins Sunday's two lines with a space; C<sneeze()> keeps the
+newline it has always used.
+
 The date has to exist, in the Gregorian calendar. A date such as 30 February
 (or 29 February 1900), too many or too few arguments, or a non-numeric part
 makes it croak. Earlier versions quietly used today's date if the day, month
@@ -59,20 +67,9 @@ or year was 0 or empty.
 =cut
 
 sub sneeze {
-    my ($day, $month, $year) = Date::DayOfWeek::_date_or_today( 'sneeze', @_ );
-    my $dayofweek = Date::DayOfWeek::dayofweek( $day, $month, $year );
-   
-    my @days = (
- "Sneeze on a Sunday, your safety seek:\nThe devil will have you the whole of the week.",
- "If you sneeze on a Monday, you sneeze for danger.",
- "Sneeze on a Tuesday, kiss a stranger.",
- "Sneeze on a Wednesday, sneeze for a letter.",
- "Sneeze on a Thursday something better.",
- "Sneeze on a Friday, sneeze for sorrow.",
- "Sneeze on a Saturday, see your sweetheart tomorrow.",
-    );
-
-    return $days[$dayofweek];
+    my @date = Date::DayOfWeek::_date_or_today( 'sneeze', @_ );
+    my ( $text, %extra ) = Date::DayOfWeek::Lore::lore( @date, 'sneeze' );
+    return $extra{lines} ? join( "\n", @{ $extra{lines} } ) : $text;
 }
 
 1;
@@ -109,6 +106,8 @@ C<year>.
 =head1 SEE ALSO
 
 L<Date::Doomsday>
+
+L<Date::DayOfWeek::Lore>, which reads this and every other tradition.
 
 L<Date::DayOfWeek>, and the other rhymes: L<Date::DayOfWeek::Birthday>,
 L<Date::DayOfWeek::Nails>, L<Date::DayOfWeek::Sneeze>

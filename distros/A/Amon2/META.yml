@@ -8,7 +8,7 @@ build_requires:
 configure_requires:
   Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Minilla/v3.1.29, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -27,7 +27,7 @@ no_index:
 provides:
   Amon2:
     file: lib/Amon2.pm
-    version: '6.18'
+    version: '6.19'
   Amon2::Config::Simple:
     file: lib/Amon2/Config/Simple.pm
   Amon2::ContextGuard:
@@ -56,13 +56,13 @@ provides:
     file: lib/Amon2/Setup/Flavor.pm
   Amon2::Setup::Flavor::Basic:
     file: lib/Amon2/Setup/Flavor/Basic.pm
-    version: '6.18'
+    version: '6.19'
   Amon2::Setup::Flavor::Large:
     file: lib/Amon2/Setup/Flavor/Large.pm
-    version: '6.18'
+    version: '6.19'
   Amon2::Setup::Flavor::Minimum:
     file: lib/Amon2/Setup/Flavor/Minimum.pm
-    version: '6.18'
+    version: '6.19'
   Amon2::Setup::VC::Git:
     file: lib/Amon2/Setup/VC/Git.pm
   Amon2::Trigger:
@@ -116,12 +116,12 @@ requires:
   URI::QueryParam: '0'
   mro: '0'
   parent: '0.223'
-  perl: '5.014000'
+  perl: '5.024'
 resources:
   bugtracker: https://github.com/tokuhirom/Amon/issues
   homepage: https://github.com/tokuhirom/Amon
   repository: https://github.com/tokuhirom/Amon.git
-version: '6.18'
+version: '6.19'
 x_contributors:
   - 'Adrian <adrian@investometrica.com>'
   - 'Fuji, Goro <g.psy.va@gmail.com>'
@@ -145,6 +145,7 @@ x_contributors:
   - 'Yuki Ibe <yibe@yibe.org>'
   - 'Zak B. Elep <zakame@zakame.net>'
   - 'clicktx <clicktx@gmail.com>'
+  - 'dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>'
   - 'dragon3 <ryuzo.yamamoto@gmail.com>'
   - 'hatyuki <hatyuki29@gmail.com>'
   - 'hiratara <hiratara@cpan.org>'

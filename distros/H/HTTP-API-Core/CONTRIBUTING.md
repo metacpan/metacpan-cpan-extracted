@@ -2,7 +2,7 @@
 
 Thanks for considering a contribution to HTTP::API::Core.
 
-Bug reports, documentation fixes, tests, and focused feature proposals are welcome. Before proposing a larger change, please open an issue so the design can be discussed first.
+Bug reports, documentation fixes, and tests are welcome. Proactive feature expansion ended with v1.18; new public features are exceptional. Before proposing a larger change, please open an issue so the design can be discussed first.
 
 ## Development setup
 
@@ -14,7 +14,7 @@ make
 make test
 ```
 
-The project supports Perl 5.10 and later. Please avoid introducing dependencies or language features that unnecessarily raise the minimum supported Perl version.
+The project supports Perl 5.8.8 and later. Please avoid introducing dependencies or language features that unnecessarily raise the minimum supported Perl version.
 
 ## Pull requests
 
@@ -28,7 +28,9 @@ make test
 
 ## Design direction
 
-HTTP::API::Core aims to remain small, predictable, dependency-light, transport-independent, and safe for production use. Please read [DESIGN.md](DESIGN.md) before proposing changes that significantly expand the project's scope.
+HTTP::API::Core aims to remain small, predictable, dependency-light, transport-independent, and safe for production use. Please read [DESIGN.md](DESIGN.md) before proposing changes. Its long-term maintenance policy applies to all contributions.
+
+Feature proposals must demonstrate cross-service need, explain why an external solution is insufficient, satisfy the feature decision test, and receive explicit maintainer approval. Include regression tests and documentation. Policy changes require explicit maintainer review and documented justification.
 
 ## Security issues
 

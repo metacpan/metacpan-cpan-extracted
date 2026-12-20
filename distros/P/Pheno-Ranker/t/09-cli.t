@@ -23,6 +23,7 @@ subtest 'loading the CLI does not initialize analysis dependencies' => sub {
 subtest 'parse_args translates CLI options into Ranker constructor arguments' => sub {
     my $args = $cli->parse_args(
         '-r', fixture('individuals.json'),
+        '--cohort-engine', 'inverted',
         '--matrix-format', 'mtx',
         '--cytoscape-json',
         '--graph-max-weight', '10',
@@ -32,6 +33,7 @@ subtest 'parse_args translates CLI options into Ranker constructor arguments' =>
 
     is_deeply $args->{reference_files}, [ fixture('individuals.json') ],
       'reference file is captured as an array ref';
+    is $args->{cohort_engine}, 'inverted', 'cohort engine reaches the constructor';
     is $args->{out_file}, 'matrix.mtx',
       'mtx matrix format gets the Matrix Market default output filename';
     is $args->{cytoscape_json}, 'graph.json',
@@ -52,6 +54,7 @@ subtest 'parse_args keeps patient-mode defaults separate from cohort-mode defaul
       'patient mode keeps the rank output default';
     is $args->{target_file}, fixture('patient.json'), 'target file is captured';
     ok !exists $args->{matrix_format}, 'undefined options are filtered out';
+    ok !exists $args->{cohort_engine}, 'patient mode does not request a cohort engine';
 };
 
 subtest 'precomputed prefix resolves plain or gzipped exported files' => sub {
@@ -89,6 +92,7 @@ subtest '--help and --version exit successfully without an analysis' => sub {
     my $help_exit   = $? >> 8;
     is $help_exit, 0, '--help exits successfully';
     like $help_output, qr/Usage:/i, '--help prints CLI usage';
+    like $help_output, qr/--cohort-engine.*auto \(default\).*packed.*inverted/, 'help shows the default and both overrides';
 
     my $version_output = qx{$^X -Ilib $script --version 2>&1};
     my $version_exit   = $? >> 8;

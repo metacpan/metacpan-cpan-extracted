@@ -3,6 +3,7 @@ use strict;
 use warnings;
 use utf8;
 use Scalar::Util ();
+use Carp ();
 use SQL::Maker::Util;
 use overload
     '&' => sub { $_[0]->compose_and($_[1]) },
@@ -62,6 +63,10 @@ sub _make_term {
         }
     }
     elsif ( ref($val) eq 'HASH' ) {
+        # Only one operator can be given; with more keys, which one is used
+        # would depend on Perl's hash order.
+        Carp::croak("make_term: a hashref condition must have exactly one key (column: $col)")
+            if keys(%$val) != 1;
         my ( $op, $v ) = ( %{$val} );
         $op = uc($op);
         if ( ( $op eq 'IN' || $op eq 'NOT IN' ) && ref($v) eq 'ARRAY' ) {
@@ -72,6 +77,11 @@ sub _make_term {
             my @values = @{$$v};
             my $term = $self->_quote($col) . " $op (" . shift(@values) . ')';
             return ($term, \@values);
+        }
+        elsif ( ( $op eq 'IN' || $op eq 'NOT IN' ) && Scalar::Util::blessed($v) && $v->can('as_sql') ) {
+            # make_term(foo => +{ 'IN', SQL::Maker::Select->new->add_select('foo')->add_from('bar') }) => foo IN (SELECT foo FROM bar)
+            my $term = $self->_quote($col) . " $op (" . $v->as_sql() . ')';
+            return ($term, [$v->bind]);
         }
         elsif ( ( $op eq 'BETWEEN' ) && ref($v) eq 'ARRAY' ) {
             Carp::croak("USAGE: make_term(foo => {BETWEEN => [\$a, \$b]})") if @$v != 2;
@@ -310,6 +320,10 @@ Here is a cheat sheet for conditions.
     OUT QUERY: '`foo_id` IN (SELECT foo_id FROM bar WHERE t=?)'
     OUT BIND:  ('44')
 
+    IN:        ['foo_id', {IN => SQL::Maker::Select->new->add_select('foo_id')->add_from('bar')->add_where(t => 44)}]
+    OUT QUERY: '`foo_id` IN (SELECT foo_id FROM bar WHERE (t = ?))'
+    OUT BIND:  ('44')
+
     IN:        ['foo_id',\['MATCH (col1, col2) AGAINST (?)','apples']]
     OUT QUERY: '`foo_id` MATCH (col1, col2) AGAINST (?)'
     OUT BIND:  ('apples')
@@ -336,7 +350,7 @@ Here is a cheat sheet for conditions.
 
     IN:        ['created_on', { '>', \'DATE_SUB(NOW(), INTERVAL 1 DAY)' }]
     OUT QUERY: '`created_on` > DATE_SUB(NOW(), INTERVAL 1 DAY)'
-    OUT BIND:  
+    OUT BIND:  ()
 
 It is also possible to use the functions exported by C<SQL::QueryMaker> to define the conditions.
 

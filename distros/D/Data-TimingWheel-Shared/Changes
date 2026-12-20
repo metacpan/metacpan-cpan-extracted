@@ -1,5 +1,10 @@
 Revision history for Data-TimingWheel-Shared
 
+0.06  2026-12-19
+    - advance_to and next_due; eventfd signalled on an earlier deadline.
+    - add and advance croak when the tick would overflow.
+    - cancel with a forged id no longer cancels a live timer.
+
 0.05  2026-10-16
     - Keep timer IDs nonzero and cancellable when generations wrap.
     - Remove relative backing paths correctly after chdir.

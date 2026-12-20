@@ -31,6 +31,7 @@ sub create_alignment {
     my @out_csv;
     my $cum_distance = 0;
     my $n_00         = 0;
+    my $n_11         = 0;
 
     # For loop with 2 variables
     # i index for weighted
@@ -50,6 +51,7 @@ sub create_alignment {
         my $char1 = substr( $binary_string1, $i, 1 );
         my $char2 = substr( $binary_string2, $i, 1 );
         $n_00++ if ( $char1 == 0 && $char2 == 0 );
+        $n_11++ if ( $char1 == 1 && $char2 == 1 );
 
         # Correct $i index by adding weights
         $i = $i + $glob_hash->{$key} - 1;
@@ -77,7 +79,7 @@ qq/$ref_key;$char1;$format{ $char1 . $char2 };$char2;$glob_hash->{$key};$distanc
 #0;;0;1;0;diseases.ageOfOnset.ageRange.end.iso8601duration.P24Y
 #1;-----;1;1;0;diseases.ageOfOnset.ageRange.end.iso8601duration.P39Y
     }
-    return $n_00, \$out_ascii, \@out_csv;
+    return $n_00, \$out_ascii, \@out_csv, $n_11;
 }
 
 sub recreate_array {

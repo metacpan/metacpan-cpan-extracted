@@ -6,7 +6,7 @@ use Furl::HTTP;
 use Furl::Request;
 use Furl::Response;
 use Carp ();
-our $VERSION = '3.16';
+our $VERSION = '3.17';
 
 use 5.008001;
 
@@ -399,6 +399,19 @@ You can limit the content length by callback function.
             if $received_size >= $next_update;
         }
     );
+
+=item How do you tell a connection error from a real 500 response?
+
+When Furl fails before it gets a response from the server (e.g. it cannot
+resolve the host name, cannot connect, the SSL handshake fails or the request
+times out), it returns an internal C<500> response instead of dying. The
+response has the C<X-Internal-Response> header, and its content describes
+the error:
+
+    my $res = $furl->get($url);
+    if ($res->header('X-Internal-Response')) {
+        warn "Request failed: " . $res->content;
+    }
 
 =item HTTPS requests claims warnings!
 

@@ -1,5 +1,15 @@
 Revision history for Perl extension Term-ANSIColor-Concise
 
+3.09 2026-12-20T04:54:47Z
+
+    - The erase line (\e[K) after the reset is put only for a color
+      with background (40-47, 100-107 or 48), as it takes away the
+      character in the last column of the screen: a color without
+      background, such as R or <red>, ends with \e[m alone.
+      ANSICOLOR_NO_RESET_EL takes it away for a background as well
+    - The table of the 216 colors in the manual says Strong and Weak
+      for the ends, where white gets darker
+
 3.08 2026-12-18T02:37:08Z
 
     - color_object makes a color object from a full color spec:

@@ -1,16 +1,19 @@
 package JSON::API::v1::Roles::MetaObject;
-our $VERSION = '0.002';
-use Moose::Role;
-use namespace::autoclean;
+our $VERSION = '0.004';
+use v5.26;
+use Object::Pad;
 
-# ABSTRACT: An role that implements the default meta object
+# ABSTRACT: Foo needs an abstract
 
-has meta_object => (
-    is        => 'ro',
-    isa       => 'Defined',
-    predicate => 'has_meta_object',
-    init_arg  => 'meta',
-);
+role JSON::API::v1::Roles::MetaObject;
+
+field $meta_object :reader :param(meta) = undef;
+
+method has_meta_object {
+    return 1 if $meta_object;
+    return 0;
+}
+
 
 1;
 
@@ -22,18 +25,17 @@ __END__
 
 =head1 NAME
 
-JSON::API::v1::Roles::MetaObject - An role that implements the default meta object
+JSON::API::v1::Roles::MetaObject - Foo needs an abstract
 
 =head1 VERSION
 
-version 0.002
+version 0.004
 
 =head1 SYNOPSIS
 
-=head1 DESCRIPTION
+    use Foo;
 
-This role makes sure that you never have to implement a meta object. Added
-because L<Moose> already has a C<meta> function, so we need to rename it a bit.
+=head1 DESCRIPTION
 
 =head1 AUTHOR
 

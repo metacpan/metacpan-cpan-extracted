@@ -1,0 +1,8 @@
+{
+  "name": "test_bad",
+  "title": "Four names for a five-day cycle",
+  "length": 5,
+  "names": [ "a", "b", "c", "d" ],
+  "anchor": { "date": "2000-01-01", "position": "a" },
+  "sources": [ { "citation": "Test data only." } ]
+}

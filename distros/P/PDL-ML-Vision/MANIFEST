@@ -1,0 +1,10 @@
+Changes
+Makefile.PL
+MANIFEST
+README.md
+lib/PDL/ML/Vision.pm
+lib/PDL/ML/Vision/Transforms.pm
+t/00-load.t
+t/01-transforms.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

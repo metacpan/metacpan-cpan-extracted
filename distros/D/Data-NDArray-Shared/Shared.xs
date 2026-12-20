@@ -7,7 +7,7 @@
 
 #ifdef HAVE_PDL
 #include <pdlcore.h>
-static Core *PDL;   /* PDL core C functions; bootstrapped lazily on first as_pdl_alias */
+static Core *PDL;
 
 /* Keep the mapping alive until PDL releases the external data. */
 static void nda_pdl_nofree(pdl *p, Size_t param) {
@@ -16,20 +16,19 @@ static void nda_pdl_nofree(pdl *p, Size_t param) {
     SvREFCNT_dec(INT2PTR(SV *, param));
 }
 
-/* Load PDL::Core and grab its Core struct on first use, so plain use of the module
-   without as_pdl_alias does not pull in PDL. */
-static void nda_boot_pdl(pTHX) {
-    SV *coresv;
-    if (PDL) return;
+static Core *nda_boot_pdl(pTHX) {
     perl_require_pv("PDL/Core.pm");
     if (SvTRUE(ERRSV)) croak("%s", SvPV_nolen(ERRSV));
-    coresv = get_sv("PDL::SHARE", 0);
+    Core *core = __atomic_load_n(&PDL, __ATOMIC_ACQUIRE);
+    if (core) return core;
+    SV *coresv = get_sv("PDL::SHARE", 0);
     if (!coresv) croak("Data::NDArray::Shared: PDL::Core not loadable (needed for as_pdl_alias)");
-    Core *core = INT2PTR(Core *, SvIV(coresv));
+    core = INT2PTR(Core *, SvIV(coresv));
     if (!core) croak("Data::NDArray::Shared: got a NULL PDL Core pointer");
     if (core->Version != PDL_CORE_VERSION)
         croak("Data::NDArray::Shared: please rebuild against the installed PDL (Core version mismatch)");
-    PDL = core;
+    __atomic_store_n(&PDL, core, __ATOMIC_RELEASE);
+    return core;
 }
 #endif
 
@@ -60,6 +59,10 @@ static void nda_boot_pdl(pTHX) {
     SV *ref = newRV_noinc(obj); \
     sv_bless(ref, gv_stashpv(class, GV_ADD)); \
     RETVAL = ref
+
+static int nda_timespec_before(const struct timespec *a, const struct timespec *b) {
+    return a->tv_sec < b->tv_sec || (a->tv_sec == b->tv_sec && a->tv_nsec < b->tv_nsec);
+}
 
 /* ----------------------------------------------------------------
  * Typed element get: read element e of dtype dt, return the dtype-correct SV
@@ -177,9 +180,9 @@ static void nda_fill_bytes(NdaHandle *h, const char *enc, uint32_t nb) {
  * croak (overload / FATAL-numeric / tied FETCH), which under the lock leaks it. */
 static void nda_read_scalar(pTHX_ uint8_t dt, SV *sv, double *s, int64_t *siv, uint64_t *suv) {
     SvGETMAGIC(sv);
-    if (nda_is_float(dt)) *s = SvNV(sv);
-    else if (nda_is_signed(dt)) *siv = SvIV(sv);
-    else *suv = SvUV(sv);
+    if (nda_is_float(dt)) *s = SvNV_nomg(sv);
+    else if (nda_is_signed(dt)) *siv = SvIV_nomg(sv);
+    else *suv = SvUV_nomg(sv);
 }
 static void nda_scalar_op_locked(NdaHandle *h, double s, int64_t siv, uint64_t suv, int op) {
     uint64_t size = h->size, e;   /* cached immutable count, not peer hdr->size */
@@ -281,18 +284,12 @@ static void nda_lock_pair(NdaHandle *a, NdaHandle *b) {
         nda_rwlock_wrlock(a);
     }
 }
-static void nda_unlock_pair(NdaHandle *a, NdaHandle *b) {
-    if (b->readonly) {
-        nda_rwlock_wrunlock(a);
-        return;
-    }
-    if (nda_array_before(a, b)) {
-        nda_rwlock_rdunlock(b);
-        nda_rwlock_wrunlock(a);
-    } else {
-        nda_rwlock_wrunlock(a);
-        nda_rwlock_rdunlock(b);
-    }
+static void nda_unlock_pair(NdaHandle *a, NdaHandle *b, int changed) {
+    int reader_first = !b->readonly && nda_array_before(a, b);
+    if (reader_first) nda_rwlock_rdunlock(b);
+    if (changed) nda_rwlock_wrcommit(a);
+    else nda_rwlock_wrunlock(a);
+    if (!b->readonly && !reader_first) nda_rwlock_rdunlock(b);
 }
 
 static int nda_same_array(pTHX_ NdaHandle *a, NdaHandle *b) {
@@ -333,19 +330,19 @@ static void nda_do_elementwise(pTHX_ SV *self_sv, NdaHandle *h, SV *other, int o
               who, (UV)h->size, (UV)o->size);
     if (o == h || nda_same_array(aTHX_ h, o)) {
         nda_rwlock_wrlock(h);
-        if (h->hdr->sealed) { nda_rwlock_wrunlock(h); croak("%s: array is frozen (read-only)", who); }
+        if (nda_sealed(h->hdr)) { nda_rwlock_wrunlock(h); croak("%s: array is frozen (read-only)", who); }
         nda_elementwise_op_locked(h, h, op);   /* self: +=->double, -=->zero, *=->square */
         __atomic_fetch_add(&h->hdr->stat_ops, 1, __ATOMIC_RELAXED);
-        nda_rwlock_wrunlock(h);
+        nda_rwlock_wrcommit(h);
     } else {
         /* o may be a frozen/readonly (PROT_READ) other -- nda_lock_pair/
          * nda_unlock_pair skip its lock in that case (see their comment);
          * its data is immutable so reading it lock-free is safe. */
         nda_lock_pair(h, o);
-        if (h->hdr->sealed) { nda_unlock_pair(h, o); croak("%s: array is frozen (read-only)", who); }
+        if (nda_sealed(h->hdr)) { nda_unlock_pair(h, o, 0); croak("%s: array is frozen (read-only)", who); }
         nda_elementwise_op_locked(h, o, op);
         __atomic_fetch_add(&h->hdr->stat_ops, 1, __ATOMIC_RELAXED);
-        nda_unlock_pair(h, o);
+        nda_unlock_pair(h, o, 1);
     }
 }
 
@@ -482,59 +479,56 @@ DESTROY(self)
 SV *
 get(self, ...)
     SV *self
+  ALIAS:
+    ptr_at = 1
   PREINIT:
     EXTRACT(self);
     uint64_t idx[NDA_MAX_DIMS];
   CODE:
     {
+        const char *who = ix ? "ptr_at" : "get";
         uint32_t nix = (uint32_t)(items - 1);
         if (nix > NDA_MAX_DIMS)
-            croak("Data::NDArray::Shared->get: too many indices (%u)", nix);
-        for (uint32_t d = 0; d < nix; d++)          /* read the args before locking */
+            croak("Data::NDArray::Shared->%s: too many indices (%u)", who, nix);
+        for (uint32_t d = 0; d < nix; d++)
             idx[d] = (uint64_t)SvUV(ST(1 + d));
         REEXTRACT(self);
-        char _raw[8]; uint32_t ndim;
-        if (h->readonly) {
-            /* Frozen: reshape (the only thing that can change ndim/shape/strides)
-               is refused, so they can never change -- safe to read lock-free.
-               Taking the rwlock here would WRITE into the PROT_READ-mapped header
-               (reader-slot claim) and SIGSEGV. */
-            ndim = h->hdr->ndim;
-            if (nix != ndim)
-                croak("Data::NDArray::Shared->get: expected %u indices, got %u", ndim, nix);
-            for (uint32_t d = 0; d < ndim; d++)
-                if (idx[d] >= h->hdr->shape[d])
-                    croak("Data::NDArray::Shared->get: index %u = %" UVuf " out of range (dim size %" UVuf ")",
-                          d, (UV)idx[d], (UV)h->hdr->shape[d]);
-            uint64_t off = nda_flat_offset(h, idx, ndim);
-            if (off >= h->size)   /* cached immutable count, not peer hdr->size */
-                croak("Data::NDArray::Shared->get: computed offset out of range");
-            nda_read_raw(h, off, _raw);
-        } else {
-            /* Validate shape + compute the flat offset UNDER the read lock: a concurrent
-               reshape() mutates ndim/shape/strides under the write lock, so doing this
-               lock-free could bound-check one shape yet offset with another -> OOB. */
-            nda_rwlock_rdlock(h);
-            ndim = h->hdr->ndim;
-            if (nix != ndim) { nda_rwlock_rdunlock(h);
-                croak("Data::NDArray::Shared->get: expected %u indices, got %u", ndim, nix); }
-            for (uint32_t d = 0; d < ndim; d++)
-                if (idx[d] >= h->hdr->shape[d]) { uint64_t sz = h->hdr->shape[d]; nda_rwlock_rdunlock(h);
-                    croak("Data::NDArray::Shared->get: index %u = %" UVuf " out of range (dim size %" UVuf ")",
-                          d, (UV)idx[d], (UV)sz); }
-            uint64_t off = nda_flat_offset(h, idx, ndim);
-            /* Layer B: strides[] are read from the shared segment; a local peer with
-               write access to the backing file could corrupt them so an in-range
-               multi-index still yields a flat offset past the element count -> OOB
-               read.  Canonical row-major strides always keep off < size, so this
-               never fires for good data. */
-            if (off >= h->size) { nda_rwlock_rdunlock(h);   /* cached immutable count, not peer hdr->size */
-                croak("Data::NDArray::Shared->get: computed offset out of range"); }
-            nda_read_raw(h, off, _raw);   /* copy element under the lock */
-            nda_rwlock_rdunlock(h);
+        if (!h->readonly) nda_rwlock_rdlock(h);
+        uint32_t ndim = h->hdr->ndim;
+        if (!nix || nix != ndim) {
+            if (!h->readonly) nda_rwlock_rdunlock(h);
+            croak("Data::NDArray::Shared->%s: expected %u indices, got %u", who, ndim, nix);
         }
-        RETVAL = nda_sv_from_raw(aTHX_ h->dtype, _raw);   /* build SV after unlock */
+        for (uint32_t d = 0; d < nix; d++) {
+            uint64_t sz = h->hdr->shape[d];
+            if (sz > h->size) sz = h->size;
+            if (idx[d] >= sz) {
+                if (!h->readonly) nda_rwlock_rdunlock(h);
+                croak("Data::NDArray::Shared->%s: index %u = %" UVuf " out of range (dim size %" UVuf ")",
+                      who, d, (UV)idx[d], (UV)sz);
+            }
+        }
+        uint64_t off = nda_flat_offset(h, idx, nix);
+        if (off >= h->size) {
+            if (!h->readonly) nda_rwlock_rdunlock(h);
+            croak("Data::NDArray::Shared->%s: computed offset out of range", who);
+        }
+        char raw[8];
+        if (!ix) nda_read_raw(h, off, raw);
+        if (!h->readonly) nda_rwlock_rdunlock(h);
+        RETVAL = ix ? newSVuv(PTR2UV(nda_data(h) + off * h->itemsize))
+                    : nda_sv_from_raw(aTHX_ h->dtype, raw);
     }
+  OUTPUT:
+    RETVAL
+
+UV
+ptr(self)
+    SV *self
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    RETVAL = PTR2UV(nda_data(h));
   OUTPUT:
     RETVAL
 
@@ -560,7 +554,7 @@ set(self, ...)
            shape read + offset against a concurrent reshape to prevent an OOB index). */
         REEXTRACT(self);
         nda_rwlock_wrlock(h);
-        if (h->hdr->sealed) { nda_rwlock_wrunlock(h);
+        if (nda_sealed(h->hdr)) { nda_rwlock_wrunlock(h);
             croak("Data::NDArray::Shared->set: array is frozen (read-only)"); }
         uint32_t ndim = h->hdr->ndim;
         if (nix != ndim) { nda_rwlock_wrunlock(h);
@@ -577,7 +571,7 @@ set(self, ...)
             croak("Data::NDArray::Shared->set: computed offset out of range"); }
         nda_store_bytes(h, off, enc, nb);
         __atomic_fetch_add(&h->hdr->stat_ops, 1, __ATOMIC_RELAXED);
-        nda_rwlock_wrunlock(h);
+        nda_rwlock_wrcommit(h);
     }
 
 SV *
@@ -619,11 +613,11 @@ set_flat(self, e, val)
     char enc[8]; uint32_t nb = nda_encode(aTHX_ h->dtype, val, enc);  /* encode before locking */
     REEXTRACT(self);
     nda_rwlock_wrlock(h);
-    if (h->hdr->sealed) { nda_rwlock_wrunlock(h);
+    if (nda_sealed(h->hdr)) { nda_rwlock_wrunlock(h);
         croak("Data::NDArray::Shared->set_flat: array is frozen (read-only)"); }
     nda_store_bytes(h, (uint64_t)e, enc, nb);
     __atomic_fetch_add(&h->hdr->stat_ops, 1, __ATOMIC_RELAXED);
-    nda_rwlock_wrunlock(h);
+    nda_rwlock_wrcommit(h);
 
 SV *
 fill(self, val)
@@ -636,11 +630,11 @@ fill(self, val)
     char enc[8]; uint32_t nb = nda_encode(aTHX_ h->dtype, val, enc);  /* encode before locking */
     REEXTRACT(self);
     nda_rwlock_wrlock(h);
-    if (h->hdr->sealed) { nda_rwlock_wrunlock(h);
+    if (nda_sealed(h->hdr)) { nda_rwlock_wrunlock(h);
         croak("Data::NDArray::Shared->fill: array is frozen (read-only)"); }
     nda_fill_bytes(h, enc, nb);
     __atomic_fetch_add(&h->hdr->stat_ops, 1, __ATOMIC_RELAXED);
-    nda_rwlock_wrunlock(h);
+    nda_rwlock_wrcommit(h);
     SvREFCNT_inc(self);
     RETVAL = self;
   OUTPUT:
@@ -654,11 +648,11 @@ zero(self)
   CODE:
     if (h->readonly) croak("Data::NDArray::Shared->zero: array is frozen (read-only)");
     nda_rwlock_wrlock(h);
-    if (h->hdr->sealed) { nda_rwlock_wrunlock(h);
+    if (nda_sealed(h->hdr)) { nda_rwlock_wrunlock(h);
         croak("Data::NDArray::Shared->zero: array is frozen (read-only)"); }
     memset(nda_data(h), 0, (size_t)(h->size * h->itemsize));   /* cached immutable geometry, not peer hdr fields */
     __atomic_fetch_add(&h->hdr->stat_ops, 1, __ATOMIC_RELAXED);
-    nda_rwlock_wrunlock(h);
+    nda_rwlock_wrcommit(h);
     SvREFCNT_inc(self);
     RETVAL = self;
   OUTPUT:
@@ -693,12 +687,12 @@ reshape(self, ...)
         strides[nd - 1] = 1;
         for (int d = nd - 2; d >= 0; d--) strides[d] = strides[d + 1] * dims[d + 1];
         nda_rwlock_wrlock(h);
-        if (h->hdr->sealed) { nda_rwlock_wrunlock(h);
+        if (nda_sealed(h->hdr)) { nda_rwlock_wrunlock(h);
             croak("Data::NDArray::Shared->reshape: array is frozen (read-only)"); }
         h->hdr->ndim = (uint32_t)nd;
         for (I32 i = 0; i < nd; i++) { h->hdr->shape[i] = dims[i]; h->hdr->strides[i] = strides[i]; }
         __atomic_fetch_add(&h->hdr->stat_ops, 1, __ATOMIC_RELAXED);
-        nda_rwlock_wrunlock(h);
+        nda_rwlock_wrcommit(h);
         SvREFCNT_inc(self);
         RETVAL = self;
     }
@@ -797,11 +791,11 @@ add_scalar(self, s)
     nda_read_scalar(aTHX_ h->dtype, s, &sd, &si, &su);  /* pre-read lock-free */
     REEXTRACT(self);
     nda_rwlock_wrlock(h);
-    if (h->hdr->sealed) { nda_rwlock_wrunlock(h);
+    if (nda_sealed(h->hdr)) { nda_rwlock_wrunlock(h);
         croak("Data::NDArray::Shared->add_scalar: array is frozen (read-only)"); }
     nda_scalar_op_locked(h, sd, si, su, '+');
     __atomic_fetch_add(&h->hdr->stat_ops, 1, __ATOMIC_RELAXED);
-    nda_rwlock_wrunlock(h);
+    nda_rwlock_wrcommit(h);
     SvREFCNT_inc(self);
     RETVAL = self;
   OUTPUT:
@@ -819,11 +813,11 @@ mul_scalar(self, s)
     nda_read_scalar(aTHX_ h->dtype, s, &sd, &si, &su);  /* pre-read lock-free */
     REEXTRACT(self);
     nda_rwlock_wrlock(h);
-    if (h->hdr->sealed) { nda_rwlock_wrunlock(h);
+    if (nda_sealed(h->hdr)) { nda_rwlock_wrunlock(h);
         croak("Data::NDArray::Shared->mul_scalar: array is frozen (read-only)"); }
     nda_scalar_op_locked(h, sd, si, su, '*');
     __atomic_fetch_add(&h->hdr->stat_ops, 1, __ATOMIC_RELAXED);
-    nda_rwlock_wrunlock(h);
+    nda_rwlock_wrcommit(h);
     SvREFCNT_inc(self);
     RETVAL = self;
   OUTPUT:
@@ -1032,72 +1026,93 @@ update_from_bytes(self, src)
                   " bytes, expected %" UVuf, (UV)slen, (UV)bytes);
         base = nda_data(h);
         nda_rwlock_wrlock(h);
-        if (h->hdr->sealed) { nda_rwlock_wrunlock(h);
+        if (nda_sealed(h->hdr)) { nda_rwlock_wrunlock(h);
             croak("Data::NDArray::Shared->update_from_bytes: array is frozen (read-only)"); }
         Copy(sbytes, base, bytes, char);
-        nda_rwlock_wrunlock(h);
+        nda_rwlock_wrcommit(h);
     }
 
-# Zero-copy: build a PDL ndarray whose data IS our shared mmap, via PDL's C API
-# (PDL_DONTTOUCHDATA -- PDL never frees or reallocates the mapping, the only way to
-# alias external memory PDL won't silently detach from).  The PDL C path is compiled
-# only when the module was built against PDL; otherwise this croaks.  Returns SV*
-# (not pdl*) so the XSUB needs no PDL typemap and the no-PDL build still compiles.
-# `datatype` is the PDL type number; `dims_av` is in PDL order (fastest axis first).
+bool
+built_with_pdl()
+  CODE:
+#ifdef HAVE_PDL
+    RETVAL = 1;
+#else
+    RETVAL = 0;
+#endif
+  OUTPUT:
+    RETVAL
+
 SV *
-_alias_pdl_create(self, datatype, dims_av)
+_alias_pdl_create(self, datatype_sv, dims_sv)
     SV *self
-    int datatype
-    AV *dims_av
+    SV *datatype_sv
+    SV *dims_sv
   PREINIT:
     EXTRACT(self);
   CODE:
 #ifdef HAVE_PDL
     {
-        /* PDL's readonly flag does not cover every write path. */
-        if (h->readonly || h->hdr->sealed)
-            croak("Data::NDArray::Shared->as_pdl_alias: array is frozen (read-only); "
-                  "use to_pdl for a safe copy instead");
-        IV nd = av_len(dims_av) + 1, i;
-        PDL_Indx dims[NDA_MAX_DIMS];
-        pdl_error err;
-        pdl *p;
-        nda_boot_pdl(aTHX);
-        if (nd < 1 || nd > NDA_MAX_DIMS)
-            croak("Data::NDArray::Shared: bad dim count %" IVdf, nd);
-        for (i = 0; i < nd; i++) {
+        IV datatype = SvIV(datatype_sv);
+        SvGETMAGIC(dims_sv);
+        if (!SvROK(dims_sv) || SvTYPE(SvRV(dims_sv)) != SVt_PVAV)
+            croak("Data::NDArray::Shared::_alias_pdl_create: dims_av is not an ARRAY reference");
+        AV *dims_av = (AV *)sv_2mortal(SvREFCNT_inc(SvRV(dims_sv)));
+        SSize_t last = av_len(dims_av);
+        if (last < 0 || last >= NDA_MAX_DIMS)
+            croak("Data::NDArray::Shared: bad dim count %" UVuf, (UV)last + 1);
+        IV nd = last + 1;
+        IV extents[NDA_MAX_DIMS];
+        for (IV i = 0; i < nd; i++) {
             SV **e = av_fetch(dims_av, (SSize_t)i, 0);
-            dims[i] = (PDL_Indx)(e ? SvIV(*e) : 0);
+            extents[i] = e ? SvIV(*e) : 0;
         }
-        p = PDL->pdlnew();
-        if (!p) croak("Data::NDArray::Shared: PDL->pdlnew failed");
-        p->datatype = (pdl_datatypes)datatype;   /* set type before setdims so nbytes is right */
-        err = PDL->setdims(p, dims, (PDL_Indx)nd);
-        if (err.error) { PDL->destroy(p); croak("Data::NDArray::Shared: PDL->setdims failed"); }
         REEXTRACT(self);
-        if (h->readonly || h->hdr->sealed) {
-            PDL->destroy(p);
+        Core *core = nda_boot_pdl(aTHX);
+        REEXTRACT(self);
+        /* PDL's readonly flag does not cover every write path. */
+        if (h->readonly || nda_sealed(h->hdr))
             croak("Data::NDArray::Shared->as_pdl_alias: array is frozen (read-only); "
                   "use to_pdl for a safe copy instead");
+        uint64_t size = h->size;
+        uint32_t itemsize = h->itemsize;
+        if (datatype < 0 || datatype >= PDL_NTYPES || core->howbig((pdl_datatypes)datatype) != itemsize)
+            croak("Data::NDArray::Shared->as_pdl_alias: dtype mismatch");
+        if (size > (uint64_t)PTRDIFF_MAX / itemsize)
+            croak("Data::NDArray::Shared->as_pdl_alias: array too large");
+        PDL_Indx dims[NDA_MAX_DIMS];
+        uint64_t nelem = 1;
+        for (IV i = 0; i < nd; i++) {
+            IV dim = extents[i];
+            if (dim < 1 || (uint64_t)dim > size / nelem)
+                croak("Data::NDArray::Shared->as_pdl_alias: shape does not match array size");
+            dims[i] = (PDL_Indx)dim;
+            nelem *= (uint64_t)dim;
         }
-        p->data = nda_data(h);                    /* alias the shared mmap */
+        if (nelem != size) croak("Data::NDArray::Shared->as_pdl_alias: shape does not match array size");
+        pdl *p = core->pdlnew();
+        if (!p) croak("Data::NDArray::Shared: PDL->pdlnew failed");
+        p->datatype = (pdl_datatypes)datatype;
+        pdl_error err = core->setdims(p, dims, (PDL_Indx)nd);
+        if (err.error) { core->destroy(p); croak("Data::NDArray::Shared: PDL->setdims failed"); }
+        p->data = nda_data(h);
+        p->nbytes = p->nvals * itemsize;
         p->state |= PDL_DONTTOUCHDATA | PDL_ALLOCATED;
-        SV *owner = newSVsv(self);
-        err = PDL->add_deletedata_magic(p, nda_pdl_nofree, (Size_t)PTR2UV(owner));
+        SV *owner = SvREFCNT_inc(SvRV(self));
+        err = core->add_deletedata_magic(p, nda_pdl_nofree, (Size_t)PTR2UV(owner));
         if (err.error) {
             SvREFCNT_dec(owner);
-            PDL->destroy(p);
+            core->destroy(p);
             croak("Data::NDArray::Shared: PDL->add_deletedata_magic failed");
         }
         RETVAL = newSV(0);
-        PDL->SetSV_PDL(RETVAL, p);                /* wrap the pdl as its Perl object */
+        core->SetSV_PDL(RETVAL, p);
     }
 #else
-    PERL_UNUSED_VAR(datatype);
-    PERL_UNUSED_VAR(dims_av);
-    croak("Data::NDArray::Shared: as_pdl_alias needs the module built with PDL "
-          "installed; reinstall with PDL present (to_pdl/update_from_pdl need no rebuild)");
-    RETVAL = &PL_sv_undef;   /* not reached (croak does not return) */
+    PERL_UNUSED_VAR(datatype_sv);
+    PERL_UNUSED_VAR(dims_sv);
+    croak("Data::NDArray::Shared: as_pdl_alias unavailable (built without PDL)");
+    RETVAL = &PL_sv_undef;
 #endif
   OUTPUT:
     RETVAL
@@ -1128,7 +1143,7 @@ frozen(self)
   PREINIT:
     EXTRACT(self);
   CODE:
-    RETVAL = h->hdr->sealed ? 1 : 0;
+    RETVAL = nda_sealed(h->hdr);
   OUTPUT:
     RETVAL
 
@@ -1162,7 +1177,7 @@ stats(self)
             itemsize = h->hdr->itemsize;
             size     = h->hdr->size;
             ops      = h->hdr->stat_ops;
-            sealed   = h->hdr->sealed;
+            sealed   = nda_sealed(h->hdr);
             for (d = 0; d < ndim; d++) shp[d] = h->hdr->shape[d];
         } else {
             nda_rwlock_rdlock(h);
@@ -1172,7 +1187,7 @@ stats(self)
             itemsize = h->hdr->itemsize;
             size     = h->hdr->size;
             ops      = h->hdr->stat_ops;
-            sealed   = h->hdr->sealed;
+            sealed   = nda_sealed(h->hdr);
             for (d = 0; d < ndim; d++) shp[d] = h->hdr->shape[d];
             nda_rwlock_rdunlock(h);
         }
@@ -1216,6 +1231,141 @@ memfd(self)
     EXTRACT(self);
   CODE:
     RETVAL = h->backing_fd;
+  OUTPUT:
+    RETVAL
+
+IV
+eventfd(self)
+    SV *self
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    RETVAL = nda_create_eventfd(h);
+    if (RETVAL < 0) croak("eventfd: %s", strerror(errno));
+  OUTPUT:
+    RETVAL
+
+void
+eventfd_set(self, fd)
+    SV *self
+    int fd
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    if (h->notify_fd >= 0 && h->notify_fd != fd) close(h->notify_fd);
+    h->notify_fd = fd;
+
+IV
+fileno(self)
+    SV *self
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    RETVAL = h->notify_fd;
+  OUTPUT:
+    RETVAL
+
+bool
+notify(self)
+    SV *self
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    RETVAL = nda_notify(h);
+  OUTPUT:
+    RETVAL
+
+SV *
+eventfd_consume(self)
+    SV *self
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    int64_t v = nda_eventfd_consume(h);
+    RETVAL = (v >= 0) ? newSViv((IV)v) : &PL_sv_undef;
+  OUTPUT:
+    RETVAL
+
+UV
+generation(self)
+    SV *self
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    RETVAL = nda_generation(h);
+  OUTPUT:
+    RETVAL
+
+void
+touch(self)
+    SV *self
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    if (!nda_touch(h))
+        croak("Data::NDArray::Shared->touch: array is frozen (read-only)");
+
+SV *
+wait_for_change(self, gen, timeout_sv = &PL_sv_undef)
+    SV *self
+    SV *gen
+    SV *timeout_sv
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    UV expected = SvUV(gen);
+    REEXTRACT(self);
+    int final = nda_generation_final(h);
+    double timeout = 0;
+    if (!final) {
+        SvGETMAGIC(timeout_sv);
+        timeout = SvOK(timeout_sv) ? SvNV_nomg(timeout_sv) : -1;
+        REEXTRACT(self);
+        final = nda_generation_final(h);
+        if (!final && isnan(timeout)) croak("Data::NDArray::Shared->wait_for_change: invalid timeout");
+    }
+    uint32_t current = nda_generation(h);
+    if (!final && current == expected && timeout != 0) {
+        struct timespec deadline;
+        struct timespec *dl = NULL;
+        if (timeout > 0) {
+            if (clock_gettime(CLOCK_MONOTONIC, &deadline) < 0)
+                croak("clock_gettime: %s", strerror(errno));
+            if (timeout > 1e9) timeout = 1e9;
+            time_t seconds = (time_t)timeout;
+            deadline.tv_sec += seconds;
+            deadline.tv_nsec += (long)((timeout - seconds) * 1e9);
+            if (deadline.tv_nsec >= 1000000000L) {
+                deadline.tv_sec++;
+                deadline.tv_nsec -= 1000000000L;
+            }
+            dl = &deadline;
+        }
+        /* A publisher can die between incrementing the generation and waking waiters. */
+        int op = dl ? FUTEX_WAIT_BITSET : FUTEX_WAIT;
+        do {
+            PERL_ASYNC_CHECK();
+            REEXTRACT(self);
+            struct timespec slice;
+            const struct timespec *wait = &nda_lock_timeout;
+            if (dl) {
+                if (clock_gettime(CLOCK_MONOTONIC, &slice) < 0)
+                    croak("clock_gettime: %s", strerror(errno));
+                if (!nda_timespec_before(&slice, dl)) {
+                    current = nda_generation(h);
+                    break;
+                }
+                slice.tv_sec += NDA_LOCK_TIMEOUT_SEC;
+                wait = nda_timespec_before(&slice, dl) ? &slice : dl;
+            }
+            if (nda_generation_wait(h, (uint32_t)expected, op, wait) < 0 &&
+                errno != EINTR && errno != ETIMEDOUT && errno != EAGAIN)
+                croak("futex wait: %s", strerror(errno));
+            final = nda_generation_final(h);
+            current = nda_generation(h);
+        } while (!final && current == expected);
+    }
+    RETVAL = current != expected ? newSVuv(current) : &PL_sv_undef;
   OUTPUT:
     RETVAL
 

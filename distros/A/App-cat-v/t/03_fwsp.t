@@ -79,3 +79,22 @@ __DATA__
 @@ cat-v t/fwsp.txt -n -c all=e,nl=0
 \x{3000}吾輩は猫である。
 「ええ\x{3000}そう」\tz
+@@ cat-v t/spaces.txt
+a⍽b⍽c⍽d⍽e⍽f⍽g⏎
+@@ cat-v t/fwsp.txt -T
+〼吾輩は猫である。⏎
+「ええ〼そう」␉z⏎
+@@ cat-v t/fwsp.txt -T -c ht=1
+〼吾輩は猫である。⏎
+「ええ〼そう」␉z⏎
+@@ cat-v t/fwsp.txt -c s -c m
+〼吾輩は猫である。⏎
+「ええ〼そう」╺─z⏎
+@@ cat-v t/misc.txt --sp==
+a=b␁╺───c⏎
+@@ cat-v t/misc.txt --ts=emspace
+a·b␁    c⏎
+@@ cat-v t/misc.txt --sp=open\ box
+a␣b␁╺───c⏎
+@@ cat-v t/misc.txt -n -c sp,nl=0
+aspbspspc

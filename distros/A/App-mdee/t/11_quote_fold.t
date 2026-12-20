@@ -40,7 +40,7 @@ like($out, qr/^   \e\[[0-9;]*m> .*\n   \e\[[0-9;]*m> /m, 'an indented colored qu
 # the closing sequences of the marker belong to the prefix, the opening
 # sequence of a span that follows does not: only the first line of the
 # bold quote has a sequence right after the marker
-my @span_after_marker = $out =~ /^\e\[[0-9;]*m(?:> )+\e\[m\e\[K\e/mg;
+my @span_after_marker = $out =~ /^\e\[[0-9;]*m(?:> )+\e\[m(?:\e\[K)?+\e/mg;
 is(scalar @span_after_marker, 1, 'a span at the start of a quote does not bleed into the continuation lines');
 
 # A marker with a colon in its color, as in ESC[4:3m, is a marker too

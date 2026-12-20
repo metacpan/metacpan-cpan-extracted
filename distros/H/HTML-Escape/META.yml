@@ -3,17 +3,12 @@ abstract: 'Extremely fast HTML escaping'
 author:
   - 'Goro Fuji'
 build_requires:
-  Devel::PPPort: '3.20'
   ExtUtils::CBuilder: '0'
-  Module::Build::Pluggable::PPPort: '0.04'
   Test::More: '0.98'
-  Test::Requires: '0'
 configure_requires:
-  Devel::PPPort: '3.20'
   Module::Build: '0.4005'
-  Module::Build::Pluggable::PPPort: '0.01'
 dynamic_config: 0
-generated_by: 'Minilla/v3.1.12, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -32,24 +27,26 @@ no_index:
 provides:
   HTML::Escape:
     file: lib/HTML/Escape.pm
-    version: '1.11'
+    version: '1.12'
   HTML::Escape::PurePerl:
     file: lib/HTML/Escape/PurePerl.pm
 requires:
   Exporter: '0'
   XSLoader: '0'
   parent: '0'
-  perl: '5.008008'
+  perl: '5.024'
 resources:
   bugtracker: https://github.com/tokuhirom/HTML-Escape/issues
   homepage: https://github.com/tokuhirom/HTML-Escape
-  repository: git://github.com/tokuhirom/HTML-Escape.git
-version: '1.11'
+  repository: https://github.com/tokuhirom/HTML-Escape.git
+version: '1.12'
 x_contributors:
   - 'Aaron Crane <arc@cpan.org>'
+  - 'Claude <noreply@anthropic.com>'
   - 'Fuji, Goro <fuji.goro@dena.jp>'
+  - 'Graham Knop <haarg@haarg.org>'
   - 'Harald Jörg <haj@posteo.de>'
   - 'Shlomi Fish <shlomif@shlomifish.org>'
   - 'Tokuhiro Matsuno <tokuhirom@gmail.com>'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 0

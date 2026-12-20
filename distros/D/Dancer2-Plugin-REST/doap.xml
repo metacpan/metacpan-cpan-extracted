@@ -200,5 +200,11 @@
       <dc:issued rdf:datatype="http://www.w3.org/2001/XMLSchema#date">2017-07-20</dc:issued>
     </Version>
   </release>
+  <release>
+    <Version>
+      <revision rdf:datatype="http://www.w3.org/2001/XMLSchema#string">1.03</revision>
+      <dc:issued rdf:datatype="http://www.w3.org/2001/XMLSchema#date">2026-03-29</dc:issued>
+    </Version>
+  </release>
   <programming-language>Perl</programming-language>
 </Project>

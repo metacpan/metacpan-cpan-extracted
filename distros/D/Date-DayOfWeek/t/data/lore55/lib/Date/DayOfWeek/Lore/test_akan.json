@@ -1,0 +1,17 @@
+{
+  "name": "test_akan",
+  "title": "Day names, male and female (test)",
+  "summary": "Test-only data in the shape of the Akan day names.",
+  "region": "Ghana",
+  "options": { "sex": [ "m", "f" ] },
+  "rows": {
+    "sunday":    { "m": "Kwasi",  "f": "Akosua", "meaning": "universe" },
+    "monday":    { "m": "Kwadwo", "f": "Adwoa",  "meaning": "peace" },
+    "tuesday":   { "m": "Kwabena", "f": "Abena", "meaning": "ocean" },
+    "wednesday": { "m": "Kwaku",  "f": "Akua",   "meaning": "spider" },
+    "thursday":  { "m": "Yaw",    "f": "Yaa",    "meaning": "earth" },
+    "friday":    { "m": "Kofi",   "f": "Afua",   "meaning": "fertility" },
+    "saturday":  { "m": "Kwame",  "f": "Ama",    "meaning": "God" }
+  },
+  "sources": [ { "citation": "Test data only." } ]
+}

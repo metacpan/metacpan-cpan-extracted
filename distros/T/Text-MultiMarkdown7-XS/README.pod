@@ -85,8 +85,6 @@ reflect the state of the main repo and exist only for redundancy:
 
 =item * L<https://bitbucket.com/briandfoy/text-multimarkdown7-xs>
 
-=item * L<https://codeberg.org/briandfoy/text-multimarkdown7-xs>
-
 =item * L<https://gitlab.com/briandfoy/text-multimarkdown7-xs>
 
 =back
@@ -98,12 +96,12 @@ L<GitHub Attestations|https://github.blog/2024-05-02-introducing-artifact-attest
 which allow you to verify that the archive file you have was made from
 the official repo.
 
-You need a GitHub account and the L<gh tool|https://github.com/larsks/ghcli>.
+You need a GitHub account and the L<gh tool|https://github.com/cli/cli>.
 
 	# download the distro file from GitHub, MetaCPAN, or a CPAN mirror
 	$ gh auth login
 	...follow instructions...
-	$ gh attestation verify Text-MultiMarkdown7-XS-7.001.tar.gz --owner briandfoy
+	$ gh attestation verify Text-MultiMarkdown7-XS-7.003.tar.gz --owner briandfoy
 
 =head2 Getting help
 

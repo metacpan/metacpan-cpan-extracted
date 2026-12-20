@@ -2,6 +2,17 @@
 #include "EXTERN.h"
 #include "perl.h"
 #include "XSUB.h"
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/sysmacros.h>
+#include <unistd.h>
+
+#ifndef F_GET_SEALS
+# define F_GET_SEALS 1034
+# define F_SEAL_SHRINK 0x0002
+# define F_SEAL_GROW 0x0004
+#endif
 
 /* Each XSUB either completes the call exactly as its _pp_NAME in
    lib/Data/Shared.pm would, or hands that sub its untouched arguments
@@ -558,3 +569,77 @@ BOOT:
     newXS("Data::Shared::shareda_call", xs_array_call, __FILE__);
     newXS("Data::Shared::sharedc_call", xs_compiled_call, __FILE__);
 }
+
+MODULE = Data::Shared    PACKAGE = Data::Shared::FD
+
+SV *
+read_header(int fd)
+  PREINIT:
+    char header[16];
+    ssize_t got;
+  CODE:
+    do {
+        got = pread(fd, header, sizeof header, 0);
+    } while (got < 0 && errno == EINTR);
+    if (got < 0)
+        croak("Data::Shared: open_fd: pread(fd=%d): %s", fd, strerror(errno));
+    if (got < 4)
+        croak("Data::Shared: open_fd: short header on fd %d", fd);
+    RETVAL = newSVpvn(header, (STRLEN)got);
+  OUTPUT:
+    RETVAL
+
+int
+mapping_matches(int fd, UV address, IV fs_major = -1, IV fs_minor = -1)
+  PREINIT:
+    struct stat st;
+    FILE *maps;
+    char *line = NULL;
+    size_t cap = 0;
+    unsigned long long start, end, ino;
+    unsigned int dev_major, dev_minor;
+    char perms[5];
+  CODE:
+    RETVAL = -1;
+    if (fstat(fd, &st) == 0 && (maps = fopen("/proc/self/maps", "re"))) {
+        while (getline(&line, &cap, maps) >= 0) {
+            if (sscanf(line, "%llx-%llx %4s %*s %x:%x %llu",
+                       &start, &end, perms, &dev_major, &dev_minor, &ino) != 6 ||
+                address < start || address >= end)
+                continue;
+            if (ino && perms[3] == 's')
+                RETVAL = ino == st.st_ino &&
+                         ((dev_major == major(st.st_dev) && dev_minor == minor(st.st_dev)) ||
+                          (dev_major == fs_major && dev_minor == fs_minor));
+            break;
+        }
+        free(line);
+        fclose(maps);
+    }
+  OUTPUT:
+    RETVAL
+
+void
+check_resize_seals(int fd, const char *name)
+  PREINIT:
+    int seals;
+  CODE:
+    seals = fcntl(fd, F_GET_SEALS);
+    if (seals < 0 ||
+        (seals & (F_SEAL_SHRINK | F_SEAL_GROW)) != (F_SEAL_SHRINK | F_SEAL_GROW))
+        croak("Data::Shared: export_fds: '%s' requires a descriptor sealed against resize", name);
+
+int
+dup_for_exec(int fd, const char *name)
+  CODE:
+    RETVAL = fcntl(fd, F_DUPFD, 3);
+    if (RETVAL < 0)
+        croak("Data::Shared: export_fds: '%s': fcntl(F_DUPFD): %s", name, strerror(errno));
+  OUTPUT:
+    RETVAL
+
+void
+prepare_import(int fd)
+  CODE:
+    if (fcntl(fd, F_SETFD, FD_CLOEXEC) < 0)
+        croak("Data::Shared: import_fds: fd %d: %s", fd, strerror(errno));

@@ -121,6 +121,36 @@ static const double *sph_parse_opts(pTHX_ SV **sp, int first, int items, double 
     return wp;
 }
 
+static int sph_packed_dims(pTHX_ SV *sv, const char *who) {
+    if (!sv) return 0;
+    NV dims = SvNV(sv);
+    if (dims != 2 && dims != 3) croak("%s: dimensions must be 2 or 3", who);
+    return (int)dims;
+}
+
+static int sph_packed_may_coerce(SV *sv) {
+    return SvGMAGICAL(sv) || !SvPOK(sv) || SvUTF8(sv);
+}
+
+static const char *sph_packed_bytes(pTHX_ SV *sv, STRLEN *len, int snapshot) {
+    const char *p = SvPVbyte(sv, *len);
+    /* A later argument's magic can replace an earlier argument's PV. */
+    return snapshot ? SvPVX(sv_2mortal(newSVpvn(p, *len))) : p;
+}
+
+static size_t sph_packed_count(pTHX_ STRLEN len, size_t stride, const char *arg, const char *who) {
+    if (len % stride) croak("%s: %s length must be a multiple of %" UVuf, who, arg, (UV)stride);
+    return len / stride;
+}
+
+static SV *sph_packed_output(pTHX_ STRLEN len) {
+    SV *out = sv_2mortal(newSVpvn("", 0));
+    char *p = SvGROW(out, len + 1);
+    p[len] = '\0';
+    SvCUR_set(out, len);
+    return out;
+}
+
 MODULE = Data::SpatialHash::Shared  PACKAGE = Data::SpatialHash::Shared
 
 PROTOTYPES: DISABLE
@@ -137,7 +167,7 @@ new(class, path, max_entries, num_buckets, cell_size, ...)
     double world[3] = {0,0,0};
     double sphere_radius = 0;
   CODE:
-    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
     if (max_entries > UINT32_MAX || num_buckets > UINT32_MAX)
         croak("Data::SpatialHash::Shared->new: max_entries/num_buckets exceed 2^32");
     mode_t mode = 0600;
@@ -198,7 +228,7 @@ new_readonly(class, path)
        so queries take no reader-slot / rwlock traffic and any number of
        processes can share one PROT_READ mapping (same architecture; the
        magic rejects a wrong-endian file). */
-    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nolen(path) : NULL;
+    const char *p = (SvGETMAGIC(path), SvOK(path)) ? SvPV_nomg_nolen(path) : NULL;
     if (!p) croak("Data::SpatialHash::Shared->new_readonly: path is required");
     SpatialHandle *h = sph_open_readonly(p, errbuf);
     if (!h) croak("Data::SpatialHash::Shared->new_readonly: %s", errbuf);
@@ -329,7 +359,7 @@ cell_size(self)
   PREINIT:
     EXTRACT(self);
   CODE:
-    RETVAL = h->hdr->cell_size;
+    RETVAL = h->cell_size;
   OUTPUT:
     RETVAL
 
@@ -648,6 +678,94 @@ insert_many(self, rows)
         PUSHs(ids[i] == SPH_NONE ? &PL_sv_undef : sv_2mortal(newSVuv(ids[i])));
     }
 
+SV *
+insert_packed(self, ids, coords, radii = NULL, dims = NULL)
+    SV *self
+    SV *ids
+    SV *coords
+    SV *radii
+    SV *dims
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    if (h->readonly) croak("Data::SpatialHash::Shared->insert_packed: spatial hash is frozen (read-only)");
+    int nd = sph_packed_dims(aTHX_ dims, "insert_packed");
+    STRLEN id_len, coord_len, rad_len = 0;
+    int snapshot = sph_packed_may_coerce(ids) || sph_packed_may_coerce(coords)
+        || (radii && (SvGMAGICAL(radii) || (SvOK(radii) && sph_packed_may_coerce(radii))));
+    const char *values = sph_packed_bytes(aTHX_ ids, &id_len, snapshot);
+    const char *points = sph_packed_bytes(aTHX_ coords, &coord_len, snapshot);
+    if (radii && SvGMAGICAL(radii)) radii = sv_2mortal(newSVsv(radii));
+    const char *rr = radii && SvOK(radii) ? SvPVbyte(radii, rad_len) : NULL;
+    REEXTRACT(self);
+    if (!nd) nd = h->wrap_cells[2] ? 3 : 2;
+    size_t stride = nd * sizeof(double);
+    size_t nr = sph_packed_count(aTHX_ coord_len, stride, "coords", "insert_packed");
+    if (sph_packed_count(aTHX_ id_len, sizeof(int64_t), "ids", "insert_packed") != nr)
+        croak("insert_packed: ids and coords counts must match");
+    if (rr && sph_packed_count(aTHX_ rad_len, sizeof(double), "radii", "insert_packed") != nr)
+        croak("insert_packed: radii and coords counts must match");
+    SV *result = sph_packed_output(aTHX_ nr * sizeof(uint32_t));
+    char *out = SvPVX(result);
+    sph_rwlock_wrlock(h);
+    if (h->hdr->sealed) { sph_rwlock_wrunlock(h); croak("Data::SpatialHash::Shared->insert_packed: spatial hash is frozen (read-only)"); }
+    for (size_t i = 0; i < nr; i++) {
+        double radius = 0.0;
+        if (rr) memcpy(&radius, rr + i * sizeof(radius), sizeof(radius));
+        uint32_t idx = SPH_NONE;
+        if (radius >= 0 && isfinite(radius)) {
+            double c[3] = {0, 0, 0};
+            int64_t value;
+            memcpy(c, points + i * stride, stride);
+            memcpy(&value, values + i * sizeof(value), sizeof(value));
+            idx = sph_insert_locked(h, c[0], c[1], c[2], value, radius);
+        }
+        memcpy(out + i * sizeof(idx), &idx, sizeof(idx));
+    }
+    if (nr > 0) __atomic_fetch_add(&h->hdr->stat_ops, (uint64_t)nr, __ATOMIC_RELAXED);
+    sph_rwlock_wrunlock(h);
+    RETVAL = SvREFCNT_inc(result);
+  OUTPUT:
+    RETVAL
+
+SV *
+move_packed(self, handles, coords, dims = NULL)
+    SV *self
+    SV *handles
+    SV *coords
+    SV *dims
+  PREINIT:
+    EXTRACT(self);
+  CODE:
+    if (h->readonly) croak("Data::SpatialHash::Shared->move_packed: spatial hash is frozen (read-only)");
+    int nd = sph_packed_dims(aTHX_ dims, "move_packed");
+    STRLEN handle_len, coord_len;
+    int snapshot = sph_packed_may_coerce(handles) || sph_packed_may_coerce(coords);
+    const char *indices = sph_packed_bytes(aTHX_ handles, &handle_len, snapshot);
+    const char *points = SvPVbyte(coords, coord_len);
+    REEXTRACT(self);
+    if (!nd) nd = h->wrap_cells[2] ? 3 : 2;
+    size_t stride = nd * sizeof(double);
+    size_t nr = sph_packed_count(aTHX_ coord_len, stride, "coords", "move_packed");
+    if (sph_packed_count(aTHX_ handle_len, sizeof(uint32_t), "handles", "move_packed") != nr)
+        croak("move_packed: handles and coords counts must match");
+    SV *result = sph_packed_output(aTHX_ nr);
+    char *out = SvPVX(result);
+    sph_rwlock_wrlock(h);
+    if (h->hdr->sealed) { sph_rwlock_wrunlock(h); croak("Data::SpatialHash::Shared->move_packed: spatial hash is frozen (read-only)"); }
+    for (size_t i = 0; i < nr; i++) {
+        double c[3] = {0, 0, 0};
+        uint32_t idx;
+        memcpy(c, points + i * stride, stride);
+        memcpy(&idx, indices + i * sizeof(idx), sizeof(idx));
+        out[i] = sph_move_locked(h, idx, c[0], c[1], c[2]);
+    }
+    if (nr > 0) __atomic_fetch_add(&h->hdr->stat_ops, (uint64_t)nr, __ATOMIC_RELAXED);
+    sph_rwlock_wrunlock(h);
+    RETVAL = SvREFCNT_inc(result);
+  OUTPUT:
+    RETVAL
+
 void
 position(self, handle)
     SV *self
@@ -804,6 +922,60 @@ query_radius_many(self, queries)
     }
   OUTPUT:
     RETVAL
+
+void
+query_radius_packed(self, coords, radius, dims = NULL)
+    SV *self
+    SV *coords
+    SV *radius
+    SV *dims
+  ALIAS:
+    query_radius_packed_radii = 1
+  PREINIT:
+    EXTRACT(self);
+  PPCODE:
+    const char *who = ix ? "query_radius_packed_radii" : "query_radius_packed";
+    int nd = sph_packed_dims(aTHX_ dims, who);
+    double r = ix ? 0.0 : (double)SvNV(radius);
+    if (r < 0 || !isfinite(r)) croak("%s: r must be a finite number >= 0", who);
+    STRLEN coord_len, rad_len = 0;
+    int snapshot = ix && (sph_packed_may_coerce(coords) || sph_packed_may_coerce(radius));
+    const char *points = sph_packed_bytes(aTHX_ coords, &coord_len, snapshot);
+    const char *rr = ix ? SvPVbyte(radius, rad_len) : NULL;
+    REEXTRACT(self);
+    if (!nd) nd = h->wrap_cells[2] ? 3 : 2;
+    size_t stride = nd * sizeof(double);
+    size_t nq = sph_packed_count(aTHX_ coord_len, stride, "coords", who);
+    if (rr && sph_packed_count(aTHX_ rad_len, sizeof(double), "radii", who) != nq)
+        croak("%s: radii and coords counts must match", who);
+    SV *counts = sph_packed_output(aTHX_ nq * sizeof(uint64_t));
+    char *out = SvPVX(counts);
+    sph_collect_t col = { NULL, 0, 0 };
+    int rc = SPH_Q_OK;
+    if (!h->readonly) sph_rwlock_rdlock(h);
+    for (size_t i = 0; i < nq && rc == SPH_Q_OK; i++) {
+        size_t start = col.n;
+        if (rr) memcpy(&r, rr + i * sizeof(r), sizeof(r));
+        if (r >= 0 && isfinite(r)) {
+            double c[3] = {0, 0, 0};
+            memcpy(c, points + i * stride, stride);
+            rc = sph_query_radius(h, c, r, nd, &col);
+        }
+        uint64_t count = col.n - start;
+        memcpy(out + i * sizeof(count), &count, sizeof(count));
+    }
+    if (!h->readonly) sph_rwlock_rdunlock(h);
+    ENTER;
+    if (col.vals) SAVEDESTRUCTOR(free, col.vals);
+    if (rc == SPH_Q_OOM) croak("%s: out of memory", who);
+    if (rc == SPH_Q_TOOBIG) croak(SPH_TOOBIG_MSG, (unsigned)SPH_MAX_QUERY_CELLS);
+    SV *values = sv_2mortal(newSVpvn(col.vals ? (const char *)col.vals : "", col.n * sizeof(*col.vals)));
+    LEAVE;
+    SPAGAIN;
+    SP -= items;
+    EXTEND(SP, 2);
+    PUSHs(counts);
+    PUSHs(values);
 
 SV *
 insert_geo(self, lat, lon, alt, value)
@@ -1152,7 +1324,7 @@ SV *stats(self)
     hv_store(hv, "count", 5, newSVuv(cnt), 0);
     hv_store(hv, "max_entries", 11, newSVuv(me), 0);
     hv_store(hv, "num_buckets", 11, newSVuv(nb), 0);
-    hv_store(hv, "cell_size", 9, newSVnv(h->hdr->cell_size), 0);
+    hv_store(hv, "cell_size", 9, newSVnv(h->cell_size), 0);
     hv_store(hv, "free_slots", 10, newSVuv(me - cnt), 0);
     hv_store(hv, "occupied_buckets", 16, newSVuv(occ), 0);
     hv_store(hv, "max_chain", 9, newSVuv(mx), 0);

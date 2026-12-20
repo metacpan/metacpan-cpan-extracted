@@ -1,0 +1,13 @@
+Changes
+Makefile.PL
+MANIFEST
+README.md
+lib/PDL/ML/A2A.pm
+lib/PDL/ML/A2A/AgentCard.pm
+lib/PDL/ML/A2A/Server.pm
+lib/PDL/ML/A2A/Client.pm
+lib/PDL/ML/A2A/Transport/GRPC.pm
+t/00-load.t
+t/01-a2a.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

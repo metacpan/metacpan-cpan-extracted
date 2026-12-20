@@ -1,5 +1,5 @@
 lib/Games/Dice/Advanced.pm
-t/all.t
+t/basics.t
 README
 MANIFEST
 Makefile.PL
@@ -9,5 +9,7 @@ t/pod.t
 ARTISTIC.txt
 CHANGELOG
 GPL2.txt
+t/rand.t
+t/keep-drop.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

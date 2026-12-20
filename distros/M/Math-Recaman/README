@@ -2,7 +2,7 @@ Math-Recaman
 
 Recamán's sequence is a well known sequence defined by a recurrence relation.
 
-It is named after its inventor, Colombian mathematician Bernado Recamán Santos by Nel Sloane,
+It is named after its inventor, Colombian mathematician Bernardo Recamán Santos by Neil Sloane,
 creator of the On-Line Encyclopedia of Integer Sequences (OEIS). The OEIS entry for this sequence is A005132.
 
 The sequence is defined as
@@ -11,12 +11,27 @@ The sequence is defined as
   aₙ = aₙ₋₁ - n  if aₙ₋₁ - n > 0 and is not already in the sequence
   aₙ = aₙ₋₁ + n  otherwise
 
-It is known to produce quite aethetically pleasing outputs if plotted as an image or as music.
+It is known to produce quite aesthetically pleasing outputs if plotted as an image or as music.
 
-This module includes both a function for generating the sequence but also a command line tool for printing it out
-but also for generating images and sound files of the sequence.
+This module includes functions for generating the sequence and a command line tool, recaman, for printing it
+out and for drawing it as an SVG image, along a number line or around a number spiral and optionally
+animated, or playing it as a MIDI file.
+
+  recaman 20
+  recaman --mode svg --output recaman.svg 60
+  recaman --mode svg --flags "animation=animated side-choice=alternate" --output recaman.svg 60
+  recaman --mode svg --flags layout=spiral --output spiral.svg 100
+  recaman --mode midi --output recaman.midi 1000
+
+See "recaman --man" for all the options.
+There are some example pictures, an animation and a MIDI file in the examples directory.
+
+Drawing SVGs needs the SVG module from CPAN and playing MIDI needs MIDI::Simple. Set::IntSpan and
+Math::BigInt are used to speed things up if they are installed.
 
 INSTALLATION
+
+Needs Perl 5.10 or later.
 
 To install this module, run the following commands:
 
@@ -34,18 +49,13 @@ perldoc command.
 
 You can also look for information at:
 
-    RT, CPAN's request tracker (report bugs here)
-        https://rt.cpan.org/NoAuth/Bugs.html?Dist=Math-Recaman
-
-    CPAN Ratings
-        https://cpanratings.perl.org/d/Math-Recaman
-
-    Search CPAN
+    MetaCPAN
         https://metacpan.org/release/Math-Recaman
 
-    GitHub
-        https://github.com/simonwistoww/Math-Recaman
-        
+    GitHub (source code and bug reports)
+        https://github.com/simonwistow/Math-Recaman
+        https://github.com/simonwistow/Math-Recaman/issues
+
 LICENSE AND COPYRIGHT
 
 This software is Copyright (c) 2024 by Simon Wistow.

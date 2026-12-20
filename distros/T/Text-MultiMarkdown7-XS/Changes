@@ -1,9 +1,17 @@
 Revision history for Perl module Text::MultiMarkdown7::XS
 
+7.003 2026-12-19T12:33:21Z
+	* Build on FreeBSD, which doesn't define two of the names that the
+	MultiMarkdown-7 library uses. OpenBSD and NetBSD get the same fix,
+	but it's untested there.
+
+7.002 2026-12-19T11:17:50Z
+	* Security: a NUL in a link or image title could put other memory
+	from the process in the HTML. NULs in the text are now replaced
+	with U+FFFD.
+
 7.001 2026-12-15T09:36:27Z
 	* initial release of Perl wrapper for Fletcher T. Penney's libMultiMarkdown7
-
-7.001 not yet released
 	* First version, split out of Text::MultiMarkdown. It wraps the
 	MultiMarkdown-7 C library (7.0.0-beta.2), with HTML and MMD
 	output only, and converts only strings.

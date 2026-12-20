@@ -9,7 +9,7 @@ use Scalar::Util qw(blessed);
 use PDL::LiteF;
 use XSLoader;
 
-our $VERSION = '0.015';
+our $VERSION = '0.016';
 XSLoader::load('PDL::ML::Engine::TensorRT::EdgeLLM', $VERSION);
 
 sub engine_name       { return 'tensorrt_edgellm'; }
@@ -37,9 +37,50 @@ sub new {
   }, $class;
 }
 
+sub _ids_bytes_to_pdl {
+  my ($raw_ids) = @_;
+  my $n = int(length($raw_ids) / 4);
+  my $ids_pdl = zeroes(long, $n);
+  if ($n > 0) {
+    ${ $ids_pdl->get_dataref } = $raw_ids;
+    $ids_pdl->upd_data;
+  }
+  return $ids_pdl;
+}
+
+sub _normalize_messages {
+  my ($input, $system_prompt) = @_;
+  my @msgs;
+  if (defined $system_prompt && length $system_prompt) {
+    push @msgs, { role => 'system', text => $system_prompt };
+  }
+  if (ref($input) eq 'ARRAY') {
+    for my $m (@$input) {
+      if (ref($m) eq 'HASH') {
+        my $role = $m->{role} // 'user';
+        my $text = $m->{text} // '';
+        my $img  = $m->{image_path};
+        if (!$text && ref($m->{parts}) eq 'ARRAY') {
+          for my $p (@{ $m->{parts} }) {
+            next unless ref($p) eq 'HASH';
+            $text .= $p->{text} if defined $p->{text};
+            $img  //= $p->{image_path} if defined $p->{image_path};
+          }
+        }
+        push @msgs, { role => $role, text => $text, (defined $img ? (image_path => $img) : ()) };
+      } else {
+        push @msgs, { role => 'user', text => '' . $m };
+      }
+    }
+  } else {
+    push @msgs, { role => 'user', text => $input };
+  }
+  return \@msgs;
+}
+
 sub generate {
   my ($self, $prompt, %opts) = @_;
-  croak 'generate($prompt, %opts) requires a prompt string' unless defined $prompt;
+  croak 'generate($prompt, %opts) requires a prompt string or message arrayref' unless defined $prompt;
   my $sys_prompt  = defined $opts{system_prompt} ? $opts{system_prompt} : '';
   my $temperature = exists $opts{temperature} ? $opts{temperature} + 0.0 : 0.7;
   my $top_p       = exists $opts{top_p}       ? $opts{top_p} + 0.0       : 0.9;
@@ -49,25 +90,28 @@ sub generate {
     : (exists $opts{max_tokens} ? int($opts{max_tokens}) : 128);
   my $chat_tmpl   = exists $opts{apply_chat_template} ? ($opts{apply_chat_template} ? 1 : 0) : 1;
 
-  my ($text, $raw_ids) = _xs_generate(
-    $self->{_ptr},
-    $prompt,
-    $sys_prompt,
-    $temperature,
-    $top_p,
-    $top_k,
-    $max_tokens,
-    $chat_tmpl,
-  );
-  return $text unless wantarray;
-
-  my $n = int(length($raw_ids) / 4);
-  my $ids_pdl = zeroes(long, $n);
-  if ($n > 0) {
-    ${ $ids_pdl->get_dataref } = $raw_ids;
-    $ids_pdl->upd_data;
+  my ($text, $raw_ids);
+  if (ref($prompt) eq 'ARRAY') {
+    my $msgs = _normalize_messages($prompt, $sys_prompt);
+    ($text, $raw_ids) = _xs_generate_messages(
+      $self->{_ptr}, $msgs, $temperature, $top_p, $top_k, $max_tokens, $chat_tmpl,
+    );
+  } else {
+    ($text, $raw_ids) = _xs_generate(
+      $self->{_ptr}, $prompt, $sys_prompt, $temperature, $top_p, $top_k, $max_tokens, $chat_tmpl,
+    );
   }
-  return ($text, $ids_pdl);
+  return $text unless wantarray;
+  return ($text, _ids_bytes_to_pdl($raw_ids));
+}
+
+sub tokenize {
+  my ($self, $text, %opts) = @_;
+  croak 'tokenize($text) requires a string' unless defined $text;
+  my $add_bos = $opts{add_bos} ? 1 : 0;
+  my $add_eos = $opts{add_eos} ? 1 : 0;
+  my $raw_ids = _xs_tokenize($self->{_ptr}, $text, $add_bos, $add_eos);
+  return _ids_bytes_to_pdl($raw_ids);
 }
 
 sub decode {
@@ -77,6 +121,99 @@ sub decode {
   my $p = (blessed($ids) && $ids->isa('PDL')) ? $ids : long($ids);
   my $l = long($p)->sever;
   return _xs_decode($self->{_ptr}, ${ $l->get_dataref }, $skip);
+}
+
+sub get_embedding {
+  my ($self, $text) = @_;
+  croak 'get_embedding($text) requires a string' unless defined $text;
+  my $raw = _xs_get_embedding($self->{_ptr}, $text);
+  my $dim = int(length($raw) / 4);
+  my $pdl = zeroes(float, $dim);
+  if ($dim > 0) {
+    ${ $pdl->get_dataref } = $raw;
+    $pdl->upd_data;
+  }
+  return $pdl;
+}
+
+sub get_notify_fd {
+  my ($self) = @_;
+  return _xs_get_notify_fd($self->{_ptr});
+}
+
+sub generate_async {
+  my ($self, $prompt, %opts) = @_;
+  croak 'generate_async($prompt, %opts) requires a prompt string or message arrayref' unless defined $prompt;
+  my $sys_prompt  = defined $opts{system_prompt} ? $opts{system_prompt} : '';
+  my $temperature = exists $opts{temperature} ? $opts{temperature} + 0.0 : 0.7;
+  my $top_p       = exists $opts{top_p}       ? $opts{top_p} + 0.0       : 0.9;
+  my $top_k       = exists $opts{top_k}       ? int($opts{top_k})        : 50;
+  my $max_tokens  = exists $opts{max_new_tokens}
+    ? int($opts{max_new_tokens})
+    : (exists $opts{max_tokens} ? int($opts{max_tokens}) : 128);
+  my $chat_tmpl   = exists $opts{apply_chat_template} ? ($opts{apply_chat_template} ? 1 : 0) : 1;
+  my $streaming   = $opts{streaming} ? 1 : 0;
+
+  my $msgs = _normalize_messages($prompt, $sys_prompt);
+  return _xs_generate_async(
+    $self->{_ptr}, $msgs, $temperature, $top_p, $top_k, $max_tokens, $chat_tmpl, $streaming,
+  );
+}
+
+sub is_job_done {
+  my ($self, $job_id) = @_;
+  return _xs_is_job_done($self->{_ptr}, int($job_id)) ? 1 : 0;
+}
+
+sub poll_tokens {
+  my ($self, $job_id) = @_;
+  my $raw = _xs_poll_tokens($self->{_ptr}, int($job_id));
+  return _ids_bytes_to_pdl($raw);
+}
+
+sub collect_job {
+  my ($self, $job_id) = @_;
+  my ($text, $raw_ids) = _xs_collect_job($self->{_ptr}, int($job_id));
+  return $text unless wantarray;
+  return ($text, _ids_bytes_to_pdl($raw_ids));
+}
+
+sub create_session {
+  my ($self, %opts) = @_;
+  my $max_tokens  = exists $opts{max_new_tokens} ? int($opts{max_new_tokens}) : 512;
+  my $temperature = exists $opts{temperature}    ? $opts{temperature} + 0.0   : 0.7;
+  my $top_p       = exists $opts{top_p}          ? $opts{top_p} + 0.0         : 0.9;
+  my $top_k       = exists $opts{top_k}          ? int($opts{top_k})          : 50;
+  return _xs_create_session($self->{_ptr}, $max_tokens, $temperature, $top_p, $top_k);
+}
+
+sub destroy_session {
+  my ($self, $session_id) = @_;
+  _xs_destroy_session($self->{_ptr}, int($session_id));
+  return 1;
+}
+
+sub session_push_content {
+  my ($self, $session_id, $text, %opts) = @_;
+  my $role = $opts{role} // 'user';
+  _xs_session_push_content($self->{_ptr}, int($session_id), $role, $text // '');
+  return 1;
+}
+
+sub session_poll_tokens {
+  my ($self, $session_id) = @_;
+  my $raw = _xs_session_poll_tokens($self->{_ptr}, int($session_id));
+  return _ids_bytes_to_pdl($raw);
+}
+
+sub session_is_done {
+  my ($self, $session_id) = @_;
+  return _xs_session_is_done($self->{_ptr}, int($session_id)) ? 1 : 0;
+}
+
+sub release_spare_memory {
+  my ($self) = @_;
+  return _xs_release_spare_memory(ref($self) ? $self->{_ptr} : 0) == 0 ? 1 : 0;
 }
 
 sub _find_exe {
@@ -123,7 +260,7 @@ sub export_onnx {
 
   local $ENV{TORCHDYNAMO_DISABLE} = 1;
   my $rc = system(@cmd);
-  croak "tensorrt-edgellm-export-llm failed (exit status " . ($rc >> 8) . ")" if $rc != 0;
+  croak 'tensorrt-edgellm-export-llm failed (exit status ' . ($rc >> 8) . ')' if $rc != 0;
   return $output_dir;
 }
 
@@ -157,10 +294,47 @@ __END__
 
 PDL::ML::Engine::TensorRT::EdgeLLM - NVIDIA TensorRT-Edge-LLM inference engine for PDL ndarrays
 
+=head1 METHODS
+
+=over 4
+
+=item C<generate($prompt_or_messages, %opts)>
+
+Runs synchronous generation for a prompt string or an arrayref of chat message
+hashrefs (C<role>, C<text>, optional C<image_path> or C<parts>). Returns text
+in scalar context or C<($text, $token_ids_pdl)> in list context.
+
+=item C<tokenize($text, %opts)> / C<decode($ids_pdl, %opts)>
+
+Encodes UTF-8 text to a 1-D C<PDL::long> ndarray of token IDs (supporting
+C<add_bos>, C<add_eos>) and decodes token IDs back to UTF-8 text.
+
+=item C<get_embedding($text)>
+
+Returns a 256-dimensional L2-normalized C<PDL::float> token-ID hash fallback
+vector derived from the tokenizer (TensorRT-Edge-LLM does not expose hidden
+state embeddings directly).
+
+=item C<get_notify_fd()> / C<generate_async($prompt_or_messages, %opts)> / C<is_job_done($job_id)> / C<poll_tokens($job_id)> / C<collect_job($job_id)>
+
+Non-blocking worker-thread generation with a UNIX pipe notification descriptor
+for L<AnyEvent> or L<IO::Async> loops. C<collect_job> croaks without discarding
+the job if called before C<is_job_done> is true.
+
+=item C<create_session(%opts)> / C<destroy_session($sid)> / C<session_push_content($sid, $text, %opts)> / C<session_poll_tokens($sid)> / C<session_is_done($sid)>
+
+Stateful multi-turn chat sessions executed on the background worker thread.
+
+=item C<release_spare_memory()>
+
+Synchronizes the CUDA stream (if active), trims the default CUDA memory pool,
+and calls C<malloc_trim(0)> on glibc platforms.
+
+=back
+
 =head1 COPYRIGHT AND LICENSE
 
 Copyright (c) 2026 by Google LLC. Same terms as Perl itself.
-
 
 =head1 STABILITY NOTICE
 

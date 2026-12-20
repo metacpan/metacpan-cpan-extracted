@@ -19,7 +19,9 @@ no_index:
   directory:
     - t
     - inc
+recommends:
+  PDL: '2.100'
 requires:
   perl: '5.022'
-version: '0.11'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+version: '0.12'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

@@ -1,13 +1,38 @@
 Revision history for Database::Join
 
-0.011.4	Thu Nov 19 08:54:10 PM EST 2026
+0.012.0	Sat Dec 19 11:23:02 AM EST 2026
+	[ Documentation ]
+	- Documented AmberDB tables and the host:path directory shorthand
+	  (Database::Abstraction 0.59), the IN/-in spellings, and two pitfalls:
+	  untyped values compare as text, and operator criteria need a table the
+	  database can query through DBI.
+	- Documented every message in MESSAGES (seven were missing), the AUTOLOAD
+	  API SPECIFICATION, and, for Database::Join::Catalog, a description,
+	  example and messages for each method, COMMON PITFALLS, ENCODING, FORMAL
+	  SPECIFICATION and STATE DIAGRAM.
+	- error_unknown_message is marked in the code as possibly unreachable.
+
+	[ Tests ]
+	- t/da059.t: Database::Abstraction 0.59's AmberDB backend and its
+	  "host:path" directory shorthand, used through joins (skipped without
+	  0.59, or AmberDB and DB_File).  The host:path subtest is skipped on
+	  Windows, where the shorthand is not supported.
+
+	[ Bug fixes ]
+	- IN and NOT IN criteria croaked "Unknown operator 'IN'" on the array
+	  backend, because Database::Abstraction spells them -in and -not_in.
+	  Both spellings are now accepted on both backends and translated to what
+	  the backend expects.  (On the array backend a table read into memory,
+	  such as a CSV file, still supports only exact matches.)  The caller's criteria are not modified.
+
+0.011.4	2026-11-19
 	[ Bug fixes ]
 	- Joining a join (for example merging an already merged table with a third
 	  file) failed with "no such table: ext0._dj_result". The outer join's
 	  DROP TABLE for its own _dj_result also dropped the attached inner join's
 	  table; both statements now name the main database.
 
-0.011.3	Mon Nov 16 02:16:04 PM EST 2026
+0.011.3	2026-11-16
 	[ Performance ]
 	- mandatory_filters: LIKE patterns are now compiled to a qr// at
 	  construction time and reused on every row evaluation.  Previously the
@@ -24,7 +49,7 @@ Revision history for Database::Join
 	- Outer-join absent-primary sentinel [{}] is now a package-level constant
 	  instead of a fresh allocation per qualifying key.
 
-0.011.2	Fri Nov 13 02:14:28 PM EST 2026
+0.011.2	2026-11-13
 	[ Enhancements ]
 	- Key pushdown on the array backend: under a left or inner join, a
 	  secondary database with no criterion on its join column is asked for
@@ -34,11 +59,11 @@ Revision history for Database::Join
 	  selectall_arrayref is not Database::Abstraction's own; a database that
 	  croaks on -in is read in full instead.
 
-0.011.1	Thu Nov  5 10:02:16 PM EST 2026
+0.011.1	2026-11-05
 	[ Bug fix ]
 	- Test a driver that fails without a reason
 
-0.011.0	Thu Nov  5 09:21:15 PM EST 2026
+0.011.0	2026-11-05
 	[ Enhancements ]
 	- Database::Join::Catalog: what an application needs to know about a
 	  database before opening its tables, without a driver of its own.
@@ -50,7 +75,7 @@ Revision history for Database::Join
 	  so a missing one is not created.  Failures croak with an error that
 	  says whether connecting or the query failed.
 
-0.010.1	Sun Nov  1 07:59:33 PM EST 2026
+0.010.1	2026-11-01
 	[ Enhancements ]
 	- autoload_pk: new constructor parameter that sets the column name used as
 	  the positional-argument key when AUTOLOAD performs a full join query
@@ -71,7 +96,7 @@ Revision history for Database::Join
 	[ Tests ]
 	- Added MariaDB tests.  Can a MariaDB database be joined with another database
 
-0.010.0	Tue Oct 13 08:47:55 PM EDT 2026
+0.010.0	2026-10-13
 	[ Enhancements ]
 	- distinct => 1: selectall_arrayref (and selectall_array) now accept
 	  distinct => 1 to return deduplicated rows.  With columns => \@cols the
@@ -89,7 +114,7 @@ Revision history for Database::Join
 	  engine enforces them.  Unknown columns and unsupported ops croak at
 	  construction time.  t/distinct-mandatory.t: 45 new assertions.
 
-0.009.0 Mon Oct 12 01:47:59 PM EDT 2026
+0.009.0	2026-10-12
 	[ Enhancements ]
 	- aggregate(): group the merged view by one or more published column names and
 	  compute aggregate measures (sum/avg/min/max/count/count_distinct) over each
@@ -104,7 +129,7 @@ Revision history for Database::Join
 	  partition, WHERE builder and JOIN builder from _sqlite_join as Protected
 	  helpers so _sqlite_aggregate can reuse them without duplicating logic.
 
-0.008.2	Fri Oct  2 12:43:58 PM EDT 2026
+0.008.2	2026-10-02
 	[ Enhancements ]
 	- base_criteria constructor parameter: a hashref of column-name => value pairs
 	  that is ANDed into every query automatically.  Criteria are routed to the
@@ -118,7 +143,7 @@ Revision history for Database::Join
 	  database that receives a non-empty base_criteria slice acts as an inner-join
 	  partner regardless of join_type.
 
-0.008.1	Tue Sep 29 07:14:50 AM EDT 2026
+0.008.1	2026-09-29
 	[ Enhancements ]
 	- set_logger() now accepts the named-pair form set_logger(logger => $obj),
 	  matching the Database::Abstraction API.  Non-blessed values (log-level
@@ -133,7 +158,7 @@ Revision history for Database::Join
 	  routed, so an early croak is clearer than silent discard.
 	- Log::Abstraction 0.33 added as a runtime dependency (Makefile.PL, cpanfile).
 
-0.008.0	Mon Sep 28 09:41:08 PM EDT 2026
+0.008.0	2026-09-28
 	[ Enhancements ]
 	- each_row(\&callback, ...): new streaming-style select method that calls
 	  the callback once per merged row, then returns the count of rows visited.
@@ -162,11 +187,11 @@ Revision history for Database::Join
 	  Test::Warn, causing warning_like assertions to see two warnings instead of
 	  one and fail.
 
-0.007.1	Fri Sep 25 08:17:24 AM EDT 2026
+0.007.1	2026-09-25
 	[ Bug Fixes ]
 	'order_by' is rather SQL like, 'sort_by' is clearer
 
-0.007.0	Thu Sep 24 09:56:58 PM EDT 2026
+0.007.0	2026-09-24
 	[ Enhancements ]
 	- Schema type consistency validation: new() and add_database() now call the
 	  new _validate_schema_types() protected helper immediately after the column
@@ -254,7 +279,7 @@ Revision history for Database::Join
 	  (SQLite path).  Unknown operators now emit a carp warning instead of
 	  being silently ignored, so callers are not misled.
 
-0.006.0	Tue Sep 22 07:30:33 PM EDT 2026
+0.006.0	2026-09-22
 	[ Enhancements ]
 	- JSON backend support: Database::Join now works with JSON-backed
 	  Database::Abstraction objects (Database::Abstraction 0.45+,
@@ -286,7 +311,7 @@ Revision history for Database::Join
 	  LEFT JOIN at the SQL level).
 
 
-0.005.0	Mon Sep 21 02:13:04 PM EDT 2026
+0.005.0	2026-09-21
 	[ Enhancements ]
 	- SQLite backend now caches the spilled temporary database across query
 	  calls on the same Database::Join object.  Source data is spilled once
@@ -321,7 +346,7 @@ Revision history for Database::Join
 	  updated to document per-object cache lifetime, cache invalidation
 	  rules, and %SAFE_SQL_OPS operator gating.
 
-0.004.0	Fri Sep 18 08:27:22 PM EDT 2026
+0.004.0	2026-09-18
 	[ Enhancements ]
 	- Add SQLite-backed join backend (backend => 'sqlite' | 'auto' | 'array').
 	  'auto' (default) transparently spills source data to a temporary SQLite
@@ -352,11 +377,11 @@ Revision history for Database::Join
 	  SQL aliases, join_map ON clause, dbi_source() zero-copy ATTACH, temp file
 	  cleanup, and max_array_rows boundary conditions.
 
-0.003.1	Fri Sep 18 04:30:36 PM EDT 2026
+0.003.1	2026-09-18
 	[ Enhancements ]
 	- Added tsv file tests
 
-0.003.0	Fri Sep 11 05:12:03 PM EDT 2026
+0.003.0	2026-09-11
 	[ Bug Fixes ]
 	- Replace isa('Database::Abstraction') guard in new() and add_database()
 	  with duck-typing (can('selectall_arrayref') && can('columns')).
@@ -366,7 +391,7 @@ Revision history for Database::Join
 	  from Database::Abstraction.  Existing callers passing genuine
 	  Database::Abstraction subclasses are unaffected.
 
-0.002.0	Fri Sep 11 02:07:01 PM EDT 2026
+0.002.0	2026-09-11
 	[ Enhancements ]
 	- Add collision_prefix constructor parameter (HashRef[Str], keyed by
 	  zero-based database index).  When a secondary database has a column
@@ -414,7 +439,7 @@ Revision history for Database::Join
 	  _copy_criteria helpers) so post-construction mutation of the caller's
 	  hashref cannot widen the logical view or bypass row-security guarantees.
 
-0.001.1	Sun Aug 23 03:29:39 PM EDT 2026
+0.001.1	2026-08-23
 	[ Bug fixes ]
 	- Fix t/edge_cases.t false failures on CPAN Testers: heap-address guard tests
 	  now inspect only the first line of $@ (the error text) rather than the full
@@ -422,7 +447,7 @@ Revision history for Database::Join
 	  object addresses.
 	  Fixes https://matrix.perl-magpie.org/results/def96e6c-9e2e-11f1-af92-fa432959d47e
 
-0.001.0	Fri Aug 21 08:54:30 PM EDT 2026
+0.001.0	2026-08-21
     - Initial CPAN release.
     - Read-only combined view across two or more Database::Abstraction objects
       joined on a shared key column.

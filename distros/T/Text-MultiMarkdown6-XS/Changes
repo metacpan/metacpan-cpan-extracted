@@ -1,9 +1,25 @@
 Revision history for Perl module Text::MultiMarkdown6::XS
 
+6.003 2026-12-19T12:35:07Z
+	* No code changes
+	* Test on FreeBSD with GitHub Actions
+	* Fix the attestation example in the README, and merge the two 6.001
+	entries in this file
+
+6.002 2026-12-19T12:05:54Z
+	* Fix crashes and bad memory access in the bundled MultiMarkdown-6
+	library. Short, ordinary text could trigger these with the default
+	options:
+		- a table in a list item ended the program with status 0
+		- {{TOC}} in a list item
+		- an empty inline glossary or abbreviation entry
+		- a header inside a definition
+		- an empty link attribute
+		- a table with more than 48 columns. Only the first 47 columns
+		now keep their alignment.
+
 6.001 2026-12-15T09:33:23Z
 	* initial release of Perl wrapper for Fletcher T. Penney's libMultiMarkdown v6
-
-6.001 not yet released
 	* First version, split out of Text::MultiMarkdown. It wraps the
 	MultiMarkdown-6 C library (6.8.0), with HTML and MMD output only,
 	and converts only strings.

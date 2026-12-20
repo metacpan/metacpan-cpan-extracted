@@ -1,0 +1,20 @@
+{
+  "name": "test_variants",
+  "title": "Wedding days, two wordings (test)",
+  "rows": {
+    "monday": "Monday for wealth",
+    "wednesday": "Wednesday the best day of all"
+  },
+  "variants": {
+    "baltimore": {
+      "title": "The Baltimore wording (test)",
+      "rows": {
+        "monday": "Married on Monday, married for wealth",
+        "wednesday": "Married on Wednesday, the best day of all",
+        "friday": "Married on Friday, married for losses"
+      },
+      "sources": [ { "citation": "Test data only, the variant's own source." } ]
+    }
+  },
+  "sources": [ { "citation": "Test data only." } ]
+}

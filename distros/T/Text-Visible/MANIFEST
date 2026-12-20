@@ -1,0 +1,14 @@
+Build.PL
+Changes
+LICENSE
+META.json
+README.md
+cpanfile
+lib/Text/Visible.pm
+minil.toml
+t/00_compile.t
+t/01_table.t
+t/02_convert.t
+t/03_tab.t
+META.yml
+MANIFEST

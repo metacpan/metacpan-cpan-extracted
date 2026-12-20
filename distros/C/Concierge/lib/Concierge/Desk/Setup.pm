@@ -1,7 +1,7 @@
-package Concierge::Desk::Setup v0.14.0;
+package Concierge::Desk::Setup v0.14.2;
 use v5.36;
 
-our $VERSION = 'v0.14.0';
+our $VERSION = 'v0.14.2';
 
 # ABSTRACT: Setup and configuration for Concierge desk initialization
 
@@ -301,6 +301,10 @@ sub build_desk ($config) {
 
     # Validate every setting the chosen backend requires, failing the
     # build now rather than deferring to a runtime error later.
+    # Unreachable with the current catalog: every live auth backend
+    # (pwd) has required => [] -- only the commented-out future
+    # backends in %AUTH_BACKENDS have required fields. Shows as 0%
+    # coverage until one of those ships for real.
     for my $key (@{ $auth_spec->{required} }) {
         return { success => 0, message => "Missing auth.$key required for backend '$auth_backend_name'" }
             unless defined $auth_args{$key} && length $auth_args{$key};
@@ -312,6 +316,7 @@ sub build_desk ($config) {
         or return { success => 0, message => 'Missing sessions.backend' };
     my $sessions_spec = $SESSIONS_BACKENDS{lc $sessions_backend_name}
         or return { success => 0, message => "Unknown sessions.backend: $sessions_backend_name" };
+    # Unreachable for the same reason -- see auth.backend above.
     for my $key (@{ $sessions_spec->{required} }) {
         return { success => 0, message => "Missing sessions.$key required for backend '$sessions_backend_name'" }
             unless defined $config->{sessions}{$key} && length $config->{sessions}{$key};
@@ -323,6 +328,7 @@ sub build_desk ($config) {
         or return { success => 0, message => 'Missing users.backend' };
     my $users_spec = $USERS_BACKENDS{lc $users_backend_name}
         or return { success => 0, message => "Unknown users.backend: $users_backend_name" };
+    # Unreachable for the same reason -- see auth.backend above.
     for my $key (@{ $users_spec->{required} }) {
         return { success => 0, message => "Missing users.$key required for backend '$users_backend_name'" }
             unless defined $config->{users}{$key} && length $config->{users}{$key};
@@ -592,6 +598,11 @@ sub validate_setup_config ($config) {
         if (!$spec) {
             push @errors, "Invalid auth.backend: '$config->{auth}{backend}'";
         } else {
+            # Unreachable with the current catalog: every live auth
+            # backend (pwd) has required => [] -- only the
+            # commented-out future backends above (ldap/oauth/saml/sso)
+            # have required fields. Shows as 0% coverage until one of
+            # those ships for real; not a test gap to chase today.
             for my $key (@{ $spec->{required} }) {
                 push @errors, "Missing auth.$key required for backend '$config->{auth}{backend}'"
                     unless defined $config->{auth}{$key} && length $config->{auth}{$key};
@@ -604,6 +615,7 @@ sub validate_setup_config ($config) {
         if (!$spec) {
             push @errors, "Invalid sessions.backend: '$config->{sessions}{backend}'";
         } else {
+            # Unreachable for the same reason -- see auth.backend above.
             for my $key (@{ $spec->{required} }) {
                 push @errors, "Missing sessions.$key required for backend '$config->{sessions}{backend}'"
                     unless defined $config->{sessions}{$key} && length $config->{sessions}{$key};
@@ -616,6 +628,7 @@ sub validate_setup_config ($config) {
         if (!$spec) {
             push @errors, "Invalid users.backend: '$config->{users}{backend}'";
         } else {
+            # Unreachable for the same reason -- see auth.backend above.
             for my $key (@{ $spec->{required} }) {
                 push @errors, "Missing users.$key required for backend '$config->{users}{backend}'"
                     unless defined $config->{users}{$key} && length $config->{users}{$key};
@@ -639,7 +652,7 @@ Concierge::Desk::Setup - One-time desk creation and configuration for Concierge
 
 =head1 VERSION
 
-v0.14.0
+v0.14.2
 
 =head1 SYNOPSIS
 

@@ -1,66 +1,65 @@
-use utf8;
-
 package JSON::API::v1::Resource;
-our $VERSION = '0.002';
-use Moose;
-use namespace::autoclean;
-use Carp qw(croak);
+our $VERSION = '0.004';
+use v5.26;
+use Object::Pad;
 
 # ABSTRACT: A JSON API Resource object
 
-has id => (
-    is        => 'ro',
-    isa       => 'Str',
-    predicate => 'has_id',
-);
+class JSON::API::v1::Resource :does(JSON::API::v1::Roles::TO_JSON)
+    :does(JSON::API::v1::Roles::MetaObject)
+    :does(JSON::API::v1::Roles::Links)
+;
 
-has type => (
-    is        => 'ro',
-    isa       => 'Str',
-    predicate => 'has_type',
-);
+use Carp qw(croak);
 
-has attributes => (
-    is        => 'ro',
-    isa       => 'HashRef',
-    predicate => 'has_attributes',
-);
+field $id             :param = undef;
+field $type           :param = undef;
+field $attributes     :param = undef;
+field $relationships  :param = undef;
 
-has relationships => (
-    is        => 'ro',
-    isa       => 'Defined',
-    predicate => 'has_relationships',
-);
+method has_id {
+    return 1 if defined $id && length $id;
+    return 0;
+}
 
+method has_type {
+    return 1 if defined $type && length $type;
+    return 0;
+}
 
-sub TO_JSON {
-    my $self = shift;
+method has_relationships {
+    return 1 if $relationships && %$relationships;
+    return 0;
+}
+
+method has_attributes {
+    return 1 if $attributes && %$attributes;
+    return 0;
+}
+
+method TO_JSON {
 
     if ($self->has_id && $self->has_type) {
         return {
-            id   => $self->id,
-            type => $self->type,
-            $self->has_attributes ? (attributes => $self->attributes) : (),
+            id   => "$id",
+            type => "$type",
+            $self->has_attributes ? (attributes => $attributes) : (),
+            $self->has_relationships ? (relationships => $relationships) : (),
+            $self->has_links ? (links => $self->links) : (),
             $self->has_meta_object ? (meta => $self->meta_object) : (),
         };
     }
-    elsif ($self->has_id || $self->has_type) {
+    if ($self->has_id || $self->has_type) {
         croak(
-            sprintf("Unable to represent a valid data object, %s is missing",
+            sprintf(
+                "Unable to represent a valid data object, %s is missing",
                 $self->has_id ? 'type' : 'id')
         );
     }
-    else {
-        return undef;
-    }
+    return undef;
 }
 
-with qw(
-    JSON::API::v1::Roles::TO_JSON
-    JSON::API::v1::Roles::MetaObject
-);
-
-__PACKAGE__->meta->make_immutable;
+1;
 
 __END__
 
@@ -74,7 +73,7 @@ JSON::API::v1::Resource - A JSON API Resource object
 
 =head1 VERSION
 
-version 0.002
+version 0.004
 
 =head1 SYNOPSIS
 
@@ -90,16 +89,28 @@ version 0.002
         },
     );
 
-    $object->TO_JSON_API_V1;
-
 =head1 DESCRIPTION
 
-This module attempts to make a Moose object behave like a JSON API object as
+This module attempts to make an object behave like a JSON API object as
 defined by L<jsonapi.org>. This object adheres to the v1 specification.
 
 =head1 ATTRIBUTES
 
+=head2 id
+
+=head2 type
+
+=head2 attributes
+
+=head2 relationships
+
 =head1 METHODS
+
+=head2 has_id
+
+=head2 has_attributes
+
+=head2 TO_JSON
 
 =head1 SEE ALSO
 

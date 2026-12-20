@@ -88,6 +88,14 @@ typedef struct {
  * Header (128 bytes = 2 cache lines, lives at start of mmap)
  * ================================================================ */
 
+typedef union {
+    uint64_t raw;
+    struct {
+        uint32_t generation;
+        uint32_t count;  /* arrived + 1; zero selects the legacy count in value */
+    };
+} SyncBarrierState;
+
 typedef struct {
     /* ---- Cache line 0 (0-63): immutable after create ---- */
     uint32_t magic;          /* 0 */
@@ -106,8 +114,7 @@ typedef struct {
     /* ---- Cache line 1 (64-127): mutable state ---- */
 
     /* Semaphore: value = current count, waiters = blocked acquirers */
-    /* Barrier: value = arrived count, waiters = blocked at barrier,
-                generation = increments each time barrier trips */
+    /* Barrier: barrier = generation and arrived count, waiters = blocked at barrier */
     /* RWLock: value = WRITER word only (0=free, 0x80000000|pid=writer; readers
                are NOT counted here -- each holds rdepth in its own reader-slot),
                waiters = parked lockers (readers+writers) hint on the value futex */
@@ -118,8 +125,13 @@ typedef struct {
 
     uint32_t value;          /* 64: primary state word (futex target) */
     uint32_t waiters;        /* 68: waiter count */
-    uint32_t generation;     /* 72: barrier generation / condvar epoch */
-    uint32_t mutex;          /* 76: condvar mutex (0 or PID|0x80000000) */
+    union {
+        SyncBarrierState barrier;
+        struct {
+            uint32_t generation;  /* 72: barrier generation / condvar epoch */
+            uint32_t mutex;        /* 76: condvar mutex (0 or PID|0x80000000) */
+        };
+    };
     uint32_t mutex_waiters;  /* 80: condvar mutex / semaphore bulk waiter count */
     uint32_t stat_recoveries;/* 84 */
     uint64_t stat_acquires;  /* 88 */
@@ -133,6 +145,8 @@ typedef struct {
 
 #if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
 _Static_assert(sizeof(SyncHeader) == 128, "SyncHeader must be 128 bytes");
+_Static_assert(offsetof(SyncHeader, barrier) == 72 && offsetof(SyncHeader, mutex) == 76,
+               "SyncHeader barrier state must cover the generation and mutex words");
 #endif
 
 /* ================================================================
@@ -145,6 +159,7 @@ typedef struct {
     char       *path;
     int         notify_fd;   /* eventfd, -1 if disabled */
     int         backing_fd;  /* memfd fd, -1 for file-backed/anonymous */
+    uint32_t    barrier_parties;
     SyncReaderSlot *reader_slots; /* in mmap, SYNC_READER_SLOTS entries; NULL if not RWLock */
     uint64_t   *occ;         /* in mmap, SYNC_OCC_WORDS-word reader-slot occupancy bitmap; NULL if not RWLock (set alongside reader_slots) */
     uint32_t    my_slot_idx; /* UINT32_MAX = unclaimed; per-process slot index */
@@ -152,6 +167,8 @@ typedef struct {
     uint32_t    cached_fork_gen; /* fork-generation at claim time */
     uint32_t    slotless_held; /* rwlock read-locks this handle holds without a reader-slot */
 } SyncHandle;
+
+static int sync_notify(SyncHandle *h);
 
 /* ================================================================
  * Utility
@@ -1043,7 +1060,7 @@ static inline uint32_t sync_sem_value(SyncHandle *h) {
  * Barrier operations
  *
  * param = number of parties
- * value = arrived count (0..param)
+ * barrier.count = arrived count + 1
  * generation = bit 31: "broken" flag (set on timeout)
  *              bits 0..30: generation counter (bumped each trip/reset)
  *
@@ -1055,44 +1072,69 @@ static inline uint32_t sync_sem_value(SyncHandle *h) {
 #define SYNC_BARRIER_BROKEN_BIT 0x80000000U
 #define SYNC_BARRIER_GEN_MASK   0x7FFFFFFFU
 
-static inline int sync_barrier_wait(SyncHandle *h, double timeout) {
+static inline uint32_t sync_barrier_count(SyncHeader *hdr, SyncBarrierState state) {
+    return state.count ? state.count - 1 : __atomic_load_n(&hdr->value, __ATOMIC_RELAXED);
+}
+
+static inline void sync_barrier_wake(SyncHeader *hdr) {
+    /* Publish the generation before reading the waiter count. */
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    if (__atomic_load_n(&hdr->waiters, __ATOMIC_RELAXED) > 0)
+        syscall(SYS_futex, &hdr->generation, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
+}
+
+static inline int sync_barrier_arrive(SyncHandle *h, uint32_t *generation) {
     SyncHeader *hdr = h->hdr;
-    uint32_t parties = hdr->param;
+    SyncBarrierState cur = { .raw = __atomic_load_n(&hdr->barrier.raw, __ATOMIC_ACQUIRE) };
+    for (;;) {
+        if (cur.generation & SYNC_BARRIER_BROKEN_BIT) return -1;
 
-    if (timeout == 0) return -1;  /* non-blocking probe: can't rendezvous instantly */
-
-    uint32_t gen_raw = __atomic_load_n(&hdr->generation, __ATOMIC_ACQUIRE);
-    if (gen_raw & SYNC_BARRIER_BROKEN_BIT) return -1;  /* already broken */
-
-    uint32_t arrived = __atomic_add_fetch(&hdr->value, 1, __ATOMIC_ACQ_REL);
-
-    if (arrived == parties) {
-        /* Last to arrive -- trip the barrier. CAS preserves broken bit invariant. */
-        __atomic_store_n(&hdr->value, 0, __ATOMIC_RELEASE);
-        for (;;) {
-            uint32_t old_g = __atomic_load_n(&hdr->generation, __ATOMIC_RELAXED);
-            if (old_g & SYNC_BARRIER_BROKEN_BIT) {
-                __atomic_add_fetch(&hdr->stat_timeouts, 1, __ATOMIC_RELAXED);
-                /* StoreLoad: publish the state change before reading the waiter count (weak-memory lost-wakeup guard). */
-                __atomic_thread_fence(__ATOMIC_SEQ_CST);
-                if (__atomic_load_n(&hdr->waiters, __ATOMIC_RELAXED) > 0)
-                    syscall(SYS_futex, &hdr->generation, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
-                return -1;
-            }
-            uint32_t new_g = (old_g + 1) & SYNC_BARRIER_GEN_MASK;
-            if (__atomic_compare_exchange_n(&hdr->generation, &old_g, new_g,
-                    0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED))
-                break;
+        uint32_t arrived = sync_barrier_count(hdr, cur);
+        bool leader = arrived >= h->barrier_parties - 1;
+        SyncBarrierState next = cur;
+        if (leader) {
+            next.generation = (cur.generation + 1) & SYNC_BARRIER_GEN_MASK;
+            next.count = 1;
+        } else {
+            next.count = arrived + 2;
         }
-        __atomic_add_fetch(&hdr->stat_releases, 1, __ATOMIC_RELAXED);
-        /* StoreLoad: publish the state change before reading the waiter count (weak-memory lost-wakeup guard). */
-        __atomic_thread_fence(__ATOMIC_SEQ_CST);
-        if (__atomic_load_n(&hdr->waiters, __ATOMIC_RELAXED) > 0)
-            syscall(SYS_futex, &hdr->generation, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
-        return 1;  /* leader */
-    }
+        if (!__atomic_compare_exchange_n(&hdr->barrier.raw, &cur.raw, next.raw,
+                0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+            continue;
+        if (!cur.count) __atomic_store_n(&hdr->value, 0, __ATOMIC_RELAXED);
 
-    /* Not last -- wait for generation to change or broken bit to appear */
+        *generation = cur.generation;
+        if (!leader) return 0;
+        __atomic_add_fetch(&hdr->stat_releases, 1, __ATOMIC_RELAXED);
+        sync_barrier_wake(hdr);
+        sync_notify(h);
+        return 1;
+    }
+}
+
+static inline int sync_barrier_timeout(SyncHeader *hdr, uint32_t generation) {
+    SyncBarrierState cur = { .raw = __atomic_load_n(&hdr->barrier.raw, __ATOMIC_ACQUIRE) };
+    while (cur.generation == generation) {
+        SyncBarrierState next = cur;
+        next.generation |= SYNC_BARRIER_BROKEN_BIT;
+        if (__atomic_compare_exchange_n(&hdr->barrier.raw, &cur.raw, next.raw,
+                0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+            break;
+    }
+    if ((cur.generation & SYNC_BARRIER_GEN_MASK) != generation) return 0;
+    __atomic_add_fetch(&hdr->stat_timeouts, 1, __ATOMIC_RELAXED);
+    syscall(SYS_futex, &hdr->generation, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
+    return -1;
+}
+
+static inline int sync_barrier_wait(SyncHandle *h, double timeout) {
+    if (timeout == 0) return -1;
+
+    uint32_t generation;
+    int result = sync_barrier_arrive(h, &generation);
+    if (result != 0) return result;
+
+    SyncHeader *hdr = h->hdr;
     __atomic_add_fetch(&hdr->stat_waits, 1, __ATOMIC_RELAXED);
 
     struct timespec deadline, remaining;
@@ -1100,64 +1142,52 @@ static inline int sync_barrier_wait(SyncHandle *h, double timeout) {
     if (has_deadline) sync_make_deadline(timeout, &deadline);
 
     for (;;) {
-        uint32_t cur_raw = __atomic_load_n(&hdr->generation, __ATOMIC_ACQUIRE);
-        if ((cur_raw & SYNC_BARRIER_GEN_MASK) != gen_raw) return 0;  /* our cohort tripped */
-        if (cur_raw & SYNC_BARRIER_BROKEN_BIT) return -1;  /* broken */
+        SyncBarrierState cur = { .raw = __atomic_load_n(&hdr->barrier.raw, __ATOMIC_ACQUIRE) };
+        if (cur.generation != generation)
+            return (cur.generation & SYNC_BARRIER_GEN_MASK) == generation ? -1 : 0;
 
         __atomic_add_fetch(&hdr->waiters, 1, __ATOMIC_RELAXED);
 
-        struct timespec *pts = NULL;
+        /* Recheck the generation if the leader dies before waking waiters. */
+        const struct timespec *pts = &sync_lock_timeout;
         if (has_deadline) {
             if (!sync_remaining_time(&deadline, &remaining)) {
                 __atomic_sub_fetch(&hdr->waiters, 1, __ATOMIC_RELAXED);
-                /* A later cohort's timeout cannot break our completed cohort. */
-                uint32_t g = gen_raw;
-                if (!__atomic_compare_exchange_n(&hdr->generation, &g,
-                        gen_raw | SYNC_BARRIER_BROKEN_BIT,
-                        0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED)
-                    && (g & SYNC_BARRIER_GEN_MASK) != gen_raw) {
-                    return 0;
-                }
-                __atomic_add_fetch(&hdr->stat_timeouts, 1, __ATOMIC_RELAXED);
-                syscall(SYS_futex, &hdr->generation, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
-                return -1;
+                return sync_barrier_timeout(hdr, generation);
             }
-            pts = &remaining;
+            if (remaining.tv_sec < SYNC_LOCK_TIMEOUT_SEC) pts = &remaining;
         }
 
-        syscall(SYS_futex, &hdr->generation, FUTEX_WAIT, gen_raw, pts, NULL, 0);
+        syscall(SYS_futex, &hdr->generation, FUTEX_WAIT, generation, pts, NULL, 0);
         __atomic_sub_fetch(&hdr->waiters, 1, __ATOMIC_RELAXED);
     }
 }
 
 static inline uint32_t sync_barrier_generation(SyncHandle *h) {
-    return __atomic_load_n(&h->hdr->generation, __ATOMIC_RELAXED) & SYNC_BARRIER_GEN_MASK;
+    SyncBarrierState state = { .raw = __atomic_load_n(&h->hdr->barrier.raw, __ATOMIC_ACQUIRE) };
+    return state.generation & SYNC_BARRIER_GEN_MASK;
 }
 
 static inline uint32_t sync_barrier_arrived(SyncHandle *h) {
-    return __atomic_load_n(&h->hdr->value, __ATOMIC_RELAXED);
+    SyncBarrierState state = { .raw = __atomic_load_n(&h->hdr->barrier.raw, __ATOMIC_RELAXED) };
+    return sync_barrier_count(h->hdr, state);
 }
 
 static inline int sync_barrier_is_broken(SyncHandle *h) {
-    return (__atomic_load_n(&h->hdr->generation, __ATOMIC_RELAXED)
-            & SYNC_BARRIER_BROKEN_BIT) != 0;
+    SyncBarrierState state = { .raw = __atomic_load_n(&h->hdr->barrier.raw, __ATOMIC_RELAXED) };
+    return (state.generation & SYNC_BARRIER_BROKEN_BIT) != 0;
 }
 
 static inline void sync_barrier_reset(SyncHandle *h) {
     SyncHeader *hdr = h->hdr;
-    __atomic_store_n(&hdr->value, 0, __ATOMIC_RELEASE);
-    /* Bump gen and clear broken bit in one CAS */
-    for (;;) {
-        uint32_t old_g = __atomic_load_n(&hdr->generation, __ATOMIC_RELAXED);
-        uint32_t new_g = ((old_g & SYNC_BARRIER_GEN_MASK) + 1) & SYNC_BARRIER_GEN_MASK;
-        if (__atomic_compare_exchange_n(&hdr->generation, &old_g, new_g,
-                0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED))
-            break;
-    }
-    /* StoreLoad: publish the state change before reading the waiter count (weak-memory lost-wakeup guard). */
-    __atomic_thread_fence(__ATOMIC_SEQ_CST);
-    if (__atomic_load_n(&hdr->waiters, __ATOMIC_RELAXED) > 0)
-        syscall(SYS_futex, &hdr->generation, FUTEX_WAKE, INT_MAX, NULL, NULL, 0);
+    SyncBarrierState cur = { .raw = __atomic_load_n(&hdr->barrier.raw, __ATOMIC_RELAXED) };
+    SyncBarrierState next = { .count = 1 };
+    do {
+        next.generation = (cur.generation + 1) & SYNC_BARRIER_GEN_MASK;
+    } while (!__atomic_compare_exchange_n(&hdr->barrier.raw, &cur.raw, next.raw,
+                0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED));
+    if (!cur.count) __atomic_store_n(&hdr->value, 0, __ATOMIC_RELAXED);
+    sync_barrier_wake(hdr);
 }
 
 /* ================================================================
@@ -1520,6 +1550,10 @@ static SyncHandle *sync_create(const char *path, uint32_t type, uint32_t param,
                          hdr->version == SYNC_VERSION &&
                          hdr->type == type &&
                          hdr->total_size == (uint64_t)st.st_size);
+            if (valid && type == SYNC_TYPE_BARRIER) {
+                param = __atomic_load_n(&hdr->param, __ATOMIC_RELAXED);
+                valid = param >= 2;
+            }
             if (valid && type == SYNC_TYPE_RWLOCK) {
                 /* reader_slots_off must point to a valid region, and the file must
                  * hold the slot table AND the occupancy bitmap that follows it. */
@@ -1601,6 +1635,7 @@ setup_handle:;
     h->path         = path ? strdup(path) : NULL;
     h->notify_fd    = -1;
     h->backing_fd   = -1;
+    h->barrier_parties = type == SYNC_TYPE_BARRIER ? param : 0;
     /* Layer B: reader_slots_off is read from the (attacker-writable) mmap image
      * and used as a pointer offset; bound it against the mapping size so a
      * poisoned offset yields NULL instead of an out-of-bounds pointer. Valid
@@ -1688,6 +1723,7 @@ static SyncHandle *sync_create_memfd(const char *name, uint32_t type,
     h->path         = NULL;
     h->notify_fd    = -1;
     h->backing_fd   = fd;
+    h->barrier_parties = type == SYNC_TYPE_BARRIER ? param : 0;
     if (slots_off > 0) {
         h->reader_slots = (SyncReaderSlot *)((char *)base + slots_off);
         /* Occupancy bitmap follows the slot table (total_size, and the sealed
@@ -1736,6 +1772,11 @@ static SyncHandle *sync_open_fd(int fd, uint32_t type, char *errbuf) {
                  hdr->version == SYNC_VERSION &&
                  hdr->type == type &&
                  hdr->total_size == (uint64_t)st.st_size);
+    uint32_t parties = 0;
+    if (valid && type == SYNC_TYPE_BARRIER) {
+        parties = __atomic_load_n(&hdr->param, __ATOMIC_RELAXED);
+        valid = parties >= 2;
+    }
     if (valid && type == SYNC_TYPE_RWLOCK) {
         uint64_t need = sizeof(SyncHeader) +
                         (uint64_t)SYNC_READER_SLOTS * sizeof(SyncReaderSlot) +
@@ -1765,6 +1806,7 @@ static SyncHandle *sync_open_fd(int fd, uint32_t type, char *errbuf) {
     h->path         = NULL;
     h->notify_fd    = -1;
     h->backing_fd   = myfd;
+    h->barrier_parties = parties;
     /* Layer B: bound the mmap-supplied reader_slots_off against the mapping
      * size before using it as a pointer offset (see sync_create). */
     {

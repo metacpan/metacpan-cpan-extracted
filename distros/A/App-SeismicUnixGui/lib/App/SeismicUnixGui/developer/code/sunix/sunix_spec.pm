@@ -1,6 +1,21 @@
  package App::SeismicUnixGui::developer::code::sunix::sunix_spec;
  use Moose;
-our $VERSION = '0.0.1';
+our $VERSION = '0.0.2';
+
+=head1 sunix_spec.pm
+
+=head2 CHANGES and their DATES
+
+B<V0.0.2 Dec 17 2026>
+
+C<get_header_section()> now writes the supplied C<$max_index> into the
+generated C<*_spec.pm> header during Part 1. For example, C<sfget> has
+two parameters, so the declaration is C<my $max_index = 1;>. The method
+accepts zero for a single parameter and retains the Part 2 placeholder
+when an SU caller omits the index.
+
+=cut
+
  
  use aliased 'App::SeismicUnixGui::misc::L_SU_global_constants';
  use aliased 'App::SeismicUnixGui::misc::dirs';
@@ -692,7 +707,8 @@ sub get_body_section {
 =cut
 
 sub get_header_section {
- 	my ($self,$name) = @_;
+    my ($self, $max_index) = @_;
+    die "Invalid parameter index\n" if defined $max_index && $max_index !~ /\A[0-9]+\z/;
 	my @head;
 	
 	my $package_name;
@@ -715,8 +731,10 @@ sub get_header_section {
 	$head[9]   = 'my $DATA_SEISMIC_TXT  	= $Project->DATA_SEISMIC_TXT();   # output data directory'."\n";	
 	$head[10]  = 'my $PL_SEISMIC		    = $Project->PL_SEISMIC();'."\n";
 	$head[11]  = 'my $PS_SEISMIC  		= $Project->PS_SEISMIC();'."\n";
-	$head[12]  = 'my $max_index = # Insert a number here'."\n";
-	#$'.$package_name.'->get_max_index();'."\n"; 7.14.21
+    # Legacy SU callers leave the placeholder for their Part 2 script.
+    $head[12] = defined $max_index
+        ? 'my $max_index = ' . $max_index . ";\n"
+        : 'my $max_index = # Insert a number here' . "\n";
 	$head[13]   = ''."\n";
 	$head[14]   = ''."\n";	
     

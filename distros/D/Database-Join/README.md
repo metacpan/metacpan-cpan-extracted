@@ -4,7 +4,7 @@ Database::Join - Read-only combined view across two or more Database::Abstractio
 
 ## Version
 
-Version 0.011.4
+Version 0.012.0
 
 ## Synopsis
 
@@ -135,6 +135,27 @@ my $summary = $join->aggregate(
 # => [ { n => 42 } ]
 ```
 
+**AmberDB tables, and a directory on another computer**
+
+```perl
+# Needs Database::Abstraction 0.59 or later.  An AmberDB table has no
+# header row, so name the fields with column_names (otherwise they are
+# called field1, field2, ...).  The first field is the key ("entry").
+my $people = Database::people->new(
+    directory    => '/data/amber',
+    column_names => [ 'name', 'city', 'age' ],
+);
+
+# 'host:path' means "this directory on that computer".  Database::Abstraction
+# fetches the files over SSH.  'user@host:path' also works.
+my $cities = Database::cities->new(directory => 'data.example.com:/srv/tables');
+
+my $join = Database::Join->new(
+    databases   => [ $people, $cities ],
+    join_column => 'entry',
+);
+```
+
 **SQLite join backend for large datasets**
 
 ```perl
@@ -172,9 +193,16 @@ In effect, this means that you can view data from more than one database using
 an intuitive, non-SQL interface.
 
 Every storage format that `Database::Abstraction` supports works as a
-component database: CSV, PSV, TSV, SQLite, JSON, XML, XLSX, BerkeleyDB, HTML
-URL, JSON URL, or any custom subclass.  Component databases may mix formats
-within the same join.
+component database: CSV, PSV, TSV, SQLite, JSON, XML, XLSX, AmberDB,
+BerkeleyDB, HTML URL, JSON URL, or any custom subclass.  Component databases
+may mix formats within the same join.
+
+The way a component database finds its data is the business of
+`Database::Abstraction`, not of this module.  For example, from
+`Database::Abstraction` 0.59 a table may be an AmberDB file, and its
+`directory` argument may be written as `hostname:path` or
+`user@hostname:path` (not on Windows).  Such tables join exactly like any
+other.  Build each one first, then give them to `new()`.
 
 The module exposes the same read-only API as `Database::Abstraction`:
 `selectall_arrayref`, `selectall_array`, `fetchrow_hashref`, `count`,
@@ -428,8 +456,12 @@ preserve both values under distinct names instead.
 
 - LIKE and NOT LIKE work on the SQLite path; other pattern operators do not yet
 
-    `LIKE`, `NOT LIKE`, `IN`, and `NOT IN` are fully supported on the SQLite
-    backend.  `LIKE`/`NOT LIKE` take a scalar pattern; `IN`/`NOT IN` take an
+    `LIKE` and `NOT LIKE` are supported on the SQLite backend only.
+    `IN` and `NOT IN` are accepted on both backends, but on the array backend
+    Database::Abstraction can only apply them to a table it queries through DBI
+    (for example SQLite or MariaDB).  A table it has read into memory, such as
+    a CSV, TSV, JSON or AmberDB file, supports only exact matches there; use
+    `backend => 'sqlite'` for operator criteria on such tables.  `LIKE`/`NOT LIKE` take a scalar pattern; `IN`/`NOT IN` take an
     arrayref of values.  All are injection-safe because values are passed as bind
     parameters, never interpolated.
 
@@ -443,6 +475,12 @@ preserve both values under distinct names instead.
     # NOT IN
     my $rows = $join->selectall_arrayref(tier => { 'NOT IN' => ['bronze'] });
     ```
+
+    Both backends accept either spelling: `IN`/`NOT IN` (SQL) or
+    `-in`/`-not_in` (Database::Abstraction).  Each is translated to what the
+    backend underneath expects, so the same query works whichever backend is
+    chosen.  Only the criteria passed to a query are translated, not those given
+    to `filters`, which go to the component database as written.
 
     `IN` with an empty arrayref matches no rows (SQL semantics: `IN ()` is
     always false).  `NOT IN` with an empty arrayref matches all rows (no
@@ -580,6 +618,34 @@ preserve both values under distinct names instead.
     only if `'10' gt '9'` is true -- which it is not (`'1' lt '9'`).  Use the
     SQLite backend (`backend => 'sqlite'`) when numeric comparisons are needed,
     as SQLite uses the column's declared type for ordering.
+
+- Numbers from a file are compared as text unless the file declares types
+
+    A CSV, TSV, JSON or AmberDB table has no column types, so its values are text.
+    Both backends then compare them as text: `7` sorts after `40`, and
+    `age => { '>' => 40 }` also matches `7`.  The same is true of
+    `sort_by` on the array backend.  If you need numeric order, store the values
+    with the same number of digits (`07`, `40`), or use a component database
+    that has real column types, such as SQLite.
+
+- IN and NOT IN need a table that the database can query
+
+    `IN`, `NOT IN`, `-in` and `-not_in` are both accepted and are translated
+    for you.  But on the array backend, `Database::Abstraction` can only apply an
+    operator (this includes `{ '>' => 5 }` and `LIKE`) to a table it
+    queries through DBI, for example SQLite or MariaDB.  A table that it has read
+    into memory (CSV, TSV, JSON, AmberDB) can match only exact values, and the
+    query dies with a `prepare_cached` error on an undefined handle.  Use
+    `backend => 'sqlite'` for operator criteria over such tables.  The
+    translation applies to criteria passed to a query; `filters` and
+    `base_criteria` are handed to the component database as written.
+
+- host:path directories are not available on Windows
+
+    `hostname:path` is a `Database::Abstraction` feature, and it is only
+    recognised when no directory of that name exists on your own computer.  It is
+    not recognised on Windows, where `C:\data` would look like a host name.  A
+    Windows UNC path such as `\\server\share` is read directly instead.
 
 ## Methods
 
@@ -1474,7 +1540,11 @@ Calling conventions (in order of precedence):
 
 Values may be:
   Plain scalar                -- exact match
-  Hashref of operators        -- e.g. { '>' => 80 }
+  Hashref of operators        -- e.g. { '>' => 80 }, { IN => ['a', 'b'] }
+
+The set operators may be spelled IN / NOT IN (SQL) or -in / -not_in
+(Database::Abstraction); either works on both backends.  See
+L</COMMON PITFALLS> for what an in-memory table can and cannot match.
 
 Optional parameters (mixed in with any of the above):
   sort_by => 'colname'            -- sort ascending by that column
@@ -1570,6 +1640,9 @@ my $vip = $join->selectall_arrayref(tier => 'gold');
 
 # Operator hashref: score > 80
 my $high = $join->selectall_arrayref(score => { '>' => 80 });
+
+# A list of allowed values (-in => [...] means the same)
+my $some = $join->selectall_arrayref(tier => { IN => ['gold', 'silver'] });
 
 # Access each merged row
 for my $row (@{$vip}) {
@@ -2531,6 +2604,30 @@ returned list.  In scalar context, only the first row's value is returned.
 Calling a method whose name begins with `_` (a private method) via AUTOLOAD
 will `croak` with a clear error message rather than being silently ignored.
 
+#### Api Specification
+
+##### Input
+
+```perl
+The method name is a column name of the merged view (see columns()).
+
+Calling conventions for the arguments:
+  1. No arguments       -- every row
+  2. One plain scalar   -- shorthand for autoload_pk => $scalar
+                           (autoload_pk defaults to join_column)
+  3. Key-value pairs    -- criteria, as for selectall_arrayref
+
+sort_by, limit and offset are accepted as for selectall_arrayref.
+```
+
+##### Output
+
+```
+List context:    the list of that column's values, one per matching row.
+Scalar context:  the value from the first matching row, or undef.
+A method named DESTROY is never routed here.
+```
+
 #### Example
 
 ```perl
@@ -2645,6 +2742,14 @@ numeric interpretation (via `looks_like_number`).
     characters only (letters, digits, underscore).  Full Unicode identifiers
     are not supported as aliases.
 
+- AmberDB and host:path tables
+
+    An AmberDB table stores plain values and gives the fields no names, so name
+    them with the `column_names` argument of `Database::Abstraction`.  How
+    non-ASCII text is stored and returned is decided by AmberDB, not by this
+    module; it is passed through unchanged.  The same applies to a table fetched
+    with `hostname:path`: the bytes are those of the remote file.
+
 - i18n messages
 
     All internal error and warning messages route through the optional `i18n`
@@ -2720,6 +2825,69 @@ can be localised by supplying an `i18n` object to `new`.
 
     **Fix:** Use `selectall_arrayref`, `selectall_array`, `fetchrow_hashref`,
     or `count` instead.
+
+- `error_col_conflict`
+
+    **When:** `aggregate()` is given a column (in `measures` or `by`)
+    that exists in more than one component database and has not been given a
+    `collision_prefix`.  The merged view can hold only one value for that name, so
+    the answer would depend on which database happened to win.
+
+    **Fix:** Give the later database a `collision_prefix` and ask for the prefixed
+    name (for example `'db2.score'`), or remove the column from one database with
+    `remove_columns`.
+
+- `error_invalid_callback`
+
+    **When:** The first argument to `each_row` is not a code reference.
+
+    **Fix:** Pass a subroutine reference, for example `sub { my ($row) = @_; ... }`.
+
+- `error_mandatory_filter_ref`
+
+    **When:** An element of the `mandatory_filters` array passed to `new` is not a
+    hashref with `col`, `op` and `val` keys.  The message gives the position of
+    the bad element, counting from zero.
+
+    **Fix:** Write each predicate as `{ col => 'status', op => 'eq', val => 'active' }`.
+
+- `error_mandatory_filter_col`
+
+    **When:** The `col` of a `mandatory_filters` predicate is not a column of the
+    merged view (it may be misspelled, or hidden with `remove_columns`).
+
+    **Fix:** Use a name from `$join->columns()`.  A predicate on an unknown
+    column is refused rather than ignored, because ignoring it would remove the
+    restriction.
+
+- `error_mandatory_filter_op`
+
+    **When:** The `op` of a `mandatory_filters` predicate is not one of `eq`,
+    `ne`, `lt`, `lte`, `gt`, `gte`, `like` or `contains`.
+
+    **Fix:** Use one of the listed operators.
+
+- `warn_schema_type_mismatch` (carp)
+
+    **When:** `new` or `add_database` finds a column that two or more databases
+    share, without a `collision_prefix`, and their `schema()` types differ (for
+    example `INTEGER` in one and `TEXT` in another).  The join column and
+    prefixed columns are not checked.
+
+    **Fix:** Give the later database a `collision_prefix` so both values are kept,
+    or make the types agree.  The warning is only advice; the join still works, but
+    the later database's value silently replaces the earlier one.
+
+- `error_unknown_message`
+
+    **When:** The module asked for a message key that does not exist in its own
+    list, so it could not build the text of an error.  Every message the module
+    raises uses a key that does exist, and no way to cause this is known, so you
+    should never see it.  An `i18n` object is asked before this list is, so
+    its own gaps never cause it.
+
+    **Fix:** If you ever see this message, it is a bug in `Database::Join`; please
+    report it, together with the key it names.
 
 - `error_group_by_unsupported`
 
@@ -3310,6 +3478,20 @@ selectall_arrayref : CRITERIA → seq MERGED_ROW
 pre:  ∀ col : dom criteria • col ∈ dom self._col_db ∪ {self._join_col}
 post: result = _joined_query(criteria)
       result is sorted ascending by join_col value
+```
+
+### \_Respell\_List\_Ops
+
+```perl
+-- Re-spell the set operators for the backend that will run the query.
+respell : seq CRITERIA x BOOL -> seq CRITERIA
+toDA  == { IN |-> -in, NOT IN |-> -not_in }
+toSQL == { -in |-> IN, -not_in |-> NOT IN }
+
+post: for_da   => every operator in dom toDA is replaced by toDA(op)
+      !for_da  => every operator in dom toSQL is replaced by toSQL(op)
+      every other operator, and every operand, is unchanged
+      the caller's own criteria hashrefs are never modified
 ```
 
 ### Selectall\_Array

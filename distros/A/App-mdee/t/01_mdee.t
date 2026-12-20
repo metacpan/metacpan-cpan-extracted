@@ -374,7 +374,7 @@ subtest 'config file defaults' => sub {
         close $fh;
         my $out = `COLUMNS=200 XDG_CONFIG_HOME=$tmpdir $mdee -ddn --mode=light $test_md 2>&1`;
         like($out, qr/debug: nup .*-w 40/, 'default[width]=40 sets the output width');
-        like($out, qr/fold_width=33\b/, 'default[width]=40 gives a fold width of 33');
+        like($out, qr/fold_width=36\b/, 'default[width]=40 gives a fold width of 36, in one pane without the border');
     }
 
     # Test default[fold_width]
@@ -918,7 +918,7 @@ subtest q(image option) => sub {
     # are in the text, by their files or their data
     my $probe = sub {
 	my($probe, $env, @opt) = @_;
-	`env -u TERM_PROGRAM -u TERM_PROGRAM_VERSION TERM=xterm-256color COLUMNS=80 LESS=-R $env MDEE_PROBE='$probe' $mdee -n -p --config image_term=80x24:16x34,image_tty=/dev/null @opt $md 2>&1`;
+	`env -u TERM_PROGRAM -u TERM_PROGRAM_VERSION -u HERDR_ENV TERM=xterm-256color COLUMNS=80 LESS=-R $env MDEE_PROBE='$probe' $mdee -n -p --config image_term=80x24:16x34,image_tty=/dev/null @opt $md 2>&1`;
     };
     my $l715 = "PAGER=$less715";
     like($probe->('iTerm2:3.7.10:1:1', $l715), qr/image_inline=file/, q(probe: by the files, read by the terminal));
@@ -944,6 +944,11 @@ subtest q(image option) => sub {
     like($out, qr/image_types=/, q(probe: no name nor images, Ghostty by the environment));
     unlike($out, qr/image_inline=/, q(probe: no name nor images, not in the text));
     unlike($probe->('::1:1', $l715), qr/image_types=/, q(probe: no name, no terminal by the environment));
+    # herdr does not tell its name, and takes the images with
+    # kitty_graphics of its configuration
+    like($probe->('::1:1', "HERDR_ENV=1 $l715"), qr/image_inline=data/, q(probe: herdr which takes the images));
+    like($probe->('kitty:0.39.1:1:1', "HERDR_ENV=1 $l715"), qr/image_inline=data/, q(probe: herdr by the data, which drops a large file));
+    unlike($probe->('::0:0', "HERDR_ENV=1 $l715"), qr/image_types=/, q(probe: herdr without kitty_graphics));
     # not asked in a terminal of another program, as tmux, nor in one
     # which does not know the sequences: as when it does not answer
     for my $env ('TMUX=/tmp/tmux-1/default,1,0', 'STY=1.pts-0.host', 'INSIDE_EMACS=29.1,comint',
@@ -1056,6 +1061,18 @@ subtest q(pane option with rows) => sub {
     }
 };
 
+subtest q(-1 .. -9 as -C1 .. -C9) => sub {
+    my $run = sub { my $opt = shift; scalar `COLUMNS=200 $mdee -ddn $opt $test_md 2>&1` };
+
+    my $two = $run->(q(-2));
+    like($two, qr/debug: nup .*--pane=2(?: |$)/m, q(-2 gives nup two columns));
+    like($two, qr/fold_width=93\b/, q(-2 folds for two columns, as -C2));
+    like($run->(q(-3)), qr/debug: nup .*--pane=3(?: |$)/m, q(-3 is -C3));
+    like($run->(q(-2 -C3)), qr/debug: nup .*--pane=3(?: |$)/m, q(the last one counts: -2 -C3));
+    like($run->(q(-C3 -2)), qr/debug: nup .*--pane=2(?: |$)/m, q(the last one counts: -C3 -2));
+    unlike($run->(q(--no-pane2)), qr/--pane=/, q(--no-pane2 gives nothing));
+};
+
 subtest q(output width option) => sub {
     my $help = `$mdee --help 2>&1`;
     like($help, qr/--fold-width/, q(--help shows --fold-width option));
@@ -1068,7 +1085,7 @@ subtest q(output width option) => sub {
 
     my $one = `COLUMNS=300 $mdee -ddn -w 100 $test_md 2>&1`;
     like($one, qr/debug: nup .*--pane=1 -w 100 --column-opts --pages .*--$/m, q(single column passes -w and --pages));
-    like($one, qr/fold_width=93\b/, q(single column fold width is -w minus 7));
+    like($one, qr/fold_width=96\b/, q(single column fold width is -w minus the run-in, without the border));
 
     my $par = `COLUMNS=300 $mdee -ddn -V -w 180 $test_md $test_md 2>&1`;
     like($par, qr/debug: nup .*-V --pane=2 -w 180 --column-opts --pages .*--$/m, q(--parallel passes -w));
@@ -1109,6 +1126,25 @@ subtest q(tables kept intact) => sub {
     like($fw, qr/table_width=60\b/, q(a fold width given is the table width, with --intact too));
 };
 
+# Test: a single pane, which goes to the pager without pages, has no
+# border, unless --bs is given, and the text is as wide as the screen
+# but the run-in
+subtest q(border of one pane) => sub {
+    my $one = `COLUMNS=100 $mdee -n $test_md 2>&1`;
+    like($one, qr/^ *\| nup .*--no-paginate .*--bs none /m, q(one pane: --bs none));
+    like($one, qr/fold_width=96\b/, q(one pane: the fold width is the screen but the run-in));
+    like($one, qr/table_width=99\b/, q(one pane: the table width is the screen but one));
+    my $given = `COLUMNS=100 $mdee -n --bs round-box $test_md 2>&1`;
+    like($given, qr/^ *\| nup .*--bs round-box /m, q(one pane: --bs given));
+    unlike($given, qr/--bs none/, q(one pane: no none with --bs given));
+    like($given, qr/fold_width=93\b/, q(one pane with --bs: the border is left out of the width));
+    my $two = `COLUMNS=200 $mdee -n $test_md 2>&1`;
+    unlike($two, qr/--bs none/, q(two panes: the border of nup));
+    my $forced = `COLUMNS=100 $mdee -n --nup $test_md 2>&1`;
+    unlike($forced, qr/--bs none/, q(one pane with --nup: the border of nup));
+    like($forced, qr/fold_width=93\b/, q(one pane with --nup: the border is left out of the width));
+};
+
 # Test: --lateral (-L) gives nup --lateral
 subtest q(lateral option) => sub {
     my $help = `$mdee --help 2>&1`;
@@ -1121,10 +1157,14 @@ subtest q(lateral option) => sub {
     my $plain = `COLUMNS=300 $mdee -ddn $test_md 2>&1`;
     unlike($plain, qr/--lateral/, q(without it nup gets no --lateral));
 
-    # a single pane goes to nup as well, to be shifted page by page
+    # a single pane has nothing to put on the right, and goes to the
+    # pager as without -L, unless --nup is given
     my $one = `COLUMNS=100 $mdee -ddn -L $test_md 2>&1`;
-    like($one, qr/debug: nup .*--lateral/, q(-L with one pane runs nup));
-    unlike($one, qr/--no-paginate/, q(-L with one pane does not go to the pager directly));
+    unlike($one, qr/--lateral/, q(-L with one pane gives nup no --lateral));
+    like($one, qr/--no-paginate/, q(-L with one pane goes to the pager));
+    my $forced = `COLUMNS=100 $mdee -ddn -L --nup $test_md 2>&1`;
+    like($forced, qr/debug: nup .*--lateral/, q(-L --nup with one pane gives nup --lateral));
+    unlike($forced, qr/--no-paginate/, q(-L --nup with one pane does not go to the pager directly));
 
     # with --parallel, the screen shows as many files as fit, and the
     # rest go on to the right; not more panes than files
@@ -1154,6 +1194,8 @@ subtest q(lateral option) => sub {
     unlike($run->("-w 180 $test_md"), qr/--lateral/, q(default[lateral] is left out with -w));
     unlike($run->("-C2,2 $test_md"), qr/--lateral/, q(default[lateral] is left out with rows));
     like($run->("-V $test_md $test_md"), qr/debug: nup .*--lateral/, q(default[lateral] is used with --parallel));
+    unlike(`COLUMNS=100 XDG_CONFIG_HOME=$tmpdir $mdee -ddn --mode=light $test_md 2>&1`, qr/--lateral/,
+           q(default[lateral] is left out with one pane));
 
     $config->("default[lateral]=1\ndefault[width]=180\n");
     my $both = $run->($test_md);

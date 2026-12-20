@@ -1,166 +1,126 @@
-use utf8;
-
 package JSON::API::v1;
-our $VERSION = '0.002';
-use Moose;
-use namespace::autoclean;
+our $VERSION = '0.004';
+# ABSTRACT: A JSON API object according to jsonapi.org v1 specification
+
+use v5.26;
+use Object::Pad;
+
+class JSON::API::v1 :does(JSON::API::v1::Roles::TO_JSON)
+    :does(JSON::API::v1::Roles::MetaObject)
+    :does(JSON::API::v1::Roles::Links);
+
 use Carp qw(croak);
 use List::Util qw(uniq);
 
-our @CARP_NOT = qw(Class::MOP::Method::Wrapped);
+field $is_set    :param       = 0;
+field $jsonapi   :param       = undef;
 
-# ABSTRACT: A JSON API object according to jsonapi.org v1 specification
+field @resources;
+field @errors;
+field @included;
 
-has data => (
-    is        => 'ro',
-    isa       => 'ArrayRef[JSON::API::v1::Resource]',
-    traits    => ['Array'],
-    lazy      => 1,
-    default   => sub { [] },
-    reader    => '_data',
-    handles   => { add_data => 'push', has_data => 'count',  data => 'uniq' },
-);
-
-has is_set => (
-    is        => 'ro',
-    isa       => 'Bool',
-    lazy      => 1,
-    default   => 0,
-    predicate => 'has_is_set',
-    writer    => '_is_set',
-);
-
-has errors => (
-    is        => 'ro',
-    isa       => 'ArrayRef[JSON::API::v1::Error]',
-    traits    => ['Array'],
-    lazy      => 1,
-    default   => sub { [] },
-    handles   => { add_error => 'push', has_errors => 'count' },
-);
-
-has jsonapi => (
-    is        => 'ro',
-    isa       => 'Defined',
-    predicate => 'has_jsonapi',
-);
-
-has included => (
-    is        => 'ro',
-    isa       => 'ArrayRef[JSON::API::v1::Resource]',
-    traits    => ['Array'],
-    lazy      => 1,
-    default   => sub { [] },
-    reader    => '_included',
-    handles => {
-        add_included => 'push',
-        has_included => 'count',
-        included     => 'uniq'
-    },
-);
-
-around BUILDARGS => sub {
-    my ($orig, $self, %args) = @_;
+sub BUILDARGS {
+    my ($self, %args) = @_;
 
     foreach (qw(data included errors)) {
-        if (exists $args{$_} && defined $args{$_} && blessed($args{$_})) {
-            $args{$_} = [ $args{$_} ];
+        next unless exists $args{$_};
+
+        if (!defined $args{$_}) {
+            delete $args{$_};
+        }
+        elsif (ref $args{$_} ne "ARRAY") {
+            $args{$_} = [$args{$_}];
         }
     }
     if (exists $args{data} && @{ $args{data} } > 1) {
         if (exists $args{is_set} && !$args{is_set}) {
             croak(
                 "You are entering a set of data and telling me you are not a"
-                . " set, this is incorrect!");
+                    . " set, this is incorrect!");
         }
         $args{is_set} = 1 unless exists $args{is_set};
     }
-    return $self->$orig(%args);
-
-};
-
-around add_data => sub {
-    my ($orig, $self, @data) = @_;
-
-    if ($self->has_is_set) {
-        if (!$self->is_set && $self->has_data) {
-            croak("Unable to add data, this isn't a set!");
-        }
-        return $self->$orig(@data);
-    }
-    $self->_is_set(1);
-    return $self->$orig(@data);
-};
-
-around included => sub {
-    my ($orig, $self) = @_;
-    return $self->_assert_uniq('included', $orig);
-};
-
-sub _assert_uniq {
-    my ($self, $type, $orig) = @_;
-
-    my @rv = $self->$orig;
-    my @check = uniq map { { id => $_->id, type => $_->type } } @rv;
-    if (@check == @rv) {
-        return \@rv;
-    }
-    croak("Duplicate ID and type are found for $type");
+    return %args;
 }
 
-around data => sub {
-    my ($orig, $self) = @_;
-    return $self->_assert_uniq('data', $orig);
-};
+ADJUSTPARAMS {
+    my $args = shift;
 
-sub as_data_object {
-    my $self = shift;
+    $self->add_data(@{ $args->{data} })    if $args->{data};
+    $self->add_error(@{ $args->{errors} }) if $args->{errors};
+    $self->add_included(@{ $args->{included} }) if $args->{included};
+}
 
-    croak("You called me as a data object, but I'm in an error state!")
-        if $self->has_errors;
+method TO_JSON {
+    return $self->as_error_object if $self->has_errors;
+    return $self->as_data_object();
+}
 
+method has_errors {
+    return 1 if @errors;
+    return 0;
+}
+
+method add_error {
+    push(@errors, @_);
+}
+
+method as_error_object {
     my %rv;
-
-    if ($self->has_data) {
-        $rv{data} = $self->is_set ? $self->data : $self->data->[0];
-    }
-    elsif ($self->is_set) {
-        $rv{data} = [],
-    }
-    else {
-        $rv{data} = undef;
-    }
-
-    $rv{included} = $self->included if $self->has_included;
-    $rv{jsonapi} = $self->jsonapi if $self->has_jsonapi;
-
+    $rv{errors} = \@errors;
+    $self->_document_members(\%rv);
     return \%rv;
 }
 
-sub as_error_object {
-    my $self = shift;
-
-    croak("You called me as an error object, but I'm not in an error state!")
-        unless $self->has_errors;
-
-    return { errors => $self->errors };
+method _document_members ($rv) {
+    $rv->{meta}    = $self->meta_object if $self->has_meta_object;
+    $rv->{links}   = $self->links       if $self->has_links;
+    $rv->{jsonapi} = $jsonapi           if $self->has_jsonapi;
+    return;
 }
 
-sub TO_JSON {
-    my $self = shift;
+method as_data_object {
+    my %rv;
 
-    return $self->as_error_object if $self->has_errors;
-    return $self->as_data_object;
+    if ($is_set) {
+        @resources = uniq @resources;
+        $rv{data} = \@resources;
+    }
+    elsif ($self->has_data || !$self->has_meta_object) {
+        $rv{data} = $resources[0];
+    }
 
+    $rv{included} = \@included if exists $rv{data} && $self->has_included;
+    $self->_document_members(\%rv);
+    return \%rv;
 }
 
-with qw(
-    JSON::API::v1::Roles::TO_JSON
-    JSON::API::v1::Roles::MetaObject
-    JSON::API::v1::Roles::Links
-);
+method add_data {
+    push(@resources, @_);
+}
 
-__PACKAGE__->meta->make_immutable;
+method has_data {
+    return 1 if @resources;
+    return 0;
+}
+
+method add_included {
+    push(@included, @_);
+    return;
+}
+
+method has_included {
+    return 1 if @included;
+    return 0;
+}
+
+method has_jsonapi {
+    return 1 if $jsonapi;
+    return 0;
+}
+
+
+1;
 
 __END__
 
@@ -174,7 +134,7 @@ JSON::API::v1 - A JSON API object according to jsonapi.org v1 specification
 
 =head1 VERSION
 
-version 0.002
+version 0.004
 
 =head1 SYNOPSIS
 
@@ -192,8 +152,8 @@ version 0.002
 
 =head1 DESCRIPTION
 
-This module attempts to make a Moose object behave like a JSON API object as
-defined by L<jsonapi.org>. This object adheres to the v1 specification
+This module implements a JSON API object as defined by L<https://jsonapi.org>.
+This object adheres to the v1 specification
 
 =head1 ATTRIBUTES
 

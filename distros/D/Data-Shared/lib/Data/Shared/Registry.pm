@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use Carp ();
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 our @CARP_NOT = qw(Data::Shared Data::Shared::Adapter::Map
                    Data::Shared::Adapter::Set Data::Shared::Adapter::Indexed
@@ -355,7 +355,7 @@ our %REGISTRY = (
     segmenttree => {
         dist => 'Data-SegmentTree-Shared',
         class => 'Data::SegmentTree::Shared', path_class => 'indexed',
-        key_int => 1, dims => 1,
+        key_int => 1, dims => 1, fd_resize_seals => 1,
         verbs => {
             # A point read; a range needs shared_call.
             get => sub { my ($h, $i) = @_; return $h->sum($i, $i) },
@@ -446,6 +446,54 @@ for my $key (keys %REGISTRY) {
 }
 # SortedSet::Strings has neither freeze nor new_readonly.
 $REGISTRY{sortedset}{variants}{Strings}{freeze} = 0;
+
+# Native uint32 magic at offset 0, then the variant field's offset and IDs.
+my %FD_FORMAT = (
+    0x42535431 => ['bitset'],
+    0x4D4F4F42 => ['bloomfilter'],
+    0x42554631 => ['buffer', 8, [undef, qw(I8 U8 I16 U16 I32 U32 I64 U64 F32 F64 Str)]],
+    0x53464243 => ['countingbloomfilter'],
+    0x534D4F43 => ['countminsketch'],
+    0x4B4F4F43 => ['cuckoofilter'],
+    0x4B534444 => ['ddsketch'],
+    0x44455133 => ['deque', 12, [qw(Int Str)]],
+    0x55534444 => ['disjointset'],
+    0x574E4546 => ['fenwick'],
+    0x42443246 => ['fenwick2d'],
+    0x47525031 => ['graph'],
+    0x53484D31 => ['hashmap', 8, [undef, qw(I16 I32 II I16S I32S IS SI16 SI32 SI SS)]],
+    0x48455031 => ['heap'],
+    0x4C575448 => ['hiertimingwheel'],
+    0x54534948 => ['histogram'],
+    0x474C4C48 => ['hyperloglog'],
+    0x544E4953 => ['intern'],
+    0x52545649 => ['intervaltree'],
+    0x5254444B => ['kdtree'],
+    0x4C4F4732 => ['log'],
+    0x484E494D => ['minhash'],
+    0x4144444E => ['ndarray'],
+    0x31534850 => ['perfecthash'],
+    0x504F4C31 => ['pool', 12, [qw(default I64 F64 I32 Str)]],
+    0x50534231 => ['pubsub', 8, [qw(Int Str Int32 Int16)]],
+    0x51554531 => ['queue', 8, [qw(Int Str Int32 Int16)]],
+    0x58444152 => ['radixtree'],
+    0x52525331 => ['reqrep', 8, [qw(default Int)]],
+    0x52565352 => ['reservoir'],
+    0x524E4732 => ['ringbuffer', 12, [qw(Int F64)]],
+    0x474E5252 => ['roaringbitmap'],
+    0x54474553 => ['segmenttree'],
+    0x53534554 => ['sortedset'],
+    0x53504831 => ['spatialhash'],
+    0x53544B32 => ['stack', 12, [qw(Int Str)]],
+    0x53594E31 => ['sync', 8, [qw(Semaphore Barrier RWLock Condvar Once)]],
+    0x4C485754 => ['timingwheel'],
+    0x4B504F54 => ['topk'],
+    # Optional exec backends outside the mount registry.
+    0x53545231 => ['Data::Struct::Shared'],
+    0x46425554 => ['Data::TripleBuffer::Shared'],
+);
+
+sub fd_format { return $FD_FORMAT{$_[0]} }
 
 # The family entry, with the variant's key_int where it differs.
 sub _variant_entry {
@@ -600,6 +648,11 @@ Sorted list of the 39 short names.
 =head2 entry_for_key($key), entry_for_class($class)
 
 Lookups by short name or by Perl class (including variants).
+
+=head2 fd_format($magic)
+
+Returns the registry spec and optional variant metadata for a native
+segment's header magic, or undef for an unknown magic.
 
 =head2 resolve_spec($spec)
 

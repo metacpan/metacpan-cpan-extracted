@@ -16,6 +16,16 @@ for my $release (qw(cancel fire clear)) {
     is_deeply [$tw->advance], [20], "$release: stale cancel preserves the new timer";
 }
 
+{
+    my $w = Data::TimingWheel::Shared->new(undef, 8, 2);
+    my $id = $w->add(3, 30);
+    for my $bit (55, 56, 63) {
+        is $w->cancel($id | (1 << $bit)), 0, "id with bit $bit set does not cancel a live timer";
+    }
+    is $w->count, 1, 'out-of-format ids leave the timer pending';
+    is $w->cancel($id), 1, 'the real id still cancels';
+}
+
 my $dir = tempdir(CLEANUP => 1);
 my $path = "$dir/wrap.tw";
 { my $wheel = Data::TimingWheel::Shared->new($path, 8, 1); }

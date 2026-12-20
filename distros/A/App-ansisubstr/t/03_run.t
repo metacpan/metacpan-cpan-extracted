@@ -9,6 +9,11 @@ use t::Util;
 
 test option => q(4 0 X),               stdin => "あいうえお\n", expect => "あいXうえお\n";
 test option => q(-4),                  stdin => "abcdefgh\n",   expect => "efgh\n";
+# an empty LENGTH is to the end of the line
+test option => q(5 ''),                stdin => "abcdefgh\n",   expect => "fgh\n";
+test option => q(5 '' X),              stdin => "abcdefgh\n",   expect => "abcdeX\n";
+test option => q(5 '' X 1 2 Y),        stdin => "abcdefgh\n",   expect => "aYdeX\n";
+test option => q(-p 10 '' X),          stdin => "ab\n",         expect => "ab        X\n";
 test option => q(-4 2 -- -x),          stdin => "abcdefgh\n",   expect => "abcd-xgh\n";
 test option => q(0 0 -- -x),           stdin => "ab\n",         expect => "-xab\n";
 test option => q(-p -2 0 X),           stdin => "ab\n",         expect => "Xab\n";
@@ -65,6 +70,10 @@ for my $args (['-p4', 0, 'X'], [], ['a'], [1, 2, 3, 4], ['--undefined', 1], [0, 
 {
     my $r = ansisubstr(0, 1, 'X')->setstdin("ok\n")->run;
     is $r->status, 0, "status 0";
+}
+
+for my $opt ('-h', '--help', '-v', '--version') {
+    is ansisubstr($opt)->run->status, 0, "status 0: $opt";
 }
 
 {

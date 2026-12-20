@@ -11,9 +11,11 @@ sub new {
     }, $class;
 }
 
+# set_fake_record($host, $packet[, $type])
+# Without $type, the packet is returned for every query type of $host.
 sub set_fake_record {
-    my ($self, $host, $packet) = @_;
-    $self->{fake_record}{$host} = $packet;
+    my ($self, $host, $packet, $type) = @_;
+    $self->{fake_record}{ defined $type ? "$host/$type" : $host } = $packet;
 }
 
 sub _make_proxy {
@@ -21,8 +23,12 @@ sub _make_proxy {
     return sub {
         my $self = shift;
         my $fr = $self->{fake_record};
-        if ($method eq "bgsend" && $fr->{$_[0]}) {
-            $self->{next_fake_packet} = $fr->{$_[0]};
+        my $type = defined $_[1] ? $_[1] : 'A';
+        if ($method eq "bgsend" && defined $_[0] && grep { /\A\Q$_[0]\E(?:\/|\z)/ } keys %$fr) {
+            # Known host: answer with the packet for this type, or an empty
+            # packet if there is none.
+            $self->{next_fake_packet} = $fr->{"$_[0]/$type"} || $fr->{$_[0]}
+                || Net::DNS::Packet->new($_[0], $type);
             Test::More::note("mock DNS resolver doing fake bgsend() of $_[0]\n")
                 if $ENV{VERBOSE};
             return "MOCK";  # magic value that'll not be treated as a socket

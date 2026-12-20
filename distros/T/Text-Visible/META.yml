@@ -1,0 +1,46 @@
+---
+abstract: 'visible symbols for invisible characters'
+author:
+  - 'Kazumasa Utashiro'
+build_requires:
+  Test::More: '0.98'
+  Text::VisualWidth::PP: '0'
+configure_requires:
+  Module::Build::Tiny: '0.035'
+dynamic_config: 0
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150013'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Text-Visible
+no_index:
+  directory:
+    - t
+    - xt
+    - inc
+    - share
+    - eg
+    - examples
+    - author
+    - builder
+provides:
+  Text::Visible:
+    file: lib/Text/Visible.pm
+    version: '0.01'
+  Text::Visible::Settings:
+    file: lib/Text/Visible.pm
+requires:
+  Getopt::EX: '0'
+  Text::ANSI::Fold: '2.29'
+  perl: v5.26.0
+resources:
+  bugtracker: https://github.com/tecolicom/Text-Visible/issues
+  homepage: https://github.com/tecolicom/Text-Visible
+  repository: https://github.com/tecolicom/Text-Visible.git
+version: '0.01'
+x_authority: cpan:UTASHIRO
+x_contributors:
+  - 'Kazumasa Utashiro <kaz@utashiro.com>'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 1

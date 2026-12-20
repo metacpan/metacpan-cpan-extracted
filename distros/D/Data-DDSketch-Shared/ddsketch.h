@@ -11,7 +11,7 @@
  * sketches of the same (alpha, num_buckets) layout merge by an element-wise sum
  * of their bucket counts.
  *
- * Layout: Header -> reader_slots[1024] -> occ bitmap -> neg[num_buckets] -> pos[num_buckets]
+ * Layout: header -> reader slots -> occupancy bitmap -> store pairs -> time bucket metadata
  */
 
 #ifndef DD_H
@@ -60,6 +60,7 @@
 #define DD_MAX_BUCKETS  0x1000000U    /* 2^24 buckets per store */
 #define DD_MIN_ALPHA    1e-6
 #define DD_MAX_ALPHA    0.5
+#define DD_EPOCH_DIRTY   UINT64_MAX
 
 #define DD_ERR(fmt, ...) do { if (errbuf) snprintf(errbuf, DD_ERR_BUFLEN, fmt, ##__VA_ARGS__); } while (0)
 
@@ -82,6 +83,16 @@ typedef struct {
     uint32_t _rsv2;    /* reserved (was writers_parked); unused, kept for layout size */
 } DdReaderSlot;
 
+typedef struct {
+    uint64_t total_count, zero_count;
+    double sum, min_value, max_value;
+} DdSummary;
+
+typedef struct {
+    uint64_t epoch;
+    DdSummary summary;
+} DdTimeBucket;
+
 struct DdHeader {
     uint32_t magic, version;          /* 0,4 */
     uint32_t num_buckets;             /* 8   buckets per store (positive and negative each) */
@@ -89,11 +100,7 @@ struct DdHeader {
     double   gamma;                   /* 16  log base (1+alpha)/(1-alpha) */
     double   inv_ln_gamma;            /* 24  1/ln(gamma), for key = ceil(ln|v| * inv_ln_gamma) */
     double   alpha;                   /* 32  configured relative accuracy */
-    uint64_t total_count;             /* 40  total values inserted */
-    uint64_t zero_count;              /* 48  count of exact-zero values */
-    double   sum;                     /* 56  sum of all values (for mean) */
-    double   min_value;               /* 64  smallest value inserted (+inf when empty) */
-    double   max_value;               /* 72  largest value inserted (-inf when empty) */
+    DdSummary summary;                /* 40..79 */
     uint64_t neg_off;                 /* 80  offset of the negative-value store */
     uint64_t pos_off;                 /* 88  offset of the positive-value store */
     uint64_t total_size;              /* 96 */
@@ -104,11 +111,16 @@ struct DdHeader {
     uint32_t slotless_rdepth;         /* readers holding with no reader-slot (documented residual) */
     uint64_t stat_ops;                /* 128 */
     uint8_t  sealed;                  /* 136  0 = mutable, 1 = frozen (read-only; lock-free reads) */
-    uint8_t  _pad[119];               /* 137..255 */
+    uint8_t  _pad1[3];                /* 137..139 */
+    uint32_t time_buckets;            /* 140  zero for cumulative sketches */
+    double   window;                  /* 144 */
+    uint8_t  _pad2[104];              /* 152..255 */
 };
 typedef struct DdHeader DdHeader;
 
 _Static_assert(sizeof(DdHeader) == 256, "DdHeader must be 256 bytes");
+_Static_assert(offsetof(DdHeader, neg_off) == 80, "DdHeader store offsets must stay fixed");
+_Static_assert(sizeof(DdTimeBucket) == 48, "DdTimeBucket must be 48 bytes");
 
 /* ---- Process-local handle ---- */
 
@@ -119,8 +131,11 @@ typedef struct DdHandle {
     void         *base;          /* mmap base */
     uint64_t      neg_off;       /* validated store offsets, cached: never re-read from the peer-writable header */
     uint64_t      pos_off;
+    DdTimeBucket *time_slots;
     uint32_t      num_buckets;   /* cached */
+    uint32_t      time_buckets;
     uint32_t      bias;          /* cached */
+    double        window;
     double        gamma;         /* cached */
     double        inv_ln_gamma;  /* cached */
     size_t        mmap_size;
@@ -347,7 +362,7 @@ static inline void dd_recover_stale_lock(DdHandle *h, uint32_t observed_wlock) {
         return;
     if (!dd_self_reading(h)) {
         dd_rwlock_drain(h);
-        dd_repair_locked(h);
+        if (!__atomic_load_n(&hdr->sealed, __ATOMIC_ACQUIRE)) dd_repair_locked(h);
     }
     __atomic_store_n(&hdr->wlock, 0, __ATOMIC_SEQ_CST);
     if (__atomic_load_n(&hdr->rwait, __ATOMIC_SEQ_CST) > 0)
@@ -518,30 +533,30 @@ static inline void dd_rwlock_wrunlock(DdHandle *h) {
 /* ================================================================
  * Layout math + create / open / destroy
  *
- * Layout: Header -> reader_slots[1024] -> neg[num_buckets] -> pos[num_buckets]
  * ================================================================ */
 
-/* Single source of truth for the mmap region layout offsets.
- * Layout: Header -> reader_slots[1024] -> occ bitmap -> neg[num_buckets] -> pos[num_buckets] */
-typedef struct { uint64_t reader_slots, occ, neg, pos, total; } DdLayout;
+typedef struct { uint64_t reader_slots, occ, neg, pos, time, total; } DdLayout;
 
-static inline DdLayout dd_layout_for(uint32_t num_buckets) {
+typedef struct {
+    DdLayout layout;
+    uint32_t num_buckets, time_buckets;
+    double alpha, window;
+} DdGeometry;
+
+static inline DdLayout dd_layout_for(uint32_t num_buckets, uint32_t time_buckets) {
     DdLayout L;
     L.reader_slots = sizeof(DdHeader);
     L.occ          = L.reader_slots + (uint64_t)DD_READER_SLOTS * sizeof(DdReaderSlot);
     L.neg          = L.occ + DD_OCC_BYTES;
     L.neg          = (L.neg + 7) & ~(uint64_t)7;   /* 8-byte align the count arrays */
     L.pos          = L.neg + (uint64_t)num_buckets * sizeof(uint64_t);
-    L.total        = L.pos + (uint64_t)num_buckets * sizeof(uint64_t);
+    L.time         = L.neg + 2 * (L.pos - L.neg) * (time_buckets ? time_buckets : 1);
+    L.total        = L.time + (uint64_t)time_buckets * sizeof(DdTimeBucket);
     return L;
 }
 
-static inline uint64_t dd_total_size(uint32_t num_buckets) {
-    return dd_layout_for(num_buckets).total;
-}
-
-static inline void dd_init_header(void *base, uint32_t num_buckets, double alpha, uint64_t total) {
-    DdLayout L = dd_layout_for(num_buckets);
+static inline void dd_init_header(void *base, const DdGeometry *g) {
+    DdLayout L = g->layout;
     DdHeader *hdr = (DdHeader *)base;
     /* Zero the header, reader slots and occupancy bitmap (through the 8-byte
        alignment pad at L.neg).  The two count stores are NOT zeroed here: every
@@ -551,22 +566,21 @@ static inline void dd_init_header(void *base, uint32_t num_buckets, double alpha
        file, which on a nearly-full filesystem turns create into a SIGBUS. This
        matches the other sketches (Histogram, CountMinSketch, HyperLogLog, TopK). */
     memset(base, 0, (size_t)L.neg);
-    double gamma = (1.0 + alpha) / (1.0 - alpha);
+    double gamma = (1.0 + g->alpha) / (1.0 - g->alpha);
     hdr->version          = DD_VERSION;
-    hdr->num_buckets      = num_buckets;
-    hdr->bias             = num_buckets / 2;
+    hdr->num_buckets      = g->num_buckets;
+    hdr->bias             = g->num_buckets / 2;
     hdr->gamma            = gamma;
     hdr->inv_ln_gamma     = 1.0 / log(gamma);
-    hdr->alpha            = alpha;
-    hdr->total_count      = 0;
-    hdr->zero_count       = 0;
-    hdr->sum              = 0.0;
-    hdr->min_value        = INFINITY;
-    hdr->max_value        = -INFINITY;
+    hdr->alpha            = g->alpha;
+    hdr->summary.min_value = INFINITY;
+    hdr->summary.max_value = -INFINITY;
     hdr->neg_off          = L.neg;
     hdr->pos_off          = L.pos;
-    hdr->total_size       = total;
+    hdr->total_size       = L.total;
     hdr->reader_slots_off = L.reader_slots;
+    hdr->time_buckets     = g->time_buckets;
+    hdr->window           = g->window;
     /* Publish magic LAST, as a release store: it is the commit point, so a
        creator killed before it leaves magic==0 and never a file mistaken for
        a valid one.  A kill during the field stores leaves one to remove by
@@ -575,22 +589,18 @@ static inline void dd_init_header(void *base, uint32_t num_buckets, double alpha
     __atomic_thread_fence(__ATOMIC_SEQ_CST);
 }
 
-static inline uint64_t *dd_neg(DdHandle *h) { return (uint64_t *)((char *)h->base + h->neg_off); }
-static inline uint64_t *dd_pos(DdHandle *h) { return (uint64_t *)((char *)h->base + h->pos_off); }
-
-/* Layer B trusted bound: the number of bucket counters guaranteed to lie within
- * the real mapping for the store at `off`.  Derived from the process-local
- * mmap_size (fixed at attach, not peer-writable) and the SAME cached offset the
- * accessors use, so a corrupt hdr->num_buckets can never drive a store access
- * outside the mapping.  Equals num_buckets for a valid sketch. */
-static inline uint64_t dd_store_max(DdHandle *h, uint64_t off) {
-    if (off >= h->mmap_size) return 0;
-    return (h->mmap_size - off) / sizeof(uint64_t);
+static inline uint64_t *dd_neg(DdHandle *h, uint32_t slot) {
+    return (uint64_t *)((char *)h->base + h->neg_off) + 2 * (uint64_t)h->num_buckets * slot;
 }
 
-static inline DdHandle *dd_setup(void *base, size_t map_size,
+static inline uint64_t *dd_pos(DdHandle *h, uint32_t slot) {
+    return (uint64_t *)((char *)h->base + h->pos_off) + 2 * (uint64_t)h->num_buckets * slot;
+}
+
+static inline DdHandle *dd_setup(void *base, const DdGeometry *g,
                                  const char *path, int backing_fd) {
     DdHeader *hdr = (DdHeader *)base;
+    size_t map_size = (size_t)g->layout.total;
     DdHandle *h = (DdHandle *)calloc(1, sizeof(DdHandle));
     if (!h) {
         munmap(base, map_size);
@@ -599,30 +609,19 @@ static inline DdHandle *dd_setup(void *base, size_t map_size,
     }
     h->hdr          = hdr;
     h->base         = base;
-    h->reader_slots = (DdReaderSlot *)((uint8_t *)base + sizeof(DdHeader));  /* trusted layout, not the peer-writable header offset */
-    h->occ          = (uint64_t *)((uint8_t *)base + dd_layout_for(0).occ);  /* trusted layout offset (occ offset is num_buckets-independent) */
-    /* single validated read of each geometry field; cached so the bound and the
-       pointers/arithmetic it feeds stay consistent even under later peer corruption */
-    h->neg_off      = hdr->neg_off;
-    h->pos_off      = hdr->pos_off;
-    h->num_buckets  = hdr->num_buckets;
-    h->bias         = hdr->bias;
-    /* Derive gamma / inv_ln_gamma from the validated alpha rather than trusting
-       the stored copies: validate_header bounds alpha to [DD_MIN_ALPHA,
-       DD_MAX_ALPHA], so these are always finite and in range, whereas a corrupt
-       stored inv_ln_gamma (NaN/wild) would make the key computation's double->
-       int64 cast undefined behaviour. */
-    h->gamma        = (1.0 + hdr->alpha) / (1.0 - hdr->alpha);
+    h->reader_slots = (DdReaderSlot *)((char *)base + g->layout.reader_slots);
+    h->occ          = (uint64_t *)((char *)base + g->layout.occ);
+    h->neg_off      = g->layout.neg;
+    h->pos_off      = g->layout.pos;
+    h->num_buckets  = g->num_buckets;
+    h->bias         = g->num_buckets / 2;
+    h->time_buckets = g->time_buckets;
+    h->window       = g->window;
+    if (g->time_buckets)
+        h->time_slots   = (DdTimeBucket *)((char *)base + g->layout.time);
+    h->gamma        = (1.0 + g->alpha) / (1.0 - g->alpha);
     h->inv_ln_gamma = 1.0 / log(h->gamma);
     h->mmap_size    = map_size;
-    /* Layer B: if the mapping cannot hold `num_buckets` in each store, clamp the
-       cached count to what actually fits (pos is the last, tightest region). */
-    {
-        uint64_t nfit = dd_store_max(h, h->neg_off);
-        uint64_t pfit = dd_store_max(h, h->pos_off);
-        uint64_t fit  = nfit < pfit ? nfit : pfit;
-        if ((uint64_t)h->num_buckets > fit) h->num_buckets = (uint32_t)fit;
-    }
     h->path         = path ? strdup(path) : NULL;
     if (path && !h->path) {
         munmap(base, map_size);
@@ -635,30 +634,45 @@ static inline DdHandle *dd_setup(void *base, size_t map_size,
     return h;
 }
 
-/* Validate a mapped header (shared by dd_create reopen and dd_open_fd). */
-static inline int dd_validate_header(const DdHeader *hdr, uint64_t file_size) {
+static inline int dd_valid_window(double window, uint32_t time_buckets) {
+    return time_buckets ? isfinite(window) && window > 0.0 : window == 0.0;
+}
+
+static inline int dd_validate_header(const DdHeader *hdr, uint64_t file_size, DdGeometry *g) {
     if (hdr->magic != DD_MAGIC) return 0;
     if (hdr->version != DD_VERSION) return 0;
-    if (hdr->num_buckets < DD_MIN_BUCKETS || hdr->num_buckets > DD_MAX_BUCKETS) return 0;
-    if (hdr->bias != hdr->num_buckets / 2) return 0;
-    if (!(hdr->alpha >= DD_MIN_ALPHA && hdr->alpha <= DD_MAX_ALPHA)) return 0;  /* same bounds as create; rejects NaN */
+    g->num_buckets = hdr->num_buckets;
+    g->alpha = hdr->alpha;
+    g->time_buckets = hdr->time_buckets;
+    g->window = hdr->window;
+    if (g->num_buckets < DD_MIN_BUCKETS || g->num_buckets > DD_MAX_BUCKETS) return 0;
+    if (hdr->bias != g->num_buckets / 2) return 0;
+    if (!(g->alpha >= DD_MIN_ALPHA && g->alpha <= DD_MAX_ALPHA)) return 0;
+    if (!dd_valid_window(g->window, g->time_buckets)) return 0;
     if (!(hdr->gamma > 1.0)) return 0;
     if (hdr->total_size != file_size) return 0;
-    if (hdr->total_size != dd_total_size(hdr->num_buckets)) return 0;
-    DdLayout L = dd_layout_for(hdr->num_buckets);
+    DdLayout L = dd_layout_for(g->num_buckets, g->time_buckets);
+    if (L.total != file_size) return 0;
     if (hdr->reader_slots_off != L.reader_slots) return 0;
     if (hdr->neg_off != L.neg) return 0;
     if (hdr->pos_off != L.pos) return 0;
+    g->layout = L;
     return 1;
 }
 
 /* validate the requested relative accuracy + bucket count */
-static int dd_validate_args(double alpha, uint64_t num_buckets, char *errbuf) {
+static int dd_validate_args(double alpha, uint64_t num_buckets, double window,
+                            uint32_t time_buckets, DdGeometry *g, char *errbuf) {
     if (errbuf) errbuf[0] = '\0';
     if (!(alpha >= DD_MIN_ALPHA && alpha <= DD_MAX_ALPHA))
         { DD_ERR("alpha (relative accuracy) must be between 1e-6 and 0.5"); return 0; }
     if (num_buckets < DD_MIN_BUCKETS || num_buckets > DD_MAX_BUCKETS)
         { DD_ERR("num_buckets must be between 8 and 2^24"); return 0; }
+    if (!dd_valid_window(window, time_buckets))
+        { DD_ERR("window must be positive and finite when buckets are set"); return 0; }
+    DdLayout L = dd_layout_for((uint32_t)num_buckets, time_buckets);
+    if (L.total > SIZE_MAX) { DD_ERR("sketch is too large"); return 0; }
+    *g = (DdGeometry){ L, (uint32_t)num_buckets, time_buckets, alpha, window };
     return 1;
 }
 
@@ -716,10 +730,12 @@ static int dd_reserve(int fd, uint64_t size) {
     return -1;
 }
 
-static DdHandle *dd_create(const char *path, double alpha, uint64_t num_buckets, mode_t mode, char *errbuf) {
-    if (!dd_validate_args(alpha, num_buckets, errbuf)) return NULL;
+static DdHandle *dd_create(const char *path, double alpha, uint64_t num_buckets, mode_t mode,
+                           double window, uint32_t time_buckets, char *errbuf) {
+    DdGeometry requested;
+    if (!dd_validate_args(alpha, num_buckets, window, time_buckets, &requested, errbuf)) return NULL;
 
-    uint64_t total = dd_total_size((uint32_t)num_buckets);
+    uint64_t total = requested.layout.total;
     int anonymous = (path == NULL);
     int fd = -1;
     size_t map_size;
@@ -739,6 +755,9 @@ static DdHandle *dd_create(const char *path, double alpha, uint64_t num_buckets,
         if (!is_new && (uint64_t)st.st_size < sizeof(DdHeader)) {
             DD_ERR("%s: file too small (%lld)", path, (long long)st.st_size);
             flock(fd, LOCK_UN); close(fd); return NULL;
+        }
+        if ((uint64_t)st.st_size > SIZE_MAX) {
+            DD_ERR("%s: file too large", path); flock(fd, LOCK_UN); close(fd); return NULL;
         }
         if (is_new && (st.st_uid != geteuid() || fchmod(fd, mode) < 0)) {
             DD_ERR("%s: refusing to initialize file not owned by us", path);
@@ -760,7 +779,8 @@ static DdHandle *dd_create(const char *path, double alpha, uint64_t num_buckets,
             flock(fd, LOCK_UN); close(fd); return NULL;
         }
         if (!is_new) {
-            if (!dd_validate_header((DdHeader *)base, (uint64_t)st.st_size)) {
+            DdGeometry stored;
+            if (!dd_validate_header((DdHeader *)base, map_size, &stored)) {
                 /* Recover an abandoned mid-init file: a creator killed
                  * between the ftruncate and the header init leaves a
                  * full-size, all-zero (magic==0) file that would brick every
@@ -777,9 +797,9 @@ static DdHandle *dd_create(const char *path, double alpha, uint64_t num_buckets,
                         DD_ERR("%s: cannot reserve %llu bytes: %s", path, (unsigned long long)total, strerror(errno));
                         munmap(base, map_size); flock(fd, LOCK_UN); close(fd); return NULL;
                     }
-                    dd_init_header(base, (uint32_t)num_buckets, alpha, total);
+                    dd_init_header(base, &requested);
                     flock(fd, LOCK_UN); close(fd);
-                    return dd_setup(base, map_size, path, -1);
+                    return dd_setup(base, &requested, path, -1);
                 }
                 if (((DdHeader *)base)->magic == 0 && (uint64_t)st.st_size == total
                     && st.st_uid == geteuid()) {
@@ -793,18 +813,20 @@ static DdHandle *dd_create(const char *path, double alpha, uint64_t num_buckets,
                 munmap(base, map_size); flock(fd, LOCK_UN); close(fd); return NULL;
             }
             flock(fd, LOCK_UN); close(fd);
-            return dd_setup(base, map_size, path, -1);
+            return dd_setup(base, &stored, path, -1);
         }
     }
-    dd_init_header(base, (uint32_t)num_buckets, alpha, total);
+    dd_init_header(base, &requested);
     if (fd >= 0) { flock(fd, LOCK_UN); close(fd); }
-    return dd_setup(base, map_size, path, -1);
+    return dd_setup(base, &requested, path, -1);
 }
 
-static DdHandle *dd_create_memfd(const char *name, double alpha, uint64_t num_buckets, char *errbuf) {
-    if (!dd_validate_args(alpha, num_buckets, errbuf)) return NULL;
+static DdHandle *dd_create_memfd(const char *name, double alpha, uint64_t num_buckets,
+                                 double window, uint32_t time_buckets, char *errbuf) {
+    DdGeometry g;
+    if (!dd_validate_args(alpha, num_buckets, window, time_buckets, &g, errbuf)) return NULL;
 
-    uint64_t total = dd_total_size((uint32_t)num_buckets);
+    uint64_t total = g.layout.total;
     int fd = memfd_create(name ? name : "ddsketch", MFD_CLOEXEC | MFD_ALLOW_SEALING);
     if (fd < 0) { DD_ERR("memfd_create: %s", strerror(errno)); return NULL; }
     if (ftruncate(fd, (off_t)total) < 0) {
@@ -817,8 +839,8 @@ static DdHandle *dd_create_memfd(const char *name, double alpha, uint64_t num_bu
     (void)fcntl(fd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW);
     void *base = mmap(NULL, (size_t)total, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);
     if (base == MAP_FAILED) { DD_ERR("mmap: %s", strerror(errno)); close(fd); return NULL; }
-    dd_init_header(base, (uint32_t)num_buckets, alpha, total);
-    return dd_setup(base, (size_t)total, NULL, fd);
+    dd_init_header(base, &g);
+    return dd_setup(base, &g, NULL, fd);
 }
 
 static DdHandle *dd_open_fd(int fd, char *errbuf) {
@@ -826,6 +848,7 @@ static DdHandle *dd_open_fd(int fd, char *errbuf) {
     struct stat st;
     if (fstat(fd, &st) < 0) { DD_ERR("fstat: %s", strerror(errno)); return NULL; }
     if ((uint64_t)st.st_size < sizeof(DdHeader)) { DD_ERR("too small"); return NULL; }
+    if ((uint64_t)st.st_size > SIZE_MAX) { DD_ERR("too large"); return NULL; }
     /* before mmap: a creator may truncate the file until it has set magic */
     uint32_t magic;
     if (pread(fd, &magic, sizeof magic, offsetof(DdHeader, magic)) != (ssize_t)sizeof magic || magic != DD_MAGIC) {
@@ -834,7 +857,8 @@ static DdHandle *dd_open_fd(int fd, char *errbuf) {
     size_t ms = (size_t)st.st_size;
     void *base = mmap(NULL, ms, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0);
     if (base == MAP_FAILED) { DD_ERR("mmap: %s", strerror(errno)); return NULL; }
-    if (!dd_validate_header((DdHeader *)base, (uint64_t)st.st_size)) {
+    DdGeometry g;
+    if (!dd_validate_header((DdHeader *)base, ms, &g)) {
         DD_ERR("invalid DDSketch table"); munmap(base, ms); return NULL;
     }
     if (__atomic_load_n(&((DdHeader *)base)->sealed, __ATOMIC_ACQUIRE)) {
@@ -843,7 +867,7 @@ static DdHandle *dd_open_fd(int fd, char *errbuf) {
     }
     int myfd = fcntl(fd, F_DUPFD_CLOEXEC, 0);
     if (myfd < 0) { DD_ERR("fcntl: %s", strerror(errno)); munmap(base, ms); return NULL; }
-    return dd_setup(base, ms, NULL, myfd);
+    return dd_setup(base, &g, NULL, myfd);
 }
 
 static void dd_destroy(DdHandle *h) {
@@ -885,6 +909,7 @@ static DdHandle *dd_open_readonly(const char *path, char *errbuf) {
     struct stat st;
     if (fstat(fd, &st) < 0) { DD_ERR("fstat %s: %s", path, strerror(errno)); close(fd); return NULL; }
     if ((uint64_t)st.st_size < sizeof(DdHeader)) { DD_ERR("%s: file too small", path); close(fd); return NULL; }
+    if ((uint64_t)st.st_size > SIZE_MAX) { DD_ERR("%s: file too large", path); close(fd); return NULL; }
     /* before mmap: a creator may truncate the file until it has set magic */
     uint32_t magic;
     if (pread(fd, &magic, sizeof magic, offsetof(DdHeader, magic)) != (ssize_t)sizeof magic || magic != DD_MAGIC) {
@@ -894,14 +919,15 @@ static DdHandle *dd_open_readonly(const char *path, char *errbuf) {
     void *base = mmap(NULL, ms, PROT_READ, MAP_SHARED, fd, 0);
     close(fd);   /* the mapping keeps the file; a read-only view needs no fd (no msync/ftruncate) */
     if (base == MAP_FAILED) { DD_ERR("mmap %s: %s", path, strerror(errno)); return NULL; }
-    if (!dd_validate_header((DdHeader *)base, (uint64_t)st.st_size)) {
+    DdGeometry g;
+    if (!dd_validate_header((DdHeader *)base, ms, &g)) {
         DD_ERR("%s: invalid DDSketch file", path); munmap(base, ms); return NULL;
     }
     if (!__atomic_load_n(&((DdHeader *)base)->sealed, __ATOMIC_ACQUIRE)) {
         DD_ERR("%s is not frozen: call ->freeze on the producer before opening read-only", path);
         munmap(base, ms); return NULL;
     }
-    DdHandle *h = dd_setup(base, ms, path, -1);   /* munmaps on OOM */
+    DdHandle *h = dd_setup(base, &g, path, -1);   /* munmaps on OOM */
     if (!h) { DD_ERR("out of memory"); return NULL; }
     h->readonly = 1;
     return h;
@@ -935,7 +961,7 @@ static int dd_freeze(DdHandle *h) {
 /* representative value of positive bucket key k: 2*gamma^k/(gamma+1), the value
  * whose relative distance to every point in the bucket is at most alpha */
 static inline double dd_value_of_key(DdHandle *h, int64_t key) {
-    return 2.0 * pow(h->gamma, (double)key) / (h->gamma + 1.0);
+    return pow(h->gamma, (double)key) / ((h->gamma + 1.0) / 2.0);
 }
 
 /* map a bucket key to a store slot in the fixed centred window, collapsing keys
@@ -943,123 +969,213 @@ static inline double dd_value_of_key(DdHandle *h, int64_t key) {
 static inline uint64_t dd_slot_of_key(DdHandle *h, int64_t key) {
     int64_t s = key + (int64_t)h->bias;
     if (s < 0) return 0;
-    if ((uint64_t)s >= (uint64_t)h->num_buckets) return h->num_buckets ? h->num_buckets - 1 : 0;
+    if ((uint64_t)s >= (uint64_t)h->num_buckets) return h->num_buckets - 1;
     return (uint64_t)s;
 }
 
-/* insert one finite value (caller holds the write lock; caller has rejected NaN/Inf) */
-static void dd_insert_locked(DdHandle *h, double v, uint64_t count) {
-    DdHeader *hdr = h->hdr;
-    if (v == 0.0) {
-        hdr->zero_count += count;
-    } else if (h->num_buckets != 0) {                        /* Layer B: unusable mapping */
-        double mag = v > 0 ? v : -v;
-        int64_t key = (int64_t)ceil(log(mag) * h->inv_ln_gamma);
-        uint64_t slot = dd_slot_of_key(h, key);
-        uint64_t *store = (v > 0) ? dd_pos(h) : dd_neg(h);
-        store[slot] += count;
-    }
-    /* Quantiles walk the buckets up to total_count: a writer killed before it must add nothing. */
-    __atomic_signal_fence(__ATOMIC_SEQ_CST);
-    hdr->total_count += count;
-    hdr->sum += v * (double)count;
-    if (v < hdr->min_value) hdr->min_value = v;
-    if (v > hdr->max_value) hdr->max_value = v;
+static inline int dd_before_epoch(double time, double buckets, double product,
+                                  double window, uint64_t epoch) {
+    double boundary = (double)epoch * window;
+    if (product != boundary) return product < boundary;
+    /* Equal rounded products need their exact rounding errors to break the tie. */
+    return fma(time, buckets, -product) < fma((double)epoch, window, -boundary);
 }
 
-/* value at 0-based rank `rank` (typically q*(count-1)), walking buckets from
- * most-negative to most-positive; *found set to 1 when a bucket is returned.
- * (caller holds a lock) */
-static double dd_value_at_rank(DdHandle *h, double rank, int *found) {
+static inline uint64_t dd_epoch(DdHandle *h, double now) {
+    if (!h->time_buckets) return 0;
+    if (now < 0.0) {
+        struct timespec ts;
+        if (clock_gettime(CLOCK_MONOTONIC, &ts) < 0) return DD_EPOCH_DIRTY;
+        now = (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+    }
+    if (now == 0.0) return 1;
+    int time_exp, window_exp;
+    double time = frexp(now, &time_exp);
+    double window = frexp(h->window, &window_exp);
+    int shift = time_exp - window_exp;
+    /* Scale out the common exponent without overflowing either product. */
+    if (shift <= -33) return 1;
+    if (shift > 53) return DD_EPOCH_DIRTY;
+    time = ldexp(time, shift);
+    double buckets = h->time_buckets;
+    double product = time * buckets;
+    const uint64_t limit = UINT64_C(1) << 53;
+    double estimate = product / window;
+    uint64_t epoch = estimate < (double)limit ? (uint64_t)estimate : limit;
+    while (epoch && dd_before_epoch(time, buckets, product, window, epoch)) epoch--;
+    while (epoch < limit && !dd_before_epoch(time, buckets, product, window, epoch + 1)) epoch++;
+    return epoch == limit ? DD_EPOCH_DIRTY : epoch + 1;
+}
+
+static inline int dd_epoch_live(DdHandle *h, uint64_t epoch, uint64_t now) {
+    return epoch && epoch <= now && now - epoch < h->time_buckets;
+}
+
+static inline uint64_t dd_latest_epoch(DdHandle *h) {
+    uint64_t latest = 0;
+    for (uint32_t i = 0; i < h->time_buckets; i++) {
+        uint64_t epoch = h->time_slots[i].epoch;
+        if (epoch != DD_EPOCH_DIRTY && epoch > latest) latest = epoch;
+    }
+    return latest;
+}
+
+static inline DdSummary *dd_summary(DdHandle *h, uint32_t slot) {
+    return h->time_buckets ? &h->time_slots[slot].summary : &h->hdr->summary;
+}
+
+static inline DdSummary dd_empty_summary(void) {
+    return (DdSummary){ .min_value = INFINITY, .max_value = -INFINITY };
+}
+
+static inline void dd_accumulate(DdSummary *dst, const DdSummary *src) {
+    dst->zero_count += src->zero_count;
+    dst->sum += src->sum;
+    if (src->min_value < dst->min_value) dst->min_value = src->min_value;
+    if (src->max_value > dst->max_value) dst->max_value = src->max_value;
+    __atomic_signal_fence(__ATOMIC_SEQ_CST);
+    dst->total_count += src->total_count;
+}
+
+static inline DdSummary dd_window_summary(DdHandle *h, uint64_t now) {
+    if (!h->time_buckets) return h->hdr->summary;
+    DdSummary result = dd_empty_summary();
+    for (uint32_t i = 0; i < h->time_buckets; i++) {
+        if (dd_epoch_live(h, h->time_slots[i].epoch, now))
+            dd_accumulate(&result, &h->time_slots[i].summary);
+    }
+    return result;
+}
+
+static inline void dd_reset_slot(DdHandle *h, uint32_t slot) {
+    size_t bytes = (size_t)h->num_buckets * sizeof(uint64_t);
+    memset(dd_neg(h, slot), 0, bytes);
+    memset(dd_pos(h, slot), 0, bytes);
+    *dd_summary(h, slot) = dd_empty_summary();
+}
+
+static inline uint32_t dd_prepare_slot(DdHandle *h, uint64_t epoch) {
+    if (!h->time_buckets) return 0;
+    uint32_t slot = (uint32_t)((epoch - 1) % h->time_buckets);
+    DdTimeBucket *bucket = &h->time_slots[slot];
+    if (bucket->epoch != epoch) {
+        /* Hide interrupted resets from lock recovery and readers. */
+        if (bucket->epoch) {
+            __atomic_store_n(&bucket->epoch, DD_EPOCH_DIRTY, __ATOMIC_SEQ_CST);
+            dd_reset_slot(h, slot);
+        } else {
+            bucket->summary = dd_empty_summary();
+        }
+        __atomic_store_n(&bucket->epoch, epoch, __ATOMIC_RELEASE);
+    }
+    return slot;
+}
+
+static void dd_insert_locked(DdHandle *h, uint32_t slot, double v) {
+    DdSummary *summary = dd_summary(h, slot);
+    if (v == 0.0) {
+        summary->zero_count++;
+    } else {
+        int64_t key = (int64_t)ceil(log(fabs(v)) * h->inv_ln_gamma);
+        uint64_t bin = dd_slot_of_key(h, key);
+        uint64_t *store = v > 0.0 ? dd_pos(h, slot) : dd_neg(h, slot);
+        store[bin]++;
+    }
+    __atomic_signal_fence(__ATOMIC_SEQ_CST);
+    summary->total_count++;
+    summary->sum += v;
+    if (v < summary->min_value) summary->min_value = v;
+    if (v > summary->max_value) summary->max_value = v;
+}
+
+static inline uint64_t dd_bin_count(DdHandle *h, uint64_t now, uint64_t bin, int negative) {
+    if (!h->time_buckets) return (negative ? dd_neg(h, 0) : dd_pos(h, 0))[bin];
+    uint64_t count = 0;
+    for (uint32_t slot = 0; slot < h->time_buckets; slot++) {
+        if (dd_epoch_live(h, h->time_slots[slot].epoch, now))
+            count += (negative ? dd_neg(h, slot) : dd_pos(h, slot))[bin];
+    }
+    return count;
+}
+
+static double dd_value_at_rank(DdHandle *h, uint64_t now, uint64_t zero, uint64_t rank, int *found) {
     uint64_t nb = h->num_buckets;
     uint64_t cum = 0;
     *found = 1;
-    /* negative store: larger key = more negative value, so walk high slot -> low */
-    uint64_t *neg = dd_neg(h);
     for (uint64_t i = nb; i-- > 0; ) {
-        cum += neg[i];
-        if ((double)cum > rank) {
-            int64_t key = (int64_t)i - (int64_t)h->bias;
-            return -dd_value_of_key(h, key);
-        }
+        cum += dd_bin_count(h, now, i, 1);
+        if (cum > rank)
+            return -dd_value_of_key(h, (int64_t)i - h->bias);
     }
-    /* exact zeros */
-    cum += h->hdr->zero_count;
-    if ((double)cum > rank) return 0.0;
-    /* positive store: low slot -> high */
-    uint64_t *pos = dd_pos(h);
+    cum += zero;
+    if (cum > rank) return 0.0;
     for (uint64_t i = 0; i < nb; i++) {
-        cum += pos[i];
-        if ((double)cum > rank) {
-            int64_t key = (int64_t)i - (int64_t)h->bias;
-            return dd_value_of_key(h, key);
-        }
+        cum += dd_bin_count(h, now, i, 0);
+        if (cum > rank)
+            return dd_value_of_key(h, (int64_t)i - h->bias);
     }
-    *found = 0;                                              /* rank beyond total (empty) */
+    *found = 0;
     return 0.0;
 }
 
-/* merge another sketch's stores into this one (caller guarantees equal geometry).
- * src_neg/src_pos are snapshots of length src_nb. */
-static void dd_merge_locked(DdHandle *dst, const uint64_t *src_neg, const uint64_t *src_pos,
-                            uint64_t src_nb, uint64_t src_total, uint64_t src_zero,
-                            double src_sum, double src_min, double src_max) {
-    uint64_t nb = dst->num_buckets;
-    if (nb > src_nb) nb = src_nb;                            /* Layer B: clamp to both buffers */
-    uint64_t *neg = dd_neg(dst), *pos = dd_pos(dst);
-    for (uint64_t i = 0; i < nb; i++) { neg[i] += src_neg[i]; pos[i] += src_pos[i]; }
-    dst->hdr->zero_count  += src_zero;
-    __atomic_signal_fence(__ATOMIC_SEQ_CST);
-    dst->hdr->total_count += src_total;
-    dst->hdr->sum         += src_sum;
-    if (src_min < dst->hdr->min_value) dst->hdr->min_value = src_min;
-    if (src_max > dst->hdr->max_value) dst->hdr->max_value = src_max;
+static void dd_merge_slot_locked(DdHandle *h, uint32_t slot, const uint64_t *src,
+                                 const DdSummary *summary) {
+    uint64_t *neg = dd_neg(h, slot);
+    uint64_t *pos = dd_pos(h, slot);
+    uint64_t nb = h->num_buckets;
+    for (uint64_t i = 0; i < nb; i++) {
+        neg[i] += src[i];
+        pos[i] += src[nb + i];
+    }
+    dd_accumulate(dd_summary(h, slot), summary);
 }
 
-/* reset to an empty sketch (caller holds the write lock) */
 static inline void dd_clear_locked(DdHandle *h) {
-    DdHeader *hdr = h->hdr;
-    uint64_t nb = h->num_buckets;
-    uint64_t nfit = dd_store_max(h, h->neg_off);            /* Layer B: clamp memset to the mapping */
-    uint64_t pfit = dd_store_max(h, h->pos_off);
-    memset(dd_neg(h), 0, (size_t)((nb < nfit ? nb : nfit) * sizeof(uint64_t)));
-    memset(dd_pos(h), 0, (size_t)((nb < pfit ? nb : pfit) * sizeof(uint64_t)));
-    hdr->total_count = 0;
-    hdr->zero_count  = 0;
-    hdr->sum         = 0.0;
-    hdr->min_value   = INFINITY;
-    hdr->max_value   = -INFINITY;
-}
-
-/* The buckets and zero_count are authoritative after a writer killed mid add,
- * merge or clear: recount total_count from them.  When it disagrees, sum/min/max
- * are re-estimated from the bucket representatives (total last, so a crash here
- * is re-detected).  Idempotent. */
-static void dd_repair_locked(DdHandle *h) {
-    DdHeader *hdr = h->hdr;
-    uint64_t nb = h->num_buckets;
-    uint64_t nfit = dd_store_max(h, h->neg_off), pfit = dd_store_max(h, h->pos_off);
-    if (nb > nfit) nb = nfit;
-    if (nb > pfit) nb = pfit;
-    const uint64_t *neg = dd_neg(h), *pos = dd_pos(h);
-    uint64_t n = hdr->zero_count;
-    for (uint64_t i = 0; i < nb; i++) n += neg[i] + pos[i];
-    if (n == hdr->total_count && (n == 0 || hdr->min_value <= hdr->max_value)) {
-        if (n == 0) { hdr->sum = 0.0; hdr->min_value = INFINITY; hdr->max_value = -INFINITY; }
+    if (!h->time_buckets) {
+        dd_reset_slot(h, 0);
         return;
     }
+    for (uint32_t i = 0; i < h->time_buckets; i++) {
+        if (h->time_slots[i].epoch)
+            __atomic_store_n(&h->time_slots[i].epoch, DD_EPOCH_DIRTY, __ATOMIC_RELAXED);
+    }
+}
+
+/* Recount after a dead writer; publish the total last so repair can be retried. */
+static void dd_repair_slot(DdHandle *h, uint32_t slot) {
+    DdSummary *summary = dd_summary(h, slot);
+    uint64_t nb = h->num_buckets;
+    const uint64_t *neg = dd_neg(h, slot), *pos = dd_pos(h, slot);
+    uint64_t n = summary->zero_count;
+    for (uint64_t i = 0; i < nb; i++) n += neg[i] + pos[i];
+    if (n == 0) {
+        *summary = dd_empty_summary();
+        return;
+    }
+    if (n == summary->total_count && summary->min_value <= summary->max_value) return;
     double sum = 0.0, lo = INFINITY, hi = -INFINITY;
-    if (hdr->zero_count) lo = hi = 0.0;
+    if (summary->zero_count) lo = hi = 0.0;
     for (uint64_t i = 0; i < nb; i++) {
         double v = dd_value_of_key(h, (int64_t)i - (int64_t)h->bias);
         if (neg[i]) { sum -= v * (double)neg[i]; if (-v < lo) lo = -v; if (-v > hi) hi = -v; }
         if (pos[i]) { sum += v * (double)pos[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
     }
-    hdr->sum = sum;
-    hdr->min_value = lo;
-    hdr->max_value = hi;
+    summary->sum = sum;
+    summary->min_value = lo;
+    summary->max_value = hi;
     __atomic_signal_fence(__ATOMIC_SEQ_CST);
-    hdr->total_count = n;
+    summary->total_count = n;
+}
+
+static void dd_repair_locked(DdHandle *h) {
+    if (!h->time_buckets) {
+        dd_repair_slot(h, 0);
+        return;
+    }
+    for (uint32_t i = 0; i < h->time_buckets; i++) {
+        uint64_t epoch = h->time_slots[i].epoch;
+        if (epoch && epoch != DD_EPOCH_DIRTY) dd_repair_slot(h, i);
+    }
 }
 
 #endif /* DD_H */

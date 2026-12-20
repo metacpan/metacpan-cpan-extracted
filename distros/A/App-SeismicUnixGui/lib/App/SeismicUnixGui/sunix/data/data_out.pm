@@ -42,6 +42,10 @@ over the first parameter input (base_file_name)
 
 =head2 CHANGES and their DATES
 
+  V0.0.4 December 17, 2026
+  Resolve rsf files under DATA_SEISMIC_RSF. Stop command generation
+  on missing base names or unsupported paths.
+
   Version 0.02 July 22 2018 added subs: 
   	suffix_type, inbound  _get_inbound
   	_get_suffix, _get_DIR
@@ -57,7 +61,8 @@ over the first parameter input (base_file_name)
 =cut 
 
 use Moose;
-our $VERSION = '0.0.3';
+use App::SeismicUnixGui::misc::SeismicUnix qw($rsf $suffix_rsf);
+our $VERSION = '0.0.4';
 
 my $data_out = {
 	_Step           => '',
@@ -83,7 +88,7 @@ my $empty_string = $var->{_empty_string};
 =head2 subroutine _get_DIR
 	
   send PATH for suffix_suffix_type
-  suffix_type can be su txt sgy or su
+  suffix_type can be rsf, su, txt, segy or sgy
   or nothing, in which case the file
   goes to the PL_SEISMIC directory
   by default
@@ -116,6 +121,9 @@ sub _get_DIR {
 			my ($DATA_SEISMIC_SU) = $Project->DATA_SEISMIC_SU();
 			$DIR = $DATA_SEISMIC_SU;
 
+		}
+		elsif ( $suffix_type eq $rsf ) {
+			$DIR = $Project->DATA_SEISMIC_RSF();
 		}
 		elsif ( $suffix_type eq $bin ) {
 
@@ -186,7 +194,7 @@ sub _get_DIR {
 =head2 subroutine _get_suffix
 	
   send PATH for suffix_type
-  suffix_type can be su txt sgy or su
+  suffix_type can be rsf, su, txt, segy or sgy
   
 
 =cut
@@ -240,6 +248,9 @@ sub _get_suffix {
 
 			$suffix = $suffix_segy;
 
+		}
+		elsif ( $suffix_type eq $rsf ) {
+			$suffix = $suffix_rsf;
 		}
 		elsif ( $suffix_type eq $bin ) {
 
@@ -298,7 +309,7 @@ sub Step {
 
 =head2 subroutine _get_outbound
 
-  suffix_type can be su txt sgy or su
+  suffix_type can be rsf, su, txt, segy or sgy
 
 =cut
 
@@ -318,7 +329,9 @@ sub _get_outbound {
 		$file = $data_out->{_base_file_name};
 
 		$DIR      = _get_DIR();
+		die "data_out: no project directory for suffix_type=$data_out->{_suffix_type}\n" unless defined $DIR && length $DIR;
 		$suffix   = _get_suffix();
+		die "data_out: invalid suffix_type=$data_out->{_suffix_type}\n" unless defined $suffix;
 		$outbound = $DIR . '/' . $file . $suffix;
 
 		# print ("1. data_out,_get_outbound outbound: $outbound\n");
@@ -332,6 +345,7 @@ sub _get_outbound {
 		$file = $data_out->{_base_file_name};
 
 		$DIR      = _get_DIR();
+		die "data_out: no project directory for suffix_type=$data_out->{_suffix_type}\n" unless defined $DIR && length $DIR;
 		$outbound = $DIR . '/' . $file;
 
 		# print ("2. data_out,_get_outbound outbound: $outbound\n");
@@ -339,7 +353,7 @@ sub _get_outbound {
 
 	}
 	else {
-		print("data_out, missing: suffix_type, base file name  \n");
+		die "data_out: set base_file_name before running the flow.\n";
 	}
 }
 
@@ -427,7 +441,7 @@ sub full_file_name {
 
 =head2 subroutine get_inbound
 
-  suffix_type can be su txt sgy or su
+  suffix_type can be rsf, su, txt, segy or sgy
 
 =cut
 
@@ -447,7 +461,9 @@ sub get_inbound {
 		$file = $data_out->{_base_file_name};
 
 		$DIR     = _get_DIR();
+		die "data_out: no project directory for suffix_type=$data_out->{_suffix_type}\n" unless defined $DIR && length $DIR;
 		$suffix  = _get_suffix();
+		die "data_out: invalid suffix_type=$data_out->{_suffix_type}\n" unless defined $suffix;
 		$inbound = $DIR . '/' . $file . $suffix;
 
 		# print ("data_out,get_inbound inbound: $inbound\n");
@@ -463,7 +479,9 @@ sub get_inbound {
 		Assume that the expected output is PL_SEISMIC-- as default\n"
 		);
 		$DIR     = _get_DIR();
+		die "data_out: no project directory for suffix_type=$data_out->{_suffix_type}\n" unless defined $DIR && length $DIR;
 		$suffix  = _get_suffix();
+		die "data_out: invalid suffix_type=$data_out->{_suffix_type}\n" unless defined $suffix;
 		$inbound = $DIR . '/' . $file . $suffix;
 		return ($inbound);
 
@@ -527,7 +545,7 @@ sub notes_aref {
 
 =head2 subroutine suffix_type
 
-  suffix_type can be su txt sgy or su
+  suffix_type can be rsf, su, txt, segy or sgy
 
 =cut
 

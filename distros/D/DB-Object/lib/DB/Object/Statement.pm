@@ -1,11 +1,11 @@
 # -*- perl -*-
 ##----------------------------------------------------------------------------
 ## SQL API Abstraction - ~/lib/DB/Object/Statement.pm
-## Version v0.10.1
+## Version v0.10.2
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2017/07/19
-## Modified 2026/10/01
+## Modified 2026/12/17
 ## All rights reserved
 ## 
 ## This program is free software; you can redistribute  it  and/or  modify  it
@@ -28,7 +28,7 @@ BEGIN
     use Wanted;
     our $DEBUG           = 0;
     our $EXCEPTION_CLASS = $DB::Object::EXCEPTION_CLASS;
-    our $VERSION = 'v0.10.1';
+    our $VERSION = 'v0.10.2';
 };
 
 use strict;
@@ -711,9 +711,9 @@ sub fetchall_arrayref($@)
         warn( "fetchall_arrayref($mode) invalid" ) if( $self->_is_warnings_enabled( 'DB::Object' ) );
     }
 
-    if( !scalar( @rows ) && $sth->err )
+    if( $sth->err )
     {
-        $self->error({ code => $sth->err, message => $sth->errstr });
+        return( $self->error({ code => $sth->err, message => $sth->errstr }) );
     }
     # return( \@rows );
     return( \@rows ) if( !$need_post_processing );
@@ -1761,7 +1761,7 @@ DB::Object::Statement - Statement Object
 
 =head1 VERSION
 
-v0.10.1
+v0.10.2
 
 =head1 DESCRIPTION
 

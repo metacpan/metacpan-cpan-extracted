@@ -1,0 +1,11 @@
+Changes
+Makefile.PL
+MANIFEST
+MANIFEST.SKIP
+README.md
+lib/PDL/ML/NDArray.pm
+lib/PDL/ML/NDArray/Backend/CPU.pm
+t/01-tensor-ops.t
+t/02-autograd-and-backends.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

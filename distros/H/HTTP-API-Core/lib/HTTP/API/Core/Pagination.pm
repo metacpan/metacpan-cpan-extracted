@@ -215,7 +215,7 @@ sub _numbered_page_update {
         $has_more = _extract($data, $self->{has_more}, $response, $self->{response_aware_extractors});
     }
     else {
-        $has_more = $count >= ($self->{page_size} // 1);
+        $has_more = $count >= (defined $self->{page_size} ? $self->{page_size} : 1);
     }
 
     # Only page numbers can advance past an empty page with has_more set.

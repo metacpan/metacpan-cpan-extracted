@@ -1,0 +1,19 @@
+{
+  "name": "test_rhyme",
+  "title": "Wedding days, with a Sabbath line (test)",
+  "summary": "Test-only data in the shape of the wedding rhyme.",
+  "region": "England",
+  "era": "in print by 1906",
+  "rows": {
+    "sunday": [ "Sunday's line one,", "and Sunday's line two." ],
+    "monday": "Monday for wealth",
+    "tuesday": "Tuesday for health",
+    "wednesday": "Wednesday the best day of all",
+    "thursday": "Thursday for crosses",
+    "friday": "Friday for losses",
+    "saturday": { "text": "Saturday for no luck at all", "meaning": "a bad day" }
+  },
+  "full_text": "Monday for wealth,\nTuesday for health,\nWednesday the best day of all.",
+  "sources": [ { "url": "https://en.wikipedia.org/wiki/Monday%27s_Child", "grade": "B", "note": "Test data only." } ],
+  "verified": true
+}

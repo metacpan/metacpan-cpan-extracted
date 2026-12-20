@@ -20,10 +20,14 @@ package App::SeismicUnixGui::misc::iFile;
  CHANGES: Nov 14 2018 now works on user-built
  		as well as pre-built superflows
 
+=head2 CHANGES and their DATES
+
+V0.0.2 December 18, 2026 Resolve RSF file dialogs using the project RSF directory.
+
 =cut
 
 use Moose;
-our $VERSION = '0.0.1';
+our $VERSION = '0.0.2';
 
 use aliased 'App::SeismicUnixGui::misc::L_SU_global_constants';
 use aliased 'App::SeismicUnixGui::misc::L_SU_path';
@@ -168,7 +172,10 @@ sub _get_DATA_DIR_IN {
 					$result = $DATA_SEISMIC_SU;
 
 				}
-				elsif ( $prefix[$index] eq ( '$DATA_SEISMIC_BIN' . ".'/'." ) ) {
+				elsif ( $prefix[$index] eq ( '$DATA_SEISMIC_RSF' . ".'/'." ) ) {
+                    $result = $Project->DATA_SEISMIC_RSF();
+                }
+                elsif ( $prefix[$index] eq ( '$DATA_SEISMIC_BIN' . ".'/'." ) ) {
 
 					$result = $DATA_SEISMIC_BIN;
 
@@ -501,7 +508,10 @@ sub get_Data_path {
 				$iFile->{_path} = $DATA_SEISMIC_SEGY;
 
 			}
-			elsif ($suffix_type eq 'txt'
+			elsif ($suffix_type =~ /^'?rsf'?$/i) {
+                $iFile->{_path} = $Project->DATA_SEISMIC_RSF();
+            }
+            elsif ($suffix_type eq 'txt' 
 				or $suffix_type eq 'TXT'
 				or $suffix_type eq "'txt'"
 				or $suffix_type eq "'TXT'"

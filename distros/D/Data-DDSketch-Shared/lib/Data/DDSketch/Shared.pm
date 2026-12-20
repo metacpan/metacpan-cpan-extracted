@@ -1,12 +1,12 @@
 package Data::DDSketch::Shared;
 use strict;
 use warnings;
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 require XSLoader;
 XSLoader::load('Data::DDSketch::Shared', $VERSION);
 
 *insert = \&add;                 # zero-overhead alias (same CV via typeglob)
-sub median { $_[0]->quantile(0.5) }
+sub median { my $self = shift; $self->quantile(0.5, @_) }
 
 sub CLONE_SKIP { 1 }  # blessed C-pointer handle: never clone into ithreads (double-free)
 1;
@@ -30,6 +30,10 @@ Data::DDSketch::Shared - shared-memory DDSketch relative-error quantile sketch
     my $p50 = $dd->quantile(0.50);  # median, within 1% of the true value
     my $p99 = $dd->quantile(0.99);  # tail latency
     my $max = $dd->max;             # exact min/max are tracked too
+
+    my $live = Data::DDSketch::Shared->new(undef, window => 5, buckets => 10);
+    $live->add($frame_time);
+    my $p99_recent = $live->quantile(0.99);
 
     # share the sketch across processes via a backing file
     my $shared = Data::DDSketch::Shared->new("/tmp/latency.dd", 0.01);
@@ -63,12 +67,12 @@ mapping across C<fork>, or reopens a passed memfd contributes to and reads the
 same distribution. A write-preferring futex rwlock with dead-process recovery
 guards mutation. B<Linux-only>. Requires 64-bit Perl.
 
-Memory is bounded at C<num_buckets> counters per sign (default 2048): the buckets
+Memory is bounded at C<num_buckets> counters per sign (default 2048), per time
+bucket for a windowed sketch: the buckets
 form a fixed window centred on value 1, and values whose magnitude falls outside
 the window collapse into the nearest extreme bucket. With the defaults the window
 spans roughly C<1.3e-9> to C<7.6e8>, so ordinary data never reaches the edges;
-raise C<num_buckets> for a wider exact range. Two sketches created with the same
-C<alpha> and C<num_buckets> can be merged.
+raise C<num_buckets> for a wider exact range.
 
 =head1 METHODS
 
@@ -77,40 +81,51 @@ C<alpha> and C<num_buckets> can be merged.
     my $dd = Data::DDSketch::Shared->new($path, $alpha, $num_buckets, $mode);
     my $dd = Data::DDSketch::Shared->new(undef, 0.01);            # anonymous, 2048 buckets
     my $dd = Data::DDSketch::Shared->new_memfd($name, $alpha, $num_buckets);
+    my $dd = Data::DDSketch::Shared->new($path, $alpha, $num_buckets, $mode,
+                                       window => $seconds, buckets => $n);
+    my $dd = Data::DDSketch::Shared->new_memfd($name, window => $seconds, buckets => $n);
     my $dd = Data::DDSketch::Shared->new_from_fd($fd);
     my $ro = Data::DDSketch::Shared->new_readonly($path);         # frozen file, read-only
 
 C<$alpha> is the relative accuracy (default 0.01 = 1%; between 1e-6 and 0.5).
 C<$num_buckets> is the number of counters per sign (default 2048; between 8
-and 2^24) and sets both the memory use (C<2 * num_buckets * 8> bytes plus a
-fixed header) and the exact value range. C<new> and C<new_memfd> croak on an
+and 2^24) and sets both the memory use (C<2 * num_buckets * 8> bytes for each
+pair of stores) and the exact value range. C<new> and C<new_memfd> croak on an
 out-of-range C<$alpha> or C<$num_buckets>. When reopening an existing file or
 memfd the stored geometry wins and the caller's arguments do not resize it --
 but they are still range-checked, so an out-of-range value croaks. An optional
-file B<mode> may be passed as the last argument to C<new> (e.g. C<0660>) for
+file B<mode> may be passed after C<$num_buckets> to C<new> (e.g. C<0660>) for
 cross-user sharing; it defaults to C<0600> (owner-only). C<new_readonly> opens
 a B<frozen> file read-only for lock-free querying (see L</"FROZEN (READ-ONLY)
 MODE">).
 
+C<new> and C<new_memfd> accept C<window> and C<buckets> together after the
+positional arguments. C<window> is a positive finite duration in seconds and
+C<buckets> a positive integer up to C<2**32 - 1>. Each time bucket has its own
+pair of value stores and covers C<window / buckets> seconds. Without these
+options the sketch is cumulative. Reopening uses the stored time geometry.
+
 =head2 Feeding values
 
-    my $n = $dd->add($value);        # add one value; returns the new total count
-    $dd->insert($value);             # alias for add
-    $dd->add_many(\@values);         # add a batch under a single write lock
-    $dd->clear;                      # empty the sketch
+    my $n = $dd->add($value [, $now]);  # returns the live count after insertion
+    $dd->insert($value [, $now]);      # alias for add
+    $dd->add_many(\@values [, $now]);   # returns the number added
+    $dd->clear;                        # empty every bucket
 
 C<add> adds one finite number (croaks on C<NaN> or infinity) and returns the
-running total count. C<add_many> adds an array reference of numbers under one
-write lock, validating them all first. Negative values and zero are supported.
+count at the insertion time. C<add_many> validates the entire array reference
+first, then adds it to one time bucket under a single write lock. Negative values
+and zero are supported. An insertion older than the window ending at the
+newest stored epoch croaks.
 
 =head2 Querying
 
-    my $v   = $dd->quantile($q);     # value at quantile $q in 0 .. 1 (undef if empty)
-    my $med = $dd->median;           # quantile(0.5)
-    $dd->min; $dd->max;              # exact smallest / largest value (undef if empty)
-    $dd->mean;                       # running mean (undef if empty)
-    $dd->sum; $dd->count;            # running sum and exact number of values
-    $dd->zero_count;                 # how many exact-zero values were added
+    my $v   = $dd->quantile($q [, $now]);  # value at quantile $q in 0 .. 1
+    my $med = $dd->median([$now]);        # quantile(0.5)
+    $dd->min([$now]); $dd->max([$now]);   # exact smallest / largest value
+    $dd->mean([$now]);                    # running mean
+    $dd->sum([$now]); $dd->count([$now]); # running sum and exact number of values
+    $dd->zero_count([$now]);              # exact-zero values
 
 C<quantile> returns the estimated value at quantile C<$q> (e.g. C<0.99> for the
 99th percentile), guaranteed within relative error C<alpha> of the true value; it
@@ -119,16 +134,30 @@ C<min>, C<max>, and C<count> are B<exact> (tracked separately from the
 buckets; a writer crash can turn C<min> and C<max> into estimates, see
 L</"CRASH SAFETY">);
 C<sum> and C<mean> are double-precision running values subject to
-floating-point rounding.
+floating-point rounding. C<min>, C<max>, and C<mean> return C<undef> when empty.
+
+Windowed queries include the bucket containing C<$now> and the preceding
+C<buckets - 1> epochs still stored in the ring. Epochs start at integer
+multiples of the bucket width, so values can expire up to one bucket width
+early. Explicit queries can include later samples in the same epoch.
+For reads and writes, C<$now> is a nonnegative finite timestamp in seconds and
+must fit the epoch range. Omit it or pass C<undef> for Linux C<CLOCK_MONOTONIC>.
+Use one time base for the sketch. Clear a writable window before switching
+clocks, for example after a reboot. For a frozen copy on another host, query
+with explicit timestamps from the source's time base. Cumulative sketches
+accept timestamps without applying expiration.
 
 =head2 Merging and introspection
 
-    $dd->merge($other);              # fold another sketch's values in (same alpha + num_buckets)
+    $dd->merge($other [, $now]);
     $dd->alpha; $dd->gamma; $dd->num_buckets;
-    $dd->stats;   # { alpha, gamma, num_buckets, count, zero_count, sum, min, max, mean, ops, mmap_size, frozen, readonly }
+    $dd->stats([$now]);
 
-C<merge> requires C<$other> to have the same C<alpha> and C<num_buckets> and
-croaks otherwise; afterwards this sketch represents the combined distribution.
+C<merge> requires matching C<alpha>, C<num_buckets>, and time geometry. It
+combines live source buckets with the destination at their original epochs,
+skipping epochs older than the destination still retains. C<stats> returns the
+live summary and lifetime operation count as a hash reference. It also reports
+C<window> and C<buckets> for windowed sketches.
 
 =head2 Lifecycle
 
@@ -204,7 +233,7 @@ C<mean>, C<sum>, C<count>, C<zero_count>, and C<stats> read them B<directly,
 taking no reader lock> -- the mapping is never written, so a read-only view
 works from a read-only file descriptor or a read-only filesystem, and any number
 of processes can share one C<PROT_READ> mapping. C<frozen> and C<readonly>
-report the two states.
+report the two states. Frozen windows still age at query time.
 
 B<Portability.> The on-disk format is native binary (native-endian 64-bit
 words), so a frozen file may be copied only between machines of the B<same
@@ -216,7 +245,7 @@ filesystem: the lock is a Linux futex (process-local to one kernel), and the
 =head1 SECURITY
 
 Backing files are created with mode C<0600> (owner-only) by default; pass an
-explicit octal mode (e.g. C<0660>) as the last argument to C<new> for cross-user
+explicit octal mode (e.g. C<0660>) after C<$num_buckets> to C<new> for cross-user
 sharing. The file is opened with C<O_NOFOLLOW> and C<O_EXCL>, and the header is
 validated on attach. Any process granted write access is trusted not to corrupt
 the mapping.

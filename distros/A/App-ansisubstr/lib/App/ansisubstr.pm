@@ -1,5 +1,5 @@
 package App::ansisubstr;
-our $VERSION = "0.01";
+our $VERSION = "0.02";
 
 use v5.24;
 use warnings;
@@ -28,6 +28,7 @@ use Getopt::EX::Hashed 1.05; {
 
     has '+help' => sub {
 	pod2usage
+	    -exitval  => 0,
 	    -verbose  => 99,
 	    -sections => [ qw(SYNOPSIS VERSION) ];
     };
@@ -73,7 +74,8 @@ sub run {
     while (my @set = splice @args, 0, 3) {
 	my($offset, $length, $replacement) = @set;
 	defined $offset and $offset->[0] =~ $integer or return usage();
-	not defined $length or $length->[0] =~ $integer or return usage();
+	not defined $length or $length->[0] =~ $integer or $length->[0] eq ''
+	    or return usage();
 	defined $_->[1] and return usage() for grep defined, $offset, $length;
 	if (defined $replacement and defined(my $color = $replacement->[1])) {
 	    $replacement->[0] = eval { ansi_color($color, $replacement->[0]) } // do {
@@ -82,6 +84,8 @@ sub run {
 	    };
 	}
 	push @ops, [ map { defined($_) ? $_->[0] : undef } $offset, $length, $replacement ];
+	# an empty LENGTH is to the end, as LENGTH omitted
+	$ops[-1][1] = undef if defined $ops[-1][1] and $ops[-1][1] eq '';
     }
     my $replace = defined $ops[0][2];
 
@@ -223,8 +227,11 @@ sub ansi_substr_line {
     defined $replacement or return $part[1];
     # a replacement takes the color at the start of the range, and an
     # insertion the color of the character before it
-    my $color = $len > 0 ? sgr_state($part[1], 'first') : sgr_state($part[0], 'last');
-    $replacement = $color . $replacement . "\e[m" if $color ne '';
+    # an empty replacement needs no color
+    if ($replacement ne '') {
+	my $color = $len > 0 ? sgr_state($part[1], 'first') : sgr_state($part[0], 'last');
+	$replacement = $color . $replacement . "\e[m" if $color ne '';
+    }
     join '', $part[0], $replacement, $part[2];
 }
 
@@ -264,7 +271,7 @@ App::ansisubstr - substr command handling ANSI terminal sequences
 
 =head1 VERSION
 
-Version 0.01
+Version 0.02
 
 =head1 DESCRIPTION
 

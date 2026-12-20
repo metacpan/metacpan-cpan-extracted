@@ -1,3 +1,4 @@
+CHANGES
 dist/manifest.pl
 dist/my_uninstall.sh
 dist/uninstall_module.pl
@@ -34,9 +35,8 @@ lib/App/SeismicUnixGui/big_streams/iSuvelan.pm
 lib/App/SeismicUnixGui/big_streams/iTopMute.pl
 lib/App/SeismicUnixGui/big_streams/iTopMute.pm
 lib/App/SeismicUnixGui/big_streams/iTopMutePicks2par.pm
-lib/App/SeismicUnixGui/big_streams/iVA.pl
-lib/App/SeismicUnixGui/big_streams/iVA.pm
 lib/App/SeismicUnixGui/big_streams/iVelocityAnalysis.pl
+lib/App/SeismicUnixGui/big_streams/iVelocityAnalysis.pm
 lib/App/SeismicUnixGui/big_streams/iVpicks2par.pm
 lib/App/SeismicUnixGui/big_streams/iVrms2Vint.pm
 lib/App/SeismicUnixGui/big_streams/iWrite_All_iva_out.pm
@@ -44,12 +44,14 @@ lib/App/SeismicUnixGui/big_streams/pre_built_big_stream.pm
 lib/App/SeismicUnixGui/big_streams/Project.pl
 lib/App/SeismicUnixGui/big_streams/RestoreProject.pl
 lib/App/SeismicUnixGui/big_streams/SetProject.pl
+lib/App/SeismicUnixGui/big_streams/specfem2d_global_constants.pm
 lib/App/SeismicUnixGui/big_streams/Sseg2su.pl
 lib/App/SeismicUnixGui/big_streams/Sucat.pl
 lib/App/SeismicUnixGui/big_streams/Sudipfilt.pl
 lib/App/SeismicUnixGui/big_streams/Synseis.pl
 lib/App/SeismicUnixGui/big_streams/Synseis.pm
 lib/App/SeismicUnixGui/big_streams/test.pl
+lib/App/SeismicUnixGui/c/bin/s.sh
 lib/App/SeismicUnixGui/c/bin/synseis
 lib/App/SeismicUnixGui/c/bin/synseis_old
 lib/App/SeismicUnixGui/c/bin/test
@@ -59,10 +61,8 @@ lib/App/SeismicUnixGui/c/synseis/makefile
 lib/App/SeismicUnixGui/c/synseis/run_me_only.sh
 lib/App/SeismicUnixGui/c/synseis/set_env_variables.sh
 lib/App/SeismicUnixGui/c/synseis/src/synseis.c
-lib/App/SeismicUnixGui/c/synseis/src/synseis_bck.c
 lib/App/SeismicUnixGui/configs/big_streams/BackupProject.config
 lib/App/SeismicUnixGui/configs/big_streams/BackupProject_config.pm
-lib/App/SeismicUnixGui/configs/big_streams/iBottom_Mute3.config
 lib/App/SeismicUnixGui/configs/big_streams/iBottomMute.config
 lib/App/SeismicUnixGui/configs/big_streams/iBottomMute_config.pm
 lib/App/SeismicUnixGui/configs/big_streams/immodpg.config
@@ -77,11 +77,10 @@ lib/App/SeismicUnixGui/configs/big_streams/iSurf4_top_left_image.config
 lib/App/SeismicUnixGui/configs/big_streams/iSurf4_top_middle_wiggle.config
 lib/App/SeismicUnixGui/configs/big_streams/iSurf4_top_right_image.config
 lib/App/SeismicUnixGui/configs/big_streams/iSurf4_top_right_wiggle.config
-lib/App/SeismicUnixGui/configs/big_streams/iTop_Mute3.config
 lib/App/SeismicUnixGui/configs/big_streams/iTopMute.config
 lib/App/SeismicUnixGui/configs/big_streams/iTopMute_config.pm
-lib/App/SeismicUnixGui/configs/big_streams/iVA.config
-lib/App/SeismicUnixGui/configs/big_streams/iVA_config.pm
+lib/App/SeismicUnixGui/configs/big_streams/iVelocityAnalysis.config
+lib/App/SeismicUnixGui/configs/big_streams/iVelocityAnalysis_config.pm
 lib/App/SeismicUnixGui/configs/big_streams/model.txt
 lib/App/SeismicUnixGui/configs/big_streams/Project.config
 lib/App/SeismicUnixGui/configs/big_streams/Project_config.pm
@@ -104,6 +103,8 @@ lib/App/SeismicUnixGui/configs/data/segdread.config
 lib/App/SeismicUnixGui/configs/data/segyread.config
 lib/App/SeismicUnixGui/configs/data/segyscan.config
 lib/App/SeismicUnixGui/configs/data/segywrite.config
+lib/App/SeismicUnixGui/configs/data/sfget.config
+lib/App/SeismicUnixGui/configs/data/sfsegyread.config
 lib/App/SeismicUnixGui/configs/data/suoldtonew.config
 lib/App/SeismicUnixGui/configs/data/supack1.config
 lib/App/SeismicUnixGui/configs/data/supack2.config
@@ -146,6 +147,7 @@ lib/App/SeismicUnixGui/configs/header/segyclean.config
 lib/App/SeismicUnixGui/configs/header/segyhdrmod.config
 lib/App/SeismicUnixGui/configs/header/segyhdrs.config
 lib/App/SeismicUnixGui/configs/header/setbhed.config
+lib/App/SeismicUnixGui/configs/header/sfget.config
 lib/App/SeismicUnixGui/configs/header/su3dchart.config
 lib/App/SeismicUnixGui/configs/header/suabshw.config
 lib/App/SeismicUnixGui/configs/header/suaddhead.config
@@ -309,6 +311,7 @@ lib/App/SeismicUnixGui/configs/plot/psmovie.config
 lib/App/SeismicUnixGui/configs/plot/pswigb.config
 lib/App/SeismicUnixGui/configs/plot/pswigp.config
 lib/App/SeismicUnixGui/configs/plot/scmap.config
+lib/App/SeismicUnixGui/configs/plot/sfimage.config
 lib/App/SeismicUnixGui/configs/plot/spsplot.config
 lib/App/SeismicUnixGui/configs/plot/supscontour.config
 lib/App/SeismicUnixGui/configs/plot/supscube.config
@@ -332,6 +335,7 @@ lib/App/SeismicUnixGui/configs/plot/ximage.config
 lib/App/SeismicUnixGui/configs/plot/xmovie.config
 lib/App/SeismicUnixGui/configs/plot/xpicker.config
 lib/App/SeismicUnixGui/configs/plot/xwigb.config
+lib/App/SeismicUnixGui/configs/shapeNcut/sfwindow.config
 lib/App/SeismicUnixGui/configs/shapeNcut/suflip.config
 lib/App/SeismicUnixGui/configs/shapeNcut/sugain.config
 lib/App/SeismicUnixGui/configs/shapeNcut/sugprfb.config
@@ -369,8 +373,10 @@ lib/App/SeismicUnixGui/configs/statsMath/suinterp.config
 lib/App/SeismicUnixGui/configs/statsMath/sumax.config
 lib/App/SeismicUnixGui/configs/statsMath/sumean.config
 lib/App/SeismicUnixGui/configs/statsMath/sumix.config
+lib/App/SeismicUnixGui/configs/statsMath/sunormalize.config
 lib/App/SeismicUnixGui/configs/statsMath/suop.config
 lib/App/SeismicUnixGui/configs/statsMath/suop2.config
+lib/App/SeismicUnixGui/configs/statsMath/suweight.config
 lib/App/SeismicUnixGui/configs/statsMath/suxcor.config
 lib/App/SeismicUnixGui/configs/statsMath/suxmax.config
 lib/App/SeismicUnixGui/configs/transform/dctcomp.config
@@ -386,6 +392,7 @@ lib/App/SeismicUnixGui/configs/transform/suicepstrum.config
 lib/App/SeismicUnixGui/configs/transform/suifft.config
 lib/App/SeismicUnixGui/configs/transform/suminphase.config
 lib/App/SeismicUnixGui/configs/transform/suphasevel.config
+lib/App/SeismicUnixGui/configs/transform/suradon.config
 lib/App/SeismicUnixGui/configs/transform/suspecfk.config
 lib/App/SeismicUnixGui/configs/transform/suspecfx.config
 lib/App/SeismicUnixGui/configs/transform/sutaup.config
@@ -397,13 +404,20 @@ lib/App/SeismicUnixGui/configs/well/sulprime.config
 lib/App/SeismicUnixGui/configs/well/suwellrf.config
 lib/App/SeismicUnixGui/developer/code/sunix/change_a_line_everywhere.pl
 lib/App/SeismicUnixGui/developer/code/sunix/convert2V08.pl
+lib/App/SeismicUnixGui/developer/code/sunix/convert2V09.pl
 lib/App/SeismicUnixGui/developer/code/sunix/copyNclean_sgy_up.pl
-lib/App/SeismicUnixGui/developer/code/sunix/nameNnumber.txt
+lib/App/SeismicUnixGui/developer/code/sunix/nameNcategory.txt
 lib/App/SeismicUnixGui/developer/code/sunix/prog_doc2pm.pm
 lib/App/SeismicUnixGui/developer/code/sunix/README.pm
 lib/App/SeismicUnixGui/developer/code/sunix/replacelines.pl
+lib/App/SeismicUnixGui/developer/code/sunix/sf_doc_read.pl
+lib/App/SeismicUnixGui/developer/code/sunix/sfdoc.pm
+lib/App/SeismicUnixGui/developer/code/sunix/sfdoc2pm_nameNcategory.pm
+lib/App/SeismicUnixGui/developer/code/sunix/sfdoc2pm_pt1.pl
+lib/App/SeismicUnixGui/developer/code/sunix/sfdoc2pm_pt2.pl
+lib/App/SeismicUnixGui/developer/code/sunix/sfnameNcategory.txt
 lib/App/SeismicUnixGui/developer/code/sunix/sudoc.pm
-lib/App/SeismicUnixGui/developer/code/sunix/sudoc2pm_nameNnumber.pm
+lib/App/SeismicUnixGui/developer/code/sunix/sudoc2pm_nameNcategory.pm
 lib/App/SeismicUnixGui/developer/code/sunix/sudoc2pm_pt1.pl
 lib/App/SeismicUnixGui/developer/code/sunix/sudoc2pm_pt2.pl
 lib/App/SeismicUnixGui/developer/code/sunix/sunix_package.pm
@@ -438,6 +452,7 @@ lib/App/SeismicUnixGui/developer/Stripped/data/segyscan.su.main.data_conversion
 lib/App/SeismicUnixGui/developer/Stripped/data/segywrite.c.hold.su.main.data_conversion
 lib/App/SeismicUnixGui/developer/Stripped/data/segywrite.su.main.data_conversion
 lib/App/SeismicUnixGui/developer/Stripped/data/segywrite_changes.txt
+lib/App/SeismicUnixGui/developer/Stripped/data/sfsegyread_changes.txt
 lib/App/SeismicUnixGui/developer/Stripped/data/suoldtonew.su.main.data_conversion
 lib/App/SeismicUnixGui/developer/Stripped/data/supack1.su.main.data_compression
 lib/App/SeismicUnixGui/developer/Stripped/data/supack2.su.main.data_compression
@@ -863,8 +878,10 @@ lib/App/SeismicUnixGui/developer/Stripped/well/suwellrf.su.main.well_logs
 lib/App/SeismicUnixGui/doc/FAQ_immodpg
 lib/App/SeismicUnixGui/doc/FAQ_SeismicUnixGui
 lib/App/SeismicUnixGui/doc/README_to_INSTALL
-lib/App/SeismicUnixGui/doc/SeismicUnixGuiInstallationGuide0.87.5.pdf
-lib/App/SeismicUnixGui/doc/SeismicUnixGuiTutorial0.87.5.pdf
+lib/App/SeismicUnixGui/doc/SeismicUnixGuiInstallationGuide0.88.0.docx
+lib/App/SeismicUnixGui/doc/SeismicUnixGuiInstallationGuide0.88.0.pdf
+lib/App/SeismicUnixGui/doc/SeismicUnixGuiTutorial0.88.0.docx
+lib/App/SeismicUnixGui/doc/SeismicUnixGuiTutorial0.88.0.pdf
 lib/App/SeismicUnixGui/fortran/bin/immodpg1.1
 lib/App/SeismicUnixGui/fortran/bin/stdsleep
 lib/App/SeismicUnixGui/fortran/Makefile
@@ -948,6 +965,7 @@ lib/App/SeismicUnixGui/fortran/src/wrimod2.for
 lib/App/SeismicUnixGui/fortran/src/write_model_file_text.f
 lib/App/SeismicUnixGui/fortran/src/write_yes_no_file.f
 lib/App/SeismicUnixGui/geopsy/dinver.pm
+lib/App/SeismicUnixGui/geopsy/gpdc2specfem2d.pm
 lib/App/SeismicUnixGui/geopsy/gpdcreport.pm
 lib/App/SeismicUnixGui/geopsy/gphistogram.pm
 lib/App/SeismicUnixGui/geopsy/gpprofile.pm
@@ -970,8 +988,11 @@ lib/App/SeismicUnixGui/messages/FileDialog_button_messages.pm
 lib/App/SeismicUnixGui/messages/FileDialog_close_messages.pm
 lib/App/SeismicUnixGui/messages/flows_messages.pm
 lib/App/SeismicUnixGui/messages/help_button_messages.pm
+lib/App/SeismicUnixGui/messages/iBottomMute_messages.pm
 lib/App/SeismicUnixGui/messages/immodpg_messages.pm
 lib/App/SeismicUnixGui/messages/iPick_messages.pm
+lib/App/SeismicUnixGui/messages/iTopMute_messages.pm
+lib/App/SeismicUnixGui/messages/iVelocityAnalysis_messages.pm
 lib/App/SeismicUnixGui/messages/message_director.pm
 lib/App/SeismicUnixGui/messages/notes.pl
 lib/App/SeismicUnixGui/messages/null_messages.pm
@@ -989,7 +1010,6 @@ lib/App/SeismicUnixGui/misc/blue_flow.pm
 lib/App/SeismicUnixGui/misc/check_buttons.pm
 lib/App/SeismicUnixGui/misc/cmpcc.pm
 lib/App/SeismicUnixGui/misc/color_listbox.pm
-lib/App/SeismicUnixGui/misc/conditions4big_streams.pm
 lib/App/SeismicUnixGui/misc/conditions4flows.pm
 lib/App/SeismicUnixGui/misc/config_superflows.pm
 lib/App/SeismicUnixGui/misc/control.pm
@@ -1004,7 +1024,7 @@ lib/App/SeismicUnixGui/misc/file_dialog.pm
 lib/App/SeismicUnixGui/misc/files_LSU.pm
 lib/App/SeismicUnixGui/misc/flow.pm
 lib/App/SeismicUnixGui/misc/flow_widgets.pm
-lib/App/SeismicUnixGui/misc/geometry_pack.pm
+lib/App/SeismicUnixGui/misc/geometry.pm
 lib/App/SeismicUnixGui/misc/get_pod_run_flows.pm
 lib/App/SeismicUnixGui/misc/green_flow.pm
 lib/App/SeismicUnixGui/misc/grey_flow.pm
@@ -1019,6 +1039,7 @@ lib/App/SeismicUnixGui/misc/label_boxes.pm
 lib/App/SeismicUnixGui/misc/manage_dirs_by.pm
 lib/App/SeismicUnixGui/misc/manage_files_by.pm
 lib/App/SeismicUnixGui/misc/manage_files_by2.pm
+lib/App/SeismicUnixGui/misc/manage_text_by.pm
 lib/App/SeismicUnixGui/misc/Math.pm
 lib/App/SeismicUnixGui/misc/message.pm
 lib/App/SeismicUnixGui/misc/mkparfile.pm
@@ -1047,14 +1068,12 @@ lib/App/SeismicUnixGui/misc/param_flow_green.pm
 lib/App/SeismicUnixGui/misc/param_flow_grey.pm
 lib/App/SeismicUnixGui/misc/param_flow_neutral.pm
 lib/App/SeismicUnixGui/misc/param_flow_pink.pm
+lib/App/SeismicUnixGui/misc/param_flow_refactored.pm
 lib/App/SeismicUnixGui/misc/param_sunix.pm
 lib/App/SeismicUnixGui/misc/param_widgets.pm
 lib/App/SeismicUnixGui/misc/param_widgets4pre_built_streams.pm
-lib/App/SeismicUnixGui/misc/param_widgets_blue.pm
-lib/App/SeismicUnixGui/misc/param_widgets_green.pm
-lib/App/SeismicUnixGui/misc/param_widgets_grey.pm
+lib/App/SeismicUnixGui/misc/param_widgets_color.pm
 lib/App/SeismicUnixGui/misc/param_widgets_neutral.pm
-lib/App/SeismicUnixGui/misc/param_widgets_pink.pm
 lib/App/SeismicUnixGui/misc/perl_declare.pm
 lib/App/SeismicUnixGui/misc/perl_flow.pm
 lib/App/SeismicUnixGui/misc/perl_header.pm
@@ -1069,11 +1088,11 @@ lib/App/SeismicUnixGui/misc/pod_declare.pm
 lib/App/SeismicUnixGui/misc/pod_flows.pm
 lib/App/SeismicUnixGui/misc/pod_log_flows.pm
 lib/App/SeismicUnixGui/misc/pod_prog_param_setup.pm
+lib/App/SeismicUnixGui/misc/pod_reader.pl
 lib/App/SeismicUnixGui/misc/pod_run_flows.pm
 lib/App/SeismicUnixGui/misc/premmod.pm
 lib/App/SeismicUnixGui/misc/program_name.pm
 lib/App/SeismicUnixGui/misc/project_selector.pm
-lib/App/SeismicUnixGui/misc/Project_Variables.pm
 lib/App/SeismicUnixGui/misc/read_psunix.pm
 lib/App/SeismicUnixGui/misc/readfiles.pm
 lib/App/SeismicUnixGui/misc/redisplay.pm
@@ -1102,7 +1121,9 @@ lib/App/SeismicUnixGui/misc/write_LSU.pm
 lib/App/SeismicUnixGui/misc/writefiles.pm
 lib/App/SeismicUnixGui/script/BackupProject
 lib/App/SeismicUnixGui/script/convert2V08
+lib/App/SeismicUnixGui/script/convert2V09
 lib/App/SeismicUnixGui/script/copyNclean_sgy_up
+lib/App/SeismicUnixGui/script/find_system_perl.sh
 lib/App/SeismicUnixGui/script/geopsy2supiks.sh
 lib/App/SeismicUnixGui/script/iBottomMute
 lib/App/SeismicUnixGui/script/immodpg
@@ -1110,7 +1131,7 @@ lib/App/SeismicUnixGui/script/iPick
 lib/App/SeismicUnixGui/script/iSA
 lib/App/SeismicUnixGui/script/iSpectralAnalysis
 lib/App/SeismicUnixGui/script/iTopMute
-lib/App/SeismicUnixGui/script/iVA
+lib/App/SeismicUnixGui/script/iVelocityAnalysis
 lib/App/SeismicUnixGui/script/L_SU.pl
 lib/App/SeismicUnixGui/script/L_SU_project_selector.pl
 lib/App/SeismicUnixGui/script/LICENSE
@@ -1128,6 +1149,7 @@ lib/App/SeismicUnixGui/script/Sseg2su
 lib/App/SeismicUnixGui/script/Sucat
 lib/App/SeismicUnixGui/script/Sudipfilt
 lib/App/SeismicUnixGui/script/Synseis
+lib/App/SeismicUnixGui/script/update_main_version_number.pl
 lib/App/SeismicUnixGui/script/xk
 lib/App/SeismicUnixGui/specs/big_streams/BackupProject_spec.pm
 lib/App/SeismicUnixGui/specs/big_streams/iBottomMute_spec.pm
@@ -1138,7 +1160,7 @@ lib/App/SeismicUnixGui/specs/big_streams/iPick_specC.pm
 lib/App/SeismicUnixGui/specs/big_streams/iPick_specD.pm
 lib/App/SeismicUnixGui/specs/big_streams/iSpectralAnalysis_spec.pm
 lib/App/SeismicUnixGui/specs/big_streams/iTopMute_spec.pm
-lib/App/SeismicUnixGui/specs/big_streams/iVA_spec.pm
+lib/App/SeismicUnixGui/specs/big_streams/iVelocityAnalysis_spec.pm
 lib/App/SeismicUnixGui/specs/big_streams/Project_spec.pm
 lib/App/SeismicUnixGui/specs/big_streams/RestoreProject_spec.pm
 lib/App/SeismicUnixGui/specs/big_streams/Sseg2su_spec.pm
@@ -1155,6 +1177,8 @@ lib/App/SeismicUnixGui/specs/data/segdread_spec.pm
 lib/App/SeismicUnixGui/specs/data/segyread_spec.pm
 lib/App/SeismicUnixGui/specs/data/segyscan_spec.pm
 lib/App/SeismicUnixGui/specs/data/segywrite_spec.pm
+lib/App/SeismicUnixGui/specs/data/sfget_spec.pm
+lib/App/SeismicUnixGui/specs/data/sfsegyread_spec.pm
 lib/App/SeismicUnixGui/specs/data/suoldtonew_spec.pm
 lib/App/SeismicUnixGui/specs/data/supack1_spec.pm
 lib/App/SeismicUnixGui/specs/data/supack2_spec.pm
@@ -1197,6 +1221,7 @@ lib/App/SeismicUnixGui/specs/header/segyclean_spec.pm
 lib/App/SeismicUnixGui/specs/header/segyhdrmod_spec.pm
 lib/App/SeismicUnixGui/specs/header/segyhdrs_spec.pm
 lib/App/SeismicUnixGui/specs/header/setbhed_spec.pm
+lib/App/SeismicUnixGui/specs/header/sfget_spec.pm
 lib/App/SeismicUnixGui/specs/header/su3dchart_spec.pm
 lib/App/SeismicUnixGui/specs/header/suabshw_spec.pm
 lib/App/SeismicUnixGui/specs/header/suaddhead_spec.pm
@@ -1358,6 +1383,7 @@ lib/App/SeismicUnixGui/specs/plot/psmovie_spec.pm
 lib/App/SeismicUnixGui/specs/plot/pswigb_spec.pm
 lib/App/SeismicUnixGui/specs/plot/pswigp_spec.pm
 lib/App/SeismicUnixGui/specs/plot/scmap_spec.pm
+lib/App/SeismicUnixGui/specs/plot/sfimage_spec.pm
 lib/App/SeismicUnixGui/specs/plot/spsplot_spec.pm
 lib/App/SeismicUnixGui/specs/plot/supscontour_spec.pm
 lib/App/SeismicUnixGui/specs/plot/supscube_spec.pm
@@ -1381,6 +1407,7 @@ lib/App/SeismicUnixGui/specs/plot/ximage_spec.pm
 lib/App/SeismicUnixGui/specs/plot/xmovie_spec.pm
 lib/App/SeismicUnixGui/specs/plot/xpicker_spec.pm
 lib/App/SeismicUnixGui/specs/plot/xwigb_spec.pm
+lib/App/SeismicUnixGui/specs/shapeNcut/sfwindow_spec.pm
 lib/App/SeismicUnixGui/specs/shapeNcut/suflip_spec.pm
 lib/App/SeismicUnixGui/specs/shapeNcut/sugain_spec.pm
 lib/App/SeismicUnixGui/specs/shapeNcut/sugprfb_spec.pm
@@ -1412,9 +1439,11 @@ lib/App/SeismicUnixGui/specs/statsMath/suinterp_spec.pm
 lib/App/SeismicUnixGui/specs/statsMath/sumax_spec.pm
 lib/App/SeismicUnixGui/specs/statsMath/sumean_spec.pm
 lib/App/SeismicUnixGui/specs/statsMath/sumix_spec.pm
+lib/App/SeismicUnixGui/specs/statsMath/sunormalize_spec.pm
 lib/App/SeismicUnixGui/specs/statsMath/suop2_spec.pm
 lib/App/SeismicUnixGui/specs/statsMath/suop_spec.pm
 lib/App/SeismicUnixGui/specs/statsMath/susort_spec.pm
+lib/App/SeismicUnixGui/specs/statsMath/suweight_spec.pm
 lib/App/SeismicUnixGui/specs/statsMath/suxcor_spec.pm
 lib/App/SeismicUnixGui/specs/statsMath/suxmax_spec.pm
 lib/App/SeismicUnixGui/specs/transform/dctcomp_spec.pm
@@ -1430,6 +1459,7 @@ lib/App/SeismicUnixGui/specs/transform/suicepstrum_spec.pm
 lib/App/SeismicUnixGui/specs/transform/suifft_spec.pm
 lib/App/SeismicUnixGui/specs/transform/suminphase_spec.pm
 lib/App/SeismicUnixGui/specs/transform/suphasevel_spec.pm
+lib/App/SeismicUnixGui/specs/transform/suradon_spec.pm
 lib/App/SeismicUnixGui/specs/transform/suspecfx_spec.pm
 lib/App/SeismicUnixGui/specs/transform/sutaup_spec.pm
 lib/App/SeismicUnixGui/specs/well/las2su_spec.pm
@@ -1438,6 +1468,9 @@ lib/App/SeismicUnixGui/specs/well/subackush_spec.pm
 lib/App/SeismicUnixGui/specs/well/sugassman_spec.pm
 lib/App/SeismicUnixGui/specs/well/sulprime_spec.pm
 lib/App/SeismicUnixGui/specs/well/suwellrf_spec.pm
+lib/App/SeismicUnixGui/SUG_py/misc/local_user_constants.py
+lib/App/SeismicUnixGui/SUG_py/misc/my_read.py
+lib/App/SeismicUnixGui/SUG_py/misc/project_paths.py
 lib/App/SeismicUnixGui/sunix/data/ctrlstrip.pm
 lib/App/SeismicUnixGui/sunix/data/data_in.pm
 lib/App/SeismicUnixGui/sunix/data/data_out.pm
@@ -1448,6 +1481,8 @@ lib/App/SeismicUnixGui/sunix/data/segyread.pm
 lib/App/SeismicUnixGui/sunix/data/segyread_old.pm
 lib/App/SeismicUnixGui/sunix/data/segyscan.pm
 lib/App/SeismicUnixGui/sunix/data/segywrite.pm
+lib/App/SeismicUnixGui/sunix/data/sfget.pm
+lib/App/SeismicUnixGui/sunix/data/sfsegyread.pm
 lib/App/SeismicUnixGui/sunix/data/suoldtonew.pm
 lib/App/SeismicUnixGui/sunix/data/supack1.pm
 lib/App/SeismicUnixGui/sunix/data/supack2.pm
@@ -1492,6 +1527,7 @@ lib/App/SeismicUnixGui/sunix/header/segyhdrmod.pm
 lib/App/SeismicUnixGui/sunix/header/segyhdrs.pm
 lib/App/SeismicUnixGui/sunix/header/segyhdrs_old.pm
 lib/App/SeismicUnixGui/sunix/header/setbhed.pm
+lib/App/SeismicUnixGui/sunix/header/sfget.pm
 lib/App/SeismicUnixGui/sunix/header/su3dchart.pm
 lib/App/SeismicUnixGui/sunix/header/suabshw.pm
 lib/App/SeismicUnixGui/sunix/header/suaddhead.pm
@@ -1655,6 +1691,7 @@ lib/App/SeismicUnixGui/sunix/plot/psmovie.pm
 lib/App/SeismicUnixGui/sunix/plot/pswigb.pm
 lib/App/SeismicUnixGui/sunix/plot/pswigp.pm
 lib/App/SeismicUnixGui/sunix/plot/scmap.pm
+lib/App/SeismicUnixGui/sunix/plot/sfimage.pm
 lib/App/SeismicUnixGui/sunix/plot/spsplot.pm
 lib/App/SeismicUnixGui/sunix/plot/supscontour.pm
 lib/App/SeismicUnixGui/sunix/plot/supscube.pm
@@ -1679,6 +1716,7 @@ lib/App/SeismicUnixGui/sunix/plot/ximage.pm
 lib/App/SeismicUnixGui/sunix/plot/xmovie.pm
 lib/App/SeismicUnixGui/sunix/plot/xpicker.pm
 lib/App/SeismicUnixGui/sunix/plot/xwigb.pm
+lib/App/SeismicUnixGui/sunix/shapeNcut/sfwindow.pm
 lib/App/SeismicUnixGui/sunix/shapeNcut/suflip.pm
 lib/App/SeismicUnixGui/sunix/shapeNcut/sugain.pm
 lib/App/SeismicUnixGui/sunix/shapeNcut/sugprfb.pm
@@ -1713,8 +1751,10 @@ lib/App/SeismicUnixGui/sunix/statsMath/suinterp.pm
 lib/App/SeismicUnixGui/sunix/statsMath/sumax.pm
 lib/App/SeismicUnixGui/sunix/statsMath/sumean.pm
 lib/App/SeismicUnixGui/sunix/statsMath/sumix.pm
+lib/App/SeismicUnixGui/sunix/statsMath/sunormalize.pm
 lib/App/SeismicUnixGui/sunix/statsMath/suop.pm
 lib/App/SeismicUnixGui/sunix/statsMath/suop2.pm
+lib/App/SeismicUnixGui/sunix/statsMath/suweight.pm
 lib/App/SeismicUnixGui/sunix/statsMath/suxcor.pm
 lib/App/SeismicUnixGui/sunix/statsMath/suxmax.pm
 lib/App/SeismicUnixGui/sunix/transform/dctcomp.pm
@@ -1730,6 +1770,7 @@ lib/App/SeismicUnixGui/sunix/transform/suicepstrum.pm
 lib/App/SeismicUnixGui/sunix/transform/suifft.pm
 lib/App/SeismicUnixGui/sunix/transform/suminphase.pm
 lib/App/SeismicUnixGui/sunix/transform/suphasevel.pm
+lib/App/SeismicUnixGui/sunix/transform/suradon.pm
 lib/App/SeismicUnixGui/sunix/transform/suspecfk.pm
 lib/App/SeismicUnixGui/sunix/transform/suspecfx.pm
 lib/App/SeismicUnixGui/sunix/transform/sutaup.pm
@@ -1739,15 +1780,10 @@ lib/App/SeismicUnixGui/sunix/well/subackush.pm
 lib/App/SeismicUnixGui/sunix/well/sugassman.pm
 lib/App/SeismicUnixGui/sunix/well/sulprime.pm
 lib/App/SeismicUnixGui/sunix/well/suwellrf.pm
-Makefile
 Makefile.PL
 MANIFEST			This list of files
-MANIFEST.bak
 MANIFEST.SKIP
-myChain.sh
-pm_to_blib
 README.md
-t/.sunix.t.swp
 t/big_streams.t
 t/configs.t
 t/developer.t

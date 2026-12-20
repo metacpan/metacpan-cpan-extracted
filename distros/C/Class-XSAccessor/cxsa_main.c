@@ -10,32 +10,26 @@ autoxs_hashkey * CXSAccessor_last_hashkey = NULL;
 autoxs_hashkey * CXSAccessor_hashkeys = NULL;
 HashTable* CXSAccessor_reverse_hashkeys = NULL;
 
-
-/* TODO the array index storage is still thought to not be 100%
- * thread-safe during re-allocation and concurrent access by an
- * implementation XSUB. Requires the same linked-list dance as the
- * hash case. */
-U32 CXSAccessor_no_arrayindices = 0;
-U32 CXSAccessor_free_arrayindices_no = 0;
-I32* CXSAccessor_arrayindices = NULL;
-
-U32 CXSAccessor_reverse_arrayindices_length = 0;
-I32* CXSAccessor_reverse_arrayindices = NULL;
-
 /*************************
- * implementation section 
+ * implementation section
  *************************/
 
 /* implement hash containers */
 
 STATIC
 autoxs_hashkey *
-_new_hashkey() {
+_new_hashkey(pTHX_ const char* key, const I32 signed_len) {
+  const STRLEN bytelen = (STRLEN)(signed_len < 0 ? -signed_len : signed_len);
   autoxs_hashkey * retval;
-  retval = (autoxs_hashkey *) cxa_malloc( sizeof(autoxs_hashkey) );
+  cxa_malloc(retval, 1, autoxs_hashkey);
   retval->next = NULL;
+  cxa_malloc(retval->key, bytelen + 1, char);
+  cxa_memcpy(retval->key, key, bytelen, char);
+  retval->key[bytelen] = '\0';
+  retval->len = signed_len;
+  PERL_HASH(retval->hash, key, bytelen);
 
-  if (CXSAccessor_last_hashkey != NULL) { /* apend to list */
+  if (CXSAccessor_last_hashkey != NULL) { /* append to list */
     CXSAccessor_last_hashkey->next = retval;
   }
   else { /* init */
@@ -46,81 +40,102 @@ _new_hashkey() {
   return retval;
 }
 
+#ifdef USE_ITHREADS
+STATIC void
+_cxsa_unlock_global(pTHX_ void *arg) {
+  cxsa_global_lock *lock = (cxsa_global_lock *)arg;
+  PERL_UNUSED_CONTEXT;
+  CXSA_RELEASE_GLOBAL_LOCK(*lock);
+}
+#endif
+
+STATIC void
+_cxsa_free_shared(pTHX_ void *ptr) {
+  PERL_UNUSED_CONTEXT;
+  cxa_free(ptr);
+}
+
 autoxs_hashkey *
-get_hashkey(pTHX_ const char* key, const I32 len) {
+get_hashkey(pTHX_ const char* key, const STRLEN keylen, bool is_utf8) {
   autoxs_hashkey * hashkey;
+  const char *use_key = key;
+  STRLEN use_len = keylen;
+  char *downgraded = NULL;
+  I32 signed_len;
+
+  if (keylen > 10000000)
+    croak("Hash key length exceeds maximum supported length (10000000)");
+
+  if (is_utf8) {
+    const U8 *p = (const U8 *)key;
+    bool has_high = FALSE;
+    bool can_downgrade = TRUE;
+    STRLEN i;
+
+    for (i = 0; i < keylen; ) {
+      const U8 b = p[i];
+      if (b < 0x80) {
+        i++;
+      }
+      else if ((b == 0xC2 || b == 0xC3) && (i + 1 < keylen) && ((p[i + 1] & 0xC0) == 0x80)) {
+        has_high = TRUE;
+        i += 2;
+      }
+      else {
+        can_downgrade = FALSE;
+        break;
+      }
+    }
+
+    if (can_downgrade) {
+      if (!has_high) {
+        is_utf8 = FALSE;
+      }
+      else {
+        STRLEN new_len = 0;
+        cxa_malloc(downgraded, keylen, char);
+        for (i = 0; i < keylen; ) {
+          const U8 b = p[i];
+          if (b < 0x80) {
+            downgraded[new_len++] = (char)b;
+            i++;
+          }
+          else {
+            downgraded[new_len++] = (char)(((b & 0x03) << 6) | (p[i + 1] & 0x3F));
+            i += 2;
+          }
+        }
+        use_key = downgraded;
+        use_len = new_len;
+        is_utf8 = FALSE;
+      }
+    }
+  }
+
+  signed_len = is_utf8 ? -((I32)use_len) : (I32)use_len;
+
+  ENTER;
+  if (downgraded != NULL)
+    SAVEDESTRUCTOR_X(_cxsa_free_shared, downgraded);
 
   CXSA_ACQUIRE_GLOBAL_LOCK(CXSAccessor_lock);
+#ifdef USE_ITHREADS
+  SAVEDESTRUCTOR_X(_cxsa_unlock_global, &CXSAccessor_lock);
+#endif
 
   /* init */
   if (CXSAccessor_reverse_hashkeys == NULL)
-    CXSAccessor_reverse_hashkeys = CXSA_HashTable_new(16, 0.9);
+    CXSAccessor_reverse_hashkeys = CXSA_HashTable_new(aTHX_ 16, 0.9);
 
-  hashkey = (autoxs_hashkey *) CXSA_HashTable_fetch(CXSAccessor_reverse_hashkeys, key, (STRLEN)len);
+  hashkey = (autoxs_hashkey *) CXSA_HashTable_fetch(CXSAccessor_reverse_hashkeys, use_key, signed_len);
   if (hashkey == NULL) { /* does not exist */
-    hashkey = _new_hashkey();
+    hashkey = _new_hashkey(aTHX_ use_key, signed_len);
     /* store the new hash key in the reverse lookup table */
-    CXSA_HashTable_store(CXSAccessor_reverse_hashkeys, key, len, hashkey);
+    CXSA_HashTable_store(aTHX_ CXSAccessor_reverse_hashkeys, use_key, signed_len, hashkey);
   }
 
-  CXSA_RELEASE_GLOBAL_LOCK(CXSAccessor_lock);
+  LEAVE;
 
   return hashkey;
-}
-
-
-
-/* implement array containers */
-
-STATIC
-void
-_resize_array(I32** array, U32* len, U32 newlen) {
-  *array = (I32*)cxa_realloc((void*)(*array), newlen*sizeof(I32));
-  *len = newlen;
-}
-
-STATIC
-void
-_resize_array_init(I32** array, U32* len, U32 newlen, I32 init) {
-  U32 i;
-  *array = (I32*)cxa_realloc((void*)(*array), newlen*sizeof(I32));
-  for (i = *len; i < newlen; ++i)
-    (*array)[i] = init;
-  *len = newlen;
-}
-
-/* this is private, call get_internal_array_index instead */
-I32
-_new_internal_arrayindex() {
-  if (CXSAccessor_no_arrayindices == CXSAccessor_free_arrayindices_no) {
-    U32 extend = 2 + CXSAccessor_no_arrayindices * 2;
-    /*printf("extending array index storage by %u\n", extend);*/
-    _resize_array(&CXSAccessor_arrayindices, &CXSAccessor_no_arrayindices, extend);
-  }
-  return CXSAccessor_free_arrayindices_no++;
-}
-
-I32 get_internal_array_index(I32 object_ary_idx) {
-  I32 new_index;
-
-  CXSA_ACQUIRE_GLOBAL_LOCK(CXSAccessor_lock);
-
-  if (CXSAccessor_reverse_arrayindices_length <= (U32)object_ary_idx)
-    _resize_array_init( &CXSAccessor_reverse_arrayindices,
-                        &CXSAccessor_reverse_arrayindices_length,
-                        object_ary_idx+1, -1 );
-
-  /* -1 == "undef" */
-  if (CXSAccessor_reverse_arrayindices[object_ary_idx] > -1) {
-    CXSA_RELEASE_GLOBAL_LOCK(CXSAccessor_lock);
-    return CXSAccessor_reverse_arrayindices[object_ary_idx];
-  }
-
-  new_index = _new_internal_arrayindex();
-  CXSAccessor_reverse_arrayindices[object_ary_idx] = new_index;
-
-  CXSA_RELEASE_GLOBAL_LOCK(CXSAccessor_lock);
-
-  return new_index;
 }
 

@@ -1,7 +1,7 @@
 package Dancer2::Plugin::REST;
 our $AUTHORITY = 'cpan:SUKRIA';
 # ABSTRACT: A plugin for writing RESTful apps with Dancer2
-$Dancer2::Plugin::REST::VERSION = '1.03';
+$Dancer2::Plugin::REST::VERSION = '2.00';
 use 5.12.0;  # for the sub attributes
 
 use strict;
@@ -35,11 +35,15 @@ sub prepare_serializer_for_format :PluginKeyword {
     my $self = shift;
 
     my $conf = $self->app->config;
-    if( my $serializer = $conf->{serializer} ) {
-        warn "serializer '$serializer' specified in config file, overrode by Dancer2::Plugin::REST\n";
+    unless( my $serializer = $conf->{serializer} ) {
+		$conf->{serializer} = 'Mutable';
+		$conf->{engines}{serializer}{Mutable}{mapping} //= {
+			'text/x-yaml'        => 'YAML',
+			'text/x-json'        => 'JSON',
+			'application/json'   => 'JSON',
+			'text/html'          => 'AsIs',
+		};
     }
-
-    $conf->{serializer} = 'Mutable::REST';
 
     $self->add_hook( Dancer2::Core::Hook->new(
         name => 'before',
@@ -111,29 +115,17 @@ plugin_keywords pairmap {
 1;
 
 package 
-    Dancer2::Serializer::Mutable::REST;
-
-# TODO write patch for D2:S:M to provide our own mapping
-# and then we'll be able to preserce the 'text/html'
+	Dancer2::Serializer::AsIs;
 
 use Moo;
 
-extends 'Dancer2::Serializer::Mutable';
+with 'Dancer2::Core::Role::Serializer';
 
-around _get_content_type => sub {
-    my( $orig, $self, $entity ) = @_;
+has '+content_type' => ( default => sub {'text/plain'} );
 
-    $self->has_request or return;
+sub serialize { $_[1] }
 
-    my $ct = $self->request->header( 'content_type' );
-
-    if( $ct eq 'text/html' or $ct eq '' ) {
-        $self->set_content_type( 'text/html' );
-        return;
-    }
-
-    $orig->($self,$entity);
-};
+sub deserialize { $_[1] }
 
 1;
 
@@ -149,7 +141,7 @@ Dancer2::Plugin::REST - A plugin for writing RESTful apps with Dancer2
 
 =head1 VERSION
 
-version 1.03
+version 2.00
 
 =head1 SYNOPSIS
 
@@ -181,25 +173,12 @@ version 1.03
 
 This plugin helps you write a RESTful webservice with Dancer2.
 
-=head1 CONFIGURATION
-
-=head2 serializers
-
-The default format serializer hash which maps a given C<:format> to 
-a C<Dancer2::Serializer::*> serializer. Unless overriden in the 
-configuration, it defaults to:
-
-    serializers:
-      json: JSON
-      yml:  YAML
-      dump: Dumper
-
 =head1 KEYWORDS
 
 =head2 prepare_serializer_for_format
 
 When this pragma is used, a before filter is set by the plugin to automatically
-change the serializer when a format is detected in the URI.
+change the serializer format is detected in the URI.
 
 That means that each route you define with a B<:format> param or captures token 
 will trigger a serializer definition, if the format is known.
@@ -209,6 +188,24 @@ handlers, without explicitly handling the outgoing data format.
 
 Regexp routes will use the file-extension from captures->{'format'} to determine
 the serialization format.
+
+Also, if a serializer has not been explicitly given in the configuration, 
+it'll be automatically set to L<Dancer2::Serializer::Mutable> with 
+its configuration set to
+
+	engines:
+		serializer:
+			Mutable: 
+				mapping: 
+					text/x-yaml:      YAML
+					text/x-json:      JSON
+					application/json: JSON
+					text/html:        AsIs
+
+Note that this is almost its default configuration, with the main difference 
+being the serializing of C<text/html>, which is set as a passthrough by 
+C<Danver2::Plugin::REST> to allow endpoints to send serialized data when 
+asked and plain ol' HTML pages when not.
 
 =head2 resource
 
@@ -337,8 +334,7 @@ This module is released under the same terms as Perl itself.
 
 =head1 AUTHORS
 
-This module has been written by Alexis Sukrieh C<< <sukria@sukria.net> >> and Franck
-Cuny.
+This module has been written by Alexis Sukrieh C<< <sukria@sukria.net> >> and Franck Cuny, and maintained by Yanick Champoux.
 
 =head1 SEE ALSO
 

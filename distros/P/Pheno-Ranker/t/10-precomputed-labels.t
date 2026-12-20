@@ -49,6 +49,14 @@ is slurp("$reexport.coverage_stats.json"), $original{coverage_stats}, 'cached ex
 is slurp(catfile($dir, 'plain.rank.txt')), slurp(catfile($dir, 'fresh.rank.txt')), 'plain labels do not change ranking';
 is slurp(catfile($dir, 'plain.target.csv')), slurp(catfile($dir, 'fresh.target.csv')), 'plain sidecar restores exact alignment';
 
+my $rank_only = catfile($dir, 'rank-only.txt');
+my $args = $cli->parse_args('--prp', $prefix, '-t', $target, '--include-terms', 'phenotypicFeatures',
+    '--sort-by', 'jaccard', '--max-out', 2, '--out-file', $rank_only);
+$args->{cli} = 0;
+Pheno::Ranker->new($args)->run;
+is slurp($rank_only), slurp(catfile($dir, 'fresh.rank.txt')),
+    'ranking without alignment matches the full ranking for precomputed references';
+
 gzip "$prefix.labels.json" => "$prefix.labels.json.gz" or die $GzipError;
 unlink "$prefix.labels.json" or die $!;
 run_case('gzip', '--prp', $prefix);

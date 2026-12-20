@@ -1,51 +1,24 @@
-use utf8;
-
 package JSON::API::v1::Error;
-our $VERSION = '0.002';
-use Moose;
-use namespace::autoclean;
+our $VERSION = '0.004';
+# ABSTRACT: A JSON API error object according to jsonapi.org v1 specification
 
-# ABSTRACT: A JSON API object according to jsonapi.org v1 specification
+use v5.26;
+use Object::Pad;
 
-has id => (
-    is        => 'ro',
-    isa       => 'Str',
-    predicate => 'has_id',
-);
+class JSON::API::v1::Error :does(JSON::API::v1::Roles::TO_JSON)
+    :does(JSON::API::v1::Roles::MetaObject)
+    :does(JSON::API::v1::Roles::Links);
 
-has status => (
-    is        => 'ro',
-    isa       => 'Int',          # TODO: HTTP::Status type
-    predicate => 'has_status',
-);
+use Carp qw(croak);
 
-has code => (
-    is        => 'ro',
-    isa       => 'Str',
-    predicate => 'has_code',
-);
+field $id :reader :param = undef;
+field $status :reader :param = undef;
+field $code :reader :param = undef;
+field $title :reader :param = undef;
+field $detail :reader :param = undef;
+field $source :reader :param = undef;
 
-has title => (
-    is        => 'ro',
-    isa       => 'Str',
-    predicate => 'has_title',
-);
-
-has detail => (
-    is        => 'ro',
-    isa       => 'Defined',
-    predicate => 'has_detail',
-);
-
-has source => (
-    is        => 'ro',
-    isa       => 'Defined',
-    predicate => 'has_source',
-);
-
-sub TO_JSON {
-    my $self = shift;
-
+method TO_JSON {
     my %rv;
     foreach (qw(id status code title detail source links)) {
         my $has = 'has_' . $_;
@@ -53,19 +26,45 @@ sub TO_JSON {
             $rv{$_} = $self->$_;
         }
     }
+    $rv{status} = "$rv{status}" if exists $rv{status};
     $rv{meta} = $self->meta_object if $self->has_meta_object;
 
+    croak("Unable to represent an error object, it needs at least one member")
+        unless %rv;
     return \%rv;
 }
 
-with qw(
-    JSON::API::v1::Roles::TO_JSON
-    JSON::API::v1::Roles::MetaObject
-    JSON::API::v1::Roles::Links
-);
+method has_id {
+    return 1 if defined $id;
+    return 0;
+}
 
+method has_status {
+    return 1 if defined $status;
+    return 0;
+}
 
-__PACKAGE__->meta->make_immutable;
+method has_code {
+    return 1 if defined $code;
+    return 0;
+}
+
+method has_title {
+    return 1 if defined $title;
+    return 0;
+}
+
+method has_detail {
+    return 1 if defined $detail;
+    return 0;
+}
+
+method has_source {
+    return 1 if defined $source;
+    return 0;
+}
+
+1;
 
 __END__
 
@@ -75,18 +74,18 @@ __END__
 
 =head1 NAME
 
-JSON::API::v1::Error - A JSON API object according to jsonapi.org v1 specification
+JSON::API::v1::Error - A JSON API error object according to jsonapi.org v1 specification
 
 =head1 VERSION
 
-version 0.002
+version 0.004
 
 =head1 SYNOPSIS
 
 =head1 DESCRIPTION
 
-This module attempts to make a Moose object behave like a JSON API object as
-defined by L<jsonapi.org>. This object adheres to the v1 specification
+This module attempts to make an object behave like a JSON API object as defined
+by L<jsonapi.org>. This object adheres to the v1 specification
 
 =head1 ATTRIBUTES
 

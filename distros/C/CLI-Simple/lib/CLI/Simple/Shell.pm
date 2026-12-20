@@ -3,7 +3,7 @@ package CLI::Simple::Shell;
 use strict;
 use warnings;
 
-our $VERSION = '2.7.1';
+our $VERSION = '2.8.0';
 
 1;
 

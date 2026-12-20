@@ -6,7 +6,7 @@ use Carp qw/croak/;
 use Class::XSAccessor;
 use Class::XSAccessor::Heavy;
 
-our $VERSION = '1.19';
+our $VERSION = '1.20';
 
 sub import {
   my $own_class = shift;
@@ -31,7 +31,7 @@ sub import {
                         ["setter", $set_subs],
                         ["accessor", $acc_subs],
                         ["lvalue_accessor", $lvacc_subs],
-                        ["pred_subs", $pred_subs] )
+                        ["predicate", $pred_subs] )
   {
     my $subs = $subtype->[1];
     foreach my $subname (keys %$subs) {
@@ -53,10 +53,20 @@ sub import {
 sub _generate_method {
   my ($caller_pkg, $subname, $array_index, $opts, $type) = @_;
 
-  croak("Cannot use undef as a array index for generating an XS $type accessor. (Sub: $subname)")
-    if not defined $array_index;
+  if ($type ne 'constructor' && $type ne 'true' && $type ne 'false') {
+    croak("Cannot use undef as a array index for generating an XS $type accessor. (Sub: $subname)")
+      if not defined $array_index;
 
-  $subname = "${caller_pkg}::$subname" if $subname !~ /::/;
+    croak("Invalid array index '$array_index' for generating an XS $type accessor: must be a non-negative integer between 0 and 10000000. (Sub: $subname)")
+      if $array_index !~ /^\d+\z/ || $array_index > 10_000_000;
+  }
+
+  if (index($subname, "\0") != -1) {
+    croak("Subroutine name contains embedded NUL byte");
+  }
+
+  $subname = "${caller_pkg}::$subname" if $subname !~ /::/ && $subname !~ /'/;
+  $subname =~ s/'/::/g;
 
   Class::XSAccessor::Heavy::check_sub_existence($subname) if not $opts->{replace};
   no warnings 'redefine'; # don't warn about an explicitly requested redefine
@@ -64,7 +74,7 @@ sub _generate_method {
   if ($type eq 'getter') {
     newxs_getter($subname, $array_index);
   }
-  if ($type eq 'lvalue_accessor') {
+  elsif ($type eq 'lvalue_accessor') {
     newxs_lvalue_accessor($subname, $array_index);
   }
   elsif ($type eq 'setter') {
@@ -263,19 +273,27 @@ again in B<any> thread.
 
 =head1 SEE ALSO
 
-L<Class::XSAccessor>
+=over
 
-L<AutoXS>
+=item * L<Class::XSAccessor>
 
-=head1 AUTHOR
+=item * L<AutoXS>
 
-Steffen Mueller E<lt>smueller@cpan.orgE<gt>
+=back
 
-chocolateboy E<lt>chocolate@cpan.orgE<gt>
+=head1 AUTHORS
+
+=over
+
+=item * Steffen Mueller E<lt>cpan@steffen-mueller.netE<gt>
+
+=item * chocolateboy E<lt>chocolate@cpan.orgE<gt>
+
+=back
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (C) 2008, 2009, 2010, 2011, 2012, 2013 by Steffen Mueller
+Copyright (C) 2008-2026 by Steffen Mueller
 
 This library is free software; you can redistribute it and/or modify
 it under the same terms as Perl itself, either Perl version 5.8 or,

@@ -27,9 +27,12 @@ pheno-ranker: A script that performs semantic similarity in PXF/BFF data structu
      -age                             Include age-related variables; excludes agent-like terms (BFF/PXF-only) [>no-age|age]
      -a, --align [path/basename]      Write alignment file(s). If not specified, default filenames are used [default: alignment.*]
      -append-prefixes <prefixes>      Prefixes for primary_key when #cohorts >= 2 [default: C]
+     --cohort-engine <engine>         Cohort scoring: auto (default), packed or inverted
      -config <file>                   YAML config file to modify default parameters [default: share/conf/config.yaml]
      -cytoscape-json [file]           Writes an undirected graph in Cytoscape-compatible JSON [default: graph.json]
      -e, --export [path/basename]     Export miscellaneous JSON files. If not specified, default filenames are used [default: export.*]
+     --export-compact <path/basename> Export an unweighted reference for --prp, with compact vectors instead of QR input
+     --gzip-exports                   Gzip JSON files written by --export or --export-compact
      -exclude-terms <terms>           Exclude BFF/PXF terms (e.g., --exclude-terms sex id) or column names in JSON-derived from CSV 
      -graph-stats [file]              Generates a text file with key graph metrics, for use with <-cytoscape-json> [default: graph_stats.txt]
      -graph-min-weight <number>        Keep graph edges with weight greater than or equal to this value
@@ -40,7 +43,7 @@ pheno-ranker: A script that performs semantic similarity in PXF/BFF data structu
      -matrix-format <format>          Matrix output format in cohort mode [>dense|mtx]
      -max-number-vars <number>        Maximum number of variables for binary string [default: 10000]
      -max-out <number>                Print only N comparisons [default: 50]
-     -o, --out-file <file>            Output file path [default: -r matrix.txt | -t rank.txt]
+     -o, --out-file <file>            Matrix or ranking path; append .gz for gzip [default: matrix.txt | rank.txt]
      -poi, --patients-of-interest <id_list>   Export JSON files for the selected individual IDs during a dry-run
      -poi-out-dir <directory>         Directory for JSON files (used with --poi)
      -prp, --precomputed-ref-prefix [path/basename]   Use precomputed data for the reference cohort(s). No need to use --r

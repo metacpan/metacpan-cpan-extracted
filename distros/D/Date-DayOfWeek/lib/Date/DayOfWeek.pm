@@ -10,13 +10,134 @@ our ( @ISA, @EXPORT, @EXPORT_OK, $VERSION );
 @ISA = qw(Exporter);
 
 @EXPORT = qw( dayofweek );
-@EXPORT_OK = qw( dayname is_leap days_in_month valid_date );
+@EXPORT_OK = qw( dayname is_leap days_in_month valid_date
+    lore traditions tradition_info lore_values cycles );
 
 # The rhyme modules call _date_or_today for their argument checks. Errors
 # should name the line of the user's code, not a line in these modules.
 our @CARP_NOT = qw( Date::DayOfWeek::Birthday Date::DayOfWeek::Nails
-    Date::DayOfWeek::Sneeze );
-$VERSION = '1.42';
+    Date::DayOfWeek::Sneeze Date::DayOfWeek::Lore Date::DayOfWeek::Cycle );
+$VERSION = '2.000';
+
+# lore() and the listing functions live in Date::DayOfWeek::Lore. They are
+# loaded on first use, because Date::DayOfWeek::Lore uses this module.
+# lore, traditions and cycles are also methods of the date object below.
+sub lore {
+    return shift->_lore(@_) if _is_day( $_[0] );
+    require Date::DayOfWeek::Lore;
+    goto &Date::DayOfWeek::Lore::lore;
+}
+sub traditions {
+    return shift->_traditions(@_) if _is_day( $_[0] );
+    require Date::DayOfWeek::Lore;
+    goto &Date::DayOfWeek::Lore::traditions;
+}
+sub cycles {
+    return shift->_cycles(@_) if _is_day( $_[0] );
+    require Date::DayOfWeek::Lore;
+    goto &Date::DayOfWeek::Lore::cycles;
+}
+sub tradition_info { require Date::DayOfWeek::Lore; goto &Date::DayOfWeek::Lore::tradition_info }
+sub lore_values    { require Date::DayOfWeek::Lore; goto &Date::DayOfWeek::Lore::lore_values }
+
+# --- The date object (issue #56) ---
+
+use overload '""' => \&_as_string, fallback => 1;
+
+sub _is_day { return Scalar::Util::blessed( $_[0] ) && $_[0]->isa(__PACKAGE__) }
+
+sub new {
+    my $class = shift;
+    my @date;
+    if ( @_ && ref $_[0] ) {
+        @date = _from_object( shift @_ );
+    }
+    elsif ( @_ && defined $_[0] && $_[0] =~ /^(-?\d+)-(\d{1,2})-(\d{1,2})$/ ) {
+        shift @_;
+        @date = ( $3, $2, $1 );
+    }
+    elsif ( @_ >= 3 && !grep { !defined || ref || !/^[-+]?\d+$/ } @_[ 0 .. 2 ] ) {
+        @date = splice @_, 0, 3;
+    }
+    elsif ( @_ % 2 || ( @_ && ( !defined $_[0] || $_[0] =~ /^[-+]?\d/ ) ) ) {
+        croak "new() takes a day, month and year, a date object, a YYYY-MM-DD date, or nothing for today, "
+            . "then hour => HOUR";
+    }
+    else {
+        my ( $d, $m, $y ) = ( localtime(time) )[ 3, 4, 5 ];
+        @date = ( $d, $m + 1, $y + 1900 );
+    }
+    croak "Not a valid date (day, month, year): " . join( ', ', map { _show($_) } @date )
+        unless valid_date(@date);
+
+    croak "new() options come in name => value pairs" if @_ % 2;
+    my %opt = @_;
+    for my $key ( sort keys %opt ) {
+        croak "new() has no option '$key'. It takes: hour" unless $key eq 'hour';
+    }
+    if ( exists $opt{hour} ) {
+        my $h = $opt{hour};
+        croak "Hour must be a number from 0 up to 24, not " . _show($h)
+            unless defined $h && !ref $h && $h =~ /^\d+(?:\.\d+)?$/ && $h < 24;
+    }
+    my %self = ( day => $date[0] + 0, month => $date[1] + 0, year => $date[2] + 0, hour => $opt{hour} );
+    return bless \%self, ref($class) || $class;
+}
+
+sub day   { $_[0]{day} }
+sub month { $_[0]{month} }
+sub year  { $_[0]{year} }
+sub hour  { $_[0]{hour} }
+
+sub _dmy { @{ $_[0] }{qw( day month year )} }
+
+sub _as_string {
+    my $self = shift;
+    my $y = $self->{year};
+    return ( $y < 0 ? '-' : '' ) . sprintf( '%04d-%02d-%02d', abs $y, $self->{month}, $self->{day} );
+}
+
+# The object's hour, for a tradition that splits a day, unless an hour
+# was given.
+sub _with_hour {
+    my ( $self, $name, %opt ) = @_;
+    if ( defined $self->{hour} && !exists $opt{hour} ) {
+        require Date::DayOfWeek::Lore;
+        $opt{hour} = $self->{hour} if %{ Date::DayOfWeek::Lore::tradition_info($name)->{splits} };
+    }
+    return %opt;
+}
+
+sub _lore {
+    my ( $self, $name, @opt ) = @_;
+    require Date::DayOfWeek::Lore;
+    if ( !defined $name ) {
+        my %all;
+        for my $n ( Date::DayOfWeek::Lore::lore_names() ) {
+            my $text = Date::DayOfWeek::Lore::lore( $self->_dmy, $n, $self->_with_hour($n) );
+            $all{$n} = $text if defined $text;
+        }
+        return \%all;
+    }
+    return Date::DayOfWeek::Lore::lore( $self->_dmy, $name, $self->_with_hour( $name, @opt ) );
+}
+
+sub _traditions {
+    my $self = shift;
+    return sort keys %{ $self->_lore };
+}
+
+sub cycle {
+    my ( $self, $name ) = @_;
+    require Date::DayOfWeek::Cycle;
+    return scalar Date::DayOfWeek::Cycle::cycle_position( $name, $self->_dmy );
+}
+
+sub _cycles {
+    my $self = shift;
+    require Date::DayOfWeek::Cycle;
+    return { map { $_ => $self->cycle($_) } Date::DayOfWeek::Cycle::cycle_names() };
+}
 
 # sub dayofweek {{{
 
@@ -239,6 +360,23 @@ if you want to reject February 30.
 With a date, returns the English name of the weekday. With a single number
 from 0 to 6, returns the name for that weekday number. Exported on request.
 
+=head2 lore
+
+=head2 traditions
+
+=head2 tradition_info
+
+=head2 lore_values
+
+=head2 cycles
+
+    use Date::DayOfWeek qw( lore traditions tradition_info lore_values cycles );
+    print lore( 23, 12, 2026, 'wedding' );    # "Wednesday the best day of all"
+
+What a weekday tradition says about a date, and which traditions there
+are. These live in L<Date::DayOfWeek::Lore>, which documents them; this
+module exports them on request so that one C<use> line is enough.
+
 =head2 valid_date
 
     valid_date( 29, 2, 2000 );   # 1
@@ -264,10 +402,71 @@ Returns 1 for a Gregorian leap year and 0 otherwise: every fourth year, except
 every hundredth year, except every four hundredth year. So 1600 and 2000 are
 leap years, and 1700, 1800, 1900 and 2100 are not. Exported on request.
 
+=head1 THE DATE OBJECT
+
+One date, many questions:
+
+    my $day = Date::DayOfWeek->new( 18, 12, 2026 );
+    $day->dayofweek;                  # 5
+    $day->dayname;                    # "Friday"
+    $day->lore('birthday');           # "Friday's child is loving and giving."
+    $day->lore;                       # { birthday => ..., nails => ..., ... }
+    $day->traditions;                 # the traditions with something to say
+    $day->cycle('weekday');           # "friday"
+    $day->cycles;                     # { weekday => 'friday', ... }
+    print "$day\n";                   # 2026-12-18
+
+=head2 new
+
+    my $day = Date::DayOfWeek->new( $day, $month, $year );
+    my $day = Date::DayOfWeek->new('2026-12-18');
+    my $day = Date::DayOfWeek->new($datetime);
+    my $day = Date::DayOfWeek->new();                 # today
+    my $day = Date::DayOfWeek->new( 23, 12, 2026, hour => 20 );
+
+A day, month and year (in that order, as for L</dayofweek>), a
+C<YYYY-MM-DD> date, a date object (read the same way as L</dayofweek>
+reads one, so another Date::DayOfWeek works too), or nothing for today.
+The date must be real. C<hour> (0 up to 24) is optional; it is passed to
+any tradition that splits a day at an hour, unless L</lore> is given an
+hour of its own.
+
+=head2 day, month, year, hour
+
+The parts of the date, as numbers. C<hour> is undef unless one was given.
+
+=head2 Methods that ask about the date
+
+C<dayofweek> and C<dayname> work as methods. C<< $day->lore( $name,
+%options ) >> is L<Date::DayOfWeek::Lore/lore> for the date; with no name
+it is a hash reference of every tradition that has something to say.
+C<< $day->traditions >> is the sorted names of those traditions.
+C<< $day->cycle($name) >> is the date's position in a cycle, and
+C<< $day->cycles >> is a hash reference of its position in every cycle.
+
+The object stringifies to C<YYYY-MM-DD>, with a leading C<-> for years
+before year 0.
+
 =head1 ERRORS
 
 These croak, which means the error message names the line of your code that
 made the call:
+
+=over 4
+
+=item new() takes a day, month and year, a date object, a YYYY-MM-DD date, or nothing for today, then hour => HOUR
+
+=item Not a valid date (day, month, year): ...
+
+=item new() options come in name => value pairs
+
+=item new() has no option '...'. It takes: hour
+
+=item Hour must be a number from 0 up to 24, not '...'
+
+=back
+
+These come from L</dayofweek> and L</dayname>:
 
 =over 4
 

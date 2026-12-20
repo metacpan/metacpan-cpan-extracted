@@ -26,7 +26,6 @@ WriteMakefile(
 		'DBI'                      => 0,
 		'File::Spec'               => 0,
 		'File::Temp'               => 0,
-		'JSON::MaybeXS'            => 0,
 		'List::Util'               => '1.33',
 		'Log::Abstraction'         => '0.33',
 		'Object::Configure'        => 0,
@@ -52,8 +51,20 @@ WriteMakefile(
 	}, META_MERGE => {
 		'meta-spec' => { version => 2 },
 		prereqs => {
+			test => {
+				recommends => {
+					'App::Test::Generator' => '0.46',	# t/all-fuzz.t
+					'IPC::Run3'            => 0,
+					'Test::Which'          => 0,
+					'YAML::XS'             => 0,
+					'AmberDB'              => 0,	# t/da059.t
+					'DB_File'              => 0,
+				},
+			},
 			runtime => {
 				recommends => {
+					'Database::Abstraction' => '0.59',	# AmberDB, host:path
+					'JSON::MaybeXS'       => 0,	# JSON-backed tables
 					'threads'             => 0,
 					'DBD::Excel'          => '0.06',
 					'Excel::Writer::XLSX' => '1.09',

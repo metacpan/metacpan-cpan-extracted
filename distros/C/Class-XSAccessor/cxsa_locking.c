@@ -4,8 +4,9 @@
 #ifdef USE_ITHREADS
 cxsa_global_lock CXSAccessor_lock;
 
-void _init_cxsa_lock(cxsa_global_lock* theLock) {
-  cxa_memzero((void*)theLock, sizeof(cxsa_global_lock));
+void _init_cxsa_lock(pTHX_ cxsa_global_lock* theLock) {
+  PERL_UNUSED_CONTEXT;
+  cxa_memzero(theLock, 1, cxsa_global_lock);
   MUTEX_INIT(&theLock->mutex);
   COND_INIT(&theLock->cond);
   theLock->locks = 0;

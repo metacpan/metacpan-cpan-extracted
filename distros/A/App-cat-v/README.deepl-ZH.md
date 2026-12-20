@@ -33,7 +33,7 @@ cat-v \[ 选项 \] args ...
 
 # VERSION
 
-Version 1.06
+Version 1.07
 
 # DESCRIPTION
 
@@ -98,7 +98,15 @@ Version 1.06
     sp    m      \040  \x{2420}  ␠   SYMBOL FOR SPACE
     del   m      \177  \x{2421}  ␡   SYMBOL FOR DELETE
     nbsp  s      \240  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    nnbsp s  \x{202F}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    ensp  s  \x{2002}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    emsp  s  \x{2003}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    thinsp s \x{2009}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    hairsp s \x{200A}  \x{237D}  ⍽   SHOULDERED OPEN BOX
+    zwsp  s  \x{200B}  \x{237D}  ⍽   SHOULDERED OPEN BOX
     fwsp  s  \x{3000}  \x{303C}  〼  MASU MARK
+
+`nnbsp`、`ensp`、`emsp`、`thinsp`、`hairsp` 和 `zwsp` 分别表示窄型不可分隔空格、EN 空格、EM 空格、细空格、发丝空格和零宽度空格。 零宽度空格没有宽度，显示时占一列。
 
 `fwsp` 表示全宽表意符空格（U+3000），在屏幕上占用两列空间。默认符号的宽度也是两列，因此布局得以保留。若要用其他字符替换它，请选择宽度相同的字符。
 
@@ -137,11 +145,11 @@ Version 1.06
 
     使用上面列表中的名称来指定字符类型。如果要转换转义字符而不转换制表符，请使用以下命令
 
-        cat-v -c tab=0 -c esc=s
+        cat-v -c ht=0 -c esc=s
 
-    可以同时指定多个项目。下面的示例将 `tab` 和 `bel` 设置为 0，将 `esc` 设置为 `s`。
+    可以同时指定多个项目。以下示例将 `ht` 和 `bel` 设置为 0，并将 `esc` 设置为 `s`。
 
-        cat-v -c tab=bel=0,esc=s
+        cat-v -c ht=bel=0,esc=s
 
     如果名称指定为 `all`，则该值适用于所有字符类型。以下命令将所有字符设置为 `s`，然后将 `nul`、`nl`、`np`、`sp` 和 `del` 设置为 `m`，并禁用 `esc`。这是默认状态。
 
@@ -269,6 +277,10 @@ Version 1.06
 - [https://github.com/tecolicom/App-cat-v.git](https://github.com/tecolicom/App-cat-v.git)
 
     Git 仓库。
+
+- [Text::Visible](https://metacpan.org/pod/Text%3A%3AVisible)
+
+    该字符表及其转换规则与 [App::sdif](https://metacpan.org/pod/App%3A%3Asdif) 中的 **cdif** 共享。
 
 - [App::optex::util::filter](https://metacpan.org/pod/App%3A%3Aoptex%3A%3Autil%3A%3Afilter)
 

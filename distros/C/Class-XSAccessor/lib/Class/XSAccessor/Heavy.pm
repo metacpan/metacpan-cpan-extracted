@@ -6,7 +6,7 @@ use strict;
 use warnings;
 use Carp;
 
-our $VERSION  = '1.19';
+our $VERSION  = '1.20';
 our @CARP_NOT = qw(
         Class::XSAccessor
         Class::XSAccessor::Array
@@ -18,6 +18,11 @@ our @CARP_NOT = qw(
 sub check_sub_existence {
   my $subname = shift;
 
+  if (index($subname, "\0") != -1) {
+    Carp::croak("Subroutine name contains embedded NUL byte");
+  }
+
+  $subname =~ s/'/::/g;
   my $sub_package = $subname;
   $sub_package =~ s/([^:]+)$// or die;
   my $bare_subname = $1;
@@ -58,15 +63,19 @@ No user-serviceable parts inside!
 L<Class::XSAccessor>
 L<Class::XSAccessor::Array>
 
-=head1 AUTHOR
+=head1 AUTHORS
 
-Steffen Mueller, E<lt>smueller@cpan.orgE<gt>
+=over
 
-chocolateboy, E<lt>chocolate@cpan.orgE<gt>
+=item * Steffen Mueller E<lt>cpan@steffen-mueller.netE<gt>
+
+=item * chocolateboy, E<lt>chocolate@cpan.orgE<gt>
+
+=back
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (C) 2008, 2009, 2010, 2011, 2012, 2013 by Steffen Mueller
+Copyright (C) 2008-2026 by Steffen Mueller
 
 This library is free software; you can redistribute it and/or modify
 it under the same terms as Perl itself, either Perl version 5.8 or,

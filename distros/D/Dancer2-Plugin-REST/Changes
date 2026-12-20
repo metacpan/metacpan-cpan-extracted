@@ -1,14 +1,18 @@
 Revision history for Dancer2-Plugin-REST
 
-1.03 2026-03-29
+2.00 2026-12-19
  [API CHANGES]
+ - Removed 'Dancer2::Serializer::Dumper' from the default configuration, to
+   align with the latest version of `Dancer2::Serializer::Mutable`. (GH#20)
+
+ [STATISTICS]
+ - code churn: 6 files changed, 195 insertions(+), 130 deletions(-)
+
+1.03 2026-03-29
  [BUG FIXES]
  - Seems like JSON::PP sometimes serialize numbers as strings. Tweaked the
    tests not to hard-fail when that happens. (GH#19, eseyman)
 
- [DOCUMENTATION]
- [ENHANCEMENTS]
- [NEW FEATURES]
  [STATISTICS]
  - code churn: 13 files changed, 174 insertions(+), 19 deletions(-)
 
@@ -20,8 +24,6 @@ Revision history for Dancer2-Plugin-REST
  - code churn: 8 files changed, 198 insertions(+), 79 deletions(-)
 
 1.01 2016-08-25
- [use the HTTP codes from Dancer2::Core::HTTP]
- [add numerical status_XXX helpers.]
  [STATISTICS]
  - code churn: 7 files changed, 243 insertions(+), 128 deletions(-)
 
@@ -33,9 +35,7 @@ Revision history for Dancer2-Plugin-REST
  - code churn: 4 files changed, 64 insertions(+), 54 deletions(-)
 
 0.27 2015-12-29
- - Make changes to the module so that it's compatible with the upcoming
-   backward-compatible release. (GH#12, Peter Mottram)
- - STATISTICS
+ [STATISTICS]
  - code churn: 4 files changed, 75 insertions(+), 67 deletions(-)
 
 0.26 2015-10-15

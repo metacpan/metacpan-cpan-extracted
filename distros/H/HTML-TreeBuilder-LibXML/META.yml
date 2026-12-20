@@ -8,7 +8,7 @@ build_requires:
 configure_requires:
   Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Minilla/v3.1.23, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -27,7 +27,7 @@ no_index:
 provides:
   HTML::TreeBuilder::LibXML:
     file: lib/HTML/TreeBuilder/LibXML.pm
-    version: '0.28'
+    version: '0.29'
   HTML::TreeBuilder::LibXML::Node:
     file: lib/HTML/TreeBuilder/LibXML/Node.pm
 requires:
@@ -35,15 +35,17 @@ requires:
   LWP::UserAgent: '6'
   URI: '0'
   XML::LibXML: '1.7'
-  perl: '5.008001'
+  perl: '5.024'
 resources:
   bugtracker: https://github.com/tokuhirom/HTML-TreeBuilder-LibXML/issues
   homepage: https://github.com/tokuhirom/HTML-TreeBuilder-LibXML
   repository: https://github.com/tokuhirom/HTML-TreeBuilder-LibXML.git
-version: '0.28'
+version: '0.29'
 x_contributors:
   - 'Carlos Fernando Avila Gratz <cafe01@gmail.com>'
   - 'Carlos Fernando Avila Gratz <cafe@q1software.com>'
+  - 'Claude <noreply@anthropic.com>'
+  - 'Dave Cross <dave@perlhacks.com>'
   - 'Emmanuel Seyman <emmanuel@seyman.fr>'
   - 'John SJ Anderson <johna@farematrix.com>'
   - 'Masahiro Chiba <nihen@megabbs.com>'
@@ -54,5 +56,5 @@ x_contributors:
   - 'Tokuhiro Matsuno <tokuhirom@linecorp.com>'
   - 'Yanick Champoux <yanick@babyl.dyndns.org>'
   - 'kimura.hideo <kimurahideo@Administrator.local>'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

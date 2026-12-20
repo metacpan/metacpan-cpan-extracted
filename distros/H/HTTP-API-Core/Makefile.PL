@@ -1,4 +1,5 @@
-use ExtUtils::MakeMaker;
+use 5.008008;
+use ExtUtils::MakeMaker 6.64;
 
 WriteMakefile(
   NAME             => 'HTTP::API::Core',
@@ -6,14 +7,19 @@ WriteMakefile(
   ABSTRACT_FROM    => 'lib/HTTP/API/Core.pm',
   AUTHOR           => 'SHINGO <shingo@cpan.org>',
   LICENSE          => 'perl_5',
-  MIN_PERL_VERSION => '5.010',
+  MIN_PERL_VERSION => '5.008008',
+  CONFIGURE_REQUIRES => { 'ExtUtils::MakeMaker' => '6.64' },
+  TEST_REQUIRES => {
+    'Test::More' => '0.98',
+    'parent'     => 0,
+  },
   PREREQ_PM => {
     'HTTP::Tiny'    => 0,
     'JSON::PP'      => 0,
     'MIME::Base64'  => 0,
     'Scalar::Util'  => 0,
     'Time::HiRes'   => 0,
-    'Time::Local'    => 0,
+    'Time::Local'   => '1.1901',
   },
   META_MERGE => {
     'meta-spec' => { version => 2 },

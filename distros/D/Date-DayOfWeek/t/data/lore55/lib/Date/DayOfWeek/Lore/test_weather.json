@@ -1,0 +1,14 @@
+{
+  "name": "test_weather",
+  "title": "Weather sayings by weekday (test)",
+  "rows": {
+    "sunday": "Sunday row.",
+    "friday": "Friday row."
+  },
+  "conditions": [
+    { "weekday": "friday", "nth": -1, "text": "Last Friday of the month." },
+    { "weekday": "sunday", "nth": 1,  "text": "First Sunday of the month." },
+    { "weekday": "monday", "day": 21, "month": 12, "text": "Monday 21 December." }
+  ],
+  "sources": [ { "citation": "Test data only." } ]
+}

@@ -9,7 +9,7 @@ use List::Util qw(any);
 use Role::Tiny;
 use Scalar::Util qw(reftype);
 
-our $VERSION = '2.7.1';
+our $VERSION = '2.8.0';
 
 ########################################################################
 sub normalize_option_specs {
@@ -26,9 +26,20 @@ sub normalize_option_specs {
 
   if ( reftype($declarations) eq 'ARRAY' ) {
     foreach my $spec ( @{$declarations} ) {
-      croak 'Option specifications must be strings'
-        if ref $spec;
-      push @declarations, [ $spec, {} ];
+      if ( ref $spec && reftype($spec) eq 'HASH' ) {
+        my %attributes = %{$spec};
+        my $name       = delete $attributes{spec};
+
+        croak 'Option declaration requires a scalar spec'
+          if !defined $name || ref $name;
+
+        push @declarations, [ $name, \%attributes ];
+      }
+      else {
+        croak 'Option specifications must be strings or mappings'
+          if ref $spec;
+        push @declarations, [ $spec, {} ];
+      }
     }
   }
   else {

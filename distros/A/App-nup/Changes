@@ -1,5 +1,21 @@
 Revision history for Perl extension App-nup
 
+2.03 2026-12-20T04:56:56Z
+
+    - LESSUTFCHARDEF is set to show the Private Use Area characters
+      (the Apple logo at the end of the man of macOS broke the
+      border, as less showed it as <U+F8FF>); set by the user, it
+      should include them as well
+    - -A in one column draws no border (none), unless --bs is given
+    - --no-lateral after -L (as in NUP_OPTS=-AL) takes away the marks
+      and the label of --lateral as well
+    - -1 .. -9 are -C1 .. -C9, as in pr -2
+    - In a pane of herdr, the output to less on the alternate screen
+      is a column wider, to the right end of the pane
+    - No erase line after the colors of the output to a pager, which
+      took away the right side of the border when less wraps the
+      lines (without -L, as in mdee)
+
 2.02 2026-12-16T07:44:48Z
 
     - -d is a level, as that of mdee: -d shows what nup and up.pm

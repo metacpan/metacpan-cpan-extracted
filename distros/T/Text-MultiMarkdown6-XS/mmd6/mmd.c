@@ -2115,6 +2115,20 @@ void parse_table_row_into_cells(token * row) {
 }
 
 
+/// Forget a header that is about to be freed
+static void header_stack_remove(mmd_engine * e, token * header) {
+	stack * s = e->header_stack;
+
+	for (size_t i = s->size; i > 0; --i) {
+		if (s->element[i - 1] == header) {
+			memmove(&s->element[i - 1], &s->element[i], (s->size - i) * sizeof(void *));
+			s->size--;
+			return;
+		}
+	}
+}
+
+
 void strip_line_tokens_from_block(mmd_engine * e, token * block) {
 	if ((block == NULL) || (block->child == NULL)) {
 		return;
@@ -2257,6 +2271,10 @@ handle_line:
 
 				// Change to plain line
 				if (l->child) {
+					if (l->child->type == BLOCK_SETEXT_1 || l->child->type == BLOCK_SETEXT_2) {
+						header_stack_remove(e, l->child);
+					}
+
 					l->child->type = LINE_PLAIN;
 				}
 

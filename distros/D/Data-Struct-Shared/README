@@ -1,0 +1,219 @@
+NAME
+    Data::Struct::Shared - typed records and arrays in shared memory
+
+SYNOPSIS
+        use Data::Struct::Shared;
+        my $s = Data::Struct::Shared->new(undef, [
+            k => 'f64', mode => 'i32', error => 'str[64]',
+            points => 'f32[32768,3]',
+        ]);
+        $s->set_many(k => 1.5, mode => 2);
+        my ($k, $mode) = $s->snapshot(qw(k mode));
+        $s->set_at('points', 42, 1, 0.25);
+
+DESCRIPTION
+    A named, typed record in a Linux shared mapping. Scalar updates can
+    publish several values together. Arrays share the same mapping and can be
+    used directly by native code and PDL.
+
+    A layout is an ordered array of alternating field names and types. Use
+    unique, nonempty byte names of up to 255 bytes, without NULs. A record
+    holds 1 to 4096 fields. Numeric types are "i8", "i16", "i32", "i64", "u8",
+    "u16", "u32", "u64", "f32", and "f64". "str[N]" holds up to N bytes,
+    including embedded NULs, with N from 1 to 4096. Use a numeric type
+    followed by 1 to 8 positive decimal dimensions in brackets, such as
+    "f32[32768,3]", for a row-major array. All values start at zero or the
+    empty string.
+
+METHODS
+  Constructors
+    "Data::Struct::Shared->new($path, $layout, %opts)"
+        Create or reopen a file, or use "undef" for an anonymous mapping. An
+        existing file can supply its own layout when $layout is omitted or
+        "undef". A supplied layout must match exactly. "mode" sets permissions
+        on creation (default 0600). "notify" enables automatic signaling on
+        the handle's configured eventfd (default off).
+
+    "Data::Struct::Shared->new_memfd($name, $layout, %opts)"
+        Create a size-sealed memfd with the given layout. "notify" is
+        supported.
+
+    "Data::Struct::Shared->new_from_fd($fd, %opts)"
+        Attach using the stored layout and an owned duplicate of $fd. "notify"
+        is supported.
+
+  Scalar access
+    "$s->get($name)"
+        Return a scalar field.
+
+    "$s->set($name, $value)"
+        Store one scalar. Integer values use the low bits of the field width.
+        A string longer than the field capacity croaks.
+
+    "$s->set_many(name => $value, ...)"
+        Publish one or more scalar updates together. All arguments are
+        prepared before taking the writer lock. A repeated name uses its last
+        value.
+
+    "$s->snapshot"
+        Return a hash reference containing all scalar fields from one
+        snapshot.
+
+    "$s->snapshot(@names)"
+        Return the named scalar values in the requested order from one
+        snapshot.
+
+    "$s->add($name, $delta)"
+        Atomically add to an integer scalar and return its new value, wrapping
+        at the field width. Lock-free; see "CONCURRENCY".
+
+    "$s->cas($name, $old, $new)"
+        Atomically replace an integer scalar if it equals the low bits of $old
+        at the field width. Return true on a match. Lock-free; see
+        "CONCURRENCY".
+
+  Array access
+    Array accesses are outside scalar snapshots. Coordinate bulk access
+    between processes. Array data is aligned to 64 bytes, or to a page
+    boundary for arrays of at least 4096 bytes.
+
+    "$s->ptr($name)"
+        Return the writable array address as an integer. Keep the handle alive
+        while using this address.
+
+    "$s->get_bytes($name)"
+        Return a copy of the array in native byte order.
+
+    "$s->set_bytes($name, $bytes)"
+        Copy an entire array from a byte string of the exact array size.
+
+    "$s->get_at($name, @indices)"
+        Return one array element. Supply one zero-based index per dimension.
+
+    "$s->set_at($name, @indices, $value)"
+        Store one array element.
+
+    "$s->shape($name)"
+        Return an array's dimensions in row-major order.
+
+    "$s->dtype($name)"
+        Return the base type of a field, including "str" for strings.
+
+  Change notification
+    "$s->generation"
+        Return the wrapping 32-bit generation. Each "set", "set_many", "add",
+        successful "cas", "set_at", "set_bytes", and "touch" increments it
+        once.
+
+    "$s->touch"
+        Advance the generation after direct array writes and return the new
+        generation.
+
+    "$s->wait_for_change($gen, $timeout)"
+        Wait until the generation differs from $gen. Return the new generation
+        or "undef" on timeout. The timeout is in seconds. Zero polls. An
+        omitted timeout, "undef", or -1 waits indefinitely.
+
+    "$s->eventfd"
+        Return the handle's eventfd, first creating a nonblocking,
+        close-on-exec one if none is set.
+
+    "$s->eventfd_set($fd)"
+        Take ownership of a nonblocking eventfd, closing any previous one.
+        Pass -1 to detach and close it. Duplicate a descriptor before sharing
+        ownership between handles in one process.
+
+    "$s->fileno"
+        Return the eventfd descriptor or -1.
+
+    "$s->notify"
+        Signal the configured eventfd and return true on success.
+
+    "$s->eventfd_consume"
+        Drain the eventfd and return its accumulated count, or "undef" if
+        there is no count to read.
+
+  Accessors
+    "$s->fields"
+        Return the list of field names in layout order.
+
+    "$s->layout"
+        Return a new array reference containing the stored name/type pairs.
+
+    "$s->path"
+        Return the mapped path, or "undef" for anonymous and fd-backed
+        handles.
+
+    "$s->memfd"
+        Return the backing descriptor for a memfd or fd attachment, or -1.
+
+  Lifecycle
+    "$s->sync"
+        Flush the mapping with msync(MS_SYNC).
+
+    "$s->unlink" or "Data::Struct::Shared->unlink($path)"
+        Remove the backing path. Existing mappings remain usable.
+
+STATS
+    "$s->stats" returns a hash reference with "fields", "scalars", "arrays",
+    "mmap_size", "generation", and the scalar "sequence".
+
+PDL INTEROP
+    "$s->as_pdl_alias($name)"
+        Return a writable zero-copy piddle over an array. Its dimensions are
+        "reverse $s-"shape($name)>, since PDL lists the fastest-varying axis
+        first. The piddle keeps the mapping alive. Use in-place operations
+        that preserve its shape and type, and "touch" to publish the writes.
+        This method requires PDL 2.100 or newer at build time and loads
+        PDL::Lite when called. "get_dataref" on the piddle caches a copy on
+        first use; read current data with piddle operations or "get_bytes".
+
+    Data::Struct::Shared::built_with_pdl()
+        Return true if the module was compiled with the PDL C API.
+
+SHARING ACROSS PROCESSES
+    Anonymous mappings, memfds, and eventfds are inherited across "fork". With
+    a separately attached handle, share the backing fd and eventfd
+    independently. Enable "notify" on the publishing handle to signal its
+    eventfd on each generation bump. Use "notify" for manual signaling.
+
+CONCURRENCY
+    "set" and "set_many" run under a writer lock and a sequence counter (a
+    seqlock). "snapshot" and "get" of a string retry until they read values
+    from a single update; numeric "get" is one atomic load. Readers never
+    write to the mapping and never block a writer.
+
+    "add" and "cas" are single-field atomics that bypass the writer lock. A
+    snapshot returns, for each such field, a value it held while the snapshot
+    was taken, consistent with the fields written by "set_many", but two
+    fields changed by "add" or "cas" are not ordered against each other within
+    one snapshot. Keep values that must change together in one "set_many".
+
+    Array fields are not covered by the seqlock. Coordinate bulk data with the
+    generation, a separate flag, or Data::TripleBuffer::Shared.
+
+SECURITY
+    Use only with trusted peers on Linux with a 64-bit Perl. Files use the
+    native byte order. Attaching validates the stored layout and caches its
+    geometry. A peer with backing-file access can still change values,
+    interfere with synchronization, or truncate an ordinary file.
+
+CRASH SAFETY
+    Readers leave the mapping untouched. If a writer dies mid-update, readers
+    stop waiting once its PID is gone and can see a mix of old and new fields
+    (each string whole, old or new); the next writer takes over the lock and
+    repairs the sequence. A crash can prevent change notification. Writer
+    recovery uses PIDs in a shared PID namespace and waits while a dead
+    writer's PID is reused by a live process.
+
+SEE ALSO
+    Data::NDArray::Shared, Data::TripleBuffer::Shared,
+    Data::RingBuffer::Shared
+
+AUTHOR
+    vividsnow
+
+LICENSE
+    This is free software; you can redistribute it and/or modify it under the
+    same terms as Perl itself.
+

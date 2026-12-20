@@ -10,7 +10,7 @@ build_requires:
 configure_requires:
   Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Minilla/v3.1.19, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -29,7 +29,7 @@ no_index:
 provides:
   SQL::Maker:
     file: lib/SQL/Maker.pm
-    version: '1.22'
+    version: '1.23'
   SQL::Maker::Condition:
     file: lib/SQL/Maker/Condition.pm
   SQL::Maker::Plugin::InsertMulti:
@@ -53,15 +53,16 @@ requires:
   SQL::QueryMaker: '0'
   Scalar::Util: '0'
   parent: '0'
-  perl: '5.008001'
+  perl: '5.024000'
 resources:
   bugtracker: https://github.com/tokuhirom/SQL-Maker/issues
   homepage: https://github.com/tokuhirom/SQL-Maker
   repository: https://github.com/tokuhirom/SQL-Maker.git
-version: '1.22'
+version: '1.23'
 x_authority: cpan:TOKUHIROM
 x_contributors:
   - 'Atsushi Kobayashi <nekokak@gmail.com>'
+  - 'Claude <noreply@anthropic.com>'
   - 'Fuji, Goro <gfuji@cpan.org>'
   - 'Gelu Lupas <gvl@cpan.org>'
   - 'Kaz-su <ksugi@fout.jp>'
@@ -70,9 +71,11 @@ x_contributors:
   - 'Masahiro Chiba <nihen@megabbs.com>'
   - 'Masayuki Matsuki <y.songmu@gmail.com>'
   - 'Neil Bowers <neil@bowers.com>'
+  - 'Tokuhiro Matsuno <to-matsuno@sakura.ad.jp>'
   - 'Tokuhiro Matsuno <tokuhirom@gmail.com>'
   - 'Toshio Ito <debug.ito@gmail.com>'
   - 'bayashi <bayashi@cpan.org>'
+  - 'hogashi <azuma.ginkakuji@gmail.com>'
   - 'issm <issmxx@gmail.com>'
   - 'k-takahashi <k-takahashi@mfac.jp>'
   - 'karupanerura <karupa@cpan.org>'
@@ -84,5 +87,5 @@ x_contributors:
   - 'sakamossan <mild7caloriemategreentea@gmail.com>'
   - 'soh335 <sugarbabe335@gmail.com>'
   - 'yamaguchi.toru <zigorou@cpan.org>'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

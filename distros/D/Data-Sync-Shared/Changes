@@ -1,5 +1,10 @@
 Revision history for Data-Sync-Shared
 
+0.12  2026-12-19
+    - Barrier: non-blocking arrive; eventfd signalled when a round completes.
+    - Barrier: waits no longer hang if the releasing process dies.
+    - Upgrade all processes sharing a live barrier together.
+
 0.11  2026-10-16
     - Wake eligible semaphore waiters behind larger requests.
     - Preserve completed barrier generations after later timeouts.

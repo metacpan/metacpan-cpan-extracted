@@ -1,13 +1,15 @@
 use strict;
 use warnings;
 use utf8;
-use Test::More;
+use FindBin;
+use lib "$FindBin::Bin/../../";
 use t::TestFlavor;
+use Test::More;
 use Test::Requires 'JSON', 'Plack::Middleware::ReverseProxy', 'Data::Section::Simple';
 
 test_flavor(sub {
     ok(-f 'app.psgi', 'app.psgi exists');
-    ok((do 'app.psgi'), 'app.psgi is valid') or do {
+    ok((do './app.psgi'), 'app.psgi is valid') or do {
         diag $@;
         diag do {
             open my $fh, '<', 'app.psgi' or die;

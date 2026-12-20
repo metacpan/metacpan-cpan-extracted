@@ -7,7 +7,7 @@ use HTTP::API::Core::Response;
 sub response {
     my (%args) = @_;
     return HTTP::API::Core::Response->new(
-        status  => $args{status} // 200,
+        status  => defined $args{status} ? $args{status} : 200,
         reason  => 'OK',
         headers => $args{headers} || {},
         content => exists($args{content}) ? $args{content} : '',

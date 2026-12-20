@@ -1,5 +1,6 @@
 package Date::DayOfWeek::Nails;
 use Date::DayOfWeek qw();
+use Date::DayOfWeek::Lore ();
 
 use strict;
 use warnings;
@@ -9,7 +10,7 @@ our ( @ISA, @EXPORT, $VERSION );
 @ISA = qw(Exporter);
 
 @EXPORT = qw( nails );
-$VERSION = '1.57';
+$VERSION = '2.000';
 
 =head1 NAME
 
@@ -53,6 +54,13 @@ the three numbers. With no arguments, the answer is for today.
 
 The rhyme for Sunday has two lines. They are joined with a newline.
 
+Since version 2.000 the text comes from the C<nails> data file, and
+C<nails()> is a short way of calling
+C<< Date::DayOfWeek::Lore::lore( $day, $month, $year, 'nails' ) >>. Use
+L<Date::DayOfWeek::Lore/lore> for the other traditions, and for options.
+C<lore()> joins Sunday's two lines with a space; C<nails()> keeps the
+newline it has always used.
+
 The date has to exist, in the Gregorian calendar. A date such as 30 February
 (or 29 February 1900), too many or too few arguments, or a non-numeric part
 makes it croak. Earlier versions quietly used today's date if the day, month
@@ -61,20 +69,9 @@ or year was 0 or empty.
 =cut
 
 sub nails {
-    my ($day, $month, $year) = Date::DayOfWeek::_date_or_today( 'nails', @_ );
-    my $dayofweek = Date::DayOfWeek::dayofweek( $day, $month, $year );
-   
-    my @days = (
- "Cut your nails on a Sunday, you cut them for evil,\nFor all the next week you'll be ruled by the devil.",
- "Cut your nails on a Monday, cut them for news.",
- "Cut your nails on a Tuesday, a new pair of shoes.",
- "Cut your nails on a Wednesday, cut them for health.",
- "Cut your nails on a Thursday, cut them for wealth.",
- "Cut your nails on a Friday, cut them for woe.",
- "Cut your nails on a Saturday, a journey to go.",
-    );
-
-    return $days[$dayofweek];
+    my @date = Date::DayOfWeek::_date_or_today( 'nails', @_ );
+    my ( $text, %extra ) = Date::DayOfWeek::Lore::lore( @date, 'nails' );
+    return $extra{lines} ? join( "\n", @{ $extra{lines} } ) : $text;
 }
 
 1;
@@ -111,6 +108,8 @@ C<year>.
 =head1 SEE ALSO
 
 L<Date::Doomsday>
+
+L<Date::DayOfWeek::Lore>, which reads this and every other tradition.
 
 L<Date::DayOfWeek>, and the other rhymes: L<Date::DayOfWeek::Birthday>,
 L<Date::DayOfWeek::Nails>, L<Date::DayOfWeek::Sneeze>

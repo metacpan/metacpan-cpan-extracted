@@ -1,8 +1,9 @@
 use ExtUtils::MakeMaker;
 use Config;
 unless ($^O eq 'linux') { print "OS unsupported: requires Linux\n"; exit 0 }
-if ($Config{ivsize} < 8) { print "OS unsupported: requires 64-bit\n"; exit 0 }
-use Devel::PPPort; Devel::PPPort::WriteFile();
+if ($Config{ivsize} < 8 || $Config{ptrsize} < 8) { print "OS unsupported: requires 64-bit\n"; exit 0 }
+if ($Config{byteorder} !~ /^1234/) { print "OS unsupported: requires little-endian\n"; exit 0 }
+require Devel::PPPort; Devel::PPPort::WriteFile();
 WriteMakefile(
     NAME               => 'Data::IntervalTree::Shared',
     VERSION_FROM       => 'lib/Data/IntervalTree/Shared.pm',

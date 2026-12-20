@@ -1,5 +1,8 @@
 Revision history for PDL-ML-Quantize
 
+0.015  2026-12-19
+        - Add streaming Calibrator, vectorized AWQ INT4, and Blackwell NVFP4 E2M1 quantization.
+
 0.014  2026-12-09
         - Wave 0/1 RFC v6 alignment (PDL >= 2.093, CLONE_SKIP, ->hdr metadata, tokenizer/hub/runner contracts).
 

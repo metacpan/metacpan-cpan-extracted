@@ -1,7 +1,7 @@
 {
    "abstract" : "Bikram Sambat (B.S.) date and datetime for Perl",
    "author" : [
-      "Dr Suman Khanal <suman81765@gmail.com> (SUMAN)"
+      "Dr Suman Khanal <suman81765@gmail.com>"
    ],
    "dynamic_config" : 0,
    "generated_by" : "ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150013",
@@ -34,23 +34,30 @@
          "requires" : {
             "Carp" : "0",
             "POSIX" : "0",
-            "perl" : "5.012000"
+            "Scalar::Util" : "0",
+            "Time::HiRes" : "0",
+            "perl" : "5.030000"
          }
       },
       "test" : {
          "requires" : {
+            "Pod::Checker" : "0",
             "Test2::V1" : "1.302218"
          }
       }
    },
    "release_status" : "stable",
    "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/sumanstats/NepaliDateTime/issues"
+      },
       "repository" : {
          "type" : "git",
-         "url" : "https://github.com/sumanstats/NepaliDateTime"
+         "url" : "https://github.com/sumanstats/NepaliDateTime.git",
+         "web" : "https://github.com/sumanstats/NepaliDateTime"
       }
    },
-   "version" : "0.02",
+   "version" : "0.07",
    "x_serialization_backend" : "JSON::PP version 4.18",
    "x_static_install" : 1
 }
