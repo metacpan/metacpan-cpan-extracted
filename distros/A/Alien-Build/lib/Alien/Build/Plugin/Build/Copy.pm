@@ -7,7 +7,7 @@ use Alien::Build::Plugin;
 use Path::Tiny ();
 
 # ABSTRACT: Copy plugin for Alien::Build
-our $VERSION = '2.88'; # VERSION
+our $VERSION = '2.90'; # VERSION
 
 
 sub init
@@ -65,7 +65,7 @@ Alien::Build::Plugin::Build::Copy - Copy plugin for Alien::Build
 
 =head1 VERSION
 
-version 2.88
+version 2.90
 
 =head1 SYNOPSIS
 

@@ -26,6 +26,7 @@ use FindBin ();
 use lib "$FindBin::RealBin/../../../lib";
 use PETSGI::BrowserInfo qw(browser_info);
 exit if browser_info(
+    standalone_id=>'x16-serial-hello-world',
     title => 'PETSGI Hello World',
     description => 'A live demonstration of tokenized BASIC generated and delivered by Perl.',
     platform => 'x16',
@@ -34,6 +35,7 @@ exit if browser_info(
 );
 use POSIX qw(strftime);
 use PETSGI;
+use PETSGI::ExampleContent ();
 use PETSGI::Page qw(page text menu go back text_file);
 
 sub timestamp {
@@ -43,7 +45,8 @@ sub timestamp {
 sub reading {
     my ($name, $author) = @_;
     return page {
-        text_file("$FindBin::RealBin/../../../server/x16/apps/hello-world/readings/$name.txt", author => $author);
+        my $source=PETSGI::ExampleContent::load("$FindBin::RealBin/../../../server/x16/apps/hello-world/readings/$name.txt",$name);
+        text_file(\$source, author => $author);
         menu('B' => ['BACK TO ABOUT', back(page => 'about')]);
     };
 }

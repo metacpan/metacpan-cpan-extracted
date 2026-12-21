@@ -2,11 +2,13 @@ use strict;
 use warnings;
 package MetaCPAN::Client::ResultSet;
 # ABSTRACT: A Result Set
-$MetaCPAN::Client::ResultSet::VERSION = '2.044000';
+
+our $VERSION = '2.045000';
+
 use Moo;
 use Carp;
 
-use MetaCPAN::Client::Types qw< ArrayRef >;
+use MetaCPAN::Client::Types qw< ArrayRef InstanceOf >;
 
 has index => (
     is       => 'ro',
@@ -21,11 +23,7 @@ has index => (
 # in case we're returning from a scrolled search
 has scroller => (
     is        => 'ro',
-    isa       => sub {
-        use Safe::Isa;
-        $_[0]->$_isa('MetaCPAN::Client::Scroll')
-            or croak 'scroller must be an MetaCPAN::Client::Scroll object';
-    },
+    isa       => InstanceOf['MetaCPAN::Client::Scroll'],
     predicate => 'has_scroller',
 );
 
@@ -62,23 +60,36 @@ has 'class' => (
     builder => '_build_class',
 );
 
-sub BUILDARGS {
-    my ( $class, %args ) = @_;
+has client => (
+    is      => 'ro',
+    lazy    => 1,
+    builder => '_build_client',
+);
 
-    exists $args{scroller} or exists $args{items}
+sub _build_client {
+    # this should never happen
+    require MetaCPAN::Client;
+    return MetaCPAN::Client->new;
+}
+
+around BUILDARGS => sub {
+    my ( $orig, $class, @args ) = @_;
+    my $args = $class->$orig(@args);
+
+    exists $args->{scroller} or exists $args->{items}
         or croak 'ResultSet must get either scroller or items';
 
-    exists $args{scroller} and exists $args{items}
+    exists $args->{scroller} and exists $args->{items}
         and croak 'ResultSet must get either scroller or items, not both';
 
-    exists $args{index} or exists $args{class}
+    exists $args->{index} or exists $args->{class}
         or croak 'Must pass either index or target class to ResultSet';
 
-    exists $args{index} and exists $args{class}
+    exists $args->{index} and exists $args->{class}
         and croak 'Must pass either index or target class to ResultSet, not both';
 
-    return \%args;
-}
+    return $args;
+};
 
 sub BUILD {
     my ( $self ) = @_;
@@ -92,7 +103,7 @@ sub next {
 
     defined $result or return;
 
-    return $self->class->new_from_request( $result->{'_source'} || $result->{'fields'} || $result );
+    return $self->class->new_from_request( $result->{'_source'} || $result->{'fields'} || $result, $self->client );
 }
 
 sub aggregations {
@@ -103,7 +114,7 @@ sub aggregations {
 
 sub _build_class {
     my $self = shift;
-    return 'MetaCPAN::Client::' . ucfirst $self->index;
+    $self->client->_result_class_for($self->index);
 }
 
 1;
@@ -114,13 +125,15 @@ __END__
 
 =encoding UTF-8
 
+=for :stopwords Sawyer X Mickey Nasriachi scroller
+
 =head1 NAME
 
 MetaCPAN::Client::ResultSet - A Result Set
 
 =head1 VERSION
 
-version 2.044000
+version 2.045000
 
 =head1 DESCRIPTION
 
@@ -164,6 +177,8 @@ The aggregations available in the Elastic Search response.
 
 =head1 METHODS
 
+=for Pod::Coverage BUILDARGS BUILD
+
 =head2 next
 
 Iterator call to fetch the next result set object.
@@ -176,13 +191,14 @@ Iterator call to fetch the total amount of objects available in result set.
 
 Predicate for ES scroller presence.
 
-=head2 BUILDARGS
+=head1 BUGS
 
-Double checks construction of objects. You should never run this yourself.
+Please report any bugs or feature requests on the bugtracker website
+L<https://github.com/metacpan/MetaCPAN-Client/issues>
 
-=head2 BUILD
-
-Validates the object. You should never run this yourself.
+When submitting a bug or request, please include a test-file or a
+patch to an existing test-file that illustrates the bug or desired
+feature.
 
 =head1 AUTHORS
 

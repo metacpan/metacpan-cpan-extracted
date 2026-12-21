@@ -1,33 +1,19 @@
 package Audio::Nama::Waveform;
-use Audio::Nama::Globals qw($project $config $gui %ti);
-use Audio::Nama::Util qw(join_path);
-use v5.36;
+use Audio::Nama::Globals qw($config $gui $ui);
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
+use File::Spec ();
+use Image::Size qw(imgsize);
 our $VERSION = 1.0;
-use Try::Tiny;
 use vars qw(%by_name);
 use Audio::Nama::Object qw(wav track project start end);
 
-# * objects of this class represent a waveform display 
-# * each object is associated with an audio file
-# * object will find or generate PNG for the audio
-# * will display waveform
-#    + if shift, correctly position PNG
-#    + if region, trim the PNG existing for the track
-
-# the $track->waveform method will create a new object of this class 
-# we will memoize since it remains constant between reconfigures
-
-# keyed to the 
-# + name of the WAV file
-# + name of project
-# + start and end times
-
-# the get_png() method will find or generate the appropriate PNG
-
-
-# files are of the form # sax_1.wav.1200x200-10.png 
-# where the numbers correspond to width and height in pixels of the audio
-# waveform image, and the x-scaling in pixels per second (default 10)
+# Each WAV has one waveform image, named by appending .png to its path.
+# WAV files are immutable in Nama, so an existing image is reused unless
+# its dimensions differ from the current waveform configuration.
 
 sub new {
 	my $class = shift;
@@ -35,81 +21,110 @@ sub new {
 	bless \%args, $class	
 }
 
-sub generate_waveform {
-	my $self = shift;
-	my ($width, $height, $pixels_per_second) = @_;
-	$pixels_per_second //= $config->{waveform_pixels_per_second};
-	$height //= $config->{waveform_height};
-	$width //= int( $self->track->wav_length * $pixels_per_second);
-	my $name = waveform_name($self->track->full_path, $width, $height, $pixels_per_second);
-	my $cmd = join ' ', 'waveform', "-b #c2d6d6 -c #0080ff -W $width -H $height", $self->track->full_path, $name;
-	say $cmd;
-	system($cmd);
-	$name;
+sub waveform_name { "$_[0].png" }
+
+sub waveforms_enabled {
+	return unless $config->{display_waveform}
+		&& $ui isa 'Audio::Nama::Graphical';
+	my $found = grep { -f $_ && -x _ }
+		map { File::Spec->catfile($_, 'waveform') } File::Spec->path;
+	die <<'MESSAGE' unless $found;
+display_waveform is enabled, but the 'waveform' executable was not found on PATH.
+Install Ruby and the waveform gem: gem install waveform
+Ensure the gem's executable directory is on PATH, or set display_waveform: 0
+in .namarc to use the GUI without waveforms.
+MESSAGE
+	1;
 }
 
-# utility subroutine
-sub waveform_name {
-	my($path, $width, $height, $pixels, $start, $end) = @_;
-			"$path."  . $width . 'x' . "$height-$pixels" . region_def($start,$end) . ".png"
+sub desired_dimensions {
+	my ($wav, $options) = @_;
+	my $pixels_per_second = $options->{pixels_per_second}
+		// $config->{waveform_pixels_per_second};
+	my $height = $options->{height} // $config->{waveform_height};
+	my $width = int(Audio::Nama::wav_length($wav) * $pixels_per_second);
+	($width, $height);
 }
-sub region_def {}
-sub find_waveform {
 
-	my $self = shift;
-	my $match = shift() // '*';
-	my @files = File::Find::Rule->file()
-	 ->name( $self->wav . ".$match.png"  )
-	 ->in(   Audio::Nama::this_wav_dir()      );
-	@files;
+sub image_has_dimensions {
+	my ($png, $wanted_width, $wanted_height) = @_;
+	return unless -f $png;
+	my ($width, $height) = imgsize($png);
+	defined $width && defined $height
+		&& $width == $wanted_width && $height == $wanted_height;
 }
-sub get_waveform {
-	my $self = shift;
-	my ($waveform) = $self->find_waveform; 
-	$waveform or $self->generate_waveform; 
+
+sub generate_waveforms {
+	return unless waveforms_enabled();
+	my $options = ref $_[0] eq 'HASH' ? shift : {};
+	my %seen;
+	for my $wav (grep { defined && -f && !$seen{$_}++ } @_){
+		my ($width, $height) = desired_dimensions($wav, $options);
+		next unless $width > 0 && $height > 0;
+		my $png = waveform_name($wav);
+		next if !$options->{force}
+			&& image_has_dimensions($png, $width, $height);
+
+		my @cmd = ('waveform', '-F', '-b', '#ffffff', '-c', '#ff0000',
+			'-W', $width, '-H', $height, $wav, $png);
+		Audio::Nama::notify(join ' ', @cmd);
+		system @cmd;
+		my $status = $?;
+		next if image_has_dimensions($png, $width, $height);
+
+		my ($actual_width, $actual_height) = -f $png
+			? imgsize($png)
+			: ();
+		my $actual = defined $actual_width
+			? "$actual_width x $actual_height"
+			: 'no readable PNG';
+		Audio::Nama::throw("waveform generation failed (status $status; ",
+			"expected $width x $height; got $actual): @cmd");
+	}
 }
-sub display {
-	my $self = shift;
-	my ($waveform) = $self->get_waveform; 
-	my $widget = $gui->{ww}->Photo(-format => 'png', -file => $waveform);
-	$gui->{waveform}{$self->track->name} = []; # unused? 
-	$gui->{wwcanvas}->createImage(	0,
+
+sub get_waveform ($self) {
+	return unless waveforms_enabled();
+	my $wav = $self->track->full_path;
+	generate_waveforms($wav);
+	my $png = waveform_name($wav);
+	my ($width, $height) = desired_dimensions($wav, {});
+	image_has_dimensions($png, $width, $height) ? $png : undef;
+}
+sub display ($self) {
+	my $waveform = $self->get_waveform or return;
+	my $widget = $gui->{waveform_window}->Photo(-format => 'png', -file => $waveform);
+	# Keep the Photo object alive for as long as the canvas uses the image.
+	$gui->{waveform_canvas}->createImage(	0,
 												$self->y_offset_multiplier * $config->{waveform_height}, 
 												-anchor => 'nw', 
 												-tags => ['waveform', $self->track->name],
 												-image => $widget);
-	my ($width, $height) = Audio::Nama::wh($gui->{ww});
+	my ($width, $height) = Audio::Nama::wh($gui->{waveform_window});
 	my $name_x = $width - 150;
 	my $name_y = $config->{waveform_height} * $self->y_offset_multiplier  + 20;
-	$gui->{wwcanvas}->createText( $name_x, $name_y, -font =>
-'lucidasanstypewriter-bold-14', -text => uc($self->track->name) . ' - '.$self->track->current_wav);
+	$gui->{waveform_canvas}->createText( $name_x, $name_y, -font =>
+'lucidasanstypewriter-bold-14', -text => uc($self->track->name) . ' - '.$self->track->current_wav,
+		-tags => 'waveform');
 }
-sub width  {
-	my $self = shift;
-	my ($waveform) = $self->get_waveform; 
-	my ($width, $height, $pixels_per_second) = $waveform =~ /(\d+)x(\d+)-(\d+)/
-		or Audio::Nama::throw("cannot parse waveform filename: $waveform");
+sub width ($self) {
+	my $waveform = $self->get_waveform or return;
+	my ($width) = imgsize($waveform);
 	$width
 }
-sub height  {
-	my $self = shift;
-	my ($waveform) = $self->get_waveform; 
-	my ($width, $height, $pixels_per_second) = $waveform =~ /(\d+)x(\d+)-(\d+)/
-		or Audio::Nama::throw("cannot parse waveform filename: $waveform");
+sub height ($self) {
+	my $waveform = $self->get_waveform or return;
+	my (undef, $height) = imgsize($waveform);
 	$height
 }
 sub pixels_per_second  {
-	my $self = shift;
-	my ($waveform) = $self->get_waveform;
-	my ($width, $height, $pixels_per_second) = $waveform =~ /(\d+)x(\d+)-(\d+)/
-		or Audio::Nama::throw("cannot parse waveform filename: $waveform");
-	$pixels_per_second
+	$config->{waveform_pixels_per_second}
 }
-sub y_offset_multiplier {
-	my $self = shift;
-	my $before_me;
-	for (2 .. $self->track->n - 1){
-		$before_me++ if $ti{$_} and $ti{$_}->play;
+sub y_offset_multiplier ($self) {
+	my $before_me = 0;
+	for (Audio::Nama::gui_waveform_tracks()) {
+		last if $_->n == $self->track->n;
+		$before_me++;
 	}
 	$before_me
 }
@@ -117,7 +132,7 @@ sub y_offset_multiplier {
 1 # obligatory
 	
 __END__
-=comment
+=begin comment
 Usage: waveform [options] source_audio [ouput.png]
     -W, --width WIDTH                Width (in pixels) of generated waveform image -- Default 1800.
     -H, --height HEIGHT              Height (in pixels) of generated waveform image -- Default 280.
@@ -127,5 +142,7 @@ Usage: waveform [options] source_audio [ouput.png]
     -q, --quiet                      Don't print anything out when generating waveform
     -F, --force                      Force generationg of waveform if file exists
     -h, --help                       Display this screen
+
+=end comment
 	
 =cut

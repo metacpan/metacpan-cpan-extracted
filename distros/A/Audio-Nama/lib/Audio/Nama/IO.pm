@@ -21,16 +21,20 @@ our (%tn, $jack, $config);
 #      + illegal track method call generate an exception
 
 package Audio::Nama::IO;
-use v5.36;
-use Carp;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
+use Carp qw(croak);
 use Data::Dumper::Concise;
 our $VERSION = 1.0;
 
 # provide following vars to all packages
 our ($config, $jack, %tn);
 our (%by_name); # index for $by_name{trackname}->{input} = $object
-use Audio::Nama::Globals qw($config $jack %tn $setup :trackrw);
-use Try::Tiny;
+use Audio::Nama::Globals qw($config $jack %tn PLAY);
+use Try::Tiny qw(try catch);
 
 sub initialize { %by_name = () }
 
@@ -93,7 +97,7 @@ our $AUTOLOAD;
 
 # we add an underscore to each key 
 
-use Audio::Nama::Object qw(track_ chain_id_ endpoint_ format_ format_template_ width_ ecs_extra_ direction_ device_id_);
+use Audio::Nama::Object qw(track_ chain_id_ endpoint_ format_ format_template_ source_channels_ output_channels_ ecs_extra_ direction_ device_id_);
 
 sub new {
 	my $class = shift;
@@ -125,13 +129,11 @@ sub new {
 }
 
 # latency stubs
-sub capture_latency {
-	my $self = shift;
+sub capture_latency ($self) {
 	return unless $self->client;
 	Audio::Nama::jack_port_latency('input', $self->client);
 }
-sub playback_latency {
-	my $self = shift;
+sub playback_latency ($self) {
 	return unless $self->client;
 	Audio::Nama::jack_port_latency('output', $self->client);
 }
@@ -154,35 +156,30 @@ sub client {}
 # They have no function in other classes.
 
 
-sub target_id {
-	my $self = shift;
+sub target_id ($self) {
 	$self->direction eq 'input' 
 		? $self->source_id
 		: $self->send_id;
 }
-sub target_type {
-	my $self = shift;
+sub target_type ($self) {
 	$self->direction eq 'input' 
 		? $self->source_type
 		: $self->send_type;
 }
-sub target_channel {
-	my $self = shift;
+sub target_channel ($self) {
 	$self->target_id =~ /^(\d+)$/ ? $1 : 1
 }
-sub ports {
-	my $self = shift;
+sub ports ($self) {
 	my $client_direction = $self->direction eq 'input' ? 'output' : 'input';
 	Audio::Nama::IO::jack_multi_ports( $self->client,
 							$client_direction,
 							$self->target_channel,
-							$self->width, 
+							$self->channels,
 							try{$self->name} 
 	) if $self->client
 }
 
-sub ecs_string {
-	my $self = shift;
+sub ecs_string ($self) {
 	my @parts;
 	push @parts, '-f:'.$self->format if $self->format;
 	push @parts, '-'.$self->io_prefix.':'.$self->device_id;
@@ -193,10 +190,13 @@ sub ecs_string {
 ## (e.g. -f:f32_le,2,48000) if the _format_template() method
 ## returns a signal format template (e.g. f32_le,N,48000)
 
-sub _format { 
-	my $self = shift;
-	Audio::Nama::signal_format($self->format_template, $self->width)
-		if $self->format_template and $self->width
+sub _format ($self) {
+	Audio::Nama::signal_format($self->format_template, $self->channels)
+		if $self->format_template and $self->channels
+}
+# Direction selects the count to use for device ports and format strings.
+sub _channels ($self) {
+    $self->direction eq 'input' ? $self->source_channels : $self->output_channels;
 }
 sub _format_template {} # the leading underscore allows override
                         # by a method without the underscore
@@ -233,54 +233,43 @@ sub AUTOLOAD {
 
 sub DESTROY {}
 
-sub _mono_to_stereo{
-	
-	# copy mono track to stereo if we have a pan control and a mono source
-
-	# Truth table
-	#REC status, Track width stereo: null
-	#REC status, Track width mono:   chcopy
-	#PLAY status, WAV width mono:   chcopy
-	#PLAY status, WAV width stereo: null
-	#Higher channel count (WAV or Track): null
-
-	my $self   = shift;
-	my $status = $self->rec_status();
-	my $copy   = "-chcopy:1,2";
-	my $nocopy = "";
-	my $is_mono_track = sub { $self->width == 1 };
-	my $is_mono_wav   = sub { Audio::Nama::channels($self->wav_format) == 1};
-	if  ( 
-			($self->track and $tn{$self->track}->pan)
-			and
-		  (	$status =~ /REC|MON/ and $is_mono_track->() 
-			or $status eq PLAY and $is_mono_wav->() )
-	)
-	{ $copy } else { $nocopy }
+sub _mono_to_stereo ($self) {
+    # A mono source with a pan control needs a second channel.
+    my $status = $self->effective_rw();
+    return '-chcopy:1,2'
+        if $self->track and $tn{$self->track}->pan_id
+            and $status =~ /REC|MON|PLAY/ and $self->source_channels == 1;
+    return '';
 }
-sub _playat_output {
-	my $track = shift;
-	return unless $track->shifted_playat_time;
+sub _playat_output ($track) {
+	my $adjustment = $track->timeline_adjustment;
+	my $timeline_position = $adjustment->adjusted_timeline_position;
+	return unless $timeline_position;
 		# or $track->latency_offset;
-	join ',',"playat" , $track->shifted_playat_time 
+	join ',',"playat" , $timeline_position
 		# + $track->latency_offset
 }
-sub _select_output {
-	my $track = shift;
+sub _select_output ($track) {
 	no warnings 'uninitialized';
-	my $start = $track->shifted_region_start_time + $config->hardware_latency();
-	my $end   = $track->shifted_region_end_time;
-	return unless $config->hardware_latency() or defined $start and defined $end;
-	my $setup_length;
-	# CASE 1: a region is defined 
-	if ($end) { 
-		$setup_length = $end - $start;
+	my $adjustment = $track->timeline_adjustment;
+	my $adjusted_startpoint = $adjustment->adjusted_startpoint;
+	my $adjusted_endpoint = $adjustment->adjusted_endpoint;
+	my $hardware_latency = $config->hardware_latency();
+
+	return unless $hardware_latency
+		or defined $adjusted_startpoint and defined $adjusted_endpoint;
+
+	# Hardware latency compensation advances the source selection;
+	# it is separate from the timeline adjustment calculation.
+	my $select_start = $adjusted_startpoint + $hardware_latency;
+	my $select_duration;
+	if ($adjusted_endpoint) {
+		$select_duration = $adjusted_endpoint - $select_start;
 	}
-	# CASE 2: only hardware latency
 	else {
-		$setup_length = $track->wav_length - $start
+		$select_duration = $track->wav_length - $select_start
 	}
-	join ',',"select", $start, $setup_length
+	join ',',"select", $select_start, $select_duration
 }
 ###  utility subroutines
 
@@ -291,16 +280,16 @@ sub get_class {
 	$io_class{$type} or croak "unrecognized IO type: $type"
 }
 sub soundcard_input_type_string {
-	$jack->{jackd_running} ? 'jack_multi_in' : 'soundcard_device_in'
+	Audio::Nama::jackd_running() ? 'jack_multi_in' : 'soundcard_device_in'
 }
 sub soundcard_output_type_string {
-	$jack->{jackd_running} ? 'jack_multi_out' : 'soundcard_device_out'
+	Audio::Nama::jackd_running() ? 'jack_multi_out' : 'soundcard_device_out'
 }
 sub soundcard_input_device_string {
-	$jack->{jackd_running} ? 'system' : $config->{alsa_capture_device}
+	Audio::Nama::jackd_running() ? 'system' : $config->{alsa_capture_device}
 }
 sub soundcard_output_device_string {
-	$jack->{jackd_running} ? 'system' : $config->{alsa_playback_device}
+	Audio::Nama::jackd_running() ? 'system' : $config->{alsa_playback_device}
 }
 
 sub jack_multi_route {
@@ -320,14 +309,14 @@ sub jack_multi_ports {
 
 	my $c = client_info($client, $direction);
 	$c or return;
- 	my $channel_count = scalar @{ $c->{$direction} };
+ 	my $channel_count = scalar $c->{$direction}->@*;
 	my $source_or_send = $direction eq 'input' ? 'send' : 'source';
   	die(qq(
 Track $trackname: $source_or_send would cover channels $start - $end,
 out of bounds for JACK client "$client" ($channel_count channels max).
 Change $source_or_send setting, or set track OFF.)) 
 	if $end > $channel_count and $config->{enforce_channel_bounds};
-		return @{$c->{$direction}}[$start-1..$end-1]
+		return $c->{$direction}->@[$start-1..$end-1]
 		 	if $c->{$direction};
 
 }
@@ -356,7 +345,11 @@ sub rectified { # client name from number
 
 {
 package Audio::Nama::IO::from_null;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
 sub _device_id { 'null' }  
@@ -364,7 +357,11 @@ sub _device_id { 'null' }
 
 {
 package Audio::Nama::IO::to_null;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
 sub _device_id { 'null' }
@@ -372,7 +369,11 @@ sub _device_id { 'null' }
 
 {
 package Audio::Nama::IO::from_rtnull;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
 sub _device_id { 'rtnull' }  
@@ -380,7 +381,11 @@ sub _device_id { 'rtnull' }
 
 {
 package Audio::Nama::IO::to_rtnull;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
 sub _device_id { 'rtnull' }  
@@ -388,11 +393,14 @@ sub _device_id { 'rtnull' }
 
 {
 package Audio::Nama::IO::from_wav;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
-sub device_id { 
-	my $self = shift;
+sub device_id ($self) {
 	my @modifiers;
 	push @modifiers, $self->playat_output if $self->playat_output;
 	push @modifiers, $self->select_output if $self->select_output;
@@ -401,13 +409,18 @@ sub device_id {
 	join(q[,],@modifiers);
 }
 sub _format { $Audio::Nama::setup->{wav_info}->{$_[0]->full_path}->{format} };
+sub _source_channels ($self) { Audio::Nama::channels(Audio::Nama::wav_format($self->full_path)) }
 sub ecs_extra { $_[0]->mono_to_stereo}
-sub client { 'system' if $jack->{jackd_running} } 
+sub client { 'system' if Audio::Nama::jackd_running() }
 sub ports { 'system:capture_1' }
 }
 {
 package Audio::Nama::IO::to_wav;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
 sub device_id { $_[0]->full_path }
@@ -416,7 +429,11 @@ sub _format_template { $config->{raw_to_disk_format} }
 
 {
 package Audio::Nama::IO::from_loop;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
 sub new {
@@ -424,8 +441,7 @@ sub new {
 	my %vals = @_;
 	$class->SUPER::new( %vals, device_id => "loop,$vals{endpoint}");
 }
-sub _format { 
-	my $self = shift;
+sub _format ($self) {
 	return if $Audio::Nama::config->{opts}->{T}; # XX don't break tests
 	Audio::Nama::signal_format($self->format_template, $config->{loop_chain_channel_width});
 }
@@ -433,14 +449,22 @@ sub _format_template { $config->{cache_to_disk_format} }
 }
 {
 package Audio::Nama::IO::to_loop;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO::from_loop';
 }
 
 {
 package Audio::Nama::IO::from_soundcard;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
 sub new {
@@ -451,7 +475,11 @@ sub new {
 }
 {
 package Audio::Nama::IO::to_soundcard;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
 sub new {
@@ -462,24 +490,32 @@ sub new {
 }
 {
 package Audio::Nama::IO::to_jack_multi;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
-sub client { 
-	my $self = shift;
+sub client ($self) {
 #  	say "to_jack_multi: target_id: ",$self->target_id;
 #  	say "to_jack_multi: rectified target_id: ",Audio::Nama::IO::rectified($self->target_id);
 	Audio::Nama::IO::rectified($self->target_id)
 }
-sub device_id { 
-	my $self = shift;
+sub device_id ($self) {
 	Audio::Nama::IO::jack_multi_route($self->ports)
 }
+
+sub format_template { $config->{devices}->{jack}->{signal_format} }
 }
 
 {
 package Audio::Nama::IO::from_jack_multi;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO::to_jack_multi';
 sub ecs_extra { $_[0]->mono_to_stereo }
@@ -487,7 +523,11 @@ sub ecs_extra { $_[0]->mono_to_stereo }
 
 {
 package Audio::Nama::IO::to_jack_port;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
 sub format_template { $config->{devices}->{jack}->{signal_format} }
@@ -497,7 +537,11 @@ sub ports { $config->{ecasound_jack_client_name}. ":".$_[0]->port_name. '_out_1'
 
 {
 package Audio::Nama::IO::from_jack_port;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO::to_jack_port';
 sub device_id { 'jack,,'.$_[0]->port_name.'_in' }
@@ -507,7 +551,11 @@ sub ports { $config->{ecasound_jack_client_name}.":".$_[0]->port_name. '_in_1' }
 
 {
 package Audio::Nama::IO::to_jack_client;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
 sub device_id { "jack," . Audio::Nama::IO::quote_jack_port($_[0]->send_id); }
@@ -516,7 +564,11 @@ sub client { Audio::Nama::IO::rectified($_[0]->send_id) }
 
 {
 package Audio::Nama::IO::from_jack_client;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
 sub device_id { 'jack,'.  Audio::Nama::IO::quote_jack_port($_[0]->source_id); }
@@ -526,33 +578,37 @@ sub client { Audio::Nama::IO::rectified($_[0]->source_id) }
 
 {
 package Audio::Nama::IO::from_alsa_soundcard_device;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
 sub ecs_extra { join ' ', $_[0]->rec_route, $_[0]->mono_to_stereo }
 sub device_id { $config->{devices}->{$config->{alsa_capture_device}}->{ecasound_id} }
 sub input_channel { $_[0]->source_id }
 sub rec_route {
-	# works for mono/stereo only!
 	no warnings qw(uninitialized);
 	my $self = shift;
 	# needed only if input channel is greater than 1
 	return '' if ! $self->input_channel or $self->input_channel == 1; 
 	
-	my $route = "-chmove:" . $self->input_channel . ",1"; 
-	if ( $self->width == 2){
-		$route .= " -chmove:" . ($self->input_channel + 1) . ",2";
-	}
-	return $route;
+	my $first = $self->input_channel;
+	return '-chorder:' . join(',', $first .. $first + $self->source_channels - 1);
 }
 }
 {
 package Audio::Nama::IO::to_alsa_soundcard_device;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
 sub device_id { $config->{devices}->{$config->{alsa_playback_device}}{ecasound_id} }
-sub ecs_extra {route($_[0]->width,$_[0]->output_channel) }
+sub ecs_extra {route($_[0]->output_channels,$_[0]->output_channel) }
 sub output_channel { $_[0]->send_id }
 sub route2 {
 	my ($from, $to, $width) = @_;
@@ -563,29 +619,32 @@ sub route {
 	my ($width, $dest) = @_;
 	return '' if ! $dest or $dest == 1;
 	# print "route: width: $width, destination: $dest\n\n";
-	my $offset = $dest - 1;
-	my $route ;
-	for my $c ( map{$width - $_ + 1} 1..$width ) {
-		$route .= " -chmove:$c," . ( $c + $offset);
-	}
-	$route;
+	return ' -chorder:' . join(',', (0) x ($dest - 1), 1 .. $width);
 }
 }
 {
 package Audio::Nama::IO::from_bus;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
 sub new {
 	my $class = shift;
 	my %vals = @_;
-	print "from_bus: ", Audio::Nama::Dumper \%vals;
+	Audio::Nama::notify("from_bus: ", Audio::Nama::Dumper \%vals);
 	#$class->SUPER::new( %vals, device_id => "loop,$vals{endpoint}");
 }
 }
 {
 package Audio::Nama::IO::any;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::IO';
 }

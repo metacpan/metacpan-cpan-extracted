@@ -2,6 +2,34 @@
 
 PETSGI::Manual::Keywords - PETSGI page and reader keyword reference
 
+=head1 NUMBERED BASIC SOURCE
+
+The lower-level L<PETSGI::BASIC::Program> builder accepts numbered BASIC
+listings alongside the Page DSL. A callback can obtain the correct load
+address using C<$ctx-E<gt>basic_program>.
+
+  my $p = $ctx->basic_program;
+  $p->lines(<<'ENDBASIC');
+  10 PRINT "HELLO FROM PERL"
+  20 GET K$:IF K$="" THEN 20
+  30 END
+  ENDBASIC
+  return $p;
+
+In real Perl source place the closing C<ENDBASIC> at the start of its line
+(for compatibility with Perl 5.16). The example's indentation is for POD.
+Quote the delimiter so Commodore BASIC C<K$>, C<CHR$> and other dollar
+signs are not interpolated by Perl. The builder ignores blank lines and
+indentation before the line number, supports LF and CRLF, and preserves
+statement bytes after one number separator. Mixed calls to C<line> and
+C<lines> append to the same program; duplicate or out-of-range line
+numbers and malformed source records reject the entire block.
+This is a numbered-source parser, not a full BASIC syntax checker.
+
+C<$p-E<gt>lines()> still returns the existing array reference;
+an array-reference argument still sets that array. C<source> lists the
+program and C<prg> tokenizes the same common BASIC subset.
+
 =head1 BUILDING PAGES
 
   use PETSGI::Page qw(page text theme heading rule status menu go back item cursor_menu
@@ -21,7 +49,11 @@ operate on the page being built.
 
 Appends a line of up to 70 printable ASCII characters. An empty
 string adds a blank line. Individual layouts can have narrower space
-available.
+available. Target-specific width limits still apply: for a native IEC
+lab text-only view use its target's columns. Interactive menu keywords
+require a renderer for the selected target and access method; the
+experimental VIC-20, C64 Ultimate and C128 test applications use ordinary
+BASIC programs, not a new menu keyword.
 
 =head2 theme, heading, rule, status
 

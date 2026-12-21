@@ -1,5 +1,9 @@
 package Audio::Nama;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 
 sub check_level {
 
@@ -23,13 +27,13 @@ sub check_level {
 	ecasound_iam('start'); # don't use heartbeat
 	sleep 2; # time for engine to stabilize
 	while( ecasound_iam('engine-status') ne 'finished'){ 
-		print q(.); sleep 1; update_clock_display()}; 
-	print " Done\n";
+		Audio::Nama::terminal_print(q(.)); sleep 1; update_clock_display()};
+	Audio::Nama::notify(" Done");
 
 	my $cs = ecasound_iam('cop-status');
 
 	my ($level_output) = $cs =~ /Status info:\s*?\n(.+)\z/s;
-	pager($level_output);
+	notify($level_output);
 
 	# restore previous state
 	
@@ -43,11 +47,11 @@ sub automix {
 	# get working track set
 	
 	my @tracks = grep{
-					$tn{$_}->play or
-					$bn{$_} and $tn{$_}->rec
+					$tn{$_}->candidate_play or
+					$bn{$_} and $tn{$_}->candidate_rec
 				 } $bn{Main}->tracks;
 
-	pager("tracks: @tracks");
+	Audio::Nama::notify("tracks: @tracks");
 
 	## we do not allow automix if inserts are present	
 
@@ -75,7 +79,7 @@ sub automix {
 
 	## accommodate ea and eadb volume controls
 
-	my $vol_operator = fxn($tn{$tracks[0]}->vol)->type;
+	my $vol_operator = fxn($tn{$tracks[0]}->vol_id)->type;
 
 	my $reduce_vol_command  = $vol_operator eq 'ea' ? 'vol / 10' : 'vol - 10';
 	my $restore_vol_command = $vol_operator eq 'ea' ? 'vol * 10' : 'vol + 10';
@@ -95,8 +99,8 @@ sub automix {
 	ecasound_iam('start'); # don't use heartbeat
 	sleep 2; # time for engine to stabilize
 	while( ecasound_iam('engine-status') ne 'finished'){ 
-		print q(.); sleep 1; update_clock_display()}; 
-	print " Done\n";
+		Audio::Nama::terminal_print(q(.)); sleep 1; update_clock_display()};
+	Audio::Nama::notify(" Done");
 
 	# parse cop status
 	my $cs = ecasound_iam('cop-status');

@@ -1,0 +1,230 @@
+class TestCase::UV::UDP {
+  use UV::Loop;
+  use UV::Handle::UDP;
+  use UV::Request::Send;
+  use UV::Constant as UV_C;
+  use Sys;
+  use Sys::IO;
+  use Sys::Socket;
+  use Sys::Socket::Constant as SOCKET_C;
+  use Sys::Socket::Util;
+  use Sys::Socket::Sockaddr;
+  use Sys::Socket::Sockaddr::In;
+  
+  static method open : int () {
+    
+    # open with dup'd UDP socket fd
+    {
+      my $uv_loop = UV::Loop->new;
+      
+      my $fd = -1;
+      Sys->socket(\$fd, SOCKET_C->AF_INET, SOCKET_C->SOCK_DGRAM, 0);
+      
+      Fn->defer([$fd : int] method : void () {
+        Sys::IO->close($fd);
+      });
+      
+      Sys::Socket::Util->set_blocking($fd, 0);
+      
+      my $udp = UV::Handle::UDP->new;
+      $uv_loop->udp_init($udp);
+      $udp->open(Sys::IO->dup($fd));
+      
+      $udp->close_safe;
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+      
+      if ($uv_loop->alive) {
+        return 0;
+      }
+    }
+    
+    return 1;
+  }
+  
+  static method connect : int () {
+    
+    # connect sets remote peer address synchronously
+    {
+      my $uv_loop = UV::Loop->new;
+      
+      my $peer_fd = -1;
+      Sys->socket(\$peer_fd, SOCKET_C->AF_INET, SOCKET_C->SOCK_DGRAM, 0);
+      
+      Fn->defer([$peer_fd : int] method : void () {
+        Sys::IO->close($peer_fd);
+      });
+      
+      my $peer_addr = Sys::Socket::Util->sockaddr_in(0, Sys::Socket::Util->inet_aton("127.0.0.1"));
+      Sys->bind($peer_fd, $peer_addr);
+      
+      my $bound_addr = (Sys::Socket::Sockaddr::In)Sys->getsockname($peer_fd);
+      my $connect_addr = Sys::Socket::Util->sockaddr_in(
+        Sys::Socket->ntohs((short)$bound_addr->sin_port),
+        Sys::Socket::Util->inet_aton("127.0.0.1")
+      );
+      
+      my $udp = UV::Handle::UDP->new;
+      $uv_loop->udp_init($udp);
+      $udp->connect($connect_addr);
+      
+      $udp->close_safe;
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+      
+      if ($uv_loop->alive) {
+        return 0;
+      }
+    }
+    
+    return 1;
+  }
+  
+  static method recv_start : int () {
+    
+    # recv_start receives datagram sent via UV::Request::Send
+    {
+      my $uv_loop = UV::Loop->new;
+      
+      my $recv_fd = -1;
+      Sys->socket(\$recv_fd, SOCKET_C->AF_INET, SOCKET_C->SOCK_DGRAM, 0);
+      
+      Fn->defer([$recv_fd : int] method : void () {
+        Sys::IO->close($recv_fd);
+      });
+      
+      my $recv_addr = Sys::Socket::Util->sockaddr_in(0, Sys::Socket::Util->inet_aton("127.0.0.1"));
+      Sys->bind($recv_fd, $recv_addr);
+      
+      my $bound_addr = (Sys::Socket::Sockaddr::In)Sys->getsockname($recv_fd);
+      my $dest_addr = Sys::Socket::Util->sockaddr_in(
+        Sys::Socket->ntohs((short)$bound_addr->sin_port),
+        Sys::Socket::Util->inet_aton("127.0.0.1")
+      );
+      
+      Sys::Socket::Util->set_blocking($recv_fd, 0);
+      
+      my $recv_udp = UV::Handle::UDP->new;
+      $uv_loop->udp_init($recv_udp);
+      $recv_udp->open(Sys::IO->dup($recv_fd));
+      
+      my $send_udp = UV::Handle::UDP->new;
+      $uv_loop->udp_init($send_udp);
+      
+      my $received_data = new_string_len 5;
+      my $nread_ref = [-1];
+      
+      my $recv_cb = [$recv_udp : UV::Handle::UDP, $received_data : mutable string, $nread_ref : int[]] method : void ($uv_udp : UV::Handle::UDP, $nread : int, $buf : mutable string, $addr : Sys::Socket::Sockaddr, $flags : int) {
+        if ($nread > 0) {
+          my $copy_len = $nread > 5 ? 5 : $nread;
+          for (my $i = 0; $i < $copy_len; $i++) {
+            $received_data->[$i] = $buf->[$i];
+          }
+          $nread_ref->[0] = $nread;
+          $uv_udp->recv_stop;
+          $recv_udp->close_safe;
+        }
+      };
+      weaken $recv_cb->{recv_udp};
+      
+      my $recv_buffer = (mutable string)new_string_len 5;
+      $recv_udp->recv_start($recv_buffer, 5, $recv_cb);
+      
+      my $req_send = UV::Request::Send->new;
+      my $send_cb = [$send_udp : UV::Handle::UDP] method : void ($req : UV::Request::Send, $status : int) {
+        $send_udp->close_safe;
+      };
+      weaken $send_cb->{send_udp};
+      
+      $req_send->send($send_udp, "hello", 5, $dest_addr, $send_cb);
+      
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+      
+      unless ($nread_ref->[0] == 5 && $received_data eq "hello") {
+        return 0;
+      }
+    }
+    
+    return 1;
+  }
+  
+  static method send : int () {
+    
+    # send transmits datagram to UDP handle receiving via recv_start
+    {
+      my $uv_loop = UV::Loop->new;
+      
+      my $recv_fd = -1;
+      Sys->socket(\$recv_fd, SOCKET_C->AF_INET, SOCKET_C->SOCK_DGRAM, 0);
+      
+      Fn->defer([$recv_fd : int] method : void () {
+        Sys::IO->close($recv_fd);
+      });
+      
+      my $recv_addr = Sys::Socket::Util->sockaddr_in(0, Sys::Socket::Util->inet_aton("127.0.0.1"));
+      Sys->bind($recv_fd, $recv_addr);
+      
+      my $bound_addr = (Sys::Socket::Sockaddr::In)Sys->getsockname($recv_fd);
+      my $dest_addr = Sys::Socket::Util->sockaddr_in(
+        Sys::Socket->ntohs((short)$bound_addr->sin_port),
+        Sys::Socket::Util->inet_aton("127.0.0.1")
+      );
+      
+      Sys::Socket::Util->set_blocking($recv_fd, 0);
+      
+      my $recv_udp = UV::Handle::UDP->new;
+      $uv_loop->udp_init($recv_udp);
+      $recv_udp->open(Sys::IO->dup($recv_fd));
+      
+      my $received_data = new_string_len 5;
+      my $nread_ref = [-1];
+      
+      my $recv_cb = [$recv_udp : UV::Handle::UDP, $received_data : mutable string, $nread_ref : int[]] method : void ($uv_udp : UV::Handle::UDP, $nread : int, $buf : mutable string, $addr : Sys::Socket::Sockaddr, $flags : int) {
+        if ($nread > 0) {
+          my $copy_len = $nread > 5 ? 5 : $nread;
+          for (my $i = 0; $i < $copy_len; $i++) {
+            $received_data->[$i] = $buf->[$i];
+          }
+          $nread_ref->[0] = $nread;
+          $uv_udp->recv_stop;
+          $recv_udp->close_safe;
+        }
+      };
+      weaken $recv_cb->{recv_udp};
+      
+      my $recv_buffer = (mutable string)new_string_len 5;
+      $recv_udp->recv_start($recv_buffer, 5, $recv_cb);
+      
+      my $send_udp = UV::Handle::UDP->new;
+      $uv_loop->udp_init($send_udp);
+      
+      my $status_ref = [-1];
+      my $called_ref = [0];
+      
+      my $req_send = UV::Request::Send->new;
+      my $send_cb = [$send_udp : UV::Handle::UDP, $status_ref : int[], $called_ref : int[]] method : void ($req : UV::Request::Send, $status : int) {
+        $called_ref->[0]++;
+        $status_ref->[0] = $status;
+        $send_udp->close_safe;
+      };
+      weaken $send_cb->{send_udp};
+      
+      $req_send->send($send_udp, "hello", 5, $dest_addr, $send_cb);
+      
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+      
+      unless ($called_ref->[0] == 1 && $status_ref->[0] == 0) {
+        return 0;
+      }
+      
+      if ($req_send->send_cb || $req_send->send_buffer) {
+        return 0;
+      }
+      
+      unless ($nread_ref->[0] == 5 && $received_data eq "hello") {
+        return 0;
+      }
+    }
+    
+    return 1;
+  }
+  
+}

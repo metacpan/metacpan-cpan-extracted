@@ -3,10 +3,9 @@ package Number::WithError;
 use 5.006;
 use strict;
 use warnings;
-use Params::Util qw/_ARRAY _INSTANCE _ARRAY0/;
-use prefork 'Math::BigFloat';
+use Math::BigFloat;
 
-our $VERSION = '1.01';
+our $VERSION = '1.02';
 
 use base 'Exporter';
 our @EXPORT_OK = qw(
@@ -26,6 +25,21 @@ our $CFloatCapture = qr/([+-]?)(?=\d|\.\d)(\d*)(\.\d*)?([Ee][+-]?\d+)?/;
 #HERE
 #my_tan = tan(arg0)
 sub _my_tan { return CORE::sin($_[0]) / CORE::cos($_[0]) }
+
+sub _ARRAY ($)
+{
+    return (ref $_[0] eq 'ARRAY' and @{$_[0]}) ? $_[0] : undef;
+}
+
+sub _ARRAY0 ($)
+{
+    return ref $_[0] eq 'ARRAY' ? $_[0] : undef;
+}
+
+sub _INSTANCE ($$)
+{
+    return (Scalar::Util::blessed($_[0]) and $_[0]->isa($_[1])) ? $_[0] : undef;
+}
 
 =head1 NAME
 
@@ -316,11 +330,6 @@ This is an alternative constructor for C<Number::WithError>
 objects. It works exactly like C<new> except that it makes all
 internal numbers instances of C<Math::BigFloat> for high precision
 calculations.
-
-The module does not load C<Math::BigFloat> at compile time to avoid
-loading a big module that isn't needed all the time. Instead, this
-module makes use of the L<prefork> pragma and loads C<Math::BigFloat>
-when needed at run-time.
 
 =cut
 
@@ -1565,8 +1574,6 @@ use L<Math::Symbolic> to calculate larger formulas. Just assign a
 C<Number::WithError> object to the C<Math::Symbolic> variables and it should
 work.
 
-You also possibly want to have a look at the L<prefork> pragma.
-
 The test suite is implemented using the L<Test::LectroTest> module. In order to
 keep the total test time in reasonable bounds, the default number of test attempts
 to falsify the test properties is kept at a low number of 100. You can
@@ -1580,7 +1587,7 @@ Steffen Mueller E<lt>smueller@cpan.orgE<gt>, L<http://steffen-mueller.net/>
 
 =head1 COPYRIGHT
 
-Copyright 2006-2010 Steffen Mueller.
+Copyright 2006-2010, 2026 Steffen Mueller.
 
 This program is free software; you can redistribute
 it and/or modify it under the same terms as Perl itself.

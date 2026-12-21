@@ -1,36 +1,42 @@
 package Audio::Nama::EcasoundRun;
 use Role::Tiny;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
-use Audio::Nama::Globals qw(:all);
-use Audio::Nama::Log qw(logpkg logsub);
-use Audio::Nama::Util qw(timer start_event stop_event);
 sub start { 
 	package Audio::Nama;
 	my $self = shift; 
 
 	$self->valid_setup
-		or throw("\nAudio engine is not configured. Cannot start.\n"),return;
+		or throw("Audio engine is not configured. Cannot start."),return;
 
-
-	# use gradual unmuting to avoid pop on start
-	# 
-	#
-	# mute unless recording
-	# start
-	# wait 0.5s
-	# unmute
-	# start heartbeat
-	# report engine status
-	# sleep 1s
-	#
-
-	pager("\n\nStarting at ". current_position()) unless $quiet;
+	return if $self->running();
+	cancel_previous_start($self);
+	Audio::Nama::notify("Starting at ". current_position()) unless $quiet;
 	schedule_wraparound();
+	my $was_muted = defined $tn{Main}->old_vol_level;
 	mute();
+	$self->{output_is_muted} = $tn{Main}
+		if !$was_muted and defined $tn{Main}->old_vol_level;
 	$self->start_command;
 	$self->{started}++;
-	start_midi_transport() if midi_run_ready();
+	$ui->setup_playback_indicator();
+	bring_up_volume($self);
+	start_event(display_engine_status => timer(0.05, 0, sub {
+		my $status = $self->ecasound_iam('engine-status');
+		if ($status eq 'running') {
+			Audio::Nama::notify(engine_status()) unless $quiet;
+			start_heartbeat();
+		} elsif ($status =~ /finished|error/) {
+			heartbeat(); # also handles runs shorter than the status delay
+		} else {
+			Audio::Nama::notify(engine_status()) unless $quiet;
+			stop_heartbeat();
+		}
+	}));
 
 	# limit engine run time if we are in mixdown or edit mode, 
 	# or if requested by user, set timer to specified time
@@ -40,17 +46,12 @@ sub start {
 		or edit_mode() 
 		or defined $setup->{runtime_limit};
 		# TODO and live processing
- 	#$project->{events}->{post_start_unmute} = timer(0.5, 0, sub{unmute()});
-	sleeper(0.5);
-	unmute();
-	sleeper(0.5);
 	$ui->set_engine_mode_color_display();
-	start_heartbeat();
-	engine_status() unless $quiet;
 }
 sub stop {
 	package Audio::Nama;
 	my $self = shift;
+	cancel_previous_start($self);
 	if ($self->running())
 	{
 	# Since the playback position advances slightly during
@@ -59,14 +60,15 @@ sub stop {
 	
 	my $pos;
 	$pos = $self->ecasound_iam('getpos') if ! Audio::Nama::ChainSetup::really_recording();
+	my $was_muted = defined $tn{Main}->old_vol_level;
 	mute();
 	$self->stop_command;
 	disable_length_timer();
 	if ( ! $quiet ){
 		sleeper(0.5);
-		engine_status(current_position(),2,0);
+		Audio::Nama::notify(engine_status(current_position()));
 	}
-	unmute();
+	unmute() unless $was_muted;
 	stop_heartbeat();
 	$ui->project_label_configure(-background => $gui->{_old_bg});
 
@@ -80,7 +82,12 @@ sub start_command { $_[0]->ecasound_iam('start') }
 ### routines defined in the root namespace
 
 package Audio::Nama;
-use v5.36; use Carp;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
+use Carp;
 no warnings 'uninitialized';
 use Audio::Nama::Util qw(process_is_running);
 
@@ -104,28 +111,63 @@ sub disconnect_transport {
 	return if $this_engine->running;
 	teardown_engine();
 }
-sub engine_is {
+sub engine_status {
 	my $pos = shift;
-	"\n\nEngine is ". $this_engine->ecasound_iam("engine-status"). ( $pos ? " at $pos" : "" )
+	"Engine is ". $this_engine->ecasound_iam("engine-status"). ( $pos ? " at $pos" : "" )
 }
-sub engine_status { 
-	my ($pos, $before_newlines, $after_newlines) = @_;
-	pager("\n" x $before_newlines, engine_is($pos), "\n" x $after_newlines);
+sub current_timeline_position {
+	my $adjusted_time = $this_engine->ecasound_iam("getpos") // 0;
+	timeline_position_from_adjusted_time($adjusted_time)
 }
-sub current_position { 
-	my $pos = $this_engine->ecasound_iam("getpos"); 
-	colonize(int($pos || 0)) 
+sub current_position {
+	colonize(int(current_timeline_position()))
 }
+# Only undo a mute introduced by this transport start.
+sub complete_unmute {
+	my $engine = shift;
+	stop_event('bring_up_volume');
+	my $track = delete $engine->{output_is_muted};
+	$track->unmute(1) if $track;
+}
+sub cancel_previous_start {
+	my $engine = shift;
+	stop_event('display_engine_status');
+	complete_unmute($engine);
+}
+sub bring_up_volume {
+	my $engine = shift;
+	my $track = $engine->{output_is_muted} or return;
+	my $volume = $track->volume_effect;
+	my $to = $track->old_vol_level;
+	my $seconds = $config->{engine_fade_length_on_start_stop};
+	my $steps = $config->{hires_timer} ? Audio::Nama::Effect::fade_step_count($seconds) : 0;
+	if (!$steps) {
+		start_event(bring_up_volume => timer(0.06, 0, sub {
+			complete_unmute($engine);
+		}));
+		return;
+	}
+	my $from = $volume->fade_out_level;
+	my $step = 0;
+	start_event(bring_up_volume => timer(0.06, $seconds / $steps, sub {
+		# Step zero begins the fade at 0.06s; the final step is one fade later.
+		$volume->_modify_effect(1, Audio::Nama::Effect::fade_level($from, $to, $step, $steps));
+		complete_unmute($engine) if $step++ >= $steps;
+	}));
+}
+
 sub start_heartbeat {
  	start_event(poll_engine => timer(0, 1, \&Audio::Nama::heartbeat));
-	$ui->setup_playback_indicator();
+	start_status_bar_clock();
 }
 sub stop_heartbeat {
-	# the following test avoids double-tripping rec_cleanup()
-	# following manual stop
-	return unless $project->{events}->{poll_engine};
+	stop_status_bar_clock();
+	refresh_status_bar();
+	cancel_previous_start($this_engine);
+	# Normal stop/completion needs cleanup even before heartbeat begins.
+	stop_event('update_cursor');
 	stop_event('poll_engine');
-	stop_event('update_playback_position_display');
+	delete $project->{events}->{poll_engine};
 	$ui->reset_engine_mode_color_display();
 	rec_cleanup() 
 }
@@ -136,8 +178,7 @@ sub heartbeat {
 	my $here   = $this_engine->ecasound_iam("getpos");
 	my $status = $this_engine->ecasound_iam('engine-status');
 	if( $status =~ /finished|error/ ){
-		engine_status(current_position(),2,1);
-		revise_prompt();
+		Audio::Nama::notify(engine_status(current_position()));
 		stop_heartbeat(); 
 		sleeper(0.2);
 		delete $this_engine->{started};
@@ -145,8 +186,8 @@ sub heartbeat {
 	}
 	#print join " ", $status, colonize($here), $/;
 	my ($start, $end);
-	$start  = Audio::Nama::Mark::loop_start();
-	$end    = Audio::Nama::Mark::loop_end();
+	$start  = Audio::Nama::Mark::adjusted_loop_start();
+	$end    = Audio::Nama::Mark::adjusted_loop_end();
 	schedule_wraparound() 
 		if $mode->{loop_enable} 
 		and defined $start 
@@ -159,13 +200,15 @@ sub heartbeat {
 
 sub update_clock_display { 
 	$ui->clock_config(-text => current_position());
+	refresh_status_bar();
 }
 sub schedule_wraparound {
 
 	return unless $mode->{loop_enable};
 	my $here   = $this_engine->ecasound_iam("getpos");
-	my $start  = Audio::Nama::Mark::loop_start();
-	my $end    = Audio::Nama::Mark::loop_end();
+	my $start  = Audio::Nama::Mark::adjusted_loop_start();
+	my $end    = Audio::Nama::Mark::adjusted_loop_end();
+	return unless defined $start and defined $end;
 	my $diff = $end - $here;
 	logpkg(__FILE__,__LINE__,'debug', "here: $here, start: $start, end: $end, diff: $diff");
 	if ( $diff < 0 ){ # go at once
@@ -180,7 +223,7 @@ sub cancel_wraparound {
 }
 sub limit_processing_time {
 	my $length = shift;
- 	start_event(processing_time => timer($length, 0, sub { Audio::Nama::stop_transport(); print prompt() }));
+	start_event(processing_time => timer($length, 0, sub { Audio::Nama::stop_transport(); Audio::Nama::terminal_print(prompt()) }));
 }
 sub disable_length_timer {
 	stop_event('processing_time');
@@ -207,16 +250,16 @@ sub _stop_do_start {
 		$result
 }
 sub restart_ecasound {
-	pager_newline("killing ecasound processes @{$en{$Audio::Nama::config->{ecasound_engine_name}}->{pids}}");
+	Audio::Nama::notify("killing ecasound processes @{$en{$Audio::Nama::config->{ecasound_engine_name}}->{pids}}");
 	kill_my_ecasound_processes();
-	pager_newline(q(restarting Ecasound engine - your may need to use the "arm" command));	
+	Audio::Nama::notify(q(restarting Ecasound engine - your may need to use the "arm" command));
 	initialize_ecasound_engine();
 	request_setup();
 	reconfigure_engine();
 }
 sub kill_my_ecasound_processes {
 	my @signals = (15, 9);
-	map{ kill $_, @{$en{$Audio::Nama::config->{ecasound_engine_name}}->{pids}}; sleeper(1)} @signals;
+	map{ kill $_, $en{$Audio::Nama::config->{ecasound_engine_name}}->{pids}->@*; sleeper(1)} @signals;
 }
 
 

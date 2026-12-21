@@ -23,19 +23,19 @@ return [
       }
     ],
     'element' => [
-      'Timer',
       {
         'config_class_name' => 'Systemd::Section::Timer',
+        'name' => 'Timer',
         'type' => 'node'
       },
-      'Unit',
       {
         'config_class_name' => 'Systemd::Section::TimerUnit',
+        'name' => 'Unit',
         'type' => 'node'
       },
-      'Install',
       {
         'config_class_name' => 'Systemd::Section::Install',
+        'name' => 'Install',
         'type' => 'node'
       }
     ],

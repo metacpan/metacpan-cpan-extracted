@@ -222,6 +222,10 @@ qx.Class.define("callbackery.ui.plugin.Form", {
          */
         _checkField: function(s, data){
             const control = this._form.getControl(s.key);
+            // the field has marked itself; the server only sees null
+            if (control.hasInvalidDate && control.hasInvalidDate()) {
+                return false;
+            }
             if (control.getRequired()){
                 if (data === null || data === '' ){
                     control.setValid(false);

@@ -2,7 +2,9 @@ use strict;
 use warnings;
 package MetaCPAN::Client::Package;
 # ABSTRACT: A package data object (02packages.details entry)
-$MetaCPAN::Client::Package::VERSION = '2.044000';
+
+our $VERSION = '2.045000';
+
 use Moo;
 
 with 'MetaCPAN::Client::Role::Entity';
@@ -37,13 +39,15 @@ __END__
 
 =encoding UTF-8
 
+=for :stopwords Sawyer X Mickey Nasriachi pauseid 02packages 02packages.details
+
 =head1 NAME
 
 MetaCPAN::Client::Package - A package data object (02packages.details entry)
 
 =head1 VERSION
 
-version 2.044000
+version 2.045000
 
 =head1 SYNOPSIS
 
@@ -51,7 +55,7 @@ version 2.044000
 
 =head1 DESCRIPTION
 
-A MetaCPAN package (02packages.details) entity object.
+A MetaCPAN package (F<02packages.details>) entity object.
 
 =head1 ATTRIBUTES
 
@@ -78,6 +82,15 @@ The (latest) version of the distribution
 =head2 author
 
 The pauseid of the release author
+
+=head1 BUGS
+
+Please report any bugs or feature requests on the bugtracker website
+L<https://github.com/metacpan/MetaCPAN-Client/issues>
+
+When submitting a bug or request, please include a test-file or a
+patch to an existing test-file that illustrates the bug or desired
+feature.
 
 =head1 AUTHORS
 

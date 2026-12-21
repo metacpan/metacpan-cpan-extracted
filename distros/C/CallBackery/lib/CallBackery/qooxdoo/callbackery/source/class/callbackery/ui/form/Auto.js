@@ -217,7 +217,13 @@ qx.Class.define("callbackery.ui.form.Auto", {
             }
 
             this._ctrl[s.key] = control;
-            form.add(control, s.label != null ? this.xtr(s.label) : null, null, formKey,null,options);
+            // an unreadable date blocks the form; the field says why
+            var validator = s.widget == 'dateTime' ? function(value, item) {
+                if (item.hasInvalidDate()) {
+                    throw new qx.core.ValidationError('Validation Error', item.getInvalidMessage());
+                }
+            } : null;
+            form.add(control, s.label != null ? this.xtr(s.label) : null, validator, formKey,null,options);
             if (s.widget == 'date') {
                 formCtrl.addBindingOptions(formKey, {
                     converter : function(data) {

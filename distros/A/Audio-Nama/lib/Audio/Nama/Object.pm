@@ -1,9 +1,11 @@
 package Audio::Nama::Object;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.05;
-use Carp;
-use Audio::Nama::Assign qw(json_out); 
-use Storable qw(dclone);
+use Carp qw(croak);
 use Data::Dumper::Concise;
 no strict 'refs';
 no strict 'subs';
@@ -15,7 +17,7 @@ BEGIN {
 sub import {
 	return unless shift eq 'Audio::Nama::Object';
 	my $pkg   = caller;
-	my $child = 0+@{"${pkg}::ISA"};
+	my $child = 0+("${pkg}::ISA")->@*;
 	eval join '',
 		"package $pkg;\n",
 		' use vars qw(%_is_field);   ',
@@ -47,8 +49,8 @@ sub is_legal_key {
 	
 	my ($class, $key) = @_;
 	$class = ref $class if ref $class;  # support objects
-	return 1 if ${"$class\::_is_field"}{$key};
-	my ($parent_class) = @{"$class\::ISA"};
+	return 1 if ("$class\::_is_field")->{$key};
+	my ($parent_class) = ("$class\::ISA")->@*;
 
 	return unless $parent_class and $parent_class !~ /Object::Tiny/;
 
@@ -69,21 +71,18 @@ sub set {
 			is_legal_key(ref $self, $key) or croak "illegal key: $_ for object of type ", ref $self;
 	} keys %new_vals;
 }
-sub dumpp  {
-	my $self = shift;
-	print $self->dump
+sub dumpp ($self) {
+	Audio::Nama($self->dump)
 }
-sub dump {
-	my $self = shift;
+sub dump ($self) {
 	my $output = Dumper($self);
 	return $output;
 }
 
-sub as_hash {
-	my $self = shift;
+sub as_hash ($self) {
 	my $class = ref $self;
 	bless $self, 'HASH'; # easy magic
-	my %guts = %{ $self };
+	my %guts = $self->%*;
 	bless $self, $class;
 	$guts{class} = $class if is_legal_key(ref $self, 'class');
 	return \%guts;
@@ -113,7 +112,7 @@ Audio::Nama::Object - Class builder
 
   $object->set( bux => 2);
   
-  print "bux is " . $object->bux . "\n";
+  Audio::Nama::notify("bux is " . $object->bux . "\n");
 
 
   # Define a subclass (automatically inherits parent attributes)

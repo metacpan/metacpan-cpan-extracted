@@ -1,0 +1,71 @@
+{
+   "abstract" : "Compile check a whole Perl repository with a single perl -c",
+   "author" : [
+      "Miller Hall <tmhall@cpan.org>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "App-perlc",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc",
+         "t/lib"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "6.64"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "CPAN::Meta::YAML" : "0",
+            "Data::Dump" : "0",
+            "Getopt::Long" : "2.39",
+            "JSON::PP" : "0",
+            "List::Util" : "1.33",
+            "Moose" : "2.0600",
+            "MooseX::Singleton" : "0.23",
+            "Path::Tiny" : "0.125",
+            "Pod::Usage" : "0",
+            "namespace::autoclean" : "0",
+            "perl" : "5.014"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Capture::Tiny" : "0.12",
+            "Test2::V0" : "0.000072",
+            "Test::TempDir::Tiny" : "0",
+            "Test::Tester" : "0.108"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/tmhall/perlc/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/tmhall/perlc.git",
+         "web" : "https://github.com/tmhall/perlc"
+      }
+   },
+   "version" : "0.055",
+   "x_serialization_backend" : "JSON::PP version 4.06"
+}

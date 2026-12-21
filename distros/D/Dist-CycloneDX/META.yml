@@ -3,11 +3,17 @@ abstract: 'Generate CycloneDX components from module metadata'
 author:
   - 'Robert Rothenberg <perl@rhizomnic.com>'
 build_requires:
+  Digest::SHA: '0'
   File::Spec: '0'
+  HTTP::Response: '0'
+  HTTP::Status: '0'
   IO::Handle: '0'
   IPC::Open3: '0'
   Module::Metadata: '0'
+  Path::Tiny: '0'
+  Test2::Require::Internet: '0'
   Test2::V0: '0'
+  Test::LWP::UserAgent: '0'
   Test::More: '0'
   strict: '0'
   warnings: '0'
@@ -30,20 +36,20 @@ name: Dist-CycloneDX
 provides:
   Dist::CycloneDX:
     file: lib/Dist/CycloneDX.pm
-    version: v0.1.1
+    version: v0.2.1
 recommends:
+  Cpanel::JSON::XS: '4.84'
   LWP::UserAgent: '6.83'
   Module::Load: '0.40'
+  URI: '5.36'
 requires:
+  Carp: '0'
+  Cpanel::JSON::XS: '4.09'
   Email::Address::XS: '0'
-  JSON::MaybeXS: '0'
   LWP::UserAgent: '0'
   Module::Load: '0'
-  Moo: '0'
-  SBOM::CycloneDX::Component: '0'
-  SBOM::CycloneDX::License: '0'
-  SBOM::CycloneDX::OrganizationalContact: '0'
-  SBOM::CycloneDX::Util: '0'
+  Moo: '1'
+  SBOM::CycloneDX: '1.09'
   Scalar::Util: '0'
   Types::Common: '0'
   URI::PackageURL: '0'
@@ -55,7 +61,7 @@ resources:
   Security_contact: https://github.com/robrwo/perl-Dist-CycloneDX/security/advisories
   bugtracker: https://github.com/robrwo/perl-Dist-CycloneDX/issues
   repository: git://github.com/robrwo/perl-Dist-CycloneDX.git
-version: v0.1.1
+version: v0.2.1
 x_authority: cpan:RRWO
 x_contributors:
   - 'Leon Timmermans <fawaka@gmail.com>'

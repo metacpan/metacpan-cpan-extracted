@@ -2,6 +2,15 @@
 
 PETSGI::Manual::QuickStart - generate a PET program without a web server
 
+=head1 FIRST CGI ON YOUR OWN WEB HOST
+
+No CPAN or shell access is needed for the standalone X16 example. Start at
+L<http://petsgi.org/shared-hosting/>. Upload the extracted hello.cgi into
+your CGI-enabled directory, set permission 755 and open C<?setup=1>.
+Run the connection check, then LOAD and RUN using native Meatloaf.
+This is a read-only example with bundled pure-Perl modules. See
+L<PETSGI::Manual::Deployment> for HTTP versus HTTPS and hosting details.
+
 =head1 TRY A LOCAL REQUEST
 
 Install L<PETSGI> or run this example from an unpacked distribution.

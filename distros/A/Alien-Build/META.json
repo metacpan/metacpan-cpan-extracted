@@ -5,7 +5,7 @@
       "Joel Berger <joel.a.berger@gmail.com>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150015",
    "license" : [
       "perl_5"
    ],
@@ -159,12 +159,12 @@
       "homepage" : "https://metacpan.org/pod/Alien::Build",
       "repository" : {
          "type" : "git",
-         "url" : "git://github.com/PerlAlien/Alien-Build.git",
+         "url" : "https://github.com/PerlAlien/Alien-Build.git",
          "web" : "https://github.com/PerlAlien/Alien-Build"
       },
       "x_IRC" : "irc://irc.perl.org/#native"
    },
-   "version" : "2.88",
+   "version" : "2.90",
    "x_contributors" : [
       "Graham Ollis <plicease@cpan.org>",
       "Diab Jerius (DJERIUS)",

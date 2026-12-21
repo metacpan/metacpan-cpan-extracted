@@ -1,5 +1,19 @@
 Version history for SPVM::UV
 
+0.023 2026-12-21
+  [Requirement Changes]
+    * Require SPVM::Sys 0.581 in PREREQ_PM.
+    
+0.022 2026-12-21
+  [Summary]
+    - Support uv_udp_t and TCP connect, add UV#translate_sys_error.
+  [New Features]
+    - Add UV::Handle::UDP class.
+    - Add UV::Request::Send class.
+    - Add UV::Callback::Recv and UV::Callback::Send classes.
+    - Add UV#translate_sys_error method.
+    - Support connect in UV::Handle::TCP (and UV::Request::Connect / UV::Callback::Connect).
+  
 0.021 2026-12-18
   [New Features]
     - Add UV::Error extending Error.

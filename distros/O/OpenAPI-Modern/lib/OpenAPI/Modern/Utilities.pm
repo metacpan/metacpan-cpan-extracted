@@ -3,7 +3,7 @@ package OpenAPI::Modern::Utilities;
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: Internal utilities and common definitions for OpenAPI::Modern
 
-our $VERSION = '0.156';
+our $VERSION = '0.157';
 
 use 5.020;
 use strictures 2;
@@ -50,6 +50,7 @@ our @EXPORT_OK = qw(
   uri_decode
   uri_encode
   uri_encode_strict
+  normalize
   intersect_types
   coerce_primitive
   is_header_name
@@ -335,6 +336,13 @@ sub uri_encode_strict ($str) {
   url_escape(Encode::encode('UTF-8', $str, Encode::DIE_ON_ERR));
 }
 
+# given a string, and a string of allowed characters, percent-decode matching characters only.
+# this ensures that paths will match, by only percent-encoding characters that must be encoded
+sub normalize ($str, $allowed) {
+  my @allowed = map ord, split //, $allowed;  # decimal form of characters
+  return $str =~ s/%([[:xdigit:]]{2})/my $x = hex $1; (any {$x eq $_} @allowed) ? chr $x : '%'.$1/agre;
+}
+
 # find the intersection of all the lists, number and integer as equivalent
 sub intersect_types (@lol) {
   my $count = @lol;
@@ -505,7 +513,7 @@ OpenAPI::Modern::Utilities - Internal utilities and common definitions for OpenA
 
 =head1 VERSION
 
-version 0.156
+version 0.157
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.
@@ -535,6 +543,7 @@ convert_response
 uri_decode
 uri_encode
 uri_encode_strict
+normalize
 intersect_types
 coerce_primitive
 is_header_name

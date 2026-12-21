@@ -1,12 +1,14 @@
 package Dist::CycloneDX;
 
 use v5.24;
-use Moo;
+use Moo 1;
 
+use Carp qw( croak );
+use Cpanel::JSON::XS 4.09 qw( decode_json );
 use Email::Address::XS;
 use LWP::UserAgent;
 use Module::Load qw( load );
-use JSON::MaybeXS qw( decode_json );
+use SBOM::CycloneDX 1.09;
 use SBOM::CycloneDX::Component;
 use SBOM::CycloneDX::License;
 use SBOM::CycloneDX::OrganizationalContact;
@@ -16,9 +18,9 @@ use Types::Common         qw( HashRef InstanceOf StrMatch );
 use URI::PackageURL;
 use URI::Template;
 
-use experimental qw( signatures );
+use experimental qw( lexical_subs signatures );
 
-our $VERSION = 'v0.1.1';
+our $VERSION = 'v0.2.1';
 
 use namespace::clean;
 
@@ -38,9 +40,9 @@ has user_agent => (
 # SPDX-SnippetCopyrightText: 2019 by Renee Baecker
 # SPDX-License-Identifier: The Artistic License 2.0 (GPL Compatible)
 
-my $name_re    = qr{ ([A-Za-z][A-Za-z0-9]*) ( - [A-Za-z0-9]+ )* }xmns;
-my $module_re  = qr{ ([A-Za-z][A-Za-z0-9]*) ( :: [A-Za-z0-9]+ )* }xmns;
-my $version_re = qr{ v? ( [0-9]+ ( \. [0-9]+ )* ) }xmns;
+my $name_re    = qr{ \A ([A-Za-z][A-Za-z0-9]*) ( - [A-Za-z0-9]+ )* \z }xmns;
+my $module_re  = qr{ \A ([A-Za-z][A-Za-z0-9]*) ( :: [A-Za-z0-9]+ )* \z }xmns;
+my $version_re = qr{ \A v? ( [0-9]+ ( \. [0-9]+ )* ) \z }xmns;
 
 # SPDX-SnippetEnd
 
@@ -71,6 +73,13 @@ has version => (
 );
 
 
+has author => (
+    is        => 'ro',
+    isa       => StrMatch [ qr/ \A [A-Z]+ \z/axmns ],
+    predicate => 1,
+);
+
+
 has metadata => (
     is  => 'lazy',
     isa => HashRef,
@@ -79,9 +88,12 @@ has metadata => (
 
 sub _get_metadata_from_metacpan($self) {
 
+    my $name = $self->name;
+    my $ver  = $self->version;
+
     my $tmpl = URI::Template->new( "https://fastapi.metacpan.org/release/_search?q=distribution:{dist}+AND+version:{version}" );
 
-    my $uri = $tmpl->process( dist => $self->name, version => $self->version );
+    my $uri = $tmpl->process( dist => $name, version => $ver );
 
     my @headers = ( Accept => 'application/json', 'User-Agent' => sprintf( 'Perl-%s-%s', __PACKAGE__, $VERSION ), );
 
@@ -92,7 +104,22 @@ sub _get_metadata_from_metacpan($self) {
 
     $data = decode_json( $res->decoded_content );
 
-    $data = $data->{hits}{hits}[0]->{_source};
+    croak "${name}-${ver} not found" unless $data->{hits} && $data->{hits}{total};
+
+    my sub _filter($hit) {
+
+        if ($self->has_author) {
+            return $hit->{author} eq $self->author;
+        }
+
+        return $hit->{authorized};
+    }
+
+    my @hits = grep { _filter($_) } grep { $_->{distribution} eq $name } map { $_->{_source} } $data->{hits}{hits}->@*;
+
+    croak "multiple ${name}-${ver} matched" if @hits > 1;
+
+    $data = $hits[0];
 
     return $data;
 }
@@ -113,6 +140,9 @@ sub _build_component($self) {
         type    => 'cpan',
         name    => $meta->{distribution},
         version => $meta->{version},
+        qualifiers => {
+            $self->has_author ? ( author => $self->author ) : (),
+        },
     );
 
     my $dist   = $purl->name;
@@ -131,7 +161,7 @@ sub _build_component($self) {
     $simple_resource{$_} = "documentation"    for qw( x_wiki );
     $simple_resource{$_} = "security-contact" for qw( x_security_contact );
 
-# SPDX-SnippetBegin
+# SPDX-SnippetEnd
 
     my @externs = (
         SBOM::CycloneDX::ExternalReference->new( type => 'distribution',        url => "https://metacpan.org/dist/${dist}" ),
@@ -202,7 +232,7 @@ Dist::CycloneDX - Generate CycloneDX components from module metadata
 
 =head1 VERSION
 
-version v0.1.1
+version v0.2.1
 
 =head1 SYNOPSIS
 
@@ -246,6 +276,27 @@ If it is different from the distributions main module, then a documentation link
 This is the optional module version.
 
 When omitted, the currently installed module version will be used.
+
+=head2 author
+
+An optional CPAN author id.
+
+If an author is specified, then that author will be used to identify the module.
+Unauthorised releases will be accepted.
+
+This is useful for cases where another author uploaded a fix for an otherwise abandoned module, e.g.
+
+    my $compoent = Dist::CycloneDX->new(
+        name    => 'Net-IDN-Encode',
+        version => '2.501',
+        author  => 'ETHER',
+    );
+
+This was added in v0.2.0.
+
+=head2 has_author
+
+Returns true if an L</author> was specified.
 
 =head2 metadata
 

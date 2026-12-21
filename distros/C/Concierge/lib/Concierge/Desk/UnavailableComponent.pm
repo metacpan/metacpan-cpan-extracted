@@ -1,16 +1,24 @@
-package Concierge::Desk::UnavailableComponent v0.14.2;
+package Concierge::Desk::UnavailableComponent v0.15.2;
 use v5.36;
 
-our $VERSION = 'v0.14.2';
+our $VERSION = 'v0.15.2';
 
 # ABSTRACT: Stand-in substituted for a failed optional Concierge desk component
+
+use Concierge::Desk::Component;
 
 our $AUTOLOAD;
 
 sub new ($class, %args) {
     return bless {
-        name   => $args{name},
-        reason => $args{reason},
+        name             => $args{name},
+        reason           => $args{reason},
+        class            => $args{class},
+        payload          => $args{payload},
+        min_version      => $args{min_version},
+        revalidate_after => $args{revalidate_after},
+        last_attempt     => time(),
+        _real            => undef,   # set once a revalidation attempt succeeds
     }, $class;
 }
 
@@ -19,6 +27,29 @@ sub AUTOLOAD {
 
     my $called = $AUTOLOAD;
     $called =~ s/.*:://;
+
+    # Once healed via revalidation, delegate directly and permanently --
+    # same precedent as DeferredComponent's own cache-after-first-success.
+    return $self->{_real}->$called(@_) if $self->{_real};
+
+    # 'revalidate_after' (and 'class', required to re-attempt at all) are
+    # both optional -- absent for every stand-in built before this
+    # feature existed, and for one constructed with no args at all (see
+    # below). This check is a single defined-and-numeric-comparison, so a
+    # repeatedly-called stand-in costs nothing extra until it's actually
+    # due for a retry.
+    if (defined $self->{revalidate_after} && $self->{class}
+        && (time() - $self->{last_attempt}) >= $self->{revalidate_after}) {
+        $self->{last_attempt} = time();
+        my $result = Concierge::Desk::Component::build_component(
+            $self->{class}, $self->{payload}, $self->{min_version},
+        );
+        if ($result->{success}) {
+            $self->{_real} = $result->{component};
+            return $self->{_real}->$called(@_);
+        }
+        $self->{reason} = $result->{message};
+    }
 
     my $name   = $self->{name}   // '(unknown)';
     my $reason = $self->{reason} // '(unknown reason)';
@@ -49,17 +80,27 @@ Concierge::Desk::UnavailableComponent - Stand-in substituted for a failed option
 
 =head1 VERSION
 
-v0.14.2
+v0.15.2
 
 =head1 SYNOPSIS
 
     my $comp = Concierge::Desk::UnavailableComponent->new(
-        name   => 'organizations',
+        name   => 'some_component',
         reason => $@,
     );
 
     my $result = $comp->add_record('acme', {});
-    # { success => 0, message => "Component 'organizations' unavailable: ..." }
+    # { success => 0, message => "Component 'some_component' unavailable: ..." }
+
+    # With lazy revalidation: a later call, at least 30 seconds after the
+    # last attempt, re-tries construction before giving up again.
+    my $comp2 = Concierge::Desk::UnavailableComponent->new(
+        name             => 'some_component',
+        reason           => $@,
+        class            => 'Some::Component',
+        payload          => $payload,
+        revalidate_after => 30,
+    );
 
 =head1 DESCRIPTION
 
@@ -84,11 +125,29 @@ environment (a missing library, an unreachable resource) causes
 construction to fail even though the persisted C<payload> itself is
 fine.
 
-There is no supported way to swap in a working component after this
-substitution occurs. Desk configuration is fixed at C<open_desk()>
-time, and patching C<< $concierge->{name} >> directly with a live
-replacement, while technically possible today, is not a sanctioned
-pattern.
+By default (C<class> and C<revalidate_after> both absent, as at every
+call site that predates this feature), this substitution is permanent
+for the life of the process, same as always. If both are supplied, a
+later method call -- any method call, not a dedicated check -- that
+lands at least C<revalidate_after> seconds after the last attempt
+triggers one lazy re-attempt via
+L<Concierge::Desk::Component/build_component> first. A successful
+re-attempt heals this stand-in permanently: the real object is cached
+internally and every call, including the one that triggered the heal,
+delegates to it from then on -- the same cache-after-success precedent
+L<Concierge::Desk::DeferredComponent> already follows. A failed
+re-attempt just updates C<reason> and resets the clock; there is still
+no proactive notification when either happens (see
+L<Concierge::Desk::Component/FORWARD REFERENCE: AVAILABILITY-CHANGE
+CALLBACKS>). See L<Concierge/Additional Components> for the
+C<revalidate_after> config option that supplies these constructor
+arguments.
+
+Outside of that lazy, on-access path, there is no other supported way to
+swap in a working component after this substitution occurs. Desk
+configuration is fixed at C<open_desk()> time, and patching
+C<< $concierge->{name} >> directly with a live replacement, while
+technically possible today, is not a sanctioned pattern.
 
 =head1 METHODS
 
@@ -97,15 +156,30 @@ pattern.
     my $comp = Concierge::Desk::UnavailableComponent->new(
         name   => $component_name,
         reason => $failure_reason,
+
+        # Optional -- omit all of these to get the original, permanent
+        # (never-retried) behavior:
+        class            => $component_class,
+        payload          => $payload,
+        min_version      => $min_version,
+        revalidate_after => $seconds,
     );
 
 Constructor. Stores C<name> (the component's key in the desk's
 C<components> config) and C<reason> (typically the C<$@> captured from
-the failed C<new()> call) on the blessed object.
+the failed C<new()> call) on the blessed object, plus whatever is needed
+for a later lazy revalidation attempt (C<class>, C<payload>,
+C<min_version>, C<revalidate_after>) if that feature is in use.
+C<last_attempt> is recorded as the construction time, representing the
+failed attempt that produced this stand-in.
 
 =head2 AUTOLOAD
 
-Any method call other than C<DESTROY> is caught by C<AUTOLOAD> and
+Any method call other than C<DESTROY> is caught by C<AUTOLOAD>. Once
+healed via revalidation, it delegates directly to the cached real
+object. Otherwise, if C<revalidate_after> has elapsed since the last
+attempt, it re-attempts construction first (see L</DESCRIPTION> above).
+Failing both of those, or if revalidation isn't configured at all, it
 returns:
 
     { success => 0, message => "Component '$name' unavailable: $reason" }
@@ -132,14 +206,24 @@ stand-in, and so will silently skip the call instead of getting the
 uniform failure hashref. The correct pattern, per
 L<Concierge::Desk::Component/UNAVAILABLE COMPONENT SUBSTITUTION>, is to
 call the method directly and check C<< $result->{success} >>, never to
-probe with C<can>/C<isa> first.
+probe with C<can>/C<isa> first. This caveat holds even after a
+successful C<revalidate_after> heal -- the blessed object is still this
+class, delegating internally, not the real component's own class.
 
 =head1 SEE ALSO
 
 L<Concierge::Desk::Component> -- the contract this class stands in for
-when a component fails to load.
+when a component fails to load, and C<build_component()>, the shared
+helper used for both the original failed attempt's category of check and
+any later C<revalidate_after> re-attempt.
 
-L<Concierge> -- see C<open_desk()> for where this substitution happens.
+L<Concierge::Desk::DeferredComponent> -- the stand-in this class is
+modeled on for lazy, cache-after-success behavior, in the opposite
+direction (builds on first use rather than retrying after a failure).
+
+L<Concierge> -- see C<open_desk()> for where this substitution happens,
+and L<Concierge/Additional Components> for the C<revalidate_after> and
+C<min_version> config options.
 
 =head1 AUTHOR
 

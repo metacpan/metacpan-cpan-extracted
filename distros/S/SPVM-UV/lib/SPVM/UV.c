@@ -24,3 +24,13 @@ int32_t SPVM__UV__strerror(SPVM_ENV* env, SPVM_VALUE* stack) {
   return 0;
 }
 
+int32_t SPVM__UV__translate_sys_error(SPVM_ENV* env, SPVM_VALUE* stack) {
+  
+  int32_t sys_errno = stack[0].ival;
+  
+  int32_t uv_error = uv_translate_sys_error(sys_errno);
+  
+  stack[0].ival = uv_error;
+  
+  return 0;
+}

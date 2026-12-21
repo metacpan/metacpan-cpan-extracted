@@ -21,7 +21,7 @@ MooX::Role::DBIConnection - handy mixin for objects with a DB connection
             dsn  => '...',
             user => '...',
             password => '...',
-            options => '...',
+            options => { RaiseError => 1, PrintError => 0 },
         },
     );
 
@@ -30,10 +30,11 @@ MooX::Role::DBIConnection - handy mixin for objects with a DB connection
         dbh => $dbh,
     );
 
-This module enhances your class constructor by allowing you to pass in either
+This mixin adds a `->dbh` method to your class. It also
+enhances your class constructor by allowing you to pass in either
 a premade `dbh` or the parameters needed to create one.
 
-The `dbh` method will then return either the passed-in database handle or
+The `dbh` method will return either the passed-in database handle or
 try a connection to the database at the first use.
 
 # OPTIONS
@@ -74,18 +75,19 @@ The following methods are mixed in through this role:
 
 Connects to the database if needed and returns the database handle
 
-## `->reconnect_dbh`
+## `->forget_dbh`
 
     if( my $child = fork ) {
         ...
     } else {
         # in child process
         # We need a fresh database connection
-        $self->reconnect_dbh;
+        $self->forget_dbh;
     }
 
-Opens a new database connection. If an old connection existed, it is
-not closed.
+Forgets the current database connection. If an old connection existed, it is
+not closed. The next access to `->dbh` will create a fresh database
+connection.
 
 # REPOSITORY
 
@@ -108,7 +110,7 @@ Max Maischein `corion@cpan.org`
 
 # COPYRIGHT (c)
 
-Copyright 2019-2024 by Max Maischein `corion@cpan.org`.
+Copyright 2019-2026 by Max Maischein `corion@cpan.org`.
 
 # LICENSE
 

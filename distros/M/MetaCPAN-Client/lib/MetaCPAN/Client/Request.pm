@@ -2,7 +2,9 @@ use strict;
 use warnings;
 package MetaCPAN::Client::Request;
 # ABSTRACT: Object used for making requests to MetaCPAN
-$MetaCPAN::Client::Request::VERSION = '2.044000';
+
+our $VERSION = '2.045000';
+
 use Moo;
 use Carp;
 use JSON::MaybeXS qw<decode_json encode_json is_bool>;
@@ -20,22 +22,17 @@ has _clientinfo => (
     builder => '_build_clientinfo',
 );
 
-has domain => (
-    is      => 'ro',
-    default => sub {
-        $ENV{METACPAN_DOMAIN} and return $ENV{METACPAN_DOMAIN};
-        $_[0]->_clientinfo->{production}{domain};
-    },
-);
-
 has base_url => (
     is      => 'ro',
     lazy    => 1,
     default => sub {
+        $ENV{METACPAN_CLIENT_URL} and return $ENV{METACPAN_CLIENT_URL};
         $ENV{METACPAN_DOMAIN} and return $ENV{METACPAN_DOMAIN};
         $_[0]->_clientinfo->{production}{url};
     },
 );
+
+sub domain { shift->base_url(@_) }
 
 has _is_agg => (
     is      => 'ro',
@@ -49,11 +46,15 @@ has debug => (
     default => 0,
 );
 
-sub BUILDARGS {
-    my ( $self, %args ) = @_;
-    $args{domain} and $args{base_url} = $args{domain};
-    return \%args;
-}
+around BUILDARGS => sub {
+    my ( $orig, $class, @args ) = @_;
+    my $args = $class->$orig(@args);
+    if ($args->{domain}) {
+        warnings::warnif('deprecated', "domain option to MetaCPAN::Client is deprecated");
+        $args->{base_url} = delete $args->{domain};
+    }
+    return $args;
+};
 
 sub _build_clientinfo {
     my $self = shift;
@@ -67,8 +68,8 @@ sub _build_clientinfo {
     }
     or $info = +{
         production => {
-            url    => 'https://fastapi.metacpan.org', # last known production url
-            domain => 'https://fastapi.metacpan.org', # last known production domain
+            url    => 'https://api.metacpan.org/v1', # last known production url
+            domain => 'https://api.metacpan.org',    # last known production domain
         }
     };
 
@@ -280,23 +281,17 @@ __END__
 
 =encoding UTF-8
 
+=for :stopwords Sawyer X Mickey Nasriachi scroller ssearch
+
 =head1 NAME
 
 MetaCPAN::Client::Request - Object used for making requests to MetaCPAN
 
 =head1 VERSION
 
-version 2.044000
+version 2.045000
 
 =head1 ATTRIBUTES
-
-=head2 domain
-
-    $mcpan = MetaCPAN::Client->new( domain => 'localhost' );
-
-What domain to use for all requests.
-
-Default: B<https://fastapi.metacpan.org>.
 
 =head2 base_url
 
@@ -304,10 +299,18 @@ Default: B<https://fastapi.metacpan.org>.
         base_url => 'https://localhost:9999/v2',
     );
 
-Instead of overriding the C<base_url>, you should override the C<domain>.
-The C<base_url> will be set appropriately automatically.
+The base URL for all API requests.
 
-Default: I<https://$domain>.
+Default: B<https://api.metacpan.org/v1>.
+
+=head2 domain
+
+    $mcpan = MetaCPAN::Client->new(
+        domain => 'https://localhost:9999/v2'
+    );
+
+What domain to use for all requests.
+This is an alias for C<base_url>. Its use is deprecated.
 
 =head2 debug
 
@@ -315,7 +318,7 @@ debug-mode for more detailed error messages.
 
 =head1 METHODS
 
-=head2 BUILDARGS
+=for Pod::Coverage BUILDARGS
 
 =head2 fetch
 
@@ -333,6 +336,15 @@ Fetches a path from MetaCPAN (post or get), and returns the decoded result.
 
 Calls an Elasticsearch query and returns an L<MetaCPAN::Client::Scroll>
 scroller object.
+
+=head1 BUGS
+
+Please report any bugs or feature requests on the bugtracker website
+L<https://github.com/metacpan/MetaCPAN-Client/issues>
+
+When submitting a bug or request, please include a test-file or a
+patch to an existing test-file that illustrates the bug or desired
+feature.
 
 =head1 AUTHORS
 

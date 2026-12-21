@@ -144,26 +144,34 @@ sub _form_program {
     $p->line(180,'W$="'.$prefix.',"+N$+","+A$+","+B$');
     $p->print_line(190,'');
     $p->print_line(200,'Y SIGN / N CANCEL');
-    $p->line(210,'GET K$:IF K$="N" OR K$=CHR$(157) THEN LOAD"'.$back.'",'.$unit);
-    $p->line(220,'IF K$<>"Y" THEN 210');
-    $p->line(230,'OPEN 2,'.$unit.',2,"PETGUEST,S,W"');
-    $p->line(240,'PRINT#2,W$:CLOSE 2');
-    $p->line(250,'LOAD"'.$receipt.'",'.$unit);
-    $p->line(260,'END');
+    $p->lines(sprintf <<'ENDBASIC',
+    210 GET K$:IF K$="N" OR K$=CHR$(157) THEN LOAD"%s",%s
+    220 IF K$<>"Y" THEN 210
+    230 OPEN 2,%s,2,"PETGUEST,S,W"
+    240 PRINT#2,W$:CLOSE 2
+    250 LOAD"%s",%s
+    260 END
+ENDBASIC
+        $back, $unit, # 210
+        $unit, # 230
+        $receipt, $unit); # 250
     # Input editor: bounded characters, no BASIC INPUT delimiters or quoting,
     # DEL backspace, left-arrow cancel, RETURN accepts a blank optional line.
-    $p->line(600,'I$=""');
-    $p->line(610,'GET K$:IF K$="" THEN 610');
-    $p->line(620,'C=ASC(K$):IF C=157 THEN LOAD"'.$back.'",'.$unit);
-    $p->line(630,'IF C=13 THEN PRINT:RETURN');
-    $p->line(640,'IF C=20 AND LEN(I$)>0 THEN I$=LEFT$(I$,LEN(I$)-1):PRINT CHR$(20);:GOTO 610');
-    $p->line(650,'IF C>=193 AND C<=218 THEN C=C-128:K$=CHR$(C)');
-    $p->line(655,'IF C=32 AND LEN(I$)=0 THEN 610');
-    $p->line(660,'IF LEN(I$)>=24 THEN 610');
-    $p->line(670,'IF C=32 OR C=39 OR C=45 OR C=46 THEN 700');
-    $p->line(680,'IF C>=48 AND C<=57 THEN 700');
-    $p->line(690,'IF C<65 OR C>90 THEN 610');
-    $p->line(700,'I$=I$+K$:PRINT K$;:GOTO 610');
+    $p->lines(sprintf <<'ENDBASIC',
+    600 I$=""
+    610 GET K$:IF K$="" THEN 610
+    620 C=ASC(K$):IF C=157 THEN LOAD"%s",%s
+    630 IF C=13 THEN PRINT:RETURN
+    640 IF C=20 AND LEN(I$)>0 THEN I$=LEFT$(I$,LEN(I$)-1):PRINT CHR$(20);:GOTO 610
+    650 IF C>=193 AND C<=218 THEN C=C-128:K$=CHR$(C)
+    655 IF C=32 AND LEN(I$)=0 THEN 610
+    660 IF LEN(I$)>=24 THEN 610
+    670 IF C=32 OR C=39 OR C=45 OR C=46 THEN 700
+    680 IF C>=48 AND C<=57 THEN 700
+    690 IF C<65 OR C>90 THEN 610
+    700 I$=I$+K$:PRINT K$;:GOTO 610
+ENDBASIC
+        $back, $unit); # 620
     return $self->target->prepare_chained($p);
 }
 

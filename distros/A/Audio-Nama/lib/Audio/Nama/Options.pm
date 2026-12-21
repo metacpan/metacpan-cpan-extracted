@@ -1,41 +1,43 @@
 # --------- Command line options ----------
 
 package Audio::Nama;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 
 sub process_command_line_options {
 
-	my %options = qw(
+	my %options = (
+		'gui' => 'g',
+		'create-project' => 'c',
+		'sample-rate=s' => 'z',
+		'help' => 'h',
+		'log=s' => 'L',
+		'regenerate-effects-cache' => 'r',
+		'project-root=s' => 'd',
+		'config=s' => 'f',
+		'net-eci' => 'n',
+		'libecasoundc' => 'l',
+		'save-alsa' => 'a',
+		'fake-ecasound' => 'E',
+		'no-state' => 'M',
+		'no-static-effects-data' => 'S',
+		'no-static-effects-cache' => 'C',
+		'no-reconfigure-engine' => 'R',
+		'no-terminal' => 'T',
+		'no-fade-on-transport-start' => 'F',
+		'fake-jack' => 'J',
+		'fake-alsa' => 'A',
+		'execute-command=s' => 'X',
+		'text' => 't',
+		'debugging-output' => 'D',
+		'no-latency' => 'O',
+		'latency' => 'Q',
+	);
 
-        save-alsa  		a
-		project-root=s  d
-		use-pwd			p
-		create-project  c
-		config=s		f
-		text			t
-		no-state		M
-		net-eci			n
-		libecasoundc	l
-		help			h
-		regenerate-effects-cache	r
-		no-static-effects-data		S
-		no-static-effects-cache		C
-		no-reconfigure-engine		R
-		fake-jack					J
-		fake-alsa					A
-		fake-ecasound				E
-		debugging-output			D
-		execute-command=s			X
-		no-terminal					T
-        no-fade-on-transport-start  F
-		log=s                       L
-		no-latency                  O
-		latency                     Q
-		sample-rate=s				z
-   
-);
-
-	map{$config->{opts}->{$_} = ''} values %options;
+	$config->{opts}->{$_} = '' for values %options;
 
 	# long options
 
@@ -48,43 +50,27 @@ sub process_command_line_options {
 
 	eval $getopts or die "Stopped.\n";
 	
-	if ($config->{opts}->{h}){ say $help->{usage}; exit; }
+	if ($config->{opts}->{h}){ Audio::Nama::notify($help->{usage}); exit; }
 
 }
 BEGIN {
-$help->{usage} = <<HELP;
-
+$help->{usage} = <<'HELP';
 USAGE: nama [options] [project_name]
 
---create-project, -c             Create project if it doesn't exist
---execute-command, -X            Supply a command to execute
---sample-rate, -z                Set sample rate for project
---help, -h                       This help display
+--gui, -g                         Enable GUI (basic recording and mixing)
+--create-project, -c              Create project if not existing
+--sample-rate, -z                 Set sample rate for project
+--help, -h                        This help display
 
-Advanced options
+Advanced and diagnostic options
 
---regenerate-effects-cache, -r   Regenerate effects data cache
---project-root, -d               Specify project root directory
---config, -f                     Specify configuration file (default: ~/.namarc)
---use-pwd, -p                    Use current dir for all WAV and project files
---net-eci, -n                    Use Ecasound's Net-ECI interface (default)
---libecasoundc, -l               Use Ecasound's libecasoundc interface
---save-alsa, -a                  Save/restore alsa state with project data
---no-ecasound, -E                Don't spawn Ecasound process
---no-state, -M                   Don't load project state
---no-static-effects-data, -S     Don't load effects data
---no-static-effects-cache, -C    Don't load effects data cache
---no-reconfigure-engine, -R      Don't automatically save or reconfigure
---no-terminal, -T                Don't initialize terminal
---no-fades, -F                   No fades on transport start/stop
---fake-jack, -J                  Simulate JACK environment
---fake-alsa, -A                  Simulate ALSA environment
---log, -L                        Log these (comma separated) categories
+--log, -L                         Log comma separated categories; SUB logs calls, ALL logs all categories, NOISY includes trace output
+--regenerate-effects-cache, -r    Regenerate effects data cache
+
+See nama(1) for additional options.
 
 HELP
 }
-# --latency, -Q                    Apply latency compensation
-# --no-latency, -O                 Don't apply latency compensation
 
 1;
 __END__

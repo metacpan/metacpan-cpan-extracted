@@ -6,7 +6,7 @@ use 5.026;
 use warnings;
 use utf8;
 
-our $VERSION = "1.41";
+our $VERSION = "1.42";
 
 =encoding utf-8
 
@@ -748,7 +748,7 @@ it under the same terms as Perl itself.
 
 use URI::Escape;
 use List::Util qw(min);
-use Text::ANSI::Fold qw($csi_re $osc_re ansi_unfold);
+use Text::ANSI::Fold qw($csi_re $osc_re ansi_fold ansi_unfold);
 use Text::ANSI::Fold::Util qw(ansi_width);
 use Getopt::EX::Config;
 use Getopt::EX::Colormap;
@@ -1280,38 +1280,24 @@ sub image_color {
 #           spaces are put at the left
 sub box_lines {
     my($lines, %opt) = @_;
+    my @text = map { (ansi_fold($_, -1, expand => 1))[0] } @$lines;    # tabs
     my $margin = $opt{margin} // 0;
     my $width = ($opt{width} || (image_object(['png'])->terminal)[0] || 80) - 2 * $margin;
     my $label = $opt{label} // '';
-    my $draw = sub {
-        my($w, @fold) = @_;
-        call_ansicolumn(join('', map { "$_\n" } @$lines),
-            '-C1', '-S', $w, @fold,
-            '--border', '--border-style=' . ($opt{border} || 'box'),
-            length $label ? ('--label', "NW=$label") : ());
-    };
-    # Without the document mode a line is not folded: the box is
-    # right when its lines are as wide as one another, and the longest
-    # line has a space before the right border, which some styles do
-    # not have of their own.  The columns of a border depend on its
-    # style, so the narrowest box is searched for.
-    my($long) = sort { ansi_width($b) <=> ansi_width($a) } @$lines;
-    my $fit = sub {
-        my $box = $draw->(shift);
-        my %w = map { ansi_width($_) => 1 } split /\n/, $box;
-        keys %w == 1 && $box !~ /\Q$long\E(?! )/ ? $box : undef;
-    };
-    my $box;
-    if (not $opt{fill}) {
-        my $text = List::Util::max(ansi_width($label) + 2, ansi_width($long));
-        for my $w ($text + 2 .. List::Util::min($text + 8, $width)) {
-            last if defined($box = $fit->($w));
-        }
-    }
-    # In the whole width, folded as a document only when a line does
-    # not fit, because the document mode folds before the end; at
-    # spaces, so that a word in quotes stays whole.
-    $box //= $fit->($width) // $draw->($width, '--document', '--boundary=space');
+    my $border = $opt{border} || 'box';
+    my @border = ('--border', "--border-style=$border",
+                  $border eq 'none' ? '--inset=0' : ());    # no border, no margin
+    # what the border and the margin take, and what is left of the width
+    my($span) = call_ansicolumn('', '-S', $width, @border, '--ask-geometry') =~ / span=(\d+)/;
+    my $frame = $width - ($span // $width);
+    my $long = List::Util::max(map { ansi_width($_) } $label, @text);
+    my $box = call_ansicolumn(join('', map { "$_\n" } @text),
+        '-C1', '-S', $opt{fill} ? $width : List::Util::min($long + $frame, $width), @border,
+        # Folded as a document only when a line does not fit, because
+        # the document mode folds before the end; at spaces, so that a
+        # word in quotes stays whole.
+        $long + $frame > $width ? ('--document', '--boundary=space') : (),
+        length $label ? ('--label', "NW=$label") : ());
     my $pad = ' ' x $margin;
     map { $pad . ($opt{color} ? md_color($opt{color}, $_) : $_) } split /\n/, $box;
 }

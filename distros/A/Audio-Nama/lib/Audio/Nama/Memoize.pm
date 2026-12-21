@@ -1,6 +1,10 @@
 # ------ Memoize subroutines ------
 package Audio::Nama;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 use Memoize qw(memoize unmemoize);
 
 BEGIN { # OPTMIZATION
@@ -20,10 +24,10 @@ my @track_methods = qw(
 	current_version 
 	playback_version 
 	maybe_playback
-	rec_status 
-	region_start_time 
-	region_end_time 
-	playat_time 
+	candidate_rw
+	startpoint
+	endpoint
+	timeline_position
 	user_ops 
 	input_path 
 	waveform

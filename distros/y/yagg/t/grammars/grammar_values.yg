@@ -16,13 +16,16 @@ public:
 };
 %}
 
-%token OP ( "+" | minus )
-%token VAR [ x | "y" ]
-%token ID [ "id_#" ]
+%token OP ( + | minus )
+%token VAR [ x | y ]
+%token ID [ id_# ]
 %token LETTER ( class Letters )
 %token NAME [ class Letters ]
 %token ONE [one]
 %token TWO ( two )
+%token NUM ( n# )
+%token DIGIT ( 0 | # )
+%token NAME2 [ x | x# ]
 
 %%
-s : VAR OP VAR | ID ID ONE | LETTER NAME NAME | TWO ;
+s : VAR OP VAR | ID ID ONE | LETTER NAME NAME | TWO | NUM TWO NUM | DIGIT NAME2 NAME2 ;

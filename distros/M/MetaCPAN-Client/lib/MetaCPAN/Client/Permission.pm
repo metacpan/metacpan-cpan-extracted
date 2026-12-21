@@ -2,7 +2,9 @@ use strict;
 use warnings;
 package MetaCPAN::Client::Permission;
 # ABSTRACT: A Permission data object
-$MetaCPAN::Client::Permission::VERSION = '2.044000';
+
+our $VERSION = '2.045000';
+
 use Moo;
 
 with 'MetaCPAN::Client::Role::Entity';
@@ -37,13 +39,15 @@ __END__
 
 =encoding UTF-8
 
+=for :stopwords Sawyer X Mickey Nasriachi
+
 =head1 NAME
 
 MetaCPAN::Client::Permission - A Permission data object
 
 =head1 VERSION
 
-version 2.044000
+version 2.045000
 
 =head1 SYNOPSIS
 
@@ -66,6 +70,15 @@ The module owner (first-come permissions).
 =head2 co_maintainers
 
 Other maintainers with permissions to this module.
+
+=head1 BUGS
+
+Please report any bugs or feature requests on the bugtracker website
+L<https://github.com/metacpan/MetaCPAN-Client/issues>
+
+When submitting a bug or request, please include a test-file or a
+patch to an existing test-file that illustrates the bug or desired
+feature.
 
 =head1 AUTHORS
 

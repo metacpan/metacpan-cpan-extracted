@@ -6,7 +6,12 @@
 #
 
 package Audio::Nama;
-use v5.36; use Carp;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
+use Carp;
 use vars '$VERSION';
 use Socket qw(getnameinfo NI_NUMERICHOST) ;
 use Audio::Nama::Util qw(timer start_event stop_event);
@@ -52,7 +57,6 @@ sub definitions {
 @tracked_vars = qw(
 	@tracks_data
 	@bus_data
-	@groups_data
 	@marks_data
 	@fade_data
 	@edit_data
@@ -72,10 +76,11 @@ sub definitions {
 	$project->{bunch}
 	$project->{current_op}
 	$project->{current_param}
-	$project->{current_stepsize}
+	$project->{stepsize}
 	$project->{playback_position}
 	$project->{sample_rate}
 	$project->{waveform}
+	$project->{clip_tracks}
 	@project_effect_chain_data
 	$fx->{id_counter}
 	$setup->{loop_endpoints}
@@ -87,7 +92,7 @@ sub definitions {
 	$text->{command_history}
 	$text->{command_index}
 	$this_track_name
-	$this_op
+	$midi->{devices}
 );
 
 
@@ -105,21 +110,18 @@ sub definitions {
 	# the sole instance of their class.
 	
 	$project = bless {}, 'Audio::Nama::Project';
-	our $mode = bless {}, 'Audio::Nama::Mode';
+	our $mode = bless { command_mode => 'audio' }, 'Audio::Nama::Mode';
 	{ package Audio::Nama::Mode; 
 		sub mastering 	{ $Audio::Nama::tn{Eq} and ! $Audio::Nama::tn{Eq}->{hide} } 
-		sub eager 		{ $mode->{eager} 					}
 		sub doodle 		{ $mode->{doodle} 				}
 		sub preview 	{ $mode->{preview}				}
-		sub song 		{ $mode->eager and $mode->preview }
-		sub live		{ $mode->eager and $mode->doodle  }
 	}
 	# for example, $file belongs to class Audio::Nama::File, and uses
 	# AUTOLOAD to generate methods to provide full path
 	# to various system files, such as $file->state_store
 	{
 	package Audio::Nama::File;
-		use Carp;
+		use Carp qw(croak);
 		sub logfile {
 			my $self = shift;
 			$ENV{NAMA_LOGFILE} || $self->_logfile
@@ -186,7 +188,7 @@ sub definitions {
 		use_pager 						=> 1,
 		use_placeholders 				=> 1,
 		use_git							=> 1,
-		use_midi						=> 0,
+		use_midi						=> 1,
 		use_group_numbering				=> 1,
 		volume_control_operator 		=> 'ea', # default to linear scale
 		sync_mixdown_and_playback_version_numbers => 1, # not implemented yet
@@ -207,6 +209,8 @@ sub definitions {
 		fade_time1_fraction             => 0.9,
 		fade_time2_fraction             => 0.1,
 		fade_resolution                 => 100, # steps per second
+		fade_minimum_steps              => 5,
+		fade_maximum_steps              => 20,
 		fader_op 						=> 'ea',
 		mute_level                      => {ea => 0,    eadb => -96},
 		fade_out_level                  => {ea => 0,    eadb => -40},
@@ -234,17 +238,24 @@ sub definitions {
 		waveform_canvas_x			=> 2400,
 		waveform_canvas_y			=> 4800,
 		waveform_pixels_per_second  => 10,
+		display_waveform			=> 1,
 		loop_chain_channel_width     => 16,
 
 		ticks_per_quarter_note		=> 24,
-		
+
+		initial_param_stepsize		=> 0.1,
+		initial_jump_stepsize		=> 1,
+		initial_bump_stepsize		=> 1,
 
 	}, 'Audio::Nama::Config';
 
 	{ package Audio::Nama::Config;
-	use Carp;
-	use Audio::Nama::Globals qw(:singletons);
-	use v5.36;
+	use Audio::Nama::Globals qw($config);
+	use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 	our @ISA = 'Audio::Nama::Object'; #  for ->dump and ->as_hash methods
 
 	sub serialize_formats { split " ", $_[0]->{serialize_formats} }
@@ -279,26 +290,41 @@ sub definitions {
 
 }
 
-sub initialize_interfaces {
+sub initialize_user_interface {
 	
 	logsub((caller(0))[3]);
+	my $tk_warning;
 	
 	if ( $config->{opts}->{g}){
-			Audio::Nama::Graphical::initialize_tk() and $ui = Audio::Nama::Graphical->new()
-			or pager_newline( "Unable to load perl Tk module. Starting in console mode.")
+		Audio::Nama::Graphical::initialize_tk() and $ui = Audio::Nama::Graphical->new()
+			or $tk_warning = "Unable to load perl Tk module. Starting in console mode."
 	}
 	if ( not defined $ui ){
 		$ui = Audio::Nama::Text->new();
-		$text->{loop} = IO::Async::Loop->new;
 	}
 	choose_sleep_routine();
 	$config->{want_logging} = initialize_logger($config->{opts}->{L});
 
 	logpkg(__FILE__,__LINE__,'debug', sub{"Command line options\n".  json_out($config->{opts})});
 
-	read_config(global_config());  # from .namarc if we have one
-	# set sample rate is needed for prepare_static_effects_data() and initialize_project_data()
-	$config->{sample_rate} = $config->{opts}->{z} if $config->{opts}->{z};
+	# first_run uses ordinary STDIN, so let it finish before Tickit takes over
+	# the terminal.  On established installations this is a no-op.
+	first_run() unless $config->{opts}->{d};
+
+	unless ($config->{opts}->{T}) {
+		initialize_terminal();
+		finish_terminal_startup(); 
+	}
+	else {
+		Audio::Nama::Log::discard_output_buffer();
+	}
+	Audio::Nama::notify($tk_warning) if $tk_warning;
+
+	1;
+}
+
+sub initialize_services {
+
 
 	logpkg(__FILE__,__LINE__,'debug',sub{"Config data\n".Dumper $config});
 	
@@ -307,18 +333,13 @@ sub initialize_interfaces {
 		
 	logpkg(__FILE__,__LINE__,'debug',"reading config file");
 	if ($config->{opts}->{d}){
-		pager("project_root $config->{opts}->{d} specified on command line\n");
+		Audio::Nama::notify("project_root $config->{opts}->{d} specified on command line\n");
 		$config->{root_dir} = $config->{opts}->{d};
 	}
 	if ($config->{opts}->{p}){
 		$config->{root_dir} = getcwd();
-		pager("placing all files in current working directory ($config->{root_dir})\n");
+		Audio::Nama::notify("placing all files in current working directory ($config->{root_dir})\n");
 	}
-
-	# skip initializations if user (test) supplies project
-	# directory
-	
-	first_run() unless $config->{opts}->{d}; 
 
 	prepare_static_effects_data() unless $config->{opts}->{S};
 	setup_user_customization();	# depends on effect_index() in above
@@ -330,13 +351,13 @@ sub initialize_interfaces {
 	$ui->init_gui;
 	$ui->transport_gui;
 	$ui->time_gui;
+	install_tk_tickit_bridge() if defined $gui->{main_window};
 	
 	# fake JACK for testing environment
 
 	if( $config->{opts}->{J}){
 		parse_ports_list(get_data_section("fake_jack_lsp"));
 		parse_port_latency(get_data_section("fake_jack_latency"));
-		$jack->{jackd_running} = 1;
 	}
 
 	# periodically check if JACK is running, and get client/port/latency list
@@ -346,11 +367,11 @@ sub initialize_interfaces {
 	# we will start jack-plumbing only when we need it
 	
 	if(		$config->{use_jack_plumbing} 
-	and $jack->{jackd_running} 
+	and jackd_running() 
 	and process_is_running('jack-plumbing')
 	){
 
-		pager_newline(<<PLUMB);
+		Audio::Nama::notify(<<PLUMB);
 Jack.plumbing daemon detected!
 
 Attempting to stop it...  
@@ -374,11 +395,9 @@ Please do one of the following, then restart Nama:
 ....Exiting.) );
 exit;
 		}
-		else { pager_newline("Stopped.") }
+		else { Audio::Nama::notify("Stopped.") }
 	}
 		
-	initialize_terminal() unless $config->{opts}->{T};
-
 	1;	
 }
 
@@ -387,7 +406,7 @@ sub initialize_ecasound_engine {
 	my $class;
 	if ($config->{opts}->{A} or $config->{opts}->{E})
 	{
-		pager_newline("Starting dummy engine only"); 
+		Audio::Nama::notify("Starting dummy engine only");
 		%args = (
 			name => $config->{ecasound_engine_name}
 		);
@@ -396,7 +415,7 @@ sub initialize_ecasound_engine {
 	elsif (
 		$config->{opts}->{l} 
 		and can_load( modules => { 'Audio::Ecasound' => undef })
-		and say("loaded Audio::Ecasound")
+		and Audio::Nama::notify("loaded Audio::Ecasound")
 	){  
 		%args = (
 			name => $config->{ecasound_engine_name}, 
@@ -447,9 +466,6 @@ sub munge_category {
 	$cat
 }
 
-sub start_logging { 
-	$config->{want_logging} = initialize_logger($config->{opts}->{L})
-}
 sub ecasound_iam{ $en{$Audio::Nama::config->{ecasound_engine_name}} and $en{$Audio::Nama::config->{ecasound_engine_name}}->ecasound_iam(@_) }
 
 1;

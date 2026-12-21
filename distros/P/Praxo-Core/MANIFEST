@@ -50,6 +50,8 @@ lib/Praxo/JsonSchema.pm
 lib/Praxo/Middleware.pm
 lib/Praxo/Models.pm
 lib/Praxo/Plugin.pm
+lib/Praxo/PortablePattern.pm
+lib/Praxo/PortablePatternState.pm
 lib/Praxo/Runtime.pm
 lib/Praxo/Toolcall.pm
 META.yml                                 Module YAML meta-data (added by MakeMaker)

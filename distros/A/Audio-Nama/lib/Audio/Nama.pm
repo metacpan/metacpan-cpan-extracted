@@ -1,6 +1,10 @@
 package Audio::Nama;
-our $VERSION = "1.605";
-use v5.36;
+our $VERSION = "2.000";
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 #use Carp::Always;
 no warnings qw(uninitialized syntax);
 
@@ -13,7 +17,6 @@ use Data::Dumper::Concise;
 use File::Find::Rule;
 use File::Path;
 use File::Spec;
-use File::Spec::Link;
 use File::Temp;
 use Getopt::Long;
 use Git::Repository;
@@ -25,26 +28,23 @@ use IO::Async::Loop::Select;
 use IO::Socket; 
 use IO::Select;
 use IPC::Open3;
-use Log::Log4perl qw(get_logger :levels);
 use Module::Load::Conditional qw(can_load); 
 use Module::Load;
 use Parse::RecDescent;
 use Storable qw(thaw);
-use Term::ReadLine;
 use Text::Diff;
 use Text::Format;
 use Tickit::Async;
 use Tickit::Widgets qw(Static VBox);
 use Tickit::Widget::Scroller;
-use Tickit::Widget::Scroller::Item::Text;
+#use Tickit::Widget::Scroller::Item::Text;
 ### We use our versions of these modules
 use Audio::Nama::Entry;      # modified Tickit::Widget::Entry to bind printable keys
 use Audio::Nama::Completion; # modified Tickit::Widget::Entry::Plugin::Completion for directory handling
-use Tie::Simple;
+use Audio::Nama::ScrollerItemText; # modified Tickit::Widget::Scroller::Item::Text to suppress warnings
 use Try::Tiny;
 use Path::Tiny;
 # use File::HomeDir;# Assign.pm
-# use File::Slurp;  # several
 # use List::Util;   # Fade.pm
 # use List::MoreUtils; # Effects.pm
 # use Time::HiRes; # automatically detected
@@ -61,12 +61,13 @@ use Path::Tiny;
 
 use Audio::Nama::Assign qw(:all);
 use Audio::Nama::Globals qw(:all);
+use Audio::Nama::JackNative qw(:all);
 use Audio::Nama::Util qw(:all);
 
 # Import the two user-interface classes
 
 use Audio::Nama::Text;
-# use Audio::Nama::Graphical; # not right now
+use Audio::Nama::Graphical;
 
 # They are descendents of a base class we define in the root namespace
 
@@ -150,14 +151,27 @@ use Audio::Nama::CacheTrack ();
 use Audio::Nama::Bunch ();
 use Audio::Nama::Wavinfo ();
 use Audio::Nama::Midi ();
+use Audio::Nama::RtMidiTrack (); # GB
+use Audio::Nama::RtMidiCommands (); # GB
 use Audio::Nama::Latency ();
-use Audio::Nama::Log qw(logit logpkg logsub initialize_logger);
+use Audio::Nama::Log qw(logit logpkg logsub initialize_logger initialize_output);
 use Audio::Nama::TrackUtils ();
 
 use Audio::Nama::Tempo ();
 
-sub main { 
-	say eval join(get_data_section('banner'), qw(" "));
+my $fatal_shutdown;
+sub main {
+	try { run_application() }
+	catch {
+		$fatal_shutdown = 1;
+		my $error = "$_"; # Preserve the original exception if display fails.
+		try { display_fatal_error($error) }
+		catch { print STDERR $error };
+		cleanup_exit();
+	};
+}
+
+sub run_application {
 	bootstrap_environment() ;
 	load_project(name => shift @ARGV,
 				 create => delete $config->{opts}->{c}); 
@@ -166,20 +180,27 @@ sub main {
 	nama_cmd($config->{opts}->{X});
 	reconfigure_engine();
 	if (not $ti{3}){ # no user tracks
-		say "Enter command to begin or type 'h' for help.";
+		Audio::Nama::notify("Enter command to begin or type 'h' for help.");
 		$this_track = $tn{Main};
 	}
-	show_prompt();
+	show_prompt() unless $config->{opts}->{T};
 	$ui->loop();
 }
 
 sub bootstrap_environment {
 	definitions();
+	initialize_output();
 	process_command_line_options();
-	start_logging();
+	read_config(global_config());  # from .namarc if we have one
+	$config->{use_midi} = 0 unless exists $config->{devices}->{midi};
+	# set sample rate is needed for prepare_static_effects_data() and initialize_project_data()
+	$config->{sample_rate} = $config->{opts}->{z} if $config->{opts}->{z};
+	initialize_user_interface();
+	my $banner = get_data_section('banner');
+	$banner =~ s/\$VERSION/$VERSION/g;
+	Audio::Nama::notify($banner);
 	setup_grammar();
-	initialize_interfaces();
-    redirect_stdout() unless  $config->{opts}->{T};
+	initialize_services();
 }
 sub kill_and_reap {
 	my @pids = @_;
@@ -192,10 +213,35 @@ sub kill_and_reap {
 	} @pids;
 }
 	
+my $cleanup_in_progress;
 sub cleanup_exit {
+	if ($cleanup_in_progress++) {
+		CORE::exit(130);
+	}
+
 	logsub((caller(0))[3]);
- 	remove_riff_header_stubs();
-	trigger_rec_cleanup_hooks();
+	scroll_to_bottom();
+
+	eval {
+		close_hotkey_popup();
+
+		if (defined $text->{term}) {
+			$text->{term}->goto($text->{term}->lines - 1, 0);
+			$text->{term}->setpen();
+			$text->{term}->erasech($text->{term}->cols, 0);
+			$text->{term}->flush;
+
+			$text->{term}->teardown;
+			$text->{term}->flush;
+		}
+	};
+
+	# The terminal is restored before the potentially slow engine cleanup.
+	# A second interrupt may now exit immediately.
+	$SIG{INT} = sub { CORE::exit(130) };
+
+	remove_riff_header_stubs();
+	trigger_rec_cleanup_hooks() unless $fatal_shutdown;
 	# for each process: 
 	# - SIGINT (1st time)
 	# - allow time to close down
@@ -204,13 +250,47 @@ sub cleanup_exit {
 	# - SIGKILL
 	#project_snapshot(); 
 	Audio::Nama::Engine::sync_action('kill_and_reap');
-	$text->{term}->teardown;
-	restore_stdout();
-	say;
 	exit;
 }
-END { }
+END { say() }
 
+=encoding UTF-8
+
+=head1 NAME
+
+Audio::Nama - multitrack recorder and digital audio workstation
+
+=head1 SYNOPSIS
+
+B<nama> [I<options>] [I<project-name>]
+
+=head1 DESCRIPTION
+
+A multitrack audio application for recording, effects
+processing, editing, mixing, mastering and live performance.
+Audio clips can be combined into sequences, or split into
+separate audio files. Nama can also perform general-purpose
+audio processing, such as 5.1 to stereo conversion. Nama
+uses Ecasound as the audio processing engine. 
+
+See C<man nama> for full documentation.
+
+=head1 AUTHOR
+
+Joel Roth, E<lt>joelz@pobox.comE<gt>
+
+=head1 COPYRIGHT & LICENSE
+
+Copyright (c) 2008-2026 Joel Roth.
+
+Nama is free software; you can redistribute it and/or modify it under the
+terms of the Artistic License 2.0. See the COPYING file in the distribution
+or L<https://perlfoundation.org/artistic-license-20.html>.
+
+Bundled modified Tickit-derived modules retain their original Perl licensing
+terms. See THIRD_PARTY_NOTICES in the distribution.
+
+=cut
 1;
 __DATA__
 @@ commands_yml
@@ -224,6 +304,23 @@ help:
     help marks # display the help category marks and all commands containing marks
     help 6 # display help on the effects category
     help mfx # display help on modify-effect - shortcut mfx
+help_midi:
+  type: help
+  what: Display detailed help for one built-in or auxiliary MIDI command.
+  short: hm
+  parameters: <string:command_name>
+  example: |
+    help-midi tquant
+    hm cquantm
+find_midi:
+  type: help
+  what: Find MIDI commands whose name or description contains all supplied keywords (case insensitive, literal matching).
+  short: fm
+  parameters: <string:keyword1> [ <string:keyword2>... ]
+  example: |
+    find-midi quant
+    fm current track
+    fm note velocity
 help_effect:
   type: help
   what: Display detailed help on LADSPA or LV2 effects.
@@ -250,7 +347,7 @@ find_effect:
     ! (for example a delay with a feedback parameter)
 exit:
   type: general
-  what: Exit Nama, saving settings (the current project).
+  what: Exit Nama, saving state
   short: quit q
   parameters: none
 memoize:
@@ -363,25 +460,27 @@ doodle:
 mixdown:
   type: mix
   what: |
-    Enter mixdown mode for subsequent engine runs. You will
-    record a new mix each time you use the start command 
-    until you leave the mixdown mode using "mixoff".
+    Enter mixdown mode for subsequent engine runs. The mix will
+    be recorded in the Mixdown track (Mixdown_1.wav, etc.) The
+    engine will run until the longest track ends.  A new mix
+    will be recorded for each 'start' command until you leave
+    the mixdown mode using 'mixoff'.  The
+    additional_recording_time parameter is to allow for reverb
+    tail. After mixdown Nama places a symlink to the WAV file
+    and possibly encoded versions in the project directory.
+    Encodings are selected by optional 'encoding' argument,
+    otherwise from the mixdown_encodings list in namarc.
   short: mxd
-  parameters: none
+  parameters: [<number:additional_recording_time>] [<string:encoding>]
   example: |
     mixdown # Enter mixdown mode
-    start   # Start the transport. The mix will be recorded by the
-    !       # Mixdown track. The engine will run until the
-    !       # longest track ends. (After mixdown Nama places 
-    !       # a symlink to the WAV file and possibly ogg/mp3 
-    !       # encoded versions in the project directory.)
+    start   # Start the transport.     !       #
     mixoff  # Return to the normal mode.
 mixplay:
   type: mix
   what: |
-    Enter Mixdown play mode, setting user tracks to OFF 
-    and only playing the Mixdown track. Use "mixoff" to
-    leave this mode.
+    Enter Mixdown play mode by setting the Mixdown track to PLAY
+    and the Main track to OFF. Use "mixoff" to leave this mode.
   short: mxp
   parameters: none
   example: |
@@ -392,8 +491,8 @@ mixplay:
 mixoff:
   type: mix
   what: |
-    Leave the mixdown or mixplay mode. Sets Mixdown track to OFF, 
-    user tracks to MON.
+    Leave mixdown or mixplay mode. Set the Mixdown track to OFF
+    and the Main track to MON.
   short: mxo
   parameters: none
 automix:
@@ -458,16 +557,14 @@ link_track:
 import_audio:
   type: track
   what: |
-    Import a sound file (wav, ogg, mp3, etc.) to the
-    current track, resampling it if necessary. The 
+    Import a sound file from any audio or video format to
+    the current track, resampling it if necessary. The
     imported file is set as current version.
   short: imp import
-  parameters: <string:full_path_to_file> [ <integer:frequency> ]
+  parameters: <string:full_path_to_file>
   example: |
     import /home/samples/bells.flac 
     ! import the file bells.flac to the current track
-    import /home/music/song.mp3 44100 
-    ! import song.mp3, specifying the frequency
 import_midi:
   type: midi
   what: Import a MIDI song file (MIDI tracks only)
@@ -597,11 +694,9 @@ set_version:
     sh        # Display information about the current track
 destroy_current_wav:
   type: track
-  what: |
-    Remove the currently selected recording version from the
-    current track after confirming user intent. This DESTRUCTIVE
-    command removes the underlying audio file from your disk.
-    Use with caution.
+  short: unlink-current-wav
+  what: Confirm with user, then destructively remove the selected audio file from the current track
+  example: piano ver 2; destroy-current-wav
   parameters: none
 list_versions:
   type: track
@@ -742,6 +837,11 @@ show_track:
     WAV version, and signal width (channel count).
   short: sh -fart
   parameters: none
+why:
+  type: track
+  what: |
+    Show the current track's routing error and the data used to resolve it.
+  parameters: none
 show_mode:
   type: setup
   what: |
@@ -762,8 +862,8 @@ show_latency_all:
 set_region:
   type: track
   what: |
-    Specify a playback region for the current track using marks. 
-    Can be reversed with remove-region.
+    Play part of a WAV file defined by two points, making the track
+    into a clip. 
   short: srg
   parameters: <string:start_mark_name> <string:end_mark_name>
   example: |
@@ -774,28 +874,28 @@ set_region:
     mark sax_end   # Create another mark
     set-region sax_start sax_end 
     !  Play only the audio from 2.5 to 120.5 seconds.
-add_region:
+new_clip:
   type: track
   what: |
-    Make a copy of the current track using the supplied a region 
+    Make a clip copying the current track and adding a region 
     definition. The original track is untouched.
+  short: ncl
   parameters: <string:start_mark_name> | <float:start_time> <string:end_mark_name> | <float:end_time> [ <string:region_name> ]
   example: |
     sax # Select "sax" as the current track.
-    add-region sax_start 66.7 trimmed_sax 
+    new_clip sax_start 66.7 trimmed_sax 
     ! Create "trimmed_sax", a copy of "sax" with a region defined
     ! from mark "sax_start" to 66.7 seconds. 
 remove_region:
   type: track
   what: |
-    Remove the region definition from the current track.
-    Remove the current track if it is an auxiliary track.
+    Restore full playback of a normal track
   short: rrg
   parameters: none
 shift_track:
   type: track
   what: |
-    Choose an initial delay before playing a track or region.
+    Position a track (or clip) on the timeline
     Can be reversed by unshift-track.
   short: shift playat pat
   parameters: <string:start_mark_name> | <integer:start_mark_index | <float:start_seconds>
@@ -804,7 +904,7 @@ shift_track:
     shift 6.7 # Move the start of track to 6.7 seconds.
 unshift_track:
   type: track
-  what: Restore the playback start time of a track or region to 0. 
+  what: Position track (or clip) at timeline zero.
   short: unshift
   parameters: none
 modifiers:
@@ -1164,6 +1264,10 @@ ladspa_register:
   what: List installed LADSPA plugins
   short: lrg
   parameters: none
+lv2_register:
+  type: effect
+  what: List installed LV2 plugins
+  short: vrg
 list_marks:
   type: mark
   what: List all marks with index, name and their respective positions in time.
@@ -1208,6 +1312,7 @@ previous_mark:
 name_mark:
   type: mark
   what: Give a name to the current mark.
+  short: nnk
   parameters: <string:mark_name>
 modify_mark:
   type: mark
@@ -1474,7 +1579,7 @@ add_version_comment:
   what: Add a version comment (replacing any previous user comment). This will add a comment for the current version of the current track.
   short: avc
   parameters: <string:comment>
-  example: avc "The good take with the clear 6/8"
+  example: avc "Good take with clear 6/8 feel"
 remove_version_comment:
   type: track
   what: Remove version comment(s) from the current track.
@@ -1505,6 +1610,22 @@ set_edit_points:
   what: Mark play-start, record-start and record-end positions for the current edit.
   short: sep
   parameters: none
+mark_play_start:
+  type: edit
+  what: Mark playback start (F3), pausing to prompt for an optional edit name.
+  parameters: '[ <string:name> ]'
+mark_rec_start:
+  type: edit
+  what: Mark recording start (first F4).
+  parameters: none
+mark_rec_end:
+  type: edit
+  what: Mark recording end (second F4), stop transport and finish marking.
+  parameters: none
+cancel_edit_marking:
+  type: edit
+  what: Stop transport and offer to discard unfinished edit points (Esc).
+  parameters: none
 list_edits:
   type: edit
   what: List all edits for current track and version.
@@ -1526,22 +1647,22 @@ destroy_edit:
   parameters: [ <integer:edit_index> ]
 preview_edit_in:
   type: edit
-  what: Play the track region without the edit segment.
+  what: Configure playback of the track region without the edit segment.
   short: pei
   parameters: none
 preview_edit_out:
   type: edit
-  what: Play the removed edit segment.
+  what: Configure playback of the segment to be replaced.
   short: peo
   parameters: none
 play_edit:
   type: edit
-  what: Play a completed edit.
+  what: Configure playback of a completed edit.
   short: ped
   parameters: none
 record_edit:
   type: edit
-  what: Record an audio file for the current edit.
+  what: Configure the current edit to record on the next transport run.
   short: red
   parameters: none
 edit_track:
@@ -1662,7 +1783,7 @@ edit_waveform:
 rerecord:
   type: setup
   what: Record as before. This will set all the tracks to record, which have been recorded just before you listened back.
-  short: rerec
+  short: rerec newtake
   parameters: none
   example: |
     for piano guitar;rec # Set piano and guitar track to record.
@@ -1772,9 +1893,35 @@ snip:
     This removes cut1 and cut2 regions from the current track
     by creating a sequence. 
   parameters: <mark_pair1> [<mark_pair2>...]
-compose:
+separate_clips:
   type: sequence
-  short: compose_sequence compose_into_sequence
+  short: separate spc
+  what: |
+    Make each marked clip into a separate virtual track targeting the
+    current track's audio. Turns off the original track. 
+    Confirms before using end of file for an open clip.
+    Use write-clips to render to them to audio files.
+  parameters: none
+join_clips:
+  type: sequence
+  short: join
+  what: |
+    Join the marked clips from the current track into a
+    sequence (virtual track). Turns off the original track.
+    Confirms before using end of file for an open clip.
+    Use write-clips to render the sequence to an audio file.
+  parameters: <string: sequence_name>
+write_clips:
+  type: sequence
+  short: wrc
+  what: |
+    Render virtual tracks created by join-clips or separate-clips
+    into audio files. Encodings (mp3, etc.) are selected by optional 
+    encoding argument, otherwise mixdown_encodings list in namarc
+  parameters: [<string:encoding>]
+compose_sequence:
+  type: sequence
+  short: compose
   what: |
     compose a new sequence using the region(s) of the named track
     defined by mark pair(s). If the sequence of that name exists, 
@@ -1788,21 +1935,19 @@ compose:
 undo:
   type: general
   what: |
-    roll back last commit (use "git log" to see specific commands)
-    Note: redo is not supported yet
+    Roll back the last commit (use "git log" to see specific commands).
+    Undo may be repeated to move backward through project history.
 redo: 
   type: general
-  what: restore the last undone commit (TODO)
+  what: |
+    Restore the next commit removed by undo. Redo may be repeated to move
+    forward again, until a new project change creates a different history.
 show_head_commit:
   type: general
   short: show_head last_command last
   what: |
     show the last commit, which undo will roll back.
     A commit may contain multiple commands. 
-eager:
-  type: mode
-  what: set eager mode
-  parameters: on | off
 new_engine:
   type: engine
   what: Start a named Ecasound engine, or bind to an existing engine
@@ -1933,11 +2078,50 @@ arm_metronome:
   short: amm armm
   what: set up metronome to start on next engine run
   parameters: none
+effect_mode:
+  type: effect
+  short: fxm
+  what: enable key bindings and status bar for tuning effect parameters
+  parameters: none
+jump_mode:
+  type: transport
+  short: jmm
+  what: enable key bindings and status bar for seeking
+  parameters: none
+bump_mode:
+  type: mark
+  short: bmm
+  what: enable key bindings and status bar for bumping marks 
+  parameters: none
+set_param_stepsize:
+  type: effect
+  short: sps
+  what: enter new stepsize for current effect parameter 
+  parameters: <number:stepsize>
+set_param_exp:
+  type: effect
+  short: spe
+  what: set current parameter stepsize to ten to the power of this exponent
+  example: spe -2 # set stepsize to 0.01
+  parameters: <number:stepsize>
+audio_mode:
+  type: general
+  short: amd
+  what: Set the audio mode (default)
+midi_mode:
+  type: general
+  short: mmd
+  what: Forward commands to midish (MIDI sequencer)
+rtmidi_mode:
+  type: general
+  short: rmd
+  what: Forward commands to rtmidi (perl MIDI framework)
+  parameters: none
 ...
 
 @@ grammar
 
-command: _a_test { print "aaa-test" }
+command: _a_test { Audio::Nama::notify("aaa-test") }
 _a_test: /something_else\b/ | /a-test\b/
 meta: midi_cmd 
 midi_cmd: /[a-z]+/ predicate { 
@@ -1951,13 +2135,14 @@ meta: bang shellcode stopper {
 	Audio::Nama::logit(__LINE__,'Audio::Nama::Grammar','debug',"Evaluating shell commands!");
 	my $shellcode = $item{shellcode};
 	$shellcode =~ s/\$thiswav/$Audio::Nama::this_track->full_path/e;
-	my $olddir = Audio::Nama::getcwd();
-	my $prefix = "chdir ". Audio::Nama::project_dir().";";
-	$shellcode = "$prefix $shellcode" if $shellcode =~ /^\s*git /;
-	Audio::Nama::pager( "executing this shell code:  $shellcode" )
+    if ($shellcode =~ /^\s*git /) {
+        my $directory = Audio::Nama::project_dir();
+        $directory =~ s/'/'"'"'/g;
+        $shellcode =~ s/^\s*git /git -C '$directory' /;
+    }
+	Audio::Nama::notify( "executing this shell code:  $shellcode" )
 		if $shellcode ne $item{shellcode};
-	my $output = qx( $shellcode );
-	chdir $olddir;
+	my $output = qx( $shellcode 2>&1 );
 	Audio::Nama::pager($output) if $output;
 	1;
 }
@@ -2034,7 +2219,7 @@ user_command: ident { return $item{ident} if $Audio::Nama::text->{user_command}-
 key: /\w+/ 			
 someval: /[\w.+-]+/ 
 sign: '+' | '-' | '*' | '/' 
-parameter_value: '*' | value
+parameter_value: '*' | value | notation
 value: /[+-]?([\d_]+(\.\d*)?|\.\d+)([eE][+-]?\d+)?/
 float: /\d+\.\d+/   
 op_id: /[A-Z]+/		
@@ -2053,7 +2238,7 @@ project_id: ident slash(?) { $item{ident} }
 slash: '/'
 anytag: /\S+/
 ident: /[-\w]+/  
-save_target: /[-:\w.]+/
+save_target: /[-\w.]+/
 decimal_seconds: /\d+(\.\d+)?/ 
 marktime: /\d+\.\d+/ 
 markname: alphafirst { 
@@ -2065,18 +2250,25 @@ alphafirst: /[A-Za-z][\w_-]*/
 path: shellish
 modifier: 'audioloop' | 'select' | 'reverse' | 'playat' | value
 end: /[;\s]*$/ 		
+effect_mode: _effect_mode { Audio::Nama::set_hotkey_mode('effect'); 1 }
+jump_mode:   _jump_mode   { Audio::Nama::set_hotkey_mode('jump');   1 }
+bump_mode:   _bump_mode   { Audio::Nama::set_hotkey_mode('bump');   1 }
+help_midi: _help_midi anytag { Audio::Nama::help_midi($item{anytag}); 1 }
+help_midi: _help_midi { Audio::Nama::notify('Usage: help-midi command_name'); 1 }
+find_midi: _find_midi anytag(s) { Audio::Nama::find_midi(@{$item{'anytag(s)'}}); 1 }
+find_midi: _find_midi { Audio::Nama::notify('Usage: find-midi keyword(s)'); 1 }
 help_effect: _help_effect effect { Audio::Nama::help_effect($item{effect}) ; 1}
 find_effect: _find_effect anytag(s) { 
 	Audio::Nama::find_effect(@{$item{"anytag(s)"}}); 1}
 help: _help anytag  { Audio::Nama::help($item{anytag}) ; 1}
-help: _help { print( $Audio::Nama::help->{screen} ); 1}
+help: _help { Audio::Nama::notify( $Audio::Nama::help->{screen} ); 1}
 project_name: _project_name { 
-	Audio::Nama::pager( "project name: ", $Audio::Nama::project->{name}); 1}
+	Audio::Nama::notify( "project name: ", $Audio::Nama::project->{name}); 1}
 new_project: _new_project project_id { 
-	Audio::Nama::t_create_project $item{project_id} ; 1}
+	Audio::Nama::create_project $item{project_id} ; 1}
 list_projects: _list_projects { Audio::Nama::list_projects() ; 1}
 load_project: _load_project project_id {
-	Audio::Nama::t_load_project $item{project_id} ; 1}
+	Audio::Nama::load_project_with_checks $item{project_id} ; 1}
 new_project_template: _new_project_template key text(?) {
 	Audio::Nama::new_project_template($item{key}, $item{text});
 	1;
@@ -2127,11 +2319,11 @@ save_state: _save_state save_target message(?) {
 	my $name = $item{save_target};
 	my $default_msg = "user save - $name";
 	my $message = "@{$item{'message(?)'}}" || $default_msg;
-	Audio::Nama::pager("save target name: $name\n");
-	Audio::Nama::pager("commit message: $message\n") if $message;
+	Audio::Nama::notify("save target name: $name\n");
+	Audio::Nama::notify("commit message: $message\n") if $message;
 	if(  ! $Audio::Nama::config->{use_git} or $name =~ /\.json$/ )
 	{
-	 	Audio::Nama::pager("saving as file\n"), Audio::Nama::save_state( $name)
+	 	Audio::Nama::notify("saving as file"), Audio::Nama::save_state(Audio::Nama::join_path(Audio::Nama::project_dir(), $name))
 	}
 	else 
 	{
@@ -2139,7 +2331,7 @@ save_state: _save_state save_target message(?) {
 		my @args = ('tag', $name);
 		push @args, '-m', $message if $message;
 		Audio::Nama::git(@args);
-		Audio::Nama::pager_newline(qq/tagged HEAD commit as "$name"/,
+		Audio::Nama::notify(qq/tagged HEAD commit as "$name"\n/,
 			qq/type "get $name" to return to this commit./)
 	}
 	1
@@ -2151,22 +2343,23 @@ get_state: _get_state save_target {
  		settings => $item{save_target}
  		); 1}
 getpos: _getpos {  
-	Audio::Nama::pager( Audio::Nama::d1( Audio::Nama::ecasound_iam('getpos'))); 1}
+	Audio::Nama::notify( Audio::Nama::d1( Audio::Nama::current_timeline_position())); 1}
 setpos: _setpos timevalue {
-	Audio::Nama::set_position($item{timevalue}); 1}
+	Audio::Nama::set_timeline_position($item{timevalue}); 1}
 forward: _forward timevalue {
 	Audio::Nama::forward( $item{timevalue} ); 1}
 rewind: _rewind timevalue {
 	Audio::Nama::rewind( $item{timevalue} ); 1}
-timevalue: bar_beat_tick | bar_beat | min_sec | decimal_seconds  
+timevalue: bar_beat_tick | bar_beat | hour_min_sec | min_sec | decimal_seconds  
 seconds: samples  
 seconds: /\d+/
 samples: /\d+sa/ {
 	my ($samples) = $item[1] =~ /(\d+)/;
  	$return = $samples/$Audio::Nama::project->{sample_rate}
 }
-min_sec: /\d+/ ':' /\d+/ { $item[1] * 60 + $item[3] }
-notation_to_time: _notation_to_time timevalue { Audio::Nama::pager_newline( $item{timevalue} );1 }
+hour_min_sec: /\d+/ ':' /\d+/ ':' decimal_seconds { $item[1] * 3600 + $item[3] * 60 + $item{decimal_seconds} }
+min_sec: /\d+/ ':' decimal_seconds { $item[1] * 60 + $item{decimal_seconds} }
+notation_to_time: _notation_to_time timevalue { Audio::Nama::notify( $item{timevalue} );1 }
 bar_beat_tick: bar '/' beat '/' tick { Audio::Nama::notation_to_time(@item{qw(bar beat tick)}) } 
 bar_beat:      bar '/' beat          { Audio::Nama::notation_to_time(@item{qw(bar beat     )}) } 
 bar: dd
@@ -2180,30 +2373,15 @@ add_track: _add_track new_track_name {
 }
 add_midi_track: _add_midi_track new_track_name {
 	Audio::Nama::add_midi_track($item{new_track_name});
-	Audio::Nama::pager_newline(qq(creating MIDI track "$item{new_track_name}"));
+	Audio::Nama::notify(qq(creating MIDI track "$item{new_track_name}"));
 	1
 }
 arg: anytag
 add_tracks: _add_tracks track_name(s) {
 	map{ Audio::Nama::add_track($_)  } @{$item{'track_name(s)'}}; 1}
-new_track_name: anytag  { 
-  	my $proposed = $item{anytag};
-  	Audio::Nama::throw( qq(Track name "$proposed" needs to start with a letter)), 
-  		return undef if  $proposed !~ /^[A-Za-z]/;
-  	Audio::Nama::throw( qq(Track name "$proposed" cannot contain a colon.)), 
-  		return undef if  $proposed =~ /:/;
- 	Audio::Nama::throw( qq(A track named "$proposed" already exists.)), 
- 		return undef if $Audio::Nama::Track::by_name{$proposed};
- 	Audio::Nama::throw( qq(Track name "$proposed" conflicts with Ecasound command keyword.)), 
- 		return undef if $Audio::Nama::text->{iam}->{$proposed};
- 	Audio::Nama::throw( qq(Track name "$proposed" conflicts with user command.)), 
- 		return undef if $Audio::Nama::text->{user_command}->{$proposed};
-  	Audio::Nama::throw( qq(Track name "$proposed" conflicts with Nama command or shortcut.)), 
-  		return undef if $Audio::Nama::text->{commands}->{$proposed} 
-				 or $Audio::Nama::text->{command_shortcuts}->{$proposed}; 
-;
-$proposed
-} 
+new_track_name: anytag {
+    Audio::Nama::valid_track_name($item{anytag}) ? $item{anytag} : undef
+}
 track_name: alphafirst
 bus_name: alphafirst
 existing_track_name: track_name { 
@@ -2251,9 +2429,9 @@ quiet: 'quiet'
 link_track: _link_track existing_project_name track_name new_track_name end
 {
 	Audio::Nama::add_track_alias_project(
-		$item{new_track_name},
+		$item{existing_project_name},
 		$item{track_name}, 
-		$item{existing_project_name}
+		$item{new_track_name},
 	); 
 1
 }
@@ -2273,20 +2451,20 @@ set_region: _set_region beginning { Audio::Nama::set_region( $item{beginning}, '
 	1;
 }
 remove_region: _remove_region { Audio::Nama::remove_region(); 1; }
-add_region: _add_region beginning ending track_name(?) {
+new_clip: _new_clip beginning ending track_name(?) {
 	my $name = $item{'track_name(?)'}->[0];
 	Audio::Nama::new_region(@item{qw(beginning ending)}, $name); 1
 }
 shift_track: _shift_track start_position {
 	my $pos = $item{start_position};
 	if ( $pos =~ /\d+\.\d+/ ){
-		Audio::Nama::pager($Audio::Nama::this_track->name, ": Shifting start time to $pos seconds");
+		Audio::Nama::notify($Audio::Nama::this_track->name, ": Shifting start time to $pos seconds");
 		$Audio::Nama::this_track->set(playat => $pos);
 		1;
 	}
 	elsif ( $Audio::Nama::Mark::by_name{$pos} ){
-		my $time = Audio::Nama::Mark::mark_time( $pos );
-		Audio::Nama::pager($Audio::Nama::this_track->name, qq(: Shifting start time to mark "$pos", $time seconds));
+		my $time = Audio::Nama::Mark::time_from_tag( $pos );
+		Audio::Nama::notify($Audio::Nama::this_track->name, qq(: Shifting start time to mark "$pos", $time seconds));
 		$Audio::Nama::this_track->set(playat => $pos);
 		1;
 	} else { 
@@ -2305,7 +2483,7 @@ arm: _arm { Audio::Nama::arm(); 1}
 arm_start: _arm_start { Audio::Nama::arm(); Audio::Nama::start_transport(); 1 }
 connect: _connect { Audio::Nama::connect_transport(); 1}
 disconnect: _disconnect { Audio::Nama::disconnect_transport(); 1}
-engine_status: _engine_status { Audio::Nama::pager(Audio::Nama::ecasound_iam('engine-status')); 1}
+engine_status: _engine_status { Audio::Nama::notify(Audio::Nama::ecasound_iam('engine-status')); 1}
 start: _start { Audio::Nama::start_transport(); 1}
 stop: _stop { Audio::Nama::stop_transport(); 1}
 ecasound_start: _ecasound_start { Audio::Nama::ecasound_iam('start'); 1}
@@ -2336,10 +2514,11 @@ modifiers: _modifiers modifier(s) {
  	$Audio::Nama::this_track->set(modifiers => (join q(,),
 	@{$item{"modifier(s)"}}, q() ));
 	1;}
-modifiers: _modifiers { Audio::Nama::pager( $Audio::Nama::this_track->modifiers); 1}
+modifiers: _modifiers { Audio::Nama::notify( $Audio::Nama::this_track->modifiers); 1}
 nomodifiers: _nomodifiers { $Audio::Nama::this_track->set(modifiers => ""); 1}
 show_chain_setup: _show_chain_setup { Audio::Nama::pager(Audio::Nama::ChainSetup::ecasound_chain_setup); 1}
 dump_io: _dump_io { Audio::Nama::ChainSetup::show_io(); 1}
+why: _why { Audio::Nama::notify($Audio::Nama::this_track->why); 1}
 show_track: _show_track {
 	my $output = $Audio::Nama::text->{format_top};
 	$output .= Audio::Nama::show_tracks_section($Audio::Nama::this_track);
@@ -2350,7 +2529,7 @@ show_track: _show_track {
 	$output .= Audio::Nama::show_send();
 	$output .= Audio::Nama::show_bus();
 	$output .= Audio::Nama::show_modifiers();
-	$output .= join "", "Signal width: ", Audio::Nama::width($Audio::Nama::this_track->width), "\n";
+	$output .= join "", "Live input channels: ", Audio::Nama::width($Audio::Nama::this_track->input_channels), "\n";
 	$output .= Audio::Nama::show_inserts();
 	$output .= Audio::Nama::show_effects();
 	Audio::Nama::pager( $output );
@@ -2363,13 +2542,17 @@ show_track: _show_track dd {
 	Audio::Nama::pager( Audio::Nama::show_tracks( $Audio::Nama::ti{$item{dd}} )) if
 	$Audio::Nama::ti{$item{dd}};
 	1;}
-show_mode: _show_mode { Audio::Nama::pager( Audio::Nama::show_status()); 1}
+show_mode: _show_mode { Audio::Nama::notify( Audio::Nama::show_status()); 1}
 bus_version: _bus_version dd { 
 	my $n = $item{dd};
 	Audio::Nama::nama_cmd("for $Audio::Nama::this_bus; version $n");
 }
-mixdown: _mixdown additional_time { $Audio::Nama::setup->{extra_run_time} = $item{additional_time}; Audio::Nama::mixdown(); 1}
-mixdown: _mixdown { Audio::Nama::mixdown(); 1}
+mixdown: _mixdown additional_time(?) encoding(?) {
+    $Audio::Nama::setup->{extra_run_time} = $item{'additional_time(?)'}[0] // 0;
+    $Audio::Nama::setup->{encoding} = $item{'encoding(?)'}[0];
+    Audio::Nama::mixdown(); 1
+}
+encoding: 'mp3' | 'ogg' | 'aac' | 'alac' | 'opus' | 'flac'
 mixplay: _mixplay { Audio::Nama::mixplay(); 1}
 mixoff:  _mixoff  { Audio::Nama::mixoff(); 1}
 automix: _automix { Audio::Nama::automix(); 1 }
@@ -2377,6 +2560,9 @@ autofix_tracks: _autofix_tracks { Audio::Nama::nama_cmd("for mon; fixdc; normali
 master_on: _master_on { Audio::Nama::master_on(); 1 }
 master_off: _master_off { Audio::Nama::master_off(); 1 }
 exit: _exit {   
+	Audio::Nama::throw("Stop recording before exiting."), return 1
+	 	if ($Audio::Nama::this_engine->running and Audio::Nama::ChainSetup::really_recording());
+	Audio::Nama::project_snapshot();
 	Audio::Nama::cleanup_exit();
 	CORE::exit;
 }	
@@ -2390,10 +2576,10 @@ source: _source 'bus' existing_bus_name {
 source: _source source_id { $Audio::Nama::this_track->set_source($item{source_id}); 1 }
 source_id: shellish
 source: _source { 
-	my $status = $Audio::Nama::this_track->rec_status;
+	my $status = $Audio::Nama::this_track->candidate_rw;
 	my $source = join ": input set to ",$Audio::Nama::this_track->name,  $Audio::Nama::this_track->input_object_text;
 	$source .= " however track is $status" if $status ne Audio::Nama::REC and $status ne Audio::Nama::MON;
-	Audio::Nama::pager_newline($source);
+	Audio::Nama::notify($source);
 }
 send: _send ('track'|'t') trackname { 
 	$Audio::Nama::this_track->set_send($item{trackname}, 'track'); 1
@@ -2406,13 +2592,13 @@ remove_send: _remove_send {
 					$Audio::Nama::this_track->set(send_id => undef); 1
 }
 stereo: _stereo { 
-	$Audio::Nama::this_track->set(width => 2); 
-	Audio::Nama::pager($Audio::Nama::this_track->name, ": setting to stereo\n");
+	$Audio::Nama::this_track->set(input_channels => 2);
+	Audio::Nama::notify($Audio::Nama::this_track->name, ": setting to stereo\n");
 	1;
 }
 mono: _mono { 
-	$Audio::Nama::this_track->set(width => 1); 
-	Audio::Nama::pager($Audio::Nama::this_track->name, ": setting to mono\n");
+	$Audio::Nama::this_track->set(input_channels => 1);
+	Audio::Nama::notify($Audio::Nama::this_track->name, ": setting to mono\n");
 	1; }
 off: 'dummy'
 record: 'dummy'
@@ -2425,31 +2611,31 @@ rw_setting:   'REC ' | 'rec'
 			| 'MON'  | 'mon'
 			| 'OFF'  | 'off' { $return = $item[1] }
 rw: rw_setting {
-		 $Audio::Nama::this_track->set(rw => uc $item{rw_setting}) ;
+		 $Audio::Nama::this_track->set_rw(uc $item{rw_setting}) ;
 	1
 }
 set_version: _set_version dd { $Audio::Nama::this_track->set_version($item{dd}); 1}
 vol: _vol value { 
-	$Audio::Nama::this_track->vol or 
+	$Audio::Nama::this_track->vol_id or 
 		Audio::Nama::throw(( $Audio::Nama::this_track->name . ": no volume control available")), return;
 	Audio::Nama::modify_effect(
-		$Audio::Nama::this_track->vol,
+		$Audio::Nama::this_track->vol_id,
 		1,
 		undef,
 		$item{value});
 	1;
 } 
 vol: _vol sign(?) value { 
-	$Audio::Nama::this_track->vol or 
+	$Audio::Nama::this_track->vol_id or 
 		Audio::Nama::throw( $Audio::Nama::this_track->name . ": no volume control available"), return;
 	Audio::Nama::modify_effect(
-		$Audio::Nama::this_track->vol,
+		$Audio::Nama::this_track->vol_id,
 		1,
 		$item{'sign(?)'}->[0],
 		$item{value});
 	1;
 } 
-vol: _vol { Audio::Nama::pager( $Audio::Nama::this_track->vol_level); 1}
+vol: _vol { Audio::Nama::notify( $Audio::Nama::this_track->vol_level); 1}
 mute: _mute { $Audio::Nama::this_track->mute; 1}
 unmute: _unmute { $Audio::Nama::this_track->unmute; 1}
 solo: _solo ident(s) {
@@ -2458,20 +2644,20 @@ solo: _solo ident(s) {
 solo: _solo { Audio::Nama::solo($Audio::Nama::this_track->name); 1}
 all: _all { Audio::Nama::all() ; 1}
 nosolo: _nosolo { Audio::Nama::nosolo() ; 1}
-unity: _unity { Audio::Nama::unity($Audio::Nama::this_track); 1}
+unity: _unity { $Audio::Nama::this_track->unity; 1}
 pan: _pan panval { 
-	Audio::Nama::update_effect( $Audio::Nama::this_track->pan, 0, $item{panval});
+	Audio::Nama::update_effect( $Audio::Nama::this_track->pan_id, 0, $item{panval});
 	1;} 
 pan: _pan sign panval {
-	Audio::Nama::modify_effect( $Audio::Nama::this_track->pan, 1, $item{sign}, $item{panval} );
+	Audio::Nama::modify_effect( $Audio::Nama::this_track->pan_id, 1, $item{sign}, $item{panval} );
 	1;} 
 panval: float 
       | dd
-pan: _pan { Audio::Nama::pager( $Audio::Nama::this_track->pan_level); 1}
-pan_right: _pan_right { Audio::Nama::pan_set($Audio::Nama::this_track, 100 ); 1}
-pan_left:  _pan_left  { Audio::Nama::pan_set($Audio::Nama::this_track,    0 ); 1}
-pan_center: _pan_center { Audio::Nama::pan_set($Audio::Nama::this_track,   50 ); 1}
-pan_back:  _pan_back { Audio::Nama::pan_back($Audio::Nama::this_track); 1;}
+pan: _pan { Audio::Nama::notify( $Audio::Nama::this_track->pan_level); 1}
+pan_right: _pan_right { $Audio::Nama::this_track->pan_set(100); 1}
+pan_left:  _pan_left  { $Audio::Nama::this_track->pan_set(0); 1}
+pan_center: _pan_center { $Audio::Nama::this_track->pan_set(50); 1}
+pan_back:  _pan_back { $Audio::Nama::this_track->pan_back; 1;}
 remove_mark: _remove_mark dd {
 	my @marks = Audio::Nama::Mark::all();
 	$marks[$item{dd}]->remove if defined $marks[$item{dd}];
@@ -2481,7 +2667,9 @@ remove_mark: _remove_mark ident {
 	$mark->remove if defined $mark;
 	1;}
 remove_mark: _remove_mark { 
-	return unless (ref $Audio::Nama::this_mark) =~ /Mark/;
+	use feature 'isa';
+	return unless $Audio::Nama::this_mark isa 'Audio::Nama::Mark';
+	Audio::Nama::notify("Removing ". $Audio::Nama::this_mark->name);
 	$Audio::Nama::this_mark->remove;
 	1;}
 add_mark: _add_mark ident timevalue { Audio::Nama::drop_mark(name => $item{ident}, time => $item{timevalue}) ;1}
@@ -2503,7 +2691,7 @@ list_marks: _list_marks {
 						$pre . join " ", $i++, sprintf("%.1f", $_->{time}), $_->name, "\n"
 		} @Audio::Nama::Mark::all;
 	my $start = my $end = "undefined";
-	push @lines, "now at ". sprintf("%.1f\n", Audio::Nama::ecasound_iam("getpos"));
+	push @lines, "now at ". sprintf("%.1f\n", Audio::Nama::current_timeline_position());
 	Audio::Nama::pager(@lines);
 	1;}
 to_mark: _to_mark dd {
@@ -2532,7 +2720,7 @@ remove_effect: _remove_effect remove_target(s) {
 		}
 		else { 
 			my $FX = Audio::Nama::fxn($id);
-			Audio::Nama::pager_newline("removing effect ".$FX->nameline);
+			Audio::Nama::notify("removing effect ".$FX->nameline);
 			$FX->_remove_effect();
 		}
 	} grep { $_ }  map{ split ' ', $_} @{ $item{"remove_target(s)"}} ;
@@ -2543,7 +2731,7 @@ add_controller: _add_controller parent effect value(s?) {
 	my $code = $item{effect};
 	my $parent = $item{parent};
 	my $parent_o = Audio::Nama::fxn($parent);
-	print "parent: ", $parent_o, " chain: ", $parent_o->chain;
+	Audio::Nama::notify("parent: ", $parent, " chain: ", $parent_o->chain);
 	my $values = $item{"value(s?)"};
 	my $id = Audio::Nama::add_effect({
 		parent	=> $parent, 
@@ -2555,17 +2743,17 @@ add_controller: _add_controller parent effect value(s?) {
 	{
 		my $iname = Audio::Nama::fxn($id)->fxname;
 		my $pname = Audio::Nama::fxn($parent)->fxname;
-		Audio::Nama::pager("\nAdded $id, $iname to $parent, $pname\n\n");
+		Audio::Nama::notify("\nAdded $id, $iname to $parent, $pname\n\n");
 	}
 	1;
 }
 add_controller: _add_controller effect value(s?) {
-	Audio::Nama::throw("current effect is undefined, skipping\n"), return 1 if ! Audio::Nama::this_op();
+	Audio::Nama::throw("current effect is undefined, skipping\n"), return 1 if ! Audio::Nama::this_op_id();
 	my $code = $item{effect};
-	my $parent = Audio::Nama::this_op();
+	my $parent = Audio::Nama::this_op_id();
 	my $values = $item{"value(s?)"};
 	my $cmd = "add_controller $parent $code @$values";
-	print "command: $cmd\n";
+	Audio::Nama::notify("command: $cmd");
 	Audio::Nama::nama_cmd($cmd);
 	1
 }
@@ -2573,19 +2761,19 @@ existing_effect_chain: ident { $item{ident} if Audio::Nama::is_effect_chain($ite
 add_target: fx_nick | existing_effect_chain | known_effect_type
 nickname_effect: _nickname_effect ident {
 	my $ident = $item{ident};
-	Audio::Nama::this_op_o()->set_name($ident);
-	Audio::Nama::throw("$ident: no such nickname. Skipping."), return unless defined Audio::Nama::this_op_o();
-	my $type = Audio::Nama::this_op_o()->type;
-	my $fxname = Audio::Nama::this_op_o()->fxname;
+	Audio::Nama::this_effect()->set_name($ident);
+	Audio::Nama::throw("$ident: no such nickname. Skipping."), return unless defined Audio::Nama::this_effect();
+	my $type = Audio::Nama::this_effect()->type;
+	my $fxname = Audio::Nama::this_effect()->fxname;
 	$Audio::Nama::fx->{alias}->{$ident} = $type;
-	Audio::Nama::pager_newline("$ident: nickname created for $type ($fxname)");
+	Audio::Nama::notify("$ident: nickname created for $type ($fxname)");
 	1
 }
-remove_nickname: _remove_nickname { Audio::Nama::this_op_o()->remove_name() }
+remove_nickname: _remove_nickname { Audio::Nama::this_effect()->remove_name() }
 delete_nickname_definition: _delete_nickname_definition ident {
 	my $was = delete $Audio::Nama::fx->{alias}->{$item{ident}};
 	$was or Audio::Nama::throw("$item{ident}: no such nickname"), return 0;
-	Audio::Nama::pager_newline("$item{ident}: effect nickname deleted");
+	Audio::Nama::notify("$item{ident}: effect nickname deleted");
 }
 list_nickname_definitions: _list_nickname_definitions {
 	my @lines;
@@ -2616,8 +2804,8 @@ add_effect: _add_effect add_target parameter_value(s?) before(?) {
 	}
 	else{ 	  	$args->{type}			= $item{add_target}				}
 	my $fader = 
-			   Audio::Nama::fxn($Audio::Nama::this_track->pan) && $Audio::Nama::this_track->pan
-			|| Audio::Nama::fxn($Audio::Nama::this_track->vol) && $Audio::Nama::this_track->vol;
+			   Audio::Nama::fxn($Audio::Nama::this_track->pan_id) && $Audio::Nama::this_track->pan_id
+			|| Audio::Nama::fxn($Audio::Nama::this_track->vol_id) && $Audio::Nama::this_track->vol_id;
 	{ no warnings 'uninitialized';
 	Audio::Nama::logpkg(__FILE__,__LINE__,'debug',$Audio::Nama::this_track->name,": effect insert point is $fader", 
 	Audio::Nama::Dumper($args));
@@ -2629,89 +2817,89 @@ add_effect: _add_effect add_target parameter_value(s?) before(?) {
 	{
 		my $iname = $FX->fxname;
 		my $id = $FX->id;
-		Audio::Nama::pager_newline("Added $id, $iname");
+		Audio::Nama::notify("Added $id, $iname");
 		Audio::Nama::set_current_op($id);
 	}
 }
-add_effect: _add_effect ('first'  | 'f')  add_target value(s?) {
+add_effect: _add_effect ('first'  | 'f')  add_target parameter_value(s?) {
 	my $command = join " ", 
 		qw(add_effect), 
 		$item{add_target},
-		@{$item{'value(s?)'}},
+		@{$item{'parameter_value(s?)'}},
 		$Audio::Nama::this_track->{ops}->[0];
 	Audio::Nama::nama_cmd($command)
 }
-add_effect: _add_effect ('last'   | 'l')  add_target value(s?) { 
+add_effect: _add_effect ('last'   | 'l')  add_target parameter_value(s?) { 
 	my $command = join " ", 
 		qw(add_effect),
 		$item{add_target},
-		@{$item{'value(s?)'}},
+		@{$item{'parameter_value(s?)'}},
 		qw(ZZZ);
 	Audio::Nama::nama_cmd($command)
 }
-add_effect: _add_effect ('before' | 'b')  before add_target value(s?) {
+add_effect: _add_effect ('before' | 'b')  before add_target parameter_value(s?) {
 	my $command = join " ", 
 		qw(add_effect),
 		$item{add_target},
-		@{$item{'value(s?)'}},
+		@{$item{'parameter_value(s?)'}},
 		$item{before};
 	Audio::Nama::nama_cmd($command)
 }
-add_effect_first: _add_effect_first add_target value(s?) {
+add_effect_first: _add_effect_first add_target parameter_value(s?) {
 	my $command = join " ", 
 		qw(add_effect),
 		"last",
 		$item{add_target},
-		@{$item{'value(s?)'}};
+		@{$item{'parameter_value(s?)'}};
 	Audio::Nama::nama_cmd($command)
 }
-add_effect_last: _add_effect_last add_target value(s?) {
+add_effect_last: _add_effect_last add_target parameter_value(s?) {
 	my $command = join " ", 
 		qw(add_effect),
 		"last",
 		$item{add_target},
-		@{$item{'value(s?)'}};
+		@{$item{'parameter_value(s?)'}};
 	Audio::Nama::nama_cmd($command)
 }
-add_effect_before: _add_effect_before before add_target value(s?) {
+add_effect_before: _add_effect_before before add_target parameter_value(s?) {
 	my $command = join " ", 
 		qw(add_effect),
 		"before",
 		$item{before},		
 		$item{add_target},
-		@{$item{'value(s?)'}};
+		@{$item{'parameter_value(s?)'}};
 	Audio::Nama::nama_cmd($command)
 }
 parent: op_id
-modify_effect: _modify_effect fx_alias(s /,/) parameter(s /,/) value {
-	Audio::Nama::modify_multiple_effects( @item{qw(fx_alias(s) parameter(s) sign value)});
+modify_effect: _modify_effect fx_alias(s /,/) parameter(s /,/) parameter_value {
+	Audio::Nama::modify_multiple_effects( @item{qw(fx_alias(s) parameter(s) sign parameter_value)});
 	Audio::Nama::pager(Audio::Nama::show_effect(@{ $item{'fx_alias(s)'} })); 1
 }
-modify_effect: _modify_effect fx_alias(s /,/) parameter(s /,/) sign value {
-	Audio::Nama::modify_multiple_effects( @item{qw(fx_alias(s) parameter(s) sign value)});
+modify_effect: _modify_effect fx_alias(s /,/) parameter(s /,/) sign parameter_value {
+	Audio::Nama::modify_multiple_effects( @item{qw(fx_alias(s) parameter(s) sign parameter_value)});
 	Audio::Nama::pager(Audio::Nama::show_effect(@{ $item{'fx_alias(s)'} })); 1
 }
-modify_effect: _modify_effect parameter(s /,/) value {
-	Audio::Nama::throw("current effect is undefined, skipping"), return 1 if ! Audio::Nama::this_op();
+modify_effect: _modify_effect parameter(s /,/) parameter_value {
+	Audio::Nama::throw("current effect is undefined, skipping"), return 1 if ! Audio::Nama::this_op_id();
 	Audio::Nama::modify_multiple_effects( 
-		[Audio::Nama::this_op()], 
+		[Audio::Nama::this_op_id()], 
 		$item{'parameter(s)'},
 		undef,
-		$item{value});
-	Audio::Nama::pager( Audio::Nama::show_effect(Audio::Nama::this_op(), "with track affiliation")); 1
+		$item{parameter_value});
+	Audio::Nama::pager( Audio::Nama::show_effect(Audio::Nama::this_op_id(), "with track affiliation")); 1
 }
-modify_effect: _modify_effect parameter(s /,/) sign value {
-	Audio::Nama::throw("current effect is undefined, skipping"), return 1 if ! Audio::Nama::this_op();
-	Audio::Nama::modify_multiple_effects( [Audio::Nama::this_op()], @item{qw(parameter(s) sign value)});
-	Audio::Nama::pager( Audio::Nama::show_effect(Audio::Nama::this_op())); 1
+modify_effect: _modify_effect parameter(s /,/) sign parameter_value {
+	Audio::Nama::throw("current effect is undefined, skipping"), return 1 if ! Audio::Nama::this_op_id();
+	Audio::Nama::modify_multiple_effects( [Audio::Nama::this_op_id()], @item{qw(parameter(s) sign parameter_value)});
+	Audio::Nama::pager( Audio::Nama::show_effect(Audio::Nama::this_op_id())); 1
 }
 fx_alias3: ident { 
 	join " ", 
 	map{ $_->id } 
-	grep { $_->surname eq $item{ident} } $Audio::Nama::this_track->user_ops_o;
+	grep { $_->surname eq $item{ident} } $Audio::Nama::this_track->user_effects;
 }
 remove_target: existing_op_id | fx_pos | fx_surname | fx_name
-	{ $item[-1] or print("no effect object found\n"), return 0}
+	{ $item[-1] or Audio::Nama::notify("no effect object found"), return 0}
 fx_alias: fx_alias2 | fx_alias1
 fx_nick: ident { $Audio::Nama::fx->{alias}->{$item{ident}} }
 fx_alias1: op_id
@@ -2744,12 +2932,12 @@ show_effect: _show_effect fx_alias(s) {
 	Audio::Nama::pager(@lines); 1
 }
 show_effect: _show_effect {
-	Audio::Nama::throw("current effect is undefined, skipping"), return 1 if ! Audio::Nama::this_op();
-	Audio::Nama::pager( Audio::Nama::show_effect(Audio::Nama::this_op(), "with track affiliation"));
+	Audio::Nama::throw("current effect is undefined, skipping"), return 1 if ! Audio::Nama::this_op_id();
+	Audio::Nama::pager( Audio::Nama::show_effect(Audio::Nama::this_op_id(), "with track affiliation"));
 	1;
 }
 dump_effect: _dump_effect fx_alias { Audio::Nama::pager( Audio::Nama::json_out(Audio::Nama::fxn($item{fx_alias})->as_hash) ); 1}
-dump_effect: _dump_effect { Audio::Nama::pager( Audio::Nama::json_out(Audio::Nama::this_op_o()->as_hash) ); 1}
+dump_effect: _dump_effect { Audio::Nama::pager( Audio::Nama::json_out(Audio::Nama::this_effect()->as_hash) ); 1}
 list_effects: _list_effects { Audio::Nama::pager(Audio::Nama::list_effects()); 1}
 add_bunch: _add_bunch ident(s) { Audio::Nama::bunch( @{$item{'ident(s)'}}); 1}
 list_bunches: _list_bunches { Audio::Nama::bunch(); 1}
@@ -2757,11 +2945,12 @@ remove_bunch: _remove_bunch ident(s) {
  	map{ delete $Audio::Nama::project->{bunch}->{$_} } @{$item{'ident(s)'}}; 1}
 add_to_bunch: _add_to_bunch ident(s) { Audio::Nama::add_to_bunch( @{$item{'ident(s)'}});1 }
 list_versions: _list_versions { 
-	Audio::Nama::pagers( join " ", @{$Audio::Nama::this_track->versions}); 1}
+	Audio::Nama::notify( join " ", @{$Audio::Nama::this_track->versions}); 1}
 ladspa_register: _ladspa_register { 
 	Audio::Nama::pager( Audio::Nama::ecasound_iam("ladspa-register")); 1}
+lv2_register: _lv2_register { Audio::Nama::pager(Audio::Nama::ecasound_iam('lv2-register')); 1}
 preset_register: _preset_register { 
-	Audio::Nama::pagers( Audio::Nama::ecasound_iam("preset-register")); 1}
+	Audio::Nama::notify( Audio::Nama::ecasound_iam("preset-register")); 1}
 ctrl_register: _ctrl_register { 
 	Audio::Nama::pager( Audio::Nama::ecasound_iam("ctrl-register")); 1}
 preview: _preview { Audio::Nama::set_preview_mode(); 1}
@@ -2850,20 +3039,20 @@ set_insert_wetness: _set_insert_wetness prepost(?) parameter {
 	Audio::Nama::throw("track '",$Audio::Nama::this_track->n, "' has no insert.  Skipping."),
 		return 1 unless $i;
 	$i->set_wetness($p);
-	 Audio::Nama::pager( "The insert is ", $i->wetness, "% wet, ", (100 - $i->wetness), "% dry.");
+	 Audio::Nama::notify( "The insert is ", $i->wetness, "% wet, ", (100 - $i->wetness), "% dry.");
 }
 set_insert_wetness: _set_insert_wetness prepost(?) {
 	my $prepost = $item{'prepost(?)'}->[0];
 	my $id = Audio::Nama::Insert::get_id($Audio::Nama::this_track,$prepost);
 	$id or Audio::Nama::throw($Audio::Nama::this_track->name.  ": Missing or ambiguous insert. Skipping"), return 1 ;
 	my $i = $Audio::Nama::Insert::by_index{$id};
-	 Audio::Nama::pager( "The insert is ", $i->wetness, "% wet, ", (100 - $i->wetness), "% dry.");
+	 Audio::Nama::notify( "The insert is ", $i->wetness, "% wet, ", (100 - $i->wetness), "% dry.");
 }
 remove_insert: _remove_insert prepost(?) { 
 	my $prepost = $item{'prepost(?)'}->[0];
 	my $id = Audio::Nama::Insert::get_id($Audio::Nama::this_track,$prepost);
 	$id or Audio::Nama::throw($Audio::Nama::this_track->name.  ": Missing or ambiguous insert. Skipping"), return 1 ;
-	Audio::Nama::pager( $Audio::Nama::this_track->name.": removing ". $prepost ?  "$prepost fader insert" : "insert");
+	Audio::Nama::notify( $Audio::Nama::this_track->name.": removing ". $prepost ?  "$prepost fader insert" : "insert");
 	$Audio::Nama::Insert::by_index{$id}->remove;
 	1;
 }
@@ -2924,42 +3113,42 @@ bypass_effects:   _bypass_effects op_id(s) {
 	return unless (ref $arr_ref) =~ /ARRAY/  and scalar @{$arr_ref};
 	my @illegal = grep { ! Audio::Nama::fxn($_) } @$arr_ref;
 	Audio::Nama::throw("@illegal: non-existing effect(s), skipping."), return 0 if @illegal;
- 	Audio::Nama::pager( "track ",$Audio::Nama::this_track->name,", bypassing effects:");
+ 	Audio::Nama::notify( "track ",$Audio::Nama::this_track->name,", bypassing effects:");
 	Audio::Nama::pager( Audio::Nama::named_effects_list(@$arr_ref));
 	Audio::Nama::bypass_effects($Audio::Nama::this_track,@$arr_ref);
 	Audio::Nama::set_current_op($arr_ref->[0]) if scalar @$arr_ref == 1;
 }
 bypass_effects: _bypass_effects 'all' { 
-	Audio::Nama::pager( "track ",$Audio::Nama::this_track->name,", bypassing all effects (except vol/pan)");
+	Audio::Nama::notify( "track ",$Audio::Nama::this_track->name,", bypassing all effects (except vol/pan)");
 	Audio::Nama::bypass_effects($Audio::Nama::this_track, $Audio::Nama::this_track->user_ops)
 		if $Audio::Nama::this_track->user_ops;
 	1; 
 }
 bypass_effects: _bypass_effects { 
-	Audio::Nama::throw("current effect is undefined, skipping"), return 1 if ! Audio::Nama::this_op();
- 	Audio::Nama::pager( "track ",$Audio::Nama::this_track->name,", bypassing effects:"); 
-	Audio::Nama::pager( Audio::Nama::named_effects_list(Audio::Nama::this_op()));
- 	Audio::Nama::bypass_effects($Audio::Nama::this_track, Audio::Nama::this_op());  
+	Audio::Nama::throw("current effect is undefined, skipping"), return 1 if ! Audio::Nama::this_op_id();
+ 	Audio::Nama::notify( "track ",$Audio::Nama::this_track->name,", bypassing effects:"); 
+	Audio::Nama::pager( Audio::Nama::named_effects_list(Audio::Nama::this_op_id()));
+ 	Audio::Nama::bypass_effects($Audio::Nama::this_track, Audio::Nama::this_op_id());  
  	1; 
 }
 bring_back_effects:   _bring_back_effects end { 
-	Audio::Nama::pager("current effect is undefined, skipping"), return 1 if ! Audio::Nama::this_op();
-	Audio::Nama::pager( "restoring effects:");
-	Audio::Nama::pager( Audio::Nama::named_effects_list(Audio::Nama::this_op()));
-	Audio::Nama::restore_effects( $Audio::Nama::this_track, Audio::Nama::this_op());
+	Audio::Nama::notify("current effect is undefined, skipping"), return 1 if ! Audio::Nama::this_op_id();
+	Audio::Nama::notify( "restoring effects:");
+	Audio::Nama::pager( Audio::Nama::named_effects_list(Audio::Nama::this_op_id()));
+	Audio::Nama::restore_effects( $Audio::Nama::this_track, Audio::Nama::this_op_id());
 }
 bring_back_effects:   _bring_back_effects op_id(s) { 
 	my $arr_ref = $item{'op_id(s)'};
 	return unless (ref $arr_ref) =~ /ARRAY/  and scalar @{$arr_ref};
 	my @illegal = grep { ! Audio::Nama::fxn($_) } @$arr_ref;
 	Audio::Nama::throw("@illegal: non-existing effect(s), aborting."), return 0 if @illegal;
-	Audio::Nama::pager( "restoring effects:");
+	Audio::Nama::notify( "restoring effects:");
 	Audio::Nama::pager( Audio::Nama::named_effects_list(@$arr_ref));
 	Audio::Nama::restore_effects($Audio::Nama::this_track,@$arr_ref);
 	Audio::Nama::set_current_op($arr_ref->[0]) if scalar @$arr_ref == 1;
 }
 bring_back_effects:   _bring_back_effects 'all' { 
-	Audio::Nama::pager( "restoring all effects");
+	Audio::Nama::notify( "restoring all effects");
 	Audio::Nama::restore_effects( $Audio::Nama::this_track, $Audio::Nama::this_track->user_ops);
 }
 fxc_val: shellish
@@ -2968,7 +3157,7 @@ this_track_op_id: op_id(s) {
 	my @ids = @{$item{'op_id(s)'}};
 	my @belonging 	= grep {   $ops{$_} } @ids;
 	my @alien 		= grep { ! $ops{$_} } @ids;
-	@alien and Audio::Nama::pager("@alien: don't belong to track ",$Audio::Nama::this_track->name, "skipping."); 
+	@alien and Audio::Nama::notify("@alien: don't belong to track ",$Audio::Nama::this_track->name, "skipping."); 
 	@belonging	
 }
 bunch_name: ident { 
@@ -2978,7 +3167,7 @@ bunch_name: ident {
 }
 effect_profile_name: ident
 existing_effect_profile_name: ident {
-	Audio::Nama::pager("$item{ident}: no such effect profile"), return
+	Audio::Nama::notify("$item{ident}: no such effect profile"), return
 		unless Audio::Nama::EffectChain::find(profile => $item{ident});
 	$item{ident}
 }
@@ -3025,7 +3214,7 @@ full_effect_profiles: _full_effect_profiles ident(?) {
 	1;
 }
 do_script: _do_script shellish { Audio::Nama::do_script($item{shellish});1}
-scan: _scan { Audio::Nama::pager( "scanning ", Audio::Nama::this_wav_dir()); Audio::Nama::refresh_wav_cache() }
+scan: _scan { Audio::Nama::notify( "scanning ", Audio::Nama::this_wav_dir()); Audio::Nama::refresh_wav_cache() }
 add_fade: _add_fade in_or_out mark1 duration(?)
 { 	Audio::Nama::Fade->new(  type => $item{in_or_out},
 					mark1 => $item{mark1},
@@ -3074,7 +3263,10 @@ add_fade: _add_fade in_or_out time1 time2
 time1: value
 time2: value
 in_or_out: 'in' | 'out'
-duration: value
+duration: value | notation
+notation: 'n' count '/' note {Audio::Nama::note_duration($item{count}, $item{note}) }
+count: dd
+note: dd
 mark1: markname
 mark2: markname
 remove_fade: _remove_fade fade_index(s) { 
@@ -3089,17 +3281,17 @@ list_fade: _list_fade { Audio::Nama::pager(join "\n",
 		sort{$a->n <=> $b->n} values %Audio::Nama::Fade::by_index); 
 	1 } 
 add_comment: _add_comment text { 
- 	Audio::Nama::pagers( $Audio::Nama::this_track->name. ": comment: $item{text}"); 
+	Audio::Nama::notify( $Audio::Nama::this_track->name. ": comment: $item{text}");
  	$Audio::Nama::project->{track_comments}->{$Audio::Nama::this_track->name} = $item{text};
  	1;
 }
 remove_comment: _remove_comment {
- 	Audio::Nama::pager( $Audio::Nama::this_track->name, ": comment removed");
+ 	Audio::Nama::notify( $Audio::Nama::this_track->name, ": comment removed");
  	delete $Audio::Nama::project->{track_comments}->{$Audio::Nama::this_track->name};
  	1;
 }
 show_comment: _show_comment {
-	Audio::Nama::pager( map{ $_->name. ": ". $_->comment } $Audio::Nama::this_track );
+	Audio::Nama::notify( map{ $_->name. ": ". $_->comment } $Audio::Nama::this_track );
 	1;
 }
 show_comments: _show_comments {
@@ -3109,15 +3301,15 @@ show_comments: _show_comments {
 add_version_comment: _add_version_comment dd(?) text {
 	my $t = $Audio::Nama::this_track;
 	my $v = $item{'dd(?)'}->[0] // $t->playback_version // return 1;
-	Audio::Nama::pager( $t->add_version_comment($v,$item{text})); 
+	Audio::Nama::notify( $t->add_version_comment($v,$item{text})); 
 }	
 remove_version_comment: _remove_version_comment dd {
 	my $t = $Audio::Nama::this_track;
-	Audio::Nama::pager( $t->remove_version_comment($item{dd})); 1
+	Audio::Nama::notify( $t->remove_version_comment($item{dd})); 1
 }
 remove_version_comment: _remove_version_comment {
 	my $t = $Audio::Nama::this_track;
-	Audio::Nama::pager( $t->remove_version_comment($t->version)); 1
+	Audio::Nama::notify( $t->remove_version_comment($t->version)); 1
 }
 show_version_comment: _show_version_comment dd(s) {
 	my $t = $Audio::Nama::this_track;
@@ -3142,13 +3334,17 @@ show_version_comments_all: _show_version_comments_all {
 	1;
 }
 add_system_version_comment: _add_system_version_comment dd text {
-	Audio::Nama::pagers( $Audio::Nama::this_track->add_system_version_comment(@item{qw(dd text)}));1;
+	Audio::Nama::notify( $Audio::Nama::this_track->add_system_version_comment(@item{qw(dd text)}));1;
 }
 new_edit: _new_edit {
 	Audio::Nama::new_edit();
 	1;
 }
 set_edit_points: _set_edit_points { Audio::Nama::set_edit_points(); 1 }
+mark_play_start: _mark_play_start text(?) { Audio::Nama::mark_play_start($item[2][0]); 1 }
+mark_rec_start: _mark_rec_start { Audio::Nama::mark_rec_start(); 1 }
+mark_rec_end: _mark_rec_end { Audio::Nama::mark_rec_end(); 1 }
+cancel_edit_marking: _cancel_edit_marking { Audio::Nama::cancel_edit_marking(); 1 }
 list_edits: _list_edits { Audio::Nama::list_edits(); 1}
 destroy_edit: _destroy_edit { Audio::Nama::destroy_edit(); 1}
 select_edit: _select_edit dd { Audio::Nama::select_edit($item{dd}); 1}
@@ -3175,11 +3371,11 @@ rec_end_mark: _rec_end_mark {
 	$Audio::Nama::this_edit->rec_end_mark->jump_here; 1;
 }
 set_play_start_mark: _set_play_start_mark {
-	$Audio::Nama::setup->{edit_points}->[0] = Audio::Nama::ecasound_iam('getpos'); 1}
+	$Audio::Nama::setup->{edit_points}->[0] = Audio::Nama::current_timeline_position(); 1}
 set_rec_start_mark: _set_rec_start_mark {
-	$Audio::Nama::setup->{edit_points}->[1] = Audio::Nama::ecasound_iam('getpos'); 1}
+	$Audio::Nama::setup->{edit_points}->[1] = Audio::Nama::current_timeline_position(); 1}
 set_rec_end_mark: _set_rec_end_mark {
-	$Audio::Nama::setup->{edit_points}->[2] = Audio::Nama::ecasound_iam('getpos'); 1}
+	$Audio::Nama::setup->{edit_points}->[2] = Audio::Nama::current_timeline_position(); 1}
 end_edit_mode: _end_edit_mode { Audio::Nama::end_edit_mode(); 1;}
 disable_edits: _disable_edits { Audio::Nama::disable_edits();1 }
 merge_edits: _merge_edits { Audio::Nama::merge_edits(); 1; }
@@ -3189,7 +3385,7 @@ explode_track: _explode_track {
 promote_version_to_track: _promote_version_to_track version {
 	my $v = $item{version};
 	my $t = $Audio::Nama::this_track;
-	$t->versions->[$v] or Audio::Nama::pager($t->name,": version $v does not exist."),
+	$t->versions->[$v] or Audio::Nama::notify($t->name,": version $v does not exist."),
 		return;
 	Audio::Nama::VersionTrack->new(
 		name 	=> $t->name.":$v",
@@ -3208,10 +3404,10 @@ limit_run_time: _limit_run_time sign(?) dd {
 	$Audio::Nama::setup->{runtime_limit} = $sign
 		? eval "$Audio::Nama::setup->{audio_length} $sign $item{dd}"
 		: $item{dd};
-	Audio::Nama::pager( "Run time limit: ", Audio::Nama::heuristic_time($Audio::Nama::setup->{runtime_limit})); 1;
+	Audio::Nama::notify( "Run time limit: ", Audio::Nama::heuristic_time($Audio::Nama::setup->{runtime_limit})); 1;
 }
 limit_run_time_off: _limit_run_time_off { 
-	Audio::Nama::pager( "Run timer disabled");
+	Audio::Nama::notify( "Run timer disabled");
 	Audio::Nama::disable_length_timer();
 	1;
 }
@@ -3219,7 +3415,7 @@ offset_run: _offset_run markname {
 	Audio::Nama::set_offset_run_mark( $item{markname} ); 1
 }
 offset_run_off: _offset_run_off {
-	Audio::Nama::pager( "no run offset.");
+	Audio::Nama::notify( "no run offset.");
 	Audio::Nama::disable_offset_run_mode(); 
 }
 view_waveform: _view_waveform { 
@@ -3241,23 +3437,19 @@ edit_waveform: _edit_waveform {
 			'audacity',
 			$Audio::Nama::this_track->full_path,
 			"&";
-		my $old_pwd = Audio::Nama::getcwd();		
-		chdir Audio::Nama::this_wav_dir();
 		system($cmd);
-		chdir $old_pwd;
 	}
 	else { Audio::Nama::throw("Audacity not found. No waveform editor available.") }
 	1;
 }
 rerecord: _rerecord { 
-		Audio::Nama::pager(
+		Audio::Nama::notify(
 			scalar @{$Audio::Nama::setup->{_last_rec_tracks}} 
 				?  "Toggling previous recording tracks to REC"
 				:  "No tracks in REC list. Skipping."
 		);
 		map{ $_->set(rw => Audio::Nama::REC) } @{$Audio::Nama::setup->{_last_rec_tracks}}; 
 		$Audio::Nama::tn{Main}->set(rw => $Audio::Nama::setup->{_main_rw});
-		Audio::Nama::restore_preview_mode();
 		1;
 }
 show_track_latency: _show_track_latency {
@@ -3295,8 +3487,9 @@ select_sequence: _select_sequence existing_sequence_name {
 	$Audio::Nama::this_sequence = $Audio::Nama::bn{$item{existing_sequence_name}}
 } 
 existing_sequence_name: ident { 
+		use feature 'isa';
 		my $buslike = $Audio::Nama::bn{$item{ident}};
-		$return = $item{ident} if (ref $buslike) =~ /Sequence/
+		$return = $item{ident} if $buslike isa 'Audio::Nama::Sequence'
 }
 convert_to_sequence: _convert_to_sequence {
 	my $sequence_name = $Audio::Nama::this_track->name;
@@ -3313,7 +3506,7 @@ new_sequence: _new_sequence new_sequence_name track_identifier(s?) {
 }
 new_sequence_name: ident { $return = 
 	$Audio::Nama::bn{$item{ident}}
-		? do { Audio::Nama::pager("$item{ident}: name already in use\n"), undef}
+		? do { Audio::Nama::notify("$item{ident}: name already in use\n"), undef}
 		: $item{ident} 
 }
 track_identifier: tid {  
@@ -3380,7 +3573,13 @@ snip: _snip track_identifier mark_pair(s) {
 	while ( scalar @list ){ push @pairs, [splice( @list, 0, 2)] }
 	Audio::Nama::compose_sequence($track->name, $track, \@pairs);
 }
-compose: _compose ident track_identifier mark_pair(s) {
+separate_clips: _separate_clips { Audio::Nama::separate_clips(); 1 }
+write_clips: _write_clips encoding(?) {
+    $Audio::Nama::setup->{encoding} = $item{'encoding(?)'}[0];
+    Audio::Nama::write_clips(); 1
+}
+join_clips: _join_clips { Audio::Nama::join_clips(); 1 }
+compose_sequence: _compose_sequence ident track_identifier mark_pair(s) {
 	Audio::Nama::compose_sequence(@item{qw/ident track_identifier mark_pair(s)/});
 }
 mark_pair: mark1 mark2 { 
@@ -3403,36 +3602,34 @@ rename_track: _rename_track existing_track_name new_track_name {
 undo: _undo { Audio::Nama::undo() }
 redo: _redo { Audio::Nama::redo() }
 show_head_commit: _show_head_commit { Audio::Nama::show_head_commit() }
-eager: _eager on_or_off { $Audio::Nama::mode->{eager} = $item{on_or_off} =~ /[1n]/ ? 1 : 0 }
-on_or_off: 'on' | '1' | 'off' | '0'
 new_engine: _new_engine ident port { Audio::Nama::Engine->new(name => $item{ident}, port => $item{port}) }
 port: dd
 select_engine: _select_engine ident {
 	my $new_choice = $Audio::Nama::Engine::by_name{$item{ident}};
 	$Audio::Nama::this_engine = $new_choice if defined $new_choice;
-	Audio::Nama::pager("Current engine is ".$Audio::Nama::this_engine->name)
+	Audio::Nama::notify("Current engine is ".$Audio::Nama::this_engine->name)
 }
 set_track_engine_group: _set_track_engine_group ident {
 	$Audio::Nama::this_track->set(engine_group => $item{ident});
-	Audio::Nama::pager($Audio::Nama::this_track->name. ": engine group set to $item{ident}");
+	Audio::Nama::notify($Audio::Nama::this_track->name. ": engine group set to $item{ident}");
 }
 set_bus_engine_group: _set_bus_engine_group ident {
 	$Audio::Nama::bn{$Audio::Nama::this_bus}->set(engine_group => $item{ident});
- 	Audio::Nama::pager("$Audio::Nama::this_bus: bus engine group set to $item{ident}");
+ 	Audio::Nama::notify("$Audio::Nama::this_bus: bus engine group set to $item{ident}");
 }
 select_submix: _select_submix existing_bus_name { 
 	$Audio::Nama::this_user = $Audio::Nama::bn{$item{existing_bus_name}}
 }
 trim_submix: _trim_submix effect parameter sign(?) value { 
 	my $real_track = join '_', $Audio::Nama::this_user->name, $Audio::Nama::this_track->name;
-	Audio::Nama::pager("real track: $real_track\n");
+	Audio::Nama::notify("real track: $real_track\n");
 	my $FX = $Audio::Nama::tn{$real_track}->first_effect_of_type(Audio::Nama::full_effect_code($item{effect}));
  	Audio::Nama::modify_effect($FX->id, $item{parameter}, @{$item{'sign(?)'}}, $item{value});
 }
-set_effect_name: _set_effect_name ident { Audio::Nama::this_op_o->set_name($item{ident}); 1}
-remove_effect_name: _remove_effect_name { Audio::Nama::this_op_o->set_name(); 1 			  }
-set_effect_surname: _set_effect_surname ident { Audio::Nama::this_op_o->set_surname($item{ident}); 1}
-remove_effect_surname: _remove_effect_surname { Audio::Nama::this_op_o()->set_surname(); 1} 
+set_effect_name: _set_effect_name ident { Audio::Nama::this_effect->set_name($item{ident}); 1}
+remove_effect_name: _remove_effect_name { Audio::Nama::this_effect->set_name(); 1 			  }
+set_effect_surname: _set_effect_surname ident { Audio::Nama::this_effect->set_surname($item{ident}); 1}
+remove_effect_surname: _remove_effect_surname { Audio::Nama::this_effect()->set_surname(); 1} 
 select_track: _select_track track_spec
 set_tempo: _set_tempo dd {Audio::Nama::midish_cmd("t $item{dd}")}
 edit_tempo_map: _edit_tempo_map { system("$ENV{EDITOR} ".$Audio::Nama::file->tempo_map); Audio::Nama::import_tempo_map('update'); 1 }
@@ -3444,25 +3641,65 @@ route_track: _route_track source_id send_id {
 }
 set_sample_rate: _set_sample_rate dd {Audio::Nama::set_sample_rate($item{dd})}
 set_sample_rate: _set_sample_rate {Audio::Nama::get_sample_rate()}
-bus_on: _bus_on 
-{ 
-	Audio::Nama::pagers('turning bus on'); 
-	my $bus_name = $Audio::Nama::this_track->source_type eq 'bus' ? $Audio::Nama::this_track->source_id : $Audio::Nama::this_bus;
-	print "bus_name: $bus_name\n";
-	$Audio::Nama::bn{$bus_name}->tracks_on
-}
-bus_off: _bus_off 
-{ 
-	Audio::Nama::pagers('turning bus off'); 
-	my $bus_name = $Audio::Nama::this_track->source_type eq 'bus' ? $Audio::Nama::this_track->source_id : $Audio::Nama::this_bus;
-	print "bus_name: $bus_name\n";
-	$Audio::Nama::bn{$bus_name}->tracks_off 
-}
+bus_on: _bus_on { Audio::Nama::bus_on(); 1 }
+bus_off: _bus_off { Audio::Nama::bus_off(); 1}
 arm_metronome: _arm_metronome { Audio::Nama::arm_metronome(); 1 }
+set_param_stepsize: _set_param_stepsize value {Audio::Nama::set_param_stepsize($item{value});   Audio::Nama::activate_effect_hotkeys();1} 
+set_param_exp:      _set_param_exp      exp   {Audio::Nama::set_param_stepsize(10**$item{exp}); Audio::Nama::activate_effect_hotkeys();1} 
 seconds: value
 exp: /[-+]?\d/ 
+audio_mode: _audio_mode { 	if ($Audio::Nama::mode->{command_mode} ne 'audio') 
+								{ 
+									Audio::Nama::notify("Entering audio mode"); 
+									$Audio::Nama::mode->{command_mode} = 'audio'; 
+									if (my ($track) = grep { not $_->group eq 'Midi' and not $_->hide } Audio::Nama::user_tracks() )
+						   				{
+										$track->select_track 
+										} 
+								}
+					   	1 }
+midi_mode: _midi_mode { Audio::Nama::notify("Entering MIDI mode. Type 'audio-mode' (amd) to return to audio mode."); 
+						$Audio::Nama::mode->{command_mode} = 'midi'; 
+						if (my ($track) = Audio::Nama::user_midi_tracks()) { $track->select_track } 1 }
+rtmidi_mode: _rtmidi_mode { Audio::Nama::notify("Entering RtMidi mode. Type 'audio-mode' (amd) to return to audio mode."); $Audio::Nama::mode->{command_mode} = 'rtmidi' }
+rtmidi_meta: rtmidi_command { 1 }
+rtmidi_command: _add_rt_track rtmidi_arg rtmidi_pair(s?) rtmidi_end {
+    Audio::Nama::add_rt_track($item{rtmidi_arg},
+        map { @$_ } @{$item{'rtmidi_pair(s?)'}});
+    1;
+}
+rtmidi_command: _rt_set rtmidi_pair(s?) rtmidi_end {
+    Audio::Nama::rt_set(map { @$_ } @{$item{'rtmidi_pair(s?)'}});
+    1;
+}
+rtmidi_command: _rt_record rtmidi_end {
+    Audio::Nama::rt_record(); 1;
+}
+rtmidi_command: _rt_play rtmidi_take(?) rtmidi_end {
+    Audio::Nama::rt_play(@{$item{'rtmidi_take(?)'}}); 1;
+}
+rtmidi_command: _rt_stop rtmidi_end {
+    Audio::Nama::rt_stop(); 1;
+}
+rtmidi_command: _rt_takes rtmidi_end {
+    Audio::Nama::rt_takes(); 1;
+}
+rtmidi_command: _rt_make_track rtmidi_arg rtmidi_take(s?) rtmidi_end {
+    Audio::Nama::rt_make_track($item{rtmidi_arg},
+        @{$item{'rtmidi_take(s?)'}});
+    1;
+}
+rtmidi_pair: rtmidi_arg rtmidi_arg { [ $item[1], $item[2] ] }
+rtmidi_take: /[1-9]\d*\b/ { $item[1] }
+rtmidi_end: /\s*\z/
+rtmidi_arg: /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s"'\\]+/ {
+    my @words = Audio::Nama::parse_line('\s+', 0, $item[1]);
+    @words == 1 ? $words[0] : undef;
+}
 
 command: help
+command: help_midi
+command: find_midi
 command: help_effect
 command: find_effect
 command: exit
@@ -3523,11 +3760,12 @@ command: show_tracks
 command: show_tracks_all
 command: show_bus
 command: show_track
+command: why
 command: show_mode
 command: show_track_latency
 command: show_latency_all
 command: set_region
-command: add_region
+command: new_clip
 command: remove_region
 command: shift_track
 command: unshift_track
@@ -3584,6 +3822,7 @@ command: remove_insert
 command: ctrl_register
 command: preset_register
 command: ladspa_register
+command: lv2_register
 command: list_marks
 command: to_mark
 command: add_mark
@@ -3636,6 +3875,10 @@ command: show_version_comments_all
 command: add_system_version_comment
 command: new_edit
 command: set_edit_points
+command: mark_play_start
+command: mark_rec_start
+command: mark_rec_end
+command: cancel_edit_marking
 command: list_edits
 command: select_edit
 command: end_edit_mode
@@ -3686,11 +3929,13 @@ command: add_spacer
 command: convert_to_sequence
 command: merge_sequence
 command: snip
-command: compose
+command: separate_clips
+command: join_clips
+command: write_clips
+command: compose_sequence
 command: undo
 command: redo
 command: show_head_commit
-command: eager
 command: new_engine
 command: select_engine
 command: set_track_engine_group
@@ -3712,7 +3957,17 @@ command: set_tempo
 command: set_sample_rate
 command: notation_to_time
 command: arm_metronome
+command: effect_mode
+command: jump_mode
+command: bump_mode
+command: set_param_stepsize
+command: set_param_exp
+command: audio_mode
+command: midi_mode
+command: rtmidi_mode
 _help: /help\b/ | /h\b/ { "help" } 
+_help_midi: /help_midi\b/ | /hm\b/ { "help_midi" } 
+_find_midi: /find_midi\b/ | /fm\b/ { "find_midi" } 
 _help_effect: /help_effect\b/ | /hfx\b/ | /he\b/ { "help_effect" } 
 _find_effect: /find_effect\b/ | /ffx\b/ | /fe\b/ { "find_effect" } 
 _exit: /exit\b/ | /quit\b/ | /q\b/ { "exit" } 
@@ -3755,7 +4010,7 @@ _remove_send: /remove_send\b/ | /nosend\b/ | /noaux\b/ { "remove_send" }
 _stereo: /stereo\b/ { "stereo" } 
 _mono: /mono\b/ { "mono" } 
 _set_version: /set_version\b/ | /version\b/ | /ver\b/ { "set_version" } 
-_destroy_current_wav: /destroy_current_wav\b/ { "destroy_current_wav" } 
+_destroy_current_wav: /destroy_current_wav\b/ | /unlink-current-wav\b/ { "destroy_current_wav" } 
 _list_versions: /list_versions\b/ | /lver\b/ { "list_versions" } 
 _vol: /vol\b/ | /v\b/ { "vol" } 
 _mute: /mute\b/ | /c\b/ | /cut\b/ { "mute" } 
@@ -3773,11 +4028,12 @@ _show_tracks: /show_tracks\b/ | /lt\b/ | /show\b/ { "show_tracks" }
 _show_tracks_all: /show_tracks_all\b/ | /sha\b/ | /showa\b/ { "show_tracks_all" } 
 _show_bus: /show_bus\b/ | /shb\b/ { "show_bus" } 
 _show_track: /show_track\b/ | /sh\b/ | /-fart\b/ { "show_track" } 
+_why: /why\b/ { "why" } 
 _show_mode: /show_mode\b/ | /shm\b/ { "show_mode" } 
 _show_track_latency: /show_track_latency\b/ | /shl\b/ { "show_track_latency" } 
 _show_latency_all: /show_latency_all\b/ | /shla\b/ { "show_latency_all" } 
 _set_region: /set_region\b/ | /srg\b/ { "set_region" } 
-_add_region: /add_region\b/ { "add_region" } 
+_new_clip: /new_clip\b/ | /ncl\b/ { "new_clip" } 
 _remove_region: /remove_region\b/ | /rrg\b/ { "remove_region" } 
 _shift_track: /shift_track\b/ | /shift\b/ | /playat\b/ | /pat\b/ { "shift_track" } 
 _unshift_track: /unshift_track\b/ | /unshift\b/ { "unshift_track" } 
@@ -3834,13 +4090,14 @@ _remove_insert: /remove_insert\b/ | /rin\b/ { "remove_insert" }
 _ctrl_register: /ctrl_register\b/ | /crg\b/ { "ctrl_register" } 
 _preset_register: /preset_register\b/ | /prg\b/ { "preset_register" } 
 _ladspa_register: /ladspa_register\b/ | /lrg\b/ { "ladspa_register" } 
+_lv2_register: /lv2_register\b/ | /vrg\b/ { "lv2_register" } 
 _list_marks: /list_marks\b/ | /lmk\b/ | /lm\b/ { "list_marks" } 
 _to_mark: /to_mark\b/ | /tmk\b/ | /tom\b/ { "to_mark" } 
 _add_mark: /add_mark\b/ | /mark\b/ | /amk\b/ | /k\b/ { "add_mark" } 
 _remove_mark: /remove_mark\b/ | /rmk\b/ { "remove_mark" } 
 _next_mark: /next_mark\b/ | /nmk\b/ { "next_mark" } 
 _previous_mark: /previous_mark\b/ | /pmk\b/ { "previous_mark" } 
-_name_mark: /name_mark\b/ { "name_mark" } 
+_name_mark: /name_mark\b/ | /nnk\b/ { "name_mark" } 
 _modify_mark: /modify_mark\b/ | /move_mark\b/ | /mmk\b/ { "modify_mark" } 
 _engine_status: /engine_status\b/ | /egs\b/ { "engine_status" } 
 _dump_track: /dump_track\b/ | /dump\b/ { "dump_track" } 
@@ -3886,6 +4143,10 @@ _show_version_comments_all: /show_version_comments_all\b/ | /svca\b/ { "show_ver
 _add_system_version_comment: /add_system_version_comment\b/ | /asvc\b/ { "add_system_version_comment" } 
 _new_edit: /new_edit\b/ | /ned\b/ { "new_edit" } 
 _set_edit_points: /set_edit_points\b/ | /sep\b/ { "set_edit_points" } 
+_mark_play_start: /mark_play_start\b/ { "mark_play_start" } 
+_mark_rec_start: /mark_rec_start\b/ { "mark_rec_start" } 
+_mark_rec_end: /mark_rec_end\b/ { "mark_rec_end" } 
+_cancel_edit_marking: /cancel_edit_marking\b/ { "cancel_edit_marking" } 
 _list_edits: /list_edits\b/ | /led\b/ { "list_edits" } 
 _select_edit: /select_edit\b/ | /sed\b/ { "select_edit" } 
 _end_edit_mode: /end_edit_mode\b/ | /eem\b/ { "end_edit_mode" } 
@@ -3916,7 +4177,7 @@ _offset_run: /offset_run\b/ | /ofr\b/ { "offset_run" }
 _offset_run_off: /offset_run_off\b/ | /ofro\b/ { "offset_run_off" } 
 _view_waveform: /view_waveform\b/ | /wview\b/ { "view_waveform" } 
 _edit_waveform: /edit_waveform\b/ | /wedit\b/ { "edit_waveform" } 
-_rerecord: /rerecord\b/ | /rerec\b/ { "rerecord" } 
+_rerecord: /rerecord\b/ | /rerec\b/ | /newtake\b/ { "rerecord" } 
 _analyze_level: /analyze_level\b/ | /anl\b/ { "analyze_level" } 
 _for: /for\b/ { "for" } 
 _git: /git\b/ { "git" } 
@@ -3936,11 +4197,13 @@ _add_spacer: /add_spacer\b/ | /asp\b/ { "add_spacer" }
 _convert_to_sequence: /convert_to_sequence\b/ | /csq\b/ { "convert_to_sequence" } 
 _merge_sequence: /merge_sequence\b/ | /msq\b/ { "merge_sequence" } 
 _snip: /snip\b/ { "snip" } 
-_compose: /compose\b/ | /compose_sequence\b/ | /compose_into_sequence\b/ { "compose" } 
+_separate_clips: /separate_clips\b/ | /separate\b/ | /spc\b/ { "separate_clips" } 
+_join_clips: /join_clips\b/ | /join\b/ { "join_clips" } 
+_write_clips: /write_clips\b/ | /wrc\b/ { "write_clips" } 
+_compose_sequence: /compose_sequence\b/ | /compose\b/ { "compose_sequence" } 
 _undo: /undo\b/ { "undo" } 
 _redo: /redo\b/ { "redo" } 
 _show_head_commit: /show_head_commit\b/ | /show_head\b/ | /last_command\b/ | /last\b/ { "show_head_commit" } 
-_eager: /eager\b/ { "eager" } 
 _new_engine: /new_engine\b/ | /neg\b/ { "new_engine" } 
 _select_engine: /select_engine\b/ | /seg\b/ { "select_engine" } 
 _set_track_engine_group: /set_track_engine_group\b/ | /steg\b/ { "set_track_engine_group" } 
@@ -3962,6 +4225,21 @@ _set_tempo: /set_tempo\b/ | /tempo\b/ | /tp\b/ { "set_tempo" }
 _set_sample_rate: /set_sample_rate\b/ | /ssr\b/ { "set_sample_rate" } 
 _notation_to_time: /notation_to_time\b/ | /ntt\b/ { "notation_to_time" } 
 _arm_metronome: /arm_metronome\b/ | /amm\b/ | /armm\b/ { "arm_metronome" } 
+_effect_mode: /effect_mode\b/ | /fxm\b/ { "effect_mode" } 
+_jump_mode: /jump_mode\b/ | /jmm\b/ { "jump_mode" } 
+_bump_mode: /bump_mode\b/ | /bmm\b/ { "bump_mode" } 
+_set_param_stepsize: /set_param_stepsize\b/ | /sps\b/ { "set_param_stepsize" } 
+_set_param_exp: /set_param_exp\b/ | /spe\b/ { "set_param_exp" } 
+_audio_mode: /audio_mode\b/ | /amd\b/ { "audio_mode" } 
+_midi_mode: /midi_mode\b/ | /mmd\b/ { "midi_mode" } 
+_rtmidi_mode: /rtmidi_mode\b/ | /rmd\b/ { "rtmidi_mode" } 
+_add_rt_track: /add_rt_track\b/ | /add_track\b/ { "add_rt_track" } 
+_rt_set: /rt_set\b/ | /set\b/ { "rt_set" } 
+_rt_record: /rt_record\b/ | /record\b/ { "rt_record" } 
+_rt_play: /rt_play\b/ | /play\b/ { "rt_play" } 
+_rt_stop: /rt_stop\b/ | /stop\b/ { "rt_stop" } 
+_rt_takes: /rt_takes\b/ | /takes\b/ { "rt_takes" } 
+_rt_make_track: /rt_make_track\b/ | /make_track\b/ { "rt_make_track" } 
 @@ ecasound_chain_operator_hints_yml
 ---
 -
@@ -4462,31 +4740,6 @@ _arm_metronome: /arm_metronome\b/ | /amm\b/ | /armm\b/ { "arm_metronome" }
 #
 #         Nama Configuration file
 #
-#         This file has been auto-generated by Nama
-#         It will not be overwritten, so edit it as you like.
-#
-#         Notes
-#
-#        - The format of this file is YAML, preprocessed to allow
-#           comments.
-#
-#        - A value _must_ be supplied for each 'leaf' field.
-#          For example "mixer_out_format: cd-stereo"
-#
-#        - A value must _not_ be supplied for nodes, i.e.
-#          'device:'. The value for 'device' is the entire indented
-#          data structure that follows in subsequent lines.
-#
-#        - white space *is* significant. Two spaces indent is
-#          required for each sublevel.
-#
-#        - You may use the tilde symbol '~' to represent a null (undef) value
-#          For example "execute_on_project_load: ~"
-#
-#         - This file is distinct from .ecasoundrc (which in
-#           general you will not need to run Nama.)
-
-
 # project root directory
 
 # all project directories (or their symlinks) will live here
@@ -4497,26 +4750,20 @@ project_root: ~                  # replaced during first run
 
 abbreviations:  
   24-mono: s24_le,1,frequency
-  24-stereo: s24_le,2,frequency,i
-  cd-mono: s16_le,1,44100
-  cd-stereo: s16_le,2,44100,i
-  frequency: 44100
+  24-stereo: s24_le,2,frequency
+  16-mono: s16_le,1,frequency
+  16-stereo: s16_le,2,frequency
+  frequency: 48000
 
 # define audio devices
 
 devices: 
-  jack:
-    signal_format: f32_le,N,frequency # do not change this
   consumer:
     ecasound_id: alsa,default
-    input_format: cd-stereo
-    output_format: cd-stereo
-    hardware_latency: 0
-  multi:
-    ecasound_id: alsa,ice1712
-    input_format: s32_le,12,frequency
-    output_format: s32_le,10,frequency
-    hardware_latency: 0
+    input_format: 16-stereo
+    output_format: 16-stereo
+  jack:
+    signal_format: f32_le,N,frequency # do not change this
   null:
     ecasound_id: null
     output_format: ~
@@ -4525,30 +4772,34 @@ devices:
 
 alsa_capture_device: consumer
 alsa_playback_device: consumer
-mixer_out_format: cd-stereo
 
 # audio file format templates
 
-mix_to_disk_format: s16_le,N,frequency,i
-raw_to_disk_format: s16_le,N,frequency,i
-cache_to_disk_format: s16_le,N,frequency,i
+mix_to_disk_format: s16_le,N,frequency
+raw_to_disk_format: s16_le,N,frequency
+cache_to_disk_format: s16_le,N,frequency
 
-mixdown_encodings: mp3 ogg
+mixdown_encodings: mp3 # other values (multiple values possible) ogg aac alac opus flac
 
-volume_control_operator: ea   # set to 'ea' for setting as percent, 'eadb' for setting dB
+volume_control_operator: ea # 'ea' for setting as percent, 'eadb' for setting in dB
 
-sample_rate: frequency
+sample_rate: frequency # see 'abbreviations'; default value, can be changed with set-sample-rate command
 
 realtime_profile: nonrealtime # other choices: realtime or auto
+
+# Use the realtime buffer profile for edit playback so short crossfades
+# receive sufficiently frequent envelope updates.
+
+edit_realtime: 1
+
+display_waveform: 1 # in GUI mode
 
 press_space_to_start_transport: 1 
 
 # The buffer size settings below apply only when JACK is *not* used
 ecasound_buffersize:
-  realtime:
-    default: 256
-  nonrealtime:
-    default: 1024
+  realtime: 256
+  nonrealtime: 1024
 ecasound_globals:
   common: -z:mixmode,sum
   realtime: -z:db,100000 -z:nointbuf
@@ -4557,19 +4808,14 @@ ecasound_globals:
 # ecasound_tcp_port: 2868  
 
 # effects for use in mastering mode
+# credit: Jeanette Claassen
 
 eq: Parametric1 1 0 0 40 1 0 0 200 1 0 0 600 1 0 0 3300 1 0
-
 low_pass: lowpass_iir 106 2
-
 mid_pass: bandpass_iir 520 800 2
-
 high_pass: highpass_iir 1030 2
-
 compressor: sc4 0 3 16 0 1 3.25 0
-
 spatialiser: matrixSpatialiser 0
-
 limiter: tap_limiter 0 0
 
 alias:
@@ -4580,39 +4826,126 @@ alias:
   effect:
     reverb: gverb
 
+hotkeys:
+  user:
+    F3: mark_play_start
+    F4: mark_edit_record
+    F1: start_clip
+    F2: end_clip
+    F7: toggle_hotkeys
+    F8: set_effect_mode
+    F9: set_jump_mode
+    F10: set_bump_mode
+    Escape: disable_hotkeys
+  effect:
+    Insert: previous_track
+    Delete: next_track
+    Home: previous_effect
+    End: next_effect
+    PageUp: previous_param
+    PageDown: next_param
+    Left: decrement_param
+    Right: increment_param
+    Up: increment_param_10
+    Down: decrement_param_10
+    M-Right: next_stepsize # increase by factor of about two, next in sequence 1, 2, 5, 10...
+    M-Left: previous_stepsize
+    M-Up: next_stepsize(3) # increase by factor of ten
+    M-Down: previous_stepsize(3)
+    M-PageDown: enter_stepsize
+    Enter: disable_hotkeys
+    M-Enter: disable_hotkeys
+    Escape: disable_hotkeys
+    F7: toggle_hotkeys
+    F8: toggle_hotkeys
+    F9: set_jump_mode
+    F10: set_bump_mode
+  jump:
+    F3: mark_play_start
+    F4: mark_edit_record
+    Insert: previous_track
+    Delete: next_track
+    Home: jump_to_start
+    End: jump_to_end
+    PageUp: previous_mark
+    PageDown: next_mark
+    Left: jump_forward(-1)
+    Right: jump_forward
+    Up: jump_forward(10)
+    Down: jump_forward(-10)
+    M-Right: next_stepsize # increase by factor of about two, next in seqence 1s, 2s, 5s, 10s, 30s, 60s, 2m, 5m,...
+    M-Left: previous_stepsize
+    M-Up: next_stepsize(3) # increase by factor of about ten
+    M-Down: previous_stepsize(3)
+    M-PageDown: enter_stepsize
+    Enter: disable_hotkeys
+    M-Enter: disable_hotkeys
+    Escape: disable_hotkeys
+    F1: start_clip
+    F2: end_clip
+    F7: toggle_hotkeys
+    F8: set_effect_mode
+    F9: toggle_hotkeys
+    F10: set_bump_mode
+  bump:   
+    F3: mark_play_start
+    F4: mark_edit_record
+    Insert: previous_track
+    Delete: next_track
+    Home: jump_to_start
+    End: jump_to_end
+    PageUp: previous_mark
+    PageDown: next_mark
+    Left: bump_mark(-1)
+    Right: bump_mark
+    Up: bump_mark(10)
+    Down: bump_mark(-10)
+    M-Left: previous_stepsize
+    M-Right: next_stepsize
+    M-Up: next_stepsize(3) 
+    M-Down: previous_stepsize(3) 
+    M-PageDown: enter_stepsize
+    Enter: disable_hotkeys
+    M-Enter: disable_hotkeys
+    Escape: disable_hotkeys
+    F1: start_clip
+    F2: end_clip
+    F7: toggle_hotkeys
+    F8: set_effect_mode
+    F9: set_jump_mode
+    F10: toggle_hotkeys
 # end
 
 @@ custom_pl
 ### customize.pl - user code
 
-# test this by typing:
+# validate the syntax by typing:
 #
-#     perl customize.pl
-#
-# or, if you are running from your build directory, e.g.
-#
-#     perl -I ~/build/nama/lib customize.pl
+#     perl -c customize.pl
 
-use v5.36;
-use Audio::Nama::Globals qw(:all);
+use v5.34;
+use Audio::Nama::Globals qw($this_track); # qw(:all) is broadest
 
 my @user_customization = (
 
-prompt => sub { 
-	no warnings 'uninitialized';
-	join ' ', 'nama', git_branch_display(), bus_track_display(), '> ' 
-},
-
-## user defined commands
-
 commands => 
 	{
+
+		# display text
+		
 		# usage: greet <name> <adjective>
+		
 		greet => sub { 
 				my ($name,$adjective) = @_;
-				pager("Hello $name! You look $adjective today!!");
+				Audio::Nama::notify("Hello $name! You look $adjective today!!");
 		},
+
+		# don't check if JACK is running
+		
 		disable_jack_polling => sub{ stop_event('poll_jack')},
+
+		# give the current track audiofile version, 
+		# such as synth_1.wav, its own track
 
 		promote_current_version => sub {
 				my $v = $this_track->playback_version;
@@ -4622,6 +4955,7 @@ commands =>
 	},
 
 );
+
 
 @@ fake_jack_lsp
 system:capture_1
@@ -5147,175 +5481,44 @@ LinuxSampler:playback_2
         port playback latency = [ 2048 2048 ] frames
         port capture latency = [ 512 512 ] frames
 
-@@ midi_commands
-print
-err
-h
-exec
-debug
-panic
-info
-getunit
-setunit
-getfac
-fac
-getpos
-g
-getlen
-sel
-getq
-setq
-ev
-gett
-getf
-cf
-getx
-cx
-geti
-ci
-geto
-co
-mute
-unmute
-getmute
-ls
-save
-load
-reset
-export
-import
-i
-p
-r
-s
-t
-mins
-mcut
-mdup
-minfo
-mtempo
-msig
-mend
-ctlconf
-ctlconfx
-ctlunconf
-ctlinfo
-m
-metrocf
-tlist
-# ct
-# tnew
-# tdel
-# tren
-texists
-taddev
-tsetf
-tgetf
-tcheck
-tcut
-tclr
-tpaste
-tcopy
-tins
-tmerge
-tquant
-ttransp
-tevmap
-tclist
-tinfo
-ilist
-iexists
-iset
-inew
-idel
-iren
-iinfo
-igetc
-igetd
-iaddev
-irmev
-olist
-oexists
-oset
-onew
-odel
-oren
-oinfo
-ogetc
-ogetd
-oaddev
-ormev
-flist
-fexists
-fnew
-fdel
-fren
-finfo
-freset
-fmap
-funmap
-ftransp
-fvcurve
-fchgin
-fchgout
-fswapin
-fswapout
-xlist
-xexists
-xnew
-xdel
-xren
-xinfo
-xrm
-xsetd
-xadd
-shut
-proclist
-builtinlist
-dnew
-ddel
-dmtcrx
-dmmctx
-dclktx
-dclkrx
-dclkrate
-dinfo
-dixctl
-doxctl
-
 @@ default_palette_json
 {
    "gui" : {
       "_nama_palette" : {
-         "Capture" : "#f22c92f088d3",
-         "ClockBackground" : "#998ca489b438",
-         "ClockForeground" : "#000000000000",
-         "GroupBackground" : "#998ca489b438",
-         "GroupForeground" : "#000000000000",
-         "MarkArmed" : "#d74a811f443f",
-         "Mixdown" : "#bf67c5a1491f",
-         "MonBackground" : "#9420a9aec871",
-         "MonForeground" : "Black",
-         "Mute" : "#a5a183828382",
-         "OffBackground" : "#998ca489b438",
-         "OffForeground" : "Black",
+         "Capture" : "#d1dce7",
+         "ClockBackground" : "#c8d4e0",
+         "ClockForeground" : "#203042",
+         "GroupBackground" : "#c8d4e0",
+         "GroupForeground" : "#203042",
+         "MarkArmed" : "#c6b48e",
+         "Mixdown" : "#c6b48e",
+         "MonBackground" : "#d1dce7",
+         "MonForeground" : "#203042",
+         "Mute" : "#cbb7b7",
+         "OffBackground" : "#e5eaf0",
+         "OffForeground" : "#203042",
          "Play" : "#68d7aabf755c",
          "RecBackground" : "#d9156e866335",
-         "RecForeground" : "Black",
-         "SendBackground" : "#9ba79cbbcc8a",
-         "SendForeground" : "Black",
-         "SourceBackground" : "#f22c92f088d3",
-         "SourceForeground" : "Black"
+         "RecForeground" : "#191919",
+         "SendBackground" : "#e5eaf0",
+         "SendForeground" : "#203042",
+         "SourceBackground" : "#e5eaf0",
+         "SourceForeground" : "#203042"
       },
       "_palette" : {
-         "ew" : {
-            "background" : "#d915cc1bc3cf",
-            "foreground" : "black"
-         },
          "mw" : {
-            "activeBackground" : "#4e097822b438",
-            "background" : "#c2c5d0b5e49a",
-            "foreground" : "black"
+            "activeBackground" : "#ced9e5",
+            "activeForeground" : "#203042",
+            "background" : "#e5eaf0",
+            "disabledForeground" : "#697787",
+            "foreground" : "#203042",
+            "highlightBackground" : "#e5eaf0",
+            "highlightColor" : "#446a8f",
+            "insertBackground" : "#203042",
+            "selectBackground" : "#446a8f",
+            "selectColor" : "#446a8f",
+            "selectForeground" : "#ffffff",
+            "troughColor" : "#c3ccd7"
          }
       }
    }
@@ -5332,330 +5535,2156 @@ doxctl
 
 Starting...
 
-@@ midi_help
-tlist
-    return the list of names of the tracks in the song example: print [tlist]
-tnew trackname
-    create an empty track named ``trackname'' 
-tdel
-    delete the current track. 
-tren newname
-    change the name of the current track to ``newname'' 
-texists trackname
-    return 1 if ``trackname'' is a track, 0 otherwise 
-taddev measure beat tick ev
-    put the event ``ev'' on the current track at the position given by ``measure'', ``beat'' and ``tick''
-tsetf filtname
-    set the default filter (for recording) of the current track to ``filtname''. It will be used in performace mode if there is no current filter. 
-tgetf
-    return the default filter (for recording) of the current track, returns ``nil'' if none 
-tcheck
-    check the current track for orphaned notes, nested notes and other anomalies; also removes multiple controllers in the same tick 
-tcut
-    cut the current selection of the current track. 
-tclr
-    clear the current selection of the current track. only events matching the current event selection (see ev function) are removed. 
-tins amount
-    insert ``amount'' empty measures in the current track, at the current position. 
-tpaste
-    copy the hidden temporary track (filled by tcopy) on the current position of the current track. the current event selection (see ev function) are copied 
-tcopy
-    copy the current selection of the current track into a hidden temporary track. Only events matching the current event selection (see ev function) are copied 
-tquant rate
-    quantize the current selection of the current track using the current quantization step (see setq function). Note positions are rounded to the nearest tick multiple of the quantization step; Rate must be between 0 and 100: 0 means no quantization and 100 means full quantization. 
-ttransp halftones
-    transpose note events of current selection of the current track, by ``halftones'' half tones. Only events matching the current event selection (see ev function) are transposed. 
-tevmap evspec1 evspec2
-    convert events matching evspec1 (source) into events matching evspec2 (destination) in the current selection of the current track. Both evspec1 and evspec2 must have the same number of devices, channels, notes, controllers etc.. 
-trackmerge sourcetrack
-    merge the ``sourcetrack'' into the current track 
-mute trackname
-    Mute the given track, i.e. events from ``trackname'' will not be played during record/playback. 
-unmute trackname
-    Unmute the given track, i.e. events from ``trackname'' will be played during record/playback. 
-getmute trackname
-    Return 1 if the given track is muted and 0 otherwise. 
-tclist
-    Return the list of channels used by events stored in the current track. 
-tinfo
-    scan the current selection of the current track, an for each measure display the number of events that match the current event selection 
-inew channelname {dev midichan}
-    create an new channel named ``channelname'' and assigned the given device and MIDI channel. 
-iset {dev midichan}
-    set the device/channel pair of the current channel. All filters are updated to use the new channel setting as if the appropriate fchin function was invoked for each filter. 
-idel
-    delete current channel. 
-iren newname
-    rename the current channel to ``newname'' 
-iexists channelname
-    return 1 if ``channelname'' is a channel, 0 otherwise 
-igetc
-    return the MIDI channel number of the current channel 
-igetd channelname
-    return the device number of the current channel 
-iaddev event
-    add the event to the configuration of the current channel, it's not used yet. 
-irmev evspec
-    remove all events matching ``evspec'' (see event ranges) from the configuration of the current channel 
-iinfo
-    print all events on the config of the current channel. 
-onew channelname {dev midichan}
-    create an new channel named ``channelname'' and assigned the given device and MIDI channel. Output channels contain a built-in filter having the same name; by defaut it maps all inputs to the newly created output channel. 
-oset {dev midichan}
-    set the device/channel pair of the current channel. All filters are updated to use the new channel setting as if the appropriate fchout function was invoked for each filter. 
-odel
-    delete current channel. 
-oren newname
-    rename the current channel to ``newname'' 
-iexists channelname
-    return 1 if ``channelname'' is a channel, 0 otherwise 
-ogetc
-    return the MIDI channel number of the current channel 
-ogetd channelname
-    return the device number of the current channel 
-oaddev event
-    add the event to the configuration of the current channel, it's not used yet. 
-ormev evspec
-    remove all events matching ``evspec'' (see event ranges) from the configuration of the current channel 
-oinfo
-    print all events on the config of the current channel. 
-fnew filtname
-    create an new filter named ``filtname'' 
-fdel filtname
-    delete the current filter. 
-fren newname
-    rename the current filter to ``newname'' 
-fexists filtname
-    return 1 if ``filtname'' is a filter, 0 otherwise 
-freset
-    remove all rules from the current filter. 
-finfo
-    list all fitering rules of the current filter 
-fchgin old_evspec new_evspec
-    rewrite all filtering rules of the current filter to consume ``new_evspec'' events instead of ``old_evspec'' events. This means that each rule that would consume ``old_evspec'' on the input will start consuming ``new_evspec'' instead. 
-fswapin evspec1 evspec2
-    Similar to fchgin but swap ``evspec1'' and ``evspec2'' in the source events set of each rule. 
-fchgout old_evspec new_evspec
-    rewrite all filtering rules of the current filter to produce ``new_evspec'' events instead of ``old_evspec'' events. This means that each rule that would produce ``old_evspec'' on the output will start producing ``new_evspec'' instead. 
-fswapout evspec1 evspec2
-    Similar to fchgout but swap ``evspec1'' and ``evspec2'' in the destination events set of each rule. 
-fmap evspec1 evspec2
-    add a new rule to the current filter, to make it convert events matching evspec1 (source) into events matching evspec2 (destination). Both evspec1 and evspec2 must have the same number of devices, channels, notes, controllers etc.. 
-funmap evspec1 evspec2
-    remove event maps from the current filter. Any mapping with source included in evspec1 and destination inluded in evspec2 is deleted. 
-ftransp evspec halftones
-    transpose events generated by the filter and matching ``evspec'' by the give number of halftones 
-fvcurve evspec weight
-    adjusts velocity of note events produced by the filter, using the given ``weight'' in the -63..63 range. If ``weight'' is:
+@@ rtmidi_commands_yml
+---
+add_rt_track:
+  short: add_track
+  type: rtmidi
+  what: Create and select an RtMidi take track.
+  parameters: <string:name> [ <string:key> <string:value>... ]
+  example: |
+    rtmidi add-track piano rt_input "My keyboard" rt_output "My synth"
+rt_set:
+  short: set
+  type: rtmidi
+  what: Show current RtMidi track settings, or configure input, output and thru using key/value pairs.
+  parameters: "[ <string:key> <string:value>... ]"
+  example: |
+    rtmidi set input "My keyboard" output "My synth" thru 1
+rt_record:
+  short: record
+  type: rtmidi
+  what: Begin recording a new take on the current RtMidi track.
+  parameters: none
+rt_play:
+  short: play
+  type: rtmidi
+  what: Play the specified take, or the current take if omitted.
+  parameters: "[ <integer:take> ]"
+rt_stop:
+  short: stop
+  type: rtmidi
+  what: Stop recording and playback on the current RtMidi track.
+  parameters: none
+rt_takes:
+  short: takes
+  type: rtmidi
+  what: List recorded takes on the current RtMidi track.
+  parameters: none
+rt_make_track:
+  short: make_track
+  type: rtmidi
+  what: Create an RtMidi track from selected takes of the current track, aligned at their recording origins. Defaults to the current take.
+  parameters: <string:name> [ <integer:take>... ]
+  example: |
+    rtmidi make-track combined 1 2
+...
 
-        negative - sensitivity is decreased
-        positive - sensitivity is increased
-        zero - the velocity is unchanged 
-xnew sysexname
-    create a new bank of sysex messages named ``sysexname'' 
-xdel
-    delete the current bank of sysex messages. 
-xren newname
-    rename the current sysex bank to ``newname'' 
-xexists sysexname
-    return 1 if ``sysexname'' is a sysex bank, 0 otherwise 
-xrm pattern
-    remove all sysex messages starting with ``pattern'' from the current sysex bank. The given pattern is a list of bytes; an empty pattern matches any sysex message. 
-xsetd newdev pattern
-    set device number to ``newdev'' on all sysex messages starting with ``pattern'' in the current sysex bank. The given pattern is a list of bytes; an empty pattern matches any sysex message. 
-xadd devnum data
-    add to the current sysex bank a new sysex message. ``data'' is a list containing the MIDI system exclusive message and ``devname'' is the device number to which the message will be sent when performance mode is entered 
-xinfo
-    print all sysex messages of the current sysex bank. Messages that are too long to be desplayed on a single line are truncated and the ``...'' string is displayed. 
-ximport devnum path
-    replace contents of the current sysex bank by contents of the given .syx file; messages are assigned to ``devnum'' device number. 
-xexport path
-    store contents of the current sysex bank in the given .syx file 
-    enter ``idle'' performance mode. Start processing MIDI input and generating MIDI output. data passes through the current filter (if any) or through the current track's filter (if any). 
-p
-    play the song from the current position. Input passes through the current filter (if any) or through the current track's filter (if any). 
-r
-    play the song and record the input. Input passes through the current filter (if any) or through the current track's filter (if any). On startup, this function play one measure of countdown before the data start being recorded. 
-s
-    stop performance and release MIDI devices. I.e. stop the effect ``i'', ``p'' or ``r'' functions; 
-sendraw device arrayofbytes
-    send raw MIDI data to device number ``device'', for debugging purposes only. 
-ev evspec
-    set the current event selection. Most track editing functions will act only on events matching "evspec", ignoring all other events. 
-setq step
-    set the current quantization step to the given note value, as follow:
+@@ midi_commands_yml
+# Target: Midish 1.5.0 (released 2026-08-30) 
+# Auxiliary procedures in midish_extra by Jeanette C., version 1.6,
+# distributed under GPL version 3 or later. 
+#
+# Measures, beats, steps and MIDI channel numbers are zero-based.
+# Auxiliary positions accept start, end and now where eval_pos is called.
+#
+# List arguments use braces, names/modes are atoms, filenames/port names are
+# quoted strings, and variable references start with a dollar sign.
+# Parenthesize negative arguments, e.g. trans piano 0 4 (-12), to avoid
+# parsing subtraction from the preceding numeric argument.
+#
+# A midi_channel argument is a named channel or a {device channel} pair.
+#
+# Note denominators: 4=quarter, 8=eighth, 16=sixteenth. Quantization rates are
+# percentages. Positions are measures, not audio seconds.
+#
+# nil is accepted where explicitly described, including setq, ct/cf/cx/ci/co,
+# dclkrx, dmtcrx, dnew's path and ctlconf/ctlconfx's default value.
+# Examples assume the referenced tracks, channels and devices exist.
+# Known discrepancies in Midish Extra 1.6 remain documented in what fields.
+#
+# Built-in descriptions are adapted from Midish help.c under this license:
+# Copyright (c) 2018 Alexandre Ratchov <alex@caoua.org>
+# Permission to use, copy, modify, and distribute this software for any
+# purpose with or without fee is hereby granted, provided that the above
+# copyright notice and this permission notice appear in all copies.
+# THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+# WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+# MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+# ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+# WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+# ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+# OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+---
 
-        4 - quarter note
-        6 - quarter note triplet
-        8 - eighth note
-        12 - eighth note triplet
-        16 - sixteenth note
-        24 - sixteenth note triplet
-        etc... 
+# Midish 1.5.0 built-in commands
+tlist:
+  type: "midi"
+  what: |
+    Return the list of tracks.
+  short: ""
+  parameters: "none"
+  example: |
+    print [tlist]
 
-    The quantization step will be used by tquant function and also by all editing functions to optimize event selection. If the special ``nil'' value is specified as quantization step, then quatization is disabled. 
-getq
-    return the current quatization step 
-g measure
-    set the current song position pointer to the given measure number. Record and playback will start a that position. This also defines the beginning of the current selection used by most track editing functions. 
-getpos
-    return the current song position pointer which is also the start position of the current selection. 
-sel length
-    set the length of the current selection to ``length'' measures. The current selection start at the current position set with the ``g'' function. 
-getlen
-    return the length (in measures) of the current selection. 
-ct trackname
-    set the current track. The current track is the one that will be recorded. Most track editing functions act on it. 
-gett
-    return the current track (if any) or ``nil'' 
-cf filtname
-    set the current filter to ``filtname''. The current filter is the one used to process input MIDI events in performance mode. It's also the one affected by all filter editing functions. 
-getf
-    return the current filter or ``nil'' if none 
-cx sysexname
-    set the current sysex bank, i.e. the one that will be recorded. The current sysex back is the one affected by all sysex editing functions. 
-getx
-    return the current sysex bank or ``nil'' if none 
-ci channame
-    set the current (named) input channel. All input channel editing functions will act on it. 
-geti
-    return the name of the current input channel or ``nil'' if none 
-co channame
-    set the current (named) output channel. All output channel editing functions will act on it. 
-geto
-    return the name of the current output channel or ``nil'' if none 
-setunit ticks_per_unit
-    set the time resolution of the sequencer to ``tpu'' ticks in a whole note (1 unit note = 4 quarter notes). The default is 96 ticks, which is the default of the MIDI standard. 
-getunit
-    return the number of ticks in a whole note 
-fac tempo_factor
-    set the tempo factor for play and record to the given integer value. The tempo factor must be between 50 (play half of the real tempo) and 200 (play at twice the real tempo). 
-getfac
-    return the current tempo factor 
-t beats_per_minute
-    set the tempo at the current song position 
-mins amount {num denom}
-    insert ``amount'' blank measures at the current song position. The time signature used is num/denom. If the time signature is an empty list (i.e. ``{}'') then the time signature at the current position is used. 
-mcut
-    cut the current selection of all tracks, including the time structure. 
-mdup where
-    duplicate the current selection inserting a copy of it at the position given by the ``where'' parameter. The target position is a measure number relative to the current selection to be copied. If ``where'' is positive it's relative to the end of the current selection; if it's negative it's relative to the beginning of the current selection. 
-minfo
-    print the meta-track (tempo changes, time signature changes. 
-mtempo
-    Return the tempo at the current song position. The unit is beats per minute. 
-msig
-    Return the time signature at the current song position. The result is a two number list: numerator and denominator. 
-mend
-    Return the ending measure of the song (i.e. its size in measures). 
-ls
-    list all tracks, channels, filters and various default values 
-save filename
-    save the song into the given file. The ``filename'' is a quoted string. 
-load filename
-    load the song from a file named ``filename''. the current song is destroyed, even if the load command fails. 
-reset
-    destroy completely the song, useful to start a new song without restarting the program 
-export filename
-    save the song into a standard MIDI file, ``filename'' is a quoted string. 
-import filename
-    load the song from a standard MIDI file, ``filename'' is a quoted string. Only MIDI file ``type 1'' and ``type 0'' are supported. 
-dlist
-    return the list of attached devices (list of numbers) 
-dnew devnum filename mode
-    attach MIDI device ``filename'' as device number ``devnum''; ``filename'' is a quoted string. The ``mode'' argument is the name of the mode, it can be on if the following:
+tnew:
+  type: "midi"
+  what: |
+    Create a track with the given name.
+  short: ""
+  parameters: "<string:trackname>"
+  example: |
+    tnew piano
 
-        ``ro'' - read-only, for input only devices
-        ``wo'' - write-only, for output only devices
-        ``rw'' - read and write. 
+tdel:
+  type: "midi"
+  what: |
+    Delete the current track.
+  short: ""
+  parameters: "none"
 
-    If midish is configured to use ALSA (default on Linux systems) then ``filename'' should contain the ALSA sequencer port, as listed by ``aseqdump -l'', (eg. ``28:0'', ``FLUID Synth (qsynth)''). If ``nil'' is given instead of the path, then the port is not connected to any existing port; this allows other ALSA sequencer clients to subscribe to it and to provide events to midish or to consume events midish sends to it. 
-ddel devnum
-    detach device number ``devnum'' 
-dmtcrx devnum
-    use device number ``devnum'' as MTC source. In this case, midish will relocate, start and stop according to incoming MTC messages. Midish will generate its clock ticks from MTC, meaning that it will run at the same speed as the MTC device. This is useful to synchronize midish to an audio multi-tracker or any MTC capable audio application. If ``devnum'' is ``nil'', then MTC messages are ignored and the internal timer will be used instead. 
-dmmctx { devnum1 devnum2 ... }
-    Configure the given devices to transmit MMC start, stop and relocate messages. Useful to control MMC-capable audio applications from midish. By default, devices transmit MMC. 
-dclktx { devnum1 devnum2 ... }
-    Configure the given devices to transmit MIDI clock information (MIDI ticks, MIDI start and MIDI stop events). Useful to synchronize an external sequencer to midish. 
-dclkrx devnum
-    set device number ``devnum'' to be the master MIDI clock source. It will give midish MIDI ticks, MIDI start and MIDI stop events. This useful to synchronize midish to an external sequencer. If ``devnum'' is ``nil'', then the internal clock will be used and midish will act as master device. 
-dclkrate devnum ticrate
-    set the number of ticks in a whole note that are transmitted to the MIDI device (if dclktx was called for it). Default value is 96 ticks. This is the standard MIDI value and its not recommended to change it. 
-dinfo devnum
-    Print some information about the MIDI device. 
-dixctl devnum list
-    Setup the list of controllers that are expected to be received as 14-bit numbers (i.e. both coarse and fine MIDI controller messages will be expected). By default only coarse values are used, if unsure let this list empty. 
-devoxctl devnum list
-    Setup the list of controllers that will be transmitted as 14-bit numbers (both coarse and fine MIDI controller messages). 
-diev devnum list
+tren:
+  type: "midi"
+  what: |
+    Rename the current track to the given name.
+  short: ""
+  parameters: "<string:newname>"
+  example: |
+    tren keys
+
+texists:
+  type: "midi"
+  what: |
+    Return 1 if a track with the given name exists, 0 otherwise.
+  short: ""
+  parameters: "<string:trackname>"
+
+taddev:
+  type: "midi"
+  what: |
+    Put the given event at the given position of the current track.
+  short: ""
+  parameters: "<integer:measure> <integer:beat> <integer:tic> <event:event>"
+  example: |
+    taddev 0 0 0 {non piano 60 100}
+
+tsetf:
+  type: "midi"
+  what: |
+    Set the default filter of the current track to the given filter.
+  short: ""
+  parameters: "<string:filtname>"
+  example: |
+    tsetf piano
+
+tgetf:
+  type: "midi"
+  what: |
+    Return the default filter of the current track, returns nil
+    if none.
+  short: ""
+  parameters: "none"
+  example: |
+    print [tgetf]
+
+tcheck:
+  type: "midi"
+  what: |
+    Check the current track for orphaned notes, nested notes, and other anomalies. Remove multiple
+    controllers in the same clock tick.
+  short: ""
+  parameters: "none"
+
+trewrite:
+  type: "midi"
+  what: |
+    Rewrite the entire current track note-by-note, arranging related events into frames. This affects
+    the whole track, rather than only the current selection.
+  short: ""
+  parameters: "none"
+  example: |
+    trewrite
+
+tcut:
+  type: "midi"
+  what: |
+    Cut the current selection of the current track.
+  short: ""
+  parameters: "none"
+
+tclr:
+  type: "midi"
+  what: |
+    Clear the current selection of the current track. Only events matching the current event selection
+    (see the ev command) are removed.
+  short: ""
+  parameters: "none"
+
+tins:
+  type: "midi"
+  what: |
+    Insert the given amount of empty measures at the current position in the current track.
+  short: ""
+  parameters: "<integer:amount>"
+
+tpaste:
+  type: "midi"
+  what: |
+    Paste track portion (copied with tcopy) at the current position of the current track.
+  short: ""
+  parameters: "none"
+
+tcopy:
+  type: "midi"
+  what: |
+    Copy the current selection of the current track so that it could be pasted with the tpaste command.
+    Only events matching the current event selection are copied (see ev command).
+  short: ""
+  parameters: "none"
+
+tmerge:
+  type: "midi"
+  what: |
+    Merge the given track into the current track.
+  short: ""
+  parameters: "<string:source>"
+
+tquant:
+  type: midi
+  what: |
+    do tquant 
+  short: ""
+  parameters: parameters
+
+tquanta:
+  type: "midi"
+  what: |
+    Quantise individual event positions in the current selection of the current track to the grid set
+    with setq. Note-on and note-off events are quantised independently, so note lengths can change. rate
+    is a percentage from 0 (unchanged) to 100 (fully quantised).
+  short: ""
+  parameters: "<integer:rate>"
+  example: |
+    setq 16
+    g 0
+    sel 4
+    tquanta 100
+
+tquantf:
+  type: "midi"
+  what: |
+    Quantise event-frame positions, such as note starts, in the current selection of the current track
+    to the grid set with setq. Move each frame as a whole, preserving its length, including note
+    duration. rate is a percentage from 0 (unchanged) to 100 (fully quantised).
+  short: ""
+  parameters: "<integer:rate>"
+  example: |
+    setq 16
+    g 0
+    sel 4
+    tquantf 100
+
+ttransp:
+  type: "midi"
+  what: |
+    Transpose matching note events in the current selection of the current track by halftones semitones.
+    Positive values transpose up and negative values down. Midish 1.5.0 accepts -64 through 62; its
+    implementation rejects 63 despite an error message naming -64..63.
+  short: ""
+  parameters: "<integer:halftones>"
+  example: |
+    ttransp 12
+
+tvcurve:
+  type: "midi"
+  what: |
+    Adjust velocity of note events, using the given weight in the -63..63 range. Applies only to note
+    events of current selection of the current track (see ev command).
+  short: ""
+  parameters: "<integer:weight>"
+  example: |
+    tvcurve 20
+
+tevmap:
+  type: "midi"
+  what: |
+    Convert events matching the given source event set to the given destination event set. Changes apply
+    to the current selection of the current track. Both event sets must have the same number of devices,
+    channels, notes, controllers etc..
+  short: ""
+  parameters: "<event:from> <event:to>"
+
+mute:
+  type: "midi"
+  what: |
+    Mute the given track.
+  short: ""
+  parameters: "<string:trackname>"
+  example: |
+    mute piano
+
+unmute:
+  type: "midi"
+  what: |
+    Unmute the given track.
+  short: ""
+  parameters: "<string:trackname>"
+  example: |
+    unmute piano
+
+getmute:
+  type: "midi"
+  what: |
+    Return 1 if the given track is muted and 0 otherwise.
+  short: ""
+  parameters: "<string:trackname>"
+  example: |
+    print [getmute piano]
+
+tclist:
+  type: "midi"
+  what: |
+    Return the list of channels used by events stored in the current track.
+  short: ""
+  parameters: "none"
+  example: |
+    print [tclist]
+
+tinfo:
+  type: "midi"
+  what: |
+    Scan the current selection of the current track, and for each measure display the number of events
+    that match the current event selection.
+  short: ""
+  parameters: "none"
+
+tdump:
+  type: "midi"
+  what: |
+    Display events matching the current event selection within the selected measures of the current
+    track.
+  short: ""
+  parameters: "none"
+  example: |
+    g 0
+    sel 4
+    tdump
+
+inew:
+  type: "midi"
+  what: |
+    Create a named input channel using channum, either an existing input channel name or a {device
+    MIDI_channel} pair. MIDI channel numbers are zero-based (0..15).
+  short: ""
+  parameters: "<string:channame> <midi_channel:channum>"
+  example: |
+    inew keyboard {0 0}
+
+iset:
+  type: "midi"
+  what: |
+    Set the device and MIDI channel of the current input using an existing input channel name or a
+    {device MIDI_channel} pair. Update filters to follow the changed channel.
+  short: ""
+  parameters: "<midi_channel:channum>"
+
+idel:
+  type: "midi"
+  what: |
+    Delete the current input.
+  short: ""
+  parameters: "none"
+
+iren:
+  type: "midi"
+  what: |
+    Rename the current input to the given name.
+  short: ""
+  parameters: "<string:newname>"
+
+ilist:
+  type: "midi"
+  what: |
+    Return the list of inputs.
+  short: ""
+  parameters: "none"
+  example: |
+    print [ilist]
+
+iexists:
+  type: "midi"
+  what: |
+    Return 1 if an input with the given name exists, 0 otherwise.
+  short: ""
+  parameters: "<string:channame>"
+
+igetc:
+  type: "midi"
+  what: |
+    Return the MIDI channel number of the current input.
+  short: ""
+  parameters: "none"
+
+igetd:
+  type: "midi"
+  what: |
+    Return the device number of the current input.
+  short: ""
+  parameters: "none"
+
+iaddev:
+  type: "midi"
+  what: |
+    Add the given event to the configuration of the current channel, it's not used yet.
+  short: ""
+  parameters: "<event:event>"
+
+irmev:
+  type: "midi"
+  what: |
+    Remove all events matching the given evspec from the configuration of the current channel.
+  short: ""
+  parameters: "<event:evspec>"
+
+iinfo:
+  type: "midi"
+  what: |
+    Print all config events of the current input.
+  short: ""
+  parameters: "none"
+
+onew:
+  type: "midi"
+  what: |
+    Create a named output channel using channum, either an existing output channel name or a {device
+    MIDI_channel} pair. MIDI channel numbers are zero-based (0..15). Create a filter of the same name
+    that maps all inputs to this output.
+  short: ""
+  parameters: "<string:channame> <midi_channel:channum>"
+  example: |
+    onew synth {1 0}
+
+odel:
+  type: "midi"
+  what: |
+    Delete current output.
+  short: ""
+  parameters: "none"
+
+oset:
+  type: "midi"
+  what: |
+    Set the device and MIDI channel of the current output using an existing output channel name or a
+    {device MIDI_channel} pair. Update filters to follow the changed channel.
+  short: ""
+  parameters: "<midi_channel:channum>"
+
+oren:
+  type: "midi"
+  what: |
+    Rename the current output to the given name.
+  short: ""
+  parameters: "<string:newname>"
+
+oexists:
+  type: "midi"
+  what: |
+    Return 1 if an output with the given name exists, 0 otherwise.
+  short: ""
+  parameters: "<string:channame>"
+
+ogetc:
+  type: "midi"
+  what: |
+    Return the MIDI channel number of the current output.
+  short: ""
+  parameters: "none"
+
+ogetd:
+  type: "midi"
+  what: |
+    Return the device number of the current output.
+  short: ""
+  parameters: "none"
+
+oaddev:
+  type: "midi"
+  what: |
+    Add the given event to the configuration of the current output.
+  short: ""
+  parameters: "<event:event>"
+
+ormev:
+  type: "midi"
+  what: |
+    Remove all events matching the given set from the configuration of the current output.
+  short: ""
+  parameters: "<event:evspec>"
+
+oinfo:
+  type: "midi"
+  what: |
+    Print all config events of the current output.
+  short: ""
+  parameters: "none"
+
+olist:
+  type: "midi"
+  what: |
+    Return list of outputs.
+  short: ""
+  parameters: "none"
+  example: |
+    print [olist]
+
+fnew:
+  type: "midi"
+  what: |
+    Create a new filter with the given name.
+  short: ""
+  parameters: "<string:filtname>"
+  example: |
+    fnew piano
+
+fdel:
+  type: "midi"
+  what: |
+    Delete the current filter.
+  short: ""
+  parameters: "none"
+
+fren:
+  type: "midi"
+  what: |
+    Rename the current filter to the given name.
+  short: ""
+  parameters: "<string:newname>"
+
+fexists:
+  type: "midi"
+  what: |
+    Return 1 if a filter with the given name exists, 0 otherwise.
+  short: ""
+  parameters: "<string:filtname>"
+
+freset:
+  type: "midi"
+  what: |
+    Remove all rules from the current filter.
+  short: ""
+  parameters: "none"
+
+finfo:
+  type: "midi"
+  what: |
+    List all rules of the current filter.
+  short: ""
+  parameters: "none"
+
+flist:
+  type: "midi"
+  what: |
+    Return the list of existing filters.
+  short: ""
+  parameters: "none"
+  example: |
+    print [flist]
+
+fchgin:
+  type: "midi"
+  what: |
+    Rewrite current filter rules to consume new event set in place of the old event set. This means that
+    each rule previously matching old set on the input will start matching new set instead.
+  short: ""
+  parameters: "<event:from> <event:to>"
+
+fswapin:
+  type: "midi"
+  what: |
+    Similar to the fchgin command but swap the two event sets in the source events set of each rule.
+  short: ""
+  parameters: "<event:from> <event:to>"
+
+fchgout:
+  type: "midi"
+  what: |
+    Rewrite all filtering rules of the current filter to produce the new event set instead of the old
+    event set. This means that each rule previously producing the old set will start producing new set
+    instead.
+  short: ""
+  parameters: "<event:from> <event:to>"
+
+fswapout:
+  type: "midi"
+  what: |
+    Similar to the fchgout command, but swap the two event sets in the destination events set of each
+    rule.
+  short: ""
+  parameters: "<event:from> <event:to>"
+
+fmap:
+  type: "midi"
+  what: |
+    Add a new mapping rule to the current filter. The events matching the source event set will be
+    converted to the destination event set. Source and destination sets must have the same number of
+    devices, channels, notes, controllers etc..
+  short: ""
+  parameters: "<event:from> <event:to>"
+  example: |
+    fmap {any keyboard} {any synth}
+
+funmap:
+  type: "midi"
+  what: |
+    Remove the given event mapping rules from the current filter. Any mapping rule with source included
+    in the given source and destination included in the given destination is deleted.
+  short: ""
+  parameters: "<event:from> <event:to>"
+
+ftransp:
+  type: "midi"
+  what: |
+    Transpose events matching the given event set by the given number of halftones.
+  short: ""
+  parameters: "<event:evspec> <integer:plus>"
+
+fvcurve:
+  type: "midi"
+  what: |
+    Adjust velocity of the given note events, using the given weight in the -63..63 range. If the weight
+    is negative then sensitivity is decreased. If it's positive then sensitivity is increased. If it's
+    zero the velocity is unchanged.
+  short: ""
+  parameters: "<event:evspec> <integer:weight>"
+
+xnew:
+  type: "midi"
+  what: |
+    Create a new bank of sysex messages with the given name.
+  short: ""
+  parameters: "<string:sysexname>"
+
+xdel:
+  type: "midi"
+  what: |
+    Delete the current bank of sysex messages.
+  short: ""
+  parameters: "none"
+
+xren:
+  type: "midi"
+  what: |
+    Rename the current sysex bank to the given name.
+  short: ""
+  parameters: "<string:newname>"
+
+xexists:
+  type: "midi"
+  what: |
+    Return 1 if a sysex bank with the given name exists, 0 otherwise.
+  short: ""
+  parameters: "<string:sysexname>"
+
+xrm:
+  type: "midi"
+  what: |
+    Remove all sysex messages starting with the given pattern from the current sysex bank. The given
+    pattern is a list of bytes; an empty pattern matches any sysex message.
+  short: ""
+  parameters: "<list:data>"
+
+xsetd:
+  type: "midi"
+  what: |
+    Set device number of all sysex messages starting with the given pattern in the current sysex bank.
+    The given pattern is a list of bytes; an empty pattern matches any sysex message.
+  short: ""
+  parameters: "<integer:devnum> <list:data>"
+
+xadd:
+  type: "midi"
+  what: |
+    Add the given sysex message to the current sysex bank. The message is a list containing the system
+    exclusive message bytes. The given device number specifies the device to which the message will be
+    sent when performance mode is entered.
+  short: ""
+  parameters: "<integer:devnum> <list:data>"
+
+xinfo:
+  type: "midi"
+  what: |
+    Print all sysex messages of the current sysex bank. Messages that are too long to be displayed on a
+    single line are truncated and dots are displayed.
+  short: ""
+  parameters: "none"
+
+ximport:
+  type: "midi"
+  what: |
+    Replace contents of the current sysex bank by contents of the given .syx file; messages are assigned
+    to the given device number.
+  short: ""
+  parameters: "<integer:devnum> <string:path>"
+
+xexport:
+  type: "midi"
+  what: |
+    Store contents of the current sysex bank in the given .syx file.
+  short: ""
+  parameters: "<string:path>"
+
+xlist:
+  type: "midi"
+  what: |
+    Return the list of sysex banks.
+  short: ""
+  parameters: "none"
+  example: |
+    print [xlist]
+
+i:
+  type: "midi"
+  what: |
+    Enter performance mode. Start processing MIDI input and generating MIDI output. Data passes through
+    the current filter (if any) or through the current track's filter (if any).
+  short: ""
+  parameters: "none"
+
+p:
+  type: "midi"
+  what: |
+    Play the song from the current position. Input passes through the current filter (if any) or through
+    the current track's filter (if any).
+  short: ""
+  parameters: "none"
+
+r:
+  type: "midi"
+  what: |
+    Play the song and record the input. Input passes through the current filter (if any) or through the
+    current track's filter (if any). On startup, this command plays one measure of countdown before the
+    data start being recorded.
+  short: ""
+  parameters: "none"
+
+s:
+  type: "midi"
+  what: |
+    Stop performance and release MIDI devices.
+  short: ""
+  parameters: "none"
+
+ev:
+  type: "midi"
+  what: |
+    Set the current event selection. Most track editing commands will act only on events matching evspec
+    ignoring all other events.
+  short: ""
+  parameters: "<event:evspec>"
+  example: |
+    ev {note}
+
+setq:
+  type: "midi"
+  what: |
+    Set the quantization grid to a note denominator: 4 = quarter note, 6 = quarter-note triplet, 8 =
+    eighth note, 12 = eighth-note triplet. step must be in 1..96 and divide getunit evenly; nil disables
+    quantization. The grid is also used to align the selection for track editing.
+  short: ""
+  parameters: "<integer:step>"
+  example: |
+    setq 16
+
+getq:
+  type: "midi"
+  what: |
+    Return the current quantization step.
+  short: ""
+  parameters: "none"
+  example: |
+    print [getq]
+
+g:
+  type: "midi"
+  what: |
+    Set the current song position pointer to the given measure number. Record and playback will start at
+    that position. This also defines the beginning of the current selection used by most track editing
+    commands.
+  short: ""
+  parameters: "<integer:measure>"
+  example: |
+    g 8
+
+getpos:
+  type: "midi"
+  what: |
+    Return the current song position pointer which is also the start position of the current selection.
+  short: ""
+  parameters: "none"
+  example: |
+    print [getpos]
+
+sel:
+  type: "midi"
+  what: |
+    Set the length of the current selection to the given number of measures. The current selection start
+    at the current position set with the g command.
+  short: ""
+  parameters: "<integer:length>"
+  example: |
+    sel 4
+
+getlen:
+  type: "midi"
+  what: |
+    Return the length (in measures) of the current selection.
+  short: ""
+  parameters: "none"
+  example: |
+    print [getlen]
+
+loop:
+  type: "midi"
+  what: |
+    Enable loop mode. When playback is started, the current selection is repeated forever.
+  short: ""
+  parameters: "none"
+  example: |
+    g 0
+    sel 4
+    loop
+    p
+
+noloop:
+  type: "midi"
+  what: |
+    Disable loop mode.
+  short: ""
+  parameters: "none"
+  example: |
+    noloop
+
+ct:
+  type: "midi"
+  what: |
+    Select trackname as the current recording/editing track and select its assigned default filter. Use
+    nil to deselect the current track.
+  short: ""
+  parameters: "<string:trackname>"
+  example: |
+    ct piano
+
+gett:
+  type: "midi"
+  what: |
+    Return the current track (if any) or nil.
+  short: ""
+  parameters: "none"
+  example: |
+    print [gett]
+
+cf:
+  type: "midi"
+  what: |
+    Select filtname as the current filter for input processing and filter editing. Use nil to deselect
+    the filter.
+  short: ""
+  parameters: "<string:filtname>"
+  example: |
+    cf piano
+
+getf:
+  type: "midi"
+  what: |
+    Return the current filter or nil if none.
+  short: ""
+  parameters: "none"
+  example: |
+    print [getf]
+
+cx:
+  type: "midi"
+  what: |
+    Select sysexname as the current system-exclusive bank for recording and bank editing. Use nil to
+    deselect the bank.
+  short: ""
+  parameters: "<string:sysexname>"
+
+getx:
+  type: "midi"
+  what: |
+    Return the current sysex bank or nil if none.
+  short: ""
+  parameters: "none"
+  example: |
+    print [getx]
+
+ci:
+  type: "midi"
+  what: |
+    Select the named input channel for input-channel editing. Use nil to deselect it.
+  short: ""
+  parameters: "<string:channame>"
+  example: |
+    ci keyboard
+
+geti:
+  type: "midi"
+  what: |
+    Return the name of the current input channel or nil if none.
+  short: ""
+  parameters: "none"
+  example: |
+    print [geti]
+
+co:
+  type: "midi"
+  what: |
+    Select the named output channel for output-channel editing. Use nil to deselect it.
+  short: ""
+  parameters: "<string:channame>"
+  example: |
+    co synth
+
+geto:
+  type: "midi"
+  what: |
+    Return the name of the current output channel or nil if none.
+  short: ""
+  parameters: "none"
+  example: |
+    print [geto]
+
+setunit:
+  type: "midi"
+  what: |
+    Set the time resolution of the sequencer to given number of ticks per whole note (1 unit note = 4
+    quarter notes). The default is 96 ticks, which is the default of the MIDI standard.
+  short: ""
+  parameters: "<integer:tics_per_unit>"
+  example: |
+    setunit 96
+
+getunit:
+  type: "midi"
+  what: |
+    Return the number of ticks in a whole note.
+  short: ""
+  parameters: "none"
+  example: |
+    print [getunit]
+
+fac:
+  type: "midi"
+  what: |
+    Set the tempo factor for play and record to the given integer value. The tempo factor must be
+    between 50 (play half of the real tempo) and 200 (play at twice the real tempo).
+  short: ""
+  parameters: "<integer:tempo_factor>"
+  example: |
+    fac 100
+
+getfac:
+  type: "midi"
+  what: |
+    Return the current tempo factor.
+  short: ""
+  parameters: "none"
+  example: |
+    print [getfac]
+
+t:
+  type: "midi"
+  what: |
+    Set the tempo at the current song position.
+  short: ""
+  parameters: "<integer:beats_per_minute>"
+  example: |
+    t 120
+
+mins:
+  type: "midi"
+  what: |
+    Insert amount blank measures at the current position across the song. sig is a {numerator
+    denominator} time-signature list, or {} to retain the time signature at the insertion point.
+  short: ""
+  parameters: "<integer:amount> <list:sig>"
+  example: |
+    mins 4 {4 4}
+
+mcut:
+  type: "midi"
+  what: |
+    Cut the current selection of all tracks, including the time structure.
+  short: ""
+  parameters: "none"
+
+mdup:
+  type: "midi"
+  what: |
+    Duplicate the current selection of all tracks, including time structure. where is a measure offset:
+    nonnegative offsets are relative to the selection end, negative offsets to its beginning.
+  short: ""
+  parameters: "<integer:where>"
+
+minfo:
+  type: "midi"
+  what: |
+    Print the meta-track, including tempo and time-signature changes.
+  short: ""
+  parameters: "none"
+
+mtempo:
+  type: "midi"
+  what: |
+    Return the tempo at the current song position. The unit is beats per minute.
+  short: ""
+  parameters: "none"
+  example: |
+    print [mtempo]
+
+msig:
+  type: "midi"
+  what: |
+    Return the time signature at the current song position. The result is a two number list: numerator
+    and denominator.
+  short: ""
+  parameters: "none"
+  example: |
+    print [msig]
+
+mend:
+  type: "midi"
+  what: |
+    Return the ending measure of the song (i.e. its size in measures).
+  short: ""
+  parameters: "none"
+  example: |
+    print [mend]
+
+ls:
+  type: "midi"
+  what: |
+    List all tracks, channels, filters and various default values.
+  short: ""
+  parameters: "none"
+
+save:
+  type: "midi"
+  what: |
+    Save the song into the given file. The file name is a quoted string.
+  short: ""
+  parameters: "<string:filename>"
+  example: |
+    save "song.midish"
+
+load:
+  type: "midi"
+  what: |
+    Load the song from the given file. The file name is a quoted string. The current song will be
+    overwritten.
+  short: ""
+  parameters: "<string:filename>"
+  example: |
+    load "song.midish"
+
+reset:
+  type: "midi"
+  what: |
+    Destroy completely the song, useful to start a new song without restarting the program.
+  short: ""
+  parameters: "none"
+
+export:
+  type: "midi"
+  what: |
+    Save the song into the given standard MIDI file. The file name is a quoted string.
+  short: ""
+  parameters: "<string:filename>"
+  example: |
+    export "song.mid"
+
+import:
+  type: "midi"
+  what: |
+    Load the song from the given standard MIDI file. The file name is a quoted string. The current song
+    will be overwritten. Only MIDI file formats 0 and 1 are supported.
+  short: ""
+  parameters: "<string:filename>"
+  example: |
+    import "song.mid"
+
+u:
+  type: "midi"
+  what: |
+    Undo last operation saved for undo.
+  short: ""
+  parameters: "none"
+  example: |
+    u
+
+ul:
+  type: "midi"
+  what: |
+    List operations saved for undo.
+  short: ""
+  parameters: "none"
+  example: |
+    ul
+
+dlist:
+  type: "midi"
+  what: |
+    Return the list of attached devices (list of numbers).
+  short: ""
+  parameters: "none"
+  example: |
+    print [dlist]
+
+dnew:
+  type: "midi"
+  what: |
+    Add the given MIDI device number, with the given path and mode. The mode may be one of the
+    following:
+        ro - read-only, for input only devices
+        wo - write-only, for output only devices
+        rw - read and write.
+    
+    If midish is configured to use ALSA (default on Linux systems) then the device path is the ALSA
+    sequencer port, as listed by the aseqdump linux command (ex. 28:0). If nil is given instead of the
+    path, then the port is not connected to any existing port; this allows other ALSA sequencer clients
+    to subscribe to it and to provide events to midish or to consume events midish sends to the port.
+  short: ""
+  parameters: "<integer:devnum> <string:path> <string:mode>"
+  example: |
+    dnew 0 "28:0" rw
+
+ddel:
+  type: "midi"
+  what: |
+    Remove the given device number.
+  short: ""
+  parameters: "<integer:devnum>"
+
+dmtcrx:
+  type: "midi"
+  what: |
+    Use given device number as MTC source. In this case, midish will relocate, start and stop according
+    to incoming MTC messages. Midish will generate its clock ticks from MTC, meaning that it will run at
+    the same speed as the MTC device. This is useful to synchronize midish to an audio multi-tracker or
+    any MTC capable audio application. If the device number is nil, then MTC messages are ignored and
+    the internal timer will be used instead.
+  short: ""
+  parameters: "<integer:devnum>"
+  example: |
+    dmtcrx nil
+
+dmmctx:
+  type: "midi"
+  what: |
+    Configure the given devices to transmit MMC start, stop and relocate messages. Useful to control
+    MMC-capable audio applications from midish. By default, devices transmit MMC.
+  short: ""
+  parameters: "<list:devlist>"
+  example: |
+    dmmctx {0 1}
+
+dclktx:
+  type: "midi"
+  what: |
+    Configure the given devices to transmit MIDI clock information (MIDI ticks, MIDI start and MIDI stop
+    events). Useful to synchronize an external sequencer to midish.
+  short: ""
+  parameters: "<list:devlist>"
+  example: |
+    dclktx {0 1}
+
+dclkrx:
+  type: "midi"
+  what: |
+    Set the given device number to be the master MIDI clock source. It will give midish MIDI ticks, MIDI
+    start and MIDI stop events. This useful to synchronize midish to an external sequencer. If the
+    device number is nil, then the internal clock will be used and midish will act as master clock.
+  short: ""
+  parameters: "<integer:devnum>"
+  example: |
+    dclkrx nil
+
+dclkrate:
+  type: "midi"
+  what: |
+    Set the number of ticks in a whole note that are transmitted to the MIDI device. Default value is 96
+    ticks. This is the standard MIDI value and it is not recommended to change it.
+  short: ""
+  parameters: "<integer:devnum> <integer:tics_per_unit>"
+
+dinfo:
+  type: "midi"
+  what: |
+    Print some information about the MIDI device.
+  short: ""
+  parameters: "<integer:devnum>"
+
+dixctl:
+  type: "midi"
+  what: |
+    Setup the list of controllers that are expected to be received as 14-bit numbers (i.e. both coarse
+    and fine MIDI controller messages will be expected). By default only coarse values are used, if
+    unsure let this list empty.
+  short: ""
+  parameters: "<integer:devnum> <list:ctlset>"
+
+doxctl:
+  type: "midi"
+  what: |
+    Setup the list of controllers that will be transmitted as 14-bit numbers (both coarse and fine MIDI
+    controller messages).
+  short: ""
+  parameters: "<integer:devnum> <list:ctlset>"
+
+diev:
+  type: "midi"
+  what: |
     Configure the device to process as a single event the following patterns of input MIDI messages.
+    
+     * xpc -  group bank select controllers (0 and 32) with program
+       changes into a single xpc event.
+    
+     * nrpn - group NRPN controllers (98 and 99) with data entry
+       controllers (6 and 38) into a single nrpn event.
+    
+     * rpn - similar to nrpn, but for RPN controllers (100 and 101).
+    
+    By default all of the above are enabled, which allows banks, NRPNs and RPNs to be handled by midish
+    the standard way. It makes sense to disable grouping of above messages on rare hardware that maps
+    above-mentioned controller numbers (0, 6, 32, 38, 98, 99, 100, 101) to other parameters than bank
+    number and NRPN/RPN.
+  short: ""
+  parameters: "<integer:devnum> <list:flags>"
 
-        ``xpc'' - group bank select controllers (0 and 32) with program changes into a signle ``xpc'' event.
-        ``nrpn'' - group NRPN controllers (98 and 99) with data entry controllers (6 and 38) into a single ``nrpn'' event.
-        ``rpn'' - same as ``nrpn'', but for RPN controllers (100 and 101). 
+doev:
+  type: "midi"
+  what: |
+    Configure output MIDI event grouping using a list containing any of xpc, nrpn and rpn. Use {} to
+    disable grouping. This is the output counterpart of diev.
+  short: ""
+  parameters: "<integer:devnum> <list:flags>"
 
-    By default all of the above are enabled, which allows banks, NRPNs and RPNs to be handled by midish the standard way. It makes sense to disable grouping of above messages on rare hardware that maps above-mentioned controller numbers (0, 6, 32, 38, 98, 99, 100, 101) to other parameters than bank number and NRPN/RPN. 
-doev devnum list
-    Same as diev but for output MIDI messages. 
-ctlconf ctlname ctlnumber defval
-    Configure controller number ``ctlnumber'' with name ``ctlname'', and default value ``defval''. If defval is ``nil'' then there is no default value and corresponding controller events are not grouped into frames. See sec. Controller frames. 
-ctlconfx ctlname ctlnumber defval
-    Same as ctlconf function, but for 14-bit controllers. Thus defval is in the range 0..16383. 
-ctlconf ctlname
-    Unconfigure the given controller. ``ctlname'' is the identifier that was used with ctlconf 
-ctlinfo
-    Print the list of configured controllers 
-evpat name sysex_pattern
-    Define a new event type corresponding to the given system exclusive message pattern. The pattern is a list of bytes or event parameter identifiers (aka atoms). The following atoms are supported: v0, v0_lo, v0_hi, v1, v1_lo, v1_hi. They correspond to the full 7-bit value (coarse parameter), the low 7-bit nibble and the high 7-bit nibble (fine grained parameters) of the first and second parameters respectively. Example:
+ctlconf:
+  type: "midi"
+  what: |
+    Configure the given controller number with the given name, and default value. If the default value
+    is nil then the corresponding controller events are not grouped into frames.
+  short: ""
+  parameters: "<string:name> <integer:ctl> <integer:defval>"
 
-    evpat master {0xf0 0x7f 0x7f 0x04 0x01 v0_lo v0_hi 0xf7}
+ctlconfx:
+  type: "midi"
+  what: |
+    Same as ctlconf, but for 14-bit controllers. Thus defval is in the range 0..16383.
+  short: ""
+  parameters: "<string:name> <integer:ctl> <integer:defval>"
 
-    defines a new event type for the standard master volume system exclusive message. 
-evinfo
-    Print the list of event patterns. 
-m mode
+ctlunconf:
+  type: "midi"
+  what: |
+    Unconfigure the given controller.
+  short: ""
+  parameters: "<string:name>"
+
+ctlinfo:
+  type: "midi"
+  what: |
+    Print the list of configured controllers.
+  short: ""
+  parameters: "none"
+
+evpat:
+  type: "midi"
+  what: |
+    Define a new event type corresponding to the given system exclusive message pattern. The pattern is
+    a list of bytes or event parameter identifiers (aka atoms). The following atoms are supported: v0,
+    v0_lo, v0_hi, v1, v1_lo, v1_hi. They correspond to the full 7-bit value (coarse parameter), the low
+    7-bit nibble and the high 7-bit nibble (fine grained parameters) of the first and second parameters
+    respectively. Example:
+    
+            evpat master {0xf0 0x7f 0x7f 0x04 0x01 v0_lo v0_hi 0xf7}
+    
+    defines a new event type for the standard master volume system exclusive message.
+  short: ""
+  parameters: "<string:name> <list:pattern>"
+
+evinfo:
+  type: "midi"
+  what: |
+    Print the list of event patterns.
+  short: ""
+  parameters: "none"
+
+m:
+  type: "midi"
+  what: |
     Set the mode of the metronome. The following modes are available:
+        on - turned on for both playback and recording
+        rec - turned on for recording only
+        off - turned off
+  short: ""
+  parameters: "<string:onoff>"
+  example: |
+    m rec
 
-        ``on'' - turned on for both playback and record
-        ``rec'' - turned on for record only
-        ``off'' - turned off 
+metrocf:
+  type: "midi"
+  what: |
+    Select the notes that the metronome plays. The pair of events must be note-on events.
+  short: ""
+  parameters: "<event:eventhi> <event:eventlo>"
 
-metrocf eventhi eventlo
-    select the notes that the metronome plays. The pair of events must be note-ons 
-info
-    display the list of built-in and user-defined procedures and global variables 
-print expression
-    display the value of the expression 
-err string
-    display the given string and abort the statement being executed. 
-h funcname
-    display list of arguments function ``funcname'' 
-exec filename
-    read and executes the script from a file, ``filename'' is a quoted string. The execution of the script is aborted on error. If the script executes an exit statement, only the script is terminated. 
-debug flag val
-    set debug-flag ``flag'' to (integer) value ``val''. It's a developer knob. If ``val=0'' the corresponding debug-info are turned off. ``flag'' can be:
+tap:
+  type: "midi"
+  what: |
+    Set how selected input events trigger playback or recording: off disables event-triggered start;
+    start uses one event; tempo uses two events, interpreting their interval as one beat to set the
+    initial tempo. Use tapev to select the triggering events.
+  short: ""
+  parameters: "<string:mode>"
+  example: |
+    tapev {note keyboard 60}
+    tap start
+    p
 
-        ``filt'' - show events passing through the current filter
-        ``mididev'' - show raw MIDI traffic on stderr
-        ``mixout'' - show conflicts in the output MIDI merger
-        ``norm'' - show events in the input normalizer
-        ``pool'' - show pool usage on exit
-        ``song'' - show start/stop events
-        ``timo'' - show timer internal errors
-        ``mem'' - show memory usage 
+tapev:
+  type: "midi"
+  what: |
+    Set the input event set used to trigger start when tap mode is start or tempo.
+  short: ""
+  parameters: "<event:evspec>"
+  example: |
+    tapev {note keyboard 60}
 
-version
-    Display midish version. 
-panic
-    Cause the sequencer to core-dump, useful to developpers. 
-proclist
-    Return the list of all user defined procs. 
-builtinlist
-    Return a list of all builtin commands. 
+info:
+  type: "midi"
+  what: |
+    Display the list of built-in and user-defined procedures and global variables.
+  short: ""
+  parameters: "none"
+
+print:
+  type: "midi"
+  what: |
+    Print zero or more expression values followed by a newline. To print a command return value, use
+    print [command arguments].
+  short: ""
+  parameters: "[<expression:value> ...]"
+
+err:
+  type: "midi"
+  what: |
+    Display the given string and abort the current statement.
+  short: ""
+  parameters: "<string:message>"
+
+h:
+  type: "midi"
+  what: |
+    Show Midish help for one command name, or introductory help when no argument is supplied.
+  short: ""
+  parameters: "[<string:command>]"
+  example: |
+    h tquantf
+
+exec:
+  type: "midi"
+  what: |
+    Read and execute the given script (the file name is a quoted string). The execution of the script is
+    aborted on error. If the script executes an exit statement, only the script is terminated.
+  short: ""
+  parameters: "<string:filename>"
+  example: |
+    exec "extra.midish"
+
+debug:
+  type: "midi"
+  what: |
+    Set a debug flag to an integer value; 0 disables it. Supported flags in 1.5.0 are filt, mididev,
+    mux, mixout, norm, pool, song and timo. The mem flag mentioned in upstream help is not implemented.
+  short: ""
+  parameters: "<string:flag> <integer:value>"
+
+version:
+  type: "midi"
+  what: |
+    Display midish version.
+  short: ""
+  parameters: "none"
+
+panic:
+  type: "midi"
+  what: |
+    Abort (and core-dump).
+  short: ""
+  parameters: "none"
+
+shut:
+  type: "midi"
+  what: |
+    Stop all sounds.
+  short: ""
+  parameters: "none"
+
+proclist:
+  type: "midi"
+  what: |
+    Return the list of user-defined procs.
+  short: ""
+  parameters: "none"
+  example: |
+    print [proclist]
+
+builtinlist:
+  type: "midi"
+  what: |
+    Return the list of builtin commands.
+  short: ""
+  parameters: "none"
+  example: |
+    print [builtinlist]
+
+
+# Auxiliary commands and helper procedures
+lsub:
+  type: "midi"
+  what: |
+    Return the element at my_index in my_list; indexing starts at zero. Return nil and print an error if the index is not found.
+  short: ""
+  parameters: "<list:my_list> <integer:my_index>"
+  example: |
+    print [lsub {piano bass drums} 1]
+
+lcount:
+  type: "midi"
+  what: |
+    Count the number of elements in a list.
+  short: ""
+  parameters: "<list:my_list>"
+  example: |
+    print [lcount {piano bass drums}]
+
+eval_inc:
+  type: "midi"
+  what: |
+    Test if input channel exists and print an error message otherwise.
+  short: ""
+  parameters: "<string:my_name>"
+
+eval_outc:
+  type: "midi"
+  what: |
+    Test if output channel exists, print an error message otherwise.
+  short: ""
+  parameters: "<string:my_name>"
+
+eval_mute_status:
+  type: "midi"
+  what: |
+    Return "Play" or "Off" for the current track, or print an error and return nil if no track is selected.
+  short: ""
+  parameters: "none"
+
+show_header:
+  type: "midi"
+  what: |
+    Print the header for the show procedures.
+  short: ""
+  parameters: "none"
+
+tshow:
+  type: "midi"
+  what: |
+    Print the show output for one track.
+  short: ""
+  parameters: "<string:my_track>"
+
+eval_pos:
+  type: "midi"
+  what: |
+    Resolve start to 0, end to the song ending measure, and now to the current measure. Return a numeric position unchanged.
+  short: ""
+  parameters: "<position:my_pos>"
+  example: |
+    print [eval_pos end]
+
+eval_positive:
+  type: "midi"
+  what: |
+    Return 1 if my_end is greater than or equal to my_start; otherwise print an error and return 0. Equal range endpoints are accepted in version 1.6.
+  short: ""
+  parameters: "<integer:my_start> <integer:my_end>"
+
+eval_cur_track:
+  type: "midi"
+  what: |
+    Return 1 if a track is selected; otherwise print an error and return 0.
+  short: ""
+  parameters: "none"
+
+eval_track:
+  type: "midi"
+  what: |
+    Check if a trackname corresponds to a valid track.
+  short: ""
+  parameters: "<string:my_track>"
+
+sec_ct:
+  type: "midi"
+  what: |
+    Call ct with check to prevent error messages.
+  short: ""
+  parameters: "<string:my_track>"
+
+eval_dest_track:
+  type: "midi"
+  what: |
+    Create my_track if it does not exist, restoring the previously selected track afterward. Return 1.
+  short: ""
+  parameters: "<string:my_track>"
+
+fw:
+  type: "midi"
+  what: |
+    Move forward by forward_measures from the current position. Return 1.
+  short: ""
+  parameters: "<integer:forward_measures>"
+  example: |
+    fw 8
+
+rw:
+  type: "midi"
+  what: |
+    Move backward by rewind_measures measures. If the result would be below zero, print a message and move to measure 0. Return 1.
+  short: ""
+  parameters: "<integer:rewind_measures>"
+  example: |
+    rw 3
+
+show:
+  type: "midi"
+  what: |
+    Print a list of all tracks with additional information, restore the previously selected track, and return 1.
+  short: ""
+  parameters: "none"
+  example: |
+    show
+
+sh:
+  type: "midi"
+  what: |
+    Print information about the current track.
+  short: ""
+  parameters: "none"
+  example: |
+    sh
+
+cclrm:
+  type: "midi"
+  what: |
+    Clear clear_measures of  current track starting at start_position.
+  short: ""
+  parameters: "<position:start_position> <integer:clear_measures>"
+  example: |
+    cclrm now 8
+
+clrm:
+  type: "midi"
+  what: |
+    Clear clear_measures from the track starting at start_position.
+  short: ""
+  parameters: "<string:my_track> <position:start_position> <integer:clear_measures>"
+  example: |
+    clrm piano 0 8
+
+cclr:
+  type: "midi"
+  what: |
+    Clear current track starting at start_position up to end_position.
+  short: ""
+  parameters: "<position:start_position> <position:end_position>"
+  example: |
+    cclr 2 end
+
+clr:
+  type: "midi"
+  what: |
+    Clear a track starting at start_position up to end_position. The bundled implementation returns before restoring the previously selected track.
+  short: ""
+  parameters: "<string:my_track> <position:start_position> <position:end_position>"
+  example: |
+    clr piano 0 end
+
+cmute:
+  type: "midi"
+  what: |
+    Mute the current track.
+  short: ""
+  parameters: "none"
+
+cunmute:
+  type: "midi"
+  what: |
+    Unmute the current track.
+  short: ""
+  parameters: "none"
+
+csolo:
+  type: "midi"
+  what: |
+    Mute all tracks but the current.
+  short: ""
+  parameters: "none"
+
+solo:
+  type: "midi"
+  what: |
+    Mute all tracks, except the given one.
+  short: ""
+  parameters: "<string:my_track>"
+
+nosolo:
+  type: "midi"
+  what: |
+    Unmute all tracks and return 1.
+  short: ""
+  parameters: "none"
+
+cquantm:
+  type: "midi"
+  what: |
+    Quantise event frames in the current track, preserving note lengths, with tquantf to the nearest quantise_note denomination, with precision percent strength, starting at start_position for quantise_measures measures. The implementation saves and restores the position and quantization setting, but when getq is nil its fallback is the literal atom pgrid rather than a numeric denominator; restoring that value may fail. Set a numeric quantization with setq first.
+  short: ""
+  parameters: "<position:start_position> <integer:quantise_measures> <integer:quantise_note> <integer:precision>"
+  example: |
+    cquantm 0 8 16 100
+
+tronm:
+  type: "midi"
+  what: |
+    Quantise all events in the current track, including note-off events, with tquanta to the nearest quantise_note denomination, with precision percent strength, starting at start_position for quantise_measures measures. The implementation saves and restores the position and quantization setting, but when getq is nil its fallback is the literal atom pgrid rather than a numeric denominator; restoring that value may fail. Set a numeric quantization with setq first.
+  short: ""
+  parameters: "<position:start_position> <integer:quantise_measures> <integer:quantise_note> <integer:precision>"
+  example: |
+    setq 16
+    tronm 0 8 16 100
+
+quantm:
+  type: "midi"
+  what: |
+    Quantise a track to the nearest quantise_note denomination with a precision of precision percent starting at start_position for quantise_measures measures. The bundled implementation calls cquant rather than cquantm, so its measure-count argument is currently treated as an end position.
+  short: ""
+  parameters: "<string:my_track> <position:start_position> <integer:quantise_measures> <integer:quantise_note> <integer:precision>"
+
+cquant:
+  type: "midi"
+  what: |
+    Quantise the current track to the nearest quantise_note with a precision of precision percent starting at start_position up to end_position.
+  short: ""
+  parameters: "<position:start_position> <position:end_position> <integer:quantise_note> <integer:precision>"
+  example: |
+    cquant 0 end 16 95
+
+quant:
+  type: "midi"
+  what: |
+    Quantise the track to the nearest quantise_note denomination with a precision of precision percent starting at start_position up to end_position.
+  short: ""
+  parameters: "<string:my_track> <position:start_position> <position:end_position> <integer:quantise_note> <integer:precision>"
+  example: |
+    quant piano 0 end 16 100
+
+ccopym:
+  type: "midi"
+  what: |
+    Copy copy_measures from current track starting at start_position to dest_track at dest_position.
+  short: ""
+  parameters: "<position:start_position> <integer:copy_measures> <string:dest_track> <integer:dest_position>"
+  example: |
+    ccopym 0 8 piano 16
+
+icopym:
+  type: "midi"
+  what: |
+    Copy copy_measures from start_position on the current track to dest_position on the current track. No action is taken if the two areas overlap. The bundled implementation requires the destination to be strictly after the source end.
+  short: ""
+  parameters: "<position:start_position> <integer:copy_measures> <integer:dest_position>"
+  example: |
+    icopym 0 8 16
+
+ccopy:
+  type: "midi"
+  what: |
+    Copy everything between start_position and end_position from current track to dest_track at measure dest_position.
+  short: ""
+  parameters: "<position:start_position> <position:end_position> <string:dest_track> <integer:dest_position>"
+  example: |
+    ccopy 0 8 piano 16
+
+icopy:
+  type: "midi"
+  what: |
+    Copy everything from start_position to end_position on the current track to destination position on the current track. If the intervals overlap, nothing will happen. The bundled implementation requires the destination to be strictly after the source end and compares end_position directly; use a numeric end position.
+  short: ""
+  parameters: "<position:start_position> <position:end_position> <integer:dest_position>"
+  example: |
+    icopy 0 8 16
+
+copym:
+  type: "midi"
+  what: |
+    Copy copy_measures from src_track starting at start_position to dest_track at dest_position.
+  short: ""
+  parameters: "<string:src_track> <position:start_position> <integer:copy_measures> <string:dest_track> <integer:dest_position>"
+  example: |
+    copym piano 0 8 clav 16
+
+copy:
+  type: "midi"
+  what: |
+    Copy everything between start_position and end_position from src_track to dest_track at dest_position.
+  short: ""
+  parameters: "<string:src_track> <position:start_position> <position:end_position> <string:dest_track> <integer:dest_position>"
+  example: |
+    copy piano 0 8 clav 16
+
+cchdup:
+  type: "midi"
+  what: |
+    Copy everything recorded on the current track on channel channelnumber to dest_track.
+  short: ""
+  parameters: "<midi_channel:channelnumber> <string:dest_track>"
+  example: |
+    cchdup keyboard manual
+
+chdup:
+  type: "midi"
+  what: |
+    Copy everything recorded on track on channel channelnumber to dest_track.
+  short: ""
+  parameters: "<string:my_track> <midi_channel:channelnumber> <string:dest_track>"
+  example: |
+    chdup organ keyboard pedals
+
+chmap:
+  type: "midi"
+  what: |
+    Copy all events from measure start_position to endPosition from source_track and its default output channel to the same start_position on dest_track and its default output channel. The source and destination tracks must each contain one MIDI channel; the implementation obtains channel identities from tclist.
+  short: ""
+  parameters: "<string:source_track> <position:start_position> <position:end_position> <string:dest_track>"
+  example: |
+    chmap piano 0 8 bass
+
+chmapm:
+  type: "midi"
+  what: |
+    Copy all events from source track starting at measure start_position for copy_measures and the default output channel to dest_track at the same start_position and its default output channel. The source and destination tracks must each contain one MIDI channel; the implementation obtains channel identities from tclist.
+  short: ""
+  parameters: "<string:source_track> <position:start_position> <integer:copy_measures> <string:dest_track>"
+  example: |
+    chmapm piano 2 8 bass
+
+cchmap:
+  type: "midi"
+  what: |
+    Copy all events between start_position and end_position from the current track and its default output channel to dest_track and on its default output channel at the same start_position. The source and destination tracks must each contain one MIDI channel; the implementation obtains channel identities from tclist.
+  short: ""
+  parameters: "<position:start_position> <position:end_position> <string:dest_track>"
+  example: |
+    cchmap 0 8 bass
+
+cchmapm:
+  type: "midi"
+  what: |
+    Copy all events, starting at measure start_position for copy_measures measures from the current track and its default output channel to dest_track on its default output channel. The source and destination tracks must each contain one MIDI channel; the implementation obtains channel identities from tclist.
+  short: ""
+  parameters: "<position:start_position> <integer:copy_measures> <string:dest_track>"
+  example: |
+    cchmapm 0 8 bass
+
+transm:
+  type: "midi"
+  what: |
+    Transpose my_track by semitones starting at start_position for trans_measures measures. Positive values transpose up and negative values down. Restore the position and previously selected track; if no track was selected, leave my_track selected. Return 1 on success or 0 if the track does not exist.
+  short: ""
+  parameters: "<string:my_track> <position:start_position> <integer:trans_measures> <integer:semitones>"
+  example: |
+    transm piano now 8 12
+
+trans:
+  type: "midi"
+  what: |
+    Transpose my_track by semitones between start_position and end_position, resolving symbolic positions with eval_pos. Reject an end before the start; equal endpoints are accepted. Delegate to transm and return its result.
+  short: ""
+  parameters: "<string:my_track> <position:start_position> <position:end_position> <integer:semitones>"
+  example: |
+    trans piano 6 8 2
+
+ctransm:
+  type: "midi"
+  what: |
+    Transpose the current track by semitones starting at start_position for trans_measures measures, preserving the position and track selection. Return 0 if no track is selected; otherwise return the result of transm.
+  short: ""
+  parameters: "<position:start_position> <integer:trans_measures> <integer:semitones>"
+  example: |
+    ctransm now 8 (-12)
+
+ctrans:
+  type: "midi"
+  what: |
+    Transpose the current track by semitones between start_position and end_position. Symbolic positions start, end and now are accepted. Return 0 if no track is selected; otherwise return the result of trans.
+  short: ""
+  parameters: "<position:start_position> <position:end_position> <integer:semitones>"
+  example: |
+    ctrans 0 end 12
+
+rnew:
+  type: "midi"
+  what: |
+    Create a filter named after the current track, route inputchannel to outputchannel, and assign the filter to the track. Add channel-aftertouch (cat) events with values 1 and 0 at measure 0, beat 0, ticks 1 and 2 on outputchannel. Fail if a filter of that name already exists.
+  short: ""
+  parameters: "<string:inputchannel> <string:outputchannel>"
+  example: |
+    rnew keyboard synth
+
+radd:
+  type: "midi"
+  what: |
+    Add an input-to-output mapping to the current track routing filter. If no filter named after the track exists, call rnew to create and assign it.
+  short: ""
+  parameters: "<string:inputchannel> <string:outputchannel>"
+  example: |
+    radd keyboard synth2
+
+rsplit:
+  type: "midi"
+  what: |
+    Add keyboard-split mappings to the current filter for the current track: notes 0 through splitpoint go to leftout, and higher notes go to rightout. Requires an existing track filter; selecting the track also selects its assigned filter.
+  short: ""
+  parameters: "<string:inputchannel> <string:leftout> <string:rightout> <integer:splitpoint>"
+  example: |
+    cf piano
+    rsplit keyboard bass lead 60
+
+gnew:
+  type: "midi"
+  what: |
+    Print instructions for creating a group as a Midish list variable and return 1; this command does not create a group itself.
+  short: ""
+  parameters: "none"
+  example: |
+    gnew
+
+gmute:
+  type: "midi"
+  what: |
+    Mute a group of tracks.
+  short: ""
+  parameters: "<list:my_group>"
+  example: |
+    let band = {piano bass}
+    gmute $band
+
+gunmute:
+  type: "midi"
+  what: |
+    Unmute a group of tracks.
+  short: ""
+  parameters: "<list:my_group>"
+  example: |
+    let band = {piano bass}
+    gunmute $band
+
+gsolo:
+  type: "midi"
+  what: |
+    Solo a group of tracks (mute everything but the group).
+  short: ""
+  parameters: "<list:my_group>"
+  example: |
+    let band = {piano bass}
+    gsolo $band
+
+gshow:
+  type: "midi"
+  what: |
+    Show all tracks in my_group with additional information, restore the previously selected track, and return 1.
+  short: ""
+  parameters: "<list:my_group>"
+  example: |
+    let band = {piano bass}
+    gshow $band
+
+gclrm:
+  type: "midi"
+  what: |
+    Clear clear_measures from all tracks in my_group starting at start_position. Version 1.6 forwards both range arguments correctly to clrm. Return 0 if any track operation fails, otherwise 1.
+  short: ""
+  parameters: "<list:my_group> <position:start_position> <integer:clear_measures>"
+  example: |
+    gclrm {piano bass} 0 8
+
+gclr:
+  type: "midi"
+  what: |
+    Clear all tracks in the group starting at start_position to end_position.
+  short: ""
+  parameters: "<list:my_group> <position:start_position> <position:end_position>"
+  example: |
+    gclr {piano bass} 0 end
+
+gquantm:
+  type: "midi"
+  what: |
+    Quantise all tracks in the group to the nearest quantise_notes with a precision of precision percent, starting at start_position for quantise_measures measures.
+  short: ""
+  parameters: "<list:my_group> <position:start_position> <integer:quantise_measures> <integer:quantise_note> <integer:precision>"
+  example: |
+    gquantm {piano bass} 0 8 16 100
+
+gquant:
+  type: "midi"
+  what: |
+    Quantise all tracks in the group to the nearest quantise_note with a precision of precision percent starting at start_position up to end_position.
+  short: ""
+  parameters: "<list:my_group> <position:start_position> <position:end_position> <integer:quantise_note> <integer:precision>"
+  example: |
+    gquant {piano bass} 0 end 16 100
+
+gcopym:
+  type: "midi"
+  what: |
+    Copy each track from the group to itself starting at start_position for copy_measure measures and put it all at dest_position.
+  short: ""
+  parameters: "<list:my_group> <position:start_position> <integer:copy_measures> <integer:dest_position>"
+  example: |
+    gcopym {piano bass} 0 8 16
+
+gcopy:
+  type: "midi"
+  what: |
+    Copy the contents of each track in the group from start_position to end_position to itself at dest_position.
+  short: ""
+  parameters: "<list:my_group> <position:start_position> <position:end_position> <integer:dest_position>"
+  example: |
+    gcopy {piano bass} 0 8 16
+
+gtransm:
+  type: "midi"
+  what: |
+    Transpose every track in my_group by semitones starting at start_position for trans_measures measures. Continue after failures. Return the last track operation result, or 1 for an empty group; earlier failures can be masked by later successes.
+  short: ""
+  parameters: "<list:my_group> <position:start_position> <integer:trans_measures> <integer:semitones>"
+  example: |
+    let strings = {violin cello viola}
+    gtransm $strings now 8 12
+
+gtrans:
+  type: "midi"
+  what: |
+    Transpose every track in my_group by semitones between start_position and end_position. Symbolic positions start, end and now are accepted. Continue after failures. Return the last track operation result, or 1 for an empty group; earlier failures can be masked by later successes.
+  short: ""
+  parameters: "<list:my_group> <position:start_position> <position:end_position> <integer:semitones>"
+  example: |
+    gtrans {piano bass} 0 end (-12)
+
+snew:
+  type: "midi"
+  what: |
+    Attach an existing software synthesizer MIDI port for output and create an output channel named my_name on MIDI channel 0. Return the device number, or nil on failure. This does not launch a synthesizer process.
+  short: ""
+  parameters: "<string:my_synth> <string:my_name>"
+  example: |
+    snew "FLUID Synth (qsynth)" synth
+
+sdel:
+  type: "midi"
+  what: |
+    Delete soft synthesizer my_name from midish.
+  short: ""
+  parameters: "<string:my_name>"
+  example: |
+    sdel synth
+
+hnew:
+  type: "midi"
+  what: |
+    Call snew for my_synth and my_name, then create a matching input channel on MIDI channel 0. The bundled procedure inherits snew output-only device mode; receiving MIDI may require a device configured with dnew in rw mode.
+  short: ""
+  parameters: "<string:my_synth> <string:my_name>"
+
+hdel:
+  type: "midi"
+  what: |
+    Remove the named synthesizer output channel and device via sdel, then attempt to remove its input channel. The bundled implementation calls undefined iddel and uses inconsistent saved-channel variable names; it may fail after partial removal.
+  short: ""
+  parameters: "<string:my_name>"
+
+ionew:
+  type: "midi"
+  what: |
+    Create input and output channels named new_name on the device used by input channel my_name, with the supplied zero-based MIDI channelnumber.
+  short: ""
+  parameters: "<string:my_name> <string:new_name> <midi_channel:channelnumber>"
+  example: |
+    ionew keyboard drums 9
+
+plen:
+  type: "midi"
+  what: |
+    Set pattern_note_length to a note denominator (16 means a sixteenth note). The value must be at least 2 and divide getunit evenly. Default is 16.
+  short: ""
+  parameters: "<integer:my_note_length>"
+  example: |
+    plen 16
+
+pgrid:
+  type: "midi"
+  what: |
+    Set pattern_grid to a note denominator (8 means an eighth-note step). The value must be nonzero and divide getunit evenly. Default is 16.
+  short: ""
+  parameters: "<integer:my_grid>"
+  example: |
+    pgrid 8
+
+eval_denom:
+  type: "midi"
+  what: |
+    Return 1 if my_denom is nonzero and divides getunit evenly; otherwise print an error and return 0.
+  short: ""
+  parameters: "<integer:my_denom>"
+
+get_step_info:
+  type: "midi"
+  what: |
+    Return the list {beats_per_bar beat_denominator ticks_per_bar ticks_per_beat} calculated by the bundled procedure. Its ticks_per_beat calculation divides ticks_per_bar by the beat denominator.
+  short: ""
+  parameters: "none"
+
+eval_step_in_bar:
+  type: "midi"
+  what: |
+    Return 1 if the tick offset for my_step at denomination my_denom does not exceed my_ticks_per_bar; otherwise print an error and return 0. The bundled check accepts an offset equal to the bar length.
+  short: ""
+  parameters: "<integer:my_step> <integer:my_denom> <integer:my_ticks_per_bar>"
+
+step_to_addev:
+  type: "midi"
+  what: |
+    Convert a step position to start and stop position in taddev format.
+  short: ""
+  parameters: "<integer:my_bar> <integer:my_step> <integer:my_denom> <list:my_step_info>"
+
+step_to_ticks:
+  type: "midi"
+  what: |
+    Convert a note length and position to ticks.
+  short: ""
+  parameters: "<integer:my_step> <integer:my_denom>"
+  example: |
+    print [step_to_ticks 1 16]
+
+ticks_to_step:
+  type: "midi"
+  what: |
+    Convert a bar and tick offset to a {bar ticks 96} list, advancing bars recursively when needed. The final denominator is hardcoded to 96 in the bundled implementation.
+  short: ""
+  parameters: "<integer:my_bar> <integer:my_ticks> <list:my_step_info>"
+
+ticks_to_addev:
+  type: "midi"
+  what: |
+    Convert a bar and tick offset to a {bar beat tick} list using my_step_info. For offsets beyond the bar the bundled implementation delegates to ticks_to_step.
+  short: ""
+  parameters: "<integer:my_bar> <integer:my_ticks> <list:my_step_info>"
+
+add_note_position:
+  type: "midi"
+  what: |
+    Add a note value to a position in format bar step denom and return a position in bar step denom format.
+  short: ""
+  parameters: "<integer:my_lhs_bar> <integer:my_lhs_step> <integer:my_lhs_denom> <integer:my_rhs_step> <integer:my_rhs_denom>"
+
+add_note_position_addev:
+  type: "midi"
+  what: |
+    Add a note value to a position in format bar step denom and return a position in format bar beat ticks.
+  short: ""
+  parameters: "<integer:my_lhs_bar> <integer:my_lhs_step> <integer:my_lhs_denom> <integer:my_rhs_step> <integer:my_rhs_denom>"
+
+ppenv:
+  type: "midi"
+  what: |
+    Add a note to every channel listed by tclist for the current track. Use my_bar, my_step, explicit note denomination my_denom, my_note and my_velocity. Note duration uses pattern_note_length. Requires existing channel events in the track, normally established by rnew.
+  short: ""
+  parameters: "<integer:my_bar> <integer:my_step> <integer:my_denom> <integer:my_note> <integer:my_velocity>"
+  example: |
+    ppenv 1 3 8 60 100
+
+ppen:
+  type: "midi"
+  what: |
+    Add a note to every channel listed by tclist for the current track. Use my_bar, my_step, explicit note denomination my_denom and my_note; velocity is 127. Note duration uses pattern_note_length. Requires existing channel events in the track, normally established by rnew.
+  short: ""
+  parameters: "<integer:my_bar> <integer:my_step> <integer:my_denom> <integer:my_note>"
+  example: |
+    ppen 1 3 8 60
+
+pstepv:
+  type: "midi"
+  what: |
+    Add a note to every channel listed by tclist for the current track. Use my_bar, my_step on pattern_grid, my_note and my_velocity. Note duration uses pattern_note_length. Requires existing channel events in the track, normally established by rnew.
+  short: ""
+  parameters: "<integer:my_bar> <integer:my_step> <integer:my_note> <integer:my_velocity>"
+  example: |
+    pstepv 1 5 60 100
+
+pstep:
+  type: "midi"
+  what: |
+    Add a note to every channel listed by tclist for the current track. Use my_bar, my_step on pattern_grid and my_note; velocity is 127. Note duration uses pattern_note_length. Requires existing channel events in the track, normally established by rnew.
+  short: ""
+  parameters: "<integer:my_bar> <integer:my_step> <integer:my_note>"
+  example: |
+    pstep 1 5 60
+
+prepeatv:
+  type: "midi"
+  what: |
+    Add MIDI-note note at velocity my_velocity to bar my_bar starting at position my_step on the grid repeated my_repeat times as my_denom note values.
+  short: ""
+  parameters: "<integer:my_bar> <integer:my_step> <integer:my_note> <integer:my_velocity> <integer:my_repeat> <integer:my_denom>"
+  example: |
+    prepeatv 2 6 60 100 8 16
+
+prepeat:
+  type: "midi"
+  what: |
+    Add MIDI-note note at velocity 127 to bar my_bar starting on position my_step on the grid, repeated my_repeat times as my_denom note length.
+  short: ""
+  parameters: "<integer:my_bar> <integer:my_step> <integer:my_note> <integer:my_repeat> <integer:my_denom>"
+  example: |
+    prepeat 1 2 60 6 12
+
+
+fs_version:
+  type: "midi"
+  what: |
+    Print "Midish Extra Commands Version 1.6, (c) 2014-19 Jeanette C." and return 1.
+  short: ""
+  parameters: "none"
+  example: |
+    fs_version
+
 
 @@ aux_midi_commands
-# This is a Midish configuration file written by F. Silvain.
+# This is a Midish configuration file written by Jeanette C.
 # Get Midish from:
 # http://www.midish.org/
 # This file is GPL version 3 or later.
@@ -5858,6 +7887,7 @@ proc eval_mute_status {
 		}
 		return $mute_status;
 	} else {
+		print "No track currently selected.";
 		return nil;
 	}
 }
@@ -5893,7 +7923,7 @@ proc eval_pos my_pos {
 # Evaluate if second argument is greater than first argument
 # (for position ranges)
 proc eval_positive my_start my_end {
-	if $my_start >= $my_end {
+	if $my_start > $my_end {
 		print "Start must be less or equal to end.";
 		print {"start is:" $my_start};
 		print {"End is:" $my_end};
@@ -5942,6 +7972,7 @@ proc eval_dest_track my_track {
 		tnew $my_track;
 		ct $cur_track;
 	}
+	return 1;
 }
 
 #---------------------------------------
@@ -5955,6 +7986,7 @@ proc eval_dest_track my_track {
 proc fw forward_measures {
 	let new_pos = [getpos] + $forward_measures;
 	g $new_pos;
+	return 1;
 }
 
 # Rewind rewind_measures from current position or go to 0 if resulting
@@ -5968,7 +8000,6 @@ proc rw rewind_measures {
 	if $new_pos < 0 {
 		let new_pos = 0;
 		print {"Unable to rewind" $rewind_measures "from" [getpos] "going to 0."};
-		return 0;
 	}
 	g $new_pos;
 	return 1;
@@ -5985,6 +8016,7 @@ proc show {
 		tshow $i;
 	}
 	sec_ct $cur_track;
+	return 1;
 }
 
 # Print information about the current track
@@ -6015,6 +8047,7 @@ proc cclrm start_position clear_measures {
 		g $cur_pos;
 		return 1;
 	} else {
+		print "No track currently selected.";
 		return 0;
 	}
 }
@@ -6030,6 +8063,7 @@ proc clrm my_track start_position clear_measures {
 		sec_ct $cur_track;
 		return 1;
 	} else {
+		print "No track currently selected.";
 		return 0;
 	}
 }
@@ -6044,6 +8078,7 @@ proc cclr start_position end_position {
 		let clear_measures = $end_pos - $start_pos;
 		return [cclrm $start_pos $clear_measures];
 	} else {
+		print "Start position after end position. Please switch the two.";
 		return 0;
 	}
 }
@@ -6058,6 +8093,7 @@ proc clr my_track start_position end_position {
 		return [cclr $start_position $end_position];
 		sec_ct $cur_track;
 	} else {
+		print "No track currently selected.";
 		return 0;
 	}
 }
@@ -6068,6 +8104,7 @@ proc cmute {
 		mute [gett];
 		return 1;
 	} else {
+		print "No track currently selected.";
 		return 0;
 	}
 }
@@ -6078,6 +8115,7 @@ proc cunmute {
 		unmute [gett];
 		return 1;
 	} else {
+		print "No track currently selected.";
 		return 0;
 	}
 }
@@ -6092,6 +8130,7 @@ proc csolo {
 		unmute $cur_track;
 		return 1;
 	} else {
+		print "No track currently selected.";
 		return 0;
 	}
 }
@@ -6105,6 +8144,7 @@ proc solo my_track {
 		sec_ct $cur_track;
 		return $cur_return_value;
 	} else {
+		print {my_track "is not a valid track. Please check your spelling."};
 		return 0;
 	}
 }
@@ -6114,6 +8154,7 @@ proc nosolo {
 	for i in [tlist] {
 		unmute $i;
 	}
+	return 1;
 }
 
 # Quantise current track to the nearest quantise_note denomination with a
@@ -6130,15 +8171,39 @@ proc cquantm start_position quantise_measures quantise_note precision {
 		if [getq] {
 			let cur_quant = [getq];
 		} else {
-			let cur_quant = 8;
+			let cur_quant = pgrid;
 		}
 		setq $quantise_note;
 		sel $quantise_measures;
-		tquant $precision;
+		tquantf $precision;
 		g $cur_pos;
 		setq $cur_quant;
 		return 1;
 	} else {
+		print "No track currently selected.";
+		return 0;
+	}
+}
+
+# Quantise all events (including note off
+proc tronm start_position quantise_measures quantise_note precision {
+	if [eval_cur_track] {
+		let cur_pos = [getpos];
+		let start_pos = [eval_pos $start_position];
+		g $start_pos;
+		if [getq] {
+			let cur_quant = [getq];
+		} else {
+			let cur_quant = pgrid;
+		}
+		setq $quantise_note;
+		sel $quantise_measures;
+		tquanta $precision;
+		g $cur_pos;
+		setq $cur_quant;
+		return 1;
+	} else {
+		print "No track currently selected.";
 		return 0;
 	}
 }
@@ -6157,6 +8222,7 @@ proc quantm my_track start_position quantise_measures quantise_note precision {
 		sec_ct $cur_track;
 		return $cur_return_value;
 	} else {
+		print {my_track "is not a valid track. Please check your spelling."};
 		return 0;
 	}
 }
@@ -6173,6 +8239,7 @@ proc cquant start_position end_position quantise_note precision {
 		let quantise_measures = $end_pos - $start_pos;
 		return [cquantm $start_pos $quantise_measures $quantise_note $precision];
 	} else {
+		print "Start is after end position. Please switch the two.";
 		return 0;
 	}
 }
@@ -6189,6 +8256,7 @@ proc quant my_track start_position end_position quantise_note precision {
 		let quantise_measures = $end_pos - $start_pos;
 		return [quantm $my_track $start_pos $quantise_measures $quantise_note $precision];
 	} else {
+		print "Start is after end position, please switch the two.";
 		return 0;
 	}
 }
@@ -6214,6 +8282,7 @@ proc ccopym start_position copy_measures dest_track dest_position {
 		g $cur_pos;
 		return 1;
 	} else {
+		print "No track currently selected.";
 		return 0;
 	}
 }
@@ -6236,6 +8305,7 @@ proc icopym start_position copy_measures dest_position {
 			return 0;
 		}
 	} else {
+		print "No track currently selected.";
 		return 0;
 	}
 }
@@ -6252,6 +8322,7 @@ proc ccopy start_position end_position dest_track dest_position {
 		let copy_measures = $end_pos - $start_pos;
 		return [ccopym $start_pos $copy_measures $dest_track $dest_position];
 	} else {
+		print "Start after end position, please switch the two.";
 		return 0;
 	}
 }
@@ -6274,6 +8345,7 @@ proc icopy start_position end_position dest_position {
 			return 0;
 		}
 	} else {
+		print "No track currently selected.";
 		return 0;
 	}
 }
@@ -6289,6 +8361,7 @@ proc copym src_track start_position copy_measures dest_track dest_position {
 		sec_ct $cur_track;
 		return $cur_return_value;
 	} else {
+		print {$src_track "is not a valid track. Please check your spelling."};
 		return 0;
 	}
 }
@@ -6305,6 +8378,7 @@ proc copy src_track start_position end_position dest_track dest_position {
 		sec_ct $cur_track;
 		return $cur_return_value;
 	} else {
+		print {$src_track "is not a valid track. Please check your spelling."};
 		return 0;
 	}
 }
@@ -6335,6 +8409,7 @@ proc cchdup channelnumber dest_track {
 		ev {any};
 		return 1;
 	} else {
+		print "No track currently selected.";
 		return 0;
 	}
 }
@@ -6354,6 +8429,7 @@ proc chdup my_track channelnumber dest_track {
 		ct $cur_track;
 		return $cur_return_value;
 	} else {
+		print {$my_track "is not a valid track. Please check your spelling."};
 		return 0;
 	}
 }
@@ -6445,6 +8521,7 @@ proc cchmap start_position end_position  dest_track {
 		let src_track = [gett];
 		return [chmap $src_track $start_position $end_position $dest_track];
 	} else {
+		print "No track currently selected.";
 		return 0;
 	}
 }
@@ -6463,8 +8540,80 @@ proc cchmapm start_position copy_measures dest_track {
 		let src_track = [gett];
 		return [chmapm $src_track $start_position $copy_measures $dest_track];
 	} else {
+		print "No track currently selected.";
 		return 0;
 	}
+}
+
+# Transpose track my_track, for trans_measures measures, starting at
+# start_position by semitones.
+# Example:
+#  transm piano now 8 12 # tranpose piano for 8 measures, starting now by
+#                        # one octave (12 semitones)
+proc transm my_track start_position trans_measures semitones {
+	if [eval_track $my_track] {
+		if [eval_cur_track] {
+			let cur_track = [gett];
+		} else {
+			let cur_track = $my_track;
+		}
+		let start_pos = [eval_pos $start_position];
+		let cur_pos = [getpos];
+		ct $my_track;
+		g $start_pos;
+		sel $trans_measures;
+		ttransp $semitones;
+		g $cur_pos;
+		ct $cur_track;
+		return 1;
+	} else {
+		print {"The source track" $my_track "does not exist."};
+		return 0;
+	}
+	return 1;
+}
+
+# Tranpose my_track by semitones between start_position and end_position.
+# Example:
+#  trans piano 6 8 2 # Transpose track piano between measures 6 and 8 by
+#                    # 2 semitones
+proc trans my_track start_position end_position semitones {
+	let start_pos = [eval_pos $start_position];
+	let end_pos = [eval_pos $end_position];
+	if [eval_positive $start_pos $end_pos] {
+		let trans_measures = $end_pos - $start_pos;
+		return [transm $my_track $start_pos $trans_measures $semitones];
+	} else {
+		print "Start after end position, please switch the two.";
+		return 0;
+	}
+	return 1;
+}
+
+# Transpose the current track by semitones over trans_measures starting at
+# start_position.
+proc ctransm start_position trans_measures semitones {
+	if [eval_cur_track] {
+		let my_track = [gett];
+		return [transm $my_track $start_position $trans_measures $semitones];
+	} else {
+		print "No track currently selected.";
+		return 0;
+	}
+	return 1;
+}
+
+# Transpose the current track by semitones, between start_position and
+# end_position.
+proc ctrans start_position end_position semitones {
+	if [eval_cur_track] {
+		let my_track = [gett];
+		return [trans $my_track $start_position $end_position $semitones];
+	} else {
+		print "No track currently selected.";
+		return 0;
+	}
+	return 1;
 }
 
 # Set input and output channel for the current track.
@@ -6482,16 +8631,20 @@ proc rnew inputchannel outputchannel {
 				} else {
 					fnew $fname;
 					fmap {any $inputchannel} {any $outputchannel};
-					taddev 0 0 0 {kat $outputchannel 0 0};
+					taddev 0 0 1 {cat $outputchannel 1};
+					taddev 0 0 2 {cat $outputchannel 0};
 					tsetf $fname;
 				}
 			} else {
+				print {"output channel" $outputchannel "does not exist."};
 				return 0;
 			}
 		} else {
+			print {"Input channel" $inputchannel "does not exist."};
 			return 0;
 		}
 	} else {
+		print "No track currently selected.";
 		return 0;
 	}
 	return 1;
@@ -6509,16 +8662,18 @@ proc radd inputchannel outputchannel {
 					cf $fname;
 					fmap {any $inputchannel} {any $outputchannel};
 				} else {
+					print {"Output channel" $outputchannel "does not exist."};
 					return 0;
 				}
 			} else {
+				print {"Input channel" $inputchannel "does not exist."};
 				return 0;
 			}
 		} else {
-			print "Routing filter doesn't exist. Use rnew. Stopping...";
-			return 0;
+			return [rnew $inputchannel $outputchannel];
 		}
 	} else {
+		print "No track currently selected.";
 		return 0;
 	}
 	return 1;
@@ -6541,6 +8696,7 @@ proc rsplit inputchannel leftout rightout splitpoint {
 			return 0;
 		}
 	} else {
+		print "No track currently selected.";
 		return 0;
 	}
 	return 1;
@@ -6556,6 +8712,7 @@ proc gnew {
 	print "tnew violin";
 	print "tnew viola";
 	print "let strings = {violin cello viola}";
+	return 1;
 }
 
 # Mute a group of tracks
@@ -6613,6 +8770,7 @@ proc gshow my_group {
 		tshow $i;
 	}
 	sec_ct $cur_track;
+	return 1;
 }
 
 # Clear clear_measures from all tracks in the group starting at start_position
@@ -6624,7 +8782,7 @@ proc gshow my_group {
 proc gclrm my_group start_position clear_measures {
 	let cur_return_value = 1;
 	for i in $my_group {
-		let tmp_return_value = [clrm $i];
+		let tmp_return_value = [clrm $i $start_position $clear_measures];
 		if ($tmp_return_value == 0) {
 			let cur_return_value = 0;
 		}
@@ -6652,8 +8810,10 @@ proc gclr my_group start_position end_position {
 		}
 		return $cur_return_value;
 	} else {
+		print "Start after end position, please switch the two.";
 		return 0;
 	}
+	return 1;
 }
 
 # Quantise all track in the group to the nearest quantise_notes with a
@@ -6691,6 +8851,7 @@ proc gquant my_group start_position end_position quantise_note precision {
 		let quantise_measures = $end_pos - $start_pos;
 		return [gquantm $my_group $start_pos $quantise_measures $quantise_note $precision];
 	} else {
+		print "Start after end position, please switch the two.";
 		return 0;
 	}
 }
@@ -6720,8 +8881,40 @@ proc gcopy my_group start_position end_position dest_position {
 		let copy_measures = $end_pos - $start_pos;
 		return [gcopym $my_group $start_pos $copy_measures $dest_position];
 	} else {
+		print "Start after end position, please switch the two.";
 		return 0;
 	}
+}
+
+# Transpose group my_group by semitones for trans_measures, starting at
+# start position:
+# gtransm $strings now 8 12 # transpose group strings starting now for 8
+#                           # measure by one octave (12 semitones)
+proc gtransm my_group start_position trans_measures semitones {
+	let cur_return = 1;
+	for i in $my_group {
+		let cur_return = [transm $i $start_position $trans_measures $semitones];
+		# if $cur_return == 0 {
+		#	print "An error occured in transposition.";
+		#	print {"The offending track was" $i};
+		#	return 0;
+		#}
+	}
+	return $cur_return;
+}
+
+# Transpose my_group by semitones, between start_position and end_position.
+proc gtrans my_group start_position end_position semitones {
+	let cur_return = 1;
+	for i in $my_group {
+		let cur_return = [trans $i $start_position $end_position $semitones];
+		# if $cur_return == 1 {
+		#	print "An error occured in transposition.";
+		#	print {"The offending track was" $i};
+		#	return 0;
+		# }
+	}
+	return $cur_return;
 }
 
 #---------------------------------------
@@ -6766,6 +8959,7 @@ proc sdel my_name {
 		co $cur_ochan;
 		return $devnum;
 	} else {
+		print {"Output channel" $my_name "does not exist."};
 		return nil;
 	}
 }
@@ -6808,6 +9002,7 @@ proc hdel my_name {
 			return 0;
 		}
 	} else {
+		print {"Input channel" $my_name "does not exist."};
 		return 0;
 	}
 }
@@ -6834,6 +9029,7 @@ proc ionew my_name new_name channelnumber {
 			return 0;
 		}
 	} else {
+		print {"Input channel" $my_name "does not exist."};
 		return 0;
 	}
 }
@@ -6854,6 +9050,7 @@ proc plen my_note_length {
 		let pattern_note_length = $my_note_length;
 		return 1;
 	} else {
+		print {"note denomination" $my_note_length "is out of range."};
 		return 0;
 	}
 }
@@ -6866,6 +9063,7 @@ proc pgrid my_grid {
 		let pattern_grid = $my_grid;
 		return 1;
 	} else {
+		print {"Note denomination" $my_grid "is out of range."};
 		return 0;
 	}
 }
@@ -7014,16 +9212,20 @@ proc ppenv my_bar my_step my_denom my_note my_velocity {
 					return 1;
 				} else {
 					g $cur_pos;
+					print "This bar doesn't have so many steps.";
 					return 0;
 				}
 			} else {
 				g $cur_pos;
+				print "Pattern note length (plen) is set incorrectly.";
 				return 0;
 			}
 		} else {
+			print "Step size (pgrid) is set incorrectly.";
 			return 0;
 		}
 	} else {
+		print "No track currently selected.";
 		return 0;
 	}
 }
@@ -7089,7 +9291,16 @@ proc prepeat my_bar my_step my_note my_repeat my_denom {
 	return [prepeatv $my_bar $my_step $my_note 127 $my_repeat $my_denom];
 }
 
-print "FS Midish Extram Commands, version 1.5";
+#---------------------------------------
+### Miscellaneous functions
+
+# Print the version of this command set
+proc fs_version {
+	print "Midish Extra Commands Version 1.6, (c) 2014-19 Jeanette C.";
+	return 1;
+}
+
+print "Midish Extra Commands, version 1.6";
 print "For patterns to work correctly use the rnew function for your tracks";
 print {"The current pattern grid size is" $pattern_grid};
 print {"The current note length (denomination) for pattern commands is" $pattern_note_length};

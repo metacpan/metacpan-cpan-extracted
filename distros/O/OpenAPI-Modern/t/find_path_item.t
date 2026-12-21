@@ -1631,6 +1631,82 @@ YAML
     },
     'error locations are correct after multiple unanchored matches of uri against paths, with bad method',
   );
+
+
+  $openapi = OpenAPI::Modern->new(
+    openapi_uri => $doc_uri,
+    openapi_schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
+paths:
+  /foo!bar:
+    get: {}
+  /foo/{foo_id}:
+    parameters:
+      - name: foo_id
+        in: path
+        required: true
+        schema: {}
+    get: {}
+YAML
+
+  ok($openapi->find_path_item($options = { request => request('GET', 'http://example.com/foo%21bar') }),
+    to_str(@request).': lookup succeeded');
+  cmp_result(
+    $options,
+    {
+      request => isa('Mojo::Message::Request'),
+      uri => isa('Mojo::URL'),
+      _path_item => { get => ignore },
+      _operation => ignore,
+      _operation_path_suffix => '/get',
+      path_template => '/foo!bar',
+      path_captures => {},
+      uri_captures => {},
+      method => 'GET',
+      operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo!bar get)))),
+      errors => [],
+    },
+    'an unnormalized URI will still match, after normalization',
+  );
+
+  ok($openapi->find_path_item($options = { request => request('GET', 'http://example.com/foo/a%21%2Fb') }),
+    to_str(@request).': lookup succeeded');
+  cmp_result(
+    $options,
+    {
+      request => isa('Mojo::Message::Request'),
+      uri => isa('Mojo::URL'),
+      _path_item => { get => ignore, parameters => ignore },
+      _operation => ignore,
+      _operation_path_suffix => '/get',
+      path_template => '/foo/{foo_id}',
+      path_captures => { foo_id => 'a!%2Fb' },
+      uri_captures => { foo_id => 'a!%2Fb' },
+      method => 'GET',
+      operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id} get)))),
+      errors => [],
+    },
+    'path capture variable characters are normalized',
+  );
+
+  ok(!$openapi->find_path_item($options = { request => @request = request('GET', 'http://example.com/foo%2Fbar') }),
+    to_str(@request).': lookup failed');
+  cmp_result(
+    $options,
+    {
+      request => isa('Mojo::Message::Request'),
+      uri => isa('Mojo::URL'),
+      method => 'GET',
+      errors => [
+        methods(TO_JSON => {
+          instanceLocation => '/request',
+          keywordLocation => '/paths',
+          absoluteKeywordLocation => $doc_uri.'#/paths',
+          error => 'no match found for request '.to_str(@request),
+        }),
+      ],
+    },
+    'an encoded / is not decoded when performing the match',
+  );
 };
 
 subtest 'matching with server urls' => sub {
@@ -3459,44 +3535,6 @@ YAML
       errors => [],
     },
     'correct sort order is used when finding the first matching path-item',
-  );
-
-  ok($openapi->find_path_item($options = { @request = (method => 'GET', uri => 'http://example.com/login/%7Eether') }),
-    to_str(@request).': lookup succeeded');
-  cmp_result(
-    $options,
-    {
-      uri => isa('Mojo::URL'),
-      method => 'GET',
-      path_template => '/login/{username}',
-      path_captures => { username => '%7Eether' },
-      uri_captures => { username => '%7Eether' },
-      _path_item => { map +($_ => ignore), qw(parameters get ) },
-      _operation => ignore,
-      _operation_path_suffix => '/get',
-      operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /login/{username} get)))),
-      errors => [],
-    },
-    'url-escaped characters in the URI do not match against an unescaped template',
-  );
-
-  ok($openapi->find_path_item($options = { @request = (method => 'GET', uri => 'http://example.com/login/%5Fether') }),
-    to_str(@request).': lookup succeeded');
-  cmp_result(
-    $options,
-    {
-      uri => isa('Mojo::URL'),
-      method => 'GET',
-      path_template => '/login/{username}',
-      path_captures => { username => '%5Fether' },
-      uri_captures => { username => '%5Fether' },
-      _path_item => { map +($_ => ignore), qw(parameters get ) },
-      _operation => ignore,
-      _operation_path_suffix => '/get',
-      operation_uri => str($doc_uri->clone->fragment(jsonp(qw(/paths /login/{username} get)))),
-      errors => [],
-    },
-    'url-escaped characters in the URI can still be matched, and are reported unescaped',
   );
 
 

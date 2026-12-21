@@ -2,11 +2,14 @@
 # routines for reading tempo map are in the root namespace
 {
 package Audio::Nama::Tempo::Chunk;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 use Audio::Nama::Globals qw($config);
 use Audio::Nama::Object qw( label bars meter tempo tick index);
-use List::Util qw(sum);
 # we divide time in chunks specified by klick metronome tempo map
 # 
 # label: name for this tempo section, e.g. Tempo object, e.g. chunk
@@ -44,7 +47,7 @@ sub new ($class, %args) {
 		push @chunks, $self;
 }
 sub my_length ($self) {
-	$self->bars * $self->count * $self->note_length;
+	$self->time_at_note_position($self->beats);
 }
 sub previous ($self) {
 	$self->index > 0 and $chunks[$self->index - 1] 
@@ -86,134 +89,70 @@ sub note_fraction ($self) {
 }
 
 sub note_length ($self){
-	if ( $self->fixed_tempo ){
-		my $beat_length = 60 / $self->tempo;
-		my $seconds_per_note =  $beat_length * $self->note_fraction;
-	}	
+	$self->note_length_at(0);
 }
-=comment
-	else {
-		my $nl_start = note_length($self->start_tempo, $self->note_fraction);
-		my $nl_end   = note_length($self->end_tempo,   $self->note_fraction);
-		my $delta = ($nl_end - $nl_start) / $self->notes;
-		for my $incr (0 .. $self->notes - 1){
-			push @note_lengths, ($nl_start + $incr * $delta);
-		}
+
+# Klick ramps BPM linearly over musical position.  Integrating reciprocal
+# tempo gives elapsed time; allowing a fractional note position extends the
+# same curve to Nama's ticks while preserving Klick's beat boundaries.
+sub time_at_note_position ($self, $position) {
+	return 0 if $position == 0;
+
+	my $start = $self->start_tempo;
+	if ($self->fixed_tempo) {
+		return $position * 240 / ($self->note * $start);
 	}
-=cut;
 
-sub ratio {
-	my ($start_bpm, $end_bpm, $beats) = @_;
-	my $ratio = exp( log(bpm_to_length($end_bpm) / bpm_to_length($start_bpm)) / $beats );
+	my $change = $self->end_tempo - $start;
+	my $tempo_at_position = $start
+		+ $change * $position / $self->beats;
 
+	240 * $self->beats
+		/ ($self->note * $change)
+		* log($tempo_at_position / $start);
 }
 
-sub bpm_to_length {
-	my $bpm = shift;
-	60 / $bpm 
+sub time_after_notes ($self, $notes) {
+	$self->time_at_note_position($notes);
 }
 
-sub note_position_during_tempo_ramp {
-
-=comment
-	my ($start_bpm, $end_bpm, $beats, $nth) = @_;
-
-	# start_tempo: beats per minute
-	# end_tempo: beats per minute
-	# nth: beat whose position we want
-	# beats: total beats in ramp interval
-
-	return 0 if $nth == 1;
-	Audio::Nama::throw("$nth: zero or missing nth beat"), return if ! $nth;
-
-	# To determine the start of a beat we accumlate
-	# time through the end of the previous beat.
-
-	# we will change time by a constant delta
-
-	# delta = total change / number of steps (n)
-
-	# increment first note length by 0 delta
-	# increment second note by 1 delta
-	# increment (nth) note by (n-1) delta
-	
-	# we only increment (no. of steps - 1) times, since the measure
-	# following the ramp will presumably continue with the tempo
-	# at ramp end. 
-
-	# example: For 4 measures of 4/4, the delta is total change in beat length/16, 
-	# we then increment length of subsequent beats from beat 2 to beat 16 by
-	# delta. The first note of the next measure will be at the intended tempo
-
-	my $t1 = bpm_to_length($start_bpm);
-	my $tn = bpm_to_length($end_bpm);
-
-	my $pos = $m * ($t1 + ($tn - $t1) / $n * ($m - 1) / 2);
-    
-	# Consider this ramp. The initial time interval 
-    # 
-    # t0  = 60 s / 100 bpm = 0.6 s.  
-    # 
-    # The final time interval after 16 beats is 
-    # 
-    # t16 = 60 s / 120 bpm = 0.5 s.
-    # 
-    # There are two ways I can think of for the time interval between beats to
-    # change.  One is when the time interval changes linearly with the number of
-    # beats; the other is that the time interval changes by a constant ratio with
-    # each beat.
-    # 
-    # Let's consider the linear change first.  For your case, the time change
-    # with each beat delta ("d") is given by
-    # 
-    # d = (tn - t1) / n  Where n is the number of notes in the chunk
-    # 
-    # The time Tm when the mth note ends is
-    # Tm =  t1 + ...+ tm
-    #     = t1 + (t1 + d) + (t1 + 2 d) + ,,, (t0 + (m-1)d )
-    #     = m t1  +  (1 + ... m - 1) d
-    # 
-    # There are m - 1 terms in the sum (1 + 2 + ... m - 1), and
-    # the average term is  (m / 2)  
-    # 
-    # sum = (m - 1)(m / 2)
-    # 
-    # Plugging into T,
-    # 
-    # Tm = m t1 +  d (m-1) m / 2
-    # 
-    # substitute d to get
-    # 
-    # Tm = m t1 +  (tn - t1) / n * (m - 1) * m  / 2
-    # Tm = m (t1 + (tn - t1) / n * (m - 1) / 2 )
-
-=cut
+sub time_after_ticks ($self, $ticks) {
+	$self->time_at_note_position($ticks / $self->ticks_per_note);
 }
 
-sub quarter_length {
-	my $bpm = shift;
-	my $bps = $bpm / 60;
-	my $seconds_per_beat = 1 / $bps
+sub note_length_at ($self, $note_index) {
+	$self->time_at_note_position($note_index + 1)
+		- $self->time_at_note_position($note_index);
 }
-sub fixed_tempo {
-	my $self = shift;
+
+sub tick_length_at ($self, $tick_index) {
+	$self->time_after_ticks($tick_index + 1)
+		- $self->time_after_ticks($tick_index);
+}
+sub fixed_tempo ($self) {
 	$self->{tempo} !~ /-/;	
 }
-sub start_tempo {
-	my $self = shift;
-	my ($start_bpm) = $self->fixed_tempo ? $self->tempo
-										   : $self->tempo =~ / (\d+) - /x;
+sub start_tempo ($self) {
+	return $self->tempo if $self->fixed_tempo;
+	my ($start_bpm) = $self->tempo =~ / (\d+) - /x;
+	$start_bpm;
 }
-sub end_tempo {
-	my $self = shift;
-	my ($end_bpm) = $self->fixed_tempo ? $self->tempo
-										 : $self->tempo =~ / - (\d+) /x;
+sub end_tempo ($self) {
+	return $self->tempo if $self->fixed_tempo;
+	my ($end_bpm) = $self->tempo =~ / - (\d+) /x;
+	$end_bpm;
+}
+sub ticks_per_note ($self) {
+	$config->{ticks_per_quarter_note} * $self->note_fraction;
 }
 }
-
 {
 package Audio::Nama::Tempo::Bar;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 use Audio::Nama::Object qw(chunk index);
 
 sub new ($class, %args) {
@@ -221,11 +160,15 @@ sub new ($class, %args) {
 }
 sub start_pos ($self)
 {
-	$self->chunk->start_pos + ($self->index - 1) * $self->chunk->count * $self->chunk->note_length
+	my $chunk = $self->chunk;
+	my $notes = ($self->index - 1) * $chunk->count;
+	$chunk->start_pos + $chunk->time_after_notes($notes);
 }
 sub end_pos ($self)
 {
-	$self->start_pos + $self->chunk->count * $self->chunk->note_length
+	my $chunk = $self->chunk;
+	my $notes = $self->index * $chunk->count;
+	$chunk->start_pos + $chunk->time_after_notes($notes);
 }
 sub beat ($self, $beat_index) {
 	Audio::Nama::Tempo::Beat->new( bar => $self,
@@ -236,7 +179,11 @@ sub beat ($self, $beat_index) {
 
 {
 package Audio::Nama::Tempo::Beat;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 use Audio::Nama::Object qw(bar index);
 
 sub new ($class, %args) {
@@ -245,20 +192,14 @@ sub new ($class, %args) {
 sub end_pos ($self) {
 	my $bar = $self->bar;
 	my $chunk = $self->bar->chunk;
-	if ( $chunk->fixed_tempo ){
-		$bar->start_pos + $self->index * $chunk->note_length;
-	}
-	else { die "no support for tempo ramp" }
-
+	my $notes = ($bar->index - 1) * $chunk->count + $self->index;
+	$chunk->start_pos + $chunk->time_after_notes($notes);
 }
 sub start_pos ($self) {
 	my $bar = $self->bar;
 	my $chunk = $self->bar->chunk;
-	if ( $chunk->fixed_tempo ){
-		$bar->start_pos + ($self->index - 1) * $chunk->note_length;
-	}
-	else { die "no support for tempo ramp" }
-
+	my $notes = ($bar->index - 1) * $chunk->count + $self->index - 1;
+	$chunk->start_pos + $chunk->time_after_notes($notes);
 }
 sub tick ($self, $tick_index) {
 	Audio::Nama::Tempo::Tick->new( beat => $self, index => $tick_index)
@@ -269,7 +210,11 @@ sub tick ($self, $tick_index) {
 
 {
 package Audio::Nama::Tempo::Tick;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 use Audio::Nama::Object qw(beat index);
 
 sub new ($class, %args) {
@@ -278,36 +223,38 @@ sub new ($class, %args) {
 sub end_pos ($self) {
 	my $beat = $self->beat;
 	my $chunk = $beat->bar->chunk;
-	if ( $chunk->fixed_tempo ){
-		$beat->start_pos + $self->index * $chunk->note_length / 24;
-	}
-	else { die "no support for tempo ramp" }
-
+	my $note_index = ($beat->bar->index - 1) * $chunk->count
+	               + $beat->index - 1;
+	my $ticks = $note_index * $chunk->ticks_per_note + $self->index;
+	$chunk->start_pos + $chunk->time_after_ticks($ticks);
 }
 sub start_pos ($self) {
 	my $beat = $self->beat;
 	my $bar = $beat->bar;
 	my $chunk = $bar->chunk;
-	if ( $chunk->fixed_tempo ){
-		$beat->start_pos + ($self->index - 1) * $chunk->note_length/ 24;
-	}
-	else { die "no support for tempo ramp" }
-
+	my $note_index = ($bar->index - 1) * $chunk->count
+	               + $beat->index - 1;
+	my $ticks = $note_index * $chunk->ticks_per_note + $self->index - 1;
+	$chunk->start_pos + $chunk->time_after_ticks($ticks);
 }
 }
 
 package Audio::Nama;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 use Data::Dumper::Concise;
 use Audio::Nama::Log qw(logsub logpkg);
 use Audio::Nama::Util qw(strip_comments);
-use File::Slurp;
+use Path::Tiny qw(path);
 use List::Util qw(sum);
 use autodie qw(:all);
 
 my $label = qr| (?<label> [-_\d\w]+) :       |x;
 my $bars  = qr| (?<bars>  \d+      )         |x;
-my $meter = qr| (?<meter> \d / \d  )         |x;
+my $meter = qr| (?<meter> \d+ / \d+)         |x;
 my $chunks = qr| (?<tempo> \d+ ( - \d+)? )    |x;
 
 my @fields = qw( label bars meter tempo );
@@ -320,37 +267,35 @@ sub import_tempo_map {
 
 		local $this_track = metronome_track(); # creating it if not present
 		
-		#say "found version ".$this_track->current_version;
-		#say "update forced: ". ($is_update ? "yes" : "no");
-
-		#say("skipping metronome update")
-
-		# render if no WAV file is present
-		# render with update argument, even if WAV file present
-
-		return unless not $this_track->current_version or $is_update;
-
 		initialize_tempo_map();
 		read_tempo_map($file->tempo_map);
 		mark_song_sections();
-		render_metronome_track();
+
+		render_metronome_track() if $is_update or not scalar $this_track->versions->@* ;
 }
 
 sub metronome_track {
 	my $m = 'metronome';
-	if ($tn{$m}){ $tn{$m} } else { add_track($m) }
+	if ($tn{$m}){ $tn{$m} } else { add_track($m, rw => OFF) }
 }
 
 sub initialize_tempo_map { 
 	@Audio::Nama::Tempo::Chunk::chunks = ();
+	$Audio::Nama::Tempo::Chunk::index = 0;
 	remove_section_marks();
 }
-sub remove_section_marks { for( Audio::Nama::Mark::all() ){ $_->remove if $_->type eq 'song' } }
+sub remove_section_marks { 
+	for( Audio::Nama::Mark::all() ) { 
+ 		 $_->remove if defined $_ 
+					and defined $_->type 
+					and $_->type eq 'song'
+	}
+}
 
 sub read_tempo_map {
 	my $file = shift;
 	return unless -e $file;
-	my @lines = grep{ ! /^\s*$/ } Audio::Nama::strip_comments(read_file($file));
+	my @lines = grep{ ! /^\s*$/ } strip_comments(path($file)->lines_utf8);
 	parse_tempo_map( @lines );
 }
 sub parse_tempo_map {
@@ -384,9 +329,12 @@ sub render_metronome_track {
 	my $map = $file->tempo_map;
 	my $rate = $project->{sample_rate};
 	my $cmd = "klick -f $map -r $rate -W $output";
-	Audio::Nama::pager("executing: $cmd");
-	system($cmd); 
-	$this_track->set(rw => PLAY);
+	Audio::Nama::notify("executing: $cmd");
+	my $ret = 
+ 	try   { system($cmd) } 
+	catch { throw("caught error: $_"); "failed" };
+
+	$this_track->set(rw => $ret ? OFF : PLAY);
 	refresh_wav_cache();
 }
 
@@ -404,7 +352,14 @@ sub arm_metronome {
 	try { system('killall','klick') };
 	my $cmd = 'klick -t -f '. $file->tempo_map . '&';
 	system $cmd;
-	Audio::Nama::pager("metronome is armed");
+	Audio::Nama::notify("metronome is armed");
+}
+
+sub note_duration ($count, $note) {
+	Audio::Nama::throw(  q(tempo map ") . $file->tempo_map . q(" not found, cannot enter note duration") ), return if not -e $file->tempo_map;
+	my $top = $Audio::Nama::Tempo::Chunk::chunks[0];
+	my $quarter = 60 / $top->tempo; 
+	my $length = $quarter * $count * ( 4 / $note );
 }
 	
 	

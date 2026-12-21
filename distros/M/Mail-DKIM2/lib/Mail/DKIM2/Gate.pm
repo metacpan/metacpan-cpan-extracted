@@ -2,7 +2,7 @@ package Mail::DKIM2::Gate;
 use strict;
 use warnings;
 
-our $VERSION = '0.38';
+our $VERSION = '0.39';
 
 use Carp ();
 use Scalar::Util qw(blessed);
@@ -61,7 +61,7 @@ The upstream DKIM2-Signatures are verified with a Verifier that allows an
 unsigned Message-Instance above the top signature (the one the caller is about
 to sign), and the Message-Instance chain must match the content and undo
 cleanly down to m=1, including the header history below a null body Recipe.
-Every From the signed instances have had must be Authentic (-11 section
+Every From the signed instances have had must be Authentic (-12 section
 11); a From changed in an instance no upstream signature covers is not
 checked here but by L<Mail::DKIM2::Signer>, against the C<d=> it signs with.
 
@@ -83,7 +83,7 @@ are new in 0.16; C<top_null> is as in 0.15.
 A null body Recipe (C<"b": null>) says the previous body cannot be recreated,
 and a verifier reports a message that otherwise verifies as C<localpass>
 when it accepts the domain that set it, and as a PERMERROR when it does not
-(-11 sections 13.1 and 14.2). A DKIM2-Signature with C<m=k> covers
+(-12 sections 13.1 and 14.2). A DKIM2-Signature with C<m=k> covers
 Message-Instances 1 to I<k>, so every instance above the highest C<m=> of the
 valid upstream signatures is unsigned, and this hop's own: typically a list
 manager that rewrote the body beyond what a Recipe can record and added an
@@ -223,7 +223,7 @@ sub check {
              has_chain => $has_dk2, top_null => $top_null,
              top_signed => $top_signed, covered_m => $covered,
              unsigned_null => $unsigned_null);
-    # -11 section 12: an upstream chain is signed over when it is Fully
+    # -12 section 12: an upstream chain is signed over when it is Fully
     # Verified (pass), or has Null Recipes the verifier accepted (localpass).
     my $upstream_ok = $verify_result =~ /\A(?:pass|localpass)\b/;
     if ($has_dk2 && !$upstream_ok) {

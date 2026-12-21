@@ -11,6 +11,11 @@ branch = "main"
 hooks = [
     "perl -Ilib -MApp::nup -i -pE 's/^\\s*Version \\K(\\d+(\\.\\d+)*)$/$App::nup::VERSION/i' script/nup",
     "sed -i '' '/^1;$/q' lib/App/nup.pm && greple -Mperl -h --nocolor :pod script/nup >> lib/App/nup.pm",
+    # README.md is generated before the hooks run (with --skip-prepare,
+    # by minil prepare) and the copy in the distribution keeps the old
+    # version line (tokuhirom/Minilla#342); regenerate it from the
+    # updated script/nup
+    "minil build",
 ]
 
 [unsupported]

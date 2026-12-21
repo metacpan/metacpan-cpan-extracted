@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Yuki Kimoto
+# MIT License
+
+class UV::Callback::Send : interface_t {
+  
+  version_from UV;
+  
+  use UV::Request::Send;
+  
+  required method : void ($uv_req_send : UV::Request::Send, $status : int);
+  
+}

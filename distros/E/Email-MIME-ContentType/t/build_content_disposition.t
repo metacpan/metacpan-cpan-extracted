@@ -148,6 +148,28 @@ my @cd_tests = (
       }
     },
   },
+
+  {
+    expect  => q(attachment; filename*0*=US-ASCII''%7Fab%20c.docx; filename="_ab c.docx"),
+    no_pre_2231  => q(attachment; filename*0*=US-ASCII''%7Fab%20c.docx),
+    input   => {
+      type => 'attachment',
+      attributes => {
+        filename => "\x7Fab c.docx"
+      }
+    },
+  },
+
+  {
+    expect  => q(attachment; filename*0*=US-ASCII''%7Faaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; filename*1*=aaaaaaaaaaaaaaaaaaa%20b.docx; filename="_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..."),
+    no_pre_2231  => q(attachment; filename*0*=US-ASCII''%7Faaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; filename*1*=aaaaaaaaaaaaaaaaaaa%20b.docx),
+    input   => {
+      type => 'attachment',
+      attributes => {
+        filename => "\x7F" . ("a" x 70) . " b.docx"
+      }
+    },
+  },
 );
 
 sub test {

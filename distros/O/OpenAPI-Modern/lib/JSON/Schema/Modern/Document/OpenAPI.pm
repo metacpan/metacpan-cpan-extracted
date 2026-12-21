@@ -4,7 +4,7 @@ package JSON::Schema::Modern::Document::OpenAPI;
 # ABSTRACT: One OpenAPI v3.0, v3.1 or v3.2 document
 # KEYWORDS: JSON Schema data validation request response OpenAPI
 
-our $VERSION = '0.156';
+our $VERSION = '0.157';
 
 use 5.020;
 use utf8;
@@ -467,6 +467,16 @@ sub traverse ($self, $evaluator, $config_override = {}) {
       if grep !/^(?:\{[^{}]+\}|%[[:xdigit:]]{2}|[:@!\$&'()*+,;=[:alnum:]._~-]+)+\z/a,
         split('/', substr($path, 1)); # split by segment, omitting leading /
 
+    # a path containing a percent-encoded character that doesn't need to be encoded will never
+    # match against a properly-normalized URI
+    my @chars = (0..9, 'A'..'Z', 'a'..'z', split //, ':@!$&\'()*+,;=._~-');
+    foreach my $hex_char ($path =~ /%([[:xdigit:]]{2})/ag) {
+      my $char = chr hex $hex_char;
+      ()= E({ %$state, keyword_path => jsonp('/paths', $path) },
+          'improperly encoded character "%%%s" in path "%s"', $hex_char, $path)
+        if any { $char eq $_ } @chars;
+    }
+
     my %seen_names;
     foreach my $name ($path =~ /\{([^{}]+)\}/g) {
       # v3.2.0 §4.8.1, "Patterned Fields": "Templated paths with the same hierarchy but different
@@ -482,9 +492,8 @@ sub traverse ($self, $evaluator, $config_override = {}) {
 
       # first, look in the path-item parameters
       next if any {
-        exists $_->{'$ref'}
-          or exists $_->{name} and exists $_->{in} and $_->{name} eq $name and $_->{in} eq 'path'
-      } ($schema->{paths}{$path}{parameters}//[])->@*;
+          exists $_->{'$ref'} or $_->{name} eq $name and $_->{in} eq 'path'
+        } ($schema->{paths}{$path}{parameters}//[])->@*;
 
       # now check for the path parameter in every operation
       foreach my $method (qw(get put post delete options head patch trace query)) {
@@ -493,9 +502,8 @@ sub traverse ($self, $evaluator, $config_override = {}) {
             'missing path parameter for template variable "%s"', $name)
         if exists $schema->{paths}{$path}{$method}
           and not any {
-            exists $_->{'$ref'}
-              or exists $_->{name} and exists $_->{in} and $_->{name} eq $name and $_->{in} eq 'path'
-          } ($schema->{paths}{$path}{$method}{parameters}//[])->@*;
+              exists $_->{'$ref'} or $_->{name} eq $name and $_->{in} eq 'path'
+            } ($schema->{paths}{$path}{$method}{parameters}//[])->@*;
       }
 
       foreach my $method (keys(($schema->{paths}{$path}{additionalOperations}//{})->%*)) {
@@ -503,8 +511,7 @@ sub traverse ($self, $evaluator, $config_override = {}) {
               exists $schema->{paths}{$path}{parameters} ? 'parameters' : ()) },
             'missing path parameter for template variable "%s"', $name)
         if not any {
-            exists $_->{'$ref'}
-              or exists $_->{name} and exists $_->{in} and $_->{name} eq $name and $_->{in} eq 'path'
+            exists $_->{'$ref'} or $_->{name} eq $name and $_->{in} eq 'path'
           } ($schema->{paths}{$path}{additionalOperations}{$method}{parameters}//[])->@*;
       }
     }
@@ -570,6 +577,14 @@ sub traverse ($self, $evaluator, $config_override = {}) {
     ()= E({ %$state, keyword_path => $server_location.'/url' },
         'invalid server url "%s"', $server->{url}), next
       if $server->{url} !~ /^(?:\{[^{}]+\}|%[[:xdigit:]]{2}|[\x21\x24\x26-\x3B\x3D\x40-\x5B\x5D\x5F\x61-\x7A\x7E\xA0-\x{D7FF}\x{F900}-\x{FDCF}\x{FDF0}-\x{FFEF}\x{10000}-\x{1FFFD}\x{20000}-\x{2FFFD}\x{30000}-\x{3FFFD}\x{40000}-\x{4FFFD}\x{50000}-\x{5FFFD}\x{60000}-\x{6FFFD}\x{70000}-\x{7FFFD}\x{80000}-\x{8FFFD}\x{90000}-\x{9FFFD}\x{A0000}-\x{AFFFD}\x{B0000}-\x{BFFFD}\x{C0000}-\x{CFFFD}\x{D0000}-\x{DFFFD}\x{E1000}-\x{EFFFD}\x{E000}-\x{F8FF}\x{F0000}-\x{FFFFD}\x{100000}-\x{10FFFD}])+\z/a;
+
+    # a path containing a percent-encoded character that doesn't need to be encoded will never
+    # match against a properly-normalized URI
+    foreach my $char ($server->{url} =~ /%([[:xdigit:]]{2})/ag) {
+      ()= E({ %$state, keyword_path => $server_location.'/url' },
+          'improperly encoded character "%%%s" in url', $char)
+        if any { hex($char) == $_ } map ord, 0..9, 'A'..'Z', 'a'..'z', split //, ':@!$&\'()*+,;=._~-';
+    }
 
     my $normalized = $server->{url} =~ s/\{[^{}]+\}/\x00/gr;
     my @url_variables = $server->{url} =~ /\{([^{}]+)\}/g;
@@ -990,7 +1005,7 @@ JSON::Schema::Modern::Document::OpenAPI - One OpenAPI v3.0, v3.1 or v3.2 documen
 
 =head1 VERSION
 
-version 0.156
+version 0.157
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.

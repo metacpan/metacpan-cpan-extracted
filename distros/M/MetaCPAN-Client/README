@@ -1,25 +1,22 @@
 NAME
-
-    MetaCPAN::Client - A comprehensive, DWIM-featured client to the
-    MetaCPAN API
+    MetaCPAN::Client - A comprehensive, DWIM-featured client to the MetaCPAN
+    API
 
 VERSION
-
-    version 2.044000
+    version 2.045000
 
 SYNOPSIS
-
         # simple usage
         my $mcpan  = MetaCPAN::Client->new();
         my $author = $mcpan->author('XSAWYERX');
         my $dist   = $mcpan->distribution('MetaCPAN-Client');
-    
+
         # advanced usage with cache (contributed by Kent Fredric)
         use CHI;
         use WWW::Mechanize::Cached;
         use HTTP::Tiny::Mech;
         use MetaCPAN::Client;
-    
+
         my $mcpan = MetaCPAN::Client->new(
           ua => HTTP::Tiny::Mech->new(
             mechua => WWW::Mechanize::Cached->new(
@@ -30,167 +27,157 @@ SYNOPSIS
             ),
           ),
         );
-    
+
         # now $mcpan caches results
 
 DESCRIPTION
-
     This is a hopefully-complete API-compliant client to MetaCPAN
-    (https://metacpan.org) with DWIM capabilities, to make your life
+    (<https://metacpan.org>) with DWIM capabilities, to make your life
     easier.
 
 ATTRIBUTES
+  request
+    Internal attribute representing the request object making the request to
+    MetaCPAN and analyzing the results. You probably don't want to set this,
+    nor should you have any usage of it.
 
- request
-
-    Internal attribute representing the request object making the request
-    to MetaCPAN and analyzing the results. You probably don't want to set
-    this, nor should you have any usage of it.
-
- ua
-
+  ua
     If provided, MetaCPAN::Client::Request will use the user agent object
     instead of the default, which is HTTP::Tiny.
 
     Then it can be used to fetch the user agent object used by
     MetaCPAN::Client::Request.
 
- domain
+  base_url
+    If given, will be used to set the API base URL.
 
-    If given, will be used to alter the API domain.
-
- debug
-
+  debug
     If given, errors will include some low-level detailed message.
 
 METHODS
-
- author
-
+  author
         my $author = $mcpan->author('XSAWYERX');
         my $author_resultset = $mcpan->author($search_spec);
 
     Finds an author by either its PAUSE ID or by a search spec defined by a
     hash reference. Since it is common to many other searches, it is
-    explained below under SEARCH SPEC.
+    explained below under "SEARCH SPEC".
 
-    Returns a MetaCPAN::Client::Author object on a simple search (PAUSE
-    ID), or a MetaCPAN::Client::ResultSet object populated with
+    Returns a MetaCPAN::Client::Author object on a simple search (PAUSE ID),
+    or a MetaCPAN::Client::ResultSet object populated with
     MetaCPAN::Client::Author objects on a complex (search spec based)
     search.
 
- cover
-
+  cover
         my $cover = $mcpan->cover('Moose-2.2007');
 
     Returns a MetaCPAN::Client::Cover object.
 
- cve
-
+  cve
         my $cve = $mcpan->cve('CPANSA-DBD-SQLite-2019-5018');
+        my $cve_resultset = $mcpan->cve($search_spec);
 
-    Returns a MetaCPAN::Client::Cve object.
+    Finds CVE (CPAN Security Advisory) by either its CPANSA ID or by a
+    search spec defined by a hash reference. Since it is common to many
+    other searches, it is explained below under "SEARCH SPEC".
 
- distribution
+    Returns a MetaCPAN::Client::Cve object on a simple search (CPANSA ID),
+    or a MetaCPAN::Client::ResultSet object populated with
+    MetaCPAN::Client::Cve objects on a complex (search spec based) search.
 
+    Note: To search by CVE ID (e.g., CVE-2026-5083), use the all() method
+    with an Elasticsearch query, since "cves" is not a supported search
+    parameter for the cve() method.
+
+    See MetaCPAN::Client::Cve for more details and examples.
+
+  distribution
         my $dist = $mcpan->distribution('MetaCPAN-Client');
         my $dist_resultset = $mcpan->distribution($search_spec);
 
-    Finds a distribution by either its distribution name or by a search
-    spec defined by a hash reference. Since it is common to many other
-    searches, it is explained below under SEARCH SPEC.
+    Finds a distribution by either its distribution name or by a search spec
+    defined by a hash reference. Since it is common to many other searches,
+    it is explained below under "SEARCH SPEC".
 
     Returns a MetaCPAN::Client::Distribution object on a simple search
     (distribution name), or a MetaCPAN::Client::ResultSet object populated
     with MetaCPAN::Client::Distribution objects on a complex (search spec
     based) search.
 
- file
-
+  file
     Returns a MetaCPAN::Client::File object.
 
- favorite
-
+  favorite
         my $favorite_resultset = $mcpan->favorite({ distribution => 'Moose' });
 
     Returns a MetaCPAN::Client::ResultSet object containing
     MetaCPAN::Client::Favorite results.
 
- release
-
+  release
         my $release = $mcpan->release('MetaCPAN-Client');
         my $release_resultset = $mcpan->release($search_spec);
 
     Finds a release by either its distribution name or by a search spec
     defined by a hash reference. Since it is common to many other searches,
-    it is explained below under SEARCH SPEC.
+    it is explained below under "SEARCH SPEC".
 
     Returns a MetaCPAN::Client::Release object on a simple search (release
     name), or a MetaCPAN::Client::ResultSet object populated with
     MetaCPAN::Client::Release objects on a complex (search spec based)
     search.
 
- mirror
-
+  mirror
         my $mirror = $mcpan->mirror('kr.freebsd.org');
 
     Returns a MetaCPAN::Client::Mirror object.
 
- module
-
+  module
         my $module = $mcpan->module('MetaCPAN::Client');
         my $module_resultset = $mcpan->module($search_spec);
 
     Finds a module by either its module name or by a search spec defined by
     a hash reference. Since it is common to many other searches, it is
-    explained below under SEARCH SPEC.
+    explained below under "SEARCH SPEC".
 
     Returns a MetaCPAN::Client::Module object on a simple search (module
     name), or a MetaCPAN::Client::ResultSet object populated with
     MetaCPAN::Client::Module objects on a complex (search spec based)
     search.
 
- package
-
+  package
         my $package = $mcpan->package('MooseX::Types');
 
     Returns a MetaCPAN::Client::Package object.
 
- permission
-
+  permission
         my $permission = $mcpan->permission('MooseX::Types');
 
     Returns a MetaCPAN::Client::Permission object.
 
- reverse_dependencies
-
+  reverse_dependencies
         my $deps_resultset = $mcpan->reverse_dependencies('Search::Elasticsearch');
 
     all MetaCPAN::Client::Release objects of releases that are directly
     dependent on a given module, returned as MetaCPAN::Client::ResultSet.
 
- rev_deps
+  rev_deps
+    Alias to "reverse_dependencies" described above.
 
-    Alias to reverse_dependencies described above.
-
- autocomplete
-
+  autocomplete
         my $ac = $mcpan->autocomplete('Danc');
 
     Call the search/autocomplete endpoint with a query string.
 
     Returns an array reference.
 
- autocomplete_suggest
-
+  autocomplete_suggest
         my $ac = $mcpan->autocomplete_suggest('Moo');
 
     Call the search/autocomplete/suggest endpoint with a query string.
 
     Returns an array reference.
 
- recent
-
+  recent
         my $recent_resultset = $mcpan->recent(10);
         my $recent_resultset = $mcpan->recent('today');
 
@@ -198,8 +185,7 @@ METHODS
 
     returns a MetaCPAN::Client::ResultSet of MetaCPAN::Client::Release.
 
- pod
-
+  pod
     Get POD for given file/module name. returns a MetaCPAN::Client::Pod
     object, which supports various output formats (html, plain, x_pod &
     x_markdown).
@@ -207,18 +193,17 @@ METHODS
         my $pod = $mcpan->pod('Moo')->html;
         my $pod = $mcpan->pod('Moo', { url_prefix => $prefix })->html;
 
- download_url
-
+  download_url
     Retrieve information from the 'download_url' endpoint
 
         my $download_url = $mcpan->download_url($distro, [$version_or_range, $dev]);
-    
+
         # request the last available version
         my $download_url = $mcpan->download_url('Moose');
-    
+
         # request an older version
         my $download_url = $mcpan->download_url('Moose', '1.01');
-    
+
         # using a range
         my $download_url = $mcpan->download_url('Moose', '<=1.01');
         my $download_url = $mcpan->download_url('Moose', '>1.01,<=2.00');
@@ -231,64 +216,55 @@ METHODS
 
     Returns a MetaCPAN::Client::DownloadURL object
 
- count
-
+  count
     Returns the count of records in a given index.
 
         my $count = $mcpan->count('release');
 
- all
-
+  all
     Retrieve all matches for
-    authors/modules/distributions/favorites/files/permissions/packages/covers/cves
-    or releases.
+    authors/modules/distributions/favorites/files/permissions/packages/cover
+    s/cves or releases.
 
         my $all_releases = $mcpan->all('releases')
 
     When called with a second parameter containing a hash ref, will support
     the following keys:
 
-  fields
-
-    See SEARCH PARAMS.
+   fields
+    See "SEARCH PARAMETERS".
 
        my $all_releases_resultset = $mcpan->all('releases', { fields => [...] })
 
-  _source
-
-    See SEARCH PARAMS.
+   _source
+    See "SEARCH PARAMETERS".
 
        my $all_releases_resultset = $mcpan->all('releases', { _source => [...] })
 
-  es_filter
-
+   es_filter
     Pass a raw Elasticsearch filter structure to reduce the number of
     elements returned by the query.
 
         my $some_releases_resultset = $mcpan->all('releases', { es_filter => {...} })
 
- BUILDARGS
+        # Search for CVEs by CVE ID
+        my $cve_resultset = $mcpan->all('cve', { es_filter => { 'match_phrase' => { 'cves' => 'CVE-2026-5083' } } });
 
-    Internal construction wrapper. Do not use.
-
-SEARCH PARAMS
-
-    Most searches take params as an optional hash-ref argument. these
-    params will be passed to the search action.
+SEARCH PARAMETERS
+    Most searches take params as an optional hash-ref argument. these params
+    will be passed to the search action.
 
     In non-scrolled searches, 'fields' filter is the only supported
     parameter ATM.
 
- fields
-
-    Filter the fields to reduce the amount of data pulled from MetaCPAN.
-    can be passed as a csv list or an array ref.
+  fields
+    Filter the fields to reduce the amount of data pulled from MetaCPAN. can
+    be passed as a csv list or an array ref.
 
         my $module = $mcpan->module('Moose', { fields => "version,author" });
         my $module = $mcpan->module('Moose', { fields => [qw/version author/] });
 
- _source
-
+  _source
     Note: this param and its description are a bit too Elasticsearch
     specific. just like 'es_filter' - use only if you know what you're
     dealing with.
@@ -305,20 +281,18 @@ SEARCH PARAMS
 
         my $module_resultset = $mcpan->all('releases', { _source => "stat" });
 
- scroller_time
-
+  scroller_time
     Note: please use with caution.
 
     This parameter will set the maximum lifetime of the Elasticsearch
-    scroller on the server (default = '5m'). Normally you do not need to
-    set this value (as tweaking this value can affect resources on the
-    server). In case you do, you probably need to check the efficiency of
-    your code/queries. (Feel free to reach out to us for assistance).
+    scroller on the server (default = '5m'). Normally you do not need to set
+    this value (as tweaking this value can affect resources on the server).
+    In case you do, you probably need to check the efficiency of your
+    code/queries. (Feel free to reach out to us for assistance).
 
         my $module = $mcpan->all('releases', { scroller_time => '3m' });
 
- scroller_size
-
+  scroller_size
     Note: please use with caution.
 
     This parameter will set the buffer size to be pulled from Elasticsearch
@@ -328,8 +302,7 @@ SEARCH PARAMS
 
         my $module = $mcpan->all('releases', { scroller_size => 500 });
 
-  sort
-
+   sort
     Pass a raw Elasticsearch sort specification for the query.
 
         my $some_releases = $mcpan->all('releases', { sort => [{ date => { order => 'desc' } }] })
@@ -338,27 +311,24 @@ SEARCH PARAMS
     "es_filter", only use this if you know what you're dealing with.
 
 SEARCH SPEC
-
     The hash-based search spec is common to many searches. It is quite
-    feature-rich and allows you to disambiguate different types of
-    searches.
+    feature-rich and allows you to disambiguate different types of searches.
 
     Basic search specs just contain a hash of keys and values:
 
         my $author = $mcpan->author( { name => 'Micha Nasriachi' } );
-    
+
         # the following is the same as ->author('MICKEY')
         my $author = $mcpan->author( { pauseid => 'MICKEY' } );
-    
+
         # find all people named Dave, not covering Davids
         # will return a resultset
         my $daves = $mcpan->author( { name => 'Dave *' } );
 
- OR
-
-    If you want to do a more complicated query that has an OR condition,
+  OR
+    If you want to do a more complicated query that has an *OR* condition,
     such as "this or that", you can use the following syntax with the
-    either key:
+    "either" key:
 
         # any author named "Dave" or "David"
         my $daves = $mcpan->author( {
@@ -368,10 +338,9 @@ SEARCH SPEC
             ]
         } );
 
- AND
-
-    If you want to do a more complicated query that has an AND condition,
-    such as "this and that", you can use the following syntax with the all
+  AND
+    If you want to do a more complicated query that has an *AND* condition,
+    such as "this and that", you can use the following syntax with the "all"
     key:
 
         # any users named 'John' with a Gmail account
@@ -405,11 +374,10 @@ SEARCH SPEC
             ],
         } );
 
- NOT
-
+  NOT
     If you want to filter out some of the results of an either/all query
-    adding a NOT filter condition, such as "not these", you can use the
-    following syntax with the not key:
+    adding a *NOT* filter condition, such as "not these", you can use the
+    following syntax with the "not" key:
 
         # any author named "Dave" or "David"
         my $daves = $mcpan->author( {
@@ -423,58 +391,122 @@ SEARCH SPEC
         } );
 
 DESIGN
-
     This module has three purposes:
 
-      * Provide 100% of the MetaCPAN API
+    *   Provide 100% of the MetaCPAN API
 
-      This module will be updated regularly on every MetaCPAN API change,
-      and intends to provide the user with as much of the API as possible,
-      no shortcuts. If it's documented in the API, you should be able to do
-      it.
+        This module will be updated regularly on every MetaCPAN API change,
+        and intends to provide the user with as much of the API as possible,
+        no shortcuts. If it's documented in the API, you should be able to
+        do it.
 
-      Because of this design decision, this module has an official MetaCPAN
-      namespace with the blessing of the MetaCPAN developers.
+        Because of this design decision, this module has an official
+        MetaCPAN namespace with the blessing of the MetaCPAN developers.
 
-      Notice this module currently only provides the beta API, not the old
-      soon-to-be-deprecated API.
+        Notice this module currently only provides the beta API, not the old
+        soon-to-be-deprecated API.
 
-      * Be lightweight, to allow flexible usage
+    *   Be lightweight, to allow flexible usage
 
-      While many modules would help make writing easier, it's important to
-      take into account how they affect your compile-time, run-time,
-      overall memory consumption, and CPU usage.
+        While many modules would help make writing easier, it's important to
+        take into account how they affect your compile-time, run-time,
+        overall memory consumption, and CPU usage.
 
-      By providing a slim interface implementation, more users are able to
-      use this module, such as long-running processes (like daemons), CLI
-      or GUI applications, cron jobs, and more.
+        By providing a slim interface implementation, more users are able to
+        use this module, such as long-running processes (like daemons), CLI
+        or GUI applications, cron jobs, and more.
 
-      * DWIM
+    *   DWIM
 
-      While it's possible to access the methods defined by the API spec,
-      there's still a matter of what you're really trying to achieve. For
-      example, when searching for "Dave", you want to find both Dave Cross
-      and Dave Rolsky (and any other Dave), but you also want to search for
-      a PAUSE ID of DAVE, if one exists.
+        While it's possible to access the methods defined by the API spec,
+        there's still a matter of what you're really trying to achieve. For
+        example, when searching for *"Dave"*, you want to find both *Dave
+        Cross* and *Dave Rolsky* (and any other *Dave*), but you also want
+        to search for a PAUSE ID of *DAVE*, if one exists.
 
-      This is where DWIM comes in. This module provides you with additional
-      generic methods which will try to do what they think you want.
+        This is where DWIM comes in. This module provides you with
+        additional generic methods which will try to do what they think you
+        want.
 
-      Of course, this does not prevent you from manually using the API
-      methods. You still have full control over that, if that's what you
-      wish.
+        Of course, this does not prevent you from manually using the API
+        methods. You still have full control over that, if that's what you
+        wish.
 
-      You can (and should) read up on the general methods, which will
-      explain how their DWIMish nature works, and what searches they run.
+        You can (and should) read up on the general methods, which will
+        explain how their DWIMish nature works, and what searches they run.
+
+BUGS
+    Please report any bugs or feature requests on the bugtracker website
+    <https://github.com/metacpan/MetaCPAN-Client/issues>
+
+    When submitting a bug or request, please include a test-file or a patch
+    to an existing test-file that illustrates the bug or desired feature.
 
 AUTHORS
+    *   Sawyer X <xsawyerx@cpan.org>
 
-      * Sawyer X <xsawyerx@cpan.org>
+    *   Mickey Nasriachi <mickey@cpan.org>
 
-      * Mickey Nasriachi <mickey@cpan.org>
+CONTRIBUTORS
+    *   Alex Vandiver <alex@chmrr.net>
+
+    *   bowtie <bowtie@cpan.org>
+
+    *   Christian Walde <walde.christian@googlemail.com>
+
+    *   Dan Book <grinnz@gmail.com>
+
+    *   Dave Rolsky <autarch@urth.org>
+
+    *   Gabor Szabo <gabor@szabgab.com>
+
+    *   Graham Knop <haarg@haarg.org>
+
+    *   gregor herrmann <gregoa@debian.org>
+
+    *   Johann Rolschewski <jorol@cpan.org>
+
+    *   Karen Etheridge <ether@cpan.org>
+
+    *   Kent Fredric <kentnl@cpan.org>
+
+    *   Leo Lapworth <leo@cuckoo.org>
+
+    *   Logan <loganbell@gmail.com>
+
+    *   Mark Gallagher <mark@fts.scot>
+
+    *   Matthew Horsfall <wolfsage@gmail.com>
+
+    *   Michal Josef Å paÄek <mspacek@redhat.com>
+
+    *   Mickey Nasriachi <mickey75@gmail.com>
+
+    *   mohawk2 <mohawk2@users.noreply.github.com>
+
+    *   Nicolas R <nicolas@atoomic.org>
+
+    *   Olaf Alders <olaf@wundersolutions.com>
+
+    *   Paul Howarth <paul@city-fan.org>
+
+    *   Renee <github@renee-baecker.de>
+
+    *   ryoskzypu <ryoskzypu@proton.me>
+
+    *   Shawn Sorichetti <shawn@coloredblocks.com>
+
+    *   SineSwiper <BBYRD@CPAN.org>
+
+    *   Stevan Little <stevan.little@booking.com>
+
+    *   Stig Palmquist <git@stig.io>
+
+    *   Thomas Sibley <tsibley@cpan.org>
+
+    *   zhouzhen1 <zhouzhen1@gmail.com>
 
 COPYRIGHT AND LICENSE
-
     This software is copyright (c) 2016 by Sawyer X.
 
     This is free software; you can redistribute it and/or modify it under

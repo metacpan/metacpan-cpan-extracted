@@ -264,7 +264,7 @@ my $PLAIN = join($EOL,
     '');
 
 # The same post from an author at the list's own domain: a message the
-# outbound milter signs as i=1 must have a From in its domain (-11 section
+# outbound milter signs as i=1 must have a From in its domain (-12 section
 # 11), and an unsigned post keeps its From in the m=1 stamped on arrival.
 my $LOCAL = $PLAIN =~ s/<author\@test1\.dkim2\.com>/<author\@test2.dkim2.com>/r;
 
@@ -283,7 +283,7 @@ sub originator_signed {
 
 # What a list manager (Mailman, Sympa) does before handing the message to the
 # outbound MTA: put its own address in From (a changed body needs a changed
-# From, -11 section 11.2), tag the subject, add List-* fields, append a footer,
+# From, -12 section 11.2), tag the subject, add List-* fields, append a footer,
 # and record the change as Message-Instance m=2 with a Recipe back to m=1. The m=2 is
 # UNSIGNED at this point -- signing it is the milter's job.
 sub list_modified {
@@ -323,7 +323,7 @@ sub list_modified {
 }
 
 # --- 1a. No upstream chain, From in another domain: not ours to originate ---
-# (-11 section 11): the message goes on unsigned, with no instance of ours.
+# (-12 section 11): the message goes on unsigned, with no instance of ours.
 {
     my ($verdict, $mods) = run_milter(
         from => 'list-bounces@test2.dkim2.com', rcpt => ['subscriber@example.org'],
@@ -371,7 +371,7 @@ sub list_modified {
     like($v->result_detail, qr/i=1\.\.2/, 'list: both signatures verified');
 }
 
-# --- 2b. The list changed From (-11 section 11) ---
+# --- 2b. The list changed From (-12 section 11) ---
 # To its own domain: signed, and it verifies. To one it cannot sign for: the
 # Signer refuses, and with the sender's i=1 on it the copy is rejected.
 {
@@ -394,7 +394,7 @@ sub list_modified {
     }
 }
 
-# --- 2a. The exploded flag (-11 section 12.5) ---
+# --- 2a. The exploded flag (-12 section 12.5) ---
 #
 # The list manager marks each distribution copy X-DKIM2-Exploded: yes; the
 # milter signs it with f=exploded and removes the hint. A copy with two
@@ -456,7 +456,7 @@ sub list_modified {
     my ($verdict, $mods) = run_milter(
         from => 'list-bounces@test2.dkim2.com', rcpt => ['subscriber@example.org'],
         message => $list);
-    # -11 section 13: a message with DKIM2 header fields that is not Validly
+    # -12 section 13: a message with DKIM2 header fields that is not Validly
     # Signed is not sent on: 550 5.7.1, the reason in the reply.
     is($verdict, 'y', 'broken: rejected');
     like(reply_of($mods), qr/^550 5\.7\.1 not signing: upstream DKIM2 chain result=fail/, 'broken: 550 5.7.1 with the reason');
@@ -882,7 +882,7 @@ sub stock_decorate {
         from => 'list-bounces@test2.dkim2.com', rcpt => ['subscriber@example.org'], message => $decorated);
     my $out = apply_mods($decorated, $omods);
     unlike($out, qr/^X-DKIM2-Snapshot:/mi, 'wrap: the token is stripped from the signed copy');
-    is_deeply([mi_numbers($out)], [1, 2], 'wrap: the wrap and the list changes leave as one m=2 (-11 section 11.2)')
+    is_deeply([mi_numbers($out)], [1, 2], 'wrap: the wrap and the list changes leave as one m=2 (-12 section 11.2)')
         or diag(join "\n", (split /\n/, milter_log())[-8 .. -1]);
     my $rv = verify($out);
     is($rv->result, 'pass', 'wrap: full chain verifies at a receiver') or diag($rv->result_detail);
@@ -907,7 +907,7 @@ sub stock_decorate {
     my ($v2, $omods) = run_milter(
         from => 'list-bounces@test2.dkim2.com', rcpt => ['subscriber@example.org'], message => $wire);
     my $out = apply_mods($wire, $omods);
-    is_deeply([mi_numbers($out)], [1], 'unsigned wrap: leaves with one Message-Instance, m=1 (-11 section 12.1)');
+    is_deeply([mi_numbers($out)], [1], 'unsigned wrap: leaves with one Message-Instance, m=1 (-12 section 12.1)');
     my $rv = verify($out);
     is($rv->result, 'pass', 'unsigned wrap: signed copy verifies') or diag($rv->result_detail);
     my $back = Mail::DKIM2::MessageInstance->undo(Email::MIME->new($out));
@@ -1083,7 +1083,7 @@ sub info_has { my ($mods, $re) = @_; scalar grep { $_->{value} =~ $re } inserted
     like(reply_of($mods), qr/^550 5\.7\.1 not signing: /, 'refused: 550 5.7.1');
 }
 
-# --- Stock route, unsigned post with a From munge: one m=1 (-11 section 12.1) ---
+# --- Stock route, unsigned post with a From munge: one m=1 (-12 section 12.1) ---
 # An unsigned post gets an unsigned m=1 on arrival; stock Mailman munges the
 # From (munge_from, dmarc_mitigate_unconditionally), tags the subject and adds
 # a footer. Sent as m=1 + m=2 + i=1, C5 would check the author's From at m=1
@@ -1123,7 +1123,7 @@ sub info_has { my ($mods, $re) = @_; scalar grep { $_->{value} =~ $re } inserted
     ok(!$back->header_raw('Message-Instance'), 'munge: nothing below m=1');
 }
 
-# --- -11 section 14.4: the envelope must match the top signature ---
+# --- -12 section 14.4: the envelope must match the top signature ---
 # Inbound, a message signed for rt=<list@test2> and replayed to someone else
 # fails: nothing else binds it to the transaction it arrived in. An internal
 # hop behind one that already checked turns that off.

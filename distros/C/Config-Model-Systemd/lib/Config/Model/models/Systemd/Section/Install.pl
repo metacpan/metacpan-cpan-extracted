@@ -72,24 +72,32 @@ C<container@.target>.',
       'WantedBy' => '*RequiredBy'
     },
     'element' => [
-      'Alias',
       {
         'cargo' => {
           'type' => 'leaf',
           'value_type' => 'uniline'
         },
+        'name' => 'Alias',
         'type' => 'list'
       },
-      'WantedBy',
-      '*Alias',
-      'RequiredBy',
-      '*Alias',
-      'UpheldBy',
-      '*Alias',
-      'Also',
-      '*Alias',
-      'DefaultInstance',
       {
+        'alias' => 'Alias',
+        'name' => 'WantedBy'
+      },
+      {
+        'alias' => 'Alias',
+        'name' => 'RequiredBy'
+      },
+      {
+        'alias' => 'Alias',
+        'name' => 'UpheldBy'
+      },
+      {
+        'alias' => 'Alias',
+        'name' => 'Also'
+      },
+      {
+        'name' => 'DefaultInstance',
         'type' => 'leaf',
         'value_type' => 'uniline'
       }

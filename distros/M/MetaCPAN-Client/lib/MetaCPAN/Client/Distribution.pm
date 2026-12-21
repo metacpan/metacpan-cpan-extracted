@@ -2,7 +2,9 @@ use strict;
 use warnings;
 package MetaCPAN::Client::Distribution;
 # ABSTRACT: A Distribution data object
-$MetaCPAN::Client::Distribution::VERSION = '2.044000';
+
+our $VERSION = '2.045000';
+
 use Moo;
 
 with 'MetaCPAN::Client::Role::Entity';
@@ -52,13 +54,15 @@ __END__
 
 =encoding UTF-8
 
+=for :stopwords Sawyer X Mickey Nasriachi
+
 =head1 NAME
 
 MetaCPAN::Client::Distribution - A Distribution data object
 
 =head1 VERSION
 
-version 2.044000
+version 2.045000
 
 =head1 SYNOPSIS
 
@@ -87,7 +91,7 @@ keys containing counts such as C<active>, C<closed>, etc.
 
 A hashref containing L<"CPAN
 River"|http://neilb.org/2015/04/20/river-of-cpan.html> information about the
-distro. The hashref contains the following keys:
+distribution. The hashref contains the following keys:
 
 =over 4
 
@@ -121,6 +125,15 @@ empty hashref.
 =head2 metacpan_url
 
 Returns a link to the distribution page on MetaCPAN.
+
+=head1 BUGS
+
+Please report any bugs or feature requests on the bugtracker website
+L<https://github.com/metacpan/MetaCPAN-Client/issues>
+
+When submitting a bug or request, please include a test-file or a
+patch to an existing test-file that illustrates the bug or desired
+feature.
 
 =head1 AUTHORS
 

@@ -45,18 +45,18 @@ my %module = (
     'LICENSE'=> 'perl',
 
     PL_FILES            => {},
-    BUILD_REQUIRES => {
-        'ExtUtils::MakeMaker' => 0,
-    },
+    BUILD_REQUIRES =>     { 'ExtUtils::MakeMaker' => 0 },
 
-    PREREQ_PM => {
-        'experimental'       => "0.032",
-        'Moo'                => 2, # for some hashes-as-objects
-        'DBI'                => 0,
+    PREREQ_PM =>     {
+        'experimental' => '0.032',
+        'DBI'          => 0,
+        'Moo::Role'    => '0'
     },
-    TEST_REQUIRES => {
-        'Test2::V0'    => 0,
+    TEST_REQUIRES =>     {
+        'Data::Dumper' => '0',
         'Module::Load' => 0,
+        'Moo'          => '0',
+        'Test2::V0'    => 0
     },
 
     dist                => { COMPRESS => 'gzip -9f', SUFFIX => 'gz', },

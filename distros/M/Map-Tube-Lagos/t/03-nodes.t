@@ -48,7 +48,7 @@ like( $@, qr/\QMap::Tube::get_node_by_name(): ERROR: Invalid Station Name [XYZ]\
   isa_ok( $stationref, 'ARRAY' );
   my @stations = @{ $stationref };
   isa_ok( ref($stations[0]), 'Map::Tube::Node' );
-  is( scalar(@stations), 14, 'Number of stations incorrect for map' );
+  is( scalar(@stations), 13, 'Number of stations incorrect for map' );
   like( join( ',', sort { uc($a) cmp uc($b) } map { $_->name( ) } @stations ), qr(^Agbado/Depot.*Yaba$), 'Stations not correct for map' );
 }
 

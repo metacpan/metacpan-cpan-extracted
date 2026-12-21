@@ -1,12 +1,12 @@
 {
    "abstract" : "multitrack recorder and digital audio workstation",
    "author" : [
-      "Joel Roth <joelz@pobox.com>"
+      "Joel Roth, <joelz@pobox.com>"
    ],
-   "dynamic_config" : 1,
-   "generated_by" : "Module::Build version 0.4234",
+   "dynamic_config" : 0,
+   "generated_by" : "App::ModuleBuildTiny version 0.051",
    "license" : [
-      "perl_5"
+      "artistic_2"
    ],
    "meta-spec" : {
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
@@ -16,51 +16,60 @@
    "prereqs" : {
       "configure" : {
          "requires" : {
-            "Module::Build" : "0.4004"
+            "Module::Build::Tiny" : "0.052",
+            "perl" : "5.036"
+         }
+      },
+      "develop" : {
+         "requires" : {
+            "App::ModuleBuildTiny" : "0.047",
+            "Text::Template" : "0",
+            "perl" : "5.038"
          }
       },
       "runtime" : {
          "requires" : {
             "Data::Dumper::Concise" : "0",
             "Data::Section::Simple" : "0",
-            "Event" : "0",
-            "File::Copy" : "0",
-            "File::Copy::Link" : "0",
             "File::Find::Rule" : "0",
             "File::HomeDir" : "0",
-            "File::Slurp" : "0",
-            "File::Temp" : "0",
+            "File::Spec::Link" : "0",
             "Git::Repository" : "0",
             "Graph" : "0",
             "IO::Async::Loop" : "0",
             "IO::Async::Loop::Select" : "0",
+            "IO::Async::Signal" : "0",
             "IO::Async::Timer::Countdown" : "0",
             "IO::Async::Timer::Periodic" : "0",
-            "IO::Select" : "0",
-            "IO::Socket" : "0",
-            "IPC::Open3" : "0",
-            "IPC::System::Simple" : "0",
+            "Image::Size" : "0",
             "JSON::XS" : "0",
             "List::MoreUtils" : "0",
-            "List::Util" : "0",
-            "Log::Log4perl" : "0",
+            "Module::Load" : "0",
             "Module::Load::Conditional" : "0",
+            "Object::Pad" : "0.807",
             "Parse::RecDescent" : "0",
             "Path::Tiny" : "0",
             "Role::Tiny" : "0",
+            "Role::Tiny::With" : "0",
             "SUPER" : "0",
-            "Test2::Bundle::More" : "0",
             "Text::Diff" : "0",
             "Text::Format" : "0",
-            "Text::Template" : "0",
+            "Tickit" : "0",
             "Tickit::Async" : "0",
-            "Tickit::Widget::Scroller::Item::Text" : "0",
-            "Tie::Simple" : "0",
-            "Time::HiRes" : "0",
+            "Tickit::Style" : "0",
+            "Tickit::Utils" : "0",
+            "Tickit::Widget" : "0.55",
+            "Tickit::Widget::Scroller" : "0",
+            "Tickit::Widgets" : "0",
+            "Tickit::Window" : "0.39",
             "Try::Tiny" : "0",
             "YAML::Tiny" : "0",
-            "autodie" : "0",
             "perl" : "5.036"
+         },
+         "suggests" : {
+            "Audio::Ecasound" : "0",
+            "Tk" : "0",
+            "Tk::PNG" : "0"
          }
       },
       "test" : {
@@ -72,7 +81,7 @@
    "provides" : {
       "Audio::Nama" : {
          "file" : "lib/Audio/Nama.pm",
-         "version" : "1.605"
+         "version" : "2.000"
       },
       "Audio::Nama::AnalyseLV2" : {
          "file" : "lib/Audio/Nama/AnalyseLV2.pm",
@@ -165,6 +174,10 @@
          "file" : "lib/Audio/Nama/Fade.pm",
          "version" : "1"
       },
+      "Audio::Nama::FadeEnvelope" : {
+         "file" : "lib/Audio/Nama/FadeEnvelope.pm",
+         "version" : "1"
+      },
       "Audio::Nama::File" : {
          "file" : "lib/Audio/Nama/Initializations.pm"
       },
@@ -175,6 +188,10 @@
       "Audio::Nama::Graph" : {
          "file" : "lib/Audio/Nama/Graph.pm",
          "version" : "1"
+      },
+      "Audio::Nama::Graphical" : {
+         "file" : "lib/Audio/Nama/Graphical.pm",
+         "version" : "1.071"
       },
       "Audio::Nama::HereMark" : {
          "file" : "lib/Audio/Nama/Mark.pm",
@@ -268,6 +285,9 @@
          "file" : "lib/Audio/Nama/Insert.pm",
          "version" : "1"
       },
+      "Audio::Nama::JackNative" : {
+         "file" : "lib/Audio/Nama/JackNative.pm"
+      },
       "Audio::Nama::Lat" : {
          "file" : "lib/Audio/Nama/Lat.pm",
          "version" : "1"
@@ -278,7 +298,7 @@
       },
       "Audio::Nama::Log" : {
          "file" : "lib/Audio/Nama/Log.pm",
-         "version" : "1"
+         "version" : "1.1"
       },
       "Audio::Nama::Mark" : {
          "file" : "lib/Audio/Nama/Mark.pm",
@@ -327,6 +347,12 @@
          "file" : "lib/Audio/Nama/Project.pm",
          "version" : "1"
       },
+      "Audio::Nama::RtMidiTrack" : {
+         "file" : "lib/Audio/Nama/RtMidiTrack.pm"
+      },
+      "Audio::Nama::RtMidiTrackNullOut" : {
+         "file" : "lib/Audio/Nama/RtMidiTrackNullOut.pm"
+      },
       "Audio::Nama::SendBusCooked" : {
          "file" : "lib/Audio/Nama/Bus.pm",
          "version" : "1"
@@ -355,6 +381,10 @@
          "file" : "lib/Audio/Nama/StatusSnapshot.pm",
          "version" : "1"
       },
+      "Audio::Nama::StepSize" : {
+         "file" : "lib/Audio/Nama/StepSize.pm",
+         "version" : "1"
+      },
       "Audio::Nama::SubBus" : {
          "file" : "lib/Audio/Nama/Bus.pm",
          "version" : "1"
@@ -376,9 +406,23 @@
          "file" : "lib/Audio/Nama/Mark.pm",
          "version" : "1"
       },
+      "Audio::Nama::TerminalEntryItem" : {
+         "file" : "lib/Audio/Nama/Terminal.pm"
+      },
       "Audio::Nama::Text" : {
          "file" : "lib/Audio/Nama/Text.pm",
          "version" : "1.071"
+      },
+      "Audio::Nama::TimelineAdjustment" : {
+         "file" : "lib/Audio/Nama/TimelineAdjustment.pm",
+         "version" : "1"
+      },
+      "Audio::Nama::TimelineAdjustmentResult" : {
+         "file" : "lib/Audio/Nama/TimelineAdjustment.pm"
+      },
+      "Audio::Nama::TkTickitBridge" : {
+         "file" : "lib/Audio/Nama/TkTickitBridge.pm",
+         "version" : "0.001"
       },
       "Audio::Nama::Track" : {
          "file" : "lib/Audio/Nama/Track.pm",
@@ -431,14 +475,19 @@
       "Audio::Nama::WetTrack" : {
          "file" : "lib/Audio/Nama/Track.pm",
          "version" : "1"
+      },
+      "Tickit::Widget::Scroller::Item::Entry" : {
+         "file" : "lib/Audio/Nama/EntryItem.pm",
+         "version" : "0.32"
+      },
+      "Tickit::Widget::Scroller::Item::Text" : {
+         "file" : "lib/Audio/Nama/ScrollerItemText.pm",
+         "version" : "0.33"
       }
    },
    "release_status" : "stable",
-   "resources" : {
-      "license" : [
-         "http://dev.perl.org/licenses/"
-      ]
-   },
-   "version" : "1.605",
-   "x_serialization_backend" : "JSON::PP version 4.16"
+   "version" : "2.000",
+   "x_generated_by_perl" : "v5.40.5",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.52",
+   "x_spdx_expression" : "Artistic-2.0"
 }

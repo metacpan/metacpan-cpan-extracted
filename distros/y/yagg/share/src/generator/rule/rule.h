@@ -10,6 +10,7 @@
 using namespace std;
 
 struct Sample_Node;
+struct Forest_Symbol;
 
 class Rule
 {
@@ -49,10 +50,15 @@ public:
   // Where the last Render started writing: the tokens before it are as they were in the previous string
   static string::size_type First_Changed() { return s_output_first_write; }
 
-  // The length the generator was asked for. A nonterminal of that length spans the whole string, so its strings are
-  // generated only once.
-  static void Set_Requested_Length(const unsigned int in_length) { s_requested_length = in_length; }
+  // The length the generator was asked for, and the symbols of the start rules whose strings it prints. A nonterminal
+  // of that length spans the whole string, so its strings are generated only once.
+  static void Set_Request(const unsigned int in_length, const vector<const Forest_Symbol *> &in_roots)
+  {
+    s_requested_length = in_length;
+    s_requested_roots = in_roots;
+  }
   static unsigned int Requested_Length() { return s_requested_length; }
+  static const vector<const Forest_Symbol *> &Requested_Roots() { return s_requested_roots; }
 
   virtual const Rule* Get_Previous_Rule() const;
 
@@ -125,6 +131,7 @@ protected:
   static string::size_type s_output_first_write;
 
   static unsigned int s_requested_length;
+  static vector<const Forest_Symbol *> s_requested_roots;
 
   // While rendering, the number of bytes at the start of this rule's text that are as they were in the previous output,
   // up to in_bytes. Moves the output position past them. Rules whose text partly changes call it from Append_Tokens,

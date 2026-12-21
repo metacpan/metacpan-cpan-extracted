@@ -2,7 +2,9 @@ use strict;
 use warnings;
 package MetaCPAN::Client::File;
 # ABSTRACT: A File data object
-$MetaCPAN::Client::File::VERSION = '2.044000';
+
+our $VERSION = '2.045000';
+
 use Moo;
 use Carp;
 
@@ -105,13 +107,15 @@ __END__
 
 =encoding UTF-8
 
+=for :stopwords Sawyer X Mickey Nasriachi ISO8601 html numified sloc
+
 =head1 NAME
 
 MetaCPAN::Client::File - A File data object
 
 =head1 VERSION
 
-version 2.044000
+version 2.045000
 
 =head1 DESCRIPTION
 
@@ -306,6 +310,15 @@ Returns the source code for the file.
 =head2 metacpan_url
 
 Returns a link to the file source page on MetaCPAN.
+
+=head1 BUGS
+
+Please report any bugs or feature requests on the bugtracker website
+L<https://github.com/metacpan/MetaCPAN-Client/issues>
+
+When submitting a bug or request, please include a test-file or a
+patch to an existing test-file that illustrates the bug or desired
+feature.
 
 =head1 AUTHORS
 

@@ -32,10 +32,15 @@ my %choices_counts = (3 => 10, 4 => 45, 5 => 191, 6 => 824, 7 => 3576);
 # precedence_strings.yg: each sequence of operators once
 my %strings_counts = (3 => 2, 5 => 4, 7 => 8);
 
+# examples/arithmetic, whose numbers are 0 and up to the most a string of the length can hold, (length + 1) / 2: every
+# string is one that bison's parser accepts (yagg -b), and yagg -c gives the same ones
+my %arithmetic_counts = (3 => 48, 5 => 1924);
+
 plan tests => 4 * scalar(keys %bison_counts) + 1 +
   2 * scalar(keys %low_counts) +
   2 * scalar(keys %choices_counts) + 2 + 1 +
-  2 * scalar(keys %strings_counts);
+  2 * scalar(keys %strings_counts) +
+  1 + 2 * scalar(keys %arithmetic_counts) + 4;
 
 diag "Generating, compiling, and running test generators. Please be patient...";
 
@@ -150,6 +155,49 @@ SKIP:
     my @twice = grep { $seen{$_}++ } @strings;
     is(scalar @twice, 0, "No string twice at length $length");
   }
+}
+
+my $arithmetic = Build('examples/arithmetic/arithmetic.yg', 'arithmetic', '');
+
+is(Warnings('arithmetic'), '', 'No ambiguity warning for examples/arithmetic');
+
+foreach my $length (sort keys %arithmetic_counts)
+{
+SKIP:
+  {
+    skip("Couldn't build the generator", 2) unless defined $arithmetic;
+
+    my @strings = Strings($arithmetic, $length);
+
+    is(
+      scalar @strings,
+      $arithmetic_counts{$length},
+      "examples/arithmetic gives $arithmetic_counts{$length} strings at length $length"
+    );
+
+    my %seen;
+    my @twice = grep { $seen{$_}++ } @strings;
+    is(scalar @twice, 0, "No string twice at length $length");
+  }
+}
+
+SKIP:
+{
+  skip("Couldn't build the generator", 4) unless defined $arithmetic;
+
+  my %strings = map { $_ => 1 } Strings($arithmetic, 3);
+  ok(!$strings{'1 / 0'}, '1 / 0 is not generated: it divides by zero');
+
+  # Read without precedence, as bison's default shifts would, 1 / 2 - 2 is 1 / (2 - 2) and is rejected
+  %strings = map { $_ => 1 } Strings($arithmetic, 5);
+  ok($strings{'1 / 2 - 2'}, '1 / 2 - 2 is generated: it is (1 / 2) - 2');
+
+  %strings = map { $_ => 1 } Strings($arithmetic, 7);
+  ok(!$strings{'1 / ( 2 - 2 )'}, '1 / ( 2 - 2 ) is not generated: it divides by zero');
+
+  # NUMBER ( 0 | "#" ) in %token is 0 to 3 at length 5, in any order, with a numeric type
+  %strings = map { $_ => 1 } Strings($arithmetic, 5);
+  ok($strings{'3 + 2 + 1'} && !grep({ /4/ } keys %strings), '3 + 2 + 1 is generated, and no 4');
 }
 
 #-----------------------------------------------------------------------------------------------------------------------

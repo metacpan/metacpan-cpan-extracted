@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "1.41";
+our $VERSION = "1.42";
 
 1;
 =encoding utf-8
@@ -15,7 +15,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 1.41
+Version 1.42
 
 =head1 SYNOPSIS
 
@@ -46,7 +46,7 @@ Version 1.41
          --[no-]image[=#]   image types to show (default: png,jpeg,gif,mermaid)
          --image-inline=#   images in the text: file, data, rows or none
      -w  --width=#          output width (default: terminal width)
-         --fold-width=#     fold width (default: pane width - 3 - run-in)
+         --fold-width=#     fold width (default: pane width - 4 - run-in)
          --runin=#          run-in width for line breaking (default: 4)
          --runout=#         run-out width for line breaking (default: 4)
          --runlen=#         set both run-in and run-out
@@ -411,7 +411,7 @@ Default is enabled.
 When folding is enabled, a table wider than the table width is fit
 into that width.  The table width is the fold width; with nup, when
 the fold width is not given, it is the fold width plus the run-in
-width but one (81 for a pane of 85), because the lines of a table are
+width (81 for a pane of 85), because the lines of a table are
 sent to nup to be kept intact, not folded (see C<--intact> of
 L<ansicolumn(1)|App::ansicolumn>); C<--cat-v> does not do it, and
 the table width is the fold width there.  Columns that fit keep
@@ -584,12 +584,15 @@ the text itself is the output, so this is the fold width.
 =item B<--fold-width>=I<N>
 
 Set the fold width for text wrapping directly.  Default is the
-pane width (output width divided by the number of columns) minus
-3 for borders and padding and the run-in width (see C<--runin>),
-which gives 78 when pane-width is 85.
+width of a pane inside the border, which B<nup> tells (see
+C<--geometry> of L<nup(1)|App::nup>), less the run-in width (see
+C<--runin>).  It follows the border style (C<--bs>): with the default
+one, it is the pane width (output width divided by the number of
+columns) minus 4 and the run-in width, which gives 77 when pane-width
+is 85.
 Only effective when C<--fold> is enabled.  Tables are fit into the
 same width when it is given; otherwise, with nup, into this width
-plus the run-in width but one (see C<--table>).
+plus the run-in width (see C<--table>).
 
 =item B<--runin>=I<N>, B<--runout>=I<N>, B<--runlen>=I<N>
 

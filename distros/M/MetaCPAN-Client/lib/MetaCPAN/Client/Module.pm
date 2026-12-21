@@ -2,7 +2,9 @@ use strict;
 use warnings;
 package MetaCPAN::Client::Module;
 # ABSTRACT: A Module data object
-$MetaCPAN::Client::Module::VERSION = '2.044000';
+
+our $VERSION = '2.045000';
+
 use Moo;
 extends 'MetaCPAN::Client::File';
 
@@ -30,13 +32,15 @@ __END__
 
 =encoding UTF-8
 
+=for :stopwords Sawyer X Mickey Nasriachi
+
 =head1 NAME
 
 MetaCPAN::Client::Module - A Module data object
 
 =head1 VERSION
 
-version 2.044000
+version 2.045000
 
 =head1 SYNOPSIS
 
@@ -65,6 +69,15 @@ Returns an L<MetaCPAN::Client::Package> object for the module.
 =head2 permission
 
 Returns an L<MetaCPAN::Client::Permission> object for the module.
+
+=head1 BUGS
+
+Please report any bugs or feature requests on the bugtracker website
+L<https://github.com/metacpan/MetaCPAN-Client/issues>
+
+When submitting a bug or request, please include a test-file or a
+patch to an existing test-file that illustrates the bug or desired
+feature.
 
 =head1 AUTHORS
 

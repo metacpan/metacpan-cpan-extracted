@@ -15,9 +15,11 @@ my $t = My::Package->new(
     },
 );
 
-ok !defined $t->{_dbh}, 'No dbh was created yet';
+use Data::Dumper;
+ok !defined $t->{dbh}, 'No dbh was created yet'
+    or diag Dumper $t;
 my $dbh = $t->dbh;
-ok defined $t->{_dbh}, 'dbh was lazily created';
+ok defined $t->{dbh}, 'dbh was lazily created';
 
 $t = My::Package->new(
     dbh => {
@@ -25,6 +27,6 @@ $t = My::Package->new(
         eager => 1,
     },
 );
-ok defined $t->{_dbh}, 'dbh was created immediately';
+ok defined $t->{dbh}, 'dbh was created immediately';
 
 done_testing;

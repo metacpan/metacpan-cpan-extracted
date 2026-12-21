@@ -241,7 +241,7 @@ isnt($rc4, 0, 'missing --selector is an error');
         or die 'no nd=';
     ($out, $rc) = $run->($ws, '--ignore-timestamps');
     is($rc, 0, 'gate: "nd = x" with whitespace around "=" is recognised and signed');
-    # Not a tampering hole: -11 §12.8 canonicalises a DKIM2-Signature field by
+    # Not a tampering hole: -12 §12.8 canonicalises a DKIM2-Signature field by
     # removing all whitespace before hashing it, so adding FWS around "=" does
     # not change what i=1's b= covers. The countersigned chain verifies, while
     # changing the domain really does break i=1 (next test).
@@ -279,7 +279,7 @@ isnt($rc4, 0, 'missing --selector is an error');
     is($rc, 0, 'gate: --ignore-timestamps accepted');
 }
 
-# --exploded (-11 section 12.5): f=exploded from i=2 on, never at i=1.
+# --exploded (-12 section 12.5): f=exploded from i=2 on, never at i=1.
 {
     my $f = sub { my ($sig) = Email::MIME->new($_[0])->header_raw('DKIM2-Signature');
                   $sig =~ /\bf=([^;]*)/ ? $1 =~ s/\s+//gr : '' };

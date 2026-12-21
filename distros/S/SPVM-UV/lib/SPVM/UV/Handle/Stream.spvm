@@ -10,6 +10,9 @@ class UV::Handle::Stream extends UV::Handle {
   use UV::Callback::Read;
   use Resource::UV;
   use UV::Resource::UV;
+  use UV::Request::Connect;
+  use UV::Callback::Connect;
+  use Sys::Socket::Sockaddr;
   
   # Fields
   has read_cb : ro UV::Callback::Read;

@@ -23,7 +23,7 @@ my %WriteMakefileArgs = (
     "IPC::Open3" => 0,
     "Test::More" => "0.47"
   },
-  "VERSION" => "5.20261119",
+  "VERSION" => "5.20261220",
   "test" => {
     "TESTS" => "t/*.t"
   }

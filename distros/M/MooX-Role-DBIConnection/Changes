@@ -1,3 +1,7 @@
+0.08 2026-12-20
+    * replace ->reconnect_dbh by ->forget_dbh , make ->dbh an accessor
+      supplied completely by Moo
+
 0.07 2024-10-06
     * rename ->reconnect() to ->reconnect_dbh
     * add documentation

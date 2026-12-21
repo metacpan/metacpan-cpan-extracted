@@ -272,7 +272,7 @@ subtest 'geometry option' => sub {
     like nup('-T a4 --geometry - -w 300'), qr/-T a4 .*--geometry -w 300 .*-- ansicolumn -$/,
         'options after the file are of nup';
     like nup('--geometry date'), qr/-- ansicolumn date$/, 'a command is not run';
-    like `$script --geometry 2>&1 </dev/null`, qr/\A\d+ \d+ tty\n\z/, 'size of the terminal';
+    like `$script --geometry 2>&1 </dev/null`, qr/\Adevice=tty width=\d+ lines=\d+ panes=\d+.*\n\z/, 'size of the terminal';
 };
 
 subtest 'page number at the top' => sub {
@@ -504,7 +504,7 @@ subtest 'debug and dryrun' => sub {
     like $out, qr/\Aoptex .*--geometry .*-- ansicolumn\n\z/, '--geometry: the command only';
     like $err, qr/^debug: term=/m, '--geometry: the decisions of up.pm';
     ($out, $err) = nup_debug('-d', '--geometry');
-    like $out, qr/\A\d+ \d+ tty\n\z/, '-d --geometry: the size';
+    like $out, qr/\Adevice=tty width=\d+ lines=\d+ panes=\d+.*\n\z/, '-d --geometry: the size';
     like $err, qr/^debug: term=/m, '-d --geometry: the decisions of up.pm';
 
     {

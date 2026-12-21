@@ -1,29 +1,28 @@
 ---
 abstract: 'Numbers with error propagation and scientific rounding'
 author:
-  - 'Steffen Mueller <smueller@cpan.org>, L<http://steffen-mueller.net/>'
+  - 'Steffen Mueller <github@steffen-mueller.net>'
 build_requires:
-  ExtUtils::MakeMaker: 6.42
-  Test::LectroTest: 0
-  Test::More: 0.47
+  ExtUtils::MakeMaker: '0'
+  Test::LectroTest: '0'
+  Test::More: '0.88'
 configure_requires:
-  ExtUtils::MakeMaker: 6.42
-distribution_type: module
-generated_by: 'Module::Install version 1.00'
+  ExtUtils::MakeMaker: '6.64'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
-  version: 1.4
+  version: '1.4'
 name: Number-WithError
 no_index:
   directory:
-    - inc
     - t
+    - inc
 requires:
-  Math::BigFloat: 1.40
-  Params::Util: 0.10
-  perl: 5.6.0
-  prefork: 1.00
+  perl: '5.008'
 resources:
-  license: http://dev.perl.org/licenses/
-version: 1.01
+  bugtracker: https://github.com/tsee/p5-Number-WithError/issues
+  repository: https://github.com/tsee/p5-Number-WithError.git
+version: '1.02'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

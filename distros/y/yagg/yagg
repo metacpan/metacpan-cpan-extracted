@@ -25,7 +25,7 @@ use File::Copy ();
 use File::Find ();
 use File::Spec;
 
-our $VERSION = '2.0100';
+our $VERSION = '2.0200';
 
 $| = 1;
 
@@ -1566,6 +1566,14 @@ sub Infer_Terminal_Return_Types
       next;
     }
 
+    # A generator's values are strings, except that with literals that are all whole numbers, as in ( 0 | "#" ), a
+    # generator of just "#" makes numbers too
+    if ($terminal_data->{'TERMINALS'}{$terminal}{'type'} =~ /generator$/)
+    {
+      my $generator = pop @strings;
+      push @strings, $generator eq '"#"' && @strings && !grep({ !/^[+-]?\d+$/ } @strings) ? '1' : '""';
+    }
+
     # Try to infer the return type from the strings given by the user. See the Perl FAQ
     if (scalar(grep { /^'([^'\\]|\\.)'$/ } @strings) == scalar(@strings))
     {
@@ -2314,13 +2322,15 @@ sub Generate_Terminals
       generator_suffix => undef,
     );
 
-    if ($terminal_type eq 'equivalence generator')
+    if ($terminal_type =~ /generator$/)
     {
-      @parameters{'generator_prefix', 'generator_suffix'} = $strings[0] =~ /^['"](.*(?<!\\))#(.*)["']$/;
+      # The generator is the last value, after any literals
+      @parameters{'generator_prefix', 'generator_suffix'} = $strings[-1] =~ /^['"](.*(?<!\\))#(.*)["']$/;
     }
 
     report_and_exit "Unknown terminal type \"$terminal_type\" for template."
-      unless $terminal_type =~ /^(simple|alternation|class|range|equivalence (alternation|generator|class))$/;
+      unless $terminal_type =~ /^(simple|alternation|class|range|(alternation|equivalence) generator)$/
+      || $terminal_type =~ /^equivalence (alternation|class)$/;
 
     Write_File("$tempdir/src/model/terminal_rules/$rule_file_name{$terminal}.h",
       Fill_Terminal_Template("$template_name.template.h", \%parameters));
@@ -3258,9 +3268,12 @@ sub Generate_Bison_Checker
       $headers{"terminal_rules/$rule_file_name{$terminal}"} = 1;
       $table .= "  Add_Range< Values_Of<yagg_$terminal> >(\"$pattern\", $code);\n";
     }
-    elsif ($type eq 'equivalence generator')
+    elsif ($type =~ /generator$/)
     {
-      my ($prefix, $suffix) = $strings[0] =~ /^['"](.*(?<!\\))#(.*)["']$/;
+      # Any literals, then the generator
+      my $generator = pop @strings;
+      $table .= "  { ostringstream value; value << $_; Add_Literal(value.str(), $code); }\n" foreach @strings;
+      my ($prefix, $suffix) = $generator =~ /^['"](.*(?<!\\))#(.*)["']$/;
       $table .= "  Add_Pattern(Quote(\"$prefix\") + \"[0-9]+\" + Quote(\"$suffix\"), $code);\n";
     }
     elsif ($type =~ /class$/)
@@ -4200,7 +4213,35 @@ yagg - generate a string generator from a grammar
 
 =head1 SYNOPSIS
 
-  yagg -u user_files_dir grammar.yg
+  yagg [-m] [-r length] [-u user_files_dir] grammar.yg [terminals.lg]
+
+For example, a grammar for arithmetic, arithmetic.yg, whose actions reject
+division by zero:
+
+  %union { double value; }
+
+  %token <value> NUMBER ( 0 | # )
+  %type <value> expression
+
+  %left '+' '-'
+  %left '*' '/'
+
+  %%
+
+  expression :
+      expression '+' expression { $$ = $1 + $3; }
+    | expression '-' expression { $$ = $1 - $3; }
+    | expression '*' expression { $$ = $1 * $3; }
+    | expression '/' expression
+        { if ($3 == 0) yyerror("division by zero"); $$ = $1 / $3; }
+    | NUMBER
+    ;
+
+C<yagg -r 3 arithmetic.yg> builds a generator in F<output> and prints its
+strings of length 3: C<0 + 0> to C<2 / 2>, but not C<1 / 0>. NUMBER is 0,
+then 1 up to the most numbers a string of the length can hold, 2 here. The
+precedence declarations make each string come out once, as bison's parser
+would read it. F<examples/arithmetic> has more operators.
 
 =head1 DESCRIPTION
 
@@ -4775,16 +4816,18 @@ quotes, so C<( red | += | 3d | "light blue" )> is the same as C<( "red" |
   -> return ARROW;
 
 is the same as C<"-E<gt>" return ARROW;>. This works in alternations, in
-equivalence classes and generators (C<[ x | y ]>, C<[ var_# ]>), and for a
-simple value on its own. The words C<class> and C<return> are values too,
-except for C<class> in C<class Name> and C<[ class Name ]>.
+equivalence classes, in generators (C<[ x | y ]>, C<[ var_# ]>,
+C<( var_# )>), and for a simple value on its own. The words C<class> and
+C<return> are values too, except for C<class> in C<class Name> and
+C<[ class Name ]>.
 
 A few values keep their meaning, and need quotes to be strings: one that is
 a number, such as C<3>, C<-0.5> or C<0x1F>, stays a number, for terminals
 with a numeric type; one in single quotes, such as C<'x'>, is a C++ character;
 and C<<< <<EOF>> >>> is the end of the input. A value can't start with C<#>,
 C<//> or C</*>, which start comments, or end in a backslash, which would escape
-the closing quote.
+the closing quote. The exception is a C<#> alone just before C<|>, C<)> or
+C<]>, as in C<( 0 | # )>: it is a generator, in either file.
 
 =head3 Equivalence Classes
 
@@ -4818,11 +4861,12 @@ Similarly, x+y is the same as y+x.
 
 =head3 Equivalence Generators
 
-If the terminal specification is an equivalence containing one literal string
-containing one "#" character, then the generator will create strings as
-needed, replacing the "#" character with 1, 2, 3, etc. Use "\#" if you want a
-literal "#" character in the produced string. Anywhere else, such as in an
-alternation, a "#" is just a "#".
+If the last value of an equivalence class is a double-quoted string with a "#"
+character, then the generator will create values as needed, replacing the "#"
+character with 1, 2, 3, etc. Use "\#" if you want a literal "#" character in
+the produced string. The same in parentheses is an alternation generator,
+described below. Anywhere else, such as in an earlier value, a "#" is just a
+"#".
 
 This is useful when generating an unlimited number of terminals such as
 variable names:
@@ -4839,6 +4883,48 @@ With the equivalence generator, the following strings will be generated:
   var_1+var_2
 
 You can think of this feature as an "infinite equivalence class".
+
+=head3 Alternation Generators
+
+A generator in parentheses instead of square brackets is an alternation, not
+an equivalence class:
+
+  ( "var_#" ) return VARIABLE;
+
+Its values are var_1, var_2 and so on up to var_I<n>, and each instance takes
+every one of them. I<n> is the most times that the terminal can appear in a
+string of the length being generated, which the generator works out from the
+grammar when it starts, since a string can't tell more values apart. For
+C<SUM : VARIABLE "+" VARIABLE ;> at length 3, I<n> is 2, and this generates
+var_1+var_1, var_1+var_2, var_2+var_1 and var_2+var_2. The equivalence
+generator leaves out var_2+var_1, as a renaming of var_1+var_2.
+
+I<n> counts strings that an action would reject, so it can be more than the
+strings need, but never less.
+
+A generator of just C<"#">, in either kind of brackets, makes the numbers 1,
+2, 3 and so on. Its values can have a numeric C<%token> type, such as C<int>
+or C<double>, for actions to compute with:
+
+  %token <number> NUMBER ( "#" )
+
+The strings grow quickly: a string with I<k> such terminals has I<n>^I<k>
+versions.
+
+=head3 Literals Before a Generator
+
+Either kind of generator can come last in a list of values, after literal
+ones, which come first:
+
+  ( 0 | # ) return NUMBER;
+  [ x | y | z | x# ] return VARIABLE;
+
+NUMBER is 0, then 1 to I<n>, so at length 3 a sum gives 0+0 through 2+2.
+VARIABLE is x, y, z, x1, x2 and so on, up to renaming: the first variable in a
+string is x, the next new one y, and the fourth new one x1. When the literals
+are all whole numbers and the generator is just C<"#">, as for NUMBER, the
+values are whole numbers; otherwise they are strings, unless the terminal has a
+C<%token> type.
 
 =head3 Numeric Ranges
 
@@ -4921,14 +5007,16 @@ of in the terminal file, with the same syntax. A grammar whose terminals are
 all given this way, or written as constants in its rules, needs no terminal
 file at all:
 
-  %token OPERATOR ( "+" | "-" )
+  %token OPERATOR ( + | - )
   %token VARIABLE [ x | y | z ]
-  %token IDENTIFIER [ "id_#" ]
+  %token IDENTIFIER [ id_# ]
+  %token NUMBER ( # )
   %token NOUN ( class Nouns )
   %token NAME [ class Names ]
 
 These are an alternation, an equivalence class, an equivalence generator,
-and classes of values, as described above. Plain words need no quotes. A
+an alternation generator, and classes of values, as described above. Values
+need no quotes, as in the terminal file. A
 class named in C<%token> is defined in the grammar file's C<%{ %}> code. A
 terminal can't get values from both files. As in bison, a single string after
 a token name, as in C<%token PLUS "+">, is the token's alias, not its value

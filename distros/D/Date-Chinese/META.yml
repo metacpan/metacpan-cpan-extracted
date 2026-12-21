@@ -1,22 +1,31 @@
---- #YAML:1.0
-name:               Date-Chinese
-version:            1.12
-abstract:           Calculate dates in the Chinese calendar
+---
+abstract: 'Calculate dates in the Chinese calendar'
 author:
-    - Rich Bowen (rbowen@rcbowen.com)
-license:            unknown
-distribution_type:  module
-configure_requires:
-    ExtUtils::MakeMaker:  0
+  - 'Rich Bowen (rbowen@rcbowen.com)'
 build_requires:
-    ExtUtils::MakeMaker:  0
-requires:
-    Test::More:  0
-no_index:
-    directory:
-        - t
-        - inc
-generated_by:       ExtUtils::MakeMaker version 6.56
+  ExtUtils::MakeMaker: '0'
+  File::Spec: '0'
+  Test::More: '0.88'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010'
+license: apache
 meta-spec:
-    url:      http://module-build.sourceforge.net/META-spec-v1.4.html
-    version:  1.4
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Date-Chinese
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  Carp: '0'
+  Exporter: '5.57'
+  perl: '5.006'
+resources:
+  bugtracker: https://github.com/rbowen/date-chinese/issues
+  homepage: https://dates.rcbowen.com/modules/date-chinese/
+  repository: https://github.com/rbowen/date-chinese.git
+version: '1.16'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

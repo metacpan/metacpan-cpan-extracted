@@ -2,6 +2,11 @@ use strict;
 use warnings;
 use Test::More tests => 36;
 use Date::Parse qw(strptime str2time);
+use FindBin ();
+use lib "$FindBin::Bin/lib";
+use TimeDatePlatform qw(pre1970_ok);
+
+my $pre1970 = pre1970_ok();
 
 # RT#48164: Date::Parse unable to set seconds correctly
 {
@@ -51,15 +56,19 @@ use Date::Parse qw(strptime str2time);
         [ "1935-01-24 00:00:00 UTC", 1935, "year 1935 does not map to future" ],
     );
 
-    for my $c (@cases) {
-        my ($date, $expected_year, $desc) = @$c;
-        my $t = str2time($date);
-        if (!defined $t) {
-            fail("RT#53413: str2time('$date') returned undef");
-            next;
+  SKIP: {
+        skip "gmtime or Time::Local cannot handle dates before 1970 on this perl", scalar @cases
+            unless $pre1970;
+        for my $c (@cases) {
+            my ($date, $expected_year, $desc) = @$c;
+            my $t = str2time($date);
+            if (!defined $t) {
+                fail("RT#53413: str2time('$date') returned undef");
+                next;
+            }
+            my $parsed_year = 1900 + (gmtime($t))[5];
+            is($parsed_year, $expected_year, "RT#53413: $desc");
         }
-        my $parsed_year = 1900 + (gmtime($t))[5];
-        is($parsed_year, $expected_year, "RT#53413: $desc");
     }
 
     # strptime() must return year as offset from 1900 with century captured separately

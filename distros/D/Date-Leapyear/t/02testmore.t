@@ -1,10 +1,12 @@
-use Test::More qw(no_plan);
+use strict;
+use warnings;
+use Test::More;
 
 BEGIN { 
     use_ok ('Date::Leapyear');
 }
 
-@years = (
+my @years = (
 [4 , 1],[8 , 1],[12 , 1],[16 , 1],
 [20 , 1],[24 , 1],[28 , 1],[32 , 1],
 [36 , 1],[40 , 1],[44 , 1],[48 , 1],
@@ -199,3 +201,4 @@ foreach my $year (@years) {
     is( isleap($year->[0]), $year->[1], "Year $year->[0]" );
 }
 
+done_testing();

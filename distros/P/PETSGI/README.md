@@ -2,8 +2,10 @@
 
 PETSGI turns Perl views into executable Commodore BASIC programs. A PET
 4032 can load a program by name from a virtual disk. A Commander X16 with
-a serial network card can fetch the next page from a CGI. The server runs
-the Perl code. The client runs the BASIC it receives.
+a serial network card or native Meatloaf IEC device can fetch executable
+pages from a CGI. The server runs the Perl code; the client runs the BASIC
+it receives. Additional experimental Meatloaf targets include VIC-20, C64,
+C64 Ultimate and C128. See the wiki for tested configurations and limits.
 
 - [Quick start and project wiki](https://github.com/oodler577/p5-PETSGI/wiki)
 - [X16 loader and build](client/x16/serialcard/README.md)
@@ -24,12 +26,46 @@ a web server, emulator or SQLite. See the installed Keywords, Cookbook and
 Deployment manuals for the DSL, recipes and hosting instructions.
 The CGI scripts, supporting data and client sources are in the source
 archive. Installing the modules does not deploy those files to a server.
+For experimental IEC/HTTP development, see the
+[Meatloaf CGI manual](lib/PETSGI/Manual/Meatloaf.pod). The experimental R49 Meatloaf Santa and Guestbook CGIs use the same SQLite models as serialcard and a separate native IEC form transport.
+
+## Write native BASIC
+
+Use the Page DSL for portable text pages or the lower-level BASIC builder
+when you need native machine-specific behavior:
+
+```perl
+$p->lines(<<'ENDBASIC');
+10 PRINT "HELLO FROM PERL"
+20 GET K$:IF K$="" THEN 20
+30 END
+ENDBASIC
+```
+
+Since 0.003, this accepts numbered source, preserves the
+existing `line()` and `lines()` accessor APIs, and emits the same tokenized
+BASIC. See the Keywords POD for validation and dynamic templates.
+
+## Host your first CGI
+
+[Shared-hosting quick start](http://petsgi.org/shared-hosting/) provides a
+single-file X16 Hello World CGI with bundled pure-Perl dependencies and a
+browser connection check. The [single-file example catalog](docs/STANDALONE-EXAMPLES.md)
+includes the two PHP-protocol file services and other curated applications.
+Build them from the extracted distribution using tools/pack-examples.pl.
+A general-purpose packager is planned, not released. No shell access or
+CPAN installation is required on the hosting account for these examples.
+Read [the deployment guide](docs/SHARED-HOSTING.md) for
+permissions, HTTP limitations, advanced module installation, and file services.
 
 ## Live application directory
 
-Visit [the demo server](http://89.40.31.51/) for all available CGI URLs,
+Visit [the demo server](http://petsgi.org/) for all available CGI URLs,
 per-interface instructions, ZIP and PRG downloads, and read-only browser
 views of Santa and the guestbook. Signing or editing is done on native clients.
+The [network device directory](http://petsgi.org/devices/) provides
+shareable PETdisk MAX, Meatloaf and X16 serialcard overviews, including
+upstream links, protocol mapping and the detailed technical wiki.
 See [portal sources and deployment](docs/WEB-PORTAL.md), the
 [PETdisk MAX file service](docs/PETDISK-FILE-SERVICE.md) and the
 [release handoff](docs/RELEASE-HANDOFF.md).
@@ -93,3 +129,8 @@ Every distributed .cgi script in cgi-bin/ and examples/ is separately
 licensed under MIT (full notice in each file) for convenient application
 reuse. The PETSGI Perl distribution retains its Perl_5 license; original
 third-party programs, music, and assets retain their own licenses.
+
+The experimental [Meatloaf IEC test bench](docs/IEC-LAB.md) provides
+additional target profiles, shortcode and direct LOAD instructions, and
+bounded non-persistent read/write tests. Browse the live [application
+directory](http://89.40.31.51/).

@@ -324,15 +324,41 @@ conclusions if a daemon consists of more than one process. If
 the main PID cannot be determined, failure detection and
 automatic restarting of a service will not work reliably.
 Defaults to C<yes>.',
-      'NonBlocking' => 'Set the C<O_NONBLOCK> flag for all file descriptors passed via
-socket-based activation. If true, all file descriptors >= 3 (i.e. all except stdin, stdout, stderr),
-excluding those passed in via the file descriptor storage logic (see
-C<FileDescriptorStoreMax> for details), will have the
-C<O_NONBLOCK> flag set and hence are in non-blocking mode. This option is only
-useful in conjunction with a socket unit, as described in
-L<systemd.socket(5)>
-and has no effect on file descriptors which were previously saved in the file-descriptor store for
-example.  Defaults to false.
+      'LUOSession' => 'Takes a whitespace-separated list of names. For each name, when the service is
+started the service manager creates a LUO session via the L<Live Update
+Orchestrator|https://docs.kernel.org/userspace-api/liveupdate.html> (LUO,
+i.e. C</dev/liveupdate>) and hands the resulting session file descriptor to the
+service through the file descriptor store, using the configured name as its
+C<FDNAME>. The session is hence passed to the service\'s processes via
+L<sd_listen_fds(3)>,
+like any other file descriptor store entry. The service may then preserve additional file
+descriptors (such as L<memfd_create(2)>
+memory file descriptors) in the session, which survive a C<kexec>-based reboot and
+can be retrieved again on the other side.
+
+A session is only handed out if one with the same name is not already present in the service\'s
+file descriptor store. This way a session handed out on first start, or restored across a
+C<kexec>, is reused on the next start rather than replaced. The kernel-level session
+name is derived deterministically from the unit name and the configured name, so that it remains
+stable and unique, and it fits within the length limit imposed by the kernel.
+
+This setting implies C<FileDescriptorStoreMax> is set to at least the number
+of configured sessions. To ensure the sessions are kept pinned and preserved across a
+C<kexec>, combine this with C<FileDescriptorStorePreserve=yes> (see
+above). If C</dev/liveupdate> is not available no session is handed out, and the
+service is started normally. This setting may be specified more than once, in which case the lists
+are combined. If the empty string is assigned the list is reset and all prior assignments have no
+effect.
+
+For further information on the file descriptor store see the L<File Descriptor
+Store|https://systemd.io/FILE_DESCRIPTOR_STORE> overview.',
+      'NonBlocking' => 'Set the C<O_NONBLOCK> flag for all file descriptors >= 3 passed
+from socket units (as described in
+L<systemd.socket(5)>).
+Standard input, output, and error are not affected, nor are descriptors from other sources,
+such as those from file descriptor storage (see C<FileDescriptorStoreMax>),
+C<OpenFile>, or the C<ExtraFileDescriptors> D-Bus property.
+Defaults to false.
 
 Note that if the same socket unit is configured to be passed to multiple service units (via the
 C<Sockets> setting, see below), and these services have different
@@ -536,6 +562,10 @@ as the interval goes up with C<RestartSteps>. Takes a value
 in the same format as C<RestartSec>, or C<infinity>
 to disable the setting. Defaults to C<infinity>.
 
+systemd-analyze restart-delays shows the delays of a service and whether the
+start rate limit stops its restarts, see
+L<systemd-analyze(1)>.
+
 This setting is effective only if C<RestartSteps> is also set and
 C<RestartSec> is not zero.',
       'RestartMode' => 'Takes a string value that specifies how a service should restart:
@@ -572,6 +602,16 @@ C<ExecStopPost> or C<ExecReload>, but only on the main service
 process, i.e. either the one invoked by C<ExecStart> or (depending on
 C<Type>, C<PIDFile>, \x{2026}) the otherwise configured main
 process.",
+      'RestartRandomizedDelaySec' => 'Delay automatic restarts by a randomly selected, evenly distributed amount of time
+between 0 and the specified time value, added on top of the delay otherwise configured via
+C<RestartSec> (and C<RestartSteps>/C<RestartMaxDelaySec>,
+if used). Takes a value in the same format as C<RestartSec>. Defaults to 0, indicating
+that no randomized delay shall be applied.
+
+This setting is useful to stretch out the restarts of similarly configured service instances that
+fail at the same time, to prevent them from restarting simultaneously and possibly resulting in
+resource congestion. It is the restart-side analogue of C<RandomizedDelaySec> in
+L<systemd.timer(5)>.',
       'RestartSec' => 'Configures the time to sleep before restarting
 a service (as configured with C<Restart>).
 Takes a unit-less value in seconds, or a time span value such
@@ -596,6 +636,41 @@ The formula for the ratio is
 reached after
 C<RestartSteps> + 1
  steps.
+
+The total wait until the first restart at C<RestartMaxDelaySec> is
+
+(C<RestartMaxDelaySec> * ratio - C<RestartSec>) / (ratio - 1)
+, or 310s in the example above. This excludes the time each start, run, and stop
+takes, and any delay added by C<RestartRandomizedDelaySec>.
+
+Use systemd-analyze restart-delays to show the restart delays and their
+cumulative total, and check whether the start rate limit rejects a restart. See
+L<systemd-analyze(1)>.
+
+Restarts stop when the start rate limit is hit, see
+C<StartLimitIntervalSec> and C<StartLimitBurst> in
+L<systemd.unit(5)>.
+The defaults come from C<DefaultStartLimitIntervalSec> and
+C<DefaultStartLimitBurst> in
+L<systemd-system.conf(5)>.
+With the built-in defaults of 5 starts in 10s, the example restarts indefinitely.
+
+The start limit example below assumes that the restart counter and start rate limit are reset
+before the first start, for example by systemctl reset-failed. Earlier starts in
+the current rate limit interval may cause an earlier failure. If the interval expires during the
+restart sequence, the service may restart indefinitely. A successful restart does not reset the
+restart counter. After starting, the service can reset the restart counter with
+C<RESTART_RESET=1>, see
+L<sd_notify(3)>.
+
+To make the unit fail once the delay reaches C<RestartMaxDelaySec>, set
+C<StartLimitBurst> to C<RestartSteps> + 1, and set
+C<StartLimitIntervalSec> to more than the total plus the time the service takes to
+start, run, and stop each time. For the example above:
+
+    [Unit]
+    StartLimitIntervalSec=10min
+    StartLimitBurst=5
 
 This setting is effective only if C<RestartMaxDelaySec> is also set and
 C<RestartSec> is not zero.',
@@ -840,15 +915,17 @@ may be used to enable automatic watchdog notification support.
 '
     },
     'element' => [
-      'Type',
       {
+        'name' => 'Type',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'ExitType',
-      '*Type',
-      'RemainAfterExit',
       {
+        'alias' => 'Type',
+        'name' => 'ExitType'
+      },
+      {
+        'name' => 'RemainAfterExit',
         'type' => 'leaf',
         'upstream_default' => 'no',
         'value_type' => 'boolean',
@@ -857,8 +934,8 @@ may be used to enable automatic watchdog notification support.
           'yes'
         ]
       },
-      'GuessMainPID',
       {
+        'name' => 'GuessMainPID',
         'type' => 'leaf',
         'upstream_default' => 'yes',
         'value_type' => 'boolean',
@@ -867,74 +944,111 @@ may be used to enable automatic watchdog notification support.
           'yes'
         ]
       },
-      'PIDFile',
       {
+        'name' => 'PIDFile',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'BusName',
-      '*PIDFile',
-      'ExecStart',
+      {
+        'alias' => 'PIDFile',
+        'name' => 'BusName'
+      },
       {
         'cargo' => {
           'type' => 'leaf',
           'value_type' => 'uniline'
         },
+        'name' => 'ExecStart',
         'type' => 'list'
       },
-      'ExecStartPre',
-      '*ExecStart',
-      'ExecStartPost',
-      '*ExecStart',
-      'ExecCondition',
-      '*ExecStart',
-      'ExecReload',
-      '*ExecStart',
-      'ExecReloadPost',
-      '*ExecStart',
-      'ExecStop',
-      '*ExecStart',
-      'ExecStopPost',
-      '*ExecStart',
-      'RestartSec',
       {
+        'alias' => 'ExecStart',
+        'name' => 'ExecStartPre'
+      },
+      {
+        'alias' => 'ExecStart',
+        'name' => 'ExecStartPost'
+      },
+      {
+        'alias' => 'ExecStart',
+        'name' => 'ExecCondition'
+      },
+      {
+        'alias' => 'ExecStart',
+        'name' => 'ExecReload'
+      },
+      {
+        'alias' => 'ExecStart',
+        'name' => 'ExecReloadPost'
+      },
+      {
+        'alias' => 'ExecStart',
+        'name' => 'ExecStop'
+      },
+      {
+        'alias' => 'ExecStart',
+        'name' => 'ExecStopPost'
+      },
+      {
+        'name' => 'RestartSec',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'RestartSteps',
-      '*RestartSec',
-      'RestartMaxDelaySec',
-      '*RestartSec',
-      'TimeoutStartSec',
-      '*RestartSec',
-      'TimeoutStopSec',
-      '*RestartSec',
-      'TimeoutAbortSec',
-      '*RestartSec',
-      'TimeoutSec',
-      '*RestartSec',
-      'TimeoutStartFailureMode',
+      {
+        'alias' => 'RestartSec',
+        'name' => 'RestartSteps'
+      },
+      {
+        'alias' => 'RestartSec',
+        'name' => 'RestartMaxDelaySec'
+      },
+      {
+        'alias' => 'RestartSec',
+        'name' => 'RestartRandomizedDelaySec'
+      },
+      {
+        'alias' => 'RestartSec',
+        'name' => 'TimeoutStartSec'
+      },
+      {
+        'alias' => 'RestartSec',
+        'name' => 'TimeoutStopSec'
+      },
+      {
+        'alias' => 'RestartSec',
+        'name' => 'TimeoutAbortSec'
+      },
+      {
+        'alias' => 'RestartSec',
+        'name' => 'TimeoutSec'
+      },
       {
         'choice' => [
           'abort',
           'kill',
           'terminate'
         ],
+        'name' => 'TimeoutStartFailureMode',
         'type' => 'leaf',
         'value_type' => 'enum'
       },
-      'TimeoutStopFailureMode',
-      '*TimeoutStartFailureMode',
-      'RuntimeMaxSec',
       {
+        'alias' => 'TimeoutStartFailureMode',
+        'name' => 'TimeoutStopFailureMode'
+      },
+      {
+        'name' => 'RuntimeMaxSec',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'RuntimeRandomizedExtraSec',
-      '*RuntimeMaxSec',
-      'WatchdogSec',
-      '*RuntimeMaxSec',
-      'Restart',
+      {
+        'alias' => 'RuntimeMaxSec',
+        'name' => 'RuntimeRandomizedExtraSec'
+      },
+      {
+        'alias' => 'RuntimeMaxSec',
+        'name' => 'WatchdogSec'
+      },
       {
         'choice' => [
           'always',
@@ -945,22 +1059,29 @@ may be used to enable automatic watchdog notification support.
           'on-success',
           'on-watchdog'
         ],
+        'name' => 'Restart',
         'type' => 'leaf',
         'value_type' => 'enum'
       },
-      'RestartMode',
       {
+        'name' => 'RestartMode',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'SuccessExitStatus',
-      '*RestartMode',
-      'RestartPreventExitStatus',
-      '*RestartMode',
-      'RestartForceExitStatus',
-      '*RestartMode',
-      'RootDirectoryStartOnly',
       {
+        'alias' => 'RestartMode',
+        'name' => 'SuccessExitStatus'
+      },
+      {
+        'alias' => 'RestartMode',
+        'name' => 'RestartPreventExitStatus'
+      },
+      {
+        'alias' => 'RestartMode',
+        'name' => 'RestartForceExitStatus'
+      },
+      {
+        'name' => 'RootDirectoryStartOnly',
         'type' => 'leaf',
         'upstream_default' => 'no',
         'value_type' => 'boolean',
@@ -969,12 +1090,11 @@ may be used to enable automatic watchdog notification support.
           'yes'
         ]
       },
-      'NonBlocking',
       {
+        'name' => 'NonBlocking',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'NotifyAccess',
       {
         'choice' => [
           'all',
@@ -982,17 +1102,19 @@ may be used to enable automatic watchdog notification support.
           'main',
           'none'
         ],
+        'name' => 'NotifyAccess',
         'type' => 'leaf',
         'value_type' => 'enum'
       },
-      'Sockets',
       {
+        'name' => 'Sockets',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'FileDescriptorStoreMax',
-      '*Sockets',
-      'FileDescriptorStorePreserve',
+      {
+        'alias' => 'Sockets',
+        'name' => 'FileDescriptorStoreMax'
+      },
       {
         'choice' => [
           'no',
@@ -1000,50 +1122,69 @@ may be used to enable automatic watchdog notification support.
           'restart',
           'yes'
         ],
+        'name' => 'FileDescriptorStorePreserve',
         'type' => 'leaf',
         'value_type' => 'enum'
       },
-      'USBFunctionDescriptors',
       {
+        'cargo' => {
+          'type' => 'leaf',
+          'value_type' => 'uniline'
+        },
+        'name' => 'LUOSession',
+        'type' => 'list'
+      },
+      {
+        'name' => 'USBFunctionDescriptors',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'USBFunctionStrings',
-      '*USBFunctionDescriptors',
-      'OOMPolicy',
-      '*USBFunctionDescriptors',
-      'OpenFile',
-      '*USBFunctionDescriptors',
-      'ReloadSignal',
-      '*USBFunctionDescriptors',
-      'RefreshOnReload',
-      '*USBFunctionDescriptors',
-      'FailureAction',
       {
+        'alias' => 'USBFunctionDescriptors',
+        'name' => 'USBFunctionStrings'
+      },
+      {
+        'alias' => 'USBFunctionDescriptors',
+        'name' => 'OOMPolicy'
+      },
+      {
+        'alias' => 'USBFunctionDescriptors',
+        'name' => 'OpenFile'
+      },
+      {
+        'alias' => 'USBFunctionDescriptors',
+        'name' => 'ReloadSignal'
+      },
+      {
+        'alias' => 'USBFunctionDescriptors',
+        'name' => 'RefreshOnReload'
+      },
+      {
+        'name' => 'FailureAction',
         'type' => 'leaf',
         'value_type' => 'uniline',
         'warn' => 'FailureAction is now part of Unit.'
       },
-      'SuccessAction',
       {
+        'name' => 'SuccessAction',
         'type' => 'leaf',
         'value_type' => 'uniline',
         'warn' => 'SuccessAction is now part of Unit.'
       },
-      'StartLimitBurst',
       {
+        'name' => 'StartLimitBurst',
         'type' => 'leaf',
         'value_type' => 'uniline',
         'warn' => 'StartLimitBurst is now part of Unit.'
       },
-      'StartLimitInterval',
       {
+        'name' => 'StartLimitInterval',
         'type' => 'leaf',
         'value_type' => 'uniline',
         'warn' => 'service/StartLimitInterval is now Unit/StartLimitIntervalSec.'
       },
-      'RebootArgument',
       {
+        'name' => 'RebootArgument',
         'type' => 'leaf',
         'value_type' => 'uniline',
         'warn' => 'RebootArgument is now part of Unit.'

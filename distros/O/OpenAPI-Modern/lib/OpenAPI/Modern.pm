@@ -1,10 +1,10 @@
 use strictures 2;
-package OpenAPI::Modern; # git description: v0.155-17-g0b8de726
+package OpenAPI::Modern; # git description: v0.156-8-g9fd3ef08
 # vim: set ts=8 sts=2 sw=2 tw=100 et :
 # ABSTRACT: Validate HTTP requests and responses against an OpenAPI v3.0, v3.1 or v3.2 document
 # KEYWORDS: validation evaluation JSON Schema OpenAPI v3.0 v3.1 v3.2 Swagger HTTP request response
 
-our $VERSION = '0.156';
+our $VERSION = '0.157';
 
 use 5.020;
 use utf8;
@@ -15,7 +15,6 @@ use experimental 'signatures';
 use if "$]" < 5.026, experimental => 'lexical_subs';
 no autovivification warn => qw(fetch store exists delete);
 use if "$]" >= 5.022, experimental => 're_strict';
-use if "$]" < 5.031009, 'indirect'; # do not copy elsewhere
 no if "$]" >= 5.031009, feature => 'indirect';
 no if "$]" >= 5.033001, feature => 'multidimensional';
 no if "$]" >= 5.033006, feature => 'bareword_filehandles';
@@ -30,7 +29,7 @@ use Feature::Compat::Try;
 use Encode 2.89 ();
 use JSON::Schema::Modern;
 use JSON::Schema::Modern::Utilities qw(jsonp unjsonp canonical_uri E abort is_equal true false get_type is_type jsonp_set jsonp_get jsonp_elements decode_media_type match_media_type);
-use OpenAPI::Modern::Utilities qw(add_vocab_and_default_schemas add_formats convert_request convert_response uri_decode intersect_types coerce_primitive uri_encode uri_encode_strict is_header_name is_cookie_name is_cookie_value elem deserialize_multipart);
+use OpenAPI::Modern::Utilities qw(add_vocab_and_default_schemas add_formats convert_request convert_response uri_decode intersect_types coerce_primitive uri_encode uri_encode_strict normalize is_header_name is_cookie_name is_cookie_value elem deserialize_multipart);
 use JSON::Schema::Modern::Document::OpenAPI;
 use MooX::TypeTiny 0.002002;
 use Types::Standard qw(ArrayRef InstanceOf Bool);
@@ -737,6 +736,8 @@ sub recursive_get ($self, $uri_reference, $entity_type = undef) {
 # returns false on error, possibly adding errors to $state.
 sub _match_uri ($self, $method, $uri, $path_template, $state) {
   $uri = $uri->clone->fragment(undef)->query('');
+  my $normalized = normalize($uri->path, join('', 0..9, 'A'..'Z', 'a'..'z', ':@!$&\'()*+,;=._~-'));
+  $uri->path((length $normalized && substr($normalized, 0, 1) ne '/' ? '/' : '').$normalized);
 
   # v3.2.0 §4.8.2, "Path Templating": "The value for these path parameters MUST NOT contain any
   # unescaped “generic syntax” characters described by RFC3986 Section 3: forward slashes (/),
@@ -2524,7 +2525,7 @@ OpenAPI::Modern - Validate HTTP requests and responses against an OpenAPI v3.0, 
 
 =head1 VERSION
 
-version 0.156
+version 0.157
 
 I use a linearly-increasing version numbering scheme. No meaning should be
 presumed or inferred from the version being less than 1.0.

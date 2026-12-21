@@ -1,0 +1,49 @@
+%{
+// Arithmetic expressions with the usual precedence and associativity.
+//
+// The productions for expression alone are ambiguous: "2 - 1 - 1" could be
+// read as (2 - 1) - 1 or as 2 - (1 - 1). The %left, %right and %precedence
+// declarations say which tree bison's parser builds, and yagg generates that
+// same tree, once for each string: "2 - 1 - 1" is (2 - 1) - 1, "1 + 2 * 2"
+// is 1 + (2 * 2), "2 ^ 2 ^ 2" is 2 ^ (2 ^ 2), and "- 2 ^ 2" is -(2 ^ 2).
+//
+// The actions compute each expression's value, and yyerror rejects an
+// expression that divides by zero, such as "1 / 0". So the tree that yagg
+// builds decides which strings it prints: "1 / 1 - 1" is printed, because it
+// means (1 / 1) - 1, but "1 / ( 1 - 1 )" is not.
+//
+// YAGG_PURE says that an action changes nothing but $$, so yagg needn't
+// save and restore the generator's state around it.
+//
+// NUMBER is 0, then an alternation generator: 1, 2, 3 and so on up to the
+// most numbers a string of the length can hold, which yagg works out from the
+// grammar. At length 9 that's 5, so "generate 9" prints "1 + 2 + 3 + 4 + 5"
+// and "5 + 4 + 3 + 2 + 1". The values are given in the %token declaration, so
+// this grammar needs no terminal (.lg) file.
+#include <cmath>
+%}
+
+%union { double value; }
+
+%token <value> NUMBER ( 0 | # )
+%type <value> expression
+
+// Lowest precedence first
+%left '+' '-'
+%left '*' '/'
+%precedence NEGATIVE
+%right '^'
+
+%%
+
+expression :
+    expression '+' expression { $$ = $1 + $3; YAGG_PURE; }
+  | expression '-' expression { $$ = $1 - $3; YAGG_PURE; }
+  | expression '*' expression { $$ = $1 * $3; YAGG_PURE; }
+  | expression '/' expression
+      { if ($3 == 0) yyerror("division by zero"); $$ = $1 / $3; YAGG_PURE; }
+  | expression '^' expression { $$ = pow($1, $3); YAGG_PURE; }
+  | '-' expression %prec NEGATIVE { $$ = -$2; YAGG_PURE; }
+  | '(' expression ')' { $$ = $2; YAGG_PURE; }
+  | NUMBER
+  ;

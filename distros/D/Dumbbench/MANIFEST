@@ -1,4 +1,3 @@
-.appveyor.yml
 bin/dumbbench
 Changes
 db_core.c

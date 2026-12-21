@@ -52,14 +52,15 @@ lib/Config/Model/Role/FileHandler.pm
 lib/Config/Model/Role/Grab.pm
 lib/Config/Model/Role/HelpAsText.pm
 lib/Config/Model/Role/NodeLoader.pm
-lib/Config/Model/Role/Utils.pm
 lib/Config/Model/Role/WarpMaster.pm
 lib/Config/Model/Role/WarpSubject.pm
 lib/Config/Model/SearchElement.pm
 lib/Config/Model/SimpleUI.pm
+lib/Config/Model/StringUtils.pm
 lib/Config/Model/TermUI.pm
 lib/Config/Model/TreeSearcher.pm
 lib/Config/Model/TypeConstraints.pm
+lib/Config/Model/Utils.pm
 lib/Config/Model/Utils/GenClassPod.pm
 lib/Config/Model/Value.pm
 lib/Config/Model/Value/LayeredInclude.pm
@@ -179,6 +180,7 @@ t/search_in_tree.t
 t/simple_ui.t
 t/smooth_upgrade.t
 t/term_ui.t
+t/utils.t
 t/value.t
 t/value_compute.t
 t/value_refer_to.t

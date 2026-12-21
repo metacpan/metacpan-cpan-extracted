@@ -26,8 +26,10 @@ use FindBin ();
 use lib "$FindBin::RealBin/../../../lib";
 use PETSGI::BrowserInfo qw(browser_info);
 exit if browser_info(
-    title => 'PETSGI Conference Disk',
-    description => 'Experimental Meatloaf-compatible network disk service.',
+    standalone_id=>'x16-conference', standalone_note=>'Self-contained introduction only; no live DISK/ archive.',
+    title => 'PETSGI Conference Demo',
+    shortcode => 'X16PETSGI',
+    description => 'Load the executable conference demo. The read-only directory is available at /DISK/.',
     platform => 'meatloaf',
 );
 use PETSGI;
@@ -39,6 +41,7 @@ my $base = "$FindBin::RealBin/../../..";
 PETSGI->run(
     binding => PETSGI::Binding::Meatloaf->new(
         target => 'x16', base_path => $ENV{SCRIPT_NAME} || '',
+        entrypoint => 'PCCDEMO.PRG', directory_prefix => 'DISK',
     ),
     app => PETSGI::App::Conference->new(
         target => PETSGI::Target::X16->new,

@@ -1,6 +1,6 @@
 package App::ansicolumn;
 
-our $VERSION = "1.5702";
+our $VERSION = "2.00";
 
 use v5.14;
 use warnings;
@@ -9,8 +9,6 @@ use Encode;
 use open IO => 'utf8', ':std';
 use Pod::Usage;
 use Getopt::EX::Long qw(:DEFAULT Configure ExConfigure);
-ExConfigure BASECLASS => [ __PACKAGE__, "Getopt::EX" ];
-Configure qw(bundling no_auto_abbrev no_ignore_case);
 
 use Data::Dumper;
 use List::Util qw(max sum min any);
@@ -19,11 +17,34 @@ use Text::ANSI::Fold qw(ansi_fold);
 use Text::ANSI::Fold::Util qw(ansi_width);
 use Text::ANSI::Printf qw(ansi_printf ansi_sprintf);
 use App::ansicolumn::Util;
+use App::ansicolumn::Document;
+use App::ansicolumn::Table;
 use App::ansicolumn::Border;
 use Getopt::EX::RPN qw(rpn_calc);
 
 use Exporter 'import';
 our @EXPORT_OK = qw(ansicolumn);
+
+# --intact: what joins the lines to be kept intact into one line
+# (UNIT SEPARATOR, for now)
+our $INTACT_SEP = "\x1F";
+# --intact: what joins the lines of a group, kept intact in one pane,
+# and the marks of its lines: RECORD SEPARATOR on the first line and
+# GROUP SEPARATOR on the others
+our $GROUP_SEP   = "\x1D";
+our $GROUP_FIRST = "\x1E";
+our $GROUP_MARK  = qr/[\x1D\x1E]/;
+# --pane-osc: a private OSC, which terminals ignore, at the start of
+# each pane, for a program which reads the output, as ansi2pdf
+our $PANE_OSC = "\e]7772;\e\\";
+# What a program which makes the text tells of a line, by a private OSC
+# at the start of it, which terminals ignore:
+#
+#     ESC ] 2674 ; key=value ; ... ESC \
+#
+# need=N: the line needs N lines in the pane, itself included, as .ne
+# of roff does.  Other keys are ignored.
+our $LINE_OSC = qr/^\e\]2674;([^\a\e]*+)(?:\e\\|\a)/;
 
 sub ansicolumn {
     __PACKAGE__->new->perform(@_);
@@ -51,8 +72,13 @@ use Getopt::EX::Hashed 1.0701; {
     has table_right         => ' =s R    ' , default => '' ;
     has table_center        => ' =s      ' , default => '' ;
     has item_format         => ' =s      ' , default => '' ;
+    has table_wrap_mark     => ' =s      ' , default => '' ;
+    has table_cell_mark     => ' =s      ' , default => '' ;
+    has table_head          => ' =i      ' , default => 0  ;
+    has table_group         => ' !       ' ;
     has table_remove        => ' =s K    ' , default => '' ;
     has table_squeeze       => ' !       ' ;
+    has table_tight         => ' !       ' , default => 1  ;
     has padding             => ' !       ' ;
     has separator           => ' =s s    ' , default => ' ' ;
     has regex_sep           => '    r    ' ;
@@ -86,11 +112,16 @@ use Getopt::EX::Hashed 1.0701; {
     has runout              => ' =i      ' , min => 0, default => 2 ;
     has runlen              => ' =i      ' ;
     has pagebreak           => ' !       ' , default => 1 ;
+    has intact              => ' !       ' ;
+    has pane_osc            => ' !       ' ;
+    has ask_geometry        => ' !       ' ;
     has border              => ' :s      ' ; has B => '' , action => sub { $_->border = '' } ;
     has no_border           => '         ' , action => sub { $_->border = 'none' } ;
     has border_style        => ' =s   bs ' , default => 'box' ;
+    has inset               => ' =s      ' ;
     has label               => ' =s%     ' , default => {} ;
     has page_label          => ' =s%     ' , default => {} ;
+    has mark                => ' =s%     ' , default => {} ;
     has white_space         => ' !       ' , default => 2 ;
     has isolation           => ' !       ' , default => 2 ;
     has fillup              => ' :s      ' ; has F => '' , action => sub { $_->fillup = '' } ;
@@ -99,6 +130,10 @@ use Getopt::EX::Hashed 1.0701; {
     has discard_el          => ' !       ' , default => 1 ;
     has padchar             => ' =s      ' , default => ' ' ;
     has colormap            => ' =s@  cm ' , default => [] ;
+    has factotum            => ' =s@     ' , default => [] ;
+    has highlight           => ' :s   hi ' , action => \&_highlight ;
+    has no_highlight        => '         ' , action => sub { $_->highlight = undef } ;
+    has no_hi               => '         ' , action => sub { $_->highlight = undef } ;
 
     has '+boundary'  => any => [ qw(none word space) ] ;
     has '+linestyle' => any => [ qw(none wordwrap wrap truncate) ] ;
@@ -118,11 +153,16 @@ use Getopt::EX::Hashed 1.0701; {
     has current_page  => ;
     has _bl           => ;
     has _pbl          => ;
+    has _mk           => ;
+    has _total_panes  => ;
+    has _cell_fold    => ;	# cells wrapped by the table mode, by width
+    has _total_pages  => ;
 
     Getopt::EX::Hashed->configure( DEFAULT => [] );
 
     has '+help' => sub {
 	pod2usage
+	    -exitval  => 0,
 	    -verbose  => 99,
 	    -sections => [ qw(SYNOPSIS VERSION) ];
     };
@@ -136,6 +176,7 @@ use Getopt::EX::Hashed 1.0701; {
     has [ qw(+height +width +pane +up +pane_width) ] => sub {
 	my $obj = $_;
 	my($name, $val) = @_;
+	$val =~ s/^=//;		# -w=2/, as ansifold takes it
 	$obj->$name = $val !~ /\D/ ? $val : do {
 	    my $init = $name =~ /height/ ? $obj->term_height : $obj->term_width;
 	    rpn_calc($init, $val) // die "$val: invalid $name.\n";
@@ -152,11 +193,6 @@ use Getopt::EX::Hashed 1.0701; {
 
     ### --runlen
     has '+runlen' => sub {
-	$_->runin = $_->runout = $_[1];
-    };
-    # for backward compatibility, would be deplicated
-    has run => '=i';
-    has '+run' => sub {
 	$_->runin = $_->runout = $_[1];
     };
 
@@ -216,23 +252,74 @@ sub list_tabstyle {
     }
 }
 
+# --highlight[=NAME]: the value is optional, so Getopt::Long takes
+# the word after the option for it.  When the word is a file and not
+# the name of a highlighter, it is given back to be read as a file.
+sub _highlight {
+    my $obj = $_;
+    my($name, $value) = @_;
+    if ($value ne '' and not _highlighter($value) and -e $value) {
+	unshift @ARGV, $value;
+	$value = '';
+    }
+    $obj->highlight = $value;
+}
+
+# The name of a highlighter of Text::ANSI::Highlight, or its short name
+sub _highlighter {
+    my $name = shift;
+    eval { require Text::ANSI::Highlight; 1 }
+	and defined Text::ANSI::Highlight->highlighter($name);
+}
+
 sub perform {
     my $obj = shift;
     local @ARGV = decode_argv(@_);
+    ExConfigure BASECLASS => [ __PACKAGE__, "Getopt::EX" ];
+    Configure qw(bundling no_auto_abbrev no_ignore_case);
     $obj->getopt || pod2usage(2);
 
     $obj->setup_options;
+
+    return $obj->ask_geometry_out if $obj->ask_geometry;
+
+    # --mark: an unknown name is an error, with or without a label
+    $obj->_marks;
+
+    # The files are read through IO::Factotum when it is loaded
+    # (read_files), and this is the only place which knows what it
+    # reads them through.
+    #
+    # --factotum: converters of IO::Factotum, by their names.
+    my @names = map { split /,/ } @{$obj->factotum};
+    if (@names) {
+	eval { require IO::Factotum; 1 }
+	    or die "--factotum requires IO::Factotum.\n";
+	IO::Factotum::load(@names);
+    }
+    # --highlight[=NAME]: Text::ANSI::Highlight::IO gives the
+    # highlighter of the name to IO::Factotum, the default one without
+    # the name.  The background of the highlighter is taken out: the
+    # lines are of their own lengths, and the background of each
+    # would end where it does.
+    if (defined(my $name = $obj->highlight)) {
+	eval { require Text::ANSI::Highlight::IO; 1 }
+	    or die "--highlight requires Text::ANSI::Highlight::IO.\n";
+	eval { Text::ANSI::Highlight::IO->setup($name eq '' ? () : $name,
+						 background => 0); 1 }
+	    or die $@ =~ s/ at .* line \d+\.?\n\z/\n/r;
+    }
 
     warn Dumper $obj if $obj->debug;
 
     my @files = $obj->read_files(@ARGV ? @ARGV : '-') or return 1;
 
     if ($obj->ignore_empty) {
-	@files = grep { @{$_->{data}} > 0 } @files;
+	@files = grep { not $_->is_empty } @files;
     }
 
     if ($obj->table) {
-	my @lines = map { @{$_->{data}} } @files;
+	my @lines = map { $_->lines } @files;
 	$obj->table_out(@lines);
     }
     elsif ($obj->parallel) {
@@ -305,11 +392,19 @@ sub setup_options {
 	->load_params(@{$obj->colormap});
     $obj->{COLOR} = sub { $cm->color(@_) };
 
+    ## --inset
+    my @inset;
+    if (defined(my $inset = $obj->inset)) {
+	$inset =~ /^(\d+)(?:,(\d+))?\z/a or die "$inset: Invalid inset.\n";
+	@inset = ($1, $2 // $1);
+    }
+
     ## --border
     if ($obj->border) {
 	my $style = $obj->border_style;
 	($obj->{BORDER} = App::ansicolumn::Border->new)
 	    ->style($style) // die "$style: Unknown style.\n";
+	$obj->{BORDER}->inset(@inset) if @inset;
     }
 
     $obj;
@@ -324,7 +419,7 @@ sub parallel_out {
     my $obj = shift;
     my @files = @_;
 
-    my $max_line_length = max map { $_->{length} } @files;
+    my $max_line_length = max map { $_->width } @files;
     $obj->pane ||= @files;
     $obj->set_horizontal($max_line_length);
 
@@ -338,21 +433,30 @@ sub parallel_out {
 		$span < 0 and die "Invalid number: $cell\n";
 	    }
 	    elsif ($span =~ s/^(<=|[<=])//) {
-		my $length = $files[$i]->{length};
+		my $length = $files[$i]->width;
 		$span = $span ? min($length, $span) : $length;
 	    }
 	    elsif ($span !~ /^\d+$/) {
 		die "Invalid number: $cell\n";
 	    }
-	    $files[$i]->{span} = $span;
+	    $files[$i]->span($span);
 	}
     }
     $obj->set_contents($_) for @files;
+    # the files are not laid out in panes: no group is kept in one
+    if ($obj->intact) {
+	$_->replace(sub { $_[0] =~ s/^$GROUP_MARK//r }) for @files;
+    }
+    $_->replace(sub { $_[0] =~ s/$LINE_OSC//r }) for @files;
+    # for the labels: every file is a pane
+    $obj->{_total_panes} = @files;
+    $obj->{_total_pages} = roundup(scalar @files, $obj->pane) / $obj->pane;
     my $column_out = $obj->_column_out;
     for ($obj->current_page = 0; @files; $obj->current_page++) {
 	my @rows = splice @files, 0, $obj->pane;
-	my $max_length = max map { int @{$_->{data}} } @rows;
-	my @span = map { $_->{span} // $obj->span } @rows;
+	my @data = map { [ $_->lines ] } @rows;
+	my $max_length = max map { int @$_ } @data;
+	my @span = map { $_->span // $obj->span } @rows;
 	if ($obj->filename) {
 	    my $w = $obj->span + $obj->border_width('center');
 	    my $format = join '', (
@@ -362,16 +466,14 @@ sub parallel_out {
 		} @span[0..$#span-1]),
 		"%s\n");
 	    ansi_printf $format, map {
-		ansi_sprintf $obj->filename_format, $_->{name};
+		ansi_sprintf $obj->filename_format, $_->name;
 	    } @rows;
 	}
-	$column_out->({ span => \@span, names => [ map $_->{name}, @rows ] },
+	$column_out->({ span => \@span, names => [ map $_->name, @rows ] },
 	    map {
-		my $data = $_->{data};
-		my $length = @$data;
-		push @$data, (($obj->fillup_str) x ($max_length - $length));
-		$data;
-	    } @rows);
+		push @$_, (($obj->fillup_str) x ($max_length - @$_));
+		$_;
+	    } @data);
     }
     return $obj;
 }
@@ -379,66 +481,156 @@ sub parallel_out {
 sub nup_out {
     my $obj = shift;
     my @files = @_;
-    my $max_length = max map { $_->{length} } @files;
+    my $max_length = max map { $_->width } @files;
     $obj->set_horizontal($max_length);
     for my $file (@files) {
-	my $data = $file->{data};
-	next if @$data == 0;
-	clone($obj)
-	    ->set_contents($file)
-	    ->set_vertical($data)
-	    ->set_layout($data)
-	    ->page_out($file->{name}, @$data);
+	next if $file->is_empty;
+	my $page = clone($obj)->set_contents($file);
+	my @data;
+	$page->set_vertical([ $file->lines ])
+	    ->set_layout(\@data, $file->parts);
+	$page->page_out($file->name, @data);
     }
     return $obj;
 }
 
 sub read_files {
     my $obj = shift;
+    # The content is divided at formfeeds where a formfeed is a break.
+    # It is not with --no-pagebreak, and in the table and the parallel
+    # view, where the panes are not filled: the formfeeds are left in
+    # the text there.  --pages divides it in any case, and makes a
+    # file of every part.
+    my $divide = $obj->pages ||
+	($obj->pagebreak && !$obj->parallel && !$obj->table);
     my @files;
+    # When IO::Factotum is loaded (--factotum=NAME), the files
+    # are opened by it, and those which a converter takes are read
+    # through that converter.  The names stay as they are.
+    my $factotum = IO::Factotum->can('open_input');
     for my $file (@_) {
-	open my $fh, $file or die "$file: $!";
+	my $fh;
+	if ($factotum) {
+	    $fh = $factotum->($file) or die "$file: $!";
+	    binmode $fh, ':utf8';
+	} else {
+	    open $fh, $file or die "$file: $!";
+	}
 	my $content = do { local $/; <$fh> } // do {
 	    warn "$file: $!\n" if $!;
 	    next;
 	};
-	my @data = $obj->pages ? split(/\f/, $content) : $content;
-	for my $data (@data) {
-	    my @line = split /(?!\f)\R/, $data;
-	    @line = insert_space @line if $obj->paragraph;
-	    my $length = do {
-		if ($obj->table) {
-		    max map length, @line;
-		} else {
-		    $obj->expand_tab(\@line, \my @length);
-		    max @length;
-		}
-	    };
-	    push @files, {
-		name   => $file,
-		length => $length // 0,
-		data   => \@line,
-	    };
-	}
+	my $doc = App::ansicolumn::Document->new(
+	    name     => $file,
+	    text     => $content,
+	    formfeed => $divide,
+	    keep_ls  => $obj->table,
+	);
+	push @files, map { $obj->prepare($_) }
+	    $obj->pages ? $doc->pages : $doc;
     }
     @files;
 }
 
+#
+# Make the lines of a document ready to be laid out, and find the
+# width of the longest.
+#
+sub prepare {
+    my $obj = shift;
+    my $doc = shift;
+    my $intact = $obj->intact && !$obj->table;
+    # -p: an empty line between the lines given, before the lines joined
+    # for --intact are divided, so that none goes in a table or a group
+    $doc->filter(\&insert_space) if $obj->paragraph;
+    # --intact: a line which has the separator holds lines to be kept
+    # intact, joined into one; it is divided into them, and every one
+    # keeps the separator at its start as its mark, until the line is
+    # folded (set_contents)
+    #
+    # A line which has GROUP SEPARATOR holds a group: lines kept intact
+    # and kept in one pane.  Every line of it has the mark of a group
+    # after the separator: GROUP_FIRST on the first, GROUP_SEP on the
+    # others, until the layout (space_layout).
+    #
+    # Both may be in a line: it is divided by UNIT SEPARATOR first, and
+    # a part with GROUP SEPARATOR is a group, as the rows of a table
+    # with --table-group are.
+    my $group = sub {
+	my @l = split /$GROUP_SEP/, shift, -1;
+	map { $INTACT_SEP . ($_ ? $GROUP_SEP : $GROUP_FIRST) . $l[$_] } keys @l;
+    };
+    $doc->filter(sub {
+	map {
+	    if (/$INTACT_SEP/) {
+		map { /$GROUP_SEP/ ? $group->($_) : "$INTACT_SEP$_" }
+		    split /$INTACT_SEP/, $_, -1;
+	    }
+	    elsif (/$GROUP_SEP/) {
+		$group->($_);
+	    }
+	    else { $_ }
+	} @_;
+    }) if $intact;
+    my @width;
+    if ($obj->table) {
+	$doc->replace(sub { $_[0] =~ s/$LINE_OSC//r });
+	@width = map { length } $doc->lines;
+    } else {
+	$doc->replace(sub {
+	    my $line = shift;
+	    my $mark = $intact && $line =~ s/^$INTACT_SEP//;
+	    my $group = $mark && $line =~ s/^($GROUP_MARK)// ? $1 : '';
+	    my($text, $width) = $obj->expand_tab($line);
+	    push @width, $width;
+	    $mark ? "$INTACT_SEP$group$text" : $text;
+	});
+    }
+    $doc->width(max(@width) // 0);
+    $doc;
+}
+
+#
+# Expand the tabs in a line.  Returns the line and its width.
+#
 sub expand_tab {
     my $obj = shift;
-    my($dp, $lp) = @_;
-    for (@$dp) {
-	my ($result, $length) = ('', 0);
-	do {
-	    (my $folded, my $rest, my $len) = ansi_fold $_, -1, expand => 1;
-	    $result .= $folded;
-	    $length = $len if $len > $length;
-	    $result .= "\f" if $rest =~ s/^\f//;
-	    $_ = $rest;
-	} while ($_ ne '');
-	$_ = $result;
-	push @$lp, $length;
+    my $text = shift;
+    my($result, $width) = ('', 0);
+    do {
+	my($folded, $rest, $w) = ansi_fold $text, -1, expand => 1;
+	$result .= $folded;
+	$width = $w if $w > $width;
+	# ansi_fold stops before formfeeds in the middle of the text
+	$result .= $1 if $rest =~ s/^(\f+)//;
+	# every turn must take something from the text; otherwise
+	# this loop never ends
+	$rest eq '' or $rest ne $text or die sprintf
+	    "Text is not consumed, at %s (please report this).\n",
+	    $rest =~ s/([^\x20-\x7e])/sprintf '\\x{%02x}', ord $1/ger;
+	$text = $rest;
+    } while ($text ne '');
+    ($result, $width);
+}
+
+# --ask-geometry: the sizes of the border and the panes, as one line
+# of key=value, without reading the input.  The panes and the span are
+# printed only when they do not depend on the input (the number of the
+# panes with --widen, or the width of the pane), and the height only
+# when it is given.
+sub ask_geometry_out {
+    my $obj = shift;
+    my %b = $obj->{BORDER} ? $obj->{BORDER}->geometry
+	: ((map { $_ => 0 } qw(top bottom left center right)), inset => '0,0');
+    my @out = map { "$_=$b{$_}" } qw(top bottom left center right inset);
+    push @out, "width=" . $obj->get_width;
+    if ($obj->pane_width or ($obj->widen and $obj->pane)) {
+	$obj->set_horizontal(0);
+	push @out, "panes=" . $obj->panes, "span=" . $obj->span;
     }
+    push @out, "height=" . $obj->height if $obj->height;
+    print "@out\n";
+    return 0;
 }
 
 sub set_horizontal {
@@ -459,7 +651,7 @@ sub set_horizontal {
 	$span = ($width + $obj->border_width('center')) / $panes;
     } else {
 	$span = $obj->pane_width || roundup($claim, $unit);
-	$panes = $obj->pane || $width / $span || 1;
+	$panes = $obj->pane || ($width + $obj->border_width('center')) / $span || 1;
     }
     $span -= $obj->border_width('center');
     $span < 1 and die "Not enough space.\n";
@@ -472,14 +664,47 @@ sub set_horizontal {
 sub set_contents {
     my $obj = shift;
     my $fp = shift;
-    my $dp = $fp->{data};
     (my $cell_width = $obj->span) < 1
 	and die "Not enough space.\n";
     # Fold long lines
+    my $intact = $obj->intact && !$obj->table;
     if ($obj->linestyle and $obj->linestyle ne 'none') {
-	my $w = $fp->{span} // $cell_width;
+	my $w = $fp->span // $cell_width;
 	my $fold = $obj->foldsub($w) or die;
-	@$dp = map { $fold->($_) } @$dp;
+	if ($intact) {
+	    # A line kept intact is laid out as it is: the room kept for
+	    # run-in characters, word boundaries and line-break (kinsoku)
+	    # rules are for text folded into lines.  One that fits the
+	    # pane is not folded, and a wider one is cut at the pane
+	    # width, as a terminal does with a long line.
+	    my $intact_fold = $obj->foldobj($w);
+	    $intact_fold->configure(
+		margin    => 0,
+		boundary  => '',
+		linebreak => Text::ANSI::Fold::LINEBREAK_NONE,
+		);
+	    my $line_fold = $fold;
+	    my $truncate = $obj->linestyle eq 'truncate';
+	    $fold = sub {
+		my $line = shift;
+		$line =~ s/^$INTACT_SEP// or return $line_fold->($line);
+		my $group = $line =~ s/^($GROUP_MARK)// ? $1 : '';
+		my @chops = $intact_fold->text($line)->chops;
+		@chops = $chops[0] if $truncate;
+		# a line folded from a line of a group is in the group
+		return @chops if $group eq '';
+		map { ($_ ? $GROUP_SEP : $group) . $chops[$_] } keys @chops;
+	    };
+	}
+	$fp->replace(sub {
+	    my @chops = $fold->(@_);
+	    $chops[0] = add_need($chops[0], $#chops) if @chops > 1;
+	    @chops;
+	});
+    }
+    elsif ($intact) {
+	# the mark of a group stays, for the layout
+	$fp->replace(sub { $_[0] =~ s/^$INTACT_SEP//r });
     }
     return $obj;
 }
@@ -500,6 +725,19 @@ sub set_vertical {
 sub page_out {
     my $obj = shift;
     my $name = shift;
+    # for the labels: the numbers of all the pages and the panes.  A
+    # page is filled by panes, or by rows with --fillrows; the last
+    # one has the panes which the rest of the lines take.
+    {
+	my($lines, $panes, $height) = (scalar @_, $obj->panes, $obj->effective_height);
+	my $pages = roundup($lines, $panes * $height) / ($panes * $height);
+	my $rest  = $lines - ($pages - 1) * $panes * $height;
+	my $last  = $pages == 0 ? 0
+		  : $obj->fillrows ? min($panes, $rest)
+		  : roundup($rest, $height) / $height;
+	$obj->{_total_pages} = $pages;
+	$obj->{_total_panes} = $pages == 0 ? 0 : ($pages - 1) * $panes + $last;
+    }
     my $column_out = $obj->_column_out;
     for ($obj->current_page = 0; @_; $obj->current_page++) {
 	my @columns = grep { @$_ } do {
@@ -529,13 +767,57 @@ sub _parse_labels {
 	if ($s =~ s/@(\d+)$//) {
 	    $offset = $1 + 0;
 	}
+	# the marks are empty where there is nothing in that direction,
+	# and a label left with no text by them is not shown
+	my $marked = $s =~ /%[LRUD]/;
 	$s =~ s/%n/%1\$d/g;
 	$s =~ s/%p/%2\$d/g;
 	$s =~ s/%f/%3\$s/g;
 	$s =~ s/%F/%4\$s/g;
-	$result{lc $key} = [ $offset, $s ];
+	$s =~ s/%N/%5\$d/g;
+	$s =~ s/%P/%6\$d/g;
+	$s =~ s/%L/%7\$s/g;
+	$s =~ s/%R/%8\$s/g;
+	$s =~ s/%U/%9\$s/g;
+	$s =~ s/%D/%10\$s/g;
+	$result{lc $key} = [ $offset, $s, $marked ];
     }
     %result ? \%result : 0;
+}
+
+# The marks of --label for the directions with something there, set
+# by --mark
+my %MARK = (
+    LEFT     => '<', RIGHT     => '>', UP     => '^', DOWN     => 'v',
+    # where there is nothing in that direction
+    LEFT_END => '',  RIGHT_END => '',  UP_END => '',  DOWN_END => '',
+);
+
+sub _marks {
+    my $obj = shift;
+    $obj->{_mk} //= do {
+	my %mark = %MARK;
+	while (my($name, $text) = each %{$obj->mark}) {
+	    exists $mark{uc $name} or die "$name: unknown mark\n";
+	    $mark{uc $name} = $text;
+	}
+	\%mark;
+    };
+}
+
+# What a label has besides the numbers of the pane and the page: the
+# numbers of all the panes and pages, and the marks.  $p is the page
+# (from 1), $i the pane in the row (from 0) of $npanes panes; a label
+# of the page has no pane, and no mark for the left and the right.
+sub _label_more {
+    my($obj, $p, $i, $npanes) = @_;
+    my $mark = $obj->_marks;
+    my $pages = $obj->{_total_pages} // 0;
+    [ $obj->{_total_panes} // 0, $pages,
+      (!defined $i      ? '' : $i > 0           ? $mark->{LEFT}  : $mark->{LEFT_END}),
+      (!defined $i      ? '' : $i < $npanes - 1 ? $mark->{RIGHT} : $mark->{RIGHT_END}),
+      ($p > 1      ? $mark->{UP}   : $mark->{UP_END}),
+      ($p < $pages ? $mark->{DOWN} : $mark->{DOWN_END}) ];
 }
 
 # Overlay labels onto a border line string.
@@ -543,8 +825,11 @@ sub _parse_labels {
 # $ml/$mr: border margin accessible via @0.
 # $n/$p: pane number / page number for sprintf expansion.
 # $file: filename (path as given) - used as %3$s (basename) and %4$s (path as given).
+# $more: the numbers of all the panes and pages (%N, %P), and the
+# marks for the left, right, up and down (%L, %R, %U, %D), each empty
+# where there is nothing in that direction.
 sub _overlay_labels {
-    my($obj, $str, $fs, $fe, $ml, $mr, $n, $p, $file, $left, $center, $right) = @_;
+    my($obj, $str, $fs, $fe, $ml, $mr, $n, $p, $file, $more, $left, $center, $right) = @_;
     use File::Basename qw(basename);
     use Text::ANSI::Fold::Util qw(ansi_substr);
     my $base = defined $file ? basename($file) : '';
@@ -557,10 +842,21 @@ sub _overlay_labels {
 	next unless $spec;
 	my $fmt = $spec->[1];
 	next unless defined $fmt && $fmt ne '';
-	my $text = $fmt =~ /%/ ? sprintf($fmt, $n, $p, $base, $file // '') : $fmt;
+	my $text = $fmt =~ /%/ ? sprintf($fmt, $n, $p, $base, $file // '', @$more) : $fmt;
+	next if $spec->[2] and $text !~ /\S/;
 	my $lw = ansi_width($text);
+	my $pos = $pos_fn->($spec->[0], $lw);
+	# A label in the middle grows to the left first, when its number
+	# gets a digit more, then to the right, and so on.  It is placed
+	# from the narrowest one, that of the first pane and page: a
+	# label longer than that by one is longer on the left.
+	if ($spec == ($center // 0) and $fmt =~ /%/) {
+	    my $narrow = ansi_width(sprintf $fmt, 1, 1, $base, $file // '', @$more);
+	    $pos = $pos_fn->($spec->[0], $narrow) - int(($lw - $narrow + 1) / 2)
+		if $lw > $narrow;
+	}
 	my $label = $obj->color('BORDER_LABEL', $text);
-	$str = ansi_substr($str, $pos_fn->($spec->[0], $lw), $lw, $label);
+	$str = ansi_substr($str, $pos, $lw, $label);
     }
     $str;
 }
@@ -591,8 +887,10 @@ sub _column_out {
 		    for my $i (0 .. $obj->panes - 1) {
 			my($fs, $fe) = ($fp, $fp + $span);
 			push @$pane_list, sub {
-			    $obj->_overlay_labels($_[0], $fs, $fe, $bw_l, $bw_r,
-				$_[1] + $i + 1, $_[2], $_[3], @g);
+			    my($line, $n0, $p, $name, $npanes) = @_;
+			    $obj->_overlay_labels($line, $fs, $fe, $bw_l, $bw_r,
+				$n0 + $i + 1, $p, $name,
+				$obj->_label_more($p, $i, $npanes), @g);
 			};
 			$fp += $span + $bw_c;
 		    }
@@ -602,9 +900,11 @@ sub _column_out {
 		my @g = map { $pbl->{$_} } @keys;
 		if (grep { $_ } @g) {
 		    push @$page_list, sub {
-			my $w = ansi_width($_[0]);
-			$obj->_overlay_labels($_[0], 1, $w - 1, 1, 1,
-			    $_[1] + 1, $_[2], $_[3], @g);
+			my($line, $n0, $p, $name) = @_;
+			my $w = ansi_width($line);
+			$obj->_overlay_labels($line, 1, $w - 1, 1, 1,
+			    $n0 + 1, $p, $name,
+			    $obj->_label_more($p), @g);
 		    };
 		}
 	    }
@@ -636,7 +936,7 @@ sub _column_out {
 	if (@$pane_labels) {
 	    my $i = 0;
 	    for (@{$pane_labels}[0 .. $npanes - 1]) {
-		$line = $_->($line, $n0, $p, $names->[$i++] // '');
+		$line = $_->($line, $n0, $p, $names->[$i++] // '', $npanes);
 	    }
 	}
 	$line = $_->($line, $n0, $p, $names->[0] // '') for @$page_labels;
@@ -667,9 +967,11 @@ sub _column_out {
 	    my @panes = map {
 		@$_ ? ansi_sprintf("%-*s", shift @span, shift @$_) : ();
 	    } @_;
+	    # --pane-osc: a pane starts where the OSC is
+	    my $mark = $obj->pane_osc && $i == 0 ? $PANE_OSC : '';
 	    print      $bd->{left};
 	    print join $bd->{center},
-		map { $obj->color('TEXT', $_) } @panes;
+		map { $mark . $obj->color('TEXT', $_) } @panes;
 	    print      $bd->{right};
 	    print      "\n";
 	}
@@ -688,6 +990,8 @@ sub _numbers {
 sub table_out {
     my $obj = shift;
     return unless @_;
+    # A LINE SEPARATOR is not a space between columns: it breaks a cell.
+    my $space = qr/[^\S\x{2028}]/;
     my $split = do {
 	if ($obj->separator eq ' ') {
 	    # /\s+/a does not work as expected, maybe perl's bug
@@ -698,7 +1002,13 @@ sub table_out {
 	    qr/[\Q$obj->{separator}\E]/;
 	}
     };
-    my @lines  = map { [ split $split, $_, $obj->table_columns_limit ] } @_;
+    my @lines  = map {
+	# split ' ' takes a LINE SEPARATOR as a space: do as it does,
+	# without it
+	$split eq ' ' && /\x{2028}/
+	    ? [ split /$space+/, s/\A$space+//r, $obj->table_columns_limit ]
+	    : [ split $split, $_, $obj->table_columns_limit ];
+    } @_;
     if (my $spec = $obj->table_remove) {
 	my $max_cols = max map { scalar @$_ } @lines;
 	my %discard = map { ($_ - 1) => 1 }
@@ -712,13 +1022,108 @@ sub table_out {
 	    0 .. max(map { $#$_ } @lines);
 	@$_ = @$_[@keep] for @lines;
     }
+    #
+    # -w / --cell: fit table into width, wrapping over-wide cells
+    #
+    my @fixed_width;
+    my $tight = 0;		# --table-tight: spaces the last column may lose
+    my @continued;		# [row][col] 1 for a wrapped cell's 2nd+ line,
+				# 2 for a line after a LINE SEPARATOR
+    my @length;			# [row][col] width of the cell
+    if (not $obj->table_align and not $obj->table_tabs
+	and (defined $obj->width or $obj->cell)) {
+	my @cw = map { [ map { cell_width($_) } @$_ ] } @lines;
+	my @content = map { max @$_ } xpose @cw;
+	my $overhead = $obj->item_format ? ansi_width(ansi_sprintf($obj->item_format, '')) : 0;
+	my $sep = ansi_width($obj->output_separator);
+	my $fixed = $obj->cell ? parse_cell_spec($obj->cell, \@content) : undef;
+	my $budget = defined $obj->width ? $obj->get_width - $sep * (@content - 1) : undef;
+	# --table-tight: the spaces at the end of the item format are not
+	# counted in the last column; they are left out below when the
+	# table does not fit the width with them
+	if (defined $budget and $obj->table_tight and $obj->item_format =~ /%s( +)\z/) {
+	    $budget += $tight = length $1;
+	}
+	@lines = $obj->fit_table_rows(\@lines, \@cw, \@content, $budget, $overhead, $fixed, 4, \@continued, \@length);
+	@fixed_width = map { defined $_ ? $_ + $overhead : undef } @$fixed if $fixed;
+    }
+    elsif (grep { /\x{2028}/ } map { @$_ } @lines) {
+	# no wrapping, but a cell has lines
+	my @cw = map { [ map { cell_width($_) } @$_ ] } @lines;
+	@lines = $obj->expand_table_rows(\@lines, \@cw, [], [], \@continued, \@length);
+    }
+    my @blank = map { [ map { $_ eq '' } @$_ ] } @lines;
+    @length = map { [ map { ansi_width $_ } @$_ ] } @lines unless @length;
     if (my $fmt = $obj->item_format) {
-	for my $line (@lines) {
-	    @$line = map { ansi_sprintf($fmt, $_) } @$line;
+	# A format with a single %s only adds text around the cell, so
+	# it is put by hand and the width of the text is added.
+	if (my($pre, $post) = $fmt =~ /\A([^%]*+)%s([^%]*+)\z/) {
+	    my $add = ansi_width($pre . $post);
+	    # --table-tight: the last column has a shorter format when
+	    # the table is wider than the width
+	    my($last, $cut) = (-1, 0);
+	    if ($tight) {
+		my @w = map { max @$_ } xpose @length;
+		@w = map { max $w[$_] + $add, $fixed_width[$_] // 0 } keys @w;
+		my $over = sum(@w) + ansi_width($obj->output_separator) * $#w - $obj->get_width;
+		if ($over > 0) {
+		    ($last, $cut) = ($#w, min($tight, $over));
+		    $fixed_width[$last] -= $cut if defined $fixed_width[$last];
+		}
+	    }
+	    my @post = ($post, substr($post, 0, length($post) - $cut));
+	    for my $r (keys @lines) {
+		my $line = $lines[$r];
+		for my $c (keys @$line) {
+		    my $short = $c == $last ? 1 : 0;
+		    $line->[$c] = $pre . ($line->[$c] // '') . $post[$short];
+		    $length[$r][$c] += $add - $short * $cut;
+		}
+	    }
+	} else {
+	    for my $line (@lines) {
+		@$line = map { ansi_sprintf($fmt, $_) } @$line;
+	    }
+	    @length = map { [ map { ansi_width $_ } @$_ ] } @lines;
 	}
     }
-    my @length = map { [ map { ansi_width $_ } @$_ ] } @lines;
+    #
+    # --table-wrap-mark: put the mark where a continuation line starts,
+    # in place of leading pad as far as the mark is wide.  A line which
+    # starts after a LINE SEPARATOR is not a continuation and has none.
+    # --table-cell-mark: same for the first line of every non-empty cell
+    # in a column that has a wrapped cell, so that a row start can be
+    # told from a continuation line; the first --table-head rows (a
+    # wrapped row counting as one) are a header and get no mark.
+    #
+    my @marked;			# [row][col] mark string, for alignment below
+    my $put_mark = sub {
+	my($mark, $r, $c) = @_;
+	my $mw = ansi_width($mark);
+	$lines[$r][$c] =~ s/^\h{0,$mw}/$mark/;
+	$length[$r][$c] = ansi_width($lines[$r][$c]);
+	$marked[$r][$c] = $mark;
+    };
+    if ((my $mark = $obj->table_wrap_mark) ne '') {
+	for my $r (grep { $continued[$_] } keys @continued) {
+	    $put_mark->($mark, $r, $_) for grep { ($continued[$r][$_] // 0) == 1 } keys @{$continued[$r]};
+	}
+    }
+    if ((my $mark = $obj->table_cell_mark) ne '' and grep { $_ } @continued) {
+	my %wrapped;
+	for my $r (grep { $continued[$_] } keys @continued) {
+	    $wrapped{$_}++ for grep { $continued[$r][$_] } keys @{$continued[$r]};
+	}
+	my $row = 0;		# logical row number of a non-continuation line
+	for my $r (grep { not $continued[$_] } keys @lines) {
+	    next if $row++ < $obj->table_head;
+	    $put_mark->($mark, $r, $_) for grep { $wrapped{$_} and not $blank[$r][$_] } keys @{$lines[$r]};
+	}
+    }
     my @max = map { max @$_ } xpose @length;
+    for my $i (grep { defined $fixed_width[$_] } keys @fixed_width) {
+	$max[$i] = max($max[$i] // 0, $fixed_width[$i]);
+    }
     if ($obj->table_align) {
 	my @tabs = map { roundup $_, $obj->column_unit, $obj->margin } @max;
 	#
@@ -749,18 +1154,47 @@ sub table_out {
 			     _numbers(max => int @max)->parse($_)->sequence
 			 } split /,/, $obj->table_center ] => '=');
     my @format = map { $align[$_] eq '=' ? "%-$max[$_]s" : "%$align[$_]$max[$_]s" } keys @max;
-    for my $line (@lines) {
+    # --table-group: the lines of a row are joined by GROUP SEPARATOR,
+    # so that --intact keeps them in one pane
+    my $group = $obj->table_group;
+    my $printed = 0;
+    my $out = sub {
+	my($r, $text) = @_;
+	print !$printed++ ? '' : $group && $continued[$r] ? $GROUP_SEP : "\n", $text;
+    };
+    for my $r (keys @lines) {
+	my $line = $lines[$r];
 	next unless @$line;
 	for my $i (keys @$line) {
-	    if ($align[$i] eq '=' and (my $w = ansi_width($line->[$i])) < $max[$i]) {
-		$line->[$i] = (' ' x int(($max[$i] - $w) / 2)) . $line->[$i];
+	    # Pad right/center aligned cells here, keeping a mark at the
+	    # left edge of the cell rather than in front of the content.
+	    next if $align[$i] eq '-';
+	    my $pad = $max[$i] - $length[$r][$i];
+	    next if $pad <= 0;
+	    $pad = int($pad / 2) if $align[$i] eq '=';
+	    $line->[$i] = (' ' x $pad) . $line->[$i];
+	    $length[$r][$i] += $pad;
+	    if (my $mark = $marked[$r][$i]) {
+		$line->[$i] =~ s/^(\h+)\Q$mark\E/$mark$1/;
 	    }
 	}
 	my @fmt = @format[keys @$line];
 	$fmt[$#fmt] = '%s' if $align[$#fmt] ne '' and !$obj->padding;
-	my $format = join($obj->output_separator, @fmt) . "\n";
-	ansi_printf $format, @$line;
+	if (grep { not defined } @$line) {
+	    my $format = join($obj->output_separator, @fmt);
+	    $out->($r, ansi_sprintf $format, @$line);
+	    next;
+	}
+	# the width of every cell is known: pad it here
+	my @out = map {
+	    my $space = ' ' x ($max[$_] - $length[$r][$_]);
+	    $fmt[$_] eq '%s'    ? $line->[$_]
+	  : $align[$_] eq ''   ? $space . $line->[$_]
+	  :                      $line->[$_] . $space;
+	} keys @$line;
+	$out->($r, join($obj->output_separator, @out));
     }
+    print "\n" if $printed;
     return $obj;
 }
 

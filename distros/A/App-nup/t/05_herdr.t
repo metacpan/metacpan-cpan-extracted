@@ -52,4 +52,35 @@ END
     is_deeply [ App::optex::up::herdr_alt_width(111) ], [], 'not in herdr';
 };
 
+# --geometry tells the width of the output to the terminal, which is
+# the one of the alternate screen with less in herdr: on a terminal of
+# 111 columns made by script(1) (of BSD), with the herdr above
+subtest '--geometry in herdr' => sub {
+    plan skip_all => 'script of BSD is not available'
+        unless `script -q /dev/null echo ok 2>/dev/null` =~ /ok/;
+    my $dir = tempdir(CLEANUP => 1);
+    open my $fh, '>', "$dir/herdr" or die;
+    print $fh <<'END';
+#!/bin/sh
+echo '{"result":{"layout":{"panes":[{"pane_id":"wF:p1","rect":{"width":114}}]}}}'
+END
+    close $fh;
+    chmod 0755, "$dir/herdr";
+    local $ENV{PATH} = "$dir:$ENV{PATH}";
+    local $ENV{HERDR_PANE_ID} = 'wF:p1';
+    local $ENV{LESS} = '';
+    delete local @ENV{qw(NUP_OPTS NUP_PAGE_PAGER LESSKEY_CONTENT)};
+    my $geom = sub {
+        my $cmd = "stty cols 111 rows 30; optex -Mup @_ --geometry -- true";
+        my $out = `script -q /dev/null sh -c '$cmd' </dev/null`;
+        $out =~ /(device=.*)/ ? $1 : $out;
+    };
+    local $ENV{NUP_PAGER} = 'less --file-size';
+    like $geom->(), qr/^device=tty width=112 /, 'one more column with less on the alternate screen';
+    like $geom->('--no-pager'), qr/^device=tty width=111 /, 'not without the pager';
+    like $geom->('-w', 100), qr/^device=tty width=100 /, 'not with -w';
+    $ENV{NUP_PAGER} = 'less -F';
+    like $geom->(), qr/^device=tty width=111 /, 'not with less -F';
+};
+
 done_testing;

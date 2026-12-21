@@ -316,7 +316,7 @@ YAML
   is_equal(
     my $schema_3_2 = $doc_3_0->upgrade('3.2'),
     $expected_schema_3_2,
-    'upgrade to from 3.0 to 3.2',
+    'upgrade from 3.0 to 3.2',
   );
 
   my $doc_3_2 = JSON::Schema::Modern::Document::OpenAPI->new(schema => $schema_3_2);
@@ -325,7 +325,7 @@ YAML
   is_equal(
     $schema_3_2 = $doc_3_1->upgrade('3.2'),
     $expected_schema_3_2,
-    'upgrade to from 3.1 to 3.2',
+    'upgrade from 3.1 to 3.2',
   );
 
   $doc_3_2 = JSON::Schema::Modern::Document::OpenAPI->new(schema => $schema_3_2);

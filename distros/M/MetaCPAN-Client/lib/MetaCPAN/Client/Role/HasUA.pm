@@ -2,46 +2,32 @@ use strict;
 use warnings;
 package MetaCPAN::Client::Role::HasUA;
 # ABSTRACT: Role for supporting user-agent attribute
-$MetaCPAN::Client::Role::HasUA::VERSION = '2.044000';
-use Moo::Role;
-use Carp;
-use HTTP::Tiny;
 
-has _user_ua => (
-    init_arg  => 'ua',
-    is        => 'ro',
-    predicate => '_has_user_ua',
-);
+our $VERSION = '2.045000';
+
+use Moo::Role;
+use HTTP::Tiny;
+use MetaCPAN::Client::Types qw(HasMethods);
 
 has ua => (
-    init_arg => undef,
     is       => 'ro',
     lazy     => 1,
+    isa      => HasMethods['get', 'post'],
     builder  => '_build_ua',
 );
 
 has ua_args => (
     is      => 'ro',
     default => sub {
-        [ agent => 'MetaCPAN::Client/'.($MetaCPAN::Client::VERSION||'xx'),
-          verify_SSL => 1 ]
+        [
+            agent => "MetaCPAN::Client/$VERSION",
+            verify_SSL => 1,
+        ];
     },
 );
 
 sub _build_ua {
     my $self = shift;
-
-    # This level of indirection is so that if a user has not specified a custom UA
-    # MetaCPAN::Client will have its own UA's
-    #
-    # But if the user **has** specified a custom UA, that UA is used for both.
-    if ( $self->_has_user_ua ) {
-        my $ua = $self->_user_ua;
-        croak "cannot use given ua (must support 'get' and 'post' methods)"
-            unless $ua->can("get") and $ua->can("post");
-
-        return $self->_user_ua;
-    }
 
     return HTTP::Tiny->new( @{ $self->ua_args } );
 }
@@ -54,13 +40,15 @@ __END__
 
 =encoding UTF-8
 
+=for :stopwords Sawyer X Mickey Nasriachi ua
+
 =head1 NAME
 
 MetaCPAN::Client::Role::HasUA - Role for supporting user-agent attribute
 
 =head1 VERSION
 
-version 2.044000
+version 2.045000
 
 =head1 ATTRIBUTES
 
@@ -100,6 +88,15 @@ Default: L<HTTP::Tiny>,
 Arguments sent to the user agent.
 
 Default: user agent string: B<MetaCPAN::Client/$version>.
+
+=head1 BUGS
+
+Please report any bugs or feature requests on the bugtracker website
+L<https://github.com/metacpan/MetaCPAN-Client/issues>
+
+When submitting a bug or request, please include a test-file or a
+patch to an existing test-file that illustrates the bug or desired
+feature.
 
 =head1 AUTHORS
 

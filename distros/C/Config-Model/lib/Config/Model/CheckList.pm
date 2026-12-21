@@ -7,7 +7,7 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model::CheckList 2.169;
+package Config::Model::CheckList 2.170;
 
 use Mouse;
 use 5.020;
@@ -29,7 +29,7 @@ with "Config::Model::Role::WarpMaster";
 with "Config::Model::Role::Grab";
 with "Config::Model::Role::HelpAsText";
 with "Config::Model::Role::ComputeFunction";
-with "Config::Model::Role::Utils";
+use Config::Model::Utils qw/resolve_arg_shortcut/;
 # this requires backup method from Config::Model::AnyThing
 with "Config::Model::Role::WarpSubject";
 
@@ -562,7 +562,7 @@ sub clear_layered {
 my %old_mode = ( built_in_list => 'upstream_default_list', );
 
 sub get_checked_list_as_hash ($self, @args) {
-    my %args = _resolve_arg_shortcut(\@args, 'mode');
+    my %args = resolve_arg_shortcut(\@args, 'mode');
     my $mode = $args{mode} || '';
 
     foreach my $k ( keys %old_mode ) {
@@ -735,7 +735,7 @@ sub set_checked_list_as_hash ($self, @raw_args) {
 }
 
 sub load_data ($self, @args) {
-    my %args = _resolve_arg_shortcut(\@args, 'data');
+    my %args = resolve_arg_shortcut(\@args, 'data');
 
     my $data  = $args{data};
     my $check_validity = $self->_check_check( $args{check} );
@@ -845,7 +845,7 @@ Config::Model::CheckList - Handle check list element
 
 =head1 VERSION
 
-version 2.169
+version 2.170
 
 =head1 SYNOPSIS
 
@@ -1168,7 +1168,7 @@ L<Config::Model::Value/get_info> for more details.
 
 =head2 fetch_gist
 
-Returns the gist of the checked values, i.e. a string containg the
+Returns the gist of the checked values, i.e. a string containing the
 list of checked values, truncated to 15 char.
 
 The gist value should be used in UI or in user messages, but should

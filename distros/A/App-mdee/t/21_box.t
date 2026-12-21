@@ -43,4 +43,12 @@ is_deeply(widths(box(['hello'], width => 30, fill => 1, border => 'shadow-box'))
     is_deeply(widths($b), [28], 'margin: the box is narrower by the margins at both sides');
 }
 
+# the frame is taken from the style, whatever its width is
+is_deeply(box(['x'], label => ' note ', width => 40, border => 'c-box'),
+	  [ '/** note **/', '/* x      */', '/**********/' ], 'c-box: the label does not hide the corner');
+is_deeply(box(['hello', 'x'], width => 40, border => 'none'), [ 'hello', 'x    ' ], 'none: no margin');
+
+# tabs are expanded before the width is counted
+is_deeply(widths(box(["a\tb"], width => 40)), [13], 'tab: the lines are as wide as one another');
+
 done_testing;

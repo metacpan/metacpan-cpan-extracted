@@ -436,10 +436,12 @@ with C<Accept=no> or datagram sockets. Defaults to 64.',
 IPv4/IPv6), per source CID (in case of C<AF_VSOCK>), or source UID (in case of
 C<AF_UNIX>). This is very similar to the C<MaxConnections>
 directive above. Defaults to 0, i.e. disabled.',
-      'MessageQueueMaxMessages' => 'These two settings take integer values and
-control the mq_maxmsg field or the mq_msgsize field,
-respectively, when creating the message queue. Note that
-either none or both of these variables need to be set. See
+      'MessageQueueMaxMessages' => 'These two settings control the mq_maxmsg field or
+the mq_msgsize field, respectively, when creating the message queue.
+C<MessageQueueMaxMessages> takes an integer value.
+C<MessageQueueMessageSize> takes a size in bytes, and
+the usual suffixes K, M, G are supported and understood to the base of
+1024. Note that either none or both of these variables need to be set. See
 L<mq_setattr(3)>
 for details.',
       'NoDelay' => 'Takes a boolean argument. TCP Nagle\'s
@@ -561,7 +563,16 @@ Defaults to 0666.',
 C<sctp> or C<mptcp>. The socket will use
 the UDP-Lite (C<IPPROTO_UDPLITE>), SCTP
 (C<IPPROTO_SCTP>) or MPTCP
-(C<IPPROTO_MPTCP>) protocol, respectively.',
+(C<IPPROTO_MPTCP>) protocol, respectively.
+
+Also takes C<mptcp-auto>, which is equivalent to C<mptcp> if
+MPTCP is available, and otherwise falls back to TCP. MPTCP is considered unavailable if the kernel
+does not support it, or if it has been disabled for the network namespace via the
+C<net.mptcp.enabled> sysctl. Whether MPTCP is available is checked again each time
+the socket is opened.
+
+This setting only applies to C<AF_INET> and C<AF_INET6>
+sockets of a matching socket type, and is ignored for all others.',
       'SocketUser' => '*SocketGroup',
       'Symlinks' => 'Takes a list of file system paths. The specified paths will be created as symlinks to the
 C<AF_UNIX> socket path or FIFO path of this socket unit. If this setting is used, only one
@@ -624,68 +635,120 @@ C<TriggerLimitIntervalSec>/C<TriggerLimitBurst> results in.",
       'Writable' => 'Takes a boolean argument. May only be used in
 conjunction with C<ListenSpecial>. If true,
 the specified special file is opened in read-write mode, if
-false, in read-only mode. Defaults to false.'
+false, in read-only mode. Defaults to false.',
+      'XAttrAccept' => 'Set an extended attribute on the socket, in the form
+C<NAME=VALUE>. The extended
+attribute\'s name must be in the C<user.> namespace, i.e. begin with the four
+characters C<user.>. Specifiers are expanded in both the name and the value, see
+L<systemd.unit(5)> for
+details on the available specifiers. These settings may be used more than once to set multiple
+extended attributes; assigning the empty string resets the list.
+
+The three variables control where the extended attributes are applied:
+C<XAttrEntryPoint> sets them on the file-system inode an
+C<AF_UNIX> socket is bound to (i.e. the socket node visible in the file system at
+the specified listening path; this only applies to C<AF_UNIX> sockets),
+C<XAttrListen> sets them on the listening socket, and
+C<XAttrAccept> sets them on the connection sockets accepted off the listening socket
+(and is thus only relevant in combination with
+C<Accept>=C<yes>).
+
+This is primarily useful to tag sockets so that they can be discovered and classified by other
+tools. For example, Varlink entrypoint sockets are supposed to be tagged with
+C<user.varlink=entrypoint> via C<XAttrEntryPoint>, which makes them
+discoverable via varlinkctl list-sockets, see
+L<varlinkctl(1)>.
+
+These settings require kernel support for extended attributes on socket inodes (available since
+Linux 7.0). Extended attributes that cannot be applied are logged at debug level and otherwise
+ignored.',
+      'XAttrEntryPoint' => '*XAttrAccept',
+      'XAttrListen' => '*XAttrAccept'
     },
     'element' => [
-      'ListenStream',
       {
         'cargo' => {
           'type' => 'leaf',
           'value_type' => 'uniline'
         },
+        'name' => 'ListenStream',
         'type' => 'list'
       },
-      'ListenDatagram',
-      '*ListenStream',
-      'ListenSequentialPacket',
-      '*ListenStream',
-      'ListenFIFO',
-      '*ListenStream',
-      'ListenSpecial',
-      '*ListenStream',
-      'ListenNetlink',
-      '*ListenStream',
-      'ListenMessageQueue',
-      '*ListenStream',
-      'ListenUSBFunction',
-      '*ListenStream',
-      'SocketProtocol',
+      {
+        'alias' => 'ListenStream',
+        'name' => 'ListenDatagram'
+      },
+      {
+        'alias' => 'ListenStream',
+        'name' => 'ListenSequentialPacket'
+      },
+      {
+        'alias' => 'ListenStream',
+        'name' => 'ListenFIFO'
+      },
+      {
+        'alias' => 'ListenStream',
+        'name' => 'ListenSpecial'
+      },
+      {
+        'alias' => 'ListenStream',
+        'name' => 'ListenNetlink'
+      },
+      {
+        'alias' => 'ListenStream',
+        'name' => 'ListenMessageQueue'
+      },
+      {
+        'alias' => 'ListenStream',
+        'name' => 'ListenUSBFunction'
+      },
       {
         'choice' => [
           'mptcp',
           'sctp',
           'udplite'
         ],
+        'name' => 'SocketProtocol',
         'type' => 'leaf',
         'value_type' => 'enum'
       },
-      'BindIPv6Only',
       {
         'choice' => [
           'both',
           'default',
           'ipv6-only'
         ],
+        'name' => 'BindIPv6Only',
         'type' => 'leaf',
         'value_type' => 'enum'
       },
-      'Backlog',
       {
+        'name' => 'Backlog',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'BindToDevice',
-      '*Backlog',
-      'SocketUser',
-      '*Backlog',
-      'SocketGroup',
-      '*Backlog',
-      'SocketMode',
-      '*Backlog',
-      'DirectoryMode',
-      '*Backlog',
-      'Accept',
       {
+        'alias' => 'Backlog',
+        'name' => 'BindToDevice'
+      },
+      {
+        'alias' => 'Backlog',
+        'name' => 'SocketUser'
+      },
+      {
+        'alias' => 'Backlog',
+        'name' => 'SocketGroup'
+      },
+      {
+        'alias' => 'Backlog',
+        'name' => 'SocketMode'
+      },
+      {
+        'alias' => 'Backlog',
+        'name' => 'DirectoryMode'
+      },
+      {
+        'name' => 'Accept',
         'type' => 'leaf',
         'upstream_default' => 'no',
         'value_type' => 'boolean',
@@ -694,19 +757,25 @@ false, in read-only mode. Defaults to false.'
           'yes'
         ]
       },
-      'Writable',
-      '*Accept',
-      'FlushPending',
-      '*Accept',
-      'MaxConnections',
       {
+        'alias' => 'Accept',
+        'name' => 'Writable'
+      },
+      {
+        'alias' => 'Accept',
+        'name' => 'FlushPending'
+      },
+      {
+        'name' => 'MaxConnections',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'MaxConnectionsPerSource',
-      '*MaxConnections',
-      'KeepAlive',
       {
+        'alias' => 'MaxConnections',
+        'name' => 'MaxConnectionsPerSource'
+      },
+      {
+        'name' => 'KeepAlive',
         'type' => 'leaf',
         'upstream_default' => 'no',
         'value_type' => 'boolean',
@@ -715,26 +784,26 @@ false, in read-only mode. Defaults to false.'
           'yes'
         ]
       },
-      'KeepAliveTimeSec',
       {
+        'name' => 'KeepAliveTimeSec',
         'type' => 'leaf',
         'upstream_default' => '7200',
         'value_type' => 'integer'
       },
-      'KeepAliveIntervalSec',
       {
+        'name' => 'KeepAliveIntervalSec',
         'type' => 'leaf',
         'upstream_default' => '75',
         'value_type' => 'integer'
       },
-      'KeepAliveProbes',
       {
+        'name' => 'KeepAliveProbes',
         'type' => 'leaf',
         'upstream_default' => '9',
         'value_type' => 'integer'
       },
-      'NoDelay',
       {
+        'name' => 'NoDelay',
         'type' => 'leaf',
         'upstream_default' => 'no',
         'value_type' => 'boolean',
@@ -743,32 +812,40 @@ false, in read-only mode. Defaults to false.'
           'yes'
         ]
       },
-      'Priority',
       {
+        'name' => 'Priority',
         'type' => 'leaf',
         'value_type' => 'integer'
       },
-      'DeferAcceptSec',
-      '*Priority',
-      'ReceiveBuffer',
+      {
+        'alias' => 'Priority',
+        'name' => 'DeferAcceptSec'
+      },
       {
         'match' => '^\\d+(?i)[KMG]$',
+        'name' => 'ReceiveBuffer',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'SendBuffer',
-      '*ReceiveBuffer',
-      'IPTOS',
       {
+        'alias' => 'ReceiveBuffer',
+        'name' => 'SendBuffer'
+      },
+      {
+        'name' => 'IPTOS',
         'type' => 'leaf',
         'value_type' => 'integer'
       },
-      'IPTTL',
-      '*IPTOS',
-      'Mark',
-      '*IPTOS',
-      'ReusePort',
       {
+        'alias' => 'IPTOS',
+        'name' => 'IPTTL'
+      },
+      {
+        'alias' => 'IPTOS',
+        'name' => 'Mark'
+      },
+      {
+        'name' => 'ReusePort',
         'type' => 'leaf',
         'value_type' => 'boolean',
         'write_as' => [
@@ -776,17 +853,37 @@ false, in read-only mode. Defaults to false.'
           'yes'
         ]
       },
-      'SmackLabel',
       {
+        'name' => 'SmackLabel',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'SmackLabelIPIn',
-      '*SmackLabel',
-      'SmackLabelIPOut',
-      '*SmackLabel',
-      'SELinuxContextFromNet',
       {
+        'alias' => 'SmackLabel',
+        'name' => 'SmackLabelIPIn'
+      },
+      {
+        'alias' => 'SmackLabel',
+        'name' => 'SmackLabelIPOut'
+      },
+      {
+        'cargo' => {
+          'type' => 'leaf',
+          'value_type' => 'uniline'
+        },
+        'name' => 'XAttrEntryPoint',
+        'type' => 'list'
+      },
+      {
+        'alias' => 'XAttrEntryPoint',
+        'name' => 'XAttrListen'
+      },
+      {
+        'alias' => 'XAttrEntryPoint',
+        'name' => 'XAttrAccept'
+      },
+      {
+        'name' => 'SELinuxContextFromNet',
         'type' => 'leaf',
         'upstream_default' => 'no',
         'value_type' => 'boolean',
@@ -795,15 +892,17 @@ false, in read-only mode. Defaults to false.'
           'yes'
         ]
       },
-      'PipeSize',
       {
+        'name' => 'PipeSize',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'MessageQueueMaxMessages',
-      '*PipeSize',
-      'FreeBind',
       {
+        'alias' => 'PipeSize',
+        'name' => 'MessageQueueMaxMessages'
+      },
+      {
+        'name' => 'FreeBind',
         'type' => 'leaf',
         'upstream_default' => 'no',
         'value_type' => 'boolean',
@@ -812,20 +911,32 @@ false, in read-only mode. Defaults to false.'
           'yes'
         ]
       },
-      'Transparent',
-      '*FreeBind',
-      'Broadcast',
-      '*FreeBind',
-      'PassCredentials',
-      '*FreeBind',
-      'PassPIDFD',
-      '*FreeBind',
-      'PassSecurity',
-      '*FreeBind',
-      'PassPacketInfo',
-      '*FreeBind',
-      'AcceptFileDescriptors',
       {
+        'alias' => 'FreeBind',
+        'name' => 'Transparent'
+      },
+      {
+        'alias' => 'FreeBind',
+        'name' => 'Broadcast'
+      },
+      {
+        'alias' => 'FreeBind',
+        'name' => 'PassCredentials'
+      },
+      {
+        'alias' => 'FreeBind',
+        'name' => 'PassPIDFD'
+      },
+      {
+        'alias' => 'FreeBind',
+        'name' => 'PassSecurity'
+      },
+      {
+        'alias' => 'FreeBind',
+        'name' => 'PassPacketInfo'
+      },
+      {
+        'name' => 'AcceptFileDescriptors',
         'type' => 'leaf',
         'upstream_default' => 'yes',
         'value_type' => 'boolean',
@@ -834,7 +945,6 @@ false, in read-only mode. Defaults to false.'
           'yes'
         ]
       },
-      'Timestamping',
       {
         'choice' => [
           'ns',
@@ -844,37 +954,46 @@ false, in read-only mode. Defaults to false.'
           'usec',
           "\x{3bc}s"
         ],
+        'name' => 'Timestamping',
         'type' => 'leaf',
         'value_type' => 'enum'
       },
-      'TCPCongestion',
       {
+        'name' => 'TCPCongestion',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'ExecStartPre',
       {
         'cargo' => {
           'type' => 'leaf',
           'value_type' => 'uniline'
         },
+        'name' => 'ExecStartPre',
         'type' => 'list'
       },
-      'ExecStartPost',
-      '*ExecStartPre',
-      'ExecStopPre',
-      '*ExecStartPre',
-      'ExecStopPost',
-      '*ExecStartPre',
-      'TimeoutSec',
       {
+        'alias' => 'ExecStartPre',
+        'name' => 'ExecStartPost'
+      },
+      {
+        'alias' => 'ExecStartPre',
+        'name' => 'ExecStopPre'
+      },
+      {
+        'alias' => 'ExecStartPre',
+        'name' => 'ExecStopPost'
+      },
+      {
+        'name' => 'TimeoutSec',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'Service',
-      '*TimeoutSec',
-      'RemoveOnStop',
       {
+        'alias' => 'TimeoutSec',
+        'name' => 'Service'
+      },
+      {
+        'name' => 'RemoveOnStop',
         'type' => 'leaf',
         'upstream_default' => 'no',
         'value_type' => 'boolean',
@@ -883,28 +1002,38 @@ false, in read-only mode. Defaults to false.'
           'yes'
         ]
       },
-      'Symlinks',
       {
+        'name' => 'Symlinks',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'FileDescriptorName',
-      '*Symlinks',
-      'TriggerLimitIntervalSec',
-      '*Symlinks',
-      'TriggerLimitBurst',
-      '*Symlinks',
-      'PollLimitIntervalSec',
-      '*Symlinks',
-      'PollLimitBurst',
-      '*Symlinks',
-      'DeferTrigger',
+      {
+        'alias' => 'Symlinks',
+        'name' => 'FileDescriptorName'
+      },
+      {
+        'alias' => 'Symlinks',
+        'name' => 'TriggerLimitIntervalSec'
+      },
+      {
+        'alias' => 'Symlinks',
+        'name' => 'TriggerLimitBurst'
+      },
+      {
+        'alias' => 'Symlinks',
+        'name' => 'PollLimitIntervalSec'
+      },
+      {
+        'alias' => 'Symlinks',
+        'name' => 'PollLimitBurst'
+      },
       {
         'choice' => [
           'no',
           'patient',
           'yes'
         ],
+        'name' => 'DeferTrigger',
         'replace' => {
           '0' => 'no',
           '1' => 'yes',
@@ -915,13 +1044,13 @@ false, in read-only mode. Defaults to false.'
         'upstream_default' => 'no',
         'value_type' => 'enum'
       },
-      'DeferTriggerMaxSec',
       {
+        'name' => 'DeferTriggerMaxSec',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'PassFileDescriptorsToExec',
       {
+        'name' => 'PassFileDescriptorsToExec',
         'type' => 'leaf',
         'upstream_default' => 'no',
         'value_type' => 'boolean',
@@ -931,7 +1060,7 @@ false, in read-only mode. Defaults to false.'
         ]
       }
     ],
-    'generated_by' => 'parse-man.pl from systemd 261 doc',
+    'generated_by' => 'parse-man.pl from systemd 263 doc',
     'license' => 'LGPLv2.1+',
     'name' => 'Systemd::Section::Socket'
   }

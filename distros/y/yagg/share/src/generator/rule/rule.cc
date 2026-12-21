@@ -10,6 +10,7 @@ bool Rule::s_output_reusing = false;
 bool Rule::s_output_rendering = false;
 string::size_type Rule::s_output_first_write = 0;
 unsigned int Rule::s_requested_length = 0;
+vector<const Forest_Symbol *> Rule::s_requested_roots;
 
 //----------------------------------------------------------------------------------------------------------------------
 

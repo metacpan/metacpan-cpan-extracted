@@ -1,0 +1,218 @@
+[
+  {
+    "id": "hello",
+    "title": "First X16 CGI",
+    "source": "examples/hello.cgi",
+    "platform": "x16/meatloaf",
+    "notes": "Minimal starter with browser check; also compatible with the serialcard loader."
+  },
+  {
+    "id": "x16-hello",
+    "title": "Hello World",
+    "source": "cgi-bin/x16/meatloaf/hello.cgi",
+    "platform": "x16/meatloaf",
+    "app": "x16/meatloaf/hello.cgi"
+  },
+  {
+    "id": "x16-conference",
+    "title": "Conference introduction",
+    "source": "examples/standalone-x16-conference.cgi",
+    "platform": "x16/meatloaf",
+    "app": "x16/meatloaf/conference.cgi",
+    "notes": "Self-contained introduction; does not include the live conference DISK/ archive."
+  },
+  {
+    "id": "x16-status",
+    "title": "Server status",
+    "source": "cgi-bin/x16/meatloaf/status.cgi",
+    "platform": "x16/meatloaf",
+    "app": "x16/meatloaf/status.cgi"
+  },
+  {
+    "id": "x16-diagnostics",
+    "title": "IEC read/write probe",
+    "source": "cgi-bin/x16/meatloaf/diagnostics.cgi",
+    "platform": "x16/meatloaf",
+    "app": "x16/meatloaf/diagnostics.cgi"
+  },
+  {
+    "id": "vic20-hello",
+    "title": "Hello World",
+    "source": "cgi-bin/vic20/meatloaf/hello.cgi",
+    "platform": "vic20/meatloaf",
+    "app": "vic20/meatloaf/hello.cgi"
+  },
+  {
+    "id": "vic20-conference",
+    "title": "Conference introduction",
+    "source": "cgi-bin/vic20/meatloaf/conference.cgi",
+    "platform": "vic20/meatloaf",
+    "app": "vic20/meatloaf/conference.cgi"
+  },
+  {
+    "id": "vic20-status",
+    "title": "Server status",
+    "source": "cgi-bin/vic20/meatloaf/status.cgi",
+    "platform": "vic20/meatloaf",
+    "app": "vic20/meatloaf/status.cgi"
+  },
+  {
+    "id": "vic20-diagnostics",
+    "title": "IEC read/write probe",
+    "source": "cgi-bin/vic20/meatloaf/diagnostics.cgi",
+    "platform": "vic20/meatloaf",
+    "app": "vic20/meatloaf/diagnostics.cgi"
+  },
+  {
+    "id": "c64-hello",
+    "title": "Hello World",
+    "source": "cgi-bin/c64/meatloaf/hello.cgi",
+    "platform": "c64/meatloaf",
+    "app": "c64/meatloaf/hello.cgi"
+  },
+  {
+    "id": "c64-conference",
+    "title": "Conference introduction",
+    "source": "cgi-bin/c64/meatloaf/conference.cgi",
+    "platform": "c64/meatloaf",
+    "app": "c64/meatloaf/conference.cgi"
+  },
+  {
+    "id": "c64-status",
+    "title": "Server status",
+    "source": "cgi-bin/c64/meatloaf/status.cgi",
+    "platform": "c64/meatloaf",
+    "app": "c64/meatloaf/status.cgi"
+  },
+  {
+    "id": "c64-diagnostics",
+    "title": "IEC read/write probe",
+    "source": "cgi-bin/c64/meatloaf/diagnostics.cgi",
+    "platform": "c64/meatloaf",
+    "app": "c64/meatloaf/diagnostics.cgi"
+  },
+  {
+    "id": "c64u-hello",
+    "title": "Hello World",
+    "source": "cgi-bin/c64u/meatloaf/hello.cgi",
+    "platform": "c64u/meatloaf",
+    "app": "c64u/meatloaf/hello.cgi"
+  },
+  {
+    "id": "c64u-conference",
+    "title": "Conference introduction",
+    "source": "cgi-bin/c64u/meatloaf/conference.cgi",
+    "platform": "c64u/meatloaf",
+    "app": "c64u/meatloaf/conference.cgi"
+  },
+  {
+    "id": "c64u-status",
+    "title": "Server status",
+    "source": "cgi-bin/c64u/meatloaf/status.cgi",
+    "platform": "c64u/meatloaf",
+    "app": "c64u/meatloaf/status.cgi"
+  },
+  {
+    "id": "c64u-diagnostics",
+    "title": "IEC read/write probe",
+    "source": "cgi-bin/c64u/meatloaf/diagnostics.cgi",
+    "platform": "c64u/meatloaf",
+    "app": "c64u/meatloaf/diagnostics.cgi"
+  },
+  {
+    "id": "c128-hello",
+    "title": "Hello World",
+    "source": "cgi-bin/c128/meatloaf/hello.cgi",
+    "platform": "c128/meatloaf",
+    "app": "c128/meatloaf/hello.cgi"
+  },
+  {
+    "id": "c128-conference",
+    "title": "Conference introduction",
+    "source": "cgi-bin/c128/meatloaf/conference.cgi",
+    "platform": "c128/meatloaf",
+    "app": "c128/meatloaf/conference.cgi"
+  },
+  {
+    "id": "c128-status",
+    "title": "Server status",
+    "source": "cgi-bin/c128/meatloaf/status.cgi",
+    "platform": "c128/meatloaf",
+    "app": "c128/meatloaf/status.cgi"
+  },
+  {
+    "id": "c128-diagnostics",
+    "title": "IEC read/write probe",
+    "source": "cgi-bin/c128/meatloaf/diagnostics.cgi",
+    "platform": "c128/meatloaf",
+    "app": "c128/meatloaf/diagnostics.cgi"
+  },
+  {
+    "id": "pet-pilot",
+    "title": "Christmas Pilot and Jingle Bells",
+    "source": "examples/standalone-pet-pilot.cgi",
+    "platform": "pet40/petdisk-max",
+    "app": "pet40/petdisk-max/pilot.cgi",
+    "notes": "Unit 11; LOAD START or JINGLE. Deterministic views need no cache."
+  },
+  {
+    "id": "x16-serial-hello-world",
+    "title": "Serialcard Hello World and readings",
+    "source": "cgi-bin/x16/serialcard/hello-world.cgi",
+    "platform": "x16/serialcard",
+    "app": "x16/serialcard/hello-world.cgi",
+    "assets": {
+      "rerum-novarum": "server/x16/apps/hello-world/readings/rerum-novarum.txt",
+      "magnifica-humanitas": "server/x16/apps/hello-world/readings/magnifica-humanitas.txt"
+    },
+    "notes": "Use the matching serialcard client and its URL editor; bundled text assets."
+  },
+  {
+    "id": "x16-serial-readings",
+    "title": "Readings",
+    "source": "cgi-bin/x16/serialcard/readings.cgi",
+    "platform": "x16/serialcard",
+    "app": "x16/serialcard/readings.cgi",
+    "assets": {
+      "rerum-novarum": "server/x16/apps/hello-world/readings/rerum-novarum.txt",
+      "magnifica-humanitas": "server/x16/apps/hello-world/readings/magnifica-humanitas.txt"
+    },
+    "notes": "Use the matching serialcard client and its URL editor; bundled text assets."
+  },
+  {
+    "id": "x16-serial-talk",
+    "title": "Conference Talk",
+    "source": "cgi-bin/x16/serialcard/talk.cgi",
+    "platform": "x16/serialcard",
+    "app": "x16/serialcard/talk.cgi",
+    "assets": {
+      "talk": "server/x16/apps/talk/slides.json"
+    },
+    "notes": "Use the matching serialcard client and its URL editor; bundled text assets."
+  },
+  {
+    "id": "petdisk-files",
+    "title": "PETdisk MAX PHP-protocol file service",
+    "source": "examples/standalone-petdisk-files.cgi",
+    "platform": "pet40/petdisk-max",
+    "app": "pet40/petdisk-max/petdisk.cgi",
+    "configure_directory": true,
+    "notes": "Unit 8. Configure a dedicated private directory containing approved PRG, SEQ and D64 files; read-only by default."
+  },
+  {
+    "id": "meatloaf-files",
+    "title": "Meatloaf PHP-protocol file service",
+    "source": "examples/standalone-meatloaf-files.cgi",
+    "platform": "meatloaf",
+    "configure_directory": true,
+    "notes": "Configure a dedicated directory with approved files. Use a directory URL ending in /; read-only by default."
+  },
+  {
+    "id": "x16-serial-music",
+    "title": "Christmas music (Jingle Bells and Carol of the Bells)",
+    "source": "examples/standalone-x16-music.cgi",
+    "platform": "x16/serialcard",
+    "app": "x16/serialcard/christmas.cgi",
+    "notes": "Music-only variant of Christmas Edition; no external game downloads. Use PETSGI-CHRISTMAS.PRG with loader 4."
+  }
+]

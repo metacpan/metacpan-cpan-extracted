@@ -1,5 +1,6 @@
 use strict;
 use warnings;
+use Time::HiRes ();
 
 package ExecPlainModel;
 
@@ -296,7 +297,12 @@ sub _exec03_batch_outcome_observation {
 
 sub _exec04_cancellation_commit_ordering {
     my $flag = { value => 0 };
-    my $sink = ExecSink->new;
+    my @trace;
+    my $sink = ExecSink->new(sub {
+        my ($event) = @_;
+        push @trace, 'event:' . $event->{type};
+    });
+    my @projections;
     my $options = _exec_options(ExecPlainModel->new(sub {
         return Praxo::Models::response(
             message => Praxo::Models::message_assistant('done'),
@@ -304,6 +310,15 @@ sub _exec04_cancellation_commit_ordering {
     }));
     $options->{cancellation} = sub { $flag->{value} };
     $options->{events} = $sink;
+    $options->{on_stream} = sub {
+        my ($part) = @_;
+        if ($part->{kind} eq 'values'
+            && ref($part->{data}) eq 'HASH'
+            && ($part->{data}{status} // '') eq 'cancelled') {
+            push @projections, [$part->{step}, $part->{data}];
+            push @trace, 'stream:cancelled';
+        }
+    };
     $options->{middleware} = [{
         after_run => sub { $flag->{value} = 1; },
     }];
@@ -315,6 +330,35 @@ sub _exec04_cancellation_commit_ordering {
         'EXEC-04 pre-commit single terminal event');
     is(scalar(grep { $_ eq 'run.completed' || $_ eq 'run.failed' }
         @{ $sink->types }), 1, 'EXEC-04 pre-commit one terminal');
+    is_deeply(\@projections, [
+        [0, { status => 'cancelled', reason => 'AGENT_CANCELLED' }],
+    ], 'EXEC-04 cancellation stream projection');
+    is_deeply(\@trace, [
+        'event:run.started', 'stream:cancelled', 'event:run.failed',
+    ], 'EXEC-04 cancellation projection ordering');
+
+    my $throwing_sink = ExecSink->new;
+    my $throwing_options = _exec_options(ExecPlainModel->new(sub {
+        return Praxo::Models::response(
+            message => Praxo::Models::message_assistant('done'),
+        );
+    }));
+    $throwing_options->{cancellation} = sub { 1 };
+    $throwing_options->{events} = $throwing_sink;
+    $throwing_options->{on_stream} = sub {
+        my ($part) = @_;
+        die "stream failed\n"
+            if $part->{kind} eq 'values'
+            && ref($part->{data}) eq 'HASH'
+            && ($part->{data}{status} // '') eq 'cancelled';
+    };
+    my $throwing_error = _exec_failure('AGENT_CANCELLED', sub {
+        _exec_run($throwing_options);
+    }, 'EXEC-04 stream failure cancellation');
+    is($throwing_error->operation, 'run.execute',
+        'EXEC-04 stream failure preserves cancellation operation');
+    is_deeply($throwing_sink->types, [qw(run.started run.failed)],
+        'EXEC-04 stream failure still emits run.failed');
 
     $flag = { value => 0 };
     $sink = ExecSink->new(sub {
@@ -442,6 +486,180 @@ sub _obs01_metric_labels {
     is_deeply($error->projection, $labels, 'OBS-01 projection matches labels');
 }
 
+sub _p03_deadline_success_ledger {
+    my $remaining;
+    my $owned;
+    my $model = ExecPlainModel->new(sub {
+        $remaining = Praxo::Execution::remaining_time();
+        $owned = Praxo::Execution::deadline_owned();
+        return Praxo::Models::response(
+            message => Praxo::Models::message_assistant('done'),
+        );
+    });
+    my $ledger = Praxo::Execution::MemoryOutcomeLedger->new;
+    my $options = Praxo::Candidate::Options->new($model);
+    $options->{policy} = sub { Praxo::Models::decision(allowed => 1) };
+    $options->{allowed_tools} = [];
+    $options->{deadline} = 1.0;
+    $options->{outcome_ledger} = $ledger;
+    my $result = _exec_run($options);
+    is($result->{output}, 'done', 'P0-3 deadline success output');
+    ok(defined($remaining) && $remaining > 0, 'P0-3 deadline remaining propagated');
+    ok($owned, 'P0-3 deadline ownership propagated');
+    ok(!Praxo::Execution::deadline_expired(), 'P0-3 deadline cleared expired');
+    ok(!defined Praxo::Execution::current_deadline(), 'P0-3 deadline context cleared');
+    my $records = $ledger->all_records;
+    is(scalar @$records, 1, 'P0-3 success ledger record count');
+    is($records->[0]{state}, 'succeeded', 'P0-3 success ledger state');
+    is($records->[0]{reason}, 'OK', 'P0-3 success ledger reason');
+    is($records->[0]{effect_certainty}, 'unknown', 'P0-3 success ledger certainty');
+    ok(!$records->[0]{retry_authorized}, 'P0-3 success ledger retry');
+    my $loaded = $ledger->load_outcome($result->{runId});
+    ok(defined($loaded) && $loaded->{state} eq 'succeeded', 'P0-3 ledger load');
+}
+
+sub _p03_deadline_expired {
+    my $ledger = Praxo::Execution::MemoryOutcomeLedger->new;
+    my $options = _exec_options(ExecPlainModel->new(sub {
+        Time::HiRes::sleep(0.05);
+        return Praxo::Models::response(
+            message => Praxo::Models::message_assistant('late'),
+        );
+    }));
+    $options->{deadline} = 0.01;
+    $options->{outcome_ledger} = $ledger;
+    my $error = _exec_failure('AGENT_DEADLINE_EXCEEDED', sub {
+        _exec_run($options);
+    }, 'P0-3 deadline expiry');
+    is($error->operation, 'run.execute', 'P0-3 deadline operation');
+    is($error->category, 'lifecycle', 'P0-3 deadline category');
+    ok(!Praxo::Execution::deadline_expired(), 'P0-3 expired deadline cleared');
+    ok(!defined Praxo::Execution::current_deadline(),
+        'P0-3 expired deadline context cleared');
+    my $records = $ledger->all_records;
+    is(scalar @$records, 1, 'P0-3 deadline ledger count');
+    is($records->[0]{state}, 'failed', 'P0-3 deadline ledger state');
+    is($records->[0]{reason}, 'AGENT_DEADLINE_EXCEEDED',
+        'P0-3 deadline ledger reason');
+    is($records->[0]{effect_certainty}, 'unknown',
+        'P0-3 deadline ledger certainty');
+    ok(!$records->[0]{retry_authorized}, 'P0-3 deadline ledger retry');
+
+    my $immediate = _exec_options(ExecPlainModel->new(sub {
+        fail('P0-3 non-positive deadline must not invoke model');
+    }));
+    $immediate->{deadline} = 0;
+    _exec_failure('AGENT_DEADLINE_EXCEEDED', sub {
+        _exec_run($immediate);
+    }, 'P0-3 non-positive deadline');
+}
+
+sub _p03_cancellation_ledger {
+    my $ledger = Praxo::Execution::MemoryOutcomeLedger->new;
+    my $options = _exec_options(ExecPlainModel->new(sub {
+        return Praxo::Models::response(
+            message => Praxo::Models::message_assistant('done'),
+        );
+    }));
+    $options->{cancellation} = sub { 1 };
+    $options->{outcome_ledger} = $ledger;
+    my $error = _exec_failure('AGENT_CANCELLED', sub {
+        _exec_run($options);
+    }, 'P0-3 cancellation ledger');
+    is($error->operation, 'run.execute', 'P0-3 cancellation operation');
+    my $records = $ledger->all_records;
+    is(scalar @$records, 1, 'P0-3 cancellation ledger count');
+    is($records->[0]{state}, 'cancelled', 'P0-3 cancellation ledger state');
+    is($records->[0]{reason}, 'AGENT_CANCELLED',
+        'P0-3 cancellation ledger reason');
+}
+
+sub _p03_secondary_retention {
+    my $primary = bless { message => 'primary model failure' }, 'P03Primary';
+    my $ledger_error = bless { message => 'ledger failed' }, 'P03Ledger';
+    my $ledger = bless {
+        error => $ledger_error,
+    }, 'P03FailingLedger';
+    no strict 'refs';
+    *{'P03FailingLedger::record_outcome'} = sub {
+        die $_[0]->{error};
+    };
+    my $options = _exec_options(ExecPlainModel->new(sub { die $primary }));
+    $options->{outcome_ledger} = $ledger;
+    my $error = _exec_failure('AGENT_MODEL_FAILED', sub {
+        _exec_run($options);
+    }, 'P0-3 ledger failure primary');
+    ok($error->cause == $primary, 'P0-3 primary cause preserved');
+    my @secondary = @{ Praxo::Errors::secondary_errors($error) };
+    ok((grep { $_ == $ledger_error } @secondary) == 1,
+        'P0-3 ledger failure retained as secondary');
+    my @method_secondary = @{ $error->secondary_errors };
+    ok((grep { $_ == $ledger_error } @method_secondary) == 1,
+        'P0-3 error method exposes secondary');
+
+    my $cleanup = bless { message => 'cleanup failed' }, 'P03Cleanup';
+    my $report = bless { message => 'report failed' }, 'P03Report';
+    my $primary2 = bless { message => 'primary again' }, 'P03PrimaryTwo';
+    my $secondary_options = _exec_options(
+        ExecPlainModel->new(sub { die $primary2 }),
+    );
+    $secondary_options->{middleware} = [{
+        after_run => sub { die $cleanup },
+    }];
+    $secondary_options->{events} = ExecSink->new(sub {
+        my ($event) = @_;
+        die $report if $event->{type} eq 'run.failed';
+    });
+    my $secondary_error = _exec_failure('AGENT_MODEL_FAILED', sub {
+        _exec_run($secondary_options);
+    }, 'P0-3 after-run and reporting secondary');
+    ok($secondary_error->cause == $primary2,
+        'P0-3 primary preserved across cleanup and reporting');
+    my @secondary2 = @{ Praxo::Errors::secondary_errors($secondary_error) };
+    ok((grep { $_ == $cleanup } @secondary2) == 1,
+        'P0-3 after-run failure retained as secondary');
+    ok((grep { $_ == $report } @secondary2) == 1,
+        'P0-3 reporting failure retained as secondary');
+}
+
+sub _p03_outcome_validation {
+    my $ledger = Praxo::Execution::MemoryOutcomeLedger->new;
+    my $record = Praxo::Execution::OutcomeRecord->new(
+        run_id => 'run-validation',
+        session_id => 's',
+        state => 'failed',
+        reason => 'TOOL_RESULT',
+        effect_certainty => 'committed',
+        retry_authorized => 1,
+    );
+    $ledger->record_outcome($record);
+    my $loaded = $ledger->load_outcome('run-validation');
+    ok(defined($loaded) && $loaded->state eq 'failed', 'P0-3 outcome load');
+    is($loaded->effect_certainty, 'committed', 'P0-3 outcome certainty');
+    ok($loaded->retry_authorized, 'P0-3 outcome retry authorized');
+    is_deeply($ledger->all_records, [$record], 'P0-3 outcome all records');
+    for my $case (
+        ['missing run id', { %$record, run_id => '' }],
+        ['invalid state', { %$record, state => 'bogus' }],
+        ['missing reason', { %$record, reason => '' }],
+        ['invalid certainty', { %$record, effect_certainty => 'bogus' }],
+        ['unknown retry', {
+            %$record,
+            effect_certainty => 'unknown',
+            retry_authorized => 1,
+        }],
+    ) {
+        my $raised = !eval {
+            $ledger->record_outcome($case->[1]);
+            1;
+        };
+        ok($raised, 'P0-3 outcome validation rejects ' . $case->[0]);
+    }
+    my $certainties = join ',', Praxo::Execution::effect_certainties();
+    is($certainties, 'committed,no-effect,unknown',
+        'P0-3 effect certainties unchanged');
+}
+
 sub execution_tests {
     _exec01_effective_call_history();
     _exec02_model_middleware_ordering();
@@ -451,6 +669,11 @@ sub execution_tests {
     _exec06_completion_delivery_failure();
     _err03_effect_certainty();
     _obs01_metric_labels();
+    _p03_deadline_success_ledger();
+    _p03_deadline_expired();
+    _p03_cancellation_ledger();
+    _p03_secondary_retention();
+    _p03_outcome_validation();
 }
 
 1;

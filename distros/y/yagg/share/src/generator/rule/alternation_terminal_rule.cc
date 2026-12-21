@@ -1,4 +1,5 @@
 #include "generator/rule/alternation_terminal_rule.h"
+#include "generator/forest/forest.h"
 #include <sstream>
 
 using namespace std;
@@ -39,4 +40,14 @@ string Alternation_Terminal_Rule::Decimal_String(const long long in_value, const
   }
 
   return (in_value < 0 ? "-" : "") + text;
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+
+unsigned int Alternation_Terminal_Rule::Generator_Value_Count(const Forest_Symbol &in_terminal)
+{
+  if (Requested_Roots().empty())
+    return Requested_Length();
+
+  return Forest::Most_Occurrences(Requested_Roots(), Requested_Length(), in_terminal);
 }

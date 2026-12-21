@@ -1,7 +1,7 @@
 #!/usr/bin/perl -w
 #
 # Recipe literals that are not UTF-8 travel as {"u": ["<base64>", ...]}
-# steps (draft -11 section 5); UTF-8 literals, ASCII included, stay
+# steps (draft -12 section 5); UTF-8 literals, ASCII included, stay
 # {"d": [...]}.
 #
 # A Recipe literal is the raw octets of a header value or body line, and
@@ -56,7 +56,7 @@ sub verify_result {
 }
 
 # Hop 1 at test1.dkim2.com signs the original; hop 2, in the same domain (so
-# it may change the body and keep From, -11 section 11.2),
+# it may change the body and keep From, -12 section 11.2),
 # drops the 8-bit header and body line, records m=2 against what it
 # received, optionally rewrites that m=2 ($mangle), and signs.
 sub two_hops {
@@ -161,7 +161,7 @@ sub with_recipe {
 }
 
 # --- reject: bad steps make the instance fail, never throw out of the Verifier ---
-# -11 §14.2, contract D6: one bad step is "Recipe <path> is invalid".
+# -12 §14.2, contract D6: one bad step is "Recipe <path> is invalid".
 sub invalid { my ($path) = @_; qr/\APERMERROR: Message-Instance m=2 recipe \Q$path\E is invalid\z/ }
 my @bad = (
     [ { b => [ { u => ['not base64!'] } ] },              'characters outside the alphabet' ],
@@ -176,7 +176,7 @@ my @bad = (
     [ { h => { comments => [ { u => [ encode_base64("x\ry", '') ] } ] } },
       'bare CR in a header literal' ],
     [ { b => [ { b => [ encode_base64("\xe9", '') ] } ] }, 'the old "b" step' ],
-    # -11 sections 5.1/5.2: "d" text MUST NOT contain CR or LF either
+    # -12 sections 5.1/5.2: "d" text MUST NOT contain CR or LF either
     [ { b => [ { d => [ "a\r\nb" ] } ] },                 'CRLF in a "d" body line' ],
     [ { b => [ { d => [ "a\nb" ] } ] },                   'bare LF in a "d" body line' ],
     [ { h => { comments => [ { d => [ "x\ry" ] } ] } },   'bare CR in a "d" header value' ],

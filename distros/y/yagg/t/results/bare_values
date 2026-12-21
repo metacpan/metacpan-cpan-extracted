@@ -19,14 +19,6 @@ foo-bar class -> v_1 v_2 31
 --
 foo-bar class -> v_1 v_2 -2
 --
-foo-bar return -> v_1 v_1 31
---
-foo-bar return -> v_1 v_1 -2
---
-foo-bar return -> v_1 v_2 31
---
-foo-bar return -> v_1 v_2 -2
---
 foo-bar a#b -> v_1 v_1 31
 --
 foo-bar a#b -> v_1 v_1 -2
@@ -34,6 +26,14 @@ foo-bar a#b -> v_1 v_1 -2
 foo-bar a#b -> v_1 v_2 31
 --
 foo-bar a#b -> v_1 v_2 -2
+--
+foo-bar return -> v_1 v_1 31
+--
+foo-bar return -> v_1 v_1 -2
+--
+foo-bar return -> v_1 v_2 31
+--
+foo-bar return -> v_1 v_2 -2
 --
 += class -> v_1 v_1 31
 --
@@ -43,14 +43,6 @@ foo-bar a#b -> v_1 v_2 -2
 --
 += class -> v_1 v_2 -2
 --
-+= return -> v_1 v_1 31
---
-+= return -> v_1 v_1 -2
---
-+= return -> v_1 v_2 31
---
-+= return -> v_1 v_2 -2
---
 += a#b -> v_1 v_1 31
 --
 += a#b -> v_1 v_1 -2
@@ -58,6 +50,14 @@ foo-bar a#b -> v_1 v_2 -2
 += a#b -> v_1 v_2 31
 --
 += a#b -> v_1 v_2 -2
+--
++= return -> v_1 v_1 31
+--
++= return -> v_1 v_1 -2
+--
++= return -> v_1 v_2 31
+--
++= return -> v_1 v_2 -2
 --
 3d class -> v_1 v_1 31
 --
@@ -67,14 +67,6 @@ foo-bar a#b -> v_1 v_2 -2
 --
 3d class -> v_1 v_2 -2
 --
-3d return -> v_1 v_1 31
---
-3d return -> v_1 v_1 -2
---
-3d return -> v_1 v_2 31
---
-3d return -> v_1 v_2 -2
---
 3d a#b -> v_1 v_1 31
 --
 3d a#b -> v_1 v_1 -2
@@ -82,3 +74,11 @@ foo-bar a#b -> v_1 v_2 -2
 3d a#b -> v_1 v_2 31
 --
 3d a#b -> v_1 v_2 -2
+--
+3d return -> v_1 v_1 31
+--
+3d return -> v_1 v_1 -2
+--
+3d return -> v_1 v_2 31
+--
+3d return -> v_1 v_2 -2

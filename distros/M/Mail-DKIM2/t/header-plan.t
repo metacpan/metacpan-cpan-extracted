@@ -130,7 +130,7 @@ same('a line ending in a lone CR (the Email::Simple parse)',
     message([mi(2, { h => { subject => [{ d => ['x'] }] } }), mi(1)],
             "Subject: a\rb", @base[0, 1]));
 
-# Message-Instance and DKIM2-Signature fields are not content (-11 section
+# Message-Instance and DKIM2-Signature fields are not content (-12 section
 # 6.2): a header Recipe naming one acts on content fields of that name, of
 # which there are none. Copying one is an error, a literal rebuilds nothing
 # that is hashed, and the instances below are always the ones received --

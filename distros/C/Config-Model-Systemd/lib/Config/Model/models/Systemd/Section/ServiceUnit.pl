@@ -58,7 +58,9 @@ effect of powering down the system, executing kexec, and halting the system resp
 semantics. C<exit> causes the manager to exit following the normal shutdown procedure,
 and C<exit-force> causes it terminate without shutting down services. When
 C<exit> or C<exit-force> is used by default the exit status of the main
-process of the unit (if this applies) is returned from the service manager. However, this may be
+process of the unit (if this applies) is returned from the service manager. If there is no such
+status, C<FailureAction> returns 255 instead, while
+C<SuccessAction> leaves the exit status unchanged. However, this may be
 overridden with
 C<FailureActionExitStatus>/C<SuccessActionExitStatus>, see below.
 C<soft-reboot> will trigger a userspace reboot operation.
@@ -108,7 +110,6 @@ types whose activation may either never fail, or may succeed only a single time.
       'SuccessAction' => '*FailureAction'
     },
     'element' => [
-      'FailureAction',
       {
         'choice' => [
           'exit',
@@ -134,10 +135,10 @@ types whose activation may either never fail, or may succeed only a single time.
             'service' => '- - Service FailureAction'
           }
         },
+        'name' => 'FailureAction',
         'type' => 'leaf',
         'value_type' => 'enum'
       },
-      'SuccessAction',
       {
         'choice' => [
           'exit',
@@ -163,10 +164,10 @@ types whose activation may either never fail, or may succeed only a single time.
             'service' => '- - Service SuccessAction'
           }
         },
+        'name' => 'SuccessAction',
         'type' => 'leaf',
         'value_type' => 'enum'
       },
-      'StartLimitBurst',
       {
         'migrate_from' => {
           'formula' => '$service',
@@ -174,10 +175,10 @@ types whose activation may either never fail, or may succeed only a single time.
             'service' => '- - Service StartLimitBurst'
           }
         },
+        'name' => 'StartLimitBurst',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'StartLimitIntervalSec',
       {
         'migrate_from' => {
           'formula' => '$unit || $service',
@@ -187,10 +188,10 @@ types whose activation may either never fail, or may succeed only a single time.
             'unit' => '- StartLimitInterval'
           }
         },
+        'name' => 'StartLimitIntervalSec',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'RebootArgument',
       {
         'migrate_from' => {
           'formula' => '$service',
@@ -198,6 +199,7 @@ types whose activation may either never fail, or may succeed only a single time.
             'service' => '- - Service RebootArgument'
           }
         },
+        'name' => 'RebootArgument',
         'type' => 'leaf',
         'value_type' => 'uniline'
       }

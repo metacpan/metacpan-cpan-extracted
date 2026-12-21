@@ -34,9 +34,11 @@ sub jingle_bells {
     );
     my @art=tree_banner('JINGLE BELLS','CHRISTMAS 2026','PET 4032 MUSIC DEMO','6522 VIA / CB2','MERRY CHRISTMAS!');
     my $n;
-    $p->line(110,'V=59464:S=59466:A=59467:O=PEEK(A)');
-    $p->line(120,'POKE A,(O AND 227) OR 16');
-    $p->line(130,'PRINT CHR$(147);');
+    $p->lines(<<'ENDBASIC');
+    110 V=59464:S=59466:A=59467:O=PEEK(A)
+    120 POKE A,(O AND 227) OR 16
+    130 PRINT CHR$(147);
+ENDBASIC
     # redraw the title when replaying
     $n=140;
     $p->print_line($n++,$_) for @art;
@@ -48,22 +50,25 @@ sub jingle_bells {
     $p->line(300,'POKE V,0:POKE S,0:POKE A,O AND 227');
     $p->print_line(310,'MERRY CHRISTMAS! SONG COMPLETE.');
     $p->print_line(320,'R REPLAY       B/LEFT BACK    Q QUIT');
-    $p->line(330,'GET K$:IF K$="R" THEN 120');
-    $p->line(340,'IF K$="B" OR K$=CHR$(157) THEN 600');
-    $p->line(350,'IF K$="Q" THEN 610');
-    $p->line(360,'GOTO 330');
-    $p->line(500,'T=TI');
-    $p->line(510,'GET K$:IF K$="B" OR K$=CHR$(157) THEN 600');
-    $p->line(520,'IF K$="Q" THEN 610');
-    $p->line(530,'IF TI<T THEN T=TI');
-    $p->line(540,'IF TI-T<L THEN 510');
-    $p->line(550,'RETURN');
-    $p->line(600,'POKE V,0:POKE S,0:POKE A,O AND 227:LOAD"'.$destination.'",'.$unit);
-    $p->line(610,'POKE V,0:POKE S,0:POKE A,O AND 227:END');
-    $p->line(700,'POKE V,P:POKE S,15');
-    $p->line(710,'L=D*24-3:GOSUB 500');
-    $p->line(720,'POKE V,0:POKE S,0:L=3:GOSUB 500');
-    $p->line(730,'RETURN');
+    $p->lines(sprintf <<'ENDBASIC',
+    330 GET K$:IF K$="R" THEN 120
+    340 IF K$="B" OR K$=CHR$(157) THEN 600
+    350 IF K$="Q" THEN 610
+    360 GOTO 330
+    500 T=TI
+    510 GET K$:IF K$="B" OR K$=CHR$(157) THEN 600
+    520 IF K$="Q" THEN 610
+    530 IF TI<T THEN T=TI
+    540 IF TI-T<L THEN 510
+    550 RETURN
+    600 POKE V,0:POKE S,0:POKE A,O AND 227:LOAD"%s",%s
+    610 POKE V,0:POKE S,0:POKE A,O AND 227:END
+    700 POKE V,P:POKE S,15
+    710 L=D*24-3:GOSUB 500
+    720 POKE V,0:POKE S,0:L=3:GOSUB 500
+    730 RETURN
+ENDBASIC
+        $destination, $unit); # 600
     $n=1000;
     for my $phrase (@score) {
         for my $atom (split / /,$phrase) {

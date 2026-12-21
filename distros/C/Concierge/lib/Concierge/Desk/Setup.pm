@@ -1,7 +1,7 @@
-package Concierge::Desk::Setup v0.14.2;
+package Concierge::Desk::Setup v0.15.2;
 use v5.36;
 
-our $VERSION = 'v0.14.2';
+our $VERSION = 'v0.15.2';
 
 # ABSTRACT: Setup and configuration for Concierge desk initialization
 
@@ -396,6 +396,7 @@ sub build_desk ($config) {
     # build, regardless of 'optional' -- 'optional' only affects behavior
     # at open_desk() time.
     my %components;
+    my %effective_name_owner;
     for my $name (keys %{ $config->{components} // {} }) {
         my $entry = $config->{components}{$name};
         return { success => 0, message => "components.$name must be a hash reference" }
@@ -403,8 +404,13 @@ sub build_desk ($config) {
 
         my $class = $entry->{class}
             or return { success => 0, message => "components.$name is missing required 'class'" };
-        my $optional = $entry->{optional} ? 1 : 0;
-        my $defer    = $entry->{defer}    ? 1 : 0;
+        my $optional         = $entry->{optional} ? 1 : 0;
+        my $defer            = $entry->{defer}    ? 1 : 0;
+        my $accessor_name    = $entry->{accessor_name};
+        my $retry_attempts   = $entry->{retry_attempts};
+        my $retry_delay      = $entry->{retry_delay};
+        my $min_version      = $entry->{min_version};
+        my $revalidate_after = $entry->{revalidate_after};
 
         # 'defer' forces 'optional': a required-and-deferred component's
         # eventual first-use failure would happen mid-process, potentially
@@ -418,6 +424,34 @@ sub build_desk ($config) {
                 message => "components.$name cannot use 'defer' without also being 'optional'",
             };
         }
+
+        # 'revalidate_after' only ever has anything to retry if this
+        # component can actually end up as an UnavailableComponent stand-in
+        # in the first place -- which requires 'optional'. Without this
+        # check, a required component's 'revalidate_after' would be a
+        # silent no-op (it never reaches the substitution path at all).
+        if ($revalidate_after && !$optional) {
+            return {
+                success => 0,
+                message => "components.$name cannot use 'revalidate_after' without also being 'optional'",
+            };
+        }
+
+        # 'accessor_name' lets this component be reached under a different
+        # name than its components.$name config key -- but two components
+        # resolving to the same effective name would silently clobber one
+        # another's $concierge->{...} slot at open_desk() time, with no
+        # error at either build or open time. Catch that now instead.
+        my $effective_name = $accessor_name // $name;
+        if (my $owner = $effective_name_owner{$effective_name}) {
+            return {
+                success => 0,
+                message => "components.$name and components.$owner both resolve to "
+                    . "accessor '$effective_name' -- accessor_name (or the component "
+                    . "name itself) must be unique across the components block",
+            };
+        }
+        $effective_name_owner{$effective_name} = $name;
 
         my $comp_dir = _resolve_dir($entry->{dir}, $base_dir);
         unless (-d $comp_dir) {
@@ -439,10 +473,32 @@ sub build_desk ($config) {
             message => "Failed to build component '$name' ($class): $@"
         } if $@;
 
+        # 'min_version' uses Perl's own UNIVERSAL::VERSION mechanism
+        # (requires the component to declare $VERSION the ordinary way).
+        # Checked here, unconditionally -- regardless of 'optional' -- for
+        # the same reason as the tier 1b probe below: catch a stale or
+        # incompatible component at a human-attended build, rather than
+        # only discovering it later, unattended, as a silent
+        # UnavailableComponent substitution. Re-checked again at
+        # open_desk() time, where it *is* gated by 'optional'/retry, since
+        # the installed module could change between build and open.
+        if (defined $min_version) {
+            my $ok = eval { $class->VERSION($min_version); 1 };
+            return {
+                success => 0,
+                message => "Build-time version check failed for component '$name' ($class): $@"
+            } unless $ok;
+        }
+
         my %setup_args = %$entry;
         delete $setup_args{class};
         delete $setup_args{optional};
         delete $setup_args{defer};
+        delete $setup_args{accessor_name};
+        delete $setup_args{retry_attempts};
+        delete $setup_args{retry_delay};
+        delete $setup_args{min_version};
+        delete $setup_args{revalidate_after};
         $setup_args{dir}  = $comp_dir;
         $setup_args{name} = $name;
 
@@ -474,6 +530,11 @@ sub build_desk ($config) {
             optional => $optional,
             defer    => $defer,
             payload  => $setup_result,
+            (defined $accessor_name    ? (accessor_name    => $accessor_name)    : ()),
+            (defined $retry_attempts   ? (retry_attempts   => $retry_attempts)   : ()),
+            (defined $retry_delay      ? (retry_delay      => $retry_delay)      : ()),
+            (defined $min_version      ? (min_version      => $min_version)      : ()),
+            (defined $revalidate_after ? (revalidate_after => $revalidate_after) : ()),
         };
     }
 
@@ -652,7 +713,7 @@ Concierge::Desk::Setup - One-time desk creation and configuration for Concierge
 
 =head1 VERSION
 
-v0.14.2
+v0.15.2
 
 =head1 SYNOPSIS
 
@@ -844,7 +905,10 @@ L<Concierge::Sessions>'s, or L<Concierge::Users>'s POD).
 In addition to C<auth>, C<sessions>, and C<users>, the configuration may
 include a C<components> block for additional, non-core components -- see
 L<Concierge/Additional Components> for the full picture, including
-C<class>/C<optional> and runtime behavior at C<open_desk()>.
+C<class>/C<optional>/C<accessor_name>/C<retry_attempts>/C<retry_delay>/
+C<min_version>/C<revalidate_after> and runtime behavior at
+C<open_desk()>. C<revalidate_after> requires C<optional> for the same
+reason C<defer> does: it would otherwise be a silent no-op.
 One validation rule specific to C<build_desk()> is worth calling out
 here: C<< defer => 1 >> B<requires> C<< optional => 1 >> --
 C<build_desk()> rejects a C<defer>red entry that isn't also C<optional>,

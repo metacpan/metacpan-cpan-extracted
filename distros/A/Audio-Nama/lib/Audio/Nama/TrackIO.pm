@@ -1,34 +1,55 @@
 package Audio::Nama::TrackIO;
 use Role::Tiny;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
-use Audio::Nama::Globals qw(:all);
-use File::Slurp qw(write_file);
-use File::Copy;
+use Audio::Nama::Globals qw(REC PLAY MON OFF $this_engine %tn %bn $mode $config $jack $text $project);
+use Path::Tiny qw(path);
+use File::Copy qw(copy);
 use Audio::Nama::Util qw(dest_string dest_type join_path freq);
 use Audio::Nama::Log qw(logpkg logsub);
 
-sub is_used {
-	my $track = shift;      # Track is used if:
+
+sub node ($track) {
+	my %node = (
+	send_type 	=> $track->send_type,
+	rw 			=> $track->rw,
+	)
+	
+}
+
+sub is_used ($track) {
+	      # Track is used if:
 	my $bus = $track->bus;  # 
 	$track->send_type       # It's sending its own signal
 	or $track->{rw} eq REC  # It's recording its own signal
 	or $track->used_by_another_track
 	or ($bus and $bus->can('wantme') and $bus->wantme)  # A bus needs my signal
 }
-sub rec_status {
-#	logsub((caller(0))[3]);
-	my $track = shift;
-	my $bus = $track->bus;
+sub missing_jack_client ($track) {
+	$track->source_type eq 'jack_client' 
+		and not $jack->{clients}->{$track->source_id}
+}
+sub missing_source_track ($track) {
+	$track->source_type eq 'track' 
+		and not defined $tn{$track->source_id}
+}
+sub disabled_source_track ($track) {
+	$track->source_type eq 'track' 
+		and $tn{$track->source_id}->off;
+}
 
+sub candidate_rw ($track) {
+#	logsub((caller(0))[3]);
 	return OFF if 0 # 	! ($track->engine_group eq $Audio::Nama::this_engine->name)
-				or  $track->{rw} eq OFF
-				or 	! $track->is_used
-				and ! ($mode->doodle and ! $mode->eager and $setup->{tracks_with_duplicate_inputs}->{$track->name} ); 
+					or  $track->{rw} eq OFF;
 	if ($track->{rw} ne PLAY) # e.g. MON or REC
 	{
-		return OFF if $track->source_type eq 'jack_client' 
-					and not $jack->{clients}->{$track->{source_id}};
+		return OFF if $track->missing_source_track
+					or $track->disabled_source_track;
 		return $track->{rw}
 	}
 	my $v = $track->playback_version;
@@ -42,6 +63,22 @@ sub rec_status {
 	return maybe_playback($track, $v);
 
 }
+
+# rec_status is the compatibility interface: candidate rw while the graph
+# is being built, and effective rw after pruning resolves the graph.
+sub rec_status ($track) {
+	my $effective = $track->effective_rw;
+	defined $effective ? $effective : $track->candidate_rw;
+}
+sub resolve_rw_status ($track) {
+	Audio::Nama::ChainSetup::track_resolution($track);
+}
+sub why ($track) {
+	Audio::Nama::ChainSetup::explain_track_status($track);
+}
+sub effective_rw ($track) {
+	Audio::Nama::ChainSetup::effective_rw($track);
+}
 sub maybe_playback { # ordinary sub, not object method
 	my ($track, $playback_version) = @_;
 	return PLAY if $track->targets->{$playback_version} and ! $mode->doodle;
@@ -49,9 +86,8 @@ sub maybe_playback { # ordinary sub, not object method
 }
 
 
-sub rec_status_display {
-	my $track = shift;
-	my $rs = $track->rec_status;
+sub rec_status_display ($track) {
+	my $rs = $track->effective_rw // $track->candidate_rw;
 	my $status;
 	$status .= $rs;
 	$status .= ' v'.$track->current_version if $rs eq REC;
@@ -95,33 +131,45 @@ sub set_io {
 	elsif( $type eq 'bus')     	{} # -ditto-
 	#elsif( $type eq 'loop')    {}  # unused at present
 
-	# don't allow user to set JACK I/O unless JACK server is running
+	# Allow unavailable JACK targets after confirmation.
 	
 	elsif( $type =~ /jack/ ){
-		Audio::Nama::throw("JACK server not running! "
-			,"Cannot set JACK client or port as track source."), 
-				return unless $jack->{jackd_running};
+		if (! Audio::Nama::jackd_running()){
+			Audio::Nama::throw("JACK server not running!");
+			return unless Audio::Nama::prompt_yn(
+				"Do you want to continue setting a JACK IO target?", "no");
+		}
 
 		if( $type eq 'jack_manual'){
 
 			my $port_name = $track->jack_manual_port($direction);
 
-			Audio::Nama::pagers($track->name, ": JACK $direction port is $port_name. Make connections manually.");
+			Audio::Nama::notify($track->name, ": JACK $direction port is $port_name. Make connections manually.");
 			$id = 'manual';
 			$id = $port_name;
 			$type = 'jack_manual';
 		}
-		elsif( $type eq 'jack_client'){
+		elsif( $type eq 'jack_client' and Audio::Nama::jackd_running()){
 			my $client_direction = $direction eq 'source' ? 'output' : 'input';
 
 			my $name = $track->name;
-			my $width = scalar @{ Audio::Nama::jack_client_array($id, $client_direction) };
-			$width or Audio::Nama::pagers(
-				qq(Track $name: $direction port for JACK client "$id" not found.));
-			$width or return;
-			$width ne $track->width and Audio::Nama::pagers(
-				"Track $name set to ", Audio::Nama::width($track->width),
-				qq(, but JACK source "$id" is ), Audio::Nama::width($width), '.');
+			my $width = scalar Audio::Nama::jack_client_array($id, $client_direction)->@*;
+			if (! $width){
+				Audio::Nama::notify($jack->{clients}->{$id}
+					? qq(Track $name: JACK client "$id" has no $client_direction ports for track $direction.)
+					: qq(Track $name: JACK client "$id" not found.));
+				return unless Audio::Nama::prompt_yn(
+					"Do you want to continue setting this JACK IO target?", "no");
+			}
+			else {
+                my $channels = $direction eq 'source'
+                    ? $track->input_channels : $track->output_channels;
+                if (defined $channels and $width != $channels) {
+				Audio::Nama::notify(
+				"Track $name set to ", Audio::Nama::width($channels),
+				qq(, but JACK $direction "$id" is ), Audio::Nama::width($width), '.');
+                }
+			}
 		}
 		elsif( $type eq 'jack_ports_list' ){
 			$id =~ /(\w+)\.ports/;
@@ -154,9 +202,9 @@ sub set_source {
 	my $new_source = $track->input_object_text;;
 	my $object = $new_source;
 	if ( $old_source  eq $new_source ){
-		Audio::Nama::pagers($track->name, ": input unchanged, $object");
+		Audio::Nama::notify($track->name, ": input unchanged, $object");
 	} else {
-		Audio::Nama::pagers("Track ",$track->name, ": source set to $object");
+		Audio::Nama::notify("Track ",$track->name, ": source set to $object");
 	}
 }
 
@@ -164,11 +212,12 @@ sub set_version {
 	my ($track, $n) = @_;
 	my $name = $track->name;
 	if ($n == 0){
-		Audio::Nama::pagers("$name: following bus default");
-		$track->set(version => $n)
-	} elsif ( grep{ $n == $_ } @{$track->versions} ){
-		Audio::Nama::pagers("$name: anchoring version $n");
-		$track->set(version => $n)
+		$track->set(version => 0);
+		my $v = $track->playback_version;	
+		Audio::Nama::notify("$name: selecting latest playable version ($v)");
+	} elsif ( grep{ $n == $_ } $track->versions->@* ){
+		$track->set(version => $n);
+		Audio::Nama::notify("$name: selecting playback version $n");
 	} else { 
 		Audio::Nama::throw("$name: version $n does not exist, skipping.\n")
 	}
@@ -184,10 +233,10 @@ sub set_send {
 	logpkg(__FILE__,__LINE__,'debug', "send is now $new_send");
 	my $object = $track->output_object_text;
 	if ( $old_send  eq $new_send ){
-		Audio::Nama::pagers("Track ",$track->name, ": send unchanged, ",
+		Audio::Nama::notify("Track ",$track->name, ": send unchanged, ",
 			( $object ?  $object : 'off'));
 	} else {
-		Audio::Nama::pagers("Track ",$track->name, ": ", 
+		Audio::Nama::notify("Track ",$track->name, ": ",
 		$object 
 			? "$object is now a send target" 
 			: "send target is turned off.");
@@ -219,20 +268,17 @@ sub object_as_text {
 }
 }
 
-sub input_object_text { # for text display
-	my $track = shift;
+sub input_object_text ($track) { # for text display
 	$track->object_as_text('source');
 }
 
-sub output_object_text {   # text for user display
-	my $track = shift;
+sub output_object_text ($track) { # text for user display
 	$track->object_as_text('send');
 
 }
-sub source_status {
-	my $track = shift;
+sub source_status ($track) {
 	no warnings 'uninitialized';
-	return $track->current_wav if $track->play;
+	return $track->current_wav if $track->candidate_play;
 	my $bus = $bn{$track->source_id}; 
 	return join " ", $bus->name, $bus->display_type if $track->source_type eq 'bus';
 	return "track ".$track->source_id  if $track->source_type eq 'track';
@@ -241,15 +287,14 @@ sub source_status {
 	{
 		my $ch = $track->source_id;
 		my @channels;
-		push @channels, $_ for $ch .. ($ch + $track->width - 1);
+		push @channels, $_ for $ch .. ($ch + $track->input_channels - 1);
 		return 'CH '. join '/', @channels
 	}
 	"type: $track->{source_type} id: $track->{source_id}" 
 		if $track->{source_id} =~ /\S/
 		or $track->{source_type} =~ /\S/;
 }
-sub destination {
-	my $track = shift;
+sub destination ($track) {
 	return if $track->off;
 	# display logic 
 	# always show the bus
@@ -265,11 +310,10 @@ sub destination {
 	my $send_type = $track->send_type;
 	return $out if ! $send_type;
 	$out .=	', ' if $out;
-	$out .= dest_string($send_type, $send_id, $track->width);
+	$out .= dest_string($send_type, $send_id, $track->output_channels);
 	$out
 }
-sub set_rec {
-	my $track = shift;
+sub set_rec ($track) {
 	if (my $t = $track->target){
 		my  $msg  = $track->name;
 			$msg .= qq( is an alias to track "$t");
@@ -293,8 +337,13 @@ sub set_rw {
 	my ($track, $setting) = @_;
 	#my $already = $track->rw eq $setting ? " already" : "";
 	$track->set(rw => $setting);
-	my $status = $track->rec_status();
-	Audio::Nama::pagers("Track ",$track->name, " set to $setting", 
+	if ($setting eq MON and $track->group eq 'Main' and $tn{Main}->off)
+	{
+		$tn{Main}->set(rw => MON);
+		Audio::Nama::notify('Enabling Main bus monitoring.');
+	}
+	my $status = $track->candidate_rw();
+	Audio::Nama::notify("Track ",$track->name, " set to $setting",
 		($status ne $setting ? ", but current status is $status" : ""));
 
 }
@@ -310,43 +359,56 @@ sub inserts {  [  # return array ref
 sub soundcard_channel { $_[0] // 1 }
 
 
-sub import_audio  { 
-	my $track = shift;
-	Audio::Nama::throw($track->name.": Cannot import audio to system track"), 
-		return if ! $track->is_user_track;
-	my ($path, $frequency) = @_; 
-	$path = Audio::Nama::expand_tilde($path);
-	my $version  = $track->last + 1;
-	if ( ! -r $path ){
-		Audio::Nama::throw("$path: non-existent or unreadable file. No action.\n");
-		return;
-	}
-	my ($depth,$width,$freq) = split ',', Audio::Nama::wav_format($path);
-	Audio::Nama::pager_newline("format: ", Audio::Nama::wav_format($path));
-	$frequency ||= $freq;
-	if ( ! $frequency ){
-		Audio::Nama::throw("Cannot detect sample rate of $path. Skipping.",
-		"Maybe 'import_audio <path> <frequency>' will help.");
-		return 
-	}
-	my $desired_frequency = freq( $config->{raw_to_disk_format} );
-	my $destination = join_path(Audio::Nama::this_wav_dir(),$track->name."_$version.wav");
-	if ( $frequency == $desired_frequency and $path =~ /.wav$/i){
-		Audio::Nama::pager_newline("copying $path to $destination");
-		copy($path, $destination) or die "copy failed: $!";
-	} else {	
-		my $format = Audio::Nama::signal_format($config->{raw_to_disk_format}, $width);
-		Audio::Nama::pager_newline("importing $path as $destination, converting to $format");
-		Audio::Nama::teardown_engine();
-		my $ecs = qq(-f:$format -i:resample-hq,$frequency,"$path" -o:$destination);
-		my $path = join_path(Audio::Nama::project_dir()."convert.ecs");
-		write_file($path, $ecs);
-		Audio::Nama::load_ecs($path) or Audio::Nama::throw("$path: load failed, aborting"), return;
-		Audio::Nama::ecasound_iam('start');
-		Audio::Nama::sleeper(0.2); 
-		sleep 1 while $this_engine->running();
-	} 
-	Audio::Nama::refresh_wav_cache() if $config->{opts}->{R}; # usually handled by reconfigure_engine() 
+sub import_audio {
+	my ($track, $source) = @_;
+	Audio::Nama::throw("Cannot import audio to system track"), return
+		unless $track->is_user_track;
+
+	$source = path(Audio::Nama::expand_tilde($source))->absolute->stringify;
+	Audio::Nama::throw("$source: nonexistent or unreadable file"), return
+		unless -f $source and -r $source;
+
+	my %codec = (
+		u8     => 'pcm_u8',
+		s16_le => 'pcm_s16le',
+		s24_le => 'pcm_s24le',
+		s32_le => 'pcm_s32le',
+		f32_le => 'pcm_f32le',
+		f64_le => 'pcm_f64le',
+	);
+	my ($sample_format) = split ',', $config->{raw_to_disk_format};
+	my $codec = $codec{$sample_format};
+	Audio::Nama::throw("Unsupported import sample format: $sample_format"), return
+		unless $codec;
+
+	my $version = $track->last + 1;
+	my $destination = join_path(
+		Audio::Nama::this_wav_dir(), $track->name . "_$version.wav");
+	Audio::Nama::throw("$destination already exists"), return if -e $destination;
+
+	require File::Temp;
+	my $temporary = File::Temp->new(
+		DIR => Audio::Nama::this_wav_dir(), SUFFIX => '.wav', UNLINK => 1);
+
+	Audio::Nama::notify("Importing $source as $destination");
+	my @command = (
+		'ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error',
+		'-y', '-i', $source, '-map', '0:a:0',
+		'-ar', $project->{sample_rate}, '-c:a', $codec,
+		'-f', 'wav', "$temporary",
+	);
+	Audio::Nama::throw("Audio import failed: $source"), return
+		if system(@command) != 0;
+	Audio::Nama::throw("Imported WAV is empty: $source"), return
+		unless -s "$temporary";
+
+	rename "$temporary", $destination
+		or do { Audio::Nama::throw("Cannot save $destination: $!"); return };
+
+	$track->set(version => $version);
+	Audio::Nama::refresh_wav_cache() if $config->{opts}->{R};
+	Audio::Nama::Waveform::generate_waveforms($destination);
+	return 1;
 }
 
 sub port_name { $_[0]->target || $_[0]->name } 
@@ -355,13 +417,12 @@ sub jack_manual_port {
 	$track->port_name . ($direction =~ /source|input/ ? '_in' : '_out');
 }
 
-sub used_by_another_track {
-	my $track = shift;
+sub used_by_another_track ($track) {
 	no warnings 'uninitialized';
 	my @used =    grep{ $_->name ne $track->name
 						and $_->source_type eq 'track'
 						and $_->source_id eq $track->name 
-						and ($_->rec or $_->mon) } Audio::Nama::all_tracks();
+						and ($_->candidate_rec or $_->candidate_mon) } Audio::Nama::all_tracks();
 @used
 }
 1;

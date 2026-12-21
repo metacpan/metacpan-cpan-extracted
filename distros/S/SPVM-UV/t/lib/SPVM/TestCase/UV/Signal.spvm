@@ -1,0 +1,142 @@
+class TestCase::UV::Signal {
+  use UV::Loop;
+  use Sys::OS;
+  use Sys::Signal;
+  use Sys::Signal::Constant as SIGNAL_C;
+  use UV::Constant as UV_C;
+  
+  static method signal : int () {
+    
+    if (Sys::OS->is_windows) {
+      diag "[Test Skip] Signal tests are skipped on Windows.";
+    }
+    else {
+      # SIGINT
+      {
+        my $uv_loop = UV::Loop->new;
+        
+        my $uv_signal = UV::Handle::Signal->new;
+        $uv_loop->signal_init($uv_signal);
+        
+        my $called_count_ref = [0];
+        my $received_signum_ref = [-1];
+        
+        $uv_signal->start([$called_count_ref : int[], $received_signum_ref : int[]] method : void ($uv_signal_handle : UV::Handle::Signal, $signum : int) {
+          $called_count_ref->[0]++;
+          $received_signum_ref->[0] = $signum;
+          $uv_signal_handle->stop;
+          $uv_signal_handle->close_safe;
+        }, SIGNAL_C->SIGINT);
+        
+        # Send SIGINT to self
+        Sys::Signal->raise(SIGNAL_C->SIGINT);
+        
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        
+        unless ($called_count_ref->[0] == 1) {
+          return 0;
+        }
+        
+        unless ($received_signum_ref->[0] == SIGNAL_C->SIGINT) {
+          return 0;
+        }
+      }
+      
+      # SIGTERM
+      {
+        my $uv_loop = UV::Loop->new;
+        
+        my $uv_signal = UV::Handle::Signal->new;
+        $uv_loop->signal_init($uv_signal);
+        
+        my $called_count_ref = [0];
+        my $received_signum_ref = [-1];
+        
+        $uv_signal->start([$called_count_ref : int[], $received_signum_ref : int[]] method : void ($uv_signal_handle : UV::Handle::Signal, $signum : int) {
+          $called_count_ref->[0]++;
+          $received_signum_ref->[0] = $signum;
+          $uv_signal_handle->stop;
+          $uv_signal_handle->close_safe;
+        }, SIGNAL_C->SIGTERM);
+        
+        # Send SIGTERM to self
+        Sys::Signal->raise(SIGNAL_C->SIGTERM);
+        
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        
+        unless ($called_count_ref->[0] == 1) {
+          return 0;
+        }
+        
+        unless ($received_signum_ref->[0] == SIGNAL_C->SIGTERM) {
+          return 0;
+        }
+      }
+      
+      # SIGHUP
+      {
+        my $uv_loop = UV::Loop->new;
+        
+        my $uv_signal = UV::Handle::Signal->new;
+        $uv_loop->signal_init($uv_signal);
+        
+        my $called_count_ref = [0];
+        my $received_signum_ref = [-1];
+        
+        $uv_signal->start([$called_count_ref : int[], $received_signum_ref : int[]] method : void ($uv_signal_handle : UV::Handle::Signal, $signum : int) {
+          $called_count_ref->[0]++;
+          $received_signum_ref->[0] = $signum;
+          $uv_signal_handle->stop;
+          $uv_signal_handle->close_safe;
+        }, SIGNAL_C->SIGHUP);
+        
+        # Send SIGHUP to self
+        Sys::Signal->raise(SIGNAL_C->SIGHUP);
+        
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        
+        unless ($called_count_ref->[0] == 1) {
+          return 0;
+        }
+        
+        unless ($received_signum_ref->[0] == SIGNAL_C->SIGHUP) {
+          return 0;
+        }
+      }
+
+      # SIGWINCH
+      {
+        my $uv_loop = UV::Loop->new;
+        
+        my $uv_signal = UV::Handle::Signal->new;
+        $uv_loop->signal_init($uv_signal);
+        
+        my $called_count_ref = [0];
+        my $received_signum_ref = [-1];
+        
+        $uv_signal->start([$called_count_ref : int[], $received_signum_ref : int[]] method : void ($uv_signal_handle : UV::Handle::Signal, $signum : int) {
+          $called_count_ref->[0]++;
+          $received_signum_ref->[0] = $signum;
+          $uv_signal_handle->stop;
+          $uv_signal_handle->close_safe;
+        }, SIGNAL_C->SIGWINCH);
+        
+        # Send SIGWINCH to self
+        Sys::Signal->raise(SIGNAL_C->SIGWINCH);
+        
+        $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+        
+        unless ($called_count_ref->[0] == 1) {
+          return 0;
+        }
+        
+        unless ($received_signum_ref->[0] == SIGNAL_C->SIGWINCH) {
+          return 0;
+        }
+      }
+    }
+    
+    return 1;
+  }
+  
+}

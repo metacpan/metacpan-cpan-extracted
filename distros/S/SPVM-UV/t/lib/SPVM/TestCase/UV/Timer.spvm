@@ -1,0 +1,53 @@
+class TestCase::UV::Timer {
+  use UV::Loop;
+  use UV::Constant as UV_C;
+  
+  static method timer : int () {
+    
+    my $uv_loop = UV::Loop->new;
+    
+    my $uv_timer = UV::Handle::Timer->new;
+    $uv_loop->timer_init($uv_timer);
+    
+    my $called_count_ref = [0];
+    
+    $uv_timer->start([$called_count_ref : int[]] method : void ($uv_timer_handle : UV::Handle::Timer) {
+      $called_count_ref->[0]++;
+      $uv_timer_handle->again;
+      $uv_timer_handle->stop;
+      $uv_timer_handle->close_safe(method : void ($uv_handle : UV::Handle) {
+        unless ($uv_handle) {
+          die "\$uv_handle is not defined.";
+        }
+      });
+      
+      unless ($uv_timer_handle->close_cb) {
+        die "close_cb is not set";
+      }
+    }, 10, 0);
+    
+    unless ($uv_timer->is_active) {
+      diag;
+      return 0;
+    }
+    
+    $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+    
+    if ($uv_timer->is_active) {
+      diag;
+      return 0;
+    }
+    
+    if ($uv_timer->close_cb) {
+      diag;
+      return 0;
+    }
+    
+    unless ($called_count_ref->[0] == 1) {
+      return 0;
+    }
+    
+    return 1;
+  }
+  
+}

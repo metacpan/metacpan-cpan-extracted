@@ -118,10 +118,8 @@ WriteMakefile(
   PREREQ_PM => {
     %configure_requires_and_prereq_pm,
     'SPVM::Resource::UV' => '0.001',
-  },
-  TEST_REQUIRES => {
     'SPVM::Sys' => '0.581',
-  }
+  },
 );
 
 package MY {
@@ -146,12 +144,14 @@ package MY {
         'UV::Handle::Stream',
         'UV::Request',
         'UV::Request::Write',
-        'UV::Request::Write',
+        'UV::Request::Send',
+        'UV::Request::Connect',
         'UV::StdioContainer',
         'UV::Handle::Process',
         'UV::Handle::Signal',
         'UV::Handle::FsEvent',
         'UV::Handle::TCP',
+        'UV::Handle::UDP',
       ];
       
       $options->{precompile_classes} = [

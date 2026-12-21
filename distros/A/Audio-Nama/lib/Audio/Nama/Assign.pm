@@ -1,16 +1,19 @@
 package Audio::Nama::Assign;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 use feature 'state';
 use strict;
 use warnings;
 no warnings q(uninitialized);
-use Carp qw(carp confess croak cluck);
+use Carp qw(croak);
 use YAML::Tiny;
-use File::Slurp;
-use File::HomeDir;
+use Path::Tiny qw(path);
 use Audio::Nama::Log qw(logsub logpkg);
-use Storable qw(nstore retrieve);
+use Storable qw(nstore);
 use JSON::XS;
 use Data::Dumper::Concise;
 
@@ -30,12 +33,11 @@ our %EXPORT_TAGS = ( 'all' => [ qw(
         config_vars
 ) ] );
 
-our @EXPORT_OK = ( @{ $EXPORT_TAGS{'all'} } );
+our @EXPORT_OK = ( $EXPORT_TAGS{'all'}->@* );
 
 our @EXPORT = ();
 
-our $to_json = JSON::XS->new->utf8->allow_blessed->pretty->canonical(1) ;
-use Carp;
+our $to_json = JSON::XS->new->allow_blessed->pretty->canonical(1);
 
 {my $var_map = { qw(
 
@@ -47,7 +49,6 @@ use Carp;
 	$mix_to_disk_format 			$config->{mix_to_disk_format}
 	$raw_to_disk_format 			$config->{raw_to_disk_format}
 	$cache_to_disk_format 			$config->{cache_to_disk_format}
-	$mixer_out_format 				$config->{mixer_out_format}
 	$sample_rate					$config->{sample_rate}
 	$ecasound_tcp_port 				$config->{engine_tcp_port}
 	$ecasound_globals				$config->{ecasound_globals}
@@ -82,23 +83,23 @@ use Carp;
 	$use_git						$config->{use_git}
 	$beep_command 					$config->{beep_command}
 	$hotkey_beep					$config->{hotkey_beep}
-	$eager							$mode->{eager}
 	$waveform_height 				$config->{waveform_height}
 	$alias							$config->{alias}
 	$hotkeys						$config->{hotkeys}
 	$new_track_rw					$config->{new_track_rw}
 	$hotkeys_always					$config->{hotkeys_always}
-	$hotkey_playback_jumpsize_seconds   $config->{hotkey_playback_jumpsize_seconds}
 	$seek_end_margin			   $config->{seek_end_margin}
-	$use_pager     					$config->{use_pager}
 	$use_placeholders  				$config->{use_placeholders}
     $edit_playback_end_margin  		$config->{edit_playback_end_margin}
     $edit_crossfade_time  			$config->{edit_crossfade_time}
+    $edit_realtime                  $config->{edit_realtime}
 	$default_fade_length 			$config->{engine_fade_default_length}
 	$fade_time 						$config->{engine_fade_length_on_start_stop}
 	%mute_level						$config->{mute_level}
 	%fade_out_level 				$config->{fade_out_level}
 	$fade_resolution 				$config->{fade_resolution}
+    $fade_minimum_steps            $config->{fade_minimum_steps}
+    $fade_maximum_steps            $config->{fade_maximum_steps}
 	%unity_level					$config->{unity_level}
 	$enforce_channel_bounds    		$config->{enforce_channel_bounds}
 	$midi_input_dev    				$midi->{input_dev}
@@ -112,6 +113,9 @@ use Carp;
 	$display_waveform					$config->{display_waveform}
 	$ticks_per_quarter_note 		$config->{ticks_per_quarter_note}
 	$use_metronome					$config->{use_metronome}
+    $initial_param_stepsize			$config->{initial_param_stepsize}
+    $initial_bump_stepsize			$config->{initial_bump_stepsize}
+    $initial_jump_stepsize			$config->{initial_jump_stepsize}
 
 ) };
 sub var_map {  $var_map } # to allow outside access while keeping
@@ -131,8 +135,8 @@ sub assign {
 	
 	my %h = @_; # parameters appear in %h
 	my $class;
-	logpkg(__FILE__,__LINE__,'logcarp',"didn't expect scalar here") if ref $h{data} eq 'SCALAR';
-	logpkg(__FILE__,__LINE__,'logcarp',"didn't expect code here") if ref $h{data} eq 'CODE';
+	logpkg(__FILE__,__LINE__,'debug',"didn't expect scalar here") if ref $h{data} eq 'SCALAR';
+	logpkg(__FILE__,__LINE__,'debug',"didn't expect code here") if ref $h{data} eq 'CODE';
 	# print "data: $h{data}, ", ref $h{data}, $/;
 
 	if ( ref $h{data} !~ /^(HASH|ARRAY|CODE|GLOB|HANDLE|FORMAT)$/){
@@ -142,7 +146,7 @@ sub assign {
 	} 
 	$class = $h{class};
  	$class .= "::" unless $class =~ /::$/;  # SKIP_PREPROC
-	my @vars = @{ $h{vars} };
+	my @vars = $h{vars}->@*;
 	my $ref = $h{data};
 	my $type = ref $ref;
 	logpkg(__FILE__,__LINE__,'debug',<<ASSIGN);
@@ -181,8 +185,8 @@ ASSIGN
 	
 	#print join " ", "Variables:\n", @vars, $/ ;
 	croak "expected hash" if ref $ref !~ /HASH/;
-	my @keys =  keys %{ $ref }; # identifiers, *no* sigils
-	logpkg(__FILE__,__LINE__,'debug',sub{ join " ","found keys: ", keys %{ $ref },"\n---\n"});
+	my @keys =  keys $ref->%*; # identifiers, *no* sigils
+	logpkg(__FILE__,__LINE__,'debug',sub{ join " ","found keys: ", keys $ref->%*,"\n---\n"});
 	map{  
 		my $eval;
 		my $key = $_;
@@ -247,7 +251,7 @@ DEBUG
 			else { die "unsupported assignment: ".ref $val }
 			logpkg(__FILE__,__LINE__,'debug',"eval string: $eval"); 
 			eval($eval);
-			logpkg(__FILE__,__LINE__,'logcarp',"failed to eval $eval: $@") if $@;
+			logpkg(__FILE__,__LINE__,'debug',"failed to eval $eval: $@") if $@;
 		}  # end if sigil{key}
 	} @keys;
 	1;
@@ -264,7 +268,6 @@ qw(
 $ui
 $mode
 $file
-$graph
 $setup
 $config
 $jack
@@ -301,8 +304,8 @@ sub assign_singletons {
 					' = $data->{$ident}->{$key}';
 				logpkg(__FILE__,__LINE__,'debug',"eval: $cmd");
 				eval $cmd;
-				logpkg(__FILE__,__LINE__,'logcarp',"error during eval: $@") if $@;
-			} keys %{ $data->{$ident} }
+				logpkg(__FILE__,__LINE__,'debug',"error during eval: $@") if $@;
+			} keys $data->{$ident}->%*
 		}
 	} @singleton_idents;  # list of "singleton" variables
 }
@@ -316,9 +319,9 @@ our %suffix =
 	);
 our %dispatch = 
 	( storable => sub { my($ref, $path) = @_; nstore($ref, $path) },
-	  perl     => sub { my($ref, $path) = @_; write_file($path, Dumper $ref) },
-	  yaml	   => sub { my($ref, $path) = @_; write_file($path, json_out($ref))},
-	  json	   => sub { my($ref, $path) = @_; write_file($path, json_out($ref))},
+	  perl     => sub { my($ref, $path) = @_; path($path)->spew_utf8(Dumper $ref) },
+	  yaml	   => sub { my($ref, $path) = @_; path($path)->spew_utf8(json_out($ref))},
+	  json	   => sub { my($ref, $path) = @_; path($path)->spew_utf8(json_out($ref))},
 	);
 
 sub serialize_and_write {
@@ -340,7 +343,7 @@ sub serialize {
 	logsub((caller(0))[3]);
 
 	my %h = @_;
-	my @vars = @{ $h{vars} };
+	my @vars = $h{vars}->@*;
 	my $class = $h{class};
 	my $file  = $h{file};
 	my $format = $h{format} // 'perl'; # default to Data::Dumper::Concise
@@ -394,7 +397,7 @@ sub serialize {
 		if ($identifier){
 			logpkg(__FILE__,__LINE__,'debug',"attempting to eval $eval_string");
 			eval($eval_string);
-			logpkg(__FILE__,__LINE__,'error', "eval failed ($@)") if $@;
+			logpkg(__FILE__,__LINE__,'debug', "eval failed ($@)") if $@;
 		}
 	} @vars;
 	logpkg(__FILE__,__LINE__,'debug',sub{join $/,'\%state', Dumper \%state});
@@ -422,7 +425,7 @@ sub json_out {
 sub json_in {
 	logsub((caller(0))[3]);
 	my $json = shift;
-	my $data_ref = decode_json($json);
+	my $data_ref = $to_json->decode($json);
 	$data_ref
 }
 
@@ -430,13 +433,16 @@ sub yaml_in {
 	
 	# logsub((caller(0))[3]);
 	my $input = shift;
-	my $yaml = $input =~ /\n/ # check whether file or text
-		? $input 			# yaml text
-		: do
-			{
-				logpkg(__FILE__,__LINE__,'debug',"filename: $input"); 
-				read_file($input);	# file name
-			};
+	my $is_file = defined($input)
+		&& length($input)
+		&& $input !~ /\n/
+		&& -f $input;
+	my $yaml = $is_file
+		? do {
+			logpkg(__FILE__,__LINE__,'debug',"filename: $input");
+			path($input)->slurp_utf8;
+		}
+		: ($input // '');
 	if ($yaml =~ /\t/){
 		croak "YAML file: $input contains illegal TAB character.";
 	}

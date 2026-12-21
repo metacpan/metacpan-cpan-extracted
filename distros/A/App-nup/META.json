@@ -42,7 +42,7 @@
       },
       "runtime" : {
          "requires" : {
-            "App::ansicolumn" : "1.73",
+            "App::ansicolumn" : "2.00",
             "App::optex" : "1.07",
             "App::optex::textconv" : "1.07",
             "Getopt::EX" : "4.00",
@@ -62,11 +62,11 @@
    "provides" : {
       "App::nup" : {
          "file" : "lib/App/nup.pm",
-         "version" : "2.03"
+         "version" : "2.04"
       },
       "App::optex::up" : {
          "file" : "lib/App/optex/up.pm",
-         "version" : "2.03"
+         "version" : "2.04"
       }
    },
    "release_status" : "stable",
@@ -81,7 +81,7 @@
          "web" : "https://github.com/tecolicom/App-nup"
       }
    },
-   "version" : "2.03",
+   "version" : "2.04",
    "x_contributors" : [
       "Kazumasa Utashiro <kaz@utashiro.com>",
       "renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>"

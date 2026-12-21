@@ -1,5 +1,17 @@
 Revision history for TimeDate distribution.
 
+2.40      2026-12-20 19:32:23-07:00 America/Denver
+
+  * fix: str2time() and strptime() return undef / an empty list instead of
+    dying when Time::Local cannot handle the year (32-bit perl, e.g. MSWin32
+    5.8.9) (GH#184)
+  * test: checks with dates before 1970, after 2038 or in the year 1000 skip
+    where this perl's gmtime or Time::Local cannot handle them (MSWin32
+    perl 5.8.9) (GH#181)
+  * test: t/epoch-zero.t picks a test zone the C library reads correctly at
+    epoch 0, and skips when none works; DragonFly and Haiku misread the
+    EST5EDT rule string (GH#180)
+
 2.39      2026-12-18 21:57:54-07:00 America/Denver
 
   * fix: str2time/strptime reject a year below 1000 in the YYYY-MM-DD,

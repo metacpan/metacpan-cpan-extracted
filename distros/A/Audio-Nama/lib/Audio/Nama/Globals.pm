@@ -1,5 +1,9 @@
 package Audio::Nama::Globals;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 
 # set aliases for common indices
@@ -50,7 +54,6 @@ OFF
 $ui
 $mode
 $file
-$graph
 $setup
 $config
 $jack
@@ -64,7 +67,6 @@ $mastering
 $project
 @tracks_data
 @bus_data
-@groups_data
 @marks_data
 @fade_data
 @edit_data
@@ -74,8 +76,6 @@ $project
 @global_effect_chain_data
 @project_effect_chain_data
 $this_track_name
-%track_comments
-%track_version_comments
 @tracked_vars
 @persistent_vars
 
@@ -89,7 +89,6 @@ our %EXPORT_TAGS =
 $ui
 $mode
 $file
-$graph
 $setup
 $config
 $jack
@@ -145,7 +144,6 @@ OFF
 
 @tracks_data
 @bus_data
-@groups_data
 @marks_data
 @fade_data
 @edit_data
@@ -155,8 +153,6 @@ OFF
 @global_effect_chain_data
 @project_effect_chain_data
 $this_track_name
-%track_comments
-%track_version_comments
 @tracked_vars
 @persistent_vars
 
@@ -165,7 +161,7 @@ $this_track_name
 );
 {
 	my %seen;
-	push @{$EXPORT_TAGS{all}}, grep {!$seen{$_}++} @{$EXPORT_TAGS{$_}} foreach
+	push $EXPORT_TAGS{all}->@*, grep {!$seen{$_}++} $EXPORT_TAGS{$_}->@* foreach
 keys %EXPORT_TAGS;
 }
 

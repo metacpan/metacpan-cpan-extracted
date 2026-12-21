@@ -1,7 +1,11 @@
 # ----------- Modes: mastering, preview, doodle ---------
 
 package Audio::Nama;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 {
 sub set_preview_mode {
 
@@ -18,7 +22,7 @@ sub set_preview_mode {
 	$mode->{preview}++;
 	}
 
-	pager( <<'MSG');
+	notify( <<'MSG');
 Setting preview mode. Recording of audio files is disabled.
 
 Type 'arm' to enable recording.
@@ -39,7 +43,7 @@ sub set_doodle_mode {
 	
 	# reconfigure_engine will generate setup and start transport
 	
-pager( <<'MSG' );
+notify( <<'MSG' );
 Setting doodle mode. Using live inputs only. Duplicate
 inputs are excluded. Recording of audio files is disabled.
 
@@ -51,7 +55,7 @@ sub exit_preview_modes {
 		return unless $mode->{preview} or $mode->{doodle};
 		disable_preview_modes();
 		stop_transport();
-		pager("Exiting preview/doodle mode");
+		Audio::Nama::notify("Exiting preview/doodle mode");
 }
 sub disable_preview_modes {
 	undef $mode->{preview};
@@ -74,7 +78,7 @@ sub master_on {
 		add_mastering_effects();
 	} else { 
 		unhide_mastering_tracks();
-		map{ $ui->track_gui($tn{$_}->n) } @{$mastering->{track_names}};
+		map{ $ui->track_gui($tn{$_}->n) } $mastering->{track_names}->@*;
 	}
 
 }
@@ -82,8 +86,8 @@ sub master_off {
 	return if ! $mode->mastering;
 	hide_mastering_tracks();
 	map{ $ui->remove_track_gui($tn{$_}->n) 
-		} @{$mastering->{track_names}};
-	$this_track = $tn{Main} if grep{ $this_track->name eq $_} @{$mastering->{track_names}};
+		} $mastering->{track_names}->@*;
+	$this_track = $tn{Main} if grep{ $this_track->name eq $_} $mastering->{track_names}->@*;
 ;
 }
 
@@ -97,12 +101,12 @@ sub add_mastering_tracks {
 		);
 		$ui->track_gui( $track->n );
 
- 	} grep{ $_ ne 'Boost' } @{$mastering->{track_names}};
+ 	} grep{ $_ ne 'Boost' } $mastering->{track_names}->@*;
 	my $track = Audio::Nama::BoostTrack->new(
 		name 		=> 'Boost', 
 		rw 			=> MON,
 		group 		=> 'Mastering', 
-		width		=> 2,
+		input_channels		=> 2,
 		source_type => undef,
 		source_id	=> undef,
 	);

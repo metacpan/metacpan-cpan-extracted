@@ -24,7 +24,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 1.41
+Version 1.42
 
 =head1 SYNOPSIS
 
@@ -55,7 +55,7 @@ Version 1.41
          --[no-]image[=#]   image types to show (default: png,jpeg,gif,mermaid)
          --image-inline=#   images in the text: file, data, rows or none
      -w  --width=#          output width (default: terminal width)
-         --fold-width=#     fold width (default: pane width - 3 - run-in)
+         --fold-width=#     fold width (default: pane width - 4 - run-in)
          --runin=#          run-in width for line breaking (default: 4)
          --runout=#         run-out width for line breaking (default: 4)
          --runlen=#         set both run-in and run-out
@@ -386,14 +386,43 @@ fi
 # choose it.  nup knows which it is and how many columns a sheet has
 # (-P and the rows give the lines of a sheet, which decide the font).
 : ${device:=} ${output:=}
+
+# nup is given what it needs, and the settings of the user for nup are
+# not to change it: NUP_OPTS is cleared, and nup is put in
+# GETOPTEX_NO_USER_SETTINGS so that its startup file is not read
+# (nup 2.0 and later).  Names already there are kept, and 1 or * (all
+# programs) is left as it is.  It is done before nup is asked the
+# geometry, which is to be that of the nup run below.
+unset NUP_OPTS
+_no_settings=${GETOPTEX_NO_USER_SETTINGS:-}
+case $_no_settings in
+    1|'*') ;;
+    *) [[ " ${_no_settings//,/ } " == *" nup "* ]] \
+           || export GETOPTEX_NO_USER_SETTINGS="${_no_settings:+$_no_settings }nup" ;;
+esac
+unset _no_settings
+
+# nup --geometry (App::nup 2.04 or later) tells, as key=value, the kind
+# of the device and its size (device, width, lines), the number of the
+# panes (panes), and the border and the width of a pane inside it (top,
+# bottom, left, center, right, inset, span).  They are put in _geom.
+declare -A _geom=()
+nup_geometry() {
+    local _g _kv
+    _g=$(nup "${pass_nup[@]}" "$@" --geometry </dev/null) || return 1
+    _geom=()
+    for _kv in $_g; do
+        [[ $_kv == *=* ]] && _geom[${_kv%%=*}]=${_kv#*=}
+    done
+    [[ ${_geom[device]:-} ]]
+}
+
 _paper= _paper_cols= _paper_lines=
 if [[ $device || $output ]]; then
-    _geom=$(nup "${pass_nup[@]}" ${device:+-T} ${device:+"$device"} \
-                ${output:+-o} ${output:+"$output"} --geometry) &&
-        [[ $_geom =~ ^([0-9]+)\ ([0-9]+)\ (tty|pdf)$ ]] ||
-        die "failed to get the size of the device from nup (App::nup 1.13 or later is required)"
-    [[ ${BASH_REMATCH[3]} == pdf ]] &&
-        _paper=1 _paper_cols=${BASH_REMATCH[1]} _paper_lines=${BASH_REMATCH[2]}
+    nup_geometry ${device:+-T} ${device:+"$device"} ${output:+-o} ${output:+"$output"} ||
+        die "failed to get the size of the device from nup (App::nup 2.04 or later is required)"
+    [[ ${_geom[device]} == pdf ]] &&
+        _paper=1 _paper_cols=${_geom[width]} _paper_lines=${_geom[lines]}
 fi
 
 # Set mode: explicit option > light on paper > config default > terminal detection > "light"
@@ -521,6 +550,25 @@ case $boundary in
     *) die "--boundary: word, space or none expected, not '$boundary'" ;;
 esac
 
+# On the terminal, nup lays the panes out in the width it tells by
+# --geometry: that of the terminal, or a column more in herdr with less
+# on the alternate screen.  The panes are then those nup makes in it,
+# unless they are given (--pane, --parallel).  A single pane, which goes
+# to the pager of mdee and not to that of nup, stays in the width of the
+# terminal (see _single below).
+_tty_total=
+if [[ $nup && -t 1 && ! $_paper && ! $output && ${_total:-} ]] && (( width == 0 )); then
+    _ask=()
+    (( pane_width != 85 )) && _ask+=("--pane-width=$pane_width")
+    { (( pane > 0 )) || [[ ${parallel:-} ]]; } && _ask+=("--pane=$_cols${_rows:+,$_rows}")
+    [[ $lateral ]] && _ask+=(--lateral)
+    if nup_geometry ${_ask[@]+"${_ask[@]}"} && (( _geom[width] != _total )); then
+        _tty_total=$_total
+        _total=${_geom[width]}
+        (( pane > 0 )) || [[ ${parallel:-} ]] || _cols=${_geom[panes]}
+    fi
+fi
+
 # --lateral: a single pane has nothing to put on the right, and goes to
 # the pager as without it (as nup -A -L does), unless --nup is given
 if [[ $lateral ]] && (( _cols == 1 )) && [[ ! ${_nup_explicit:-} && ! ${parallel:-} && ! $_paper ]]; then
@@ -531,27 +579,42 @@ fi
 # write the output to PDF or to a file (see the stages below).  It has
 # nothing for the border to part, and the border is not drawn, unless
 # --bs is given.
-_single= _no_border= _border=3
+_single= _no_border=
 if [[ $nup ]] && (( _cols == 1 )) && [[ ! ${_nup_explicit:-} && ! ${parallel:-} ]] \
     && [[ ! $_paper && ! $output ]]; then
     _single=1
-    [[ " ${pass_nup[*]} " =~ \ --(bs|border-style)[\ =] ]] || _no_border=1 _border=0
+    [[ " ${pass_nup[*]} " =~ \ --(bs|border-style)[\ =] ]] || _no_border=1
+    [[ $_tty_total ]] && _total=$_tty_total
 fi
 
+# The width of a pane inside the border: the whole width without the
+# border, or the span told by nup --geometry.  It has been asked for
+# the paper or the terminal, and is asked again only when the panes or
+# the width are not those.
+pane_span() {
+    local _w=${_total:-80}
+    [[ $_no_border ]] && { echo $_w; return; }
+    (( ${_geom[panes]:-0} == _cols && ${_geom[width]:-0} == _w )) ||
+        nup_geometry -w "$_w" --pane=$_cols${_rows:+,$_rows} ${lateral:+--lateral} || :
+    echo ${_geom[span]:-$(( _w / _cols - 4 ))}
+}
+
 # Fold width default: --fold-width > config default > derived from the output width.
-# Without nup the text is the whole output; with nup each pane is
-# (output width / _cols) wide, minus 3 for borders and padding (none
-# without the border) and the run-in width that ansicolumn keeps free
-# when it folds.
+# Without nup the text is the whole output; with nup each pane is as
+# wide as the pane inside the border (see pane_span), less the run-in
+# width that ansicolumn keeps free when it folds.
 _fold_derived=
 if (( fold_width == 0 )); then
     if [[ ! $nup ]] && (( width > 0 )); then
         fold_width=$width
+    elif [[ $nup ]] && (( _cols > 0 )); then
+        fold_width=$(( $(pane_span) - runin ))
+        _fold_derived=1
     elif (( _cols > 0 )); then
-        fold_width=$(( ${_total:-80} / _cols - _border - runin ))
+        fold_width=$(( ${_total:-80} / _cols - 4 - runin ))
         _fold_derived=1
     else
-        fold_width=$(( pane_width - 3 - runin ))
+        fold_width=$(( pane_width - 4 - runin ))
         _fold_derived=1
     fi
 fi
@@ -559,13 +622,12 @@ fi
 # With nup, tables are kept intact: the md module joins the lines of
 # a table into one (intact=table), and ansicolumn --intact lays them
 # out without folding them (an App::ansicolumn with it).  The
-# run-in width that the fold width leaves is then free for tables,
-# but one column, so that a table does not touch the pane border.
+# run-in width that the fold width leaves is then free for tables.
 # --cat-v would show the separators, so it is not done with it.
 _intact=
 [[ $nup && $fold && $table && ! ${cat_v:-} ]] && _intact=1
 table_width=$fold_width
-[[ $_intact && $_fold_derived ]] && (( runin > 1 )) && table_width=$(( fold_width + runin - 1 ))
+[[ $_intact && $_fold_derived ]] && table_width=$(( fold_width + runin ))
 
 # Load theme files: each modifies theme_light/theme_dark/theme_cm arrays.
 # Only a name with a slash is a file: a bare name such as the default
@@ -769,12 +831,12 @@ run_nup() {
     fi
 }
 # --pane=1 unless -C1 has put it in pass_nup already
-# A single pane without pages has no border (see _single above)
+# A single pane without pages has no border (see _single above), and no margin
 run_column() {
-    local -a _pane=() _bs=()
+    local -a _pane=() _bs=() _inset=()
     (( pane == 0 )) && _pane=(--pane=1)
-    [[ $_no_border ]] && _bs=(--bs none)
-    invoke nup "${pass_nup[@]}" --no-pager --no-paginate ${_bs[@]+"${_bs[@]}"} ${_pane[@]+"${_pane[@]}"} ${width_opts[@]+"${width_opts[@]}"} --column-opts --pages ${intact_opts[@]+"${intact_opts[@]}"} --
+    [[ $_no_border ]] && _bs=(--bs none) _inset=(--inset=0)
+    invoke nup "${pass_nup[@]}" --no-pager --no-paginate ${_bs[@]+"${_bs[@]}"} ${_pane[@]+"${_pane[@]}"} ${width_opts[@]+"${width_opts[@]}"} --column-opts --pages ${_inset[@]+"${_inset[@]}"} ${intact_opts[@]+"${intact_opts[@]}"} --
 }
 run_cat_v()  { invoke cat-v --nl=0; }
 run_pager()  { invoke ${PAGER:-less}; }
@@ -782,20 +844,6 @@ run_pager()  { invoke ${PAGER:-less}; }
 # Set defaults for less environment (-X is added below for images)
 export LESS="${LESS:--R}"
 export LESSANSIENDCHARS="${LESSANSIENDCHARS:-mK}"
-
-# nup is given what it needs, and the settings of the user for nup are
-# not to change it: NUP_OPTS is cleared, and nup is put in
-# GETOPTEX_NO_USER_SETTINGS so that its startup file is not read
-# (nup 2.0 and later).  Names already there are kept, and 1 or * (all
-# programs) is left as it is.
-unset NUP_OPTS
-_no_settings=${GETOPTEX_NO_USER_SETTINGS:-}
-case $_no_settings in
-    1|'*') ;;
-    *) [[ " ${_no_settings//,/ } " == *" nup "* ]] \
-           || export GETOPTEX_NO_USER_SETTINGS="${_no_settings:+$_no_settings }nup" ;;
-esac
-unset _no_settings
 
 # The fold width leaves room for the run-in width, so give nup the
 # same run-in and run-out rather than those in ~/.ansicolumnrc, and
@@ -1387,7 +1435,7 @@ Default is enabled.
 When folding is enabled, a table wider than the table width is fit
 into that width.  The table width is the fold width; with nup, when
 the fold width is not given, it is the fold width plus the run-in
-width but one (81 for a pane of 85), because the lines of a table are
+width (81 for a pane of 85), because the lines of a table are
 sent to nup to be kept intact, not folded (see C<--intact> of
 L<ansicolumn(1)|App::ansicolumn>); C<--cat-v> does not do it, and
 the table width is the fold width there.  Columns that fit keep
@@ -1560,12 +1608,15 @@ the text itself is the output, so this is the fold width.
 =item B<--fold-width>=I<N>
 
 Set the fold width for text wrapping directly.  Default is the
-pane width (output width divided by the number of columns) minus
-3 for borders and padding and the run-in width (see C<--runin>),
-which gives 78 when pane-width is 85.
+width of a pane inside the border, which B<nup> tells (see
+C<--geometry> of L<nup(1)|App::nup>), less the run-in width (see
+C<--runin>).  It follows the border style (C<--bs>): with the default
+one, it is the pane width (output width divided by the number of
+columns) minus 4 and the run-in width, which gives 77 when pane-width
+is 85.
 Only effective when C<--fold> is enabled.  Tables are fit into the
 same width when it is given; otherwise, with nup, into this width
-plus the run-in width but one (see C<--table>).
+plus the run-in width (see C<--table>).
 
 =item B<--runin>=I<N>, B<--runout>=I<N>, B<--runlen>=I<N>
 

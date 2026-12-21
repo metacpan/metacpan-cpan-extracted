@@ -10,11 +10,13 @@ use Config::Model;
 use Config::Model::Tester::Setup qw/init_test/;
 use Test::Log::Log4perl;
 
+use Config::Model::StringUtils qw/split_string/;
+
 use strict;
 use warnings;
 use lib "t/lib";
 use utf8;
-
+use v5.20;
 
 Test::Log::Log4perl->ignore_priority("info");
 
@@ -32,41 +34,7 @@ binmode STDERR, ':encoding(UTF-8)';
 
 ok( 1, "compiled" );
 
-subtest "split command" => sub {
-    my @tests = (
-        [ qq!#"root comment " std_id:ab X=Bv -\na_string="titi and\nfoo"!, '#"root comment "', 'std_id:ab', 'X=Bv', '-', qq!a_string="titi and\nfoo"!],
-        [ q!std_id:~"/a\".*/"!, ],
-        [ q!std_id:~"a\".*"!, ],
-        [ q!a:~/b.*/.="\"a"! ],
-        [ q!a:~"b.*".="\"a"! ],
-        [ q!m:=a,"a b "! ],
-        [ q!a:=~"s/.*\".*/c/g"! ],
-        [ qq!#'root comment ' std_id:ab X=Bv -\na_string='titi and\nfoo'!, q!#'root comment '!, 'std_id:ab', 'X=Bv', '-', qq!a_string='titi and\nfoo'!],
-        [ q!std_id:~'/a\'.*/'!, ],
-        [ q!std_id:~'a\'.*'!, ],
-        [ q!a:~/b.*/.='\'a'! ],
-        [ q!a:~'b.*'.='\'a'! ],
-        [ q!m:=a,'a b '! ],
-        [ q!a:=~'s/.*\'.*/c/g'! ],
-        [ q!a_string="titi and\nfoo"!],
-        [ q!'a_string'='titi and\nfoo'!],
-        [ q!"a_string"="titi and\nfoo"!],
-        [ q!"a.string"=foo!],
-    );
-
-    foreach my $subtest (@tests) {
-        my ( $str, @command ) = @$subtest;
-        push @command, $str unless @command;
-        my @res = Config::Model::Loader::_split_string($str);
-        my $label = length $str > 20 ? substr($str,0,20).'...' : $str;
-
-        eq_or_diff( \@res, \@command, "test _split_string with '$label'" );
-    }
-
-};
-
 subtest "mega regexp" => sub {
-
     my $big_list = '"dh-autoreconf","pkg-config","debhelper-compat (= 12)","dh-autotools (> 3)"';
 
     # test mega regexp, 'x' means undef
@@ -204,6 +172,19 @@ my $inst = $model->instance(
 ok( $inst, "created dummy instance" );
 
 my $root;
+
+subtest "check lone element warning" => sub {
+    my $step = qq!a_string int_v=13!;
+    {
+        my $xp = Test::Log::Log4perl->expect(
+            ignore_priority => "info",
+            ['Loader', warn =>  qr/no action was found/]
+        );
+        $inst->load( step => $step );
+    }
+    $root = $inst->config_root;
+    is( $root->fetch_element('int_v')->fetch, 13, "check int_v" );
+};
 
 subtest "check with embedded \n" => sub {
     #  also check that instance can load before config_root is called
@@ -506,6 +487,34 @@ subtest "test loop mode" => sub {
     is( $root->grab_value('std_id:"a b" DX'), 'Av', "check out of loop left alone" );
 };
 
+subtest "test not matching loop" => sub {
+    $root->load('std_id:~/^does_not_match$/ DX=Bv - int_v=10');
+    is( $root->grab_value('int_v'), 10, "check assign after not matching loop" );
+
+    # _skip_load on a hash of nodes: the loop body instructions are
+    # consumed but not applied. The instruction after '-' must be
+    # applied to the node containing the looped element.
+    $root->load('ordered_hash_of_node:aaa aa2="aaa val"');
+    $root->load('ordered_hash_of_node:~/^does_not_match$/ aa2="skipped val" Z="skipped Z" - int_v=11');
+    is( $root->grab_value('int_v'), 11, "check assign after not matching loop on hash of nodes" );
+    eq_or_diff(
+        [ $root->grab('ordered_hash_of_node')->fetch_all_indexes ],
+        ['aaa'],
+        "check not matching loop did not add a node to hash of nodes"
+    );
+    is( $root->grab_value('ordered_hash_of_node:aaa aa2'),
+        'aaa val', "check not matching loop left existing node alone" );
+
+    # same without a '-' instruction: all following instructions belong
+    # to the loop body and must not be applied
+    $root->load('ordered_hash_of_node:~/^does_not_match$/ aa2="skipped val" int_v=12');
+    is( $root->grab_value('int_v'), 11, "check following instruction consumed when loop body has no '-'" );
+    is( $root->grab_value('ordered_hash_of_node:aaa aa2'),
+        'aaa val', "check not matching loop without '-' left existing node alone" );
+
+    $root->load('ordered_hash_of_node:.clear');
+};
+
 subtest "test annotation setting" => sub {
     my @anno_test = ( 'std_id', 'std_id:ab', 'lista', 'lista:0', );
     foreach my $path (@anno_test) {
@@ -587,7 +596,7 @@ subtest "test insert_before" => sub {
     );
 };
 
-subtest "test sort and insort" => sub {
+subtest "test sort and insort on list" => sub {
     my @set1 = qw/c1 e i1 j1 p1/;
     my @set2 = qw/a2 z2 d2 e b2 k2/;
     my $lista = $root->fetch_element('lista');
@@ -600,6 +609,13 @@ subtest "test sort and insort" => sub {
     $root->load( qq!lista:.insort("$tricky")! );
     eq_or_diff( [ $lista->fetch_all_values ], [ sort( @set1, @set2, $tricky ) ], "check insort result" );
 
+    # test insort with a tricky value and single quote
+    my $tricky2 = q!libmodule-build-perl (>= 0.3-2)!;
+    $root->load( qq!lista:.insort('$tricky2')! );
+    eq_or_diff( [ $lista->fetch_all_values ], [ sort( @set1, @set2, $tricky, $tricky2 ) ], "check insort result" );
+};
+
+subtest "test sort and insort on ordered hash" => sub {
     # test sort on ordered hash
     my $oh = $root->fetch_element('ordered_hash');
     $root->load('ordered_hash:b=bv ordered_hash:a=av');
@@ -610,11 +626,162 @@ subtest "test sort and insort" => sub {
     # test insort on ordered hash
     $root->load('ordered_hash:.insort(d,"dv")') ;
     eq_or_diff( [$oh->fetch_all_indexes()],[qw/a b d/], "check sorted keys after insort") ;
+    is($oh->fetch_with_id('d')->fetch,"dv", "check insorted value");
+
+    # test insort on ordered hash with single quote
+    $root->load(q!ordered_hash:.insort(b2,'b2v')!) ;
+    eq_or_diff( [$oh->fetch_all_indexes()],[qw/a b b2 d/], "check sorted keys after insort") ;
+    is($oh->fetch_with_id('b2')->fetch,"b2v", "check insorted value");
 
     # test insort on ordered hash of node
     my $ohon = $root->fetch_element('ordered_hash_of_node');
     $root->load('ordered_hash_of_node:g aa2="g aa2 val" - ordered_hash_of_node:.insort(d) aa2="d aa2 val"');
     eq_or_diff( [$ohon->fetch_all_indexes()],[qw/d g/], "check sorted keys") ;
+};
+
+subtest "test sort on list of nodes" => sub {
+    # sort should reverse the nodes
+    $root->load('olist:.clear olist2:0 aa2=zv1 ab2=bv1 - olist2:1 aa2=xv1 ab2=cv2');
+    # should according to SubSlave2 gist
+    $root->load('olist2:.sort');
+
+    my $list = $root->fetch_element('olist2');
+    my @expect = (
+        {aa2 => 'xv1', ab2 => 'cv2',},
+        {aa2 => 'zv1', ab2 => 'bv1',},
+    );
+    my $idx = 0;
+    foreach my $t (@expect) {
+        foreach my $k (sort keys $t->%*) {
+            is(
+                $list->fetch_with_id($idx)->fetch_element_value($k),
+                $t->{$k},
+                "check idx $idx key $k"
+           );
+        }
+        $idx++;
+    }
+};
+
+subtest "test .select on list of nodes" => sub {
+    $root->load('olist2:.clear olist2:0 aa2=zv1 ab2=bv1 - olist2:1 aa2=xv2 ab2=cv2');
+    ok(1, "test init done");
+
+    $root->load(q!olist2:.select(aa2 eq 'zv1') ab2=n1bv1 ac2=n1cv1!);
+    is($root->grab_value('olist2:0 ab2'), 'n1bv1', "check first selected value");
+    is($root->grab_value('olist2:0 ac2'), 'n1cv1', "check 2nd selected value");
+
+    # cascade select
+    $root->load(  q!olist2:.select(aa2 eq 'zv1') ab2=n2bv1 ac2=n2cv1 - !
+                . q!olist2:.select(aa2 eq 'xv2') ab2=n2bv2 ac2=n2cv2!);
+    is($root->grab_value('olist2:0 ab2'), 'n2bv1', "check first selected value");
+    is($root->grab_value('olist2:0 ac2'), 'n2cv1', "check 2nd selected value");
+    is($root->grab_value('olist2:1 ab2'), 'n2bv2', "check 3rd selected value");
+    is($root->grab_value('olist2:1 ac2'), 'n2cv2', "check 4th selected value");
+
+    # double-quoted expression must be accepted
+    $root->load(q!olist2:.select(aa2 eq "xv2") ab2=dq-bv2 ac2=dq-cv2!);
+    is($root->grab_value('olist2:1 ab2'), 'dq-bv2', "check value selected with double quotes");
+    is($root->grab_value('olist2:1 ac2'), 'dq-cv2', "check 2nd value selected with double quotes");
+
+    ok(
+        $root->load(q!olist2:.select(aa2 eq 'zv1') ab2=single-arg!),
+        "select with a single argument is accepted"
+    );
+    is($root->grab_value('olist2:0 ab2'), 'single-arg', "check selected value");
+};
+
+subtest "test .select() with multiple matches" => sub {
+    $root->load('olist2:.clear olist2:0 aa2=zv ab2=bv1 - olist2:1 aa2=zv ab2=cv2');
+    ok(1, "test init done");
+
+    $root->load(q!olist2:.select(aa2 eq 'zv') ab2=yyy - olist2:2 aa2=xv ab2=cv3!);
+    ok(1, "load done");
+    is($root->grab_value('olist2:0 ab2'), 'yyy', "check first selected value");
+    is($root->grab_value('olist2:1 ab2'), 'yyy', "check 2nd selected value");
+    is($root->grab_value('olist2:2 ab2'), 'cv3', "check not selected value");
+};
+
+subtest "test .select() with no matches -> no-op" => sub {
+    $root->load('olist2:.clear olist2:0 aa2=zv ab2=bv1 - olist2:1 aa2=zv ab2=cv2');
+    ok(1, "test init done");
+
+    $root->load(q!olist2:.select(aa2 eq 'nope') ab2=yyy - olist2:2 aa2=xv ab2=cv3!);
+    ok(1, "load done");
+    is($root->grab_value('olist2:0 ab2'), 'bv1', "check first value");
+    is($root->grab_value('olist2:1 ab2'), 'cv2', "check 2nd  value");
+    is($root->grab_value('olist2:2 ab2'), 'cv3', "check 3rd modified value");
+
+    # without '-', the rest of the command is consumed by the select body
+    $root->load(q!olist2:.select(aa2 eq 'nope') ab2=yyy olist2:3 aa2=xv ab2=cv3!);
+    ok( ! $root->grab('olist2')->exists(3), "check no instruction applied when select body has no '-'" );
+};
+
+subtest "test .select(true) on list of nodes" => sub {
+    $root->load('olist2:.clear olist2:0 aa2=zv1 ab2=bv1 - olist2:1 aa2=xv2 ab2=cv2');
+    ok(1, "test init done");
+    # always select
+    $root->load(q!olist2:.select(true) aa2=true_v1!);
+    ok(1, "load done");
+    is($root->grab_value('olist2:0 aa2'), 'true_v1', "check value set with select(true)");
+    is($root->grab_value('olist2:1 aa2'), 'true_v1', "check value set with select(true)");
+
+    # select(true) on an empty list also consumes the select body
+    $root->load(q!olist2:.clear olist2:.select(true) aa2=not_applied - olist2:0 aa2=xv ab2=cv2!);
+    is($root->grab_value('olist2:0 aa2'), 'xv', "check select(true) on empty list consumes body");
+};
+
+subtest "test .select failure with more than one argument" => sub {
+    throws_ok {
+        $root->load(q!olist2:.select(aa2 eq 'zv1','extra') ab2=foo!);
+    }
+    qr/select: expects exactly one argument, got 2/,
+        "select with two arguments is rejected";
+};
+
+subtest "test .select() with any_match operator" => sub {
+    $root->load('FileStanza:.clear');
+    $root->load(q!FileStanza:0 short-name=first Files:="foo.c","foo.h" - !.
+               q!FileStanza:1 short-name=second Files:="bar.h" - !.
+               q!FileStanza:2 short-name=third Files:="baz.c"!);
+    ok(1, "test init done");
+
+    # select nodes where any value of the Files list matches the regexp
+    $root->load(q!FileStanza:.select(Files any_match "\.c$") short-name=selected!);
+    is($root->grab_value('FileStanza:0 short-name'), 'selected', "any_match selected node 0");
+    is($root->grab_value('FileStanza:1 short-name'), 'second', "any_match left node 1 alone");
+    is($root->grab_value('FileStanza:2 short-name'), 'selected', "any_match selected node 2");
+
+    $root->load(q!FileStanza:.select(Files any_match "\.h$") short-name=has_header!);
+    is($root->grab_value('FileStanza:0 short-name'), 'has_header', "any_match selected node 0");
+    is($root->grab_value('FileStanza:1 short-name'), 'has_header', "any_match selected node 1");
+    is($root->grab_value('FileStanza:2 short-name'), 'selected', "any_match left node 2 alone");
+
+    # the element must be a list of leaves
+    throws_ok {
+        $root->load(q!FileStanza:.select(short-name any_match "foo") short-name=bad!);
+    }
+    qr/must be a list of leaves/,
+        "any_match rejects a leaf element";
+
+    throws_ok {
+        $root->load(q!FileStanza:.select(does_not_exist any_match "foo") short-name=bad!);
+    }
+    qr/element 'does_not_exist' not found/,
+        "any_match rejects an unknown element";
+};
+
+subtest "test .remove_when() with multiple matches" => sub {
+    $root->load('olist2:.clear olist2:0 aa2=zv ab2=bv1 - olist2:1 aa2=zv ab2=cv2 - '
+            .'olist2:2 aa2=nozv ab2=cv3');
+    ok(1, "test init done");
+
+    $root->load(q/olist2:.remove_when(aa2 eq 'zv') ! olist2:1 aa2=xv ab2=cv4/);
+
+    ok(1, "load done");
+    is($root->fetch_element('olist2')->fetch_size, 2, "check list size after remove_when");
+    is($root->grab_value('olist2:0 aa2'), 'nozv', "check value preserved by remove_when");
+    is($root->grab_value('olist2:1 aa2'), 'xv', "check value added after remove_when");
 };
 
 subtest "test list.ensure" => sub {

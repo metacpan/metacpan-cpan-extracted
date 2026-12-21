@@ -1,6 +1,6 @@
 #!/usr/bin/perl -w
 # RFC 5322's obsolete syntax lets WSP sit between a field name and its colon
-# ("From : x"), and -11 section 6.2 deletes it: the name is the name without
+# ("From : x"), and -12 section 6.2 deletes it: the name is the name without
 # it. Taking the WSP as part of the name made "From : ceo@paypal.example" a
 # field called "from " -- hashed, so intact, but invisible to the From check,
 # which saw only the other From. A reader that shows the first From showed
@@ -118,7 +118,7 @@ sub hop {
     ok($plan, '  ... and on the plan');
 }
 
-# A Recipe key is a header field name (-11 section 5): one with WSP in it
+# A Recipe key is a header field name (-12 section 5): one with WSP in it
 # ("message-instance ") is not, and is invalid JSON -- it must not reach the
 # name matching, where it would be taken for Message-Instance and rewrite
 # the instances below (the forged history of t/fraud-detection.t).

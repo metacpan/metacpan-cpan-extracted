@@ -83,6 +83,7 @@ sub call {
       on CREATE             => sub { return $self->_write(shift) },
       on APPEND             => sub { return $self->_write(shift) },
       on UPDATE             => sub { return $self->_write(shift) },
+      on PAYLOAD_TOO_LARGE  => sub { return PETSGI::Response->error(413) },
       on BAD_REQUEST        => sub { return PETSGI::Response->error(400) },
       on METHOD_NOT_ALLOWED => sub { return PETSGI::Response->error(405) };
 }

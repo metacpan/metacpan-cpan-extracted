@@ -7,11 +7,16 @@ class UV::Handle::TCP extends UV::Handle::Stream {
   
   use Resource::UV;
   use UV::Resource::UV;
+  use UV::Request::Connect;
+  use UV::Callback::Connect;
+  use Sys::Socket::Sockaddr;
   
   # Class methods
   native static method new : UV::Handle::TCP ();
   
   # Instance methods
   native method open : void ($fd : int);
+  
+  native method connect : void ($uv_req_connect : UV::Request::Connect, $addr : Sys::Socket::Sockaddr, $cb : UV::Callback::Connect);
   
 }

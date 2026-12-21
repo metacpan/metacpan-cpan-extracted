@@ -1,5 +1,5 @@
 {
-  "origin": "http://89.40.31.51",
+  "origin": "http://petsgi.org",
   "platforms": [
     {
       "id": "x16/serialcard",
@@ -8,7 +8,8 @@
       "status": "Emulator tested",
       "tag": "X16 / serialcard",
       "description": "Native BASIC pages, menus and forms delivered over x16net. Use the R49 serial-network overlay or the physical serial card. Hardware interoperability is still being validated.",
-      "guide": "x16"
+      "guide": "x16",
+      "device": "x16-serialcard"
     },
     {
       "id": "pet40/petdisk-max",
@@ -17,16 +18,58 @@
       "status": "Firmware-backed VICE tested",
       "tag": "PET 4032 / PETdisk MAX",
       "description": "Load tokenized BASIC from a remote virtual disk. Read-only applications and opt-in sequential form writes use separate configurations.",
-      "guide": "pet"
+      "guide": "pet",
+      "device": "petdisk-max"
     },
     {
       "id": "x16/meatloaf",
       "machine": "Commander X16",
       "interface": "Meatloaf · IEC",
-      "status": "Experimental",
+      "status": "Native IEC emulator tested",
       "tag": "X16 / Meatloaf",
-      "description": "One existing conference disk service. Perl protocol fixtures pass; interactive emulator and physical IEC interoperability remain unverified.",
-      "guide": "meatloaf"
+      "description": "Native BASIC over IEC: conference, Hello World, shared Santa and Guestbook, plus live status and non-persistent read/write probes. Physical firmware remains experimental.",
+      "guide": "meatloaf",
+      "device": "meatloaf"
+    },
+    {
+      "id": "vic20/meatloaf",
+      "machine": "Commodore VIC-20",
+      "interface": "Meatloaf · IEC",
+      "status": "Experimental · HTTP/PRG tests only",
+      "tag": "Commodore VIC-20 / Meatloaf",
+      "description": "Unexpanded VIC-20 (BASIC 2, 22 columns, $1001); expanded configurations are not yet qualified. Hardware and emulator interoperability not yet verified.",
+      "guide": "iec",
+      "device": "meatloaf"
+    },
+    {
+      "id": "c64/meatloaf",
+      "machine": "Commodore 64",
+      "interface": "Meatloaf · IEC",
+      "status": "Experimental · HTTP/PRG tests only",
+      "tag": "Commodore 64 / Meatloaf",
+      "description": "Native C64 BASIC 2, 40 columns, $0801. Hardware and emulator interoperability not yet verified.",
+      "guide": "iec",
+      "device": "meatloaf"
+    },
+    {
+      "id": "c64u/meatloaf",
+      "machine": "Commodore 64 Ultimate",
+      "interface": "Meatloaf · IEC",
+      "status": "Experimental · HTTP/PRG tests only",
+      "tag": "Commodore 64 Ultimate / Meatloaf",
+      "description": "C64-compatible BASIC mode, 40 columns, $0801; distinct hardware test target. Hardware and emulator interoperability not yet verified.",
+      "guide": "iec",
+      "device": "meatloaf"
+    },
+    {
+      "id": "c128/meatloaf",
+      "machine": "Commodore 128",
+      "interface": "Meatloaf · IEC",
+      "status": "Experimental · HTTP/PRG tests only",
+      "tag": "Commodore 128 / Meatloaf",
+      "description": "Native C128 BASIC 7 in 40-column mode, $1C01; not C64 compatibility mode. Hardware and emulator interoperability not yet verified.",
+      "guide": "iec",
+      "device": "meatloaf"
     }
   ],
   "apps": [
@@ -192,9 +235,168 @@
     {
       "platform": "x16/meatloaf",
       "id": "conference",
-      "title": "Conference Disk",
-      "description": "Experimental IEC network disk service.",
-      "cgi": "x16/meatloaf/conference.cgi"
+      "title": "Conference Demo",
+      "description": "Executable introductory menu; legacy read-only directory at /DISK/.",
+      "cgi": "x16/meatloaf/conference.cgi",
+      "bootstrap": "PETSGI-MEATLOAF-CONFERENCE.bas",
+      "shortcode": "X16PETSGI"
+    },
+    {
+      "platform": "x16/meatloaf",
+      "id": "santa",
+      "title": "Santa's Good List",
+      "description": "Create, edit and check fictional letters in the shared SQLite database.",
+      "cgi": "x16/meatloaf/santa.cgi",
+      "view": "santa",
+      "bootstrap": "PETSGI-MEATLOAF-SANTA.bas",
+      "shortcode": "X16SANTA"
+    },
+    {
+      "platform": "x16/meatloaf",
+      "id": "guestbook",
+      "title": "Christmas Guestbook",
+      "description": "Read and sign the same public demo guestbook as serialcard and PET.",
+      "cgi": "x16/meatloaf/guestbook.cgi",
+      "view": "guestbook",
+      "bootstrap": "PETSGI-MEATLOAF-GUESTBOOK.bas",
+      "shortcode": "X16GUESTBOOK"
+    },
+    {
+      "platform": "x16/meatloaf",
+      "id": "hello",
+      "title": "Hello World",
+      "description": "Minimal generated BASIC, with native screen dimensions.",
+      "cgi": "x16/meatloaf/hello.cgi",
+      "bootstrap": "PETSGI-MEATLOAF-HELLO.bas",
+      "shortcode": "X16HELLO"
+    },
+    {
+      "platform": "x16/meatloaf",
+      "id": "status",
+      "title": "Live Server Status",
+      "description": "Fresh UTC server timestamp and target information.",
+      "cgi": "x16/meatloaf/status.cgi",
+      "bootstrap": "PETSGI-MEATLOAF-STATUS.bas"
+    },
+    {
+      "platform": "x16/meatloaf",
+      "id": "diagnostics",
+      "title": "IEC Read/Write Probe",
+      "description": "Load a PRG and test a fixed SEQ marker; no data is persisted.",
+      "cgi": "x16/meatloaf/diagnostics.cgi",
+      "bootstrap": "PETSGI-MEATLOAF-DIAGNOSTICS.bas"
+    },
+    {
+      "platform": "vic20/meatloaf",
+      "id": "hello",
+      "title": "Hello World",
+      "description": "Minimal generated BASIC, with native screen dimensions.",
+      "cgi": "vic20/meatloaf/hello.cgi"
+    },
+    {
+      "platform": "vic20/meatloaf",
+      "id": "conference",
+      "title": "Conference Demo",
+      "description": "Interactive menu explaining PETSGI, IEC and Perl.",
+      "cgi": "vic20/meatloaf/conference.cgi"
+    },
+    {
+      "platform": "vic20/meatloaf",
+      "id": "status",
+      "title": "Live Server Status",
+      "description": "Fresh UTC server timestamp and target information.",
+      "cgi": "vic20/meatloaf/status.cgi"
+    },
+    {
+      "platform": "vic20/meatloaf",
+      "id": "diagnostics",
+      "title": "IEC Read/Write Probe",
+      "description": "Load a PRG and test a fixed SEQ marker; no data is persisted.",
+      "cgi": "vic20/meatloaf/diagnostics.cgi"
+    },
+    {
+      "platform": "c64/meatloaf",
+      "id": "hello",
+      "title": "Hello World",
+      "description": "Minimal generated BASIC, with native screen dimensions.",
+      "cgi": "c64/meatloaf/hello.cgi"
+    },
+    {
+      "platform": "c64/meatloaf",
+      "id": "conference",
+      "title": "Conference Demo",
+      "description": "Interactive menu explaining PETSGI, IEC and Perl.",
+      "cgi": "c64/meatloaf/conference.cgi"
+    },
+    {
+      "platform": "c64/meatloaf",
+      "id": "status",
+      "title": "Live Server Status",
+      "description": "Fresh UTC server timestamp and target information.",
+      "cgi": "c64/meatloaf/status.cgi"
+    },
+    {
+      "platform": "c64/meatloaf",
+      "id": "diagnostics",
+      "title": "IEC Read/Write Probe",
+      "description": "Load a PRG and test a fixed SEQ marker; no data is persisted.",
+      "cgi": "c64/meatloaf/diagnostics.cgi"
+    },
+    {
+      "platform": "c64u/meatloaf",
+      "id": "hello",
+      "title": "Hello World",
+      "description": "Minimal generated BASIC, with native screen dimensions.",
+      "cgi": "c64u/meatloaf/hello.cgi"
+    },
+    {
+      "platform": "c64u/meatloaf",
+      "id": "conference",
+      "title": "Conference Demo",
+      "description": "Interactive menu explaining PETSGI, IEC and Perl.",
+      "cgi": "c64u/meatloaf/conference.cgi"
+    },
+    {
+      "platform": "c64u/meatloaf",
+      "id": "status",
+      "title": "Live Server Status",
+      "description": "Fresh UTC server timestamp and target information.",
+      "cgi": "c64u/meatloaf/status.cgi"
+    },
+    {
+      "platform": "c64u/meatloaf",
+      "id": "diagnostics",
+      "title": "IEC Read/Write Probe",
+      "description": "Load a PRG and test a fixed SEQ marker; no data is persisted.",
+      "cgi": "c64u/meatloaf/diagnostics.cgi"
+    },
+    {
+      "platform": "c128/meatloaf",
+      "id": "hello",
+      "title": "Hello World",
+      "description": "Minimal generated BASIC, with native screen dimensions.",
+      "cgi": "c128/meatloaf/hello.cgi"
+    },
+    {
+      "platform": "c128/meatloaf",
+      "id": "conference",
+      "title": "Conference Demo",
+      "description": "Interactive menu explaining PETSGI, IEC and Perl.",
+      "cgi": "c128/meatloaf/conference.cgi"
+    },
+    {
+      "platform": "c128/meatloaf",
+      "id": "status",
+      "title": "Live Server Status",
+      "description": "Fresh UTC server timestamp and target information.",
+      "cgi": "c128/meatloaf/status.cgi"
+    },
+    {
+      "platform": "c128/meatloaf",
+      "id": "diagnostics",
+      "title": "IEC Read/Write Probe",
+      "description": "Load a PRG and test a fixed SEQ marker; no data is persisted.",
+      "cgi": "c128/meatloaf/diagnostics.cgi"
     }
   ],
   "legacy": [

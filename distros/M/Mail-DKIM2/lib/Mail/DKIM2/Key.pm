@@ -3,7 +3,7 @@ use 5.20.0;
 use strict;
 use warnings;
 
-our $VERSION = '0.38';
+our $VERSION = '0.39';
 
 use Scalar::Util ();
 use MIME::Base64 qw(decode_base64);
@@ -30,7 +30,7 @@ our @EXPORT_OK = qw(
     policy_from_source
 );
 
-# The signing algorithms this library implements (-11 sections 3.2 to 3.4),
+# The signing algorithms this library implements (-12 sections 3.2 to 3.4),
 # for the Signer and the Verifier alike: the key class each needs, how it
 # signs and verifies the signing input of section 12.8, and the smallest key
 # it accepts. Names are case-sensitive (section 2.14) and match exactly.
@@ -154,7 +154,7 @@ sub parse_dkim_pubkey {
 }
 
 # Parse and validate a key record (draft-ietf-dkim-dkim2-dns §3.2, §3.4.1;
-# -11 §14.5 says a Verifier MUST NOT use a malformed one). Returns the
+# -12 §14.5 says a Verifier MUST NOT use a malformed one). Returns the
 # key object, or (undef, $why) where $why completes "public key <selector>
 # ...": "has a syntax error", "has been revoked" or "has an unsupported key
 # type". The whole record is checked, not searched: a repeated tag (an empty
@@ -177,10 +177,10 @@ sub parse_dkim_key_record {
     my $k = $tag{k} // 'rsa';
     my $key = _key_from_p($k, $p);
     return $key if $key;
-    # -11 section 14.6 (contract E5): an RSA key this verifier regards as
+    # -12 section 14.6 (contract E5): an RSA key this verifier regards as
     # too short.
     return (undef, 'too short') if $k eq 'rsa' && _rsa_bits($p);
-    # -11 §14.5 (contract D7): base64 that is not a usable key of its type.
+    # -12 §14.5 (contract D7): base64 that is not a usable key of its type.
     return (undef, $k =~ /\A(?:rsa|ed25519|nistp384)\z/ ? 'is malformed' : 'has an unsupported key type');
 }
 
@@ -213,7 +213,7 @@ sub _parse_dns_tag_list {
 sub _key_from_p {
     my ($k, $p) = @_;
     if ($k eq 'ed25519') {
-        # -11 §14.5: an Ed25519 key is exactly 32 octets (RFC 8032), the
+        # -12 §14.5: an Ed25519 key is exactly 32 octets (RFC 8032), the
         # raw key; anything else -- a DER SubjectPublicKeyInfo included --
         # is malformed. Never die on one: return undef so the verifier
         # reports a clean permerror instead of aborting the whole operation
@@ -229,7 +229,7 @@ sub _key_from_p {
         return $key;
     }
     if ($k eq 'nistp384') {
-        # -11 section 14.5, DKIMKEYS -04 section 4.3: the 97-octet
+        # -12 section 14.5, DKIMKEYS -04 section 4.3: the 97-octet
         # uncompressed point (0x04, x, y) and a valid point on P-384.
         # import_key_raw takes a compressed point too and refuses one that
         # is not on the curve.
@@ -246,7 +246,7 @@ sub _key_from_p {
     # Any other key type is unrecognised, and ignored: never read as RSA.
     return unless $k eq 'rsa';
     # RSA: p= is base64-encoded SubjectPublicKeyInfo DER. A key under
-    # 1024 bits is too short: -11 section 3.2 leaves it to the Verifier, and
+    # 1024 bits is too short: -12 section 3.2 leaves it to the Verifier, and
     # we refuse it (contract E5).
     my $der = decode_base64($p);
     my $rsa = eval { Crypt::PK::RSA->new(\$der) };
@@ -266,7 +266,7 @@ sub _rsa_bits {
 }
 
 # key_records(@txt): the TXT records at a selector that are candidate key
-# records (-11 section 3.8, DKIMKEYS -04 section 3): each one but those that
+# records (-12 section 3.8, DKIMKEYS -04 section 3): each one but those that
 # begin with a "v=" tag whose value is not DKIM1. More than one left is the
 # caller's "has multiple records".
 sub key_records {
@@ -274,7 +274,7 @@ sub key_records {
 }
 
 # The value of a TXT record's first tag when that tag is "v", else undef:
-# read without parsing the rest, since -11 section 3.8 sorts records on it
+# read without parsing the rest, since -12 section 3.8 sorts records on it
 # before any is used. The value is everything up to the first ";", then
 # trimmed: a lazy capture followed by "[ \t\r\n]*(?:;|\z)" was quadratic
 # in a run of WSP inside it, on a record any signer's zone can serve
@@ -289,7 +289,7 @@ sub _leading_v {
 # A TXT record is whatever the signer's DNS serves (up to 64 KB): every
 # trim of one is Util::trim_wsp, linear in a long inner run of WSP.
 # domain_policy(@txt): the Domain Policy Record held by the TXT records at
-# _domainkey.<domain> (-11 section 3.9, DKIMKEYS -04 section 6): 'strict'
+# _domainkey.<domain> (-12 section 3.9, DKIMKEYS -04 section 6): 'strict'
 # when subdomains are not authorized to make that domain's From Authentic,
 # 'open' when they are (no record, no f=, or no "strict" flag), or
 # 'multiple' for more than one record. Only records beginning with the tag
@@ -361,7 +361,7 @@ Mail::DKIM2::Key - Keys, key records, Domain Policy Records and signing algorith
 =head1 DESCRIPTION
 
 Private keys as a Signer takes them, the public key records and Domain
-Policy Records a Verifier reads from the DNS (-11 sections 3.8, 3.9 and
+Policy Records a Verifier reads from the DNS (-12 sections 3.8, 3.9 and
 14.5), and the table of signing algorithms both use (sections 3.2 to 3.4).
 Nothing is exported by default; L<Mail::DKIM2::Common> exports these too,
 as it did before they moved here in 0.31.
@@ -387,7 +387,7 @@ Validates a whole key record (draft-ietf-dkim-dkim2-dns sections 3.2 and
 3.4.1) and returns the public key object: a C<Crypt::PK::RSA> for C<k=rsa>
 (the default), a C<Crypt::PK::Ed25519> for C<k=ed25519>, the raw 32
 octets of RFC 8463, or a C<Crypt::PK::ECC> for C<k=nistp384>, the 97-octet
-uncompressed point (-11 section 14.5). Otherwise returns C<(undef, $why)>,
+uncompressed point (-12 section 14.5). Otherwise returns C<(undef, $why)>,
 where C<$why> completes "public key E<lt>selectorE<gt> ...":
 
 =over
@@ -399,14 +399,14 @@ not exactly C<DKIM1>; no C<p=>; C<p=> not base64.
 
 =item C<is malformed>
 
-C<p=> is base64 but not a usable key of its type (-11 section 14.5): an
+C<p=> is base64 but not a usable key of its type (-12 section 14.5): an
 Ed25519 key that is not exactly 32 octets (DER included), a P-384 key that
 is not 97 octets beginning 0x04 or is not a point on the curve, or one that
 does not load.
 
 =item C<too short>
 
-An RSA key of fewer than 1024 bits: -11 sections 3.2 and 14.6 leave it to
+An RSA key of fewer than 1024 bits: -12 sections 3.2 and 14.6 leave it to
 the Verifier, and this one refuses it (new in 0.29; it was C<is malformed>).
 
 =item C<has been revoked>
@@ -437,7 +437,7 @@ L</query_domain_policy> through C<< $resolver_sub->() >>. New in 0.29.
 
 =head2 key_records(@txt)
 
-The TXT records at a selector that are candidate key records (-11 section
+The TXT records at a selector that are candidate key records (-12 section
 3.8, draft-ietf-dkim-dkim2-dns-04 section 3): all but those that begin with
 a C<v=> tag whose value is not C<DKIM1>. More than one left is the caller's
 C<has multiple records>. New in 0.29.
@@ -445,7 +445,7 @@ C<has multiple records>. New in 0.29.
 =head2 domain_policy(@txt)
 
 The Domain Policy Record held by the TXT records at
-C<< _domainkey.<domain> >> (-11 section 3.9, draft-ietf-dkim-dkim2-dns-04
+C<< _domainkey.<domain> >> (-12 section 3.9, draft-ietf-dkim-dkim2-dns-04
 section 6): C<strict> when subdomains are not authorized to make that
 domain's From Authentic, C<open> when they are (no record, no C<f=>, or no
 C<strict> flag; unknown flags are ignored), C<multiple> for more than one
@@ -459,7 +459,7 @@ gives no usable key.
 
 =head2 signature_algorithm($name)
 
-The signing algorithm named C<$name> in an C<s=> item (-11 sections 3.2
+The signing algorithm named C<$name> in an C<s=> item (-12 sections 3.2
 to 3.4), as a hashref, or undef for one this library does not implement:
 C<name>; C<key_class>, the class a key for it must be; C<sign>, called as
 C<< ->($key, $signing_input) >> and returning the raw signature; C<verify>,

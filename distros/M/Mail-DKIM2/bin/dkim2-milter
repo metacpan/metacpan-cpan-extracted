@@ -108,7 +108,7 @@ warn "dkim2-milter: --allow-null-body-recipe is deprecated and does nothing: "
    . "an unsigned null body Recipe is always signed (Mail::DKIM2 0.29)\n"
     if $opts{'allow-null-body-recipe'};
 
-# The domains whose Null Recipes this host accepts (-11 section 13.1): a
+# The domains whose Null Recipes this host accepts (-12 section 13.1): a
 # chain that verifies with one is localpass when every domain that set one
 # is listed, and a PERMERROR otherwise.
 my @ACCEPT_LOCALPASS = grep { length }
@@ -141,7 +141,7 @@ if ($opts{'wrap-single-part'}) {
 }
 
 my $do_sign   = $opts{mode} eq 'outbound' || $opts{mode} eq 'both';
-# -11 section 14.4: the envelope must match the top signature. Only in an
+# -12 section 14.4: the envelope must match the top signature. Only in an
 # inbound transaction: that is the one the message arrived in.
 my $check_envelope = !$opts{'no-envelope-check'};
 
@@ -422,7 +422,7 @@ sub cb_eom {
     # A List-Id says the same without being asked: a list sent this copy,
     # and a list sends copies to more than one address. That covers a list
     # manager that adds no hint (stock Mailman). The Signer drops the flag
-    # from a first signature (-11 section 12.5), so an unsigned post the
+    # from a first signature (-12 section 12.5), so an unsigned post the
     # list originates as i=1 is unaffected.
     $priv->{exploded} ||= 1
         if !$inbound && substr($message, 0, index($message, "\r\n\r\n") + 2) =~ /^List-Id[ \t]*:/mi;
@@ -705,7 +705,7 @@ sub cb_eom {
         }
         $verify_result = $gate->{verify_result};
 
-        # -11 section 13: a message that carries DKIM2 header fields but is
+        # -12 section 13: a message that carries DKIM2 header fields but is
         # not one this hop can sign MUST NOT be sent on -- so a refusal of a
         # message with an upstream DKIM2-Signature is a 550 5.7.1 with the
         # reason (section 13.3). One with no signature (only instances this
@@ -817,7 +817,7 @@ sub cb_eom {
 }
 
 # Not signing, for $why: a message with a DKIM2-Signature on it is refused
-# (-11 section 13: it is not sent on by a hop that cannot sign it); one with
+# (-12 section 13: it is not sent on by a hop that cannot sign it); one with
 # none goes on without the instances this host added.
 sub _refuse {
     my ($ctx, $priv, $msgid, $why) = @_;
@@ -927,7 +927,7 @@ sub _get_sign_config {
 # --- Verification ---
 
 # _gate_pubkey_cb(): PubkeyCallback option answering from --dns-json, else real DNS.
-# The Domain Policy Record (-11 section 3.9) for the gate's Verifier, from
+# The Domain Policy Record (-12 section 3.9) for the gate's Verifier, from
 # --dns-json's records for the domains it lists, else DNS. Nothing without
 # --dns-json: the Verifier then uses DNS. (The Signer never looks it up:
 # --parent-from / the keydir parent-from file, contract E3.4.)
@@ -1049,7 +1049,7 @@ sub _error_text {
 #   Outbound => 1           the instance the signer is about to sign. On a
 #                           message with no DKIM2-Signature, every instance is
 #                           this host's own and unsigned, and the copy leaves
-#                           with ONE m=1 (-11 section 12.1): hashes of what is
+#                           with ONE m=1 (-12 section 12.1): hashes of what is
 #                           sent, Recipes back to the message as it arrived.
 #                           $info->{restart} then lists the instances that
 #                           go (in $info->{strip_mi_versions} too).
@@ -1261,7 +1261,7 @@ auto-detected from the key type (RSA, Ed25519 or P-384).
 
 When signing, a message carrying an C<X-DKIM2-Exploded> header field (any
 value; Mailman and Sympa add C<X-DKIM2-Exploded: yes> to every
-distribution copy) is signed with the C<exploded> flag (-11 section 12.5),
+distribution copy) is signed with the C<exploded> flag (-12 section 12.5),
 which a signature also gets whenever the message has a C<List-Id> header
 field (a list sent it, whether or not the list manager added the hint) or
 more than one recipient; never at C<i=1>. The C<X-DKIM2-Exploded> field is
@@ -1269,14 +1269,14 @@ removed from the message before it is signed and never leaves.
 
 When the signing gate (L<Mail::DKIM2::Gate>) refuses a message that carries
 an upstream DKIM2-Signature, the milter rejects it with C<550 5.7.1> and the
-reason (-11 sections 13.1 and 13.3: a message with DKIM2 header fields that
+reason (-12 sections 13.1 and 13.3: a message with DKIM2 header fields that
 is not Fully Verified must not be sent on). A refused message with no
 signature goes on unsigned, the Message-Instances this host added removed.
 The same goes for a message the Signer refuses, such as one whose From is
-not Authentic for the signing domain (-11 section 11). New in 0.23;
+not Authentic for the signing domain (-12 section 11). New in 0.23;
 before, every refused message went on.
 
-This program implements draft-ietf-dkim-dkim2-spec-11; see L<Mail::DKIM2/STATUS>.
+This program implements draft-ietf-dkim-dkim2-spec-12; see L<Mail::DKIM2/STATUS>.
 
 =head1 KEY DIRECTORY LAYOUT
 
@@ -1408,7 +1408,7 @@ use SMTP AUTH.
 
 Repeatable.  The signing domains (C<d=>) whose Null Recipes this host
 accepts.  A Null Recipe says an earlier hop changed the body and the
-original cannot be rebuilt (draft -11 section 13.1).  A message that
+original cannot be rebuilt (draft -12 section 13.1).  A message that
 verifies with one is C<localpass> when every Null Recipe on it was set by a
 domain listed here, matched exactly (a listed domain does not cover its
 subdomains): Authentication-Results says C<dkim2=localpass>, and an outbound
@@ -1448,7 +1448,7 @@ C<--parent-from> does in single-domain mode.
 =item B<--parent-from> I<DOMAIN>
 
 Repeatable, single-domain mode. A parent of the signing domain whose From
-it may make Authentic (draft -11 sections 7.1 item 4 and 11.1, new in 0.29):
+it may make Authentic (draft -12 sections 7.1 item 4 and 11.1, new in 0.29):
 with C<--domain mail.example.org --parent-from example.org> a post from
 C<a@example.org> is signed. Without it such a message is refused (From not
 Authentic), and the milter makes no DNS lookup for it: a parent that does
@@ -1512,7 +1512,7 @@ with C<X-DKIM2-Info: action=restarted-unsigned-mi=m=1,...;>. The post as it
 arrived comes from those instances when the top one matches the content,
 else from the snapshot; a chain that does not undo cleanly gets no
 instance and the message is not signed. The From sent must still be
-Authentic for the signing domain (-11 section 11): without a From munge an
+Authentic for the signing domain (-12 section 11): without a From munge an
 outside author's post goes out unsigned. A post that arrived signed is
 extended with C<m=N+1> as before.
 
@@ -1530,7 +1530,7 @@ Deprecated in 0.29 and does nothing beyond a warning at startup. A
 Message-Instance with a null body Recipe that no upstream DKIM2-Signature
 covers (a null this host is introducing) is always signed: a verifier
 that accepts this domain's Null Recipes reports the message as C<localpass>
-(draft -11 section 13.1), any other as a PERMERROR, and the
+(draft -12 section 13.1), any other as a PERMERROR, and the
 header changes this host made are signed.  The milter then adds the
 informational C<X-DKIM2-Info: action=null-body-recipe;>.  A null that
 arrived already signed is extended only when B<--accept-localpass> names
@@ -1550,7 +1550,7 @@ C<X-DKIM2-Info: action=wrap-single-part;>.
 
 =item B<--no-envelope-check>
 
-An inbound transaction checks the SMTP envelope against the top DKIM2-Signature (-11
+An inbound transaction checks the SMTP envelope against the top DKIM2-Signature (-12
 section 14.4): MAIL FROM must equal its C<mf=> and every RCPT TO must be in
 its C<rt=>, or the result is C<fail>. Turn that off for a milter on an
 internal hop, after an earlier one has checked the envelope the message

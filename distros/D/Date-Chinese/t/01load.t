@@ -1,3 +1,6 @@
-use Test::More qw(no_plan);
+use strict;
+use warnings;
+use Test::More;
 BEGIN { use_ok('Date::Chinese'); }
 
+done_testing();

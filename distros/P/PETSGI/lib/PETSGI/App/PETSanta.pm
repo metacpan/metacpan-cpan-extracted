@@ -144,12 +144,21 @@ sub _form_program {
         my $line=100; my @vars=qw(N$ A$ B$);
         for my $field (@{$f->{fields}}) {
             my $v=shift @vars; my $value=$field->{value};
-            $p->line($line,$v.'="'.$value.'"'); $line+=10;
-            $p->line($line,'PRINT "'.$field->{label}.'":PRINT '.$v); $line+=10;
-            $p->line($line,'I$="":INPUT I$'); $line+=10;
-            $p->line($line,'IF I$="-" THEN '.$v.'=""'); $line+=10;
-            $p->line($line,'IF I$<>"" AND I$<>"-" THEN '.$v.'=I$'); $line+=10;
-            $p->line($line,'IF LEN('.$v.')>22 THEN '.($line-40)); $line+=10;
+            $p->lines(sprintf <<'ENDBASIC',
+            %d %s="%s"
+            %d PRINT "%s":PRINT %s
+            %d I$="":INPUT I$
+            %d IF I$="-" THEN %s=""
+            %d IF I$<>"" AND I$<>"-" THEN %s=I$
+            %d IF LEN(%s)>22 THEN %d
+ENDBASIC
+                $line, $v, $value,
+                $line+10, $field->{label}, $v,
+                $line+20,
+                $line+30, $v,
+                $line+40, $v,
+                $line+50, $v, $line+10);
+            $line+=60;
         }
         $p->line(400,'IF LEN(N$)=0 THEN GOTO 100');
         $p->line(410,'W$="'.$prefix.',"+N$+","+A$+","+B$');
@@ -161,11 +170,16 @@ sub _form_program {
     }
     $p->print_line(420,$f->{submit}{label});
     $p->print_line(430,'Y CONFIRM / N CANCEL');
-    $p->line(440,'GET K$:IF K$="N" OR K$=CHR$(157) THEN LOAD"'.$back.'",'.$unit);
-    $p->line(450,'IF K$<>"Y" THEN 440');
-    $p->line(460,'OPEN 2,'.$unit.',2,"PETFORM,S,W"');
-    $p->line(470,'PRINT#2,W$:CLOSE 2');
-    $p->line(480,'LOAD"'.$receipt.'",'.$unit);
+    $p->lines(sprintf <<'ENDBASIC',
+    440 GET K$:IF K$="N" OR K$=CHR$(157) THEN LOAD"%s",%s
+    450 IF K$<>"Y" THEN 440
+    460 OPEN 2,%s,2,"PETFORM,S,W"
+    470 PRINT#2,W$:CLOSE 2
+    480 LOAD"%s",%s
+ENDBASIC
+        $back, $unit, # 440
+        $unit, # 460
+        $receipt, $unit); # 480
     return $self->target->prepare_chained($p);
 }
 

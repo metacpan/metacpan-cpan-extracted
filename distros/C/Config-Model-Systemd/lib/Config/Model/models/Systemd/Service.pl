@@ -26,25 +26,25 @@ return [
       'disable' => 'When true, cme will disable a configuration file supplied by the vendor by placing place a symlink to /dev/null with the same filename as the vendor configuration file. See L<systemd-system.conf> for details.'
     },
     'element' => [
-      'disable',
       {
+        'name' => 'disable',
         'type' => 'leaf',
         'upstream_default' => '0',
         'value_type' => 'boolean'
       },
-      'Service',
       {
         'config_class_name' => 'Systemd::Section::Service',
+        'name' => 'Service',
         'type' => 'warped_node'
       },
-      'Unit',
       {
         'config_class_name' => 'Systemd::Section::ServiceUnit',
+        'name' => 'Unit',
         'type' => 'warped_node'
       },
-      'Install',
       {
         'config_class_name' => 'Systemd::Section::Install',
+        'name' => 'Install',
         'type' => 'warped_node'
       }
     ],

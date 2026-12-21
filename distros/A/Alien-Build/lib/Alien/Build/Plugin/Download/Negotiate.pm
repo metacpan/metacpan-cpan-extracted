@@ -8,7 +8,7 @@ use Alien::Build::Util qw( _has_ssl );
 use Carp ();
 
 # ABSTRACT: Download negotiation plugin
-our $VERSION = '2.88'; # VERSION
+our $VERSION = '2.90'; # VERSION
 
 
 has '+url' => undef;
@@ -206,7 +206,7 @@ Alien::Build::Plugin::Download::Negotiate - Download negotiation plugin
 
 =head1 VERSION
 
-version 2.88
+version 2.90
 
 =head1 SYNOPSIS
 

@@ -130,6 +130,11 @@ pattern		:
                           $_[1];
 			}
 
+		|  alternation_generator
+                        {
+                          $_[1];
+			}
+
 		|  RANGE
 			{
                           $_[1][0];
@@ -159,17 +164,21 @@ alternation	:
 			}
 		;
 
+# A generator can be the last value, after literals: ( 0 | "#" ), [ x | y | "x#" ]
 simple_alternation	:
                    '(' alternation ')'
 			{
-                          {data => $_[2]->{'data'},type => 'alternation'};
+                          {data => $_[2]->{'data'},
+                            type => _Ends_In_Generator($_[2]->{'data'}) ? 'alternation generator' : 'alternation'};
 			}
 		;
 
 equivalence_alternation	:
                    '[' alternation ']'
 			{
-                          {data => $_[2]->{'data'},type => 'equivalence alternation'};
+                          {data => $_[2]->{'data'},
+                            type => _Ends_In_Generator($_[2]->{'data'}) ? 'equivalence generator'
+                              : 'equivalence alternation'};
 			}
 		;
 
@@ -180,12 +189,21 @@ equivalence_generator	:
 			}
 		;
 
+# ( "#" ) is 1, 2, 3 and so on up to the length being generated, and ( "id_#" ) is id_1, id_2 and so on
+alternation_generator	:
+                   '(' GENERATOR_STRING ')'
+			{
+                          {data => $_[2][0],type => 'alternation generator'};
+			}
+		;
+
 # The lexer turns a bare value in a list into a STRING (see _Bare_Value)
 alternation_value	:
                    value
 		;
 
-# A "#" makes a generator only alone in square brackets, [ "id_#" ]. Anywhere else it's just a "#".
+# A "#" makes a generator only in the last value in brackets, as in [ "id_#" ] or ( 0 | "#" ). Anywhere else it's just
+# a "#".
 value	:
                    STRING
 		|  GENERATOR_STRING
@@ -210,6 +228,17 @@ sub _Error
   my ($what) = $$value[0] ? "input: '$$value[0]'" : "end of input";
 
   _SyntaxError(1, "Unexpected $what", $$value[1]);
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
+
+# Whether the last of a list of values is a generator, as in ( 0 | "#" ): a double-quoted string with a "#" that isn't
+# escaped
+sub _Ends_In_Generator
+{
+  my $values = shift;
+
+  return $values->[-1] =~ /^"(?:.*[^\\])?#/;
 }
 
 #-----------------------------------------------------------------------------------------------------------------------
@@ -291,10 +320,11 @@ sub _Next_Token
     return ('EPILOGUE', [substr($$input, $pos), $old_lineno]);
   };
 
-  #Skip blanks
+  # Skip blanks. In a list, a "#" before the next | ) or ] is a generator, as in ( 0 | # ), not a comment.
+  my $comment = $lexlevel eq 'rules' && $in_list ? qr/\#(?![ \t]*[|)\]])[^\n]*\n/ : qr/\#[^\n]*\n/;
   $$input =~ m{\G((?:
                             \s+           # any white space char
-                        |   \#[^\n]*\n    # Perl like comments
+                        |   $comment      # Perl like comments
                         |   /\*.*?\*/     # C like comments
                         |   //[^\n]*\n    # C++ like comments
                         )+)}xsgc

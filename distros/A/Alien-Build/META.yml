@@ -15,7 +15,7 @@ configure_requires:
   File::Which: '0'
   perl: '5.008004'
 dynamic_config: 1
-generated_by: 'Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150015'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -46,8 +46,8 @@ resources:
   IRC: irc://irc.perl.org/#native
   bugtracker: https://github.com/PerlAlien/Alien-Build/issues
   homepage: https://metacpan.org/pod/Alien::Build
-  repository: git://github.com/PerlAlien/Alien-Build.git
-version: '2.88'
+  repository: https://github.com/PerlAlien/Alien-Build.git
+version: '2.90'
 x_contributors:
   - 'Graham Ollis <plicease@cpan.org>'
   - 'Diab Jerius (DJERIUS)'

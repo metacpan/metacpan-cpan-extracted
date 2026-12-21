@@ -133,28 +133,64 @@ elsif (defined $range)
 
 elsif (defined $generator_prefix)
 {
-  # Values are made as needed: the prefix, the value's number from 1, and the suffix. The value is the string itself.
-  $OUT .= <<EOF;
+  # Values are the literals before the generator, then ones made as needed: the prefix, the value's number from 1, and
+  # the suffix. An equivalence generator makes as many as the string needs. An alternation generator makes as many as
+  # the most times it can appear in a string of the length being generated, found when a reset asks for the first value
+  # again.
+  my @literals = @strings[0 .. $#strings - 1];
+  my $literal_count = scalar @literals;
+  my $type = defined $nonpointer_return_type ? $nonpointer_return_type : $return_type;
+  my $is_string = $return_type eq 'string' && (!defined $nonpointer_return_type || $nonpointer_return_type eq 'string');
 
-  if (Tokens().size() <= in_index)
-  {
-    stringstream temp_stream;
+  $OUT .= <<EOF unless $equivalence;
+  static unsigned int value_count = 0;
+  if (in_index == 0)
+    value_count = Generator_Value_Count(Terminal_Symbol<yagg_$terminal>());
+
 EOF
-  $OUT .= "    temp_stream";
-  $OUT .= " << \"$generator_prefix\"" if $generator_prefix ne '';
-  $OUT .= " << in_index + 1";
-  $OUT .= " << \"$generator_suffix\"" if $generator_suffix ne '';
-  $OUT .= ";\n";
-  $OUT .= <<EOF;
-    Tokens().push_back(temp_stream.str());
+
+  if (@literals)
+  {
+    $OUT .= "  if (in_index < ${literal_count}u)\n  {\n    switch (in_index)\n    {\n";
+    for my $i (0 .. $#literals)
+    {
+      $OUT .= "      case $i : return_value = $literals[$i]; break;\n";
+    }
+    $OUT .= "    }\n\n    if (Tokens().size() <= in_index)\n";
+
+    if ($is_string)
+    {
+      $OUT .= "      Tokens().push_back(return_value);\n";
+    }
+    else
+    {
+      $OUT .= "    {\n      stringstream temp_stream;\n      temp_stream << return_value;\n"
+        . "      Tokens().push_back(temp_stream.str());\n    }\n";
+    }
+
+    $OUT .= "\n    return &Tokens()[in_index];\n  }\n\n";
   }
 
-  return_value = Tokens()[in_index];
+  my $number = @literals ? "in_index - ${literal_count}u" : 'in_index';
+  $OUT .= "  if ($number >= value_count)\n    return nullptr;\n\n" unless $equivalence;
 
-  return &Tokens()[in_index];
-}
+  $OUT .= "  if (Tokens().size() <= in_index)\n  {\n    stringstream temp_stream;\n    temp_stream";
+  $OUT .= " << \"$generator_prefix\"" if $generator_prefix ne '';
+  $OUT .= " << $number + 1";
+  $OUT .= " << \"$generator_suffix\"" if $generator_suffix ne '';
+  $OUT .= ";\n    Tokens().push_back(temp_stream.str());\n  }\n\n";
 
-EOF
+  # A bare "#" makes the numbers 1, 2, 3 and so on, which can have a numeric %token type
+  if ($generator_prefix eq '' && $generator_suffix eq '' && !$is_string)
+  {
+    $OUT .= "  return_value = static_cast<$type>($number + 1);\n";
+  }
+  else
+  {
+    $OUT .= "  return_value = Tokens()[in_index];\n";
+  }
+
+  $OUT .= "\n  return &Tokens()[in_index];\n}\n";
 }
 else
 {

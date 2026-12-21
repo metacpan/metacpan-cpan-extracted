@@ -1,0 +1,18 @@
+# Copyright (c) 2026 Yuki Kimoto
+# MIT License
+
+class UV::Request::Connect extends UV::Request {
+  
+  version_from UV;
+  
+  use UV::Callback::Connect;
+  use Resource::UV;
+  use UV::Resource::UV;
+  
+  # Fields
+  has connect_cb : ro UV::Callback::Connect;
+  
+  # Class Methods
+  native static method new : UV::Request::Connect ();
+  
+}

@@ -16,8 +16,26 @@ use warnings;
 return [
     [
         name    => 'SubSlave2',
+        gist => "aa2: {aa2}", # used to sort a list according to aa2 value
         element => [
             [qw/aa2 ab2 ac2 ad2 Z/] => { type => 'leaf', value_type => 'string' } ]
+    ],
+
+    [
+        name => 'CopyrightContent',
+        element => [
+            Files => {
+                type => 'list',
+                cargo => {
+                    type => 'leaf',
+                    value_type => 'uniline',
+                }
+            },
+            'short-name' => {
+                type => 'leaf',
+                value_type => 'uniline',
+            }
+        ]
     ],
 
     [
@@ -158,6 +176,20 @@ return [
                 cargo => {
                     type        => 'node',
                     config_class_name => 'SlaveZ'
+                },
+            },
+            olist2 => {
+                type              => 'list',
+                cargo => {
+                    type        => 'node',
+                    config_class_name => 'SubSlave2'
+                },
+            },
+            FileStanza => {
+                type              => 'list',
+                cargo => {
+                    type        => 'node',
+                    config_class_name => 'CopyrightContent'
                 },
             },
             bool_list => {

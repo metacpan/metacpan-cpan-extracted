@@ -1,7 +1,12 @@
 # ------------ Set region for current track ----------
 
 package Audio::Nama;
-use v5.36; use Carp;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
+use Carp;
 
 sub set_region {
 	my ($beg, $end) = @_;
@@ -27,7 +32,7 @@ sub remove_region {
 		throw($this_track->name, ": no region is defined. Skipping.");
 		return;
 	} elsif ($this_track->target ){
-		pager($this_track->name, ": looks like a region...  removing.");
+		Audio::Nama::notify($this_track->name, ": looks like a region...  removing.");
 		$this_track->remove;
 	} else { undefine_region() }
 }
@@ -35,7 +40,7 @@ sub remove_region {
 sub undefine_region {
 	$this_track->set(region_start => undef );
 	$this_track->set(region_end => undef );
-	pager($this_track->name, ": Region definition removed.  Full track will play.\n");
+	Audio::Nama::notify($this_track->name, ": Region definition removed.  Full track will play.\n");
 }
 1;
 __END__

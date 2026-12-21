@@ -3,8 +3,8 @@
 // Bare values with characters other than letters, digits, _ and .
 ( foo-bar | += | 3d ) return OP;
 
-// The words class and return, and a "#" that is just a "#"
-( class | return | a#b ) return WORD;
+// The words class and return, and a "#" that is just a "#", since it is not in the last value
+( class | a#b | return ) return WORD;
 
 // A bare value on its own
 -> return ARROW;

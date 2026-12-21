@@ -6,12 +6,13 @@ my @cgi;
 find(sub {push @cgi,$File::Find::name if /\.cgi\z/ && -f $_},qw(cgi-bin examples));
 my @expected = (
     (map { "cgi-bin/pet40/petdisk-max/$_.cgi" } qw(conference pilot santa santa-write petdisk guestbook)),
-    'cgi-bin/x16/meatloaf/conference.cgi',
+    (map { "cgi-bin/x16/meatloaf/$_.cgi" } qw(conference echo santa guestbook hello status diagnostics)),
+    (map { my $target=$_; map { "cgi-bin/$target/meatloaf/$_.cgi" } qw(hello conference status diagnostics) } qw(vic20 c64 c64u c128)),
     (map { "cgi-bin/$_.cgi" } qw(hello hello-world catalog x16files)),
     (map { "cgi-bin/web/$_.cgi" } qw(santa guestbook)),
     (map { "cgi-bin/x16/serialcard/$_.cgi" }
         qw(catalog christmas conference guestbook hello-world pod readings santa talk wikipedia x16files)),
-    (map { "examples/$_.cgi" } qw(meatloaf pcc-demo-c64 pcc-demo-pet petdisk-max)),
+    (map { "examples/$_.cgi" } qw(hello meatloaf pcc-demo-c64 pcc-demo-pet petdisk-max standalone-x16-conference standalone-x16-music standalone-pet-pilot standalone-meatloaf-files standalone-petdisk-files)),
 );
 is_deeply [sort @cgi], [sort @expected], 'all supported CGI drivers are present';
 for my $f (sort @cgi) {

@@ -1,5 +1,12 @@
 Revision history for Mail::DKIM2
 
+0.39    2026-12-21
+        draft-ietf-dkim-dkim2-spec-12. Accepts and rejects exactly what
+        0.38 did: the one rule -12 changes, a hop that changes the body
+        may keep a From already Authentic for its d= (section 11.2,
+        exception 3), is what 0.38 implemented.
+        - X-DKIM2-Info names spec-12, dated 2026-12-21.
+
 0.38    2026-12-18
         draft-ietf-dkim-dkim2-spec-11 (with draft-ietf-dkim-dkim2-dns-04,
         draft-gondwana-dkim2-authres-03 and

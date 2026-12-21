@@ -1,54 +1,63 @@
 package Audio::Nama::Wav;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.001;
-use Audio::Nama::Globals qw(:all);
-use Audio::Nama::Util qw(:all);
-use Audio::Nama::Assign qw(:all);
+use Audio::Nama::Globals qw(%bn $config);
 use Audio::Nama::Util qw(join_path);
-use Audio::Nama::Log qw(logsub logpkg);
+use Audio::Nama::Assign qw(json_out);
+use Audio::Nama::Log qw(logpkg);
+use Path::Tiny;
 use Memoize qw(memoize unmemoize); # called by code in Audio::Nama::Memoize.pm
 use warnings;
 no warnings qw(uninitialized);
-use Carp;
 
 use Role::Tiny;
 
-sub wav_length {
-	my $track = shift;
+sub wav_length ($track) {
 	Audio::Nama::wav_length($track->full_path)
 }
-sub wav_format{
-	my $track = shift;
+sub wav_format ($track) {
 	Audio::Nama::wav_format($track->full_path)
 }
 
+# Inspect the selected playback version even when the track is armed to REC.
+sub file_channels ($track, $version = undef) {
+    $version //= $track->playback_version;
+    return unless defined $version;
+    my $filename = $track->targets->{$version};
+    return unless defined $filename;
+    my $format = Audio::Nama::wav_format(join_path($track->dir, $filename));
+    return unless defined $format;
+    Audio::Nama::channels($format);
+}
+
 	
-sub dir {
-	my $self = shift;
+sub dir ($self) {
 	 $self->project  
 		? join_path(Audio::Nama::project_root(), $self->project, '.wav')
 		: Audio::Nama::this_wav_dir();
 }
 
-sub basename {
-	my $self = shift;
+sub basename ($self) {
 	$self->target || $self->name
 }
 
-sub full_path { my $track = shift; join_path($track->dir, $track->current_wav) }
+sub full_path ($track) { join_path($track->dir, $track->current_wav) }
 
-sub group_last {
-	my $track = shift;
+sub group_last ($track) {
 	my $bus = $bn{$track->group}; 
 	$bus->last;
 }
 
 sub last { $_[0]->versions->[-1] || 0 }
-sub current_wav {
-	my $track = shift;
+sub current_wav ($track) {
 	my $last = $track->current_version;
-	if 	($track->rec){ 
+	if 	($track->candidate_rec){
 		$track->name . '_' . $last . '.wav'
-	} elsif ( $track->rw eq PLAY){ 
+	} elsif ($track->candidate_play){
 		my $filename = $track->targets->{ $track->playback_version } ;
 		$filename
 	} else {
@@ -57,34 +66,30 @@ sub current_wav {
 	}
 }
 
-sub current_version {	
-	my $track = shift;
+sub current_version ($track) {
 
 	# two possible version numbers, depending on REC/PLAY status
 	
-	if 	($track->rec)
+	if 	($track->candidate_rec)
 	{ 
 		my $last = $config->{use_group_numbering} 
 					? Audio::Nama::Bus::overall_last()
 					: $track->last;
 		return ++$last
 	}
-	elsif ($track->play){ return $track->playback_version } 
+	elsif ($track->candidate_play){ return $track->playback_version }
 	else { return 0 }
 }
 
-sub playback_version {
-	my $track = shift;
+sub playback_version ($track) {
 	return $track->version if $track->version 
-				and grep {$track->version  == $_ } @{$track->versions} ;
+				and grep {$track->version  == $_ } $track->versions->@* ;
 	$track->last;
 }
-sub targets { # WAV file targets, distinct from 'target' attribute
-	my $self = shift;
+sub targets ($self) { # WAV file targets, distinct from 'target' attribute
 	_targets(dir => $self->dir, name => $self->basename)
 }
-sub versions {
-	my $self = shift;
+sub versions ($self) {
 	_versions(dir => $self->dir, name => $self->basename) 
 }
 
@@ -114,7 +119,7 @@ sub get_versions {
 
 sub candidates {
 	my $dir = shift;
-	$dir =  File::Spec::Link->resolve_all( $dir );
+	$dir = path($dir)->realpath->stringify;
 	opendir my $wavdir, $dir or die "cannot open $dir: $!";
 	my @candidates = readdir $wavdir;
 	closedir $wavdir;
@@ -140,6 +145,6 @@ sub _targets {
 sub _versions {  
 #	$Audio::Nama::debug2 and print "&versions\n";
 	my %args = @_;
-	[ sort { $a <=> $b } keys %{ _targets(%args)} ]  
+	[ sort { $a <=> $b } keys _targets(%args)->%* ]  
 }
 1;

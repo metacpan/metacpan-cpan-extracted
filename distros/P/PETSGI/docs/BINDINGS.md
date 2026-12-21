@@ -46,6 +46,14 @@ PETSGI applications may also use:
 ?op=update&file=DISK.D64&s=0&e=256
 ```
 
+Use GET or HEAD for read operations and POST or PUT for write operations.
+Explicit query parameters cannot override the method's read/write semantics.
+Both default POST and PUT map to CREATE. The body is passed as raw bytes.
+The binding rejects repeated query parameters and truncated writes.
+For X16 applications, set the target on both the binding and application.
+See [Meatloaf developer manual](../lib/PETSGI/Manual/Meatloaf.pod) for
+the pinned firmware's explicit HTTP client, CGI probe, and form recipes.
+
 This interface is intentionally CGI/query oriented rather than a general REST
 router. The normalized application request is the stable boundary.
 

@@ -10,7 +10,7 @@ use strict;
 use POSIX qw(tzset tzname);
 use Config ();
 
-our $VERSION = '2.39'; # VERSION: generated
+our $VERSION = '2.40'; # VERSION: generated
 # ABSTRACT: miscellaneous timezone manipulations routines
 our @ISA = qw(Exporter);
 our @EXPORT = qw(tz2zone tz_local_offset tz_offset tz_name);
@@ -417,7 +417,7 @@ Time::Zone - miscellaneous timezone manipulations routines
 
 =head1 VERSION
 
-version 2.39
+version 2.40
 
 =head1 SYNOPSIS
 

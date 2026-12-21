@@ -627,14 +627,14 @@ subtest q(parallel option) => sub {
 
     my $two = `COLUMNS=200 $mdee -ddn --parallel $test_md $test_md 2>&1`;
     like($two, qr/debug: nup .*-V .*--pane=2 .*--column-opts --pages .*--$/m, q(--parallel runs nup -V with one pane per file));
-    like($two, qr/fold_width=93\b/, q(--parallel folds to the pane width));
+    like($two, qr/fold_width=92\b/, q(--parallel folds to the pane width));
 
     my $three = `COLUMNS=300 $mdee -ddn --parallel $test_md $test_md $test_md 2>&1`;
     like($three, qr/--pane=3/, q(three files give three panes));
     # as many panes as fit, the rest going on below, as nup does
     my $fit = `COLUMNS=200 $mdee -ddn --parallel $test_md $test_md $test_md 2>&1`;
     like($fit, qr/-V --pane=2 /, q(three files on 200 columns give two panes));
-    like($three, qr/fold_width=93\b/, q(fold width follows the pane count));
+    like($three, qr/fold_width=92\b/, q(fold width follows the pane count));
 
     my $pane = `COLUMNS=200 $mdee -ddn --parallel -C1 $test_md $test_md 2>&1`;
     like($pane, qr/-V .*--pane=1 .*--column-opts --pages/, q(-C overrides the pane count));
@@ -788,12 +788,12 @@ subtest q(runin and runout options) => sub {
 
     my $default = `COLUMNS=200 $mdee -ddn $test_md 2>&1`;
     like($default, qr/debug: nup .*--runin=4 --runout=4/, q(nup gets run-in 4 by default));
-    like($default, qr/fold_width=93\b/, q(default fold width leaves run-in 4));
+    like($default, qr/fold_width=92\b/, q(default fold width leaves run-in 4));
     like($default, qr/fold_runin=4,fold_runout=4\b/, q(the md module gets run-in 4 by default));
 
     my $two = `COLUMNS=200 $mdee -ddn --runlen=2 $test_md 2>&1`;
     like($two, qr/debug: nup .*--runin=2 --runout=2/, q(--runlen sets run-in and run-out));
-    like($two, qr/fold_width=95\b/, q(fold width follows the run-in));
+    like($two, qr/fold_width=94\b/, q(fold width follows the run-in));
     like($two, qr/fold_runin=2,fold_runout=2\b/, q(the md module gets the same run-in));
 
     my $mix = `COLUMNS=200 $mdee -ddn --runlen=4 --runout=1 $test_md 2>&1`;
@@ -1048,7 +1048,7 @@ subtest q(pane option with rows) => sub {
 
     my $cr = $run->('-C2,2');
     like($cr, qr/debug: nup .*--pane=2,2/, q(-C2,2 gives nup the columns and the rows));
-    like($cr, qr/fold_width=93\b/, q(-C2,2 folds for two columns));
+    like($cr, qr/fold_width=92\b/, q(-C2,2 folds for two columns));
 
     like($run->('-C3'), qr/debug: nup .*--pane=3(?: |$)/m, q(-C3 is the columns alone));
     like($run->('-C2,2 -w 180'), qr/debug: nup .*--pane=2,2 -w 180 /,
@@ -1066,7 +1066,7 @@ subtest q(-1 .. -9 as -C1 .. -C9) => sub {
 
     my $two = $run->(q(-2));
     like($two, qr/debug: nup .*--pane=2(?: |$)/m, q(-2 gives nup two columns));
-    like($two, qr/fold_width=93\b/, q(-2 folds for two columns, as -C2));
+    like($two, qr/fold_width=92\b/, q(-2 folds for two columns, as -C2));
     like($run->(q(-3)), qr/debug: nup .*--pane=3(?: |$)/m, q(-3 is -C3));
     like($run->(q(-2 -C3)), qr/debug: nup .*--pane=3(?: |$)/m, q(the last one counts: -2 -C3));
     like($run->(q(-C3 -2)), qr/debug: nup .*--pane=2(?: |$)/m, q(the last one counts: -C3 -2));
@@ -1079,8 +1079,8 @@ subtest q(output width option) => sub {
 
     my $two = `COLUMNS=300 $mdee -ddn -w 180 $test_md 2>&1`;
     like($two, qr/debug: nup .*--pane=2 -w 180 /, q(-w gives nup the pane count and the width));
-    like($two, qr/fold_width=83\b/, q(fold width is derived from -w and the pane count));
-    like($two, qr/table_width=86\b/, q(table width is the fold width and the run-in width but one));
+    like($two, qr/fold_width=82\b/, q(fold width is derived from -w and the pane count));
+    like($two, qr/table_width=86\b/, q(table width is the fold width and the run-in width));
     like($two, qr/image_room=4\b/, q(images are centered over the run-in width too));
 
     my $one = `COLUMNS=300 $mdee -ddn -w 100 $test_md 2>&1`;
@@ -1089,7 +1089,7 @@ subtest q(output width option) => sub {
 
     my $par = `COLUMNS=300 $mdee -ddn -V -w 180 $test_md $test_md 2>&1`;
     like($par, qr/debug: nup .*-V --pane=2 -w 180 --column-opts --pages .*--$/m, q(--parallel passes -w));
-    like($par, qr/fold_width=83\b/, q(--parallel fold width follows -w));
+    like($par, qr/fold_width=82\b/, q(--parallel fold width follows -w));
     like(`COLUMNS=300 $mdee -ddn -V -w 140 $test_md $test_md 2>&1`, qr/-V --pane=1 /,
          q(--parallel with -w 140 gives one pane));
 
@@ -1105,7 +1105,7 @@ subtest q(output width option) => sub {
 
     my $plain = `COLUMNS=300 $mdee -ddn $test_md 2>&1`;
     unlike($plain, qr/debug: nup .*-w /, q(without -w nup gets no width));
-    like($plain, qr/fold_width=93\b/, q(without -w the fold width comes from the terminal));
+    like($plain, qr/fold_width=92\b/, q(without -w the fold width comes from the terminal));
 };
 
 subtest q(tables kept intact) => sub {
@@ -1121,7 +1121,7 @@ subtest q(tables kept intact) => sub {
         unlike($out, qr/--intact/, qq($opt: no --intact));
     }
     my $catv = `COLUMNS=300 $mdee -ddn -w 180 --cat-v $test_md 2>&1`;
-    like($catv, qr/table_width=83\b/, q(without --intact the table width is the fold width));
+    like($catv, qr/table_width=82\b/, q(without --intact the table width is the fold width));
     my $fw = `COLUMNS=300 $mdee -ddn -w 180 --fold-width=60 $test_md 2>&1`;
     like($fw, qr/table_width=60\b/, q(a fold width given is the table width, with --intact too));
 };
@@ -1133,16 +1133,16 @@ subtest q(border of one pane) => sub {
     my $one = `COLUMNS=100 $mdee -n $test_md 2>&1`;
     like($one, qr/^ *\| nup .*--no-paginate .*--bs none /m, q(one pane: --bs none));
     like($one, qr/fold_width=96\b/, q(one pane: the fold width is the screen but the run-in));
-    like($one, qr/table_width=99\b/, q(one pane: the table width is the screen but one));
+    like($one, qr/table_width=100\b/, q(one pane: the table width is the screen));
     my $given = `COLUMNS=100 $mdee -n --bs round-box $test_md 2>&1`;
     like($given, qr/^ *\| nup .*--bs round-box /m, q(one pane: --bs given));
     unlike($given, qr/--bs none/, q(one pane: no none with --bs given));
-    like($given, qr/fold_width=93\b/, q(one pane with --bs: the border is left out of the width));
+    like($given, qr/fold_width=92\b/, q(one pane with --bs: the border is left out of the width));
     my $two = `COLUMNS=200 $mdee -n $test_md 2>&1`;
     unlike($two, qr/--bs none/, q(two panes: the border of nup));
     my $forced = `COLUMNS=100 $mdee -n --nup $test_md 2>&1`;
     unlike($forced, qr/--bs none/, q(one pane with --nup: the border of nup));
-    like($forced, qr/fold_width=93\b/, q(one pane with --nup: the border is left out of the width));
+    like($forced, qr/fold_width=92\b/, q(one pane with --nup: the border is left out of the width));
 };
 
 # Test: --lateral (-L) gives nup --lateral
@@ -1207,13 +1207,13 @@ subtest q(lateral option) => sub {
 subtest 'device and output' => sub {
     plan skip_all => 'ansi2pdf 0.1.3 is not available'
         unless (`ansi2pdf --geometry -p a4p 2>/dev/null` // '') =~ /^\d+ \d+$/;
-    plan skip_all => 'nup 1.13 is not available'
-        unless (`nup -T a4p --geometry 2>/dev/null </dev/null` // '') =~ /^\d+ \d+ pdf$/;
+    plan skip_all => 'nup 2.04 is not available'
+        unless (`NUP_OPTS= nup -T a4p --geometry 2>/dev/null </dev/null` // '') =~ /^device=pdf /;
     my $geom = sub {
         my($cols) = `ansi2pdf -C1 --no-border -L @_ --geometry` =~ /^(\d+) /;
         $cols;
     };
-    my $fold = sub { my($cols, $panes) = @_; my $w = int($cols / $panes) - 3 - 4; qr/fold_width=$w\b/ };
+    my $fold = sub { my($cols, $panes) = @_; my $w = int($cols / $panes) - 4 - 4; qr/fold_width=$w\b/ };
     my $run = sub { my $opt = shift; `COLUMNS=100 TERM_LUMINANCE=10 $mdee -d --dryrun $opt $test_md 2>&1` };
 
     # the paper takes the place of the terminal
@@ -1231,7 +1231,7 @@ subtest 'device and output' => sub {
     my($lines) = `ansi2pdf -C1 --no-border -L -p a4 --geometry` =~ /^\d+ (\d+)/;
     like($a4, qr/image_types=png:jpeg:gif:mermaid,image_osc=1,image_tty=\/dev\/null,image_term=${w}x${lines}:10x24\b/,
          '-T a4: images for ansi2pdf');
-    unlike($run->('-T a4 --no-image'), qr/image_/, '-T a4 --no-image: no images');
+    unlike($run->('-T a4 --no-image'), qr/image_(?!room)/, '-T a4 --no-image: no images');
 
     # one pane goes through nup as well
     my $a4p = $run->('-T a4p');
@@ -1257,7 +1257,7 @@ subtest 'device and output' => sub {
     # the terminal
     my $tty = $run->('-T tty');
     like($tty, qr/mode=dark/, '-T tty: mode of the terminal');
-    like($tty, $fold->(100, 1), '-T tty: width of the terminal');
+    like($tty, qr/fold_width=96\b/, '-T tty: one pane, the width of the terminal without the border');
     my $txt = $run->('-o out.txt');
     like($txt, qr/\| nup .*-o out\.txt\b/, '-o out.txt is given to nup');
     like($txt, qr/mode=dark/, '-o out.txt: mode of the terminal');

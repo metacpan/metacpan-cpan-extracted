@@ -12,7 +12,7 @@ use Config ();
 use Alien::Build::Log;
 
 # ABSTRACT: Build external dependencies for use in CPAN
-our $VERSION = '2.88'; # VERSION
+our $VERSION = '2.90'; # VERSION
 
 
 sub _path { goto \&Path::Tiny::path }
@@ -1426,7 +1426,7 @@ Alien::Build - Build external dependencies for use in CPAN
 
 =head1 VERSION
 
-version 2.88
+version 2.90
 
 =head1 SYNOPSIS
 

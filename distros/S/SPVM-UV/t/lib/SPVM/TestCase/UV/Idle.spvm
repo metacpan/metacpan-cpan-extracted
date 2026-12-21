@@ -1,0 +1,29 @@
+class TestCase::UV::Idle {
+  use UV::Loop;
+  use UV::Constant as UV_C;
+  
+  static method idle : int () {
+    
+    my $uv_loop = UV::Loop->new;
+    
+    my $uv_idle = UV::Handle::Idle->new;
+    $uv_loop->idle_init($uv_idle);
+    
+    my $called_count_ref = [0];
+    
+    $uv_idle->start([$called_count_ref : int[]] method : void ($uv_idle_handle : UV::Handle::Idle) {
+      $called_count_ref->[0]++;
+      $uv_idle_handle->stop;
+      $uv_idle_handle->close_safe;
+    });
+    
+    $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+    
+    unless ($called_count_ref->[0] == 1) {
+      return 0;
+    }
+    
+    return 1;
+  }
+  
+}

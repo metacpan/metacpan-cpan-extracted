@@ -2,7 +2,9 @@ use strict;
 use warnings;
 package MetaCPAN::Client::Scroll;
 # ABSTRACT: A MetaCPAN::Client scroller
-$MetaCPAN::Client::Scroll::VERSION = '2.044000';
+
+our $VERSION = '2.045000';
+
 use Moo;
 use Carp;
 use Ref::Util qw< is_hashref >;
@@ -71,13 +73,14 @@ has aggregations => (
     default  => sub { +{} },
 );
 
-sub BUILDARGS {
-    my ( $class, %args ) = @_;
-    $args{time} //= '5m';
-    $args{size} //= '100';
+around BUILDARGS => sub {
+    my ( $orig, $class, @args ) = @_;
+    my $args = $class->$orig(@args);
+    $args->{time} //= '5m';
+    $args->{size} //= '100';
 
     my ( $ua, $base_url, $index, $body, $time, $size ) =
-        @args{qw< ua base_url index body time size >};
+        @{$args}{qw< ua base_url index body time size >};
 
     # fetch scroller from server
 
@@ -88,7 +91,7 @@ sub BUILDARGS {
 
     if ( $res->{status} != 200 ) {
         my $msg = "failed to create a scrolled search";
-        $args{debug} and $msg .= "\n(" . $res->{content} . ")";
+        $args->{debug} and $msg .= "\n(" . $res->{content} . ")";
         croak $msg;
     }
 
@@ -100,17 +103,17 @@ sub BUILDARGS {
         ? $content->{hits}{total}{value}
         : $content->{hits}{total};
 
-    $args{_remaining} = $total;
-    $args{total}      = $total;
+    $args->{_remaining} = $total;
+    $args->{total}      = $total;
 
-    $args{_id}        = $content->{_scroll_id};
-    $args{_buffer}    = $content->{hits}{hits};
+    $args->{_id}        = $content->{_scroll_id};
+    $args->{_buffer}    = $content->{hits}{hits};
 
-    $args{aggregations} = $content->{aggregations}
+    $args->{aggregations} = $content->{aggregations}
         if exists $content->{aggregations} and is_hashref( $content->{aggregations} );
 
-    return \%args;
-}
+    return $args;
+};
 
 sub next {
     my $self   = shift;
@@ -181,29 +184,29 @@ __END__
 
 =encoding UTF-8
 
+=for :stopwords Sawyer X Mickey Nasriachi scroller ua
+
 =head1 NAME
 
 MetaCPAN::Client::Scroll - A MetaCPAN::Client scroller
 
 =head1 VERSION
 
-version 2.044000
+version 2.045000
 
 =head1 METHODS
+
+=for Pod::Coverage BUILDARGS DEMOLISH
 
 =head2 next
 
 get next matched document.
 
-=head2 BUILDARGS
-
-=head2 DEMOLISH
-
 =head1 ATTRIBUTES
 
 =head2 aggregations
 
-The returned aggregations structure from agg
+The returned aggregations structure from C<agg>
 requests.
 
 =head2 base_url
@@ -233,6 +236,15 @@ The Elasticsearch index to query.
 =head2 ua
 
 The user agent object for running requests.
+
+=head1 BUGS
+
+Please report any bugs or feature requests on the bugtracker website
+L<https://github.com/metacpan/MetaCPAN-Client/issues>
+
+When submitting a bug or request, please include a test-file or a
+patch to an existing test-file that illustrates the bug or desired
+feature.
 
 =head1 AUTHORS
 

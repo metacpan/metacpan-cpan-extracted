@@ -1,0 +1,161 @@
+[
+  {
+    "id": "petdisk-max",
+    "title": "PETdisk MAX",
+    "interface": "IEEE-488 / network disk",
+    "wiki": "PETdisk-MAX",
+    "summary": "Bitfixer's PETdisk MAX allows a PET to use network-hosted files as a disk. PETSGI uses that capability as an application interface: a disk request can return a Perl-generated BASIC program instead of a pre-existing file.",
+    "why": "PETdisk MAX and Meatloaf were the original impetus for PETSGI: turn familiar Commodore disk operations into requests to a Perl CGI on ordinary web hosting. The PET firmware-facing Perl service implements the petdisk.php wire contract independently, so no PHP interpreter is needed.",
+    "flow": "PET BASIC LOAD / OPEN → IEEE-488 → PETdisk MAX → HTTP → Perl CGI → native PET BASIC / data",
+    "operations": [
+      [
+        "LOAD \"$\",8 / LIST",
+        "GET ?d=1&p=N",
+        "Paged file names"
+      ],
+      [
+        "LOAD \"HELLO\",8",
+        "GET ?file=HELLO.PRG&l=1, then s/e byte ranges",
+        "Length, then exact program bytes"
+      ],
+      [
+        "OPEN / PRINT# / CLOSE (opt-in sequential writes)",
+        "PUT with f, n, or u and range parameters",
+        "A bounded write; application chooses the meaning"
+      ]
+    ],
+    "commands": "LOAD\"$\",8\nLIST\nLOAD\"HELLO\",8\nRUN",
+    "setup": "Use the PET 4032 connection guide's PETDISK.CFG. Unit 8 points to the read-only sample file service; unit 9 Santa, 10 conference, and 11 Christmas Pilot. On real hardware use your own Wi-Fi details; VICE ignores Wi-Fi entries. For the guestbook configuration, unit 8 is reassigned.",
+    "evidence": "Modified VICE PET 4032 with integrated PETdisk MAX firmware (beta 2) exercised native LOAD, stat/range reads, and opt-in sequential form submissions. Physical hardware writes and general BASIC SAVE are not certified. The Perl/PHP comparison covered 17 valid request cases and resulting file bytes, not every possible firmware behavior.",
+    "links": [
+      [
+        "Original project, firmware and schematics",
+        "https://github.com/bitfixer/petdisk-max"
+      ],
+      [
+        "Original petdisk.php",
+        "https://github.com/bitfixer/petdisk-max/blob/main/www/petdisk.php"
+      ],
+      [
+        "PETSGI firmware-backed VICE fork",
+        "https://github.com/oodler577/vice-petdisk-max"
+      ],
+      [
+        "File service implementation and comparison tests",
+        "https://github.com/oodler577/p5-PETSGI/blob/main/docs/PETDISK-FILE-SERVICE.md"
+      ]
+    ],
+    "download": "petdisk-files",
+    "download_name": "Read-only PETdisk MAX file-service CGI",
+    "demo": "cgi-bin/pet40/petdisk-max/petdisk.cgi"
+  },
+  {
+    "id": "meatloaf",
+    "title": "Meatloaf",
+    "interface": "IEC serial bus / network disk",
+    "wiki": "Meatloaf",
+    "summary": "Meatloaf, by Jaime Idolpx, presents network resources to Commodore IEC clients as disk-like files. PETSGI takes a direct URL or named file request and returns generated BASIC, data, or a native directory listing.",
+    "why": "Like PETdisk MAX, Meatloaf makes disk I/O a natural HTTP gateway without requiring a modem protocol or machine-specific HTTP client in every BASIC application. PETSGI preserves the device-specific wire contract, while sharing application models with other interfaces.",
+    "flow": "BASIC LOAD / IEC channel → Meatloaf → HTTP → Perl CGI → native PRG / SEQ / directory",
+    "operations": [
+      [
+        "LOAD \"HTTP://…/hello.cgi\",10",
+        "GET (may be preceded by HEAD)",
+        "Target-specific PRG"
+      ],
+      [
+        "Directory or named file URL",
+        "GET directory or resource",
+        "Disk listing or file bytes"
+      ],
+      [
+        "SAVE or sequential output channel",
+        "POST (buffered until close)",
+        "Raw bytes; bounded application action"
+      ],
+      [
+        "Explicit full HTTP client",
+        "Method, headers and body; e.g. POST or PUT",
+        "Status and response; client validates a returned PRG"
+      ]
+    ],
+    "commands": "LOAD\"ML:X16HELLO\",10\nRUN",
+    "setup": "Use native Meatloaf in X16 For All Time (device 10 by default), or a compatible physical IEC device with its actual unit. The four registered X16 shortcodes belong to the reference service; use direct URLs for your own CGI. Other IEC profiles use unit 8 in examples; see each machine guide.",
+    "evidence": "The R49 native Meatloaf compatibility device ran X16 LOAD/RUN and Santa/Guestbook forms using isolated SQLite copies. The author also verified the standalone Hello over HTTPS on independent shared hosting. VIC-20, C64, C64 Ultimate and native 40-column C128 endpoints have server/PRG tests only. The emulator is not the ESP32 firmware runtime; physical firmware interoperability remains unverified.",
+    "links": [
+      [
+        "Original Meatloaf project",
+        "https://meatloaf.cc/"
+      ],
+      [
+        "Upstream firmware and documentation",
+        "https://github.com/idolpx/meatloaf"
+      ],
+      [
+        "PETSGI Meatloaf CGI developer guide",
+        "https://github.com/oodler577/p5-PETSGI/wiki/Meatloaf-CGI-Development"
+      ],
+      [
+        "IEC lab and test evidence",
+        "https://github.com/oodler577/p5-PETSGI/blob/main/docs/IEC-LAB.md"
+      ],
+      [
+        "X16 For All Time",
+        "https://github.com/retrodores/x16-for-all-time/releases"
+      ]
+    ],
+    "download": "meatloaf-files",
+    "download_name": "Read-only Meatloaf file-service CGI",
+    "demo": "cgi-bin/x16/meatloaf/hello.cgi"
+  },
+  {
+    "id": "x16-serialcard",
+    "title": "X16 Serial & ESP32 Network Card",
+    "interface": "X16 serial expansion / x16net",
+    "wiki": "X16-Serialcard",
+    "summary": "TexElec's X16 serial/network expansion card gives the Commander X16 a serial connection to an ESP32 network modem. PETSGI's x16net-based BASIC loader uses that connection to request executable pages from Perl CGIs.",
+    "why": "Unlike PETdisk MAX and Meatloaf, this transport does not map native DOS disk requests to HTTP. The PETSGI client explicitly fetches an HTTP URL through x16net and loads the response, demonstrating the same server-side application patterns without an IEC network disk.",
+    "flow": "X16 app-specific loader → x16net / serial card → HTTP → Perl CGI → native X16 PRG",
+    "operations": [
+      [
+        "Return / menu selection",
+        "HTTP GET of page selector",
+        "Tokenized BASIC PRG; loader stages and runs it"
+      ],
+      [
+        "Form submission (form-enabled loader)",
+        "Bounded HTTP POST",
+        "Next page or validation result"
+      ],
+      [
+        "Catalog / asset download (loader 4)",
+        "HTTP GET",
+        "Reviewed standalone PRG or data asset; data is not executed"
+      ]
+    ],
+    "commands": "x16emu -rom rom.bin -serialcard -fsroot . -prg PETSGI-X16.PRG -run",
+    "setup": "Extract an application-specific ZIP with its matching x16net.bin into a writable folder, select the R49 serial/network overlay in X16 For All Time, start the PRG, and press Return. U changes the CGI URL. Use the physical card's firmware setup on hardware. This loader uses plain HTTP.",
+    "evidence": "PETSGI applications were exercised in the R49 serial/network emulator overlay. Physical serial card interoperability remains a separate hardware test. Interactive pages are bounded to 4,096 bytes; responses require an exact Content-Length, uncompressed binary bodies and the correct loader ABI.",
+    "links": [
+      [
+        "TexElec card and hardware information",
+        "https://texelec.com/product/commander-x16-serial-network-card/"
+      ],
+      [
+        "x16net driver project",
+        "https://github.com/retrodores/x16net"
+      ],
+      [
+        "X16 For All Time",
+        "https://github.com/retrodores/x16-for-all-time/releases"
+      ],
+      [
+        "Loader source and ABI notes",
+        "https://github.com/oodler577/p5-PETSGI/blob/main/client/x16/serialcard/README.md"
+      ]
+    ],
+    "download": "x16-serial-hello-world",
+    "download_name": "Standalone Serialcard Hello World CGI",
+    "demo": "cgi-bin/x16/serialcard/hello-world.cgi"
+  }
+]

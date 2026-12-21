@@ -7,7 +7,7 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model::ListId 2.169;
+package Config::Model::ListId 2.170;
 
 use 5.20.0;
 use Mouse;
@@ -20,7 +20,7 @@ extends qw/Config::Model::AnyId/;
 
 with "Config::Model::Role::Grab";
 with "Config::Model::Role::ComputeFunction";
-with "Config::Model::Role::Utils";
+use Config::Model::Utils qw/resolve_arg_shortcut/;
 # this requires backup method from Config::Model::AnyThing
 with "Config::Model::Role::WarpSubject";
 
@@ -509,7 +509,7 @@ sub create_default {
 }
 
 sub load_data ($self, @args) {
-    my %args = _resolve_arg_shortcut(\@args, 'data');
+    my %args = resolve_arg_shortcut(\@args, 'data');
     my $raw_data = delete $args{data};
     my $check    = $self->_check_check( $args{check} );
 
@@ -557,7 +557,7 @@ Config::Model::ListId - Handle list element for configuration model
 
 =head1 VERSION
 
-version 2.169
+version 2.170
 
 =head1 SYNOPSIS
 
@@ -589,7 +589,7 @@ Returns the number of elements of the list.
 
 =head2 fetch_gist
 
-Returns the gist of the array, i.e. a string containg the
+Returns the gist of the array, i.e. a string containing the
 list of value gist, truncated to 15 char.
 
 This applies to list of values or to list of nodes.
@@ -747,9 +747,9 @@ loads C< [ 'foo','bar']> in C<$elt>
 
 =head2 sort_algorithm
 
-Returns a sub used to sort the list elements. See
-L<perlfunc/sort>. Used only for list of leaves. This method can be
-overridden to alter sort order.
+Returns a sub used to sort the list elements. By default, this sub
+sorts according the gist value. See L</sort> and L<perlfunc/sort> for
+details. This method can be overridden to alter sort order.
 
 =head2 get_info
 

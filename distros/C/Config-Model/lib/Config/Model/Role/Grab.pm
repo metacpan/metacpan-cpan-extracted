@@ -7,7 +7,7 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model::Role::Grab 2.169;
+package Config::Model::Role::Grab 2.170;
 
 # ABSTRACT: Role to grab data from elsewhere in the tree
 
@@ -21,7 +21,8 @@ use List::MoreUtils qw/any/;
 use Mouse::Util;
 use Log::Log4perl qw(get_logger :levels);
 
-with "Config::Model::Role::Utils";
+use Config::Model::Utils qw/resolve_arg_shortcut/;
+use Config::Model::StringUtils qw/quoted_string_re split_string select_re/;
 use feature qw/signatures postderef/;
 no warnings qw/experimental::signatures experimental::postderef/;
 
@@ -39,20 +40,31 @@ sub unquote (@in) {
     return @in;
 }
 
+my $quoted_string = quoted_string_re();
+
+my $select_re = select_re();
+
 sub _split_cmd ($cmd) {
     $logger->trace("split on: ->$cmd<-");
 
-    my $quoted_string = qr/
-                              (?: "(?: \\" | [^"] )*? ") | # double quoted string
-                              (?: '(?: \\' | [^'] )*? ')   # single quoted string
-                          /x;
+    my $function_args = qr/(?:
+                               \(                          # opening (
+                               (?:
+                                   $quoted_string ,? | # quoted string, maybe with a comma
+                                   [^)"']+             # or any other char expect ) or a quoted string
+                               )+                      # many times
+                               \)                          # closing )
+                           )/x;
+
     # split in name, action, arg
     my @command =
         $cmd =~ /
                     ($quoted_string | \w[\w-]*)? # element name can be alone
                     (?:
-                        (:) # action
+                        (:\.\w+|:) # action
                         (
+                            $function_args  # capture parameters between ( )
+                        |
                             $quoted_string |
                             (?:[\w:\/\.\-\+]+)
                         )
@@ -73,7 +85,7 @@ sub _split_cmd ($cmd) {
 # Now returns an object and not a value !
 
 sub grab ($self, @args) {
-    my %args = _resolve_arg_shortcut(\@args, 'steps');
+    my %args = resolve_arg_shortcut(\@args, 'steps');
     my ( $steps, $mode, $autoadd, $type, $grab_non_available, $check ) =
         ( undef, 'strict', 1, undef, 0, 'yes' );
 
@@ -102,7 +114,7 @@ sub grab ($self, @args) {
     my $huge_string = ref $steps ? join( ' ', @$steps ) : $steps;
     return $self unless $huge_string;
 
-    my @command = _split_string($huge_string);
+    my @command = split_string($huge_string);
 
     my @saved = @command;
 
@@ -263,8 +275,26 @@ COMMAND:
             last;
         }
 
+        if (defined $action and $action eq ':.select') {
+            if ($self->find_selected_item($mode, $next_obj, \@found, $arg)) {
+                next COMMAND;
+            }
+            else {
+                return;
+            }
+        }
+
         # action can only be :
-        $next_obj = $next_obj->fetch_with_id(index => $arg, check => $check) if defined $action;
+        if (defined $action and $action eq ':') {
+            $next_obj = $next_obj->fetch_with_id(index => $arg, check => $check) if defined $action;
+
+        }
+        elsif (defined $action) {
+            Config::Model::Exception::User->throw(
+                message => "Unexpected action «$action» found in command ".
+                "«$huge_string». Check for mismatched quotes."
+            );
+        }
 
         push @found, $next_obj;
     }
@@ -289,8 +319,41 @@ COMMAND:
     return wantarray ? ( $return, @command ) : $return;
 }
 
+sub find_selected_item ($self, $mode, $next_obj, $found, $arg) {
+    my ($path, $op, $qvalue) = $arg =~ $select_re;
+
+    if ($op ne 'eq') {
+        Config::Model::Exception::User->throw(
+            message => "Cannot use operator '$op' on select command '$arg'. "
+            . "Only 'eq' operator is supported."
+        );
+    }
+
+    $logger->trace("select: path '$path', op '$op', arg '$qvalue'");
+    my ($value) = unquote($qvalue);
+
+    my @seen;
+    foreach my $candidate ($next_obj->fetch_all() ) {
+        push @seen, $candidate->grab_value($path);
+        if ($seen[-1] eq $value) {
+            $logger->trace("select$arg returns node " . $candidate->location);
+            $next_obj = $candidate;
+            push $found->@*, $next_obj;
+            return 1;
+        }
+    }
+
+    my $msg = "could not find item from '". $next_obj->name
+        . "' with .select($path $op $qvalue) among '". join("', '",@seen). "'";
+    $logger->debug($msg);
+
+    return if $mode eq 'loose';
+    Config::Model::Exception::User->throw(message => $msg);
+    return;
+}
+
 sub grab_value ($self, @args) {
-    my %args = _resolve_arg_shortcut(\@args, 'steps');
+    my %args = resolve_arg_shortcut(\@args, 'steps');
 
     my $obj = $self->grab(%args);
 
@@ -387,7 +450,7 @@ Config::Model::Role::Grab - Role to grab data from elsewhere in the tree
 
 =head1 VERSION
 
-version 2.169
+version 2.170
 
 =head1 SYNOPSIS
 
@@ -478,6 +541,18 @@ not alphanumeric.
 
 Go down using C<xxx> element and id C<yy> (valid for hash or list elements).
  Quotes must be used if id is not alphanumeric.
+
+=item xxx:.select(yyy eq "some_value")
+
+Only for list of nodes. Go down C<xxx> element and choose the id
+according to the value of C<yyy> element B<inside> of the node. The
+first matching element is used.
+
+For instance, here's the greb instruction with C<.select()> to get the
+I<short-name> of a I<FileStanza> element where the first item in
+I<Files> list is I<foo.c>:
+
+  FileStanza:.select(Files:0 eq 'foo.c') short-name
 
 =item ?xxx
 

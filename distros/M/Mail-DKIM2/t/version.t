@@ -2,9 +2,9 @@ use strict; use warnings;
 use Test::More;
 use Mail::DKIM2;
 use Mail::DKIM2::Common qw(DKIM2_DRAFT DKIM2_DATE);
-is(DKIM2_DRAFT, 'ietf-dkim-dkim2-spec-11', 'draft constant is -11');
-is($Mail::DKIM2::VERSION, '0.38', 'the distribution is 0.38');
-is(DKIM2_DATE, '2026-12-18', 'software date is the last DKIM2 behaviour change (draft -11)');
+is(DKIM2_DRAFT, 'ietf-dkim-dkim2-spec-12', 'draft constant is -12');
+is($Mail::DKIM2::VERSION, '0.39', 'the distribution is 0.39');
+is(DKIM2_DATE, '2026-12-21', 'software date is the last DKIM2 behaviour change (draft -12)');
 
 # One distribution version, carried by every module.
 ok($Mail::DKIM2::VERSION, 'Mail::DKIM2 has a version');
@@ -14,8 +14,8 @@ for my $m (qw(BodyHasher BodyPlan Common Digest DSN Gate HeaderParser HeaderPlan
     eval "require $pkg; 1" or die $@;
     is($pkg->VERSION, $Mail::DKIM2::VERSION, "$pkg carries the distribution version");
 }
-# No pointer to draft -06, -07, -08 or -09 may remain in lib/, bin/ or t/ (the
-# code targets -11; final review M3), except these history notes, which name
+# No pointer to draft -06, -07, -08, -09 or -11 may remain in lib/, bin/ or t/ (the
+# code targets -12; final review M3), except these history notes, which name
 # the draft that made a change. A "-07 contract", "-08 contract" or "-09
 # contract" (C1-C9, D1-D13, E1-E6 and their decisions) is history by name
 # and is not matched.
@@ -32,6 +32,7 @@ for my $m (qw(BodyHasher BodyPlan Common Digest DSN Gate HeaderParser HeaderPlan
         't/error-strings.t'          => ['-08 §14.2 dropped'],
         't/turscar.t'                => ['unchanged in draft-08'],
         't/spec09.t'                 => ['spec-09: the implementation contract', '2026-11-03-dkim2-spec-09-design.md'],
+        't/spec11-vectors.t'        => ['spec-11.json'],
     );
     my @files;
     File::Find::find({ no_chdir => 1, wanted => sub {
@@ -43,12 +44,12 @@ for my $m (qw(BodyHasher BodyPlan Common Digest DSN Gate HeaderParser HeaderPlan
         next if $f eq 't/version.t';
         open my $fh, '<', $f or die "$f: $!";
         while (my $line = <$fh>) {
-            next unless $line =~ /\b(?:spec|draft)-0[6789]\b|-0[6789] (?:§|sections?\b)/;
+            next unless $line =~ /\b(?:spec|draft)-(?:0[6789]|11)\b|-(?:0[6789]|11) (?:§|sections?\b)/;
             next if grep { index($line, $_) >= 0 } @{ $history{$f} || [] };
             push @stale, "$f:$.";
         }
     }
-    is_deeply(\@stale, [], 'no draft -06/-07/-08/-09 pointer in lib/, bin/ or t/ but the history notes')
+    is_deeply(\@stale, [], 'no draft -06/-07/-08/-09/-11 pointer in lib/, bin/ or t/ but the history notes')
         or diag(join "\n", @stale);
 }
 

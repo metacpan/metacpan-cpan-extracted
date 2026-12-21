@@ -27,7 +27,6 @@ build_requires:
   YAML::PP: '0'
   YAML::Tiny: '0'
   boolean: '0'
-  lib: '0'
 configure_requires:
   Module::Build: '0.34'
 dynamic_config: 0
@@ -72,6 +71,7 @@ requires:
   Text::Wrap: '0'
   base: '0'
   feature: '0'
+  lib: '0'
   open: '0'
   overload: '0'
   parent: '0'
@@ -84,7 +84,7 @@ resources:
   bugtracker: https://github.com/dod38fr/config-model/issues
   homepage: https://github.com/dod38fr/config-model/wiki
   repository: git://github.com/dod38fr/config-model.git
-version: '2.169'
+version: '2.170'
 x_generated_by_perl: v5.44.0
-x_serialization_backend: 'YAML::Tiny version 1.76'
+x_serialization_backend: 'YAML::Tiny version 1.78'
 x_spdx_expression: LGPL-2.1

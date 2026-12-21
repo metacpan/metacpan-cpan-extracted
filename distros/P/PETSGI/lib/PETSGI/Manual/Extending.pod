@@ -9,6 +9,9 @@ A target used by an Application supplies id, name, columns, rows,
 basic_start, basic_version, cpu and default_device accessors.
 Context::basic_program uses basic_start. BASIC::Program emits a common
 BASIC token subset. A new dialect requires token and execution tests.
+Use C<$program-E<gt>lines(<<'ENDBASIC')> to insert a numbered source block;
+this delegates to the same line insertion path and does not expand the
+token dialect. See L<PETSGI::Manual::Keywords>.
 Text-only page views use columns for width validation. Interactive
 menus require an actual renderer and a device-specific action.
 
@@ -19,7 +22,13 @@ encode_response. Convert wire parameters into a Request operation,
 then encode a Response. Keep application logic independent.
 The X16 serial loader has its own page protocol, adapted by
 Adapter::X16Files. Meatloaf accepts a target option, default c64.
-Do not assume any IEC hardware works until tested.
+Do not assume any IEC hardware works until tested. The experimental
+IEC lab uses C<PETSGI::Target::IEC> for the unexpanded VIC-20, C64,
+C64 Ultimate and native 40-column C128; it reuses the X16 and C64
+profiles. C<PETSGI::App::IECLab> uses the common token subset through
+Context::basic_program and ordinary resource registration. It does not
+implement a universal interactive Page renderer. See F<docs/IEC-LAB.md>
+and L<PETSGI::Manual::Meatloaf>.
 
 =head1 SOURCES
 

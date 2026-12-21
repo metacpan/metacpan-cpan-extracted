@@ -2,7 +2,9 @@ use strict;
 use warnings;
 package MetaCPAN::Client::Mirror;
 # ABSTRACT: A Mirror data object
-$MetaCPAN::Client::Mirror::VERSION = '2.044000';
+
+our $VERSION = '2.045000';
+
 use Moo;
 use Carp;
 
@@ -60,13 +62,15 @@ __END__
 
 =encoding UTF-8
 
+=for :stopwords Sawyer X Mickey Nasriachi ccode dnsrr inceptdate reitredate src tz
+
 =head1 NAME
 
 MetaCPAN::Client::Mirror - A Mirror data object
 
 =head1 VERSION
 
-version 2.044000
+version 2.045000
 
 =head1 SYNOPSIS
 
@@ -137,6 +141,15 @@ Array-Ref.
 =head2 location
 
 Array-Ref.
+
+=head1 BUGS
+
+Please report any bugs or feature requests on the bugtracker website
+L<https://github.com/metacpan/MetaCPAN-Client/issues>
+
+When submitting a bug or request, please include a test-file or a
+patch to an existing test-file that illustrates the bug or desired
+feature.
 
 =head1 AUTHORS
 

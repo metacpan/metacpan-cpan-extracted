@@ -5,7 +5,7 @@ nup - n-up, multi-column paged output for commands and files
 
 # VERSION
 
-Version 2.02
+Version 2.04
 
 # SYNOPSIS
 
@@ -47,7 +47,7 @@ Version 2.02
                             (e.g., a4, a4p, a3l)
      -o  --output=FILE      output file (PDF when it ends with .pdf)
          --pdf-opts=#       options for ansi2pdf (e.g., "-l 80")
-         --geometry         print the size and the kind of the device
+         --geometry         print the size of the device and the panes
          --white-board      black on white board
          --black-board      white on black board
          --green-board      white on green board
@@ -166,7 +166,7 @@ to `ansicolumn` as they were; give them by `--ac` now.
     Automatically disable page mode when only one column fits the
     terminal.  This is useful when using `nup` as `MANPAGER`,
     where single-column page splitting wastes space.  The border is not drawn
-    then (`none`), unless `--bs` is given.
+    then (`none`), unless `--bs` is given, and the text takes the whole width.
 
 - **-L**, **--lateral**
 
@@ -331,7 +331,11 @@ to `ansicolumn` as they were; give them by `--ac` now.
 - **--bs**=_STYLE_, **--border-style**=_STYLE_
 
     Set the border style. Default is `heavy-box`, and `none` with
-    `-A` in one column.
+    `-A` in one column.  A style may be followed by the parts to draw,
+    as `frame:rbc` (the right edge, the bottom line and the lines
+    between the panes); see [ansicolumn(1)](https://metacpan.org/pod/App%3A%3Aansicolumn).
+    The margin between the border and the text is not a part of the style:
+    give `--inset` to **ansicolumn**, as `--ac=--inset=0` for no margin.
 
 - **--ls**=_STYLE_, **--line-style**=_STYLE_
 
@@ -489,17 +493,31 @@ to `ansicolumn` as they were; give them by `--ac` now.
 
 - **--geometry**
 
-    Print the size of the device in columns and lines and its kind,
-    `tty` or `pdf`, and exit.  No file is read and no command is run.
+    Print the kind and the size of the device, and the panes and the
+    border in them, as `key=value` separated by spaces, and exit.  No
+    file is read and no command is run.
 
         $ nup -T a4p --geometry
-        100 60 pdf
+        device=pdf width=100 lines=60 panes=1 top=1 bottom=1 left=1 center=2 right=1 inset=1,1 span=96 height=60
         $ nup -o nup.pdf -P 80 --geometry
-        275 80 pdf
+        device=pdf width=275 lines=80 panes=3 top=1 bottom=1 left=1 center=2 right=1 inset=1,1 span=87 height=80
+
+    `device` is `tty` or `pdf`, and `width` and `lines` are the size
+    of the device in columns and lines.  `panes` is the number of the
+    panes in a row.  The rest are told by **ansicolumn --ask-geometry**
+    (see [ansicolumn(1)](https://metacpan.org/pod/App%3A%3Aansicolumn)), with the options which **nup**
+    gives to it: the lines of the top and the bottom of the border
+    (`top`, `bottom`), the columns of the lines on its left and right
+    edges and between the panes (`left`, `right`, `center`), the margin
+    on the left and the right of the text (`inset`), the width of a pane
+    inside them (`span`) and the height of a page (`height`).
+    They are not printed with an **ansicolumn** without the option.
 
     For a paper, the size is that of a sheet, which follows `-T`, `-o`,
     `-P`, `-w`, the number of rows and `--pdf-opts`.  For the terminal,
-    it is the size of the terminal, or the width given by `-w`.  This
+    it is the size of the terminal, or the width given by `-w`, and in
+    herdr, with **less** on the alternate screen, the column more which
+    **nup** uses there: it is the size for the output to the terminal.  This
     is for a program that formats text before giving it to `nup`, as
     [mdee(1)](https://metacpan.org/pod/App%3A%3Amdee) does.
 

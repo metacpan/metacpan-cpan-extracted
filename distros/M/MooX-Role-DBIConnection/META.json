@@ -4,7 +4,7 @@
       "Max Maischein <corion@cpan.org>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "ExtUtils::MakeMaker version 7.64, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
    "license" : [
       "perl_5"
    ],
@@ -33,14 +33,16 @@
       "runtime" : {
          "requires" : {
             "DBI" : "0",
-            "Moo" : "2",
+            "Moo::Role" : "0",
             "experimental" : "0.032",
             "perl" : "5.020"
          }
       },
       "test" : {
          "requires" : {
+            "Data::Dumper" : "0",
             "Module::Load" : "0",
+            "Moo" : "0",
             "Test2::V0" : "0"
          }
       }
@@ -59,7 +61,7 @@
          "web" : "https://github.com/Corion/MooX-Role-DBIConnection"
       }
    },
-   "version" : "0.07",
-   "x_serialization_backend" : "JSON::PP version 4.07",
+   "version" : "0.08",
+   "x_serialization_backend" : "JSON::PP version 4.16",
    "x_static_install" : 1
 }

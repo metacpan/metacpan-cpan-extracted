@@ -6,6 +6,10 @@ use lib './t';
 use ac;
 use Data::Section::Simple qw(get_data_section);
 
+# do not read the rc file of the user
+use File::Spec;
+$ENV{HOME} = File::Spec->rel2abs('t/home');
+
 is(ac->new()->exec(''), '', 'empty');
 is(ac->new(qw(-t))->exec(''), '', 'empty: -t');
 
@@ -60,9 +64,9 @@ for (
        'padding: all lines have equal length');
 }
 
-my @isolation_opt = qw(-P6 -c40 --border=none);
+my @isolation_opt = qw(-P6 -c40 --border=none --inset=0);
 
-# single-line paragraph (title only)
+# a paragraph of one line is not isolated
 $stdin = join '', map "$_\n", qw(line1 line2 line3 line4), '', qw(TITLE), '', qw(line5 line6);
 
 for (
@@ -93,7 +97,7 @@ $stdin = join '', map "$_\n", qw(line1 line2 line3 line4 line5 line6 line7 line8
     is(ac->new(@isolation_opt, '--isolation')->exec($stdin),    $expected, 'isolation-noblank');
 }
 
-my @formfeed_opt = qw(-P6 -C1 -c40 --border=none -D --fillup=pane --fillup-str=~);
+my @formfeed_opt = qw(-P6 -C1 -c40 --border=none --inset=0 -D --fillup=pane --fillup-str=~);
 
 for (
     [ 'ff-basic'   => "a\nb\nc\n\fd\ne\nf\n" ],
@@ -202,12 +206,12 @@ g     hh  iii
 81	82	83	84	85	86	87	88	89	90
 91	92	93	94	95	96	97	98	99	100
 @@ no-isolation-single
-line1   TITLE
-line2
-line3   line5
-line4   line6
+line1
+line2   line5
+line3   line6
+line4
 
-
+TITLE
 @@ isolation-single
 line1
 line2   line5

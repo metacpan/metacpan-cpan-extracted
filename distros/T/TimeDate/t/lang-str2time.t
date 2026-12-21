@@ -3,6 +3,11 @@ use warnings;
 use Test::More;
 use Date::Language;
 use Date::Parse;
+use FindBin ();
+use lib "$FindBin::Bin/lib";
+use TimeDatePlatform qw(post2038_ok);
+
+my $post2038 = post2038_ok();
 
 my $lang = Date::Language->new('English');
 
@@ -126,6 +131,9 @@ my $lang = Date::Language->new('English');
 
     # Also test years in the 2000s range
     for my $y (0, 1, 26, 50, 68) {
+      SKIP: {
+        skip "gmtime or Time::Local cannot handle dates after 2038 on this perl", 3
+            if $y > 38 && !$post2038;
         my $date = "15 Mar $y GMT";
         my $dp = str2time($date);
         my $dl = $lang->str2time($date);
@@ -137,6 +145,7 @@ my $lang = Date::Language->new('English');
             is($dl_year, $dp_year,
                 "two-digit year $y: Language ($dl_year) matches Parse ($dp_year)");
         }
+      }
     }
 }
 

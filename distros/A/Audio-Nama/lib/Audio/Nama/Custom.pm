@@ -1,13 +1,17 @@
 # ---------------- User Customization ---------------
 
 package Audio::Nama;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 
 sub setup_user_customization {
 	my $filename = $file->user_customization();
 
 	# effect aliases from .namarc
-	for( keys %{$config->{alias}->{effect}} )
+	for( keys $config->{alias}->{effect}->%* )
 	{ my $longform = $config->{alias}->{effect}->{$_};
 		 if(effect_index($longform))
 			{
@@ -19,7 +23,7 @@ sub setup_user_customization {
 			}
  	} 
 	return unless -r $filename;
-	say("reading user customization file $filename");
+	Audio::Nama::notify("reading user customization file $filename");
 	my %custom;
 	unless (%custom = do $filename) {
 		throw("couldn't parse $filename: $@\n") if $@;
@@ -30,7 +34,7 @@ sub setup_user_customization {
 	{ no warnings 'redefine';
 		*prompt = $custom{prompt} if $custom{prompt};
 	}
-	my @commands = keys %{ $custom{commands} };
+	my @commands = keys $custom{commands}->%*;
 	for my $cmd(@commands){
 		#my $coderef = gen_coderef($cmd,$custom{commands}{$cmd}) or next;
 		$text->{user_command}->{$cmd} = $custom{commands}{$cmd};

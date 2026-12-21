@@ -14,7 +14,7 @@ use version 0.77 ( );
 use strict;
 use warnings;
 
-our $VERSION = version->declare('v0.1.0');
+our $VERSION = version->declare('v0.1.1');
 
 =encoding utf8
 
@@ -94,7 +94,8 @@ Gisbert W. Selke, TapirSoft Selke & Selke GbR <gws@cpan.org>
 =head1 COPYRIGHT AND LICENCE
 
 The data for the XML file were prepared based on
-L<https://en.wikipedia.org/wiki/Lagos_Rail_Mass_Transit>, used under the CC-SA 4.0 License.
+L<https://en.wikipedia.org/wiki/Lagos_Rail_Mass_Transit> and the linked pages for
+the Blue and the Red lines, used under the CC-SA 4.0 License.
 The module itself is free software; you may redistribute and/or modify
 it under the same terms as Perl itself.
 

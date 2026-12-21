@@ -301,7 +301,8 @@ token_decl:
     }
 /* yagg's own: a token's values, as in the .lg file, so that the grammar
    needs no .lg file for it. ( "a" | "b" ) is an alternation, [ "x" | "y" ]
-   an equivalence class, [ "id_#" ] an equivalence generator, and
+   an equivalence class, [ "id_#" ] an equivalence generator, ( "id_#" ) an
+   alternation generator, and
    ( class Name ) and [ class Name ] take their values from a C++ class.
    Plain words need no quotes. */
 | id int_opt terminal_values
@@ -317,14 +318,17 @@ token_decl:
 terminal_values:
   '(' terminal_value_list ')'
     {
-      @{$_[2]} == 1
+      # A generator can be the last value, after literals: ( 0 | "#" )
+      $_[2][-1] =~ /^"(?:.*[^\\])?#/
+        ? { data => $_[2], type => 'alternation generator' }
+        : @{$_[2]} == 1
         ? { data => $_[2][0], type => 'simple' }
         : { data => $_[2], type => 'alternation' };
     }
 | '[' terminal_value_list ']'
     {
-      @{$_[2]} == 1 && $_[2][0] =~ /^".*[^\\]#/
-        ? { data => $_[2][0], type => 'equivalence generator' }
+      $_[2][-1] =~ /^"(?:.*[^\\])?#/
+        ? { data => $_[2], type => 'equivalence generator' }
         : { data => $_[2], type => 'equivalence alternation' };
     }
 | BRACKETED_ID
@@ -707,10 +711,11 @@ sub _Lexer
     return ('EPILOGUE', [substr($$input, $pos), $lineno[0]]);
   };
 
-  #Skip blanks
+  # Skip blanks. A "#" before the next | ) or ] is a generator in a token's values, as in %token NUM ( 0 | # ), not a
+  # comment.
   $$input =~ m{\G((?:
                             \s+           # any white space char
-                        |   \#[^\n]*\n    # Perl like comments
+                        |   \#(?![ \t]*[|)\]])[^\n]*\n    # Perl like comments
                         |   /\*.*?\*/     # C like comments
                         |   //[^\n]*\n    # C++ like comments
                         )+)}xsgc
@@ -726,6 +731,19 @@ sub _Lexer
   };
 
   $lineno[0] = $lineno[1];
+
+  # A bare value in a token's values, as in the .lg file: a run of characters other than whitespace, quotes and
+  # | ( ) [ ] { }, before the next | ) or ], as in ( + | -> ), [ id_# ] or ( 0 | # ). A number stays a number. Only in
+  # the declarations, and not a word, which is an IDENT, or a directive.
+  $lexlevel == 0
+    and $$input =~ /\G(?!$id_re(?![^\s"'|()\[\]{}]))([^\s"'|()\[\]{}%<][^\s"|()\[\]{}]*)(?=\s*[|)\]])/gc
+    and do
+  {
+    my $value = $1;
+    return ('INT', [$value, $lineno[0]])
+      if $value =~ /^[+-]?(?:0[xX][0-9A-Fa-f]+|(?=\d|\.\d)\d*(?:\.\d*)?(?:[Ee][+-]?\d+)?)$/;
+    return ('STRING', ["\"$value\"", $lineno[0]]);
+  };
 
   # Tags. Any characters but <>, with nested pairs for C++ templates such as <std::vector<std::pair<int,int>>>
   $$input =~ /\G<\*>/gc

@@ -1,6 +1,10 @@
 # -------- CacheTrack ------
 package Audio::Nama;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 use Storable 'dclone';
 use Try::Tiny;
 use Audio::Nama::Globals qw(:all);
@@ -14,19 +18,21 @@ use Audio::Nama::Util qw(timer start_event stop_event);
 # processing_time
 # original_version
 # output_wav
+# output_channels - captured before temporarily changing track status to REC
 # orig_volume
 # orig_pan
+# on_complete - optional callback receiving the completed WAV path
 # bus - we are caching a bus
 
 sub cache_track { # launch subparts if conditions are met
 	logsub((caller(0))[3]);
 	my $args = {}; # to pass params to routines involved in caching
-	(my $track, $args->{additional_time}) = @_;
+	(my $track, $args->{additional_time}, $args->{on_complete}) = @_;
 
-	my $bus = $track->is_mixing;
+	my $bus = $track->is_mixer;
 	my $obj; # track or bus
 	my $name = $track->name;
-	if( $track->off ){
+	if( $track->candidate_off ){
 		my $bus = $track->is_mixer && ! $track->playback_version;
 		my $status = $bus ? MON : PLAY;
 		throw(qq(Cannot cache track "$name" with status OFF. Set to $status and try again)); 
@@ -41,15 +47,22 @@ sub cache_track { # launch subparts if conditions are met
 	$args->{original_version} = $bus ? 0 : $track->playback_version;
 	$args->{cached_version} = $track->last + 1;
 	$args->{track_rw} = $track->rw;
+    $args->{output_channels} = $track->output_channels;
 	$args->{main_rw} = $tn{Main}->rw;
 
 	$tn{Main}->set( rw => OFF);
 	$track->set( rw => REC);	
 
-	my @to_cache = cachable($track) or throw("Nothing to cache, skipping."), return;
+	my @to_cache = cachable($track);
+	unless (@to_cache) {
+		$track->set(rw => $args->{track_rw});
+		$tn{Main}->set(rw => $args->{main_rw});
+		throw("Nothing to cache, skipping.");
+		return;
+	}
 
 	$obj = $bus ? 'bus' : 'track';
-	pager("$name: Preparing to cache $obj with ",join ', ',@to_cache);
+	Audio::Nama::notify("$name: Preparing to cache $obj with ",join ', ',@to_cache);
 	if($bus)
 	{ generate_cache_bus_graph($args) }
 	else
@@ -58,14 +71,21 @@ sub cache_track { # launch subparts if conditions are met
 	my $result = process_cache_graph($g);
 	if ( $result )
 	{ 
-		pager("generated graph");
+		Audio::Nama::notify("generated graph");
 		deactivate_vol_pan($args);
-		cache_engine_run($args);
+		my $started = cache_engine_run($args);
 		reactivate_vol_pan($args);
+		unless ($started) {
+			$track->set(rw => $args->{track_rw});
+			$tn{Main}->set(rw => $args->{main_rw});
+			return;
+		}
 		return $args->{output_wav}
 	}
 	else
 	{ 
+		$track->set(rw => $args->{track_rw});
+		$tn{Main}->set(rw => $args->{main_rw});
 		throw("Empty routing graph. Aborting."); 
 		return;
 	}
@@ -85,13 +105,13 @@ sub cachable {
 
 sub deactivate_vol_pan {
 	my $args = shift;
-	unity($args->{track}, 'save_old_vol');
-	pan_set($args->{track}, 50);
+	$args->{track}->unity('save_old_vol');
+	$args->{track}->pan_set(50);
 }
 sub reactivate_vol_pan {
 	my $args = shift;
-	pan_back($args->{track});
-	vol_back($args->{track});
+	$args->{track}->pan_back;
+	$args->{track}->vol_back;
 }
 sub generate_cache_bus_graph {
 	my $args = shift;
@@ -99,15 +119,17 @@ sub generate_cache_bus_graph {
 	$args->{graph} = $g;
 	my $track = $args->{track};
 		
-	map{ $_->apply($g) } grep{ (ref $_) =~ /SubBus/ } Audio::Nama::Bus::all();
+	map{ $_->apply($g) } grep{ $_ isa 'Audio::Nama::SubBus' } Audio::Nama::Bus::all();
 
 	# set WAV output format
 	$g->set_vertex_attributes(
 		$track->name, 
-		{ format => signal_format($config->{cache_to_disk_format},$track->width),
-			version => ($args->{track_result_version}),
+		{ format => signal_format($config->{cache_to_disk_format},$args->{output_channels}),
+			version => $args->{cached_version},
 		}
 	); 
+	$args->{output_wav} = join_path($track->dir, $track->name . "_$args->{cached_version}.wav");
+	$g->set_vertex_attribute($track->name, full_path => $args->{output_wav});
 }
 
 sub generate_cache_track_graph {
@@ -135,7 +157,7 @@ sub generate_cache_track_graph {
 
 	# save the output file name to return later
 	
-	$args->{output_wav} = $cooked->current_wav;
+	$args->{output_wav} = join_path($args->{track}->dir, $cooked->current_wav);
 
 	# set WAV output format
 	
@@ -143,15 +165,15 @@ sub generate_cache_track_graph {
 	my $to_path = join_path($args->{track}->dir, $to_name);
 	$g->set_vertex_attributes(
 		$cooked->name, 
-		{ format => signal_format($config->{cache_to_disk_format},$cooked->width),
-			full_version => $to_path,
+		{ format => signal_format($config->{cache_to_disk_format},$args->{output_channels}),
+			full_path => $to_path,
 		}
 	); 
 		# set the input path
 		$g->add_path('wav_in',$args->{track}->name);
 		logpkg(__FILE__,__LINE__,'debug', "The graph after setting input path:\n$g");
 	
-	my $from_name = $args->{track}->name .  '_' . $args->{original_version} . '.wav';
+	my $from_name = $args->{track}->targets->{$args->{original_version}};
 	my $from_path = join_path($args->{track}->dir, $from_name);
 
 	$g->set_vertex_attributes(
@@ -188,11 +210,9 @@ sub cache_engine_run {
 
 	$args->{processing_time} = $setup->{audio_length} + $args->{additional_time};
 
-	pager($args->{track}->name.": processing time: ". d2($args->{processing_time}). " seconds");
-	pager("Starting cache operation. Please wait.");
+	Audio::Nama::notify($args->{track}->name.": processing time: ". d2($args->{processing_time}). " seconds");
+	Audio::Nama::notify("Starting cache operation. Please wait.");
 	
-	revise_prompt(" "); 
-
 	# we try to set processing time this way
 	ecasound_iam("cs-set-length $args->{processing_time}"); 
 
@@ -200,20 +220,26 @@ sub cache_engine_run {
 
 	# ensure that engine stops at completion time
 	$setup->{cache_track_args} = $args;
- 	start_event(poll_engine => timer(1, 0.5, \&poll_progress));
+	start_event(poll_engine => timer(1, 0.5, \&poll_progress));
+	return 1;
 }
 sub complete_caching {
 	logsub((caller(0))[3]);
-	my $args = shift;	
-	my $name = $args->{track}->name;
-	my @files = grep{/$name/} new_files_were_recorded();
-	if (@files ){ 
-		
-		update_cache_map($args);	
-		caching_cleanup($args);
-
-	} else { throw("track cache operation failed!") }
+	my $args = shift;
+	my @files = grep { $_ eq $args->{output_wav} } new_files_were_recorded();
+	unless (@files) {
+		undef $setup->{cache_track_args};
+		$args->{track}->set(rw => $args->{track_rw});
+		$tn{Main}->set(rw => $args->{main_rw});
+		throw("track cache operation failed!");
+		return;
+	}
+	update_cache_map($args);
+	caching_cleanup($args);
+	# Release the old operation before its callback can start another one.
 	undef $setup->{cache_track_args};
+	$args->{on_complete}->($args->{output_wav}) if $args->{on_complete};
+	return 1;
 }
 sub update_cache_map {
 	logsub((caller(0))[3]);
@@ -228,7 +254,7 @@ sub update_cache_map {
 	my $track = $args->{track};
 
 	my @inserts = $track->get_inserts;
-	my @all_ops = @{$track->ops};
+	my @all_ops = $track->ops->@*;
 	my @ops_to_remove = $track->user_ops;
 	
 	my %constructor_args = 
@@ -245,7 +271,7 @@ sub update_cache_map {
 	$constructor_args{region} = [ $track->region_start, $track->region_end ] if $track->is_region;
 	$constructor_args{fade_data} = [ map  { $_->as_hash } $track->fades ]
 		if $track->fades;
-	$constructor_args{track_target_original} = $track->target if $track->target; 
+	$constructor_args{track_target} = $track->target if $track->target; 
 	#say "constructor args: ",Dumper \%constructor_args;
 	my $ec = Audio::Nama::EffectChain->new( %constructor_args );
 
@@ -259,9 +285,9 @@ sub update_cache_map {
 
 	my $act = $args->{bus} ? 'reactivate bus' 
 								: "restore version $args->{original_version}";
-	pager(qq(Saving attributes for cached $obj "$track->name"));
+	Audio::Nama::notify(qq(Saving attributes for cached $obj "$track->name"));
 
-	pager(qq(The 'uncache' command on this track will $act, 
+	notify(qq(The 'uncache' command on this track will $act,
 and restore any effects, fades, inserts or region definition.));
 
 	my $filename = $track->targets->{$args->{cached_version}};
@@ -275,7 +301,7 @@ and restore any effects, fades, inserts or region definition.));
 	$tagname =~ s/ /-/g;
 	try{ git(tag => $tagname, '-a','-m',$msg) };
 	$track->add_system_version_comment($args->{cached_version}, $msg);
-	pager($msg); 
+	Audio::Nama::notify($msg); 
 }
 
 sub caching_cleanup {
@@ -285,11 +311,10 @@ sub caching_cleanup {
 		$args->{track}->set( rw => PLAY);
 		$ui->global_version_buttons(); # recreate
 		$ui->refresh();
-		revise_prompt("default"); 
 }
 sub poll_progress {
-	my $args = $setup->{cache_track_args};
-	print ".";
+	my $args = $setup->{cache_track_args} or return;
+	Audio::Nama::terminal_print(".");
 	my $status = ecasound_iam('engine-status'); 
 	my $here   = ecasound_iam("getpos");
 	update_clock_display();
@@ -300,9 +325,20 @@ sub poll_progress {
 		   $status =~ /finished|error|stopped/ 
 		or $here > $args->{processing_time};
 
-	pager("Done.");
-	logpkg(__FILE__,__LINE__,'debug', engine_status(current_position(),2,1));
-	#revise_prompt();
+	ecasound_iam("stop") if $status eq "running";
+	ecasound_iam("cs-disconnect"); # close and flush the output before encoding
+	if ($status =~ /error|stopped/) {
+		stop_event('poll_engine');
+		$ui->reset_engine_mode_color_display();
+		undef $setup->{cache_track_args};
+		$args->{track}->set(rw => $args->{track_rw});
+		$tn{Main}->set(rw => $args->{main_rw});
+		throw("Cache rendering did not finish; skipping encoding.");
+		return;
+	}
+
+	Audio::Nama::notify("Done.");
+	logpkg(__FILE__,__LINE__,'debug', engine_status(current_position()));
 	stop_polling_cache_progress($args);
 }
 sub stop_polling_cache_progress {
@@ -316,7 +352,7 @@ sub stop_polling_cache_progress {
 sub uncache_track { 
 	my $track = shift;
 	local $this_track;
-	$track->play or 
+	$track->candidate_play or
 		throw($track->name, ": cannot uncache unless track is set to PLAY, skipping."), return;
 	my $version = $track->playback_version;
 	my ($ec) = is_cached($track, $version);
@@ -327,14 +363,15 @@ sub uncache_track {
 You must remove them before you can uncache this version."), return;
 		
 	$ec->add($track);
+	$track->set(target => $ec->track_target) if defined $ec->track_target;
 	if ($track->is_mixer and not $ec->track_version_original) {
 		$track->set(rw => MON);
-		pager("Enabling bus $track->{group} by setting mix track $track->{name} to MON");
+		Audio::Nama::notify("Enabling bus $track->{group} by setting mix track $track->{name} to MON");
 	} else {
 		my $v = $ec->track_version_original;
 		$track->set( version => $v);
-		pager("Track $track->{name}: selecting previously cached version $v");
-		$track->is_region and pager(
+		Audio::Nama::notify("Track $track->{name}: selecting previously cached version $v");
+		$track->is_region and Audio::Nama::notify(
 			"Track $track->{name}: setting original region bounded by marks "
 				. $track->region_start. " and ". $track->region_end) 	
 		}

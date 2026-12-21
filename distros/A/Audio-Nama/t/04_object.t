@@ -1,5 +1,9 @@
 use Test2::Bundle::More;
-use strict;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 
 $ENV{NAMA_VERBOSE_TEST_OUTPUT} and diag ("TESTING $0\n");
 $ENV{NAMA_VERBOSE_TEST_OUTPUT} and diag "testing trivial class Apple";
@@ -11,7 +15,7 @@ package main;
 
 my $apple = Apple->new(color => 'green');
 
-is( ref $apple, 'Apple', "instantiation") ;
+ok( $apple isa 'Apple', "instantiation") ;
 
 is( $apple->color, 'green', "accessor" ); 
 

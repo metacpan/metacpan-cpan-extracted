@@ -1,0 +1,198 @@
+class TestCase::UV::TCP {
+  use UV::Loop;
+  use Sys::Socket::Constant as SOCKET_C;
+  use Sys::IO;
+  use Sys::Socket::Util;
+  use UV::Constant as UV_C;
+  use Sys;
+  use UV::Request::Connect;
+    
+  static method tcp : int () {
+    
+    # $fd2 -> $fd1
+    {
+      my $uv_loop = UV::Loop->new;
+      
+      my $fd1 = -1;
+      my $fd2 = -1;
+      Sys::Socket::Util->inet_socketpair(\$fd1, \$fd2, SOCKET_C->AF_INET, SOCKET_C->SOCK_STREAM, 0);
+      
+      Fn->defer([$fd1 : int, $fd2 : int] method : void () {
+        Sys::IO->close($fd1);
+        Sys::IO->close($fd2);
+      });
+      
+      Sys::Socket::Util->set_blocking($fd1, 0);
+      Sys::Socket::Util->set_blocking($fd2, 0);
+      
+      my $fd1_tcp = UV::Handle::TCP->new;
+      $uv_loop->tcp_init($fd1_tcp);
+      $fd1_tcp->open(Sys::IO->dup($fd1));
+      
+      my $fd2_tcp = UV::Handle::TCP->new;
+      $uv_loop->tcp_init($fd2_tcp);
+      $fd2_tcp->open(Sys::IO->dup($fd2));
+      
+      my $read_data = new_string_len 5;
+      my $read_length_ref = [-1];
+      my $status_ref = [-1];
+      
+      my $read_cb = [$fd1_tcp : UV::Handle::TCP, $read_data : mutable string, $read_length_ref : int[], $status_ref : int[]] method : void ($uv_stream : UV::Handle::Stream, $nread : int, $buf : string) {
+        if ($nread > 0) {
+          my $copy_len = $nread > 5 ? 5 : (int)$nread;
+          for (my $i = 0; $i < $copy_len; $i++) {
+            $read_data->[$i] = $buf->[$i];
+          }
+          $read_length_ref->[0] = (int)$nread;
+        }
+        else {
+          $status_ref->[0] = (int)$nread;
+        }
+        $uv_stream->read_stop;
+        $uv_stream->close_safe;
+        $fd1_tcp->close_safe;
+      };
+      weaken $read_cb->{fd1_tcp};
+      
+      $fd1_tcp->read_start($read_data, 5, $read_cb);
+      
+      my $write_req = UV::Request::Write->new;
+      $write_req->write($fd2_tcp, "hello", 5, [$fd2_tcp : UV::Handle::TCP] method : void ($req : UV::Request::Write, $status : int) {
+        $fd2_tcp->close_safe;
+      });
+      
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+      
+      unless ($read_length_ref->[0] == 5 && $read_data eq "hello") {
+        return 0;
+      }
+    }
+    
+    # $fd1 -> $fd2
+    {
+      my $uv_loop = UV::Loop->new;
+      
+      my $fd1 = -1;
+      my $fd2 = -1;
+      Sys::Socket::Util->inet_socketpair(\$fd1, \$fd2, SOCKET_C->AF_INET, SOCKET_C->SOCK_STREAM, 0);
+      
+      Fn->defer([$fd1 : int, $fd2 : int] method : void () {
+        Sys::IO->close($fd1);
+        Sys::IO->close($fd2);
+      });
+      
+      Sys::Socket::Util->set_blocking($fd1, 0);
+      Sys::Socket::Util->set_blocking($fd2, 0);
+      
+      my $fd1_tcp = UV::Handle::TCP->new;
+      $uv_loop->tcp_init($fd1_tcp);
+      $fd1_tcp->open(Sys::IO->dup($fd1));
+      
+      my $fd2_tcp = UV::Handle::TCP->new;
+      $uv_loop->tcp_init($fd2_tcp);
+      $fd2_tcp->open(Sys::IO->dup($fd2));
+      
+      my $read_data = new_string_len 5;
+      my $read_length_ref = [-1];
+      my $status_ref = [-1];
+      
+      my $read_cb = [$fd2_tcp : UV::Handle::TCP, $read_data : mutable string, $read_length_ref : int[], $status_ref : int[]] method : void ($uv_stream : UV::Handle::Stream, $nread : int, $buf : string) {
+        if ($nread > 0) {
+          my $copy_len = $nread > 5 ? 5 : (int)$nread;
+          for (my $i = 0; $i < $copy_len; $i++) {
+            $read_data->[$i] = $buf->[$i];
+          }
+          $read_length_ref->[0] = (int)$nread;
+        }
+        else {
+          $status_ref->[0] = (int)$nread;
+        }
+        $uv_stream->read_stop;
+        $uv_stream->close_safe;
+        $fd2_tcp->close_safe;
+      };
+      weaken $read_cb->{fd2_tcp};
+      
+      $fd2_tcp->read_start($read_data, 5, $read_cb);
+      
+      my $write_req = UV::Request::Write->new;
+      $write_req->write($fd1_tcp, "hello", 5, [$fd1_tcp : UV::Handle::TCP] method : void ($req : UV::Request::Write, $status : int) {
+        $fd1_tcp->close_safe;
+      });
+      
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+      
+      unless ($read_length_ref->[0] == 5 && $read_data eq "hello") {
+        return 0;
+      }
+    }
+    
+    return 1;
+  }
+  
+  static method connect : int () {
+    
+    # Connect to local TCP server (127.0.0.1)
+    {
+      my $uv_loop = UV::Loop->new;
+      
+      my $server_fd = -1;
+      Sys->socket(\$server_fd, SOCKET_C->AF_INET, SOCKET_C->SOCK_STREAM, 0);
+      
+      my $server_addr = Sys::Socket::Util->sockaddr_in(0, Sys::Socket::Util->inet_aton("127.0.0.1"));
+      Sys->bind($server_fd, $server_addr);
+      Sys->listen($server_fd, SOCKET_C->SOMAXCONN);
+      
+      my $bound_addr = (Sys::Socket::Sockaddr::In)Sys->getsockname($server_fd);
+      my $connect_addr = Sys::Socket::Util->sockaddr_in(
+        Sys::Socket->ntohs((short)$bound_addr->sin_port),
+        Sys::Socket::Util->inet_aton("127.0.0.1")
+      );
+      
+      my $accepted_fd_ref = [-1];
+      my $accepted_ref = [0];
+      
+      my $client_tcp = UV::Handle::TCP->new;
+      $uv_loop->tcp_init($client_tcp);
+      
+      my $status_ref = [-1];
+      my $called_ref = [0];
+      
+      my $req_connect = UV::Request::Connect->new;
+      my $connect_cb = [$client_tcp : UV::Handle::TCP, $server_fd : int, $accepted_fd_ref : int[], $accepted_ref : int[], $status_ref : int[], $called_ref : int[]] method : void ($req : UV::Request::Connect, $status : int) {
+        $called_ref->[0]++;
+        $status_ref->[0] = $status;
+        
+        my $accepted_fd = -1;
+        Sys->accept(\$accepted_fd, $server_fd);
+        $accepted_fd_ref->[0] = $accepted_fd;
+        if ($accepted_fd >= 0) {
+          $accepted_ref->[0] = 1;
+        }
+        
+        $client_tcp->close_safe;
+      };
+      weaken $connect_cb->{client_tcp};
+      
+      $client_tcp->connect($req_connect, $connect_addr, $connect_cb);
+      
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+      
+      if ($accepted_fd_ref->[0] >= 0) {
+        Sys::IO->close($accepted_fd_ref->[0]);
+      }
+      Sys::IO->close($server_fd);
+      
+      unless ($called_ref->[0] == 1 && $status_ref->[0] == 0 && $accepted_ref->[0] == 1) {
+        return 0;
+      }
+      
+      if ($req_connect->connect_cb) {
+        return 0;
+      }
+    }
+    
+    return 1;
+  }
+  
+}

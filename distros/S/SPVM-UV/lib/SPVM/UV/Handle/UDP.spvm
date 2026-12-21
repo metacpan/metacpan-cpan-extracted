@@ -1,0 +1,47 @@
+# Copyright (c) 2026 Yuki Kimoto
+# MIT License
+
+class UV::Handle::UDP extends UV::Handle {
+  
+  version_from UV;
+  
+  use Resource::UV;
+  use UV::Resource::UV;
+  use UV::Callback::Recv;
+  use UV::Callback::Send;
+  use UV::Request::Send;
+  use Sys::Socket::Sockaddr;
+  
+  # Fields
+  has recv_cb : ro UV::Callback::Recv;
+  
+  has recv_buffer : ro mutable string;
+  
+  has recv_buffer_length : ro int;
+  
+  has recv_buffer_offset : ro int;
+  
+  # Class methods
+  native static method new : UV::Handle::UDP ();
+  
+  # Instance methods
+  native method open : void ($fd : int);
+  
+  native method send : UV::Request::Send ($data : string, $addr : Sys::Socket::Sockaddr, $send_cb : UV::Callback::Send);
+  
+  native method recv_start : void ($buffer : mutable string, $buffer_length : int, $cb : UV::Callback::Recv, $buffer_offset : int = 0);
+  
+  native method recv_stop : void ();
+  
+  native method connect : void ($addr : Sys::Socket::Sockaddr);
+  
+  method close : void ($close_cb : UV::Callback::Close = undef) {
+    
+    if ($self->{loop}) {
+      $self->recv_stop;
+      
+      $self->SUPER::close($close_cb);
+    }
+  }
+  
+}

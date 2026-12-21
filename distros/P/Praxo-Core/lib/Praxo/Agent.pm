@@ -3,9 +3,11 @@ package Praxo::Agent;
 use strict;
 use warnings;
 use Exporter 'import';
+use Scalar::Util qw(looks_like_number);
 use Praxo::Json ();
 use Praxo::Models ();
 use Praxo::Errors qw(praxo_error error_code);
+use Praxo::Execution ();
 
 our @EXPORT_OK = qw(run_agent);
 
@@ -111,6 +113,8 @@ sub new {
         interrupt_on => [],
         on_interrupt_decision => undef,
         on_interrupt => undef,
+        deadline => undef,
+        outcome_ledger => undef,
     }, $class;
 }
 
@@ -145,7 +149,35 @@ sub new {
     return bless { options => $options }, $class;
 }
 
+sub _deadline_error {
+    my $error;
+    eval {
+        Praxo::Errors::praxo_error(
+            'AGENT_DEADLINE_EXCEEDED', 'agent: execution deadline exceeded',
+        );
+        1;
+    };
+    $error = $@;
+    return $error;
+}
+
 sub run {
+    my ($self, $session, $prompt) = @_;
+    my $options = $self->{options};
+    my $deadline = $options->{deadline};
+    if (defined $deadline
+        && (!looks_like_number($deadline) || $deadline <= 0)) {
+        die _deadline_error();
+    }
+    if (defined $deadline) {
+        return Praxo::Execution::with_deadline_scope($deadline, sub {
+            return $self->_run_impl($session, $prompt);
+        });
+    }
+    return $self->_run_impl($session, $prompt);
+}
+
+sub _run_impl {
     my ($self, $session, $prompt) = @_;
     my $options = $self->{options};
     my $max_steps = ($options->{max_steps} // 0) > 0 ? $options->{max_steps} : 8;
@@ -160,9 +192,12 @@ sub run {
     my $usage = Praxo::Models::usage();
     my $step = 0;
     my $result;
+    my $committed = 0;
     my $ok = eval {
+        Praxo::Execution::check_deadline();
         _emit($options, 'run.started', $session->{id}, $run_id);
         for $step (1 .. $max_steps) {
+            Praxo::Execution::check_deadline();
             _authorize($options, Praxo::Models::action(
                 kind => 'model.generate', session_id => $session->{id},
             ));
@@ -176,9 +211,11 @@ sub run {
                 tools => $options->{tools} ? $options->{tools}->specs() : [],
                 tool_choice => $options->{tool_choice},
             );
+            Praxo::Execution::check_deadline();
             my $response = $options->{on_delta} && $options->{model}->can('generate_stream')
                 ? $options->{model}->generate_stream($request, $options->{on_delta})
                 : $options->{model}->generate($request);
+            Praxo::Execution::check_deadline();
             $usage = Praxo::Models::usage_plus($usage, $response->{usage} // {});
             my $total = ($usage->{inputTokens} // 0) + ($usage->{outputTokens} // 0);
             Praxo::Errors::praxo_error('AGENT_MAX_TOKENS', 'token budget')
@@ -187,13 +224,28 @@ sub run {
             push @messages, $message;
             my $calls = $message->{toolCalls} // [];
             if (!@$calls) {
-                _emit($options, 'run.completed', $session->{id}, $run_id);
                 $result = Praxo::Models::run_result(
                     run_id => $run_id,
                     output => $message->{content} // '',
                     steps => $step,
                     usage => $usage,
                 );
+                $committed = 1;
+                _emit($options, 'run.completed', $session->{id}, $run_id);
+                eval {
+                    Praxo::Execution::record_outcome(
+                        $options->{outcome_ledger},
+                        run_id => $run_id,
+                        session_id => $session->{id},
+                        state => 'succeeded',
+                        reason => 'OK',
+                        effect_certainty => 'unknown',
+                        retry_authorized => 0,
+                    );
+                    1;
+                } or do {
+                    Praxo::Errors::attach_result_secondary($result, $@);
+                };
                 last;
             }
             for my $call (@$calls) {
@@ -207,11 +259,43 @@ sub run {
     };
     if (!$ok) {
         my $error = $@;
+        if (Praxo::Execution::deadline_expired()
+            && error_code($error) ne 'AGENT_DEADLINE_EXCEEDED') {
+            my $deadline_error = _deadline_error();
+            Praxo::Errors::attach_secondary($deadline_error, $error);
+            $error = $deadline_error;
+        }
+        if (!$committed
+            && Praxo::Errors::error_code($error) eq 'AGENT_CANCELLED') {
+            eval {
+                _emit_stream($options, $run_id, $session->{id}, 'values', 0, {
+                    status => 'cancelled',
+                    reason => 'AGENT_CANCELLED',
+                });
+                1;
+            } or Praxo::Errors::attach_secondary($error, $@);
+        }
         eval {
             _emit($options, 'run.failed', $session->{id}, $run_id, {
                 error => "$error",
             });
-        };
+            1;
+        } or Praxo::Errors::attach_secondary($error, $@);
+        eval {
+            my $code = error_code($error);
+            my $state = $code eq 'AGENT_CANCELLED' ? 'cancelled' : 'failed';
+            my $reason = $code eq '' ? 'EXECUTION_INTERNAL' : $code;
+            Praxo::Execution::record_outcome(
+                $options->{outcome_ledger},
+                run_id => $run_id,
+                session_id => $session->{id},
+                state => $state,
+                reason => $reason,
+                effect_certainty => 'unknown',
+                retry_authorized => 0,
+            );
+            1;
+        } or Praxo::Errors::attach_secondary($error, $@);
         die $error;
     }
     return $result;
@@ -259,7 +343,9 @@ sub _invoke_tool {
     _emit($options, 'tool.call', $session_id, $run_id, {
         name => $call->{name}, arguments => _deep_copy($call->{arguments} // {}),
     });
+    Praxo::Execution::check_deadline();
     my $value = $tool->invoke($call->{arguments} // {});
+    Praxo::Execution::check_deadline();
     return Praxo::Models::message_tool(
         Praxo::Json::stringify($value),
         $call->{id} // '',
@@ -362,6 +448,18 @@ sub _emit {
     $options->{events}->emit(Praxo::Models::event(
         type => $type, session_id => $session_id, run_id => $run_id, data => $data,
     ));
+}
+
+sub _emit_stream {
+    my ($options, $run_id, $session_id, $kind, $step, $data) = @_;
+    return unless $options->{on_stream};
+    $options->{on_stream}->({
+        runId => $run_id,
+        sessionId => $session_id,
+        kind => $kind,
+        step => $step,
+        data => $data,
+    });
 }
 
 package Praxo::Agent;

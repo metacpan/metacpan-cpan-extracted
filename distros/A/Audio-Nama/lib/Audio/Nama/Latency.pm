@@ -1,7 +1,11 @@
 # ----------- Latency Compensation -----------
 
 package Audio::Nama;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 no warnings 'uninitialized';
 use Audio::Nama::Globals qw(:all);
 use Storable qw(dclone);
@@ -169,7 +173,7 @@ sub self_latency {
 		$direction eq 'capture'
 			? predecessor_latency($g, $node_name)
 			: successor_latency($g, $node_name);
-	ref $latency eq 'Audio::Nama::Lat' or die "wrong type for $node_name".Dumper $latency;
+	$latency isa 'Audio::Nama::Lat' or die "wrong type for $node_name".Dumper $latency;
 
 	return( 
 			$predecessor_or_successor_latency
@@ -345,12 +349,11 @@ sub jack_port_latency {
 	my ($client, $port) = client_port($name);
 	logpkg(__FILE__,__LINE__,'debug',"name: $name, client: $client, port: $port, dir: $dir, direction: $direction");
 	my $node = jack_client($client)
-		or Audio::Nama::pager_newline("$name: non existing JACK client"),
+		or Audio::Nama::notify("$name: non existing JACK client"),
 		return;
 	$node->{$port}->{latency}->{$direction}->{min}
 		ne $node->{$port}->{latency}->{$direction}->{max}
-	and Audio::Nama::pager_newline('encountered unmatched latencies', 
-		sub{ json_out($node) });
+	and Audio::Nama::notify("encountered unmatched latencies\n", json_out($node));
 	$node->{$port}->{latency}->{$direction}->{min}
 }
 }
@@ -358,7 +361,7 @@ sub latency_param {
 	my $op = shift;
 	my $i = effect_index(type($op));	
 	my $p = 0; 
-	for my $param ( @{ $fx_cache->{registry}->[$i]->{params} } )
+	for my $param ( $fx_cache->{registry}->[$i]->{params}->@* )
 	{
 		$p++;
 		return $p if lc( $param->{name}) eq 'latency' 

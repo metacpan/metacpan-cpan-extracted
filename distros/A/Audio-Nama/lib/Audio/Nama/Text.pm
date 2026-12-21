@@ -4,15 +4,25 @@
 # grammar_body.pl with subroutines in Grammar.p
 
 package Audio::Nama::Text;
-use v5.36; use Carp;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 no warnings 'uninitialized';
-use Audio::Nama::Globals qw(:all);
-use Audio::Nama::Assign qw(:all);
 
 our @ISA = 'Audio::Nama';
 our $VERSION = 1.071;
 
 sub hello {"hello world!";}
+
+# Both interfaces accept an optional completion callback.
+sub prompt_for_text ($self, $message, $on_done = undef) {
+	Audio::Nama::terminal_prompt_for_text($message, $on_done)
+}
+sub prompt_yn ($self, $message, $default, $on_done = undef) {
+	Audio::Nama::terminal_prompt_yn($message, $default, $on_done)
+}
 
 sub loop {
 	package Audio::Nama;
@@ -49,6 +59,7 @@ sub show_unit {}
 sub add_effect_gui {}
 sub remove_effect_gui {}
 sub marker {}
+sub refresh_marks {}
 sub init_palette {}
 sub save_palette {}
 sub paint_mute_buttons {}

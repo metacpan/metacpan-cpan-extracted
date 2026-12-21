@@ -26,6 +26,7 @@ use FindBin qw($RealBin);
 use lib "$RealBin/../../../lib";
 use PETSGI::BrowserInfo qw(browser_info);
 exit if browser_info(
+    standalone_id=>'petdisk-files', standalone_note=>'Requires a dedicated private file directory; read-only by default.',
     title=>'PETdisk MAX file service',
     description=>'Perl counterpart to Bitfixer petdisk.php, serving a dedicated PRG, SEQ and D64 directory.',
     platform=>'pet40',device=>8,program=>'HELLO',file_service=>1,

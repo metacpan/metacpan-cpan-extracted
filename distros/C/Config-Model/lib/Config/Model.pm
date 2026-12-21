@@ -7,7 +7,7 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model 2.169;
+package Config::Model 2.170;
 
 use 5.20.0;
 use strict ;
@@ -2133,7 +2133,7 @@ Config::Model - a framework to validate, migrate and edit configuration files
 
 =head1 VERSION
 
-version 2.169
+version 2.170
 
 =head1 SYNOPSIS
 
@@ -2503,7 +2503,7 @@ configuration file.
 
 =item legacy
 
-Specify the action to take on depracated model constructs. Either
+Specify the action to take on deprecated model constructs. Either
 C<die>, C<warn> (default), C<note> or C<ignore>.
 
 Except for C<die>, depreccation messages are sent through

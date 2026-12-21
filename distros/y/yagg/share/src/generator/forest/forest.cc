@@ -3,6 +3,7 @@
 #include "generator/rule/equivalence_terminal_rule.h"
 #include <cassert>
 #include <algorithm>
+#include <tuple>
 
 using namespace std;
 
@@ -810,4 +811,139 @@ void Forest_Cursor::Append_Changed_Tokens(string &out_string) const
        an_entry++)
     if (an_entry->tokens != nullptr)
       Rule::Append_Token((*an_entry->tokens)[an_entry->choice], out_string);
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+
+unsigned int Forest::Most_Occurrences(const vector<const Forest_Symbol *> &in_roots, const unsigned int in_length,
+                                      const Forest_Symbol &in_terminal)
+{
+  typedef tuple<const Forest_Symbol *, unsigned int, vector<const Forest_Symbol *>> Key;
+  static map<Key, unsigned int> known;
+
+  const Key key(&in_terminal, in_length, in_roots);
+  map<Key, unsigned int>::const_iterator found = known.find(key);
+  if (found != known.end())
+    return found->second;
+
+  // The nonterminals that the roots can reach, each with a number. Asking for a root's symbol has already added the
+  // productions of every symbol below it.
+  vector<const Forest_Symbol *> nonterminals;
+  map<const Forest_Symbol *, unsigned int> number;
+
+  for (unsigned int i = 0; i < in_roots.size(); i++)
+  {
+    if (number.insert(make_pair(in_roots[i], (unsigned int)nonterminals.size())).second)
+      nonterminals.push_back(in_roots[i]);
+  }
+
+  for (unsigned int i = 0; i < nonterminals.size(); i++)
+  {
+    const vector<Forest_Symbol::Production> &productions = nonterminals[i]->productions;
+    for (unsigned int p = 0; p < productions.size(); p++)
+    {
+      for (unsigned int c = 0; c < productions[p].children.size(); c++)
+      {
+        const Forest_Symbol *child = productions[p].children[c];
+        if (!child->is_terminal && number.insert(make_pair(child, (unsigned int)nonterminals.size())).second)
+          nonterminals.push_back(child);
+      }
+    }
+  }
+
+  // most[n][l]: the most occurrences in a string of nonterminal n at length l, or -1 if it has none.
+  // suffix[n][p][i][l]: the same for rules i and after of production p, with l in total. Both are filled one length at
+  // a time, and at each length repeated until nothing changes, since a nonterminal can need itself at the same length.
+  // That needs nothing else at that length, so it can't add occurrences, and the values only grow, up to l: the
+  // repeats end.
+  vector<vector<int>> most(nonterminals.size());
+  vector<vector<vector<vector<int>>>> suffix(nonterminals.size());
+
+  // Each rule's nonterminal number, or TERMINAL or THE_TERMINAL
+  const int TERMINAL = -1, THE_TERMINAL = -2;
+  vector<vector<vector<int>>> rule_numbers(nonterminals.size());
+
+  for (unsigned int n = 0; n < nonterminals.size(); n++)
+  {
+    const vector<Forest_Symbol::Production> &productions = nonterminals[n]->productions;
+    suffix[n].resize(productions.size());
+    rule_numbers[n].resize(productions.size());
+
+    for (unsigned int p = 0; p < productions.size(); p++)
+    {
+      const vector<const Forest_Symbol *> &children = productions[p].children;
+      suffix[n][p].resize(children.size());
+
+      for (unsigned int c = 0; c < children.size(); c++)
+        rule_numbers[n][p].push_back(children[c] == &in_terminal ? THE_TERMINAL
+                                     : children[c]->is_terminal ? TERMINAL
+                                                                : (int)number[children[c]]);
+    }
+  }
+
+  for (unsigned int length = 0; length <= in_length; length++)
+  {
+    for (unsigned int n = 0; n < nonterminals.size(); n++)
+    {
+      most[n].push_back(-1);
+      for (unsigned int p = 0; p < suffix[n].size(); p++)
+        for (unsigned int i = 0; i < suffix[n][p].size(); i++)
+          suffix[n][p][i].push_back(-1);
+    }
+
+    bool changed = true;
+
+    while (changed)
+    {
+      changed = false;
+
+      for (unsigned int n = 0; n < nonterminals.size(); n++)
+      {
+        const vector<Forest_Symbol::Production> &productions = nonterminals[n]->productions;
+
+        for (unsigned int p = 0; p < productions.size(); p++)
+        {
+          const vector<const Forest_Symbol *> &children = productions[p].children;
+
+          for (unsigned int i = children.size(); i-- > 0;)
+          {
+            int best = suffix[n][p][i][length];
+
+            for (unsigned int x = 0; x <= length; x++)
+            {
+              // A terminal is one token long
+              const int rule_number = rule_numbers[n][p][i];
+              const int here = rule_number == THE_TERMINAL ? (x == 1 ? 1 : -1)
+                               : rule_number == TERMINAL   ? (x == 1 ? 0 : -1)
+                                                           : most[rule_number][x];
+              if (here < 0)
+                continue;
+
+              const int rest = i + 1 == children.size() ? (x == length ? 0 : -1) : suffix[n][p][i + 1][length - x];
+              if (rest >= 0 && here + rest > best)
+                best = here + rest;
+            }
+
+            suffix[n][p][i][length] = best;
+          }
+
+          const int total = children.empty() ? (length == 0 ? 0 : -1) : suffix[n][p][0][length];
+
+          if (productions[p].Applies(length) && total > most[n][length])
+          {
+            most[n][length] = total;
+            changed = true;
+          }
+        }
+      }
+    }
+  }
+
+  int result = 0;
+  for (unsigned int i = 0; i < in_roots.size(); i++)
+    result = max(result, most[number[in_roots[i]]][in_length]);
+
+  known[key] = result;
+
+  return result;
 }

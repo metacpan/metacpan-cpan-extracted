@@ -1,0 +1,30 @@
+Revision history for Date::Chinese
+
+1.16  2026-12-20
+    - The hygiene test checks for META.yml only in a git checkout, so the
+      tests pass from the CPAN tarball too.
+
+1.15  2026-12-20
+    - yearofthe() croaks on a missing, extra, empty, undefined, fractional
+      or non-numeric year, naming the caller's line, instead of warning
+      or naming a year anyway. Test coverage is 100%.
+
+1.14  2026-12-20
+    - Modernized: strict and warnings, our $VERSION, Exporter's import,
+      no CVS keywords. Apache License 2.0. Makefile.PL gives the minimum
+      Perl, a test-only Test::More, and the GitHub repository, issue
+      tracker and dates.rcbowen.com page. The POD is rewritten: what the
+      module does and does not do, errors, a section about the calendar,
+      DateTime::Calendar::Chinese for dates. README is generated from the
+      POD. ChangeLog is now Changes. META.yml is no longer kept in git.
+    - Tests use strict, warnings and done_testing.
+
+1.13  2026-12-20
+    - Tests first: every year from -3000 to 5000 against an independent
+      count, well-known years; input errors (TODO); hygiene (TODO).
+
+1.12  2010-11-15
+    - Fixes documentation.
+
+1.11  2010-11-15
+    - Adds the element (earth, metal, fire, wood, water) to the output.

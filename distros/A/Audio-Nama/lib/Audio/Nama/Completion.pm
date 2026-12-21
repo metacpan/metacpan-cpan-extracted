@@ -3,6 +3,15 @@
 #
 #  (C) Paul Evans, 2021-2022 -- leonerd@leonerd.org.uk
 
+# Modified version bundled with Nama; not an unmodified upstream release.
+# Derived from Tickit::Widget::Entry::Plugin::Completion (based on version 0.02).
+# Nama adaptations maintained by Joel Roth:
+# Directory completion keeps trailing slashes free of appended spaces;
+# unique matches do not open the candidate popup.
+# Modification notice added 2026-10-15; adaptations predate this notice.
+# Original copyright and licensing terms above are retained.
+# See THIRD_PARTY_NOTICES in the distribution.
+
 use v5.26;
 use Object::Pad 0.75 ':experimental(init_expr adjust_params)';
 
@@ -12,12 +21,12 @@ class Tickit::Widget::Entry::Plugin::Completion
 
 use feature 'fc';
 
-use Carp;
+use Carp qw(croak);
 
 use Tickit::Widget 0.55;  # Can ->set_style on '<Tab>' key
 
 use Tickit::Utils qw( textwidth );
-use List::Util qw( max );
+use List::Util qw(max);
 
 use constant PEN_UNDER => Tickit::Pen->new( u => 1 );
 
@@ -134,6 +143,8 @@ sub apply
 
    # Need to disable style-applied keypress binding so this takes effect
    $entry->set_style( '<Tab>' => "" );
+
+   return $plugin;
 }
 
 field $_ignore_case       :param //= 0;
@@ -159,8 +170,10 @@ field $_popup_window;
 
 method key_complete
 {
+   my ( $allow_empty ) = @_;
    my ( $partial ) = substr( $_entry->text, 0, $_entry->position ) =~ m/(\S*)$/;
-   my $plen = length $partial or return 1;
+   my $plen = length $partial;
+   return 1 unless $plen or $allow_empty;
 
    my $match = $_ignore_case ? qr/^\Q$partial\E/i : qr/^\Q$partial\E/;
    my @completions = grep { $_ =~ $match } $_gen_words->(
@@ -200,11 +213,11 @@ method key_complete
    my %next;
    foreach ( @completions ) {
       my $l = substr( $_, $plen, 1 );
-      push @{ $next{$l} }, $_;
+      push $next{$l}->@*, $_;
    }
 
    my @possibles = map {
-      @{ $next{$_} } == 1 ? $next{$_}[0]
+      $next{$_}->@* == 1 ? $next{$_}[0]
                           : substr( $next{$_}[0], 0, $plen + 1 ) . "..."
    } sort keys %next;
 
@@ -249,7 +262,7 @@ method key_complete
       }
       else {
          # TODO: Handle at least Enter, maybe arrows to select?
-         print STDERR "TODO: Unsure how to handle key $str in popup menu\n";
+         Audio::Nama::notify("TODO: Unsure how to handle key $str in popup menu");
       }
 
       $popup->hide;

@@ -295,7 +295,13 @@ sub _resolve {
 
 sub _write {
     my ($self, $request) = @_;
-    return PETSGI::Response->empty if $self->read_only;
+    if ($self->read_only) {
+        # Preserve the legacy PETdisk MAX acknowledgement. Meatloaf clients
+        # inspect the HTTP status and need an explicit refusal.
+        return $request->binding eq 'meatloaf'
+            ? PETSGI::Response->error(405)
+            : PETSGI::Response->empty;
+    }
 
     my $name = $self->_request_name($request);
     return PETSGI::Response->error(400)

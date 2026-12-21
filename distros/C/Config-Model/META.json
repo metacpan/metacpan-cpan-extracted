@@ -66,6 +66,7 @@
             "Text::Wrap" : "0",
             "base" : "0",
             "feature" : "0",
+            "lib" : "0",
             "open" : "0",
             "overload" : "0",
             "parent" : "0",
@@ -107,8 +108,7 @@
             "Text::Levenshtein::Damerau" : "0",
             "YAML::PP" : "0",
             "YAML::Tiny" : "0",
-            "boolean" : "0",
-            "lib" : "0"
+            "boolean" : "0"
          }
       }
    },
@@ -125,9 +125,9 @@
          "web" : "http://github.com/dod38fr/config-model"
       }
    },
-   "version" : "2.169",
+   "version" : "2.170",
    "x_generated_by_perl" : "v5.44.0",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.80",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.83",
    "x_spdx_expression" : "LGPL-2.1"
 }
 

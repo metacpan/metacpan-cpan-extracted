@@ -99,25 +99,27 @@ void Delete_Rules()
 
 //----------------------------------------------------------------------------------------------------------------------
 
-void Generate(Rule *in_root, unsigned int in_length, unsigned long in_maximum_strings)
+void Generate(const string &in_name, unsigned int in_length, unsigned long in_maximum_strings)
 {
   cout << "Initializing grammar..." << endl;
 
-  Rule::Set_Requested_Length(in_length);
+  Rule::Set_Request(in_length, vector<const Forest_Symbol *>(1, name_to_symbol[in_name]));
 
-  in_root->Initialize(in_length);
+  Rule *root = name_to_rule[in_name];
+
+  root->Initialize(in_length);
 
   cout << "Generating strings..." << endl;
 
   // Counted in memory shared with any forked processes
   unsigned long strings_printed = 0;
 
-  while ((in_maximum_strings == 0 || strings_printed < in_maximum_strings) && in_root->Check_For_String())
+  while ((in_maximum_strings == 0 || strings_printed < in_maximum_strings) && root->Check_For_String())
   {
 #ifdef SHORT_RULE_TRACE
-    Print_Strings(cerr, in_root);
+    Print_Strings(cerr, root);
 #endif // SHORT_RULE_TRACE
-    Print_Strings(cout, in_root);
+    Print_Strings(cout, root);
     strings_printed = Checkpoint::Count_String();
   }
 
@@ -138,6 +140,12 @@ template <typename Number>
 bool Sample_With(const vector<string> &in_names, unsigned int in_length, unsigned long in_count,
                  unsigned long long in_seed, bool &out_too_many)
 {
+  // Set first: the counts depend on how many values an alternation generator has (see Alternation_Terminal_Rule)
+  vector<const Forest_Symbol *> roots;
+  for (unsigned int i = 0; i < in_names.size(); i++)
+    roots.push_back(name_to_symbol[in_names[i]]);
+  Rule::Set_Request(in_length, roots);
+
   // Each rule's derivations are numbered after those of the rules before it
   vector<Number> counts;
   Number total = 0;
@@ -157,8 +165,6 @@ bool Sample_With(const vector<string> &in_names, unsigned int in_length, unsigne
     return false;
 
   cout << "Initializing grammar..." << endl;
-
-  Rule::Set_Requested_Length(in_length);
 
   const Sample_Permutation<Number> permutation(total, in_seed);
 
@@ -275,7 +281,7 @@ void Produce(const string &in_name, unsigned int in_length, unsigned long in_cou
     Report_Fallback(reason, in_count, false);
   }
 
-  Generate(name_to_rule[in_name], in_length, in_count);
+  Generate(in_name, in_length, in_count);
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -508,7 +514,7 @@ foreach my $rule ($starting_rule, @{$grammar->{'OTHER_STARTS'} || []})
     if (pid == 0)
     {
       signal(SIGINT, SIG_DFL);
-      Generate(name_to_rule[start_rules[i]], allowed_length, maximum_strings);
+      Generate(start_rules[i], allowed_length, maximum_strings);
 
       if (Checkpoint::Strings_Printed() == 0)
       {

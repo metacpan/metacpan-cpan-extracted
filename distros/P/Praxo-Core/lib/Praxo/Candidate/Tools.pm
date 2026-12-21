@@ -6,6 +6,7 @@ use Scalar::Util qw(blessed);
 use Praxo::Models ();
 use Praxo::Errors ();
 use Praxo::Json ();
+use Praxo::Execution ();
 use Praxo::Candidate::Errors ();
 
 sub invoke {
@@ -94,6 +95,7 @@ sub _prepare_tool {
 
 sub _run_prepared_tool {
     my ($options, $prepared) = @_;
+    Praxo::Execution::check_deadline();
     if ($prepared->{skip}) {
         my $message = Praxo::Candidate::Boundary::call('tool.result', sub {
             return Praxo::Models::message_tool(
@@ -119,6 +121,7 @@ sub _run_prepared_tool {
             value => undef, error => $@,
         };
     }
+    Praxo::Execution::check_deadline();
     my $message;
     my $serialized = eval {
         $message = Praxo::Candidate::Boundary::call('tool.result', sub {
@@ -150,6 +153,7 @@ sub _observe_tool_result {
 
 sub _check_cancelled {
     my ($options) = @_;
+    Praxo::Execution::check_deadline();
     my $cancellation = $options->{cancellation};
     return unless defined $cancellation;
     my $cancelled;

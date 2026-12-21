@@ -8,10 +8,10 @@ This is a language-specific discovery entry, not a guarantee of indexing or adop
 
 - package: `Praxo::Core`
 - registry: [CPAN (MetaCPAN index)](https://metacpan.org/dist/Praxo-Core)
-- version: `0.16.0`
+- version: `0.18.0`
 - install: `cpanm Praxo::Core`
 - install_source: `cpanm ./language/perl`
-- source_tag: `perl/v0.16.0`
+- source_tag: `perl/v0.18.0`
 - tier: Core
 - contract: `SPEC_VERSION` `0.3.0`
 - documentation: https://axisvela.github.io/praxo-core/languages/perl/
@@ -51,7 +51,7 @@ Application source is not end-to-end portfolio acceptance; read each README for 
 - Gemini model: native (`Praxo::Adapters::Gemini`; `generate_stream` reassembles Gemini SSE)
 - MCP client: native (`Praxo::Adapters::MCP`; stdio, plus `Praxo::Adapters::MCPHTTP` for Streamable HTTP 2025-03-26)
 - Harmovela sink: native (`Praxo::Adapters::Harmovela`)
-- OpenTelemetry sink: native (transport seam) (`Praxo::Adapters::Otel`; caller supplies transport)
+- OpenTelemetry sink: native (transport seam) (`Praxo::Adapters::Otel` and `Praxo::Adapters::OtelMetrics`; caller supplies transport)
 - Subagent delegation: native (synchronous seam) (`subagent_run`; no asynchronous manager)
 - Retriever: native (`document`, `func_retriever`, `retrieve_documents`)
 

@@ -407,12 +407,9 @@ sqlite_is_number(pTHX_ const char *v, int sql_type)
     if (sql_type != SQLITE_INTEGER) {
 #ifdef USE_QUADMATH
         sprintf(format, (has_plus ? "+%%.%dQf" : "%%.%dQf"), precision);
-#  if defined(WIN32)
-        /* On Windows quadmath, we need to use strtoflt128(), not atov() */
+        /* A Qf format reads a __float128, so pass one: atof() returns a
+           double */
         if (strEQ(form(format, strtoflt128(v, NULL)), v)) return 2;
-#  else
-        if (strEQ(form(format, atof(v)), v)) return 2;
-#  endif
 #else
         sprintf(format, (has_plus ? "+%%.%df"  : "%%.%df" ), precision);
         if (strEQ(form(format, atof(v)), v)) return 2;
@@ -1776,6 +1773,7 @@ sqlite_db_func_dispatcher(dbd_sqlite_string_mode_t string_mode, sqlite3_context 
 
     func      = sqlite3_user_data(context);
 
+    PUSHSTACK;
     ENTER;
     SAVETMPS;
 
@@ -1806,9 +1804,9 @@ sqlite_db_func_dispatcher(dbd_sqlite_string_mode_t string_mode, sqlite3_context 
         sqlite_set_result(aTHX_ context, POPs, 0 );
     }
 
-    PUTBACK;
     FREETMPS;
     LEAVE;
+    POPSTACK;
 }
 
 static void
@@ -1852,6 +1850,18 @@ static dispatch_func_t _FUNC_DISPATCHER[_DBD_SQLITE_STRING_MODE_COUNT] = {
     sqlite_db_func_dispatcher_unicode_strict,
 };
 
+/* Destructor of the copy of a perl callback that is passed to
+ * sqlite3_create_function_v2() or sqlite3_create_collation_v2().
+ * SQLite calls this when the function or collation is replaced or
+ * deleted, or when the connection is closed (GH#77). The copy is
+ * released when control has returned to perl. */
+static void
+sqlite_db_free_callback(void *callback)
+{
+    dTHX;
+    sv_2mortal((SV *)callback);
+}
+
 int
 sqlite_db_create_function(pTHX_ SV *dbh, const char *name, int argc, SV *func, int flags)
 {
@@ -1864,19 +1874,28 @@ sqlite_db_create_function(pTHX_ SV *dbh, const char *name, int argc, SV *func, i
         return FALSE;
     }
 
-    /* Copy the function reference */
-    if (SvOK(func)) {
-        func_sv = newSVsv(func);
-        av_push( imp_dbh->functions, func_sv );
-    }
-
     croak_if_db_is_null();
 
     /* warn("create_function %s with %d args\n", name, argc); */
     if (SvOK(func)) {
+        func_sv = newSVsv(func);
+#if SQLITE_VERSION_NUMBER >= 3007003
+        /* SQLite owns the copy from here: it frees the copy with
+           sqlite_db_free_callback when the function is replaced or
+           deleted, when the connection is closed, or right away if
+           this call fails */
+        rc = sqlite3_create_function_v2( imp_dbh->db, name, argc, SQLITE_UTF8|flags,
+                                         func_sv, _FUNC_DISPATCHER[imp_dbh->string_mode], NULL, NULL,
+                                         sqlite_db_free_callback );
+#else
+        /* Keep the copy until the database handle is disconnected */
+        av_push( imp_dbh->functions, func_sv );
         rc = sqlite3_create_function( imp_dbh->db, name, argc, SQLITE_UTF8|flags,
                                       func_sv, _FUNC_DISPATCHER[imp_dbh->string_mode], NULL, NULL );
+#endif
     } else {
+        /* This also frees the previous callback, if it was registered
+           with sqlite3_create_function_v2() */
         rc = sqlite3_create_function( imp_dbh->db, name, argc, SQLITE_UTF8|flags, NULL, NULL, NULL, NULL );
     }
     if ( rc != SQLITE_OK ) {
@@ -2175,11 +2194,22 @@ sqlite_db_create_aggregate(pTHX_ SV *dbh, const char *name, int argc, SV *aggr_p
         return FALSE;
     }
 
+    croak_if_db_is_null();
+
     /* Copy the aggregate reference */
     aggr_pkg_copy = newSVsv(aggr_pkg);
-    av_push( imp_dbh->aggregates, aggr_pkg_copy );
 
-    croak_if_db_is_null();
+#if SQLITE_VERSION_NUMBER >= 3007003
+    /* SQLite owns the copy from here (see sqlite_db_create_function) */
+    rc = sqlite3_create_function_v2( imp_dbh->db, name, argc, SQLITE_UTF8|flags,
+                                     aggr_pkg_copy,
+                                     NULL,
+                                     sqlite_db_aggr_step_dispatcher,
+                                     sqlite_db_aggr_finalize_dispatcher,
+                                     sqlite_db_free_callback
+                                   );
+#else
+    av_push( imp_dbh->aggregates, aggr_pkg_copy );
 
     rc = sqlite3_create_function( imp_dbh->db, name, argc, SQLITE_UTF8|flags,
                                   aggr_pkg_copy,
@@ -2187,6 +2217,7 @@ sqlite_db_create_aggregate(pTHX_ SV *dbh, const char *name, int argc, SV *aggr_p
                                   sqlite_db_aggr_step_dispatcher,
                                   sqlite_db_aggr_finalize_dispatcher
                                 );
+#endif
 
     if ( rc != SQLITE_OK ) {
         sqlite_error(dbh, rc, form("sqlite_create_aggregate failed with error %s", sqlite3_errmsg(imp_dbh->db)));
@@ -2199,6 +2230,7 @@ sqlite_db_create_aggregate(pTHX_ SV *dbh, const char *name, int argc, SV *aggr_p
     int cmp = 0;                        \
     int n_retval, i;                    \
                                         \
+    PUSHSTACK;                          \
     ENTER;                              \
     SAVETMPS;                           \
     PUSHMARK(SP);                       \
@@ -2213,9 +2245,9 @@ sqlite_db_create_aggregate(pTHX_ SV *dbh, const char *name, int argc, SV *aggr_p
     for(i = 0; i < n_retval; i++) {     \
         cmp = POPi;                     \
     }                                   \
-    PUTBACK;                            \
     FREETMPS;                           \
     LEAVE;                              \
+    POPSTACK;                           \
                                         \
     return cmp;                         \
 } STMT_END
@@ -2275,7 +2307,7 @@ sqlite_db_create_collation(pTHX_ SV *dbh, const char *name, SV *func)
     void *aa = "aa";
     void *zz = "zz";
 
-    SV *func_sv = newSVsv(func);
+    SV *func_sv;
 
     if (!DBIc_ACTIVE(imp_dbh)) {
         sqlite_error(dbh, -2, "attempt to create collation on inactive database handle");
@@ -2283,6 +2315,8 @@ sqlite_db_create_collation(pTHX_ SV *dbh, const char *name, SV *func)
     }
 
     croak_if_db_is_null();
+
+    func_sv = newSVsv(func);
 
     /* Check that this is a proper collation function */
     rv = sqlite_db_collation_dispatcher(func_sv, 2, aa, 2, aa);
@@ -2295,17 +2329,21 @@ sqlite_db_create_collation(pTHX_ SV *dbh, const char *name, SV *func)
         sqlite_trace(dbh, imp_dbh, 3, form("improper collation function: '%s' is not symmetric", name));
     }
 
-    /* Copy the func reference so that it can be deallocated at disconnect */
-    av_push( imp_dbh->functions, func_sv );
-
-    /* Register the func within sqlite3 */
-    rv = sqlite3_create_collation(
+    /* Register the func within sqlite3. SQLite owns the copy of the
+       func reference once this call succeeds, and frees it with
+       sqlite_db_free_callback when the collation is replaced or the
+       connection is closed */
+    rv = sqlite3_create_collation_v2(
         imp_dbh->db, name, SQLITE_UTF8,
         func_sv,
-        _COLLATION_DISPATCHER[imp_dbh->string_mode]
+        _COLLATION_DISPATCHER[imp_dbh->string_mode],
+        sqlite_db_free_callback
       );
 
     if ( rv != SQLITE_OK ) {
+        /* Unlike sqlite3_create_function_v2(), SQLite doesn't call
+           the destructor when this fails */
+        SvREFCNT_dec(func_sv);
         sqlite_error(dbh, rv, form("sqlite_create_collation failed with error %s", sqlite3_errmsg(imp_dbh->db)));
         return FALSE;
     }
@@ -2325,6 +2363,7 @@ sqlite_db_collation_needed_dispatcher(
 
     D_imp_dbh(dbh);
 
+    PUSHSTACK;
     ENTER;
     SAVETMPS;
     PUSHMARK(SP);
@@ -2333,11 +2372,10 @@ sqlite_db_collation_needed_dispatcher(
     PUTBACK;
 
     call_sv( imp_dbh->collation_needed_callback, G_VOID );
-    SPAGAIN;
 
-    PUTBACK;
     FREETMPS;
     LEAVE;
+    POPSTACK;
 }
 
 void
@@ -2369,6 +2407,7 @@ sqlite_db_generic_callback_dispatcher( void *callback )
     int n_retval, i;
     int retval = 0;
 
+    PUSHSTACK;
     ENTER;
     SAVETMPS;
     PUSHMARK(SP);
@@ -2380,9 +2419,9 @@ sqlite_db_generic_callback_dispatcher( void *callback )
     for(i = 0; i < n_retval; i++) {
         retval = POPi;
     }
-    PUTBACK;
     FREETMPS;
     LEAVE;
+    POPSTACK;
 
     return retval;
 }
@@ -2490,6 +2529,7 @@ sqlite_db_update_dispatcher( void *callback, int op,
     dTHX;
     dSP;
 
+    PUSHSTACK;
     ENTER;
     SAVETMPS;
     PUSHMARK(SP);
@@ -2501,11 +2541,10 @@ sqlite_db_update_dispatcher( void *callback, int op,
     PUTBACK;
 
     call_sv( callback, G_VOID );
-    SPAGAIN;
 
-    PUTBACK;
     FREETMPS;
     LEAVE;
+    POPSTACK;
 }
 
 SV*
@@ -2555,6 +2594,7 @@ sqlite_db_authorizer_dispatcher (
     int retval = 0;
     int n_retval, i;
 
+    PUSHSTACK;
     ENTER;
     SAVETMPS;
     PUSHMARK(SP);
@@ -2577,9 +2617,9 @@ sqlite_db_authorizer_dispatcher (
         retval = POPi;
     }
 
-    PUTBACK;
     FREETMPS;
     LEAVE;
+    POPSTACK;
 
     return retval;
 }

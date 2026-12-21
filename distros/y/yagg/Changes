@@ -1,5 +1,36 @@
 Revision history for yagg
 
+2.0200 2026-12-20
+  - A new kind of terminal, the alternation generator: ( "id_#" ) is
+    id_1, id_2 and so on up to id_n, where n is the most times it can
+    appear in a string of the length being generated, which the generator
+    works out from the grammar. Unlike the equivalence generator
+    [ "id_#" ], every instance takes every value, so id_2 id_1 is generated
+    as well as id_1 id_2. ( "#" ) is the numbers 1 to n. It works in .lg
+    files and in %token declarations.
+  - Either kind of generator can be the last value in a list, after
+    literals: ( 0 | "#" ) is 0, then 1 to n, and [ x | y | z | "x#" ] is x,
+    y, z, x1, x2 and so on, up to renaming. Only the last value can be a
+    generator: a "#" in an earlier one is just a "#".
+  - A "#" alone just before |, ) or ], as in ( 0 | # ), is a generator
+    without quotes, in .lg files and in %token declarations. Elsewhere a
+    "#" still starts a comment.
+  - Values in %token declarations need no quotes, as in .lg files: any
+    run of characters other than whitespace, quotes and | ( ) [ ] { },
+    such as + or id_#, and numbers such as -2 stay numbers. Before, only
+    plain words could go without quotes.
+  - The SYNOPSIS in yagg's documentation shows a short arithmetic grammar.
+  - New example, examples/arithmetic: arithmetic expressions over the
+    numbers 0 to (length + 1) / 2 whose operators have the usual
+    precedence and associativity, with actions that compute each value and
+    reject division by zero. It needs no terminal file.
+  - An equivalence generator of just "#" in a %token declaration, as in
+    %token NUMBER [ "#" ], printed "#" instead of 1, 2, 3. (It worked in
+    the .lg file.)
+  - The values of a generator of just "#" can have a numeric %token type,
+    such as double, for actions to compute with. Before, the generated
+    code didn't compile.
+
 2.0100 2026-12-14
   - The code follows one style: 120 columns, 2-space indents, separator
     lines between subs and functions, a bare return at the end of subs

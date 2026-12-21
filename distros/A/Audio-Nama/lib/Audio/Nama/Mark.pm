@@ -1,19 +1,22 @@
 
 # ----------- Mark ------------
-
+{
 package Audio::Nama::Mark;
-our $VERSION = 1.0;
-use Carp;
+use v5.34;
 use warnings;
-no warnings qw(uninitialized);
-our($n, %by_name, @all);
-use Audio::Nama::Log qw(logpkg);
-use Audio::Nama::Globals qw(:all);
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
+our $VERSION = 1.0;
+use Carp qw(croak carp);
+use warnings;
+our(%by_name, @all);
+use Audio::Nama::Globals qw($setup $project);
 use Audio::Nama::Object qw( 
-				 name 
-                 time
-				 type
-				 );
+					name
+					class
+					time
+			   );
 
 sub initialize {
 	map{ $_->remove} Audio::Nama::Mark::all();
@@ -21,27 +24,34 @@ sub initialize {
 	%by_name = ();	# return ref to Mark by name
 	$by_name{Here} = bless {}, 'Audio::Nama::HereMark';
 	@Audio::Nama::marks_data = (); # for save/restore
-}
-sub next_id { # returns incremented 4-digit 
-	$project->{mark_sequence_counter} ||= '0000';
-	$project->{mark_sequence_counter}++
+	Audio::Nama::refresh_mark_display();
 }
 sub new {
 	my $class = shift;	
 	my %vals = @_;
-	croak "undeclared field: @_" if grep{ ! $_is_field{$_} } keys %vals;
+	if ($class eq __PACKAGE__) {
+		if (my $saved_class = $vals{class}) {
+			croak "Not a mark class: $saved_class" unless $saved_class->isa(__PACKAGE__);
+			$class = $saved_class;
+		} elsif (exists $vals{clip_endpoint}) {
+			# Older project files did not record a mark's class.
+			$class = 'Audio::Nama::ClipMark';
+		}
+	}
+	my @undeclared = grep { !$class->is_legal_key($_) } keys %vals;
+	croak 'undeclared field: ' . join(', ', sort @undeclared) if @undeclared;
 
 	# to support set_edit_points, we now allow marks to be overwritten
 	#
 	#croak  "name already in use: $vals{name}\n"
 	#	 if $by_name{$vals{name}}; # null name returns false
 	
-	my $self = bless { @_ }, $class;
+	my $self = bless \%vals, $class;
 
 	#print "self class: $class, self type: ", ref $self, $/;
 	if ($self->name) {
 		if ( my $old = delete $by_name{$self->name} ) {
-			Audio::Nama::pager("replacing previous mark at " .  $old->time);
+			Audio::Nama::notify("replacing previous mark at " .  $old->time);
 			@all = grep{ $_->name ne $self->name } @all;
 		}
 		$by_name{ $self->name } = $self;
@@ -49,49 +59,50 @@ sub new {
 	push @all, $self;
 	$Audio::Nama::this_mark = $self;
 	
+	Audio::Nama::refresh_mark_display();
 	$self;
 	
 }
 
-sub set_name {
-	my $mark = shift;
-	my $name = shift;
-	pager("name: $name\n");
-	if ( defined $by_name{ $name } ){
-	carp "you attempted to assign to name already in use\n";
+sub set_name ($mark, $name) {
+	# Clip labels live in clip_name; name() adds the index and endpoint.
+	my $field = $mark isa 'Audio::Nama::ClipMark' ? 'clip_name' : 'name';
+	my $candidate = bless { $mark->%*, $field => $name }, ref $mark;
+	my $new_name = $candidate->name;
+	if (my $existing = $by_name{$new_name}) {
+		if ($existing != $mark) {
+			carp "you attempted to assign to name already in use\n";
+			return;
+		}
 	}
-	else {
-		$mark->set(name => $name);
-		$by_name{ $name } = $mark;
-	}
+	my $old_name = $mark->name;
+	delete $by_name{$old_name} if defined $old_name;
+	$mark->set($field => $name);
+	$by_name{$new_name} = $mark;
+	Audio::Nama::refresh_mark_display();
 }
 
-sub jump_here {
-	my $mark = shift;
-	Audio::Nama::set_position($mark->time);
+sub jump_here ($mark) {
+	Audio::Nama::set_position($mark->adjusted_time);
 	$Audio::Nama::this_mark = $mark;
 }
-sub shifted_time {  # for marks within current edit
-	my $mark = shift;
-	return $mark->time unless $mode->{offset_run};
-	my $time = $mark->time - Audio::Nama::play_start_time();
+sub adjusted_time ($mark) {
+	my $time = Audio::Nama::adjusted_time_from_timeline_position($mark->time);
 	$time > 0 ? $time : 0
 }
-sub remove {
-	my $mark = shift;
+sub remove ($mark) {
 	Audio::Nama::throw('Fades depend on this mark. Remove failed.'), return	
 		if Audio::Nama::fade_uses_mark($mark->name);
 	if ( $mark->name ) {
 		delete $by_name{$mark->name};
 	}
-	@all = grep { $_->time != $mark->time } @all;
+	@all = grep { $_ != $mark } @all;
+	Audio::Nama::refresh_mark_display();
 }
-sub next { 
-	my $mark = shift;
+sub next ($mark) {
 	Audio::Nama::next_mark();
 }
-sub previous {
-	my $mark = shift; 
+sub previous ($mark) {
 	Audio::Nama::previous_mark();
 }
 
@@ -99,23 +110,51 @@ sub previous {
 
 sub all { sort { $a->{time} <=> $b->{time} }@all }
 
-sub loop_start { 
-	my @points = sort { $a <=> $b } 
-	grep{ $_ } map{ mark_time($_)} @{$setup->{loop_endpoints}}[0,1];
-	#print "points @points\n";
-	$points[0];
+sub loop_timeline_interval {
+	my @points = sort { $a <=> $b }
+		grep { defined }
+		map { time_from_tag($_) }
+		$setup->{loop_endpoints}->@[0,1];
+	return unless @points == 2 and $points[0] < $points[1];
+	@points
 }
-sub loop_end {
-	my @points =sort { $a <=> $b } 
-		grep{ $_ } map{ mark_time($_)} @{$setup->{loop_endpoints}}[0,1];
-	$points[1];
+sub loop_timeline_start {
+	my @points = loop_timeline_interval();
+	$points[0]
+}
+sub loop_timeline_end {
+	my @points = loop_timeline_interval();
+	$points[1]
+}
+sub adjusted_loop_interval {
+	my @points = loop_timeline_interval();
+	return unless @points == 2;
+	return @points unless Audio::Nama::timeline_adjustment_active();
+
+	my $start = $points[0] > Audio::Nama::timeline_play_start_position()
+		? $points[0] : Audio::Nama::timeline_play_start_position();
+	my $end = $points[1] < Audio::Nama::timeline_play_end_position()
+		? $points[1] : Audio::Nama::timeline_play_end_position();
+	return unless $start < $end;
+
+	map { Audio::Nama::adjusted_time_from_timeline_position($_) } ($start, $end)
+}
+sub adjusted_loop_start {
+	my @points = adjusted_loop_interval();
+	$points[0]
+}
+sub adjusted_loop_end {
+	my @points = adjusted_loop_interval();
+	$points[1]
 }
 sub time_from_tag {
 	my $tag = shift;
-	$tag or $tag = '';
+	$tag //= '';
 	#print "tag: $tag\n";
 	my $mark;
-	if ($tag =~ /\./) { # we assume raw time if decimal
+	if (exists $Audio::Nama::Mark::by_name{$tag}) {
+		return $Audio::Nama::Mark::by_name{$tag}->time;
+	} elsif ($tag =~ /\A[+-]?(?:\d+\.\d*|\.\d+)\z/) { # raw decimal time
 		#print "mark time: ", $tag, $/;
 		return $tag;
 	} elsif ($tag =~ /^\d+$/){
@@ -145,68 +184,149 @@ sub duration_from_tag {
 	#print "mark time: ", $mark->time, $/;
 	return $mark->time;
 }
-sub mark_time {
+sub adjusted_time_from_tag {
 	my $tag = shift;
 	my $time = time_from_tag($tag);
 	return unless defined $time;
-	$time -= Audio::Nama::play_start_time() if $mode->{offset_run};
-	$time
+	Audio::Nama::adjusted_time_from_timeline_position($time)
 }
-
-
+} # end package Mark
 # ---------- Mark and jump routines --------
 {
 package Audio::Nama;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 use Audio::Nama::Globals qw(:all);
+
+# All interfaces mutate the same mark objects and notify the same UI hook.
+sub refresh_mark_display {
+	$ui->refresh_marks if $ui and $ui->can('refresh_marks');
+}
 
 sub drop_mark {
 	logsub((caller(0))[3]);
 	my %arg = @_;
 	my $name = $arg{name};
-	my $here = $arg{time} // ecasound_iam("getpos");
-	my $type = $arg{type};
-
-	if( my $mark = $Audio::Nama::Mark::by_name{$name}){
-		pager("$name: a mark with this name exists already at: ", 
-			colonize($mark->time));
-		return
-	}
-	if( my ($mark) = grep { $_->time == $here} Audio::Nama::Mark::all()){
-		pager( q(This position is already marked by "),$mark->name,q(") );
-		 return 
-	}
-
+	my $here = defined $arg{time}
+		? $arg{time}
+		: timeline_position_from_adjusted_time(ecasound_iam("getpos"));
 	my $mark = Audio::Nama::Mark->new( time => $here, 
 							name => $name,
-							type => $type);
+							);
 
-	$ui->marker($mark); # for GUI
 }
+# Derive clip state -- last clip index and started/ended status -- from mark attributes
+
+sub clip_state {
+	my (%starts, %ends);
+	my $last_index = 0;
+	for my $mark (Audio::Nama::Mark::all()) {
+		next unless $mark isa 'Audio::Nama::ClipMark';
+		my $index = $mark->clip_index;
+		next unless defined $index and $index =~ /\A[1-9][0-9]*\z/;
+		$last_index = $index if $index > $last_index;
+		$starts{$index} = $mark if $mark->clip_start;
+		$ends{$index} = $mark if $mark->clip_end;
+	}
+	my ($open_index) = sort { $b <=> $a } grep { not $ends{$_} } keys %starts;
+	return ($last_index, defined $open_index ? $starts{$open_index} : undef);
+}
+
+sub register_clip_endpoint (%args) {
+	my $mark = Audio::Nama::ClipMark->new( time => $args{time},
+								name => "clip $args{index} $args{endpoint}", 
+								# will be overridden by ClipMark name() method
+
+								clip_index => $args{index},
+								clip_name     => $args{name},
+								clip_endpoint => $args{endpoint});
+	notify(join ' ', $mark->name, ($args{endpoint} eq 'start' ? 'started' : 'ended'));
+	return $mark;
+}
+
+our $clip_prompt_active;
+
+sub start_clip {
+	return if $clip_prompt_active;
+	return if Audio::Nama::ChainSetup::really_recording();
+	$clip_prompt_active = 1;
+	my $time = current_timeline_position();
+	stop_transport();
+	set_timeline_position($time);
+	my ($current_index, $opening_mark) = clip_state();
+	my $ok = eval {
+		$ui->prompt_for_text('Clip name (optional) ? ', sub ($name) {
+            # Empty labels retain the default numbered clip name.
+            if (defined $name) {
+                my $track_name = length $name ? $name : 'clip ' . ($current_index + 1);
+                unless (valid_track_name($track_name)) {
+                    $ui->prompt_for_text('Clip name (optional) ? ', __SUB__);
+                    return;
+                }
+            }
+			$clip_prompt_active = 0;
+			if (defined $name) {
+				end_clip($time) if defined $opening_mark;
+				register_clip_endpoint(
+					time => $time,
+					index => $current_index + 1,
+					name => $name,
+					endpoint => 'start',
+				);
+			}
+			start_transport();
+		});
+		1;
+	};
+	unless ($ok) {
+		$clip_prompt_active = 0;
+		die $@;
+	}
+}
+
+sub end_clip ($time = undef) {
+	return if $clip_prompt_active;
+	return if Audio::Nama::ChainSetup::really_recording();
+	$time //= current_timeline_position();
+	my ($last_index, $opening_mark) = clip_state();
+	unless ($opening_mark) {
+		throw('No clip started');
+		return;
+	}
+	register_clip_endpoint( time  	 => $time,
+							index 	 => $opening_mark->clip_index, 
+							name  	 => $opening_mark->clip_name, 
+							endpoint => 'end'); 
+}
+
 sub mark { # GUI_CODE
 	logsub((caller(0))[3]);
 	my $mark = shift;
 	my $pos = $mark->time;
 	if ($gui->{_markers_armed}){ 
-			$ui->destroy_marker($pos);
 			$mark->remove;
 		    arm_mark_toggle(); # disarm
 	}
 	else{ 
 
-		set_position($pos);
+		set_position($mark->adjusted_time);
 	}
 }
 
 sub next_mark {
 	logsub((caller(0))[3]);
 	my $mark = next_mark_object();
-	set_position($mark->time);
+	set_position($mark->adjusted_time);
 	$this_mark = $mark;
 }
 sub next_mark_object {
 	my @marks = Audio::Nama::Mark::all();
-	my $here = ecasound_iam("cs-get-position");
+	my $here = timeline_position_from_adjusted_time(
+		ecasound_iam("cs-get-position")
+	);
 	for my $i ( 0..$#marks ){
 		if ($marks[$i]->time - $here > 0.001 ){
 			logpkg(__FILE__,__LINE__,'debug', "here: $here, future time: ", $marks[$i]->time);
@@ -216,7 +336,9 @@ sub next_mark_object {
 }
 sub previous_mark_object {
 	my @marks = Audio::Nama::Mark::all();
-	my $here = ecasound_iam("cs-get-position");
+	my $here = timeline_position_from_adjusted_time(
+		ecasound_iam("cs-get-position")
+	);
 	for my $i ( reverse 0..$#marks ){
 		if ($marks[$i]->time < $here ){
 			return $marks[$i];
@@ -226,44 +348,36 @@ sub previous_mark_object {
 sub previous_mark {
 	logsub((caller(0))[3]);
 	my $mark = previous_mark_object();
-	set_position($mark->time);
+	set_position($mark->adjusted_time);
 	$this_mark = $mark;
 }
 	
 sub modify_mark {
 	my ($mark, $newtime, $quiet) = @_;
 	$mark->set( time => $newtime );
+	refresh_mark_display();
 	! $quiet && do {
-	pager($mark->name, ": set to ", d2( $newtime), "\n");
-	pager("adjusted to ",$mark->time, "\n") 
+	Audio::Nama::notify($mark->name, ": set to ", d2( $newtime), "\n");
+	Audio::Nama::notify("adjusted to ",$mark->time, "\n") 
 		if $mark->time != $newtime;
 	};
-	set_position($mark->time);
+	set_position($mark->adjusted_time);
 	request_setup();
 }
-#  D: delete_current_mark
-#  .: drop_snip_mark
-sub bump_mark_minus_1 { }
-sub bump_mark_plus_1 { }
-sub bump_mark_minus_point_1 { }
-sub bump_mark_plus_point_1 { }
-sub bump_mark_minus_point_01 { }
-sub bump_mark_plus_point_01 { }
-
-
 ## jump playback head position
 
 sub jump_to_start { 
 	logsub((caller(0))[3]);
 	return if Audio::Nama::ChainSetup::really_recording();
-	jump( 0 );
+	set_position_with_fade( 0 );
 }
 sub jump_to_end { 
 	logsub((caller(0))[3]);
 	# ten seconds shy of end
 	return if Audio::Nama::ChainSetup::really_recording();
 	my $end = ecasound_iam('cs-get-length') - $config->{seek_end_margin} ;  
-	jump($end);
+	$end = 0 if $end < 0;
+	set_position_with_fade($end);
 } 
 sub jump {
 	return if Audio::Nama::ChainSetup::really_recording();
@@ -280,7 +394,7 @@ sub jump {
 	}
 	set_position_with_fade( $new_pos );
 }
-sub set_position_with_fade { fade_around(\&_set_position, @_) }
+sub set_position_with_fade { fade_around(\&set_position, @_) }
 
 sub set_position {
 	logsub((caller(0))[3]);
@@ -290,11 +404,18 @@ sub set_position {
     my $seconds = shift;
     my $coderef = sub{ ecasound_iam("setpos $seconds") };
 
-	$jack->{jackd_running} 
+	Audio::Nama::jackd_running() 
 		?  Audio::Nama::stop_do_start( $coderef, $jack->{seek_delay} )
 		:  $coderef->();
 
 	update_clock_display();
+}
+
+sub set_timeline_position {
+	my $timeline_position = shift;
+	set_position(
+		adjusted_playback_position_from_timeline_position($timeline_position)
+	)
 }
 
 # used by hotkeys
@@ -303,17 +424,17 @@ sub set_position {
 #sub next_mark {}
 sub delete_current_mark {}
 #sub drop_mark {}
-sub bump_mark_forward_1 {}
-sub bump_mark_forward_10 {}
-sub bump_mark_back_1 {}
-sub bump_mark_back_10 {}
 #sub jump_to_start {}
 #sub jump_to_end {}
-sub jump_pos_forward_1 {}
-sub jump_pos_forward_10 {}
-sub jump_pos_back_1 {}
-sub jump_pos_back_10 {}
 sub jump_replay {}
+
+sub bump_mark ($multiplier = 1) {
+	return unless $this_mark;
+	modify_mark(
+		$this_mark,
+		$this_mark->time + $multiplier * Audio::Nama::stepsize(),
+	);
+}
 
 sub forward {
 	my $delta = shift;
@@ -326,11 +447,9 @@ sub rewind {
 	my $delta = shift;
 	forward( -$delta );
 }
-sub jump_forward {
-	my $multiplier = shift;
-	 forward( $multiplier * $text->{hotkey_playback_jumpsize})
-	}
-sub jump_backward { jump_forward( - shift()) }
+sub jump_forward ($multiplier = 1) {
+	forward($multiplier * Audio::Nama::stepsize())
+}
 
 	
 } # end package
@@ -339,23 +458,42 @@ our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::Mark';
 our $last_time;
 sub name { 'Here' }
-sub time { Audio::Nama::ecasound_iam('cs-connected') ? ($last_time = Audio::Nama::ecasound_iam('getpos')) : $last_time } 
+sub time {
+	Audio::Nama::ecasound_iam('cs-connected')
+		? ($last_time = Audio::Nama::timeline_position_from_adjusted_time(
+			Audio::Nama::ecasound_iam('getpos')
+		))
+		: $last_time
+}
 }
 
 { package Audio::Nama::ClipMark;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::Mark';
-
+use Audio::Nama::Object qw( clip_index clip_name clip_endpoint );
+sub clip_start ($self) { $self->clip_endpoint eq 'start' }
+sub clip_end   ($self) { $self->clip_endpoint eq 'end'   }
+no warnings 'redefine';
+sub name ($self) {
+	join ' ', 'Clip', $self->clip_index,
+		grep { defined and length } ($self->clip_name, $self->clip_endpoint)
+}
 
 }
 
 { package Audio::Nama::TempoMark;
 
 	our $VERSION = 1.0;
-	use v5.36;
-	use Audio::Nama::Log qw(logpkg);
-	use Audio::Nama::Globals qw(:all);
+	use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 	our @ISA = 'Audio::Nama::Mark';
 	use Audio::Nama::Object qw( 
 					 name 

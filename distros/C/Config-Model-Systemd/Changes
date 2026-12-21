@@ -1,3 +1,9 @@
+0.261.4 2026-12-20
+
+  Model update:
+    * update model from systemd 263 doc
+    * requires Config::Model >= 2.169
+
 0.261.3 2026-10-05
 
   Bug fix:

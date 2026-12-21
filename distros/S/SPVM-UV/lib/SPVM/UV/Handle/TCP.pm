@@ -46,6 +46,16 @@ Exceptions:
 
 If uv_tcp_open fails, an exception is thrown.
 
+=head2 connect
+
+C<method connect : void ($uv_req_connect : L<UV::Request::Connect|SPVM::UV::Request::Connect>, $addr : L<Sys::Socket::Sockaddr|SPVM::Sys::Socket::Sockaddr>, $cb : L<UV::Callback::Connect|SPVM::UV::Callback::Connect>);>
+
+Establishes an IPv4 or IPv6 connection on the TCP handle using L<uv_tcp_connect|https://docs.libuv.org/en/v1.x/tcp.html#c.uv_tcp_connect>.
+
+Exceptions:
+
+If uv_tcp_connect fails, an exception is thrown.
+
 =head1 Copyright & License
 
 Copyright (c) 2026 Yuki Kimoto

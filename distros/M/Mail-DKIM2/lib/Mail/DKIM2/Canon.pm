@@ -3,7 +3,7 @@ use 5.20.0;
 use strict;
 use warnings;
 
-our $VERSION = '0.38';
+our $VERSION = '0.39';
 
 use Carp ();
 use Mail::DKIM2::Util ();
@@ -19,7 +19,7 @@ our @EXPORT_OK = qw(
     build_signing_input
 );
 
-# Headers excluded from hashing per draft-ietf-dkim-dkim2-spec-11 Section 4.
+# Headers excluded from hashing per draft-ietf-dkim-dkim2-spec-12 Section 4.
 # spec-05 narrowed the old /^arc-/ prefix to the three RFC 8617 field names and
 # added a /^received-/ prefix rule so future trace fields of that form need no
 # change here. spec-08 took auto-submitted and vbr-info off the list.
@@ -65,7 +65,7 @@ sub should_skip {
 
 # field_name($name): a header field's name as DKIM2 compares it: lowercased,
 # without the WSP RFC 5322's obsolete syntax (obs-optional) allows between it
-# and the colon. "From :" is a From field (-11 section 6.2 deletes that WSP);
+# and the colon. "From :" is a From field (-12 section 6.2 deletes that WSP);
 # taking the WSP as part of the name hid such a field from the From check.
 sub field_name {
     my ($name) = @_;
@@ -84,7 +84,7 @@ sub header_values {
            grep { field_name($pairs[2 * $_]) eq $want } 0 .. $#pairs / 2;
 }
 
-# DKIM2 header canonicalization for the header hash, -11 section 6.2:
+# DKIM2 header canonicalization for the header hash, -12 section 6.2:
 # 1. Lowercase the field name
 # 2. Unfold continuation lines (remove CRLF before WSP)
 # 3. Collapse each run of WSP to a single SP
@@ -98,7 +98,7 @@ sub dkim2_canonicalize_header {
     my ($name, $value) = split(/:/, $line, 2);
     return $line unless defined $value;
     # Lowercase name, without the WSP RFC 5322's obsolete syntax allows
-    # before the colon (-11 section 6.2 deletes it)
+    # before the colon (-12 section 6.2 deletes it)
     $name = field_name($name);
     # Collapse WSP runs to single SP
     $value =~ s/[ \t]+/ /g;
@@ -108,7 +108,7 @@ sub dkim2_canonicalize_header {
     return "$name:$value\r\n";
 }
 
-# DKIM2 header canonicalization for the signing input, -11 section 12.8:
+# DKIM2 header canonicalization for the signing input, -12 section 12.8:
 # as for the header hash, except that ALL WSP is deleted rather than each
 # run collapsed to one SP -- so where a Message-Instance or DKIM2-Signature
 # field is folded never matters to a signature.
@@ -128,7 +128,7 @@ sub dkim2_canonicalize_sig_header {
     return "$name:$value\r\n";
 }
 
-# build_signing_input(%args): the octets a DKIM2-Signature signs (-11
+# build_signing_input(%args): the octets a DKIM2-Signature signs (-12
 # section 12.8), for the Signer and the Verifier alike. Each field is given
 # whole, name and value, as it is in the message (or as it will be): folded
 # or not, with or without its line break.
@@ -149,7 +149,7 @@ sub build_signing_input {
 }
 
 # A canonicalized DKIM2-Signature field with each s= item's signature value
-# emptied (-11 section 12.8): the selectors, the algorithm names and the
+# emptied (-12 section 12.8): the selectors, the algorithm names and the
 # ":" "," "|" all stay. Only the tag named exactly "s": tag-names are
 # case-sensitive (section 8), so an "S=" is an unknown tag, signed as it is.
 sub _without_signature_values {
@@ -184,7 +184,7 @@ Mail::DKIM2::Canon - Header canonicalization and the signing input for DKIM2
 =head1 DESCRIPTION
 
 The octets the spec defines: which header fields are hashed
-(-11 section 4), how a field is canonicalized for the header hash (section
+(-12 section 4), how a field is canonicalized for the header hash (section
 6.2) and for the signing input (section 12.8), and the signing input
 itself. Of interest to anyone checking this implementation against
 another. Nothing is exported by default; L<Mail::DKIM2::Common> exports
@@ -196,7 +196,7 @@ See L<Mail::DKIM2/CONVENTIONS> for the conventions every module follows.
 
 =head2 should_skip($header_name, [\@prefixes])
 
-True if the field is excluded from the header hash: the -11 section 4
+True if the field is excluded from the header hash: the -12 section 4
 list (C<Received>, C<Return-Path>, C<Message-Instance>,
 C<DKIM2-Signature>, C<DKIM-Signature>, C<Authentication-Results>, the ARC
 fields and others), any C<X-*> or C<Received-*> field, or a field whose
@@ -212,7 +212,7 @@ entry point that takes C<IgnorePrefixes> calls this.
 
 =head2 dkim2_canonicalize_header($line)
 
-Header-hash canonicalization (-11 section 6.2) of one complete header line
+Header-hash canonicalization (-12 section 6.2) of one complete header line
 including its CRLF: unfold, lowercase the name, collapse whitespace runs to
 one space, trim whitespace around the colon and at the end. Returns
 C<name:value\r\n>.
@@ -221,7 +221,7 @@ C<name:value\r\n>.
 
 A header field name as DKIM2 compares it: lowercased, without the white
 space RFC 5322's obsolete syntax allows between the name and its colon
-(-11 section 6.2 deletes it), so C<From :> names a From field. New in 0.31.
+(-12 section 6.2 deletes it), so C<From :> names a From field. New in 0.31.
 
 =head2 header_values($msg, $name)
 
@@ -232,12 +232,12 @@ files under a name that includes it. New in 0.31.
 
 =head2 dkim2_canonicalize_sig_header($line)
 
-Signing-input canonicalization (-11 section 12.8): as above, but all
+Signing-input canonicalization (-12 section 12.8): as above, but all
 whitespace in the value is removed rather than collapsed.
 
 =head2 build_signing_input(%args)
 
-The octets a DKIM2-Signature signs (-11 section 12.8): the canonicalized
+The octets a DKIM2-Signature signs (-12 section 12.8): the canonicalized
 Message-Instance fields in ascending C<m=> order, the DKIM2-Signature
 fields below the one being signed in ascending C<i=> order, and that one
 with its C<s=> signature values emptied. Arguments, each field given whole

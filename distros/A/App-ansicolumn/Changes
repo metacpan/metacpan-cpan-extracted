@@ -1,5 +1,216 @@
 Revision history for Perl extension App-ansicolumn
 
+2.00 2026-12-21T09:06:09Z
+
+    - Two changes are not compatible with 1.x: the margin of the border,
+      and the definition of a style by add_style, as told below
+
+    - The margin between the border and the text is not a part of the
+      border style any more; --inset=LEFT[,RIGHT] gives it, and it is a
+      column on both sides by default, for every style, and with
+      --no-border, too.  Before, box and others had one on the left only,
+      and vbar, ascii-box and none had none.  --inset=0 takes it out
+
+    - A style given to add_style has only the lines; take the spaces for
+      the margin out of the styles of your own
+
+    - --border-style=STYLE+STYLE puts the parts of styles together, and
+      STYLE::c leaves only the center blank
+
+    - --ask-geometry tells the sizes of the border, the margin and the
+      panes, for a program which calls ansicolumn
+
+    - --pane-width (-S) lays out as many panes as fit in the width; there
+      was one less when only the border between the panes was over
+
+1.75 2026-12-21T02:57:31Z
+
+    - --border-style takes the parts of the style to draw, as frame:rbc
+      (t b l r c: top, bottom, left and right edges, center), and after
+      a second colon the parts to leave blank, as frame:rbc:l; the others
+      are closed up, and the panes get their columns
+
+    - --highlight shows no background of the style of the highlighter,
+      which ended where each line did (Text::ANSI::Highlight 0.04)
+
+    - --help exits with 0
+
+1.74 2026-12-05T13:48:46Z
+
+    - A line which starts with ESC ] 2674 ; need=N ESC \ goes to the next
+      pane when N lines, itself included, are not left in the pane, as .ne
+      of roff does, so that a program like mdee can keep a heading with
+      the text after it
+
+    - --no-isolation (and --document) does not move a paragraph of one line
+      at the bottom of a pane any more, as before 1.52; a title is kept with
+      the text after it by the sequence above
+
+1.73 2026-11-26T09:10:36Z
+
+    - --pane-osc marks the start of each pane by a private OSC
+      (ESC ] 7772 ; ESC \), which terminals ignore, so that ansi2pdf
+      puts the text of a PDF pane by pane, and a viewer selects the
+      text of a pane rather than a line across the panes
+
+1.72 2026-11-26T06:13:13Z
+
+    - --table-group joins the lines of a row of a table, which has
+      more than one line by a wrapped cell or a line separator, by
+      GROUP SEPARATOR (0x1D).  --intact takes a line with both UNIT
+      SEPARATOR and GROUP SEPARATOR: it is divided at US first, and a
+      part with GS is a group kept in one pane, so that a pane ends
+      between the rows of a table but not inside one
+
+1.71 2026-11-25T11:05:57Z
+
+    - With --intact, lines joined by GROUP SEPARATOR (0x1D) are a
+      group: kept intact as the lines joined by UNIT SEPARATOR, and
+      kept in one pane; a group which would go over the bottom of a
+      pane goes to the top of the next, unless it is higher than a
+      pane (for the images of mdee)
+    - -p does not put empty lines in a table kept intact
+    - A = before the value of an RPN option is taken away, as ansifold
+      takes it: -w=2/ is -w 2/
+
+1.70 2026-11-21T16:41:34Z
+
+    - When a table is fit into -w, the spaces at the end of
+      --item-format are not counted in the last column, and are left
+      out when the table does not fit the width with them
+      (--no-table-tight keeps them)
+
+1.69 2026-11-20T10:26:59Z
+
+    - A LINE SEPARATOR (U+2028) in a table cell breaks the cell into
+      lines: the row is as tall as its tallest cell (for the <br> of
+      a Markdown table)
+    - A table fit into -w uses the width that wrapped columns leave
+      unused (the run-in room, word boundaries): it is as wide as -w
+    - --intact keeps lines joined by UNIT SEPARATOR as they are: one
+      that fits the pane is not folded, even into the run-in room, and
+      a wider one is cut at the pane width as a terminal does
+
+1.68 2026-11-19T04:07:10Z
+
+    - A label in the middle (N, S) with a number grows to the left
+      first when the number gets a digit more, then to the right:
+      "/16" of "9/16" and "10/16" is at the same place
+
+1.67 2026-11-18T08:20:34Z
+
+    - --highlight is by Text::ANSI::Highlight, and the highlighters are
+      pandoc (default), sourcehighlight (gnu) and skylighting (sky).
+      In a Markdown file, the code in a fence is colored by the
+      language of the fence, each block by itself
+    - Requires Text::ANSI::Highlight 0.02 and IO::Factotum 0.05
+
+1.66 2026-11-17T06:39:22Z
+
+    - Labels (--label, --page-label) have %N and %P, the numbers of all
+      the panes and pages, and %L, %R, %U and %D, the marks which tell
+      that there is a pane on the left or the right in the row, or a
+      page above or below.  --mark sets the marks, and the marks of
+      the ends (LEFT_END and so on)
+
+1.65 2026-11-17T00:59:32Z
+
+    - --highlight takes the name of the highlighter: --highlight=gnu
+      is source-highlight of GNU Source-highlight, and skylighting
+      (sky) is the default.  --no-highlight turns it off.  The
+      highlighters are the modules of IO::Factotum::Highlight
+    - The short name of --highlight is --hi, in place of --hl
+    - Requires IO::Factotum 0.04
+
+1.64 2026-11-16T08:00:34Z
+
+    - Add --highlight (--hl) to show source files with syntax highlight,
+      by the skylighting command through IO::Factotum.  The names of
+      the files are kept
+    - Remove --run, the old name of --runlen
+    - Show --fillup-str, --filename-format and --no-border in the usage
+
+1.63 2026-11-13T10:31:06Z
+
+    - Divide the content of a file at formfeeds when it is read, so
+      that the text handled later has none.  --pagebreak and --pages
+      divide it in the same way now
+    - A newline after a formfeed is an empty line at the top of the
+      next pane.  It was not a line without --pages.  Use
+      --no-white-space (or --document) to remove it, or put the
+      formfeed at the top of the first line of the next part
+    - A formfeed in a color, as bat gives ("\e[38;2;...m\f\e[0m"),
+      is a break of panes like a plain one: the colors just before it
+      and a reset just after it go with it
+    - A part without a line is an empty page and takes a pane: two
+      formfeeds one after another make one, and so does a formfeed at
+      the top of the file
+    - A formfeed at the end of a file does nothing: it was counted
+      as a line for the height of panes, and filled the last pane to
+      the bottom
+    - --paragraph puts no empty line between the lines before and
+      after a formfeed
+    - --pages ends with status 0 for an empty file, as without it
+
+1.6201 2026-11-12T11:12:03Z
+
+    - End with a message when the text is not consumed while tabs
+      are expanded: a formfeed in a color, as bat gives for a line
+      with a formfeed alone, made ansicolumn run forever
+    - Require Text::ANSI::Fold 2.3901, which handles such a formfeed
+    - Describe the default of --boundary and the value none in the
+      manual; --document and table cell wrapping use word when it is
+      not set
+
+1.62 2026-10-29T06:01:53Z
+
+    - Wrap a table cell that fits only by reaching into the run-in
+      margin, in a column that has wrapped cells, as lines in panes are
+    - Make table output faster by measuring each cell only once
+    - Require Text::ANSI::Fold 2.35
+    - Gather the table options in a TABLE OPTIONS section of the manual
+
+1.6101 2026-10-28T12:58:53Z
+
+    - Fix a formfeed left in the output when blank lines at the top
+      of a pane are removed
+
+1.61 2026-10-28T11:51:39Z
+
+    - Set Getopt::EX config options for each call, so that ansicolumn
+      called as a function in another program works with its own rc file
+    - Require Getopt::EX 3.04
+
+1.60 2026-10-26T09:30:00Z
+
+    - --table-cell-mark marks only the columns that have a wrapped cell
+    - Add --table-head=N: header rows that --table-cell-mark leaves alone
+
+1.59 2026-10-25T04:35:51Z
+
+    - Add --table-wrap-mark to put a string at the start of the second
+      and later lines of a wrapped table cell in place of the leading
+      pad, so that column widths do not change
+    - Add --table-cell-mark to mark the first line of every non-empty
+      cell the same way when any cell of the table is wrapped; a table
+      with no wrapped cell is left as it is.  Marks on right- and
+      center-aligned cells sit at the left edge of the column
+
+1.5801 2026-10-24T13:40:13Z
+
+    - Use the width that wrapped table columns leave unused: a column
+      whose lines break before the limit is fixed at its actual width
+      and the difference goes to the other wrapped columns; the
+      remainder of the equal share is handed out as well
+
+1.58 2026-10-24T09:34:29Z
+
+    - Fit tables into the -w width in table mode (-t): columns that fit
+      keep their width, over-wide columns share the remaining width
+      equally and their cells are wrapped by Text::ANSI::Fold
+    - Accept --cell in table mode to set fixed or capped widths per
+      column
+
 1.5702 2026-02-27T07:26:19Z
 
     - Require Getopt::EX::Hashed 1.0701

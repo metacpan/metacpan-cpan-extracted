@@ -1,7 +1,11 @@
 # ------- WAV file info routines ---------
 
 package Audio::Nama;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 
 ### WAV file length/format/modify_time are cached in $setup->{wav_info} 
 

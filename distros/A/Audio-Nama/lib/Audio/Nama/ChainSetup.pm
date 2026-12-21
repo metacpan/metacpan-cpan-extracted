@@ -1,13 +1,17 @@
 # ---------- ChainSetup-----------
 
 package Audio::Nama::ChainSetup;
-use Audio::Nama::Globals qw($file $config $jack $setup %tn %bn %en $mode :trackrw $this_engine);
+use Audio::Nama::Globals qw($file $config $jack $setup %tn $mode REC PLAY OFF);
 use Audio::Nama::Log qw(logsub logpkg);
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 use Data::Dumper::Concise;
 use Storable qw(dclone);
-use Audio::Nama::Util qw(signal_format input_node output_node);
+use Audio::Nama::Util qw(signal_format output_node);
 use Audio::Nama::Assign qw(json_out);
 no warnings 'uninitialized';
 
@@ -42,6 +46,7 @@ our (
 	@pre_output, 	# pre-output chain operators
 
 	$chain_setup,	# final result as string
+	$prune_report,	# tracks removed while resolving the routing graph
 	);
 
 
@@ -61,6 +66,7 @@ sub initialize {
 	%is_ecasound_chain = ();
 	@input_chains = @output_chains = @post_input = @pre_output = ();
 	undef $chain_setup;
+	clear_rw_status();
 	Audio::Nama::disable_length_timer();
 	reset_aux_chain_counter();
 	unlink $file->chain_setup;
@@ -68,10 +74,106 @@ sub initialize {
 }
 sub ecasound_chain_setup { $chain_setup } 
 sub is_ecasound_chain { $is_ecasound_chain{$_[0]} }
+sub prune_report { $prune_report }
+sub clear_rw_status { undef $prune_report }
+sub track_resolution {
+	my $track = shift;
+	return unless $prune_report;
+	my $name = $track isa 'Audio::Nama::Track' ? $track->name : $track;
+	my $resolution = $prune_report->{tracks}->{$name};
+	$resolution ? dclone($resolution) : undef
+}
+sub effective_rw {
+	my $track = shift;
+	return unless $prune_report;
+	my $name = $track isa 'Audio::Nama::Track' ? $track->name : $track;
+	my $resolution = $prune_report->{tracks}->{$name};
+	$resolution ? $resolution->{effective_rw} : OFF
+}
+
+sub candidate_factors {
+	my $track = shift;
+	my @factors;
+	if ($track->source_type){
+		my $source = $track->source_type;
+		$source .= ' '.$track->source_id if defined $track->source_id;
+		push @factors, "configured source: $source";
+	}
+	if ($track->play){
+		my $version = $track->playback_version;
+		push @factors, "playback version: $version";
+		push @factors, $track->targets->{$version}
+			? "playback file: ".$track->targets->{$version}
+			: "playback file: unavailable";
+		push @factors, "doodle mode suppresses playback" if $mode->doodle;
+	}
+	if ($track->source_type eq 'jack_client'){
+		push @factors, $jack->{clients}->{$track->source_id}
+			? "JACK source: available"
+			: "JACK source: unavailable";
+	}
+	if ($track->can('target') and $track->target and $tn{$track->target}){
+		push @factors, "status inherited from ".$track->target;
+	}
+	\@factors
+}
+
+sub candidate_off_reason {
+	my $track = shift;
+	return 'requested-off' if $track->off;
+	if ($track->play){
+		my $version = $track->playback_version;
+		return 'no-playback-file' unless $track->targets->{$version};
+		return 'doodle-mode' if $mode->doodle;
+	}
+	return 'missing-jack-client'
+		if $track->source_type eq 'jack_client'
+		and ! $jack->{clients}->{$track->source_id};
+	return 'source-track-missing' if $track->missing_source_track;
+	return 'source-track-off' if $track->disabled_source_track;
+	return 'candidate-off'
+}
+
+sub explain_track_status {
+	my $track = shift;
+	return "No track is selected.\n" unless $track;
+	my $resolution = $track->resolve_rw_status;
+	my $class = ref $track;
+	$class =~ s/^:://; 				# SKIP_PREPROC
+	$class =~ s/^Audio::Nama:://; 	# SKIP_PREPROC
+	my @lines = ("Track ".$track->n.": ".$track->name." ($class)");
+	if (! $resolution){
+		push @lines,
+			"Error: no audio routing graph resolution is available",
+			"Effective rw: unresolved";
+		return join("\n", @lines)."\n"
+	}
+	my %reason = (
+		'requested-off'       => 'the track was requested OFF',
+		'no-playback-file'     => 'no WAV file was available to play',
+		'doodle-mode'          => 'doodle mode suppressed playback',
+		'missing-jack-client'  => 'the configured JACK source was unavailable',
+		'candidate-off'        => 'track-class rules resolved the candidate rw to OFF',
+		'not-connected'        => 'the candidate was not connected to the routing graph',
+		'out-of-bounds'         => 'the track was outside the active edit range',
+		'no-source'             => 'the graph branch had no viable source',
+		'no-sink'               => 'the graph branch had no viable sink',
+	);
+	push @lines,
+		"Error: ".($reason{$resolution->{reason}} // 'none'),
+		"Requested rw: ".$resolution->{requested},
+		"Candidate rw: ".$resolution->{candidate_rw},
+		"Effective rw: ".$resolution->{effective_rw},
+		"Candidate graph: ".($resolution->{in_candidate_graph} ? 'yes' : 'no'),
+		"Final graph: ".($resolution->{in_final_graph} ? 'yes' : 'no');
+	my %seen;
+	push @lines, grep { ! $seen{$_}++ } ($resolution->{factors} // [])->@*;
+	join("\n", @lines)."\n"
+}
 
 sub engine_tracks { Audio::Nama::audio_tracks() } 
 sub engine_wav_out_tracks {
-	grep{$_->rec} engine_tracks();
+	grep { $_->candidate_rec } engine_tracks();
 }
 # return file output entries, including Mixdown 
 sub really_recording { 
@@ -133,7 +235,7 @@ sub generate_setup_try {
 	# Mix tracks to mono if Main is mono
 	# (instead of just throwing away right channel)
 
-	if ($g->has_vertex('Main') and $tn{Main}->width == 1)
+	if ($g->has_vertex('Main') and $tn{Main}->input_channels == 1)
 	{
 		$g->set_vertex_attribute('Main', 'ecs_extra' => '-chmix:1')
 	}
@@ -145,7 +247,7 @@ sub generate_setup_try {
 		write_chains(); 
 		1
 	} else { 
-		Audio::Nama::throw("No audio tracks to record or play.");
+		Audio::Nama::throw("No active audio tracks, nothing to do"); 
 		0
 	}
 }
@@ -162,7 +264,7 @@ sub add_paths_for_aux_sends { # not including Main
 	map {  Audio::Nama::Graph::add_path_for_aux_send($g, $_ ) } 
 	grep {  $_->group !~ /Mixdown|Null/
 			and $_->send_type 
-			and $_->rec_status ne OFF } Audio::Nama::audio_tracks();
+			and ! $_->candidate_off } Audio::Nama::audio_tracks();
 }
 
 
@@ -175,8 +277,8 @@ sub add_paths_from_Main {
 		$g->add_path(qw[Eq High Boost]);
 	}
 	else { 
-		$g->add_path('Main', output_node($tn{Main}->send_type)) if $tn{Main}->mon
-			and ! $tn{Mixdown}->rec
+		$g->add_path('Main', output_node($tn{Main}->send_type)) if $tn{Main}->candidate_mon
+			and ! $tn{Mixdown}->candidate_rec
 
 		# tests require this, why not generated by
 		# add_paths_for_aux_sends() ??
@@ -187,7 +289,7 @@ sub add_paths_for_mixdown_handling {
 	logsub((caller(0))[3]);
 	my $final_leg_origin = $mode->mastering ? 'Boost' : 'Main';
 
-	if ($tn{Mixdown}->rw eq REC ){
+	if ($tn{Mixdown}->rec ){
 		# don't monitor via soundcard
 		$g->delete_edge('Main','soundcard_out');
 		$g->delete_edge('Boost','soundcard_out');
@@ -201,7 +303,7 @@ sub add_paths_for_mixdown_handling {
 												 
 	# Mixdown handling - playback
 	
-	} elsif ($tn{Mixdown}->rw eq PLAY and $tn{Mixdown}->playback_version()){ 
+	} elsif ($tn{Mixdown}->play and $tn{Mixdown}->playback_version()){ 
 			my @e = ('wav_in','Mixdown',output_node($tn{Main}->send_type));
 			$g->add_path(@e);
 			$g->set_vertex_attributes('Mixdown', {
@@ -213,14 +315,77 @@ sub add_paths_for_mixdown_handling {
 }
 sub prune_graph {
 	logsub((caller(0))[3]);
+	my @candidate_tracks = grep { Audio::Nama::Graph::is_a_track($_) } $g->vertices;
+	my %in_candidate_graph = map { $_ => 1 } @candidate_tracks;
+	my %report_track = map { $_ => 1 } @candidate_tracks;
+	$report_track{$_->name} = 1
+		for grep { $_->group ne 'Temp' } Audio::Nama::audio_tracks();
+	my @report_tracks = sort keys %report_track;
+	$prune_report = {
+		removed => [],
+		tracks => {
+			map {
+				my $track = $tn{$_};
+				my $candidate = $track->candidate_rw;
+				$_ => {
+					requested => $track->rw,
+					candidate_rw => $candidate,
+					in_candidate_graph => $in_candidate_graph{$_} ? 1 : 0,
+					factors => candidate_factors($track),
+				}
+			} @report_tracks
+		},
+	};
 	Audio::Nama::Graph::simplify_send_routing($g);
 	logpkg(__FILE__,__LINE__,'debug',"Graph after simplify_send_routing:\n$g");
-	Audio::Nama::Graph::remove_out_of_bounds_tracks($g) if Audio::Nama::edit_mode();
+	my @removed = Audio::Nama::edit_mode()
+		? Audio::Nama::Graph::remove_out_of_bounds_tracks($g)
+		: ();
+	push $prune_report->{removed}->@*,
+		map { +{ track => $_, reason => 'out-of-bounds' } } @removed;
 	logpkg(__FILE__,__LINE__,'debug',"Graph after remove_out_of_bounds_tracks:\n$g");
-	Audio::Nama::Graph::recursively_remove_inputless_tracks($g);
+	@removed = Audio::Nama::Graph::recursively_remove_inputless_tracks($g);
+	push $prune_report->{removed}->@*,
+		map { +{ track => $_, reason => 'no-source' } } @removed;
 	logpkg(__FILE__,__LINE__,'debug',"Graph after recursively_remove_inputless_tracks:\n$g");
-	Audio::Nama::Graph::recursively_remove_outputless_tracks($g); 
+	@removed = Audio::Nama::Graph::recursively_remove_outputless_tracks($g);
+	push $prune_report->{removed}->@*,
+		map { +{ track => $_, reason => 'no-sink' } } @removed;
 	logpkg(__FILE__,__LINE__,'debug',"Graph after recursively_remove_outputless_tracks:\n$g");
+	# A regular recording track has a sibling temporary vertex for its
+	# route to wav_out. Resolve each surviving helper back to the logical
+	# track whose monitoring vertex may have been removed as outputless.
+	my %recording_path = map {
+		my $helper = $tn{$_};
+		$helper->can('target') && $helper->target
+			&& $g->has_edge($_, 'wav_out')
+			? ($helper->target => 1) : ()
+	} grep { $tn{$_} } $g->vertices;
+	for my $name (@report_tracks){
+		my $resolution = $prune_report->{tracks}->{$name};
+		$resolution->{recording_path} =
+			$resolution->{candidate_rw} eq REC
+			&& $recording_path{$name} ? 1 : 0;
+		my ($removed) = grep { $_->{track} eq $name }
+			$prune_report->{removed}->@*;
+		$resolution->{in_final_graph} =
+			($g->has_vertex($name) || $resolution->{recording_path}) ? 1 : 0;
+		$resolution->{effective_rw} = $resolution->{in_final_graph}
+			? $resolution->{candidate_rw} : OFF;
+		if ($resolution->{candidate_rw} eq OFF){
+			$resolution->{reason} = candidate_off_reason($tn{$name});
+		}
+		elsif (! $resolution->{in_candidate_graph}){
+			$resolution->{reason} = 'not-connected';
+		}
+		elsif ($removed and ! $resolution->{recording_path}){
+			$resolution->{reason} = $removed->{reason};
+		}
+		elsif (! $resolution->{in_final_graph}){
+			$resolution->{reason} = 'not-connected';
+		}
+	}
+	$prune_report
 }
 # object based dispatch from routing graph
 	
@@ -238,7 +403,7 @@ sub process_routing_graph {
 	
 	map { 
 		$inputs{$_->ecs_string} //= [];
-		push @{$inputs{$_->ecs_string}}, $_->chain_id;
+		push $inputs{$_->ecs_string}->@*, $_->chain_id;
 		$post_input{$_->chain_id} .= $_->ecs_extra if $_->ecs_extra;
 		$post_input{$_->chain_id} .= join ' ', map{ $_->ecasound_format } $_->channel_ops if $_->channel_ops 
 	} 
@@ -246,7 +411,7 @@ sub process_routing_graph {
 
 	map { 
 		$outputs{$_->ecs_string} //= [];
-		push @{$outputs{$_->ecs_string}}, $_->chain_id;
+		push $outputs{$_->ecs_string}->@*, $_->chain_id;
 		$pre_output{$_->chain_id} = $_->ecs_extra if $_->ecs_extra;
 	} 
 	grep { $_->direction eq 'output' } @io;
@@ -335,7 +500,7 @@ sub non_track_dispatch {
 }
 
 { 
-### counter for jumper chains 
+### counter for jumper chains
 #
 #   sequence: J1 J1a J1b J1c, J2, J3, J4, J4d, J4e
 
@@ -387,9 +552,9 @@ sub massaged_endpoint {
 sub decode_edge {
 	# assume track-endpoint or endpoint-track
 	# return track, endpoint
-	my ($a, $b) = @{$_[0]};
+	my ($a, $b) = $_[0]->@*;
 	#say "a: $a, b: $b";
-	my ($name, $endpoint) = $tn{$a} ? @{$_[0]} : reverse @{$_[0]} ;
+	my ($name, $endpoint) = $tn{$a} ? $_[0]->@* : reverse $_[0]->@* ;
 	my $direction = $tn{$a} ? 'output' : 'input';
 	($name, $endpoint, $direction)
 }
@@ -404,17 +569,96 @@ sub override {
 	
 sub override_from_vertex {
 	my $name = shift;
-		warn("undefined graph\n"), return () unless (ref $g) =~ /Graph/;
+		warn("undefined graph\n"), return () unless $g isa 'Graph';
 		my $attr = $g->get_vertex_attributes($name);
 		$attr ? %$attr : ();
 }
 sub override_from_edge {
 	my $edge = shift;
-		warn("undefined graph\n"), return () unless (ref $g) =~ /Graph/;
+		warn("undefined graph\n"), return () unless $g isa 'Graph';
 		my $attr = $g->get_edge_attributes(@$edge);
 		$attr ? %$attr : ();
 }
-							
+	 						
+sub has_jack_io {
+
+	# Exposed ports only, not necessarily connections.
+	# This is sufficient for ecasound to receive JACK
+	# buffer settings. 
+
+    return 0 unless $g and Audio::Nama::jackd_running();
+
+    my @types = qw(jack_client jack_manual jack_ports_list jack_multi soundcard);
+
+    (grep { $g->has_vertex("${_}_in") or $g->has_vertex("${_}_out") } @types) ? 1 : 0;
+}
+sub require_realtime_edit { $config->{edit_realtime} and Audio::Nama::edit_mode() }
+
+sub buffer_settings {
+
+    # With JACK I/O and jackd running, enable disk double buffering
+    # (-z:db). JACK determines the processing block size.
+	# No other setting has effect.
+     
+	# Otherwise, namarc settings combined with other setup
+	# attributes determine values for ecasound's three buffering
+	# control options:
+	#	
+	# -b processing block size
+	# -z:db double buffered disk I/O
+	# -z:intbuf extra buffer for ALSA I/O.
+    #
+    # realtime_profile: auto
+    #
+    # Leave buffering decisions to Ecasound, unless the edit
+    # override below applies.
+    #
+    # realtime_profile: realtime
+    #
+    # With soundcard I/O, use the realtime profile: a small
+    # processing block size (-b), disk double buffering (-z:db),
+    # and reduced ALSA device buffering (-z:nointbuf).
+    #
+	# However there is an exception for file-only rendering. 
+	# In that case use the nonrealtime profile.
+    #
+    # realtime_profile: nonrealtime (default)
+    #
+    # Use a larger processing block (-b), disable disk double
+    # buffering (-z:nodb), and enable ALSA device buffering
+    # (-z:intbuf). 
+    #
+    # edit_realtime: 1, with edit mode active
+	#	    
+	# Force realtime profile. The small processing block size
+	# (-b) improves fade alignment.  This profile applies to
+	# file-only rendering as well.
+	
+    my $profile = $config->{realtime_profile} // 'nonrealtime';
+
+	if (has_jack_io()) {
+		return '-z:db,100000';
+	}
+	elsif (require_realtime_edit()) {
+        $profile = 'realtime';
+    }
+    elsif ($profile eq 'realtime') {
+        $profile = ($g->has_vertex('soundcard_in') or $g->has_vertex('soundcard_out'))
+			? 'realtime' 
+			: 'nonrealtime';
+    }
+    return () if $profile eq 'auto';
+
+    my $buf = $config->{engine_buffersize}{$profile};
+    my $glo = $config->{ecasound_globals}{$profile};
+
+    # Backward compatibility for the old default key.
+    my $buffersize = ref $buf ? $buf->{default} : $buf;
+    my $globals    = ref $glo ? $glo->{default} : $glo;
+
+    return "-b:$buffersize $globals";
+}
+
 sub write_chains {
 
 	logsub((caller(0))[3]);
@@ -427,9 +671,9 @@ sub write_chains {
 	push @globals, "-f:$format", join(',', 	'-G:jack',
 										$config->{ecasound_jack_client_name},
 										$config->{jack_transport_mode}
-							) if $jack->{jackd_running};
+							) if Audio::Nama::jackd_running();
 
-	push @globals, "-b", $config->buffersize, $config->globals_realtime;
+	push @globals, buffer_settings();
 	my $globals = join " ", @globals;
 	
 	my $ecs_file = join "\n\n", 
@@ -456,11 +700,13 @@ sub write_chains {
 
 }
 sub setup_requires_realtime {
+	return 1 if $config->{edit_realtime} and Audio::Nama::edit_mode();
+
 	my $prof = $config->{realtime_profile};
 	if( $prof eq 'auto'){
-		grep{ ! $_->is_mixing 
+		grep{ ! $_->is_mixer
 				  and $_->is_user_track 
-				  and ($_->rec or $_->mon)
+				  and ($_->candidate_rec or $_->candidate_mon)
 			} Audio::Nama::audio_tracks() 
 	} elsif ( $prof eq 'realtime') {
 		my @fields = qw(soundcard jack_client jack_manual jack_ports_list);
@@ -495,13 +741,32 @@ guaranteed to be consistent with the rules of Ecasound's
 routing language. 
 
 After initializing the data structures, Nama iterates over
-project tracks and buses to create a first-stage graph.
+project tracks and buses to create a first-stage graph,
+including tracks based on their REC/MON/PLAY/OFF settings.
+
 This graph is successively transformed as more routing
-details are added, then each edge of the graph is processed
+details are added, the graphic is simplified and
+disqualified segments removed.
+
+Finally each edge of the graph is processed
 into a pair of IO objects--one for input and one for
 output--that together constitute an Ecasound chain. With a
 bit more processing, the configuration is written out 
 as text in the chain setup file.
+
+
+=head2 From track rw setting to effective status
+
+The determination of whether a tracks is included in the
+graph or not takes place in stages. The first stage is the
+track's own rw setting, the requested status. The next step
+is candidate status, candidate_rw, based on checks that can
+be made before constructing the graph. Finally, as a result
+of simplifying and pruning the graph, each track gets its
+final status, effective_rw.  When 'REC but OFF' appears in
+the show-tracks display, running the 'why' command on the
+track will report the reason a track was removed from the
+graph.
 
 =head2 The Graph and its Transformations
 
@@ -509,41 +774,45 @@ Generating a chain setup starts with each bus iterating over
 its member tracks, and connecting them to its mix track.
 (See man Audio::Nama::Bus.)
 
-In the case of one track belonging to the Main (default) 
+For a single track belonging to Main (the default bus)
 bus, the initial graph would be:
 
 	soundcard_in -> sax -> Main -> soundcard_out
 
 "soundcard_in" and "soundcard_out" will eventually be mapped
 to the appropriate JACK or ALSA source, depending on whether
-jackd is running. The Main track hosts the master fader,
-connects to the main output, and serves as the mix track for
-the Main bus.
+the JACK server is running. 
+
+The Main track hosts the master fader, It serves to mix the
+outputs of all tracks that are members of the Main bus, and
+connect the output to a sound card or other destination.
 
 If we've asked to record the input, we automatically get
 this route:
 
 	soundcard_in -> sax-rec-file -> wav_out
 
-The track 'sax-rec-file' is a temporary clone (slave) of track 'sax'
+The track 'sax-rec-file' is a temporary clone of track 'sax'
 and connects to all the same inputs.
 
-A 'send' (for example, a instrument monitor for
-the sax player) generates this additional route:
+A send to a soundcard channel (eg. `send 3`) perhaps for an
+-in-ear monitor generates this additional route
+that doesn't go through Main:
 
 	sax -> soundcard_out
 
-Ecasound requires that we insert a loop device where signals fan 
-out or fan in.
+To complete the graph we insert a loop device (which adds
+one buffer latency) where signals fan out or fan in.
 
 	soundcard_in -> sax -> sax_out -> Main -> soundcard_out
+                                  \ 
+	                               -> soundcard_out
 
-	                       sax_out -> soundcard_out
+'sax_out' is a loop device downstream of the trax 'sax'.
+'sax_in' is the corresponding upstream loop device.  (You
+cannot use track names matching *_out or *_in.)
 
-Here 'sax_out' is a loop device. (Note that we prohibit
-track names matching *_out or *_in.)
-
-Inserts are incorporated by replacing the edge either before
+Inserts are created by replacing an edge either before
 or after a track vertex with a network of auxiliary tracks and 
 loop devices.  (See man Audio::Nama::Insert.)
 
@@ -561,9 +830,9 @@ To create an Ecasound chain from
 
 	Main -> soundcard_out 
 
-Nama uses 'Main' track attributes to provide
-data. For example track index (1) serves as the chain_id,
-and the track's send settings determine the soundcard
+Nama uses attributes from the 'Main' track.
+The track number serves as the chain_id,
+and the track send settings determine the soundcard
 channel or other destination. 
 
 Some edges are without a track at either terminal. For
@@ -571,8 +840,10 @@ example this auxiliary send:
 
 	sax_out -> soundcard_out
 
-In this case, the track, chain_id and other data can be
-specified as vertex or edge attributes. 
+To enable dispatch, the associated track name, chain_id and
+other data are noted as attributes on the graph vertices
+which represent tracks, and graph edges, which represent
+connections.  
 
 Edge attributes override vertex attributes, which override
 track attributes. This allows routing to be edited and
@@ -581,5 +852,9 @@ When a temporary track is used for recording, for example
 
     sax-rec-file  -> wav_out
 
-The 'sax-rec-file' vertex is assigned the 'chain_id' attribute 
-'R3' rather than the track index assigned to 'sax-rec-file'. 
+Here the 'sax-rec-file' vertex is assigned the 'chain_id'
+attribute 'R3' overriding the default, which would be the
+track index associated with auxiliary track 'sax-rec-file'. 
+'R' signifies the chain is for recording, and '3' is the
+index of the 'sax' track. Jumper tracks needed to
+complete the graph get chain_id starting with 'J'. 

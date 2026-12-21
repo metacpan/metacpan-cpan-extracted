@@ -1,5 +1,10 @@
 Revision history for Perl extension Number::WithError.
 
+1.02  Sun Dec 20 2026
+  - Drop unnecessary legacy dependencies.
+  - Add repository metadata for the "new" github repository.
+  - Move from ExtUtils::Install to ExtUtils::MakeMaker for simplicity.
+
 1.01  Wed Sep 22 2010
   - Require Math::BigFloat 1.40 (core in 5.8.1)
 

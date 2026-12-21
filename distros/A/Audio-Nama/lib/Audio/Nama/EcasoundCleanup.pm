@@ -1,17 +1,24 @@
 # ----------- Ecasound cleanup (post-recording) -----------
 package Audio::Nama::EcasoundCleanup;
 use Role::Tiny;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
-sub cleanup {
-	my $self = shift;
+sub cleanup ($self) {
 	Audio::Nama::rec_cleanup();
 }
 
 
 package Audio::Nama;
-use v5.36;
-use Cwd;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
+use Path::Tiny qw(path);
 use File::Spec::Functions qw(splitpath);
 use Audio::Nama::Globals qw(:all);
 
@@ -20,6 +27,7 @@ sub rec_cleanup {
 	logpkg(__FILE__,__LINE__,'debug',"transport still running, can't cleanup"), return if $this_engine->running;
 	if( my (@files) = new_files_were_recorded() )
 	{
+		Audio::Nama::Waveform::generate_waveforms(@files);
 		if( my @rec_tracks = Audio::Nama::ChainSetup::engine_wav_out_tracks() )
 		{
 			$project->{playback_position} = 0;
@@ -55,15 +63,14 @@ sub mixdown_postprocessing {
 
 	# create symlink in project_dir()
 	
-	my $was_in = getcwd;
-	chdir project_dir() or die "couldn't chdir: $!";
 	my $newfile = "$tag_name.wav";
 	logpkg(__FILE__,__LINE__,'debug',"symlinking oldfile: $oldfile, newfile: $newfile");
-	symlink $oldfile, $newfile or throw("symlink didn't work: $!");
+	symlink $oldfile, path(project_dir())->child($newfile)
+        or throw("symlink didn't work: $!");
 	tag_mixdown_commit($tag_name, $newfile, $oldfile) if $config->{use_git};
 
 	my $sha = git_sha(); # possibly undef
-	my $encoding = $config->{mixdown_encodings};
+	my $encoding = $setup->{encoding} // $config->{mixdown_encodings};
 	my $comment;
 	if ($sha or $encoding){
 		$comment .= "tagged " if $sha;
@@ -73,9 +80,12 @@ sub mixdown_postprocessing {
 		$comment .= "(commit $sha)" if $sha;
 	}
 	$tn{Mixdown}->add_system_version_comment($version, $comment);
-	pager_newline($comment);	
-	encode_mixdown_file($oldfile,$tag_name);
-	chdir $was_in;
+	Audio::Nama::notify($comment);
+	encode_mixdown_file(
+		path(project_dir())->child($oldfile)->absolute,
+		$tag_name,
+		split ' ', ($encoding // ''),
+	);
 }
 sub tag_mixdown_commit {
 	logsub((caller(0))[3]);
@@ -98,40 +108,66 @@ sub delete_existing_mixdown_tag_and_convenience_encodings {
 	logsub((caller(0))[3]);
 	my $name = shift;
 	logpkg(__FILE__,__LINE__,'debug',"name: $name");
-		git('tag', '-d', $name);
-		foreach( qw(mp3 ogg wav) ){
+		git('tag', '-d', $name) if git_tag_exists($name);
+		foreach( qw(mp3 ogg aac m4a opus flac wav) ){
 			my $file = join_path(project_dir(),"$name.$_");
 			unlink $file if -e $file;
 		}
 	}
+# Mixdown and clip exports share encoder validation, metadata and paths.
 sub encode_mixdown_file {
-	state $shell_encode_command = {
-		mp3 => q(lame -h --ta "$artist" --ty $year --tt "$title" $input_file $output_file),
-		ogg => q(oggenc -o $output_file -a "$artist" -t "$title" -d "$date" $input_file)
-	};	
-	my($mixdownfile, $tag_name, @formats) = @_;
-	@formats or @formats = split " ", $config->{mixdown_encodings};
-	logpkg(__FILE__,__LINE__,'debug',"formats: @formats");
-	my $artist = $project->{artist} || qx(whoami);
-	my $title = $project->{name};
-	my $date = qx(date);
-	chomp($date, $artist);
-	my ($year) = $date =~ /(\d{4})$/;
-	my $input_file = $mixdownfile;
-	for my $format( @formats ){
-		my $output_file = join_path(project_dir(),"$tag_name.$format");
-		logpkg(__FILE__,__LINE__,'debug',"artist $artist, title $title, date $date, year $year, input file $input_file, output file $output_file");
-		my $cmd = eval qq(qq($shell_encode_command->{$format}));
-		logpkg(__FILE__,__LINE__,'debug',"Mixdown encoding command:\n$cmd");
-		system $cmd; 
-	}
-
+	my ($wav, $basename, @formats) = @_;
+	@formats = split ' ', ($config->{mixdown_encodings} // '') unless @formats;
+	my $plan = encoding_plan(@formats) or return;
+	encode_audio_file($wav, $basename, $plan);
 }
-		
+# Each plan entry contains the format, FFmpeg path, extension and codec options.
+sub encoding_plan (@formats) {
+	my %spec = (
+		mp3  => ['mp3',  '-c:a', 'libmp3lame', '-q:a', '2'],
+		ogg  => ['ogg',  '-c:a', 'libvorbis', '-q:a', '5'],
+		aac  => ['aac',  '-c:a', 'aac', '-b:a', '192k'],
+		alac => ['m4a',  '-c:a', 'alac'],
+		opus => ['opus', '-c:a', 'libopus', '-b:a', '128k'],
+		flac => ['flac', '-c:a', 'flac'],
+	);
+	for my $format (@formats) {
+		throw("Unsupported audio encoding: $format"), return unless $spec{$format};
+	}
+	return [] unless @formats;
+	my ($ffmpeg) = grep { -f $_ and -x $_ }
+		map { path(length($_) ? $_ : '.')->child('ffmpeg')->absolute->stringify }
+		split /:/, ($ENV{PATH} // ''), -1;
+	throw('Cannot encode audio: ffmpeg is not installed.'), return unless $ffmpeg;
+	my %seen;
+	return [map { [$_, $ffmpeg, $spec{$_}->@*] } grep { !$seen{$_}++ } @formats];
+}
+sub encode_audio_file ($wav, $basename, $plan) {
+	return 1 unless @$plan;
+	throw('Cannot encode: rendered WAV is missing or empty.'), return
+		unless defined $wav and -s $wav;
+	require POSIX;
+	my $artist = $project->{artist} || getpwuid($<) || '';
+	my $title = $project->{name};
+	my $date = POSIX::strftime('%Y-%m-%d', localtime);
+	my $input = path($wav)->absolute->stringify;
+	for my $encoder (@$plan) {
+		my ($format, $ffmpeg, $extension, @options) = @$encoder;
+		my $output = path(project_dir())->child("$basename.$extension")->absolute->stringify;
+		notify("Encoding $basename as $format");
+		my @command = ($ffmpeg, '-hide_banner', '-loglevel', 'error', '-nostdin',
+			'-y', '-i', $input, '-map', '0:a:0', '-vn',
+			'-metadata', "artist=$artist", '-metadata', "title=$title",
+			'-metadata', "date=$date", @options, $output);
+		throw("Failed to encode $output"), return if system(@command) != 0;
+	}
+	return 1;
+}
+
 sub adjust_offset_recordings {
 	for( Audio::Nama::ChainSetup::engine_wav_out_tracks()){
 		no warnings 'uninitialized';
-		if (my $mark = $setup->{offset_run}->{mark}){
+		if (my $mark = offset_run_positioning_mark()){
 			$_->set(playat => $mark);
 			logpkg(__FILE__,__LINE__,'debug',$_->name, ": offsetting to $mark");
 		}
@@ -145,9 +181,9 @@ sub post_rec_configure {
 
 		# toggle recorded tracks to PLAY for auditioning
 		
-		map{ $_->set(rw => PLAY) } @{$setup->{_last_rec_tracks}};
+		map{ $_->set(rw => PLAY) } $setup->{_last_rec_tracks}->@*;
 		
-		undef $mode->{offset_run} if ! defined $this_edit;
+		clear_timeline_adjustment() if is_offset_run_mode();
 		$ui->refresh();
 		request_setup();
 		reconfigure_engine();
@@ -158,8 +194,8 @@ sub new_files_were_recorded {
 	my @recorded =
 		grep { 	my ($name, $version) = /([^\/]+)_(\d+).wav$/;
 				if (-e ) {
-					if (-s  > 44100) { # 0.5s x 16 bits x 44100/s
-						logpkg(__FILE__,__LINE__,'debug',"File size >44100 bytes: $_");
+					if (_get_length($_) > 0) {
+						logpkg(__FILE__,__LINE__,'debug',"Non-zero length file: $_");
 						$tn{$name}->set(version => $version) if $tn{$name};
 						$ui->update_version_button($tn{$name}->n, $version);
 					1;
@@ -169,7 +205,7 @@ sub new_files_were_recorded {
 		} @files;
 	if(@recorded){
 		refresh_wav_cache();
-		pager(join " ", "recorded:", map{ filename($_) } @recorded);
+		Audio::Nama::notify(join " ", "recorded:", map{ filename($_) } @recorded);
 	}
 	map{ _get_wav_info($_) } @recorded;
 	@recorded 

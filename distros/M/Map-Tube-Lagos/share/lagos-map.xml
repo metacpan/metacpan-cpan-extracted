@@ -3,6 +3,12 @@
 <tube name="Lagos tube">
   <lines>
     <line id="LG_BLUE" name="Blue" color="#113E9B"/>
+    <!-- Festac          # under construction (2026) -->
+    <!-- Alakija         # under construction (2026) -->
+    <!-- Trade Fair      # under construction (2026) -->
+    <!-- Volkswagen      # under construction (2026) -->
+    <!-- LASU University # under construction (2026) -->
+    <!-- Okokomaiko/aintenance/Depot # under construction (2026) -->
     <line id="LG_RED" name="Red" color="#E7002C"/>
   </lines>
   <stations>
@@ -14,26 +20,20 @@
     <station id="lg_blue03" name="Iganmu" line="LG_BLUE:3" link="lg_blue02,lg_blue04"/>
     <station id="lg_blue04" name="Alaba" line="LG_BLUE:4" link="lg_blue03,lg_blue05"/>
     <station id="lg_blue05" name="Mile 2" line="LG_BLUE:5" link="lg_blue04"/>
-    <!-- Festac          # under construction (2026) -->
-    <!-- Alakija         # under construction (2026) -->
-    <!-- Trade Fair      # under construction (2026) -->
-    <!-- Volkswagen      # under construction (2026) -->
-    <!-- LASU University # under construction (2026) -->
-    <!-- Okokomaiko/aintenance/Depot # under construction (2026) -->
     <!-- Red -->
-    <!-- Marina    # under construction (2026) -->
-    <!-- Ebute Ero # under construction (2026) -->
-    <!-- Iddo      # under construction (2026) -->
+    <!-- Marina          # under construction (2026) -->
+    <!-- Ebute Ero       # under construction (2026) -->
+    <!-- Iddo            # under construction (2026) -->
     <station id="lg_red01" name="Oyingbo" line="LG_RED:1" link="lg_red02"/>
-    <station id="lg_red02" name="Ebute Metta" line="LG_RED:2" link="lg_red01,lg_red03"/>
-    <station id="lg_red03" name="Yaba" line="LG_RED:3" link="lg_red02,lg_red04"/>
-    <station id="lg_red04" name="Mushin" line="LG_RED:4" link="lg_red03,lg_red05"/>
-    <station id="lg_red05" name="Oshodi" line="LG_RED:5" link="lg_red04,lg_red06"/>
-    <station id="lg_red06" name="Ikeja" line="LG_RED:6" link="lg_red05,lg_red07"/>
-    <station id="lg_red07" name="Agege" line="LG_RED:7" link="lg_red06,lg_red08"/>
-    <station id="lg_red08" name="Iju" line="LG_RED:8" link="lg_red07,lg_red09"/>
-    <station id="lg_red09" name="Agbado/Depot" line="LG_RED:9" link="lg_red08"/>
+    <!-- Ebute Metta -->
+    <station id="lg_red02" name="Yaba" line="LG_RED:2" link="lg_red01,lg_red03"/>
+    <station id="lg_red03" name="Mushin" line="LG_RED:3" link="lg_red02,lg_red04"/>
+    <station id="lg_red04" name="Oshodi" line="LG_RED:4" link="lg_red03,lg_red05"/>
+    <station id="lg_red05" name="Ikeja" line="LG_RED:5" link="lg_red04,lg_red06"/>
+    <station id="lg_red06" name="Agege" line="LG_RED:6" link="lg_red05,lg_red07"/>
+    <station id="lg_red07" name="Iju" line="LG_RED:7" link="lg_red06,lg_red08"/>
+    <station id="lg_red08" name="Agbado/Depot" line="LG_RED:8" link="lg_red07"/>
   </stations>
-  <!-- !Domestic Airport=Ikeja -->
-  <!-- International  Airport -->
+  <!-- !Domestic Airport=Ikeja # under construction (2026) -->
+  <!-- International  Airport  # under construction (2026) -->
 </tube>

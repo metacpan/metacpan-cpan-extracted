@@ -41,13 +41,17 @@ sub new {
         $p->clear_screen(10);
         $p->print_line(20,'*  SEND YOUR NAME TO PERL  *');
         $p->print_line(30,'1-10 LETTERS (A-Z), OR Q TO RETURN.');
-        $p->line(40,'INPUT N$');
-        $p->line(50,'IF N$="Q" THEN LOAD"START",'.$unit);
-        $p->line(60,'IF LEN(N$)<1 OR LEN(N$)>10 THEN 40');
-        $p->line(70,'FOR I=1 TO LEN(N$)');
-        $p->line(80,'A=ASC(MID$(N$,I,1)):IF A<65 OR A>90 THEN 40');
-        $p->line(90,'NEXT I');
-        $p->line(100,'LOAD"E_"+N$,'.$unit);
+        $p->lines(sprintf <<'ENDBASIC',
+        40 INPUT N$
+        50 IF N$="Q" THEN LOAD"START",%s
+        60 IF LEN(N$)<1 OR LEN(N$)>10 THEN 40
+        70 FOR I=1 TO LEN(N$)
+        80 A=ASC(MID$(N$,I,1)):IF A<65 OR A>90 THEN 40
+        90 NEXT I
+        100 LOAD"E_"+N$,%s
+ENDBASIC
+            $unit, # 50
+            $unit); # 100
         return $ctx->target->prepare_chained($p);
     });
     return $self;

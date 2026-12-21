@@ -7,7 +7,7 @@ ansicolumn - ANSI terminal sequence aware column command
 
 ansicolumn \[options\] \[file ...\]
 
-    -w#, -c#             output width
+    -w#, -c#             output width (fit table width in -t mode)
     -s#                  separator string
     -l#                  maximum number of table columns
     -x                   exchange rows and columns
@@ -20,8 +20,9 @@ ansicolumn \[options\] \[file ...\]
     -D,  --document      document mode
     -V,  --parallel      parallel view mode
     -H,  --filename      print filename header in parallel view mode
+    --filename-format=#  filename header format (default ": %s")
     -I,  --ignore-empty  ignore empty files
-    -X#, --cell=#        set text width for files in parallel view mode
+    -X#, --cell=#        text width of files (parallel) or columns (table)
     -C#, --pane=#        number of panes
     -S#, --pane-width=#  pane width
     -W,  --widen         widen to terminal width
@@ -29,7 +30,9 @@ ansicolumn \[options\] \[file ...\]
     -r,  --regex-sep     treat separator string as regex
 
     -B,  --border[=#]    print border with optional style
+         --no-border     same as --border=none
     -F,  --fillup[=#]    fill-up unit (pane|page|none)
+         --fillup-str=#  fill-up string (default empty)
 
     --height=#           page height
     --column-unit=#      column unit (default 8)
@@ -41,9 +44,15 @@ ansicolumn \[options\] \[file ...\]
     --runout=#           run-out width
     --runlen=#           set both run-in and run-out width
     --[no-]pagebreak     allow page break
+    --intact             keep lines joined by US as they are,
+                         and those joined by GS in one pane
+    --pane-osc           mark the start of each pane by an OSC
+    --ask-geometry       print the sizes of the border and the panes
     --border-style=#     border style
-    --label POS=TEXT         pane border label
-    --page-label POS=TEXT    page border label
+    --inset=#[,#]        margin between the border and the text (default 1)
+    --label X=Y          pane border label
+    --page-label X=Y     page border label
+    --mark X=Y           mark of %L %R %U %D in labels (LEFT=<)
     --[no-]ignore-space  ignore space in table output
     --[no-]white-space   allow white spaces at the top of each pane
     --[no-]isolation     page-end isolated line
@@ -54,6 +63,8 @@ ansicolumn \[options\] \[file ...\]
     --ambiguous=#        ambiguous character width (narrow|wide)
     --pages              split file by formfeed
     --colormap=#         color mapping (LABEL=COLOR)
+    --highlight[=#]      syntax highlight (pandoc|gnu|sky), --hi
+    --no-highlight       disable syntax highlight, --no-hi
 
 Table style options:
 
@@ -65,7 +76,12 @@ Table style options:
          --table-center=#  center table columns
     -K#, --table-remove=#  discard specified columns
          --item-format=#   apply sprintf format to each cell
+         --table-wrap-mark=# mark continuation lines of wrapped cells
+         --table-cell-mark=# mark the first line of cells in wrapped columns
+         --table-head=#     header rows, not marked by --table-cell-mark
+         --table-group     join the lines of a row by GS, for --intact
          --table-squeeze   remove all-empty columns
+         --no-table-tight  keep the last spaces of the table fit in -w
          --padding         pad last column to full width
 
 Default alias options:
@@ -78,7 +94,7 @@ Default alias options:
 
 # VERSION
 
-Version 1.5702
+Version 2.00
 
 # DESCRIPTION
 
@@ -131,6 +147,9 @@ default, from the standard input.
     Output is formatted for a display _#_ columns wide.  See ["CALCULATION"](#calculation)
     section.
 
+    In table mode (`-t`), the table is fit into this width by wrapping
+    cells of over-wide columns.  See the `-t` option.
+
     Accepts `-c` for compatibility, but `-w` is more popular.
 
 - **-s**#, **--separator**=#
@@ -147,6 +166,36 @@ default, from the standard input.
     pretty-printing displays.
 
     Unlike the original [column(1)](http://man.he.net/man1/column) command, empty fields are not ignored.
+
+    A LINE SEPARATOR character (U+2028) in a cell breaks the cell into
+    lines: the row is printed on as many lines as its tallest cell, and
+    the width of a column is that of its widest line.  It does not end
+    the row as a newline does.  A program that makes a table can use it
+    for a line break in a cell, as for the `<br>` of a Markdown
+    table.  Outside the table mode, a LINE SEPARATOR ends a line.
+
+        $ printf 'item|first\342\200\250second\nnext|third\n' | ansicolumn -t -s '|'
+        item  first
+              second
+        next  third
+
+    When the `-w` option is given, the table is fit into that width.
+    A table that already fits is left alone.  Otherwise the table is
+    narrowed by wrapping the cells of its wide columns: short columns
+    keep their width, long columns are cut to about the same width as
+    each other, and width that wrapping leaves unused is passed on to
+    the other columns, the room kept for run-in characters
+    (`--runin`) too when none goes there, so that the table is as wide
+    as it may be.  Cells are wrapped at word boundaries, with
+    line-break (kinsoku) rules, and tokens longer than the column are
+    split.  A wrapped column is at least 4 columns wide; if even that
+    does not fit, the table overflows.  Per-column widths can be set
+    with the `--cell` option.  Fitting is ignored with `-A` and `-T`.
+
+        $ ansicolumn -t -s '|' -w80 table.txt
+
+    Options to align, format and mark the table are described in
+    ["TABLE OPTIONS"](#table-options).
 
 - **-l**#, **--table-columns-limit**=#
 
@@ -169,54 +218,8 @@ default, from the standard input.
 
 - **-R**#, **--table-right**=#
 
-    Right align text in the specified columns.  Multiple columns are separated by
-    commas.  Only numbers are supported.
-
-    Parameters are parsed by the [Getopt::EX::Numbers](https://metacpan.org/pod/Getopt%3A%3AEX%3A%3ANumbers) module, so you can
-    specify a range of numbers, as in `-R2:5` which is equivalent to
-    `-R2,3,4,5`. Option `-R:` makes all fields right-aligned.
-
-- **--table-center**=#
-
-    Center text in the specified columns.  Column specification is the same
-    as `--table-right`.  When the remaining space is odd, the extra space
-    is placed on the right side (i.e., the text is shifted slightly to the
-    left).
-
-- **--item-format**=#
-
-    Apply sprintf-style format to each cell content.  For example,
-    `--item-format=' %s '` adds a space before and after each cell.
-    This is applied before column width calculation, so the padding
-    is included in the column width.
-
-- **--table-remove**=#
-
-    Discard specified columns.  Column numbers are 1-based, and
-    negative numbers count from the end (`-0` is the last column,
-    `-1` is the second to last).  Multiple columns are separated by
-    commas.  Ranges can be specified as `1:3`.
-
-    For example, `--table-remove=1,-0` removes the first and last
-    columns.  This is useful when processing pipe-delimited data with
-    border characters where the leading and trailing delimiters create
-    extra columns.
-
-    Column numbers are parsed by the [Getopt::EX::Numbers](https://metacpan.org/pod/Getopt%3A%3AEX%3A%3ANumbers) module.
-
-- **--table-squeeze**
-
-    Remove columns where all items are empty.  This is useful when
-    processing pipe-delimited data with border characters (e.g.,
-    Markdown tables `| col1 | col2 |`, MySQL output), where the
-    leading and trailing `|` create empty columns.
-
-- **--padding**
-
-    Pad the last column to its full width.  Normally the last column
-    is not padded to avoid trailing whitespace, but this option forces
-    all columns including the last to be padded to their calculated
-    width.
+    Right align text in the specified columns.  See **--table-right** in
+    ["TABLE OPTIONS"](#table-options).
 
 ## EXTENDED OPTIONS
 
@@ -299,10 +302,10 @@ default, from the standard input.
 
 - **-X**#, **--cell**=#
 
-    Sets the display width of each file.  This option is only valid in
-    parallel view mode.  For example, if you are displaying three files
-    and want the first file to be displayed in 80 columns and the
-    remaining files in 40 columns, specify it like this:
+    Sets the display width of each file in parallel view mode, or of
+    each column in table mode (see below).  For example, if you are
+    displaying three files and want the first file to be displayed in 80
+    columns and the remaining files in 40 columns, specify it like this:
 
         --cell 80,40,40
 
@@ -337,6 +340,20 @@ default, from the standard input.
     than 80, or to 80 if it is greater than 80.  `<` may be used instead
     of `=`.
 
+    In table mode (`-t`), the same notation sets the content width of
+    each column, and cells wider than that are wrapped.  _N_ fixes the
+    column to _N_ columns (padding it when the content is shorter),
+    `<N` caps it at _N_, `+N` and `-N` are relative to the
+    natural width of the column, and `0` leaves the column to the
+    automatic allocation.  As in parallel view mode, the last value is
+    repeated for the remaining columns.
+
+        --cell '<30'      # no column wider than 30
+        --cell 0,0,20     # only the third column is limited
+
+    When combined with `-w`, columns set by `--cell` are taken out of
+    the budget and the remaining width is shared by the other columns.
+
         -X'<80'
 
     The correspondence between file and display width remains the same 
@@ -351,7 +368,8 @@ default, from the standard input.
 
 - **-S**#, **--pane-width**=#, **--pw**=#
 
-    Specify the span of each pane.  This includes border spaces.  See
+    Specify the span of each pane.  This includes the border and its margin
+    (see **--inset**).  See
     ["CALCULATION"](#calculation) section.
 
 - **-W**, **--widen**
@@ -368,7 +386,7 @@ default, from the standard input.
     Print border.  Automatically enabled by the `--page` option.  If the
     optional _style_ is given, it is used as the border style and takes
     precedence over the `--border-style` option.  Use `--border=none` to
-    disable it.
+    draw no line, with `--inset=0` to leave no margin, either.
 
     The border style is specified by the `--border-style` option.
 
@@ -404,24 +422,9 @@ default, from the standard input.
 
     Each column has at least a single character margin on the right side so
     that they are not placed back-to-back.  This option specifies the
-    margin width.
-
-- **-A**, **--table-align**
-
-    Align each field in the table output to the column unit.  If this option
-    is specified, the `--output-separator` option is ignored.
-    Implicitly enables the `--table` option.
-
-- **-T**, **-TT**, **--table-tabs**
-
-    This option enables the `--table` and `--table-align` options, and
-    forces the use of tab characters between items.  The tab width uses the
-    value of `--column-unit`.  The `--table-right` and `--table-center`
-    options do not take effect.
-
-    If the `-T` option is specified twice, the input separator is set to
-    repeating tabs (same as `-rs '\t+'`).  Thus, the `-TT` option can be
-    used to reformat tab-aligned text.
+    margin width.  With the border, the space between the panes is made by
+    the border style and `--inset`, and this option has no effect unless
+    both take no column.
 
 - **--linestyle**=`none`|`truncate`|`wrap`|`wordwrap`, **--ls**=`...`
 
@@ -433,10 +436,14 @@ default, from the standard input.
 
 - **--boundary**=`none`|`word`|`space`
 
-    Set text wrap boundary.  If set to `word` or `space`, text is not
-    wrapped in the middle of an alphanumeric word or non-space sequence.
-    The `--document` option sets this to `word`.  See [Text::ANSI::Fold](https://metacpan.org/pod/Text%3A%3AANSI%3A%3AFold) for
-    details.
+    Set text wrap boundary.  If set to `word`, text is not wrapped in
+    the middle of an alphanumeric word, and with `space`, not in the
+    middle of a non-space sequence.  With `none`, a line is wrapped
+    wherever the width is reached, subject to the line break rules.
+    By default the boundary is not set, which works as `none`; the
+    `--document` option and table cell wrapping (`-t -w`) then use
+    `word`, unless `none` is given explicitly.  See [Text::ANSI::Fold](https://metacpan.org/pod/Text%3A%3AANSI%3A%3AFold)
+    for details.
 
 - **--linebreak**=`none`|`all`|`runin`|`runout`, **--lb**=...
 
@@ -454,10 +461,95 @@ default, from the standard input.
 
         option default --runin=4 --runout=4
 
+- **--intact**
+
+    Keep lines as they are: a line which fits the pane is not folded,
+    even into the room kept for run-in characters (`--runin`), and a
+    wider one is cut at the pane width, as a terminal does with a long
+    line, with no word boundary (`--boundary`) and no line-break rules
+    (`--linebreak`) applied.  The lines to be kept are given joined into
+    one line by UNIT SEPARATOR characters (US, 0x1F) for now; the line
+    is divided at them.  A program which makes lines that fit the pane
+    width, such as a table, can send them this way, so that they are
+    laid out as they are, while lines of text are folded leaving the
+    run-in room.  The width of the panes is that of
+    the widest of the lines.  This is not done in the table mode (`-t`),
+    where US can be a separator.
+
+        $ printf '| a | b |\037| c | d |\n' | ansicolumn -C1 --intact
+        | a | b |
+        | c | d |
+
+    Lines joined by GROUP SEPARATOR characters (GS, 0x1D) instead are a
+    group: they are kept as they are, and kept in one pane.  A group
+    which would go over the bottom of a pane goes to the top of the next,
+    and leaves empty lines behind; one higher than a pane is laid out as
+    lines.  The rows of an image which a program draws with characters
+    can be sent this way.  In the parallel view (`-V`), where the files
+    are not laid out in panes, the lines of a group are only lines.
+
+    Both can be in one line: it is divided at US first, and a part with
+    GS is a group.  The rows of a table made with `--table-group` are
+    sent this way, joined by US, so that a pane may end between two rows
+    but not inside one.
+
+        $ printf 'head\035rule\035row 1\037row 2\037row 3a\035row 3b\n' | ansicolumn --intact
+
+- **--pane-osc**
+
+    Put a private OSC, which terminals ignore, where the text of each
+    pane starts, on the first line of the pane:
+
+        ESC ] 7772 ; ESC \
+
+    A program which reads the output, as **ansi2pdf**, knows the panes
+    from where the OSCs are, and can put the text in the order of the
+    panes, so that the text of a pane is selected and copied as a whole
+    from a PDF.  **nup** gives this option when it makes a PDF.
+
+- **--ask-geometry**
+
+    Print the sizes of the border and the panes in one line, and exit
+    without reading the input.  The line is of `key=value`, separated by
+    spaces, so that a program in any language can read it, to fold the
+    text to the width of the pane before giving it to **ansicolumn**.
+
+        $ ansicolumn -DBP20 -w80 -C2 --bs=heavy-box --ask-geometry
+        top=1 bottom=1 left=1 center=2 right=1 inset=1,1 width=80 panes=2 span=36 height=20
+
+    `top` and `bottom` are the lines of the top and the bottom of the
+    border (0 or 1), and `left`, `center` and `right` are the columns
+    of the lines on the left and the right edges and between the panes, with
+    the parts of the border style (see **--border-style**).  `inset` is the
+    margin on the left and the right of the text (see **--inset**), which
+    is not counted in them.  They are all 0 without the border.  `width`
+    is the width of the output.
+
+    `panes` and `span`, the number of the panes and the width of each,
+    are printed only when they do not depend on the input: when the
+    number of the panes is given with **--widen** (which **-D**, **-P** and
+    **-U** set), or the width of the pane is given with **-S**.
+    `height`, the height of the page, is printed when it is given.
+
 - **--**\[**no-**\]**pagebreak**
 
     Move to the next pane when a form feed character is found.
     Default is true.
+
+    The text is divided at form feeds, and each part is read as a file
+    is.  The text before a form feed ends a pane, and what follows it
+    begins the next one: when a newline follows, the pane begins with an
+    empty line, which `--no-white-space` removes.  Put the form feed at
+    the top of the first line of the next part to have no such line.
+
+    A part without a line is an empty page and takes a pane: two form
+    feeds one after another make one, and so does a form feed at the top
+    of the file.  Nothing follows a form feed at the end of the file.
+
+    The colors just before a form feed, and a reset just after it, go with
+    the form feed.  A color is not carried over a form feed.  This is not
+    done with `--parallel` and `--table`, where a form feed is left in
+    the text.
 
 - **-r**, **--regex-sep**
 
@@ -470,7 +562,8 @@ default, from the standard input.
 
     Set the border style.  The default style is `box`, which encloses
     each pane with box-drawing characters.  The special style `random`
-    chooses a random style.
+    chooses a random style.  A style has the lines only: the margin between
+    the lines and the text is given by the `--inset` option.
 
     Sample styles:
     none,
@@ -509,6 +602,38 @@ default, from the standard input.
     always up-to-date.  See \`perldoc -m App::ansicolumn::Border\` for
     actual data.
 
+    A style may be followed by `:` and the parts of it to draw: `t`,
+    `b`, `l`, `r` and `c` for the top line, the bottom line, the left
+    and right edges at both ends, and the center between the panes
+    (`n`, `s`, `w`, `e` may be used for `t`, `b`, `l`, `r`).
+    The parts not given are closed up: the top and bottom lines are not
+    drawn, and the panes get the columns of the edges and the center.
+    After another `:`, the parts to leave blank may be given: a blank
+    top or bottom line is a line of spaces, where labels are still shown,
+    and a blank edge or center keeps its width.  With `-` at the start,
+    the letters before the second colon name the parts not to draw.
+    Without the letters, the parts not left blank are drawn: `frame:`,
+    `frame::` and `frame` are the same, `frame::c` leaves only the
+    center blank, and `frame:-tblrc` draws nothing.
+    Labels are shown only on a line which is drawn or left blank.
+
+        --border=frame:rc     a line on the right of every pane
+        --border=frame:rbc    the same with the bottom line, for page numbers
+        --border=frame:rbc:l  the same, the left edge left blank
+        --border=frame:rc:b   page numbers without the bottom line
+        --border=box:tblr:c   box without the lines between the panes
+        --border=box:-c       the same, the space between closed up
+
+    Styles joined by `+` are put together: each part is taken from the
+    last style which draws it or leaves it blank, a style without the
+    parts giving all of them, and the parts given by none are closed up.
+    An edge or the center of a style without the top or bottom line goes
+    through the row of the line of another style.  The corners are not
+    joined.
+
+        --border=box+heavy-box:c     box with the center of heavy-box
+        --border=frame:rb+line:c     the right and bottom of frame, and a line between
+
     You can define your own style in a module or startup file.  For
     example, put the following lines in your `$HOME/.ansicolumnrc` file.
 
@@ -516,11 +641,23 @@ default, from the standard input.
         __PERL__
         App::ansicolumn::Border->add_style(
             myheart  => {
-            left   => [ "\N{WHITE HEART SUIT} ", "\N{BLACK HEART SUIT} " ],
-            center => [ "\N{WHITE HEART SUIT} ", "\N{BLACK HEART SUIT} " ],
+            left   => [ "\N{WHITE HEART SUIT}", "\N{BLACK HEART SUIT}" ],
+            center => [ "\N{WHITE HEART SUIT}", "\N{BLACK HEART SUIT}" ],
             right  => [ "\N{WHITE HEART SUIT}" , "\N{BLACK HEART SUIT}"  ],
         },
         );
+
+- **--inset**=_left_\[,_right_\] (DEFAULT: `1`)
+
+    Set the margin between the lines of the border and the text, on the
+    left and the right side of each pane.  A single number is for both
+    sides: `--inset=1` is `--inset=1,1`.
+
+    The margin does not depend on the border style.  It is there with
+    `--border=none` (and `--no-border`), and for a part of the style
+    closed up, too; use `--inset=0` to use these columns for the text.
+    On the rows of the top and bottom lines, the margin is a part of the
+    line.  This option has no effect when the border is not enabled.
 
 - **--label** _position_=_string_
 
@@ -540,9 +677,30 @@ default, from the standard input.
     The following placeholders are expanded:
 
         %n    sequential pane number (1-based, across pages)
+        %N    number of all the panes
         %p    page number (1-based)
+        %P    number of all the pages
         %f    filename (basename only)
         %F    filename (path as given)
+        %L    mark of a pane on the left in the row
+        %R    mark of a pane on the right in the row
+        %U    mark of a page above
+        %D    mark of a page below
+
+    Next command shows the number of the pane with the number of all:
+
+        seq 100 | ansicolumn -P --label S=' %n/%N ' --2up
+
+    The marks tell that there is more in that direction: they are `<`,
+    `>`, `^` and `v`, and nothing where there is no pane or page
+    there.  A label which they leave with no text is not shown.  They are
+    for a row or pages which go on out of the screen, as a row wider than
+    the screen which is scrolled sideways:
+
+        seq 100 | ansicolumn -P10 -w 1000 -S 20 --border \
+            --label NW=' %L ' --label NE=' %R ' | less -S
+
+    Use `--mark` to change the marks.
 
     By default, left labels (`NW`, `SW`) start just inside the fill
     region, and right labels (`NE`, `SE`) end at the right edge of it.
@@ -560,6 +718,21 @@ default, from the standard input.
     Use `--cm BORDER_LABEL=`_color_ to colorize labels:
 
         seq 100 | ansicolumn -P --label SE=%n --cm BORDER_LABEL=RD --2up
+
+- **--mark** _name_=_string_
+
+    Set the mark which `%L`, `%R`, `%U` and `%D` of `--label` and
+    `--page-label` give.  The _name_ is `LEFT`, `RIGHT`, `UP` or
+    `DOWN`, case-insensitive.
+
+        --mark RIGHT='>>' --mark LEFT='<<'
+
+    `LEFT_END`, `RIGHT_END`, `UP_END` and `DOWN_END` are the marks of
+    the ends, where there is nothing in that direction.  They are empty by
+    default.  Next labels are `[ 1 >` on the first pane of a row and
+    `< 9 ]` on the last.
+
+        --label S=' %L %n %R ' --mark LEFT_END='[' --mark RIGHT_END=']'
 
 - **--page-label** _position_=_string_
 
@@ -604,11 +777,11 @@ default, from the standard input.
 
 - **--**\[**no-**\]**isolation**
 
-    Allow a line to be isolated at the bottom of a pane when preceded by
-    a blank line.  Default true.  If false, move it to the top of the next
-    pane.  This applies to both single-line paragraphs (such as titles)
-    and the first line of multi-line paragraphs.  Negated by the
-    `--document` option.
+    Allow the first line of a paragraph (continuous non-blank lines) to be
+    isolated at the bottom of a pane.  Default true.  If false, move it to
+    the top of the next pane.  A paragraph of one line is not moved.  A
+    program which makes the input can keep a title with the text after it;
+    see ["CONTROL SEQUENCE"](#control-sequence).  Negated by the `--document` option.
 
 - **--tabstop**=# (DEFAULT: 8)
 
@@ -642,6 +815,201 @@ default, from the standard input.
 
     Split file content by formfeed characters, and treat each part as an
     individual file.  Use with the `--parallel` option.
+
+    The content is divided as with `--pagebreak`.  A part without a line
+    is a file without a line: it keeps its place in the parallel view,
+    and gives nothing otherwise, as an empty file does.  No part is made
+    after the last form feed.
+
+- **--hi**, **--highlight**\[=_name_\]
+- **--no-hi**, **--no-highlight**
+
+    Show source files with syntax highlight.  The language is told from
+    the name of the file, or from the first line of a script.  In a
+    Markdown file, the code in a fence is colored by the language of the
+    fence.  A file
+    whose language is not known is shown as it is, and so is the text
+    when the command of the highlighter is not installed.  The names of
+    the files, shown by `--filename`, are not changed, and the standard
+    input is shown as it is.
+
+    _name_ is the highlighter, `pandoc` when it is not given:
+
+        pandoc                 pandoc, by its ansi writer
+        sourcehighlight, gnu   source-highlight of GNU Source-highlight,
+                               the colors of less
+        skylighting, sky       the skylighting command
+
+        ansicolumn --highlight -PC2 *.c
+        ansicolumn --hi=gnu -PC2 *.c
+
+    `--no-highlight` turns it off, when `--highlight` is given before
+    it, as in `~/.ansicolumnrc`:
+
+        option default --highlight=gnu
+
+    The background of a style of the highlighter, as that of
+    `breezedark` of pandoc, is not shown: the lines are of their own
+    lengths, and it would end where each line does.  The colors of the
+    text are those of the style.
+
+    The highlighters are those of [Text::ANSI::Highlight](https://metacpan.org/pod/Text%3A%3AANSI%3A%3AHighlight).  The files
+    are read through [IO::Factotum](https://metacpan.org/pod/IO%3A%3AFactotum), to which
+    [Text::ANSI::Highlight::IO](https://metacpan.org/pod/Text%3A%3AANSI%3A%3AHighlight%3A%3AIO) gives the highlighter.
+
+## TABLE OPTIONS
+
+These options work with the `-t` option.
+
+- **-A**, **--table-align**
+
+    Align each field in the table output to the column unit.  If this option
+    is specified, the `--output-separator` option is ignored.
+    Implicitly enables the `--table` option.
+
+- **-T**, **-TT**, **--table-tabs**
+
+    This option enables the `--table` and `--table-align` options, and
+    forces the use of tab characters between items.  The tab width uses the
+    value of `--column-unit`.  The `--table-right` and `--table-center`
+    options do not take effect.
+
+    If the `-T` option is specified twice, the input separator is set to
+    repeating tabs (same as `-rs '\t+'`).  Thus, the `-TT` option can be
+    used to reformat tab-aligned text.
+
+- **-R**#, **--table-right**=#
+
+    Right align text in the specified columns.  Multiple columns are separated by
+    commas.  Only numbers are supported.
+
+    Parameters are parsed by the [Getopt::EX::Numbers](https://metacpan.org/pod/Getopt%3A%3AEX%3A%3ANumbers) module, so you can
+    specify a range of numbers, as in `-R2:5` which is equivalent to
+    `-R2,3,4,5`. Option `-R:` makes all fields right-aligned.
+
+- **--table-center**=#
+
+    Center text in the specified columns.  Column specification is the same
+    as `--table-right`.  When the remaining space is odd, the extra space
+    is placed on the right side (i.e., the text is shifted slightly to the
+    left).
+
+- **--item-format**=#
+
+    Apply sprintf-style format to each cell content.  For example,
+    `--item-format=' %s '` adds a space before and after each cell.
+    This is applied before column width calculation, so the padding
+    is included in the column width.
+
+- **--table-wrap-mark**=_string_
+
+    When a cell is wrapped by `-w` or `--cell`, put _string_ at the
+    start of its second and later lines, so that a continuation line
+    can be told from a new row.  A line which starts after a LINE
+    SEPARATOR (see **--table**) is not a continuation, and gets no mark.  The mark takes the place of leading
+    space from `--item-format` as far as it is wide; with
+    `--item-format=' %s '` and a one-column mark such as `›` (U+203A), column
+    widths do not change.
+
+        $ ansicolumn -t -s '|' -w60 --item-format=' %s ' --table-wrap-mark=› table.txt
+
+- **--table-cell-mark**=_string_
+
+    When a cell of the table is wrapped, put _string_ at the start of
+    the first line of every non-empty cell in the columns that have a
+    wrapped cell, so that the lines where a row starts stand out from the
+    continuation lines.  A cell broken into lines by LINE SEPARATORs (see
+    **--table**) counts as a wrapped cell here.  Columns without a wrapped
+    cell, and a table with no wrapped cell, are left as they are.  The mark takes the place of
+    leading space in the same way as **--table-wrap-mark**.  Both can be
+    used together.
+
+        $ ansicolumn -t -s '|' -w60 --item-format=' %s ' --table-cell-mark=‣ table.txt
+
+    The example uses `‣` (U+2023).
+
+- **--table-head**=_N_
+
+    Treat the first _N_ rows as a header: **--table-cell-mark** leaves
+    them alone.  A row whose cell is wrapped still counts as one row.  A
+    Markdown pipe table passed with its separator row is a header of two
+    rows.
+
+        $ ansicolumn -t -s '|' -w60 --item-format=' %s ' --table-cell-mark=‣ --table-head=2 table.md
+
+- **--table-group**
+
+    Join the lines of a row which has more than one line, by a wrapped
+    cell or a line separator in a cell, into one by GROUP SEPARATOR
+    characters (GS, 0x1D), so that `--intact` keeps them in one pane
+    (see there).  The rows themselves are lines as usual.
+
+- **-K**#, **--table-remove**=#
+
+    Discard specified columns.  Column numbers are 1-based, and
+    negative numbers count from the end (`-0` is the last column,
+    `-1` is the second to last).  Multiple columns are separated by
+    commas.  Ranges can be specified as `1:3`.
+
+    For example, `--table-remove=1,-0` removes the first and last
+    columns.  This is useful when processing pipe-delimited data with
+    border characters where the leading and trailing delimiters create
+    extra columns.
+
+    Column numbers are parsed by the [Getopt::EX::Numbers](https://metacpan.org/pod/Getopt%3A%3AEX%3A%3ANumbers) module.
+
+- **--table-squeeze**
+
+    Remove columns where all items are empty.  This is useful when
+    processing pipe-delimited data with border characters (e.g.,
+    Markdown tables `| col1 | col2 |`, MySQL output), where the
+    leading and trailing `|` create empty columns.
+
+- **--no-table-tight**
+
+    When the table is fit into the width given by `-w`, the spaces at
+    the end of **--item-format** are not counted in the last column, and
+    are left out when the table does not fit the width with them.  With
+    `--item-format=' %s '`, the text of the last column can go up to the
+    right end of the width, where a margin of the page usually follows.
+    A table which fits the width with the spaces keeps them.
+
+    **--no-table-tight** keeps the spaces in every case.
+
+- **--padding**
+
+    Pad the last column to its full width.  Normally the last column
+    is not padded to avoid trailing whitespace, but this option forces
+    all columns including the last to be padded to their calculated
+    width.
+
+# CONTROL SEQUENCE
+
+A program which makes the input can tell what a line needs, by a
+private OSC sequence at the start of the line:
+
+    ESC ] 2674 ; need=N ESC \
+
+- **need**=_N_
+
+    The line needs _N_ lines in the pane, itself included, as `.ne` of
+    [roff(7)](http://man.he.net/man7/roff) does.  When they are not left, the line goes to the top of
+    the next pane, and empty lines are left behind.  A heading with
+    `need=3` is followed by an empty line and a line of text in the same
+    pane.
+
+        $ printf '\033]2674;need=3\033\\Heading\n\ntext\ntext\n'
+
+    When the last of the lines is moved to the next pane by
+    `--no-isolation`, because it is the first line of a paragraph, the
+    line goes with it.
+
+    When the line is folded, the lines added by folding are needed as
+    well.  It is ignored when all the rest of the text fits in the pane,
+    and when _N_ is more than the height of a pane.
+
+The sequence has no width, and is not left in the output.  Fields are
+separated by `;`, and unknown ones are ignored.
 
 # DEFAULT ALIASES
 
@@ -686,6 +1054,9 @@ for others.
 Space and comma characters are ignored in the expression.  So `1-2/`
 and `1 - 2 /` and `1,-,2,/` are all the same.  See `perldoc
 Math::RPN` for details.
+
+A `=` before the value is taken away, as [ansifold(1)](https://metacpan.org/pod/App%3A%3Aansifold)
+takes the expression: `-w=2/` is the same as `-w 2/`.
 
 The next example selects the number of panes by dividing the terminal
 width by 85:

@@ -30,7 +30,7 @@ my $web_url = 'https://spec.openapis.org/oas';
 my $ua = Mojo::UserAgent->new(max_redirects => 3);
 say "# fetching   $web_url" if $ENV{DEBUG};
 my $res = $ua->get($web_url)->result;
-die "Failed to fetch $web_url", $res->code, " ", $res->message if $res->is_error;
+die "Failed to fetch $web_url: ", $res->code, " ", $res->message if $res->is_error;
 
 # keys are existing OAS schema URLs, as listed in OpenAPI::Modern::Utilities
 # values is the list of all schemas found on the website of the same type

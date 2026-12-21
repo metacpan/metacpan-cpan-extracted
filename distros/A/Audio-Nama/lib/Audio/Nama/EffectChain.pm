@@ -7,16 +7,20 @@
 
 {
 package Audio::Nama::EffectChain;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 use Data::Dumper::Concise;
-use Carp;
+use Carp qw(croak);
 use Exporter qw(import);
 use Storable qw(dclone);
 use Audio::Nama::Effect  qw(fxn append_effect);
-use Audio::Nama::Log qw(logpkg logsub);
+use Audio::Nama::Log qw(logpkg);
 use Audio::Nama::Assign qw(json_out);
 
-use Audio::Nama::Globals qw($fx_cache %tn $fx);
+use Audio::Nama::Globals qw($fx_cache %tn);
 
 our $AUTOLOAD;
 our $VERSION = 0.001;
@@ -33,7 +37,6 @@ use Audio::Nama::Object qw(
 		region				
 		attrib 				
 		class				
-        is_mixing           
 		source_tag 			
 
 		);
@@ -48,12 +51,9 @@ use Audio::Nama::Object qw(
   		track_name			
   		track_version_result 	
   		track_version_original 	
-  		track_target_original 
+  		track_target		
   		insert				
   		track_cache			
- 		track_target		
-  		bypass				
-  		id					
 
 	) ;
 
@@ -121,7 +121,7 @@ sub new {
 		# in both cases, we clone the data structures
 		# to ensure we don't damage the original
 		
-		for (@{$vals{ops_list}}){ 	
+		for ($vals{ops_list}->@*){ 	
 
 			if ( $vals{ops_data}->{$_} )
 											
@@ -141,7 +141,7 @@ sub new {
 
 		$vals{ops_data} = $ops_data;
 
-		if( scalar @{$vals{inserts_data}})
+		if( scalar $vals{inserts_data}->@*)
 		{
 
 			# rewrite inserts to store what we need:
@@ -154,8 +154,8 @@ sub new {
 				map
 				{ 
 					logpkg(__FILE__,__LINE__,'debug',"insert: ", sub{Dumper $_});
-					my @wet_ops = @{$tn{$_->wet_name}->ops};
-					my @dry_ops = @{$tn{$_->dry_name}->ops};
+					my @wet_ops = $tn{$_->wet_name}->ops->@*;
+					my @dry_ops = $tn{$_->dry_name}->ops->@*;
 					my $wet_effect_chain = Audio::Nama::EffectChain->new(
 						project => 1,
 						insert	=> 1,
@@ -195,7 +195,7 @@ sub new {
 					#   dry_effect_chain => ec_index,
 					
 					$hash
-				} @{$vals{inserts_data}}
+				} $vals{inserts_data}->@*
 			];
 		}
 
@@ -226,14 +226,17 @@ sub add_ops {
 
 	# make sure surname is unique
 	
-	my ($new_surname, $existing) = $track->unique_surname($ec_args->{surname});
-	if ( $new_surname ne $ec_args->{surname})
+	if (defined $ec_args->{surname})
 	{
-		Audio::Nama::pager_newline(
-			"track ".
-			$track->name.qq(: other effects with surname "$ec_args->{surname}" found,),
-			qq(using "$new_surname". Others are: $existing.));
-		$ec_args->{surname} = $new_surname;
+		my ($new_surname, $existing) = $track->unique_surname($ec_args->{surname});
+		if ( $new_surname ne $ec_args->{surname})
+		{
+			Audio::Nama::notify(
+				"track ".
+				$track->name.qq(: other effects with surname "$ec_args->{surname}" found,),
+				qq( using "$new_surname". Others are: $existing.));
+			$ec_args->{surname} = $new_surname;
+		}
 	}
 
 	
@@ -249,25 +252,29 @@ sub add_ops {
 	
 	my @ops_list;
 	my @added;
+	my %runtime_id_for;
 	if( $self->track_cache ){
-		@ops_list = grep{ $_ ne $track->vol and $_ ne $track->pan }
-								@{$self->ops_list}
+		@ops_list = grep{ $_ ne $track->vol_id and $_ ne $track->pan_id }
+								$self->ops_list->@*
 	} else {
-		@ops_list = @{$self->ops_list};
+		@ops_list = $self->ops_list->@*;
 	}
 	for (@ops_list)
 	{	
+		my $template_id = $_;
+		my $template_parent_id = $self->parent_id($template_id);
 		my $args = 
 		{
 			chain  		=> $track->n,
-			type   		=> $self->type($_),
-			params 		=> $self->params($_),
-			parent		=> $self->parent_id($_),
+			type   		=> $self->type($template_id),
+			params 		=> $self->params($template_id),
+			parent		=> $runtime_id_for{$template_parent_id}
+						// $template_parent_id,
 		};
 
 		
 		# drop the ID if it is already used
-		$args->{id} = $_ unless fxn($_);
+		$args->{id} = $template_id unless fxn($template_id);
 
 		logpkg(__FILE__,__LINE__,'debug',"args ", json_out($args));
 
@@ -276,6 +283,7 @@ sub add_ops {
 		my $FX = append_effect($args)->[0];
 		push @added, $FX;
 		my $new_id = $FX->id;
+		$runtime_id_for{$template_id} = $new_id;
 		
 		# the effect ID may be new, or it may be previously 
 		# assigned ID, 
@@ -283,17 +291,9 @@ sub add_ops {
 		# to be unique; not to collide with any other effect
 		
 		logpkg(__FILE__,__LINE__,'debug',"new id: $new_id");
-		my $orig_id = $_;
-		if ( $new_id ne $orig_id)
-		# re-write all controllers to belong to new id
-		{
-			map{ $self->parent_id($_) =~ s/^$orig_id$/$new_id/  } @{$self->ops_list}
-		}
-		
 	}
 }
-sub add_inserts {
-	my ($self, $track) = @_;
+sub add_inserts ($self, $track) {
 	map 
 	{
 		my $insert_data = dclone($_); # copy so safe to modify 
@@ -307,12 +307,11 @@ sub add_inserts {
 
 		$insert_data->{track} = $track->name;
 		my $insert = $class->new(%$insert_data);
-		#$Audio::Nama::by_index{$wet_effect_chain}->add($insert->wet_name, $tn{$insert->wet_name}->vol)
-		#$Audio::Nama::by_index{$dry_effect_chain}->add($insert->dry_name, $tn{$insert->dry_name}->vol)
-	} @{$self->inserts_data};
+		#$Audio::Nama::by_index{$wet_effect_chain}->add($insert->wet_name, $tn{$insert->wet_name}->vol_id)
+		#$Audio::Nama::by_index{$dry_effect_chain}->add($insert->dry_name, $tn{$insert->dry_name}->vol_id)
+	} $self->inserts_data->@*;
 }
-sub add_region {
-	my ($self, $track) = @_;
+sub add_region ($self, $track) {
 	# there is also a check in uncache track
 	Audio::Nama::throw($track->name.": track already has region definition\n",
 		"failed to apply region @$self->{region}\n"), return
@@ -336,15 +335,13 @@ sub add {
 
 }
 
-sub add_fades {
-	my ($self, $track) = @_;
+sub add_fades ($self, $track) {
 	map{ 
 		my %h = %$_; 
 		my $fade = Audio::Nama::Fade->new( %h, track => $track->name ) ;
-	} @{ $self->{fade_data} }
+	} $self->{fade_data}->@*
 }
-sub destroy {
-	my $self = shift;
+sub destroy ($self) {
 	delete $by_index{$self->n};
 }
 
@@ -395,8 +392,7 @@ sub find {
 	else { scalar @found }
 }
 
-sub summary {
-	my $self = shift;
+sub summary ($self) {
 	my @output;
 	push @output, "  name: ".$self->name if $self->name;
 	push @output, "  track name: ".$self->track_name if $self->track_name;
@@ -404,7 +400,7 @@ sub summary {
 	map{ 
 		my $i = Audio::Nama::effect_index( $self->{ops_data}->{$_}->{type} ); 
 		my $name = "    ". $fx_cache->{registry}->[$i]->{name};
-	} @{$_->ops_list};
+	} $_->ops_list->@*;
 	map{ $_,"\n"} @output;
 }
 
@@ -437,7 +433,7 @@ sub new_effect_profile {
 	logsub((caller(0))[3]);
 	my ($bunch, $profile) = @_;
 	my @tracks = bunch_tracks($bunch);
-	Audio::Nama::pager( qq(effect profile "$profile" created for tracks: @tracks) );
+	Audio::Nama::notify( qq(effect profile "$profile" created for tracks: @tracks) );
 	map { 
 		Audio::Nama::EffectChain->new(
 			profile 	=> $profile,
@@ -452,7 +448,7 @@ sub new_effect_profile {
 sub delete_effect_profile { 
 	logsub((caller(0))[3]);
 	my $name = shift;
-	Audio::Nama::pager( qq(deleting effect profile: $name) );
+	Audio::Nama::notify( qq(deleting effect profile: $name) );
 	map{ $_->destroy} Audio::Nama::EffectChain::find( profile => $name );
 }
 
@@ -462,7 +458,7 @@ sub apply_effect_profile {  # overwriting current effects
 	my @chains = Audio::Nama::EffectChain::find(profile => $profile);
 
 	# add missing tracks 
-	map{ Audio::Nama::pager( "adding track $_" ); add_track($_) } 
+	map{ Audio::Nama::notify( "adding track $_" ); add_track($_) } 
 		grep{ !$tn{$_} } 
 		map{ $_->track_name } @chains;	
 	# add effect chains

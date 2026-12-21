@@ -1,5 +1,5 @@
 #!/usr/bin/perl
-# -11 sections 13 and 14.1: a message that verifies but has a Null Recipe is
+# -12 sections 13 and 14.1: a message that verifies but has a Null Recipe is
 # Correctly Transported and not Fully Verified: localpass, the details naming
 # the lowest instance that holds one. fully_verified() is true exactly for a
 # pass, and never in HeadersOnly mode.
@@ -43,7 +43,7 @@ sub list_post {
     my $signed = sign_as("Message-Instance: " . $mi->as_string . $EOL . $PLAIN,
         'test1.dkim2.com', 'author@test1.dkim2.com', 'list@test2.dkim2.com');
     (my $mod = $signed) .= "--$EOL" . "footer$EOL";
-    # -11 section 11.2: with a real body Recipe the list changes From too.
+    # -12 section 11.2: with a real body Recipe the list changes From too.
     $mod =~ s/^From: [^\015]*/From: Author via list <list\@test2.dkim2.com>/m unless $null;
     my $mi2 = Mail::DKIM2::MessageInstance->calculate(
         Email::MIME->new($mod), Email::MIME->new($signed));

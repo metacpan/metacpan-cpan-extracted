@@ -10,6 +10,10 @@ expected data, and hosting account constraints. Require a small plan
 and review the resulting source. Have it verify emulator behavior,
 byte lengths and content, and generate a deployment checklist.
 The programmer chooses the design and accepts the result.
+Use C<lines> with a single-quoted heredoc for consecutive numbered BASIC
+statements; use explicit C<sprintf> arguments for validated dynamic
+values. Keep Page DSL views when they are sufficient. Verify identical
+PRG bytes when converting existing renderers without behavior changes.
 
 =head1 EXAMPLE PROMPTS
 
@@ -43,7 +47,12 @@ Report exactly which layer fails.
 
 Prepare a user-local Perl CGI installation for my shared host. Identify
 dependencies, interpreter, executable permissions, private data roots,
-cache permissions and HTTP smoke tests. Avoid requiring root.
+cache permissions and HTTP smoke tests. Avoid requiring root. For a first
+read-only X16 app, start from F<examples/hello.cgi>, use the reviewed
+F<tools/pack-hello.pl> closure and test with only core Perl available.
+Do not assume a fatpacked app can embed XS or database drivers. Preserve
+licenses and provide a browser checker plus actual emulator evidence.
+Avoid private data and forced TLS redirects on legacy HTTP endpoints.
 
 =back
 

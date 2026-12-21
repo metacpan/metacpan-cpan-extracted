@@ -1,5 +1,9 @@
 package Audio::Nama::Lat;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA;
 use Data::Dumper::Concise;

@@ -1,55 +1,63 @@
 # -------------------- Help ----------------------
 
 package Audio::Nama;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 
 {
 no warnings 'uninitialized';
 sub helpline {
-	my $cmd = shift;
-	my $out = "Command: $cmd\n";
-	$out .=  "Shortcuts: $text->{commands}->{$cmd}->{short}\n"
-			if $text->{commands}->{$cmd}->{short};	
-	$out .=  "Category: $text->{commands}->{$cmd}->{type}\n";
-	my $what = munge_help($text->{commands}->{$cmd}->{what});
-	$out .=  "Description: $what\n";
-	$out .=  "Usage: $cmd "; 
-
-	if ( $text->{commands}->{$cmd}->{parameters} 
-			&& $text->{commands}->{$cmd}->{parameters} ne 'none' ){
-		$out .=  $text->{commands}->{$cmd}->{parameters}
-	}
-	$out .= "\n";
-	my $example = $text->{commands}->{$cmd}->{example};
-	$example = munge_help($example);
-	#$example =~ s/!n/\n/g;
-	if ($example){
-		$out .=  "Example: ";
-		if ($example =~ /\n/s){
-			$example = "\n$example";    # add leading newline
-			$example =~ s(\n)(\n    )g; # indent
-		}
-		$out .=  $example;
-		$out .= "\n";
-	}
-	($/, ucfirst $out, $/);
+	my ($cmd, $commands) = @_;
+	$commands //= $text->{commands};
+	my @out;
+	push @out, "\nCommand: $cmd";
+	push @out, "Shortcuts: $commands->{$cmd}->{short}"
+			if $commands->{$cmd}->{short};
+	push @out, "Category: $commands->{$cmd}->{type}";
+	push @out, "Description: " . munge_help($commands->{$cmd}->{what});
+	my $usage = "Usage: $cmd "; 
+	$usage .= 		$commands->{$cmd}->{parameters}
+				 if $commands->{$cmd}->{parameters} ne 'none' ;
 	
+	push @out, $usage;
+	my $example =   $commands->{$cmd}->{example};
+	if ($example){
+		my $title .= 'Example:';
+		my $eg = munge_help($example);
+		# indent 4 spaces if multiline
+		if ($eg =~ /\n/s){
+			$eg =~ s(^)(    )g;
+			$eg =~ s(\n)(\n    )g;
+			$eg =~ s/\s*\n$//s;
+			push @out, $title, $eg;
+		}
+		else {
+			push @out, "$title $eg\n";
+		}
+	}
+	# YAML block scalars and examples may carry trailing blank lines.
+	# Each record starts and ends with one newline, so concatenated records
+	# have exactly one blank line between them.
+	@out = map { s/\s+\z//r } @out;
+	join("\n", @out) . "\n";
+		
 }
-sub munge_help {
-	my $text = shift;
+	
+sub munge_help ($text) {
 	$text =~ s/(^\s*)!(\s*#)/$1 $2/mg;
 	$text =~ s/(^\s*!)/#/mg;
 	$text
 }
 }
-sub helptopic {
-	my $i  = shift;
+sub helptopic ($i) {
 	my $key = $help->{index}->{$i};
 	format_help_topic($i, $key);
 }
 
-sub format_help_topic {
-	my ($index, $key) = @_;
+sub format_help_topic ($index, $key) {
 	my $title = $help->{display}->[$index];
 	my @output;
 	push @output, "\n-- $help->{title}->[$index] --\n\n";
@@ -57,12 +65,11 @@ sub format_help_topic {
 	@output
 }
 
-sub help { 
-	my $name = shift;
+sub help ($name) {
 	$name =~ s/-/_/g;  # help indices require underscores
 	chomp $name;
 	#print "seeking help for argument: $name\n";
-	$text->{iam}->{$name} and pager(<<IAM);
+	$text->{iam}->{$name} and notify(<<IAM);
 
 $name is an Ecasound command.  See 'man ecasound-iam'.
 IAM
@@ -94,22 +101,21 @@ IAM
 			{
 				push @help, helpline($cmd) 
 			}
-		} keys %{$text->{commands}};
+		} keys $text->{commands}->%*;
 
 		if ( @help ){ push @output, 
-			qq("$name" matches the following commands:\n\n), @help;
+			qq("$name" matches the following commands:), @help;
 		}
 	}
 	if (@output){
 		map{ s/_/-/g } @output;
 		Audio::Nama::pager( @output ); 
-	} else { throw("$name: no help found.\n"); }
+	} else { throw("$name: no help found."); }
 	
 }
-sub help_effect {
-	my ($input, $id, $no_match, @output);
-	$id = $input = shift;
-	push @output, "\n";
+sub help_effect ($input) {
+	my ($no_match, @output);
+	my $id = $input;
 
 	# e.g. help tap_reverb    
 	#      help 2142
@@ -130,7 +136,7 @@ sub help_effect {
 	# one-line help for Ecasound and chain operators, controllers and presets
 	
 	if ($id !~ /^(lv2|el):/) {
-		push @output, grep{ /$id/  } @{$fx_cache->{user_help}};
+		push @output, grep{ /$id/  } $fx_cache->{user_help}->@*;
 	}
 
 	# full help for LADSPA/LV2 plugins
@@ -151,58 +157,79 @@ sub find_effect {
 		my $didnt_match;
 		map{ $_help =~ /\Q$_\E/i or $didnt_match++ }  @keys;
 		! $didnt_match; # select if no cases of non-matching
-	} grep{$_} @{$fx_cache->{user_help}};
+	} grep{$_} $fx_cache->{user_help}->@*;
 	if ( @matches ){
 	Audio::Nama::pager( $text->{wrap}->paragraphs(@matches) , "\n" );
 	} else { throw(join " ", "No effects were found matching:",@keys,"\n\n") }
 }
 
 sub parse_midi_help {
-	my $h = get_data_section("midi_help");
-	my @lines = split $/, $h;
-	my $j;
-	my $cmd;
-	my %acc;
-	for (@lines)
-	{
-	 /(^\w+)/ 
-		? ($cmd = $1, $acc{$cmd} = [], $j++)
-		: (push @{$acc{$cmd}}, $_ );
+	$help->{midi_commands} = yaml_in(get_data_section('midi_commands_yml'));
+	return;
+}
+
+sub help_midi ($name) {
+	$name = lc $name;
+	my $commands = $help->{midi_commands};
+	if ($commands->{$name}) {
+		Audio::Nama::pager(helpline($name, $commands));
+	} else {
+		throw("$name: no MIDI command help found. Try find-midi keyword.");
 	}
-	$help->{midish} = \%acc;
-	return
+}
+
+sub find_midi {
+	my @keywords = @_;
+	my $commands = $help->{midi_commands};
+	my @matches;
+	for my $name (sort keys $commands->%*) {
+		my $description = $commands->{$name}->{what};
+		my $search_text = "$name $description";
+		next if grep { $search_text !~ /\Q$_\E/i } @keywords;
+		$description =~ s/\s+/ /g;
+		$description =~ s/\s+$//;
+		push @matches, "$name: $description";
+	}
+	if (@matches) {
+		Audio::Nama::pager(join("\n\n", @matches) . "\n");
+	} else {
+		throw(join ' ', 'No MIDI commands were found matching:', @keywords);
+	}
 }
 
 ## Initialization
 
 
-@{ $help->{arr_topic} } = qw(
+$help->{arr_topic}->@* = qw(
 project
 track_basics
 track_status
+track_fader
+track_io
+track_caching
 wav_versions
 transport
-track_fader
+advanced_transport
+marks
+keyboard_modes
+prompt
+extracting_audio
 effect_info
 effect_manipulation
-marks
-time_shifting
-track_io
-inserts
-fades
-group
-bus
-mixdown
-prompt
-normalization
-track_caching
 effect_chains
 effect_profiles
-advanced_transport
-version_control
-diagnostics
+bus
+group
+inserts
+fades
 edits
+normalization
+mixdown
+version_control
 advanced
+clips_regions_offsets
+sequences
+diagnostics
                 ) ;
 my $i;
 my @display_index = map{ $help->{index}->{++$i} = $_;  # integer => topic key
@@ -211,32 +238,41 @@ my @display_index = map{ $help->{index}->{++$i} = $_;  # integer => topic key
                             $help->{title}->[$i] = $name;
                             $name = join " ",$i, $name;
                             $help->{display}->[$i] = $name;
-                            } @{ $help->{arr_topic} };
-sub pad {
-    my ($text, $len) = @_;
-    my $pad = ' ' x ( $len - length $text);
+                            } $help->{arr_topic}->@*;
+sub pad ($text, $len) {
+    my $padding = $len - length $text;
+    $padding = 1 if $padding < 1;
+    my $pad = ' ' x $padding;
     $text.$pad
 }
-my @twocolumn = map{ pad($display_index[$_], 22).$display_index[$_+13].$/ } 0..12;
+my $column_length = int((@display_index + 1) / 2);
+my @twocolumn = map {
+    pad($display_index[$_], 35).($display_index[$_ + $column_length] // '').$/
+} 0..$column_length - 1;
 
 
-%{ $help->{topic} }  = (
+$help->{topic}->%*  = (
 
 help => <<HELP,
-   help <command>       - show help for <command>
-   help <fragment>      - show help for commands matching /<fragment>/
-   help <ladspa_id>     - info on a LADSPA id
-   help <topic_number>  - list commands under <topic_number> 
+   help <command>             - show help for <command>
+   help <fragment>            - show help for commands matching <fragment>
+   help <topic_number>        - list commands under <topic_number> 
+   find-midi, fm <keywords>   - search MIDI command names and descriptions
+   help-midi, hm <name>       - show help for MIDI command
+   find-effect, fe <keywords> - search effects registry
+   help-effect, he <name>     - show help for effect by name or LADSPA ID
+
 HELP
 
 project => <<'PROJECT',
    load-project, load      - load an existing project, e.g 'load <project-name>'
-   create-project, create  - create a new project (usually under $HOME/nama/project-name/)
+   new-project, create     - create a new project (usually under $HOME/nama/project-name/)
    list-projects, lp       - list all projects
-   undo                    - go back in time to the state before the last command
-   redo                    - reapply the step rolled back by undo
+   undo                    - go back to the previous project state, undoing the last command
+                             that changed project state
+   redo                    - reapply changes rolled back by undo, one commit at a time
    exit, quit              - exit program, saving state 
-
+   Ctrl-C                  - exit program without saving state
 
 PROJECT
 
@@ -244,9 +280,9 @@ track_basics => <<'TRACKBASICS',
    add-track, add          - Create a new track
 
       Example: add sax     - Add a new track 'sax', mono by default.
-                           - Sax is selected, and receives next commands.
+                           - Track 'sax' is selected, and receives subsequent commands.
                source 3    - Use soundcard channel 3 as input
-               rec         - Arm for recording an audio file (e.g. sax_1.wav)
+               rec         - Arm track for recording an audio file (e.g. sax_1.wav)
                start       - Start engine, begin recording
                stop        - Stop engine, close file and queue for playback
      
@@ -258,52 +294,100 @@ track_basics => <<'TRACKBASICS',
       width from JACK client 'synth'. Use of semicolons allow several 
       commands in one line of input.
 
-   import-audio, import    - Import a .wav file, resampling if necessary
-   remove-track            - Remove effects, parameters and GUI for current track
+   import-audio, import    - Import an audio file, resampling if necessary
+                             You can use <TAB> to complete a filename/directory path
+   remove-track            - Remove current track (all WAV files remain)
 TRACKBASICS
 
 track_status => <<'TRACKSTATUS',
 
 Prepare conditions for next engine run
 
-   rec              -  REC: record and monitor audio source
-   mon              -  MON: monitor audio source
-   play             -  PLAY: queue .wav file for playback
-   off              -  OFF: omit track from audio network
-   show-tracks,show - show status, all tracks
-   show-track,sh    - show status of current track, including effects, versions, etc.
-   chains           - show the audio network configuration
+   rec               -  REC: record and monitor audio source
+   mon               -  MON: monitor audio source
+   play              -  PLAY: queue WAV file for playback
+   off               -  OFF: omit track from audio network
+   show-tracks, show - show status, all tracks
+   show-track, sh    - show status of current track, including effects, versions, etc.
+   chains            - show the audio network configuration
 TRACKSTATUS
 
 
 wav_versions => <<'WAV_VERSIONS',
-   list-version, lver       - list version numbers of audio files in the current track
+   list-versions, lver      - list version numbers of audio files in the current track
                             - (this information also appears in the show-track listing)
-   set-version, version, n  - select a version number for the current track
+   set-version, version, ver - select a version number for the current track
 
 A track can record multiple audio files ('takes'). The audio filenames
 follow the trackname so that recording a track named 'piano' will
-produce files with names with names like piano_1.wav, piano_2.wav.
-Audio files recorded by Nama are considered immutable resources and
-stored outside of version control.
+produce files with names like piano_1.wav, piano_2.wav.
+Recorded audio files are stored outside of version control; editing
+normally leaves them unchanged.
 
-One version can be selected as streaming source when when the track is
-set to PLAY. The version number is zero by default, which means
-select the most recent (highest numbered) take. The bus-version command
-will set default version number for all tracks belonging to the current 
-bus.
+One version can be selected as the stream source when the track is
+set to PLAY. 
 WAV_VERSIONS
 
 transport => <<TRANSPORT,
-   start, t, SPACE    -  Start processing. SPACE must be at beginning of command line.
-   stop, s, SPACE     -  Stop processing. SPACE must be at beginning of command line.
-   rewind, rw         -  Rewind  some number of seconds, i.e. rw 15
-   forward, fw        -  Forward some number of seconds, i.e. fw 75
-   setpos, sp         -  Set the playback head position, i.e. setpos 49.2
-   getpos, gp         -  Get the current head position 
+   start, t, SPACE      - Start processing. SPACE must be at beginning of command line.
+   stop, s, SPACE       - Stop processing. SPACE must be at beginning of command line.
+   rewind, rw           - Rewind  some number of seconds, i.e. rw 15
+   forward, fw          - Forward some number of seconds, i.e. fw 75
+   setpos, sp           - Set the playback head position, i.e. setpos 49.2
+   getpos, gp           - Get the current head position 
    jump-to-start, beg   - set playback head to beginning of audio file(s)
    jump-to-end, end     - set playback head to end
+
+   Commands that take time positions in seconds can also
+   take mark names and H:M:S, M:S. Seconds can be decimal
+   values. With a tempo map, you can use bar/beat or
+   bar/beat/tick notations.
+
 TRANSPORT
+
+keyboard_modes => <<'KEYBOARD_MODES',
+These are the default terminal key bindings from namarc. They can be
+customized under 'hotkeys'. Each mode displays a status bar.
+
+   F8,  effect-mode, fxm   - adjust effect parameters
+   F9,  jump-mode,   jmm   - move the playback position
+   F10, bump-mode,   bmm   - move the current mark
+   F7                      - toggle the selected keyboard mode
+   Enter or Escape         - leave keyboard mode and return to the prompt
+
+In jump and bump modes:
+
+   Left / Right            - move backward / forward by one step
+   Down / Up               - move backward / forward by ten steps
+   PageUp / PageDown       - select and jump to previous / next mark
+   Home / End              - jump to beginning / end of audio
+
+Jump mode moves the playback position; bump mode moves the current mark.
+Use PageUp or PageDown to select the mark before bumping it.
+
+In effect mode:
+
+   Left / Right            - decrease / increase the current parameter
+   Down / Up               - decrease / increase it by ten steps
+   Home / End              - select previous / next effect
+   PageUp / PageDown       - select previous / next parameter
+
+In all three modes:
+
+   Insert / Delete         - select previous / next visible track
+   Alt-Left / Alt-Right    - decrease / increase step size
+   Alt-Down / Alt-Up       - change step size by three increments
+   Alt-PageDown            - enter a step size directly
+
+Time steps are in seconds. Effect steps use the parameter's units.
+Jump and bump modes retain separate step sizes; effect step sizes are
+stored separately for each parameter.
+
+F1/F2 (clips) and F3/F4 (edit points) work at the prompt and in jump
+and bump modes. During edit-point capture, Escape stops transport
+and offers to discard unfinished points.
+KEYBOARD_MODES
+
 track_fader => <<'TRACKFADER',
    Track volume/pan fader can be used to change settings for the current track.
 
@@ -312,22 +396,20 @@ track_fader => <<'TRACKFADER',
    pan-center, pc           -  set pan center    
    pan-left, pl             -  pan track fully left    
    pan-right, pr            -  pan track fully right    
-   volume, vol              -  set or adjust track volume (in dB)
-       Examples:
-       vol 0   (set level to 0 dB or unity gain)
-       vol -20 (set level to -20 dB)
-       vol - 3 (reduce vol by 3 dB) 
+   vol, v                   -  set or adjust volume (percent with ea; dB with eadb)
+       Examples with the default ea volume operator:
+       vol 100 (set unity gain)
+       vol 50  (set half amplitude)
+       vol - 3 (reduce volume by 3 percentage points)
                                       
    unity                    -  set volume gain to unity
    mute, c, cut             -  mute track volume 
    unmute, nomute, uncut, C -  restore muted volume
    solo                     -  mute all tracks but current track
-   all, nosolo              -  return to pre-solo status
+   nosolo                   -  end solo, preserving previously muted tracks
+   all                      -  end solo and unmute all user tracks
 TRACKFADER
 effect_info => <<'EFFECT_INFO',
-   ladspa-register, lrg     - list LADSPA effects
-   preset-register, prg     - list Ecasound presets
-   ctrl-register, crg       - list Ecasound controllers 
    find-effect, fe          - list available effects matching arguments
                               example: find-effect reverb
    help-effect, he          - full information about an effect 
@@ -335,47 +417,92 @@ effect_info => <<'EFFECT_INFO',
                                 (information about LADSPA plugin 1209)
                               example: help-effect valve
                                 (information about LADSPA plugin valve)
+   ladspa-register, lrg     - list all LADSPA effects
+   lv2-register,    vrg     - list all LV2 effects
+   preset-register, prg     - list all Ecasound presets
+   ctrl-register,   crg     - list all Ecasound controllers 
 EFFECT_INFO
 effect_manipulation => <<'EFFECT_DO',
-   add-effect,     afx           - add an effect to the current track
-                                   Example: afx ea 50
-   add-controller, acl           - add an Ecasound controller to the parameter
-                                   of an effect  
-   insert-effect,  ifx           - insert an effect before another effect
-   modify-effect,  mfx           - set, increment or decrement effect parameter
-   remove-effect,  rfx           - remove an effect or controller
-   append-effect,  apfx          - add effect to the end of current track effect list 
-   bypass-effects, bypass, bye   - suspend current track effects except vol/pan
-   restore-effects, restore, ref - restore track effects
+   add-effect,      afx           - add an effect to the current track
+                                    Example: afx ea 50 (amplify to 50%, halving signal)
+   add-controller,  acl           - add an Ecasound controller to the parameter
+                                    of an effect  
+   insert-effect,   ifx           - insert an effect before another effect
+   modify-effect,   mfx           - set, increment or decrement effect parameter
+   remove-effect,   rfx           - remove an effect or controller
+   add-effect-last, afxl          - add effect to the end of current track effect list
+   bypass-effects,  bypass, bfx   - suspend selected effects (current effect by default)
+   restore-effects, bbfx          - restore selected effects (current effect by default)
+
+   Use 'bypass all' (bfx all) or 'restore-effects all' (bbfx all) for all effects except vol/pan.
 EFFECT_DO
 
 marks => <<MARKS,
-   new-mark,      mark, k     - drop mark at current position, with optional name
-   list-marks,    lmk,  lm    - list marks showing index, time, name
-   next-mark,     nmk,  nm    - jump to next mark 
-   previous-mark, pmk,  pm    - jump to previous mark 
-   name-mark,           nom   - give a name to current mark 
-   to-mark,       tmk,  tom   - jump to a mark by name or index
-   remove-mark,   rmk,  rom   - remove current mark
-   modify-mark, move-mark, 
-    mmk, mm                   - change the time setting of current mark
+   add-mark,      mark, k      - drop mark at current position, with optional name
+   list-marks,    lmk, lm      - list marks showing index, time, name
+   next-mark,     nmk          - jump to next mark
+   previous-mark, pmk          - jump to previous mark
+   name-mark      nnk          - give a name to current mark
+   to-mark,       tmk, tom     - jump to a mark by name or index
+   remove-mark,   rmk          - remove current mark
+   modify-mark, move-mark, mmk - change the time setting of current mark
 
-Marks belong to the overall timeline, not to a particular track.
-They do not move when a track is time-shifted.  Many commands
-that can take time positions as as arguments can also take mark
-names. This has the advantage that the time of effect will
-change when the mark is adjusted.  
+Marks belong to the overall timeline, not to a particular
+track. They do not move when a track is repositioned on the
+timeline. 
 MARKS
 
-time_shifting => <<'TIME_SHIFTING',
-   Regions and time shifting
+extracting_audio => <<'EXTRACTING_AUDIO',
+Keep selected passages from a recording, for example parts of a lecture
+or a radio program. Clip marks define the passages to keep. The source
+audio file remains unchanged.
 
-   set-region,    srg      - specify a track region using times or mark names
-   add-region,    arg      - define a region creating an auxiliary track
-   remove-region, rrg      - remove auxiliary track or region definition
-   shift-track,   shift    - set playback delay for track/region
-   unshift-track, unshift  - eliminate playback delay for track/region
-TIME_SHIFTING
+Select the source track and WAV version, then listen and mark clips:
+
+   F1                      - mark clip start, prompt for optional name,
+                             then resume playback. F1 also closes a
+                             previous, unfinished clip
+   F2                      - mark clip end without pausing playback
+   SPACE                   - start/stop playback (empty command prompt)
+
+If not specified, clips are named 'clip 1', 'clip 2', etc. 
+Repeat F1/F2 for each passage to keep. These bindings work 
+in all keyboard modes and in the GUI.
+
+Use jump mode (F9) to locate boundaries and bump mode (F10) to adjust
+clip marks precisely. See the keyboard modes topic for navigation and
+step-size keys.
+
+Stop playback, then choose one of these commands:
+
+   join-clips, join <name> - join marked clips from current track into one 
+                             sequence named <name>
+   separate-clips, spc     - create separate virtual tracks for each clip
+   write-clips, wrc        - render the joined/separated clip tracks
+                             to WAV files, with encoding if specified
+                             otherwise mixdown_encodings in namarc
+
+Join-clips and separate-clips turn off the source track. Adjust the track 
+levels and other effects before using write-clips.
+
+The GUI CLIPS row provides Start, End, Join, Separate and Write buttons.
+
+For example, mark the passages with F1/F2, stop, then enter:
+
+   join-clips highlights
+   write-clips
+
+EXTRACTING_AUDIO
+
+clips_regions_offsets => <<'CLIPS_REGIONS_OFFSETS',
+   Defining and positioning clips
+
+   set-region,    srg      - reduce current track to a playable region, a clip
+   new-clip,      ncl      - create a track alias for a region of the current track
+   remove-region, rrg      - remove region definition or clip
+   shift-track,   shift    - set timeline position for track or region to play
+   unshift-track, unshift  - set timeline position to zero for a track or region
+CLIPS_REGIONS_OFFSETS
 
 track_io => <<'TRACKIO',
    Track inputs and outputs are set by source and send commands, 
@@ -400,22 +527,20 @@ track_io => <<'TRACKIO',
  
      * unconnected JACK port    source manual
      
-       note: the port for mono track 'piano' would be ecasound:piano_in_1
+       note: with the default JACK client name, a mono track 'piano'
+             exposes nama:piano_in_1
 
-     * A list of JACK ports     source drum.ports (ports list from file drums.ports)
-                                source ports (ports list from file <trackname>.ports)
+     * A list of JACK ports     source drums.ports (ports list from file drums.ports)
 
      * from another track (after effects processing)
                                 source track Strings
-     * from a bus (raw output)  source bus Strings
-     
-     * from another track (before effects processing)
-                                source loop sax_in
+     * from a bus (member tracks' outputs)
+                                source bus Strings
 
     -----------------------------------------------------------
 
-   send, out, m, aux         -  Create an auxiliary send
-                                Same arguments as 'source'.
+   send, aux                -  Create an auxiliary send to a soundcard channel,
+                                JACK destination or another track.
                                 One send is allowed per track.
 
    Sends are not necessary to set up as most tracks are part
@@ -427,33 +552,33 @@ Use inserts to pass an audio stream through an external effect
 such as a JACK client or an analog fx box hooked to
 your soundcard. 
 
-   add-insert,         ain    - add an insert to current track
-   remove-insert,      rin    - remove an insert from current track
+   add-insert, ain            - add an insert to current track
+   remove-insert, rin         - remove an insert from current track
    set-insert-wetness, wet    - set/query insert wetness 
                                 example: wet 99 (99% wet, 1% dry)
 INSERTS
 fades => <<FADES,
-   add-fade,         afd, fade  - add fade (in or out) to current track
+   add-fade, afd, fade        - add fade (in or out) to current track
                                   examples: 
                                       fade in song-start 0.2
                                   (fades in at mark 'song-start' over 0.2 s)
                                       fade out 0.5 song-start
                                   (fades out over 0.5 s ending at 'song-start')
                                   
-   remove-fade,      rfd        - remove fade (by index)
-   list-fade         lfd        - list all fades
+   remove-fade, rfd           - remove fade (by index)
+   list-fade, lfd             - list all fades
 FADES
 
 group => <<GROUP,
 Group control
-   new-bunch, bunch, nb       - name a bunch of tracks
-                                e.g. bunch strings violins cello bass
-                                e.g. bunch 3 4 6 7 (track indexes)
-   list-bunches,     lb       - list groups of tracks (bunches)
-   remove-bunches,   rb       - remove bunch definitions
+   add-bunch, abn       - name a bunch of tracks
+                            e.g. add-bunch strings violins cello bass
+                            e.g. add-bunch strings 3 4 6 7 (track indexes)
+   list-bunches, lbn     - list groups of tracks (bunches)
+   remove-bunch, rbn     - remove bunch definitions
 
    for                   - execute commands on several tracks 
-                           by name, or by specifying a group or bunch
+                           by name, or by specifying a bus or bunch
                            example: for strings; vol +10
                            example: for drumkit congas; mute
                            example: for 3 5; vol * 1.5
@@ -469,16 +594,14 @@ Group control
 GROUP
 
 bus => <<BUS,
-   add-bus, abs         - create a sub-bus feeding a regular user track
-                          of the same name
+   add-bus, abs         - create a sub-bus feeding a track of the same name
                           example: add-bus Strings 
                                    add-tracks violin cello bass
                                    for cello violin bass; move-to-bus Strings
    list-buses, lbs      - list bus data
    remove-bus           - remove a bus
-   bus-version          - select default .wav version for all tracks on bus
-   bus-off              - set all tracks belonging to bus to OFF
-   bus-on               - restore bus tracks to status at previous bus-off
+   bus-version          - select WAV file version for all tracks on bus
+
 BUS
 
 mixdown => <<MIXDOWN,
@@ -505,6 +628,7 @@ prompt => <<PROMPT,
    Ecasound commands           cs-is-valid
    Shell expressions           ! ls
    Perl code                   eval 2*3     # prints '6'
+   Midish commands             midi tlist
 
    Many commands in Nama operate on the currently selected track or 'current track'. 
    track name or number to a command sets the current track before the command
@@ -517,17 +641,19 @@ PROMPT
 normalization => <<'NORMAL',
 Normalization
 
-   ecanormalize, normalize, norm 
+   ecanormalize, normalize
                            - run ecanormalize on current track version
    ecafixdc, fixdc         - run ecafixdc on current track version
-   autofix-tracks, autofix - fixdc and normalize selected versions of all PLAY
+   autofix-tracks, autofix - fixdc and normalize selected versions of all PLAY tracks
+
+These commands modify the selected WAV files on disk.
 NORMAL
 
 track_caching => <<'CACHING',
 Track caching (freezing) - render effects to a new .wav file to fix a result and save cpu
 
    cache                       - cache the output of a track or bus as a .wav file
-   uncache                     - restore effects and settings prior to cache operation
+   uncache                     - restore the uncached version and effects (not inserts)
 CACHING
 
 effect_chains => <<'EFFECT_CHAINS',
@@ -540,8 +666,8 @@ track.
    find-effect-chains,     fec   - find all effect chains (filtering on key/value pairs, if supplied)
    find-user-effect-chains,fuec  - find all user-defined effect chains, filtering as above
    new-effect-chain,       nec   - define a new effect chain
-   overwrite-effect-chain, oec   - as above, but overwite existing definition
-   add-effect-chain,       aec   - add an effect chain to the current track
+   overwrite-effect-chain, oec   - as above, but overwrite existing definition
+   add-effect,             afx   - add a named effect chain to the current track
    delete-effect-chain,    dec   - delete an effect chain definition
 EFFECT_CHAINS
 
@@ -553,55 +679,69 @@ configure them. It is a convenient way to share parts of a project among other
 projects. 
 
    new-effect-profile, nep       - define a new effect profile
-   apply-effect-profile, aep     - apply an effect profile
-                                   (current effects are bypassed)
-   overlay-effect-profile, oep   - apply an effect profile,
-                                   adding to current effects
-   delete-effect-profile, dep    - delete an effect profile definition
+   apply-effect-profile, aep     - add the profile's effects to its named tracks
+   destroy-effect-profile       - delete an effect profile definition
 EFFECT_PROFILES
 
 advanced_transport => <<'ADVANCED_TRANSPORT',
-   loop-enable, loop  -  loop playback between two points
+   loop, l            -  loop playback between two points
                          example: loop 5.0 200.0 (positions in seconds)
                          example: loop start end (mark names or numbers)
-   loop-disable, noloop, nl
-                      -  disable looping
+   noloop, nl         -  disable looping
 
-   preview            -  start engine with WAV recording disabled
-                         (for mic check, etc.) Release with 'arm'.
+   preview            -  enter a mode with WAV recording disabled
+                         (for mic check, etc.). Use 'start' to run and 'arm' to leave.
 
-   doodle             -  Like preview, with WAV playback also disabled
-                         Release with 'arm'.
+   doodle             -  like preview, with WAV playback also disabled
+                         Use 'start' to run and 'arm' to leave.
 ADVANCED_TRANSPORT
 
 version_control => <<'VCS',
 ** Version control 
 
-Nama uses git to save project state as a series of commits, a new commit after
-each command. It is easy to tag a commit as a way of documenting
-developments in a projects. 
+Nama uses git to save project state as a series of commits when commands
+change project state. Tags label particular states for later retrieval.
 
    save <tagname>            - label current snapshot as <tagname>
+   save name.json            - save state as name.json (separate from version control)
    get <tagname>             - checkout project state tagged with <tagname>
-   branch <tagname>          - switch to branch and load state
+   get name.json             - restore state from name.json (separate from version control)
+   branch <branchname>       - switch to branch and load state
    list-branches, lbr        - list branches and tags
    new-branch, nbr           - create a new branch starting at the current 
-                               commit or a specified commit, e.g. 'nbr <tagname>'
+                               commit or another Git revision
    tag                       - tag current commit with a name and optional message
 
-   ** note that <tagname> can be a branch, tag, commit id.  
 VCS
 diagnostics => <<DIAGNOSTICS,
 
-   dump-all,   dumpall,   dumpa - dump most internal state
-   dump-track, dumpt,     dump  - dump current track data
-   dump-group, dumpgroup, dumpg - dump group settings for user tracks
-   show-io,    showio           - show chain inputs and outputs
+   dump-all,   dumpa            - dump most internal state
+   dump-track, dump             - dump current track data
+   dump-group, dumpg            - dump group settings for user tracks
+   dump-io                      - show chain inputs and outputs
    engine-status, egs           - display ecasound audio processing engine
                                    status
 DIAGNOSTICS
 
 edits => <<EDITS,
+
+Edits record replacement audio for a segment of the current track and
+version. Select that track and version, then mark points during playback:
+
+   F3, mark-play-start       - mark playback start; pause for an optional
+                               edit name, then resume if playback was running
+   F4, mark-rec-start        - first F4: mark replacement recording start
+   F4, mark-rec-end          - second F4: mark recording end and stop transport
+   Escape                   - stop and offer to discard unfinished edit points
+
+These keys work in the GUI, at the terminal prompt, and in terminal
+jump and bump modes. Playback start must be at or before recording
+start; recording end must be later than recording start.
+
+After F3, F4, F4, use new-edit to create the edit, record-edit to record
+the replacement, and play-edit to audition it. F4 only marks recording
+boundaries; it does not start recording. Use jump and bump modes to
+navigate and adjust existing edit marks; see the keyboard modes topic.
 
 -  general
 
@@ -618,7 +758,7 @@ edits => <<EDITS,
 
    play-start-mark,  psm        - select and move to play start mark
    rec-start-mark,   rsm        - select and move to rec start mark
-   red-end-mark,     rem        - select and move to rec end mark
+   rec-end-mark,     rem        - select and move to rec end mark
 
    set-play-start-mark, spsm    - set mark to current position
    set-rec-start-mark,  srsm    - set mark to current position
@@ -637,8 +777,7 @@ edits => <<EDITS,
 -  select edit related tracks
 
    edit-track,       et         - set edit track as current track
-   edit-track,       et         - set edit track as current track
-   host-track,       ht         - set host track alias as current track
+   host-track,       ht         - set host mix track as current track
    host-track-alias, hta        - set host track alias as current track
    version-mix-track,vmt        - set version mix track as current track 
 EDITS
@@ -651,9 +790,26 @@ advanced => <<'ADVANCED',
    destroy-current-wav     - unlink current track's selected WAV version.
 ADVANCED
 
+sequences => <<'SEQUENCES',
+
+   new-sequence, nsq          - create a sequence from tracks or clips
+   select-sequence, slsq      - select the current sequence
+   list-sequences, lsq        - list all sequences
+   show-sequence, ssq         - show the items in the current sequence
+   append-to-sequence, asq    - append items to the current sequence
+   insert-in-sequence, isq    - insert items before a sequence position
+   remove-from-sequence, rsq  - remove items from the current sequence
+   add-spacer, asp            - add silence to the current sequence
+   delete-sequence, dsq       - delete a sequence
+   convert-to-sequence, csq   - convert the current track to a sequence
+   merge-sequence, msq        - render the current sequence to a WAV file
+
+A sequence plays its items consecutively. An item may be a track, which
+plays its entire WAV file, or a clip, which plays only its defined region.
+SEQUENCES
    
 );
-# print values %{$help->{topic}};
+# print values $help->{topic}->%*;
 
 $help->{screen} = <<HELP.
 
@@ -664,6 +820,12 @@ The help command ('help', 'h') can take several arguments.
 help <command>          - show help for <command>
 help <fragment>         - show help for all commands matching /<fragment>/
 help <topic_number>     - list commands under topic <topic_number> below
+
+Other help commands:
+
+find-effect, fe        - search for effect matching keywords
+help-effect, he        - help on specific effect or LADSPA ID
+
 
 help is available for the following topics:
 

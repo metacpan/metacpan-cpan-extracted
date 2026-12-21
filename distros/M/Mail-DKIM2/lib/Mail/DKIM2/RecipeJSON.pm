@@ -3,7 +3,7 @@ use 5.20.0;
 use strict;
 use warnings;
 
-our $VERSION = '0.38';
+our $VERSION = '0.39';
 
 use B ();
 use Encode ();
@@ -24,7 +24,7 @@ sub encode_tag_json {
 }
 
 # Decode a base64 JSON tag value. The JSON text must be UTF-8 (RFC 8259
-# section 8.1; -11 section 5): anything else dies. Every string in the
+# section 8.1; -12 section 5): anything else dies. Every string in the
 # result, object keys included, is UTF-8 octets, as the message's own
 # header values and body lines are, so a literal compares and hashes
 # byte for byte; a string holding a lone surrogate (a "\ud800" escape) is
@@ -39,7 +39,7 @@ sub decode_tag_json {
     # A key given twice in one object is invalid here: JSON parsers disagree
     # on which value wins (first or last), so {"b":[...],"b":null} would be a
     # null body Recipe to some verifiers and signers and a real one to others.
-    # A key that is not lowercase is invalid too (-11 §5).
+    # A key that is not lowercase is invalid too (-12 §5).
     if (defined(my $error = _json_lexical_error($text))) {
         die $error;
     }
@@ -80,7 +80,7 @@ sub is_utf8_octets {
 # be valid JSON), or undef: a key that is not lowercase (has an ASCII
 # capital), a key that appears twice in one object, compared after
 # unescaping, or a number with a fraction or
-# an exponent. Every number in a Recipe is an integer (-11 section 5), and
+# an exponent. Every number in a Recipe is an integer (-12 section 5), and
 # whether 1e0 decodes as an integer depends on the JSON backend -- JSON::XS
 # gives an NV, JSON::PP an IV -- so it is refused here, from the text.
 sub _json_lexical_error {
@@ -99,7 +99,7 @@ sub _json_lexical_error {
         if ($text =~ /\G("(?:[^"\\]|\\.)*")/gcs) {
             if ($want_key && ref $stack[-1]) {
                 my $k = $json->decode($1);
-                # -11 §5: keys MUST be lowercase (the -08 contract, D10).
+                # -12 §5: keys MUST be lowercase (the -08 contract, D10).
                 return "JSON object key is not lowercase\n" if $k =~ /[A-Z]/;
                 return "duplicate JSON object key\n" if $stack[-1]{$k}++;
                 $want_key = 0;
@@ -132,7 +132,7 @@ Mail::DKIM2::RecipeJSON - The base64 JSON of a Message-Instance r= tag
 =head1 DESCRIPTION
 
 Encoding and strict decoding of the JSON object a Message-Instance carries
-in its C<r=> tag (-11 section 5). L<Mail::DKIM2::MessageInstance> checks
+in its C<r=> tag (-12 section 5). L<Mail::DKIM2::MessageInstance> checks
 the Recipes themselves; this is the document they arrive in. Nothing is
 exported by default; L<Mail::DKIM2::Common> exports these too, as it did
 before they moved here in 0.31.
@@ -152,7 +152,7 @@ object keys included, is UTF-8 octets.
 
 True if C<$octets> is valid UTF-8 (ASCII included), strictly: no
 surrogate, nothing above U+10FFFF, no overlong form. A Recipe literal that
-is goes in a C<d> step; one that is not, in a C<u> step (-11 section 5).
+is goes in a C<d> step; one that is not, in a C<u> step (-12 section 5).
 
 =head1 AUTHOR
 

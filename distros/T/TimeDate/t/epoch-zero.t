@@ -7,21 +7,51 @@ BEGIN { *CORE::GLOBAL::time = sub () { 1_720_000_000 } }
 
 use Test::More;
 use POSIX ();
+use Time::Local qw(timegm);
 use Time::Zone;
 use Date::Format qw(time2str);
 
 # Epoch 0 (1970-01-01T00:00:00Z) is a real time, not "now".
 
-# tz_local_offset caches per DST flag, so it runs first, under a fixed zone.
 # POSIX::tzset() dies on MSWin32 (GH#149): the zone cannot be switched there.
 my $has_tzset = eval { POSIX::tzset(); 1 };
+
+# The first TZ string the C library itself reads as EST at epoch 0: offset,
+# isdst and both of libc's name interfaces, strftime '%Z' and tzname()[0].
+# libcs disagree on EST5EDT and its rule string (GH#175, GH#180), and
+# tz2zone takes the name for an IANA zone from POSIX::tzname (via
+# _iana_tzname), so a candidate whose tzname is not EST would only move the
+# failure from the probe to test 2: reject it here instead.
+# Only core localtime/strftime/tzname run here, so Time::Zone's caches stay
+# empty.
+my $est_off = -5 * 3600;
+my $est_zone;
+my @probe;
+if ($has_tzset) {
+    for my $cand ('EST5EDT', 'EST5EDT,M3.2.0,M11.1.0', 'America/New_York') {
+        local $ENV{TZ} = $cand;
+        POSIX::tzset();
+        my @lt = localtime 0;
+        my $off = timegm(@lt[0 .. 4], $lt[5] + 1900);
+        my $name = POSIX::strftime('%Z', @lt);
+        my ($tzname) = POSIX::tzname();
+        push @probe, "$cand: off=$off isdst=$lt[8] name=$name tzname=$tzname";
+        if ($off == $est_off && !$lt[8] && $name eq 'EST' && $tzname eq 'EST') {
+            $est_zone = $cand;
+            last;
+        }
+    }
+    POSIX::tzset();
+}
+
+# tz_local_offset caches per DST flag, so it runs first, under a fixed zone.
 SKIP: {
     skip 'POSIX::tzset is not available on this host', 2 unless $has_tzset;
-    # Explicit US rules: musl with no zoneinfo reads a bare EST5EDT as EDT all year.
-    local $ENV{TZ} = 'EST5EDT,M3.2.0,M11.1.0';
+    skip "the C library reads no EST zone as EST at epoch 0 (@{[ join '; ', @probe ]})", 2 unless defined $est_zone;
+    local $ENV{TZ} = $est_zone;
     POSIX::tzset();
-    is(tz_local_offset(0), -5 * 3600, 'tz_local_offset at epoch 0 is the January offset');
-    is(tz2zone(undef, 0), 'EST', 'tz2zone at epoch 0 is the January name');
+    is(tz_local_offset(0), $est_off, "tz_local_offset at epoch 0 is the January offset ($est_zone)");
+    is(tz2zone(undef, 0), 'EST', "tz2zone at epoch 0 is the January name ($est_zone)");
 }
 POSIX::tzset() if $has_tzset;
 

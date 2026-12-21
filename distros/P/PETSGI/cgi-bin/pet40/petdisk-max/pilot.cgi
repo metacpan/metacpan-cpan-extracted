@@ -26,6 +26,7 @@ use FindBin ();
 use lib "$FindBin::RealBin/../../../lib";
 use PETSGI::BrowserInfo qw(browser_info);
 exit if browser_info(
+    standalone_id=>'pet-pilot', standalone_note=>'Self-contained deterministic views, music and name entry.',
     title => 'PETSGI Christmas Pilot',
     description => 'Try a remote menu, personalized greeting and Jingle Bells played by the PET.',
     platform => 'pet40',

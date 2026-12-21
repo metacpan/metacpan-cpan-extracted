@@ -274,108 +274,106 @@ qx.Class.define("callbackery.ui.form.DateTime",
     * #dateFormat to the date field. It will also select the date in the
     * calendar popup.
     *
-    * @param value {Date} The date to set.
+    * @param value {Date|null} The date to set; null empties the field.
      */
     setValue : function(value)
     {
-      // set the date to the textfield
-
-      if (value != null) {      
-          this.getChildControl("datefield").setValue(this.getDateFormat().format(value));
-
-          var h = value.getHours();
-          var m = value.getMinutes();
-          while (m.length<2) {
-              m = '0'+m;
-          }
-          while (h.length<2) {
-              h = '0'+h;
-          }
-          this.getChildControl("timefield").setValue(h+':'+m);
-
-          // set the date in the datechooser
-          var dateChooser = this.getChildControl("list");
-          dateChooser.setValue(value);
+      if (value == null) {
+          // no date: a value of a field shown before must not stay on screen
+          this.resetValue();
+          return;
       }
+      // set the date to the textfield
+      this.getChildControl("datefield").setValue(this.getDateFormat().format(value));
+
+      var h = String(value.getHours()).padStart(2, '0');
+      var m = String(value.getMinutes()).padStart(2, '0');
+      this.getChildControl("timefield").setValue(h+':'+m);
+
+      // set the date in the datechooser
+      var dateChooser = this.getChildControl("list");
+      dateChooser.setValue(value);
     },
 
 
     /**
      * Returns the current set date, parsed from the input-field
      * corresponding to the {@link #dateFormat}.
-     * If the given text could not be parsed, <code>null</code> will be returned.
+     * Without a date in the input-field, <code>null</code> is returned, also
+     * when a time is filled in.
      *
-     * @return {Date} The currently set date.
+     * @return {Date|null} The currently set date.
      */
     getValue : function()
     {
-      // get the value of the textfields
-      var dc = this.getChildControl("datefield");
-      var tc = this.getChildControl("timefield");
-      var datefieldValue = dc.getValue();
-      var timefieldValue = tc.getValue();
-      var today = new Date();
-      today.setHours(0);
-      today.setMinutes(0);
-      today.setMilliseconds(0);
-      var value = today;
-//      this.debug('getValue(): date=', datefieldValue, ', time=', timefieldValue);
-      // return the parsed date
-      try {
-          if (datefieldValue != null) {
-              try {
-                  value = this.getDateFormat().parse(datefieldValue);
-              }
-              catch (ex) {
-                  this.debug('getValue(): Invalid date format');
-              }
-          }
-          var t  = value.getTime();
-          var ta = ['00','00'];
-          if (timefieldValue != null && timefieldValue != '') {
-              ta = timefieldValue.split(':');
-              if (ta[0] == null) {
-                  ta[0] = '00';
-              }
-              if (ta[1] == null) {
-                  ta[1] = '00';
-              }
-              if (parseInt(ta[1]) > 59) {
-                  ta[1] = '59';
-              }
-              if (parseInt(ta[0]) > 23) {
-                  ta[0] = '23';
-                  ta[1] = '59';
-              }
-              while (ta[0].length <2) {
-                  ta[0] = '0' + ta[0];
-              }
-              while (ta[1].length <2) {
-                  ta[1] = '0' + ta[1];
-              }
-              var dt = parseInt(ta[0])*3600;
-              dt += parseInt(ta[1])*60;
-              var maxDt = 24*3600 - 1;
-              if (dt > maxDt) {
-                  this.debug('dt=', dt, '> maxdt=', maxDt);
-                  dt = maxDt;
-                  ta[0] = '23';
-                  ta[1] = '59';
-              }
-              if (dt<0) {
-                  dt = 0;
-                  ta[0] = '00';
-                  ta[1] = '00';
-              }
-              dt *= 1000; // time offset in msec
-              value.setTime(t+dt);
-          }
-          tc.setValue(ta[0]+':'+ta[1]);
-      } catch (ex) {
-          this.debug('getValue(): unknown exception caught');
-//          value = null;
+      var date = this.__parseDate();
+      if (date == null) {
+          return null;
       }
-      return value;
+      var time = this.__parseTime(this.getChildControl("timefield").getValue());
+      if (time != null) {
+          date.setTime(date.getTime() + (time[0]*3600 + time[1]*60)*1000);
+      }
+      return date;
+    },
+
+
+    /**
+     * True when the date text holds something that is not a date in
+     * #dateFormat.
+     *
+     * @return {Boolean} whether the date text cannot be read
+     */
+    hasInvalidDate : function()
+    {
+      return !this.isEmpty() && this.__parseDate() == null;
+    },
+
+
+    /**
+     * The date of the date text at 00:00, or null when it is empty or not
+     * a date in #dateFormat.
+     *
+     * @return {Date|null} the date
+     */
+    __parseDate : function()
+    {
+      if (this.isEmpty()) {
+          return null;
+      }
+      try {
+          var date = this.getDateFormat().parse(this.getChildControl("datefield").getValue());
+          return isNaN(date.getTime()) ? null : date;
+      }
+      catch (ex) {
+          return null;
+      }
+    },
+
+
+    /**
+     * Hours and minutes of a time text, kept within 00:00 and 23:59, or
+     * null for an empty text.
+     *
+     * @param text {String|null} the time text, such as "8:5" or "08:05"
+     * @return {Array|null} [hours, minutes]
+     */
+    __parseTime : function(text)
+    {
+      if (text == null || text === '') {
+          return null;
+      }
+      var ta = text.split(':');
+      var h = parseInt(ta[0], 10) || 0;
+      var m = parseInt(ta[1], 10) || 0;
+      if (m > 59) {
+          m = 59;
+      }
+      if (h > 23) {
+          h = 23;
+          m = 59;
+      }
+      return [h, m];
     },
 
 
@@ -676,15 +674,17 @@ qx.Class.define("callbackery.ui.form.DateTime",
         var timefield = this.getChildControl("timefield");
         var time        = timefield.getValue();
         var defaultTime = timefield.getPlaceholder();
-        var today = new Date();
-          var dateValue;
-        try {
-            dateValue = this.getDateFormat().parse(date);
+        var dateValue = this.__parseDate();
+        if (dateValue == null) {
+            // keep what was typed, so it can be corrected
+            this.set({
+                invalidMessage: qx.locale.Manager.tr('Invalid date'),
+                valid: false
+            });
+            this.fireDataEvent("changeValue", null);
+            return;
         }
-        catch (ex) {
-            this.debug('_onDateFieldChangeValue(): Invalid date format');
-            dateValue = today;
-        }
+        this.setValid(true);
         this.setValue(dateValue);
         var list = this.getChildControl("list");
         list.setValue(dateValue);
@@ -709,6 +709,16 @@ qx.Class.define("callbackery.ui.form.DateTime",
      */
     _onTimeFieldChangeValue : function(e)
     {
+      var text = e.getData();
+      var time = this.__parseTime(text);
+      if (time != null) {
+          var tidy = String(time[0]).padStart(2, '0') + ':' + String(time[1]).padStart(2, '0');
+          if (tidy !== text) {
+              // the change of the text calls this handler again
+              this.getChildControl("timefield").setValue(tidy);
+              return;
+          }
+      }
       // Fire event
       this.fireDataEvent("changeValue", this.getValue());
     },

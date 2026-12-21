@@ -3,12 +3,14 @@
 
 class UV {
   
-  version "0.021";
+  version "0.023";
   
   use Resource::UV;
   use UV::Resource::UV;
   
   # Class Methods
   native static method strerror : string ($status : int);
+  
+  native static method translate_sys_error : int ($sys_errno : int);
   
 }

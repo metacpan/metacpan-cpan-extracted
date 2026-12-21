@@ -1,8 +1,13 @@
 ## -------------- Effects registry ---------------
 
 package Audio::Nama;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 use Audio::Nama::Util qw(round);
+use Path::Tiny qw(path);
 no warnings 'uninitialized';
 
 ## register data about LADSPA plugins, and Ecasound effects and
@@ -18,7 +23,7 @@ sub prepare_static_effects_data{
 		if (! $source and ($config->{opts}->{r} or new_plugins())){ 
 
 			rename $file->effects_cache, $file->effects_cache . ".bak";
-			print "Regenerating effects data cache\n";
+			Audio::Nama::notify("Regenerating effects data cache");
 		}
 	}
 
@@ -32,7 +37,7 @@ sub prepare_static_effects_data{
 	elsif (-f $file->effects_cache and ! $config->{opts}->{C})
 	{  
 		logpkg(__FILE__,__LINE__,'debug', "found effects cache: ",$file->effects_cache);
-		$source = read_file($file->effects_cache); # scalar assign
+		$source = path($file->effects_cache)->slurp_utf8;
 	} 
 	if ($source)
 	{
@@ -109,9 +114,8 @@ sub new_plugins {
 	$latest > $effects_cache_stamp;
 }
 
-sub modified_stamp {
+sub modified_stamp ($filename) {
 	# timestamp that file was modified
-	my $filename = shift;
 	#print "file: $filename\n";
 	my @s = stat $filename;
 	$s[9];
@@ -132,12 +136,17 @@ sub generate_mappings_for_shortcuts {
 		else {
 		my ($short) = $code =~ /:([-\w]+)/;
 		if ( $short ) { 
-			if ($fx_cache->{partial_label_to_full}->{$short}) { warn "name collision: $_\n" }
+			if ($fx_cache->{partial_label_to_full}->{$short}) { 
+				my $msg = "name collision: $code\n";
+				$msg .= "short name conflicts with $fx_cache->{partial_label_to_full}->{$short}\n";
+				$msg .= "no short name available" ;
+				throw($msg);
+			}
 			else { $fx_cache->{partial_label_to_full}->{$short} = $code }
 		}
 		}
 		$fx_cache->{partial_label_to_full}->{$code} = $code;
-	} keys %{$fx_cache->{full_label_to_index}};
+	} keys $fx_cache->{full_label_to_index}->%*;
 	#print json_out $fx_cache->{partial_label_to_full};
 }
 { my %dispatch =
@@ -178,7 +187,7 @@ sub extract_effects_data {
 		$fx_cache->{registry}->[$j]->{display} = qq(field);
 		$fx_cache->{registry}->[$j]->{plugin_type} = $plugin_type;
 		$fx_cache->{user_help}->[$j] = $dispatch{$plugin_type}->($line);
-		map{ push @{$fx_cache->{registry}->[$j]->{params}}, {name => $_} } @p_names
+		map{ push $fx_cache->{registry}->[$j]->{params}->@*, {name => $_} } @p_names
 			if @p_names;
 	}
 
@@ -190,27 +199,11 @@ sub sort_ladspa_effects {
 	my $aa = $fx_cache->{split}->{ladspa}{a};
 	my $zz = $fx_cache->{split}->{ladspa}{z};
 #	print "start: $aa end $zz\n";
-	map{push @{$fx_cache->{ladspa_sorted}}, 0} ( 1 .. $aa ); # fills array slice [0..$aa-1]
-	splice @{$fx_cache->{ladspa_sorted}}, $aa, 0,
+	map{push $fx_cache->{ladspa_sorted}->@*, 0} ( 1 .. $aa ); # fills array slice [0..$aa-1]
+	splice $fx_cache->{ladspa_sorted}->@*, $aa, 0,
 		 sort { $fx_cache->{registry}->[$a]->{name} cmp $fx_cache->{registry}->[$b]->{name} } ($aa .. $zz) ;
-	logpkg(__FILE__,__LINE__,'debug', "sorted array length: ". scalar @{$fx_cache->{ladspa_sorted}});
+	logpkg(__FILE__,__LINE__,'debug', "sorted array length: ". scalar $fx_cache->{ladspa_sorted}->@*);
 }		
-sub run_external_ecasound_cmd {
-	my $cmd = shift;
-	my $output = qx(sh -c 'echo $cmd | ecasound -c '); 
-	trim_output($output)
-}
-sub trim_output {
-	my $output = shift;
-	$output =~ s/\n\.{3} //g;
-	$output =~ s/\r//;
-	$output =~ s/^.+?Registered \w+ plugins:\s*//s; # XXX HARDCODED for plugins only
-	$output =~ s/^ecasound .+?\Z//ms;
-	my @output = split "\n",$output;
-	#splice @output, 0,8;
-	#splice @output, -3,3;
-	join "\n",@output;
-}
 sub read_in_effects_data {
 	
 	logsub((caller(0))[3]);
@@ -218,7 +211,7 @@ sub read_in_effects_data {
 
 	#### LADSPA
 
-	my $lr = run_external_ecasound_cmd('ladspa-register') ;
+	my $lr = ecasound_iam('ladspa-register');
 
 	logpkg(__FILE__,__LINE__,'debug',"ladpsa-register output:\n",$lr);
 
@@ -227,11 +220,10 @@ sub read_in_effects_data {
 	# join the two lines of each entry
 	my @lad = map { join " ", splice(@ladspa,0,2) } 1..@ladspa/2; 
 	#logpkg(__FILE__,__LINE__,'debug',join "\n","ladpsa-register processed output:",@lad);
-	generate_ladspa_help($_) for @lad;
 
 	#### LV2
 
-	my $lv2 = run_external_ecasound_cmd('lv2-register') ;
+	my $lv2 = ecasound_iam('lv2-register');
 										# TODO test fake lv2-register
 										# get_data_section('fake_lv2_register');
 	logpkg(__FILE__,__LINE__,'debug',"lv2-register output:\n",$lv2);
@@ -243,7 +235,6 @@ sub read_in_effects_data {
 	
 	# split on newlines
 	my @lv2 = split /\n/,$lv2;
-	generate_lv2_help($_) for @lv2;
 
 #	logpkg(__FILE__,__LINE__,'debug',sub{ json_out(\@lv2) });
 
@@ -251,17 +242,14 @@ sub read_in_effects_data {
 
 	my $preset = ecasound_iam("preset-register");
 	my @preset = grep {! /^\s*$/ } split "\n", $preset;
-	generate_help($_) for @preset;
 	logpkg(__FILE__,__LINE__,'debug',"preset-register output:\n",$preset);
 
 	my $ctrl = 	ecasound_iam("ctrl-register");
 	my @ctrl  = grep {! /^\s*$/ } split "\n", $ctrl;
 	logpkg(__FILE__,__LINE__,'debug',"ctrl-register output:\n",$ctrl);
-	generate_help($_) for @ctrl;
 
 	my $cop = ecasound_iam("cop-register");
 	my @cop = grep {! /^\s*$/ } split "\n", $cop;
-	generate_help($_) for @cop;
 
 	logpkg(__FILE__,__LINE__,'debug',"cop-register output:\n",$cop);
 
@@ -397,7 +385,7 @@ sub read_in_effects_data {
 
 sub integrate_cop_hints {
 
-	my @cop_hints =  @{ yaml_in( get_data_section('ecasound_chain_operator_hints_yml')) };
+	my @cop_hints =  yaml_in( get_data_section('ecasound_chain_operator_hints_yml'))->@*;
 	for my $hashref ( @cop_hints ){
 		#print "cop hints ref type is: ",ref $hashref, $/;
 		my $code = $hashref->{code};
@@ -451,9 +439,6 @@ sub get_ladspa_hints{
 			my @names;
 			for my $p (@lines) {
 				next if $p =~ /^\s*$/;
-				$p =~ s/\.{3}/10/ if $p =~ /amplitude|gain/i;
-				$p =~ s/\.{3}/60/ if $p =~ /delay|decay/i;
-				$p =~ s(\.{3})($config->{sample_rate}/2) if $p =~ /frequency/i;
 				$p =~ /$paramre/;
 				my ($name, $rest) = ($1, $2);
 				my ($dir, $type, $range, $default, $hint) = 
@@ -493,7 +478,7 @@ sub get_ladspa_hints{
 		#last if ++$i > 10;
 	}
 		
-	for (1..scalar @{ $fx_cache->{user_help}} )
+	for (1..scalar $fx_cache->{user_help}->@* )
 	{
 		next if $fx_cache->{registry}->[$_]->{plugin_type} ne 'ladspa';
 		my $code = $fx_cache->{registry}->[$_]->{code};
@@ -509,47 +494,34 @@ sub get_lv2_hints {
 	map { $fx_cache->{lv2_help}->{"elv2:$_"} = join '', Audio::Nama::AnalyseLV2::lv2_help($_) } @plugins;
 }
 
-sub srate_val {
-	my $input = shift;
+# Preserve missing bounds/defaults and all values in plugin units.
+sub srate_val ($input) {
+	return undef unless defined $input;
 	my $val_re = qr/(
 			[+-]? 			# optional sign
 			\d+				# one or more digits
 			(\.\d+)?	 	# optional decimal
 			(e[+-]?\d+)?  	# optional exponent
 	)/ix;					# case insensitive e/E
-	my ($val) = $input =~ /$val_re/; #  or carp "no value found in input: $input\n";
-	$val * ( $input =~ /srate/ ? $config->{sample_rate} : 1 )
+	my ($val) = $input =~ /$val_re/;
+	return undef unless defined $val;
+	$val * ($input =~ /srate/i ? $config->{sample_rate} : 1)
 }
-	
-sub range {
-	my ($name, $range, $default, $hint, $plugin_label) = @_; 
-	my $multiplier = 1;;
+
+sub range ($name, $range, $default, $hint, $plugin_label) {
 	my ($beg, $end) = split /\s+to\s+/, $range;
-	$beg = 		srate_val( $beg );
-	$end = 		srate_val( $end );
-	$default = 	srate_val( $default );
-	$default = $default || $beg;
-	logpkg(__FILE__,__LINE__,'debug', "beg: $beg, end: $end, default: $default");
-	if ( $name =~ /gain|amplitude/i ){
-		$beg = 0.01 unless $beg;
-		$end = 0.01 unless $end;
+	$beg = srate_val($beg);
+	$end = srate_val($end);
+	$default = srate_val($default);
+	$default //= $beg;
+	my $resolution;
+	if (($hint // '') =~ /integer|toggled/i) {
+		$resolution = 1;
 	}
-	my $resolution = ($end - $beg) / 100;
-	if    ($hint =~ /integer|toggled/i ) { $resolution = 1; }
-	elsif ($hint =~ /logarithmic/ ) {
-
-		$beg = round ( log $beg ) if $beg;
-		$end = round ( log $end ) if $end;
+	elsif (defined $beg and defined $end) {
 		$resolution = ($end - $beg) / 100;
-		$default = $default ? round (log $default) : $default;
 	}
-	
-	$resolution = d2( $resolution + 0.002) if $resolution < 1  and $resolution > 0.01;
-	$resolution = dn ( $resolution, 3 ) if $resolution < 0.01;
-	$resolution = int ($resolution + 0.1) if $resolution > 1 ;
-	
 	($beg, $end, $default, $resolution)
-
 }
 sub integrate_ladspa_hints {
 	logsub((caller(0))[3]);
@@ -559,16 +531,16 @@ sub integrate_ladspa_hints {
 		if ($i) {
 			$fx_cache->{registry}->[$i]->{params} = $fx_cache->{ladspa}->{$_}->{params};
 			# we revise the number of parameters read in from ladspa-register
-			$fx_cache->{registry}->[$i]->{count} = scalar @{$fx_cache->{ladspa}->{$_}->{params}};
+			$fx_cache->{registry}->[$i]->{count} = scalar $fx_cache->{ladspa}->{$_}->{params}->@*;
 			$fx_cache->{registry}->[$i]->{display} = $fx_cache->{ladspa}->{$_}->{display};
 		}
-	} keys %{$fx_cache->{ladspa}};
+	} keys $fx_cache->{ladspa}->%*;
 
 my %L;
 my %M;
 
-map { $L{$_}++ } keys %{$fx_cache->{ladspa}};
-map { $M{$_}++ } grep {/el:/} keys %{$fx_cache->{full_label_to_index}};
+map { $L{$_}++ } keys $fx_cache->{ladspa}->%*;
+map { $M{$_}++ } grep {/el:/} keys $fx_cache->{full_label_to_index}->%*;
 
 for my $k (keys %L) {
 	$M{$k} or logpkg(__FILE__,__LINE__,'debug', "$k not found in ecasound listing");
@@ -578,17 +550,16 @@ for my $k (keys %M) {
 }
 
 
-logpkg(__FILE__,__LINE__,'debug', sub {join "\n", sort keys %{$fx_cache->{ladspa}}});
+logpkg(__FILE__,__LINE__,'debug', sub {join "\n", sort keys $fx_cache->{ladspa}->%*});
 logpkg(__FILE__,__LINE__,'debug', '-' x 60);
-logpkg(__FILE__,__LINE__,'debug', sub{join "\n", grep {/el:/} sort keys %{$fx_cache->{full_label_to_index}}});
+logpkg(__FILE__,__LINE__,'debug', sub{join "\n", grep {/el:/} sort keys $fx_cache->{full_label_to_index}->%*});
 
 #print json_out $fx_cache->{registry}; exit;
 
 }
 
 
-sub generate_help {
-	my $line = shift;
+sub generate_help ($line) {
 	$line =~ s/^.*? //; 				# remove initial number
 	$line .= "\n";						# add newline
 	s/,/, /g;							# to help line breaks
@@ -596,9 +567,8 @@ sub generate_help {
 }
 
 
-sub generate_lv2_help {
+sub generate_lv2_help ($line) {
 
-		my $line = shift;
  		if ($line =~ /elv2:/){
 
 			my $trimmed = $line;
@@ -614,8 +584,7 @@ sub generate_lv2_help {
 		$line
 
 }
-sub generate_ladspa_help {
-	my $line = shift;
+sub generate_ladspa_help ($line) {
 		my ($label) = $line =~ /-(el:[-\w]+)/;
 		$line =~ s/^\s{2,} //g;			 # trim spaces 
 		$line =~ s/\t/ /g; 				# convert tabs to spaces

@@ -139,3 +139,7 @@ msgstr ""
 #: callbackery/ui/plugin/Html.js:54
 msgid "Loading HTML Data"
 msgstr ""
+
+#: callbackery/ui/form/DateTime.js
+msgid "Invalid date"
+msgstr ""

@@ -1,4 +1,6 @@
-use Test::More qw(no_plan);
+use strict;
+use warnings;
+use Test::More;
 
 BEGIN { 
     use_ok ('Date::Leapyear');
@@ -38,3 +40,4 @@ is( isleap(1985), 0, '1985 is not leap' );
 # 1972
 is( isleap(1972), 1, '1972 is leap' );
 
+done_testing();

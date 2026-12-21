@@ -1,6 +1,6 @@
 package App::nup;
 
-our $VERSION = "2.03";
+our $VERSION = "2.04";
 
 1;
 =encoding utf-8
@@ -11,7 +11,7 @@ nup - n-up, multi-column paged output for commands and files
 
 =head1 VERSION
 
-Version 2.03
+Version 2.04
 
 =head1 SYNOPSIS
 
@@ -53,7 +53,7 @@ Version 2.03
                             (e.g., a4, a4p, a3l)
      -o  --output=FILE      output file (PDF when it ends with .pdf)
          --pdf-opts=#       options for ansi2pdf (e.g., "-l 80")
-         --geometry         print the size and the kind of the device
+         --geometry         print the size of the device and the panes
          --white-board      black on white board
          --black-board      white on black board
          --green-board      white on green board
@@ -180,7 +180,7 @@ B<--paginate> to re-enable if needed.
 Automatically disable page mode when only one column fits the
 terminal.  This is useful when using C<nup> as C<MANPAGER>,
 where single-column page splitting wastes space.  The border is not drawn
-then (C<none>), unless C<--bs> is given.
+then (C<none>), unless C<--bs> is given, and the text takes the whole width.
 
 =item B<-L>, B<--lateral>
 
@@ -353,7 +353,11 @@ without C<--> as C<--column-opts=--tabstop=4>.
 =item B<--bs>=I<STYLE>, B<--border-style>=I<STYLE>
 
 Set the border style. Default is C<heavy-box>, and C<none> with
-C<-A> in one column.
+C<-A> in one column.  A style may be followed by the parts to draw,
+as C<frame:rbc> (the right edge, the bottom line and the lines
+between the panes); see L<ansicolumn(1)|App::ansicolumn>.
+The margin between the border and the text is not a part of the style:
+give C<--inset> to B<ansicolumn>, as C<--ac=--inset=0> for no margin.
 
 =item B<--ls>=I<STYLE>, B<--line-style>=I<STYLE>
 
@@ -523,17 +527,31 @@ as well.
 
 =item B<--geometry>
 
-Print the size of the device in columns and lines and its kind,
-C<tty> or C<pdf>, and exit.  No file is read and no command is run.
+Print the kind and the size of the device, and the panes and the
+border in them, as C<key=value> separated by spaces, and exit.  No
+file is read and no command is run.
 
     $ nup -T a4p --geometry
-    100 60 pdf
+    device=pdf width=100 lines=60 panes=1 top=1 bottom=1 left=1 center=2 right=1 inset=1,1 span=96 height=60
     $ nup -o nup.pdf -P 80 --geometry
-    275 80 pdf
+    device=pdf width=275 lines=80 panes=3 top=1 bottom=1 left=1 center=2 right=1 inset=1,1 span=87 height=80
+
+C<device> is C<tty> or C<pdf>, and C<width> and C<lines> are the size
+of the device in columns and lines.  C<panes> is the number of the
+panes in a row.  The rest are told by B<ansicolumn --ask-geometry>
+(see L<ansicolumn(1)|App::ansicolumn>), with the options which B<nup>
+gives to it: the lines of the top and the bottom of the border
+(C<top>, C<bottom>), the columns of the lines on its left and right
+edges and between the panes (C<left>, C<right>, C<center>), the margin
+on the left and the right of the text (C<inset>), the width of a pane
+inside them (C<span>) and the height of a page (C<height>).
+They are not printed with an B<ansicolumn> without the option.
 
 For a paper, the size is that of a sheet, which follows C<-T>, C<-o>,
 C<-P>, C<-w>, the number of rows and C<--pdf-opts>.  For the terminal,
-it is the size of the terminal, or the width given by C<-w>.  This
+it is the size of the terminal, or the width given by C<-w>, and in
+herdr, with B<less> on the alternate screen, the column more which
+B<nup> uses there: it is the size for the output to the terminal.  This
 is for a program that formats text before giving it to C<nup>, as
 L<mdee(1)|App::mdee> does.
 

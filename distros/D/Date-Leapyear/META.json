@@ -1,0 +1,61 @@
+{
+   "abstract" : "Is a particular year a leap year?",
+   "author" : [
+      "Rich Bowen (rbowen@rcbowen.com)"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "apache_2_0"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Date-Leapyear",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Carp" : "0",
+            "Exporter" : "5.57",
+            "perl" : "5.006"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "File::Spec" : "0",
+            "Test::More" : "0.88"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/rbowen/date-leapyear/issues"
+      },
+      "homepage" : "https://dates.rcbowen.com/modules/date-leapyear/",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/rbowen/date-leapyear.git",
+         "web" : "https://github.com/rbowen/date-leapyear"
+      }
+   },
+   "version" : "1.76",
+   "x_serialization_backend" : "JSON::PP version 4.06"
+}

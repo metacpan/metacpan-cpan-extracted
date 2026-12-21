@@ -73,7 +73,7 @@ is($status, 0, "yagg_check passes the user's classes") or diag $output;
 
 ($status, $output) = Run_Check('-o ' . Output_Dir('grammar_values') . ' t/grammars/grammar_values.yg 3');
 is($status, 0, 'yagg_check passes terminals that share values') or diag $output;
-like($output, qr/^In all: 11 strings, 0 rejected, 0 duplicates$/m, 'Every string of the shared values is checked');
+like($output, qr/^In all: 19 strings, 0 rejected, 0 duplicates$/m, 'Every string of the shared values is checked');
 
 # Several start symbols: the strings of the first
 ($status, $output) = Run_Check('-o ' . Output_Dir('multiple_starts') . ' t/grammars/multiple_starts.yg 3');

@@ -327,6 +327,68 @@ package Fake::Defer::FlipProbe::Component {
 }
 $INC{'Fake/Defer/FlipProbe/Component.pm'} = 1;
 
+package Fake::Defer::RetryProbe::Component {
+    # probe() fails on every call through $fail_until, then succeeds --
+    # exercises open_desk()'s retry_attempts/retry_delay against tier 2.
+    our $probe_calls = 0;
+    our $fail_until  = 0;
+    our $new_calls   = 0;
+    sub new ($class, $payload = undef) {
+        $new_calls++;
+        return bless { payload => $payload }, $class;
+    }
+    sub setup ($self, $config) {
+        return { success => 1, message => 'fake setup ok', dir => $config->{dir} };
+    }
+    sub probe ($class, $payload = undef) {
+        $probe_calls++;
+        return $probe_calls <= $fail_until
+            ? { success => 0, message => "RetryProbe deliberately fails attempt $probe_calls" }
+            : { success => 1 };
+    }
+    sub greet ($self) {
+        return { success => 1, message => 'hello from RetryProbe' };
+    }
+}
+$INC{'Fake/Defer/RetryProbe/Component.pm'} = 1;
+
+package Fake::Defer::Versioned::Component v1.5.0 {
+    # Declares a real $VERSION and always passes probe() -- isolates
+    # min_version's own check from reachability at tier 2.
+    sub new ($class, $payload = undef) { return bless { payload => $payload }, $class; }
+    sub setup ($self, $config) {
+        return { success => 1, message => 'fake setup ok', dir => $config->{dir} };
+    }
+    sub probe ($class, $payload = undef) { return { success => 1 }; }
+    sub greet ($self) {
+        return { success => 1, message => 'hello from Versioned' };
+    }
+}
+$INC{'Fake/Defer/Versioned/Component.pm'} = 1;
+
+package Fake::Defer::FirstUseHealable::Component {
+    # probe() always passes (tiers 1b/2 never catch this one); the real
+    # new($payload) dies while $should_fail is true, succeeds once
+    # flipped false -- exercises revalidate_after carrying through
+    # DeferredComponent's internal UnavailableComponent fallback.
+    our $should_fail = 1;
+    our $new_calls   = 0;
+    sub new ($class, $payload = undef) {
+        $new_calls++;
+        die "Fake::Defer::FirstUseHealable::Component deliberately fails for now\n"
+            if defined $payload && $should_fail;
+        return bless { payload => $payload }, $class;
+    }
+    sub setup ($self, $config) {
+        return { success => 1, message => 'fake setup ok', dir => $config->{dir} };
+    }
+    sub probe ($class, $payload = undef) { return { success => 1 }; }
+    sub greet ($self) {
+        return { success => 1, message => 'hello from FirstUseHealable' };
+    }
+}
+$INC{'Fake/Defer/FirstUseHealable/Component.pm'} = 1;
+
 package Fake::Defer::FirstUseFails::Component {
     # probe() always passes (tiers 1b/2 never catch this one), but the
     # real new($payload) dies -- used to exercise tier 3's own failure
@@ -431,6 +493,65 @@ subtest 'open_desk(): tier 2 probe failure substitutes UnavailableComponent, not
     is $Fake::Defer::FlipProbe::Component::new_calls, 0,
         'real new() was never attempted -- tier 3 is unreachable once tier 2 already ruled it out';
 
+    ok $open->{warnings}, 'open_desk records a warning for the tier 2 probe failure';
+    like $open->{warnings}[0], qr/flaky.*unavailable/i,
+        'warning names the component and reason, visible without calling any of its methods';
+
+    $Fake::Defer::FlipProbe::Component::should_fail = 0;   # reset for any later use
+};
+
+subtest 'open_desk(): retry_attempts applies to tier 2 probe, succeeding after transient failures' => sub {
+    my $desk_dir = tempdir(CLEANUP => 1);
+    $Fake::Defer::RetryProbe::Component::probe_calls = 0;
+    $Fake::Defer::RetryProbe::Component::fail_until  = 0;
+
+    my $build = Concierge::Desk::Setup::build_desk(
+        base_desk_config($desk_dir, {
+            reports => {
+                class => 'Fake::Defer::RetryProbe::Component', dir => 'reports',
+                defer => 1, optional => 1, retry_attempts => 2,   # 2 retries => 3 total attempts
+            },
+        })
+    );
+    ok $build->{success}, 'build succeeds' or diag $build->{message};
+
+    $Fake::Defer::RetryProbe::Component::probe_calls = 0;   # isolate open_desk()'s own effect
+    $Fake::Defer::RetryProbe::Component::fail_until   = 2;  # fails attempts 1-2, succeeds on 3
+
+    my $open = Concierge->open_desk($desk_dir);
+    ok $open->{success}, 'open_desk succeeds overall';
+    isa_ok $open->{concierge}{reports}, ['Concierge::Desk::DeferredComponent'],
+        'tier 2 probe eventually passes, DeferredComponent installed';
+    is $Fake::Defer::RetryProbe::Component::probe_calls, 3, 'probe() was retried up to 3 times';
+    ok !$open->{warnings}, 'no warning recorded once the retried probe ultimately succeeds';
+};
+
+subtest 'open_desk(): retry_attempts exhausted on tier 2 probe falls back to UnavailableComponent' => sub {
+    my $desk_dir = tempdir(CLEANUP => 1);
+    $Fake::Defer::FlipProbe::Component::should_fail = 0;
+
+    my $build = Concierge::Desk::Setup::build_desk(
+        base_desk_config($desk_dir, {
+            flaky => {
+                class => 'Fake::Defer::FlipProbe::Component', dir => 'flaky',
+                defer => 1, optional => 1, retry_attempts => 2,   # 2 retries => 3 total attempts
+            },
+        })
+    );
+    ok $build->{success}, 'build succeeds while probe still passes' or diag $build->{message};
+
+    $Fake::Defer::FlipProbe::Component::should_fail = 1;   # fails every attempt from here on
+    $Fake::Defer::FlipProbe::Component::new_calls   = 0;
+
+    my $open = Concierge->open_desk($desk_dir);
+    ok $open->{success}, 'open_desk still succeeds overall';
+    isa_ok $open->{concierge}{flaky}, ['Concierge::Desk::UnavailableComponent'],
+        'falls back to UnavailableComponent once all probe retries are exhausted';
+    is $Fake::Defer::FlipProbe::Component::new_calls, 0,
+        'real new() was never attempted -- only probe() is retried at tier 2';
+    ok $open->{warnings}, 'open_desk records a warning for the unavailable component';
+    like $open->{warnings}[0], qr/flaky.*unavailable/i, 'warning names the component and reason';
+
     $Fake::Defer::FlipProbe::Component::should_fail = 0;   # reset for any later use
 };
 
@@ -496,6 +617,88 @@ subtest 'open_desk(): tier 3 first-use failure resolves to a graceful failure, p
     ok !$result2->{success}, 'second call still returns a graceful failure';
     is $Fake::Defer::FirstUseFails::Component::new_calls, 1,
         'failing new() is never retried -- permanent failure holds through the full pipeline too';
+};
+
+# ==============================================================================
+# min_version applied to tier 2 (defer path)
+# ==============================================================================
+
+subtest 'open_desk(): min_version failure at tier 2 substitutes UnavailableComponent, with a warning' => sub {
+    my $desk_dir = tempdir(CLEANUP => 1);
+
+    my $build = Concierge::Desk::Setup::build_desk(
+        base_desk_config($desk_dir, {
+            versioned => {
+                class => 'Fake::Defer::Versioned::Component', dir => 'versioned',
+                defer => 1, optional => 1, min_version => 'v1.0.0',
+            },
+        })
+    );
+    ok $build->{success}, 'build succeeds while min_version is still satisfied' or diag $build->{message};
+
+    # Simulate the installed module having been downgraded since the
+    # build -- min_version is re-checked independently at tier 2.
+    local $Fake::Defer::Versioned::Component::VERSION = 'v0.1.0';
+
+    my $open = Concierge->open_desk($desk_dir);
+    ok $open->{success}, 'open_desk still succeeds overall';
+    isa_ok $open->{concierge}{versioned}, ['Concierge::Desk::UnavailableComponent'],
+        'tier 2 min_version failure substitutes UnavailableComponent, not DeferredComponent, '
+        . 'even though probe() itself would have passed';
+    ok $open->{warnings}, 'open_desk records a warning for the version mismatch';
+    like $open->{warnings}[0], qr/versioned.*unavailable/i, 'warning names the component';
+};
+
+# ==============================================================================
+# revalidate_after carried through DeferredComponent's tier 3 failure
+# ==============================================================================
+
+subtest 'open_desk(): revalidate_after lazily heals a tier 3 first-use failure' => sub {
+    my $desk_dir = tempdir(CLEANUP => 1);
+    $Fake::Defer::FirstUseHealable::Component::should_fail = 1;
+
+    my $build = Concierge::Desk::Setup::build_desk(
+        base_desk_config($desk_dir, {
+            flaky => {
+                class => 'Fake::Defer::FirstUseHealable::Component', dir => 'flaky',
+                defer => 1, optional => 1, revalidate_after => 0,
+            },
+        })
+    );
+    ok $build->{success}, 'build succeeds' or diag $build->{message};
+
+    $Fake::Defer::FirstUseHealable::Component::new_calls = 0;   # isolate open_desk()'s own effect
+
+    my $open = Concierge->open_desk($desk_dir);
+    ok $open->{success}, 'open_desk succeeds overall';
+    isa_ok $open->{concierge}{flaky}, ['Concierge::Desk::DeferredComponent'],
+        'tier 2 probe passes, DeferredComponent installed -- the failure is still ahead, at tier 3';
+
+    my $result1 = $open->{concierge}->flaky->greet;
+    ok !$result1->{success}, 'first real use fails at tier 3, as expected';
+    # Two attempts, not one: DeferredComponent's own tier 3 attempt fails
+    # and builds the fallback UnavailableComponent, which immediately
+    # delegates this same call onward -- and with revalidate_after => 0,
+    # that brand new stand-in is instantly eligible to retry too (0
+    # seconds have "elapsed" since its own just-now construction). Any
+    # realistic (non-zero) revalidate_after would not re-trigger within
+    # the same call this way.
+    is $Fake::Defer::FirstUseHealable::Component::new_calls, 2,
+        'tier 3 attempt plus one immediate revalidate_after => 0 re-check, both failing';
+
+    # Let the underlying problem clear up -- revalidate_after => 0 was
+    # carried through to the internal UnavailableComponent stand-in, so
+    # the very next call retries and succeeds.
+    $Fake::Defer::FirstUseHealable::Component::should_fail = 0;
+    my $result2 = $open->{concierge}->flaky->greet;
+    ok $result2->{success}, 'this call triggers a lazy re-attempt, which now succeeds';
+    is $result2->{message}, 'hello from FirstUseHealable', 'delegates to the newly-healed real component';
+    is $Fake::Defer::FirstUseHealable::Component::new_calls, 3, 'exactly one more attempt was made, now succeeding';
+
+    my $result3 = $open->{concierge}->flaky->greet;
+    ok $result3->{success}, 'a third call still succeeds';
+    is $Fake::Defer::FirstUseHealable::Component::new_calls, 3,
+        'no further construction attempts -- once healed, stays healed permanently';
 };
 
 done_testing;

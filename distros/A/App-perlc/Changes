@@ -1,0 +1,57 @@
+Revision history for App-perlc
+
+0.055  2026-12-21
+    [Changed]
+      - The README no longer repeats its tagline in its first paragraph
+        (#478).
+      - App::perlc::UsageError's documentation is for plugin authors, who
+        throw one with throw_usage_error (#479).
+      - perlc's SYNOPSIS gives saved configuration one line, rather than
+        three of its four (#482).
+      - A mistake in perlc config is separated from the usage by a blank
+        line, as other usage errors are (#453).
+      - App::perlc::RelativeFile's documentation says its listed methods
+        are all plugins can rely on, and App::perlc::Plugin's that perlc
+        builds the objects its hooks are given (#416).
+      - A usage error points to perlc --help, or perlc config --help,
+        rather than printing the SYNOPSIS (#450).
+    [Fixed]
+      - perlc config add no longer saves a --script-id that a run then
+        rejects (#450).
+      - perlc looks past a directory above the cwd that it can't read, as /
+        under Termux on Android, rather than dying (#475).
+      - The tests pass on OpenBSD, where /bin/sh exits with 128 plus a
+        signal rather than dying by it (#474).
+      - On Perl 5.14, perlc no longer rejects a well-formed .perlcrc as
+        having malformed namespaces (#484).
+    [Internal]
+      - build_script catches usage errors from process_configuration in one
+        place, rather than three (#486).
+
+0.054  2026-12-19 (TRIAL RELEASE)
+    [Fixed]
+      - The tests that set PERL5LIB keep the one already set, so they pass
+        where the prerequisites are in a local::lib (#465).
+      - On Windows, perlc waits for the check and exits with its status,
+        rather than exiting 0 before the check reports (#466).
+      - On Windows, Test::perlc passes options with spaces or quotes to perlc
+        as given (#466).
+      - On Windows, perlc_ok passes a clean check, and names its test for the
+        lib directory without a trailing carriage return (#466).
+      - On Windows, --setup-eval-cmd runs its command with cmd.exe, rather
+        than failing for want of /bin/sh (#466).
+      - On Windows, options that take a path in the lib directory, such as
+        --test and --ignore, find it, and reject one outside the lib directory
+        (#466).
+      - On Windows, installing from a checkout leaves out lib/.perlcrc, as
+        elsewhere (#466).
+    [Internal]
+      - CI also tests the latest Strawberry Perl on Windows (#466).
+
+0.053  2026-12-19 (TRIAL RELEASE)
+    [Added]
+      - First release: perlc compile checks every module in a repository at
+        once, with one perl -wc, from anywhere inside it (#461).
+    [Internal]
+      - Versions 0.001 to 0.052 were never released; their history is in git
+        and the GitHub issues (#461).

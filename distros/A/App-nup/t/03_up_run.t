@@ -30,7 +30,7 @@ like(run('-Mup --no-pager -- echo hello')->stdout, qr/hello/, '-Mup echo hello')
 # Test column layout by checking data distribution
 # With -C2 -P8, 1..10 should split into two columns (1-8 and 9-10)
 subtest 'column layout' => sub {
-    my $out = optex('-Mup', '--no-pager', '-C2', '-P8', '--bs=none', '--',
+    my $out = optex('-Mup', '--no-pager', '-C2', '-P8', '--bs=none', '--inset=0', '--',
                     'perl', '-e', 'print "$_\n" for 1..10')->run->stdout;
     like($out, qr/^.*\b1\b.*\b9\b.*$/m, '1 and 9 on same line (2 columns)');
     like($out, qr/^.*\b2\b.*\b10\b.*$/m, '2 and 10 on same line (2 columns)');
@@ -50,7 +50,7 @@ isnt(run('-Mup -C,2 --no-pager -- true')->status, 0, '-C,2 fails');
 isnt(run('-Mup -C2.2 --no-pager -- true')->status, 0, '-C2.2 fails');
 isnt(run('-Mup -C2x2 --no-pager -- true')->status, 0, '-C2x2 fails');
 subtest 'rows by -C' => sub {
-    my @opt = ('--no-pager', '--bs=none', '--', 'perl', '-e', 'print "$_\n" for 1..40');
+    my @opt = ('--no-pager', '--bs=none', '--inset=0', '--', 'perl', '-e', 'print "$_\n" for 1..40');
     my $c = optex('-Mup', '-C2,2', @opt)->run->stdout;
     my $g = optex('-Mup', '-G2x2', @opt)->run->stdout;
     is($c, $g, '-C2,2 is the same as -G2x2');
@@ -107,7 +107,7 @@ subtest 'no erase line for a pager' => sub {
 subtest 'lateral' => sub {
     use File::Temp ();
     my @cmd = ('--', 'perl', '-e', 'print "$_\n" for 1..40');
-    my @opt = ('--no-pager', '--bs=none', '-S20', '-P8');
+    my @opt = ('--no-pager', '--bs=none', '--inset=0', '-S20', '-P8');
     my $out = optex('-Mup', '--lateral', @opt, @cmd)->run->stdout;
     is(($out =~ tr/\n//), 8, 'five pages of 8 lines are one row of 8 lines');
     like($out, qr/^.*\b1\b.*\b9\b.*\b17\b.*\b25\b.*\b33\b.*$/m,
@@ -143,7 +143,7 @@ SH
     $ENV{NUP_PAGER} = 'less --file-size';
     # The screen shows as many panes as without --lateral: as many
     # as fit, or the number given by -C, in the width of the screen
-    my($width) = run('-Mup --geometry -- true')->stdout =~ /^(\d+) /
+    my($width) = run('-Mup --geometry -- true')->stdout =~ /^device=tty width=(\d+) /
         or die 'no geometry';
     my $pane = sub { my $c = shift; int($width / $c) };
     my $fit  = sub { my $w = shift; $pane->(int($width / $w) || 1) };
@@ -331,7 +331,7 @@ SH
 # in that of the terminal, with --lateral too
 subtest 'width by -w' => sub {
     my @cmd = ('--', 'perl', '-e', 'print "$_\n" for 1..40');
-    my @opt = ('--no-pager', '--bs=none', '-P8');
+    my @opt = ('--no-pager', '--bs=none', '--inset=0', '-P8');
     my $width = sub {
         my $out = optex('-Mup', @_)->run->stdout;
         my($max) = sort { $b <=> $a } map length, split /\n/, $out;
@@ -345,8 +345,29 @@ subtest 'width by -w' => sub {
               '--lateral -C4 -w80: five panes of 20');
     is_deeply([ $width->('-S20', '-w', '60', @opt, @cmd) ], [ 16, 60 ],
               '-S20 -w 60: three panes in a row');
-    like(run('-Mup --geometry -w 100 -- true')->stdout, qr/^100 \d+ tty$/,
+    like(run('-Mup --geometry -w 100 -- true')->stdout, qr/^device=tty width=100 lines=\d+ /,
          '--geometry shows the width given by -w');
+};
+
+# --geometry tells the border and the panes as well, by ansicolumn
+# --ask-geometry, with the options which nup gives to ansicolumn
+subtest 'geometry of the panes' => sub {
+    plan skip_all => 'ansicolumn does not have --inset'
+        unless (qx(ansicolumn --ask-geometry 2>/dev/null) // '') =~ /^top=.* inset=/;
+    my $geom = sub { run("-Mup @_ --geometry -- true")->stdout };
+    like $geom->('-w80 -C2'),
+        qr/^device=tty width=80 lines=\d+ panes=2 top=1 bottom=1 left=1 center=2 right=1 inset=1,1 span=36(?: height=\d+)?$/,
+        'heavy-box, two panes';
+    like $geom->('-w80 -C2 --bs=frame:rbc'),
+        qr/ panes=2 top=0 bottom=1 left=0 center=1 right=1 inset=1,1 span=37(?: |$)/, 'the border style given';
+    like $geom->('-w80 -C1 -A'),
+        qr/ panes=1 top=0 bottom=0 left=0 center=0 right=0 inset=0,0 span=80(?: |$)/, '-A with one column: no border';
+    like $geom->('-w80 -C1 -A --bs=none'),
+        qr{ panes=1 .* inset=1,1 span=78(?: |$)}, '--bs=none given: with the margin';
+    like $geom->('-w80 -C1 -A --inset=2'),
+        qr{ panes=1 .* inset=2,2 span=76(?: |$)}, '--inset given to ansicolumn';
+    like $geom->('-w80 -C2 -L'),
+        qr/ panes=2 top=1 bottom=1 left=1 center=2 right=1 inset=1,1 span=36(?: |$)/, '--lateral: the panes on the screen';
 };
 
 # Test PDF output: a device other than tty is a paper, printed by ansi2pdf
@@ -396,15 +417,19 @@ subtest 'device and output' => sub {
 
     # --geometry tells the size of the device and its kind
     my $geom = sub { run("-Mup @_ --geometry -- echo hello")->stdout };
-    my $paper = sub { chomp(my $g = qx(ansi2pdf -C1 --no-border -L @_ --geometry)); $g };
-    is $geom->('-T a4p'), $paper->('-p a4p') . " pdf\n", '--geometry -T a4p';
-    is $geom->('-T pdf'), $paper->() . " pdf\n", '--geometry -T pdf';
-    is $geom->("-o $dir/g.pdf"), $paper->() . " pdf\n", '--geometry -o FILE.pdf';
+    # the size of a sheet told by ansi2pdf, as the head of the line
+    my $paper = sub {
+        my($w, $l) = split ' ', qx(ansi2pdf -C1 --no-border -L @_ --geometry);
+        qr/^device=pdf width=$w lines=$l(?: |$)/;
+    };
+    like $geom->('-T a4p'), $paper->('-p a4p'), '--geometry -T a4p';
+    like $geom->('-T pdf'), $paper->(), '--geometry -T pdf';
+    like $geom->("-o $dir/g.pdf"), $paper->(), '--geometry -o FILE.pdf';
     ok !-e "$dir/g.pdf", '--geometry writes no file';
-    is $geom->('-T a4 -P 40 -C2,2'), $paper->('-p a4 -l 80') . " pdf\n", '--geometry with -P and rows';
-    like $geom->('-T a4 -P 40 -C2,2'), qr/^\d+ 80 pdf$/, '--geometry tells the lines of a sheet';
+    like $geom->('-T a4 -P 40 -C2,2'), $paper->('-p a4 -l 80'), '--geometry with -P and rows';
+    like $geom->('-T a4 -P 40 -C2,2'), qr/^device=pdf width=\d+ lines=80 /, '--geometry tells the lines of a sheet';
     unlike $geom->('-T a4p'), qr/hello/, '--geometry does not run the command';
-    like $geom->("-o $dir/g.txt"), qr/^\d+ \d+ tty$/, '--geometry -o FILE is tty';
+    like $geom->("-o $dir/g.txt"), qr/^device=tty width=\d+ lines=\d+ /, '--geometry -o FILE is tty';
     ok !-e "$dir/g.txt", '--geometry writes no file for tty';
 };
 
@@ -479,7 +504,7 @@ subtest 'highlight' => sub {
         'not in command mode';
 };
 
-like run('-Mup --geometry -- echo hello')->stdout, qr/\A\d+ \d+ tty\n\z/, '--geometry on the terminal';
+like run('-Mup --geometry -- echo hello')->stdout, qr/\Adevice=tty width=\d+ lines=\d+ panes=\d+.*\n\z/, '--geometry on the terminal';
 
 # --debug=N tells the decisions on stderr, and --dryrun prints the
 # pipeline on stdout and runs nothing
@@ -510,7 +535,7 @@ subtest 'debug and dryrun' => sub {
     is $r->stdout, '', '--geometry with --dryrun: no size';
     like $r->stderr, qr/^debug: term=\d+x\d+ /m, '--geometry: the decisions';
     $r = run_apart('-Mup --debug=1 --geometry -- echo hello');
-    like $r->stdout, qr/\A\d+ \d+ tty\n\z/, '--geometry with --debug: the size';
+    like $r->stdout, qr/\Adevice=tty width=\d+ lines=\d+ panes=\d+.*\n\z/, '--geometry with --debug: the size';
     like $r->stderr, qr/^debug: term=/m, '--geometry with --debug: the decisions';
 
     SKIP: {

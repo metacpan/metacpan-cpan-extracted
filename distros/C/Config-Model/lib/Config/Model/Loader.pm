@@ -7,7 +7,7 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model::Loader 2.169;
+package Config::Model::Loader 2.170;
 
 use Carp;
 use strict;
@@ -15,9 +15,13 @@ use warnings;
 use 5.10.1;
 use Mouse;
 
+use lib 'lib';
+
 use Config::Model::Exception;
 use Log::Log4perl qw(get_logger :levels);
 use Path::Tiny;
+use Config::Model::Utils qw/resolve_arg_shortcut/;
+use Config::Model::StringUtils qw/quoted_string_re split_string select_re/;
 
 use feature qw/postderef signatures/;
 no warnings qw/experimental::postderef experimental::signatures/;
@@ -42,11 +46,12 @@ has instance => (
     lazy_build => 1,
 );
 
+my $select_re = select_re();
+my $quoted_string = quoted_string_re();
+
 sub _build_instance ($self) {
     return $self->start_node->instance;
 }
-
-with 'Config::Model::Role::Utils';
 
 my %log_dispatch = (
     name => sub { my $loc = $_[0]->location; return $loc ? $_[0]->get_type." '$loc'" : "root node"},
@@ -89,7 +94,7 @@ sub load ($self, %args) {
     # accept commands
     my $huge_string = ref $steps ? join( ' ', @$steps ) : $steps;
 
-    my @command = _split_string($huge_string);
+    my @command = split_string($huge_string);
 
     #print "command is ",join('+',@command),"\n" ;
 
@@ -136,18 +141,13 @@ sub _split_cmd {
     my $cmd = shift;
     $logger->trace("split on: ->$cmd<-");
 
-    my $quoted_string = qr/
-                              (?: "(?: \\" | [^"] )*? ") | # double quoted string
-                              (?: '(?: \\' | [^'] )*? ')   # single quoted string
-                          /x;
-
     # capture parameters between ( )
     my $function_args = qr/(?:
                                \(                          # opening (
                                (
                                    (?:
                                        $quoted_string ,? | # quoted string, maybe with a comma
-                                       [^)"']+             # or any other char expect ) or a quoted string
+                                       [^)"']+             # or any other char except ) or a quoted string
                                    )+                      # many times
                                )
                                \)                          # closing )
@@ -439,7 +439,7 @@ sub unquote {
             }
         }
     }
-    return;
+    return @_;
 }
 
 sub _load_check_list {
@@ -496,7 +496,6 @@ sub _load_check_list {
     # function_args are the arguments passed to the load command
     my %dispatch_action = (
         list_leaf => {
-            ':.sort'          => sub { $_[1]->sort;  return 'ok';},
             ':.push'          => sub { $_[1]->push( @_[ 5 .. $#_ ] ); return 'ok'; },
             ':.unshift'       => sub { $_[1]->unshift( @_[ 5 .. $#_ ] ); return 'ok'; },
             ':.insert_at'     => sub { $_[1]->insert_at( @_[ 5 .. $#_ ] ); return 'ok'; },
@@ -504,7 +503,12 @@ sub _load_check_list {
             ':.insert_before' => \&_insert_before,
             ':.ensure'        => \&_ensure_list_value,
         },
+        list_node => {
+            ":.select" => \&_select_node_list,
+            ":.remove_when" => \&_remove_when_on_node_list,
+        },
         'list_*' => {
+            ':.sort'          => sub { $_[1]->sort;  return 'ok';},
             ':.copy'          => sub { $_[1]->copy( $_[5], $_[6] ); return 'ok'; },
             ':.clear'         => sub { $_[1]->clear; return 'ok'; },
         },
@@ -521,9 +525,9 @@ sub _load_check_list {
             ':.clear'         => sub { $_[1]->clear; return 'ok';},
         },
         # part of list or hash. leaf element have their own dispatch table
-        # (%load_value_dispatch) because the signture of the sub ref are
+        # (%load_value_dispatch) because the signature of the sub ref are
         # different between the 2 dispatch tables.
-        leaf => {
+        '*_leaf' => {
             ':.rm_value' => \&_remove_by_value,
             ':.rm_match' => \&_remove_matched_value,
             ':.substitute' => \&_substitute_value,
@@ -536,9 +540,10 @@ sub _load_check_list {
 
     my %equiv = (
         'hash_*' => { qw/:@ :.sort :.move :.rename/},
+        'list_*' => { qw/:@ :.sort/},
         list_leaf => { qw/:@ :.sort :< :.push :> :.unshift/ },
         # fix for cme gh#2
-        leaf => { qw/:-= :.rm_value :-~ :.rm_match :=~ :.substitute/ },
+        '*_leaf' => { qw/:-= :.rm_value :-~ :.rm_match :=~ :.substitute/ },
         fallback => { qw/:- :.rm ~ :.rm/ },
     );
 
@@ -552,7 +557,7 @@ sub _load_check_list {
         my ($dispatch, $type, $cargo_type, $action) = @_;
         return   $dispatch->{ $type.'_'.$cargo_type }{$action}
             || $dispatch->{$type.'_*'}{$action}
-            || $dispatch->{$cargo_type}{$action}
+            || $dispatch->{'*_'.$cargo_type}{$action}
             || $dispatch->{'fallback'}{$action};
     }
 
@@ -587,6 +592,194 @@ sub _ensure_list_value {
 
     return 'ok';
 }
+
+# run relevant commands from cmd_ref on all nodes of the list where
+# $test_cb returns true
+sub _run_cmd_on_node_list ($self, $test_cb, $element, $check, $inst, $cmdref) {
+    $logger->trace("called with cmd '@$cmdref'");
+    my $ret  = 'ok';
+
+    my @cmd_copy;
+    my $matched = 0;
+    foreach my $candidate ($element->fetch_all() ) {
+        next unless $test_cb->($candidate);
+
+        $matched = 1;
+        @cmd_copy = $cmdref->@*;
+        $logger->trace("select found node " . $candidate->location,
+                   " cmd '@$cmdref'");
+        # $candidate is always a node, this is checked before calling this function.
+        # _load consumes cmd until the next '-' or '!'
+        $ret = $self->_load( $candidate, $check, \@cmd_copy );
+
+        $logger->debug("_load on candidate returned $ret (left cmd: @cmd_copy)");
+        if ( $ret eq 'error') { return $ret; }
+    }
+
+    unless ($matched) {
+        # No node matches. The commands that belong to the select body
+        # must nevertheless be consumed, otherwise they would be
+        # applied to the node containing the list (and likely raise an
+        # unknown element error).
+        $logger->debug("select: no match, consuming select instructions");
+        return 'ok' unless $element->cargo_type =~ /node/;
+
+        my $cargo_info = $element->parent->element_model($element->element_name)->{cargo}
+            // die "missing cargo info";
+        my $sub_model = $self->_node_model_from_info($cargo_info);
+        # when the node class cannot be determined, fall back to the
+        # former behavior and consume nothing
+        return $self->_skip_load( $sub_model, $cmdref ) if defined $sub_model;
+        return 'ok';
+    }
+
+    # set consumed commands
+    $cmdref->@* = @cmd_copy;
+    return $ret;
+}
+
+sub _select_node_list ($self, $element, $check, $inst, $cmdref, @values) {
+    $logger->trace("called with values '@values', cmd '@$cmdref'");
+
+    if (@values != 1) {
+        Config::Model::Exception::User->throw(
+            message => "select: expects exactly one argument, got "
+                . scalar(@values) . ": '" . join("', '", @values) . "'"
+        );
+    }
+
+    my $arg = $values[0];
+
+    if ($arg eq 'true' or $arg eq '1') {
+        return $self->_run_cmd_on_node_list(sub{return 1;},$element, $check, $inst, $cmdref);
+    }
+
+    my ($path, $op, $value) = $arg =~ /\A\s*$select_re\s*\z/;
+
+    unless ( defined $path and defined $op and defined $value ) {
+        Config::Model::Exception::User->throw(
+            message => "select: invalid expression '$arg'. "
+                . q!Expected 'path eq "value"' or 'element any_match "regexp"'!
+        );
+    }
+
+    $logger->trace("select: path '$path', op '$op', arg '$value'");
+    unquote($value);
+
+    my $test_cb;
+
+    if ($op eq 'eq') {
+        $test_cb = sub ($candidate) {
+            my $candidate_value = $candidate->grab_value($path) // '';
+            return $candidate_value eq $value;
+        };
+    }
+    elsif ($op eq 'any_match') {
+        $test_cb = $self->_build_any_match_test_cb($element, $path, $op, $value, $arg);
+    }
+    else {
+        Config::Model::Exception::User->throw(
+            message => "Cannot use operator '$op' on select command '$arg'. "
+                . "Only 'eq' and 'any_match' operators are supported."
+        );
+    }
+
+    return $self->_run_cmd_on_node_list($test_cb, $element, $check, $inst, $cmdref);
+}
+
+# Build the test callback used by the 'any_match' operator of
+# .select(). $path must be the name of an element of the candidate
+# nodes which is a list of leaves.
+sub _build_any_match_test_cb ($self, $element, $path, $op, $value, $arg) {
+    # cannot use get_type on $element list as it may be empty.
+    my $cargo_info = $element->parent->element_model($element->element_name)->{cargo}
+        // die "missing cargo info";
+    my $node_model = $self->_node_model_from_info($cargo_info);
+    my $element_info = defined $node_model
+        ? $self->_model_element_info($node_model, $path)
+        : undef;
+
+    unless ( defined $element_info ) {
+        Config::Model::Exception::User->throw(
+            message => "Cannot use operator '$op' on select command '$arg': "
+                . "element '$path' not found in node model"
+        );
+    }
+
+    my $element_type = $element_info->{type} // '';
+    my $cargo_type   = $element_info->{cargo}{type} // '';
+    unless ( $element_type eq 'list' and $cargo_type eq 'leaf' ) {
+        Config::Model::Exception::User->throw(
+            message => "Cannot use operator '$op' on select command '$arg': "
+                . "element '$path' must be a list of leaves "
+                . "(got type '$element_type', cargo_type '$cargo_type')"
+        );
+    }
+
+    my $regexp = eval { qr/$value/ };
+    if ($@) {
+        Config::Model::Exception::User->throw(
+            message => "Invalid regular expression '$value' "
+                . "in select command '$arg': $@"
+        );
+    }
+
+    return sub ($candidate) {
+        my $list_element = $candidate->fetch_element($path);
+        foreach my $item_value ( $list_element->fetch_all_values ) {
+            return 1 if $item_value =~ $regexp;
+        }
+        return 0;
+    };
+}
+
+sub _remove_when_on_node_list ($self, $element, $check, $inst, $cmdref, @values) {
+    $logger->trace("called with values '@values', cmd '@$cmdref'");
+
+    if (@values != 1) {
+        Config::Model::Exception::User->throw(
+            message => "remove_when: expects exactly one argument, got "
+                . scalar(@values) . ": '" . join("', '", @values) . "'"
+        );
+    }
+
+    my $arg = $values[0];
+
+    my ($path, $op, $value) = $arg =~ /\A\s*$select_re\s*\z/;
+
+    unless ( defined $path and defined $op and defined $value ) {
+        Config::Model::Exception::User->throw(
+            message => "remove_when: invalid expression '$arg'. "
+                . q!Expected 'path eq "value"'!
+        );
+    }
+
+    if ($op ne 'eq') {
+        Config::Model::Exception::User->throw(
+            message => "Cannot use operator '$op' on remove_when command '$arg'. "
+            . "Only 'eq' operator is supported."
+        );
+    }
+
+    $logger->trace("path '$path', op '$op', arg '$value'");
+    unquote($value);
+
+    my @to_remove;
+    foreach my $candidate ($element->fetch_all() ) {
+        my $candidate_value = $candidate->grab_value($path) // '';
+        next unless $candidate_value eq $value;
+
+        $logger->trace("remove_when appled on node " . $candidate->location);
+        push @to_remove, $candidate->index_value;
+    }
+
+    foreach my $idx (reverse @to_remove) {
+        $element->remove($idx);
+    }
+
+        return 'ok';
+}
+
 sub _remove_by_id {
     my ( $self, $element, $check, $inst, $cmdref, $id ) = @_;
     $logger->debug("_remove_by_id: removing id '$id'");
@@ -678,7 +871,11 @@ sub _load_list {
 
     my $element = $node->fetch_element( name => $element_name, check => $check );
 
-    my @f_args = grep { defined } ( ( $f_arg // $id // '' ) =~ /([^,"]+)|"([^"]+)"/g );
+    my $f_in = $f_arg // $id // '';
+    my @f_args = map {unquote($_) } grep { defined } (
+        $f_in =~  /( (?: $quoted_string | [^,"'] )+ ) (?: , | \z )/gx
+    );
+    $logger->trace("_load_list: '$f_in' split to f_args @f_args");
 
     my $elt_type   = $node->element_type($element_name);
     my $cargo_type = $element->cargo_type;
@@ -760,8 +957,194 @@ sub _load_list {
     return;
 }
 
-sub _load_hash {
-    my ( $self, $node, $check, $inst, $cmdref, $cmd ) = @_;
+sub _load_foreach_match ($self, $check, $element, $cmdref, $cmd, $inst) {
+    my ($element_name, $action, $f_arg, $id, $subaction, $value, $note) = @$inst;
+
+    my @keys = $element->fetch_all_indexes;
+    my $cargo_type = $element->cargo_type;
+    my $ret  = 'ok';
+    my $pattern = $id // $f_arg;
+    $pattern =~ s!^/|/$!!g if $pattern;
+    my @loop_on = $pattern ? grep { /$pattern/ } @keys : @keys;
+    if ($logger->is_debug) {
+        my $str = $pattern ? " with regex /$pattern/" : '';
+        $logger->debug("_load_hash: looping$str on keys @loop_on");
+    }
+
+    unless (@loop_on) {
+        # No id matches the regexp. The commands that belong to the loop
+        # body must nevertheless be consumed, otherwise they would be
+        # applied to the node containing the looped element (and likely
+        # raise an unknown element error).
+        # The type of each element addressed by these commands is read
+        # from the model held by the parent node (or from the cargo
+        # information of the looped element).
+        $logger->debug("_load_hash: no match, consuming loop instructions");
+        return 'ok' unless $cargo_type =~ /node/;
+
+        my $parent = $element->parent;
+        my $cargo_info = $parent->element_model($element_name)->{cargo} // die "missing cargo info";
+
+        my $sub_model = $self->_node_model_from_info($cargo_info);
+        # when the node class cannot be determined, fall back to the
+        # former behavior and consume nothing
+        if (defined $sub_model) {
+            return $self->_skip_load( $sub_model, $cmdref );
+        }
+        return 'ok';
+    }
+
+    my @saved_cmd = @$cmdref;
+    foreach my $loop_id ( @loop_on ) {
+        @$cmdref = @saved_cmd;    # restore command before loop
+        my $sub_elt = $element->fetch_with_id($loop_id);
+        $self->_log_cmd($cmd,'Running foreach_map loop on %name.',$sub_elt);
+        if ( $cargo_type =~ /node/ ) {
+            # remove possible leading or trailing quote
+            $ret = $self->_load( $sub_elt, $check, $cmdref );
+        }
+        elsif ( $cargo_type =~ /leaf/ ) {
+            $ret = $self->_load_value( $sub_elt, $check, $subaction, $value, $cmdref, $cmd );
+        }
+        else {
+            Config::Model::Exception::Load->throw(
+                object  => $element,
+                command => join( '', @$inst ),
+                error   => "Hash assignment with '$action' on unexpected "
+                . "cargo_type: $cargo_type"
+            );
+        }
+
+        $logger->debug("_load_hash: loop on id $loop_id returned $ret (left cmd: @$cmdref)");
+        if ( $ret eq 'error') { return $ret; }
+    }
+    return $ret;
+}
+
+# Return the model of the node described by an element (or cargo)
+# information hash. May return undef if the class is not known.
+sub _node_model_from_info ($self, $info) {
+    my $class_name = $info->{config_class_name};
+    $class_name = $class_name->[0] if ref $class_name eq 'ARRAY';
+    return unless defined $class_name;
+    return $self->instance->config_model->model($class_name);
+}
+
+sub _model_has_element ($self, $model, $element_name) {
+    return ref($model) eq 'HASH'
+        ? exists $model->{element}{$element_name}
+        : defined $model->element_model($element_name);
+}
+
+sub _model_element_info ($self, $model, $element_name) {
+    return ref($model) eq 'HASH'
+        ? $model->{element}{$element_name}
+        : $model->element_model($element_name);
+}
+
+# Consume commands without applying them. This is used when a foreach
+# loop does not match any element so that the commands that follow the
+# loop are applied to the right node.
+#
+# $model is the model of the node where the commands are supposed to be
+# applied. It may be a raw config class model hash (e.g. the model
+# contained by a parent node) or a Config::Model::Node object.
+#
+# Return:
+# - 'up' when a '-' instruction was consumed (i.e. the loop body ends)
+# - 'root' when a '!' instruction was consumed
+# - 'done' when there is no command left
+sub _skip_load ($self, $model, $cmdref) {
+    while ( defined( my $cmd = shift @$cmdref ) ) {
+        next if $cmd =~ /^\s*$/;
+
+        # same behavior as _load: '!' goes to root, '-' goes one node up
+        return 'root' if $cmd eq '!';
+        return 'up'   if $cmd eq '-';
+
+        if ( $cmd =~ m!^/([\w-]+)! ) {
+            my $search = $1;
+            if ( $self->_model_has_element( $model, $search ) ) {
+                $cmd =~ s!^/!!;
+            }
+            else {
+                unshift @$cmdref, $cmd;
+                return 'up';
+            }
+        }
+
+        my ( $element_name, $action, $f_arg, $id, $subaction, $value, $note )
+            = _split_cmd($cmd);
+
+        unquote($element_name);
+
+        # annotation only command
+        next if not defined $element_name and defined $note;
+
+        unless ( defined $element_name ) {
+            Config::Model::Exception::Load->throw(
+                command => $cmd,
+                error   => 'Syntax error: cannot find element in command'
+            );
+        }
+
+        my $element_info = $self->_model_element_info( $model, $element_name );
+        unless ( defined $element_info ) {
+            # The command is part of the loop body, so it is consumed
+            # even if the element is unknown: a non-matching loop does
+            # not execute anything.
+            $logger->trace("_skip_load: skipping command on unknown element '$element_name'");
+            next;
+        }
+
+        # annotation on an element: nothing else to consume
+        next if defined $note and not defined $action and not defined $subaction;
+
+        my $element_type = $element_info->{type} // '';
+        my $node_info;    # model information of a node addressed by the command
+        my $go_down = 0;
+
+        if ( $element_type eq 'node' or $element_type eq 'warped_node' ) {
+            $node_info = $element_info;
+            $go_down   = 1;
+        }
+        elsif ( $element_type eq 'hash' or $element_type eq 'list' or $element_type eq 'check_list' ) {
+            my $cargo      = $element_info->{cargo} // {};
+            my $cargo_type = $cargo->{type} // 'leaf';
+
+            if ( $cargo_type eq 'node' or $cargo_type eq 'warped_node' ) {
+                $node_info = $cargo;
+                # A ':' action with an id goes down into a node. A
+                # foreach loop also applies the following commands on
+                # the cargo nodes.
+                $go_down = ( defined $action and $action eq ':' and defined $id )
+                    || ( defined $action
+                      and ( $action eq ':~' or $action eq ':.foreach_match' ) );
+            }
+        }
+        else {
+            # leaf: the whole command is consumed by the leaf loader
+            next;
+        }
+
+        next unless $go_down;
+
+        my $sub_model = $self->_node_model_from_info($node_info);
+        # cannot determine the node class: consume the command only
+        next unless defined $sub_model;
+
+        $logger->trace("_skip_load: consuming commands in sub-node model");
+        my $ret = $self->_skip_load( $sub_model, $cmdref );
+        return $ret if $ret eq 'root' or $ret eq 'error';
+        return 'done' if $ret eq 'done';
+        # $ret eq 'up' means a '-' was consumed: go on with the commands
+        # at the current level
+    }
+
+    return 'done';
+}
+
+sub _load_hash ($self, $node, $check, $inst, $cmdref, $cmd) {
     my ( $element_name, $action, $f_arg, $id, $subaction, $value, $note ) = @$inst;
 
     unquote( $id, $value, $note );
@@ -778,51 +1161,21 @@ sub _load_hash {
     if ( not defined $action ) {
         Config::Model::Exception::Load->throw(
             object  => $element,
-            command => join( '', map { $_ || '' } @$inst ),
+            command => join('', grep { defined } @$inst),
             error   => "Missing key (e.g. '$element_name:some_key') on hash element, cargo_type: $cargo_type"
         );
     }
 
     # loop requires $subaction so does not fit in the dispatch table
     if ( $action eq ':~' or $action eq ':.foreach_match' ) {
-        my @keys = $element->fetch_all_indexes;
-        my $ret  = 'ok';
-        my $pattern = $id // $f_arg;
-        $pattern =~ s!^/|/$!!g if $pattern;
-        my @loop_on = $pattern ? grep { /$pattern/ } @keys : @keys;
-        if ($logger->is_debug) {
-            my $str = $pattern ? " with regex /$pattern/" : '';
-            $logger->debug("_load_hash: looping$str on keys @loop_on");
-        }
-
-        my @saved_cmd = @$cmdref;
-        foreach my $loop_id ( @loop_on ) {
-            @$cmdref = @saved_cmd;    # restore command before loop
-            my $sub_elt = $element->fetch_with_id($loop_id);
-            $self->_log_cmd($cmd,'Running foreach_map loop on %name.',$sub_elt);
-            if ( $cargo_type =~ /node/ ) {
-                # remove possible leading or trailing quote
-                $ret = $self->_load( $sub_elt, $check, $cmdref );
-            }
-            elsif ( $cargo_type =~ /leaf/ ) {
-                $ret = $self->_load_value( $sub_elt, $check, $subaction, $value, $cmdref, $cmd );
-            }
-            else {
-                Config::Model::Exception::Load->throw(
-                    object  => $element,
-                    command => join( '', @$inst ),
-                    error   => "Hash assignment with '$action' on unexpected "
-                        . "cargo_type: $cargo_type"
-                );
-            }
-
-            $logger->debug("_load_hash: loop on id $loop_id returned $ret (left cmd: @$cmdref)");
-            if ( $ret eq 'error') { return $ret; }
-        }
-        return $ret;
+        return $self->_load_foreach_match($check, $element, $cmdref, $cmd, $inst);
     }
 
-    my @f_args = grep { defined } ( ( $f_arg // $id // '' ) =~ /([^,"]+)|"([^"]+)"/g );
+    my $f_in = $f_arg // $id // '';
+    my @f_args = map {unquote($_) } grep { defined } (
+        $f_in =~  /( (?: $quoted_string | [^,"'] )+ ) (?: , | \z )/gx
+    );
+    $logger->trace("_load_hash: '$f_in' split to f_args @f_args");
 
     if ( my $dispatch = $self->_get_dispatch($element, hash => $cargo_type, $action, $cmd, @f_args)) {
         return $dispatch->( $self, $element, $check, $inst, $cmdref, @f_args );
@@ -885,11 +1238,13 @@ sub _load_leaf {
     $self->_load_note( $element, $note, $inst, $cmdref, $cmd );
 
     if ( defined $action and $element->isa('Config::Model::Value')) {
+        # except for '~', $action is used for array or hash elements
         if ($action eq '~') {
             $self->_log_cmd($cmd, "Deleting %name.", $element );
             $element->store(value => undef, check => $check);
+            return 'ok';
         }
-        elsif ($action eq ':') {
+        if ($action eq ':') {
             Config::Model::Exception::Load->throw(
                 object  => $element,
                 command => $inst,
@@ -908,7 +1263,10 @@ sub _load_leaf {
         }
     }
 
-    return 'ok' unless defined $subaction;
+    unless (defined $subaction) {
+        $logger->warn("Ignoring leaf $element_name call, no action was found.");
+        return 'ok';
+    }
 
     if ( $logger->is_debug ) {
         my $msg = defined $value ? $value : '<undef>';
@@ -1144,7 +1502,7 @@ Config::Model::Loader - Load serialized data into config tree
 
 =head1 VERSION
 
-version 2.169
+version 2.170
 
 =head1 SYNOPSIS
 
@@ -1261,7 +1619,7 @@ known as C<id> items)
 
 =item *
 
-leaf operation: select, modify or delecte leaf value
+leaf operation: select, modify or delete leaf value
 
 =item *
 
@@ -1302,6 +1660,93 @@ Go down using C<xxx> element and id C<yy> (For C<hash> or C<list>
 element with C<node> cargo_type). Literal C<\n> are replaced by
 real C<\n> (LF in Unix).
 
+=item xxx:.select(yy op zz)
+
+B<Only for list of nodes.> Go down using the C<xxx> list and select
+nodes according to the operator C<op>:
+
+=over
+
+=item C<eq>
+
+C<yy> is a path evaluated in each candidate node with
+L<Config::Model::Role::Grab/grab_value>, so it may contain several
+steps (e.g. C<Files:0>). Select nodes where the value at this path is
+equal to C<zz>.
+
+=item C<any_match>
+
+C<yy> is the name of an element of the candidate nodes which must be a
+C<list> of C<leaf> (i.e. C<type> C<list> and C<cargo_type> C<leaf>).
+Select nodes where at least one value of this list matches the Perl
+regular expression C<zz>. For instance:
+
+  FileStanza:.select(Files any_match "\.c$")
+
+selects the C<FileStanza> nodes where one of the C<Files> entries
+matches C<\.c$>.
+
+=back
+
+C<yy> and C<zz> may be single- or double-quoted. Quotes are required if
+the path or value contains spaces.
+
+Using another operator raises an exception.
+
+The select expression must be a single argument. A comma-separated
+list of arguments raises an exception.
+
+The remaining load instructions are applied to the selected node. For
+instance:
+
+  olist2:.select(aa2 eq 'zv1') ab2=n1bv1 ac2=n1cv1
+
+sets C<ab2> and C<ac2> to all C<olist2> nodes whose C<aa2> value is
+C<zv1>.
+
+If no node matches, the C<select> action does nothing, but the
+instructions belonging to the select body are still consumed. Hence the
+instructions following a C<-> or a C<!> are applied normally:
+
+  olist2:.select(aa2 eq 'nomatch') ab2=n1bv1 - olist2:2 aa2=xv ab2=cv3
+
+=item xxx:.select(true)
+
+B<Only for list of nodes.> Go down using the C<xxx> list and select
+all nodes.
+
+The remaining load instructions are applied to all nodes. For
+instance:
+
+  olist2:.select(true) ab2=n1bv1 ac2=n1cv1
+
+sets C<ab2> and C<ac2> to all nodes contained in C<olist:2>
+
+=item xxx:.remove_when(yy eq zz)
+
+B<Only for list of nodes.> Remove the nodes contained in the C<xxx>
+list where the value at path C<yy> is C<zz>. The path C<yy> is
+evaluated in each candidate node with
+L<Config::Model::Role::Grab/grab_value>, so it may contain several
+steps (e.g. C<Files:0>). C<yy> and C<zz> may be single- or
+double-quoted. Quotes are required if the path or value contains
+spaces.
+
+Only the C<eq> operator is supported. Using another operator raises an
+exception.
+
+The remove expression must be a single argument. A comma-separated
+list of arguments raises an exception.
+
+For instance:
+
+  olist2:.remove_when(aa2 eq 'zv1')
+
+removes all C<olist2> nodes whose C<aa2> value is C<zv1>.
+
+This command does not go down in the tree (since the nodes are just
+deleted). I.e. a C<-> is generally not needed afterwards.
+
 =item xxx:.foreach_match(yy) or xxx:~yy
 
 Go down using C<xxx> element and loop over the ids that match the
@@ -1330,6 +1775,12 @@ In the examples below only C<DX=BV> is executed by the loop:
 
 The loop is done on all elements of the hash when no value is passed
 after "C<:~>" (mnemonic: an empty regexp matches any value).
+
+If no element matches the regexp, the loop does nothing, but the
+instructions belonging to the loop body are still consumed. Hence the
+instructions following a C<-> or a C<!> are applied normally:
+
+ std_id:~/^does_not_match$/ DX=Bv - int_v=9
 
 =item xxx:.rm(yy) or xxx:-yy
 
@@ -1362,7 +1813,11 @@ Unshift C<yy> value on C<xxx> list
 
 =item xxx:@ or xxx:.sort
 
-Sort the list
+When applied to a list, the list is sorted using the gist of the
+content. See L<Config::Model::ListId/sort> for details.
+
+When applied to an ordered hash, the hash is ordered using the hash
+keys.
 
 =item xxx:.insert_at(yy,zz)
 

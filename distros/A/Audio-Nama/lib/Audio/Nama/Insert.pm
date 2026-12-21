@@ -1,13 +1,15 @@
 {
 package Audio::Nama::Insert;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
-use Carp;
+use Carp qw(croak);
 no warnings qw(uninitialized redefine);
 our %by_index;
-use Audio::Nama::Log qw(logpkg);
-use Audio::Nama::Log qw(logpkg);
-use Audio::Nama::Globals qw($jack $setup $config :trackrw);
+use Audio::Nama::Globals qw($config MON);
 use Audio::Nama::Object qw(
 	n			
 	class
@@ -25,7 +27,6 @@ use Audio::Nama::Object qw(
 
 );
 
-use Audio::Nama::Util qw(input_node output_node dest_type);
 
 initialize();
 
@@ -38,12 +39,10 @@ sub idx { # return first free index
 	}
 }
 
-sub wet_name {
-	my $self = shift;
+sub wet_name ($self) {
 	join('-', $self->track, $self->n, 'wet'); 
 }
-sub dry_name {
-	my $self = shift;
+sub dry_name ($self) {
 	join('-', $self->track, $self->n, 'dry'); 
 }
 sub new {
@@ -77,7 +76,7 @@ sub new {
 				group => 'Insert',
 				hide => 1,
 				rw => MON);
-	map{ Audio::Nama::remove_effect($_)} $wet->vol, $wet->pan, $dry->vol, $dry->pan;
+	map{ Audio::Nama::remove_effect($_)} $wet->vol_id, $wet->pan_id, $dry->vol_id, $dry->pan_id;
 	map{ my $track = $_;  map{ delete $track->{$_} } qw(vol pan) } $wet, $dry;
 
 	$self->{dry_vol} = Audio::Nama::add_effect({
@@ -97,7 +96,7 @@ sub new {
 
 # method name for track field holding insert
 
-sub type { (ref $_[0]) =~ /Pre/ ? 'prefader_insert' : 'postfader_insert' }
+sub type { $_[0] isa 'Audio::Nama::PreFaderInsert' ? 'prefader_insert' : 'postfader_insert' }
 
 #sub remove {}
 # subroutine
@@ -106,7 +105,7 @@ sub add_insert {
 	my ($track, $type, $send_id, $return_id) = @_;
 	local $Audio::Nama::this_track;
 	# $type : prefader_insert | postfader_insert
-	Audio::Nama::pager("\n",$track->name , ": adding $type\n");
+	Audio::Nama::notify("\n",$track->name , ": adding $type\n");
 	my $name = $track->name;
 
 	# the input fields will be ignored, since the track will get input
@@ -154,15 +153,13 @@ sub get_id {
 
 sub is_local_effects_host { ! $_[0]->send_id }
 
-sub set_wetness {
-	my ($self, $p) = @_;
+sub set_wetness ($self, $p) {
 	$self->{wetness} = $p;
 	Audio::Nama::modify_effect($self->wet_vol, 1, undef, $p);
 	Audio::Nama::sleeper(0.1);
 	Audio::Nama::modify_effect($self->dry_vol, 1, undef, 100 - $p);
 }
-sub is_via_soundcard { 
-	my $self = shift;
+sub is_via_soundcard ($self) {
 	
 	for (qw(source send)){
 		my $type = "$_\_type";
@@ -185,10 +182,14 @@ sub soundcard_delay {
 }
 {
 package Audio::Nama::PostFaderInsert;
-use v5.36; use Carp; our @ISA = qw(Audio::Nama::Insert);
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
+our @ISA = qw(Audio::Nama::Insert);
 our $VERSION = 1.0;
-use Audio::Nama::Util qw(input_node output_node dest_type);
-use Audio::Nama::Log qw(logpkg);
+use Audio::Nama::Util qw(input_node output_node);
 sub add_paths {
 
 	# Since this routine will be called after expand_graph, 
@@ -245,14 +246,15 @@ sub add_paths {
 		$g->set_vertex_attributes($loop, {n => $t->n});
 		$g->set_edge_attributes(@edge, { 
 			send_id => $self->{send_id},
-			width => 2,
+			output_channels => 2,
 		});
 		# wet return path: input -> wet_track (slave) -> successor
 		
 		# we override the input with the insert's return source
 
 		$g->set_vertex_attributes($wet->name, {
-					width => 2, # default for cooked
+					source_channels => 2, # default for cooked
+                    output_channels => 2,
 					mono_to_stereo => '', # override
 					source_type => $self->{return_type},
 					source_id => $self->{return_id},
@@ -266,8 +268,7 @@ sub add_paths {
 	$g->add_path($loop, $dry->name, $successor);
 	}
 	
-sub remove {
-	my $self = shift;
+sub remove ($self) {
 	$Audio::Nama::tn{ $self->wet_name }->remove;
 	$Audio::Nama::tn{ $self->dry_name }->remove;
 	delete $Audio::Nama::Insert::by_index{$self->n};
@@ -275,11 +276,15 @@ sub remove {
 }
 {
 package Audio::Nama::PreFaderInsert;
-use v5.36; use Carp; our @ISA = qw(Audio::Nama::Insert);
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
+our @ISA = qw(Audio::Nama::Insert);
 our $VERSION = 1.0;
-use Audio::Nama::Util qw(input_node output_node dest_type);
-use Audio::Nama::Log qw(logpkg);
-use Audio::Nama::Globals qw(:trackrw);
+use Audio::Nama::Util qw(input_node output_node);
+use Audio::Nama::Globals qw(REC);
 
 
 # --- source ---------- wet_send_track  wet_return_track -+-- insert_pre -- track
@@ -297,19 +302,18 @@ sub new {
 				hide => 1,
 				rw => REC
 	);
-	if ($wet_send->width == 1){
+	if ($wet_send->source_channels == 1){
 		Audio::Nama::add_effect({
 			track  => $wet_send, 
 			type   => 'chcopy',
 			params => [1,2]
 		});
 	}
-	map{ Audio::Nama::remove_effect($_)} $wet_send->vol, $wet_send->pan;
+	map{ Audio::Nama::remove_effect($_)} $wet_send->vol_id, $wet_send->pan_id;
 	map{ my $track = $_;  map{ delete $track->{$_} } qw(vol pan) } $wet_send;
 	$self
 } 
-sub wet_send_name {
-	my $self = shift;
+sub wet_send_name ($self) {
 	join('-', $self->track, $self->n, 'wet-send'); 
 }
 	
@@ -357,7 +361,8 @@ sub add_paths {
 		# we override the input with the insert's return source
 
 		$g->set_vertex_attributes($wet->name, {
-				width => $t->width, 
+				source_channels => $t->source_channels,
+                output_channels => $t->output_channels,
 				mono_to_stereo => '', # override
 				source_type => $self->{return_type},
 				source_id => $self->{return_id},
@@ -375,8 +380,7 @@ sub add_paths {
 		$g->add_path($predecessor, $dry->name, $loop, $name);
 	}
 	
-sub remove {
-	my $self = shift;
+sub remove ($self) {
 	$Audio::Nama::tn{ $self->wet_send_name }->remove;
 	$Audio::Nama::tn{ $self->dry_name }->remove;
 	$Audio::Nama::tn{ $self->wet_name }->remove;

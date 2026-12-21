@@ -69,17 +69,19 @@ sub _demo_program {
     $program->print_line(50, 'TARGET: ' . uc($target->name));
     $program->print_line(60, 'BINDING: ' . $binding);
     $program->print_line(70, 'GENERATED: ' . _timestamp());
-    $program->print_line(80, '');
+    $program->print_line(80, 'POWERED BY PERL PETSGI');
     $program->print_line(90, '1  WHAT IS PETSGI?');
     $program->print_line(100, '2  WHY PERL?');
     $program->print_line(110, '3  DEVICE COMPATIBILITY');
     $program->print_line(120, 'Q  QUIT');
-    $program->line(130, 'GET A$:IF A$="" THEN 130');
-    $program->line(140, 'IF A$="1" THEN 300');
-    $program->line(150, 'IF A$="2" THEN 500');
-    $program->line(160, 'IF A$="3" THEN 700');
-    $program->line(170, 'IF A$="Q" THEN END');
-    $program->line(180, 'GOTO 130');
+    $program->lines(<<'ENDBASIC');
+    130 GET A$:IF A$="" THEN 130
+    140 IF A$="1" THEN 300
+    150 IF A$="2" THEN 500
+    160 IF A$="3" THEN 700
+    170 IF A$="Q" THEN END
+    180 GOTO 130
+ENDBASIC
 
     _screen($program, 300, [
         'WHAT IS PETSGI?',

@@ -244,4 +244,115 @@ subtest 'revoke_administrator fails gracefully when the concierge store do() fai
     ok $concierge->_is_administrator('erin'), 'erin remains an administrator after the failed revoke';
 };
 
+# ==============================================================================
+# list_components()
+# ==============================================================================
+
+subtest 'list_components is gated to administrators only' => sub {
+    my $login_bob = $concierge->login_user({ user_id => 'bob', password => 'bobpass123' });
+    my $bob_result = $concierge->list_components($login_bob->{user});
+    ok !$bob_result->{success}, 'a logged-in non-administrator is rejected';
+
+    my $guest_result = $concierge->checkin_guest();
+    ok !$concierge->list_components($guest_result->{user})->{success}, 'a guest (not logged in) is rejected';
+
+    my $visitor_result = $concierge->admit_visitor();
+    ok !$concierge->list_components($visitor_result->{user})->{success}, 'a visitor (not logged in) is rejected';
+
+    ok !$concierge->list_components(undef)->{success}, 'no user object at all is rejected';
+};
+
+subtest 'list_components succeeds for an administrator and reports the core components' => sub {
+    my $login_alice = $concierge->login_user({ user_id => 'alice', password => 'alicepass1' });
+    my $alice = $login_alice->{user};
+
+    my $result = $concierge->list_components($alice);
+    ok $result->{success}, 'administrator can list components' or diag $result->{message};
+
+    for my $core_name (qw(auth sessions users)) {
+        ok $result->{core}{$core_name}{backend_class}, "core.$core_name.backend_class is reported";
+        ok $result->{core}{$core_name}{version}, "core.$core_name.version is reported";
+    }
+    is $result->{added}, {}, 'no added components on this quick desk';
+};
+
+# ==============================================================================
+# list_components() -- added components, on a separate desk with a
+# components block, including the security-motivated exclusions
+# ==============================================================================
+
+package Fake::ListComponents::Available v2.0.0 {
+    sub new ($class, $payload = undef) { return bless { payload => $payload }, $class; }
+    sub setup ($self, $config) {
+        return { success => 1, message => 'fake setup ok', dir => $config->{dir}, secret => 'should-never-surface' };
+    }
+}
+$INC{'Fake/ListComponents/Available.pm'} = 1;
+
+package Fake::ListComponents::Unavailable {
+    sub new ($class, $payload = undef) {
+        die "Fake::ListComponents::Unavailable deliberately dies\n" if defined $payload;
+        return bless {}, $class;
+    }
+    sub setup ($self, $config) {
+        return { success => 1, message => 'fake setup ok', dir => $config->{dir} };
+    }
+}
+$INC{'Fake/ListComponents/Unavailable.pm'} = 1;
+
+subtest 'list_components reports added components (config, version, state), never payload/auth_args' => sub {
+    my $desk_dir = tempdir(CLEANUP => 1);
+
+    my $build = Concierge::Desk::Setup::build_desk({
+        base_dir   => $desk_dir,
+        auth       => { backend => 'pwd' },
+        sessions   => { backend => 'database' },
+        users      => { backend => 'database', include_standard_fields => [] },
+        components => {
+            widgets => {
+                class          => 'Fake::ListComponents::Available', dir => 'widgets',
+                optional       => 1,
+                accessor_name  => 'gadgets',
+                retry_attempts => 2,
+                min_version    => 'v1.0.0',
+            },
+            broken => {
+                class    => 'Fake::ListComponents::Unavailable', dir => 'broken',
+                optional => 1,
+            },
+        },
+    });
+    ok $build->{success}, 'build succeeds' or diag $build->{message};
+
+    my $open = Concierge->open_desk($desk_dir);
+    ok $open->{success}, 'open_desk succeeds overall' or diag $open->{message};
+    my $concierge2 = $open->{concierge};
+
+    $concierge2->add_user({ user_id => 'admin1', moniker => 'Admin', password => 'adminpass1' });
+    Concierge::Desk::Setup::bootstrap_administrator($desk_dir, 'admin1');
+    my $admin = $concierge2->login_user({ user_id => 'admin1', password => 'adminpass1' })->{user};
+
+    my $result = $concierge2->list_components($admin);
+    ok $result->{success}, 'administrator can list components' or diag $result->{message};
+
+    my $gadgets = $result->{added}{gadgets};
+    ok $gadgets, 'reported under accessor_name, not the raw components.$name key';
+    ok !exists $result->{added}{widgets}, 'raw components.$name key is not also used as the reported key';
+    is $gadgets->{class}, 'Fake::ListComponents::Available', 'class reported';
+    is $gadgets->{state}, 'available', 'state reported as available';
+    is "$gadgets->{version}", 'v2.0.0', 'version reported via $class->VERSION';
+    is $gadgets->{optional}, 1, 'optional config reported';
+    is $gadgets->{retry_attempts}, 2, 'retry_attempts config reported';
+    is $gadgets->{min_version}, 'v1.0.0', 'min_version config reported';
+    ok !exists $gadgets->{payload}, 'payload is never exposed, even to an administrator';
+    ok !exists $gadgets->{dir}, 'storage dir is never exposed';
+
+    my $broken = $result->{added}{broken};
+    ok $broken, 'the non-overridden component is reported under its plain components.$name key';
+    is $broken->{state}, 'unavailable', 'failed optional component reports state unavailable';
+    ok !exists $broken->{payload}, 'payload is never exposed for the unavailable component either';
+
+    ok !exists $result->{core}{auth}{auth_args}, 'core.auth never exposes auth_args';
+};
+
 done_testing;

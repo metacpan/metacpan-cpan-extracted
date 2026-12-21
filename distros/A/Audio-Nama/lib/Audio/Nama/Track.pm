@@ -14,20 +14,19 @@ with 'Audio::Nama::Wav',
 	 'Audio::Nama::TrackWaveform',
 	 'Audio::Nama::EffectNickname',
 	 'Audio::Nama::BusUtil';
-use Audio::Nama::Globals qw(:all);
-use Audio::Nama::Log qw(logpkg logsub);
-use Audio::Nama::Effect  qw(fxn);
-use List::MoreUtils qw(first_index);
-use Try::Tiny;
-use v5.36;
+use Audio::Nama::Globals qw(REC PLAY MON OFF $this_engine %bn %en $ui $mode);
+use Audio::Nama::Log qw(logpkg);
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
-use Carp qw(carp cluck croak);
-use File::Copy qw(copy);
-use File::Slurp;
+use Carp qw(croak);
 use Memoize qw(memoize unmemoize);
 no warnings qw(uninitialized redefine);
 
-use Audio::Nama::Util qw(freq input_node dest_type dest_string join_path);
+use Audio::Nama::Util qw(input_node join_path);
 use Audio::Nama::Assign qw(json_out);
 use vars qw($n %by_name @by_index %track_names %by_index);
 use Audio::Nama::Object qw(
@@ -39,7 +38,7 @@ use Audio::Nama::Object qw(
 					rw				
 					version         
 					midi_versions		
-					width			
+					input_channels 
 					ops 			
 					vol				
 					pan				
@@ -67,7 +66,7 @@ use Audio::Nama::Object qw(
 
 );
 
-# Note that ->vol return the effect_id 
+# Note that ->vol_id return the effect_id 
 # ->old_volume_level is the level saved before muting
 # ->old_pan_level is the level saved before pan full right/left
 # commands
@@ -104,7 +103,7 @@ sub new {
 	my $novol = delete $vals{novol};
 	my $nopan = delete $vals{nopan};
 	my $restore = delete $vals{restore};
-	say "restoring track $vals{name}" if $restore;
+	Audio::Nama::notify("restoring track $vals{name}") if $restore;
 	my @undeclared = grep{ ! $_is_field{$_} } keys %vals;
     croak "undeclared field: @undeclared" if @undeclared;
 	
@@ -123,7 +122,7 @@ sub new {
 					group	=> 'Main', 
 					n    	=> $n,
 					ops     => [],
-					width => 1,
+					input_channels => 1,
 					vol  	=> undef,
 					pan 	=> undef,
 					rw		=> 'MON',
@@ -153,9 +152,14 @@ sub new {
 
 ### object methods
 
-sub snapshot {
-	my $track = shift;
-	my $fields = shift;
+# Counts at the chain boundary. Operator/graph propagation will refine output
+# counts later; for now output_channels deliberately equals source_channels.
+sub source_channels ($track) {
+    $track->candidate_play ? $track->file_channels : $track->input_channels;
+}
+sub output_channels ($track) { $track->source_channels }
+
+sub snapshot ($track, $fields) {
 	my %snap; 
 	my $i = 0;
 	for(@$fields){
@@ -169,14 +173,12 @@ sub snapshot {
 
 # blows up when I move it to TrackIO
 
-sub input_path { 
-
-	my $track = shift;
+sub input_path ($track) {
 
 	# the corresponding bus handles input routing for mix tracks
 	# so they don't need to be connected here
 	
-	return() if $track->is_mixing and ! $track->play;
+	return() if $track->is_mixer and ! $track->candidate_play;
 
 	# the track may route to:
 	# + another track
@@ -185,24 +187,23 @@ sub input_path {
 
 	if($track->source_type eq 'track'){ ($track->source_id, $track->name) } 
 
-	elsif($track->rec_status =~ /REC|MON/){ 
+	elsif($track->candidate_rw =~ /REC|MON/){
 		(input_node($track->source_type), $track->name) } 
 
-	elsif($track->play and ! $mode->doodle){
+	elsif($track->candidate_play and ! $mode->doodle){
 		(input_node('wav'), $track->name) 
 	}
 }
 
 # remove track object and all effects
 
-sub remove {
-	my $track = shift;
+sub remove ($track) {
 	my $n = $track->n;
 	$ui->remove_track_gui($n); 
 	# remove corresponding fades
 	map{ $_->remove } grep { $_->track eq $track->name } values %Audio::Nama::Fade::by_index;
 	# remove effects
- 	map{ Audio::Nama::remove_effect($_) } @{ $track->ops };
+ 	map{ Audio::Nama::remove_effect($_) } $track->ops->@*;
  	delete $by_index{$n};
  	delete $by_name{$track->name};
 }
@@ -210,34 +211,25 @@ sub remove {
 
 # Modified from Object.p to save class
 # should this be used in other classes?
-sub as_hash {
-	my $self = shift;
+sub as_hash ($self) {
 	my $class = ref $self;
-	my %guts = %{ $self };
+	my %guts = $self->%*;
 	$guts{class} = $class; # make sure we save the correct class name
 	return \%guts;
 }
-sub input_object {
-	my $track = shift;
+sub input_object ($track) {
 	$Audio::Nama::IO::by_name{$track->name}->{input}
 }
-sub output_object {
-	my $track = shift;
+sub output_object ($track) {
 	$Audio::Nama::IO::by_name{$track->name}->{output}
 }
-sub rec_setup_script { 
-	my $track = shift;
+sub rec_setup_script ($track) {
 	join_path(Audio::Nama::project_dir(), $track->name."-rec-setup.sh")
 }
-sub rec_cleanup_script { 
-	my $track = shift;
+sub rec_cleanup_script ($track) {
 	join_path(Audio::Nama::project_dir(), $track->name."-rec-cleanup.sh")
 }
 sub current_edit { $_[0]->{current_edit}//={} }
-sub is_mixing {
-	my $track = shift;
-	$track->is_mixer and ($track->mon or $track->rec)
-}
 sub bus { $bn{$_[0]->group} }
 
 { my %system_track = map{ $_, 1} qw( Main Mixdown Eq Low
@@ -246,16 +238,13 @@ sub is_user_track { ! $system_track{$_[0]->name} }
 sub is_system_track { $system_track{$_[0]->name} } 
 }
 
-sub engine_group {
-	my $track = shift;
+sub engine_group ($track) {
 	$track->{engine_group} || $Audio::Nama::config->{ecasound_engine_name}
 }
-sub engine {
-	my $track = shift;
+sub engine ($track) {
 	$en{$track->engine_group}
 }
-sub select_track {
-		my $track = shift;
+sub select_track ($track) {
 		$Audio::Nama::this_track = $track;
 		$this_engine->current_chain( $track->n );
 		# XXX wrong engine for MIDI track
@@ -263,10 +252,32 @@ sub select_track {
 }
 sub is_selected { $Audio::Nama::this_track->name eq $_[0]->name }
 
-sub rec  { $_[0]->rec_status eq REC }
-sub mon  { $_[0]->rec_status eq MON }
-sub play { $_[0]->rec_status eq PLAY}
-sub off  { $_[0]->rec_status eq OFF }
+sub rec  { $_[0]->rw eq REC }
+sub mon  { $_[0]->rw eq MON }
+sub play { $_[0]->rw eq PLAY }
+sub off  { $_[0]->rw eq OFF }
+
+sub candidate_rec  { $_[0]->candidate_rw eq REC }
+sub candidate_mon  { $_[0]->candidate_rw eq MON }
+sub candidate_play { $_[0]->candidate_rw eq PLAY }
+sub candidate_off  { $_[0]->candidate_rw eq OFF }
+
+# These predicates are intentionally false until graph pruning has supplied an
+# effective rw.  Callers that run before pruning should use candidate_*.
+sub effective_rec  { ($_[0]->effective_rw // '') eq REC }
+sub effective_mon  { ($_[0]->effective_rw // '') eq MON }
+sub effective_play { ($_[0]->effective_rw // '') eq PLAY }
+sub effective_off  { ($_[0]->effective_rw // '') eq OFF }
+
+sub show_tracks_setting ($track) {
+	return join(' but ', $track->rw, $track->effective_rw)
+		if $track->rw ne $track->effective_rw;
+	$track->rec_status_display;
+}
+sub show_tracks_source      { $_[0]->source_status }
+sub show_tracks_destination { $_[0]->destination }
+sub show_tracks_volume      { $_[0]->vol_level }
+sub show_tracks_pan         { $_[0]->pan_level }
 
 sub current_midi {}
 sub fades { grep { $_->{track} eq $_[0]->name } values %Audio::Nama::Fade::by_index  }
@@ -279,34 +290,39 @@ sub fades { grep { $_->{track} eq $_[0]->name } values %Audio::Nama::Fade::by_in
 
 {
 package Audio::Nama::SimpleTrack; # used for Main track
-use Audio::Nama::Globals qw(:all);
-use v5.36; use Carp; use Audio::Nama::Log qw(logpkg);
+use Audio::Nama::Globals qw(MON OFF %tn);
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 use SUPER;
 no warnings qw(uninitialized redefine);
 our @ISA = 'Audio::Nama::Track';
-sub rec_status {
-	my $track = shift;
+sub candidate_rw ($track) {
  	$track->rw ne OFF ? MON : OFF 
 }
-sub destination {
-	my $track = shift; 
-	return 'Mixdown' if $tn{Mixdown}->rec;
-	return $track->SUPER() if $track->rec_status ne OFF
+sub destination ($track) {
+	return 'Mixdown' if $tn{Mixdown} && $tn{Mixdown}->rec;
+	return $track->SUPER() if $track->rw ne OFF
 }
 #sub rec_status_display { $_[0]->rw ne OFF ? PLAY : OFF }
 sub activate_bus {}
 }
 {
 package Audio::Nama::MasteringTrack; # used for mastering chains 
-use Audio::Nama::Globals qw(:all);
-use v5.36; use Audio::Nama::Log qw(logpkg);
+use Audio::Nama::Globals qw(MON OFF %en $mode);
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 no warnings qw(uninitialized redefine);
 our @ISA = 'Audio::Nama::SimpleTrack';
 
-sub rec_status{
-	my $track = shift;
+sub candidate_rw ($track) {
  	return OFF if $track->engine_group ne $en{$Audio::Nama::config->{ecasound_engine_name}}->name;
 	$mode->mastering ? MON :  OFF;
 }
@@ -316,31 +332,39 @@ sub version {0}
 }
 {
 package Audio::Nama::EarTrack; # for submix helper tracks
-use Audio::Nama::Globals qw(:all);
+use Audio::Nama::Globals qw(%tn);
 use Audio::Nama::Util qw(dest_string);
-use v5.36; use Audio::Nama::Log qw(logpkg);
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 use SUPER;
 no warnings qw(uninitialized redefine);
 our @ISA = 'Audio::Nama::SlaveTrack';
-sub destination {
-	my $track = shift;
+sub destination ($track) {
 	my $bus = $track->bus;
-	dest_string($bus->send_type,$bus->send_id, $track->width);
+	dest_string($bus->send_type,$bus->send_id, $track->output_channels);
 }
 sub source_status { $tn{$_[0]->target}->source_status }
-sub rec_status { $_[0]->{rw} }
-sub width { $_[0]->{width} }
+sub candidate_rw { $_[0]->{rw} }
+sub input_channels { $_[0]->{input_channels} }
 }
 {
 package Audio::Nama::SlaveTrack;
-use Audio::Nama::Globals qw(:all);
-use v5.36; use Audio::Nama::Log qw(logpkg);
+use Audio::Nama::Globals qw(%tn);
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 no warnings qw(uninitialized redefine);
 our @ISA = 'Audio::Nama::Track';
-sub width { $tn{$_[0]->target}->width }
-sub rec_status { $tn{$_[0]->target}->rec_status }
+sub input_channels { $tn{$_[0]->target}->input_channels }
+sub source_channels { $tn{$_[0]->target}->source_channels }
+sub candidate_rw { $tn{$_[0]->target}->candidate_rw }
 sub full_path { $tn{$_[0]->target}->full_path} 
 sub playback_version { $tn{$_[0]->target}->playback_version} 
 sub source_type { $tn{$_[0]->target}->source_type}
@@ -353,13 +377,16 @@ sub dir { $tn{$_[0]->target}->dir }
 }
 {
 package Audio::Nama::BoostTrack; 
-use Audio::Nama::Globals qw(:all);
-use v5.36; use Audio::Nama::Log qw(logpkg);
+use Audio::Nama::Globals qw(MON OFF %tn $mode);
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 no warnings qw(uninitialized redefine);
 our @ISA = 'Audio::Nama::Track';
-sub rec_status{
-	my $track = shift;
+sub candidate_rw ($track) {
 	$mode->mastering ? MON :  OFF;
 }
 sub send_type { $tn{Main}->send_type }
@@ -367,58 +394,54 @@ sub send_id { $tn{Main}->send_id }
 }
 {
 package Audio::Nama::CacheRecTrack;
+use feature 'signatures';
 our $VERSION = 1.0;
-use Audio::Nama::Globals qw(:all);
-use Audio::Nama::Log qw(logpkg);
+use Audio::Nama::Globals qw(%tn);
 our @ISA = qw(Audio::Nama::SlaveTrack);
-sub current_version {
-	my $track = shift;
+sub source_channels ($track) { $tn{$track->target}->output_channels }
+sub current_version ($track) {
 	my $target = $tn{$track->target};
 	$target->last + 1
 }
-sub current_wav {
-	my $track = shift;
+sub current_wav ($track) {
 		$tn{$track->target}->name . '_' . $track->current_version . '.wav'
 }
-sub full_path { my $track = shift; Audio::Nama::join_path( $track->dir, $track->current_wav) }
+sub full_path ($track) { Audio::Nama::join_path( $track->dir, $track->current_wav) }
 }
 {
 package Audio::Nama::MixDownTrack; 
+use feature 'signatures';
 our $VERSION = 1.0;
-use Audio::Nama::Globals qw(:all);
-use Audio::Nama::Log qw(logpkg);
+use Audio::Nama::Globals qw(REC PLAY %tn);
 use SUPER;
 our @ISA = qw(Audio::Nama::Track);
-sub current_version {	
-	my $track = shift;
+sub current_version ($track) {
 	my $last = $track->last;
-	my $status = $track->rec_status;
+	my $status = $track->candidate_rw;
 	#logpkg(__FILE__,__LINE__,'debug', "last: $last status: $status");
 	if 	($status eq REC){ return ++$last}
 	elsif ( $status eq PLAY){ return $track->playback_version } 
 	else { return 0 }
 }
-sub source_status { 
-	my $track = shift; 
+sub source_status ($track) {
 	return 'Main' if $track->rec;
 	my $super = $track->super('source_status');
 	$super->($track)
 }
-sub destination {
-	my $track = shift; 
+sub destination ($track) {
 	$tn{Main}->destination if $track->play
 }
-sub rec_status {
- 	my $track = shift;
+sub candidate_rw ($track) {
 	$track->rw
-# 	return REC if $track->rw eq REC;
+# 	return REC if $track->rec;
 # 	Audio::Nama::Track::rec_status($track);
 }
 sub forbid_user_ops { 1 }
 }
 {
-package Audio::Nama::EditTrack; use Carp qw(carp cluck);
-use Audio::Nama::Globals qw(:all);
+package Audio::Nama::EditTrack;
+use feature 'signatures';
+use Audio::Nama::Globals qw(REC PLAY);
 use Audio::Nama::Log qw(logpkg);
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::Track';
@@ -431,24 +454,21 @@ sub AUTOLOAD {
 	$Audio::Nama::Edit::by_name{$self->name}->$call(@_);
 }
 sub DESTROY {}
-sub current_version {	
-	my $track = shift;
+sub current_version ($track) {
 	my $last = $track->last;
-	my $status = $track->rec_status;
+	my $status = $track->candidate_rw;
 	#logpkg(__FILE__,__LINE__,'debug', "last: $last status: $status");
 	if 	($status eq REC){ return ++$last}
 	elsif ( $status eq PLAY){ return $track->playback_version } 
 	else { return 0 }
 }
-sub playat_time {
-	logpkg(__FILE__,__LINE__,'logcluck',$_[0]->name . "->playat_time");
+sub timeline_position {
+	logpkg(__FILE__,__LINE__,'debug',$_[0]->name . "->timeline_position");
 	$_[0]->play_start_time
 }
 }
 {
 package Audio::Nama::VersionTrack;
-use Audio::Nama::Globals qw(:all);
-use Audio::Nama::Log qw(logpkg);
 our $VERSION = 1.0;
 our @ISA ='Audio::Nama::Track';
 sub set_version {}
@@ -456,6 +476,7 @@ sub versions { [$_[0]->version] }
 }
 {
 package Audio::Nama::Clip;
+use feature 'signatures';
 
 # Clips are the units of audio used to 
 #  to make sequences. 
@@ -469,41 +490,36 @@ package Audio::Nama::Clip;
 # their one-based position (index) in the sequence items array.
 # index is one-based.
 
-use Audio::Nama::Globals qw(:all);
-use Audio::Nama::Log qw(logpkg);
+use Audio::Nama::Globals qw(PLAY OFF);
 our $VERSION = 1.0;
 our @ISA = qw( Audio::Nama::VersionTrack Audio::Nama::Track );
 
-sub sequence { my $self = shift; $Audio::Nama::bn{$self->group} };
+sub sequence ($self) { $Audio::Nama::bn{$self->group} };
 
-sub index { my $self = shift; my $i = 0;
-	for( @{$self->sequence->items} ){
+sub index ($self) { my $i = 0;
+	for( $self->sequence->items->@* ){
 		$i++;
 		return $i if $self->name eq $_
 	}
 }
-sub predecessor {
-	my $self = shift;
+sub predecessor ($self) {
 	$self->sequence->clip($self->index - 1)
 }
-sub duration {
-	my $self = shift;
+sub duration ($self) {
 	$self->{duration} 
 		? Audio::Nama::Mark::duration_from_tag($self->{duration})
 		: $self->is_region 
-			? $self->region_end_time - $self->region_start_time 
+			? $self->endpoint - $self->startpoint
 			: $self->wav_length;
 }
-sub endpoint { 
-	my $self = shift;
-	$self->duration + ( $self->predecessor ?  $self->predecessor->endpoint : 0 )
+sub timeline_endpoint ($self) {
+	$self->duration + ( $self->predecessor ?  $self->predecessor->timeline_endpoint : 0 )
 }
-sub playat_time {
-	my $self = shift;
+sub timeline_position ($self) {
 	my $previous = $self->predecessor;
-	$previous ? $previous->endpoint : 0
+	$previous ? $previous->timeline_endpoint : 0
 }
-sub rec_status { $_[0]->version ? PLAY : OFF } 
+sub candidate_rw { $_[0]->version ? PLAY : OFF }
 
 # we currently are not compatible with offset run mode
 # perhaps we can enforce OFF status for clips under 
@@ -516,7 +532,7 @@ our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::Clip';
 use SUPER;
 use Audio::Nama::Object qw(duration);
-sub rec_status { OFF }
+sub candidate_rw { OFF }
 sub new { 
 	my ($class,%args) = @_;
 
@@ -536,16 +552,23 @@ sub new {
 } # end package
 { 
 package Audio::Nama::WetTrack; # for inserts
-use Audio::Nama::Globals qw(:all);
-use v5.36; use Audio::Nama::Log qw(logpkg);
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 our @ISA = 'Audio::Nama::SlaveTrack';
 }
 
 {
 package Audio::Nama::MidiTrack; 
-use Audio::Nama::Globals qw(:all);
-use v5.36;
+use Audio::Nama::Globals qw(REC PLAY MON OFF);
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 use SUPER;
 use Audio::Nama::Log qw(logpkg);
@@ -555,67 +578,66 @@ sub new {
 	my $self = super();
 	$self
 }
-# TODO enable
 sub mute {   
 	my $track = shift;
-	if ( $track->exists_midi )
-	{
-		Audio::Nama::midish_cmd( 'mute '  . $_[0]->current_midi ) 
-	}
+	my $engine = $track->engine or return;
+	$engine->mute_track($track->midi_version_name($_))
+		for $track->versions->@*;
 }
 sub unmute { 
 	my $track = shift;
-	if ( $track->exists_midi )
-	{
-		# mute unselected versions
-		map{ Audio::Nama::midish_cmd( 'mute '. midi_version_name($track->name, $_) ) }
-		grep{ $_ != $track->version } @{$track->versions};
-
-		Audio::Nama::midish_cmd( 'unmute '  . $_[0]->current_midi ) 
-	}
+	my $engine = $track->engine or return;
+	my $current = $track->current_midi;
+	$engine->mute_track($track->midi_version_name($_))
+		for grep { $track->midi_version_name($_) ne ($current // '') }
+			$track->versions->@*;
+	$engine->unmute_track($current);
 }
 sub rw_set {
 	my $track = shift;
 	my ($bus, $setting) = @_;
 	$track->{rw} = uc $setting;
 }
-sub exists_midi {
-	my $track = shift;
-	my ($tlist) = Audio::Nama::midish_cmd('print [tlist]');
-	$tlist =~ s/[}{]//g;
-	my ($match) = grep{$_ eq $track->current_midi} split " ", $tlist;
+sub exists_midi ($track) {
+	my $engine = $track->engine or return;
+	$engine->has_track($track->current_midi);
 }
-sub rec_status { 
-		my $self = shift;
-		if	 ( $self->rw eq REC and	$self->is_selected )							{ REC  } 
-		elsif( $self->rw eq REC and	! $self->is_selected )							{ PLAY } 
-		elsif( $self->rw eq PLAY )													{ PLAY }
+sub candidate_rw ($self) {
+		if	 ( $self->rec and	$self->is_selected )							{ REC  } 
+		elsif( $self->rec and	! $self->is_selected )							{ PLAY } 
+		elsif( $self->play )													{ PLAY }
 		else																		{ OFF  }
 }
 sub versions { $_[0]->{midi_versions} }
 
+sub show_tracks_setting ($track) {
+	return join(' v', REC, $track->current_version) if $track->rec;
+	$track->rw;
+}
+sub show_tracks_source      { $_[0]->source_id }
+sub show_tracks_destination { $_[0]->send_id }
+sub show_tracks_volume      {}
+sub show_tracks_pan         {}
 
-sub select_track {
-		my $track = shift;
+
+sub select_track ($track) {
 		$Audio::Nama::this_track = $track;
-		$track->unmute;
 		Audio::Nama::set_current_bus();
 }
-sub current_midi {
+sub current_midi ($track) {
 	# current MIDI track
 	# provides the name of the midish track corresponding to the selected version
 	# example: synth_2, for track synth, version 2
 	# analagous to current_wav() for audio track which would output synth_2.wav
 	 
-	my $track = shift;
 	
-	if 	($track->rec_status eq REC)
+	if 	($track->candidate_rw eq REC)
 	{ 
-		midi_version_name($track->name, $track->current_version)
+		$track->midi_version_name($track->current_version)
 	} 
-	elsif ( $track->rec_status eq PLAY)
+	elsif ( $track->candidate_rw eq PLAY)
 	{ 
-		midi_version_name($track->name, $track->playback_version)
+		$track->midi_version_name($track->playback_version)
 	} 
 	else 
 	{ 
@@ -639,34 +661,53 @@ sub set_io {
 	$track->set($id_field => $id);
 } 
 sub set_rw {
-	my $track = shift;
-	my ($bus, $setting) = @_;
+	my ($track, $setting) = @_;
 	Audio::Nama::throw("can't set MIDI track to MON. Setting is unchanged"), return if $setting eq MON;
+	if ($setting =~ /^(?:PLAY|REC)$/
+		and grep { ! defined $_ or ! length $_ }
+			($track->source_id, $track->send_id)) {
+		Audio::Nama::throw($track->name,
+			": set MIDI source and send before setting the track to $setting");
+		return;
+	}
+	my $current = $track->current_midi;
 	$track->{rw} = $setting;
-	# mute all versions
-	#$logic{$setting}->($bus, $setting);
-}
-sub create_midi_version {
-	my $track = shift;
-	my $n = shift;
-	Audio::Nama::add_midi_track(midi_version_name($track->name, $n), hide => 1);
-}
-sub set_version {
-	my ($track, $n) = @_;
-	my $name = $track->name;
-	if ($n == 0){
-		Audio::Nama::pager("$name: version set to zero, following bus default\n");
-		$track->set(version => $n)
-	} elsif ( grep{ $n == $_ } @{$track->versions} ){
-		Audio::Nama::pager("$name: anchoring version $n\n");
-		$track->set(version => $n);
-	} else { 
-		Audio::Nama::throw("$name: version $n does not exist, skipping.\n")
+	if ($setting eq OFF) {
+		my $engine = $track->engine;
+		$engine->mute_track($current) if $engine;
+	}
+	elsif ($setting eq PLAY) {
+		$track->unmute;
 	}
 }
-sub midi_version {
-	my $track = shift;
-	join '_', $track->name, $track->version if $track->version
+sub create_midi_version ($track, $n) {
+	Audio::Nama::add_midi_track($track->midi_version_name($n), hide => 1);
+}
+
+sub set_version ($track, $n) {
+    my $name = $track->name;
+	my $status = $track->candidate_rw;
+    if ($n == 0) {
+		my $v = $track->last;
+		$track->set( version => $v );
+        Audio::Nama::notify("$name: selecting latest playback version ($v). Current track status: $status");
+    } elsif (grep { $n == $_ } $track->versions->@*) {
+        Audio::Nama::notify("$name: selecting version $n. Current track status: $status");
+        $track->set(version => $n);
+    } else {
+        Audio::Nama::throw("$name: version $n does not exist, skipping.\n");
+        return;
+    }
+    my $destination = $track->midi_version;
+    Audio::Nama::midish_cmd("ct $destination") if $destination;
+}
+sub midi_version ($track) {
+	$track->midi_version_name($track->playback_version);
+}
+sub midi_version_name {
+	my ($track, $version) = @_;
+	return unless $version;
+	join '_', $track->name, $version;
 }
 
 }

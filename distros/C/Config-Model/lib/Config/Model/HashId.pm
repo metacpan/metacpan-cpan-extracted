@@ -7,7 +7,7 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model::HashId 2.169;
+package Config::Model::HashId 2.170;
 
 use Mouse;
 use 5.20.0;
@@ -571,7 +571,7 @@ Config::Model::HashId - Handle hash element for configuration model
 
 =head1 VERSION
 
-version 2.169
+version 2.170
 
 =head1 SYNOPSIS
 
@@ -606,7 +606,7 @@ Returns the number of elements of the hash.
 
 =head2 fetch_gist
 
-Returns the gist of the hash, i.e. a string containg the
+Returns the gist of the hash, i.e. a string containing the
 list of hash keys, truncated to 15 char.
 
 The gist value should be used in UI or in user messages, but should

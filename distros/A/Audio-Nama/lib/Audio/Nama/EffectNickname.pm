@@ -1,22 +1,25 @@
 package Audio::Nama::EffectNickname;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 use Role::Tiny;
 
 sub effect_nickname_count {
 	my ($track, $nick) = @_;
 	my $count = 0;
-	for my $FX ($track->user_ops_o){ $count++ if $FX->name =~ /^$nick\d*$/ }
+	for my $FX ($track->user_effects){ $count++ if $FX->name =~ /^$nick\d*$/ }
 	$count
 }
-sub unique_surname {
-	my ($track, $surname) = @_;
+sub unique_surname ($track, $surname) {
 	# increment supplied surname to be unique to the track if necessary 
 	# return arguments:
 	# $surname, $previous_surnames
 	my $max = undef;
 	my %found;
-	for my $FX ($track->user_ops_o)
+	for my $FX ($track->user_effects)
 	{ 
 		if( $FX->surname =~ /^$surname(\d*)$/)
 		{
@@ -27,11 +30,10 @@ sub unique_surname {
 	}
 	if (%found){ $surname.++$max, join ' ',sort keys %found } else { $surname }
 }
-sub unique_nickname {
-	my ($track, $nickname) = @_;
+sub unique_nickname ($track, $nickname) {
 	my $i = 0;
 	my @found;
-	for my $FX ($track->user_ops_o)
+	for my $FX ($track->user_effects)
 	{ 
 		if( $FX->name =~ /^$nickname(\d*)$/)
 		{
@@ -42,10 +44,9 @@ sub unique_nickname {
 	$nickname. (@found ? ++$i : ""), "@found"
 }
 # return effect IDs matching a surname
-sub with_surname {
-	my ($track, $surname) = @_;
+sub with_surname ($track, $surname) {
 	my @found;
-	for my $FX ($track->user_ops_o)
+	for my $FX ($track->user_effects)
 	{ push @found, $FX->id if $FX->surname eq $surname }
 	@found ? "@found" : undef
 }

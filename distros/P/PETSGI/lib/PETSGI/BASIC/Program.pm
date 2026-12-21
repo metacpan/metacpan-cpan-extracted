@@ -39,9 +39,41 @@ sub new {
     my ($class, %args) = @_;
     my %self = (
         start => defined $args{start} ? 0 + $args{start} : 0x0401,
-        lines => [],
+        _program_lines => [],
     );
-    return baptise \%self, $class, qw(start lines);
+    return baptise \%self, $class, qw(start _program_lines);
+}
+
+# No arguments: existing accessor. An array reference retains the previous
+# setter's behavior; a scalar BASIC listing appends a validated block.
+sub lines {
+    my ($self, @args) = @_;
+    return $self->_program_lines unless @args;
+    die "lines expects one BASIC source string or array reference\n" unless @args == 1;
+    my ($source) = @args;
+    return $self->_program_lines($source) if ref($source) eq 'ARRAY';
+    die "lines expects BASIC source text\n" if !defined($source) || ref($source);
+    $source =~ s/\r\n/\n/g;
+    my %seen = map { (0 + $_->[0]) => 1 } @{ $self->_program_lines };
+    my @pending;
+    my $row = 0;
+    for my $record (split /\n/, $source, -1) {
+        ++$row;
+        next if $record =~ /\A[ \t]*\z/;
+        die "invalid BASIC source at row $row: expected numbered line\n"
+            unless $record =~ /\A[ \t]*([0-9]+)[ \t]([^\r\x00]*)\z/;
+        my ($number, $text) = ($1, $2);
+        die "invalid BASIC line number at row $row: $number\n"
+            if $number > 63999;
+        $number = 0 + $number;
+        die "duplicate BASIC line number: $number (source row $row)\n"
+            if $seen{$number}++;
+        push @pending, [$number, $text];
+    }
+    # Parse the entire block before mutating the program; use the same
+    # insertion/tokenization path as individually generated lines.
+    $self->line(@$_) for @pending;
+    return $self;
 }
 
 sub line {

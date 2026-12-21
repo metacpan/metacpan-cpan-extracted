@@ -387,7 +387,16 @@ Takes one of C<udplite>,
 C<sctp> or C<mptcp>. The socket will use
 the UDP-Lite (C<IPPROTO_UDPLITE>), SCTP
 (C<IPPROTO_SCTP>) or MPTCP
-(C<IPPROTO_MPTCP>) protocol, respectively. I< Optional. Type enum. choice: 'mptcp', 'sctp', 'udplite'.  > 
+(C<IPPROTO_MPTCP>) protocol, respectively.
+
+Also takes C<mptcp-auto>, which is equivalent to C<mptcp> if
+MPTCP is available, and otherwise falls back to TCP. MPTCP is considered unavailable if the kernel
+does not support it, or if it has been disabled for the network namespace via the
+C<net.mptcp.enabled> sysctl. Whether MPTCP is available is checked again each time
+the socket is opened.
+
+This setting only applies to C<AF_INET> and C<AF_INET6>
+sockets of a matching socket type, and is ignored for all others. I< Optional. Type enum. choice: 'mptcp', 'sctp', 'udplite'.  > 
 
 =head2 BindIPv6Only
 
@@ -778,6 +787,93 @@ incoming or outgoing connections of the socket, respectively.
 See L<Smack|https://docs.kernel.org/admin-guide/LSM/Smack.html>
 for details. I< Optional. Type uniline.  > 
 
+=head2 XAttrEntryPoint
+
+Set an extended attribute on the socket, in the form
+C<NAME=VALUE>. The extended
+attribute's name must be in the C<user.> namespace, i.e. begin with the four
+characters C<user.>. Specifiers are expanded in both the name and the value, see
+L<systemd.unit(5)> for
+details on the available specifiers. These settings may be used more than once to set multiple
+extended attributes; assigning the empty string resets the list.
+
+The three variables control where the extended attributes are applied:
+C<XAttrEntryPoint> sets them on the file-system inode an
+C<AF_UNIX> socket is bound to (i.e. the socket node visible in the file system at
+the specified listening path; this only applies to C<AF_UNIX> sockets),
+C<XAttrListen> sets them on the listening socket, and
+C<XAttrAccept> sets them on the connection sockets accepted off the listening socket
+(and is thus only relevant in combination with
+C<Accept>=C<yes>).
+
+This is primarily useful to tag sockets so that they can be discovered and classified by other
+tools. For example, Varlink entrypoint sockets are supposed to be tagged with
+C<user.varlink=entrypoint> via C<XAttrEntryPoint>, which makes them
+discoverable via varlinkctl list-sockets, see
+L<varlinkctl(1)>.
+
+These settings require kernel support for extended attributes on socket inodes (available since
+Linux 7.0). Extended attributes that cannot be applied are logged at debug level and otherwise
+ignored. I< Optional. Type list of uniline.  > 
+
+=head2 XAttrListen
+
+Set an extended attribute on the socket, in the form
+C<NAME=VALUE>. The extended
+attribute's name must be in the C<user.> namespace, i.e. begin with the four
+characters C<user.>. Specifiers are expanded in both the name and the value, see
+L<systemd.unit(5)> for
+details on the available specifiers. These settings may be used more than once to set multiple
+extended attributes; assigning the empty string resets the list.
+
+The three variables control where the extended attributes are applied:
+C<XAttrEntryPoint> sets them on the file-system inode an
+C<AF_UNIX> socket is bound to (i.e. the socket node visible in the file system at
+the specified listening path; this only applies to C<AF_UNIX> sockets),
+C<XAttrListen> sets them on the listening socket, and
+C<XAttrAccept> sets them on the connection sockets accepted off the listening socket
+(and is thus only relevant in combination with
+C<Accept>=C<yes>).
+
+This is primarily useful to tag sockets so that they can be discovered and classified by other
+tools. For example, Varlink entrypoint sockets are supposed to be tagged with
+C<user.varlink=entrypoint> via C<XAttrEntryPoint>, which makes them
+discoverable via varlinkctl list-sockets, see
+L<varlinkctl(1)>.
+
+These settings require kernel support for extended attributes on socket inodes (available since
+Linux 7.0). Extended attributes that cannot be applied are logged at debug level and otherwise
+ignored. I< Optional. Type list of uniline.  > 
+
+=head2 XAttrAccept
+
+Set an extended attribute on the socket, in the form
+C<NAME=VALUE>. The extended
+attribute's name must be in the C<user.> namespace, i.e. begin with the four
+characters C<user.>. Specifiers are expanded in both the name and the value, see
+L<systemd.unit(5)> for
+details on the available specifiers. These settings may be used more than once to set multiple
+extended attributes; assigning the empty string resets the list.
+
+The three variables control where the extended attributes are applied:
+C<XAttrEntryPoint> sets them on the file-system inode an
+C<AF_UNIX> socket is bound to (i.e. the socket node visible in the file system at
+the specified listening path; this only applies to C<AF_UNIX> sockets),
+C<XAttrListen> sets them on the listening socket, and
+C<XAttrAccept> sets them on the connection sockets accepted off the listening socket
+(and is thus only relevant in combination with
+C<Accept>=C<yes>).
+
+This is primarily useful to tag sockets so that they can be discovered and classified by other
+tools. For example, Varlink entrypoint sockets are supposed to be tagged with
+C<user.varlink=entrypoint> via C<XAttrEntryPoint>, which makes them
+discoverable via varlinkctl list-sockets, see
+L<varlinkctl(1)>.
+
+These settings require kernel support for extended attributes on socket inodes (available since
+Linux 7.0). Extended attributes that cannot be applied are logged at debug level and otherwise
+ignored. I< Optional. Type list of uniline.  > 
+
 =head2 SELinuxContextFromNet
 
 Takes a boolean argument. When true, systemd
@@ -816,10 +912,12 @@ understood to the base of 1024. I< Optional. Type uniline.  >
 
 =head2 MessageQueueMaxMessages
 
-These two settings take integer values and
-control the mq_maxmsg field or the mq_msgsize field,
-respectively, when creating the message queue. Note that
-either none or both of these variables need to be set. See
+These two settings control the mq_maxmsg field or
+the mq_msgsize field, respectively, when creating the message queue.
+C<MessageQueueMaxMessages> takes an integer value.
+C<MessageQueueMessageSize> takes a size in bytes, and
+the usual suffixes K, M, G are supported and understood to the base of
+1024. Note that either none or both of these variables need to be set. See
 L<mq_setattr(3)>
 for details. I< Optional. Type uniline.  > 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/perl -w
 #
 # Recipe copy ranges must ascend: across the "c" steps of one Recipe, each
-# start is greater than the previous end (-11 section 5.1 says so for
+# start is greater than the previous end (-12 section 5.1 says so for
 # header Recipes; the agreed extension applies the same rule to body
 # Recipes). Together with 1 <= start <= end <= count, that is the whole
 # well-formedness rule for "c". A Recipe that breaks it is malformed and
@@ -68,7 +68,7 @@ our $ORIGINAL = join('',
 );
 
 # Hop 1 at test1.dkim2.com signs $ORIGINAL. Hop 2, in the same domain (so it
-# may change the body and keep From, -11 section 11.2), applies
+# may change the body and keep From, -12 section 11.2), applies
 # $change to an Email::MIME of what it received, records m=2, lets $mangle
 # rewrite that m=2 header, and signs. Returns the signed hop-2 message, the
 # hop-1 message and the m=2 header text.
@@ -113,7 +113,7 @@ sub with_recipe {
 # {"b":[{"c":[1,3]}]}. Each case below replaces it with a malformed one.
 my $append_footer = sub { $_[0]->body_set($_[0]->body_raw . "-- \r\nfooter\r\n") };
 
-# -11 §14.2 (contract D6): a bad step is "recipe <path> is invalid" (-11 lower case); a
+# -12 §14.2 (contract D6): a bad step is "recipe <path> is invalid" (-12 lower case); a
 # fraction or exponent anywhere is the document's fault ("contains invalid
 # JSON"); a range past the end is found applying the Recipe, as before.
 my $JSON = 'PERMERROR: Message-Instance m=2 contains invalid JSON';

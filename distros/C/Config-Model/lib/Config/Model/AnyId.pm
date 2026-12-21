@@ -7,13 +7,13 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model::AnyId 2.169;
+package Config::Model::AnyId 2.170;
 
 use 5.020;
 
 use Mouse;
 with "Config::Model::Role::NodeLoader";
-with "Config::Model::Role::Utils";
+use Config::Model::Utils qw/resolve_arg_shortcut/;
 
 use Config::Model::Exception;
 use Config::Model::Warper;
@@ -499,7 +499,7 @@ sub check_or_fix_content ($self, %args) {
 # internal function to check the validity of the index. Called when creating a new
 # index or when set_properties is called (init or during warp)
 sub check_idx ($self, @args) {
-    my %args = _resolve_arg_shortcut(\@args, 'index');
+    my %args = resolve_arg_shortcut(\@args, 'index');
     my $idx       = $args{index};
     my $silent    = $args{silent} || 0;
     my $check     = $args{check} || 'yes';
@@ -674,7 +674,7 @@ sub check_duplicates {
 }
 
 sub fetch_with_id ($self, @args) {
-    my %args = _resolve_arg_shortcut(\@args, 'index');
+    my %args = resolve_arg_shortcut(\@args, 'index');
     my $check = $self->_check_check( $args{check} );
     my $idx   = $args{index};
 
@@ -708,7 +708,7 @@ sub fetch_with_id ($self, @args) {
 }
 
 sub get ($self, @args) {
-    my %args = _resolve_arg_shortcut(\@args, 'path');
+    my %args = resolve_arg_shortcut(\@args, 'path');
     my $path    = delete $args{path};
     my $autoadd = 1;
     $autoadd = $args{autoadd} if defined $args{autoadd};
@@ -789,12 +789,12 @@ sub fetch ($self, @args) {
 }
 
 sub fetch_value ($self, @args) {
-    my %args = _resolve_arg_shortcut(\@args, 'idx');
+    my %args = resolve_arg_shortcut(\@args, 'idx');
     return $self->_fetch_value(%args, sub => 'fetch');
 }
 
 sub fetch_summary ($self, @args) {
-    my %args = _resolve_arg_shortcut(\@args, 'idx');
+    my %args = resolve_arg_shortcut(\@args, 'idx');
     return $self->_fetch_value(%args, sub => 'fetch_summary');
 }
 
@@ -818,7 +818,7 @@ sub _fetch_value ($self, %args) {
 }
 
 sub fetch_all_values ($self, @args) {
-    my %args = _resolve_arg_shortcut(\@args, 'mode');
+    my %args = resolve_arg_shortcut(\@args, 'mode');
     my $mode  = $args{mode};
     my $check = $self->_check_check( $args{check} );
 
@@ -1049,7 +1049,7 @@ Config::Model::AnyId - Base class for hash or list element
 
 =head1 VERSION
 
-version 2.169
+version 2.170
 
 =head1 SYNOPSIS
 

@@ -10,7 +10,7 @@ static_install = "auto"
 branch = "master"
 
 [FileGatherer]
-exclude_match = ['^images/.*', '^CLAUDE\.md$']
+exclude_match = ['^images/.*', '^CLAUDE\.md$', '^\.superpowers/']
 
 [unsupported]
 os = [

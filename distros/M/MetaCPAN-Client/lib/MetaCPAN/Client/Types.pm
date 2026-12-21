@@ -2,27 +2,32 @@ use strict;
 use warnings;
 package MetaCPAN::Client::Types;
 # ABSTRACT: type checking helper class
-$MetaCPAN::Client::Types::VERSION = '2.044000';
-use Type::Tiny      ();
+
+our $VERSION = '2.045000';
+
+use Type::Library -base;
+use Type::Utils -all;
 use Types::Standard ();
 use Ref::Util qw< is_ref >;
 
-use parent 'Exporter';
-our @EXPORT_OK = qw< Str Int Time ArrayRef HashRef Bool >;
-
-sub Str      { Types::Standard::Str      }
-sub Int      { Types::Standard::Int      }
-sub ArrayRef { Types::Standard::ArrayRef }
-sub HashRef  { Types::Standard::HashRef  }
-sub Bool     { Types::Standard::Bool     }
-
-sub Time {
-    return Type::Tiny->new(
-        name       => "Time",
-        constraint => sub { !is_ref($_) and /^[1-9][0-9]*(?:s|m|h)$/ },
-        message    => sub { "$_ is not in time format (e.g. '5m')" },
-    );
+for my $type (
+  Types::Standard::Str,
+  Types::Standard::Int,
+  Types::Standard::ArrayRef,
+  Types::Standard::HashRef,
+  Types::Standard::Bool,
+  Types::Standard::InstanceOf,
+  Types::Standard::HasMethods,
+) {
+  __PACKAGE__->meta->add_type($type);
 }
+
+declare 'Time',
+  as "Str",
+  where { /^[1-9][0-9]*(?:s|m|h)$/ },
+  message { "$_ is not in time format (e.g. '5m')" };
+
+__PACKAGE__->meta->make_immutable;
 
 1;
 
@@ -32,15 +37,17 @@ __END__
 
 =encoding UTF-8
 
+=for :stopwords Sawyer X Mickey Nasriachi Str InstanceOf
+
 =head1 NAME
 
 MetaCPAN::Client::Types - type checking helper class
 
 =head1 VERSION
 
-version 2.044000
+version 2.045000
 
-=head1 METHODS
+=head1 TYPES
 
 =head2 ArrayRef
 
@@ -53,6 +60,17 @@ version 2.044000
 =head2 Str
 
 =head2 Time
+
+=head2 InstanceOf
+
+=head1 BUGS
+
+Please report any bugs or feature requests on the bugtracker website
+L<https://github.com/metacpan/MetaCPAN-Client/issues>
+
+When submitting a bug or request, please include a test-file or a
+patch to an existing test-file that illustrates the bug or desired
+feature.
 
 =head1 AUTHORS
 

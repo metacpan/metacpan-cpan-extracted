@@ -26,6 +26,7 @@ use FindBin ();
 use lib "$FindBin::RealBin/../../../lib";
 use PETSGI::BrowserInfo qw(browser_info);
 exit if browser_info(
+    standalone_id=>'x16-serial-music', standalone_note=>'Music-only variant, without the downloadable games.',
     title => 'PETSGI Christmas Edition',
     description => 'A festive menu of games, music and Christmas-themed demos.',
     platform => 'x16',

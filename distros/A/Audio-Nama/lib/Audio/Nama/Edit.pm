@@ -1,6 +1,6 @@
 {
 package Audio::Nama::Edit;
-use Audio::Nama::Globals qw(:singletons :trackrw);
+use Audio::Nama::Globals qw($config REC PLAY);
 
 # each edit is identified by:
 #  -  host track name
@@ -8,9 +8,13 @@ use Audio::Nama::Globals qw(:singletons :trackrw);
 #  -  edit name (i.e. sax-v1) used as key in %by_name
 #
 
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
-use Carp;
+use Carp qw(confess croak);
 no warnings qw(uninitialized);
 our @ISA;
 our($n, %by_index, %by_name);
@@ -21,6 +25,7 @@ use Audio::Nama::Object qw(
 				rec_end_mark_name
 				host_track
 				host_version
+				edit_label
 				fades
 				 );
 
@@ -34,6 +39,7 @@ sub initialize {
 sub next_n { ++$n }
 
 sub new {
+	local $Audio::Nama::this_track = $Audio::Nama::this_track;
 	my $class = shift;	
 	my %vals = @_;
 
@@ -46,6 +52,7 @@ sub new {
 			@_ 
 		}, $class;
 
+    $n = $self->n if $self->n > $n;
 	$by_name{ $self->edit_name } = $self;
 	$by_index{ $self->n } = $self;
 
@@ -72,13 +79,13 @@ sub new {
 
 	# (maybe it already exists)
 	
-	my $version_mix = Audio::Nama::Track->new(
+	my $version_mix = $Audio::Nama::tn{$self->edit_root_name} // Audio::Nama::Track->new(
 
 		name 		=> $self->edit_root_name, # i.e. sax-v5
 	#	rw			=> REC,                 # set by ->activate_bus
 		source_type => 'bus',
 		source_id 	=> 'bus',
-		width		=> 2,                     # default to stereo 
+		input_channels		=> 2,                     # default to stereo
 		group   	=> $self->host_track,     # i.e. sax
 		hide		=> 1,
 	); 
@@ -95,7 +102,7 @@ sub new {
 	my $host_track_alias = $Audio::Nama::tn{$self->host_alias} // 
 		Audio::Nama::VersionTrack->new(
 			name 	=> $self->host_alias,
-			version => $host->playback_version, # static
+			version => $self->host_version, # static
 			target  => $host->name,
 			rw		=> PLAY,                  # do not REC
 			group   => $self->edit_root_name,  # i.e. sax-v5
@@ -112,36 +119,31 @@ sub new {
 		rw			=> REC,
 		source_type => $host->source_type,
 		source_id	=> $host->source_id,
+		input_channels 		=> $host_track_alias->file_channels,
 		group		=> $self->edit_root_name,  # i.e. sax-v5
 		hide		=> 1,
 	); 
 	$self
 }
-sub edit_root_name {
-	my $self = shift;
+sub edit_root_name ($self) {
 	join '-', $self->host_track, 'v'.$self->host_version;
 }
-sub edit_name {
-	my $self = shift;
-	join '-', $self->edit_root_name, 'edit'.$self->n
+sub edit_name ($self) {
+	join '-', $self->edit_root_name, ($self->edit_label // ('edit'.$self->n))
 }
-sub host_alias {
-	my $self = shift;
+sub host_alias ($self) {
 	join '-', $self->edit_root_name, 'original'
 }
 
 # default mark names
 
-sub play_start_name {
-	my $self = shift;
+sub play_start_name ($self) {
 	$self->play_start_mark_name || (join '-', $self->edit_name,'play-start')
 }
-sub rec_start_name {
-	my $self = shift;
+sub rec_start_name ($self) {
 	$self->rec_start_mark_name || (join '-', $self->edit_name,'rec-start')
 }
-sub rec_end_name {
-	my $self = shift;
+sub rec_end_name ($self) {
 	$self->rec_end_mark_name || (join '-', $self->edit_name,'rec-end')
 }
 
@@ -151,20 +153,16 @@ sub rec_end_mark    { $Audio::Nama::Mark::by_name{$_[0]->rec_end_name}    }
 
 # the following are unadjusted values
 
-sub play_start_time {
-	my $self = shift;
+sub play_start_time ($self) {
 	$self->marktime('play_start_name')
 }
-sub rec_start_time {
-	my $self = shift;
+sub rec_start_time ($self) {
 	$self->marktime('rec_start_name')
 }
-sub rec_end_time {
-	my $self = shift;
+sub rec_end_time ($self) {
 	$self->marktime('rec_end_name')
 }
-sub play_end_time {
-	my $self = shift;
+sub play_end_time ($self) {
 	$self->marktime('rec_end_name') + $config->{edit_playback_end_margin}
 }
 
@@ -180,21 +178,19 @@ sub store_fades { # replacing previous
 	$edit->remove_fades;
 	$edit->set(fades => \@indices)
 }
-sub remove_fades {
-	my $edit = shift;
-	map{ $_->remove } map{ $Audio::Nama::Fade::by_index{$_} } @{$edit->fades};
+sub remove_fades ($edit) {
+	map{ $_->remove } map{ $Audio::Nama::Fade::by_index{$_} } $edit->fades->@*;
 	$edit->set(fades => []);
 }
 
-sub destroy {
-	my $edit = shift;
+sub destroy ($edit) {
 
 	# remove object from index hash
 	delete $by_index{$edit->n};
 	delete $by_name{$edit->edit_name};
 
 	# list edit track WAV files
-	my @wavs = values %{$edit->edit_track->targets};
+	my @wavs = values $edit->edit_track->targets->%*;
 
 	#   track removal also takes care of fades # VERIFY
 	#	my $fades = $edit->fades;
@@ -228,7 +224,7 @@ sub destroy {
 	# remove edit track WAV files if we've reached here
 	map{ 
 		my $path = Audio::Nama::join_path(Audio::Nama::this_wav_dir(), $_);
-		Audio::Nama::pager("removing $path");
+		Audio::Nama::notify("removing $path");
 		#unlink $path;
 	} @wavs;
 }
@@ -246,7 +242,14 @@ sub edit_track 		{ $Audio::Nama::tn{$_[0]->edit_name} }             # in version
 # -------- Edit routines; Main Namespace ------
 {
 package Audio::Nama;
-use v5.36; use Carp;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
+use Carp;
+use Audio::Nama::TimelineAdjustment qw(timeline_adjustment);
+use Path::Tiny qw(path);
 no warnings 'uninitialized';
 
 our (
@@ -258,99 +261,131 @@ our (
 );
 	
 
-sub detect_keystroke_p {
-	$project->{events}->{stdin} = AE::io(*STDIN, 0, sub {
-		&{$text->{term_attribs}->{'callback_read_char'}}();
-		
-		abort_set_edit_points(), return
-			if $text->{term_attribs}->{line_buffer} eq "q"
-			or $text->{term_attribs}->{line_buffer} eq "Q";
+# Capture state is temporary; completed points remain available to new-edit.
+my ($edit_marking, $edit_prompt_active);
 
-		if (   $text->{term_attribs}->{line_buffer} eq "p"
-			or $text->{term_attribs}->{line_buffer} eq "P"){ get_edit_mark()}
-		else{ reset_input_line() }
-	});
-}
-
-sub reset_input_line {
-	$text->{term_attribs}->{line_buffer} = q();
-	$text->{term_attribs}->{point} 		= 0;
-	$text->{term_attribs}->{end}   		= 0;
-}
-
-
-{ my $p;
-  my @_edit_points; 
-  my @names = qw(dummy play-start rec-start rec-end);
+sub edit_marking_active { defined $edit_marking }
 
 sub initialize_edit_points {
-	$p = 0;
-    @_edit_points = ();
-}
-sub abort_set_edit_points {
-	Audio::Nama::throw("...Aborting!");
-	reset_input_line();
-	ecasound_iam('stop');
-	initialize_edit_points();
-	detect_spacebar();
+    undef $edit_marking;
+    $setup->{edit_points} = [];
+    delete $setup->{edit_label};
+    delete $setup->{edit_host_track};
+    delete $setup->{edit_host_version};
 }
 
-sub get_edit_mark {
-	$p++;
-	if($p <= 3){  # record mark
-		my $pos = ecasound_iam('getpos');
-		push @_edit_points, $pos;
-		Audio::Nama::pager(" got $names[$p] position ".d1($pos));
-		reset_input_line();
-		if( $p == 3){ complete_edit_points() }
-		else{
-		#$text->{term}->stuff_char(10);
-		#	&{$text->{term_attribs}->{'callback_read_char'}}();
-		}
-	}
-}
-sub complete_edit_points {
-	@{$setup->{edit_points}} = @_edit_points; # save to global
-	ecasound_iam('stop');
-	Audio::Nama::pager("\nEngine is stopped\n");
-	detect_spacebar();
-	print prompt(), " ";
-}
-}
 sub set_edit_points {
-	$tn{$this_edit->edit_name}->set(rw => OFF) if defined $this_edit;
-	Audio::Nama::throw("You must use a playback-only mode to setup edit marks. Aborting"), 
-		return 1 if Audio::Nama::ChainSetup::really_recording();
-	Audio::Nama::throw("You need stop the engine first. Aborting"), 
-		return 1 if $this_engine->started();
-	Audio::Nama::pager("Ready to set edit points!");
-	sleeper(0.2);
-	Audio::Nama::pager(q(Press the "P" key three times to mark positions for:
-    + play-start
-    + record-start
-    + record-end
-
-Press "Q" to quit.
-
-Engine will start in 2 seconds.));
-	initialize_edit_points();
- 	$project->{events}->{set_edit_points} = timer(2, 0, 
-	sub {
-		reset_input_line();
-		detect_keystroke_p();
-		ecasound_iam('start');
-		Audio::Nama::pager("\n\nEngine is running\n");
-		print prompt();
-	});
+    return if $edit_prompt_active;
+    return if Audio::Nama::ChainSetup::really_recording();
+    initialize_edit_points();
+    Audio::Nama::notify('F3: playback start and name; F4: record start, then record end; Esc: stop and offer to exit.');
 }
+
+sub mark_play_start ($name = undef) {
+    return if $edit_prompt_active;
+    if (Audio::Nama::ChainSetup::really_recording()) {
+        Audio::Nama::throw('Use playback-only mode to mark edit points.');
+        return;
+    }
+    my $host = $this_track;
+    my $version = $host->playback_version;
+    unless (defined $version) {
+        Audio::Nama::throw('Select a track with a playback version first.');
+        return;
+    }
+    my $time = current_timeline_position();
+    my $running = $this_engine->started();
+    stop_transport();
+    set_timeline_position($time);
+    $edit_prompt_active = 1;
+    my $accept = sub ($label) {
+        if (defined $label and length $label) {
+            my $full_name = join '-', $host->name, 'v'.$version, $label;
+            unless (valid_track_name($label) and valid_track_name($full_name)) {
+                return 0;
+            }
+        }
+        $edit_prompt_active = 0;
+        if (defined $label) {
+            initialize_edit_points();
+            $edit_marking = [$host->name, $version];
+            $setup->{edit_host_track} = $host->name;
+            $setup->{edit_host_version} = $version;
+            $setup->{edit_label} = $label if length $label;
+            $setup->{edit_points} = [$time];
+            Audio::Nama::notify('Marked playback start at '.d1($time).'; F4 sets record start.');
+        }
+        start_transport() if $running;
+        return 1;
+    };
+    if (defined $name) {
+        $edit_prompt_active = 0 unless $accept->($name);
+        return;
+    }
+    my $ok = eval {
+        $ui->prompt_for_text('Edit name? ', sub ($label) {
+            $ui->prompt_for_text('Edit name? ', __SUB__) unless $accept->($label);
+        });
+        1;
+    };
+    unless ($ok) { $edit_prompt_active = 0; die $@ }
+}
+
+sub mark_edit_record_point ($index) {
+    return if $edit_prompt_active;
+    return if Audio::Nama::ChainSetup::really_recording();
+    unless ($edit_marking) {
+        Audio::Nama::throw('Set playback start with F3 first.');
+        return;
+    }
+    unless ($this_track->name eq $edit_marking->[0]
+            and $this_track->playback_version == $edit_marking->[1]) {
+        Audio::Nama::throw('Return to the track and version where edit marking started.');
+        return;
+    }
+    my $points = $setup->{edit_points};
+    unless (@$points >= $index) {
+        Audio::Nama::throw('Set record start first.');
+        return;
+    }
+    my $time = current_timeline_position();
+    unless ($index == 1 ? $time >= $points->[0] : $time > $points->[1]) {
+        Audio::Nama::throw('Edit points must satisfy playback start <= record start < record end.');
+        return;
+    }
+    splice @$points, $index;
+    $points->[$index] = $time;
+    if ($index == 2) {
+        stop_transport();
+        undef $edit_marking;
+        Audio::Nama::notify('Edit points complete. Use new-edit to create the edit.');
+    } else {
+        Audio::Nama::notify('Marked record start at '.d1($time).'; F4 sets record end.');
+    }
+}
+sub mark_rec_start { mark_edit_record_point(1) }
+sub mark_rec_end { mark_edit_record_point(2) }
+sub mark_edit_record { mark_edit_record_point(@{$setup->{edit_points} // []} >= 2 ? 2 : 1) }
+
+sub cancel_edit_marking {
+    return if $edit_prompt_active;
+    return unless edit_marking_active();
+    stop_transport();
+    $edit_prompt_active = 1;
+    $ui->prompt_yn('Exit edit-point capture?', 'no', sub ($yes) {
+        $edit_prompt_active = 0;
+        initialize_edit_points() if $yes;
+    });
+}
+
 sub transfer_edit_points {
 	Audio::Nama::throw("Use 'set_edit_points' command to specify edit region"), return
-		 unless scalar @{$setup->{edit_points}};
+		 unless scalar $setup->{edit_points}->@*;
 	my $edit = shift;
 	Audio::Nama::Mark->new( name => $edit->play_start_name, time => $setup->{edit_points}->[0]);
 	Audio::Nama::Mark->new( name => $edit->rec_start_name,  time => $setup->{edit_points}->[1]);
 	Audio::Nama::Mark->new( name => $edit->rec_end_name,    time => $setup->{edit_points}->[2]);
-	@{$setup->{edit_points}} = ();
+	initialize_edit_points();
 }
 
 sub generate_edit_record_setup { # for current edit
@@ -368,48 +403,53 @@ sub new_edit {
 
 	# abort for many different reasons
 	
-	Audio::Nama::throw("You must use 'set-edit-points' before creating a new edit. Aborting."),
-		return unless defined $setup->{edit_points};
-	my $overlap = grep { 
-		my $fail;
-		my $rst = $_->rec_start_time;
-		my $ret = $_->rec_end_time;
-		my $nst = $setup->{edit_points}->[1];
-		my $net = $setup->{edit_points}->[2];
-		my $rst1 = d1($rst);
-		my $ret1 = d1($ret);
-		my $nst1 = d1($nst);
-		my $net1 = d1($net);
-		Audio::Nama::throw("New rec-start time $nst1 conflicts with Edit ",
-			$_->n, ": $rst1 < $nst1 < $ret1"), $fail++
-			if $rst < $nst and $nst < $ret;
-		Audio::Nama::throw("New rec-end time $net1 conflicts with Edit ",
-			$_->n, ": $rst1 < $net1 < $ret1"), $fail++
-			if $rst < $net and $net < $ret;
-		Audio::Nama::throw("New rec interval $nst1 - $net1 conflicts with Edit ",
-			$_->n, ": $rst1 - $ret1"), $fail++
-			if $nst < $rst and $ret < $net;
-		$fail
-	} grep{ $_->host_track eq $this_track->name} 
-		values %Audio::Nama::Edit::by_name;
-	Audio::Nama::throw("Aborting."), return if $overlap;
-	my $name = $this_track->name;
-	my $editre = qr($name-v\d+-edit\d+);
-	Audio::Nama::throw("$name: editing of edits is not currently allowed."),
-		return if $name =~ /-v\d+-edit\d+/;
-	Audio::Nama::throw("$name: must be in PLAY mode.
-Edits will be applied against current version"), 
-		return unless $this_track->play 
-			or $this_track->rec and
-			grep{ /$editre/ } keys %Audio::Nama::Track::by_name;
+    my $points = $setup->{edit_points};
+    unless (ref $points eq 'ARRAY' and @$points == 3
+            and not grep { not defined $_ } @$points) {
+        Audio::Nama::throw('Mark playback start, record start and record end before new-edit.');
+        return;
+    }
+    unless ($points->[0] <= $points->[1] and $points->[1] < $points->[2]) {
+        Audio::Nama::throw('Edit points must satisfy playback start <= record start < record end.');
+        return;
+    }
+    my $name = $this_track->name;
+    my $version = $this_track->playback_version;
+    if (defined $setup->{edit_host_track}
+            and ($name ne $setup->{edit_host_track}
+                or $version != $setup->{edit_host_version})) {
+        Audio::Nama::throw('These edit points belong to another track or version.');
+        return;
+    }
+    my @existing = values %Audio::Nama::Edit::by_index;
+    if (grep { $_->edit_name eq $name } @existing) {
+        Audio::Nama::throw("$name: editing of edits is not currently allowed.");
+        return;
+    }
+    unless ($this_track->candidate_play
+            or ($this_track->candidate_rec and grep { $_->host_track eq $name } @existing)) {
+        Audio::Nama::throw("$name: must be in PLAY mode. Edits apply to the current version.");
+        return;
+    }
+    for my $old (@existing) {
+        next unless $old->host_track eq $name and $old->host_version == $version;
+        if ($points->[1] < $old->rec_end_time and $old->rec_start_time < $points->[2]) {
+            Audio::Nama::throw('Recording interval overlaps edit '.$old->n.'.');
+            return;
+        }
+    }
+    my $label = $setup->{edit_label};
+    my $track_name = join '-', $name, 'v'.$version, ($label // ('edit'.($Audio::Nama::Edit::n + 1)));
+    return unless valid_track_name($track_name);
 
 	# create edit
 	
 	my $v = $this_track->playback_version;
-	Audio::Nama::pager("$name: creating new edit against version $v");
+	Audio::Nama::notify("$name: creating new edit against version $v");
 	my $edit = Audio::Nama::Edit->new(
 		host_track 		=> $this_track->name,
 		host_version	=> $v,
+        (defined $label ? (edit_label => $label) : ()),
 	);
 	$this_track->current_edit->{$v} = $edit->n;
 	$this_edit = $edit;
@@ -440,7 +480,7 @@ Edits will be applied against current version"),
 sub edit_action {
 	my $action = shift;
 	defined $this_edit or Audio::Nama::throw("Please select an edit and try again."), return;
-	set_edit_mode();
+	return unless set_edit_mode();
 	$this_edit->host_alias_track->set(rw => PLAY); # all 
 	$edit_actions{$action}->();
 	request_setup();
@@ -450,7 +490,7 @@ sub edit_action {
 # 	return unless $is_setup;
 # 	if ($action !~ /record/){
 # 		$mode->{loop_enable}++;
-# 		@{$setup->{loop_endpoints}} = (0,$setup->{audio_length} - 0.05);
+# 		$setup->{loop_endpoints}->@* = (0,$setup->{audio_length} - 0.05);
 # 		#  and transport_start()
 # 	}
 # 	connect_transport(); 
@@ -461,32 +501,37 @@ sub end_edit_mode  	{
 
 	# regenerate fades
 	
-	$mode->{offset_run} = 0; 
 	$mode->{loop_enable} = 0;
-	disable_offset_run_mode();	
+	clear_timeline_adjustment();
 	$this_track = $this_edit->host if defined $this_edit;
 	undef $this_edit;
 	request_setup();
 }
 sub destroy_edit {
-	Audio::Nama::throw("no edit selected"), return unless $this_edit;
-	my $reply;
-   	#	= $text->{term}->readline('destroy edit "'.$this_edit->edit_name.
-	# qq(" and all its WAV files?? [n] ));
-	if ( $reply =~ /y/i ){
-		Audio::Nama::pager("permanently removing edit");
-		$this_edit->destroy;
-	}
-	#$text->{term}->remove_history($text->{term}->where_history);
-	$this_track = $this_edit->host;
-	end_edit_mode();
+    Audio::Nama::throw('No edit selected'), return unless $this_edit;
+    my $edit = $this_edit;
+    $ui->prompt_yn('Destroy edit "'.$edit->edit_name.'" and its audio files?', 'no', sub ($yes) {
+        return unless $yes;
+        $edit->destroy;
+        end_edit_mode() if defined $this_edit and $this_edit == $edit;
+    });
 }
-sub set_edit_mode 	{ $mode->{offset_run} = edit_mode_conditions() ?  1 : 0 }
-sub edit_mode		{ $mode->{offset_run} and defined $this_edit}
+sub set_edit_mode {
+	return unless edit_mode_conditions();
+	$setup->{timeline_adjustment} = {
+		type => 'edit',
+		timeline_play_start => $this_edit->play_start_time,
+		timeline_play_end => $this_edit->play_end_time,
+	};
+    return 1;
+}
+sub edit_mode {
+	timeline_adjustment_type() eq 'edit' and defined $this_edit
+}
 sub edit_mode_conditions {        
 	defined $this_edit or Audio::Nama::throw('No edit is defined'), return;
 	defined $this_edit->play_start_time or Audio::Nama::throw('No edit points defined'), return;
-	$this_edit->host_alias_track->play
+	$this_edit->host_alias_track->candidate_play
 		or Audio::Nama::throw('host alias track : ',$this_edit->host_alias,
 				" status must be PLAY"), return;
 
@@ -530,155 +575,53 @@ sub edit_fades {
 					track => $this_edit->edit_name,
 	); 
 }
-### edit region computations
-# pass $args hash with following fields:
-#
-### track values
-# trackname
-# playat
-# region_start
-# region_end
-# setup_length
-#
-### edit values
-# edit_play_start
-# edit_play_end
-#
-### dispatch tables
-# playat_dispatch
-# region_start_dispatch
-# region_end_dispatch
-#
-### output values
-# 
-# new_playat
-# new_region_start
-# new_region_end
-
-sub region_start_dispatch { 
-	my ($args, $key) = @_;
-	my %table = (
-
-    out_of_bounds_near				=> "*",
-    out_of_bounds_far				=> "*",	
-
-	play_start_during_playat_delay	=> $args->{region_start},
-	no_region_play_start_during_playat_delay =>  0,
-
-	play_start_within_region 
-				=> $args->{region_start} + $args->{edit_play_start} - $args->{playat},
-	no_region_play_start_after_playat_delay
-				=> $args->{region_start} + $args->{edit_play_start} - $args->{playat},
+sub timeline_play_start_position {
+	return unless timeline_adjustment_active();
+	$setup->{timeline_adjustment}->{timeline_play_start}
+}
+sub timeline_play_end_position {
+	return unless timeline_adjustment_active();
+	$setup->{timeline_adjustment}->{timeline_play_end}
+}
+sub adjusted_time_from_timeline_position {
+	my $timeline_position = shift;
+	return $timeline_position unless timeline_adjustment_active();
+	$timeline_position - timeline_play_start_position()
+}
+sub timeline_position_from_adjusted_time {
+	my $adjusted_time = shift;
+	return $adjusted_time unless timeline_adjustment_active();
+	$adjusted_time + timeline_play_start_position()
+}
+sub adjusted_playback_position_from_timeline_position {
+	my $timeline_position = shift;
+	my $adjusted_position = adjusted_time_from_timeline_position(
+		$timeline_position
 	);
-	$table{$key}
+	$adjusted_position < 0 ? 0 : $adjusted_position
 }
-sub playat_dispatch {
-	my ($args, $key) = @_;
-	my %table = (
-    out_of_bounds_near				=> "*",
-    out_of_bounds_far				=> "*",	
-
-	play_start_during_playat_delay	=> $args->{playat} - $args->{edit_play_start},
-	no_region_play_start_during_playat_delay
-									=> $args->{playat} - $args->{edit_play_start},
-
-	play_start_within_region   				=> 0,
-	no_region_play_start_after_playat_delay => 0,
-	);
-	$table{$key}
+sub timeline_adjustment_active { defined $setup->{timeline_adjustment} }
+sub timeline_adjustment_type {
+	return '' unless timeline_adjustment_active();
+	$setup->{timeline_adjustment}->{type}
 }
-sub region_end_dispatch {
-	my ($args, $key) = @_;
-	my %table = (
-    out_of_bounds_near				=> "*",
-    out_of_bounds_far				=> "*",	
-
-	play_start_during_playat_delay	
-		=>  $args->{region_start} + $args->{edit_play_end} - $args->{playat},
-	no_region_play_start_during_playat_delay 
-		=>                  $args->{edit_play_end} - $args->{playat},
-
-	play_start_within_region 
-		=>  $args->{region_start} + $args->{edit_play_end} - $args->{playat},
-	no_region_play_start_after_playat_delay
-		=>                  $args->{edit_play_end} - $args->{playat},
-	);
-	$table{$key}
+sub offset_run_positioning_mark {
+	return unless is_offset_run_mode();
+	$setup->{timeline_adjustment}->{positioning_mark}
 }
-sub new_playat {
-	my $args = shift;
-	playat_dispatch($args, edit_case($args));
-}
-sub new_region_start { 
-	my $args = shift;
-	region_start_dispatch($args, edit_case($args));
-}
-sub new_region_end {   
-	my $args = shift;
-	my $end = region_end_dispatch($args, edit_case($args));
-	return $end if $end eq '*';
-	$end < $args->{setup_length} ? $end : $args->{setup_length}
-};
-# the following value will always allow enough time
-# to record the edit. it may be longer than the 
-# actual WAV file in some cases. (I doubt that
-# will be a problem.)
-
-sub edit_case {
-	my $args = shift;
-
-	# logic for no-region case
-	
-    if ( ! $args->{region_start} and ! $args->{region_end}  )
-	{
-		if( $args->{edit_play_end} < $args->{playat})
-			{ "out_of_bounds_near" }
-		elsif( $args->{edit_play_start} > $args->{playat} + $args->{setup_length})
-			{ "out_of_bounds_far" }
-		elsif( $args->{edit_play_start} >= $args->{playat})
-			{"no_region_play_start_after_playat_delay"}
-		elsif( $args->{edit_play_start} < $args->{playat} and $args->{edit_play_end} > $args->{playat} )
-			{ "no_region_play_start_during_playat_delay"}
-	} 
-	# logic for region present case
-	
-	elsif ( defined $args->{region_start} and defined $args->{region_end} )
-	{ 
-		if ( $args->{edit_play_end} < $args->{playat})
-			{ "out_of_bounds_near" }
-		elsif ( $args->{edit_play_start} > $args->{playat} + $args->{region_end} - $args->{region_start})
-			{ "out_of_bounds_far" }
-		elsif ( $args->{edit_play_start} >= $args->{playat})
-			{ "play_start_within_region"}
-		elsif ( $args->{edit_play_start} < $args->{playat} and $args->{playat} < $args->{edit_play_end})
-			{ "play_start_during_playat_delay"}
-		else {carp "$args->{trackname}: fell through if-then"}
-	}
-	else { carp "$args->{trackname}: improperly defined region" }
-}
-
-sub play_start_time {
-	defined $this_edit 
-		? $this_edit->play_start_time 
-		: $setup->{offset_run}->{start_time} # zero unless offset run mode
-}
-sub play_end_time {
-	defined $this_edit 
-		? $this_edit->play_end_time 
-		: $setup->{offset_run}->{end_time}   # undef unless offset run mode
-}
-sub edit_vars {
-	my $edit = shift || $this_edit;
-	Audio::Nama::throw("edit is undefined"), return unless $edit;
-	my $track = $Audio::Nama::tn{$edit}->{host_track};
+sub clear_timeline_adjustment { undef $setup->{timeline_adjustment} }
+sub timeline_adjustment_args {
+	my $track = shift;
+	Audio::Nama::throw("track is undefined"), return unless $track;
 	{
 	trackname      	=> $track->name,
-	playat 			=> $track->playat_time,
-	region_start   	=> $track->region_start_time,
-	region_end 		=> $track->region_end_time,
-	edit_play_start => $edit->play_start_time(),
-	edit_play_end	=> $edit->play_end_time(),
-	setup_length 	=> $track->wav_length(),
+	has_region     	=> $track->is_region,
+	playat 			=> $track->timeline_position,
+	region_start   	=> $track->startpoint,
+	region_end 		=> $track->endpoint,
+	timeline_play_start => timeline_play_start_position(),
+	timeline_play_end   => timeline_play_end_position(),
+	wav_length          => $track->wav_length(),
 	}
 }
 
@@ -696,9 +639,9 @@ sub explode_track {
 	# quit if I am already a mix track
 
 	Audio::Nama::throw($track->name,": I am already a mix track. I cannot explode!"),return
-		if $track->is_mixing; # XX should not be allowed to explode if track is set to PLAY
+		if $track->is_mixer;
 
-	my @versions = @{ $track->versions };
+	my @versions = $track->versions->@*;
 
 	# quit if I have only one version
 
@@ -711,8 +654,7 @@ sub explode_track {
 	my @names = map{ "$host-v$_"} @versions;
 	my @exists = grep{ $Audio::Nama::tn{$_} } @names;
 	Audio::Nama::throw("@exists: tracks already exist. Aborting."), return if @exists;
-	my $current = cwd;
-	chdir this_wav_dir();
+	my $wav_dir = path(this_wav_dir())->absolute;
 	for my $i (@versions){
 
 		# make a track
@@ -726,11 +668,11 @@ sub explode_track {
 
 		# symlink the WAV file we want
 
-		symlink $track->targets->{$i}, "$name.wav";
+		symlink $track->targets->{$i}, $wav_dir->child("$name.wav")
+            or throw("Cannot link $name.wav: $!");
 
 
 	}
-	chdir $current;
 }	
 
 sub select_edit {
@@ -787,52 +729,53 @@ sub merge_edits {
 	Audio::Nama::throw("Please select an edit and try again."), return
 		unless defined $edit;
 	Audio::Nama::throw($edit->host_alias, ": track must be PLAY status.  Aborting."), return
-		unless $edit->host_alias_track->play;
+		unless $edit->host_alias_track->candidate_play;
 	Audio::Nama::throw("Use exit_edit_mode and try again."), return if edit_mode();
 
 	# create merge message
 	my $v = $edit->host_version;
-	my %edits = 
-		map{ my ($edit) = $tn{$_}->name =~ /edit(\d+)$/;
-			 my $ver  = $tn{$_}->playback_version;
-			 $edit => $ver
-		} grep{ $tn{$_}->name =~ /edit\d+$/ and $tn{$_}->play} 
-		$edit->version_bus->tracks; 
-	my $msg = "merges ".$edit->host_track."_$v.wav w/edits ".
-		join " ",map{$_."v$edits{$_}"} sort{$a<=>$b} keys %edits;
+    my @edits = sort { $a->n <=> $b->n }
+        grep { $_->host_track eq $edit->host_track
+            and $_->host_version == $v and $_->edit_track->candidate_play }
+        values %Audio::Nama::Edit::by_index;
+    my $msg = 'merges '.$edit->host_track."_$v.wav w/edits ".
+        join ' ', map { $_->edit_name.' v'.$_->edit_track->playback_version } @edits;
 	# merges mic_1.wav w/mic-v1-edits 1_2 2_1 
 	
-	Audio::Nama::pager($msg);
+	Audio::Nama::notify($msg);
 
 	# cache at version_mix level
 	
 	my $output_wav = cache_track($edit->version_mix);
+	unless (defined $output_wav) {
+		throw("Cannot merge edits: caching produced no audio file.");
+		return;
+	}
 
 	# promote to host track
 
 	my $new_version = $edit->host->last + 1;		
 	add_system_version_comment($edit->host, $new_version, $msg);
 	add_system_version_comment($edit->version_mix, $edit->version_mix->last, $msg);
-	my $old = cwd();
-	chdir this_wav_dir();
+	my $wav_dir = path(this_wav_dir())->absolute;
 	my $new_host_wav = $edit->host_track . "_" .  $new_version . ".wav";
-	symlink $output_wav, $new_host_wav;
+	symlink $output_wav, $wav_dir->child($new_host_wav)
+        or do { throw("Cannot link $new_host_wav: $!"); return };
 
 	$edit->host->set(version => undef); # default to latest
 	$edit->host->{version_comment}{$new_version}{system} = $msg;
-	chdir $old;
 	disable_edits();
 	$this_track = $edit->host;
 	
 }
 # offset recording
 
-# Note that although we use ->shifted_* methods, all are
+# Note that although we use ->adjusted_* methods, all are
 # executed outside of edit mode, so we get unadjusted values.
 
 sub setup_length {
 	my $setup_length;
-	map{  my $l = $_->shifted_length; $setup_length = $l if $l > $setup_length }
+	map{  my $l = $_->adjusted_timeline_endpoint; $setup_length = $l if $l > $setup_length }
 	grep{ $_-> play }
 	Audio::Nama::ChainSetup::engine_tracks();
 	$setup_length
@@ -841,28 +784,31 @@ sub set_offset_run_mark {
 	Audio::Nama::throw("This function not available in edit mode.  Aborting."), 
 		return if edit_mode();
 	my $markname = shift;
-	
-	$setup->{offset_run}->{start_time} = $Audio::Nama::Mark::by_name{$markname}->time;
-	$setup->{offset_run}->{end_time}   = setup_length();
-	$setup->{offset_run}->{mark} = $markname;
-	enable_offset_run_mode();
+	my $timeline_play_start = $Audio::Nama::Mark::by_name{$markname}->time;
+
+	# setup_length must be calculated on the unadjusted timeline,
+	# including when an existing offset run is being replaced.
+	my $timeline_play_end;
+	{
+		local $setup->{timeline_adjustment};
+		$timeline_play_end = setup_length();
+	}
+
+	$setup->{timeline_adjustment} = {
+		type => 'offset_run',
+		timeline_play_start => $timeline_play_start,
+		timeline_play_end => $timeline_play_end,
+		positioning_mark => $markname,
+	};
+	undef $this_edit;
 	request_setup();
 }
-sub clear_offset_run_vars {
-	$setup->{offset_run}->{start_time} = 0;
-	$setup->{offset_run}->{end_time}   = undef;
-	$setup->{offset_run}->{mark} 		   = undef;
-}
-sub enable_offset_run_mode {
-	undef $this_edit; 
-	$mode->{offset_run}++
-}
 sub disable_offset_run_mode {
-	undef $mode->{offset_run};
-	clear_offset_run_vars();
+	return unless is_offset_run_mode();
+	clear_timeline_adjustment();
 	Audio::Nama::request_setup();
 }
-sub is_offset_run_mode { $mode->{offset_run} and ! defined $this_edit }
+sub is_offset_run_mode { timeline_adjustment_type() eq 'offset_run' }
 	
 sub select_edit_track {
 	my $track_selector_method = shift;

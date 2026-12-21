@@ -55,7 +55,7 @@ sub emit {
     return if !defined $self->{sink};
     my %copy = %$event;
     if (defined $copy{data}) {
-        $copy{data} = $self->{redactor}->redact_value($event->{data});
+        $copy{data} = $self->{redactor}->redact_event_value($event->{data});
     }
     $self->{sink}->emit(\%copy);
 }

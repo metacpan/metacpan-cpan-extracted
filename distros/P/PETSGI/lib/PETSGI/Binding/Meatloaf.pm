@@ -10,6 +10,9 @@ use Util::H2O::More qw(baptise);
 sub new {
     my ($class, %args) = @_;
     my %self = (
+        entrypoint             => $args{entrypoint},
+        directory_prefix       => $args{directory_prefix},
+        max_body               => $args{max_body},
         target                 => $args{target} || 'c64',
         header                 => substr($args{header} || 'PETSGI ARCHIVE', 0, 16),
         base_path              => defined $args{base_path} ? $args{base_path} : '',
@@ -21,7 +24,7 @@ sub new {
             : 1,
     );
     return baptise \%self, $class,
-        qw(target header base_path directory_load_address include_server_info);
+        qw(target header base_path directory_load_address include_server_info entrypoint directory_prefix max_body);
 }
 
 sub request_from_cgi {
@@ -29,23 +32,57 @@ sub request_from_cgi {
 
     my %query;
     my $names = $cgi->query_param_names;
+    my $duplicate = 0;
     for my $name (@$names) {
-        $query{$name} = $cgi->query_param($name);
+        my $values = $cgi->query_param_array($name);
+        $duplicate = 1 if @$values != 1;
+        $query{$name} = $values->[0];
     }
 
     my $uri = $ENV{REQUEST_URI} || '/';
     $uri =~ s/\?.*\z//;
     my $path = length($ENV{PATH_INFO} || '') ? $ENV{PATH_INFO} : $uri;
 
+    my $body = '';
+    my $bad_body = 0;
+    my $too_large = 0;
+    if ($cgi->method =~ /\A(?:POST|PUT)\z/) {
+        my $length = $cgi->content_length;
+        $length = 0 unless defined $length && length $length;
+        if ($length !~ /\A[0-9]+\z/) {
+            $bad_body = 1;
+        } elsif (defined $self->max_body && $length > $self->max_body) {
+            $too_large = 1;
+            # mod_cgid can close the connection before sending the 413
+            # if the CGI leaves a small request body unread. Drain only
+            # a fixed, small amount on this rejection path; never pass
+            # these bytes to the application or read an unbounded body.
+            if ($length <= 4096) {
+                $cgi->set_request_body_limit(4096);
+                $cgi->body;
+            }
+        } else {
+            $body = $cgi->body;
+            $bad_body = length($body) != $length;
+        }
+    }
+
     return $self->normalize(
         method    => $cgi->method,
+        duplicate_query => $duplicate,
+        bad_body => $bad_body,
+        too_large => $too_large,
         query     => \%query,
-        body      => ($cgi->method eq 'PUT' || $cgi->method eq 'POST') ? $cgi->body : '',
+        body      => $body,
         path      => $path,
         client_id => $cgi->remote_addr || '',
         headers   => {
-            host       => $ENV{HTTP_HOST} || $ENV{SERVER_NAME} || '',
-            user_agent => $ENV{HTTP_USER_AGENT} || '',
+            host           => $ENV{HTTP_HOST} || $ENV{SERVER_NAME} || '',
+            user_agent     => $ENV{HTTP_USER_AGENT} || '',
+            content_type   => $ENV{CONTENT_TYPE} || '',
+            content_length => $ENV{CONTENT_LENGTH} || '',
+            accept         => $ENV{HTTP_ACCEPT} || '',
+            range          => $ENV{HTTP_RANGE} || '',
         },
         environment => { %ENV },
     );
@@ -64,9 +101,25 @@ sub normalize {
     $path =~ s{\A/+}{};
     $path =~ s{/+\z}{} unless $path eq '';
 
+    # The opt-in executable root and an explicit directory namespace
+    # disambiguate a direct program LOAD from mounting a virtual disk.
+    my $disk = 0;
+    my $prefix = $self->directory_prefix;
+    if (defined $prefix && $path =~ s{\A\Q$prefix\E(?:/|\z)}{}i) {
+        $disk = 1;
+    }
     my ($operation, $resource, $start, $end, $fresh);
 
-    if (defined $query->{op}) {
+    if ($method !~ /\A(?:GET|HEAD|POST|PUT)\z/) {
+        $operation = 'METHOD_NOT_ALLOWED';
+    }
+    elsif ($args{too_large} || (defined $self->max_body && length($args{body} // '') > $self->max_body)) {
+        $operation = 'PAYLOAD_TOO_LARGE';
+    }
+    elsif ($args{duplicate_query} || $args{bad_body}) {
+        $operation = 'BAD_REQUEST';
+    }
+    elsif (defined $query->{op}) {
         my %operation_for = (
             directory => 'DIRECTORY',
             stat      => 'STAT',
@@ -83,14 +136,10 @@ sub normalize {
         $end = _unsigned($query->{e}, undef);
         $fresh = $operation =~ /\A(?:READ|RESOLVE|STAT)\z/ ? 1 : 0;
     }
-    elsif ($method eq 'GET') {
-        $operation = 'RESOLVE';
-        $resource = $path;
-        $fresh = 1;
-    }
-    elsif ($method eq 'HEAD') {
-        $operation = 'RESOLVE';
-        $resource = $path;
+    elsif ($method eq 'GET' || $method eq 'HEAD') {
+        $operation = $disk && !length($path) ? 'DIRECTORY' : 'RESOLVE';
+        $resource = !length($path) && !$disk && defined $self->entrypoint
+            ? $self->entrypoint : $path;
         $fresh = 1;
     }
     elsif ($method eq 'PUT' || $method eq 'POST') {
@@ -98,6 +147,17 @@ sub normalize {
         $operation = $query->{append} ? 'APPEND' : 'CREATE';
     }
     else {
+        $operation = 'METHOD_NOT_ALLOWED';
+    }
+
+    # Explicit query operations must not override the HTTP method's
+    # read/write semantics. In particular, HEAD preflights must never mutate.
+    if ($operation =~ /\A(?:CREATE|APPEND|UPDATE)\z/ &&
+        $method !~ /\A(?:POST|PUT)\z/) {
+        $operation = 'METHOD_NOT_ALLOWED';
+    }
+    elsif ($operation =~ /\A(?:DIRECTORY|STAT|READ|RESOLVE)\z/ &&
+           $method !~ /\A(?:GET|HEAD)\z/) {
         $operation = 'METHOD_NOT_ALLOWED';
     }
 

@@ -131,17 +131,21 @@ C<WatchdogSec>). Defaults to C<SIGABRT>.
 '
     },
     'element' => [
-      'KillMode',
       {
+        'name' => 'KillMode',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'KillSignal',
-      '*KillMode',
-      'RestartKillSignal',
-      '*KillMode',
-      'SendSIGHUP',
       {
+        'alias' => 'KillMode',
+        'name' => 'KillSignal'
+      },
+      {
+        'alias' => 'KillMode',
+        'name' => 'RestartKillSignal'
+      },
+      {
+        'name' => 'SendSIGHUP',
         'type' => 'leaf',
         'upstream_default' => 'no',
         'value_type' => 'boolean',
@@ -150,8 +154,8 @@ C<WatchdogSec>). Defaults to C<SIGABRT>.
           'yes'
         ]
       },
-      'SendSIGKILL',
       {
+        'name' => 'SendSIGKILL',
         'type' => 'leaf',
         'upstream_default' => 'yes',
         'value_type' => 'boolean',
@@ -160,15 +164,17 @@ C<WatchdogSec>). Defaults to C<SIGABRT>.
           'yes'
         ]
       },
-      'FinalKillSignal',
       {
+        'name' => 'FinalKillSignal',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'WatchdogSignal',
-      '*FinalKillSignal'
+      {
+        'alias' => 'FinalKillSignal',
+        'name' => 'WatchdogSignal'
+      }
     ],
-    'generated_by' => 'parse-man.pl from systemd 261 doc',
+    'generated_by' => 'parse-man.pl from systemd 263 doc',
     'license' => 'LGPLv2.1+',
     'name' => 'Systemd::Common::Kill'
   }

@@ -29,7 +29,7 @@ requires:
   Devel::CheckOS: '0'
   JSON::PP: '0'
   Number::WithError: '1.00'
-  Params::Util: '0'
+  Scalar::Util: '0'
   Statistics::CaseResampling: '1.10'
   Time::HiRes: '0'
   parent: '0'
@@ -38,5 +38,5 @@ resources:
   bugtracker: https://github.com/briandfoy/dumbbench/issues
   homepage: https://github.com/briandfoy/dumbbench
   repository: https://github.com/briandfoy/dumbbench
-version: '0.600'
+version: '6.001'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -1,11 +1,13 @@
 use v5.12.0;
 use warnings;
-package Email::Simple::Header 2.218;
+package Email::Simple::Header 2.219;
 # ABSTRACT: the header of an Email::Simple message
 
 use Carp ();
 
 our @CARP_NOT = qw(Email::Simple);
+
+our $MAX_FIELDS = 1000;
 
 require Email::Simple;
 
@@ -31,6 +33,13 @@ require Email::Simple;
 #pod Valid arguments are:
 #pod
 #pod   crlf - the header's newline; defaults to CRLF
+#pod
+#pod If the header has more than C<$Email::Simple::Header::MAX_FIELDS> fields, this
+#pod method will throw an exception.  This limit defaults to 1000, many times more
+#pod than legitimate mail is likely to have.  Each field costs much more memory
+#pod than the text it came from, and the headers of a MIME part are part of the
+#pod message body, which a mail server will not limit as it does the top-level
+#pod header.  Set the limit to zero to remove it.
 #pod
 #pod =cut
 
@@ -79,6 +88,11 @@ sub _header_to_list {
       $headers[-1][0] .= $headers[-1][0] =~ /\S/ ? " $trimmed" : $trimmed;
       $headers[-1][1] .= "$mycrlf$_";
     } else {
+      # Each element of @headers is a field name or a value, so a header block
+      # of N fields gives 2N elements.  (CVE-2026-120600)
+      Carp::croak("header has more than $MAX_FIELDS fields")
+        if $MAX_FIELDS && @headers >= 2 * $MAX_FIELDS;
+
       push @headers, $1, [ $2, $_ ];
     }
   }
@@ -403,16 +417,27 @@ sub _fold {
 
   my $indent = $arg->{indent} || $self->_default_fold_indent;
 
-  # We will not folder headers if...
-  # * the header has vertical whitespace
-  # * all vertical whitespace is followed by horizontal whitespace or END
+  # Replace bare CRs with spaces and remove blank lines, including lines of
+  # only whitespace.  Left in the output, a bare CR would be read as a line
+  # ending, so the rest of the value would start a new field, and a blank
+  # line would end the header, so the rest would become the body.
+  # (CVE-2026-120599)
+  my $bare_cr = $line =~ s/\x0d(?!\x0a)/ /g;
+  my $blank   = $line =~ s/(?:\x0d?\x0a[ \t]*)+(?=\x0d?\x0a)//g;
+  if ($bare_cr or $blank) {
+    Carp::carp("removed bare CR or blank line from header: $line");
+  }
+
+  # We will not fold a value that already has line breaks.  Instead, we indent
+  # any line that doesn't start with whitespace, and end the value with
+  # exactly one line break.
   if ($line =~ /\n/) {
     if ($line =~ s/\n([^\s\t])/\n$indent$1/g) {
       Carp::carp("bad space in header: newline followed by non-space: $line");
-    } else {
-      $line .= $self->crlf unless $line =~ /\n$/;
-      return $line;
     }
+
+    $line .= $self->crlf unless $line =~ /\n$/;
+    return $line;
   }
 
   return $line . $self->crlf unless $arg->{at} and $arg->{at} > 0;
@@ -476,7 +501,7 @@ Email::Simple::Header - the header of an Email::Simple message
 
 =head1 VERSION
 
-version 2.218
+version 2.219
 
 =head1 SYNOPSIS
 
@@ -492,13 +517,13 @@ minimal interface, and is mostly for private consumption at the moment.
 
 =head1 PERL VERSION
 
-This library should run on perls released even a long time ago.  It should work
-on any version of perl released in the last five years.
+This library should run on perls released even a long time ago.  It should
+work on any version of perl released in the last five years.
 
 Although it may work on older versions of perl, no guarantee is made that the
 minimum required version will not be increased.  The version may be increased
-for any reason, and there is no promise that patches will be accepted to lower
-the minimum required perl.
+for any reason, and there is no promise that patches will be accepted to
+lower the minimum required perl.
 
 =head1 METHODS
 
@@ -512,6 +537,13 @@ string.  If a reference is passed in, don't expect that it won't be altered.
 Valid arguments are:
 
   crlf - the header's newline; defaults to CRLF
+
+If the header has more than C<$Email::Simple::Header::MAX_FIELDS> fields, this
+method will throw an exception.  This limit defaults to 1000, many times more
+than legitimate mail is likely to have.  Each field costs much more memory
+than the text it came from, and the headers of a MIME part are part of the
+message body, which a mail server will not limit as it does the top-level
+header.  Set the limit to zero to remove it.
 
 =head2 as_string
 

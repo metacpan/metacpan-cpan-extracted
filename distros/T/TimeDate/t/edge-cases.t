@@ -3,6 +3,11 @@ use warnings;
 use Test::More;
 use Date::Parse qw(str2time strptime);
 use Date::Language;
+use FindBin ();
+use lib "$FindBin::Bin/lib";
+use TimeDatePlatform qw(pre1970_ok);
+
+my $pre1970 = pre1970_ok();
 
 # --- Undef / empty / garbage inputs ---
 ok(!defined str2time(undef),           "str2time(undef) returns undef");
@@ -131,8 +136,12 @@ ok(!defined str2time("not a date at all"), "str2time('not a date at all') return
     # Boundary: 69 -> 1969, 68 -> 2068
     my $t69 = str2time("01 Jan 69 00:00:00 GMT");
     ok(defined $t69, "two-digit year '69' parses");
-    my @gm69 = gmtime($t69);
-    is($gm69[5] + 1900, 1969, "two-digit year '69' maps to 1969 (boundary)");
+  SKIP: {
+        skip "gmtime or Time::Local cannot handle dates before 1970 on this perl", 1
+            unless $pre1970;
+        my @gm69 = gmtime($t69);
+        is($gm69[5] + 1900, 1969, "two-digit year '69' maps to 1969 (boundary)");
+    }
 }
 
 # --- Time-only formats ---

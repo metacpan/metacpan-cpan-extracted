@@ -38,12 +38,13 @@ my $DEFAULT_CACHE_DEPTH = 3;
 my $DEFAULT_CACHE_ROOT = "FileCache";
 
 
-# by default, the directories in the cache on the filesystem should
-# be globally writable to allow for multiple users.  While this is a
-# potential security concern, the actual cache entries are written
-# with the user's umask, thus reducing the risk of cache poisoning
+# by default, the directories in the cache can be written only by the user
+# who created them.  Anyone who can write into the cache can plant entries
+# that will be thawed by its users, so a cache shared between accounts must
+# opt in with a more permissive directory_umask, and should not live in a
+# directory where untrusted users can create it first.
 
-my $DEFAULT_DIRECTORY_UMASK = 000;
+my $DEFAULT_DIRECTORY_UMASK = 077;
 
 
 sub Clear
@@ -321,12 +322,23 @@ objects.  Defaults to 3 unless explicitly set.
 
 =item I<directory_umask>
 
-The directories in the cache on the filesystem should be globally
-writable to allow for multiple users.  While this is a potential
-security concern, the actual cache entries are written with the user's
-umask, thus reducing the risk of cache poisoning.  If you desire it to
-only be user writable, set the 'directory_umask' option to '077' or
-similar.  Defaults to '000' unless explicitly set.
+The umask applied when creating directories in the cache.  Defaults to
+'077', so that only the user who created the cache can write to it.
+
+Anyone who can write to the cache's directories can plant entries that the
+cache's users will thaw, so when this umask denies write access to group or
+other, the cache refuses to use a directory in its tree that grants it, and
+tightens such directories of its own (as older versions, which defaulted
+to '000', would have created).  When it denies write access to both, the
+cache also refuses directories owned by anyone but the current user or
+root, and ignores files they do not own.
+
+Because the default cache_root is shared by every user of the system, a
+second account using the default settings will find the first account's
+cache and throw an exception.  Give each account its own cache_root, or, to
+share a cache between accounts that trust each other, set a common
+cache_root and a directory_umask such as '002' for a shared group.  A
+directory_umask of '000' allows any local user to poison the cache.
 
 =back
 

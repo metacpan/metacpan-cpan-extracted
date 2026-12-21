@@ -1,8 +1,12 @@
 {
 package Audio::Nama::Engine;
 our $VERSION = 1.0;
-use v5.36;
-use Carp;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
+use Carp qw(croak);
 our @ISA;
 our %by_name;
 our @ports = (57000..57050);
@@ -10,7 +14,8 @@ our %port = (
 	fof => 57201,
 	bus => 57202,
 );
-use Audio::Nama::Globals qw(:all);
+use Audio::Nama::Globals qw($this_engine);
+use Audio::Nama::Log qw(logpkg);
 use Role::Tiny::With;
 with 'Audio::Nama::EcasoundSetup';
 use Audio::Nama::Object qw( 
@@ -31,7 +36,7 @@ sub new {
 	my $class = shift;	
 	my %vals = @_;
 	croak "undeclared field: @_" if grep{ ! $_is_field{$_} } keys %vals;
-	Audio::Nama::pager_newline("$vals{name}: returning existing engine"), 
+	Audio::Nama::notify("$vals{name}: returning existing engine"),
 		return $by_name{$vals{name}} if $by_name{$vals{name}};
 	my $self = bless { name => 'default', %vals }, $class;
 	#print "object class: $class, object type: ", ref $self, $/;
@@ -39,8 +44,7 @@ sub new {
 	$self->initialize_ecasound();
 	$this_engine = $self;
 }
-sub initialize_ecasound { 
-	my $self = shift;
+sub initialize_ecasound ($self) {
  	my @existing_pids = split " ", qx(pgrep ecasound);
 	$self->launch_ecasound_server;
 	$self->{pids} = [ 
@@ -50,12 +54,10 @@ sub initialize_ecasound {
 }
 sub launch_ecasound_server {}
 
-sub kill_and_reap {
-		my $self = shift;
-		Audio::Nama::kill_and_reap( @{$self->{pids}} );
+sub kill_and_reap ($self) {
+		Audio::Nama::kill_and_reap( $self->{pids}->@* );
 }
-sub tracks {
-	my $self = shift;
+sub tracks ($self) {
 	my @tracks = grep { $self->name eq $_->engine_group } Audio::Nama::all_tracks();
 }
 sub ecasound_iam {}
@@ -119,8 +121,7 @@ sub current_controller_parameter {
 	my ($self, $n) = @_;
 	$self->current_item($n, 'current_controller_parameter', 'ctrlp-select');
 }
-sub valid_setup {
-	my ($self) = @_;
+sub valid_setup ($self) {
 	$self->ecasound_iam('cs-selected') and 
 	$self->ecasound_iam('cs-is-valid');
 }
@@ -138,20 +139,24 @@ sub sync_action {
 {
 package Audio::Nama::NetEngine;
 our $VERSION = 1.0;
-use v5.36;
-use Audio::Nama::Log qw(logpkg logit);
-use Audio::Nama::Globals qw(:all);
-use Carp qw(carp);
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
+use Audio::Nama::Log qw(logit);
+use Audio::Nama::Globals qw(%en $config);
+use Carp qw(carp croak);
+use Errno qw(EINTR);
 use Role::Tiny::With;
 with 'Audio::Nama::EcasoundRun';
 with 'Audio::Nama::EcasoundCleanup';
 
 our @ISA = 'Audio::Nama::Engine';
 
-sub init_ecasound_socket {
-	my $self = shift;
+sub init_ecasound_socket ($self) {
 	my $port = $self->port;
-	Audio::Nama::pager_newline("Creating socket on port $port.");
+	Audio::Nama::notify("Creating socket on port $port.");
 	$self->{socket} = IO::Socket::INET->new (
 		PeerAddr => 'localhost', 
 		PeerPort => $port, 
@@ -159,8 +164,7 @@ sub init_ecasound_socket {
 	); 
 	die "Could not create socket: $!\n" unless $self->{socket}; 
 }
-sub launch_ecasound_server {
-	my $self = shift;
+sub launch_ecasound_server ($self) {
 	my $port = $self->port;
 	
 	# we'll try to communicate with an existing ecasound
@@ -174,58 +178,68 @@ sub launch_ecasound_server {
 	my $ps = qx(ps ax);
 	if ( $ps =~ /ecasound/ and $ps =~ /--server/ and ($ps =~ /tcp-port=$port/) )
 	{ 
-		Audio::Nama::pager_newline("Found existing Ecasound server on port $port") 
+		Audio::Nama::notify("Found existing Ecasound server on port $port")
 	}
 	else 
 	{ 
 		
-		Audio::Nama::pager_newline("Starting Ecasound server on port $port");
+		Audio::Nama::notify("Starting Ecasound server on port $port");
 		system("$command $redirect") == 0 or carp("system $command failed: $?\n")
 	}
 	sleep 1;
 	$self->init_ecasound_socket();
 }
-sub ecasound_iam{
-	my $self = shift;
-	my $cmd = shift;
-	#my $category = Audio::Nama::munge_category(shift());
-	my $category = "ECI";
-
+sub ecasound_iam ($self, $cmd) {
+	my $category = 'ECI';
 	logit(__LINE__,$category, 'debug', "Net-ECI sent: $cmd");
+	$cmd =~ s/\s*$//s;
+	my $command = "$cmd\r\n";
+	my $sent = 0;
+	while ($sent < length $command) {
+		my $count = syswrite($self->{socket}, $command,
+			length($command) - $sent, $sent);
+		next if not defined $count and $! == EINTR;
+		croak "Cannot send Ecasound command: $!" unless defined $count;
+		croak 'Ecasound connection closed while sending command' unless $count;
+		$sent += $count;
+	}
 
-	$cmd =~ s/\s*$//s; # remove trailing white space
-	$en{$Audio::Nama::config->{ecasound_engine_name}}->{socket}->send("$cmd\r\n");
-	my $buf;
-	# get socket reply, restart ecasound on error
-	my $result = $en{$Audio::Nama::config->{ecasound_engine_name}}->{socket}->recv($buf, $config->{engine_command_output_buffer_size});
-	defined $result or Audio::Nama::throw("Ecasound failed to respond"), return;
-
-	my ($return_value, $setup_length, $type, $reply) =
-		$buf =~ /(\d+)# digits, log_level
-				 \    # space
-				 (\d+)# digits, msg_size
-				 \    # space
- 				 ([^\r\n]+) # string, return_type 
-				\r\n    # newline
-				(.+)  # rest of string, message
-				/sx;  # s-flag: . matches newline
-
-if(	! $return_value == 256 ){
-	logit(__LINE__,$category,'error',"Net-ECI bad return value: $return_value (expected 256)");
-
+	while (1) {
+		# Read only the header here, leaving its byte-counted payload intact.
+		my $header = '';
+		$header .= $self->_read_ecasound_bytes(1) until $header =~ /\r\n\z/;
+		my ($level, $length, $type) =
+			$header =~ /\A(\d+) (\d+)(?: (\S+))?\r\n\z/;
+		croak "Invalid Ecasound reply header: $header" unless defined $length;
+		my $reply = $self->_read_ecasound_bytes($length);
+		croak 'Invalid Ecasound reply terminator'
+			unless $self->_read_ecasound_bytes(4) eq "\r\n\r\n";
+		if ($level != 256) {
+			logit(__LINE__,$category, 'debug', "Net-ECI message ($level): $reply");
+			next;
+		}
+		$reply =~ s/\s+$//;
+		if (defined $type and $type eq 'e') {
+			logit(__LINE__,$category, 'debug', "ECI error! Command: $cmd. Reply: $reply");
+			Audio::Nama::notify("Ecasound error ($cmd): $reply");
+			return;
+		}
+		logit(__LINE__,$category, 'debug', "Net-ECI  got: $reply");
+		return $reply;
+	}
 }
-	no warnings 'uninitialized';
-	$reply =~ s/\s+$//; 
 
-	if( $type eq 'e')
-	{
-		logit(__LINE__,$category,'error',"ECI error! Command: $cmd. Reply: $reply");
+# TCP reads may split a reply anywhere, including inside its header.
+sub _read_ecasound_bytes ($self, $length) {
+	my $buffer = '';
+	while (length($buffer) < $length) {
+		my $count = sysread($self->{socket}, $buffer,
+			$length - length($buffer), length($buffer));
+		next if not defined $count and $! == EINTR;
+		croak "Cannot read Ecasound reply: $!" unless defined $count;
+		croak 'Ecasound connection closed before reply was complete' unless $count;
 	}
-	else
-	{ 	logit(__LINE__,$category,'debug',"Net-ECI  got: $reply");
-		$reply
-	}
-	
+	return $buffer;
 }
 sub configure {
 	package Audio::Nama;
@@ -255,23 +269,30 @@ sub configure {
 	}
 	$setup->{changed} = 0 ; # reset for next time
 
-	nama_cmd('show_tracks');
+	{ local $quiet = 1; stop_transport() } # display diagnostics later
 
-	{ local $quiet = 1; stop_transport() }
+	my $setup_succeeded = $self->setup();
 
-	trigger_rec_cleanup_hooks();
-	trigger_rec_setup_hooks();
-	$setup->{_old_rec_status} = { 
-		map{$_->name => $_->rec_status } rec_hookable_tracks()
-	};
-	if ( $self->setup() ){
+	# setup() resolves effective rw even when it finds an empty graph and
+	# returns false. Display that completed resolution rather than the report
+	# left behind by the preceding setup.
+	nama_cmd('show_tracks') if Audio::Nama::ChainSetup::prune_report();
+
+	if ( $setup_succeeded ){
+		# Graph pruning has now resolved candidate rw. Run hooks only for
+		# transitions that participate in the completed setup.
+		trigger_rec_cleanup_hooks();
+		trigger_rec_setup_hooks();
+		$setup->{_old_effective_rw} = {
+			map { $_->name => $_->effective_rw } rec_hookable_tracks()
+		};
 
 		reset_latency_compensation() if $config->{opts}->{Q};
 		
 		logpkg(__FILE__,__LINE__,'debug',"I generated a new setup");
 		
-		{ local $quiet = 1; connect_transport() }
-		propagate_latency() if $config->{opts}->{Q} and $jack->{jackd_running};
+		{ local $quiet = 1; return unless connect_transport() } # don't display stopped message during reconfigure
+		propagate_latency() if $config->{opts}->{Q} and jackd_running();
 		show_status();
 
 		if ( Audio::Nama::ChainSetup::really_recording() )
@@ -280,10 +301,13 @@ sub configure {
 		}
 		else 
 		{ 
-			set_position($project->{playback_position}) if $project->{playback_position} 
+			if ($project->{playback_position}) {
+				my $adjusted_position = adjusted_playback_position_from_timeline_position(
+					$project->{playback_position}
+				);
+				set_position($adjusted_position);
+			}
 		}
-		$self->start_transport('quiet') if $mode->eager 
-								and ($mode->doodle or $mode->preview);
 		transport_status();
 		$ui->flash_ready;
 		1
@@ -293,16 +317,18 @@ sub configure {
 {
 package Audio::Nama::LibEngine;
 our $VERSION = 1.0;
-use v5.36;
-use Audio::Nama::Globals qw(:all);
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 use Audio::Nama::Log qw(logit);
 our @ISA = 'Audio::Nama::Engine';
 use Role::Tiny::With;
 with 'Audio::Nama::EcasoundRun';
 
-sub launch_ecasound_server {
-	my $self = shift;
-	Audio::Nama::pager_newline("Using Ecasound via Audio::Ecasound (libecasoundc)");
+sub launch_ecasound_server ($self) {
+	Audio::Nama::notify("Using Ecasound via Audio::Ecasound (libecasoundc)");
 	$self->{audio_ecasound} = Audio::Ecasound->new();
 }
 sub ecasound_iam{
@@ -327,7 +353,11 @@ sub configure { Audio::Nama::NetEngine::configure(@_) }
 } # end package
 { 
 package Audio::Nama::MidiEngine;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 use SUPER;
 use Audio::Nama::Globals qw($config %tn);
 our $VERSION = 1.0;
@@ -348,6 +378,24 @@ sub system_tracks { $tn{$config->{midi_record_buffer}}}
 sub user_tracks { grep { $_->name ne $config->{midi_record_buffer} } $_[0]->tracks }
 sub play_tracks { grep {$_->play} $_[0]->user_tracks }
 sub is_active { $_[0]->rec_tracks or $_[0]->play_tracks }
+
+sub has_track {
+	my ($self, $name) = @_;
+	return unless defined $name and length $name;
+	my $tlist = Audio::Nama::midish_cmd('print [tlist]') // '';
+	$tlist =~ s/[}{]//g;
+	scalar grep { $_ eq $name } split ' ', $tlist;
+}
+sub mute_track {
+	my ($self, $name) = @_;
+	return unless $self->has_track($name);
+	Audio::Nama::midish_cmd("mute $name");
+}
+sub unmute_track {
+	my ($self, $name) = @_;
+	return unless $self->has_track($name);
+	Audio::Nama::midish_cmd("unmute $name");
+}
 		
 } # end package 
 1

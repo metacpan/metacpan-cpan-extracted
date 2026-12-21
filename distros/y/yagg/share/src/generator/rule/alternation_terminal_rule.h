@@ -18,6 +18,11 @@ protected:
   // A float range's value, counted in 10^-in_decimals, as text, so that it prints as written: 0.3 and not
   // 0.30000000000000004
   static string Decimal_String(const long long in_value, const unsigned int in_decimals);
+
+  // How many values an alternation generator, ( "id_#" ), has: the most times that it can appear in a string of the
+  // length being generated, since a string can't tell more values apart. The requested length when the start rules
+  // aren't known.
+  static unsigned int Generator_Value_Count(const Forest_Symbol &in_terminal);
 };
 
 #endif // ALTERNATION_TERMINAL_RULE_H

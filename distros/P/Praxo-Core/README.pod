@@ -195,6 +195,10 @@ application-owned.
 =item * Go remains the reference implementation; full Go feature parity is not
 claimed.
 
+=item * JSON Schema patterns enforce the C<praxo-re2-portable-v1> subset with
+structural backtracking guards; invalid or unsupported patterns produce a
+validation error.
+
 =back
 
 =head1 DOCUMENTATION

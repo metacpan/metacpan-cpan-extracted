@@ -26,6 +26,7 @@ use FindBin ();
 use lib "$FindBin::RealBin/../../../lib";
 use PETSGI::BrowserInfo qw(browser_info);
 exit if browser_info(
+    standalone_id=>'x16-serial-talk',
     title => 'PETSGI Conference Talk',
     description => 'The conference slides delivered as generated Commodore programs.',
     platform => 'x16',
@@ -34,14 +35,13 @@ exit if browser_info(
 );
 use JSON::PP qw(decode_json);
 use PETSGI;
+use PETSGI::ExampleContent ();
 use PETSGI::Page qw(page text);
 use PETSGI::Reader qw(reader section preformatted deck_screen);
 
 # Trusted, editable presentation source. No CGI parameters select a path.
 my $path = "$FindBin::RealBin/../../../server/x16/apps/talk/slides.json";
-open my $in, '<:raw', $path or die "open $path: $!";
-my $source = decode_json(do { local $/; <$in> });
-close $in;
+my $source=decode_json(PETSGI::ExampleContent::load($path,"talk"));
 my $doc = reader($source->{title},
     map { section($_->{title}, map {ref $_ eq 'HASH' ? preformatted($_->{code}, language => $_->{language}) : $_} @{$_->{blocks}}) }
     @{$source->{slides}});

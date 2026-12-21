@@ -6,14 +6,63 @@ use Exporter 'import';
 use Scalar::Util qw(looks_like_number);
 use B qw(svref_2object SVf_IOK SVf_NOK SVf_POK);
 use Praxo::Json ();
+use Praxo::PortablePattern ();
 
 our @EXPORT_OK = qw(validate);
 
 sub validate {
     my ($schema, $data) = @_;
+    _validate_shape($schema, 0);
     my @errors;
     _visit($schema, $data, '$', \@errors);
     return \@errors;
+}
+
+sub _validate_shape {
+    my ($schema, $depth) = @_;
+    return unless defined $schema;
+    die "invalid schema: schema nesting exceeds capacity\n" if $depth > 64;
+    die "invalid schema: schema must be an object\n" unless ref($schema) eq 'HASH';
+    for my $key (qw(type pattern description)) {
+        next unless exists $schema->{$key};
+        my $value = $schema->{$key};
+        next unless defined $value;
+        die "invalid schema $key\n" if ref($value) || _is_number($value) || Praxo::Json::is_bool($value);
+    }
+    if (exists $schema->{properties} && defined $schema->{properties}) {
+        my $properties = $schema->{properties};
+        die "invalid schema properties\n" unless ref($properties) eq 'HASH';
+        for my $child (values %$properties) {
+            next unless defined $child;
+            die "invalid schema property\n" unless ref($child) eq 'HASH';
+            _validate_shape($child, $depth + 1);
+        }
+    }
+    if (exists $schema->{items} && defined $schema->{items}) {
+        my $items = $schema->{items};
+        die "invalid schema items\n" unless ref($items) eq 'HASH';
+        _validate_shape($items, $depth + 1);
+    }
+    if (exists $schema->{required} && defined $schema->{required}) {
+        my $required = $schema->{required};
+        die "invalid schema required\n" unless ref($required) eq 'ARRAY';
+        for my $item (@$required) {
+            die "invalid schema required\n" if !defined $item || ref($item) || _is_number($item) || Praxo::Json::is_bool($item);
+        }
+    }
+    if (exists $schema->{enum} && defined $schema->{enum}) {
+        die "invalid schema enum\n" unless ref($schema->{enum}) eq 'ARRAY';
+    }
+    for my $key (qw(minLength maxLength)) {
+        next unless exists $schema->{$key} && defined $schema->{$key};
+        my $value = $schema->{$key};
+        die "invalid schema $key\n" if ref($value) || Praxo::Json::is_bool($value) || !_is_number($value) || $value != int($value);
+    }
+    for my $key (qw(minimum maximum)) {
+        next unless exists $schema->{$key} && defined $schema->{$key};
+        my $value = $schema->{$key};
+        die "invalid schema $key\n" if ref($value) || Praxo::Json::is_bool($value) || !_is_number($value);
+    }
 }
 
 sub _visit {
@@ -103,28 +152,15 @@ sub _visit_string {
     }
     if (defined $schema->{pattern}) {
         my $pattern = $schema->{pattern};
-        if (length($pattern) > 1024) {
-            push @$errors, { path => $path, message => 'pattern too long' };
-        } else {
-            my $regex = eval { qr/$pattern/ };
-            if (!$regex) {
-                push @$errors, { path => $path, message => "invalid pattern '$pattern'" };
-            } else {
-                my $matched = 0;
-                my $ok = eval {
-                    local $SIG{ALRM} = sub { die "regex timeout\n" };
-                    alarm 1;
-                    $matched = ($data =~ $regex) ? 1 : 0;
-                    alarm 0;
-                    1;
-                };
-                alarm 0;
-                if (!$ok) {
-                    push @$errors, { path => $path, message => 'pattern evaluation exceeded time limit' };
-                } elsif (!$matched) {
-                    push @$errors, { path => $path, message => "pattern '$pattern' not matched" };
-                }
-            }
+        my $matched = 0;
+        my $ok = eval {
+            $matched = Praxo::PortablePattern::matches($pattern, $data) ? 1 : 0;
+            1;
+        };
+        if (!$ok) {
+            push @$errors, { path => $path, message => "invalid pattern '$pattern'" };
+        } elsif (!$matched) {
+            push @$errors, { path => $path, message => "pattern '$pattern' not matched" };
         }
     }
     _check_enum($schema, $data, $path, $errors);

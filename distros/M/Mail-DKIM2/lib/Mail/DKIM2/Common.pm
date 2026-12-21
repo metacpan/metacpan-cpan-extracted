@@ -3,7 +3,7 @@ use 5.20.0;
 use strict;
 use warnings;
 
-our $VERSION = '0.38';
+our $VERSION = '0.39';
 
 use Email::MIME;
 use Email::MIME::ContentType ();
@@ -122,11 +122,11 @@ our @EXPORT_OK = qw(
 # the date this implementation's DKIM2 behaviour last changed (a software
 # version stamp, not the draft's date) -- bump it on any change to what we
 # emit, not only on a spec bump. See ../spec/draft-gondwana-dkim2-debug-header.
-use constant DKIM2_DRAFT => 'ietf-dkim-dkim2-spec-11';
+use constant DKIM2_DRAFT => 'ietf-dkim-dkim2-spec-12';
 use constant DKIM2_REPO  => 'github.com/dkim2wg/interop';
-use constant DKIM2_DATE  => '2026-12-18';
+use constant DKIM2_DATE  => '2026-12-21';
 
-# -11 section 14.3: a DKIM2-Signature whose t= is more than a day after
+# -12 section 14.3: a DKIM2-Signature whose t= is more than a day after
 # delivery is "from the future", and one made more than 14 days before it
 # has "expired". Seconds.
 use constant FUTURE_LIMIT => 86400;
@@ -267,7 +267,7 @@ sub duplicate_number_error {
     return defined $n ? "PERMERROR: $field $tag=$n is duplicated" : undef;
 }
 
-# The groups of an h= or s= value (-11 sections 9.3, 10.9): any-of groups
+# The groups of an h= or s= value (-12 sections 9.3, 10.9): any-of groups
 # split by "|", each an all-of list split by ",", as [[item, ...], ...] with
 # each item's text untrimmed (its own parser trims the FWS around it). Undef
 # when a member is empty -- a leading, trailing or doubled "|" or "," -- which
@@ -284,7 +284,7 @@ sub split_any_all {
 }
 
 # combine_sets(\@groups, $none_passed) -> ($state, $text): the result of an
-# h= or s= value from its members' own (-11 sections 14.6, 14.7). @groups is
+# h= or s= value from its members' own (-12 sections 14.6, 14.7). @groups is
 # [[[$state, $text], ...], ...] -- the "|" groups of "," lists, in the
 # order the value gives them -- with each $state one of pass, fail,
 # temperror, permerror and $text the member's own error. An all-of list
@@ -336,7 +336,7 @@ sub mi_version_tag {
     $header = $$header if ref($header);
     return unless defined $header;
     for my $part (split /;/, $header) {
-        next unless $part =~ /\A\s*m\s*=(.*)\z/s;    # tag-names are case-sensitive (-11 §8)
+        next unless $part =~ /\A\s*m\s*=(.*)\z/s;    # tag-names are case-sensitive (-12 §8)
         (my $v = $1) =~ s/\s//g;
         return $v;
     }
@@ -452,7 +452,7 @@ Every one of them is still importable from here, and callable as
 C<Mail::DKIM2::Common::NAME>, so existing callers need no change; they are
 documented where they now live.
 
-This module implements draft-ietf-dkim-dkim2-spec-11; see L<Mail::DKIM2/STATUS>
+This module implements draft-ietf-dkim-dkim2-spec-12; see L<Mail::DKIM2/STATUS>
 for what that means for the wire format and the API, and
 L<Mail::DKIM2/CONVENTIONS> for the option, input and error conventions every
 module here follows.
@@ -461,7 +461,7 @@ module here follows.
 
 =head2 DKIM2_DRAFT, DKIM2_REPO, DKIM2_DATE
 
-The spec revision implemented (C<ietf-dkim-dkim2-spec-11>), where the
+The spec revision implemented (C<ietf-dkim-dkim2-spec-12>), where the
 code lives, and the date this implementation's DKIM2 behaviour last
 changed. Emitted in X-DKIM2-Info debug headers
 (draft-gondwana-dkim2-debug-header).
@@ -536,7 +536,7 @@ caller). The field is named by its own number as written, C<$ident>
 (default C<$n>): a DKIM2-Signature by C<i=>, a Message-Instance by C<m=>.
 A value that is not 1*DIGIT in ASCII, or is zero, is
 C<"PERMERROR: $field i=$ident syntax error"> (C<m=> for a
-Message-Instance; -11 section 14.2). More than two digits or above
+Message-Instance; -12 section 14.2). More than two digits or above
 L</MAX_CHAIN_NUMBER> is C<"PERMERROR: DKIM2-Signature i=$ident exceeds the
 maximum chain number of 99">, with C<" m=$n"> after C<$ident> for a
 signature's C<m=>. Above L</MAX_CHAIN_LENGTH>, likewise C<"... exceeds the
@@ -574,7 +574,7 @@ in 0.23.
 
 =head2 split_any_all($value)
 
-The groups of an C<h=> or C<s=> value (-11 sections 9.3 and 10.9): an
+The groups of an C<h=> or C<s=> value (-12 sections 9.3 and 10.9): an
 arrayref of C<|>-separated groups, each an arrayref of its C<,>-separated
 members, untrimmed. Undef if any member is empty (a leading, trailing or
 doubled C<|> or C<,>), which is a syntax error.
@@ -582,7 +582,7 @@ doubled C<|> or C<,>), which is a syntax error.
 =head2 combine_sets(\@groups, $none_passed)
 
 The overall C<($state, $text)> of an C<h=> or C<s=> value from its
-members' results (-11 sections 14.6 and 14.7). C<@groups> holds one
+members' results (-12 sections 14.6 and 14.7). C<@groups> holds one
 arrayref per C<|> group, of C<[$state, $text]> per member, C<$state> being
 C<pass>, C<fail>, C<temperror> or C<permerror>. A group passes if every
 member does; is a temperror if every member that does not pass is one; else

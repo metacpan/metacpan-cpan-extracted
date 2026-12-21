@@ -2,7 +2,13 @@
 
 package Audio::Nama;
 use Audio::Nama::Effect  qw(:all);
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
+use Path::Tiny qw(path);
+use Text::ParseWords qw(parse_line);
 
 sub setup_grammar {
 
@@ -13,6 +19,8 @@ sub setup_grammar {
 	$text->{commands_yml} = get_data_section("commands_yml");
 	$text->{commands_yml} = quote_yaml_scalars($text->{commands_yml});
 	$text->{commands} = yaml_in( $text->{commands_yml}) ;
+	$text->{rtmidi_commands} = yaml_in(quote_yaml_scalars(
+		get_data_section('rtmidi_commands_yml')));
 	map
 	{ 
 		my $full_name = $_; 
@@ -21,7 +29,7 @@ sub setup_grammar {
 		@shortcuts = split " ", $shortcuts if $shortcuts;
 		map{ $text->{command_shortcuts}->{$_} = $full_name } @shortcuts;
 
-	} keys %{$text->{commands}};
+	} keys $text->{commands}->%*;
 
 	$Audio::Nama::AUTOSTUB = 1;
 	$Audio::Nama::RD_TRACE = 1;
@@ -33,21 +41,35 @@ sub setup_grammar {
 
 	$text->{parser} = Parse::RecDescent->new($text->{grammar}) or croak "Bad grammar!\n";
 
-	# Midish command keywords
+	generate_augmented_midish_command_list();
 	
-	# prepend 'm' to all midish commands
-	# suppress midi record, play, stop commands - Nama will handle them
-	# also suppress ct tnew tdel tren
-	my %skip = map{$_, 1} qw(r p s ct tnew tdel tren);
+}
+sub generate_augmented_midish_command_list {
 
-	$text->{midi_cmd} = 
-	{
-		map{ 'm'.$_, 1} grep{ !$skip{$_} } split " ", get_data_section("midi_commands")
-	};
-	for (keys %{$text->{midi_cmd}}){
-		say "$_: midi command same as Nama command" if $text->{commands}->{$_}
+	# midish builtins + midish extra commands
+	my $commands = yaml_in(get_data_section('midi_commands_yml'));
+	my %midish = map { $_ => 1 } keys %$commands;
+	$text->{midi_command_names} = \%midish;
+	my @display = map {
+		($_, split ' ', ($text->{commands}->{$_}->{short} // ''))
+	} qw(show_track show_tracks);
+	push @display, map { s/_/-/gr } @display;
+	$text->{shared_track_commands} = { map { $_ => 1 } @display };
+	my $rtmidi = rtmidi_commands();
+	my @rtmidi_names = (keys %$rtmidi,
+		map { split ' ', ($_->{short} // '') } values %$rtmidi);
+	push @rtmidi_names, map { s/_/-/gr } @rtmidi_names;
+	my %rtmidi = map { $_ => 1 } @rtmidi_names;
+	$text->{rtmidi_shared_commands} = { map { $_ => 1 } grep { !$rtmidi{$_} } @display };
+	my @shared = ('eval', @display);
+
+	# add help and find commands
+	for my $name (grep { /^(?:help|find)_/ } keys $text->{commands}->%*) {
+		push @shared, $name, split ' ', ($text->{commands}->{$name}->{short} // '');
 	}
-
+	push @shared, map { s/_/-/gr } @shared;
+	# Midish keeps any conflicting name, including abbreviations.
+	$text->{augmented_midish_command_list} = { map { $_ => 1 } grep { !$midish{$_} } @shared };
 }
 sub process_line {
 	state $total_effects_count;
@@ -55,16 +77,60 @@ sub process_line {
 	no warnings 'uninitialized';
 	my ($user_input) = @_;
 	logpkg(__FILE__,__LINE__,'debug',"user input: $user_input");
-	if (defined $user_input and $user_input !~ /^\s*$/) {
-		push $text->{command_history}->@*, $user_input;
-		$text->{command_index} = scalar $text->{command_history}->@*;
+
+	return if $user_input =~ /^\s*$/;  # excessive checking?
+
+	if ($user_input =~ /^\s*(audio[-_]mode|amd|midi[-_]mode|mmd|rtmidi[-_]mode|rmd)\s*$/) {
+		my $command = $1;
+		$command =~ tr/-/_/;
+		nama_cmd($command);
+		return;
+	}
+	push $text->{command_history}->@*, $user_input;
+	$text->{command_index} = scalar $text->{command_history}->@*;
+
+		my ($command_mode, $command_input) = effective_command_mode($user_input);
+		$user_input = $command_input;
+
+		# The existing Nama grammar parses and executes eval in every mode.
+		if ($user_input =~ /^\s*eval(?:\s|$)/) {
+			nama_cmd($user_input);
+			return;
+		}
+
+		if ($command_mode eq 'rtmidi') {
+			rtmidi_cmd($user_input);
+			return;
+		}
+		
+		if ($command_mode eq 'midi') {
+			if ($user_input =~ /^\s*(?:help|h)\s+(\S+)\s*$/) {
+				help_midi($1);
+				return;
+			}
+			my ($command) = $user_input =~ /^\s*(\S+)/;
+			if ($command =~ /h(elp)?/) {
+				notify(<<~HELP);
+					Type 'find-midi' (fm) <keyword> to search documentation.
+					Type 'help-midi' (hm) <command> for info on <command>.
+					Type 'audio-mode' (amd) to return to audio mode.
+				HELP
+			}
+			if (!defined $command || !$text->{midi_command_names}->{$command}) {
+				throw("Unknown MIDI command: ".($command // '').". Try typing 'find-midi' (fm) <keyword>.");
+				return;
+			}
+			my $output = midish_cmd($user_input);
+			pager($output) if defined $output && length $output;
+			return;
+		}
 		# convert hyphenated commands to underscore form
-		while( my($from, $to) = each %{$text->{hyphenated_commands}} ){ $user_input =~ s/$from/$to/g }
+		while( my($from, $to) = each $text->{hyphenated_commands}->%* ){ $user_input =~ s/$from/$to/g }
 			my $context = context();
-			my $success = nama_cmd( $user_input );
 			my $command_stamp = { context => $context, 
 								  command => $user_input };
-			push(@{$project->{command_buffer}}, $command_stamp);
+			push($project->{command_buffer}->@*, $command_stamp);
+			my $success = nama_cmd( $user_input );
 			
 			reconfigure_engine();
 
@@ -72,16 +138,51 @@ sub process_line {
 		# undefined, or the track has been removed
 		# from the index
 		$this_track = $tn{Main} if ! $this_track or
-			(ref $this_track and ! $tn{$this_track->name});
-	}
+			($this_track isa 'Audio::Nama::Track' and ! $tn{$this_track->name});
 	if (! $this_engine->started() ){
 		my $result = check_fx_consistency();
-		pagers("Inconsistency found in effects data",
+		Audio::Nama::notify("Inconsistency found in effects data",
 			Dumper ($result)) if $result->{is_error};
 	}
 	my $output = delete $text->{output_buffer};
-	revise_prompt();
 }
+# Use the same mode selection for execution and command completion.
+sub effective_command_mode ($input) {
+	my $command_mode = $mode->{command_mode} // 'audio';
+	my %prefix_mode = (nama => 'audio', midi => 'midi', rtmidi => 'rtmidi', rmd => 'rtmidi');
+	my $explicit_mode = $input =~ s/^\s*(nama|midi|rtmidi|rmd)\s+//;
+	$command_mode = $prefix_mode{$1} if $explicit_mode;
+	my ($command) = $input =~ /^\s*(\S+)/;
+	$command_mode = 'audio' if defined $command && (
+		$command =~ /^(?:eval|exit|quit|q)$/
+		|| (!$explicit_mode && $command =~ /^(?:audio[-_]mode|amd|midi[-_]mode|mmd|rtmidi[-_]mode|rmd)$/)
+		|| ($command_mode eq 'rtmidi' && $text->{rtmidi_shared_commands}->{$command})
+		|| ($command_mode eq 'midi' && $text->{augmented_midish_command_list}->{$command}
+			&& (!$explicit_mode || $text->{shared_track_commands}->{$command})));
+	return ($command_mode, $input, $explicit_mode);
+}
+
+sub rtmidi_commands {
+	return $text->{rtmidi_commands};
+}
+
+# Use a separate entry point in Nama's existing parser.
+sub rtmidi_cmd ($input) {
+	# Normalize the command word; port and track arguments retain their spelling.
+	$input =~ s/^(\s*)(\S+)/$1 . ($text->{hyphenated_commands}->{$2} \/\/ $2)/e;
+	my $success = eval { $text->{parser}->rtmidi_meta($input) };
+	if ($@) {
+		throw("RtMidi command failed: $@");
+		return;
+	}
+	if (!$success) {
+		throw("Invalid RtMidi command: $input. Commands: "
+			. join(', ', sort map { s/_/-/gr } keys rtmidi_commands()->%*) . ".");
+		return;
+	}
+	return 1;
+}
+
 sub context {
 	return unless $this_track;
 	my $context = {};
@@ -155,7 +256,7 @@ sub do_script {
 			else{ $filename = join_path(project_root(),$name) }
 		}
 		-e $filename or throw("$filename: file not found. Skipping"), return;
-		$script = read_file($filename)
+		$script = path($filename)->slurp_utf8
 	}
 	my @lines = split "\n",$script;
 	my $old_opt_r = $config->{opts}->{R};
@@ -166,11 +267,7 @@ sub do_script {
 }
 
 sub dump_all {
-	my $tmp = ".dump_all";
-	my $format = "json";
-	my $fname = join_path( project_root(), $tmp);
-	save_system_state($fname,$format);
-	file_pager("$fname.$format");
+	pager(path($file->state_store)->slurp)
 }
 
 
@@ -213,16 +310,16 @@ sub expand_root {
 		} split "\n",$text;
 		$new;
 }
-say expand_root('Audio::Nama', '@Audio::Nama::Tempo::chunks');
+Audio::Nama::notify(expand_root('Audio::Nama', '@Audio::Nama::Tempo::chunks'));
 #### Formatted text output
 
 sub show_versions {
 		no warnings 'uninitialized';
-		if (@{$this_track->versions} ){
+		if ($this_track->versions->@* ){
 			"Versions: ". join(" ", 
 				map { 
 					my $cached = is_cached($this_track, $_) ? 'c' : '';
-					$_ . $cached } @{$this_track->versions}
+					$_ . $cached } $this_track->versions->@*
 			). $/
 		} else {}
 }
@@ -247,7 +344,7 @@ sub show_version_comment_brief {
 	$text and "  $version: $text\n";
 }
 sub show_send { "Send: ". $this_track->send_id. $/ 
-					if ! $this_track->off
+					if ! $this_track->candidate_off
 						and $this_track->send_id
 }
 
@@ -255,11 +352,11 @@ sub show_bus { "Bus: ". $this_track->group. $/ if $this_track->group ne 'Main' }
 
 sub show_effects {
 	Audio::Nama::sync_effect_parameters();
-	join "", map { show_effect($_) } @{ $this_track->ops };
+	join "", map { show_effect($_) } $this_track->ops->@*;
 }
 sub list_effects {
 	Audio::Nama::sync_effect_parameters();
-	join "", "Effects on ", $this_track->name,":\n", map{ list_effect($_) } @{ $this_track->ops };
+	join "", "Effects on ", $this_track->name,":\n", map{ list_effect($_) } $this_track->ops->@*;
 }
 
 sub list_effect {
@@ -278,13 +375,13 @@ sub show_effect {
 	my @lines = $FX->nameline;
 	#EQ: GVerb, gverb, 1216, bypassed, famp5, neap
  	my $i = $FX->registry_index;
-	my @pnames = @{$fx_cache->{registry}->[ $i ]->{params}};
+	my @pnames = ($fx_cache->{registry}->[ $i ]->{params})->@*;
 	{
 	no warnings 'uninitialized';
 	push @lines, parameter_info_padded($op_id, $_) for 0..scalar @pnames - 1;
 	}
-	scalar @{$FX->params} - scalar @pnames - 1 
-		and push @lines, parameter_info_padded($op_id, $_) for scalar @pnames .. (scalar @{$FX->params} - 1);
+	scalar $FX->params->@* - scalar @pnames - 1 
+		and push @lines, parameter_info_padded($op_id, $_) for scalar @pnames .. (scalar $FX->params->@* - 1);
 	@lines
 }
 sub parameter_info {
@@ -311,18 +408,18 @@ sub show_modifiers {
 }
 sub show_region {
 	my $t = $Audio::Nama::this_track;
-	return unless $t->play;
+	return unless $t->candidate_play;
 	my @lines;
 	push @lines,join " ",
-		"Length:",time2($t->shifted_length),"\n";
+		"Length:",time2($t->adjusted_duration),"\n";
 	$t->playat and push @lines,join " ",
-		"Play at:",time2($t->shifted_playat_time),
+		"Play at:",time2($t->adjusted_timeline_position),
 		join($t->playat, qw[ ( ) ])."\n";
 	$t->region_start and push @lines,join " ",
-		"Region start:",time2($t->shifted_region_start_time),
+		"Region start:",time2($t->adjusted_startpoint),
 		join($t->region_start, qw[ ( ) ])."\n";
 	$t->region_end and push @lines,join " ",
-		"Region end:",time2($t->shifted_region_end_time),
+		"Region end:",time2($t->adjusted_endpoint),
 		join($t->region_end, qw[ ( ) ])."\n";
 	return(join "", @lines);
 }
@@ -343,7 +440,7 @@ sub show_status {
 	push @output, "Modes settings:   ", join(", ", @modes), $/ if @modes;
 	my @actions;
 	push @actions, "record" if grep{ ! /Mixdown/ } Audio::Nama::ChainSetup::really_recording();
-	push @actions, "playback" if grep { $_->play } 
+	push @actions, "playback" if grep { $_->effective_play }
 		map{ $tn{$_} } $bn{Main}->tracks, q(Mixdown);
 
 	# We only check Main bus for playback. 
@@ -352,7 +449,7 @@ sub show_status {
 	# tracks are set to REC (with rec-to-file disabled)
 	
 	
-	push @actions, "mixdown" if $tn{Mixdown}->rec;
+	push @actions, "mixdown" if $tn{Mixdown}->effective_rec;
 	push @output, "Pending actions:  ", join(", ", @actions), $/ if @actions;
 	push @output, "Main bus version: ",$bn{Main}->version, $/ if $bn{Main}->version;
 	push @output, "Setup length is:  ", Audio::Nama::heuristic_time($setup->{audio_length}), $/; 
@@ -376,29 +473,28 @@ sub show_inserts {
 }
 
 $text->{format_top} = <<TOP;
- No. Name       Requested  Status  Source                Destination   Vol   Pan
-================================================================================
+ No. Name            Setting      Source           Destination       Vol   Pan
+==============================================================================
 TOP
 
 $text->{format_divider} = '-' x 77 . "\n";
 
 my $format_picture = <<PICTURE;
-@>>  @<<<<<<<<<<<<<< @>>>  @<<<<<< @<<<<<<<<<<<<<<<<<<<< @<<<<<<<<<<< @>>>  @>>>
+@>>  @<<<<<<<<<<<<<< @<<<<<<<<<<< @<<<<<<<<<<<<<<< @<<<<<<<<<<<<<<< @>>>  @>>>
 PICTURE
 
 sub show_tracks_section {
     no warnings;
 	#$^A = $text->{format_top};
-    my @tracks = grep{ ref $_ } @_; # HACK! undef should not be passed
+    my @tracks = grep{ $_ isa 'Audio::Nama::Track' } @_; # HACK! undef should not be passed
     map {   formline $format_picture, 
             $_->n,
             $_->name,
-            $_->rw eq $_->rec_status ? undef : $_->rw,
-            $_->rec_status_display,
-			placeholder($_->source_status),
-			placeholder($_->destination),
-			placeholder($_->vol_level),
-			placeholder($_->pan_level),
+			$_->show_tracks_setting,
+			placeholder($_->show_tracks_source),
+			placeholder($_->show_tracks_destination),
+			placeholder($_->show_tracks_volume),
+			placeholder($_->show_tracks_pan),
 			($_->is_comment ? 'C' : undef)
         } @tracks;
         
@@ -425,7 +521,8 @@ sub showlist {
 	my $section = [undef,undef,@list];
 
 	return $section ;
-=comment 
+=begin comment
+
 	if scalar @list <= $screen_lines - 5 or ! $screen_lines; 
 
 	my @sections;
@@ -443,54 +540,56 @@ sub showlist {
 					map $tn{$_}, $this_bus, $bn{$this_bus}->tracks]
 	}
 	@sections
+
+=end comment
+
 =cut
 }
 
 
-#### Some Text Commands
+#### Shared Project Actions
 
-sub t_load_project {
+sub load_project_with_checks {
 	package Audio::Nama;
 	return if $this_engine->started() and Audio::Nama::ChainSetup::really_recording();
 	my $name = shift;
 	my %args = @_;
-	pager("input name: $name\n");
+	Audio::Nama::notify("input name: $name\n");
 	$name = sanitize($name);
 	throw("Project $name does not exist\n"), return
 		unless -d join_path(project_root(), $name) or $args{create};
 	stop_transport() if $this_engine->started(); 
-	load_project( name => $name, %args );
-	pager("loaded project: $project->{name}\n") unless $args{create};
+	return unless load_project( name => $name, %args );
+	Audio::Nama::notify("loaded project: $project->{name}\n") unless $args{create};
 	{no warnings 'uninitialized';
 	logpkg(__FILE__,__LINE__,'debug',"load hook: $config->{execute_on_project_load}");
 	}
 	Audio::Nama::nama_cmd($config->{execute_on_project_load});
+	1; # accepted, including when the hook has no return value
 }
-sub sanitize {
-	my $name = shift;
+sub sanitize ($name) {
 	my $newname = remove_spaces($name);
 	$newname =~ s(/$)(); # remove trailing slash
 	$newname;
 }
-sub t_create_project {
+sub create_project ($name) {
 	package Audio::Nama;
-	my $name = shift;
-	t_load_project($name, create => 1);
-	pager("created project: $project->{name}\n");
-
+	return unless load_project_with_checks($name, create => 1);
+	Audio::Nama::notify("created project: $project->{name}\n");
+	1;
 }
 sub mixdown {
-	pager_newline("Enabling mixdown to file") if ! $quiet;
+	Audio::Nama::notify("Enabling mixdown to file") if ! $quiet;
 	$tn{Mixdown}->set(rw => REC); 
 	$tn{Main}->set(rw => MON); 
 }
 sub mixplay { 
-	pager_newline("Setting mixdown playback mode.") if ! $quiet;
+	Audio::Nama::notify("Setting mixdown playback mode.") if ! $quiet;
 	$tn{Mixdown}->set(rw => PLAY);
 	$tn{Main}->set(rw => OFF); 
 }
 sub mixoff { 
-	pager_newline("Leaving mixdown mode.") if ! $quiet;
+	Audio::Nama::notify("Leaving mixdown mode.") if ! $quiet;
 	$tn{Mixdown}->set(rw => OFF);
 	$tn{Main}->set(rw => MON); 
 }
@@ -498,51 +597,31 @@ sub remove_fade {
 	my $i = shift;
 	my $fade = $Audio::Nama::Fade::by_index{$i}
 		or throw("fade index $i not found. Aborting."), return 1;
-	pager("removing fade $i from track " .$fade->track ."\n");
+	Audio::Nama::notify("removing fade $i from track " .$fade->track ."\n");
 	$fade->remove;
 }
 sub import_audio {
-
 	my ($track, $path, $frequency) = @_;
-	
-	$track->import_audio($path, $frequency);
-
-	# check that track is audible
-
+	$track->import_audio($path) or return;
 	$track->set(rw => PLAY);
-
 }
 sub destroy_current_wav {
-	carp($this_track->name.": must be set to PLAY."), return
-		unless $this_track->play;
+	throw($this_track->name.": must be set to PLAY."), return
+		unless $this_track->candidate_play;
 	$this_track->current_version or
 		throw($this_track->name, 
 			": No current version (track set to OFF?) Skipping."), return;
 	my $wav = $this_track->full_path;
-	my $reply = $text->{term}->readline("delete WAV file $wav? [n] ");
-	#my $reply = chr($text->{term}->read_key()); 
-	if ( $reply =~ /y/i ){
+
+		my $answer = prompt_yn("Permanently delete file $wav?",0);
+		throw("No action taken."), return if not $answer;
 		# remove version comments, if any
 		delete $project->{track_version_comments}{$this_track->name}{$this_track->version};
-		pager("Unlinking.\n");
-		unlink $wav or warn "couldn't unlink $wav: $!\n";
+		Audio::Nama::notify("Unlinking $wav");
+		unlink $wav or warn "couldn't unlink: $!\n";
 		refresh_wav_cache();
-	}
-	$text->{term}->remove_history($text->{term}->where_history);
 	$this_track->set(version => $this_track->last); 
 	1;
-}
-
-sub pan_set {
-	my ($track, $new_position) = @_;
-	my $current = $track->pan_o->params->[0];
-	$track->set(old_pan_level => $current)
-		unless defined $track->old_pan_level;
-	update_effect(
-		$track->pan,	# id
-		0, 					# parameter
-		$new_position,		# value
-	);
 }
 
 sub remove_track_cmd {
@@ -550,67 +629,29 @@ sub remove_track_cmd {
 	
 	# avoid having ownerless SlaveTracks.  
  	Audio::Nama::ChainSetup::remove_temporary_tracks();
-		$quiet or pager( "Removing track ",$track->name, ".  WAV files will be kept. Other data will be lost.");
+		$quiet or Audio::Nama::notify( join '',"Removing track ",$track->name,". WAV files will be kept. Other data will be lost.");
 		remove_submix_helper_tracks($track->name);
 		$track->remove;
 		$this_track = $tn{Main};
 		1
 }
-sub unity {
-	my ($track, $save) = @_;
-	if ($save){
-		$track->set(old_vol_level => $track->vol_o->params->[0]);
-	}
-	update_effect( 
-		$track->vol, 
-		0, 
-		$config->{unity_level}->{$track->vol_o->type}
-	);
-}
-sub vol_back {
-	my $track = shift;
-	my $old = $track->old_vol_level;
-	if (defined $old){
-		update_effect(
-			$track->vol,	# id
-			0, 					# parameter
-			$old,				# value
-		);
-		$track->set(old_vol_level => undef);
-	}
-}
-	
-sub pan_back {
-	my $track = shift;
-	my $old = $track->old_pan_level;
-	if (defined $old){
-		update_effect(
-			$track->pan,	# id
-			0, 					# parameter
-			$old,				# value
-		);
-		$track->set(old_pan_level => undef);
-	}
-}
-
 sub get_sample_rate {
-	pager("project $project->{name}: audio engine sample rate is ",$project->{sample_rate} );
+	Audio::Nama::notify("project $project->{name}: audio engine sample rate is ",$project->{sample_rate} );
 	$project->{sample_rate}
 }
 
-sub set_sample_rate {
-	my ($srate) = @_;
+sub set_sample_rate ($srate) {
 	my @allowable = qw{ 96000 88200 64000 48000 44100 32000 24000 22050 16000 11025 8000 };
 	my %allowable = map{$_ => 1} @allowable; 
 	if ( $allowable{$srate} ){
 		$project->{sample_rate} = $srate;
-		pager("project $project->{name}: setting audio engine sample rate to $srate Hz for future runs." );
+		Audio::Nama::notify("project $project->{name}: setting audio engine sample rate to $srate Hz for future runs." );
 		$srate
 	}
 	else {
 		get_sample_rate();
-		pager qq(The value "$srate" is not an allowable sample rate.);
-		pager("Use one of: @allowable");
+		Audio::Nama::notify qq(The value "$srate" is not an allowable sample rate.);
+		Audio::Nama::notify("Use one of: @allowable");
 	}
 }
 sub list_buses {

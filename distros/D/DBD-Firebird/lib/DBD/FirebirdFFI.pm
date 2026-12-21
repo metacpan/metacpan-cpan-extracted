@@ -301,20 +301,6 @@ use constant {
     isc_info_blob_total_length => 6,
     isc_info_sql_bind => 5,
 
-    # slice descriptions (ARRAY columns)
-    isc_sdl_version1      => 1,
-    isc_sdl_rid           => 3,
-    isc_sdl_fid           => 5,
-    isc_sdl_struct        => 6,
-    isc_sdl_variable      => 7,
-    isc_sdl_scalar        => 8,
-    isc_sdl_tiny_integer  => 9,
-    isc_sdl_short_integer => 10,
-    isc_sdl_long_integer  => 11,
-    isc_sdl_do2           => 34,
-    isc_sdl_do1           => 35,
-    isc_sdl_element       => 36,
-    isc_sdl_eoc           => 255,
 };
 
 # the functions: [ arguments, return type ]
@@ -347,7 +333,6 @@ my %FUNCS = (
                 sint32 opaque)] ],
     isc_wait_for_event          => [ [qw(opaque opaque uint16 opaque opaque)] ],
     isc_que_events              => [ [qw(opaque opaque opaque uint16 opaque opaque opaque)] ],
-    isc_cancel_events           => [ [qw(opaque opaque opaque)] ],
     isc_commit_retaining        => [ [qw(opaque opaque)] ],
     isc_rollback_retaining      => [ [qw(opaque opaque)] ],
     isc_prepare_transaction     => [ [qw(opaque opaque)] ],
@@ -703,7 +688,7 @@ sub connect {
 
     # for the streaming BLOBs: the number of the transaction, the BLOBs open
     # in it, and the transaction that a BLOB started under AutoCommit
-    $dbh->{fbffi_tr_serial} = $dbh->{fbffi_open_blobs} = $dbh->{fbffi_blob_tr} = 0;
+    $dbh->{fbdrv_tr_serial} = $dbh->{fbdrv_open_blobs} = $dbh->{fbdrv_blob_tr} = 0;
 
     $dbh->{ib_enable_utf8}     = 0;
     $dbh->{ib_bignum}          = 0;
@@ -762,8 +747,8 @@ sub _start_tx {
             $len ? DBD::FirebirdFFI::API::addr( $dbh->{fbdrv_tpb} ) : 0 );
     DBD::FirebirdFFI::API::isc_start_multiple( $dbh->{fbffi_status}, $dbh->{fbffi_tr}, 1, DBD::FirebirdFFI::API::addr($teb) )
         and return _error( $h || $dbh, $dbh->{fbffi_status} );
-    $dbh->{fbffi_tr_serial}++;
-    $dbh->{fbffi_open_blobs} = 0;
+    $dbh->{fbdrv_tr_serial}++;
+    $dbh->{fbdrv_open_blobs} = 0;
     return 1;
 }
 
@@ -805,7 +790,7 @@ sub _end_tx {
 sub _auto_commit {
     my ( $dbh, $h ) = @_;
     return 1 unless $dbh->FETCH('AutoCommit');
-    return 1 if $dbh->{fbffi_hold};    # a query of the driver within a statement
+    return 1 if $dbh->{fbdrv_hold};    # a query of the driver within a statement
     if ( !$dbh->{fbffi_ddl} && !$dbh->{ib_softcommit} ) {
         for my $sth ( values %{ $dbh->{fbffi_sths} } ) {
             return 1 if $sth && $sth->{fbffi_open};
@@ -951,6 +936,7 @@ sub fb_drop_database {
         _error( $dbh, $dbh->{fbffi_status} );
         return 0;
     }
+    DBD::FirebirdFFI::Event::_detached( $dbh->{fbffi_db} );
     DBD::FirebirdFFI::API::mfree( delete $dbh->{$_} ) for qw(fbffi_db fbffi_tr fbffi_status);
     return 1;
 }
@@ -1037,6 +1023,7 @@ sub disconnect {
         if $dbh->{fbffi_oo_status};
     my $rc = DBD::FirebirdFFI::API::isc_detach_database( $dbh->{fbffi_status}, $dbh->{fbffi_db} );
     my $ok = $rc ? _error( $dbh, $dbh->{fbffi_status} ) : 1;
+    DBD::FirebirdFFI::Event::_detached( $dbh->{fbffi_db} );
     DBD::FirebirdFFI::API::mfree( delete $dbh->{$_} ) for qw(fbffi_db fbffi_tr fbffi_status);
     return $ok;
 }
@@ -1112,84 +1099,22 @@ sub DESTROY {
 # starts one if the fetch already committed, which ends with its last BLOB).
 # A writer comes from $dbh->func('fb_blob_create') and is bound as the value
 # of a BLOB parameter. A BLOB handle, and the id of a new BLOB, are only valid
-# in the transaction they were made in: fbffi_tr_serial tells which one.
+# in the transaction they were made in: fbdrv_tr_serial tells which one.
 
 package DBD::FirebirdFFI::Blob;
 
 use strict;
 use warnings;
 
-# (this package has methods named as the functions length, read, write and
-# close: the functions are called with CORE::)
+our @ISA = ('DBD::Firebird::Driver::Blob');    # (see there)
 
-# a connection is not shared with a new thread
-sub CLONE_SKIP { 1 }
+sub _connected { return $_[1]{fbffi_db} }
 
-sub _new {
-    my ( $class, $dbh, %self ) = @_;
-    my ($outer) = DBI::_handles($dbh);    # which keeps the connection
-    return bless {
-        dbh    => $outer,
-        pid    => $$,
-        state  => 'new',
-        serial => $dbh->{fbffi_tr_serial},
-        carry  => '',                     # the start of a character split by a read
-        %self,
-    }, $class;
-}
-
-sub _dbh { return tied %{ $_[0]{dbh} } }
-
-# run $code with the error reporting of the handle off: outside a DBI method,
-# set_err itself would raise or print the error
-sub _quiet {
-    my ( $dbh, $code ) = @_;
-    my %was = map { $_ => $dbh->FETCH($_) } qw(RaiseError PrintError);
-    $dbh->STORE( $_ => 0 ) for keys %was;
-    my @r;
-    my $done = eval { @r = $code->($dbh); 1 };
-    my $died = $@;
-    $dbh->STORE( $_ => $was{$_} ) for keys %was;
-    die $died unless $done;
-    return @r;
-}
-
-# a method: clear the error first and report one after, as DBI does for the
-# methods of a handle
-sub _method {
-    my ( $self, $name, $code ) = @_;
-    my $dbh = $self->_dbh;
-    $dbh->set_err( undef, undef );
-    my ( $ok, $value ) = _quiet( $dbh, $code );
-    return $value if $ok;
-    my $msg = ref($self) . "::${name} failed: " . $dbh->errstr;
-    Carp::croak($msg) if $dbh->FETCH('RaiseError');
-    Carp::carp($msg)  if $dbh->FETCH('PrintError');
-    return undef;
-}
-
-sub _fail {
-    my ( $h, $msg ) = @_;
-    $h->set_err( 1, $msg, 'HY000' );
-    return;
-}
-
-# the BLOB's transaction is still the current one
-sub _live {
+sub _blob_create {
     my ( $self, $dbh ) = @_;
-    return $dbh->{fbffi_db} && DBD::FirebirdFFI::db::_tr_active($dbh)
-        && $self->{serial} == $dbh->{fbffi_tr_serial};
-}
-
-sub _create {
-    my ( $class, $dbh ) = @_;
-    return _fail( $dbh, 'The database handle is not connected' ) unless $dbh->{fbffi_db};
-    DBD::FirebirdFFI::db::_start_tx( $dbh, $dbh ) or return;
-
-    my $self = $class->_new( $dbh, writer => 1, subtype => 0, length => 0 );
-    my $bh   = DBD::FirebirdFFI::API::alloc(4);
-    my $id   = DBD::FirebirdFFI::API::alloc(8);
-    my $rc   = DBD::FirebirdFFI::API::isc_create_blob2( $dbh->{fbffi_status}, $dbh->{fbffi_db},
+    my $bh = DBD::FirebirdFFI::API::alloc(4);
+    my $id = DBD::FirebirdFFI::API::alloc(8);
+    my $rc = DBD::FirebirdFFI::API::isc_create_blob2( $dbh->{fbffi_status}, $dbh->{fbffi_db},
         $dbh->{fbffi_tr}, $bh, $id, 0, 0 );
     $self->{id} = DBD::FirebirdFFI::API::peek( $id, 8 );
     DBD::FirebirdFFI::API::mfree($id);
@@ -1198,20 +1123,11 @@ sub _create {
         return DBD::FirebirdFFI::db::_error( $dbh, $dbh->{fbffi_status} );
     }
     $self->{handle} = $bh;
-    $self->{state}  = 'open';
-    $dbh->{fbffi_open_blobs}++;
-    return $self;
+    return 1;
 }
 
-# open a reader
-sub _open {
+sub _blob_open {
     my ( $self, $dbh ) = @_;
-    return _fail( $dbh, 'The database handle is not connected' ) unless $dbh->{fbffi_db};
-    if ( !DBD::FirebirdFFI::db::_tr_active($dbh) ) {
-        DBD::FirebirdFFI::db::_start_tx( $dbh, $dbh ) or return;
-        $dbh->{fbffi_blob_tr} = $dbh->{fbffi_tr_serial} if $dbh->FETCH('AutoCommit');
-    }
-
     my $st = $dbh->{fbffi_status};
     my $bh = DBD::FirebirdFFI::API::alloc(4);
     if ( DBD::FirebirdFFI::API::isc_open_blob2( $st, $dbh->{fbffi_db}, $dbh->{fbffi_tr}, $bh,
@@ -1221,11 +1137,7 @@ sub _open {
         return DBD::FirebirdFFI::db::_error( $dbh, $st );
     }
     $self->{handle} = $bh;
-    $self->{state}  = 'open';
-    $self->{serial} = $dbh->{fbffi_tr_serial};
-    $dbh->{fbffi_open_blobs}++;
 
-    # the length, for $blob->length
     my $item  = chr( DBD::FirebirdFFI::API::isc_info_blob_total_length() );
     my $reply = DBD::FirebirdFFI::API::alloc(32);
     if ( !DBD::FirebirdFFI::API::isc_blob_info( $st, $bh, 1, DBD::FirebirdFFI::API::addr($item),
@@ -1241,93 +1153,16 @@ sub _open {
     return 1;
 }
 
-# close, or with $cancel drop, the BLOB handle; errors go to $h
-sub _close {
-    my ( $self, $dbh, $h, $cancel ) = @_;
-    my $was_open = $self->{state} eq 'open';
-    $self->{state} = 'closed';
-    return 1 unless $was_open;
-
-    my $bh = delete $self->{handle};
-    if ( !$self->_live($dbh) ) {    # the client library has dropped the handle
-        DBD::FirebirdFFI::API::mfree($bh);
-        return $cancel ? 1 : _fail( $h, "The BLOB's transaction has ended" );
-    }
-
-    my $st = $dbh->{fbffi_status};
-    my $rc = $cancel
-        ? DBD::FirebirdFFI::API::isc_cancel_blob( $st, $bh )
-        : DBD::FirebirdFFI::API::isc_close_blob( $st, $bh );
-    DBD::FirebirdFFI::API::mfree($bh);
-    $dbh->{fbffi_open_blobs}-- if $dbh->{fbffi_open_blobs};
-    return DBD::FirebirdFFI::db::_error( $h, $st ) if $rc && !$cancel;
-
-    # a reader started this transaction under AutoCommit: end it with the last
-    # of its BLOBs, unless a statement is running in it now
-    if (   !$self->{writer}
-        && !$dbh->{fbffi_open_blobs}
-        && $dbh->{fbffi_blob_tr} == $dbh->{fbffi_tr_serial}
-        && $dbh->FETCH('AutoCommit')
-        && !$dbh->FETCH('ActiveKids') )
-    {
-        $dbh->{fbffi_blob_tr} = 0;
-        DBD::FirebirdFFI::db::_end_tx( $dbh, $h, 1 ) or return $cancel;
-    }
-    return 1;
-}
-
-# bound to a BLOB parameter of $sth: its id
-sub _bind_id {
-    my ( $self, $sth, $sth_dbh ) = @_;
-    my $dbh = $self->_dbh;
-    return $sth->set_err( 2, 'The BLOB belongs to another database handle', 'HY000' )
-        if !$dbh || Scalar::Util::refaddr($dbh) != Scalar::Util::refaddr($sth_dbh);
-    if ( $self->{writer} ) {
-        if ( !$self->_live($dbh) ) {
-            DBD::FirebirdFFI::API::mfree( delete $self->{handle} );
-            $self->{state} = 'closed';
-            return $sth->set_err( 2, 'The BLOB was created in a transaction that has ended',
-                'HY000' );
-        }
-        $self->_close( $dbh, $sth ) or return;
-    }
-    return $self->{id};
-}
-
-# bytes of an incomplete UTF-8 character at the end
-sub _utf8_tail {
-    for my $i ( 1 .. 3 ) {
-        last if $i > CORE::length $_[0];
-        my $c = ord substr( $_[0], -$i, 1 );
-        next if ( $c & 0xC0 ) == 0x80;    # a continuation byte
-        my $need = ( $c & 0xE0 ) == 0xC0 ? 2 : ( $c & 0xF0 ) == 0xE0 ? 3
-            : ( $c & 0xF8 ) == 0xF0 ? 4 : 0;
-        return $need > $i ? $i : 0;
-    }
-    return 0;
-}
-
-sub _get {
-    my ( $self, $dbh, $want ) = @_;
-    return _fail( $dbh, 'This BLOB is being written: it cannot be read' ) if $self->{writer};
-    return ( 1, undef ) if $self->{eof};
-    return _fail( $dbh, 'The BLOB is closed' ) if $self->{state} eq 'closed';
-    if ( $self->{state} eq 'new' ) { $self->_open($dbh) or return }
-    return _fail( $dbh, "The BLOB's transaction has ended" ) unless $self->_live($dbh);
-    return ( 1, '' ) unless $want;
-
-    my $utf8 = $self->{subtype} == 1 && $dbh->{ib_enable_utf8};
-    $want = 4 if $utf8 && $want < 4;    # a whole character fits
-
+sub _blob_get {
+    my ( $self, $dbh, $max ) = @_;
     my $st   = $dbh->{fbffi_status};
-    my $size = $want > 65535 ? 65535 : $want;
+    my $size = $max > 65535 ? 65535 : $max;
     my $seg  = DBD::FirebirdFFI::API::alloc($size);
     my $got  = DBD::FirebirdFFI::API::alloc(2);
-    my $data = $self->{carry};
-    $self->{carry} = '';
+    my $data = '';
     my $failed;
-    while ( CORE::length $data < $want ) {
-        my $chunk = $want - CORE::length $data;
+    while ( length $data < $max ) {
+        my $chunk = $max - length $data;
         $chunk = $size if $chunk > $size;
         my $rc = DBD::FirebirdFFI::API::isc_get_segment( $st, $self->{handle}, $got, $chunk, $seg );
         if ( $rc == DBD::FirebirdFFI::API::isc_segstr_eof() ) {
@@ -1342,73 +1177,33 @@ sub _get {
             unpack( 'S', DBD::FirebirdFFI::API::peek( $got, 2 ) ) );
     }
     DBD::FirebirdFFI::API::mfree($_) for $seg, $got;
-    return DBD::FirebirdFFI::db::_error( $dbh, $st ) if $failed;
-
-    # keep the start of a character split by this read for the next one
-    if ( $utf8 && !$self->{eof} and my $tail = _utf8_tail($data) ) {
-        $self->{carry} = substr( $data, -$tail, $tail, '' );
-    }
-    if ( $self->{eof} ) { $self->_close( $dbh, $dbh ) or return }
-    return ( 1, undef ) if $self->{eof} && !CORE::length $data;
-    utf8::decode($data) if $utf8;
-    return ( 1, $data );
+    return $failed ? DBD::FirebirdFFI::db::_error( $dbh, $st ) : $data;
 }
 
-sub _put {
-    my ( $self, $dbh, $data ) = @_;
-    return _fail( $dbh, 'This BLOB was fetched: it can only be read' ) unless $self->{writer};
-    return _fail( $dbh, 'The BLOB is closed' ) unless $self->{state} eq 'open';
-    return _fail( $dbh, "The BLOB's transaction has ended" ) unless $self->_live($dbh);
-
-    utf8::encode($data) if utf8::is_utf8($data);
-    for ( my $pos = 0; $pos < CORE::length $data; $pos += 32768 ) {
-        my $part = substr( $data, $pos, 32768 );
-        DBD::FirebirdFFI::API::isc_put_segment( $dbh->{fbffi_status}, $self->{handle},
-            CORE::length $part, DBD::FirebirdFFI::API::addr($part) )
-            and return DBD::FirebirdFFI::db::_error( $dbh, $dbh->{fbffi_status} );
-        $self->{length} += CORE::length $part;
-    }
-    return ( 1, 1 );
+sub _blob_put {
+    my ( $self, $dbh, $part ) = @_;
+    DBD::FirebirdFFI::API::isc_put_segment( $dbh->{fbffi_status}, $self->{handle},
+        length $part, DBD::FirebirdFFI::API::addr($part) )
+        and return DBD::FirebirdFFI::db::_error( $dbh, $dbh->{fbffi_status} );
+    return 1;
 }
 
-sub read {
-    my ( $self, $len ) = @_;
-    $len = 65536 unless defined $len;
-    Carp::croak('read: the length must not be negative') if $len < 0;
-    return $self->_method( read => sub { $self->_get( $_[0], int $len ) } );
+sub _blob_close {
+    my ( $self, $dbh, $h, $cancel ) = @_;
+    my $st = $dbh->{fbffi_status};
+    my $bh = delete $self->{handle};
+    my $rc = $cancel
+        ? DBD::FirebirdFFI::API::isc_cancel_blob( $st, $bh )
+        : DBD::FirebirdFFI::API::isc_close_blob( $st, $bh );
+    DBD::FirebirdFFI::API::mfree($bh);
+    return DBD::FirebirdFFI::db::_error( $h, $st ) if $rc && !$cancel;
+    return 1;
 }
 
-sub write {
-    my ( $self, $data ) = @_;
-    $data = defined $data ? "$data" : '';
-    return $self->_method( write => sub { $self->_put( $_[0], $data ) } );
-}
-
-sub close {
+# (the client library has dropped the handle; this is the memory for it)
+sub _blob_forget {
     my ($self) = @_;
-    return $self->_method( close => sub { $self->_close( $_[0], $_[0] ) ? ( 1, 1 ) : () } );
-}
-
-# of a reader the total length (opens it), of a writer the bytes written
-sub length {
-    my ($self) = @_;
-    return $self->_method( length => sub {
-        if ( $self->{state} eq 'new' ) { $self->_open( $_[0] ) or return }
-        return ( 1, $self->{length} );
-    } );
-}
-
-sub subtype   { return $_[0]{subtype} }
-sub is_writer { return $_[0]{writer} ? 1 : 0 }
-
-# the BLOB of a writer that was never bound is dropped
-sub DESTROY {
-    my ($self) = @_;
-    return if $self->{state} ne 'open' || $self->{pid} != $$;    # (a forked child's copy)
-    return if defined ${^GLOBAL_PHASE} && ${^GLOBAL_PHASE} eq 'DESTRUCT';
-    my $dbh = $self->_dbh or return;
-    local $@;
-    _quiet( $dbh, sub { $self->_close( $dbh, $dbh, 1 ) } );
+    DBD::FirebirdFFI::API::mfree( delete $self->{handle} );
     return;
 }
 
@@ -1423,6 +1218,13 @@ sub DESTROY {
 # a pipe, which sends SIGIO, and Perl runs the handler of a signal in its own
 # thread, between two operations. The handler gets the counts and calls the
 # callback.
+#
+# isc_cancel_events is never called: Firebird takes a registration off its
+# list, and only then calls the function. A cancel in between frees what the
+# thread of Firebird still uses, and the program crashes. Instead the pipe
+# sends no more signals, and the registration is parked: until its event
+# comes, the connection ends, or the same events are registered again, which
+# takes it back.
 
 package DBD::FirebirdFFI::Event;
 
@@ -1434,7 +1236,8 @@ use Fcntl ();
 use constant MAX_EVENTS => 15;
 
 my %ACTIVE;       # the handles with a callback queued, by address (weak)
-my @RETIRED;      # channels not in use: [ time, channel ]
+my @RETIRED;      # channels to use again: [ time, channel ]
+my %PARKED;       # channels Firebird may still flush: { db }{ event block } = [ channel ]
 my $FFLUSH;       # its address
 my $PREVIOUS;     # the program's own handler of SIGIO
 my $INSTALLED;    # ours
@@ -1442,7 +1245,7 @@ my $INSTALLED;    # ours
 # A new thread and a forked child have a copy of an event handle, which is
 # not theirs to use or to free. (No CLONE_SKIP: Perl panics on the weak
 # references to an object that was not cloned.)
-sub CLONE { %ACTIVE = (); @RETIRED = (); $INSTALLED = undef }
+sub CLONE { %ACTIVE = (); @RETIRED = (); %PARKED = (); $INSTALLED = undef }
 sub _tid { return $INC{'threads.pm'} ? threads->tid : 0 }
 sub _mine { return $_[0]{pid} == $$ && $_[0]{tid} == _tid() }
 
@@ -1533,8 +1336,10 @@ sub _libc {
 sub _channel {
     _libc();
 
-    # Firebird may still call fflush() for a short time after its event was
-    # cancelled: never close a stream, and use it again only later
+    # never close a stream that Firebird may still flush. After a disconnect
+    # it may for a short time: use those again only later
+    _sweep() unless @RETIRED;
+    shift @RETIRED while @RETIRED && $RETIRED[0][1]{pid} != $$;    # (of the parent)
     return ( shift @RETIRED )->[1] if @RETIRED && $RETIRED[0][0] + 10 < time;
 
     pipe( my $r, my $w ) or return;
@@ -1569,6 +1374,45 @@ sub _drain {
     return $n || 0;
 }
 
+# Did Firebird flush the stream of a parked channel? 1: yes, it is free; 0: not
+# yet; -1: unknown, as a forked child writes its copy of the byte when it exits
+sub _flushed {
+    my ($channel) = @_;
+    return 0 unless _drain($channel);
+    _fflush( $channel->{stream} );
+    return _drain($channel) ? -1 : 1;
+}
+
+# the parked channels whose event came meanwhile
+sub _sweep {
+    for my $blocks ( values %PARKED ) {
+        for my $block ( grep { length } keys %$blocks ) {
+            my @wait;
+            for my $channel ( @{ $blocks->{$block} } ) {
+                my $flushed = $channel->{pid} == $$ ? _flushed($channel) : 0;
+                if    ( $flushed > 0 ) { unshift @RETIRED, [ 0, $channel ] }
+                elsif ($flushed)       { push @{ $blocks->{''} }, $channel }
+                else                   { push @wait, $channel }
+            }
+            if (@wait) { $blocks->{$block} = \@wait }
+            else       { delete $blocks->{$block} }
+        }
+    }
+    return;
+}
+
+# the connection has ended, and its registrations with it
+sub _detached {
+    my ($db) = @_;
+    my $blocks = delete $PARKED{$db} or return;
+    for my $channel ( grep { $_->{pid} == $$ } map { @$_ } values %$blocks ) {
+        _fflush( $channel->{stream} );
+        _drain($channel);
+        push @RETIRED, [ time, $channel ];
+    }
+    return;
+}
+
 sub _on_signal {
     my $ours;
     for my $self ( grep { defined } values %ACTIVE ) {
@@ -1595,9 +1439,12 @@ sub _register {
     if ( $self->{callback} ) { $self->_cancel($dbh) or return }
 
     _install();
-    $self->_open_channel
-        or return $dbh->set_err( 2, "fb_register_callback: no signal from a pipe: $!", 'HY000' );
     $self->{callback} = $code;
+    return 1 if $self->_unpark;
+    if ( !$self->_open_channel ) {
+        delete $self->{callback};
+        return $dbh->set_err( 2, "fb_register_callback: no signal from a pipe: $!", 'HY000' );
+    }
     return 1 if $self->_queue;
     $self->_stop;
     delete $self->{callback};
@@ -1612,40 +1459,69 @@ sub _open_channel {
     return 1;
 }
 
-# have Firebird call fflush() at the next event
-sub _queue {
+sub _activate {
     my ($self) = @_;
     my $addr = Scalar::Util::refaddr($self);
     $ACTIVE{$addr} = $self;
     Scalar::Util::weaken( $ACTIVE{$addr} );
+    return;
+}
+
+# Take back a parked registration of the same events with the same counts
+sub _unpark {
+    my ($self) = @_;
+    my $blocks  = $PARKED{ $self->{dbh}{fbffi_db} } or return 0;
+    my $block   = DBD::FirebirdFFI::API::peek( $self->{events}, $self->{size} );
+    _sweep();
+    my $parked  = $blocks->{$block} or return 0;
+    my $channel = shift @$parked;
+    delete $blocks->{$block} unless @$parked;
+    $self->{channel} = $channel;
+    $self->_activate;
+    if ( !_async( $channel, 1 ) ) { $self->_stop(1); return 0 }
+
+    # an event that came before the signal was on
+    my $in = '';
+    vec( $in, fileno $channel->{read}, 1 ) = 1;
+    $self->_wake if select( $in, undef, undef, 0 ) > 0;
+    return 1;
+}
+
+# have Firebird call fflush() at the next event
+sub _queue {
+    my ($self) = @_;
+    $self->_activate;
     my $stream = $self->{channel}{stream};
+    $self->{channel}{block} = DBD::FirebirdFFI::API::peek( $self->{events}, $self->{size} );
     _fputc( 1, $stream );
     local $SIG{PIPE} = 'IGNORE';
     return !DBD::FirebirdFFI::API::isc_que_events( $self->{status}, $self->{dbh}{fbffi_db},
         $self->{id}, $self->{size}, $self->{events}, $FFLUSH, $stream );
 }
 
-# Cancel it. Firebird calls fflush() for that too: the signal ends first.
+# No more callbacks. The registration stays: see above.
 sub _dequeue {
     my ($self) = @_;
-    return 1 unless $self->{channel};
-    $self->_stop;
-    my $dbh = $self->{dbh};
-    return 1 unless $dbh && $dbh->{fbffi_db};
-    local $SIG{PIPE} = 'IGNORE';
-    return !DBD::FirebirdFFI::API::isc_cancel_events( $self->{status}, $dbh->{fbffi_db},
-        $self->{id} );
+    $self->_stop(1);
+    return 1;
 }
 
-# no more callbacks: leave nothing that sends a signal
+# Leave nothing that sends a signal. With $park Firebird may still flush the
+# stream; it cannot be taken back if $unknown.
 sub _stop {
-    my ($self) = @_;
+    my ( $self, $park, $unknown ) = @_;
     delete $ACTIVE{ Scalar::Util::refaddr($self) };
     my $channel = delete $self->{channel} or return;
     _async( $channel, 0 );
+    my $db = $self->{dbh} && $self->{dbh}{fbffi_db};
+    if ( $park && $db ) {
+        push @{ $PARKED{$db}{ $unknown ? '' : $channel->{block} } }, $channel;
+        return;
+    }
     _fflush( $channel->{stream} );
     _drain($channel);
-    push @RETIRED, [ time, $channel ];
+    if   ($park) { push @RETIRED,    [ time, $channel ] }
+    else         { unshift @RETIRED, [ 0,    $channel ] }
     return;
 }
 
@@ -1661,7 +1537,7 @@ sub _wake {
     # another stream.
     _fflush( $channel->{stream} );
     if ( _drain($channel) ) {
-        $self->_dequeue;
+        $self->_stop( 1, 1 );
         $self->_open_channel && $self->_queue or $self->_lost;
         return 1;
     }
@@ -1697,7 +1573,7 @@ sub _cancel {
     Carp::croak('No callback found for this event handle. Have you called fb_register_callback?')
         unless $self->{callback};
     delete $self->{callback};
-    return $self->_dequeue ? 1 : DBD::FirebirdFFI::db::_error( $dbh, $self->{status} );
+    return $self->_dequeue;
 }
 
 # the connection ends
@@ -1729,7 +1605,6 @@ package DBD::FirebirdFFI::st;
 
 use strict;
 use warnings;
-use overload ();
 
 our $imp_data_size = 0;
 
@@ -2953,148 +2828,16 @@ sub _write_blob {
     return $rc ? _error( $sth, $st ) : $quad;
 }
 
-# ---- ARRAY columns ----------------------------------------------------
-
-# the blr type codes (also RDB$FIELD_TYPE) that elements are read as:
-# [ bytes, the type of a column that is converted the same way ]
-my %ELEMENT = (
-    7  => [ 2,  DBD::FirebirdFFI::API::SQL_SHORT() ],
-    8  => [ 4,  DBD::FirebirdFFI::API::SQL_LONG() ],
-    16 => [ 8,  DBD::FirebirdFFI::API::SQL_INT64() ],
-    10 => [ 4,  DBD::FirebirdFFI::API::SQL_FLOAT() ],
-    27 => [ 8,  DBD::FirebirdFFI::API::SQL_DOUBLE() ],
-    12 => [ 4,  DBD::FirebirdFFI::API::SQL_TYPE_DATE() ],
-    13 => [ 4,  DBD::FirebirdFFI::API::SQL_TYPE_TIME() ],
-    35 => [ 8,  DBD::FirebirdFFI::API::SQL_TIMESTAMP() ],
-    28 => [ 8,  DBD::FirebirdFFI::API::SQL_TIME_TZ() ],
-    29 => [ 12, DBD::FirebirdFFI::API::SQL_TIMESTAMP_TZ() ],
-    23 => [ 1,  DBD::FirebirdFFI::API::SQL_BOOLEAN() ],
-);
-my %BLR_IS_INT  = map { $_ => 1 } 7, 8, 16;          # (with a scale in the SDL)
-my %BLR_IS_TEXT = map { $_ => 1 } 14, 37, 40;        # CHAR, VARCHAR, CSTRING
-my %BLR_IS_BIG  = map { $_ => 1 } 24, 25, 26;        # DECFLOAT, INT128: as text
-my ( $BLR_TEXT, $BLR_BOOL, $BLR_INT128, $BLR_VARYING ) = ( 14, 23, 26, 37 );
-
-# what an element that the bound value leaves out (or gives as undef) is
-# stored as: what Firebird puts in the elements of a new array; else 0
-my %ELEMENT_ZERO = (
-    14 => '', 37 => '', 40 => '',
-    23 => 'FALSE',
-    12 => '1858-11-17',
-    13 => '00:00:00',
-    35 => '1858-11-17 00:00:00',
-    28 => '00:00:00 +00:00',
-    29 => '1858-11-17 00:00:00 +00:00',
-);
-
-# the type and the bounds of an ARRAY column or parameter, from the system
-# tables, once per statement; nothing when its table or column is not known
-sub _array_desc {
-    my ( $sth, $dbh, $c, $input ) = @_;
-    return $c->{array} if $c->{array};
-
-    # in the transaction of the running statement, which must not end here
-    local $dbh->{fbffi_hold} = 1;
-    _load_names( $sth, $input );
-    my ( $table, $column, $schema ) = @{$c}{qw(relname name schema)};
-    return unless length $table && length $column;
-
-    my $schemas = DBD::FirebirdFFI::db::_ods($dbh) >= 14;
-    my $and = sub { return $schemas ? " AND $_[0]" : '' };
-    my @bind = ( $table, $column );
-    my $sql = 'SELECT F.RDB$FIELD_TYPE, F.RDB$FIELD_SCALE, F.RDB$FIELD_LENGTH,'
-        . ' F.RDB$CHARACTER_LENGTH, F.RDB$DIMENSIONS, R.RDB$RELATION_ID, RF.RDB$FIELD_ID,'
-        . ' D.RDB$LOWER_BOUND, D.RDB$UPPER_BOUND'
-        . ' FROM RDB$RELATION_FIELDS RF'
-        . ' JOIN RDB$RELATIONS R ON R.RDB$RELATION_NAME = RF.RDB$RELATION_NAME'
-        . $and->('R.RDB$SCHEMA_NAME = RF.RDB$SCHEMA_NAME')
-        . ' JOIN RDB$FIELDS F ON F.RDB$FIELD_NAME = RF.RDB$FIELD_SOURCE'
-        . $and->('F.RDB$SCHEMA_NAME = RF.RDB$FIELD_SOURCE_SCHEMA_NAME')
-        . ' JOIN RDB$FIELD_DIMENSIONS D ON D.RDB$FIELD_NAME = F.RDB$FIELD_NAME'
-        . $and->('D.RDB$SCHEMA_NAME = F.RDB$SCHEMA_NAME')
-        . ' WHERE RF.RDB$RELATION_NAME = ? AND RF.RDB$FIELD_NAME = ?';
-    if ( $schemas && defined $schema && length $schema ) {
-        $sql .= ' AND RF.RDB$SCHEMA_NAME = ?';
-        push @bind, $schema;
-    }
-    elsif ($schemas) {    # the first table of that name on the search path
-        $sql .= ' AND RF.RDB$SCHEMA_NAME = (SELECT FIRST 1 S.NAME'
-            . ' FROM SYSTEM.RDB$SQL.PARSE_UNQUALIFIED_NAMES('
-            . q{RDB$GET_CONTEXT('SYSTEM', 'SEARCH_PATH')) S}
-            . ' JOIN RDB$RELATIONS R2 ON R2.RDB$SCHEMA_NAME = S.NAME'
-            . ' AND R2.RDB$RELATION_NAME = RF.RDB$RELATION_NAME)';
-    }
-    my $rows = DBD::FirebirdFFI::db::_query( $dbh, "$sql ORDER BY D.RDB\$DIMENSION", @bind );
-    return unless @$rows;
-
-    my %d;
-    @d{qw(type scale length chars dims rid fid)} = @{ $rows->[0] };
-    $d{scale} ||= 0;
-    $d{chars} = $d{length} unless defined $d{chars};
-    return unless $d{dims} && $d{dims} == @$rows;
-    $d{bounds} = [ map { [ @{$_}[ 7, 8 ] ] } @$rows ];
-    $d{count}  = 1;
-    $d{count} *= $_->[1] - $_->[0] + 1 for @{ $d{bounds} };
-    return $c->{array} = \%d;
-}
-
-sub _sdl_literal {
-    my ($v) = @_;
-    return $v >= -128 && $v <= 127 ? pack( 'C c', DBD::FirebirdFFI::API::isc_sdl_tiny_integer(), $v )
-        : $v >= -32768 && $v <= 32767
-        ? pack( 'C s<', DBD::FirebirdFFI::API::isc_sdl_short_integer(), $v )
-        : pack( 'C l<', DBD::FirebirdFFI::API::isc_sdl_long_integer(), $v );
-}
-
-# the slice description (SDL) of a whole array, its elements exchanged as
-# $blr (of $len bytes: text). With $ids the column is named by relation and
-# field id, which writing needs; unlike names, ids are never cut and need no
-# schema.
-sub _array_sdl {
-    my ( $d, $blr, $len, $ids ) = @_;
-    my $sdl = pack 'C4', DBD::FirebirdFFI::API::isc_sdl_version1(),
-        DBD::FirebirdFFI::API::isc_sdl_struct(), 1, $blr;
-    $sdl .= $BLR_IS_INT{$blr} ? pack( 'c', $d->{scale} )
-        : $blr == $BLR_VARYING ? pack( 'S<', $len ) : '';
-    $sdl .= pack 'C S< C S<', DBD::FirebirdFFI::API::isc_sdl_rid(), $d->{rid},
-        DBD::FirebirdFFI::API::isc_sdl_fid(), $d->{fid}
-        if $ids;
-    for my $k ( 0 .. $d->{dims} - 1 ) {
-        my ( $lower, $upper ) = @{ $d->{bounds}[$k] };
-        $sdl .= $lower == 1 ? pack( 'C2', DBD::FirebirdFFI::API::isc_sdl_do1(), $k )
-            : pack( 'C2', DBD::FirebirdFFI::API::isc_sdl_do2(), $k ) . _sdl_literal($lower);
-        $sdl .= _sdl_literal($upper);
-    }
-    return $sdl . pack 'C*', DBD::FirebirdFFI::API::isc_sdl_element(), 1,
-        DBD::FirebirdFFI::API::isc_sdl_scalar(), 0, $d->{dims},
-        ( map { ( DBD::FirebirdFFI::API::isc_sdl_variable(), $_ ) } 0 .. $d->{dims} - 1 ),
-        DBD::FirebirdFFI::API::isc_sdl_eoc();
-}
+# ---- ARRAY columns (what is not here is in DBD::Firebird::Driver) ----
 
 # the array with the id $quad as nested array references
 sub _read_array {
     my ( $sth, $dbh, $c, $quad ) = @_;
-    my $d = _array_desc( $sth, $dbh, $c )
-        or return $sth->set_err( 2,
-            'Cannot read the ARRAY column: its table and column are not known', 'HY000' );
+    my ( $d, $sdl, $type, $size ) = _array_request( $sth, $dbh, $c );
+    return unless $d;
 
-    # text, and what the server converts to text, as VARCHAR (CHAR elements
-    # are padded to their length in characters)
-    my $blr = $d->{type} == 11 ? 27 : $d->{type};    # D_FLOAT as DOUBLE
-    my ( $size, $type ) = @{ $ELEMENT{$blr} || [] };
-    my $len = 0;
-    if ( !$type ) {
-        $blr = $BLR_VARYING;
-        $len = $BLR_IS_TEXT{ $d->{type} } ? 4 * $d->{chars} : 256;
-        $len = 32765 if $len > 32765 || $len <= 0;
-        $size = $len + 2;
-    }
     my $bytes = $d->{count} * $size;
-    return $sth->set_err( 2, 'Cannot read the ARRAY column: it is too large', 'HY000' )
-        if $bytes > 2147483647;
-
     my $st  = $dbh->{fbffi_status};
-    my $sdl = _array_sdl( $d, $blr, $len );
     my $got = DBD::FirebirdFFI::API::alloc(4);
     my $buf = DBD::FirebirdFFI::API::alloc($bytes);
     my $rc  = $buf && DBD::FirebirdFFI::API::isc_get_slice( $st, $dbh->{fbffi_db}, $dbh->{fbffi_tr},
@@ -3115,98 +2858,22 @@ sub _read_array {
         }
     }
     else {
-        my $utf8 = $dbh->{ib_enable_utf8};
-        my $chop = $d->{type} == $BLR_TEXT && $sth->FETCH('ChopBlanks');
-        my $big  = !$dbh->{ib_bignum} || !$BLR_IS_BIG{ $d->{type} } ? undef
-            : $d->{type} == $BLR_INT128 && !$d->{scale} ? 'Math::BigInt' : 'Math::BigFloat';
-        for my $i ( 0 .. $d->{count} - 1 ) {
-            my $v = unpack 'Z*', substr( $data, $i * $size, $size );
-            if ($big) {
-                $v = $big->new($v);
-            }
-            else {
-                $v =~ s/ +\z// if $chop;
-                utf8::decode($v) if $utf8;
-            }
-            push @flat, $v;
-        }
+        @flat = map { unpack 'Z*', substr( $data, $_ * $size, $size ) } 0 .. $d->{count} - 1;
+        _array_text( $sth, $dbh, $d, \@flat );
     }
-
-    # the last dimension varies fastest
-    for my $bound ( reverse @{ $d->{bounds} }[ 1 .. $d->{dims} - 1 ] ) {
-        my $n = $bound->[1] - $bound->[0] + 1;
-        my @nested;
-        push @nested, [ splice @flat, 0, $n ] while @flat;
-        @flat = @nested;
-    }
-    return \@flat;
+    return _array_nest( $d, @flat );
 }
 
-# the elements of dimension $dim (and those below it) of a bound value, as
-# text, to @$flat; returns what is wrong with the value, if anything
-sub _flatten_array {
-    my ( $d, $dim, $value, $flat ) = @_;
-    my $n = $d->{bounds}[$dim][1] - $d->{bounds}[$dim][0] + 1;
-    if ( defined $value ) {
-        return 'dimension ' . ( $dim + 1 ) . ' must be an array reference (or undef)'
-            if ref $value ne 'ARRAY';
-        return scalar(@$value) . ' elements in dimension ' . ( $dim + 1 ) . ", the column has $n"
-            if @$value > $n;
-    }
-    for my $k ( 0 .. $n - 1 ) {
-        my $e = $value && $k < @$value ? $value->[$k] : undef;
-        if ( $dim + 1 < $d->{dims} ) {
-            my $wrong = _flatten_array( $d, $dim + 1, $e, $flat );
-            return $wrong if $wrong;
-            next;
-        }
-        my $s;
-        if ( !defined $e ) {
-            $s = $ELEMENT_ZERO{ $d->{type} };
-            $s = '0' unless defined $s;
-        }
-        elsif ( ref $e && !overload::Overloaded($e) ) {
-            return 'an element of dimension ' . ( $dim + 1 ) . ' is a reference, not a value';
-        }
-        elsif ( $d->{type} == $BLR_BOOL ) {
-            $s = $e ? 'TRUE' : 'FALSE';
-        }
-        else {
-            $s = "$e";
-            utf8::encode($s) if utf8::is_utf8($s);
-            return 'an element contains a NUL character' if $s =~ /\0/;
-            return 'an element is longer than 32000 bytes' if length $s > 32000;
-        }
-        push @$flat, $s;
-    }
-    return;
-}
-
-# store nested array references as a new array; returns its id. The elements
-# go as text, which the server converts as it converts a string bound to a
-# column of their type.
+# store nested array references as a new array; returns its id
 sub _write_array {
     my ( $sth, $dbh, $v, $value ) = @_;
-    return $sth->set_err( 2, 'An ARRAY parameter takes an array reference', 'HY000' )
-        unless ref $value eq 'ARRAY';
-    my $d = _array_desc( $sth, $dbh, $v, 1 )
-        or return $sth->set_err( 2,
-            'Cannot write the ARRAY parameter: its table and column are not known', 'HY000' );
+    my ( $sdl, $flat, $size ) = _array_param( $sth, $dbh, $v, $value );
+    return unless defined $sdl;
 
-    my @flat;
-    my $wrong = _flatten_array( $d, 0, $value, \@flat );
-    my $max   = 0;
-    for (@flat) { $max = length if length > $max }
-    my $size  = $max + 2;
-    my $bytes = $d->{count} * $size;
-    $wrong = 'the array is too large' if !$wrong && $bytes > 2147483647;
-    return $sth->set_err( 2, "ARRAY parameter: $wrong", 'HY000' ) if $wrong;
-
-    my $data = pack "(a$size)*", @flat;
-    my $sdl  = _array_sdl( $d, $BLR_VARYING, $max, 1 );
+    my $data = pack "(a$size)*", @$flat;
     my $id   = DBD::FirebirdFFI::API::alloc(8);
     my $rc   = DBD::FirebirdFFI::API::isc_put_slice( $dbh->{fbffi_status}, $dbh->{fbffi_db},
-        $dbh->{fbffi_tr}, $id, length $sdl, DBD::FirebirdFFI::API::addr($sdl), 0, 0, $bytes,
+        $dbh->{fbffi_tr}, $id, length $sdl, DBD::FirebirdFFI::API::addr($sdl), 0, 0, length $data,
         DBD::FirebirdFFI::API::addr($data) );
     my $quad = DBD::FirebirdFFI::API::peek( $id, 8 );
     DBD::FirebirdFFI::API::mfree($id);
@@ -3384,14 +3051,21 @@ C<fb_register_callback> works on Linux, and on other Unix systems with a Perl
 built without threads; not on Windows, where it is an error.
 C<< DBD::FirebirdFFI->event_callbacks >> is true where it works.
 
-A callback runs in the thread of the program, between two Perl operations,
-and not in a thread of Firebird as with the XS driver. It comes with the
-signal C<SIGIO>: the driver sets C<$SIG{IO}> (a handler set before is still
-called for other signals) and the program must not change it after that. A
+A callback runs in the thread of the program, between two Perl operations, as
+with the XS driver. It comes with the signal C<SIGIO>: the driver sets
+C<$SIG{IO}> (a handler set before is still called for other signals) and the
+program must not change it after that. A
 long call, such as a query, ends before the callback runs, and C<sleep> ends
 early. A callback may run in the middle of a method of a database handle: do
 not use the same connection in it. If it dies, that is a warning and it is
 not called again.
+
+After C<fb_cancel_callback>, or the end of the event handle, the callback is
+not called again, but the server keeps the registration until one of the
+events is posted or the connection ends: to cancel it could crash the program
+(a race in the client library). Another handle for the same events uses it
+again; a program that registers ever new names on one connection uses two file
+descriptors for each.
 
 =head2 Differences
 

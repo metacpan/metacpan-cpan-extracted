@@ -7,7 +7,7 @@
 #
 #   The GNU Lesser General Public License, Version 2.1, February 1999
 #
-package Config::Model::Instance 2.169;
+package Config::Model::Instance 2.170;
 
 use 5.20.0;
 
@@ -18,7 +18,7 @@ use Mouse;
 use Mouse::Util::TypeConstraints;
 use MouseX::StrictConstructor;
 with "Config::Model::Role::NodeLoader";
-with "Config::Model::Role::Utils";
+use Config::Model::Utils qw/resolve_arg_shortcut/;
 
 use feature qw/postderef signatures/;
 no warnings qw/experimental::postderef experimental::signatures/;
@@ -384,7 +384,7 @@ sub _stuff_clear {
 }
 
 sub modify ($self, @args) {
-    my %args = _resolve_arg_shortcut(\@args, 'step');
+    my %args = resolve_arg_shortcut(\@args, 'step');
     my $force = delete $args{force_save} || delete $args{force};
     my $quiet = delete $args{quiet};
     $self->load(%args);
@@ -394,7 +394,7 @@ sub modify ($self, @args) {
 }
 
 sub load ($self, @args) {
-    my %args = _resolve_arg_shortcut(\@args, 'step');
+    my %args = resolve_arg_shortcut(\@args, 'step');
     my $loader = Config::Model::Loader->new( start_node => $self->config_root );
     $loader->load( %args );
     return $self;
@@ -657,7 +657,7 @@ Config::Model::Instance - Instance of configuration tree
 
 =head1 VERSION
 
-version 2.169
+version 2.170
 
 =head1 SYNOPSIS
 

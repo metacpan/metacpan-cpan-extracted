@@ -1,11 +1,15 @@
 package Audio::Nama::Graph;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
-use Carp;
+use Carp qw(croak);
 use Graph;
 use Audio::Nama::Util qw(input_node output_node);
 use Audio::Nama::Log qw(logsub logpkg);
-use Audio::Nama::Globals qw(:trackrw);
+use Audio::Nama::Globals qw(OFF);
 our(%reserved);
 # this dispatch table also identifies labels reserved
 # for signal sources and sinks.
@@ -20,7 +24,7 @@ sub add_path_for_rec {
 	logsub("&add_path_for_rec: track ".$track->name);
 
 	# Case 1: Regular track
-	if( $track->source_type !~ /track|bus|loop/  and !  $track->is_mixing)
+	if( $track->source_type !~ /track|bus|loop/)
 	{
 		# create temporary track for rec_file chain
 
@@ -58,7 +62,7 @@ sub add_path_for_rec {
 
 	} 
 	# Case 2: Mix track
-	elsif ($track->source_type =~ /bus|track/ or $track->is_mixing) 
+	elsif ($track->source_type =~ /bus|track/)
 	{
 
 		my $name = $track->name . '_rec_file';
@@ -128,7 +132,7 @@ sub expand_graph {
 	
 	
 	for ($g->edges){
-		my($a,$b) = @{$_}; 
+		my($a,$b) = $_->@*; 
 		logpkg(__FILE__,__LINE__,'debug',"$a-$b: processing...");
 		logpkg(__FILE__,__LINE__,'debug',"$a-$b: already seen") if $seen{"$a-$b"};
 		next if $seen{"$a-$b"};
@@ -296,18 +300,18 @@ sub inputless_tracks {
 sub remove_out_of_bounds_tracks {
 	my $g = shift;
 	my @names = $g->successors('wav_in');  # PLAY status tracks
-	map{ remove_tracks($g, $_) } 
-	grep{
-		Audio::Nama::edit_case(Audio::Nama::edit_vars($Audio::Nama::tn{$_})) =~ /out_of_bounds/
-	} @names;
+	my @remove = grep{ ! $Audio::Nama::tn{$_}->timeline_adjustment->is_playable } @names;
+	remove_tracks($g, @remove);
 }
 
 sub recursively_remove_inputless_tracks {
 	my $g = shift;
+	my @removed;
 	# make multiple passes if necessary
 	while(my @i = inputless_tracks($g)){
-		remove_tracks($g, @i);
+		push @removed, remove_tracks($g, @i);
 	}
+	@removed
 }
 sub outputless_tracks {
 	my $g = shift;
@@ -315,16 +319,20 @@ sub outputless_tracks {
 }	
 sub recursively_remove_outputless_tracks {
 	my $g = shift;
+	my @removed;
 	while(my @i = outputless_tracks($g)){
-		remove_tracks($g, @i);
+		push @removed, remove_tracks($g, @i);
 	}
+	@removed
 }
 sub remove_tracks {
 	my ($g, @names) = @_;
-		map{ 	$g->delete_edges(map{@$_} $g->edges_from($_));
-				$g->delete_edges(map{@$_} $g->edges_to($_));
-				$g->delete_vertex($_);
-		} @names;
+	for (@names){
+		$g->delete_edges(map{@$_} $g->edges_from($_));
+		$g->delete_edges(map{@$_} $g->edges_to($_));
+		$g->delete_vertex($_);
+	}
+	@names
 }
 
 sub remove_branch {

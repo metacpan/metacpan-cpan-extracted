@@ -4,7 +4,9 @@ use Test::More;
 use Date::Parse qw(str2time strptime);
 use Date::Language;
 use Time::Zone qw(tz_offset);
-use Time::Local qw(timegm);
+use FindBin ();
+use lib "$FindBin::Bin/lib";
+use TimeDatePlatform qw(pre1970_ok year1000_epoch);
 
 # Only ASCII 0-9 are date digits. A non-ASCII digit (here Arabic-Indic,
 # U+0660..U+0669) used to match \d and numify to 0, so the year became 2000.
@@ -46,9 +48,17 @@ is(str2time("0500-001", "GMT"),   undef, "0500-001 is rejected");
 is(str2time("0500-W01-1", "GMT"), undef, "0500-W01-1 is rejected");
 is(str2time("0999-001", "GMT"),   undef, "0999-001 is rejected");
 is(str2time("0999-W01-1", "GMT"), undef, "0999-W01-1 is rejected");
-is(str2time("1000-W01-1", "GMT"), undef, "1000-W01-1 (30 December 999) is rejected");
-is(str2time("1000-001", "GMT"), timegm(0, 0, 0, 1, 0, 1000), "1000-001 is 1000-01-01");
-is(str2time("1000-W01-3", "GMT"), timegm(0, 0, 0, 1, 0, 1000), "1000-W01-3 is 1000-01-01");
+
+# The ISO week path reads the year-1000 epoch back through gmtime(), so it
+# also needs gmtime() to handle a negative epoch.
+my $y1000 = pre1970_ok() ? year1000_epoch() : undef;
+SKIP: {
+    skip "gmtime or Time::Local cannot handle the year 1000 on this perl", 3
+        unless defined $y1000;
+    is(str2time("1000-W01-1", "GMT"), undef, "1000-W01-1 (30 December 999) is rejected");
+    is(str2time("1000-001", "GMT"),   $y1000, "1000-001 is 1000-01-01");
+    is(str2time("1000-W01-3", "GMT"), $y1000, "1000-W01-3 is 1000-01-01");
+}
 
 # ASCII forms still parse.
 is(str2time("1970-01-01", "GMT"),   0,     "1970-01-01");

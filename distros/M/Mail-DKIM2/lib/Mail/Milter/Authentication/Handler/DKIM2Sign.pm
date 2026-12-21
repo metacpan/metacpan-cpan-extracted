@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Mail::Milter::Authentication::Pragmas;
 # ABSTRACT: Handler class for DKIM2 signing
-our $VERSION = '0.38';
+our $VERSION = '0.39';
 use base 'Mail::Milter::Authentication::Handler';
 
 use Mail::DKIM2::Common qw(extract_mi_version parse_mime DKIM2_DRAFT DKIM2_REPO DKIM2_DATE);
@@ -46,7 +46,7 @@ sub default_config {
         # Deprecated (0.29): this hop's own null body Recipe is always
         # signed; accepted, warned about, ignored
         'allow_null_body_recipe' => undef,
-        # The signing domains whose Null Recipes are signed over (-11 section
+        # The signing domains whose Null Recipes are signed over (-12 section
         # 13.1): an upstream chain with one is localpass.
         'accept_localpass'     => [],
         # Testing only: verify the upstream chain with keys from this dns.json
@@ -325,7 +325,7 @@ sub addheader_callback {
             $self->metric_count( 'dkim2_sign_total', { 'result' => $reason } );
             $self->dbgout( 'DKIM2Sign',
                 "Not signing for $sign_domain: $gate->{message}", LOG_INFO );
-            # -11 section 13: a message carrying an upstream DKIM2-Signature
+            # -12 section 13: a message carrying an upstream DKIM2-Signature
             # that this hop cannot sign MUST NOT be sent on. As
             # bin/dkim2-milter: 550 5.7.1 with the reason (section 13.3).
             if ( grep { /\ADKIM2-Signature[ \t]*:/i } @{ $self->{'headers'} || [] } ) {
@@ -397,7 +397,7 @@ sub addheader_callback {
         }
         else {
             # The Signer refuses (result fail) rather than dying: a From that
-            # is not Authentic for this domain (-11 section 11), or a
+            # is not Authentic for this domain (-12 section 11), or a
             # DKIM2-Signature it cannot key -- which the gate has already
             # refused.  Either way nothing is added to the message, and one
             # carrying an upstream DKIM2-Signature is not sent on (section 13).
@@ -592,7 +592,7 @@ sub _gate_key_source {
     return $resolver ? ( Resolver => $resolver ) : ();
 }
 
-# Where the Domain Policy Record (-11 section 3.9) comes from for the gate's
+# Where the Domain Policy Record (-12 section 3.9) comes from for the gate's
 # upstream verification: dns_overrides' records for the domains it lists
 # (testing), else the milter's own resolver. (The Signer never looks it up:
 # parent_from_domains, contract E3.4.)
@@ -718,7 +718,7 @@ content and undo cleanly, a top signature with C<nd=> must name the signing
 domain.  An I<unsigned> Message-Instance with a null body Recipe (a null
 this hop introduces, typically a list manager's) is signed: a verifier
 that accepts this domain's Null Recipes reports the message as C<localpass>
-(draft -11 section 13.1), any other as a PERMERROR, and this hop's
+(draft -12 section 13.1), any other as a PERMERROR, and this hop's
 header changes are signed.  A signature with C<m=k> covers instances 1 to
 I<k>, so this applies to the top instance and equally to one under the
 handler's own new instance.  A null that arrived signed is extended only when
@@ -732,7 +732,7 @@ the message once it has signed, through the framework's C<change_header()>
 
 On a refusal nothing is signed and no Message-Instance is added. A refused
 message that carries an upstream DKIM2-Signature is rejected with
-C<reject_mail("550 5.7.1 not signing: E<lt>reasonE<gt>")> (-11 sections 13
+C<reject_mail("550 5.7.1 not signing: E<lt>reasonE<gt>")> (-12 sections 13
 and 13.2: it must not be sent on; new in 0.23). Otherwise every
 Message-Instance no DKIM2-Signature covers (an C<m=> above every signature's
 C<m=>) is removed, with C<X-DKIM2-Info: ... action=removed-unsigned-mi=...;>,
@@ -747,10 +747,10 @@ C<X-DKIM2-Info: ... action=null-body-recipe;>.  If the Signer itself refuses
 already refused), nothing is added and the failure is logged as an error.
 That includes a From that is not Authentic for the signing domain when
 this hop originates the message or a Message-Instance it signs changed
-From (-11 section 11): the message then goes on unsigned, or, when it
+From (-12 section 11): the message then goes on unsigned, or, when it
 carries an upstream DKIM2-Signature, is rejected C<550 5.7.1> as above.
 
-This module implements draft-ietf-dkim-dkim2-spec-11; see L<Mail::DKIM2/STATUS>
+This module implements draft-ietf-dkim-dkim2-spec-12; see L<Mail::DKIM2/STATUS>
 for what that means for the wire format and the API, and
 L<Mail::DKIM2/CONVENTIONS> for the option, input and error conventions every
 module here follows.
@@ -769,7 +769,7 @@ origination and each copy carries a disclosed recipient set.  But at
 B<origination / submission>, a message with undisclosed (Bcc) recipients —
 envelope recipients that do not appear in the C<To:>/C<Cc:> headers — will have
 those Bcc addresses recorded in C<rt=>, visible to every recipient.  That
-B<leaks the Bcc>, contrary to draft-ietf-dkim-dkim2-spec-11, whose C<rt=>
+B<leaks the Bcc>, contrary to draft-ietf-dkim-dkim2-spec-12, whose C<rt=>
 description requires that Bcc recipients not be revealed to other recipients.
 
 The milter cannot fix this itself: the Postfix milter protocol modifies a
@@ -820,14 +820,14 @@ value, C<0> included, is used as given.
 
 C<parent_from_domains> (per domain, from the static config or the key
 endpoint's answer; new in 0.29) lists the parent domains whose From this
-domain may make Authentic (draft -11 sections 7.1 item 4 and 11.1): with
+domain may make Authentic (draft -12 sections 7.1 item 4 and 11.1): with
 C<mail.example.org> listing C<example.org>, a post from C<a@example.org> is
 signed as C<d=mail.example.org>. A parent not listed is refused, and the
 handler makes no DNS lookup for it; list only parents that do not publish
 C<v=DKIM1; f=strict>, which verifiers enforce.
 
 C<accept_localpass> (new in 0.38): the signing domains (C<d=>) whose Null
-Recipes this host accepts (draft -11 section 13.1); give the DKIM2Verify
+Recipes this host accepts (draft -12 section 13.1); give the DKIM2Verify
 handler the same list. An upstream chain that verifies and has a Null
 Recipe is C<localpass>, and signed over, when every Null Recipe on it was
 set by a domain in this list, matched exactly; otherwise it is a
@@ -850,7 +850,7 @@ no such snapshot gets no new MI (and the gate refuses it); one with no
 Message-Instance at all gets C<m=1>.  The handler removes C<X-DKIM2-Snapshot>
 from every message it sees, signed or not, and C<X-DKIM2-Exploded> too: a
 message that carried one (Mailman and Sympa mark each distribution copy
-C<X-DKIM2-Exploded: yes>) is signed with the C<exploded> flag (-11 section
+C<X-DKIM2-Exploded: yes>) is signed with the C<exploded> flag (-12 section
 12.5), as is one with more than one recipient, never at C<i=1>.  A snapshot diff whose body Recipe would need more
 than C<max_recipe_literals> literal lines declares the body unrecoverable
 (a null body Recipe).  Like any null this hop adds, it is signed.
@@ -858,13 +858,13 @@ than C<max_recipe_literals> literal lines declares the body unrecoverable
 A message with no DKIM2-Signature whose Message-Instances (all unsigned:
 an C<m=1> stamped on arrival, a list manager's instance over it) are more
 than one matching C<m=1> is signed with B<one> Message-Instance, C<m=1>
-(-11 section 12.1): the hashes of the copy sent and Recipes back to the
+(-12 section 12.1): the hashes of the copy sent and Recipes back to the
 message as it arrived, a From munge included. The instances it carried are
 removed, with C<X-DKIM2-Info: action=restarted-unsigned-mi=m=1,...;>. The
 message as it arrived comes from those instances when the top one matches
 the content, else from the snapshot; a chain that does not undo cleanly
 gets no instance and the gate refuses the message. The From sent must still
-be Authentic for the signing domain (-11 section 11). A message that
+be Authentic for the signing domain (-12 section 11). A message that
 arrived signed is extended with C<m=N+1> as before.
 
 =head1 HTTP KEY ENDPOINT

@@ -1,7 +1,11 @@
 package Audio::Nama::StatusSnapshot;
 
 use Role::Tiny;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 {
 package Audio::Nama;
@@ -11,7 +15,7 @@ package Audio::Nama;
 	my @relevant_track_fields = qw(
 		name
 		n
-		width
+		input_channels
 		group 
 		playat
 		region_start	
@@ -21,9 +25,17 @@ package Audio::Nama;
 		source_type
 		send_id
 		send_type
-		rec_status
+		candidate_rw
 		current_version
  );
+	my @relevant_bus_fields = qw(
+		name
+		version
+		send_type
+		send_id
+		engine_group
+		class
+	);
 sub status_snapshot {
 
 	#
@@ -40,10 +52,15 @@ sub status_snapshot {
 					 mastering_mode => $mode->mastering,
 					 preview        => $mode->{preview},
 					 doodle			=> $mode->{doodle},
-					 jack_running	=> $jack->{jackd_running},
-					 tracks			=> [], );
-	map { push @{$snapshot{tracks}}, $_->snapshot(\@relevant_track_fields) }
-	grep{ $_->rec_status ne OFF } grep { $_->group ne 'Temp' } Audio::Nama::all_tracks();
+					 jack_running	=> jackd_running(),
+					 tracks			=> [],
+					 buses			=> [], );
+	map { push $snapshot{tracks}->@*, $_->snapshot(\@relevant_track_fields) }
+	grep{ ! $_->candidate_off } grep { $_->group ne 'Temp' } Audio::Nama::all_tracks();
+	for my $bus (sort { $a->name cmp $b->name } Audio::Nama::Bus::all()){
+		my %bus_snapshot = map { $_ => $bus->$_ } @relevant_bus_fields;
+		push $snapshot{buses}->@*, \%bus_snapshot;
+	}
 	\%snapshot;
 }
 sub status_snapshot_string { 

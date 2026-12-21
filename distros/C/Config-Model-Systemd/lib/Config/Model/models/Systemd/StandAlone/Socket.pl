@@ -23,19 +23,19 @@ return [
       }
     ],
     'element' => [
-      'Socket',
       {
         'config_class_name' => 'Systemd::Section::Socket',
+        'name' => 'Socket',
         'type' => 'node'
       },
-      'Unit',
       {
         'config_class_name' => 'Systemd::Section::SocketUnit',
+        'name' => 'Unit',
         'type' => 'node'
       },
-      'Install',
       {
         'config_class_name' => 'Systemd::Section::Install',
+        'name' => 'Install',
         'type' => 'node'
       }
     ],

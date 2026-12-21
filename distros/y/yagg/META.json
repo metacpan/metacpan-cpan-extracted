@@ -73,7 +73,7 @@
    "provides" : {
       "yagg" : {
          "file" : "yagg",
-         "version" : "2.0100"
+         "version" : "2.0200"
       }
    },
    "release_status" : "stable",
@@ -87,6 +87,6 @@
          "web" : "https://github.com/coppit/yagg"
       }
    },
-   "version" : "2.0100",
+   "version" : "2.0200",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

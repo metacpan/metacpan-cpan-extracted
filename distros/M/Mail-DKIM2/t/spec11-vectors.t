@@ -7,7 +7,7 @@ use JSON::PP;
 use DKIM2TestKeys;
 use Mail::DKIM2;
 
-# The shared -11 vectors every verifier judges the same way
+# The shared -12 vectors every verifier judges the same way
 # (util/gen-spec11-vectors.pl). Only in the interop repository, not in the
 # CPAN distribution.
 my $dir  = "$FindBin::Bin/../../vectors";

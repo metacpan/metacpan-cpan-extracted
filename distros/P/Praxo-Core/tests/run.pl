@@ -52,6 +52,82 @@ is(scalar @{ Praxo::JsonSchema::validate(Praxo::Json::parse('{"type":"number","e
 is(scalar @{ Praxo::JsonSchema::validate(Praxo::Json::parse('{"type":"number","enum":[1]}'), JSON::PP::true) }, 1, 'schema bool enum reject');
 is(scalar @{ Praxo::JsonSchema::validate(Praxo::Json::parse('{"type":"object","enum":[{"x":1}]}'), { x => 1.0 }) }, 0, 'schema object enum');
 
+my $pattern_errors = sub {
+    my ($pattern, $value) = @_;
+    return Praxo::JsonSchema::validate({ type => 'string', pattern => $pattern }, $value);
+};
+for my $case (
+    [ '^a+$', 'aaa', 1 ],
+    [ '^a+$', 'aaa\n', 0 ],
+    [ '^.$', "\x{1F600}", 1 ],
+    [ '^.$', "\n", 0 ],
+    [ '^..$', "\x{00E9}\x{4F60}", 1 ],
+    [ '^\\d+$', '123', 1 ],
+    [ '^\\d+$', "\x{0663}", 0 ],
+    [ '^\\w+$', 'abc_1', 1 ],
+    [ '^\\w+$', "caf\x{00E9}", 0 ],
+    [ '^\\W+$', "\x{00E9}\x{4F60}", 1 ],
+    [ '^\\s+$', " \t\n\f\r", 1 ],
+    [ '^\\s+$', "\x{00A0}", 0 ],
+    [ '^\\bfoo\\b$', 'foo', 1 ],
+    [ '^\\bfoo\\b$', "\x{00E9}foo", 0 ],
+    [ '^\\x41$', 'A', 1 ],
+    [ '^a\\.b$', 'a.b', 1 ],
+    [ '^a+?$', 'aaa', 1 ],
+    [ '^a{2,3}?$', 'aa', 1 ],
+    [ '^a{1,1000}$', 'a' x 1000, 1 ],
+    [ '^a+a+a+b$', 'aaab', 1 ],
+    [ '^' . chr(0xE9) . '$', "\x{00E9}", 1 ],
+    [ '^[' . chr(0xE9) . ']$', "\x{00E9}", 1 ],
+    [ '^[' . chr(0x3B1) . '-' . chr(0x3C9) . ']$', "\x{03B2}", 1 ],
+    [ '^[^a]$', "\x{00E9}", 1 ],
+    [ '^(foo|bar)+$', 'foobar', 1 ],
+    [ '^(ab+c)+$', 'abbcabc', 1 ],
+    [ '^[a-z]+([0-9]+)?$', 'abc123', 1 ],
+) {
+    my ($pattern, $value, $valid) = @$case;
+    my $errors = $pattern_errors->($pattern, $value);
+    is(scalar @$errors, $valid ? 0 : 1, "pattern match: $pattern");
+    if (!$valid && @$errors) {
+        like($errors->[0]{message}, qr/not matched/, "pattern mismatch message: $pattern");
+    }
+}
+for my $pattern (
+    '(a+)+$', '(a*)*', '(a|a)+$', '(a|aa)+$', '(a?)+',
+    '(\\w+|\\d+)+$', 'a+a+a+a+b', '(a{2,3})+',
+    ('(' x 40) . 'a' . (')' x 40),
+    'a(?=b)', '(?!a)', '(?<=a)b', '(?<!a)b', '(a)\\1', '(?i)a',
+    '(?P<name>a)', '[[:alpha:]]', 'a++', 'a*+', '\\q', '\\p{L}',
+    '\\P{L}', '\\A', 'a\\z', '\\v', '\\a', '\\x{41}', 'a{1001}',
+    'a**', '(?:a', 'a)', '[abc', '[]', '[^]', '(a|', '\\',
+    '[\\D]', '[\\b]', 'a{3,2}', 'a{,2}',
+) {
+    my $errors = $pattern_errors->($pattern, 'aaaa');
+    is(scalar @$errors, 1, "invalid pattern rejected: $pattern");
+    like($errors->[0]{message}, qr/^invalid pattern/, "invalid pattern message: $pattern");
+}
+is(scalar @{ Praxo::JsonSchema::validate({ type => 'number', maximum => 0 }, 5) }, 0,
+    'schema maximum zero unset');
+is(scalar @{ Praxo::JsonSchema::validate({ enum => ['a'] }, 'a') }, 0, 'bare enum match');
+is(scalar @{ Praxo::JsonSchema::validate({ enum => ['a'] }, 'b') }, 1, 'bare enum reject');
+is(scalar @{ Praxo::JsonSchema::validate({ enum => [1] }, 1.0) }, 0, 'numeric enum equality');
+is(scalar @{ Praxo::JsonSchema::validate({ enum => [1] }, JSON::PP::true) }, 1,
+    'numeric enum boolean distinct');
+my $unicode_length = { type => 'string', minLength => 2, maxLength => 2 };
+is(scalar @{ Praxo::JsonSchema::validate($unicode_length, "\x{4F60}\x{597D}") }, 0,
+    'unicode length two');
+is(scalar @{ Praxo::JsonSchema::validate($unicode_length, "\x{1F600}") }, 1,
+    'unicode length emoji one code point');
+for my $bad_schema (
+    [], { type => 42 }, { required => JSON::PP::true }, { properties => [] },
+    { items => JSON::PP::false }, { minimum => 'x' }, { minimum => JSON::PP::true },
+    { maxLength => 'x' }, { minLength => 1.5 }, { enum => {} }, { pattern => 42 },
+    { properties => { absent => { type => 42 } } },
+) {
+    my $ok = eval { Praxo::JsonSchema::validate($bad_schema, undef); 1 };
+    ok(!$ok && $@ =~ /invalid schema/, 'malformed schema rejected');
+}
+
 my $manifest = Praxo::Plugin::parse_manifest(
     '{"schemaVersion":1,"id":"com.example.echo","version":"1.0.0",'
     . '"kind":"tool.provider.v1","entrypoint":{"type":"process","command":"echo"},'
@@ -164,6 +240,36 @@ $pii_sink->emit($pii_event);
 is($pii_target->events->[0]{data}{email}, '[REDACTED:email]', 'pii sink email');
 is($pii_target->events->[0]{data}{nested}[1]{ssn}, '[REDACTED:ssn]', 'pii sink nested');
 is($pii_event->{data}{email}, 'a@b.com', 'pii sink preserves original');
+
+my $deep_pii = { email => 'a@b.com' };
+for (1 .. 34) {
+    $deep_pii = { nested => $deep_pii };
+}
+my @bounded_pii_data = (
+    $deep_pii,
+    { items => [ ('x') x 4096 ] },
+    { value => 'x' x ((1 << 20) + 1) },
+);
+for my $bounded_data (@bounded_pii_data) {
+    my $bounded_target = TestSink->new;
+    my $bounded_sink = Praxo::Runtime::PiiRedactedSink->new($bounded_target);
+    my $bounded_error;
+    eval {
+        $bounded_sink->emit({
+            type => 'tool.call',
+            session_id => 's1',
+            run_id => 'run-1',
+            data => $bounded_data,
+        });
+        1;
+    } or $bounded_error = $@;
+    is(
+        Praxo::Errors::error_code($bounded_error),
+        'POLICY_ERROR',
+        'pii sink bounded error',
+    );
+    is(scalar @{ $bounded_target->events }, 0, 'pii sink skipped after rejection');
+}
 
 package TestModel;
 sub new { bless { steps => $_[1], next => 0, requests => [] }, shift }
@@ -761,6 +867,94 @@ is($otel_span->{startTimeUnixNano}, '1794294000000000000',
 my %otel_keys = map { $_->{key} => 1 } @{ $otel_span->{attributes} };
 ok($otel_keys{'praxo.event.data.name'}, 'otel allowed data');
 ok(!$otel_keys{'praxo.event.data.secret'}, 'otel hidden data');
+ok(!$otel_keys{'praxo.session.id'}, 'otel correlation omitted');
+ok(!$otel_keys{'praxo.run.id'}, 'otel run correlation omitted');
+
+my $correlated_captured;
+my $correlated_otel = Praxo::Adapters::Otel->new(
+    endpoint => 'https://otel.test/v1/traces',
+    include_correlation_ids => 1,
+    transport => sub {
+        my ($url, $body, $headers) = @_;
+        $correlated_captured = { url => $url, body => $body, headers => $headers };
+        return { status => 200, body => '' };
+    },
+);
+$correlated_otel->emit($otel_event);
+my $correlated_payload = Praxo::Json::parse($correlated_captured->{body});
+my $correlated_span = $correlated_payload->{resourceSpans}[0]{scopeSpans}[0]{spans}[0];
+my %correlated_keys = map { $_->{key} => 1 } @{ $correlated_span->{attributes} };
+ok($correlated_keys{'praxo.session.id'}, 'otel correlated session');
+ok($correlated_keys{'praxo.run.id'}, 'otel correlated run');
+
+my $metric_captured;
+my $otel_metrics = Praxo::Adapters::OtelMetrics->new(
+    endpoint => 'https://otel.test/v1/metrics',
+    service_name => 'praxo-test',
+    clock => sub { return 1794294000000000000 },
+    transport => sub {
+        my ($url, $body, $headers) = @_;
+        $metric_captured = { url => $url, body => $body, headers => $headers };
+        return { status => 200, body => '' };
+    },
+);
+$otel_metrics->record_failure({
+    code => 'AGENT_MAX_STEPS',
+    category => 'resource',
+    operation => 'run.execute',
+});
+is($metric_captured->{url}, 'https://otel.test/v1/metrics', 'otel metrics url');
+my $metric_payload = Praxo::Json::parse($metric_captured->{body});
+my $metric = $metric_payload->{resourceMetrics}[0]{scopeMetrics}[0]{metrics}[0];
+is($metric->{name}, 'praxo.execution.failures', 'otel metric name');
+my $metric_point = $metric->{sum}{dataPoints}[0];
+my %metric_attributes = map {
+    $_->{key} => $_->{value}{stringValue}
+} @{ $metric_point->{attributes} };
+is_deeply(
+    \%metric_attributes,
+    {
+        code => 'AGENT_MAX_STEPS',
+        category => 'resource',
+        operation => 'run.execute',
+    },
+    'otel bounded metric labels',
+);
+my $rejected_metric;
+eval {
+    Praxo::Adapters::OtelMetrics->new(
+        endpoint => 'https://otel.test/v1/metrics',
+        transport => sub { die "must not send" },
+    )->record_failure({
+        code => 'AGENT_MAX_STEPS',
+        category => 'resource',
+        operation => 'run.execute',
+        run_id => 'run-123',
+    });
+    1;
+} or $rejected_metric = $@;
+is(
+    Praxo::Errors::error_code($rejected_metric),
+    'AGENT_INVALID_OPTIONS',
+    'otel metrics rejects unbounded labels',
+);
+my $failing_metric;
+eval {
+    Praxo::Adapters::OtelMetrics->new(
+        endpoint => 'https://otel.test/v1/metrics',
+        transport => sub { return { status => 503, body => 'down' } },
+    )->record_failure({
+        code => 'AGENT_MAX_STEPS',
+        category => 'resource',
+        operation => 'run.execute',
+    });
+    1;
+} or $failing_metric = $@;
+is(
+    Praxo::Errors::error_code($failing_metric),
+    'OTEL_HTTP',
+    'otel metrics non-2xx code',
+);
 
 my $otel_failed = Praxo::Adapters::Otel->new(
     endpoint => 'https://otel.test/v1/traces',
@@ -1147,6 +1341,68 @@ is(
     'AGENT_APPROVAL_DENIED',
     'hitl legacy denial code',
 );
+
+{
+    package LegacyCancelModel;
+    sub generate {
+        Praxo::Errors::praxo_error('AGENT_CANCELLED', 'run cancelled');
+    }
+}
+
+{
+    my @parts;
+    my $cancel_sink = TestSink->new;
+    my $cancel_options = Praxo::Agent::AgentOptions->new(
+        bless {}, 'LegacyCancelModel',
+    );
+    $cancel_options->{events} = $cancel_sink;
+    $cancel_options->{on_stream} = sub {
+        my ($part) = @_;
+        push @parts, $part
+            if $part->{kind} eq 'values'
+            && ref($part->{data}) eq 'HASH'
+            && ($part->{data}{status} // '') eq 'cancelled';
+    };
+    my $cancel_ok = eval {
+        Praxo::Agent::run_agent(
+            $cancel_options, Praxo::Models::session(id => 'legacy-cancel'), 'go',
+        );
+        1;
+    };
+    my $cancel_error = $@;
+    ok(!$cancel_ok, 'legacy cancellation fails');
+    is(Praxo::Errors::error_code($cancel_error), 'AGENT_CANCELLED',
+        'legacy cancellation code');
+    is(scalar @parts, 1, 'legacy cancellation projection once');
+    is($parts[0]{kind}, 'values', 'legacy cancellation projection kind');
+    is($parts[0]{step}, 0, 'legacy cancellation projection step');
+    is($parts[0]{sessionId}, 'legacy-cancel',
+        'legacy cancellation projection session');
+    is_deeply($parts[0]{data},
+        { status => 'cancelled', reason => 'AGENT_CANCELLED' },
+        'legacy cancellation projection data');
+    is_deeply($cancel_sink->types, [qw(run.started run.failed)],
+        'legacy cancellation terminal event');
+
+    my $throwing_sink = TestSink->new;
+    my $throwing_options = Praxo::Agent::AgentOptions->new(
+        bless {}, 'LegacyCancelModel',
+    );
+    $throwing_options->{events} = $throwing_sink;
+    $throwing_options->{on_stream} = sub { die "stream failed\n" };
+    my $throwing_ok = eval {
+        Praxo::Agent::run_agent(
+            $throwing_options, Praxo::Models::session(id => 'legacy-cancel'), 'go',
+        );
+        1;
+    };
+    my $throwing_error = $@;
+    ok(!$throwing_ok, 'legacy throwing stream cancellation fails');
+    is(Praxo::Errors::error_code($throwing_error), 'AGENT_CANCELLED',
+        'legacy throwing stream preserves cancellation');
+    is_deeply($throwing_sink->types, [qw(run.started run.failed)],
+        'legacy throwing stream still emits run.failed');
+}
 
 require "$FindBin::Bin/authorization.pl";
 authorization_tests();

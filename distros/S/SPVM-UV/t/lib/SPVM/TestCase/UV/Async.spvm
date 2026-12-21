@@ -1,0 +1,39 @@
+class TestCase::UV::Async {
+  use UV::Loop;
+  use UV::Constant as UV_C;
+  
+  static method async : int () {
+    
+    my $uv_loop = UV::Loop->new;
+    
+    my $uv_async = UV::Handle::Async->new;
+    
+    my $called_count_ref = [0];
+    
+    $uv_loop->async_init($uv_async, [$called_count_ref : int[]] method : void ($uv_async_handle : UV::Handle::Async) {
+      $called_count_ref->[0]++;
+      $uv_async_handle->close_safe;
+    });
+    
+    unless ($uv_async->async_cb) {
+      diag;
+      return 0;
+    }
+    
+    $uv_async->send;
+    
+    $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+    
+    unless ($called_count_ref->[0] == 1) {
+      return 0;
+    }
+    
+    if ($uv_async->async_cb) {
+      diag;
+      return 0;
+    }
+    
+    return 1;
+  }
+  
+}

@@ -20,4 +20,4 @@ ok_map_routes($map, \@routes);
 done_testing;
 __DATA__
 Route 1|Marina|Mile 2|Marina, National Theatre, Iganmu, Alaba, Mile 2
-Route 2|iju|YABA|Iju, Agege, Ikeja, Oshodi, Mushin, Yaba,
+Route 2|iju|YABA|Iju, Agege, Ikeja, Oshodi, Mushin, Yaba

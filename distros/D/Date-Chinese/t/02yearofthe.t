@@ -1,4 +1,6 @@
-use Test::More qw(no_plan);
+use strict;
+use warnings;
+use Test::More;
 
 BEGIN{ use_ok( 'Date::Chinese' ); }
 
@@ -26,3 +28,5 @@ is( yearofthe( 2009 ), "Year of the ox, earth",
     "2006 - Year of the ox" );
 is( yearofthe( 2010 ), "Year of the tiger, metal",
     "2006 - Year of the tiger" );
+
+done_testing();

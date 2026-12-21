@@ -4,6 +4,9 @@ use v5.14;
 use warnings;
 use utf8;
 
+# defined in App::ansicolumn
+our($GROUP_SEP, $GROUP_FIRST, $GROUP_MARK, $LINE_OSC);
+
 ######################################################################
 # Object interface
 ######################################################################
@@ -100,47 +103,108 @@ sub foldsub {
 
 sub set_layout {
     my $obj = shift;
-    my $dp = shift;
-    $obj->do_space_layout($dp)
+    my($dp, @part) = @_;
+    $obj->do_space_layout($dp, @part)
         ->do_fillup($dp);
+    strip_group_marks($dp) if $obj->intact;
+    strip_line_osc($dp);
     return $obj;
+}
+
+# The marks of the lines of a group (see prepare) are taken out after
+# the layout, with --intact, where they are made.
+sub strip_group_marks {
+    my $dp = shift;
+    s/^$GROUP_MARK// for @$dp;
+}
+
+# need=N of $LINE_OSC, or 0
+sub line_need {
+    my $line = shift;
+    $line =~ $LINE_OSC && $1 =~ /(?:^|;)need=([0-9]+)(?:;|\z)/ ? $1 : 0;
+}
+
+# The lines folded from a line are all needed
+sub add_need {
+    my($line, $add) = @_;
+    my $need = line_need($line) or return $line;
+    $line =~ s/^\e\]2674;[^\a\e]*?\bneed=\K[0-9]+/$need + $add/er;
+}
+
+sub strip_line_osc {
+    my $dp = shift;
+    s/$LINE_OSC// for @$dp;
 }
 
 sub do_space_layout {
     my $obj = shift;
-    my($dp) = @_;
+    my($dp, @part) = @_;
     my $height = $obj->effective_height || die;
     return if $height <= 0;
-    my $pagebreak = $obj->pagebreak;
+    # The parts are what formfeeds divide, and each begins a pane.
+    # Lay out each part by itself, so that moving lines within a part
+    # never carries the break into a pane already laid out.
+    @$dp = ();
+    for my $i (keys @part) {
+	$obj->space_layout($part[$i], $height);
+	push @$dp, @{$part[$i]};
+	# every part but the last ends at the bottom of a pane, and
+	# takes one even without a line: an empty page
+	if ($i < $#part) {
+	    push @$dp, $obj->fillup_str if @{$part[$i]} == 0;
+	    _fillup($dp, $height, $obj->fillup_str);
+	}
+    }
+    return $obj;
+}
+
+# --no-isolation: the line before the bottom of a pane is the first of a
+# paragraph which goes on in the next pane
+sub isolated {
+    my $obj = shift;
+    my($dp, $bottom) = @_;
+    !$obj->isolation
+	and $bottom < @$dp
+	and $dp->[$bottom - 2] !~ /\S/
+	and $dp->[$bottom - 1] =~ /\S/
+	and $dp->[$bottom]     =~ /\S/;
+}
+
+sub space_layout {
+    my $obj = shift;
+    my($dp, $height) = @_;
     for (my $page = 0; (my $top = $page * $height) < @$dp; $page++) {
-	# Handle formfeed within the current page
-	if ($pagebreak) {
-	    use List::Util qw(first);
-	    my $end = $top + $height;
-	    $end = @$dp if $end > @$dp;
-	    if (defined(my $i = first { $dp->[$_] =~ /\f/ } $top .. $end - 1)) {
-		$dp->[$i] =~ s/^([^\f]*)\f// or die;
-		splice @$dp, $i, ($dp->[$i] eq '' ? 1 : 0), ($1 ne '' ? $1 : ());
-		my $lines = ($i - $top) + ($1 ne '' ? 1 : 0);
-		if ($lines > 0) {
-		    my $fill = $height - $lines;
-		    splice @$dp, $top + $lines, 0, ($obj->fillup_str) x $fill if $fill > 0;
-		}
-		next;
-	    }
+	my $moved;
+	if ($height >= 4 and $top > 2 and $obj->isolated($dp, $top)) {
+	    splice @$dp, $top - 1, 0, '';
+	    $moved = 1;
 	}
-	if ($height >= 4 and $top > 2 and !$obj->isolation) {
-	    if ($dp->[$top - 2] !~ /\S/ and
-		$dp->[$top - 1] =~ /\S/
-		) {
-		splice @$dp, $top - 1, 0, '';
-		next;
-	    }
-	}
-	if (not $obj->white_space) {
+	if (not $moved and not $obj->white_space) {
 	    while ($top < @$dp and $dp->[$top] !~ /\S/) {
 		splice @$dp, $top, 1;
 	    }
+	}
+	# A group which goes over the bottom of this pane, and is not
+	# higher than a pane, goes to the top of the next: empty lines
+	# are put before it.  So does a line which needs more lines than
+	# are left in this pane, unless all the rest fits.  When the last
+	# line it needs is to be moved as an isolated one, it goes with it.
+	my $bottom = $top + $height;
+	for (my $i = $top + 1; $i < $bottom and $i < @$dp; $i++) {
+	    my $need = line_need($dp->[$i]);
+	    $need++ if $i + $need == $bottom and $height >= 4 and $obj->isolated($dp, $bottom);
+	    if ($need <= $height and min($i + $need, scalar @$dp) > $bottom) {
+		splice @$dp, $i, 0, ('') x ($bottom - $i);
+		last;
+	    }
+	    $dp->[$i] =~ /^$GROUP_FIRST/ or next;
+	    my $end = $i;
+	    $end++ while $end < $#$dp and $dp->[$end + 1] =~ /^$GROUP_SEP/;
+	    if ($end >= $bottom) {
+		splice @$dp, $i, 0, ('') x ($bottom - $i) if $end - $i < $height;
+		last;
+	    }
+	    $i = $end;
 	}
     }
     return $obj;

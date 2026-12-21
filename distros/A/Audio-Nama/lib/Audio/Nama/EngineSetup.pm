@@ -1,7 +1,12 @@
 # ----------- Engine Setup and Teardown -----------
 
 package Audio::Nama;
-use v5.36; use Carp;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
+use Carp;
 
 sub reconfigure_engine {
 

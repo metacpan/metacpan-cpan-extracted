@@ -2,7 +2,7 @@ package Mail::DKIM2::Hop;
 use strict;
 use warnings;
 
-our $VERSION = '0.38';
+our $VERSION = '0.39';
 
 use Carp ();
 use Mail::DKIM2::Util ();
@@ -40,7 +40,7 @@ sub next_instance {
     $r{matched} = ($has_mi && Mail::DKIM2::MessageInstance->verify($msg, @ignore)) ? 1 : 0;
 
     # Outbound, with instances and no signature: every instance is this
-    # host's own and unsigned, and the message leaves with ONE m=1 (-11
+    # host's own and unsigned, and the message leaves with ONE m=1 (-12
     # section 12.1) -- unless that is what it already has.
     my $restart = $o{Outbound} && $has_mi && !$has_sig && !($r{matched} && $has_mi == 1);
 
@@ -102,7 +102,7 @@ sub next_instance {
     # signatures: this host's own unsigned ones (the wrap milter's). The
     # message leaves with ONE instance above the signatures, Recipes back to
     # the form the top signature covers: a body Recipe and the From Recipe
-    # that has to come with it must be in the same field (-11 section 11.2).
+    # that has to come with it must be in the same field (-12 section 11.2).
     my $prev_chain = Mail::DKIM2::Chain->from_message($previous);
     if ($o{Outbound} && $has_sig
         and my @own = grep { $_ > $covered } $prev_chain->instance_numbers) {
@@ -256,14 +256,14 @@ this host's own record can say what this hop changed.
 =item Outbound
 
 True for the hop that is about to sign. A message with instances and no
-DKIM2-Signature then leaves with a single C<m=1> (-11 section 12.1): every
+DKIM2-Signature then leaves with a single C<m=1> (-12 section 12.1): every
 instance it carries is this host's own and unsigned, so they are replaced
 by one whose Recipes go back to the message as it was before the first of
 them. On a message with a DKIM2-Signature, the instances above the highest
 C<m=> a signature covers are this host's own in the same way. When the
 message would leave with more than one of them (a wrap, then a list
 manager's change), they are replaced by one instance with the next C<m=>,
-so that a body Recipe and the From Recipe -11 section 11.2 requires with it
+so that a body Recipe and the From Recipe -12 section 11.2 requires with it
 are in the same field. New in 0.38.
 
 =item IgnorePrefixes, MaxRecipeLiterals, Algs

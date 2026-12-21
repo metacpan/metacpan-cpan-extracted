@@ -1,0 +1,13 @@
+# Copyright (c) 2026 Yuki Kimoto
+# MIT License
+
+class UV::Callback::Recv : interface_t {
+  
+  version_from UV;
+  
+  use UV::Handle::UDP;
+  use Sys::Socket::Sockaddr;
+  
+  required method : void ($uv_udp : UV::Handle::UDP, $nread : int, $buffer : mutable string, $addr : Sys::Socket::Sockaddr, $flags : int);
+  
+}

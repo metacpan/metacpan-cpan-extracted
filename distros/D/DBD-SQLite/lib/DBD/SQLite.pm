@@ -5,7 +5,7 @@ use strict;
 use DBI   1.57 ();
 use XSLoader ();
 
-our $VERSION = '1.78';
+our $VERSION = '1.79';
 
 # sqlite_version cache (set in the XS bootstrap)
 our ($sqlite_version, $sqlite_version_number);
@@ -1074,7 +1074,7 @@ are limited by the typeless nature of the SQLite database.
 =head1 SQLITE VERSION
 
 DBD::SQLite is usually compiled with a bundled SQLite library
-(SQLite version S<3.51.1> as of this release) for consistency.
+(SQLite version S<3.55.0> as of this release) for consistency.
 However, a different version of SQLite may sometimes be used for
 some reasons like security, or some new experimental features.
 
@@ -1501,6 +1501,27 @@ cause a "deadlock". To avoid this, DBD::SQLite internally issues
 a C<BEGIN IMMEDIATE> if you begin a transaction by calling
 C<begin_work> or by turning off C<AutoCommit> (since 1.38_01).
 
+Note that neither C<begin_work> nor turning off C<AutoCommit> issues
+a C<BEGIN> by itself. They only change the C<AutoCommit> flag of the
+database handle, and DBD::SQLite issues the C<BEGIN IMMEDIATE> (or
+C<BEGIN>) right before the next statement is executed. Until then,
+no transaction is active in the SQLite library, no lock is held, and
+C<sqlite_get_autocommit> and C<sqlite_txn_state> report that there is
+no transaction.
+
+If you need to begin a transaction and acquire the write lock right
+away, issue a C<BEGIN IMMEDIATE> statement explicitly instead of calling
+C<begin_work>. You can end the transaction with C<commit> or C<rollback>
+as usual.
+
+Note also that C<BEGIN IMMEDIATE> acquires a write lock, and thus,
+a transaction that only reads a (writable) database also blocks
+other writers, and other C<BEGIN IMMEDIATE>s, until it ends.
+If the database is read-only, older versions of SQLite (than 3.34.0,
+bundled with DBD::SQLite 1.66 and older) used to raise an error
+"attempt to write a readonly database" even if you only wanted
+to C<SELECT>. Now C<BEGIN IMMEDIATE> just starts a read transaction.
+
 If you really need to turn off this feature for some reasons,
 set C<sqlite_use_immediate_transaction> database handle attribute
 to false, and the default C<deferred> transaction will be used.
@@ -1700,7 +1721,9 @@ penalty. See above for details.
 
 If you set this to true, DBD::SQLite tries to issue a C<begin
 immediate transaction> (instead of C<begin transaction>) when
-necessary. See above for details.
+necessary, that is, right before the first statement is executed
+after you call C<begin_work> or turn off C<AutoCommit>. See above
+for details.
 
 As of version 1.38_01, this attribute is set to true by default.
 If you really need to use C<deferred> transactions for some reasons,
@@ -1975,6 +1998,40 @@ of the return value (like BLOB), you can return a reference to an array that
 contains the value and the type, as of 1.65_01.
 
   $dbh->sqlite_create_function( 'md5', 1, sub { return [md5($_[0]), SQL_BLOB] } );
+
+To remove a function, pass C<undef> as C<$coderef>.
+
+=head3 Lifetime of callbacks
+
+DBD::SQLite keeps a reference to C<$coderef> while the function is
+registered. With SQLite 3.7.3 or newer, the reference is released when
+the function is replaced by another function with the same C<$name>
+and C<$argc>, when the function is removed, or when the database
+handle is disconnected. The same applies to the C<$pkg> of
+C<sqlite_create_aggregate> and, regardless of the SQLite version, to
+the C<$coderef> of C<sqlite_create_collation>. With older SQLite,
+every function and aggregate registered is kept until the database
+handle is disconnected.
+
+Note that if C<$coderef> refers to an object that holds the database
+handle, as a closure over C<$self> in a method typically does, the
+object, the database handle and the function refer to each other.
+None of them is freed, and the object's C<DESTROY> is not called,
+until the database handle is explicitly disconnected (or the program
+ends). Use a weak reference to the object in the function to avoid
+this:
+
+  use Scalar::Util qw/weaken/;
+
+  my $weak_self = $self;
+  weaken($weak_self);
+  $self->{dbh}->sqlite_create_function( 'example', 1, sub {
+      return $weak_self->example(@_);
+  });
+
+The same goes for the callbacks of the other methods, such as
+C<sqlite_create_aggregate>, C<sqlite_create_collation>,
+C<sqlite_commit_hook> and C<sqlite_set_authorizer>.
 
 =head3 REGEXP function
 

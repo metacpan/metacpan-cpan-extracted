@@ -280,36 +280,46 @@ L<clock_getres(2)> for
 details.'
     },
     'element' => [
-      'OnActiveSec',
       {
+        'name' => 'OnActiveSec',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'OnBootSec',
-      '*OnActiveSec',
-      'OnStartupSec',
-      '*OnActiveSec',
-      'OnUnitActiveSec',
-      '*OnActiveSec',
-      'OnUnitInactiveSec',
-      '*OnActiveSec',
-      'OnCalendar',
+      {
+        'alias' => 'OnActiveSec',
+        'name' => 'OnBootSec'
+      },
+      {
+        'alias' => 'OnActiveSec',
+        'name' => 'OnStartupSec'
+      },
+      {
+        'alias' => 'OnActiveSec',
+        'name' => 'OnUnitActiveSec'
+      },
+      {
+        'alias' => 'OnActiveSec',
+        'name' => 'OnUnitInactiveSec'
+      },
       {
         'cargo' => {
           'type' => 'leaf',
           'value_type' => 'uniline'
         },
+        'name' => 'OnCalendar',
         'type' => 'list'
       },
-      'AccuracySec',
       {
+        'name' => 'AccuracySec',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'RandomizedDelaySec',
-      '*AccuracySec',
-      'FixedRandomDelay',
       {
+        'alias' => 'AccuracySec',
+        'name' => 'RandomizedDelaySec'
+      },
+      {
+        'name' => 'FixedRandomDelay',
         'type' => 'leaf',
         'upstream_default' => 'no',
         'value_type' => 'boolean',
@@ -318,13 +328,13 @@ details.'
           'yes'
         ]
       },
-      'RandomizedOffsetSec',
       {
+        'name' => 'RandomizedOffsetSec',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'DeferReactivation',
       {
+        'name' => 'DeferReactivation',
         'type' => 'leaf',
         'upstream_default' => 'no',
         'value_type' => 'boolean',
@@ -333,17 +343,21 @@ details.'
           'yes'
         ]
       },
-      'OnClockChange',
       {
+        'name' => 'OnClockChange',
         'type' => 'leaf',
         'value_type' => 'uniline'
       },
-      'OnTimezoneChange',
-      '*OnClockChange',
-      'Unit',
-      '*OnClockChange',
-      'Persistent',
       {
+        'alias' => 'OnClockChange',
+        'name' => 'OnTimezoneChange'
+      },
+      {
+        'alias' => 'OnClockChange',
+        'name' => 'Unit'
+      },
+      {
+        'name' => 'Persistent',
         'type' => 'leaf',
         'upstream_default' => 'no',
         'value_type' => 'boolean',
@@ -352,10 +366,12 @@ details.'
           'yes'
         ]
       },
-      'WakeSystem',
-      '*Persistent',
-      'RemainAfterElapse',
       {
+        'alias' => 'Persistent',
+        'name' => 'WakeSystem'
+      },
+      {
+        'name' => 'RemainAfterElapse',
         'type' => 'leaf',
         'upstream_default' => 'yes',
         'value_type' => 'boolean',
@@ -365,7 +381,7 @@ details.'
         ]
       }
     ],
-    'generated_by' => 'parse-man.pl from systemd 261 doc',
+    'generated_by' => 'parse-man.pl from systemd 263 doc',
     'license' => 'LGPLv2.1+',
     'name' => 'Systemd::Section::Timer'
   }

@@ -1,0 +1,26 @@
+# Copyright (c) 2026 Yuki Kimoto
+# MIT License
+
+class UV::Request::Send extends UV::Request {
+  
+  version_from UV;
+  
+  use UV::Handle::UDP;
+  use UV::Callback::Send;
+  use Sys::Socket::Sockaddr;
+  
+  use Resource::UV;
+  use UV::Resource::UV;
+  
+  # Fields
+  has send_cb : ro UV::Callback::Send;
+  
+  has send_buffer : ro string;
+  
+  # Class Methods
+  native static method new : UV::Request::Send ();
+  
+  # Instance Methods
+  native method send : void ($uv_udp : UV::Handle::UDP, $buffer : string, $buffer_length : int, $addr : Sys::Socket::Sockaddr, $cb : UV::Callback::Send, $buffer_offset : int = 0);
+  
+}

@@ -1,0 +1,372 @@
+#!/usr/bin/env perl
+
+use strict;
+use warnings;
+
+use Config qw(%Config);
+use FindBin qw($Bin);
+
+# Run from a checkout, use its lib; once installed, use the installed App::perlc
+use if -e "$Bin/../lib/App/perlc.pm", lib => "$Bin/../lib";
+
+use App::perlc;
+
+our $VERSION = $App::perlc::VERSION;    ## no critic (ProhibitComplexVersion RequireConstantVersion) versioned with the module
+
+main();
+exit;
+
+sub main {
+    my $perlc  = App::perlc->initialize( argv => \@ARGV );
+    my $script = $perlc->build_script();
+
+    if ( $perlc->cli_final->script_only ) {
+        print $script->absolute, "\n";
+        return;
+    }
+
+    # So perl -c names the script by its basename, not its temp path
+    chdir $script->parent;
+
+    # This perl, not the one on PATH: only this one is sure to have perlc's
+    # dependencies
+    my @check_cmd = ( $^X, '-wc', $script->basename );
+
+    # Windows exec starts the check and exits 0 at once, before it reports:
+    # waited for instead, its exit status passed on
+    if ( $Config{osname} eq 'MSWin32' ) {
+        system(@check_cmd) != -1
+            or die "Can't run $^X: $!\n";
+
+        exit $? >> 8;
+    } else {
+        exec @check_cmd
+            or die "Can't run $^X: $!\n";
+    }
+}
+
+__END__
+
+=head1 NAME
+
+perlc - Compile check a whole Perl repository with a single perl -c
+
+=head1 SYNOPSIS
+
+    perlc [options]
+    perlc config add|delete|list [<name>] [...]
+
+=head1 DESCRIPTION
+
+perlc compile checks every module in a repository at once, with one C<perl -wc>.
+
+perlc is for a developer in the middle of a change.  Run it from anywhere inside any repository, without knowing which modules it holds or how its code starts up.  perlc finds the lib directory, generates one script that uses every module in it, and runs C<perl -wc> on that script.  The output is C<perl -wc>'s own, the same you read when checking one file, and the check takes seconds, fast enough to run after every edit.
+
+When the check fails, --verbose prints each package as it loads, so an exception can be traced to the package that raised it, and --warn-with-stack-trace adds a stack trace to each warning, even one from within a CPAN module.  --script-only generates the script without running it, so it can be run by hand, such as with C<perl -d>.
+
+=head2 What perlc adds
+
+Options that change how the check is done can be given on the command line, or saved to the lib directory's .perlcrc with perlc config, as defaults for the repository or behind a custom option of your own.  See L</SAVED CONFIGURATION>.  Among them:
+
+=over 4
+
+=item *
+
+--ignore leaves out a package or directory, such as QA code that does work in a BEGIN block.
+
+=item *
+
+--isolated-namespace loads a namespace last, and fails if other code already loaded it.
+
+=item *
+
+--setup-do and --setup-eval-cmd set up the process before any module loads, from a Perl file or from the Perl code a command prints, such as to check against a test database rather than a live one.
+
+=item *
+
+--plugin filters and orders the modules loaded, and runs code around each one.  See L<App::perlc::Plugin>.
+
+=back
+
+L</OPTIONS> lists them all.
+
+=head1 EXAMPLES
+
+Compile check the repository around the current directory:
+
+    perlc
+
+Skip a directory, a package, or everything beneath a namespace:
+
+    perlc --ignore QA/ --ignore Legacy::Report --ignore Legacy::
+
+Load a namespace last, and fail if other code already loaded it:
+
+    perlc --isolated-namespace QA::
+
+Get past a newly added CPAN dependency that is not installed yet:
+
+    perlc --fake-missing-cpan New::Cpan::Module
+
+Show each package as it loads, and add a stack trace to warnings:
+
+    perlc --verbose --warn-with-stack-trace
+
+Save an option as a default, and others behind custom options, to skip code that rarely changes or point to a local test database:
+
+    perlc config add --ignore QA/
+    perlc config add no-soap --description 'Skip the Soap modules' \
+        --ignore Soap::
+    perlc config add testdb --description 'Point to the test db' \
+        --setup-eval-cmd '../bin/testdb_env --as-perl'
+    perlc --no-soap --testdb
+    perlc config list
+
+=head1 OPTIONS
+
+=over 4
+
+=item --env-override-json E<lt>json hashE<gt>
+
+Set each key of a JSON hash in %ENV, before any package is used.  A null value deletes the key.  Can be given multiple times, and a later value for the same key wins.
+
+    --env-override-json '{"DB_HOST":"testdb","DB_PASS":null}'
+
+=item --fake-missing-cpan E<lt>packageE<gt>
+
+Fake a CPAN module, such as a new dependency that isn't installed yet, so the check gets past it.  The fake ignores its import and any call, and its new() returns an empty object, each with a warning.  The module is faked even once it is installed, so drop the option then.  Can be given multiple times.
+
+    --fake-missing-cpan New::Module --fake-missing-cpan Other::Module
+
+=item --fake-missing-cpan-quiet
+
+Silence the warnings from the modules --fake-missing-cpan fakes.  It cannot be saved in the .perlcrc.
+
+=item --ignore -i E<lt>file, dir, package or namespaceE<gt>
+
+Leave out a file, directory, package or namespace.  Can be given multiple times.
+
+    --ignore QA/ --ignore Legacy::
+
+A value ending in "::" is a namespace, and covers the packages beneath it but not the package of the same name: Foo::Bar:: leaves out Foo::Bar::Baz but not Foo::Bar.  A value containing a "/" or ending in ".pm" is a path, relative to the lib directory regardless of the CWD, so a top-level directory needs its trailing slash: QA/ is a directory, QA a package.
+
+An ignored package is only left out of the generated script, so it still loads if another package uses it.
+
+=item --isolated-namespace E<lt>namespaceE<gt>
+
+Check a namespace after everything outside it, and fail if other code already loaded anything within it, such as QA code that the rest of the code base should never use.  Can be given multiple times.
+
+    --isolated-namespace QA::
+
+The value is always a namespace: Foo::QA is the same as Foo::QA::, and Foo/QA the same as Foo/QA/.  The package Foo::QA itself is not isolated.  Otherwise the value is given as for --ignore.
+
+The failure names the packages already loaded, not the code that loaded them, and --isolated-namespace-require finds that code.  It also catches isolated namespaces using each other, which this option alone misses when the one checked first is already loaded.
+
+=item --isolated-namespace-require
+
+Override CORE::GLOBAL::require, so that with --isolated-namespace, requiring a package in an isolated namespace fails right away, whether from outside the namespace or before any package is checked, with a stack trace to the code that required it.
+
+    --isolated-namespace QA:: --isolated-namespace-require
+
+=item --lib E<lt>directoryE<gt>
+
+Compile check this lib directory.  Without it, perlc uses the nearest directory with a saved .perlcrc, or else the one holding most of the modules in the git repository.  Outside a git repository, it falls back to a lib directory in @INC with a saved .perlcrc.
+
+=item --lib-print
+
+Print the full path of the lib directory as the first line of STDOUT, then compile check it.
+
+=item --plugin E<lt>module[=configuration]E<gt>
+
+Add a plugin, a subclass of L<App::perlc::Plugin>, which can filter and order the packages used, and run code as the script starts and around each package.  Everything after the first "=" is passed to the plugin as one string of configuration.  Can be given multiple times, including for the same plugin, whose configuration then accumulates.  The lib directory is in @INC when the plugin loads, so it can live in the repository being checked.
+
+    --plugin My::Plugin::SetEnv=TZ=UTC
+
+perlc comes with these:
+
+=over 4
+
+=item L<App::perlc::Plugin::SortMostUsed>
+
+Check the packages most used by others first, so that a failure in a core package comes first, with a short stack trace.
+
+=item L<App::perlc::Plugin::SortShuffle>
+
+Check the packages in a random order, to find one that passes only because another loaded what it uses.  Each run prints its seed, to give as the configuration to repeat that order.
+
+=item L<App::perlc::Plugin::ProgressBar>
+
+Draw a progress bar during the check, just for fun.
+
+=back
+
+=item --script-id E<lt>idE<gt>
+
+Name the generated script perlc_E<lt>idE<gt>.pl, in the system's temp directory.  Defaults to the git checkout's directory and branch name, or a random name outside of git.
+
+=item --script-only
+
+Generate the script and print its full path, without running it, so it can be run by hand, such as with C<perl -d>.
+
+=item --setup-do E<lt>fileE<gt>
+
+Run a Perl file with do before any package is used, such as to set %ENV, @INC or package variables.  Can be given multiple times, and the files run in the order given.  A relative path is relative to the lib directory, regardless of the CWD.
+
+    --setup-do ../t/setup_env.pl
+
+Whatever the file loads stays loaded, so it can hide a use missing from the repository's code.  --setup-eval-cmd runs its setup in a process of its own.
+
+A file that dies, or one that can't be read, stops the compile check.
+
+=item --setup-eval-cmd E<lt>commandE<gt>
+
+Run a command that prints Perl code, and run that code with a string eval before any package is used, such as to set %ENV, @INC or package variables.  Can be given multiple times, and the commands run in the order given.  The shell, cmd.exe on Windows, runs the command from the lib directory.
+
+    --setup-eval-cmd '../bin/testdb_env --as-perl'
+
+The command runs in its own process, so nothing it loads can hide a use missing from the repository's code.
+
+The code runs as a file would with do: in package main, without strict or warnings.  A non-zero exit status, or code that dies, stops the compile check.
+
+=item --verbose -v
+
+Print each package name as it is compile checked, so an exception can be traced to the package that raised it.
+
+=item --warn-with-stack-trace
+
+Add a stack trace to each warning, even one from within a CPAN module.
+
+=item --help -?
+
+Print a short summary of the options, followed by the custom options saved in the lib directory's .perlcrc, with their descriptions.  With perlc config, summarize the config subcommands and their options instead.
+
+=item --man
+
+Print the full documentation.
+
+=back
+
+=head1 SAVED CONFIGURATION
+
+    perlc config add [<name>[=<TOKEN>]] [--description <text>]
+        [options to save]
+    perlc config delete [<name>] [options to delete]
+    perlc config list [<name>]
+
+Save options to the lib directory's .perlcrc, as defaults, which apply to every compile check, or behind a custom option of your own, which applies only when given.  A config subcommand doesn't run the compile check.
+
+The subcommand comes first, then a custom option's name, if any, without its leading dashes.  Everything else, such as --lib and the options to save, may follow in any order.
+
+=over 4
+
+=item perlc config add [E<lt>nameE<gt>[=E<lt>TOKENE<gt>]]
+
+Save the given options as defaults for the lib directory.
+
+    perlc config add --ignore QA/ --ignore Legacy::
+
+A value of an option that can be given multiple times is added to those saved, unless it is already there.  For any other option, the new value replaces the saved one.
+
+When the compile check runs, saved values come before the command line's, so the command line wins, and a saved --setup-do runs before one on the command line.  A saved flag is turned off with --no-, such as --no-lib-print.
+
+Given no options to save, this creates the .perlcrc if there isn't one, which marks the directory for perlc to find.
+
+    perlc config add --lib site_perl/
+
+Given a name, the options are saved behind that custom option instead of as defaults.  A new custom option also needs a --description.
+
+    perlc config add no-soap --description 'Skip the Soap modules' \
+        --ignore Soap::
+    perlc config add testdb --description 'Point to the test db' \
+        --setup-eval-cmd '../bin/testdb_env --as-perl'
+    perlc --no-soap --testdb
+
+A custom option's saved options come after the defaults and before the rest of the command line, in the order the custom options are given.
+
+Given a name with =TOKEN, an all-caps word, the custom option takes a value.  The value is filled in wherever the options saved behind it hold TOKEN as a whole word: run-ID holds ID, but run_ID doesn't.
+
+    perlc config add db=DATABASE \
+        --description 'Check against this database' \
+        --plugin 'My::Setup=DATABASE'
+    perlc --db reporting
+
+Each use applies separately, so --db twice adds two --plugin options.  After that, the plain name refers to the custom option, such as to add options to it.  To change TOKEN, delete the custom option and add it again.
+
+=item perlc config delete [E<lt>nameE<gt>]
+
+Delete the given options from the saved defaults.
+
+    perlc config delete --ignore Legacy::
+
+Given a name, delete from that custom option instead, or, given only the name, delete the whole custom option.
+
+    perlc config delete no-soap
+
+=item perlc config list [E<lt>nameE<gt>]
+
+List the saved defaults as command line options, then each custom option with its description and options.  Given a name, list only that custom option.  perlc config alone does the same as perlc config list.
+
+=item --description E<lt>descriptionE<gt>
+
+Describe a custom option, for perlc config list and --help to show.  Given without other options to save, this changes only the description.
+
+    perlc config add no-soap --description 'Skip the slow Soap modules'
+
+=back
+
+=head1 EXIT STATUS
+
+=over 4
+
+=item C<0>
+
+The lib directory compiled, or perlc config, --script-only, --help or --man did what it was asked without running the compile check.
+
+=item C<2>
+
+The command line or the saved configuration is invalid, such as an unknown option, or a --lib that does not exist.  The reason is printed, followed by a pointer to --help.
+
+=item Any other non-zero status
+
+The compile check failed, as reported by C<perl -wc>, which is usually 255.
+
+=back
+
+On success, STDERR holds only perl's C<syntax OK> line, unless something needs attention: a warning from the code checked, or a notice from perlc, such as an out-of-date F<.perlcrc>.  Information, such as a picked SortShuffle seed, goes to STDOUT.
+
+=head1 CAVEATS
+
+Because perlc loads every module in one process, a module missing a use line still passes when another module has already loaded what it needs.  L<App::perlc::Plugin::SortShuffle> checks the modules in a random order, so such a module can fail on some run.  A check of each file in its own process catches it only when nothing the file uses loads the missing module either, and takes far longer: 30 minutes on 4000 interdependent packages, where perlc takes seconds.
+
+=head1 SEE ALSO
+
+L<App::perlc::Plugin>, to write a plugin.
+
+L<Test::perlc>, to run perlc from a test suite.
+
+L<Test::LoadAllModules> and L<Test::UseAllModules> do a C<use_ok> for every module, from a test script.
+
+L<Test::Compile> and L<Test::Strict> run C<perl -c> on each file in its own process, from a test suite.
+
+=head1 SUPPORT
+
+Report bugs at L<https://github.com/tmhall/perlc/issues>.
+
+=head1 SOURCE
+
+L<https://github.com/tmhall/perlc>
+
+=head1 AUTHOR
+
+Miller Hall E<lt>tmhall@cpan.orgE<gt>
+
+=head1 COPYRIGHT AND LICENSE
+
+This software is copyright (c) 2026 by Miller Hall E<lt>tmhall@cpan.orgE<gt>.
+
+This program is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself.
+
+See L<https://dev.perl.org/licenses/>
+
+=cut

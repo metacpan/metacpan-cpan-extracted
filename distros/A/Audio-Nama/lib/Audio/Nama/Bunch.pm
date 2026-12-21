@@ -3,7 +3,11 @@
 # operate on a list of tracks 
 
 package Audio::Nama;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 
 sub is_bunch {
 	my $name = shift;
@@ -11,10 +15,10 @@ sub is_bunch {
 }
 
 {
-my %set_stat = ( 
-				 (map{ $_ => 'rw' } qw(rec play mon off) ), 
-				 map{ $_ => 'rec_status' } qw(REC PLAY MON OFF )
-				 );
+my %set_stat = (
+					 (map{ $_ => 'rw' } qw(rec play mon off) ),
+					 map{ $_ => 'effective_rw' } qw(REC PLAY MON OFF )
+					 );
 
 sub bunch {
 	my ($bunchname, @tracks) = @_;
@@ -22,7 +26,7 @@ sub bunch {
 		Audio::Nama::pager(json_out( $project->{bunch} ));
 	} elsif (! @tracks){
 		$project->{bunch}->{$bunchname} 
-			and pager("bunch $bunchname: @{$project->{bunch}->{$bunchname}}\n") 
+			and Audio::Nama::notify("bunch $bunchname: @{$project->{bunch}->{$bunchname}}\n") 
 			or  throw("bunch $bunchname: does not exist.\n");
 	} elsif (my @mispelled = grep { ! $tn{$_} and ! $ti{$_}} @tracks){
 		Audio::Nama::throw("@mispelled: mispelled track(s), skipping.\n");
@@ -57,7 +61,7 @@ sub bunch_tracks {
 		$bunchy = uc $bunchy;
 		@tracks = grep{$tn{$_}->$method eq $bunchy} 
 				$bn{$this_bus}->tracks
-	} elsif ( $project->{bunch}->{$bunchy} and @tracks = @{$project->{bunch}->{$bunchy}}  ) {
+	} elsif ( $project->{bunch}->{$bunchy} and @tracks = $project->{bunch}->{$bunchy}->@*  ) {
 		logpkg(__FILE__,__LINE__,'debug', "bunch tracks: @tracks");
 	} else { throw("$bunchy: no matching bunch identifier found") }
 	@tracks;

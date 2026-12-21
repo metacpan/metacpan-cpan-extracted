@@ -20,7 +20,7 @@ use Exporter;
 
 @EXPORT_OK = qw( $VERSION $EXPIRES_NOW $EXPIRES_NEVER );
 
-$VERSION = "1.08";
+$VERSION = "2.00";
 $EXPIRES_NOW = 'now';
 $EXPIRES_NEVER = 'never';
 
@@ -322,8 +322,6 @@ Cache::SharedMemoryCache, and Cache::SizeAwareFileCache
 =head1 AUTHOR
 
 Original author: DeWitt Clinton <dewitt@unto.net>
-
-Last author:     $Author: dclinton $
 
 Copyright (C) 2001-2003 DeWitt Clinton
 

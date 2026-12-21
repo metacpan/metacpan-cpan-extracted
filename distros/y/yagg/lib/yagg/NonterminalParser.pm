@@ -81,43 +81,43 @@ sub new {
 	{#State 0
 		DEFAULT => -3,
 		GOTOS => {
-			'input' => 2,
-			'prologue_declarations' => 1
+			'prologue_declarations' => 1,
+			'input' => 2
 		}
 	},
 	{#State 1
 		ACTIONS => {
-			"%%" => 7,
-			'PERCENT_INITIAL_ACTION' => 6,
-			'PERCENT_EXPECT_RR' => 5,
-			'PERCENT_OPTION_STRING_OPT' => 3,
-			'PERCENT_DEFINE' => 12,
-			'PERCENT_NTERM' => 13,
-			'PERCENT_START' => 9,
-			'PERCENT_OPTION_STRING' => 10,
-			'PERCENT_OPTION' => 11,
+			'PERCENT_START' => 4,
+			'PROLOGUE' => 3,
+			'PERCENT_RIGHT' => 7,
+			'SEMICOLON' => 5,
+			'PERCENT_LEFT' => 10,
 			'PERCENT_PRECEDENCE' => 8,
-			'PROLOGUE' => 22,
-			'PERCENT_PARAM' => 21,
-			'PERCENT_UNION' => 20,
-			'PERCENT_RIGHT' => 19,
-			'PERCENT_PRINTER' => 17,
-			'PERCENT_DESTRUCTOR' => 15,
-			'PERCENT_GRAMMAR_OPTION' => 14,
-			'PERCENT_TOKEN' => 29,
-			'PERCENT_EXPECT' => 30,
-			'PERCENT_LEFT' => 28,
+			'PERCENT_DESTRUCTOR' => 13,
+			'PERCENT_NTERM' => 12,
+			'PERCENT_DEFINE' => 11,
+			'PERCENT_EXPECT' => 21,
+			'PERCENT_OPTION_STRING' => 18,
+			'PERCENT_PRINTER' => 19,
+			'PERCENT_TYPE' => 16,
+			'PERCENT_OPTION_STRING_OPT' => 15,
+			'PERCENT_NONASSOC' => 14,
+			'PERCENT_TOKEN' => 25,
+			'PERCENT_GRAMMAR_OPTION' => 24,
+			'PERCENT_INITIAL_ACTION' => 23,
+			'PERCENT_UNION' => 22,
+			'PERCENT_EXPECT_RR' => 29,
+			'PERCENT_PARAM' => 28,
+			'PERCENT_OPTION' => 27,
 			'PERCENT_CODE' => 26,
-			'PERCENT_TYPE' => 25,
-			'PERCENT_NONASSOC' => 23,
-			'SEMICOLON' => 24
+			"%%" => 31
 		},
 		GOTOS => {
-			'prologue_declaration' => 16,
-			'code_props_type' => 4,
-			'grammar_declaration' => 18,
-			'symbol_declaration' => 27,
-			'precedence_declarator' => 31
+			'code_props_type' => 17,
+			'grammar_declaration' => 30,
+			'prologue_declaration' => 20,
+			'precedence_declarator' => 6,
+			'symbol_declaration' => 9
 		}
 	},
 	{#State 2
@@ -126,167 +126,163 @@ sub new {
 		}
 	},
 	{#State 3
-		ACTIONS => {
-			'STRING' => 33
-		},
-		DEFAULT => -83,
-		GOTOS => {
-			'string_content' => 34,
-			'string_content_opt' => 35
-		}
+		DEFAULT => -6
 	},
 	{#State 4
 		ACTIONS => {
-			'BRACED_CODE' => 36
+			'IDENT' => 39,
+			'STRING' => 37,
+			'CHAR' => 40
+		},
+		GOTOS => {
+			'char_as_id' => 35,
+			'symbols_1' => 36,
+			'ID' => 34,
+			'string_as_id' => 33,
+			'symbol' => 38
 		}
 	},
 	{#State 5
-		ACTIONS => {
-			'INT' => 37
-		}
+		DEFAULT => -15
 	},
 	{#State 6
 		ACTIONS => {
-			'BRACED_CODE' => 38
+			'TYPE' => 48,
+			'STRING' => 43,
+			'IDENT' => 39,
+			'CHAR' => 40
+		},
+		GOTOS => {
+			'ID' => 47,
+			'id' => 46,
+			'token_decl_for_prec' => 41,
+			'char_as_id' => 45,
+			'token_decls_for_prec' => 44,
+			'token_decl_for_prec_1' => 42
 		}
 	},
 	{#State 7
-		ACTIONS => {
-			'PERCENT_UNION' => 20,
-			'PERCENT_DESTRUCTOR' => 15,
-			'PERCENT_GRAMMAR_OPTION' => 14,
-			'PERCENT_RIGHT' => 19,
-			'PERCENT_PRINTER' => 17,
-			'PERCENT_START' => 9,
-			'ID_COLON' => 41,
-			'ERROR' => 43,
-			'PERCENT_TOKEN' => 29,
-			'PERCENT_NTERM' => 13,
-			'PERCENT_PRECEDENCE' => 8,
-			'PERCENT_TYPE' => 25,
-			'PERCENT_NONASSOC' => 23,
-			'PERCENT_LEFT' => 28,
-			'PERCENT_CODE' => 26
-		},
-		DEFAULT => -2,
-		GOTOS => {
-			'precedence_declarator' => 31,
-			'rules' => 40,
-			'rules_or_grammar_declaration' => 42,
-			'grammar_declaration' => 39,
-			'symbol_declaration' => 27,
-			'code_props_type' => 4,
-			'grammar' => 44
-		}
+		DEFAULT => -34
 	},
 	{#State 8
 		DEFAULT => -36
 	},
 	{#State 9
-		ACTIONS => {
-			'IDENT' => 48,
-			'STRING' => 46,
-			'CHAR' => 52
-		},
-		GOTOS => {
-			'ID' => 49,
-			'symbols_1' => 45,
-			'char_as_id' => 47,
-			'symbol' => 51,
-			'string_as_id' => 50
-		}
+		DEFAULT => -18
 	},
 	{#State 10
-		ACTIONS => {
-			'EQUAL' => 53
-		},
-		DEFAULT => -81,
-		GOTOS => {
-			'equal_opt' => 54
-		}
+		DEFAULT => -33
 	},
 	{#State 11
-		DEFAULT => -7
+		ACTIONS => {
+			'IDENT' => 50
+		},
+		GOTOS => {
+			'variable' => 49
+		}
 	},
 	{#State 12
 		ACTIONS => {
-			'IDENT' => 56
+			'IDENT' => 39,
+			'TYPE' => 52,
+			'CHAR' => 40
 		},
 		GOTOS => {
-			'variable' => 55
+			'token_decl' => 53,
+			'char_as_id' => 45,
+			'token_decls' => 51,
+			'token_decl_1' => 55,
+			'id' => 54,
+			'ID' => 47
 		}
 	},
 	{#State 13
-		ACTIONS => {
-			'IDENT' => 48,
-			'CHAR' => 52,
-			'TYPE' => 59
-		},
-		GOTOS => {
-			'char_as_id' => 63,
-			'token_decl_1' => 57,
-			'token_decl' => 62,
-			'ID' => 58,
-			'id' => 61,
-			'token_decls' => 60
-		}
-	},
-	{#State 14
-		DEFAULT => -21
-	},
-	{#State 15
 		DEFAULT => -25
 	},
-	{#State 16
-		DEFAULT => -4
+	{#State 14
+		DEFAULT => -35
 	},
-	{#State 17
-		DEFAULT => -26
-	},
-	{#State 18
-		DEFAULT => -5
-	},
-	{#State 19
-		DEFAULT => -34
-	},
-	{#State 20
+	{#State 15
 		ACTIONS => {
-			'IDENT' => 65
+			'STRING' => 57
 		},
-		DEFAULT => -27,
+		DEFAULT => -83,
 		GOTOS => {
-			'union_name' => 64
+			'string_content' => 58,
+			'string_content_opt' => 56
 		}
 	},
-	{#State 21
-		DEFAULT => -16,
+	{#State 16
+		ACTIONS => {
+			'CHAR' => 40,
+			'IDENT' => 39,
+			'STRING' => 37,
+			'TYPE' => 61
+		},
 		GOTOS => {
-			'params_opt' => 66
+			'char_as_id' => 35,
+			'symbols_1' => 59,
+			'ID' => 34,
+			'symbol' => 38,
+			'symbol_decls' => 60,
+			'string_as_id' => 33
+		}
+	},
+	{#State 17
+		ACTIONS => {
+			'BRACED_CODE' => 62
+		}
+	},
+	{#State 18
+		ACTIONS => {
+			'EQUAL' => 63
+		},
+		DEFAULT => -81,
+		GOTOS => {
+			'equal_opt' => 64
+		}
+	},
+	{#State 19
+		DEFAULT => -26
+	},
+	{#State 20
+		DEFAULT => -4
+	},
+	{#State 21
+		ACTIONS => {
+			'INT' => 65
 		}
 	},
 	{#State 22
-		DEFAULT => -6
+		ACTIONS => {
+			'IDENT' => 67
+		},
+		DEFAULT => -27,
+		GOTOS => {
+			'union_name' => 66
+		}
 	},
 	{#State 23
-		DEFAULT => -35
+		ACTIONS => {
+			'BRACED_CODE' => 68
+		}
 	},
 	{#State 24
-		DEFAULT => -15
+		DEFAULT => -21
 	},
 	{#State 25
 		ACTIONS => {
-			'IDENT' => 48,
-			'TYPE' => 69,
-			'CHAR' => 52,
-			'STRING' => 46
+			'CHAR' => 40,
+			'TYPE' => 52,
+			'IDENT' => 39
 		},
 		GOTOS => {
-			'symbols_1' => 68,
-			'ID' => 49,
-			'symbol_decls' => 67,
-			'symbol' => 51,
-			'string_as_id' => 50,
-			'char_as_id' => 47
+			'id' => 54,
+			'ID' => 47,
+			'token_decl_1' => 55,
+			'char_as_id' => 45,
+			'token_decls' => 69,
+			'token_decl' => 53
 		}
 	},
 	{#State 26
@@ -296,307 +292,298 @@ sub new {
 		}
 	},
 	{#State 27
-		DEFAULT => -18
+		DEFAULT => -7
 	},
 	{#State 28
-		DEFAULT => -33
-	},
-	{#State 29
-		ACTIONS => {
-			'TYPE' => 59,
-			'CHAR' => 52,
-			'IDENT' => 48
-		},
+		DEFAULT => -16,
 		GOTOS => {
-			'token_decl_1' => 57,
-			'char_as_id' => 63,
-			'token_decl' => 62,
-			'ID' => 58,
-			'token_decls' => 72,
-			'id' => 61
+			'params_opt' => 72
 		}
 	},
-	{#State 30
+	{#State 29
 		ACTIONS => {
 			'INT' => 73
 		}
 	},
+	{#State 30
+		DEFAULT => -5
+	},
 	{#State 31
 		ACTIONS => {
-			'STRING' => 78,
-			'CHAR' => 52,
-			'TYPE' => 76,
-			'IDENT' => 48
+			'PERCENT_PRECEDENCE' => 8,
+			'PERCENT_CODE' => 26,
+			'PERCENT_LEFT' => 10,
+			'PERCENT_DESTRUCTOR' => 13,
+			'PERCENT_NTERM' => 12,
+			'PERCENT_TYPE' => 16,
+			'ID_COLON' => 79,
+			'ERROR' => 75,
+			'PERCENT_NONASSOC' => 14,
+			'PERCENT_START' => 4,
+			'PERCENT_PRINTER' => 19,
+			'PERCENT_UNION' => 22,
+			'PERCENT_TOKEN' => 25,
+			'PERCENT_GRAMMAR_OPTION' => 24,
+			'PERCENT_RIGHT' => 7
 		},
+		DEFAULT => -2,
 		GOTOS => {
-			'ID' => 58,
-			'token_decls_for_prec' => 79,
-			'char_as_id' => 63,
-			'id' => 77,
-			'token_decl_for_prec' => 74,
-			'token_decl_for_prec_1' => 75
+			'precedence_declarator' => 6,
+			'grammar' => 78,
+			'rules_or_grammar_declaration' => 77,
+			'symbol_declaration' => 9,
+			'grammar_declaration' => 74,
+			'code_props_type' => 17,
+			'rules' => 76
 		}
 	},
 	{#State 32
 		DEFAULT => 0
 	},
 	{#State 33
-		DEFAULT => -116
+		DEFAULT => -110
 	},
 	{#State 34
-		DEFAULT => -84
+		DEFAULT => -109
 	},
 	{#State 35
-		DEFAULT => -9
+		DEFAULT => -113
 	},
 	{#State 36
 		ACTIONS => {
-			'TAG_ANY' => 83,
-			'IDENT' => 48,
-			'STRING' => 46,
-			'TAG_NONE' => 80,
-			'CHAR' => 52,
-			'TYPE' => 85
-		},
-		GOTOS => {
-			'char_as_id' => 47,
-			'string_as_id' => 50,
-			'generic_symlist_item' => 81,
-			'symbol' => 82,
-			'tag' => 86,
-			'ID' => 49,
-			'generic_symlist' => 84
-		}
-	},
-	{#State 37
-		DEFAULT => -12
-	},
-	{#State 38
-		DEFAULT => -13
-	},
-	{#State 39
-		ACTIONS => {
-			'SEMICOLON' => 87
-		}
-	},
-	{#State 40
-		DEFAULT => -87
-	},
-	{#State 41
-		DEFAULT => -95,
-		GOTOS => {
-			'rhses_1' => 88,
-			'rhs' => 89
-		}
-	},
-	{#State 42
-		DEFAULT => -85
-	},
-	{#State 43
-		ACTIONS => {
-			'SEMICOLON' => 90,
-			'IDENT' => 48,
-			'CHAR' => 52,
-			'STRING' => 46
-		},
-		GOTOS => {
-			'symbol' => 91,
-			'string_as_id' => 50,
-			'char_as_id' => 47,
-			'ID' => 49
-		}
-	},
-	{#State 44
-		ACTIONS => {
-			'PERCENT_START' => 9,
-			'PERCENT_TOKEN' => 29,
-			'PERCENT_NTERM' => 13,
-			'ERROR' => 43,
-			'ID_COLON' => 41,
-			'PERCENT_NONASSOC' => 23,
-			'PERCENT_TYPE' => 25,
-			'PERCENT_PRECEDENCE' => 8,
-			'PERCENT_CODE' => 26,
-			'PERCENT_LEFT' => 28,
-			'PERCENT_UNION' => 20,
-			"%%" => 93,
-			'PERCENT_GRAMMAR_OPTION' => 14,
-			'PERCENT_DESTRUCTOR' => 15,
-			'PERCENT_PRINTER' => 17,
-			'PERCENT_RIGHT' => 19
-		},
-		DEFAULT => -122,
-		GOTOS => {
-			'code_props_type' => 4,
-			'rules_or_grammar_declaration' => 94,
-			'rules' => 40,
-			'precedence_declarator' => 31,
-			'grammar_declaration' => 39,
-			'epilogue_opt' => 92,
-			'symbol_declaration' => 27
-		}
-	},
-	{#State 45
-		ACTIONS => {
-			'IDENT' => 48,
-			'STRING' => 46,
-			'CHAR' => 52
+			'STRING' => 37,
+			'IDENT' => 39,
+			'CHAR' => 40
 		},
 		DEFAULT => -19,
 		GOTOS => {
-			'ID' => 49,
-			'symbol' => 95,
-			'string_as_id' => 50,
-			'char_as_id' => 47
+			'symbol' => 80,
+			'string_as_id' => 33,
+			'ID' => 34,
+			'char_as_id' => 35
 		}
 	},
-	{#State 46
+	{#State 37
 		DEFAULT => -112
 	},
-	{#State 47
-		DEFAULT => -113
-	},
-	{#State 48
-		DEFAULT => -124
-	},
-	{#State 49
-		DEFAULT => -109
-	},
-	{#State 50
-		DEFAULT => -110
-	},
-	{#State 51
+	{#State 38
 		DEFAULT => -79
 	},
-	{#State 52
+	{#State 39
+		DEFAULT => -124
+	},
+	{#State 40
 		DEFAULT => -114
 	},
+	{#State 41
+		DEFAULT => -72
+	},
+	{#State 42
+		ACTIONS => {
+			'CHAR' => 40,
+			'STRING' => 43,
+			'IDENT' => 39
+		},
+		DEFAULT => -69,
+		GOTOS => {
+			'id' => 46,
+			'ID' => 47,
+			'token_decl_for_prec' => 81,
+			'char_as_id' => 45
+		}
+	},
+	{#State 43
+		DEFAULT => -75
+	},
+	{#State 44
+		ACTIONS => {
+			'TYPE' => 82
+		},
+		DEFAULT => -32
+	},
+	{#State 45
+		DEFAULT => -63
+	},
+	{#State 46
+		ACTIONS => {
+			'INT' => 83
+		},
+		DEFAULT => -64,
+		GOTOS => {
+			'int_opt' => 84
+		}
+	},
+	{#State 47
+		DEFAULT => -62
+	},
+	{#State 48
+		ACTIONS => {
+			'CHAR' => 40,
+			'IDENT' => 39,
+			'STRING' => 43
+		},
+		GOTOS => {
+			'id' => 46,
+			'ID' => 47,
+			'token_decl_for_prec_1' => 85,
+			'token_decl_for_prec' => 41,
+			'char_as_id' => 45
+		}
+	},
+	{#State 49
+		ACTIONS => {
+			'STRING' => 89,
+			'IDENT' => 88,
+			'BRACED_CODE' => 87
+		},
+		DEFAULT => -118,
+		GOTOS => {
+			'value' => 86
+		}
+	},
+	{#State 50
+		DEFAULT => -117
+	},
+	{#State 51
+		ACTIONS => {
+			'TYPE' => 90
+		},
+		DEFAULT => -29
+	},
+	{#State 52
+		ACTIONS => {
+			'IDENT' => 39,
+			'CHAR' => 40
+		},
+		GOTOS => {
+			'id' => 54,
+			'ID' => 47,
+			'token_decl_1' => 91,
+			'char_as_id' => 45,
+			'token_decl' => 53
+		}
+	},
 	{#State 53
-		DEFAULT => -82
+		DEFAULT => -47
 	},
 	{#State 54
 		ACTIONS => {
-			'STRING' => 33
+			'INT' => 83
 		},
+		DEFAULT => -64,
 		GOTOS => {
-			'string_content' => 96
+			'int_opt' => 92
 		}
 	},
 	{#State 55
 		ACTIONS => {
-			'BRACED_CODE' => 100,
-			'STRING' => 99,
-			'IDENT' => 97
-		},
-		DEFAULT => -118,
-		GOTOS => {
-			'value' => 98
-		}
-	},
-	{#State 56
-		DEFAULT => -117
-	},
-	{#State 57
-		ACTIONS => {
-			'IDENT' => 48,
-			'CHAR' => 52
+			'CHAR' => 40,
+			'IDENT' => 39
 		},
 		DEFAULT => -44,
 		GOTOS => {
-			'char_as_id' => 63,
-			'ID' => 58,
-			'id' => 61,
-			'token_decl' => 101
+			'id' => 54,
+			'ID' => 47,
+			'token_decl' => 93,
+			'char_as_id' => 45
 		}
 	},
+	{#State 56
+		DEFAULT => -9
+	},
+	{#State 57
+		DEFAULT => -116
+	},
 	{#State 58
-		DEFAULT => -62
+		DEFAULT => -84
 	},
 	{#State 59
 		ACTIONS => {
-			'CHAR' => 52,
-			'IDENT' => 48
+			'CHAR' => 40,
+			'STRING' => 37,
+			'IDENT' => 39
 		},
+		DEFAULT => -76,
 		GOTOS => {
-			'char_as_id' => 63,
-			'token_decl_1' => 102,
-			'id' => 61,
-			'token_decl' => 62,
-			'ID' => 58
+			'ID' => 34,
+			'string_as_id' => 33,
+			'symbol' => 80,
+			'char_as_id' => 35
 		}
 	},
 	{#State 60
 		ACTIONS => {
-			'TYPE' => 103
-		},
-		DEFAULT => -29
-	},
-	{#State 61
-		ACTIONS => {
-			'INT' => 104
-		},
-		DEFAULT => -64,
-		GOTOS => {
-			'int_opt' => 105
-		}
-	},
-	{#State 62
-		DEFAULT => -47
-	},
-	{#State 63
-		DEFAULT => -63
-	},
-	{#State 64
-		ACTIONS => {
-			'BRACED_CODE' => 106
-		}
-	},
-	{#State 65
-		DEFAULT => -28
-	},
-	{#State 66
-		ACTIONS => {
-			'BRACED_CODE' => 107
-		},
-		DEFAULT => -14
-	},
-	{#State 67
-		ACTIONS => {
-			'TYPE' => 108
+			'TYPE' => 94
 		},
 		DEFAULT => -31
 	},
-	{#State 68
+	{#State 61
 		ACTIONS => {
-			'STRING' => 46,
-			'IDENT' => 48,
-			'CHAR' => 52
+			'CHAR' => 40,
+			'IDENT' => 39,
+			'STRING' => 37
 		},
-		DEFAULT => -76,
 		GOTOS => {
-			'string_as_id' => 50,
-			'symbol' => 95,
-			'char_as_id' => 47,
-			'ID' => 49
+			'symbol' => 38,
+			'ID' => 34,
+			'string_as_id' => 33,
+			'symbols_1' => 95,
+			'char_as_id' => 35
 		}
+	},
+	{#State 62
+		ACTIONS => {
+			'TAG_NONE' => 96,
+			'STRING' => 37,
+			'CHAR' => 40,
+			'TAG_ANY' => 100,
+			'TYPE' => 98,
+			'IDENT' => 39
+		},
+		GOTOS => {
+			'string_as_id' => 33,
+			'tag' => 102,
+			'symbol' => 101,
+			'generic_symlist_item' => 99,
+			'ID' => 34,
+			'generic_symlist' => 97,
+			'char_as_id' => 35
+		}
+	},
+	{#State 63
+		DEFAULT => -82
+	},
+	{#State 64
+		ACTIONS => {
+			'STRING' => 57
+		},
+		GOTOS => {
+			'string_content' => 103
+		}
+	},
+	{#State 65
+		DEFAULT => -11
+	},
+	{#State 66
+		ACTIONS => {
+			'BRACED_CODE' => 104
+		}
+	},
+	{#State 67
+		DEFAULT => -28
+	},
+	{#State 68
+		DEFAULT => -13
 	},
 	{#State 69
 		ACTIONS => {
-			'STRING' => 46,
-			'CHAR' => 52,
-			'IDENT' => 48
+			'TYPE' => 90
 		},
-		GOTOS => {
-			'ID' => 49,
-			'symbols_1' => 109,
-			'char_as_id' => 47,
-			'string_as_id' => 50,
-			'symbol' => 51
-		}
+		DEFAULT => -30
 	},
 	{#State 70
 		ACTIONS => {
-			'BRACED_CODE' => 110
+			'BRACED_CODE' => 105
 		}
 	},
 	{#State 71
@@ -604,579 +591,592 @@ sub new {
 	},
 	{#State 72
 		ACTIONS => {
-			'TYPE' => 103
+			'BRACED_CODE' => 106
 		},
-		DEFAULT => -30
+		DEFAULT => -14
 	},
 	{#State 73
-		DEFAULT => -11
+		DEFAULT => -12
 	},
 	{#State 74
-		DEFAULT => -72
+		ACTIONS => {
+			'SEMICOLON' => 107
+		}
 	},
 	{#State 75
 		ACTIONS => {
-			'IDENT' => 48,
-			'STRING' => 78,
-			'CHAR' => 52
+			'CHAR' => 40,
+			'SEMICOLON' => 109,
+			'STRING' => 37,
+			'IDENT' => 39
 		},
-		DEFAULT => -69,
 		GOTOS => {
-			'char_as_id' => 63,
-			'id' => 77,
-			'ID' => 58,
-			'token_decl_for_prec' => 111
+			'symbol' => 108,
+			'string_as_id' => 33,
+			'ID' => 34,
+			'char_as_id' => 35
 		}
 	},
 	{#State 76
-		ACTIONS => {
-			'CHAR' => 52,
-			'STRING' => 78,
-			'IDENT' => 48
-		},
-		GOTOS => {
-			'token_decl_for_prec_1' => 112,
-			'char_as_id' => 63,
-			'token_decl_for_prec' => 74,
-			'ID' => 58,
-			'id' => 77
-		}
+		DEFAULT => -87
 	},
 	{#State 77
-		ACTIONS => {
-			'INT' => 104
-		},
-		DEFAULT => -64,
-		GOTOS => {
-			'int_opt' => 113
-		}
+		DEFAULT => -85
 	},
 	{#State 78
-		DEFAULT => -75
+		ACTIONS => {
+			'PERCENT_NTERM' => 12,
+			'PERCENT_DESTRUCTOR' => 13,
+			"%%" => 112,
+			'PERCENT_LEFT' => 10,
+			'PERCENT_PRECEDENCE' => 8,
+			'PERCENT_CODE' => 26,
+			'PERCENT_RIGHT' => 7,
+			'PERCENT_GRAMMAR_OPTION' => 24,
+			'PERCENT_TOKEN' => 25,
+			'PERCENT_UNION' => 22,
+			'PERCENT_PRINTER' => 19,
+			'PERCENT_START' => 4,
+			'PERCENT_NONASSOC' => 14,
+			'ERROR' => 75,
+			'PERCENT_TYPE' => 16,
+			'ID_COLON' => 79
+		},
+		DEFAULT => -122,
+		GOTOS => {
+			'precedence_declarator' => 6,
+			'epilogue_opt' => 111,
+			'rules_or_grammar_declaration' => 110,
+			'grammar_declaration' => 74,
+			'symbol_declaration' => 9,
+			'code_props_type' => 17,
+			'rules' => 76
+		}
 	},
 	{#State 79
-		ACTIONS => {
-			'TYPE' => 114
-		},
-		DEFAULT => -32
+		DEFAULT => -95,
+		GOTOS => {
+			'rhses_1' => 114,
+			'rhs' => 113
+		}
 	},
 	{#State 80
-		DEFAULT => -43
-	},
-	{#State 81
-		DEFAULT => -37
-	},
-	{#State 82
-		DEFAULT => -39
-	},
-	{#State 83
-		DEFAULT => -42
-	},
-	{#State 84
-		ACTIONS => {
-			'CHAR' => 52,
-			'TAG_NONE' => 80,
-			'STRING' => 46,
-			'IDENT' => 48,
-			'TAG_ANY' => 83,
-			'TYPE' => 85
-		},
-		DEFAULT => -20,
-		GOTOS => {
-			'tag' => 86,
-			'ID' => 49,
-			'symbol' => 82,
-			'string_as_id' => 50,
-			'generic_symlist_item' => 115,
-			'char_as_id' => 47
-		}
-	},
-	{#State 85
-		DEFAULT => -41
-	},
-	{#State 86
-		DEFAULT => -40
-	},
-	{#State 87
-		DEFAULT => -88
-	},
-	{#State 88
-		ACTIONS => {
-			'SEMICOLON' => 116,
-			'PIPE' => 117
-		},
-		DEFAULT => -91
-	},
-	{#State 89
-		ACTIONS => {
-			'CHAR' => 52,
-			'PERCENT_DPREC' => 124,
-			'PERCENT_MERGE' => 122,
-			'PREDICATE' => 127,
-			'PERCENT_EXPECT_RR' => 125,
-			'BRACED_CODE' => -107,
-			'PERCENT_EXPECT' => 118,
-			'STRING' => 46,
-			'TYPE' => 121,
-			'IDENT' => 48,
-			'PERCENT_EMPTY' => 119,
-			'PERCENT_PREC' => 120
-		},
-		DEFAULT => -92,
-		GOTOS => {
-			'ID' => 49,
-			'char_as_id' => 47,
-			'type_opt' => 126,
-			'string_as_id' => 50,
-			'symbol' => 123
-		}
-	},
-	{#State 90
-		DEFAULT => -90
-	},
-	{#State 91
-		ACTIONS => {
-			'SEMICOLON' => 128
-		}
-	},
-	{#State 92
-		DEFAULT => -1
-	},
-	{#State 93
-		ACTIONS => {
-			'EPILOGUE' => 129
-		}
-	},
-	{#State 94
-		DEFAULT => -86
-	},
-	{#State 95
 		DEFAULT => -80
 	},
-	{#State 96
-		DEFAULT => -8
-	},
-	{#State 97
-		DEFAULT => -119
-	},
-	{#State 98
-		DEFAULT => -10
-	},
-	{#State 99
-		DEFAULT => -120
-	},
-	{#State 100
-		DEFAULT => -121
-	},
-	{#State 101
-		DEFAULT => -48
-	},
-	{#State 102
-		ACTIONS => {
-			'IDENT' => 48,
-			'CHAR' => 52
-		},
-		DEFAULT => -45,
-		GOTOS => {
-			'token_decl' => 101,
-			'id' => 61,
-			'ID' => 58,
-			'char_as_id' => 63
-		}
-	},
-	{#State 103
-		ACTIONS => {
-			'CHAR' => 52,
-			'IDENT' => 48
-		},
-		GOTOS => {
-			'id' => 61,
-			'ID' => 58,
-			'token_decl' => 62,
-			'char_as_id' => 63,
-			'token_decl_1' => 130
-		}
-	},
-	{#State 104
-		DEFAULT => -65
-	},
-	{#State 105
-		ACTIONS => {
-			'TSTRING' => 136,
-			"(" => 137,
-			'STRING' => 133,
-			'BRACKETED_ID' => 132,
-			"[" => 131
-		},
-		DEFAULT => -66,
-		GOTOS => {
-			'string_alias' => 134,
-			'terminal_values' => 138,
-			'alias' => 135
-		}
-	},
-	{#State 106
-		DEFAULT => -24
-	},
-	{#State 107
-		DEFAULT => -17
-	},
-	{#State 108
-		ACTIONS => {
-			'STRING' => 46,
-			'CHAR' => 52,
-			'IDENT' => 48
-		},
-		GOTOS => {
-			'ID' => 49,
-			'symbols_1' => 139,
-			'char_as_id' => 47,
-			'string_as_id' => 50,
-			'symbol' => 51
-		}
-	},
-	{#State 109
-		ACTIONS => {
-			'STRING' => 46,
-			'IDENT' => 48,
-			'CHAR' => 52
-		},
-		DEFAULT => -77,
-		GOTOS => {
-			'char_as_id' => 47,
-			'string_as_id' => 50,
-			'symbol' => 95,
-			'ID' => 49
-		}
-	},
-	{#State 110
-		DEFAULT => -23
-	},
-	{#State 111
+	{#State 81
 		DEFAULT => -73
 	},
-	{#State 112
+	{#State 82
 		ACTIONS => {
-			'CHAR' => 52,
-			'IDENT' => 48,
-			'STRING' => 78
+			'CHAR' => 40,
+			'IDENT' => 39,
+			'STRING' => 43
+		},
+		GOTOS => {
+			'char_as_id' => 45,
+			'id' => 46,
+			'ID' => 47,
+			'token_decl_for_prec_1' => 115,
+			'token_decl_for_prec' => 41
+		}
+	},
+	{#State 83
+		DEFAULT => -65
+	},
+	{#State 84
+		DEFAULT => -74
+	},
+	{#State 85
+		ACTIONS => {
+			'CHAR' => 40,
+			'STRING' => 43,
+			'IDENT' => 39
 		},
 		DEFAULT => -70,
 		GOTOS => {
-			'char_as_id' => 63,
-			'token_decl_for_prec' => 111,
-			'id' => 77,
-			'ID' => 58
+			'id' => 46,
+			'ID' => 47,
+			'token_decl_for_prec' => 81,
+			'char_as_id' => 45
+		}
+	},
+	{#State 86
+		DEFAULT => -10
+	},
+	{#State 87
+		DEFAULT => -121
+	},
+	{#State 88
+		DEFAULT => -119
+	},
+	{#State 89
+		DEFAULT => -120
+	},
+	{#State 90
+		ACTIONS => {
+			'CHAR' => 40,
+			'IDENT' => 39
+		},
+		GOTOS => {
+			'ID' => 47,
+			'id' => 54,
+			'token_decl_1' => 116,
+			'token_decl' => 53,
+			'char_as_id' => 45
+		}
+	},
+	{#State 91
+		ACTIONS => {
+			'CHAR' => 40,
+			'IDENT' => 39
+		},
+		DEFAULT => -45,
+		GOTOS => {
+			'token_decl' => 93,
+			'char_as_id' => 45,
+			'id' => 54,
+			'ID' => 47
+		}
+	},
+	{#State 92
+		ACTIONS => {
+			'BRACKETED_ID' => 119,
+			'TSTRING' => 121,
+			'STRING' => 122,
+			"(" => 123,
+			"[" => 117
+		},
+		DEFAULT => -66,
+		GOTOS => {
+			'terminal_values' => 124,
+			'alias' => 118,
+			'string_alias' => 120
+		}
+	},
+	{#State 93
+		DEFAULT => -48
+	},
+	{#State 94
+		ACTIONS => {
+			'CHAR' => 40,
+			'IDENT' => 39,
+			'STRING' => 37
+		},
+		GOTOS => {
+			'string_as_id' => 33,
+			'ID' => 34,
+			'symbol' => 38,
+			'char_as_id' => 35,
+			'symbols_1' => 125
+		}
+	},
+	{#State 95
+		ACTIONS => {
+			'IDENT' => 39,
+			'STRING' => 37,
+			'CHAR' => 40
+		},
+		DEFAULT => -77,
+		GOTOS => {
+			'ID' => 34,
+			'string_as_id' => 33,
+			'symbol' => 80,
+			'char_as_id' => 35
+		}
+	},
+	{#State 96
+		DEFAULT => -43
+	},
+	{#State 97
+		ACTIONS => {
+			'CHAR' => 40,
+			'IDENT' => 39,
+			'STRING' => 37,
+			'TAG_ANY' => 100,
+			'TYPE' => 98,
+			'TAG_NONE' => 96
+		},
+		DEFAULT => -20,
+		GOTOS => {
+			'tag' => 102,
+			'string_as_id' => 33,
+			'char_as_id' => 35,
+			'generic_symlist_item' => 126,
+			'ID' => 34,
+			'symbol' => 101
+		}
+	},
+	{#State 98
+		DEFAULT => -41
+	},
+	{#State 99
+		DEFAULT => -37
+	},
+	{#State 100
+		DEFAULT => -42
+	},
+	{#State 101
+		DEFAULT => -39
+	},
+	{#State 102
+		DEFAULT => -40
+	},
+	{#State 103
+		DEFAULT => -8
+	},
+	{#State 104
+		DEFAULT => -24
+	},
+	{#State 105
+		DEFAULT => -23
+	},
+	{#State 106
+		DEFAULT => -17
+	},
+	{#State 107
+		DEFAULT => -88
+	},
+	{#State 108
+		ACTIONS => {
+			'SEMICOLON' => 127
+		}
+	},
+	{#State 109
+		DEFAULT => -90
+	},
+	{#State 110
+		DEFAULT => -86
+	},
+	{#State 111
+		DEFAULT => -1
+	},
+	{#State 112
+		ACTIONS => {
+			'EPILOGUE' => 128
 		}
 	},
 	{#State 113
-		DEFAULT => -74
+		ACTIONS => {
+			'CHAR' => 40,
+			'PERCENT_DPREC' => 136,
+			'IDENT' => 39,
+			'PREDICATE' => 138,
+			'STRING' => 37,
+			'BRACED_CODE' => -107,
+			'PERCENT_EMPTY' => 129,
+			'PERCENT_PREC' => 131,
+			'PERCENT_EXPECT_RR' => 132,
+			'TYPE' => 133,
+			'PERCENT_MERGE' => 135,
+			'PERCENT_EXPECT' => 134
+		},
+		DEFAULT => -92,
+		GOTOS => {
+			'symbol' => 137,
+			'ID' => 34,
+			'string_as_id' => 33,
+			'type_opt' => 130,
+			'char_as_id' => 35
+		}
 	},
 	{#State 114
 		ACTIONS => {
-			'STRING' => 78,
-			'CHAR' => 52,
-			'IDENT' => 48
+			'SEMICOLON' => 139,
+			'PIPE' => 140
 		},
-		GOTOS => {
-			'ID' => 58,
-			'id' => 77,
-			'token_decl_for_prec' => 74,
-			'token_decl_for_prec_1' => 140,
-			'char_as_id' => 63
-		}
+		DEFAULT => -91
 	},
 	{#State 115
-		DEFAULT => -38
+		ACTIONS => {
+			'STRING' => 43,
+			'IDENT' => 39,
+			'CHAR' => 40
+		},
+		DEFAULT => -71,
+		GOTOS => {
+			'char_as_id' => 45,
+			'token_decl_for_prec' => 81,
+			'id' => 46,
+			'ID' => 47
+		}
 	},
 	{#State 116
-		DEFAULT => -94
-	},
-	{#State 117
-		DEFAULT => -95,
-		GOTOS => {
-			'rhs' => 141
-		}
-	},
-	{#State 118
 		ACTIONS => {
-			'INT' => 142
-		}
-	},
-	{#State 119
-		DEFAULT => -99
-	},
-	{#State 120
-		ACTIONS => {
-			'STRING' => 46,
-			'CHAR' => 52,
-			'IDENT' => 48
-		},
-		GOTOS => {
-			'ID' => 49,
-			'char_as_id' => 47,
-			'string_as_id' => 50,
-			'symbol' => 143
-		}
-	},
-	{#State 121
-		DEFAULT => -108
-	},
-	{#State 122
-		ACTIONS => {
-			'TYPE' => 144
-		}
-	},
-	{#State 123
-		ACTIONS => {
-			'BRACKETED_ID' => 145
-		},
-		DEFAULT => -105,
-		GOTOS => {
-			'named_ref_opt' => 146
-		}
-	},
-	{#State 124
-		ACTIONS => {
-			'INT' => 147
-		}
-	},
-	{#State 125
-		ACTIONS => {
-			'INT' => 148
-		}
-	},
-	{#State 126
-		ACTIONS => {
-			'BRACED_CODE' => 149
-		},
-		GOTOS => {
-			'action' => 150
-		}
-	},
-	{#State 127
-		DEFAULT => -98
-	},
-	{#State 128
-		DEFAULT => -89
-	},
-	{#State 129
-		DEFAULT => -123
-	},
-	{#State 130
-		ACTIONS => {
-			'CHAR' => 52,
-			'IDENT' => 48
+			'IDENT' => 39,
+			'CHAR' => 40
 		},
 		DEFAULT => -46,
 		GOTOS => {
-			'token_decl' => 101,
-			'ID' => 58,
-			'id' => 61,
-			'char_as_id' => 63
+			'token_decl' => 93,
+			'char_as_id' => 45,
+			'ID' => 47,
+			'id' => 54
+		}
+	},
+	{#State 117
+		ACTIONS => {
+			'INT' => 142,
+			'CHAR' => 141,
+			'IDENT' => 144,
+			'STRING' => 143
+		},
+		GOTOS => {
+			'terminal_value' => 145,
+			'terminal_value_list' => 146
+		}
+	},
+	{#State 118
+		DEFAULT => -49
+	},
+	{#State 119
+		DEFAULT => -53
+	},
+	{#State 120
+		DEFAULT => -67
+	},
+	{#State 121
+		DEFAULT => -68
+	},
+	{#State 122
+		DEFAULT => -115
+	},
+	{#State 123
+		ACTIONS => {
+			'STRING' => 143,
+			'IDENT' => 147,
+			'INT' => 142,
+			'CHAR' => 141
+		},
+		GOTOS => {
+			'terminal_value_list' => 148,
+			'terminal_value' => 145
+		}
+	},
+	{#State 124
+		DEFAULT => -50
+	},
+	{#State 125
+		ACTIONS => {
+			'IDENT' => 39,
+			'STRING' => 37,
+			'CHAR' => 40
+		},
+		DEFAULT => -78,
+		GOTOS => {
+			'string_as_id' => 33,
+			'ID' => 34,
+			'symbol' => 80,
+			'char_as_id' => 35
+		}
+	},
+	{#State 126
+		DEFAULT => -38
+	},
+	{#State 127
+		DEFAULT => -89
+	},
+	{#State 128
+		DEFAULT => -123
+	},
+	{#State 129
+		DEFAULT => -99
+	},
+	{#State 130
+		ACTIONS => {
+			'BRACED_CODE' => 150
+		},
+		GOTOS => {
+			'action' => 149
 		}
 	},
 	{#State 131
 		ACTIONS => {
-			'IDENT' => 154,
-			'INT' => 152,
-			'CHAR' => 153,
-			'STRING' => 156
+			'IDENT' => 39,
+			'STRING' => 37,
+			'CHAR' => 40
 		},
 		GOTOS => {
-			'terminal_value_list' => 155,
-			'terminal_value' => 151
+			'symbol' => 151,
+			'string_as_id' => 33,
+			'ID' => 34,
+			'char_as_id' => 35
 		}
 	},
 	{#State 132
-		DEFAULT => -53
+		ACTIONS => {
+			'INT' => 152
+		}
 	},
 	{#State 133
-		DEFAULT => -115
+		DEFAULT => -108
 	},
 	{#State 134
-		DEFAULT => -67
+		ACTIONS => {
+			'INT' => 153
+		}
 	},
 	{#State 135
-		DEFAULT => -49
+		ACTIONS => {
+			'TYPE' => 154
+		}
 	},
 	{#State 136
-		DEFAULT => -68
+		ACTIONS => {
+			'INT' => 155
+		}
 	},
 	{#State 137
 		ACTIONS => {
-			'INT' => 152,
-			'CHAR' => 153,
-			'STRING' => 156,
-			'IDENT' => 158
-		},
-		GOTOS => {
-			'terminal_value_list' => 157,
-			'terminal_value' => 151
-		}
-	},
-	{#State 138
-		DEFAULT => -50
-	},
-	{#State 139
-		ACTIONS => {
-			'CHAR' => 52,
-			'STRING' => 46,
-			'IDENT' => 48
-		},
-		DEFAULT => -78,
-		GOTOS => {
-			'symbol' => 95,
-			'string_as_id' => 50,
-			'char_as_id' => 47,
-			'ID' => 49
-		}
-	},
-	{#State 140
-		ACTIONS => {
-			'STRING' => 78,
-			'IDENT' => 48,
-			'CHAR' => 52
-		},
-		DEFAULT => -71,
-		GOTOS => {
-			'id' => 77,
-			'ID' => 58,
-			'token_decl_for_prec' => 111,
-			'char_as_id' => 63
-		}
-	},
-	{#State 141
-		ACTIONS => {
-			'PERCENT_DPREC' => 124,
-			'CHAR' => 52,
-			'PERCENT_MERGE' => 122,
-			'PREDICATE' => 127,
-			'PERCENT_EXPECT_RR' => 125,
-			'BRACED_CODE' => -107,
-			'PERCENT_EXPECT' => 118,
-			'STRING' => 46,
-			'IDENT' => 48,
-			'TYPE' => 121,
-			'PERCENT_EMPTY' => 119,
-			'PERCENT_PREC' => 120
-		},
-		DEFAULT => -93,
-		GOTOS => {
-			'ID' => 49,
-			'char_as_id' => 47,
-			'symbol' => 123,
-			'string_as_id' => 50,
-			'type_opt' => 126
-		}
-	},
-	{#State 142
-		DEFAULT => -103
-	},
-	{#State 143
-		DEFAULT => -100
-	},
-	{#State 144
-		DEFAULT => -102
-	},
-	{#State 145
-		DEFAULT => -106
-	},
-	{#State 146
-		DEFAULT => -96
-	},
-	{#State 147
-		DEFAULT => -101
-	},
-	{#State 148
-		DEFAULT => -104
-	},
-	{#State 149
-		DEFAULT => -111
-	},
-	{#State 150
-		ACTIONS => {
-			'BRACKETED_ID' => 145
+			'BRACKETED_ID' => 157
 		},
 		DEFAULT => -105,
 		GOTOS => {
-			'named_ref_opt' => 159
+			'named_ref_opt' => 156
 		}
 	},
-	{#State 151
-		DEFAULT => -56
+	{#State 138
+		DEFAULT => -98
 	},
-	{#State 152
-		DEFAULT => -60
+	{#State 139
+		DEFAULT => -94
 	},
-	{#State 153
+	{#State 140
+		DEFAULT => -95,
+		GOTOS => {
+			'rhs' => 158
+		}
+	},
+	{#State 141
 		DEFAULT => -59
 	},
-	{#State 154
+	{#State 142
+		DEFAULT => -60
+	},
+	{#State 143
+		DEFAULT => -58
+	},
+	{#State 144
 		ACTIONS => {
-			'IDENT' => 160
+			'IDENT' => 159
 		},
 		DEFAULT => -61
 	},
-	{#State 155
+	{#State 145
+		DEFAULT => -56
+	},
+	{#State 146
 		ACTIONS => {
-			"]" => 161,
-			'PIPE' => 162
+			'PIPE' => 161,
+			"]" => 160
 		}
+	},
+	{#State 147
+		ACTIONS => {
+			'IDENT' => 162
+		},
+		DEFAULT => -61
+	},
+	{#State 148
+		ACTIONS => {
+			")" => 163,
+			'PIPE' => 161
+		}
+	},
+	{#State 149
+		ACTIONS => {
+			'BRACKETED_ID' => 157
+		},
+		DEFAULT => -105,
+		GOTOS => {
+			'named_ref_opt' => 164
+		}
+	},
+	{#State 150
+		DEFAULT => -111
+	},
+	{#State 151
+		DEFAULT => -100
+	},
+	{#State 152
+		DEFAULT => -104
+	},
+	{#State 153
+		DEFAULT => -103
+	},
+	{#State 154
+		DEFAULT => -102
+	},
+	{#State 155
+		DEFAULT => -101
 	},
 	{#State 156
-		DEFAULT => -58
+		DEFAULT => -96
 	},
 	{#State 157
-		ACTIONS => {
-			'PIPE' => 162,
-			")" => 163
-		}
+		DEFAULT => -106
 	},
 	{#State 158
 		ACTIONS => {
-			'IDENT' => 164
+			'CHAR' => 40,
+			'PERCENT_DPREC' => 136,
+			'IDENT' => 39,
+			'STRING' => 37,
+			'PREDICATE' => 138,
+			'BRACED_CODE' => -107,
+			'PERCENT_EMPTY' => 129,
+			'PERCENT_EXPECT_RR' => 132,
+			'PERCENT_PREC' => 131,
+			'TYPE' => 133,
+			'PERCENT_MERGE' => 135,
+			'PERCENT_EXPECT' => 134
 		},
-		DEFAULT => -61
+		DEFAULT => -93,
+		GOTOS => {
+			'symbol' => 137,
+			'ID' => 34,
+			'string_as_id' => 33,
+			'char_as_id' => 35,
+			'type_opt' => 130
+		}
 	},
 	{#State 159
-		DEFAULT => -97
-	},
-	{#State 160
 		ACTIONS => {
 			"]" => 165
 		}
 	},
-	{#State 161
+	{#State 160
 		DEFAULT => -52
+	},
+	{#State 161
+		ACTIONS => {
+			'CHAR' => 141,
+			'INT' => 142,
+			'IDENT' => 167,
+			'STRING' => 143
+		},
+		GOTOS => {
+			'terminal_value' => 166
+		}
 	},
 	{#State 162
 		ACTIONS => {
-			'IDENT' => 166,
-			'STRING' => 156,
-			'INT' => 152,
-			'CHAR' => 153
-		},
-		GOTOS => {
-			'terminal_value' => 167
+			")" => 168
 		}
 	},
 	{#State 163
 		DEFAULT => -51
 	},
 	{#State 164
-		ACTIONS => {
-			")" => 168
-		}
+		DEFAULT => -97
 	},
 	{#State 165
 		DEFAULT => -55
 	},
 	{#State 166
-		DEFAULT => -61
+		DEFAULT => -57
 	},
 	{#State 167
-		DEFAULT => -57
+		DEFAULT => -61
 	},
 	{#State 168
 		DEFAULT => -54
@@ -1526,7 +1526,7 @@ sub
 	[#Rule 50
 		 'token_decl', 3,
 sub
-#line 308 "etc/nonterminal_parser_grammar.yp"
+#line 309 "etc/nonterminal_parser_grammar.yp"
 {
         exists($$terminal_values{$_[1][0]})
     and _SyntaxError(1,"Values for token $_[1][0] given twice",$_[1][1]);
@@ -1538,9 +1538,12 @@ sub
 	[#Rule 51
 		 'terminal_values', 3,
 sub
-#line 319 "etc/nonterminal_parser_grammar.yp"
+#line 320 "etc/nonterminal_parser_grammar.yp"
 {
-      @{$_[2]} == 1
+      # A generator can be the last value, after literals: ( 0 | "#" )
+      $_[2][-1] =~ /^"(?:.*[^\\])?#/
+        ? { data => $_[2], type => 'alternation generator' }
+        : @{$_[2]} == 1
         ? { data => $_[2][0], type => 'simple' }
         : { data => $_[2], type => 'alternation' };
     }
@@ -1548,17 +1551,17 @@ sub
 	[#Rule 52
 		 'terminal_values', 3,
 sub
-#line 325 "etc/nonterminal_parser_grammar.yp"
+#line 329 "etc/nonterminal_parser_grammar.yp"
 {
-      @{$_[2]} == 1 && $_[2][0] =~ /^".*[^\\]#/
-        ? { data => $_[2][0], type => 'equivalence generator' }
+      $_[2][-1] =~ /^"(?:.*[^\\])?#/
+        ? { data => $_[2], type => 'equivalence generator' }
         : { data => $_[2], type => 'equivalence alternation' };
     }
 	],
 	[#Rule 53
 		 'terminal_values', 1,
 sub
-#line 331 "etc/nonterminal_parser_grammar.yp"
+#line 335 "etc/nonterminal_parser_grammar.yp"
 {
       { data => [ "\"$_[1][0]\"" ], type => 'equivalence alternation' };
     }
@@ -1566,7 +1569,7 @@ sub
 	[#Rule 54
 		 'terminal_values', 4,
 sub
-#line 335 "etc/nonterminal_parser_grammar.yp"
+#line 339 "etc/nonterminal_parser_grammar.yp"
 {
           $_[2][0] eq 'class'
       or  _SyntaxError(2,"Expected ( class Name ), found ( $_[2][0] $_[3][0] )",
@@ -1578,7 +1581,7 @@ sub
 	[#Rule 55
 		 'terminal_values', 4,
 sub
-#line 343 "etc/nonterminal_parser_grammar.yp"
+#line 347 "etc/nonterminal_parser_grammar.yp"
 {
           $_[2][0] eq 'class'
       or  _SyntaxError(2,"Expected [ class Name ], found [ $_[2][0] $_[3][0] ]",
@@ -1590,37 +1593,37 @@ sub
 	[#Rule 56
 		 'terminal_value_list', 1,
 sub
-#line 353 "etc/nonterminal_parser_grammar.yp"
+#line 357 "etc/nonterminal_parser_grammar.yp"
 { [ $_[1] ] }
 	],
 	[#Rule 57
 		 'terminal_value_list', 3,
 sub
-#line 354 "etc/nonterminal_parser_grammar.yp"
+#line 358 "etc/nonterminal_parser_grammar.yp"
 { push(@{$_[1]},$_[3]); $_[1] }
 	],
 	[#Rule 58
 		 'terminal_value', 1,
 sub
-#line 358 "etc/nonterminal_parser_grammar.yp"
+#line 362 "etc/nonterminal_parser_grammar.yp"
 { $_[1][0] }
 	],
 	[#Rule 59
 		 'terminal_value', 1,
 sub
-#line 359 "etc/nonterminal_parser_grammar.yp"
+#line 363 "etc/nonterminal_parser_grammar.yp"
 { $_[1][0] }
 	],
 	[#Rule 60
 		 'terminal_value', 1,
 sub
-#line 360 "etc/nonterminal_parser_grammar.yp"
+#line 364 "etc/nonterminal_parser_grammar.yp"
 { $_[1][0] }
 	],
 	[#Rule 61
 		 'terminal_value', 1,
 sub
-#line 361 "etc/nonterminal_parser_grammar.yp"
+#line 365 "etc/nonterminal_parser_grammar.yp"
 { "\"$_[1][0]\"" }
 	],
 	[#Rule 62
@@ -1635,7 +1638,7 @@ sub
 	[#Rule 65
 		 'int_opt', 1,
 sub
-#line 372 "etc/nonterminal_parser_grammar.yp"
+#line 376 "etc/nonterminal_parser_grammar.yp"
 {
       _SyntaxError(0,"User-defined numeric token codes are not supported. ".
                      "The value \"$_[1][0]\" will be ignored",$_[1][1]);
@@ -1654,43 +1657,43 @@ sub
 	[#Rule 69
 		 'token_decls_for_prec', 1,
 sub
-#line 387 "etc/nonterminal_parser_grammar.yp"
+#line 391 "etc/nonterminal_parser_grammar.yp"
 { _Typed($_[1],undef) }
 	],
 	[#Rule 70
 		 'token_decls_for_prec', 2,
 sub
-#line 388 "etc/nonterminal_parser_grammar.yp"
+#line 392 "etc/nonterminal_parser_grammar.yp"
 { _Typed($_[2],$_[1]) }
 	],
 	[#Rule 71
 		 'token_decls_for_prec', 3,
 sub
-#line 390 "etc/nonterminal_parser_grammar.yp"
+#line 394 "etc/nonterminal_parser_grammar.yp"
 { push(@{$_[1]},@{_Typed($_[3],$_[2])}); $_[1] }
 	],
 	[#Rule 72
 		 'token_decl_for_prec_1', 1,
 sub
-#line 394 "etc/nonterminal_parser_grammar.yp"
+#line 398 "etc/nonterminal_parser_grammar.yp"
 { [ $_[1] ] }
 	],
 	[#Rule 73
 		 'token_decl_for_prec_1', 2,
 sub
-#line 395 "etc/nonterminal_parser_grammar.yp"
+#line 399 "etc/nonterminal_parser_grammar.yp"
 { push(@{$_[1]},$_[2]); $_[1] }
 	],
 	[#Rule 74
 		 'token_decl_for_prec', 2,
 sub
-#line 399 "etc/nonterminal_parser_grammar.yp"
+#line 403 "etc/nonterminal_parser_grammar.yp"
 { $_[1] }
 	],
 	[#Rule 75
 		 'token_decl_for_prec', 1,
 sub
-#line 401 "etc/nonterminal_parser_grammar.yp"
+#line 405 "etc/nonterminal_parser_grammar.yp"
 {
       # A token's alias, as in %left "+", stands for the token
       my $string = _StringAsId($_[1]);
@@ -1701,31 +1704,31 @@ sub
 	[#Rule 76
 		 'symbol_decls', 1,
 sub
-#line 411 "etc/nonterminal_parser_grammar.yp"
+#line 415 "etc/nonterminal_parser_grammar.yp"
 { _Typed($_[1],undef) }
 	],
 	[#Rule 77
 		 'symbol_decls', 2,
 sub
-#line 412 "etc/nonterminal_parser_grammar.yp"
+#line 416 "etc/nonterminal_parser_grammar.yp"
 { _Typed($_[2],$_[1]) }
 	],
 	[#Rule 78
 		 'symbol_decls', 3,
 sub
-#line 413 "etc/nonterminal_parser_grammar.yp"
+#line 417 "etc/nonterminal_parser_grammar.yp"
 { push(@{$_[1]},@{_Typed($_[3],$_[2])}); $_[1] }
 	],
 	[#Rule 79
 		 'symbols_1', 1,
 sub
-#line 418 "etc/nonterminal_parser_grammar.yp"
+#line 422 "etc/nonterminal_parser_grammar.yp"
 { [ $_[1] ] }
 	],
 	[#Rule 80
 		 'symbols_1', 2,
 sub
-#line 419 "etc/nonterminal_parser_grammar.yp"
+#line 423 "etc/nonterminal_parser_grammar.yp"
 { push(@{$_[1]},$_[2]); $_[1] }
 	],
 	[#Rule 81
@@ -1755,7 +1758,7 @@ sub
 	[#Rule 89
 		 'rules_or_grammar_declaration', 3,
 sub
-#line 448 "etc/nonterminal_parser_grammar.yp"
+#line 452 "etc/nonterminal_parser_grammar.yp"
 {
       $_[0]->YYErrok
     }
@@ -1763,7 +1766,7 @@ sub
 	[#Rule 90
 		 'rules_or_grammar_declaration', 2,
 sub
-#line 452 "etc/nonterminal_parser_grammar.yp"
+#line 456 "etc/nonterminal_parser_grammar.yp"
 {
       $_[0]->YYErrok
     }
@@ -1771,7 +1774,7 @@ sub
 	[#Rule 91
 		 'rules', 2,
 sub
-#line 459 "etc/nonterminal_parser_grammar.yp"
+#line 463 "etc/nonterminal_parser_grammar.yp"
 {
       $first_lhs = $_[1][0] unless defined $first_lhs;
 
@@ -1847,31 +1850,31 @@ sub
 	[#Rule 92
 		 'rhses_1', 1,
 sub
-#line 533 "etc/nonterminal_parser_grammar.yp"
+#line 537 "etc/nonterminal_parser_grammar.yp"
 { [ $_[1] ] }
 	],
 	[#Rule 93
 		 'rhses_1', 3,
 sub
-#line 534 "etc/nonterminal_parser_grammar.yp"
+#line 538 "etc/nonterminal_parser_grammar.yp"
 { push(@{$_[1]},$_[3]); $_[1] }
 	],
 	[#Rule 94
 		 'rhses_1', 2,
 sub
-#line 536 "etc/nonterminal_parser_grammar.yp"
+#line 540 "etc/nonterminal_parser_grammar.yp"
 { $_[1] }
 	],
 	[#Rule 95
 		 'rhs', 0,
 sub
-#line 551 "etc/nonterminal_parser_grammar.yp"
+#line 555 "etc/nonterminal_parser_grammar.yp"
 { [] }
 	],
 	[#Rule 96
 		 'rhs', 3,
 sub
-#line 553 "etc/nonterminal_parser_grammar.yp"
+#line 557 "etc/nonterminal_parser_grammar.yp"
 {
       push(@{$_[1]},[ 'SYMB', $_[2], $_[3] ]);
       $_[1];
@@ -1880,7 +1883,7 @@ sub
 	[#Rule 97
 		 'rhs', 4,
 sub
-#line 558 "etc/nonterminal_parser_grammar.yp"
+#line 562 "etc/nonterminal_parser_grammar.yp"
 {
       my ($action, $unaction) = _Yagg_Macros($_[3]);
       _Check_Old_Unaction($_[1], $action);
@@ -1891,7 +1894,7 @@ sub
 	[#Rule 98
 		 'rhs', 2,
 sub
-#line 565 "etc/nonterminal_parser_grammar.yp"
+#line 569 "etc/nonterminal_parser_grammar.yp"
 {
       push(@{$_[1]},[ 'PREDICATE', $_[2] ]);
       $_[1];
@@ -1900,7 +1903,7 @@ sub
 	[#Rule 99
 		 'rhs', 2,
 sub
-#line 570 "etc/nonterminal_parser_grammar.yp"
+#line 574 "etc/nonterminal_parser_grammar.yp"
 {
       push(@{$_[1]},[ 'EMPTY', $_[2][1] ]);
       $_[1];
@@ -1909,7 +1912,7 @@ sub
 	[#Rule 100
 		 'rhs', 3,
 sub
-#line 575 "etc/nonterminal_parser_grammar.yp"
+#line 579 "etc/nonterminal_parser_grammar.yp"
 {
                     # Like bison, only warn
                        	defined($$precedences{$_[3][0]})
@@ -1926,25 +1929,25 @@ sub
 	[#Rule 101
 		 'rhs', 3,
 sub
-#line 588 "etc/nonterminal_parser_grammar.yp"
+#line 592 "etc/nonterminal_parser_grammar.yp"
 { $_[1] }
 	],
 	[#Rule 102
 		 'rhs', 3,
 sub
-#line 589 "etc/nonterminal_parser_grammar.yp"
+#line 593 "etc/nonterminal_parser_grammar.yp"
 { $_[1] }
 	],
 	[#Rule 103
 		 'rhs', 3,
 sub
-#line 590 "etc/nonterminal_parser_grammar.yp"
+#line 594 "etc/nonterminal_parser_grammar.yp"
 { $_[1] }
 	],
 	[#Rule 104
 		 'rhs', 3,
 sub
-#line 591 "etc/nonterminal_parser_grammar.yp"
+#line 595 "etc/nonterminal_parser_grammar.yp"
 { $_[1] }
 	],
 	[#Rule 105
@@ -1965,7 +1968,7 @@ sub
 	[#Rule 110
 		 'symbol', 1,
 sub
-#line 607 "etc/nonterminal_parser_grammar.yp"
+#line 611 "etc/nonterminal_parser_grammar.yp"
 {
     if (exists $$aliases{$_[1][0]})
     {
@@ -1984,7 +1987,7 @@ sub
 	[#Rule 112
 		 'string_as_id', 1,
 sub
-#line 626 "etc/nonterminal_parser_grammar.yp"
+#line 630 "etc/nonterminal_parser_grammar.yp"
 { _StringAsId($_[1]) }
 	],
 	[#Rule 113
@@ -1993,7 +1996,7 @@ sub
 	[#Rule 114
 		 'char_as_id', 1,
 sub
-#line 631 "etc/nonterminal_parser_grammar.yp"
+#line 635 "etc/nonterminal_parser_grammar.yp"
 { _StringAsId($_[1]) }
 	],
 	[#Rule 115
@@ -2002,7 +2005,7 @@ sub
 	[#Rule 116
 		 'string_content', 1,
 sub
-#line 642 "etc/nonterminal_parser_grammar.yp"
+#line 646 "etc/nonterminal_parser_grammar.yp"
 {
       $_[1][0] =~ s/.(.*)./$1/;
       $_[1]
@@ -2014,25 +2017,25 @@ sub
 	[#Rule 118
 		 'value', 0,
 sub
-#line 653 "etc/nonterminal_parser_grammar.yp"
+#line 657 "etc/nonterminal_parser_grammar.yp"
 { [ '', undef, 'keyword' ] }
 	],
 	[#Rule 119
 		 'value', 1,
 sub
-#line 654 "etc/nonterminal_parser_grammar.yp"
+#line 658 "etc/nonterminal_parser_grammar.yp"
 { [ $_[1][0], $_[1][1], 'keyword' ] }
 	],
 	[#Rule 120
 		 'value', 1,
 sub
-#line 655 "etc/nonterminal_parser_grammar.yp"
+#line 659 "etc/nonterminal_parser_grammar.yp"
 { [ substr($_[1][0],1,-1), $_[1][1], 'string' ] }
 	],
 	[#Rule 121
 		 'value', 1,
 sub
-#line 656 "etc/nonterminal_parser_grammar.yp"
+#line 660 "etc/nonterminal_parser_grammar.yp"
 { [ $_[1][0], $_[1][1], 'code' ] }
 	],
 	[#Rule 122
@@ -2041,7 +2044,7 @@ sub
 	[#Rule 123
 		 'epilogue_opt', 2,
 sub
-#line 662 "etc/nonterminal_parser_grammar.yp"
+#line 666 "etc/nonterminal_parser_grammar.yp"
 {
       $epilogue=$_[2]
     }
@@ -2049,7 +2052,7 @@ sub
 	[#Rule 124
 		 'ID', 1,
 sub
-#line 667 "etc/nonterminal_parser_grammar.yp"
+#line 671 "etc/nonterminal_parser_grammar.yp"
 {
                     # Bison names can have dots and dashes, C++ names can't
                     $_[1][0] = _Mangle($_[1][0]);
@@ -2066,7 +2069,7 @@ sub
     bless($self,$class);
 }
 
-#line 679 "etc/nonterminal_parser_grammar.yp"
+#line 683 "etc/nonterminal_parser_grammar.yp"
 
 sub _Error
 {
@@ -2098,10 +2101,11 @@ sub _Lexer
     return ('EPILOGUE', [substr($$input, $pos), $lineno[0]]);
   };
 
-  #Skip blanks
+  # Skip blanks. A "#" before the next | ) or ] is a generator in a token's values, as in %token NUM ( 0 | # ), not a
+  # comment.
   $$input =~ m{\G((?:
                             \s+           # any white space char
-                        |   \#[^\n]*\n    # Perl like comments
+                        |   \#(?![ \t]*[|)\]])[^\n]*\n    # Perl like comments
                         |   /\*.*?\*/     # C like comments
                         |   //[^\n]*\n    # C++ like comments
                         )+)}xsgc
@@ -2117,6 +2121,19 @@ sub _Lexer
   };
 
   $lineno[0] = $lineno[1];
+
+  # A bare value in a token's values, as in the .lg file: a run of characters other than whitespace, quotes and
+  # | ( ) [ ] { }, before the next | ) or ], as in ( + | -> ), [ id_# ] or ( 0 | # ). A number stays a number. Only in
+  # the declarations, and not a word, which is an IDENT, or a directive.
+  $lexlevel == 0
+    and $$input =~ /\G(?!$id_re(?![^\s"'|()\[\]{}]))([^\s"'|()\[\]{}%<][^\s"|()\[\]{}]*)(?=\s*[|)\]])/gc
+    and do
+  {
+    my $value = $1;
+    return ('INT', [$value, $lineno[0]])
+      if $value =~ /^[+-]?(?:0[xX][0-9A-Fa-f]+|(?=\d|\.\d)\d*(?:\.\d*)?(?:[Ee][+-]?\d+)?)$/;
+    return ('STRING', ["\"$value\"", $lineno[0]]);
+  };
 
   # Tags. Any characters but <>, with nested pairs for C++ templates such as <std::vector<std::pair<int,int>>>
   $$input =~ /\G<\*>/gc

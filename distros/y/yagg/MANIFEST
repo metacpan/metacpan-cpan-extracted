@@ -283,6 +283,9 @@ examples/logical_expressions_constrained/logical_expression_parser/src/logical_e
 examples/logical_expressions_constrained/logical_expression_parser/src/progs/logical_expression_parser.cc
 examples/logical_expressions_constrained/logical_expression_parser/src/progs/logical_expression_scanner.cc
 
+# Example input code for the arithmetic expression generator
+examples/arithmetic/README
+examples/arithmetic/arithmetic.yg
 # Example input code for the simple logical expression generator
 examples/logical_expressions_simple/README
 examples/logical_expressions_simple/logical_expression.yg

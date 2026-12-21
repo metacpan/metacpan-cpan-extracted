@@ -32,9 +32,12 @@ sub render {
     my $index = 0;
     my @actions;
     my $count = scalar @items;
-    $program->line(30, 'GET K$');
-    $program->line(40, 'IF K$=CHR$(145) AND M>1 THEN M=M-1:GOTO 20');
-    $program->line(50, "IF K\$=CHR\$(17) AND M<$count THEN M=M+1:GOTO 20");
+    $program->lines(sprintf <<'ENDBASIC',
+    30 GET K$
+    40 IF K$=CHR$(145) AND M>1 THEN M=M-1:GOTO 20
+    50 IF K$=CHR$(17) AND M<%s THEN M=M+1:GOTO 20
+ENDBASIC
+        $count); # 50
     for my $item (@items) {
         my $row = ++$index;
         my $action = 2000 + $row * 10;

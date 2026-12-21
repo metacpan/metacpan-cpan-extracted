@@ -1,4 +1,4 @@
-package MooX::Role::DBIConnection 0.07;
+package MooX::Role::DBIConnection 0.08;
 use 5.020;
 use experimental 'signatures';
 use Moo::Role;
@@ -21,7 +21,7 @@ MooX::Role::DBIConnection - handy mixin for objects with a DB connection
             dsn  => '...',
             user => '...',
             password => '...',
-            options => '...',
+            options => { RaiseError => 1, PrintError => 0 },
         },
     );
 
@@ -30,10 +30,11 @@ MooX::Role::DBIConnection - handy mixin for objects with a DB connection
         dbh => $dbh,
     );
 
-This module enhances your class constructor by allowing you to pass in either
+This mixin adds a C<< ->dbh >> method to your class. It also
+enhances your class constructor by allowing you to pass in either
 a premade C<dbh> or the parameters needed to create one.
 
-The C<dbh> method will then return either the passed-in database handle or
+The C<dbh> method will return either the passed-in database handle or
 try a connection to the database at the first use.
 
 =head1 OPTIONS
@@ -72,14 +73,15 @@ the C<< ->dbh >>. The default is to make the connection lazily on first use.
 
 sub BUILD( $self, $args ) {
     if( my $_dbh = delete $args->{dbh}) {
+        delete $self->{dbh};
         $self->{_dbh_options} = $_dbh;
         if(ref $_dbh eq 'HASH' && $_dbh->{eager}) {
-            $self->reconnect_dbh( $_dbh );
+            my $dummy = $self->dbh;
         };
     }
 };
 
-sub _connect_db( $self, $dbh ) {
+sub _connect_db( $self, $dbh=$self->{_dbh_options} ) {
     if( ref($dbh) eq 'HASH' ) {
         $dbh = DBI->connect( @{$dbh}{qw{dsn user password options}});
     }
@@ -98,28 +100,27 @@ Connects to the database if needed and returns the database handle
 
 =cut
 
-sub dbh( $self ) {
-    return $self->{_dbh} //= $self->_connect_db( $self->{_dbh_options} );
-}
+has dbh => (
+    is => 'lazy',
+    default => \&_connect_db,
+    clearer => 'forget_dbh',
+);
 
-=head2 C<< ->reconnect_dbh >>
+=head2 C<< ->forget_dbh >>
 
   if( my $child = fork ) {
       ...
   } else {
       # in child process
       # We need a fresh database connection
-      $self->reconnect_dbh;
+      $self->forget_dbh;
   }
 
-Opens a new database connection. If an old connection existed, it is
-not closed.
+Forgets the current database connection. If an old connection existed, it is
+not closed. The next access to C<< ->dbh >> will create a fresh database
+connection.
 
 =cut
-
-sub reconnect_dbh( $self, $options = $self->{_dbh_options} ) {
-    $self->{_dbh} = $self->_connect_db( $options )
-}
 
 1;
 
@@ -144,7 +145,7 @@ Max Maischein C<corion@cpan.org>
 
 =head1 COPYRIGHT (c)
 
-Copyright 2019-2024 by Max Maischein C<corion@cpan.org>.
+Copyright 2019-2026 by Max Maischein C<corion@cpan.org>.
 
 =head1 LICENSE
 

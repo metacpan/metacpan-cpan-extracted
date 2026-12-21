@@ -15,10 +15,10 @@ my $t = My::Package->new(
     },
 );
 
-my $old_dbh =  $t->{_dbh};
+my $old_dbh =  $t->{dbh};
 ok defined $old_dbh, 'dbh was created';
 
-$t->reconnect_dbh;
+$t->forget_dbh;
 ok $old_dbh != $t->dbh, "We created a fresh dbh on reconnect";
 
 done_testing();

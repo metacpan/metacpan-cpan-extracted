@@ -1,0 +1,30 @@
+Revision history for Date::Leapyear
+
+1.76  2026-12-20
+    - The hygiene test checks for META.yml only in a git checkout, so the
+      tests pass from the CPAN tarball too. The README is named README
+      in git (it was Readme, which a case-blind disk hid).
+
+1.75  2026-12-20
+    - isleap() croaks on a missing, extra, empty, undefined, fractional
+      or non-numeric year, naming the caller's line, instead of warning
+      or guessing. Date::ICal's 742 tests still pass with it. Test
+      coverage is 100%.
+
+1.74  2026-12-20
+    - Modernized: strict and warnings, our $VERSION, Exporter's import,
+      no CVS keywords. Apache License 2.0. Makefile.PL gives the minimum
+      Perl, a test-only Test::More, and the GitHub repository, issue
+      tracker and dates.rcbowen.com page. New POD: what the rule is,
+      years before 1582, errors, what uses the module, see also. README
+      is generated from the POD. META.yml is no longer kept in git.
+    - Tests use strict, warnings and done_testing.
+
+1.73  2026-12-20
+    - Tests first: every year from -4000 to 12000 against a day count,
+      and Time::Piece and DateTime when installed; input errors (TODO);
+      hygiene (TODO).
+
+1.72  2009-04-02
+    - Last release before the move to GitHub. Earlier history is in
+      the git log, rebuilt from the CPAN releases from 1.01 (2001).

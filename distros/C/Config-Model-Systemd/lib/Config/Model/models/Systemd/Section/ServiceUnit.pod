@@ -49,6 +49,20 @@ the empty string is assigned to this option, the list is reset
 and all prior assignments will have no
 effect. I< Optional. Type list of uniline.  > 
 
+=head2 Tags
+
+A space-separated list of tags attached to this unit.
+Tags are user-defined labels used to track any administrator-defined attribute
+of a unit, often to classify and group units. For example:
+C<Tags=company.backend.trigger-reason=api-event-123456789 company.foobar>
+
+Unit tags follow the syntax of machine tags, see
+L<machine-info(5)> for
+a description of the syntax.
+
+Tags should be namespaced. In particular, tags belonging to an organization or company should
+be prefixed with some identifier for the organization before the first dot. I< Optional. Type uniline.  > 
+
 =head2 Wants
 
 Configures (weak) requirement dependencies on other units. This option may be
@@ -792,7 +806,19 @@ credentials. If used in services for the system service manager this may be used
 services based on system credentials passed in. If used in services for the per-user service
 manager this may be used to conditionalize services based on credentials passed into the
 C<unit@.service> service instance belonging to the user. The argument must be a
-valid credential name. I< Optional. Type list of uniline.  > 
+valid credential name.
+
+If no such credential was passed into the service manager, the credential stores are searched
+too, i.e. the same directories that C<ImportCredential> searches (see
+L<systemd.exec(5)>),
+such as C</etc/credstore/>, C</run/credstore/>,
+C</usr/lib/credstore/> and their C<.encrypted> counterparts for
+the system service manager, and C<$XDG_CONFIG_HOME/credstore/>,
+C<$XDG_RUNTIME_DIR/credstore/>, C<$HOME/.local/lib/credstore/>
+and their C<.encrypted> counterparts for the per-user service manager. Hence any
+credential that C<ImportCredential> would pass to a service also satisfies this
+condition. For encrypted credentials only their existence is checked, they are not decrypted. Before
+version 263, only the credentials passed into the service manager were checked. I< Optional. Type list of uniline.  > 
 
 =head2 ConditionEnvironment
 
@@ -898,8 +924,10 @@ precedence over C</etc/machine-id> existence checks. I< Optional. Type list of b
 
 =head2 ConditionPathExists
 
-Check for the existence of a file. If the specified absolute path name does not exist,
-the condition will fail. If the absolute path name passed to
+Check for the existence of a path. This applies to any file system object (such as a
+regular file, directory, device node, FIFO, or socket), not only regular files. Symbolic links
+are followed, so a broken symbolic link is not considered to exist. If the specified absolute
+path name does not exist, the condition will fail. If the absolute path name passed to
 C<ConditionPathExists> is prefixed with an exclamation mark
 (C<!>), the test is negated, and the unit is only started if the path does not
 exist. I< Optional. Type list of uniline.  > 
@@ -938,10 +966,13 @@ and writable (i.e. not mounted read-only). I< Optional. Type list of uniline.  >
 
 C<ConditionPathIsEncrypted> is similar to
 C<ConditionPathExists> but verifies that the underlying file system's backing
-block device is encrypted using dm-crypt/LUKS. Note that this check does not cover ext4
-per-directory encryption, and only detects block level encryption. Moreover, if the specified path
-resides on a file system on top of a loopback block device, only encryption above the loopback device is
-detected. It is not detected whether the file system backing the loopback block device is encrypted. I< Optional. Type list of uniline.  > 
+block device is encrypted (using LUKS, BitLocker, or some other mechanism supported by
+L<dm-crypt|https://docs.kernel.org/admin-guide/device-mapper/dm-crypt.html>).
+Block devices merely authenticated via dm-verity or dm-integrity are not considered encrypted. Note
+that this check does not cover ext4 per-directory encryption, and only detects block level
+encryption. Moreover, if the specified path resides on a file system on top of a loopback block
+device, only encryption above the loopback device is detected. It is not detected whether the file
+system backing the loopback block device is encrypted. I< Optional. Type list of uniline.  > 
 
 =head2 ConditionPathIsSocket
 
@@ -1027,11 +1058,10 @@ the physically available ones. I< Optional. Type list of uniline.  >
 
 =head2 ConditionCPUFeature
 
-Verify that a given CPU feature is available via the C<CPUID>
-instruction. This condition only does something on i386 and x86-64 processors. On other
-processors it is assumed that the CPU does not support the given feature. It checks the leaves
-C<1>, C<7>, C<0x80000001>, and
-C<0x80000007>. Valid values are:
+On i386 and x86-64, verify that a given CPU feature is available via the
+C<CPUID> instruction. It checks the leaves C<1>,
+C<7>, C<0x80000001>, and C<0x80000007>. Valid
+values are:
 C<fpu>,
 C<vme>,
 C<de>,
@@ -1082,7 +1112,32 @@ C<rdtscp>,
 C<lm>,
 C<lahf_lm>,
 C<abm>,
-C<constant_tsc>. I< Optional. Type list of uniline.  > 
+C<constant_tsc>.
+
+On arm64, valid values are the corresponding arm64 feature names,
+such as
+C<asimd>,
+C<paca>,
+C<pacg>,
+C<bti>,
+C<mte>,
+among others. For the full list, see the documentation on
+L<ARM64 ELF hwcaps|https://docs.kernel.org/arch/arm64/elf_hwcaps.html>.
+
+See
+L<systemd-analyze(1)>'s
+cpu-features command for the complete list of known CPU features for the system.
+
+To avoid ambiguities in mixed-architecture fleets, the value can be prefixed
+with the architecture name using the form C<ARCH.FEATURE>. If the
+architecture prefix does not match the running system, the condition evaluates
+to false. For example, one can specify C<arm64.bti> on arm64
+systems to check if C<bti> is supported. In this example,
+C<ConditionCPUFeature=arm64.bti> and
+C<ConditionCPUFeature=bti> are functionally equivalent.
+See C<ConditionArchitecture> for valid architecture names.
+
+On architectures other than x86 and arm64, it is assumed that the CPU does not support the given feature. I< Optional. Type list of uniline.  > 
 
 =head2 ConditionOSRelease
 
@@ -1110,7 +1165,19 @@ argument is a single tag pattern, which is compared against each of the configur
 shell-style globbing (C<*>, C<?>, C<[]>). The
 condition is satisfied if at least one of the configured tags matches the pattern. The test may be
 negated by prepending an exclamation mark, in which case it is satisfied if none of the configured
-tags matches. I< Optional. Type list of uniline.  > 
+tags matches.
+
+Tags may be parameterized with a value in the form
+C<key=value>; the
+C<=> and the value are part of the tag and thus part of the string the pattern is
+matched against. Hence C<ConditionMachineTag=company.role=webserver> matches the
+tag C<company.role=webserver> exactly,
+C<ConditionMachineTag=company.role=*> matches any value assigned to the
+C<company.role> key, and C<ConditionMachineTag=company.role>
+(without C<=>) does not match
+C<company.role=webserver>. See
+L<machine-info(5)>
+for the precise syntax of machine tags. I< Optional. Type list of uniline.  > 
 
 =head2 ConditionMemoryPressure
 
@@ -1657,7 +1724,9 @@ effect of powering down the system, executing kexec, and halting the system resp
 semantics. C<exit> causes the manager to exit following the normal shutdown procedure,
 and C<exit-force> causes it terminate without shutting down services. When
 C<exit> or C<exit-force> is used by default the exit status of the main
-process of the unit (if this applies) is returned from the service manager. However, this may be
+process of the unit (if this applies) is returned from the service manager. If there is no such
+status, C<FailureAction> returns 255 instead, while
+C<SuccessAction> leaves the exit status unchanged. However, this may be
 overridden with
 C<FailureActionExitStatus>/C<SuccessActionExitStatus>, see below.
 C<soft-reboot> will trigger a userspace reboot operation.
@@ -1713,7 +1782,9 @@ effect of powering down the system, executing kexec, and halting the system resp
 semantics. C<exit> causes the manager to exit following the normal shutdown procedure,
 and C<exit-force> causes it terminate without shutting down services. When
 C<exit> or C<exit-force> is used by default the exit status of the main
-process of the unit (if this applies) is returned from the service manager. However, this may be
+process of the unit (if this applies) is returned from the service manager. If there is no such
+status, C<FailureAction> returns 255 instead, while
+C<SuccessAction> leaves the exit status unchanged. However, this may be
 overridden with
 C<FailureActionExitStatus>/C<SuccessActionExitStatus>, see below.
 C<soft-reboot> will trigger a userspace reboot operation.

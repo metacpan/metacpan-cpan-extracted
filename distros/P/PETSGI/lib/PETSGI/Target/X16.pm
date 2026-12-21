@@ -71,7 +71,7 @@ sub render {
 # leave the loader intact; standalone stubs may replace it after shutdown.
 sub prg_limit {
     my ($launch, $loader) = @_;
-    return 4096 if $launch eq 'basic';
+    return $loader >= 5 ? 8192 : 4096 if $launch eq 'basic';
     return $loader >= 4 ? 38657 : 4096 if $launch eq 'basic-stub';
     die "invalid X16 launch type: $launch\n";
 }

@@ -1,26 +1,17 @@
 { 
 package Audio::Nama::Effect;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 use List::MoreUtils qw(first_index insert_after_string);
-use Carp qw(carp cluck croak confess);
+use Carp qw(carp croak confess);
 use Data::Dumper::Concise;
 use Audio::Nama::Assign qw(json_out);
 use Audio::Nama::Log qw(logsub logpkg);
-use Audio::Nama::Util qw(timer start_event stop_event);
-use Audio::Nama::Globals qw(
-					$fx 
-					$fx_cache 
-					$ui 
-					%ti 
-					%tn 
-					%bn 
-					%en
-					$config 
-					$setup 
-					$project
-					$this_engine
-					$this_track);
+use Audio::Nama::Globals qw($fx $fx_cache $ui %ti $config $project $this_engine $this_track);
 
 
 use Audio::Nama::Object qw(  
@@ -39,7 +30,7 @@ use Audio::Nama::Object qw(
 				predecessor
 
 );
-*this_op			= \&Audio::Nama::this_op;
+*this_op_id			= \&Audio::Nama::this_op_id;
 *this_param			= \&Audio::Nama::this_param;
 *this_stepsize		= \&Audio::Nama::this_stepsize;
 our %by_id;
@@ -56,19 +47,9 @@ sub initialize {
 	# volume settings
 	$fx->{muted} = [];
 }
-sub AUTOLOAD {
-	my $self = shift;
-	#say "got self: $self", Audio::Nama::Dumper $self;
-	die 'not object' unless ref $self;
-	# get tail of method call
-	my ($call) = $AUTOLOAD =~ /([^:]+)$/;
-	# see if this can be satisfied by a field from
-	# the corresponding effects registry entry
-	$call = 'name' if $call eq 'fxname';
-	$self->about->{$call}
+sub fxname ($self) {
+    $self->about->{name}
 }
-sub DESTROY {}
-
 sub new {
 	my ($class, %args) = @_;
 
@@ -105,25 +86,10 @@ sub new {
 
 	my $parent_id = $args{parent};
 
-	# set defaults for effects without values provided
-	# but skip controllers
-	
-	# append_effect() also assigns defaults, so why not
-	# do all the assigning here?
-	
-	if (! $parent_id and ! $args{params}){
-		my @vals;
-		logpkg(__FILE__,__LINE__,'debug', "no settings found, loading defaults if present");
-		
-		# if the effect is a controller (has a parent), we don't 
-		# initialize the first parameter (the control target)
-		
-		for my $j (0..$fx_cache->{registry}->[$i]->{count} - 1) {
-		
-			push @vals, $fx_cache->{registry}->[$i]->{params}->[$j]->{default};
-		}
-		logpkg(__FILE__,__LINE__,'debug', "copid: $id defaults: @vals");
-		$args{params} = \@vals;
+	# Share the same defaults as append_effect(). Values are in plugin
+	# units; logarithms belong only to GUI slider coordinates.
+	if (not $parent_id and not defined $args{params}) {
+		$args{params} = fx_defaults($args{type});
 	}
 
 	logpkg(__FILE__,__LINE__,'debug', "effect args: ",Dumper \%args);
@@ -139,7 +105,7 @@ sub new {
 		# store relationship
 
 		my $parent = fxn($parent_id);
-		my $owns = $parent->owns;
+		my $owns = $parent->owned_ids;
 		logpkg(__FILE__,__LINE__,'debug',"parent owns @$owns");
 
 		# register effect_id with parent unless it is already there
@@ -150,59 +116,59 @@ sub new {
  		# and insert child id immediately afterwards
  		# unless already present
 
-		insert_after_string($parent_id, $id, @{$track->ops})
-			unless grep {$id eq $_} @{$track->ops}
+		insert_after_string($parent_id, $id, $track->ops->@*)
+			unless grep {$id eq $_} $track->ops->@*
 	}
 	else { 
 
 		# append effect_id to track list unless already present
-		push @{$track->ops}, $id unless grep {$id eq $_} @{$track->ops}
+		push $track->ops->@*, $id unless grep {$id eq $_} $track->ops->@*
 	} 
 	$self
 }
 # provide object
 {
 no warnings 'redefine';
-sub parent {
-	my $self = shift;
-	fxn($self->{parent});
+sub parent ($self) {
+	fxn($self->parent_id);
 }
 }
+
+sub parent_id { $_[0]->{parent} }
+sub owned_ids { $_[0]->owns }
+sub owned_effects { map { fxn($_) } $_[0]->owned_ids->@* }
 
 sub is_read_only {
     my ($self, $param) = @_;
 	no warnings 'uninitialized';
 	$self->about->{params}->[$param]->{dir} eq 'output'
 }          
-sub remove_name { my $self = shift; delete $self->{name} }
+sub remove_name ($self) { delete $self->{name} }
 sub set_name    { my $self = shift; $self->{name} = shift }
 sub set_surname { my $self = shift; $self->{surname} = shift}
-sub is_controller { my $self = shift; $self->parent } 
-sub is_channel_op { my $self = shift; $Audio::Nama::config->{ecasound_channel_ops}->{$self->type} }
+sub is_controller ($self) { $self->parent }
+sub is_channel_op ($self) { $Audio::Nama::config->{ecasound_channel_ops}->{$self->type} }
 
 
-sub has_read_only_param {
-	my $self = shift;
+sub has_read_only_param ($self) {
 	no warnings 'uninitialized';
 	my $entry = $self->about;
-		for(0..scalar @{$entry->{params}} - 1)
+		for(0..scalar $entry->{params}->@* - 1)
 		{
 			return 1 if $entry->{params}->[$_]->{dir} eq 'output' 
 		}
 }
 
-sub registry_index {
-	my $self = shift;
+sub registry_index ($self) {
 	$fx_cache->{full_label_to_index}->{ $self->type };
 }
-sub ecasound_controller_index { 
+sub ecasound_controller_index ($self) {
 	logsub((caller(0))[3]);
-	my $self = shift;
 	my $n = $self->chain;
 	my $id = $self->id;
 	my $opcount = 0;
 	logpkg(__FILE__,__LINE__,'debug', "id: $id, n: $n, ops: @{ $ti{$n}->ops }" );
-	for my $op (@{ $ti{$n}->ops }) { 
+	for my $op ($ti{$n}->ops->@*) { 
 		# increment only controllers
 		next unless fxn($op)->is_controller;
 		$opcount++;
@@ -210,14 +176,13 @@ sub ecasound_controller_index {
 	} 
 	$opcount;
 }
-sub ecasound_effect_index { 
+sub ecasound_effect_index ($self) {
 	logsub((caller(0))[3]);
-	my $self = shift;
 	my $n = $self->chain;
 	my $id = $self->id;
 	my $opcount = 0;
 	logpkg(__FILE__,__LINE__,'debug', "id: $id, n: $n, ops: @{ $ti{$n}->ops }" );
-	for my $op (@{ $ti{$n}->ops }) { 
+	for my $op ($ti{$n}->ops->@*) { 
 			my $fx = fxn($op);
  			next if $fx->is_controller;
 			++$opcount;   # first index is 1
@@ -226,18 +191,15 @@ sub ecasound_effect_index {
 	no warnings 'uninitialized';
 	$self->offset + $opcount;
 }
-sub ecasound_effect_index_ {
-	my $self = shift;
+sub ecasound_effect_index_ ($self) {
 	1 + first_index {$_->id eq $self->id } $self->track->ops_ecasound_order();
 }
-sub track_effect_index { # the position of the ID in the track's op array
-	my $self = shift;
+sub track_effect_index ($self) { # the position of the ID in the track's op array
 	my $id = $self->id;
-	my $pos = first_index {$id eq $_} @{$self->track->ops} ;
+	my $pos = first_index {$id eq $_} $self->track->ops->@* ;
 	$pos
 }
-sub controllers {
-	my $self = shift;
+sub controller_ids ($self) {
 	my %children;
 	# we want controllers with this parent, also controllers
 	# whos parents are children of this parent, and children
@@ -247,39 +209,35 @@ sub controllers {
 				grep{ $_->{parent} eq $self->id 
 					or $children{$_->{parent}} 
 					and $children{$_->id}++ 
-					} map{ fxn($_)} @{ $self->track->ops };
+					} map{ fxn($_)} $self->track->ops->@*;
 
 	@ctrl
 }
-sub sync_one_effect {
-		my $self = shift;
+sub controllers { $_[0]->controller_ids }
+sub controller_effects { map { fxn($_) } $_[0]->controller_ids }
+sub sync_one_effect ($self) {
 		my $chain = $self->chain;
 		$this_engine->current_chain($chain);
 		$this_engine->current_chain_operator($self->ecasound_effect_index);
-		$self->set(params => get_ecasound_cop_params( scalar @{$self->params} ));
+		$self->set(params => get_ecasound_cop_params( scalar $self->params->@* ));
 }
-sub offset {
-	my $self = shift;
+sub offset ($self) {
 	$fx->{offset}->{$self->chain}
 }
-sub root_parent { 
-	my $self = shift;
+sub root_parent ($self) {
 	my $parent = $self->parent;
 	$parent and $parent->parent or $parent or $self
 }
-sub about {
-	my $self = shift;
+sub about ($self) {
 	$fx_cache->{registry}->[$self->registry_index]
 }
 sub track { $ti{$_[0]->chain} }
 sub trackname { $_[0]->track->name }
 
-sub ladspa_id {
-	my $self = shift;
+sub ladspa_id ($self) {
 	$Audio::Nama::fx_cache->{ladspa_label_to_unique_id}->{$self->type} 
 }
-sub nameline {
-	my $self = shift;
+sub nameline ($self) {
 	my @attr_keys = qw(id name surname fxname type ladspa_id);
 	my %display = map{ $_ => 1         } grep { !/fxname|type|ladspa_id|id/ } @attr_keys;
 	my %attr    = map{ $_ => $self->$_ } @attr_keys ;
@@ -290,8 +248,7 @@ sub nameline {
 	$nameline .= "$bypassed\n";
 	$nameline;
 }
-sub _effect_index { 
-	my $self = shift;
+sub _effect_index ($self) {
 	effect_index($self->type)
 }
 sub _modify_effect {
@@ -303,10 +260,10 @@ sub _modify_effect {
 	my $code = $self->type;
 	my $i = $self->_effect_index;
 	defined $i or confess "undefined effect code for $op_id: ",Audio::Nama::Dumper $self;
-	my $parameter_count = scalar @{ $self->about->{params} };
-	Audio::Nama::pager("$op_id: parameter (", $parameter + 1, ") out of range, skipping.\n"), return 
+	my $parameter_count = scalar $self->about->{params}->@*;
+	Audio::Nama::notify("$op_id: parameter (", $parameter + 1, ") out of range, skipping.\n"), return 
 		unless ($parameter >= 0 and $parameter < $parameter_count);
-	Audio::Nama::pager("$op_id: parameter $parameter is read-only, skipping\n"), return 
+	Audio::Nama::notify("$op_id: parameter $parameter is read-only, skipping\n"), return 
 		if $self->is_read_only($parameter);
 		my $new_value;
 		if ($sign) {
@@ -325,13 +282,12 @@ sub _modify_effect {
 		$new_value);
 	1
 }
-sub _remove_effect { 
+sub _remove_effect ($self) {
 	logsub((caller(0))[3]);
-	my $self = shift;
 	my $id = $self->id;
 	my $n 		= $self->chain;
 	my $parent 	= $self->parent;
-	my $owns	= $self->owns;
+	my $owns	= $self->owned_ids;
 	logpkg(__FILE__,__LINE__,'debug', "id: $id", ($parent ? ". parent: ".$parent->id : '' ));
 
 	my $object = $parent ? q(controller) : q(chain operator); 
@@ -356,7 +312,7 @@ sub _remove_effect {
 
 		# remove parent ownership of deleted controller
 
-		my $parent_owns = $parent->owns;
+		my $parent_owns = $parent->owned_ids;
 		logpkg(__FILE__,__LINE__,'debug',"parent $parent owns: ". join ",", @$parent_owns);
 
 		@$parent_owns = (grep {$_ ne $id} @$parent_owns);
@@ -366,7 +322,7 @@ sub _remove_effect {
 	# remove effect ID from track
 	
 	if( my $track = $ti{$n} ){
-		my @ops_list = @{$track->ops};
+		my @ops_list = $track->ops->@*;
 		my @new_list = grep  { $_ ne $id  } @ops_list;
 		$track->{ops} =   [ @new_list ];
 	}
@@ -389,9 +345,9 @@ sub position_effect {
 	my $track = $ti{$self->chain};
 
 	my $op_index = $self->track_effect_index;
-	my @children = $self->controllers;
+	my @children = $self->controller_ids;
 	my $count = scalar @children + 1;
-	my @new_op_list = @{$track->ops};
+	my @new_op_list = $track->ops->@*;
 
 	# remove op and children
 	my @op_and_ctrl = splice @new_op_list, $op_index, $count;
@@ -403,7 +359,7 @@ sub position_effect {
 	else { 
 		my $POS = fxn($pos);
 		my $track2 = $ti{$POS->chain};
-		Audio::Nama::pager("$pos: position belongs to a different track, skipping.\n"), return
+		Audio::Nama::notify("$pos: position belongs to a different track, skipping.\n"), return
 			unless $track eq $track2;
 		my $new_op_index = $POS->track_effect_index; 
 		# insert op
@@ -412,20 +368,19 @@ sub position_effect {
 	}
 	# easier to reconfigure the engine than to code for
 	# repositioning ecasound effects.
-	say join " - ",@new_op_list;
-	@{$track->ops} = @new_op_list;
+	Audio::Nama::notify(join " - ",@new_op_list);
+	$track->ops->@* = @new_op_list;
 	Audio::Nama::request_setup();
 	$this_track = $track;
 	nama_cmd('show_track');
 }
 
-sub apply_op {
+sub apply_op ($self) {
 	logsub((caller(0))[3]);
-	my $self = shift;
 	local $config->{category} = 'ECI_FX';
 	my $id = $self->id;
 	logpkg(__FILE__,__LINE__,'debug', "id: $id");
-	logpkg(__FILE__,__LINE__,'logcluck', "$id: expected effect entry not found!"), return
+	logpkg(__FILE__,__LINE__,'debug', "$id: expected effect entry not found!"), return
 		if effect_entry_is_bad($id);
 	my $code = $self->type;
 	my $dad = $self->parent;
@@ -435,7 +390,7 @@ sub apply_op {
 	#  if code contains no colon, then follow with colon (ecasound,  ctrl)
 	
 	$code = '-' . $code . ($code =~ /:/ ? q(,) : q(:) );
-	my @vals = @{ $self->params };
+	my @vals = map { $_ // '' } $self->params->@*;
 	logpkg(__FILE__,__LINE__,'debug', "values: @vals");
 
 	# we start to build iam command
@@ -454,7 +409,7 @@ sub apply_op {
 	$this_engine->ecasound_iam($add_cmd);
 	$this_engine->ecasound_iam("cop-bypass on") if $self->bypassed;
 
-	my $owns = $self->owns;
+	my $owns = $self->owned_ids;
 	(ref $owns) =~ /ARRAY/ or croak "expected array";
 	logpkg(__FILE__,__LINE__,'debug',"children found: ". join ",", @$owns);
 
@@ -471,7 +426,7 @@ sub import_engine_subs {
 	*sleeper			= \&Audio::Nama::sleeper;
 	*nama_cmd    = \&Audio::Nama::nama_cmd;
 	*pager				= \&Audio::Nama::pager;
-	*this_op			= \&Audio::Nama::this_op;
+	*this_op_id			= \&Audio::Nama::this_op_id;
 	*this_param			= \&Audio::Nama::this_param;
 	*this_stepsize		= \&Audio::Nama::this_stepsize;
 }
@@ -512,11 +467,13 @@ our %EXPORT_TAGS = ( 'all' => [ qw(
 					set_param_stepsize
 					increment_param
 					decrement_param
+					increment_param_10
+					decrement_param_10
 					set_parameter_value
 
 ) ] );
 
-our @EXPORT_OK = ( @{ $EXPORT_TAGS{'all'} } );
+our @EXPORT_OK = ( $EXPORT_TAGS{'all'}->@* );
 
 our @EXPORT = ();
 
@@ -626,7 +583,7 @@ sub append_effect {
 		
 		# assign defaults if no values supplied
 		my $count = $fx_cache->{registry}->[effect_index($args{type})]->{count} ;
-		my @defaults = @{fx_defaults($args{type})};
+		my @defaults = fx_defaults($args{type})->@*;
 		if( @defaults )  
 		{
 			for my $i (0..$count - 1)
@@ -637,14 +594,15 @@ sub append_effect {
 		}
 		my $FX = Audio::Nama::Effect->new(%args);
 		$args{self} = $FX;
+		$args{id} = $FX->id;
 		push @added, $FX;
 		if( ! $FX->name )
 		{
-			while( my($alias, $type) = each %{$fx->{alias}} )
+			while( my($alias, $type) = each $fx->{alias}->%* )
 			{	
 				$FX->set_name($track->unique_nickname($alias)), 
 				# need to reset 'each'
-				keys %{$fx->{alias}}, last if $type eq $FX->type 
+				keys $fx->{alias}->%*, last if $type eq $FX->type 
 			}
 		}
 		$ui->add_effect_gui(\%args) unless $track->hide;
@@ -677,17 +635,17 @@ sub insert_effect {
 	local $config->{category} = 'ECI_FX';
 	return(append_effect(\%args)) if $args{before} eq 'ZZZ';
 	my $running = $this_engine->started();
-	pager("Cannot insert effect while engine is recording.\n"), return 
+	Audio::Nama::notify("Cannot insert effect while engine is recording.\n"), return 
 		if $running and Audio::Nama::ChainSetup::really_recording();
-	pager("Cannot insert effect before controller.\n"), return 
-		if fxn($args{before})->is_controller;
+	my $pos = fxn($args{before}) or die "$args{before}: effect ID not found";
+	Audio::Nama::notify("Cannot insert effect before controller.\n"), return 
+		if $pos->is_controller;
 	if ($running){
 		$ui->stop_heartbeat;
 		Audio::Nama::mute();
 		$this_engine->stop_command;
 		sleeper( 0.05); 
 	}
-	my $pos = fxn($args{before}) or die "$args{before}: effect ID not found";
 	my $track = $pos->track;
 	$this_track eq $pos->track or die "$args{before} is not on current track";
 	#
@@ -698,7 +656,7 @@ sub insert_effect {
 	my $last_index = $#{$track->ops};
 
 	# note ops after insertion point 
-	my @after_ops = @{$track->ops}[$offset..$last_index];
+	my @after_ops = $track->ops->@[$offset..$last_index];
 
 	# remove corresponding chain operators from the engine
 	logpkg(__FILE__,__LINE__,'debug',"ops to remove and re-apply: @after_ops");
@@ -707,7 +665,7 @@ sub insert_effect {
 	}
 
 	# remove the corresponding ids from the track list
-	splice @{$track->ops}, $offset;
+	splice $track->ops->@*, $offset;
 
 	# add the new effect in the proper position
 	my $added = append_effect(\%args);
@@ -715,7 +673,7 @@ sub insert_effect {
 	logpkg(__FILE__,__LINE__,'debug',"@{$track->ops}");
 
 	# replace the effects that had been removed
-	push @{$track->ops}, @after_ops;
+	push $track->ops->@*, @after_ops;
 
 	logpkg(__FILE__,__LINE__,'debug',sub{"@{$track->ops}"});
 
@@ -738,7 +696,7 @@ sub modify_effect {
 		# $parameter: one-based
 	
 	my $FX = fxn($op_id)
-		or pager("$op_id: non-existing effect id. Skipping.\n"), return; 
+		or Audio::Nama::notify("$op_id: non-existing effect id. Skipping.\n"), return; 
 	$FX->_modify_effect($parameter, $value, $sign);
 }
 
@@ -759,7 +717,7 @@ sub remove_effect {
 	logsub((caller(0))[3]);
 	my $id = shift;
 	my $FX = fxn($id)
-		or logpkg(__FILE__,__LINE__,'logcarp',"$id: does not exist, skipping...\n"), return;
+		or logpkg(__FILE__,__LINE__,'debug',"$id: does not exist, skipping...\n"), return;
 	$FX->_remove_effect;
 }
 
@@ -797,18 +755,18 @@ sub full_effect_code {
 
 # get integer effect index for Nama effect registry
 # e.g. ea => 2
-sub effect_index {
-	my $code = shift;
+sub effect_index ($code) {
 	my $i = $fx_cache->{full_label_to_index}->{full_effect_code($code)};
 	defined $i or $config->{opts}->{E} or warn("$code: effect index not found\n");
 	$i
 }
 
-sub fx_defaults {
-	my $code = shift;
+sub fx_defaults ($code) {
 	my $i = effect_index($code);
+	return [] unless defined $i;
+	# Return a fresh array in plugin units, including valid zero defaults.
 	my $values = [];
-	foreach my $p ( @{ $fx_cache->{registry}->[$i]->{params} })
+	foreach my $p ( $fx_cache->{registry}->[$i]->{params}->@*)
 	{
 		return [] unless defined $p->{default};
 		push @$values, $p->{default};
@@ -973,8 +931,8 @@ sub update_ecasound_effect {
 
 sub update_effect {
 	my ($id, $param, $val) = @_;
-	return if ! defined fxn($id);
-	fxn($id)->params->[$param] = $val;
+	my $FX = fxn($id) or return;
+	$FX->params->[$param] = $val;
 	update_ecasound_effect( @_ );
 }
 
@@ -1011,15 +969,15 @@ sub get_ecasound_cop_params {
 		
 sub ops_with_controller {
 	grep{ ! $_->is_controller }
-	grep{ scalar @{$_->owns} }
+	grep{ scalar $_->owned_ids->@* }
 	map{ fxn($_) }
-	map{ @{ $_->ops } } 
+	map{ $_->ops->@* } 
 	Audio::Nama::ChainSetup::engine_tracks();
 }
 sub ops_with_read_only_params {
 	grep{ $_->has_read_only_param() }
 	map{ fxn($_) }
-	map{ @{ $_->ops } } 
+	map{ $_->ops->@* } 
 	Audio::Nama::ChainSetup::engine_tracks();
 }
 
@@ -1050,7 +1008,7 @@ sub expanded_ops_list { # including controllers
 	map 
 	{ push @expanded, 
 		$_, 
-		expanded_ops_list( reverse @{fxn($_)->owns} );
+		expanded_ops_list( reverse fxn($_)->owned_ids->@* );
 
 		# we reverse controllers listing so 
 		# the first controller is applied last
@@ -1070,7 +1028,7 @@ sub expanded_ops_list { # including controllers
 sub intersect_with_track_ops_list {
 	my ($track, @effects)  = @_;
 	my %ops;
-	map{ $ops{$_}++} @{$track->ops};
+	map{ $ops{$_}++} $track->ops->@*;
 	my @intersection = grep { $ops{$_} } @effects;
 	my @outersection = grep { !$ops{$_} } @effects;
 	carp "@outersection: effects don't belong to track: ", $track->name, 
@@ -1129,17 +1087,23 @@ sub set_current_op {
 }
 sub set_current_param {
 	my $parameter = shift;
-	$project->{current_param}->{Audio::Nama::this_op()} = $parameter;
+	$project->{current_param}->{Audio::Nama::this_op_id()} = $parameter;
 }
 sub set_param_stepsize {
 	my $stepsize = shift;
-	$project->{current_stepsize}->{Audio::Nama::this_op()}->[this_param()] = $stepsize;
+	$project->{stepsize}->{Audio::Nama::this_op_id()}->[this_param()] = $stepsize;
 }
-sub increment_param { modify_effect(Audio::Nama::this_op(), this_param(),'+',this_stepsize())}
-sub decrement_param { modify_effect(Audio::Nama::this_op(), this_param(),'-',this_stepsize())}
+sub param_stepsize {
+	this_stepsize()
+}
+sub increment_param { modify_effect(Audio::Nama::this_op_id(), this_param(),'+',this_stepsize())}
+sub decrement_param { modify_effect(Audio::Nama::this_op_id(), this_param(),'-',this_stepsize())}
+sub increment_param_10 { modify_effect(Audio::Nama::this_op_id(), this_param(),'+',10*this_stepsize())}
+sub decrement_param_10 { modify_effect(Audio::Nama::this_op_id(), this_param(),'-',10*this_stepsize())}
+
 sub set_parameter_value {
 	my $value = shift;
-	modify_effect(Audio::Nama::this_op(), this_param(), undef, $value)
+	modify_effect(Audio::Nama::this_op_id(), this_param(), undef, $value)
 }
 
 
@@ -1152,21 +1116,21 @@ sub check_fx_consistency {
 	{     
 		my $track = $_;
 		my $name = $track->name;
-		my @ops = @{ $track->{ops} };
+		my @ops = $track->{ops}->@*;
 		my $is_track_error;
 
 		# check for missing special-purpose ops
 
-		my $no_vol_op 		= ! $track->vol;
-		my $no_pan_op 		= ! $track->pan;
+		my $no_vol_op 		= ! $track->vol_id;
+		my $no_pan_op 		= ! $track->pan_id;
 		my $no_latency_op 	= ! $track->latency_op;
 
 		# check for orphan special-purpose op entries
 
-		$is_track_error++, $result->{track}->{$name}->{orphan_vol} = $track->vol 
-			if $track->vol and !  grep { $track->vol eq $_ } @ops;
-		$is_track_error++,$result->{track}->{$name}->{orphan_pan} = $track->pan 
-			if $track->pan and !  grep { $track->pan eq $_ } @ops;
+		$is_track_error++, $result->{track}->{$name}->{orphan_vol} = $track->vol_id
+			if $track->vol_id and !  grep { $track->vol_id eq $_ } @ops;
+		$is_track_error++,$result->{track}->{$name}->{orphan_pan} = $track->pan_id
+			if $track->pan_id and !  grep { $track->pan_id eq $_ } @ops;
 
 		# we don't check for orphan latency ops as this is
 		# allowed in order to keep constant $op_id over
@@ -1203,7 +1167,10 @@ sub check_fx_consistency {
 	# check for objects missing fields
 	
 	my @incomplete_entries = 
-		grep { ! fxn($_)->params or ! fxn($_)->type or !  fxn($_)->chain } 
+		grep {
+			my $FX = fxn($_);
+			! $FX->params or ! $FX->type or ! $FX->chain
+		}
 		grep { $_ } keys %Audio::Nama::Effect::by_id;
 
 	if(@incomplete_entries)
@@ -1214,94 +1181,66 @@ sub check_fx_consistency {
 	$result;
 }
 
-sub fade {
-	my $self = shift;
+sub fade_level ($from, $to, $step, $steps) {
+	$from + ($to - $from) * $step / $steps
+}
+
+sub fade_step_count ($seconds) {
+	return 0 unless defined $seconds and $seconds > 0;
+
+	my $steps = int($seconds * $config->{fade_resolution} + 0.5);
+	$steps = $config->{fade_minimum_steps}
+		if $steps < $config->{fade_minimum_steps};
+	$steps = $config->{fade_maximum_steps}
+		if $steps > $config->{fade_maximum_steps};
+	$steps
+}
+
+sub fade ($self, $param, $from, $to, $seconds) {
 	# parameter starts at one
-	my ($param, $from, $to, $seconds) = @_;
 
 	my $id = $self->id;
+	my $steps = fade_step_count($seconds);
 	# no fade without Time::HiRes
 	# no fade unless engine is running
-	if ( $this_engine->started() and $config->{hires_timer} )
+	if ( $steps and $this_engine->started() and $config->{hires_timer} )
 	{
-		my $steps = $seconds * $config->{fade_resolution};
-		my $wink  = 1/$config->{fade_resolution};
-		my $size = ($to - $from)/$steps;
+		my $wink  = $seconds / $steps;
 		logpkg(__FILE__,__LINE__,'debug', "id: $id, param: $param, from: $from, to: $to, seconds: $seconds");
-		# first step by step
-		for (1..$steps - 1){
-			$self->_modify_effect($param, $size, '+');
+		for my $step (1..$steps - 1){
 			sleeper( $wink );
-		}		
+			$self->_modify_effect(
+				$param,
+				fade_level($from, $to, $step, $steps),
+			);
+		}
+		sleeper( $wink );
 	}
 	$self->_modify_effect($param, $to)
 }
 
-sub plan_fade {
-	return unless $this_engine->started();
-	my $self = shift;
-	my %args = @_;
-	my $param   = $args{param}   || 1;
-	my $from    = $args{from}    || 0;
-	my $to	    = $args{to}      || 0;
-	my $seconds = $args{seconds} || 1;
-	my $in_future 	= $args{in_future};
-	my $steps 	= $seconds * $config->{fade_resolution};
-	my $wink  	= 1/$config->{fade_resolution};
-	my $id 		= $self->id;
-	my $size 	= ($to - $from)/$steps;
-	logpkg(__FILE__,__LINE__,'debug', "id: $id, param: $param, from: $from, to: $to, seconds: $seconds");
-	if ( not $in_future ){
-		for (1..$steps - 1){
-			$self->_modify_effect($param, $size, '+');
-			sleeper( $wink );
-		}		
-		$self->_modify_effect($param, $to)
-	}
-	else {
-		my $advance = $in_future;
-		my $coderef = sub { $self->_modify_effect($param, $size, '+') };
-		for (1..$steps - 1){
-			$advance += $wink;
-			schedule_fade($advance, $coderef)
-		}		
-		$advance += $wink;
-		schedule_fade($advance, sub { $self->_modify_effect($param, $to) } );
-		sub schedule_fade {
-			my ($after, $sub) = @_;
-			start_event("fade_".$setup->{fade_counter}++ => timer( $after, 0, $sub ));
-		}
-	}
-}
-
-sub fadein {
-	my $self = shift;
-	my $to = shift;
+sub fadein ($self, $to) {
 	my $from  = $config->{fade_out_level}->{$self->type};
 	$self->_modify_effect(1, $from);
 	$self->fade(1, $from, $to, $config->{engine_fade_length_on_start_stop});
 }
-sub fadeout {
-	my $self = shift;
+sub fadeout ($self) {
 	my $from  =	$self->params->[0];
 	my $to	  = $config->{fade_out_level}->{$self->type};
 	$self->fade(1, $from, $to, $config->{engine_fade_length_on_start_stop} );
 	$self->_modify_effect(1, $config->{mute_level}->{$self->type});
 }
-sub mute_level {
-	my $self = shift;
+sub mute_level ($self) {
 	my $level = $config->{mute_level}->{$self->type};
 	#defined $level or die $self->nameline .  " cannot be muted."
 	$level
 }
-sub fade_out_level {
-	my $self = shift;
+sub fade_out_level ($self) {
 	$config->{fade_out_level}->{$self->type}
 }
-sub ecasound_format {
-	my $self = shift;
-	my $cmd = '-'.$self->code;
-	$cmd .= ':'.join ',' ,@{$self->{params}} if $self->{params} and @{$self->{params}} > 0;
+sub ecasound_format ($self) {
+	my $cmd = '-'.$self->about->{code};
+	$cmd .= ':'.join ',' ,$self->{params}->@* if $self->{params} and $self->{params}->@* > 0;
 	$cmd
 }
 

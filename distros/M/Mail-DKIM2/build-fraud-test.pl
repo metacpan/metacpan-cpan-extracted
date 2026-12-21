@@ -162,7 +162,7 @@ EOH2
 # instead names message-instance in its header Recipe with a literal m=1 hashed
 # over the NEW content. A verifier that re-reads the instances from the rebuilt
 # message checks m=1 against the forgery and reports the original as unchanged.
-# Message-Instance and DKIM2-Signature fields are never content (-11 section
+# Message-Instance and DKIM2-Signature fields are never content (-12 section
 # 6.2): a Recipe naming them acts on content fields of that name, of which
 # there are none, so the received m=1 still governs and its header hash fails.
 {

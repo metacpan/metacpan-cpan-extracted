@@ -17,6 +17,26 @@ Binding::PETdiskMax -------- Target::PET40
 Binding::Meatloaf ----------- Target::C64
 ```
 
+## Native BASIC source
+
+A target-specific callback obtains a builder from `$ctx->basic_program`.
+Consecutive native BASIC statements can be written literally:
+
+```perl
+$p->lines(<<'ENDBASIC');
+10 PRINT "HELLO FROM PERL"
+20 GET K$:IF K$="" THEN 20
+30 END
+ENDBASIC
+```
+
+The block is checked for numbered records and duplicate or invalid line
+numbers before any insertion. It uses the existing `line()` and tokenizer;
+it does not add dialect extensions or a BASIC syntax checker. Single-quoted
+heredocs preserve Commodore BASIC dollar signs; for trusted dynamic templates,
+use `sprintf` with explicitly validated arguments. The Page DSL remains
+the preferred layer for portable text and common widgets.
+
 ## Normalized operations
 
 The initial core operations are:

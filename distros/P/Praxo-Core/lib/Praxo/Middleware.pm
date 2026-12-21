@@ -2,6 +2,7 @@ package Praxo::Middleware;
 
 use strict;
 use warnings;
+use Encode ();
 use Exporter 'import';
 use Praxo::Json ();
 use Praxo::JsonSchema ();
@@ -9,7 +10,7 @@ use Praxo::Errors qw(praxo_error);
 
 our @EXPORT_OK = qw(
     PiiRedactor StructuredOutput CallLimit ToolSelection fallback_model
-    redact redact_value structured_apply
+    redact redact_value redact_event_value structured_apply
 );
 
 package Praxo::Middleware::PiiRedactor;
@@ -43,6 +44,48 @@ sub redact_value {
     }
     if (ref($value) eq 'ARRAY') {
         return [ map { $self->redact_value($_) } @$value ];
+    }
+    return $value;
+}
+
+sub redact_event_value {
+    my ($self, $value) = @_;
+    return $self->_redact_event_value($value, 0, [1]);
+}
+
+sub _redact_event_value {
+    my ($self, $value, $depth, $nodes) = @_;
+    if ($depth > 32) {
+        Praxo::Errors::praxo_error(
+            'POLICY_ERROR', 'pii: event data exceeds redaction max depth');
+    }
+    if ($depth > 0) {
+        $nodes->[0] += 1;
+        if ($nodes->[0] > 4096) {
+            Praxo::Errors::praxo_error(
+                'POLICY_ERROR', 'pii: event data exceeds redaction max nodes');
+        }
+    }
+    if (defined($value) && !ref($value)) {
+        my $bytes = Encode::encode('UTF-8', "$value");
+        if (length($bytes) > (1 << 20)) {
+            Praxo::Errors::praxo_error(
+                'POLICY_ERROR', 'pii: event data exceeds redaction max string size');
+        }
+        return $self->redact($value);
+    }
+    if (ref($value) eq 'HASH') {
+        my %out;
+        for my $key (keys %$value) {
+            $out{$key} =
+                $self->_redact_event_value($value->{$key}, $depth + 1, $nodes);
+        }
+        return \%out;
+    }
+    if (ref($value) eq 'ARRAY') {
+        return [
+            map { $self->_redact_event_value($_, $depth + 1, $nodes) } @$value
+        ];
     }
     return $value;
 }

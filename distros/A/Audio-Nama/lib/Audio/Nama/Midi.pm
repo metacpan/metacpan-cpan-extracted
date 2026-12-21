@@ -1,9 +1,14 @@
 # ------------- MIDI routines -----------
 
 package Audio::Nama;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 #use Audio::Nama::Log qw(logpkg);
 use Carp;
+use Path::Tiny qw(path);
 
 {
 my ($pid, $sel);
@@ -14,16 +19,16 @@ sub start_midish_process {
 	logsub((caller(0))[3]);
 	my $executable = qx(which midish);
 	chomp $executable;
-	$executable or say("Midish not found!"), return;
+	$executable or $config->{use_midi} = 0, Audio::Nama::notify("Midish not found!"), return;
 	$pid = open3($fh_midi_write, $fh_midi_read, $fh_midi_error,"$executable -v")
 		or warn "Midish failed to start!";
 
 	$sel = IO::Select->new();
 	$sel->add($fh_midi_read);
 	$sel->add($fh_midi_error);
-	midish_cmd( qq(print "Midish is ready.") );
 	write_aux_midi_commands();
 	midish_cmd( q(exec ").$file->aux_midi_commands.q(") );
+	notify("Midish is ready.");
 	$pid
 }
 sub midish_cmd {
@@ -34,7 +39,7 @@ sub midish_cmd {
 	print $fh_midi_write "$command\n";
 	#say "applied midish command: $command";
 	$project->{midi_history} //=[];
-	push  @{ $project->{midi_history} },$command;
+	push  $project->{midi_history}->@*,$command;
 
 	my $length = 2**16;
 	sleeper(0.05);
@@ -45,7 +50,7 @@ sub midish_cmd {
 		if ($h eq $fh_midi_error)
 		{
 			sysread($fh_midi_error,$buf,$length);
-			if($buf){print "MIDISH ERR-> $buf\n"}
+			if($buf){Audio::Nama::notify("MIDISH ERR-> $buf")}
 		}
 		else
 		{
@@ -58,7 +63,7 @@ sub midish_cmd {
 
 sub close_midish {
 	save_midish();
-	say "reaping midish";
+	Audio::Nama::notify("reaping midish");
 	kill_and_reap($pid);
 }	
 sub save_midish {
@@ -113,9 +118,11 @@ sub reconfigure_midi {
 	midish_cmd($cmd);
 }
 sub start_midi_transport {
+	return unless midi_run_ready();
+ 	return if midish_running();
 	my $start_command = $en{midish}->rec_tracks ? 'r' : 'p';
 	midish_cmd($start_command);
-	$setup->{midish_running}++;
+	$setup->{midish_running} = 1;
 }
 sub stop_midi_transport {
 	return unless midish_running();
@@ -128,21 +135,21 @@ sub midi_rec_cleanup {
 	defined $track or return;
 	my $length = midish_cmd('print [mend]');
 	$length > 0 or return;
-
 	my $version = $track->current_version;
+	my $destination = $track->midi_version_name($version);
+	my $cmd = join ' ', 'chdup', $config->{midi_record_buffer},
+	$track->source_id, $destination;
+	midish_cmd($cmd);
+	push $track->midi_versions->@*, $version;
 	$track->set_version($version);
-		push @{$track->midi_versions}, $version;
-		$track->set(rw => PLAY);
-		my $cmd = join ' ', 'chdup', $config->{midi_record_buffer}, $track->source_id, $track->midi_version;
-		say "cmd: $cmd";
-		midish_cmd($cmd);
-		midish_cmd("clr $config->{midi_record_buffer} $length");
-		$track->unmute();
-		save_midish();
+	$track->set(rw => PLAY);
+	midish_cmd("clr $config->{midi_record_buffer} $length");
+	$track->unmute();
+	save_midish();
 }
 }
 sub write_aux_midi_commands {
-	write_file($file->aux_midi_commands,  get_data_section('aux_midi_commands'))
+	path($file->aux_midi_commands)->spew_utf8(get_data_section('aux_midi_commands'))
 		unless -e $file->aux_midi_commands
 }
 sub add_midi_track {
@@ -151,9 +158,12 @@ sub add_midi_track {
 		$name, 
 		class => 'Audio::Nama::MidiTrack',
 		group => 'Midi', 
-		source_id => 'midi', 
 		source_type => 'midi',
+		source_id => undef,
+		send_type => 'midi',
+		send_id => undef,
 		midi_versions => [],
+		rw => OFF,
 		novol => 1,
 		engine_group => $config->{midi_engine_name},
 		nopan => 1,
@@ -162,8 +172,51 @@ sub add_midi_track {
 }
 sub user_midi_tracks { grep { $_->class =~ /Midi/ } grep { !  $_->hide } all_tracks()  }
 
+sub clear_midi_state {
+
+	midish_cmd('s');
+	delete $setup->{midish_running};
+	midish_cmd('reset');
+
+	my $output = midish_cmd('print [dlist]');
+	my @devices = $output =~ /(\d+)/g;
+	midish_cmd("ddel $_") for @devices;	
+
+}
+sub setup_midi_devices { 
+
+	# add any new devices
+
+	$midi->{devices} //= {};
+
+	for my $key (keys $config->{devices}->{midi}->%* )
+	{
+		$midi->{devices}->{$key} //= { $config->{devices}->{midi}->{$key}->%* }
+	}
+
+	# create midi aliases
+
+	my $devices = $midi->{devices};
+
+	for my $key (keys %$devices )
+	{
+		my %dev = $devices->{$key}->%*;
+
+		# device naming: dnew 0 synth
+		midish_cmd(qq(dnew $dev{id} "$dev{name}" $dev{io}));
+		
+		for my $i (1..$dev{channels})
+		{
+			my $channel = $i - 1;
+			midish_cmd("if ![iexists $key$i] { inew $key$i {$dev{id} $channel}; }") if $dev{io} =~ /r/;
+			midish_cmd("if ![oexists $key$i] { onew $key$i {$dev{id} $channel}; }") if $dev{io} =~ /w/;
+		}
+	}
+}
+
 	
-=comment
+=begin comment
+
 chdup aux_recorder dx7 piano 
 		
 tnew synth                                                                                               
@@ -179,6 +232,9 @@ s
 let complete_length = [mend];                                                                            
 2. clear the auxiliary track                                                                             
 clr aux_recorder $complete_length  
+
+=end comment
+
 =cut
 1;
 __END__

@@ -9,7 +9,7 @@ use DKIM2TestKeys;
 use Mail::DKIM2;
 use Mail::DKIM2::Common qw(build_signing_input);
 
-# -11 sections 11.2 and 14.8: a Message-Instance above m=1 whose Body Recipe
+# -12 sections 11.2 and 14.8: a Message-Instance above m=1 whose Body Recipe
 # is not null must change From in the same instance, to one that is
 # Authentic for the hop that added it. A From that is already Authentic for
 # that hop need not change.

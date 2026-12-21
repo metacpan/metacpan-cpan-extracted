@@ -1,6 +1,6 @@
 use v5.12.0;
 use warnings;
-package Email::MIME::ContentType 1.028;
+package Email::MIME::ContentType 1.029;
 # ABSTRACT: Parse and build a MIME Content-Type or Content-Disposition Header
 
 use Carp;
@@ -77,6 +77,12 @@ our $STRICT_PARAMS = 1;
 my $ct_default = 'text/plain; charset=us-ascii';
 
 my $re_token = qr/[\x21\x23-\x27\x2A\x2B\x2D\x2E\x30-\x39\x41-\x5A\x5E-\x7E]+/; # US-ASCII except SPACE, CTLs and tspecials ()<>@,;:\\"/[]?=
+
+# To check whether a whole string is made of token characters, we look for a
+# character that isn't one.  Checking with /^(?:$re_token)*$/ backtracks
+# quadratically on a long string with a non-token character at its end, and
+# its $ allowed a trailing newline.  (CVE-2026-120614)
+my $re_nontoken_char = qr/[^\x21\x23-\x27\x2A\x2B\x2D\x2E\x30-\x39\x41-\x5A\x5E-\x7E]/;
 my $re_token_non_strict = qr/([\x00-\x08\x0B\x0C\x0E-\x1F\x7E-\xFF]+|$re_token)/; # allow CTLs and above ASCII
 
 my $re_qtext = qr/[\x01-\x08\x0B\x0C\x0E-\x1F\x21\x23-\x5B\x5D-\x7E\x7F]/; # US-ASCII except CR, LF, white space, backslash and quote
@@ -177,8 +183,8 @@ sub build_content_type {
   croak 'Missing Content-Type \'type\' parameter' unless exists $ct->{type};
   croak 'Missing Content-Type \'subtype\' parameter' unless exists $ct->{subtype};
 
-  croak 'Invalid Content-Type \'type\' parameter' if $ct->{type} !~ /^(?:$re_token)*$/;
-  croak 'Invalid Content-Type \'subtype\' parameter' if $ct->{subtype} !~ /^(?:$re_token)*$/;
+  croak 'Invalid Content-Type \'type\' parameter' if $ct->{type} =~ $re_nontoken_char;
+  croak 'Invalid Content-Type \'subtype\' parameter' if $ct->{subtype} =~ $re_nontoken_char;
 
   croak 'Too long Content-Type \'type\' and \'subtype\' parameters' if length($ct->{type}) + length($ct->{subtype}) > 76;
 
@@ -196,7 +202,7 @@ sub build_content_disposition {
 
   croak 'Missing Content-Type \'type\' parameter' unless exists $cd->{type};
 
-  croak 'Invalid Content-Type \'type\' parameter' if $cd->{type} !~ /^(?:$re_token)*$/;
+  croak 'Invalid Content-Type \'type\' parameter' if $cd->{type} =~ $re_nontoken_char;
 
   croak 'Too long Content-Type \'type\' parameter' if length($cd->{type}) > 77;
 
@@ -230,7 +236,7 @@ sub _build_attributes {
       $extended_value_charset = 'UTF-8';
     }
 
-    if ($ascii_value !~ /^(?:$re_token)*$/ or $ascii_value =~ /'/) {
+    if ($ascii_value =~ $re_nontoken_char or $ascii_value =~ /'/) {
       if ($ascii_value =~ /$re_invalid_for_quoted_value/) {
         @continuous_value = split //, $value unless @continuous_value;
         $ascii_value =~ s/[\n\r]/ /g;
@@ -250,8 +256,14 @@ sub _build_attributes {
     if (@continuous_value) {
       my $needs_quote;
       unless (defined $extended_value_charset) {
-        $needs_quote = 1 if grep { $_ !~ /^(?:$re_token)*$/ or $_ =~ /'/ } @continuous_value;
-        $extended_value_charset = 'US-ASCII' if $needs_quote and grep /$re_invalid_for_quoted_value/, @continuous_value;
+        $needs_quote = 1 if grep { $_ =~ $re_nontoken_char or $_ =~ /'/ } @continuous_value;
+
+        # A value that can't go in a quoted string is percent-encoded as an
+        # RFC 2231 extended value instead, which is never quoted.
+        if ($needs_quote and grep /$re_invalid_for_quoted_value/, @continuous_value) {
+          $extended_value_charset = 'US-ASCII';
+          $needs_quote = 0;
+        }
       }
 
       my $add_param_len = 4; # for '; *='
@@ -333,6 +345,11 @@ sub _process_rfc2231 {
   my %cont;
   my %encoded;
 
+  # As with a repeated parameter, readers differ on which of a plain and an
+  # RFC 2231 boundary to use, so we warn.  (CVE-2026-120618)
+  carp "Both plain and RFC 2231 'boundary' parameters; using the RFC 2231 one"
+    if exists $attribs->{boundary} and grep { /\Aboundary\*/ } keys %$attribs;
+
   foreach (keys %{$attribs}) {
     next unless $_ =~ m/^(.*)\*([0-9]+)\*?$/;
     my ($attr, $sec) = ($1, $2);
@@ -368,20 +385,27 @@ sub _process_rfc2231 {
   return $attribs;
 }
 
+# _parse_attributes, _extract_attribute_value, and _skip_comments walk along
+# $_ with \G and pos, rather than removing what they've parsed from the front
+# of $_ with s/^...//.  A successful match keeps a copy-on-write snapshot of
+# the string it matched, so removing text from the front of the string then
+# copies the whole rest of it.  Doing that once per parameter took time
+# quadratic in the number of parameters.  (CVE-2026-120617)
 sub _parse_attributes {
   local $_ = shift;
   substr($_, 0, 0, '; ') if length $_ and $_ !~ /^;/;
+  pos($_) = 0;
   my $attribs = {};
 
-  while (length $_) {
-    s/^;// or $STRICT_PARAMS and do {
-      carp "Missing semicolon before parameter '$_'";
+  while (pos($_) < length $_) {
+    /\G;/gc or $STRICT_PARAMS and do {
+      carp "Missing semicolon before parameter '" . substr($_, pos) . "'";
       return $attribs;
     };
 
-    _clean_comments($_);
+    _skip_comments();
 
-    unless (length $_) {
+    unless (pos($_) < length $_) {
       # Some mail software generates a Content-Type like this:
       # "Content-Type: text/plain;"
       # RFC 1521 section 3 says a parameter must exist if there is a
@@ -391,71 +415,95 @@ sub _parse_attributes {
     }
 
     my $attribute;
-    if (s/^($re_token)=//) {
+    if (/\G($re_token)=/gc) {
       $attribute = lc $1;
     } else {
       if ($STRICT_PARAMS) {
-        carp "Illegal parameter '$_'";
+        carp "Illegal parameter '" . substr($_, pos) . "'";
         return $attribs;
       }
-      if (s/^($re_token_non_strict)=//) {
+      if (/\G($re_token_non_strict)=/gc) {
         $attribute = lc $1;
       } else {
-        unless (s/^([^;=\s]+)\s*=//) {
-          carp "Cannot parse parameter '$_'";
+        unless (/\G([^;=\s]+)\s*=/gc) {
+          carp "Cannot parse parameter '" . substr($_, pos) . "'";
           return $attribs;
         }
         $attribute = lc $1;
       }
     }
 
-    _clean_comments($_);
+    _skip_comments();
     my $value = _extract_attribute_value();
+
+    # Readers differ on which of two boundary parameters to use: we use the
+    # last, and some others use the first, so they split the message into
+    # different parts.  Until we decide what to do about that, we warn.
+    # (CVE-2026-120618)
+    carp "Duplicate '$attribute' parameter; using the last one"
+      if exists $attribs->{$attribute} and $attribute =~ /\Aboundary(?:\*|\z)/;
+
     $attribs->{$attribute} = $value;
-    _clean_comments($_);
+    _skip_comments();
   }
 
   return $attribs;
 }
 
-sub _extract_attribute_value { # EXPECTS AND MODIFIES $_
+sub _extract_attribute_value { # EXPECTS $_ AND MOVES pos($_)
   my $value;
-  while (length $_) {
-    if (s/^($re_token)//) {
+  while (pos($_) < length $_) {
+    if (/\G($re_token)/gc) {
       $value .= $1;
-    } elsif (s/^$re_quoted_string//) {
+    } elsif (/\G$re_quoted_string/gc) {
       my $sub = $1;
       $sub =~ s/\\(.)/$1/g;
       $value .= $sub;
     } elsif ($STRICT_PARAMS) {
-      my $char = substr $_, 0, 1;
+      my $char = substr $_, pos, 1;
       carp "Unquoted '$char' not allowed";
       return;
-    } elsif (s/^($re_token_non_strict)//) {
+    } elsif (/\G($re_token_non_strict)/gc) {
       $value .= $1;
-    } elsif (s/^$re_quoted_string_non_strict//) {
+    } elsif (/\G$re_quoted_string_non_strict/gc) {
       my $sub = $1;
       $sub =~ s/\\(.)/$1/g;
       $value .= $sub;
     }
 
-    my $erased = _clean_comments($_);
-    last if !length $_ or /^;/;
+    my $erased = _skip_comments();
+    last if pos($_) >= length $_ or substr($_, pos, 1) eq ';';
     if ($STRICT_PARAMS) {
-      my $char = substr $_, 0, 1;
+      my $char = substr $_, pos, 1;
       carp "Extra '$char' found after parameter";
       return;
     }
 
     if ($erased) {
       # Sometimes semicolon is missing, so check for = char
-      last if m/^$re_token_non_strict=/;
+      last if /\G(?=$re_token_non_strict=)/gc;
       $value .= ' ';
     }
 
-    $value .= substr $_, 0, 1, '';
+    $value .= substr $_, pos, 1;
+    pos($_) = pos($_) + 1;
   }
   return $value;
+}
+
+# This is _clean_comments, but for use on $_ at pos($_).
+sub _skip_comments { # EXPECTS $_ AND MOVES pos($_)
+  my $ret = /\G\s+/gc;
+  while (/\G\(/gc) {
+    my $level = 1;
+    while ($level and /\G(?:[^()\\]+|\\.?|([()]))/gcs) {
+      next unless defined $1;
+      $level += $1 eq '(' ? 1 : -1;
+    }
+    carp "Unbalanced comment" if $level != 0 and $STRICT_PARAMS;
+    $ret = 1 if /\G\s+/gc;
+  }
+  return $ret;
 }
 
 1;
@@ -498,7 +546,7 @@ sub _extract_attribute_value { # EXPECTS AND MODIFIES $_
 #pod string contains also truncated ASCII version of any too long or non-ASCII
 #pod attribute.  Encoding to ASCII is done via Text::Unidecode module.  This
 #pod behavior can cause confusion by 2231-compatible MIME implementations, and can
-#pod be disabled by setting C<$Email::MIME::ContentType::STRICT> to true.
+#pod be disabled by setting C<$Email::MIME::ContentType::PRE_2231_FORM> to false.
 #pod
 #pod =func build_content_disposition
 #pod
@@ -538,7 +586,7 @@ Email::MIME::ContentType - Parse and build a MIME Content-Type or Content-Dispos
 
 =head1 VERSION
 
-version 1.028
+version 1.029
 
 =head1 SYNOPSIS
 
@@ -599,13 +647,13 @@ version 1.028
 
 =head1 PERL VERSION
 
-This library should run on perls released even a long time ago.  It should work
-on any version of perl released in the last five years.
+This library should run on perls released even a long time ago.  It should
+work on any version of perl released in the last five years.
 
 Although it may work on older versions of perl, no guarantee is made that the
 minimum required version will not be increased.  The version may be increased
-for any reason, and there is no promise that patches will be accepted to lower
-the minimum required perl.
+for any reason, and there is no promise that patches will be accepted to
+lower the minimum required perl.
 
 =head1 FUNCTIONS
 
@@ -647,7 +695,7 @@ For compatibility reasons with clients which do not support RFC 2231, output
 string contains also truncated ASCII version of any too long or non-ASCII
 attribute.  Encoding to ASCII is done via Text::Unidecode module.  This
 behavior can cause confusion by 2231-compatible MIME implementations, and can
-be disabled by setting C<$Email::MIME::ContentType::STRICT> to true.
+be disabled by setting C<$Email::MIME::ContentType::PRE_2231_FORM> to false.
 
 =head2 build_content_disposition
 
@@ -708,6 +756,10 @@ Pali <pali@cpan.org>
 =item *
 
 Ricardo Signes <rjbs@semiotic.systems>
+
+=item *
+
+Ricardo Signes <rjbs@users.noreply.github.com>
 
 =item *
 

@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<tube name="Cairo tube">
+  <lines>
+    <line id="QH_1" name="1" color="#003399"/>
+    <line id="QH_2" name="2" color="#BE2D2C"/>
+    <line id="QH_3" name="3" color="#008000"/>
+  </lines>
+  <stations>
+    <!-- 1 -->
+    <station id="qh_101" name="Helwan" line="QH_1:1" link="qh_102"/>
+    <station id="qh_102" name="Ain Helwan" line="QH_1:2" link="qh_101,qh_103"/>
+    <station id="qh_103" name="Helwan University" line="QH_1:3" link="qh_102,qh_104"/>
+    <station id="qh_104" name="Wadi Hof" line="QH_1:4" link="qh_103,qh_105"/>
+    <station id="qh_105" name="Hadayek Helwan" line="QH_1:5" link="qh_104,qh_106"/>
+    <station id="qh_106" name="El-Maasara" line="QH_1:6" link="qh_105,qh_107"/>
+    <station id="qh_107" name="Tora El-Asmant" line="QH_1:7" link="qh_106,qh_108"/>
+    <station id="qh_108" name="Kozzika" line="QH_1:8" link="qh_107,qh_109"/>
+    <station id="qh_109" name="Tora El-Balad" line="QH_1:9" link="qh_108,qh_110"/>
+    <station id="qh_110" name="Sakanat El-Maadi" line="QH_1:10" link="qh_109,qh_111"/>
+    <station id="qh_111" name="Maadi" line="QH_1:11" link="qh_110,qh_112"/>
+    <station id="qh_112" name="Hadayek El-Maadi" line="QH_1:12" link="qh_111,qh_113"/>
+    <station id="qh_113" name="Dar El-Salam" line="QH_1:13" link="qh_112,qh_114"/>
+    <station id="qh_114" name="El-Zahraa" line="QH_1:14" link="qh_113,qh_115"/>
+    <station id="qh_115" name="Mar Girgis" line="QH_1:15" link="qh_114,qh_116"/>
+    <station id="qh_116" name="El-Malek El-Saleh" line="QH_1:16" link="qh_115,qh_117"/>
+    <station id="qh_117" name="Al-Sayeda Zeinab" line="QH_1:17" link="qh_116,qh_118"/>
+    <station id="qh_118" name="Saad Zaghloul" line="QH_1:18" link="qh_117,qh_119"/>
+    <station id="qh_119" name="Sadat" line="QH_1:19,QH_2:10" link="qh_118,qh_120,qh_209,qh_211"/>
+    <station id="qh_120" name="Nasser" line="QH_1:20,QH_3:20" link="qh_119,qh_121,qh_212,qh_321"/>
+    <station id="qh_121" name="Orabi" line="QH_1:21" link="qh_120,qh_122"/>
+    <station id="qh_122" name="Al-Shohadaa" line="QH_1:22,QH_2:13" link="qh_121,qh_123,qh_212,qh_214"/>
+    <station id="qh_123" name="Ghamra" line="QH_1:23" link="qh_122,qh_124"/>
+    <station id="qh_124" name="El-Demerdash" line="QH_1:24" link="qh_123,qh_125"/>
+    <station id="qh_125" name="Manshiet El-Sadr" line="QH_1:25" link="qh_124,qh_126"/>
+    <station id="qh_126" name="Kobri El-Qobba" line="QH_1:26" link="qh_125,qh_127"/>
+    <station id="qh_127" name="Hammamat El-Qobba" line="QH_1:27" link="qh_126,qh_128"/>
+    <station id="qh_128" name="Saray El-Qobba" line="QH_1:28" link="qh_127,qh_129"/>
+    <station id="qh_129" name="Hadayeq El-Zaitoun" line="QH_1:29" link="qh_128,qh_130"/>
+    <station id="qh_130" name="Helmeyet El-Zaitoun" line="QH_1:30" link="qh_129,qh_131"/>
+    <station id="qh_131" name="El-Matareyya" line="QH_1:31" link="qh_130,qh_132"/>
+    <station id="qh_132" name="Ain Shams" line="QH_1:32" link="qh_131,qh_133"/>
+    <station id="qh_133" name="Ezbet El-Nakhl" line="QH_1:33" link="qh_132,qh_134"/>
+    <station id="qh_134" name="El-Maarg" line="QH_1:34" link="qh_133,qh_135"/>
+    <station id="qh_135" name="New El-Maarg" line="QH_1:35" link="qh_134"/>
+    <!-- 2 -->
+    <station id="qh_201" name="El-Mounib" line="QH_2:1" link="qh_202"/>
+    <station id="qh_202" name="Sakiat Mekky" line="QH_2:2" link="qh_201,qh_203"/>
+    <station id="qh_203" name="Omm El-Masryeen" line="QH_2:3" link="qh_202,qh_204"/>
+    <station id="qh_204" name="Giza" line="QH_2:4" link="qh_203,qh_205"/>
+    <station id="qh_205" name="Faisal" line="QH_2:5" link="qh_204,qh_206"/>
+    <station id="qh_206" name="Cairo University" line="QH_2:6,QH_3:34" link="qh_205,qh_207,qh_333"/>
+    <station id="qh_207" name="El-Bohoth" line="QH_2:7" link="qh_206,qh_208"/>
+    <station id="qh_208" name="Dokki" line="QH_2:8" link="qh_207,qh_209"/>
+    <station id="qh_209" name="Opera" line="QH_2:9" link="qh_119,qh_208"/>
+    <station id="qh_211" name="Mohamed Naguib" line="QH_2:11" link="qh_119,qh_212"/>
+    <station id="qh_212" name="Attaba" line="QH_2:12,QH_3:19" link="qh_120,qh_122,qh_211,qh_318"/>
+    <station id="qh_214" name="Masarra" line="QH_2:14" link="qh_122,qh_215"/>
+    <station id="qh_215" name="Rod El-Farag" line="QH_2:15" link="qh_214,qh_216"/>
+    <station id="qh_216" name="St. Teresa" line="QH_2:16" link="qh_215,qh_217"/>
+    <station id="qh_217" name="Khalafawy" line="QH_2:17" link="qh_216,qh_218"/>
+    <station id="qh_218" name="Mezallat" line="QH_2:18" link="qh_217,qh_219"/>
+    <station id="qh_219" name="Koleyet El-Zeraa" line="QH_2:19" link="qh_218,qh_220"/>
+    <station id="qh_220" name="Shubra Al-Khaima" line="QH_2:20" link="qh_219"/>
+    <!-- 3 -->
+    <station id="qh_301" name="Adly Mansour" line="QH_3:1" link="qh_302"/>
+    <station id="qh_302" name="El Haykestep" line="QH_3:2" link="qh_301,qh_303"/>
+    <station id="qh_303" name="Omar Ibn El-Khattab" line="QH_3:3" link="qh_302,qh_304"/>
+    <station id="qh_304" name="Qobaa" line="QH_3:4" link="qh_303,qh_305"/>
+    <station id="qh_305" name="Hesham Barakat" line="QH_3:5" link="qh_304,qh_306"/>
+    <station id="qh_306" name="El-Nozha" line="QH_3:6" link="qh_305,qh_307"/>
+    <station id="qh_307" name="Nadi El-Shams" line="QH_3:7" link="qh_306,qh_308"/>
+    <station id="qh_308" name="Alf Maskan" line="QH_3:8" link="qh_307,qh_309"/>
+    <station id="qh_309" name="Heliopolis Square" line="QH_3:9" link="qh_308,qh_310"/>
+    <station id="qh_310" name="Haroun" line="QH_3:10" link="qh_309,qh_311"/>
+    <station id="qh_311" name="Al-Ahram" line="QH_3:11" link="qh_310,qh_312"/>
+    <station id="qh_312" name="Koleyet El-Banat" line="QH_3:12" link="qh_311,qh_313"/>
+    <station id="qh_313" name="Stadium" line="QH_3:13" link="qh_312,qh_314"/>
+    <station id="qh_314" name="Fair Zone" line="QH_3:14" link="qh_313,qh_315"/>
+    <station id="qh_315" name="Abbassiya" line="QH_3:15" link="qh_314,qh_316"/>
+    <station id="qh_316" name="Abdou Pasha" line="QH_3:16" link="qh_315,qh_317"/>
+    <station id="qh_317" name="El-Geish" line="QH_3:17" link="qh_316,qh_318"/>
+    <station id="qh_318" name="Bab El-Shaariya" line="QH_3:18" link="qh_212,qh_317"/>
+    <station id="qh_321" name="Maspero" line="QH_3:21" link="qh_120,qh_322"/>
+    <station id="qh_322" name="Safaa Hegazy" line="QH_3:22" link="qh_321,qh_323"/>
+    <station id="qh_323" name="Kit Kat" line="QH_3:23" link="qh_322,qh_324,qh_330"/>
+    <station id="qh_324" name="Sudan" line="QH_3:24" link="qh_323,qh_325"/>
+    <station id="qh_325" name="Imbaba" line="QH_3:25" link="qh_324,qh_326"/>
+    <station id="qh_326" name="El-Bohy" line="QH_3:26" link="qh_325,qh_327"/>
+    <station id="qh_327" name="El-Qawmia" line="QH_3:27" link="qh_326,qh_328"/>
+    <station id="qh_328" name="Ring Road" line="QH_3:28" link="qh_327,qh_329"/>
+    <station id="qh_329" name="Rod al-Farag Corridor" line="QH_3:29" link="qh_328"/>
+    <station id="qh_330" name="Tawfikia" line="QH_3:30" link="qh_323,qh_331"/>
+    <station id="qh_331" name="Wadi El-Nile" line="QH_3:31" link="qh_330,qh_332"/>
+    <station id="qh_332" name="Gamat El-Dowal" line="QH_3:32" link="qh_331,qh_333"/>
+    <station id="qh_333" name="Boulak El-Dakrour" line="QH_3:33" link="qh_206,qh_332"/>
+  </stations>
+</tube>

@@ -15,6 +15,7 @@ use Cache::CacheUtils qw( Assert_Defined Build_Path Freeze_Data Thaw_Data );
 use Digest::SHA1 qw( sha1_hex );
 use Error;
 use File::Path qw( mkpath );
+use File::Spec;
 use File::Temp qw( tempfile );
 
 
@@ -61,8 +62,11 @@ sub delete_namespace
 
   Assert_Defined( $p_namespace );
 
+  $self->_assert_safe_directory( $self->get_root( ) );
+
   _Recursively_Remove_Directory( Build_Path( $self->get_root( ),
-                                             $p_namespace ) );
+                                             $p_namespace ),
+                                 $self->_directory_checker( ) );
 }
 
 
@@ -92,6 +96,8 @@ sub get_namespaces
   my ( $self ) = @_;
 
   my @namespaces;
+
+  $self->_assert_safe_directory( $self->get_root( ) );
 
   _List_Subdirectories( $self->get_root( ), \@namespaces );
 
@@ -284,7 +290,7 @@ sub _Read_File
 
   local *File;
 
-  open( File, _Untaint_Path( $p_path ) ) or
+  open( File, '<', _Untaint_Path( $p_path ) ) or
     return undef;
 
   binmode( File );
@@ -332,7 +338,7 @@ sub _Remove_File
 
   Assert_Defined( $p_path );
 
-  if ( -f _Untaint_Path( $p_path ) )
+  if ( -f _Untaint_Path( $p_path ) or -l _Untaint_Path( $p_path ) )
   {
     # We don't catch the error, because this may fail if two
     # processes are in a race and try to remove the object
@@ -364,9 +370,11 @@ sub _Remove_Directory
 
 sub _Recursively_List_Files
 {
-  my ( $p_directory, $p_files_ref ) = @_;
+  my ( $p_directory, $p_files_ref, $p_optional_check ) = @_;
 
   return unless -d $p_directory;
+
+  $p_optional_check->( $p_directory ) if $p_optional_check;
 
   foreach my $dirent ( _Read_Dirents( $p_directory ) )
   {
@@ -374,9 +382,12 @@ sub _Recursively_List_Files
 
     my $path = Build_Path( $p_directory, $dirent );
 
+    # We never create symlinks, so one here was put here by someone else.
+    next if -l $path;
+
     if ( -d $path )
     {
-      _Recursively_List_Files( $path, $p_files_ref );
+      _Recursively_List_Files( $path, $p_files_ref, $p_optional_check );
     }
     else
     {
@@ -415,9 +426,11 @@ sub _Recursively_List_Files_With_Paths
 
 sub _Recursively_Remove_Directory
 {
-  my ( $p_root ) = @_;
+  my ( $p_root, $p_optional_check ) = @_;
 
   return unless -d $p_root;
+
+  $p_optional_check->( $p_root ) if $p_optional_check;
 
   foreach my $dirent ( _Read_Dirents( $p_root ) )
   {
@@ -425,9 +438,9 @@ sub _Recursively_Remove_Directory
 
     my $path = Build_Path( $p_root, $dirent );
 
-    if ( -d $path )
+    if ( -d $path and not -l $path )
     {
-      _Recursively_Remove_Directory( $path );
+      _Recursively_Remove_Directory( $path, $p_optional_check );
     }
     else
     {
@@ -609,10 +622,16 @@ sub _get_unique_keys
 
   my @unique_keys;
 
-  _Recursively_List_Files( Build_Path( $self->get_root( ), $p_namespace ),
-                           \@unique_keys );
+  $self->_assert_safe_directory( $self->get_root( ) );
 
-  return @unique_keys;
+  _Recursively_List_Files( Build_Path( $self->get_root( ), $p_namespace ),
+                           \@unique_keys,
+                           $self->_directory_checker( ) );
+
+  # We only ever write files named by _Build_Unique_Key.  Anything else in
+  # the tree may have been put there by someone else, so we don't touch it.
+
+  return grep { /\A[0-9a-f]{40}\z/ } @unique_keys;
 }
 
 
@@ -635,10 +654,150 @@ sub _path_to_unique_key
   Assert_Defined( $p_unique_key );
   Assert_Defined( $p_namespace );
 
-  return Build_Path( $self->get_root( ),
-                     $p_namespace,
-                     _Split_Word( $p_unique_key, $self->get_depth( ) ),
-                     $p_unique_key );
+  my $path = Build_Path( $self->get_root( ),
+                         $p_namespace,
+                         _Split_Word( $p_unique_key, $self->get_depth( ) ),
+                         $p_unique_key );
+
+  $self->_assert_safe_directories_to( $path );
+
+  return $path;
+}
+
+
+# check every directory from the root of the cache down to the one that
+# holds $p_path, stopping at the first that doesn't exist yet
+
+sub _assert_safe_directories_to
+{
+  my ( $self, $p_path ) = @_;
+
+  Assert_Defined( $p_path );
+
+  my $directory = $self->get_root( );
+
+  my @steps = File::Spec->splitdir( File::Spec->abs2rel( $p_path,
+                                                         $directory ) );
+
+  pop( @steps );
+
+  foreach my $step ( undef, @steps )
+  {
+    $directory = Build_Path( $directory, $step ) if defined $step;
+
+    -e $directory or
+      return;
+
+    $self->_assert_safe_directory( $directory );
+  }
+}
+
+
+sub _directory_checker
+{
+  my ( $self ) = @_;
+
+  return sub { $self->_assert_safe_directory( @_ ) };
+}
+
+
+# Anyone who can write to a directory in the cache tree can plant data that
+# we will thaw, so the tree is only trusted when nobody else could have
+# written to it.  When the directory umask denies write to group or other,
+# no directory may grant it; when it denies both, every directory must also
+# be ours (or root's).  Our own directories that are more open than that,
+# such as those created under the old world-writable default, are tightened
+# rather than rejected.
+
+sub _assert_safe_directory
+{
+  my ( $self, $p_directory ) = @_;
+
+  Assert_Defined( $p_directory );
+
+  # Windows has no meaningful owner or mode bits for us to inspect.
+
+  return if $^O eq 'MSWin32';
+
+  my $umask = $self->_get_effective_umask( );
+
+  my $private = ( $umask & 022 ) == 022;
+
+  my ( $mode, $uid ) = ( lstat( $p_directory ) )[2,4] or
+    return;
+
+  if ( -l _ )
+  {
+    if ( $private and not _Is_Trusted_Uid( $uid ) )
+    {
+      throw Error::Simple( "Cache directory $p_directory is a symlink " .
+                           "owned by uid $uid" );
+    }
+
+    ( $mode, $uid ) = ( stat( $p_directory ) )[2,4] or
+      throw Error::Simple( "Couldn't stat $p_directory: $!" );
+  }
+
+  if ( $private and not _Is_Trusted_Uid( $uid ) )
+  {
+    throw Error::Simple( "Cache directory $p_directory is owned by " .
+                         "uid $uid; set cache_root to a directory of " .
+                         "your own" );
+  }
+
+  my $excess = $mode & 022 & $umask;
+
+  return unless $excess;
+
+  # In a sticky directory like /tmp, others can add entries but can't
+  # replace ours, and whatever they add is checked when we reach it.
+
+  return if $mode & 01000 and _Is_Trusted_Uid( $uid );
+
+  if ( $uid == $> )
+  {
+    chmod( ( $mode & 07777 ) & ~$excess, _Untaint_Path( $p_directory ) ) or
+      throw Error::Simple( "Couldn't chmod $p_directory: $!" );
+
+    return;
+  }
+
+  throw Error::Simple( "Cache directory $p_directory is writable by " .
+                       "other users" );
+}
+
+
+# a file in a private cache tree is only read if it's a plain file of ours
+
+sub _is_trusted_file
+{
+  my ( $self, $p_path ) = @_;
+
+  return 1 if $^O eq 'MSWin32';
+
+  return 1 unless ( $self->_get_effective_umask( ) & 022 ) == 022;
+
+  my $uid = ( lstat( $p_path ) )[4];
+
+  return defined $uid && -f _ && _Is_Trusted_Uid( $uid );
+}
+
+
+sub _get_effective_umask
+{
+  my ( $self ) = @_;
+
+  my $umask = $self->get_directory_umask( );
+
+  return defined $umask ? $umask : umask( );
+}
+
+
+sub _Is_Trusted_Uid
+{
+  my ( $p_uid ) = @_;
+
+  return $p_uid == $> || $p_uid == 0;
 }
 
 # the data is returned as reference to an array ( key, data )
@@ -648,6 +807,9 @@ sub _read_data
   my ( $self, $p_path ) = @_;
 
   Assert_Defined( $p_path );
+
+  $self->_is_trusted_file( $p_path ) or
+    return [ undef, undef ];
 
   my $frozen_data_ref = _Read_File_Without_Time_Modification( $p_path ) or
     return [ undef, undef ];
@@ -676,6 +838,11 @@ sub _write_data
   Assert_Defined( $p_data );
 
   _Make_Path( $p_path, $self->get_directory_umask( ) );
+
+  # Someone else may have created any of the directories just before we
+  # tried to, in which case _Make_Path quietly used theirs.
+
+  $self->_assert_safe_directories_to( $p_path );
 
   my $frozen_file = Freeze_Data( $p_data );
 

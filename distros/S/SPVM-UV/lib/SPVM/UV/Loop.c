@@ -645,3 +645,37 @@ int32_t SPVM__UV__Loop__tcp_init(SPVM_ENV* env, SPVM_VALUE* stack) {
   
   return 0;
 }
+
+int32_t SPVM__UV__Loop__udp_init(SPVM_ENV* env, SPVM_VALUE* stack) {
+  
+  int32_t error_id = 0;
+  
+  SPVM_OBJ* obj_uv_loop = stack[0].oval;
+  SPVM_OBJ* obj_uv_udp = stack[1].oval;
+  
+  if (!obj_uv_udp) {
+    return env->die(env, stack, "$uv_udp must be defined.", __func__, FILE_NAME, __LINE__);
+  }
+  
+  SPVM_OBJ* obj_loop = env->get_field_object_by_name(env, stack, obj_uv_udp, "loop", &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) return error_id;
+  if (obj_loop) {
+    return env->die(env, stack, "$uv_udp is already initialized.", __func__, FILE_NAME, __LINE__);
+  }
+  
+  uv_loop_t* uv_loop = env->get_pointer(env, stack, obj_uv_loop);
+  uv_udp_t* uv_udp = env->get_pointer(env, stack, obj_uv_udp);
+  
+  int32_t status = uv_udp_init(uv_loop, uv_udp);
+  
+  if (!(status == 0)) {
+    return env->die(env, stack, "uv_udp_init failed. status=%d.", __func__, FILE_NAME, __LINE__, status);
+  }
+  
+  stack[0].oval = obj_uv_loop;
+  stack[1].oval = obj_uv_udp;
+  env->call_instance_method_by_name(env, stack, "set_uv_handle", 2, &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) return error_id;
+  
+  return 0;
+}

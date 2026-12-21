@@ -56,13 +56,13 @@ sub new {
 	},
 	{#State 1
 		ACTIONS => {
-			'OPTION_OP' => 5,
-			"%%" => 7,
-			'PROLOGUE' => 3
+			'PROLOGUE' => 4,
+			"%%" => 5,
+			'OPTION_OP' => 7
 		},
 		GOTOS => {
-			'declaration' => 6,
-			'options' => 4
+			'options' => 6,
+			'declaration' => 3
 		}
 	},
 	{#State 2
@@ -71,40 +71,41 @@ sub new {
 		}
 	},
 	{#State 3
-		DEFAULT => -5
+		DEFAULT => -2
 	},
 	{#State 4
-		DEFAULT => -4
+		DEFAULT => -5
 	},
 	{#State 5
-		DEFAULT => -8,
+		ACTIONS => {
+			'GENERATOR_STRING' => 16,
+			"[" => 10,
+			'EOF_OP' => 11,
+			'CLASS' => 9,
+			'CHAR' => 20,
+			"(" => 25,
+			'NUMBER' => 14,
+			'RANGE' => 18,
+			'STRING' => 21
+		},
 		GOTOS => {
-			'optionlist' => 9
+			'alternation_generator' => 19,
+			'rules' => 15,
+			'rule' => 22,
+			'value' => 13,
+			'equivalence_generator' => 24,
+			'simple_alternation' => 12,
+			'equivalence_alternation' => 23,
+			'pattern' => 17
 		}
 	},
 	{#State 6
-		DEFAULT => -2
+		DEFAULT => -4
 	},
 	{#State 7
-		ACTIONS => {
-			'EOF_OP' => 13,
-			"[" => 15,
-			'CLASS' => 23,
-			'RANGE' => 20,
-			'STRING' => 17,
-			'CHAR' => 25,
-			"(" => 22,
-			'GENERATOR_STRING' => 11,
-			'NUMBER' => 19
-		},
+		DEFAULT => -8,
 		GOTOS => {
-			'equivalence_alternation' => 12,
-			'simple_alternation' => 24,
-			'rules' => 16,
-			'value' => 18,
-			'equivalence_generator' => 21,
-			'pattern' => 10,
-			'rule' => 14
+			'optionlist' => 26
 		}
 	},
 	{#State 8
@@ -112,285 +113,298 @@ sub new {
 	},
 	{#State 9
 		ACTIONS => {
-			'OPT_PREFIX' => 27
-		},
-		DEFAULT => -6,
-		GOTOS => {
-			'option' => 26
+			'IDENTIFIER' => 27
 		}
 	},
 	{#State 10
 		ACTIONS => {
-			"{" => 29,
-			'RETURN' => 28
+			'CHAR' => 20,
+			'CLASS' => 32,
+			'GENERATOR_STRING' => 28,
+			'STRING' => 21,
+			'NUMBER' => 14
+		},
+		GOTOS => {
+			'alternation_value' => 31,
+			'value' => 30,
+			'alternation' => 29
 		}
 	},
 	{#State 11
-		DEFAULT => -32
-	},
-	{#State 12
-		DEFAULT => -20
-	},
-	{#State 13
 		DEFAULT => -17
 	},
+	{#State 12
+		DEFAULT => -19
+	},
+	{#State 13
+		DEFAULT => -18
+	},
 	{#State 14
-		DEFAULT => -11
+		DEFAULT => -36
 	},
 	{#State 15
 		ACTIONS => {
-			'NUMBER' => 19,
-			'CHAR' => 25,
-			'STRING' => 17,
-			'GENERATOR_STRING' => 32,
-			'CLASS' => 31
+			'STRING' => 21,
+			'NUMBER' => 14,
+			'GENERATOR_STRING' => 16,
+			'RANGE' => 18,
+			"(" => 25,
+			'CLASS' => 9,
+			"[" => 10,
+			'EOF_OP' => 11,
+			"%%" => 35,
+			'CHAR' => 20
 		},
+		DEFAULT => -37,
 		GOTOS => {
-			'value' => 34,
-			'alternation_value' => 30,
-			'alternation' => 33
+			'alternation_generator' => 19,
+			'value' => 13,
+			'rule' => 34,
+			'equivalence_generator' => 24,
+			'epilogue_opt' => 33,
+			'equivalence_alternation' => 23,
+			'pattern' => 17,
+			'simple_alternation' => 12
 		}
 	},
 	{#State 16
-		ACTIONS => {
-			"(" => 22,
-			'STRING' => 17,
-			'CHAR' => 25,
-			"[" => 15,
-			'CLASS' => 23,
-			'NUMBER' => 19,
-			'GENERATOR_STRING' => 11,
-			'RANGE' => 20,
-			"%%" => 35,
-			'EOF_OP' => 13
-		},
-		DEFAULT => -35,
-		GOTOS => {
-			'equivalence_generator' => 21,
-			'pattern' => 10,
-			'equivalence_alternation' => 12,
-			'rule' => 36,
-			'simple_alternation' => 24,
-			'value' => 18,
-			'epilogue_opt' => 37
-		}
-	},
-	{#State 17
-		DEFAULT => -31
-	},
-	{#State 18
-		DEFAULT => -18
-	},
-	{#State 19
 		DEFAULT => -34
 	},
-	{#State 20
+	{#State 17
+		ACTIONS => {
+			'RETURN' => 36,
+			"{" => 37
+		}
+	},
+	{#State 18
+		DEFAULT => -23
+	},
+	{#State 19
 		DEFAULT => -22
 	},
+	{#State 20
+		DEFAULT => -35
+	},
 	{#State 21
-		DEFAULT => -21
-	},
-	{#State 22
-		ACTIONS => {
-			'NUMBER' => 19,
-			'STRING' => 17,
-			'CHAR' => 25,
-			'GENERATOR_STRING' => 11
-		},
-		GOTOS => {
-			'alternation' => 38,
-			'value' => 34,
-			'alternation_value' => 30
-		}
-	},
-	{#State 23
-		ACTIONS => {
-			'IDENTIFIER' => 39
-		}
-	},
-	{#State 24
-		DEFAULT => -19
-	},
-	{#State 25
 		DEFAULT => -33
 	},
+	{#State 22
+		DEFAULT => -11
+	},
+	{#State 23
+		DEFAULT => -20
+	},
+	{#State 24
+		DEFAULT => -21
+	},
+	{#State 25
+		ACTIONS => {
+			'STRING' => 21,
+			'NUMBER' => 14,
+			'CHAR' => 20,
+			'GENERATOR_STRING' => 38
+		},
+		GOTOS => {
+			'alternation_value' => 31,
+			'value' => 30,
+			'alternation' => 39
+		}
+	},
 	{#State 26
-		DEFAULT => -7
+		ACTIONS => {
+			'OPT_PREFIX' => 40
+		},
+		DEFAULT => -6,
+		GOTOS => {
+			'option' => 41
+		}
 	},
 	{#State 27
-		ACTIONS => {
-			"=" => 40
-		}
+		DEFAULT => -24
 	},
 	{#State 28
 		ACTIONS => {
-			'IDENTIFIER' => 41,
-			"(" => 43
+			"]" => 42
 		},
-		GOTOS => {
-			'terminal_name' => 44,
-			'returned_name' => 42
-		}
+		DEFAULT => -34
 	},
 	{#State 29
 		ACTIONS => {
-			'RETURN' => 45
+			"]" => 44,
+			"|" => 43
 		}
 	},
 	{#State 30
-		ACTIONS => {
-			"|" => 46
-		}
+		DEFAULT => -32
 	},
 	{#State 31
 		ACTIONS => {
-			'IDENTIFIER' => 47
+			"|" => 45
 		}
 	},
 	{#State 32
 		ACTIONS => {
-			"]" => 48
-		},
-		DEFAULT => -32
-	},
-	{#State 33
-		ACTIONS => {
-			"|" => 49,
-			"]" => 50
+			'IDENTIFIER' => 46
 		}
 	},
+	{#State 33
+		DEFAULT => -1
+	},
 	{#State 34
-		DEFAULT => -30
+		DEFAULT => -10
 	},
 	{#State 35
 		ACTIONS => {
-			'EPILOGUE' => 51
+			'EPILOGUE' => 47
 		}
 	},
 	{#State 36
-		DEFAULT => -10
+		ACTIONS => {
+			"(" => 51,
+			'IDENTIFIER' => 48
+		},
+		GOTOS => {
+			'terminal_name' => 49,
+			'returned_name' => 50
+		}
 	},
 	{#State 37
-		DEFAULT => -1
+		ACTIONS => {
+			'RETURN' => 52
+		}
 	},
 	{#State 38
 		ACTIONS => {
-			"|" => 49,
-			")" => 52
-		}
+			")" => 53
+		},
+		DEFAULT => -34
 	},
 	{#State 39
-		DEFAULT => -23
+		ACTIONS => {
+			")" => 54,
+			"|" => 43
+		}
 	},
 	{#State 40
 		ACTIONS => {
-			'STRING' => 53
+			"=" => 55
 		}
 	},
 	{#State 41
-		DEFAULT => -16
+		DEFAULT => -7
 	},
 	{#State 42
-		ACTIONS => {
-			";" => 54
-		}
+		DEFAULT => -30
 	},
 	{#State 43
 		ACTIONS => {
-			'IDENTIFIER' => 41
+			'NUMBER' => 14,
+			'STRING' => 21,
+			'GENERATOR_STRING' => 16,
+			'CHAR' => 20
 		},
 		GOTOS => {
-			'terminal_name' => 55
+			'alternation_value' => 56,
+			'value' => 30
 		}
 	},
 	{#State 44
-		DEFAULT => -14
+		DEFAULT => -29
 	},
 	{#State 45
 		ACTIONS => {
-			'IDENTIFIER' => 41,
-			"(" => 43
+			'NUMBER' => 14,
+			'STRING' => 21,
+			'GENERATOR_STRING' => 16,
+			'CHAR' => 20
 		},
 		GOTOS => {
-			'terminal_name' => 44,
-			'returned_name' => 56
+			'value' => 30,
+			'alternation_value' => 57
 		}
 	},
 	{#State 46
 		ACTIONS => {
-			'STRING' => 17,
-			'CHAR' => 25,
-			'NUMBER' => 19,
-			'GENERATOR_STRING' => 11
-		},
-		GOTOS => {
-			'alternation_value' => 57,
-			'value' => 34
-		}
-	},
-	{#State 47
-		ACTIONS => {
 			"]" => 58
 		}
 	},
+	{#State 47
+		DEFAULT => -38
+	},
 	{#State 48
-		DEFAULT => -29
+		DEFAULT => -16
 	},
 	{#State 49
-		ACTIONS => {
-			'GENERATOR_STRING' => 11,
-			'NUMBER' => 19,
-			'STRING' => 17,
-			'CHAR' => 25
-		},
-		GOTOS => {
-			'alternation_value' => 59,
-			'value' => 34
-		}
+		DEFAULT => -14
 	},
 	{#State 50
-		DEFAULT => -28
+		ACTIONS => {
+			";" => 59
+		}
 	},
 	{#State 51
-		DEFAULT => -36
+		ACTIONS => {
+			'IDENTIFIER' => 48
+		},
+		GOTOS => {
+			'terminal_name' => 60
+		}
 	},
 	{#State 52
-		DEFAULT => -27
+		ACTIONS => {
+			'IDENTIFIER' => 48,
+			"(" => 51
+		},
+		GOTOS => {
+			'returned_name' => 61,
+			'terminal_name' => 49
+		}
 	},
 	{#State 53
-		DEFAULT => -9
+		DEFAULT => -31
 	},
 	{#State 54
-		DEFAULT => -13
+		DEFAULT => -28
 	},
 	{#State 55
 		ACTIONS => {
-			")" => 60
+			'STRING' => 62
 		}
 	},
 	{#State 56
-		ACTIONS => {
-			";" => 61
-		}
+		DEFAULT => -27
 	},
 	{#State 57
-		DEFAULT => -25
-	},
-	{#State 58
-		DEFAULT => -24
-	},
-	{#State 59
 		DEFAULT => -26
 	},
+	{#State 58
+		DEFAULT => -25
+	},
+	{#State 59
+		DEFAULT => -13
+	},
 	{#State 60
-		DEFAULT => -15
+		ACTIONS => {
+			")" => 63
+		}
 	},
 	{#State 61
 		ACTIONS => {
-			"}" => 62
+			";" => 64
 		}
 	},
 	{#State 62
+		DEFAULT => -9
+	},
+	{#State 63
+		DEFAULT => -15
+	},
+	{#State 64
+		ACTIONS => {
+			"}" => 65
+		}
+	},
+	{#State 65
 		DEFAULT => -12
 	}
 ],
@@ -537,32 +551,32 @@ sub
 sub
 #line 134 "etc/terminal_parser_grammar.yp"
 {
-                          $_[1][0];
+                          $_[1];
 			}
 	],
 	[#Rule 23
-		 'pattern', 2,
+		 'pattern', 1,
 sub
 #line 139 "etc/terminal_parser_grammar.yp"
+{
+                          $_[1][0];
+			}
+	],
+	[#Rule 24
+		 'pattern', 2,
+sub
+#line 144 "etc/terminal_parser_grammar.yp"
 {
                           {data => [], class => $_[2][0], type => 'class'};
 			}
 	],
-	[#Rule 24
+	[#Rule 25
 		 'pattern', 4,
 sub
-#line 144 "etc/terminal_parser_grammar.yp"
+#line 149 "etc/terminal_parser_grammar.yp"
 {
                           {data => [], class => $_[3][0],
                             type => 'equivalence class'};
-			}
-	],
-	[#Rule 25
-		 'alternation', 3,
-sub
-#line 152 "etc/terminal_parser_grammar.yp"
-{
-                          { data => [$_[1][0],$_[3][0]],type => 'alternation'};
 			}
 	],
 	[#Rule 26
@@ -570,41 +584,54 @@ sub
 sub
 #line 157 "etc/terminal_parser_grammar.yp"
 {
-                          {data => [@{$_[1]->{'data'}},$_[3][0]],type => 'alternation'};
+                          { data => [$_[1][0],$_[3][0]],type => 'alternation'};
 			}
 	],
 	[#Rule 27
-		 'simple_alternation', 3,
+		 'alternation', 3,
 sub
-#line 164 "etc/terminal_parser_grammar.yp"
+#line 162 "etc/terminal_parser_grammar.yp"
 {
-                          {data => $_[2]->{'data'},type => 'alternation'};
+                          {data => [@{$_[1]->{'data'}},$_[3][0]],type => 'alternation'};
 			}
 	],
 	[#Rule 28
-		 'equivalence_alternation', 3,
+		 'simple_alternation', 3,
 sub
-#line 171 "etc/terminal_parser_grammar.yp"
+#line 170 "etc/terminal_parser_grammar.yp"
 {
-                          {data => $_[2]->{'data'},type => 'equivalence alternation'};
+                          {data => $_[2]->{'data'},
+                            type => _Ends_In_Generator($_[2]->{'data'}) ? 'alternation generator' : 'alternation'};
 			}
 	],
 	[#Rule 29
-		 'equivalence_generator', 3,
+		 'equivalence_alternation', 3,
 sub
 #line 178 "etc/terminal_parser_grammar.yp"
+{
+                          {data => $_[2]->{'data'},
+                            type => _Ends_In_Generator($_[2]->{'data'}) ? 'equivalence generator'
+                              : 'equivalence alternation'};
+			}
+	],
+	[#Rule 30
+		 'equivalence_generator', 3,
+sub
+#line 187 "etc/terminal_parser_grammar.yp"
 {
                           {data => $_[2][0],type => 'equivalence generator'};
 			}
 	],
-	[#Rule 30
-		 'alternation_value', 1, undef
-	],
 	[#Rule 31
-		 'value', 1, undef
+		 'alternation_generator', 3,
+sub
+#line 195 "etc/terminal_parser_grammar.yp"
+{
+                          {data => $_[2][0],type => 'alternation generator'};
+			}
 	],
 	[#Rule 32
-		 'value', 1, undef
+		 'alternation_value', 1, undef
 	],
 	[#Rule 33
 		 'value', 1, undef
@@ -613,12 +640,18 @@ sub
 		 'value', 1, undef
 	],
 	[#Rule 35
-		 'epilogue_opt', 0, undef
+		 'value', 1, undef
 	],
 	[#Rule 36
+		 'value', 1, undef
+	],
+	[#Rule 37
+		 'epilogue_opt', 0, undef
+	],
+	[#Rule 38
 		 'epilogue_opt', 2,
 sub
-#line 199 "etc/terminal_parser_grammar.yp"
+#line 217 "etc/terminal_parser_grammar.yp"
 {
       $EPILOGUE=$_[2]
     }
@@ -628,7 +661,7 @@ sub
     bless($self,$class);
 }
 
-#line 204 "etc/terminal_parser_grammar.yp"
+#line 222 "etc/terminal_parser_grammar.yp"
 
 
 sub _Error
@@ -638,6 +671,17 @@ sub _Error
   my ($what) = $$value[0] ? "input: '$$value[0]'" : "end of input";
 
   _SyntaxError(1, "Unexpected $what", $$value[1]);
+}
+
+#-----------------------------------------------------------------------------------------------------------------------
+
+# Whether the last of a list of values is a generator, as in ( 0 | "#" ): a double-quoted string with a "#" that isn't
+# escaped
+sub _Ends_In_Generator
+{
+  my $values = shift;
+
+  return $values->[-1] =~ /^"(?:.*[^\\])?#/;
 }
 
 #-----------------------------------------------------------------------------------------------------------------------
@@ -719,10 +763,11 @@ sub _Next_Token
     return ('EPILOGUE', [substr($$input, $pos), $old_lineno]);
   };
 
-  #Skip blanks
+  # Skip blanks. In a list, a "#" before the next | ) or ] is a generator, as in ( 0 | # ), not a comment.
+  my $comment = $lexlevel eq 'rules' && $in_list ? qr/\#(?![ \t]*[|)\]])[^\n]*\n/ : qr/\#[^\n]*\n/;
   $$input =~ m{\G((?:
                             \s+           # any white space char
-                        |   \#[^\n]*\n    # Perl like comments
+                        |   $comment      # Perl like comments
                         |   /\*.*?\*/     # C like comments
                         |   //[^\n]*\n    # C++ like comments
                         )+)}xsgc

@@ -59,7 +59,7 @@ sub run_verify {
     push @header_lines, $current if $current ne '';
 
     # Run callbacks, with the envelope the top signature names, as the MTA
-    # the message was sent to would see it (-11 section 14.4 checks it).
+    # the message was sent to would see it (-12 section 14.4 checks it).
     my ($top) = sort { $b->sequence <=> $a->sequence }
                 map  { Mail::DKIM2::Signature->parse((split /:/, $_, 2)[1]) }
                 grep { /^DKIM2-Signature\s*:/i } @header_lines;
@@ -635,7 +635,7 @@ for my $c (
     my $verify_handler = run_inbound_verify($signed_msg, $snapshot_dir);
     my $modified = $signed_msg;
     $modified =~ s/(\r\n\r\n)[^\r\n]+/${1}A rewritten first body line/ or die;
-    # -11 section 11.2: a hop that records a real body Recipe changes From
+    # -12 section 11.2: a hop that records a real body Recipe changes From
     # too; with a Null Recipe it may keep it.
     if ($want eq 'diff') {
         $modified =~ s/^From:[^\r]*(?:\r\n[ \t][^\r]*)*/From: Bron via forwarder <forwarder\@test2.dkim2.com>/mi or die;
@@ -814,7 +814,7 @@ for my $c (
     $msg =~ s/\n/\r\n/gs;
     # An unsigned m=2 (wrong hashes) over the signed m=1, and no token: the
     # gate refuses. The message carries the sender's i=1, so it is not sent
-    # on (-11 section 13): 550 5.7.1.
+    # on (-12 section 13): 550 5.7.1.
     my $bad = 'A' x 43 . '=';
     my $with = "Message-Instance: m=2; h=sha256:$bad:$bad\r\n" . $msg;
     my ($h, $mock) = run_outbound_sign($with, $snapshot_dir);
@@ -835,7 +835,7 @@ for my $c (
        'no signature: removal recorded');
 }
 
-# --- -11 section 14.4: the envelope must match the top signature ---
+# --- -12 section 14.4: the envelope must match the top signature ---
 {
     my $msg = make_originator_message();
     my $top = (sort { $b->sequence <=> $a->sequence }

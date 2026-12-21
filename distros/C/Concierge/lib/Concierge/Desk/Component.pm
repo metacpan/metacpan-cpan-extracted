@@ -1,25 +1,49 @@
-package Concierge::Desk::Component v0.14.2;
+package Concierge::Desk::Component v0.15.2;
 use v5.36;
 
-our $VERSION = 'v0.14.2';
+our $VERSION = 'v0.15.2';
 
 # ABSTRACT: Contract documentation for additional Concierge desk components
 
-# probe_component($class, $payload) -- the one functional sub this module
-# contains (see POD, "This module is B<pure documentation>" below for the
-# single exception this carves out). Shared by Concierge::Desk::Setup's
-# build_desk() (tier 1b) and Concierge's open_desk() (tier 2) for 'defer'
-# components, so the two call sites can never drift out of sync. Plain
-# package-qualified function, not a method -- Component.pm is never
-# instantiated and nothing inherits from it.
-sub probe_component ($class, $payload) {
-    return $class->probe($payload) if $class->can('probe');
+# probe_component($class, $payload, $min_version) -- shared by
+# Concierge::Desk::Setup's build_desk() (tier 1b) and Concierge's
+# open_desk() (tier 2) for 'defer' components, so the two call sites can
+# never drift out of sync. Plain package-qualified function, not a
+# method -- Component.pm is never instantiated and nothing inherits from
+# it. $min_version is optional; when given, it's checked (via Perl's own
+# UNIVERSAL::VERSION) only after the reachability check already passed,
+# so a version mismatch is reported distinctly from an unreachable class.
+sub probe_component ($class, $payload, $min_version = undef) {
+    my $result = $class->can('probe') ? $class->probe($payload) : do {
+        my $ok = eval {
+            (my $file = $class) =~ s{::}{/}g;
+            require "$file.pm";
+            1;
+        };
+        $ok ? { success => 1 } : { success => 0, message => $@ };
+    };
+    return $result unless $result->{success} && defined $min_version;
+    my $ok = eval { $class->VERSION($min_version); 1 };
+    return $ok ? $result : { success => 0, message => $@ };
+}
+
+# build_component($class, $payload, $min_version) -- actually constructs
+# a component instance (not just a cheap reachability check), enforcing
+# $min_version first if given. Shared by Concierge's open_desk() (the
+# non-defer path), Concierge::Desk::DeferredComponent (first-use build),
+# and Concierge::Desk::UnavailableComponent (lazy revalidation attempt),
+# so all three agree on what "successfully building this component"
+# means and can never drift apart on min_version enforcement.
+sub build_component ($class, $payload, $min_version = undef) {
+    my $comp;
     my $ok = eval {
         (my $file = $class) =~ s{::}{/}g;
         require "$file.pm";
+        $class->VERSION($min_version) if defined $min_version;
+        $comp = $class->new($payload);
         1;
     };
-    return $ok ? { success => 1 } : { success => 0, message => $@ };
+    return $ok ? { success => 1, component => $comp } : { success => 0, message => $@ };
 }
 
 1;
@@ -32,13 +56,17 @@ Concierge::Desk::Component - Contract documentation for additional Concierge des
 
 =head1 VERSION
 
-v0.14.2
+v0.15.2
 
 =head1 DESCRIPTION
 
 C<Concierge::Desk::Component> documents the minimal contract a module must
 follow to be usable as an additional component in a Concierge desk (wired
 up via a C<components> block in L<Concierge::Desk::Setup/build_desk>).
+Satisfying this contract is what lets Concierge assure the component's
+availability -- loading it reliably at desk-open time and reporting
+clearly if it can't be -- without otherwise participating in how the
+component works.
 
 This module is almost entirely documentation. Its one exception is
 C<probe_component()> (see L</PROBING: CHEAP REACHABILITY CHECKS FOR
@@ -134,6 +162,7 @@ C<$max_wait_for_load> convention and the blocking-retry warning.
 =head2 probe_component
 
     my $result = Concierge::Desk::Component::probe_component($class, $payload);
+    my $result = Concierge::Desk::Component::probe_component($class, $payload, $min_version);
     # { success => 1 }  or  { success => 0, message => '...' }
 
 A plain package-qualified function -- B<not> a method call, since this
@@ -143,17 +172,39 @@ probe, for every C<defer> entry, immediately after C<setup()> succeeds)
 and C<< Concierge->open_desk() >> (open-time revalidation, for every
 C<defer> entry), so the two call sites can never drift apart.
 
-If C<$class> implements C<probe>, C<probe_component()> simply calls and
-returns C<< $class->probe($payload) >>. If C<$class> does not implement
+If C<$class> implements C<probe>, C<probe_component()> simply calls
+C<< $class->probe($payload) >>. If C<$class> does not implement
 C<probe>, it falls back to a default check equivalent to what already
 happens implicitly for every non-C<defer> component: can the class even
 be C<require>d. This is the same default used at both the build-time and
 open-time call sites -- nothing is ever silently skipped for a C<defer>
 component merely because it lacks a C<probe> method.
 
+The optional third argument, C<$min_version>, is checked (via Perl's own
+C<UNIVERSAL::VERSION> -- see L</build_component> below) only after the
+reachability check above already succeeded, so a version mismatch is
+reported distinctly from an unreachable class. See
+L<Concierge/Additional Components> for the C<min_version> config option
+this supports.
+
 Both C<Concierge.pm> and C<Concierge::Desk::Setup> declare their own
 explicit C<use Concierge::Desk::Component;> to call this function, rather
 than relying on one loading it as a side effect of the other.
+
+=head2 build_component
+
+    my $result = Concierge::Desk::Component::build_component($class, $payload);
+    my $result = Concierge::Desk::Component::build_component($class, $payload, $min_version);
+    # { success => 1, component => $obj }  or  { success => 0, message => '...' }
+
+Unlike C<probe_component()>, this actually constructs the component:
+C<require>s C<$class>, checks C<$min_version> if given, then calls
+C<< $class->new($payload) >>, catching any exception from either step.
+Shared by C<< Concierge->open_desk() >> (the non-C<defer> path),
+L<Concierge::Desk::DeferredComponent> (the first-use build), and
+L<Concierge::Desk::UnavailableComponent> (a lazy revalidation attempt),
+so all three agree on what "successfully building this component" means
+and never drift apart on C<min_version> enforcement.
 
 =head1 UNAVAILABLE COMPONENT SUBSTITUTION
 
@@ -162,7 +213,12 @@ config block and its C<new()> dies at C<open_desk()> time, Concierge
 substitutes a L<Concierge::Desk::UnavailableComponent> object in its
 place rather than failing the whole desk open. Every method call on that
 stand-in -- via C<AUTOLOAD> -- returns
-C<< { success => 0, message => "Component '$name' unavailable: $reason" } >>.
+C<< { success => 0, message => "Component '$name' unavailable: $reason" } >>,
+unless C<revalidate_after> is configured and enough time has passed to
+trigger a lazy re-attempt (see L<Concierge::Desk::UnavailableComponent>
+and L<Concierge/Additional Components>) -- in which case a successful
+re-attempt delegates this call, and every call after it, to the real
+component instead.
 
 B<Caveat:> C<AUTOLOAD> does not make C<can()> or C<isa()> report true for
 the methods it's standing in for. Application code that probes a
@@ -173,7 +229,7 @@ returns the expected failure hashref. The correct pattern is to call the
 method directly and check C<< $result->{success} >> -- never probe with
 C<can>/C<isa> first:
 
-    my $result = $concierge->organizations->add_record($id, \%data);
+    my $result = $concierge->some_component->add_record($id, \%data);
     unless ($result->{success}) {
         # handle $result->{message} -- this branch also
         # correctly handles an UnavailableComponent substitution
@@ -206,6 +262,43 @@ This note exists purely so that whoever eventually designs and
 implements C<compose()> starts by looking here, not to commit to any
 particular design, timeline, or even the certainty that it will be
 built at all.
+
+=head1 FORWARD REFERENCE: AVAILABILITY-CHANGE CALLBACKS
+
+B<This section is a flag for future editing, not documentation of
+existing behavior.> No such callback exists anywhere in Concierge today,
+nothing described below is implemented, and no API for it has been
+finalized or even designed.
+
+Today, an application only learns that an added component's
+availability has changed in two ways: the C<warnings> entry
+C<open_desk()> adds for a component that resolved to
+L<Concierge::Desk::UnavailableComponent>, or a C<< { success => 0,
+... } >> result from actually calling one of its methods -- or, once a
+C<revalidate_after> re-attempt succeeds (see
+L<Concierge::Desk::UnavailableComponent> and L</UNAVAILABLE COMPONENT
+SUBSTITUTION> above), simply by that same call starting to succeed. All
+of these are passive -- the application has to be looking (a log line, a
+checked return value) at the right moment; nothing pushes the change to
+it proactively.
+
+The idea under consideration is some future, optional pair of hooks --
+tentatively C<on_unavailable> and C<on_recovered> -- supplied at
+C<open_desk()> time (not persisted in C<concierge.conf>, since a coderef
+isn't serializable) and invoked the moment a component's availability
+changes, so the application can decide for itself how (or whether) to
+surface that to a user -- a log line, an ops alert, a banner, nothing at
+all -- rather than only finding out via a passive call result. Concierge's
+own involvement would still end at invoking the hook; it would not
+inspect or act on what the hook does, consistent with every other way
+Concierge stays out of a component's own behavior. C<revalidate_after>'s
+lazy, on-access re-attempt already supplies the "has it recovered?"
+detection this would build on -- what's missing is only the proactive
+push, not the underlying check.
+
+This note exists purely so that whoever eventually designs this starts
+by looking here, not to commit to any particular design, timing, or even
+the certainty that it will be built at all.
 
 =head1 SEE ALSO
 

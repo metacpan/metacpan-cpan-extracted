@@ -177,8 +177,9 @@ subtest '/paths correctness' => sub {
         '/h/#/i' => {},                     # invalid
         '/j/{foo?bar}' => p('foo?bar'),     # valid, but weird
         '/k/{foo#bar}' => p('foo#bar'),     # valid, but weird
+        '/läst/{id}' => p('id'),            # invalid
         '/{foo}%2f{bar}' => p(qw(foo bar)), # valid
-        '/täst/{id}' => p('id'),            # invalid
+        '/z%21' => {},                      # invalid (%21 should be unescaped as !)
       },
     },
   );
@@ -215,7 +216,12 @@ subtest '/paths correctness' => sub {
         keywordLocation => jsonp('/paths', $_),
         absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#'.jsonp('/paths', $_))->to_string,
         error => 'invalid path template "'.$_.'"',
-      }, '/e/{e{}', '/f/?/g', '/h/#/i', '/täst/{id}'), # } for the editor
+      }, '/e/{e{}', '/f/?/g', '/h/#/i', '/läst/{id}'), # } for the editor
+      {
+        keywordLocation => '/paths/~1z%21',
+        absoluteKeywordLocation => 'http://localhost:1234/api#/paths/~1z%2521',
+        error => 'improperly encoded character "%21" in path "/z%21"',
+      },
     ],
     'duplicate paths or template variables are not permitted',
   );
@@ -229,7 +235,8 @@ subtest '/paths correctness' => sub {
 '/paths/~1e~1{e{}': invalid path template "/e/{e{}"
 '/paths/~1f~1?~1g': invalid path template "/f/?/g"
 '/paths/~1h~1#~1i': invalid path template "/h/#/i"
-'/paths/~1täst~1{id}': invalid path template "/täst/{id}"
+'/paths/~1läst~1{id}': invalid path template "/läst/{id}"
+'/paths/~1z%21': improperly encoded character "%21" in path "/z%21"
 ERRORS
   # } for the editor
 
@@ -924,6 +931,7 @@ servers:
     name: my server
   - url: http://example.com/name2         # invalid
     name: my server
+  - url: http://example.com/z%21          # invalid (%21 should be unescaped as !)
 YAML
 
   my $doc = JSON::Schema::Modern::Document::OpenAPI->new(
@@ -1002,6 +1010,11 @@ YAML
           absoluteKeywordLocation => 'http://localhost:1234/api#'.$_.'/servers/17/url',
           error => 'server name "my server" is not unique',
         },
+        {
+          keywordLocation => $_.'/servers/18/url',
+          absoluteKeywordLocation => 'http://localhost:1234/api#'.$_.'/servers/18/url',
+          error => 'improperly encoded character "%21" in url',
+        },
       ), '/paths/~1foo/get', '/paths/~1foo', '',
     ],
     'all issues with server entries found (3.2)',
@@ -1020,6 +1033,7 @@ YAML
 '/paths/~1foo/get/servers/9/url': invalid server url "http://{host}.com/{pa{th}"
 '/paths/~1foo/get/servers/10/url': invalid server url "http://example.com/^illegal"
 '/paths/~1foo/get/servers/17/url': server name "my server" is not unique
+'/paths/~1foo/get/servers/18/url': improperly encoded character "%21" in url
 '/paths/~1foo/servers/0/variables/version/default': server default is not a member of enum
 '/paths/~1foo/servers/1/url': duplicate of templated server url "https://example.com/{version}/{greeting}"
 '/paths/~1foo/servers/1': "variables" property is required for templated server urls
@@ -1032,6 +1046,7 @@ YAML
 '/paths/~1foo/servers/9/url': invalid server url "http://{host}.com/{pa{th}"
 '/paths/~1foo/servers/10/url': invalid server url "http://example.com/^illegal"
 '/paths/~1foo/servers/17/url': server name "my server" is not unique
+'/paths/~1foo/servers/18/url': improperly encoded character "%21" in url
 '/servers/0/variables/version/default': server default is not a member of enum
 '/servers/1/url': duplicate of templated server url "https://example.com/{version}/{greeting}"
 '/servers/1': "variables" property is required for templated server urls
@@ -1044,13 +1059,14 @@ YAML
 '/servers/9/url': invalid server url "http://{host}.com/{pa{th}"
 '/servers/10/url': invalid server url "http://example.com/^illegal"
 '/servers/17/url': server name "my server" is not unique
+'/servers/18/url': improperly encoded character "%21" in url
 ERRORS
 
   memory_cycle_ok($doc, 'no leaks in the document object');
 
   # /servers/../name is not defined in 3.0
   delete $_->{name} foreach $schema->{servers}->@*;
-  splice $expected_errors->@*, $_, 1 foreach 35, 23, 11;
+  splice $expected_errors->@*, $_, 1 foreach 37, 24, 11;
 
   $doc = JSON::Schema::Modern::Document::OpenAPI->new(
     canonical_uri => 'http://localhost:1234/api',

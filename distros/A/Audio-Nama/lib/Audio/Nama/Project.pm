@@ -1,15 +1,23 @@
 # --------- Project related subroutines ---------
 {
 package Audio::Nama::Project;
-use v5.36; use Carp;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
-sub hello { my $self = shift; say "hello $self: ",Audio::Nama::Dumper $Audio::Nama::project}
+sub hello ($self) { Audio::Nama::notify("hello $self: ", Audio::Nama::Dumper($Audio::Nama::project)) }
 }
 {
 package Audio::Nama;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 use Carp;
-use File::Slurp;
+use Path::Tiny qw(path);
 
 # this sub caches the symlink-resolved form of the 
 # project root directory
@@ -88,21 +96,23 @@ sub initialize_project_data {
 	$project->{nama_version} = $VERSION;
 	( $project->{nama_commit} ) = 
 	qw( 
-		9bb448f75
+		b6bb7607b
 
 	);
 	$project->{repo} = undef;
 	$project->{artist} = undef;
 	$project->{bunch} = {};	
 	$project->{sample_rate} = $config->{sample_rate};
-	
+	$project->{redo_stack} = [];
+
+	$midi = {};
+
 	create_system_buses();
 	$this_bus = 'Main';
 
 	$setup->{wav_info} = {};
 	
-	clear_offset_run_vars();
-	$mode->{offset_run} = 0;
+	clear_timeline_adjustment();
 	$this_edit = undef;
 	
 	{
@@ -116,16 +126,17 @@ sub initialize_project_data {
 	$this_engine->reset_ecasound_selections_cache();
 
 	$text->{command_history} //= [];
-
 }
+
 
 sub create_project_dirs {
-	map{create_dir($_)} project_dir(), this_wav_dir(), waveform_dir() 
+    create_dir($_) for
+        project_dir(),
+        join_path(project_dir(), '.wav'),
+        waveform_dir();
 }
 sub create_file_stubs {
-		write_file($file->state_store, "{}\n") unless -e $file->state_store;
-		write_file($file->midi_store,    "\n") unless -e $file->midi_store; 
-#		write_file($file->tempo_map,     "\n") unless -e $file->tempo_map;
+		path($file->state_store)->spew_utf8("{}\n") unless -e $file->state_store;
 }
 sub load_project {
 	logsub((caller(0))[3]);
@@ -136,8 +147,8 @@ sub load_project {
 	if (not $project->{name} or not -d project_dir() and not $args{create})
 	{
 		no warnings 'uninitialized';
-		Audio::Nama::pager_newline(qq(Project "$project->{name}" not found. Loading project "Untitled".)); 
-		load_project(name => 'Untitled', create => 1);
+		Audio::Nama::notify(qq(Project "$project->{name}" not found. Loading project "Untitled".));
+		return load_project(name => 'Untitled', create => 1);
 
 	}
 	create_project_dirs() if $args{create};
@@ -147,13 +158,15 @@ sub load_project {
 	
 	teardown_engine();
 	trigger_rec_cleanup_hooks();
+	close_hotkey_popup();
 	initialize_project_data();
 	remove_riff_header_stubs(); 
 	cache_wav_info();
 	refresh_wav_cache();
 	initialize_project_repository();
+	clear_midi_state() if $config->{use_midi};
 	restore_state($args{settings}) unless $config->{opts}->{M} ;
-
+	setup_midi_devices() if $config->{use_midi};
 	$config->{opts}->{M} = 0; # enable 
 	
 	initialize_mixer();
@@ -187,7 +200,7 @@ sub initialize_mixer {
 			name => 'Main',
 			send_type => 'soundcard',
 			send_id => 1,
-			width => 2,
+			input_channels => 2,
 			rw => MON,
 			source_type => 'bus',
 			source_id => 'Main',
@@ -196,7 +209,7 @@ sub initialize_mixer {
 		my $mixdown = Audio::Nama::MixDownTrack->new( 
 			group => 'Mixdown', 
 			name => 'Mixdown', 
-			width => 2,
+			input_channels => 2,
 			rw => OFF,
 			source_type => 'track',
 			source_id => 'Main',
@@ -297,7 +310,7 @@ sub new_project_template {
 	# save current project status to temp state file 
 	
 	my $previous_state = '_previous_state.json';
-	save_state($previous_state);
+	save_state(join_path(project_dir(), $previous_state));
 
 	# edit current project into a template
 	
@@ -361,13 +374,14 @@ sub use_project_template {
 	);
 }
 sub list_project_templates {
-	my @templates= map{ /(.+?)\.json$/; $1}  read_dir(join_path(project_root(), "templates"));
+	my @templates = map { /(.+?)\.json$/; $1 }
+		map { $_->basename } path(project_root(), "templates")->children;
 	
 	pager(join "\n","Templates:",@templates);
 }
 sub remove_project_template {
 	map{my $name = $_; 
-		pager("$name: removing template");
+		Audio::Nama::notify("$name: removing template");
 		$name .= ".yml" unless $name =~ /\.yml$/;
 		unlink join_path( project_root(), "templates", $name);
 	} @_;

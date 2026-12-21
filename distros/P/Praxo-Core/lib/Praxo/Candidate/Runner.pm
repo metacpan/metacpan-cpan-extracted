@@ -2,10 +2,11 @@ package Praxo::Candidate::Runner;
 
 use strict;
 use warnings;
-use Scalar::Util qw(blessed);
+use Scalar::Util qw(blessed looks_like_number refaddr);
 use Praxo::Agent ();
 use Praxo::Models ();
 use Praxo::Errors ();
+use Praxo::Execution ();
 use Praxo::Json ();
 use Praxo::Candidate::Options ();
 use Praxo::Candidate::Errors ();
@@ -23,9 +24,21 @@ sub new {
 
 sub run {
     my ($self, $session, $prompt) = @_;
+    my $deadline = $self->{options}{deadline};
+    if (defined $deadline
+        && (!looks_like_number($deadline) || $deadline <= 0)) {
+        die Praxo::Candidate::Error->new(
+            'AGENT_DEADLINE_EXCEEDED', 'lifecycle', 'run.execute',
+        );
+    }
     my $effective = Praxo::Candidate::Boundary::call('run.validate', sub {
         return _snapshot($self->{options}, $self->{assembly});
     });
+    if (defined $effective->{deadline}) {
+        return Praxo::Execution::with_deadline_scope($effective->{deadline}, sub {
+            return _execute($effective, $session, $prompt);
+        });
+    }
     return _execute($effective, $session, $prompt);
 }
 
@@ -161,6 +174,21 @@ sub _snapshot {
     return bless \%effective, 'Praxo::Candidate::Options';
 }
 
+sub _raw_error {
+    my ($error) = @_;
+    my $current = $error;
+    for (1 .. 8) {
+        last unless blessed($current)
+            && $current->isa('Praxo::Candidate::Error')
+            && defined $current->cause;
+        my $next = $current->cause;
+        last if !defined($next);
+        last if ref($next) && refaddr($next) == refaddr($current);
+        $current = $next;
+    }
+    return $current;
+}
+
 sub _wrap_middleware {
     my ($middleware) = @_;
     my %handlers;
@@ -205,17 +233,18 @@ sub _execute {
     if (!$before_ok) {
         my $error = $@;
         my $classified = Praxo::Candidate::Boundary::classify($error, 'run.execute');
-        eval {
-            _after_run($options, \@entered, undef, $error);
-            1;
-        };
+        my $after_error = _after_run($options, \@entered, undef, $error);
+        Praxo::Errors::attach_secondary($classified, _raw_error($after_error))
+            if $after_error;
         die $classified;
     }
     my $ok = eval {
+        Praxo::Execution::check_deadline();
         Praxo::Candidate::Tools::_emit(
             $options, 'run.started', $session->{id}, $run_id,
         );
         for $step (1 .. $max_steps) {
+            Praxo::Execution::check_deadline();
             Praxo::Candidate::Tools::_check_cancelled($options);
             Praxo::Candidate::Tools::_authorize($options, Praxo::Models::action(
                 kind => 'model.generate', session_id => $session->{id},
@@ -231,7 +260,9 @@ sub _execute {
                 tools => $options->{tools} ? $options->{tools}->specs() : [],
                 tool_choice => $options->{tool_choice},
             );
+            Praxo::Execution::check_deadline();
             my $response = _generate($options, $request);
+            Praxo::Execution::check_deadline();
             Praxo::Candidate::Tools::_check_cancelled($options);
             $usage = Praxo::Models::usage_plus($usage, $response->{usage} // {});
             my $total = ($usage->{inputTokens} // 0) + ($usage->{outputTokens} // 0);
@@ -249,11 +280,24 @@ sub _execute {
                 my $cleanup_error = _after_run($options, \@entered, $result, undef);
                 $after_run_invoked = 1;
                 die $cleanup_error if $cleanup_error;
+                Praxo::Execution::check_deadline();
                 Praxo::Candidate::Tools::_check_cancelled($options);
                 $committed = 1;
                 Praxo::Candidate::Tools::_emit(
                     $options, 'run.completed', $session->{id}, $run_id,
                 );
+                eval {
+                    Praxo::Execution::record_outcome(
+                        $options->{outcome_ledger},
+                        run_id => $run_id,
+                        session_id => $session->{id},
+                        state => 'succeeded',
+                        reason => 'OK',
+                        effect_certainty => 'unknown',
+                        retry_authorized => 0,
+                    );
+                    1;
+                } or Praxo::Errors::attach_result_secondary($result, $@);
                 return $result;
             }
             my ($effective_calls, $tool_messages) =
@@ -274,26 +318,86 @@ sub _execute {
     };
     if (!$ok) {
         my $error = $@;
+        if (Praxo::Execution::deadline_expired()
+            && Praxo::Errors::error_code($error) ne 'AGENT_DEADLINE_EXCEEDED') {
+            my $deadline = Praxo::Candidate::Error->new(
+                'AGENT_DEADLINE_EXCEEDED', 'lifecycle', 'run.execute', $error,
+            );
+            Praxo::Errors::attach_secondary($deadline, _raw_error($error));
+            $error = $deadline;
+        }
         my $classified = Praxo::Candidate::Boundary::classify($error, 'run.execute');
+        my $error_code = Praxo::Errors::error_code($classified);
+        if ($error_code eq 'AGENT_DEADLINE_EXCEEDED'
+            && $classified->operation ne 'run.execute') {
+            my $normalized = Praxo::Candidate::Error->new(
+                'AGENT_DEADLINE_EXCEEDED', 'lifecycle', 'run.execute',
+                $classified->cause,
+            );
+            for my $secondary (
+                @{ Praxo::Errors::secondary_errors($classified) }
+            ) {
+                Praxo::Errors::attach_secondary($normalized, $secondary);
+            }
+            $classified = $normalized;
+        }
         if (!$after_run_invoked) {
-            eval {
-                _after_run($options, \@entered, undef, $error);
-                1;
-            };
+            my $after_error = _after_run($options, \@entered, undef, $classified);
+            Praxo::Errors::attach_secondary($classified, _raw_error($after_error))
+                if $after_error;
             $after_run_invoked = 1;
         }
         if (!$committed) {
+            if ($error_code eq 'AGENT_CANCELLED') {
+                eval {
+                    _emit_stream($options, $run_id, $session->{id}, 'values', 0, {
+                        status => 'cancelled',
+                        reason => 'AGENT_CANCELLED',
+                    });
+                    1;
+                } or Praxo::Errors::attach_secondary(
+                    $classified, _raw_error($@),
+                );
+            }
             eval {
                 Praxo::Candidate::Tools::_emit(
                     $options, 'run.failed', $session->{id}, $run_id,
                     $classified->projection,
                 );
                 1;
-            };
+            } or Praxo::Errors::attach_secondary(
+                $classified, _raw_error($@),
+            );
         }
+        eval {
+            my $state = $error_code eq 'AGENT_CANCELLED' ? 'cancelled' : 'failed';
+            my $reason = $error_code eq '' ? 'EXECUTION_INTERNAL' : $error_code;
+            Praxo::Execution::record_outcome(
+                $options->{outcome_ledger},
+                run_id => $run_id,
+                session_id => $session->{id},
+                state => $state,
+                reason => $reason,
+                effect_certainty => 'unknown',
+                retry_authorized => 0,
+            );
+            1;
+        } or Praxo::Errors::attach_secondary($classified, _raw_error($@));
         die $classified;
     }
     return $result;
+}
+
+sub _emit_stream {
+    my ($options, $run_id, $session_id, $kind, $step, $data) = @_;
+    return unless $options->{on_stream};
+    $options->{on_stream}->({
+        runId => $run_id,
+        sessionId => $session_id,
+        kind => $kind,
+        step => $step,
+        data => $data,
+    });
 }
 
 sub _before_run {

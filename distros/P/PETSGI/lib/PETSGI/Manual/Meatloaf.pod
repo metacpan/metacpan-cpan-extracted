@@ -1,0 +1,515 @@
+=head1 NAME
+
+PETSGI::Manual::Meatloaf - develop HTTP CGI applications for a Meatloaf IEC client
+
+=head1 STATUS AND PREREQUISITES
+
+This guide assumes Perl CGI experience and familiarity with PETSGI's
+Application, Request, Response, Page and Form interfaces. It describes
+the experimental Commander X16 Meatloaf integration. The server examples
+and CGI fixtures are testable without a device. The R49 native Meatloaf compatibility device and its IEC form transport
+were exercised with real guest BASIC programs at 8 MHz, including form
+submission to private SQLite database copies. Native file and HTTP writes
+were also exercised at 2 MHz. The official ESP32 firmware itself and
+physical X16 hardware have not yet been exercised with these applications.
+Serialcard applications continue to use their existing loader.
+
+The wire reference is official Meatloaf 1.4.985e6f45, S3 Pro build
+20261219.00 (source commit 985e6f4545fc98289f36b081fef7cc0890d374c8).
+Keep the firmware version and board in your test records.
+See L<firmware downloads|https://flash.meatloaf.cc/firmware.php> and the
+L<HTTP client guide|https://github.com/idolpx/meatloaf/blob/985e6f45/docs/http-full-client-features.md>.
+Firmware behavior described here comes from that version's source;
+test on the actual hardware or a verified emulator before publishing.
+
+=head1 CHOOSE A WIRE CONTRACT
+
+A Meatloaf is an IEC peripheral with a network client. There are two
+useful ways to write a Perl application.
+
+=over 4
+
+=item Virtual disk / file access
+
+Use C<PETSGI::Binding::Meatloaf> with C<PETSGI->run>. A directory
+request resolves a URL, and a file request loads PRG or SEQ bytes. A
+registered C<action> can consume a bounded raw file write. Return
+C<PETSGI::Response> objects if your application implements C<call>.
+A successful registered action currently returns an empty response;
+use a separate receipt resource for application results.
+
+=item Explicit HTTP request
+
+Use the drive's full HTTP client via a read/write IEC channel (use
+secondary address 2). Build the method, headers and body explicitly
+and read the HTTP status and response. A normal Perl CGI can handle
+a form or JSON request. Reuse the application's PETSGI page models,
+validation and target renderers. A received PRG is data until a
+client validates and loads it. The existing X16FormCGI adapter
+requires the serial form-loader ABI; the new IEC form transport
+must explicitly implement the same application-level operations.
+
+=back
+
+Keep the application model independent of the access method. A
+browser, serialcard and Meatloaf may use the same database without
+sharing a rendering or request decoder. Use separate CGI entry points
+and a common model. Avoid binding a native application to device 8;
+the examples below assume Meatloaf is configured as device 10.
+
+=head1 VIRTUAL DISK MAPPING
+
+The pinned firmware selects the HTTP method from the stream open mode.
+A simple LOAD opens an input stream (GET); a simple SAVE or write
+channel opens an output stream (POST). The buffered bytes are sent
+when the channel closes. The driver has an internal append mode that
+selects PUT, but the filename parser does not provide a documented
+append-to-PUT shortcut. Use full HTTP mode to request PUT deliberately.
+The firmware may issue HEAD before reading; HEAD must not commit state.
+
+The body of a raw SAVE is bytes supplied by the IEC client. For a
+BASIC program it normally includes the two-byte load address, followed
+by the tokenized program. Sequential files contain the bytes actually
+printed or written. Do not treat arbitrary SAVE bytes as form fields.
+Verify raw data at the server before claiming binary compatibility.
+
+The existing PETSGI binding maps requests as follows:
+
+  HTTP method   Request path or query             Operation
+  GET/HEAD      / or /MENU.PRG                    RESOLVE
+  GET/HEAD      ?op=directory&path=/              DIRECTORY
+  GET/HEAD      ?op=stat&file=MENU.PRG             STAT
+  GET/HEAD      ?op=read&file=MENU.PRG             READ
+  POST/PUT      /FORM.SEQ                         CREATE
+  POST/PUT      /FORM.SEQ?append=1                APPEND
+  POST/PUT      ?op=create&file=FORM.SEQ           CREATE
+  POST/PUT      ?op=append&file=FORM.SEQ           APPEND
+  POST/PUT      ?op=update&file=DISK.D64&s=0&e=8    UPDATE
+
+Explicit query operations are a PETSGI interface, not automatic
+firmware commands. C<s> and C<e> are byte offsets with an exclusive
+end. Both plain POST and PUT map to CREATE unless explicitly changed.
+The operation name does not promise create-only semantics; the
+application decides how to handle replacement and conflicts.
+
+The binding rejects duplicate query parameters, incomplete write
+bodies, unsupported methods and attempts to select mutation operations
+using GET or HEAD. A read-only Meatloaf file fallback returns 405
+for writes. The default C<PETSGI::Binding::Meatloaf> target is C<c64>.
+For X16 set C<target =E<gt> 'x16'> and use C<PETSGI::Target::X16>
+in the application itself. The listing uses the firmware-compatible
+C<$0401> directory header, dummy links and C<index.prg> disposition.
+An X16 BASIC program loads at C<$0801> and has real BASIC line links.
+Keep those two formats separate. HTTP Range handling for dynamically
+generated PRGs remains a compatibility test item; the current binding
+does not implement general HTTP Range responses.
+
+=head1 EXECUTABLE ROOT AND IEC TEST APPLICATIONS
+
+A direct Meatloaf shortcode may resolve to an executable program, not a
+virtual disk. Set C<entrypoint =E<gt> 'HELLO.PRG'> on a Meatloaf binding to
+make its bare GET/HEAD resolve that named resource. Set an optional
+C<directory_prefix =E<gt> 'DISK'> to expose the directory at C</DISK/>
+and named resources underneath it. Explicit C<op=directory> remains
+available. Without these options the old virtual-disk behavior is
+unchanged. The X16 conference CGI uses PCCDEMO.PRG at its root; its
+existing named files and explicit directory are still readable.
+
+C<max_body =E<gt> 64> rejects an oversized POST/PUT body with 413 before
+passing it to the application. Small rejected bodies (up to 4096 bytes)
+are drained so CGI servers can return a response; larger bodies are not read. This bound is independent of the CGI adapter's body limit.
+See F<cgi-bin/c64/meatloaf/diagnostics.cgi> and C<PETSGI::App::IECLab>
+for a registered fixed-marker action and named SEQ read. The successful
+write returns 200 without storing or echoing the submitted data.
+
+Initial laboratory profiles are unexpanded VIC-20, native C64 and C64
+Ultimate C64-compatible mode, and native 40-column C128. The X16 profile
+is reused. The new programs use the common BASIC 2 token subset and the
+native addresses; HTTP/PRG checks do not certify the physical firmware.
+See F<docs/IEC-LAB.md> for the profiles, native test commands, and scope.
+No new Page DSL keyword is required by this implementation.
+
+=head1 RECIPE: READ-ONLY CGI
+
+Place an empty directory or reviewed X16 program tree outside your
+document root, readable by the CGI account. The fallback resolves
+directories and approved files from that root. Copy the shipped MIT
+notice if adapting the distributed conference driver.
+
+  #!/usr/bin/perl
+  use strict;
+  use warnings;
+  use PETSGI;
+  use PETSGI::Application;
+  use PETSGI::App::Files;
+  use PETSGI::Binding::Meatloaf;
+  use PETSGI::Target::X16;
+  use PETSGI::Page qw(page text);
+
+  my $app = PETSGI::Application->new(
+      target => PETSGI::Target::X16->new,
+      fallback => PETSGI::App::Files->new(
+          root => '/home/ACCOUNT/private/x16-programs',
+          profile => 'meatloaf', read_only => 1,
+      ),
+  );
+  $app->view(name => 'HELLO.PRG', render => sub {
+      page { text 'HELLO FROM PERL'; };
+  });
+  $app->resource(name => 'STATUS.SEQ', type => 'SEQ',
+      read => sub { return "READY\r"; });
+  PETSGI->run(
+      app => $app,
+      binding => PETSGI::Binding::Meatloaf->new(
+          target => 'x16', base_path => $ENV{SCRIPT_NAME} || '',
+      ),
+      body_limit => 512,
+  );
+
+The script path is the directory URL; append C</HELLO.PRG> or
+C</STATUS.SEQ> for a resource. Configure the web server to pass
+PATH_INFO to Perl. A registered view's render callback receives a
+PETSGI::Context and may return a text-only Page, BASIC::Program or
+compiled bytes. For native interactive controls use a renderer
+with navigation appropriate to the actual client. Never put arbitrary
+submitted text into BASIC source.
+
+From a workstation substitute your server path:
+
+  BASE=http://example.test/cgi-bin/disk.cgi
+  curl -fsS -D - "$BASE" -o directory.prg
+  curl -fsSI "$BASE/HELLO.PRG"
+  curl -fsS "$BASE/HELLO.PRG" -o hello.prg
+  od -An -tx1 -N2 hello.prg
+
+The first response is a directory listing. The second checks metadata.
+The third produces a PRG beginning with bytes C<01 08>. Content-Length
+must describe the binary representation; HEAD has no response body.
+Keep CGI diagnostics on STDERR. A browser info page can be provided
+by C<PETSGI::BrowserInfo> before app initialization. It must not
+replace native file requests.
+
+=head1 RECIPE: BOUNDED HTTP TRANSPORT PROBE
+
+The source kit includes F<cgi-bin/x16/meatloaf/echo.cgi>. Install it
+in a private test vhost or CGI directory using the same Perl interpreter.
+It accepts GET, HEAD, POST and PUT with at most 512 request body bytes.
+No application data is written. The JSON response includes method,
+path, raw query, selected diagnostic headers, byte length, hex and
+SHA-256. It deliberately does not include cookies, authorization
+headers or the CGI environment. Use synthetic test values only; the
+probe reflects the submitted body and query.
+
+  ECHO=http://example.test/cgi-bin/echo.cgi
+  curl -fsS "$ECHO/probe?test=1"
+  curl -fsS -H 'X-PETSGI-Probe: test-17' \
+      -H 'Content-Type: application/x-www-form-urlencoded' \
+      --data 'name=HOLLY&toy1=TRAIN' "$ECHO"
+  printf '\001\010\000\377' > payload.bin
+  curl -fsS -X PUT -H 'Content-Type: application/octet-stream' \
+      --data-binary @payload.bin "$ECHO"
+
+The last body must have length 4 and hex 010800ff. HTTP 405
+means an unsupported method, 413 means too large, and 400 means
+the supplied request is invalid. Run the source-kit tests before
+trying the native client.
+
+=head1 FULL HTTP MODE IN BASIC
+
+The following excerpt assumes the short URL in U$ points to the
+installed diagnostic CGI. Substitute the actual Meatloaf unit for 10.
+The first logical-file number can be any unused file number.
+
+  10 OPEN 1,10,2,U$
+  20 PRINT#1,"M POST"
+  30 PRINT#1,"H CONTENT-TYPE: APPLICATION/X-WWW-FORM-URLENCODED"
+  40 PRINT#1,"B NAME=HOLLY&TOY1=TRAIN"
+  50 PRINT#1,"S"
+  60 PRINT#1,"STATUS":S$=""
+  70 GET#1,A$:S$=S$+A$:IF ST=0 THEN 70
+  80 PRINT S$
+  90 PRINT#1,"R-B"
+  100 GET#1,A$:IF A$<>"" THEN PRINT A$;
+  110 IF ST=0 THEN 100
+  120 CLOSE 1
+
+This is a protocol probe, not a production form loader. Check
+the device error bit and HTTP status, bound the response size,
+and keep the request data for retry in a complete client. The
+diagnostic JSON is displayed as bytes. Binary PRGs must instead
+be received with their NUL bytes intact and checked before execution.
+
+Commands are CR/LF-terminated and case-insensitive. The firmware
+converts incoming command text from PETSCII to UTF-8; ASCII-case
+assumptions from a desktop curl command can fail. Inspect the
+echo response and generate the correct PETSCII bytes for case-sensitive
+path, parameter-name, nonce and user-data values. Percent-encode
+form data as necessary. The example deliberately uses diagnostic
+values; it does not establish the precise converted case. C<B> replaces
+the body, C<B+> appends without a newline. C<H> sets a header and C<H+>
+appends. C<M> accepts GET, HEAD, POST and PUT. C<S> queues the
+request. In the pinned source, the first read executes it, so
+C<S> followed immediately by CLOSE is insufficient. C<STATUS>,
+C<R-H> and C<R-B> position the read cursor for the status line,
+headers and body; C<C> clears request state for reuse.
+C<J> selects a JSON Pointer from the captured body if supported.
+EOI is bit 6 of ST; bit 7 is an IEC error. The client must read
+the response and close its logical file on both success and failure.
+The firmware buffers the full response in RAM; keep replies bounded.
+
+=head1 DEVELOP A WRITABLE APPLICATION
+
+Reuse C<PETSGI::Application->action> for named raw-file operations.
+It calls the write callback with a Context, the raw body and the
+normalized operation. Inspect C<$ctx-E<gt>request-E<gt>method>,
+C<query>, and C<headers> (including normalized C<content_type>,
+C<content_length> and C<range>). For general application HTTP status
+or receipt bytes, implement a C<call($request)> method returning
+C<PETSGI::Response> objects or use a dedicated CGI adapter. The
+stock action wrapper acknowledges a successful callback with an
+empty 200 response; dying becomes 500. Do not put user-validation
+errors into a die handler if you need meaningful 4xx status.
+
+For a form-oriented CGI, keep the method, route and input parser
+separate from the model. A CGI::Tiny handler normally accepts:
+
+=over 4
+
+=item GET and HEAD
+
+Decode a read-only page selector or path, resolve a view, and render
+a binary response with the correct target. HEAD describes the
+representation without submitting data. Handle invalid routes with
+400 or 404. Never interpret GET parameters as authority to mutate.
+
+=item POST or PUT
+
+Choose the operation explicitly. For HTML-style forms check
+C<content_type> against C<application/x-www-form-urlencoded>,
+bound C<content_length>, call C<set_request_body_limit> before reading,
+and check each C<body_param_array> for exactly one value. Reject
+unknown, missing, repeated, malformed or oversized fields. For raw
+file data use C<body> without URL-decoding it. URI query parameters
+and request bodies are distinct. Reject other methods with 405.
+
+=item Application
+
+Resolve the same Perl model as other access methods. Verify a
+record ID, revision and submission nonce server-side. Use parameterized
+SQL and transactions. Record a successful nonce and the digest of its
+validated request in the same commit as the mutation. Retrying the
+same bytes after a lost response returns the original result; changing
+the payload for an already-used nonce must be rejected. An edit
+against an old revision must not overwrite a concurrent edit.
+Use test/dummy values for public demonstrations. This framework's
+existing demo tokens are deduplication tokens, not authentication.
+
+=item Return
+
+Send a bounded application response, a receipt locator or a generated
+PRG. Provide clear HTTP status and Content-Type, accurate Content-Length
+and Cache-Control: no-store for fresh forms or receipts. Return only
+trusted PRG bytes. Log details server-side without exposing secrets.
+
+=back
+
+The existing F<cgi-bin/x16/serialcard/santa.cgi> and
+F<cgi-bin/x16/serialcard/guestbook.cgi> are useful worked examples:
+C<PETSGI::App::Santa> and C<PETSGI::App::Guestbook> each own get/mutate,
+input validation, SQLite transactions and duplicate receipts.
+C<PETSGI::Target::X16::Form> owns the field editor and presently
+calls the serialcard resident loader at SYS 8192. The Meatloaf entry points F<cgi-bin/x16/meatloaf/santa.cgi> and
+F<cgi-bin/x16/meatloaf/guestbook.cgi> use the same application classes,
+the same database environment variables (C<PETSGI_SANTA_DB> and
+C<PETSGI_GUESTBOOK_DB>), and the same schema as their serialcard counterparts.
+No mirroring, sync or separate SQLite file is required. The CGI adapter
+C<PETSGI::Adapter::X16FormCGI> opts into the Meatloaf route using
+C<meatloaf =E<gt> 1>; the existing serialcard loader version and forms
+headers remain mandatory on the serialcard route only.
+
+The Meatloaf BASIC renderer selects C<PETSGI::Target::X16::MeatloafForm>
+instead of C<Form::transfer>. Its full HTTP request uses GET for
+navigation and POST for confirmed mutations. It accepts a C<unit>
+query parameter 8-15, defaults to 10, and carries it in subsequent
+navigation. A small R49 65C02 helper at $0400 reads the binary response
+in one continuous KERNAL TALK into RAM bank 1, capped at 8192 bytes
+(including the PRG load address). The BASIC helper checks the load
+address, monotonically increasing line numbers, linked line offsets,
+terminators and exact end, then the R49 machine-code helper installs
+and runs the next screen. It uses the R49 BASIC ROM entry points and
+does not need SD or HostFS. It is not a general executable sandbox:
+only load trusted application servers. The serialcard ABI remains
+unchanged at 4096 bytes, resident SYS 8192 and its temporary PRG.
+
+The encoded form request remains limited to 254 bytes. On transmission
+failure the existing input and nonce remain on screen for R retry or
+B back. Repeating an accepted POST with the same nonce and payload
+does not duplicate the transaction. A new submission must come
+from a fresh form. Test both directions across transports using
+one isolated database per app.
+
+=head2 Deploy and call the shipped interactive applications
+
+  LOAD"HTTP://89.40.31.51/CGI-BIN/X16/MEATLOAF/SANTA.CGI",10
+  RUN
+
+  LOAD"HTTP://89.40.31.51/CGI-BIN/X16/MEATLOAF/GUESTBOOK.CGI",10
+  RUN
+
+For a device on unit 8, append C<?UNIT=8> to the URL and use 8 as
+the LOAD device. Set C<PETSGI_MEATLOAF_URL> on the CGI server to the
+canonical lowercase HTTP(S) URL of that particular application.
+Do not derive the application URL from untrusted Host headers.
+Set C<PETSGI_MEATLOAF_UNIT> if the default unit should differ.
+The first request renders the default list; GET C<?page=add_1> or
+C<?page=sign_1> renders the respective form. POST C<?page=save>
+or C<?page=sign> accepts only bounded URL-encoded form data. Santa
+also uses POST C<?page=check> for the two review operations. A
+successful response (including a model-level validation error
+screen) is a structurally checked native BASIC PRG. Transport-level
+malformed requests are HTTP 4xx with a text response.
+
+To add your own model, keep C<get> and C<mutate> callbacks, render a
+BASIC::Program with the same D$/P$ navigation/form conventions, and
+invoke MeatloafForm::transfer with the trusted URL and unit. Reserve
+lines 900-999 and RAM bank 1 / $0400-$04ff for the helper, do not
+add unrelated BASIC DATA statements (the helper uses RESTORE), and
+validate the result using C<validate_prg($bytes,'basic',5)>.
+Model field names, ASCII request strings and values must be converted
+before PRINT#; the native renderer maps ASCII lowercase to PETSCII
+$41-$5a, and ASCII uppercase to $c1-$da, preserving case after the
+firmware conversion. Its accepted field alphabet avoids arbitrary
+PETSCII punctuation; for general CGI applications URL-encode
+arbitrary values and test literal plus, ampersand, percent and NUL
+independently. Split long B/B+ commands below the BASIC string limit.
+
+The helper is intentionally R49-specific. Reassemble F<client/x16/meatloaf/replace.asm>
+with ca65 and ld65 at $0400, and regenerate the hex in MeatloafForm.pm
+if the helper changes. Confirm alternate BASIC ROM entry points before
+using a different X16 ROM. The native device implements a subset of the
+pinned firmware, not actual ESP32 execution; actual hardware and
+alternate firmware remain compatibility-test targets.
+
+=head2 Example: connect a structured HTTP submission to the Guestbook model
+
+The following fragment can be placed inside an opt-in private test CGI.
+It accepts a confirmed sign request using the shared application model.
+Use an already initialized test database and pass the exact path to the
+existing model. The installed serialcard renderer returns its own
+native PRG; this diagnostic example returns a JSON receipt instead.
+It is suitable for the explicit HTTP command interface without a
+resident serialcard loader. The shipped IEC application reuses the validation and model while supplying its own native page transfer.
+
+  use CGI::Tiny;
+  use PETSGI::App::Guestbook;
+  use JSON::PP ();
+
+  my $db = '/home/ACCOUNT/private/test-guestbook.sqlite';
+  die "test database missing\n" unless -f $db;
+  my $app = PETSGI::App::Guestbook->new(db => $db);
+
+  cgi {
+      my $c = $_;
+      my $reply = sub {
+          my ($status, $result) = @_;
+          $c->set_response_status($status);
+          $c->set_response_type('application/json');
+          $c->add_response_header('Cache-Control' => 'no-store');
+          $c->render(data => JSON::PP->new->ascii->encode($result));
+      };
+      if ($c->method ne 'POST') {
+          $c->add_response_header(Allow => 'POST');
+          return $reply->(405, {error => 'POST REQUIRED'});
+      }
+      my $length = $c->content_length;
+      return $reply->(400, {error => 'INVALID BODY'})
+          unless $length =~ /\A[0-9]+\z/ &&
+                 $length >= 1 && $length <= 254 &&
+                 $c->content_type =~
+                    /\Aapplication\/x-www-form-urlencoded(?:\s*;.*)?\z/i;
+      $c->set_request_body_limit(254);
+      return $reply->(400, {error => 'INCOMPLETE BODY'})
+          unless length($c->body) == $length;
+
+      my %fields;
+      my %allowed = map { $_ => 1 } qw(p nonce alias message1 message2);
+      for my $key (@{$c->body_param_names}) {
+          my $v = $c->body_param_array($key);
+          return $reply->(400, {error => 'INVALID FIELD'})
+              unless $allowed{$key} && @$v == 1;
+          $fields{$key} = $v->[0];
+      }
+      return $reply->(400, {error => 'MISSING FIELD'})
+          unless keys(%fields) == keys(%allowed);
+
+      my $result = $app->mutate('sign', \%fields);
+      return $reply->(400, {message => $result->{message}})
+          unless $result->{kind} eq 'detail';
+      return $reply->(200, {
+          message => $result->{message},
+          id => $result->{record}{id},
+      });
+  };
+
+In a complete application a separate GET for the sign page supplies
+the nonce from C<$app-E<gt>get('sign_1')-E<gt>{form}{submit}{hidden}>.
+The client must submit those exact hidden fields with the editor's
+values and preserve them for an interrupted-request retry. For
+example, from a host client with a real issued nonce in C<$NONCE>:
+
+  curl -fsS --data "p=1&nonce=$NONCE&alias=VISITOR&message1=HELLO&message2=" \
+      http://example.test/cgi-bin/private-sign.cgi
+
+The model performs its own character, length, capacity and nonce
+checks in addition to the CGI checks. The same approach applies
+to Santa's C<save> and C<check> operations with ID and revision
+fields. Keep all SQL and record rules in the model, not in the
+CGI. Only permit the application's documented action names.
+Test the generated receipt and duplicate retry against a disposable
+test database before connecting a new transport to shared production data.
+
+=head1 HOSTING AND SAFETY
+
+Keep database files and their journals, program and cache roots,
+application secrets and logs outside the document root. Deploy
+read-only file browsers by default. Never expose a generic writable
+file root on the public Internet; the raw file example is suitable
+for controlled private fixtures. Give the CGI account only the
+file and database permissions it needs. Server-side authorization,
+rate limiting and moderation belong in any application accepting
+real users. Do not mistake client headers, the IEC device ID or
+an IP address for authenticated identity. Prefer HTTPS for any
+private information and verify that the firmware trusts the server's
+certificate. The public conference demos use only synthetic data.
+
+Use the same configured C<PETSGI_SANTA_DB> and
+C<PETSGI_GUESTBOOK_DB> for serialcard and Meatloaf, respectively.
+Set absolute paths in the CGI environment and fail deployment if
+either existing database is missing. Do not initialize, seed or
+replace production databases to test new clients. Use an SQLite
+backup API or a quiesced consistent backup, and run automated
+mutations against private copies. Verify cross-transport visibility,
+stale edits and duplicate retries on those copies before enabling
+public writes.
+
+=head1 TESTING CHECKLIST
+
+Run C<prove -lr t>, including F<t/30-meatloaf-binding.t> and
+F<t/112-meatloaf-http.t>. Check directory metadata, HEAD, byte lengths,
+case/encoding, valid PRG line links, binary POST/PUT, 405 and
+malformed writes. Use C<PETSGI::Test::Meatloaf> for in-process
+normalized-operation and response tests. The CGI fixtures run
+actual Perl scripts with CGI variables and raw STDIN. Neither
+kind of fixture proves timing, error recovery, PETSCII fidelity or
+execution on the hardware. Test the pinned firmware and the X16
+overlay against a private HTTP endpoint. Record request and response
+evidence, the client/firmware versions and machine clock rate.
+
+=head1 SEE ALSO
+
+L<PETSGI::Manual::QuickStart>, L<PETSGI::Manual::Cookbook>,
+L<PETSGI::Manual::Deployment>, L<PETSGI::Manual::Extending>,
+L<PETSGI::Manual::Keywords>, L<CGI::Tiny>,
+L<https://github.com/oodler577/p5-PETSGI/wiki/X16-Meatloaf>.
+
+=cut

@@ -3,9 +3,10 @@ use strict;
 use warnings;
 use Carp ();
 use Config ();
+use Scalar::Util ();
 use Time::HiRes ();
 
-our $VERSION = '0.600';
+our $VERSION = '6.001';
 
 require Exporter;
 our @ISA = qw(Exporter);
@@ -18,8 +19,6 @@ XSLoader::load('Dumbbench', $VERSION);
 require Dumbbench::Result;
 require Dumbbench::Stats;
 require Dumbbench::Instance;
-
-use Params::Util '_INSTANCE';
 
 use Class::XSAccessor {
   getters => [qw(
@@ -117,6 +116,10 @@ sub new {
   }
 
   return $self;
+}
+
+sub _INSTANCE {
+  return (Scalar::Util::blessed($_[0]) and $_[0]->isa($_[1])) ? $_[0] : undef;
 }
 
 sub add_instances {

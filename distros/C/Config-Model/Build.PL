@@ -68,8 +68,7 @@ my $build = $class->new(
     'Text::Levenshtein::Damerau' => '0',
     'YAML::PP' => '0',
     'YAML::Tiny' => '0',
-    'boolean' => '0',
-    'lib' => '0'
+    'boolean' => '0'
   },
   'configure_requires' => {
     'Module::Build' => '0.34'
@@ -110,6 +109,7 @@ my $build = $class->new(
     'Text::Wrap' => '0',
     'base' => '0',
     'feature' => '0',
+    'lib' => '0',
     'open' => '0',
     'overload' => '0',
     'parent' => '0',

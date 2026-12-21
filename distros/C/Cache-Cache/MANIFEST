@@ -33,5 +33,7 @@ t/4_test_shared_memory_cache.t
 t/5_test_size_aware_file_cache.t
 t/6_test_size_aware_memory_cache.t
 t/7_test_size_aware_shared_memory_cache.t
+t/8_hostile_filenames.t
+t/9_cache_tree_permissions.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

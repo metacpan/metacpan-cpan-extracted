@@ -1,10 +1,14 @@
 package Audio::Nama::Sequence;
-use v5.36; use Carp; 
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 use Audio::Nama::Assign qw(json_out);
-use Audio::Nama::Log qw(logsub logpkg);
+use Audio::Nama::Log qw(logpkg);
 use Audio::Nama::Effect  qw(fxn modify_effect);
 use Audio::Nama::Object qw( items clip_counter );
-use Audio::Nama::Globals qw(:trackrw);
+use Audio::Nama::Globals qw(PLAY OFF);
 our @ISA = 'Audio::Nama::SubBus';
 our $VERSION = 1.0;
 use SUPER;
@@ -32,50 +36,40 @@ sub clip {
 	return 0 if $index <= 0;
 	$Audio::Nama::tn{$self->{items}->[$index - 1]}
 }
-sub rw { 
-	my $self = shift;
-	$Audio::Nama::mode->{offset_run} ? OFF : $self->{rw}
+sub rw ($self) {
+	Audio::Nama::timeline_adjustment_active() ? OFF : $self->{rw}
 }
 # perl indexes arrays at zero, for nama users we number items from one
-sub insert_item {
-	my $self = shift;
-	my ($item, $index) = @_;
-	$self->append_item($item), return if $index == @{$self->{items}} + 1;
+sub insert_item ($self, $item, $index) {
+	$self->append_item($item), return if $index == $self->{items}->@* + 1;
 	$self->verify_item($index) or die "$index: sequence index out of range";
-	splice @{$self->{items}}, $index - 1,0, $item->name 
+	splice $self->{items}->@*, $index - 1,0, $item->name 
 }
 sub verify_item {
 	my ($self, $index) = @_;
-	$index >= 1 and $index <= scalar @{$self->items} 
+	$index >= 1 and $index <= scalar $self->items->@* 
 }
-sub delete_item {
-	my $self = shift;
-	my $index = shift;
+sub delete_item ($self, $index) {
 	$self->verify_item($index) or die "$index: sequence index out of range";
-	my $trackname = splice(@{$self->{items}}, $index - 1, 1);
+	my $trackname = splice($self->{items}->@*, $index - 1, 1);
 	$Audio::Nama::tn{$trackname} and $Audio::Nama::tn{$trackname}->remove;
 }
-sub append_item {
-	my $self = shift;
-	my $item = shift;
-	push( @{$self->{items}}, $item->name );
+sub append_item ($self, $item) {
+	push( $self->{items}->@*, $item->name );
 }
-sub item {
-	my $self = shift;
-	my $index = shift;
+sub item ($self, $index) {
 	return 0 if $index <= 0;
 	$Audio::Nama::tn{$self->{items}->[$index - 1]};
 }
-sub list_output {
-	my $self = shift;
+sub list_output ($self) {
 	my $i;
 	join "\n","Sequence $self->{name} clips:",
 		map { join " ", 
 				++$i, 
 				$Audio::Nama::tn{$_}->n,
 				$_,
-				sprintf("%.3f %.3f", $Audio::Nama::tn{$_}->duration, $Audio::Nama::tn{$_}->endpoint),
-		} @{$self->items}
+				sprintf("%.3f %.3f", $Audio::Nama::tn{$_}->duration, $Audio::Nama::tn{$_}->timeline_endpoint),
+		} $self->items->@*
 }
 sub remove {
 	my $sequence = shift;
@@ -94,7 +88,7 @@ sub remove {
 	
 		# remove mix track unless it has some WAV files
 
-		$mix_track->remove unless scalar @{ $mix_track->versions };
+		$mix_track->remove unless scalar $mix_track->versions->@*;
 	}
 
 	# remove sequence from index
@@ -105,11 +99,11 @@ sub new_clip {
 	my ($self, $track, %args) = @_; # $track can be object or name
 	my $markpair = delete $args{region};
 	logpkg(__FILE__,__LINE__,'debug',json_out($self->as_hash), json_out($track->as_hash));
-	ref $track or $track = $Audio::Nama::tn{$track} 
+	$track isa 'Audio::Nama::Track' or $track = $Audio::Nama::tn{$track}
 		or die("$track: track not found."); 
 	my %region_args = (
 		region_start => $markpair && $markpair->[0]->name || $track->region_start,
-		region_end	 => $markpair && $markpair->[1]->name || $track->region_end
+		region_end	 => $markpair ? ($markpair->[1] ? $markpair->[1]->name : 'END') : $track->region_end
 	);
 	my $clip = Audio::Nama::Clip->new(
 		target => $track->basename,
@@ -121,8 +115,8 @@ sub new_clip {
 		%region_args,
 		%args
 	);
-	modify_effect( $clip->vol, 1, undef, fxn($track->vol)->params->[0]);
-	modify_effect( $clip->pan, 1, undef, fxn($track->pan)->params->[0]);
+	modify_effect( $clip->vol_id, 1, undef, fxn($track->vol_id)->params->[0]);
+	modify_effect( $clip->pan_id, 1, undef, fxn($track->pan_id)->params->[0]);
 	$clip
 }
 sub new_spacer {
@@ -134,14 +128,13 @@ sub new_spacer {
 		rw => OFF,
 		group => $self->name,
 	);
-	$self->insert_item( $spacer, $position || ( scalar @{ $self->{items} } + 1 ))
+	$self->insert_item( $spacer, $position || ( scalar $self->{items}->@* + 1 ))
 }
 sub unique_clip_name {
 	my ($self, $trackname, $version) = @_;
 	join '-', $self->name , ++$self->{clip_counter}, $trackname, 'v'.$version;
 }
-sub unique_spacer_name {
-	my $self = shift;
+sub unique_spacer_name ($self) {
 	join '-', $self->name, ++$self->{clip_counter}, 'spacer';
 }
 package Audio::Nama;
@@ -150,9 +143,10 @@ sub new_sequence {
 
 	my %args = @_;
 	my $name = $args{name};
-	my @tracks = defined $args{tracks} ? @{ $args{tracks} } : ();
+	my @tracks = defined $args{tracks} ? $args{tracks}->@* : ();
 	my $group = $args{group} || 'Main';
 	my $mix_track = $tn{$name} || add_track($name, group => $group);
+	return unless $mix_track;
 	$mix_track->set( rw => MON,
 					 source_type => 'bus',
 					 source_id	 => $name,
@@ -171,7 +165,7 @@ sub compose_sequence {
 	logpkg(__FILE__,__LINE__,'debug',"sequence_name: $sequence_name, track:", $track->name, 
 			", markpairs: ",Audio::Nama::Dumper $markpairs);
 
-	my $sequence = new_sequence( name => $sequence_name);
+	my $sequence = new_sequence( name => $sequence_name) or return;
 	logpkg(__FILE__,__LINE__,'debug',"sequence\n",Audio::Nama::Dumper $sequence);
 	my @clips = map { 
 		$sequence->new_clip($track, region => $_) 
@@ -179,5 +173,167 @@ sub compose_sequence {
 	map{ $sequence->append_item($_) } @clips;
 	$sequence
 }
+# Resolve the source even after separate_clips has turned the track OFF.
+sub clip_source ($track) {
+	my $file = $track->targets->{$track->playback_version};
+	return unless defined $file;
+	join_path($track->dir, $file)
+}
+
+sub clip_definitions ($track) {
+	my $source = clip_source($track);
+	unless (defined $source and -f $source) {
+		throw('Select a track with an audio file.');
+		return;
+	}
+	my (%starts, %ends);
+	for my $mark (Audio::Nama::Mark::all()) {
+		next unless $mark isa 'Audio::Nama::ClipMark';
+		my $index = $mark->clip_index;
+		my $set = $mark->clip_start ? \%starts : \%ends;
+		if (exists $set->{$index}) {
+			throw("Duplicate endpoint for Clip $index. No action taken.");
+			return;
+		}
+		$set->{$index} = $mark;
+	}
+	unless (keys %starts) {
+		throw('No clips defined. No action taken.');
+		return;
+	}
+	for my $index (keys %ends) {
+		unless ($starts{$index}) {
+			throw("No start mark for Clip $index. No action taken.");
+			return;
+		}
+	}
+	my $length = wav_length($source);
+	my @clips;
+	for my $index (sort { $a <=> $b } keys %starts) {
+		my ($start, $end) = ($starts{$index}, $ends{$index});
+		my $name = "clip $index";
+		$name .= ' ' . $start->clip_name if length($start->clip_name // '');
+		my $endpoint = $end ? $end->time : $length;
+		unless (defined $length and $start->time >= 0
+			and $endpoint > $start->time and $endpoint <= $length) {
+			throw("Invalid boundaries for $name. No action taken.");
+			return;
+		}
+		push @clips, { name => $name, start => $start, end => $end };
+	}
+	for my $clip (@clips) {
+		next if $clip->{end};
+		my $label = ucfirst $clip->{name};
+		unless (prompt_yn("No end mark for $label. Use end of audio file?", 'no')) {
+			throw('No action taken.');
+			return;
+		}
+	}
+	return \@clips;
+}
+
+sub separate_clips {
+	my $track = $this_track or do { throw('Select a track with an audio file.'); return };
+
+	# in future put clips from 
+	# track 'lecture' into Bus 'lecture-clips'
+	# my $bus_name = $track->name . '-clips';
+
+	my $clips = clip_definitions($track) or return;
+	my $width = Audio::Nama::Util::channels(wav_format(clip_source($track)));
+	unless (defined $width and $width =~ /\A[1-9][0-9]*\z/) {
+		throw('Cannot detect source channel count. No action taken.');
+		return;
+	}
+	for my $clip (@$clips) {
+		return unless valid_track_name($clip->{name});
+	}
+
+	return unless confirm_clip_source($track,
+		"Create separate clip tracks from source track '" . $track->name . "'?");
+	my @outputs;
+	# add_bus($bus_name);
+	for my $clip (@$clips) {
+		my %arg = ( rw => PLAY,
+					target => $track->basename, 
+					version => $track->playback_version, 
+					group => $track->group,
+					input_channels => $width,
+					region_start => $clip->{start}->name,
+					region_end => $clip->{end} ? $clip->{end}->name : 'END',
+					);
+		defined $track->project and $arg{project} = $track->project;
+
+		my $output = add_track($clip->{name}, %arg) or return;
+		push @outputs, $output->name;
+	}
+	$track->set(rw => OFF);
+	$project->{clip_tracks} = \@outputs;
+}
+
+sub confirm_clip_source ($track, $message) {
+	my @users = user_tracks();
+	return 1 if @users == 1 and $users[0] == $track;
+	prompt_yn($message, 'no')
+}
+
+sub join_clips ($name) {
+	my $track = $this_track or do { throw('Select a track with an audio file.'); return };
+	my $clips = clip_definitions($track) or return;
+	return unless valid_track_name($name);
+	if ($bn{$name}) {
+		throw("$name: bus name already in use. No action taken.");
+		return;
+	}
+	return unless confirm_clip_source($track,
+		"Create track '$name' joining clips from source track '" . $track->name . "'?");
+	my @pairs = map { [$_->{start}, $_->{end}] } @$clips;
+	my $sequence = compose_sequence($name, $track, \@pairs) or return;
+	$track->set(rw => OFF);
+	$project->{clip_tracks} = [$name];
+	return $sequence;
+}
+
+# Render the last set of clip outputs, independent of the current selection.
+sub write_clips {
+	my @names = ($project->{clip_tracks} // [])->@*;
+	unless (@names) {
+		throw('No clip output tracks. Use separate-clips or join-clips first.');
+		return;
+	}
+	if ($this_engine->started or $setup->{cache_track_args}) {
+		throw('Stop the transport before rendering clips.');
+		return;
+	}
+	for my $name (@names) {
+		unless ($tn{$name} and not $tn{$name}->candidate_off) {
+			throw("$name: clip output track is missing or OFF. No action taken.");
+			return;
+		}
+	}
+
+	my @formats = split ' ', ($setup->{encoding} // $config->{mixdown_encodings} // '');
+	my $encoders = encoding_plan(@formats) or return;
+	my $message = "Render clip tracks: " . join(', ', @names) . "?";
+	$message .= " Encode as: " . join(', ', @formats) . '.' if @formats;
+	return unless prompt_yn($message, 'no');
+	return render_next_clip(\@names, $encoders);
+}
+
+# Each completion starts at most one more render on the same Ecasound engine.
+sub render_next_clip ($names, $encoders) {
+	unless (@$names) {
+		notify('Finished rendering clips.');
+		return 1;
+	}
+	my $name = shift @$names;
+	my $track = $tn{$name};
+	return cache_track($track, 0, sub ($wav) {
+		my $basename = $name . '_' . $track->playback_version;
+		return unless encode_audio_file($wav, $basename, $encoders);
+		render_next_clip($names, $encoders);
+	});
+}
+
 1
 __END__

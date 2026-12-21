@@ -2,6 +2,6 @@
    "automated_actions" : "code_request",
    "automated_contributions" : "code_request",
    "code_generation" : "machine_generated",
-   "distribution" : "Dist-CycloneDX-v0.1.1",
+   "distribution" : "Dist-CycloneDX-v0.2.1",
    "version" : 1
 }

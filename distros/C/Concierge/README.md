@@ -71,9 +71,11 @@ exists to simplify an application's **operational resources**. See
   the application.
 - **Orchestration** — For the identity core, Concierge directly provides
   the capability (e.g. `login_user()` coordinates Auth, Users, and
-  Sessions in one call). For an added component, Concierge's involvement
-  can end at handoff — the component just needs to satisfy the minimal
-  contract in `Concierge::Desk::Component`.
+  Sessions in one call). For added components, Concierge assures their
+  availability — a component need only satisfy the minimal contract in
+  `Concierge::Desk::Component` to be loaded and reached through the
+  concierge; Concierge never inherits from or intervenes in how the
+  component operates.
 - **Operational Resources** — The services and data stores that support an
   application's main purpose without being that purpose. Authentication,
   sessions, and user records are the built-in examples; the same pattern
@@ -213,18 +215,25 @@ Concierge::Desk::Setup::build_desk({
     sessions => { backend => 'database' },
     users    => { backend => 'database' },
     components => {
-        organizations => {
-            class    => 'Concierge::Organizations',
+        some_component => {
+            class    => 'Some::Component',
             optional => 0,
         },
     },
 });
 ```
 
-Once the desk is open, an added component is reached the same way as the
-identity core -- through its own accessor on the concierge object
-(`$concierge->organizations`) -- but Concierge itself never intervenes in
-how the component works; that's for the application as it uses it.
+Once the desk is open, Concierge has assured the component's availability:
+it's reached the same way as the identity core -- through its own accessor
+on the concierge object (`$concierge->some_component`). Concierge never
+inherits from the component or intervenes in how it works; that's for the
+application as it uses it. Optional per-component settings tune how that
+assurance happens -- `accessor_name` to reach it under a different name,
+`retry_attempts`/`retry_delay` to retry a flaky load before giving up,
+`min_version` to require a minimum version (via Perl's own
+`UNIVERSAL::VERSION`), `revalidate_after` to let an unavailable component
+lazily heal itself later in the same process -- without changing how the
+component is used once attached.
 
 See the `EXTENSIBILITY` section in `perldoc Concierge` for the full method
 contracts and patterns for both substitution and extension, including
@@ -285,7 +294,7 @@ perldoc Concierge::Users   # user records, field schema, backends
 
 ## Status
 
-Under active development (v0.14.2). API may change before 1.0.
+Under active development (v0.15.2). API may change before 1.0.
 
 ## Author
 

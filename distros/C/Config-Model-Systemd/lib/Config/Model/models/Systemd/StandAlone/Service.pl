@@ -23,19 +23,19 @@ return [
       }
     ],
     'element' => [
-      'Service',
       {
         'config_class_name' => 'Systemd::Section::Service',
+        'name' => 'Service',
         'type' => 'node'
       },
-      'Unit',
       {
         'config_class_name' => 'Systemd::Section::ServiceUnit',
+        'name' => 'Unit',
         'type' => 'node'
       },
-      'Install',
       {
         'config_class_name' => 'Systemd::Section::Install',
+        'name' => 'Install',
         'type' => 'node'
       }
     ],

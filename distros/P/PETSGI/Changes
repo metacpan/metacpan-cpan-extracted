@@ -1,5 +1,47 @@
 Revision history for PETSGI
 
+0.003 2026-12-20
+    - Add a shareable network-device directory with PETdisk MAX, Meatloaf
+      and X16 serialcard pages, upstream and technical wiki links, and
+      explicit protocol mappings and test-evidence boundaries.
+    - Provide 28 curated single-file deployable CGI examples, including
+      PETdisk MAX and Meatloaf file-service work-alikes. Embed reviewed
+      Perl dependencies and static reading/talk assets; file-service roots
+      require explicit configuration and are read-only by default.
+    - Generate curated examples from the CPAN source distribution. Publish
+      per-app CGI download links, setup guides and ?download=cgi redirects
+      to public unconfigured copies; retain ?download=1 PRG downloads.
+    - Record author-verified native X16 Meatloaf HTTPS LOAD/RUN of the
+      standalone Hello World on an independent shared-hosting account.
+    - Add BASIC::Program->lines for heredocs and multiline numbered BASIC
+      source, retaining getter and array-reference setter compatibility.
+      Validate blocks atomically, preserve BASIC spacing and reuse line().
+    - Convert consecutive BASIC line calls throughout the shipped renderers
+      and countdown generator; verify 33 pre-refactor PRG fingerprints.
+    - Add a reviewed, single-file pure-Perl X16 starter CGI, upload-only
+      hosting guide, browser and CLI checks, and explicit HTTP/TLS limitations.
+    - Suppress reference Meatloaf shortcodes on private portals and require
+      explicitly configured URLs and private DB paths for native IEC forms.
+    - Resolve X16PETSGI to executable conference BASIC; retain its read-only
+      directory at conference.cgi/DISK/ and the named program resources.
+    - Add IEC hello, conference, status and stateless read/write test apps
+      for VIC-20, C64, C64 Ultimate and native C128; add X16 hello, status
+      and diagnostics. Distinct target profiles; hardware testing pending.
+    - Add four registered X16 shortcodes, machine-specific portal guides,
+      generated PRG links, and Powered by Perl PETSGI attribution.
+    - Add opt-in executable entrypoint/directory prefix and bounded raw
+      body handling in the Meatloaf binding. No new DSL keywords.
+    - Restrict explicit Meatloaf query operations
+      to appropriate HTTP methods, reject ambiguous/truncated requests, and
+      return 405 for read-only Meatloaf file writes.
+    - Add a bounded, non-persistent HTTP echo CGI, protocol fixtures and
+      a Meatloaf CGI development manual covering file and form transports.
+    - Add native X16 Meatloaf Santa and Guestbook CGI entry points sharing
+      the existing SQLite paths, validation, transactions and receipt nonces.
+    - Add R49 IEC form navigation with HTTP status, bounded binary PRG
+      validation, banked staging and a continuous KERNAL read helper; no SD
+      temporary file. Preserve serialcard ABI and test cross-transport reads.
+
 0.002  2026-12-18
     - Load optional DBI only when opening the database, so native CGI
       setup pages work without SQLite; guard all optional database tests.
@@ -61,6 +103,7 @@ Revision history for PETSGI
     - Show audited download status and keep verified PRGs runnable from the menu.
 
 0.02_001  2026-11-12
+    - Pre-CPAN development snapshot (not a CPAN release).
     - Redux around CGI::Tiny, Dispatch::Fu, and shared-hosting deployment.
     - Separate PETdisk MAX and Meatloaf bindings over one normalized core.
     - PETdisk PHP work-alike with directory/stat/range/PUT support.
@@ -71,4 +114,4 @@ Revision history for PETSGI
     - Device mocks, unit tests, and GitHub Actions CI.
 
 0.01  2026-08-30
-    - Initial PETSGI prototype.
+    - Initial PETSGI prototype (pre-CPAN, not a CPAN release).

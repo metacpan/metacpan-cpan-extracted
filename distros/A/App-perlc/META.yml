@@ -1,0 +1,41 @@
+---
+abstract: 'Compile check a whole Perl repository with a single perl -c'
+author:
+  - 'Miller Hall <tmhall@cpan.org>'
+build_requires:
+  Capture::Tiny: '0.12'
+  ExtUtils::MakeMaker: '0'
+  Test2::V0: '0.000072'
+  Test::TempDir::Tiny: '0'
+  Test::Tester: '0.108'
+configure_requires:
+  ExtUtils::MakeMaker: '6.64'
+dynamic_config: 0
+generated_by: 'ExtUtils::MakeMaker version 7.62, CPAN::Meta::Converter version 2.150010'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: App-perlc
+no_index:
+  directory:
+    - t
+    - inc
+    - t/lib
+requires:
+  CPAN::Meta::YAML: '0'
+  Data::Dump: '0'
+  Getopt::Long: '2.39'
+  JSON::PP: '0'
+  List::Util: '1.33'
+  Moose: '2.0600'
+  MooseX::Singleton: '0.23'
+  Path::Tiny: '0.125'
+  Pod::Usage: '0'
+  namespace::autoclean: '0'
+  perl: '5.014'
+resources:
+  bugtracker: https://github.com/tmhall/perlc/issues
+  repository: https://github.com/tmhall/perlc.git
+version: '0.055'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

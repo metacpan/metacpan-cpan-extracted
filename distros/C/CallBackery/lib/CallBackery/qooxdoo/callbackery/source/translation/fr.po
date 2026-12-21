@@ -137,3 +137,7 @@ msgstr "Chargement des données du formulaire"
 #: callbackery/ui/plugin/Html.js:54
 msgid "Loading HTML Data"
 msgstr "Chargement des données HTML"
+
+#: callbackery/ui/form/DateTime.js
+msgid "Invalid date"
+msgstr "Date non valide"

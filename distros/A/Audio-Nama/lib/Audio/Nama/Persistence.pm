@@ -3,29 +3,29 @@
 
 package Audio::Nama;
 use File::Copy;
-use v5.36; no warnings 'uninitialized';
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
+no warnings 'uninitialized';
 use vars '$VERSION';
+use Path::Tiny qw(path);
 
 
 sub save_state {
+
 	logsub((caller(0))[3]);
-	my $filename = shift;
-	my $path = $filename || $file->state_store();
-
-		# remove extension if present
-		
-		$filename =~ s/\.json//;
-
-		# append filename if warranted
-		
-		$filename = 
-				$filename =~ m{/} 	
-									? $filename	# as-is if input contains slashes
-									: join_path(project_dir(),$filename) ;
+	my $filename = shift // $file->state_store();
+	my $path = $filename;
+	$filename =~ s/\.json\z//;
 	$project->{nama_version} = $VERSION;
 
-	# store playback position, if possible
-	$project->{playback_position} = ecasound_iam("getpos") if $this_engine->valid_setup();
+	# Persistent playback position is always on the project timeline,
+	# even when Ecasound is running an adjusted setup.
+	$project->{playback_position} = timeline_position_from_adjusted_time(
+		ecasound_iam("getpos")
+	) if $this_engine->valid_setup();
 
 	# some stuff get saved independently of our state file
 	
@@ -43,7 +43,7 @@ sub save_state {
 	if ( $config->{opts}->{a} ) {
 		my $filename = $filename;
 		$filename =~ s/\.yml$//;
-		pager("storing ALSA settings\n");
+		Audio::Nama::notify("storing ALSA settings\n");
 		pager(qx(alsactl -f $filename.alsa store))
 	}
 }
@@ -120,9 +120,9 @@ sub save_system_state {
 # 	@history = $text->{term}->GetHistory if $text->{term};
 # 	my %seen;
 # 	$text->{command_history} = [];
-# 	map { push @{$text->{command_history}}, $_ 
+# 	map { push $text->{command_history}->@*, $_ 
 # 			unless $seen{$_}; $seen{$_}++ } @history;
-	my $max = scalar @{$text->{command_history}};
+	my $max = scalar $text->{command_history}->@*;
 	$max = 50 if $max > 50;
 	my $hist = $text->{command_history}; 
 	@$hist = @$hist[-$max..-1];
@@ -183,8 +183,8 @@ sub decode {
 
 sub restore_state_from_file {
 	logsub((caller(0))[3]);
-	my $filename = shift;
-	$filename //= $file->state_store();
+	my $filename = shift // $file->state_store();
+	$filename = path($filename)->absolute(project_dir())->stringify;
 
 	initialize_marshalling_arrays();
 
@@ -192,7 +192,7 @@ sub restore_state_from_file {
 	my $path = $file->untracked_state_store;
 	if (-r $path)
 	{
-		my $source = read_file($path);
+		my $source = path($path)->slurp_utf8;
 
 		my $ref = decode($source, $suffix);
 		assign(
@@ -205,7 +205,7 @@ sub restore_state_from_file {
 	$path = $filename;
 	if (-r $path)
 	{
-		my $source = read_file($path);
+		my $source = path($path)->slurp_utf8;
 		my $ref = decode($source, $suffix);
 
 		assign(
@@ -226,141 +226,29 @@ sub restore_state_from_file {
 
 	####### Backward Compatibility ########
 
-	$project->{nama_version} //= delete $project->{save_file_version_number};
+	delete $_->{rw} for	@bus_data;
+	delete $_->{tags} for @marks_data;
 
-	if ( $project->{nama_version} < 1.100){ 
-		map{ Audio::Nama::EffectChain::move_attributes($_) } 
-			(@project_effect_chain_data, @global_effect_chain_data)
-	}
-	if ( $project->{nama_version} < 1.105){ 
-		map{ $_->{class} = 'Audio::Nama::BoostTrack' } 
-		grep{ $_->{name} eq 'Boost' } @tracks_data;
-	}
-	if ( $project->{nama_version} < 1.109){ 
-		map
-		{ 	if ($_->{class} eq 'Audio::Nama::MixTrack') { 
-				$_->{is_mix_track}++;
-				$_->{class} = $_->{was_class};
-				$_->{class} = 'Audio::Nama::Track';
-		  	}
-		  	delete $_->{was_class};
-		} @tracks_data;
-		map
-		{    if($_->{class} eq 'Audio::Nama::MasterBus') {
-				$_->{class} = 'Audio::Nama::SubBus';
-			 }
-		} @bus_data;
+    # Rename width before reconstructing saved track objects.
+    for my $track (@tracks_data) {
+        next unless exists $track->{width};
+        my $channels = delete $track->{width};
+        $track->{input_channels} //= $channels;
+    }
 
-	}
-	if ( $project->{nama_version} < 1.111){ 
-		map
-		{
-			convert_rw($_);
-			delete $_->{effect_chain_stack} ;
-            delete $_->{rec_defeat};
-            delete $_->{was_class};
-			delete $_->{is_mix_track};
-			$_->{rw} = MON if $_->{name} eq 'Master';
-		} @tracks_data;
-		map
-		{
-			$_->{rw} = MON if $_->{rw} eq 'REC'
-		} @bus_data;
-	}
-
-	# convert effect object format
-	
-	if ( $project->{nama_version} < 1.200 )
-	{
-		@effects_data = 
-			map{ my $hashref = $fx->{applied}->{$_}; 
-					$hashref->{params} = $fx->{params}->{$_}; 
-					$hashref->{class} = 'Audio::Nama::Effect';
-					$hashref->{owns} ||= [];
-					$hashref }
-			grep { defined $_ } 
-			keys %{$fx->{applied}};
-		#say "effects data: ", json_out \@effects_data;
-		delete $fx->{applied};
-		delete $fx->{params};
-	}
-	if ( $project->{nama_version} <= 1.201 )
-	{
-		map{ $_->{owns} ||= [] } @effects_data;
-	}
-	if ( $project->{nama_version} <= 1.208 )
-	{
-		map
-		{ 
-			$_->{midi_versions} ||= [];
-			$_->{name} =~ s/^Master$/Main/;
-			$_->{group} =~ s/^Master$/Null/;
-			$_->{group}	  =~ s/^Open$/Null/;
-		} 
-		@tracks_data;
-		map
-		{
-			$_->{send_id} =~ s/^Master$/Main/;
-			$_->{name}	  =~ s/^null$/Aux/;
-			$_->{name}	  =~ s/^Open$/Null/;
-
-		}
-		@bus_data;
-	}
-	if ( $project->{nama_version} <= 1.208 )
-	{
-		# older projects did not store this
-		$project->{sample_rate} //= $config->{sample_rate} 
-	}
-	if ( $project->{nama_version} <= 1.211){ 
-		map { $_->{source_id} = 'Main', $_->{source_type} = 'bus' }
-		grep { $_->{name} eq 'Main'	} @tracks_data;
-		map { $_->{source_id} = 'Main'; 
-			  $_->{source_type} = 'track';
-			  $_->{send_type} = 'soundcard';
-			  $_->{send_id} = 1;
-			}
-		grep { $_->{name} eq 'Mixdown'	} @tracks_data;
-	}
-	if ( $project->{nama_version} <= 1.212 )
-	{
-		my($boost) = grep{$_->{name} eq 'Boost'} @tracks_data; 
-		delete $boost->{target}
-	}
-	if ( $project->{nama_version} <= 1.213 )
-	{
-		map { 
-			$project->{track_comments}->{         $_->{name} } = delete $_->{comment}         if $_->{comment};
-			$project->{track_version_comments}->{ $_->{name} } = delete $_->{version_comment} if $_->{version_comment};
-
-		} @tracks_data; 
-	}
-	if ( $project->{nama_version} <= 1.214 )
-	{
-		map 
-		{
-			$_->{class} =~ s/^Nama::/Audio::Nama::/ if $_->{class} 
-		}	@tracks_data,
-			@bus_data,
-			@marks_data,
-			@fade_data,
-			@edit_data,
-			@inserts_data,
-			@effects_data,
-			@global_effect_chain_data,
-			@project_effect_chain_data;
-	}
-	if ( $project->{nama_version} <= 1.216)
-	{
-		map { delete $_->{active} } @marks_data
-	}
-
+	#######################################
 
 	# restore effects, no change to track objects needed
 	
 	map
 	{ my %args = %$_;
 		my $class = delete $args{class};
+	if (not defined $fx_cache->{full_label_to_index}->{$args{type}}
+		and not $args{parent} and not @{ $args{owns} // [] }) 
+		{
+		notify("$args{id}: replacing missing plugin $args{type} with ea:100.");
+		@args{qw(type params display params_log)} = ('ea', [100], undef, undef);
+		}
 		my $FX = $class->new(%args, restore => 1);
 	} @effects_data;
 	
@@ -417,7 +305,7 @@ sub restore_state_from_file {
 	if ( $config->{opts}->{a} ) {
 		my $filename = $filename; 
 		$filename =~ s/\.yml$//;
-		pager("restoring ALSA settings\n");
+		Audio::Nama::notify("restoring ALSA settings\n");
 		pager(qx(alsactl -f $filename.alsa restore));
 	}
 
@@ -449,7 +337,7 @@ sub restore_state_from_file {
 
 	# restore command history
 	
-	#$text->{term}->SetHistory(@{$text->{command_history}})
+	#$text->{term}->SetHistory($text->{command_history}->@*)
 	#	if (ref $text->{command_history}) =~ /ARRAY/;
 
 ;
@@ -461,7 +349,7 @@ sub restore_state_from_file {
 		(@project_effect_chain_data, @global_effect_chain_data);
 
 	my $fname = $file->midi_store;
-	midish_cmd(qq<load "$fname">);
+	midish_cmd(qq<load "$fname">) if $config->{use_midi} and -f -s $fname;
 	
 } 
 sub convert_rw {
@@ -498,7 +386,7 @@ sub restore_global_effect_chains {
 	logsub((caller(0))[3]);
 		my $path =  $file->global_effect_chains;
 		-r $path or return;
-		my $source = read_file($path);
+		my $source = path($path)->slurp_utf8;
 		throw("$path: empty file"), return unless $source;
 		my $suffix = 'json';
 		my $ref = decode($source, $suffix);

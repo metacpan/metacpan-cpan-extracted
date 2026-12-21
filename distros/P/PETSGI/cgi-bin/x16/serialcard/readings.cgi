@@ -26,6 +26,7 @@ use FindBin ();
 use lib "$FindBin::RealBin/../../../lib";
 use PETSGI::BrowserInfo qw(browser_info);
 exit if browser_info(
+    standalone_id=>'x16-serial-readings',
     title => 'PETSGI Readings',
     description => 'A native reader for sample texts and commentary.',
     platform => 'x16',
@@ -33,6 +34,7 @@ exit if browser_info(
     download => '/downloads/PETSGI-READINGS.zip',
 );
 use PETSGI;
+use PETSGI::ExampleContent ();
 use PETSGI::Reader qw(reader section reader_screen reader_menu);
 
 my @works = (
@@ -58,9 +60,7 @@ PETSGI->run_x16_pages(
         my ($work, $s, $p, $mode) = $token =~ /\Ar-([01])-(\d+)-(\d+)-([rc])\z/;
         return unless defined $mode;
         my ($title, $author, $number, $slug, $summary) = @{$works[$work]};
-        open my $source, '<', "$FindBin::RealBin/../../../server/x16/apps/hello-world/readings/$slug.txt" or die $!;
-        my $text = do { local $/; <$source> };
-        close $source;
+        my $text=PETSGI::ExampleContent::load("$FindBin::RealBin/../../../server/x16/apps/hello-world/readings/$slug.txt",$slug);
         my @paragraphs = split /\n\n/, $text;
         my $commentary = $paragraphs[-1];
         $commentary =~ s/\s+/ /g;

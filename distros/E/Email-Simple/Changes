@@ -1,5 +1,20 @@
 Revision history for Perl extension Email::Simple
 
+2.219     2026-12-20 19:51:11-05:00 America/New_York
+        - This release fixes a number of security problems reported by the
+          CPAN Security Group, with thanks to Robert Rothenberg.
+        - CVE-2026-120599: header_set and header_raw_set no longer emit a
+          bare CR or a blank line from a header value, either of which could
+          add header fields or end the header
+        - CVE-2026-120600: a header may have at most
+          $Email::Simple::Header::MAX_FIELDS fields, by default 1000
+        - finding the end of the header no longer copies the whole body,
+          which reduces memory use when Email::MIME parses nested parts
+          (part of the fix for CVE-2026-120610)
+        - a header value with line breaks, ending in a line break, and with a
+          line that needed indenting, was emitted with a second line break,
+          ending the header early and adding a blank line to the body
+
 2.218     2023-01-08 19:49:09-05:00 America/New_York
         - update author contact info
         - bump version required to v5.12.0 (it was already effectively that

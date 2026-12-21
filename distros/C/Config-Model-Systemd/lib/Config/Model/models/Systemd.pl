@@ -15,31 +15,31 @@ use utf8;
 return [
   {
     'element' => [
-      'service',
       {
         'cargo' => {
           'config_class_name' => 'Systemd::Service',
           'type' => 'node'
         },
         'index_type' => 'string',
+        'name' => 'service',
         'type' => 'hash'
       },
-      'socket',
       {
         'cargo' => {
           'config_class_name' => 'Systemd::Socket',
           'type' => 'node'
         },
         'index_type' => 'string',
+        'name' => 'socket',
         'type' => 'hash'
       },
-      'timer',
       {
         'cargo' => {
           'config_class_name' => 'Systemd::Timer',
           'type' => 'node'
         },
         'index_type' => 'string',
+        'name' => 'timer',
         'type' => 'hash'
       }
     ],

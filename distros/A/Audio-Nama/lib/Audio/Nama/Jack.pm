@@ -1,39 +1,117 @@
 # ------- Jack port connect routines -------
 package Audio::Nama;
-use v5.36;
-use File::Slurp;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
+use Path::Tiny qw(path);
 no warnings 'uninitialized';
 
 # general functions
 
+my ($jack_monitor_timer, $monitor_buffer_size, $monitor_sample_rate);
+
+# Nama's mock options belong here; JackNative reports only the server state.
+sub jackd_running {
+    return 1 if $config->{opts}->{J};
+    return 0 if $config->{opts}->{A};
+    Audio::Nama::JackNative::is_running();
+}
+
+sub start_jack_monitor {
+	return if $jack_monitor_timer;
+	return if $config->{opts}->{A} or $config->{opts}->{J};
+	my $started = eval {
+		start_monitor();
+	};
+	if ($@) {
+		Audio::Nama::notify("JACK monitoring unavailable: $@");
+		return;
+	}
+	return unless $started; # JACK is not running; never start it automatically.
+	$monitor_buffer_size = $monitor_sample_rate = undef;
+	$jack_monitor_timer = Audio::Nama::Util::timer(0, 1, \&poll_jack_monitor);
+	# Establish the initial settings without reporting them as changes.
+	poll_jack_monitor();
+}
+
+sub poll_jack_monitor {
+	my ($xruns, $size, $rate, $shutdown) = take_events();
+	#Audio::Nama::notify("JACK: xruns detected (approximately $xruns since the previous check).") if $xruns;
+	if ($size) {
+		Audio::Nama::notify("JACK buffer size changed to $size frames.")
+			if defined $monitor_buffer_size and $size != $monitor_buffer_size;
+		$monitor_buffer_size = $size;
+		$jack->{periodsize} = $size;
+	}
+	if ($rate) {
+		Audio::Nama::notify("JACK sample rate changed to $rate Hz.")
+			if defined $monitor_sample_rate and $rate != $monitor_sample_rate;
+		$monitor_sample_rate = $rate;
+	}
+	if ($shutdown) {
+		Audio::Nama::notify('JACK monitoring client shut down (server stopped or client disconnected).');
+		stop_jack_monitor();
+	}
+}
+
+sub stop_jack_monitor {
+	if ($jack_monitor_timer) {
+		$jack_monitor_timer->stop;
+		$text->{loop}->remove($jack_monitor_timer);
+		undef $jack_monitor_timer;
+	}
+	close_client();
+	$monitor_buffer_size = $monitor_sample_rate = undef;
+}
+
+sub jack_port_names {
+	return grep { /:/ } keys $jack->{clients}->%* if $config->{opts}->{J};
+	map { $_->{name} } ports()->@*;
+}
+
+sub store_native_jack_ports {
+	my ($ports, $directions) = @_;
+	for my $port (@$ports) {
+		next if $port->{type} eq '8 bit raw midi';
+		for my $name ($port->{name}, $port->{aliases}->@*) {
+			my ($client, $short_name) = client_port($name);
+			next unless defined $client;
+			if ($directions and length $port->{direction}) {
+				push $jack->{clients}->{$name}->{$port->{direction}}->@*, $name;
+				push $jack->{clients}->{$client}->{$port->{direction}}->@*, $name;
+			}
+			$jack->{clients}->{$client}->{$short_name}->{latency} = $port->{latency};
+		}
+	}
+}
+
 sub update_jack_client_list {
 	state $warn_count;
+	return if $config->{opts}->{J} or $config->{opts}->{A};
 	#logsub((caller(0))[3]);
-	# cache current JACK status
+	# Refresh the port list while Ecasound is idle.
 	
 	# skip if Ecasound is busy
 	return if $this_engine->started();
 
-	if( $jack->{jackd_running} = process_is_running('jackd') ){
+	if (jackd_running()) {
+		start_jack_monitor();
 		# reset our clients data 
 		$jack->{clients} = {};
 
-		$jack->{use_jacks} 
-			?  jacks_get_port_latency() 
-			:  parse_port_latency();
 		parse_ports_list();
 
-		my ($bufsize) = qx(jack_bufsize);
-		($jack->{periodsize}) = $bufsize =~ /(\d+)/;
-		my ($sample_rate) = qx(jack_samplerate);
-		chomp $sample_rate;
+		my ($bufsize, $sample_rate) = settings();
+		$jack->{periodsize} = $bufsize;
 		$project->{name} 
 			and $sample_rate != $project->{sample_rate} 
 			and ($warn_count == 1 or $warn_count % 8 == 0) # warn less often
 		    and Audio::Nama::throw(qq(
 JACK audio daemon sample rate is $sample_rate but sample rate for project "$project->{name}" is $project->{sample_rate}.
 Please fix this problem before continuing (maybe restart jackd with --rate $project->{sample_rate}?))),
-			print prompt();
+			Audio::Nama::terminal_print(prompt());
 		$warn_count++;
 	} else {  }
 }
@@ -41,7 +119,8 @@ Please fix this problem before continuing (maybe restart jackd with --rate $proj
 sub client_port {
 	my $name = shift;
 $name =~ /(.+?):([^:]+)$/;
-=comment
+=begin comment
+
 	$name =~ /
 				(?<client>.+?)	# anything, non-greedy 
 	:							# a colon
@@ -49,6 +128,9 @@ $name =~ /(.+?):([^:]+)$/;
 	/x;
 
 	@+{qw(client port)}
+
+=end comment
+
 =cut
 $1, $2
 }
@@ -61,51 +143,19 @@ sub jack_client_array {
 	$jack->{clients}->{$name}{$direction} // []
 }
 
-sub jacks_get_port_latency {
-	logsub((caller(0))[3]);
-	delete $jack->{clients};
-
-my $jc;
-
-$jc = jacks::JsClient->new("watch latency", undef, $jacks::JackNullOption, 0);
-
-my $plist =  $jc->getPortNames(".");
-
-for (my $i = 0; $i < $plist->length(); $i++) {
-    my $pname = $plist->get($i);
-	my ($client_name,$port_name) = client_port($pname);
-
-	logpkg(__FILE__,__LINE__,'debug',qq(client: $client_name, port: $port_name));
-
-    my $port = $jc->getPort($pname);
-
-	#my @connections = $jc->getAllConnections($client_name, $port_name);
-	#say for @connections;
-
-    my $platency = $port->getLatencyRange($jacks::JackPlaybackLatency);
-    my $pmin = $platency->min();
-    my $pmax = $platency->max();
-    logpkg(__FILE__,__LINE__,'debug',"$pname: playback Latency [ $pmin $pmax ]");
-	$jack->{clients}->{$client_name}->{$port_name}->{latency}->{playback}->{min} 
-		= $pmin;
-	$jack->{clients}->{$client_name}->{$port_name}->{latency}->{playback}->{max} 
-		= $pmax;
-
-    my $clatency = $port->getLatencyRange($jacks::JackCaptureLatency);
-    my $cmin = $clatency->min();
-    my $cmax = $clatency->max();
-    logpkg(__FILE__,__LINE__,'debug',"$pname: capture Latency [ $cmin $cmax ]");
-	$jack->{clients}->{$client_name}->{$port_name}->{latency}->{capture}->{min} 
-		= $cmin;
-	$jack->{clients}->{$client_name}->{$port_name}->{latency}->{capture}->{max} 
-		= $cmax;
-}
-
-
-}
+# Compatibility entry point: latency queries no longer need the jacks binding.
+sub jacks_get_port_latency { parse_port_latency() }
 
 sub parse_port_connections {
-	my $j = shift || qx(jack_lsp -c 2> /dev/null); 
+	unless (@_) {
+		$jack->{connections} = {};
+		return if $config->{opts}->{J};
+		$jack->{connections} = {
+			map { $_->{name} => $_->{connections} } ports()->@*
+		};
+		return;
+	}
+	my $j = shift;
 	return unless $j;
 
 	# initialize
@@ -127,14 +177,18 @@ sub parse_port_connections {
 }
 sub jack_port_to_nama {
 	my $jack_port = shift;
-	grep{ /$config->{ecasound_jack_client_name}/ and $jack->{is_own_port}->{$_} } @{ $jack->{connections}->{$jack_port} };
+	grep{ /$config->{ecasound_jack_client_name}/ and $jack->{is_own_port}->{$_} } $jack->{connections}->{$jack_port}->@*;
 }
 	
 sub parse_port_latency {
 	
-	# default to use output of jack_lsp -l
-	
-	my $j = shift || qx(jack_lsp -l 2> /dev/null); 
+	# Explicit text is retained for fixtures; live queries use libjack.
+	unless (@_) {
+		return if $config->{opts}->{J};
+		store_native_jack_ports(ports(), 0);
+		return;
+	}
+	my $j = shift;
 	logpkg(__FILE__,__LINE__,'debug', "latency input $j");
 	
 	state $port_latency_re = qr(
@@ -207,10 +261,15 @@ sub parse_port_latency {
 
 sub parse_ports_list {
 
-	# default to output of jack_lsp -p
-	
+	# Explicit text is retained for fixtures; live queries use libjack.
 	logsub((caller(0))[3]);
-	my $j = shift || qx(jack_lsp -tp 2> /dev/null); 
+	unless (@_) {
+		return if $config->{opts}->{J};
+		$jack->{clients} = {};
+		store_native_jack_ports(ports(), 1);
+		return;
+	}
+	my $j = shift;
 	logpkg(__FILE__,__LINE__,'debug', "input: $j");
 
 	# convert to single lines
@@ -233,9 +292,9 @@ sub parse_ports_list {
 				s/ $//; # remove trailing space
 
 				# make entries for 'system' and 'system:capture_1'
-				push @{ $jack->{clients}->{$_}->{$direction} }, $_;
+				push $jack->{clients}->{$_}->{$direction}->@*, $_;
 				my ($client, $port) = /(.+?):(.+)/;
-				push @{ $jack->{clients}->{$client}->{$direction} }, $_; 
+				push $jack->{clients}->{$client}->{$direction}->@*, $_; 
 
 		 } @port_aliases;
 
@@ -259,32 +318,32 @@ my $jack_plumbing_code = sub
 	{
 		my ($port1, $port2) = @_;
 		my $debug++;
-		my $config_line = qq{(connect $port1 $port2)};
+		my $config_line = '(connect ' . join(' ', map{ quote($_) } $port1, $port2) . ')';
 		say $fh $config_line; # $fh in lexical scope
 		logpkg(__FILE__,__LINE__,'debug', $config_line);
 	};
 my $jack_connect_code = sub
 	{
 		my ($port1, $port2) = @_;
-		my $debug++;
-		my $cmd = qq(jack_connect $port1 $port2);
-		logpkg(__FILE__,__LINE__,'debug', $cmd);
-		system($cmd) == 0
-		   or die "system $cmd failed: $?";
+		logpkg(__FILE__,__LINE__,'debug', "jack_connect $port1 $port2");
+		my $result = connect_ports($port1, $port2);
+		$result == 0
+		   or die "JACK connection $port1 -> $port2 failed (error $result)\n";
 
 	};
 sub connect_jack_ports_list {
 
 	my @source_tracks = 
-		grep{ 	$_->source_type eq 'jack_ports_list' and
-	  	  		$_->rec
+		grep{ $_->source_type eq 'jack_ports_list' and
+				$_->effective_rec
 			} Audio::Nama::ChainSetup::engine_tracks();
 
 	my @send_tracks = 
-		grep{ $_->send_type eq 'jack_ports_list' } Audio::Nama::ChainSetup::engine_tracks();
+		grep{ $_->send_type eq 'jack_ports_list' and ! $_->effective_off }
+			Audio::Nama::ChainSetup::engine_tracks();
 
 	# we need JACK
-	return if ! $jack->{jackd_running};
+	return if ! jackd_running();
 
 	# We need tracks to configure
 	return if ! @source_tracks and ! @send_tracks;
@@ -326,7 +385,7 @@ sub make_connections {
 			": JACK ports file $file not found. No sources connected."), 
 			return if ! -e -r $file;
 		my $line_number = 0;
-		my @lines = read_file($file);
+		my @lines = path($file)->lines_utf8;
 		for my $external_port (@lines){   
 			# $external_port is the source port name
 			chomp $external_port;
@@ -341,11 +400,15 @@ sub make_connections {
 		
 			# ecasound port index
 			
-			my $index = $track->width == 1
+			my $channels = $direction eq 'in'
+                ? $track->source_channels : $track->output_channels;
+            my $index = $channels == 1
 				?  1 
-				: $line_number % $track->width + 1;
+				: $line_number % $channels + 1;
 
-		my @ports = map{quote($_)} $external_port, $ecasound_port.$index;
+		# Native calls receive literal names, including any embedded spaces.
+		# The jack-plumbing writer adds its own quotes.
+		my @ports = ($external_port, $ecasound_port.$index);
 
 			  $code->(
 						$direction eq 'in'
@@ -377,18 +440,18 @@ sub port_mapping {
 }
 
 sub register_other_ports { 
-	return unless $jack->{jackd_running};
-	$jack->{is_other_port} = { map{ chomp; $_ => 1 } qx(jack_lsp) } 
+	return unless jackd_running();
+	$jack->{is_other_port} = { map { $_ => 1 } jack_port_names() };
 }
 
 sub register_own_ports { # distinct from other Nama instances 
-	return unless $jack->{jackd_running};
+	return unless jackd_running();
 	$jack->{is_own_port} = 
 	{ 
-		map{chomp; $_ => 1}
+		map { $_ => 1 }
 		grep{ ! $jack->{is_other_port}->{$_} }
-		grep{ /^$config->{ecasound_jack_client_name}/ } 
-		qx(jack_lsp)
+		grep { index($_, $config->{ecasound_jack_client_name}) == 0 }
+		jack_port_names()
 	} 
 }
 

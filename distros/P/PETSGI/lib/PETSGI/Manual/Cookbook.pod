@@ -33,6 +33,27 @@ The longer C<cgi-bin/x16/serialcard/hello-world.cgi> example adds
 a clock and attributed readings from I<Rerum Novarum> and
 I<Magnifica Humanitas>.
 
+=head1 EMBED NUMBERED BASIC IN PERL
+
+Use a single-quoted heredoc for a run of native BASIC statements. Where a
+validated Perl value is needed, use C<sprintf> with explicit placeholders.
+
+  my $p = $ctx->basic_program;
+  my $unit = $ctx->target->default_device;
+  $p->lines(sprintf <<'ENDBASIC', $unit);
+  100 GET K$:IF K$="" THEN 100
+  110 IF K$="B" THEN LOAD"START",%d
+  120 GOTO 100
+  ENDBASIC
+
+Place the closing heredoc delimiter at column one in the actual Perl
+script. This example is for a PET target with a valid START program on
+the configured disk; a general app must implement its own navigation.
+The format string is trusted source; validate any data inserted into
+BASIC and escape literal percent signs as C<%%> when using C<sprintf>.
+Use ordinary C<line> for isolated generated statements or loop bodies.
+See L<PETSGI::Manual::Keywords> for C<lines> semantics.
+
 =head1 ADD A MENU AND A SECOND PAGE
 
 In this example a menu-capable loader opens the menu on the first

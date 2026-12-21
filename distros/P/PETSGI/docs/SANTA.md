@@ -53,9 +53,14 @@ The base package does not require SQLite for other applications.
 
 App::Santa owns data, validation, SQL transactions, revisions and receipts.
 Its get/mutate methods return semantic screen descriptions. The underlying
-data and operations are independent of the X16. A PET presentation and
-transport mapping are future work. Target::X16::Santa draws the festive
-80x60 screens; Target::X16::Form provides the shared field editor.
+data and operations are independent of the X16. PETSGI::App::PETSanta
+provides PET presentation and the opt-in sequential file write protocol
+(see [PET applications](PET-APPS.md)). The native X16 Meatloaf form CGI
+shares the same SQLite model and uses HTTP/IEC instead of the serialcard
+ABI (see [Meatloaf integration](MEATLOAF-INTEGRATION.md)).
+Target::X16::Santa draws the festive 80x60 screens; Target::X16::Form
+provides the shared field editor. The remaining serialcard details below
+apply to that access method, not to PETdisk MAX or Meatloaf.
 
 PETSGI::Form exports form, field, submit and cancel. See the Keywords POD.
 PETSGI::Widget exports progress, a count/total and percent descriptor.

@@ -1,9 +1,11 @@
 package Audio::Nama::EcasoundSetup;
 use Role::Tiny;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
-use Audio::Nama::Globals qw(:all);
-use Audio::Nama::Log qw(logpkg logsub);
 sub setup { 
 	package Audio::Nama;
 	no warnings 'uninitialized';
@@ -45,18 +47,22 @@ sub setup {
 ### legacy ecasound support routines in root namespace 
 
 package Audio::Nama;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 no warnings 'uninitialized';
 sub find_duplicate_inputs { # in Main bus only
 
-	%{$setup->{tracks_with_duplicate_inputs}} = ();
-	%{$setup->{inputs_used}} = ();
+	$setup->{tracks_with_duplicate_inputs}->%* = ();
+	$setup->{inputs_used}->%* = ();
 	logsub((caller(0))[3]);
 	map{	my $source = $_->source;
 			$setup->{tracks_with_duplicate_inputs}->{$_->name}++ if $setup->{inputs_used}->{$source} ;
 		 	$setup->{inputs_used}->{$source} //= $_->name;
 	} 
-	grep { $_->rw eq REC }
+	grep { $_->rec }
 	map{ $tn{$_} }
 	$bn{Main}->tracks(); # track names;
 }
@@ -127,24 +133,29 @@ sub connect_transport {
 	setup_fades();
 	apply_ops();
 	ecasound_iam('cs-connect');
-		#or throw("Failed to connect setup, engine not ready"),return;
+	unless (ecasound_iam('cs-connected')) {
+		throw("Failed to connect chain setup. Engine not ready.");
+		return;
+	}
 	my $status = ecasound_iam("engine-status");
 	if ($status ne 'not started'){
-		throw("Invalid chain setup, cannot connect engine.\n");
+		throw("Invalid chain setup, cannot connect engine.");
 		return;
 	}
 	ecasound_iam('engine-launch');
 	$status = ecasound_iam("engine-status");
 	if ($status ne 'stopped'){
-		throw("Failed to launch engine. Engine status: $status\n");
+		throw("Failed to launch engine. Engine status: $status");
 		return;
 	}
 	$setup->{audio_length} = ecasound_iam('cs-get-length'); # returns zero if unknown
 	sync_effect_parameters();
 	register_own_ports();
 	$ui->length_display(-text => colonize($setup->{audio_length}));
-	ecasound_iam("cs-set-length $setup->{audio_length}") if $tn{Mixdown}->rec_status eq REC and $setup->{audio_length};
-	$ui->clock_config(-text => colonize(0));
+	ecasound_iam("cs-set-length $setup->{audio_length}") if $tn{Mixdown}->effective_rec and $setup->{audio_length};
+	$ui->clock_config(
+		-text => colonize(int(timeline_position_from_adjusted_time(0)))
+	);
 	sleeper(0.2); # time for ecasound engine to launch
 
 	# set delay for seeking under JACK
@@ -152,7 +163,7 @@ sub connect_transport {
 	# but it should be based on the number of PLAY tracks
 	
 	my $track_count; map{ $track_count++ } Audio::Nama::ChainSetup::engine_tracks();
-	$jack->{seek_delay} = $jack->{jackd_running}
+	$jack->{seek_delay} = jackd_running()
 		?  $config->{engine_base_jack_seek_delay} * ( 1 + $track_count / 20 )
 		:  0;
 	connect_jack_ports_list();
@@ -166,28 +177,28 @@ sub connect_transport {
 sub transport_status {
 	
 	map{ 
-		pager(join '',"Warning: $_: input ",$tn{$_}->source,
+		Audio::Nama::notify(join '',"Warning: $_: input ",$tn{$_}->source,
 		" is already used by track ",$setup->{inputs_used}->{$tn{$_}->source},".")
 		if $setup->{tracks_with_duplicate_inputs}->{$_};
-	} grep { $tn{$_}->rec } $bn{Main}->tracks;
+	} grep { $tn{$_}->effective_rec } $bn{Main}->tracks;
 
 
 	# assume transport is stopped
 	# print looping status, setup length, current position
-	my $start  = Audio::Nama::Mark::loop_start();
-	my $end    = Audio::Nama::Mark::loop_end();
+	my $start  = Audio::Nama::Mark::loop_timeline_start();
+	my $end    = Audio::Nama::Mark::loop_timeline_end();
 	#print "start: $start, end: $end, loop_enable: $mode->{loop_enable}\n";
-	if (ref $setup->{record_midi} and %{$setup->{record_midi}}){
-		pager(join(" ", keys %{$setup->{record_midi}}), ": ready for caching");
+	if (ref $setup->{record_midi} and $setup->{record_midi}->%*){
+		Audio::Nama::notify(join(" ", keys $setup->{record_midi}->%*), ": ready for caching");
 	}
-	if ($mode->{loop_enable} and $start and $end){
+	if ($mode->{loop_enable} and defined $start and defined $end){
 		#if (! $end){  $end = $start; $start = 0}
-		pager("looping from ", heuristic_time($start),
+		Audio::Nama::notify("looping from ", heuristic_time($start),
 				 	"to ",   heuristic_time($end));
 	}
-	pagers("\nNow at: ", current_position());
-	pagers("Engine is ". ( $this_engine->started() ? "running." : "ready."));
-	pagers("\nPress SPACE to start or stop engine.")
+	Audio::Nama::notify("Now at: ", current_position());
+	Audio::Nama::notify("Engine is ". ( $this_engine->started() ? "running." : "ready."));
+	Audio::Nama::notify("Press SPACE to start or stop engine.")
 		if $config->{press_space_to_start};
 }
 
@@ -198,12 +209,12 @@ sub trigger_rec_setup_hooks {
 		logpkg(__FILE__,__LINE__,'trace',
 			join "\n",
 			"track ".$_->name,
-			"rec status is: ".$_->rec_status,
-			"old rec status: ".$setup->{_old_rec_status}->{$_->name},
+			"effective rw is: ".$_->effective_rw,
+			"old effective rw: ".$setup->{_old_effective_rw}->{$_->name},
 			"script was ". (-e $_->rec_setup_script ) ? "found" : "not found"
 		);
-		$_->rec 
-		and $setup->{_old_rec_status}->{$_->name} ne REC
+		$_->effective_rec
+		and $setup->{_old_effective_rw}->{$_->name} ne REC
 		and -e $_->rec_setup_script
 	} 
 	rec_hookable_tracks();
@@ -211,8 +222,8 @@ sub trigger_rec_setup_hooks {
  sub trigger_rec_cleanup_hooks {
  	map { system($_->rec_cleanup_script) } 
 	grep
-	{ 	! $_->rec
-		and $setup->{_old_rec_status}->{$_->name} eq REC
+	{ 	! $_->effective_rec
+		and $setup->{_old_effective_rw}->{$_->name} eq REC
 		and -e $_->rec_cleanup_script
 	}
 	rec_hookable_tracks();

@@ -3,7 +3,11 @@
 # contributed by S. Massy
 #
 package Audio::Nama::AnalyseLV2;
-use v5.36;
+use v5.34;
+use warnings;
+use feature qw(signatures isa);
+no warnings qw(experimental::signatures experimental::isa);
+
 our $VERSION = 1.0;
 use Audio::Nama::Log qw(logpkg);
 # Initialise our global variables:
@@ -17,14 +21,16 @@ my %scalepoints;
 # Path to utilities
 my $lv2info;
 my $lv2ls;
+find_utils() or die "lv2info or lv2ls utility not found";
 
 # Various internals:
 my $currentport;
 
 my @contents;
 
-sub _analyse_lv2 {
+sub analyse_lv2 {
 	%plugin = ();
+	%scalepoints = ();
 	# Some variables used here.
 	my ($uri) = @_;
 	my $linecount = my $match;
@@ -156,7 +162,7 @@ sub generateportinfo {
 	}
 	$portinfo .= "\" ";
 	$portinfo .= "$plugin{$currentport}{iotype}, ";
-	$portinfo .= "$plugin{$currentport}{etype}";
+	$portinfo .= "$plugin{$currentport}{etype}" if defined $plugin{$currentport}{etype};
 	$portinfo .= ", " . &stripzeros($plugin{$currentport}{minval})
 	if exists($plugin{$currentport}{minval});
 	$portinfo .= " to " . &stripzeros($plugin{$currentport}{maxval})
@@ -247,7 +253,7 @@ sub print_lv2_scalepoints {
 		foreach my $port (sort {$a <=> $b} (keys(%scalepoints))) {
 			$currentport = $port;
 			push @buffer, "Port $currentport: " . generateportinfo();
-			foreach my $point ( sort {$a <=> $b} (keys(%{ $scalepoints{$currentport} })) ) {
+			foreach my $point ( sort {$a <=> $b} (keys($scalepoints{$currentport}->%*)) ) {
 				push @buffer, "\t $point \= $scalepoints{$currentport}{$point}\n";
 			}
 		}
@@ -256,19 +262,8 @@ sub print_lv2_scalepoints {
 	return @buffer;
 }
 
-sub analyse_lv2 {
-	my ($uri) = @_;
-	if ( find_utils() ) {
-		return _analyse_lv2($uri);
-	} else {
-		$plugin{error} = "Utilities not found.";
-		return \%plugin;
-	}
-}
-
 sub lv2_help {
 	my $uri = shift;
-	find_utils();
 	analyse_lv2($uri);
 	print_lv2();
 }

@@ -261,6 +261,8 @@ sub _start_tx {
         sub { $dbh->{fbpp_wire}->start_transaction( $dbh->{fbdrv_tpb} ) } );
     return unless defined $tr;
     $dbh->{fbpp_tr} = $tr;
+    $dbh->{fbdrv_tr_serial}++;
+    $dbh->{fbdrv_open_blobs} = 0;
     return 1;
 }
 
@@ -299,6 +301,7 @@ sub _end_tx {
 sub _auto_commit {
     my ( $dbh, $h ) = @_;
     return 1 unless $dbh->{AutoCommit};
+    return 1 if $dbh->{fbdrv_hold};    # a query of the driver within a statement
     return 1 if $dbh->{fbpp_cursors} && !$dbh->{fbpp_ddl} && !$dbh->{ib_softcommit};
     return _end_tx( $dbh, $h, 1 );
 }
@@ -358,10 +361,8 @@ sub prepare {
     my ( $dbh, $statement, $attr ) = @_;
     return $dbh->set_err( -1, 'Database disconnected', 'HY000' ) unless $dbh->{fbpp_wire};
     $attr = DBD::Firebird::Common::_ib_names( ref $attr eq 'HASH' ? $attr : {} );
-    for my $name (qw(scrollable blob_stream)) {
-        return $dbh->set_err( 2, "fb_$name is not supported by DBD::FirebirdPP yet", 'HYC00' )
-            if $attr->{"ib_$name"};
-    }
+    return $dbh->set_err( 2, 'fb_scrollable is not supported by DBD::FirebirdPP yet', 'HYC00' )
+        if $attr->{ib_scrollable};
 
     my $sql = $statement;
     my $auto;
@@ -372,6 +373,7 @@ sub prepare {
 
     my ( $outer, $sth ) = DBI::_new_sth( $dbh, { Statement => $statement } );
     $sth->{fbpp_auto} = $auto;
+    $sth->{ib_blob_stream} = $attr->{ib_blob_stream} ? 1 : 0;
     $sth->{fbpp_dbh} = $dbh;
     Scalar::Util::weaken( $sth->{fbpp_dbh} );
     for my $name (qw(ib_dateformat ib_timeformat ib_timestampformat)) {
@@ -423,6 +425,10 @@ sub _cancel {
 }
 
 sub fb_cancel { return _cancel( $_[0], $_[0] ) }
+
+# a BLOB to write piece by piece
+*ib_blob_create = \&fb_blob_create;
+sub fb_blob_create { return DBD::FirebirdPP::Blob->_create( $_[0] ) }
 
 *ib_drop_database = \&fb_drop_database;
 sub fb_drop_database {
@@ -524,6 +530,73 @@ sub DESTROY {
 
 # ----------------------------------------------------------------------
 
+# A streamed BLOB (DBD::Firebird::Driver has the rest). The server sends more
+# than a read asks for: $self->{buffer} keeps that for the next one.
+
+package DBD::FirebirdPP::Blob;
+
+use strict;
+use warnings;
+
+our @ISA = ('DBD::Firebird::Driver::Blob');
+
+use constant isc_info_blob_total_length => 6;
+
+sub _connected { return $_[1]{fbpp_wire} }
+
+sub _blob_create {
+    my ( $self, $dbh ) = @_;
+    return DBD::FirebirdPP::_try( $dbh, sub {
+        @{$self}{qw(handle id)} = $dbh->{fbpp_wire}->create_blob( $dbh->{fbpp_tr} );
+        1;
+    } );
+}
+
+sub _blob_open {
+    my ( $self, $dbh ) = @_;
+    return DBD::FirebirdPP::_try( $dbh, sub {
+        my $wire = $dbh->{fbpp_wire};
+        $self->{handle} = $wire->open_blob( $dbh->{fbpp_tr}, $self->{id} );
+        $self->{buffer} = '';
+        my $items = DBD::Firebird::Driver::info_items(
+            $wire->blob_info( $self->{handle}, chr(isc_info_blob_total_length), 32 ) );
+        for ( @{ $items || [] } ) {
+            $self->{length} = DBD::Firebird::Driver::vax_int( $_->[1] )
+                if $_->[0] == isc_info_blob_total_length;
+        }
+        1;
+    } );
+}
+
+sub _blob_get {
+    my ( $self, $dbh, $max ) = @_;
+    while ( !length $self->{buffer} && !$self->{sent} ) {
+        DBD::FirebirdPP::_try( $dbh, sub {
+            @{$self}{qw(buffer sent)} = $dbh->{fbpp_wire}->get_segments( $self->{handle} );
+            1;
+        } ) or return;
+    }
+    $self->{eof} = 1 unless length $self->{buffer};
+    return substr $self->{buffer}, 0, $max, '';
+}
+
+sub _blob_put {
+    my ( $self, $dbh, $part ) = @_;
+    return DBD::FirebirdPP::_try( $dbh,
+        sub { $dbh->{fbpp_wire}->put_segment( $self->{handle}, $part ) } );
+}
+
+sub _blob_close {
+    my ( $self, $dbh, $h, $cancel ) = @_;
+    my $blob = $self->{handle};
+    $self->_blob_forget;
+    return DBD::FirebirdPP::_try( $h, sub { $dbh->{fbpp_wire}->end_blob( $blob, $cancel ) } );
+}
+
+sub _blob_forget { delete @{ $_[0] }{qw(handle buffer)}; return }
+
+# ----------------------------------------------------------------------
+
 package DBD::FirebirdPP::st;
 
 use strict;
@@ -586,13 +659,14 @@ sub _sql_info_item {
     return @$items && $items->[0][0] == $item ? $items->[0][1] : undef;
 }
 
-# the schemas of the columns (Firebird 6.0), once per statement; errors are not
-# reported
+# the schemas of the columns, or of the parameters (Firebird 6.0), once per
+# statement; errors are not reported
 sub _load_names {
-    my ($sth) = @_;
-    return if $sth->{fbpp_names}++;
+    my ( $sth, $input ) = @_;
+    return if $sth->{ $input ? 'fbpp_names_in' : 'fbpp_names' }++;
     my $dbh  = _dbh($sth) or return;
-    my $cols = $sth->{fbpp_cols};
+    my $cols = $sth->{ $input ? 'fbpp_params' : 'fbpp_cols' };
+    my $kind = $input ? info_bind : info_select;
     return unless defined $sth->{fbpp_stmt} && @$cols && DBD::FirebirdPP::db::_ods($dbh) >= 14;
     my @found;
     eval {
@@ -601,9 +675,9 @@ sub _load_names {
         while ( @found < @$cols && @found > $n ) {    # (a reply may be cut)
             $n = @found;
             _describe( $dbh->{fbpp_wire}->statement_info( $sth->{fbpp_stmt},
-                    pack( 'C2 v C*', info_sqlda_start, 2, 1 + $n, info_select, info_describe_vars,
+                    pack( 'C2 v C*', info_sqlda_start, 2, 1 + $n, $kind, info_describe_vars,
                         info_sqlda_seq, $SCHEMA, info_describe_end ), $INFO_SIZE ),
-                { info_select() => \@found } );
+                { $kind => \@found } );
         }
     };
     $cols->[$_]{schema} = $found[$_]{schema} for grep { length $found[$_]{schema} } 0 .. $#found;
@@ -728,14 +802,20 @@ sub _bind {
         return 1;
     }
     my $type = $p->{type};
-    return $sth->set_err( 2, 'ARRAY parameters are not supported by DBD::FirebirdPP yet', 'HYC00' )
-        if $type == SQL_ARRAY;
+    if ( $type == SQL_BLOB && Scalar::Util::blessed($value) && $value->isa('DBD::FirebirdPP::Blob') ) {
+        # a streamed BLOB: bind its id (and do not keep the object, which
+        # would keep the connection)
+        my $id = $value->_bind_id( $sth, _dbh($sth) ) // return;
+        $sth->{fbpp_values}{ $i + 1 } = "$value";
+        $sth->{fbpp_bind}[$i] = \$id;
+        return 1;
+    }
     $sth->{fbpp_values}{ $i + 1 } = $value;
     my $list = ref $value eq 'ARRAY';
     $value = _date_value( $type, $value );    # (a list as localtime() gives it)
     return $sth->set_err( 2, $DBD::Firebird::Driver::st::SHORT_DATE, 'HY000' )
         if $list && !defined $value;
-    if ( $type != SQL_BOOLEAN ) {
+    if ( $type != SQL_BOOLEAN && $type != SQL_ARRAY ) {
         my $bytes = "$value";
         utf8::encode($bytes) if utf8::is_utf8($bytes);
         my $max = $type == SQL_TEXT || $type == SQL_VARYING ? $p->{len} : $AS_TEXT{$type} ? 64 : undef;
@@ -749,10 +829,27 @@ sub _bind {
     return 1;
 }
 
+# store the ARRAY parameters: their ids by position, or nothing with the error
+# set
+sub _write_arrays {
+    my ( $sth, $dbh ) = @_;
+    my %ids;
+    for my $i ( 0 .. $#{ $sth->{fbpp_params} } ) {
+        my $p     = $sth->{fbpp_params}[$i];
+        my $value = $sth->{fbpp_bind}[$i];
+        next unless $p->{type} == SQL_ARRAY && defined $value;
+        my ( $sdl, $flat, $size ) = _array_param( $sth, $dbh, $p, $value );
+        return unless defined $sdl;
+        $ids{$i} = DBD::FirebirdPP::_try( $sth,
+            sub { $dbh->{fbpp_wire}->put_slice( $dbh->{fbpp_tr}, $sdl, $flat, $size ) } ) // return;
+    }
+    return \%ids;
+}
+
 # the message of the parameters, as text for most, which the server converts:
 # its BLR and the values
 sub _message {
-    my ( $sth, $dbh ) = @_;
+    my ( $sth, $dbh, $arrays ) = @_;
     my $params = $sth->{fbpp_params};
     return ( '', '' ) unless @$params;
     my @blr;
@@ -768,7 +865,12 @@ sub _message {
         }
         elsif ( $type == SQL_BLOB ) {
             push @blr, pack 'C c', 9, 0;
-            $data .= $dbh->{fbpp_wire}->write_blob( $dbh->{fbpp_tr}, $value );
+            $data .= ref $value ? $$value    # the id of a streamed BLOB
+                : $dbh->{fbpp_wire}->write_blob( $dbh->{fbpp_tr}, $value );
+        }
+        elsif ( $type == SQL_ARRAY ) {
+            push @blr, pack 'C c', 9, 0;
+            $data .= $arrays->{$i};
         }
         elsif ( $type == SQL_BOOLEAN ) {    # as Perl sees it, like the XS driver
             push @blr, chr 23;
@@ -813,11 +915,18 @@ sub execute {
     $sth->{fbpp_pending} = undef;
     $dbh->{fbpp_ddl}++ if $type == stmt_ddl;
 
+    my $arrays = _write_arrays( $sth, $dbh );
+    if ( !$arrays ) {
+        my @err = ( $sth->err, $sth->errstr, $sth->state );
+        DBD::FirebirdPP::db::_auto_commit( $dbh, $sth );
+        return $sth->set_err(@err);
+    }
+
     my ( $row, $rows );
     my $ok = eval {
         local $SIG{__DIE__};
         my $wire = $dbh->{fbpp_wire};
-        my ( $blr, $message ) = _message( $sth, $dbh );
+        my ( $blr, $message ) = _message( $sth, $dbh, $arrays );
         $row = $wire->execute( $sth->{fbpp_stmt}, $dbh->{fbpp_tr}, $blr, $message,
             !$cursor && @$cols ? $cols : undef, $sth->{ib_timeout} );
         $rows = $sth->{fbpp_returning} || $sth->{fbpp_dml_cursor} ? _changed( $sth, $dbh )
@@ -933,11 +1042,12 @@ sub fetch {
 *fetchrow_arrayref = \&fetch;
 
 # make the values of $row, as Wire.pm decoded them, those of the XS driver
+# ($cols: not the columns of the statement but the elements of an array)
 sub _values {
-    my ( $sth, $dbh, $row ) = @_;
+    my ( $sth, $dbh, $row, $cols ) = @_;
     my $utf8 = $dbh->{ib_enable_utf8};
     my $i = -1;
-    for my $c ( @{ $sth->{fbpp_cols} } ) {
+    for my $c ( @{ $cols || $sth->{fbpp_cols} } ) {
         my $v = $row->[ ++$i ];
         next unless defined $v;
         my $t = $c->{type};
@@ -985,10 +1095,12 @@ sub _values {
             $v = $] >= 5.036 ? !!$v : $v ? 1 : 0;
         }
         elsif ( $t == SQL_BLOB ) {
-            $v = _read_blob( $sth, $dbh, $v, $c->{subtype} == 1 && $utf8 ) // return;
+            $v = $sth->{ib_blob_stream}
+                ? DBD::FirebirdPP::Blob->_new( $dbh, id => $v, subtype => $c->{subtype} )
+                : _read_blob( $sth, $dbh, $v, $c->{subtype} == 1 && $utf8 ) // return;
         }
         elsif ( $t == SQL_ARRAY ) {
-            return $sth->set_err( 2, 'ARRAY columns are not supported by DBD::FirebirdPP yet', 'HYC00' );
+            $v = _read_array( $sth, $dbh, $c, $v ) // return;
         }
         else { next }                    # FLOAT, DOUBLE PRECISION
         $row->[$i] = $v;
@@ -1020,6 +1132,24 @@ sub _read_blob {
     }
     utf8::decode($data) if $utf8;
     return $data;
+}
+
+# the array with this id as nested array references
+sub _read_array {
+    my ( $sth, $dbh, $c, $id ) = @_;
+    my ( $d, $sdl, $type, $size ) = _array_request( $sth, $dbh, $c );
+    return unless $d;
+    my $flat = DBD::FirebirdPP::_try( $sth, sub {
+        $dbh->{fbpp_wire}->get_slice( $dbh->{fbpp_tr}, $id, $sdl, $type, $size, $d->{count} );
+    } ) // return;
+    if ($type) {
+        my $element = { type => $type, scale => $d->{scale} };
+        _values( $sth, $dbh, $flat, [ ($element) x @$flat ] ) or return;
+    }
+    else {
+        _array_text( $sth, $dbh, $d, $flat );
+    }
+    return _array_nest( $d, @$flat );
 }
 
 sub rows {
@@ -1070,8 +1200,9 @@ sub STORE {
     my ( $sth, $attr, $value ) = @_;
     if ( $attr =~ /^(?:fb|ib)_(\w+)/ ) {
         my $name = $1;
-        return $sth->set_err( 2, "fb_$name is not supported by DBD::FirebirdPP yet", 'HYC00' )
-            if $value && $name =~ /^(?:scrollable|blob_stream)\z/;
+        return $sth->set_err( 2, 'fb_scrollable is not supported by DBD::FirebirdPP yet', 'HYC00' )
+            if $value && $name eq 'scrollable';
+        $value = $value ? 1 : 0 if $name eq 'blob_stream';
         $value = DBD::FirebirdPP::db::_timeout( _dbh($sth), $value ) if $name eq 'timeout';
         $sth->{"ib_$name"} = $value;
         return 1;
@@ -1174,8 +1305,11 @@ of the answer is still on its way; connect again to go on.
 =head2 Supported
 
 Transactions, AutoCommit and C<fb_softcommit>; prepared statements with
-parameters; all data types but ARRAY; C<RETURNING>, C<fb_auto_returning> and
-C<last_insert_id>; C<EXECUTE PROCEDURE>; named cursors (C<FOR UPDATE>); BLOBs;
+parameters; all data types, with L<arrays|DBD::Firebird/ARRAYS> as
+nested array references; C<RETURNING>, C<fb_auto_returning> and
+C<last_insert_id>; C<EXECUTE PROCEDURE>; named cursors (C<FOR UPDATE>); BLOBs,
+also piece by piece (L<DBD::Firebird/STREAMING BLOBS>, with objects of the
+class C<DBD::FirebirdPP::Blob>);
 statement timeouts (C<fb_timeout>, with Firebird 4.0 or later); the catalog
 methods and C<fb_dbi_metadata>; the date formats; the errors with the messages,
 codes and SQLSTATEs of the client library; and the methods
@@ -1192,8 +1326,8 @@ whose protocol the driver speaks, as there is no client library.
 
 =head2 Not supported yet
 
-ARRAY columns, events, the services API, scrollable cursors, batches
-(C<execute_array> runs the rows one by one), streaming BLOBs, compression, and
+Events, the services API, scrollable cursors, batches
+(C<execute_array> runs the rows one by one), compression, and
 databases that need a key from the client.
 
 =head1 SEE ALSO

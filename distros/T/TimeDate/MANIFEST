@@ -76,6 +76,7 @@ t/gh145.t
 t/gh153.t
 t/gh173.t
 t/gh176.t
+t/gh184.t
 t/gh9.t
 t/ghsa-7m4f-whitespace.t
 t/ghsa-978p-9q5g-2633.t
@@ -88,6 +89,7 @@ t/lang-data.t
 t/lang-encoding.t
 t/lang-str2time.t
 t/lang.t
+t/lib/TimeDatePlatform.pm
 t/msk-tz.t
 t/pod-valid.t
 t/rt-format.t

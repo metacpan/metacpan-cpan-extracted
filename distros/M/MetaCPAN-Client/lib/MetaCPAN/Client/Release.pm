@@ -2,13 +2,14 @@ use strict;
 use warnings;
 package MetaCPAN::Client::Release;
 # ABSTRACT: A Release data object
-$MetaCPAN::Client::Release::VERSION = '2.044000';
+
+our $VERSION = '2.045000';
+
 use Moo;
 use Ref::Util qw< is_hashref >;
 use JSON::MaybeXS qw< decode_json >;
 
-with 'MetaCPAN::Client::Role::Entity',
-     'MetaCPAN::Client::Role::HasUA';
+with 'MetaCPAN::Client::Role::Entity';
 
 my %known_fields = (
     scalar => [qw<
@@ -62,13 +63,18 @@ foreach my $field (@known_fields) {
 
 sub _known_fields { return \%known_fields }
 
+around new_from_request => sub {
+    my ($orig, $self, $request, @args) = @_;
+    if (is_hashref($request) && is_hashref($request->{release})) {
+      $request = $request->{release};
+    }
+    return $self->$orig($request, @args);
+};
+
 sub changes {
     my $self = shift;
-    my $url  = sprintf "https://fastapi.metacpan.org/changes/%s/%s", $self->author, $self->name;
-    my $res = $self->ua->get($url);
-    return unless is_hashref($res);
-    my $content = decode_json $res->{'content'};
-    return $content->{'content'};
+    my $data = $self->client->fetch(sprintf 'changes/%s/%s', $self->author, $self->name);
+    return $data->{content};
 }
 
 sub metacpan_url {
@@ -78,11 +84,8 @@ sub metacpan_url {
 
 sub contributors {
     my $self = shift;
-    my $url = sprintf( "https://fastapi.metacpan.org/release/contributors/%s/%s", $self->author, $self->name );
-    my $res = $self->ua->get($url);
-    return unless is_hashref($res);
-    my $content = decode_json $res->{'content'};
-    return $content->{'contributors'};
+    my $data = $self->client->fetch(sprintf 'release/contributors/%s/%s', $self->author, $self->name);
+    return $data->{contributors};
 }
 
 1;
@@ -93,13 +96,15 @@ __END__
 
 =encoding UTF-8
 
+=for :stopwords Sawyer X Mickey Nasriachi ISO8601 hexdigest md5 numified sha256
+
 =head1 NAME
 
 MetaCPAN::Client::Release - A Release data object
 
 =head1 VERSION
 
-version 2.044000
+version 2.045000
 
 =head1 SYNOPSIS
 
@@ -271,6 +276,15 @@ Returns a link to the release page on MetaCPAN.
 =head2 contributors
 
 Returns a structure with release contributors info.
+
+=head1 BUGS
+
+Please report any bugs or feature requests on the bugtracker website
+L<https://github.com/metacpan/MetaCPAN-Client/issues>
+
+When submitting a bug or request, please include a test-file or a
+patch to an existing test-file that illustrates the bug or desired
+feature.
 
 =head1 AUTHORS
 

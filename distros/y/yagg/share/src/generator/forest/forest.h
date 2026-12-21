@@ -145,6 +145,13 @@ public:
   // model/utility/grammar_properties.cc.
   static bool Has_Same_Length_Cycle() { return s_same_length_cycle; }
 
+  // The most times that the terminal can appear in a string of any of the roots at the length: 0 if they have no
+  // strings there. Actions aren't run, so a string that one would reject still counts, and a derivation that the
+  // generator cuts because a nonterminal needs itself at the same length counts too, so it may be more than the
+  // generator finds, never less. Alternation generators have this many values (see Alternation_Terminal_Rule).
+  static unsigned int Most_Occurrences(const vector<const Forest_Symbol *> &in_roots, const unsigned int in_length,
+                                       const Forest_Symbol &in_terminal);
+
 private:
   // The sampler skips the lengths that Suffix_Has_Strings rules out
   template <typename> friend class Sampler_Of;

@@ -11,7 +11,7 @@ use Mail::DKIM2::Common qw(fold_header parse_dkim_key_record signature_algorithm
                            signature_algorithm_for_key load_private_key
                            load_private_key_data);
 
-# -11 section 3.4, DKIMKEYS -04 sections 4.2 and 4.3: nistp384-sha384 is
+# -12 section 3.4, DKIMKEYS -04 sections 4.2 and 4.3: nistp384-sha384 is
 # ECDSA on P-384 over the SHA-384 of the signing input, the signature the 96
 # octets r || s; a k=nistp384 key is the 97-octet uncompressed point.
 

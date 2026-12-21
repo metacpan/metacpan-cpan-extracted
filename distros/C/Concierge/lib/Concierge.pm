@@ -1,7 +1,7 @@
-package Concierge v0.14.2;
+package Concierge v0.15.2;
 use v5.36;
 
-our $VERSION = 'v0.14.2';
+our $VERSION = 'v0.15.2';
 
 # ABSTRACT: Extensible service layer that manages the relationship between an application and its users
 
@@ -151,6 +151,7 @@ sub open_desk ($class, $desk_location) {
 	}
 
 	# Cleanup expired sessions and synchronize user_keys mapping
+	my @warnings;
 	my $cleanup_result = $concierge->{sessions}->cleanup_sessions();
 	# Returns: { success => 1, deleted_count => N, active => [session_ids...] }
 
@@ -158,12 +159,16 @@ sub open_desk ($class, $desk_location) {
 		my @active = @{$cleanup_result->{active}};
 		if (@active) {
 			my $placeholders = join(',', ('?') x @active);
-			$concierge->{db}->do(
+			my $ok = $concierge->{db}->do(
 				"DELETE FROM user_keys WHERE session_id NOT IN ($placeholders)",
 				undef, @active,
 			);
+			push @warnings, "user_keys cleanup-sync: " . $concierge->{db}->errstr
+				unless $ok;
 		} else {
-			$concierge->{db}->do("DELETE FROM user_keys");
+			my $ok = $concierge->{db}->do("DELETE FROM user_keys");
+			push @warnings, "user_keys cleanup-sync: " . $concierge->{db}->errstr
+				unless $ok;
 		}
 	}
 
@@ -193,7 +198,30 @@ sub open_desk ($class, $desk_location) {
 	# component's new() failure is an uncaught exception -- a desk must
 	# never open half-instantiated. An optional component's new() failure
 	# is substituted with a Concierge::Desk::UnavailableComponent stand-in
-	# instead. See Concierge::Desk::Component for the full contract.
+	# instead, and recorded in this open_desk() call's own @warnings so the
+	# app can notice it immediately rather than only on first use. See
+	# Concierge::Desk::Component for the full contract.
+	#
+	# 'accessor_name' lets a component be declared under one name
+	# (components.$name, used in concierge.conf and build-time messages)
+	# but reached under another: $concierge->{$accessor_name} /
+	# $concierge->$accessor_name. Defaults to $name when absent.
+	# build_desk() has already guaranteed this resolves to a unique slot.
+	#
+	# 'retry_attempts' counts *retries*, not total attempts: default 0
+	# means try once and stop, same as before this feature existed;
+	# retry_attempts => 1 means one retry, i.e. try up to twice. Total
+	# attempts is always 1 + retry_attempts. 'retry_delay' (seconds
+	# between attempts, default 0) applies the same way. Both apply only
+	# to the open-time attempt(s) below -- never to tier 3 first-use. See
+	# Concierge::Desk::Component/PROBING for why a mid-process retry would
+	# stall every current user, not just the caller that triggered it.
+	#
+	# 'min_version' is enforced by the shared build_component()/
+	# probe_component() helpers below (and again, independently, at build
+	# time -- see Concierge::Desk::Setup). 'revalidate_after' is not acted
+	# on here at all -- it's simply forwarded into the UnavailableComponent/
+	# DeferredComponent stand-in, which does its own lazy, on-access check.
 	#
 	# A 'defer' entry (always also 'optional' -- enforced at build time)
 	# skips the real new($payload) call here entirely. Instead, its class
@@ -206,54 +234,106 @@ sub open_desk ($class, $desk_location) {
 	# failing probe resolves immediately to UnavailableComponent, exactly
 	# like any other optional component failure. See
 	# Concierge::Desk::Component/PROBING for the full tier model.
+	my %components_config;
 	for my $name (keys %{ $concierge_config->{components} // {} }) {
 		my $entry = $concierge_config->{components}{$name};
+		my $display_name    = $entry->{accessor_name} // $name;
+		my $total_attempts  = 1 + ($entry->{retry_attempts} || 0);
+		my $retry_delay     = $entry->{retry_delay} // 0;
 		my $comp;
 		if ($entry->{defer}) {
 			(my $file = $entry->{class}) =~ s{::}{/}g;
 			require "$file.pm";
 
-			my $probe = Concierge::Desk::Component::probe_component(
-				$entry->{class}, $entry->{payload},
-			);
+			my $probe;
+			for my $attempt (1 .. $total_attempts) {
+				$probe = Concierge::Desk::Component::probe_component(
+					$entry->{class}, $entry->{payload}, $entry->{min_version},
+				);
+				last if $probe->{success} || $attempt == $total_attempts;
+				sleep($retry_delay) if $retry_delay;
+			}
 
 			if ($probe->{success}) {
 				require Concierge::Desk::DeferredComponent;
 				$comp = Concierge::Desk::DeferredComponent->new(
-					name => $name, class => $entry->{class}, payload => $entry->{payload},
+					name => $display_name, class => $entry->{class}, payload => $entry->{payload},
+					min_version => $entry->{min_version}, revalidate_after => $entry->{revalidate_after},
 				);
 			} else {
 				require Concierge::Desk::UnavailableComponent;
 				$comp = Concierge::Desk::UnavailableComponent->new(
-					name => $name, reason => $probe->{message},
+					name => $display_name, reason => $probe->{message},
+					class => $entry->{class}, payload => $entry->{payload},
+					min_version => $entry->{min_version}, revalidate_after => $entry->{revalidate_after},
 				);
+				push @warnings, "Component '$display_name' unavailable: $probe->{message}";
 			}
 		}
 		else {
-			eval {
-				(my $file = $entry->{class}) =~ s{::}{/}g;
-				require "$file.pm";
-				$comp = $entry->{class}->new($entry->{payload});
-			};
-			if ($@) {
-				if ($entry->{optional}) {
-					require Concierge::Desk::UnavailableComponent;
-					$comp = Concierge::Desk::UnavailableComponent->new(
-						name => $name, reason => $@,
-					);
-				} else {
-					croak "Failed to load required component '$name' ($entry->{class}): $@";
-				}
+			my $result;
+			for my $attempt (1 .. $total_attempts) {
+				$result = Concierge::Desk::Component::build_component(
+					$entry->{class}, $entry->{payload}, $entry->{min_version},
+				);
+				last if $result->{success} || $attempt == $total_attempts;
+				sleep($retry_delay) if $retry_delay;
+			}
+			if ($result->{success}) {
+				$comp = $result->{component};
+			}
+			elsif ($entry->{optional}) {
+				require Concierge::Desk::UnavailableComponent;
+				$comp = Concierge::Desk::UnavailableComponent->new(
+					name => $display_name, reason => $result->{message},
+					class => $entry->{class}, payload => $entry->{payload},
+					min_version => $entry->{min_version}, revalidate_after => $entry->{revalidate_after},
+				);
+				push @warnings, "Component '$display_name' unavailable: $result->{message}";
+			}
+			else {
+				croak "Failed to load required component '$display_name' ($entry->{class}): $result->{message}";
 			}
 		}
-		$concierge->{$name} = $comp;
-		unless ($concierge->can($name)) {
+		$concierge->{$display_name} = $comp;
+		unless ($concierge->can($display_name)) {
 			no strict 'refs';
-			*{"Concierge::$name"} = sub { $_[0]->{$name} };
+			*{"Concierge::$display_name"} = sub { $_[0]->{$display_name} };
 		}
+
+		# Retained for list_components() (see below) -- a deliberate
+		# whitelist, not a copy of $entry. 'payload' is never included
+		# here: it's whatever the component's own setup() chose to
+		# persist, which may include credentials or connection details
+		# the component never intended for anyone but itself to see.
+		# Storage-path config ('dir') is left out too, as pure filesystem
+		# recon with no purpose this feature needs.
+		$components_config{$display_name} = {
+			class    => $entry->{class},
+			optional => $entry->{optional} ? 1 : 0,
+			defer    => $entry->{defer}    ? 1 : 0,
+			(defined $entry->{accessor_name}    ? (accessor_name    => $entry->{accessor_name})    : ()),
+			(defined $entry->{retry_attempts}   ? (retry_attempts   => $entry->{retry_attempts})   : ()),
+			(defined $entry->{retry_delay}      ? (retry_delay      => $entry->{retry_delay})      : ()),
+			(defined $entry->{min_version}      ? (min_version      => $entry->{min_version})      : ()),
+			(defined $entry->{revalidate_after} ? (revalidate_after => $entry->{revalidate_after}) : ()),
+		};
 	}
 
-	return { success => 1, message => 'Welcome!', concierge => $concierge };
+	# Retained for list_components() -- same whitelist principle as
+	# above: only the backend *class names*, never 'auth_args' (which may
+	# carry backend-specific credentials, e.g. an LDAP bind password).
+	$concierge->{_core_backends} = {
+		auth     => $concierge_config->{auth_backend},
+		sessions => $concierge_config->{sessions_backend},
+		users    => $concierge_config->{users_backend},
+	};
+	$concierge->{_components_config} = \%components_config;
+
+	return {
+		success => 1, message => 'Welcome!', concierge => $concierge,
+		(@warnings ? (warnings => \@warnings) : ()),
+	};
 }
 
 sub sessions {
@@ -1113,6 +1193,46 @@ sub list_user_keys ($self, $user) {
     };
 }
 
+# List every core and added component: class/backend, installed version,
+# and (for added components) the declarative components.$name config and
+# this process's current state (available/unavailable/deferred).
+# Read-only, administrator-only, same rationale as list_user_keys()
+# above: operational visibility into Concierge's own setup, not app
+# business data. Deliberately excludes 'auth_args' and any added
+# component's 'payload' -- see where open_desk() builds _core_backends/
+# _components_config for why those are never even retained.
+sub list_components ($self, $user) {
+    return { success => 0, message => 'A logged-in administrator is required' }
+        unless $self->_require_live_administrator($user);
+
+    my %core;
+    for my $name (qw(auth sessions users)) {
+        my $backend_class = $self->{_core_backends}{$name};
+        $core{$name} = {
+            backend_class => $backend_class,
+            version       => $backend_class->VERSION,
+        };
+    }
+
+    my %added;
+    for my $display_name (keys %{ $self->{_components_config} // {} }) {
+        my %entry = %{ $self->{_components_config}{$display_name} };
+        my $attached = $self->{$display_name};
+        $entry{state}
+            = $attached->isa('Concierge::Desk::UnavailableComponent') ? 'unavailable'
+            : $attached->isa('Concierge::Desk::DeferredComponent')    ? 'deferred'
+            :                                                           'available';
+        $entry{version} = $entry{class}->VERSION;
+        $added{$display_name} = \%entry;
+    }
+
+    return {
+        success => 1,
+        core    => \%core,
+        added   => \%added,
+    };
+}
+
 1;
 
 __END__
@@ -1124,7 +1244,7 @@ between an application and its users.
 
 =head1 VERSION
 
-v0.14.2
+v0.15.2
 
 =head1 SYNOPSIS
 
@@ -1268,10 +1388,10 @@ creates a session via Sessions in one coordinated call.
 
 =item *
 
-For an added component, Concierge's involvement can end at handoff: the
-component satisfies the minimal contract in L<Concierge::Desk::Component> so
-it can be loaded and reached through the concierge, but Concierge does not
-inherit from it or in any way intervene in its operations - that is for the
+For added components, Concierge assures the availability of specified components; a
+component must satisfy the minimal contract in L<Concierge::Desk::Component> so
+it can be loaded and reached through the concierge. Concierge does not
+inherit from an added component or in any way intervene in its operations - that is for the
 application as it uses the component.
 
 =back
@@ -1306,8 +1426,8 @@ through its own accessor (see L</Component Accessors> and L</EXTENSIBILITY>).
 Concierge handles orchestration -- coordinating components and returning
 consistent structured results. As L</Orchestration> above describes,
 this takes one of two co-equal forms: direct, built-in coordination for
-the identity core, or handoff to whatever additional components a desk
-is configured with.
+the identity core, or assured availability for whatever additional
+components a desk is configured with.
 
 The identity core -- Auth, Sessions, and Users -- ships with every
 installation and is described in detail below. An added component is
@@ -1391,13 +1511,25 @@ user's C<user_id> and C<session_id>. This mapping is persisted in
 C<concierge.db>, a small SQLite store in the desk directory, and
 synchronized against active sessions when the desk is opened.
 
-Storing this in SQLite rather than a single in-memory hash (the original
-design, backed by C<user_keys.json>) is deliberate: every read and write
-goes straight to the shared file, so a multi-worker deployment (Starman
-C<--workers N>, prefork, multiple FCGI processes) never has one worker's
-login or logout invisible to another, and SQLite's own locking closes the
+Every lookup against this mapping (C<restore_user()>, C<logout_user()>,
+and the internal helpers behind them) is scoped to the single
+C<user_key> or C<session_id> the caller already holds -- none of them
+enumerate the mapping or can return another user's row. The mapping is
+only ever readable in bulk through C<list_user_keys()>, which requires a
+logged-in, live-verified administrator (see L</Administrator Tier>).
+Multi-worker safety, described next, is about keeping each user's own
+record correct and current for themselves -- it does not grant any
+worker, or any user, visibility into another user's data.
+
+Storing this mapping in SQLite rather than a single in-memory hash (the
+original design, backed by C<user_keys.json>) is deliberate: every read
+and write goes straight to the shared store, so if one worker handles a
+user's login or logout, a later request from that I<same> user landing
+on a different worker still sees the up-to-date result instead of a
+stale, process-cached one. SQLite's own locking also closes the
 read-modify-write race that an in-memory-plus-reload approach could only
-narrow. See L</list_user_keys> for inspecting this mapping.
+narrow. See L</list_user_keys> for inspecting this mapping
+(administrator-only).
 
 =head2 Administrator Tier
 
@@ -1408,10 +1540,10 @@ distinction matters because C<access_level>'s option set is defined
 per-app via C<field_overrides> and may not even include a value meaning
 "admin"; Concierge cannot and does not infer administrator status from
 it. Administrator status instead governs visibility into Concierge's own
-internal state (currently: C<list_user_keys()>), not an app's business
-logic -- an app is free to use C<access_level> however it likes for its
-own purposes, in addition to or independent of who holds administrator
-status here.
+internal state (currently: C<list_user_keys()> and C<list_components()>),
+not an app's business logic -- an app is free to use C<access_level>
+however it likes for its own purposes, in addition to or independent of
+who holds administrator status here.
 
 There is no runtime path to create the first administrator from
 nothing. L<Concierge::Desk::Setup/bootstrap_administrator> designates
@@ -1448,7 +1580,10 @@ object. Guest and visitor results also set C<is_guest> or C<is_visitor> to 1.
 
 =item *
 
-C<open_desk()> returns C<concierge>, the ready-to-use Concierge object.
+C<open_desk()> returns C<concierge>, the ready-to-use Concierge object, and,
+if the C<user_keys> cleanup-sync step hit a database error or an optional
+added component resolved to L<Concierge::Desk::UnavailableComponent>,
+C<warnings> (arrayref) -- the desk is still returned open and usable.
 
 =item *
 
@@ -1481,14 +1616,20 @@ Concierge is safe to run behind multiple workers or processes sharing the
 same desk -- e.g. Starman C<--workers N>, a prefork server, or several
 FCGI processes. All of Concierge's own shared state (the C<user_keys>
 mapping, the administrator tier) lives in C<concierge.db>, a SQLite store
-every worker reads and writes directly, so no worker ever holds a stale,
-process-local view of who is currently logged in. This has been the
-intent since C<user_keys> was introduced; it was only fully realized as
-of v0.14.0, after a multi-worker staleness bug (a login/logout on one
-worker invisible to another, from an earlier design that cached the
-mapping in memory once per process) surfaced under a test application
-with concurrent users and was fixed by moving the mapping into
-C<concierge.db>. See L</User Keys> for the storage mechanism in detail.
+every worker reads and writes directly. This guarantees that each
+individual user's own login/logout state is correct and current no
+matter which worker handles their next request. It is not a channel for
+cross-user visibility: see L</User Keys> for how every lookup stays
+scoped to the single user making it, regardless of worker count.
+
+This has been the intent since C<user_keys> was introduced; it was only
+fully realized as of v0.14.0, after a staleness bug surfaced under a test
+application with concurrent users. An earlier design cached the mapping
+in memory once per worker process, so a login or logout handled by one
+worker could still look stale -- to that I<same> user's own next
+request, if a different worker happened to handle it -- never to any
+other user. Moving the mapping into C<concierge.db> fixed this. See
+L</User Keys> for the storage mechanism in detail.
 
 =head2 Architecture
 
@@ -1511,9 +1652,9 @@ exists to provide -- applications interact with the Concierge API and
 the L<Concierge::Desk::User> objects it returns, not with the components
 directly. It is one of the two orchestration forms described in
 L</CONCEPTS>, not the whole of what Concierge does: the same
-Concierge-level API also hands off to any added component, reached
-through its own accessor, with the application composing its own
-capabilities from what it gets back.
+Concierge-level API also assures the availability of any added
+component, reached through its own accessor, with the application
+composing its own capabilities from what it gets back.
 
 The identity core is designed to be sufficient on its own, but the
 component pattern it follows -- backend abstraction, setup-time
@@ -1748,6 +1889,54 @@ Concierge's own cookie-to-identity bookkeeping (not app user data), so
 it is deliberately gated by the administrator tier rather than left to
 the application the way L</Admin Operations> are.
 
+=head3 list_components
+
+    my $result = $concierge->list_components($user);
+    # {
+    #   success => 1,
+    #   core => {
+    #     auth     => { backend_class => 'Concierge::Auth::Pwd',        version => 'v0.5.2'  },
+    #     sessions => { backend_class => 'Concierge::Sessions::SQLite', version => 'v0.11.3' },
+    #     users    => { backend_class => 'Concierge::Users::SQLite',    version => 'v0.9.4'  },
+    #   },
+    #   added => {
+    #     some_component => {
+    #       class => 'Some::Component', version => 'v1.0.0',
+    #       state => 'available',   # or 'unavailable' / 'deferred'
+    #       optional => 1, defer => 0,
+    #       # accessor_name/retry_attempts/retry_delay/min_version/revalidate_after
+    #       # appear only if configured for this component
+    #     },
+    #   },
+    # }
+
+Read-only. C<$user> must be a logged-in, currently-recognized
+administrator, exactly like L</list_user_keys> above. Reports the three
+identity-core components' backend class and installed version, plus
+every added component's class, installed version, current per-process
+C<state> (C<available>, C<unavailable>, or C<deferred> -- see
+L</Additional Components>), and whichever of its declarative
+C<components> block settings (C<optional>, C<defer>, C<accessor_name>,
+C<retry_attempts>, C<retry_delay>, C<min_version>, C<revalidate_after>)
+were actually configured. Added components are keyed by their effective
+name (C<accessor_name> if set, otherwise the C<components> block key),
+matching how they're actually reached on the concierge object.
+
+Versions come from the same C<UNIVERSAL::VERSION> mechanism C<min_version>
+uses (see L</Requiring a minimum component version (min_version)>), so
+this works for any component class, not just ones that ship with
+Concierge.
+
+B<Deliberately never includes>: C<auth_args> (whatever backend-specific
+arguments were passed to C<Concierge::Auth>'s backend -- may include
+credentials for backends like LDAP or OAuth) or any added component's
+C<payload> (whatever that component's own C<setup()> chose to persist --
+Concierge has no visibility into what it contains, and it may include
+connection strings or tokens the component never intended anyone but
+itself to see). Neither of these is even retained internally for this
+method to draw on -- see C<open_desk()>'s own comments on
+C<_core_backends>/C<_components_config> for why.
+
 =head2 Password Operations
 
 Initial password registration is handled by C<add_user()>, which sets the
@@ -1863,9 +2052,26 @@ B<Users> -- Concierge calls:
 
 =head2 Additional Components
 
-Beyond the identity core, a desk can declare additional components --
-Organizations, Assets, Catalog, etc. -- via a C<components> block passed
-to C<< Concierge::Desk::Setup::build_desk() >>:
+Concierge's role for an added component is to assure its availability --
+loading it reliably and reporting clearly when it can't be loaded -- not
+to intervene in how the component works internally. Beyond the identity
+core, a desk can declare additional components -- Organizations, Assets,
+Guides, Catalog, etc. -- via a C<components> block passed to
+C<< Concierge::Desk::Setup::build_desk() >>:
+
+Any class satisfying this contract qualifies, regardless of where it
+comes from -- a module already published on CPAN under its own name,
+something built in-house for one application and never published
+anywhere, or anything in between. That's the whole mechanism, and it's
+sufficient today.
+
+A second, more demanding tier is worth distinguishing from this one: a
+C<Concierge::x>-namespaced component, held to the same conventions,
+scrutiny, and (eventually) depth of integration as L<Concierge::Auth>,
+L<Concierge::Sessions>, and L<Concierge::Users> -- see
+L</Future Components> below. That tier is aspirational, not yet
+specified, and nothing above requires it; an added component needs only
+the plain contract, not C<Concierge::> namespacing, to work.
 
     my $result = Concierge::Desk::Setup::build_desk({
         base_dir => './desk',
@@ -1873,11 +2079,11 @@ to C<< Concierge::Desk::Setup::build_desk() >>:
         sessions => { backend => 'database' },
         users    => { backend => 'database' },
         components => {
-            organizations => {
-                class    => 'Concierge::Organizations',
+            some_component => {
+                class    => 'Some::Component',
                 optional => 0,
-                dir      => 'organizations',   # optional; resolved like
-                                                # other components' dirs
+                dir      => 'some_component',   # optional; resolved like
+                                                 # other components' dirs
                 # ...any other setup() args for this component...
             },
         },
@@ -1902,7 +2108,7 @@ calls C<< $class->new($payload) >>:
 
 If C<new()> succeeds, the component is attached at
 C<< $concierge->{$name} >>, and a same-named accessor is installed
-automatically (e.g., C<< $concierge->organizations >>) if one doesn't
+automatically (e.g., C<< $concierge->some_component >>) if one doesn't
 already exist.
 
 =item *
@@ -1914,20 +2120,149 @@ half-instantiated.
 =item *
 
 If C<new()> dies and the component B<is> C<optional>, a
-L<Concierge::Desk::UnavailableComponent> stand-in is attached instead.
-Any method called on it returns
-C<< { success => 0, message => "Component '$name' unavailable: ..." } >>.
+L<Concierge::Desk::UnavailableComponent> stand-in is attached instead,
+and the failure is added to this C<open_desk()> call's own C<warnings>
+(see L</Return Values>) so the application can notice it immediately,
+rather than only discovering it when some later call happens to invoke
+one of the component's methods. Any method called on the stand-in
+returns C<< { success => 0, message => "Component '$name' unavailable: ..." } >>.
 
 =back
 
 Access the component through the concierge object once the desk is open:
 
     my $c = Concierge->open_desk($desk_dir)->{concierge};
-    my $r = $c->organizations->add_record('acme', \%data);
+    my $r = $c->some_component->add_record('acme', \%data);
     unless ($r->{success}) {
         # handles both a genuine failure and an UnavailableComponent
         # substitution identically
     }
+
+By default, a component is attached and reached under its C<components>
+block key (C<$name> above). C<accessor_name> overrides this for the
+runtime-facing name only -- C<< $concierge->{$accessor_name} >> /
+C<< $concierge->$accessor_name >> -- while C<$name> remains what
+C<concierge.conf> and build-time messages use to identify the entry.
+C<build_desk()> rejects a C<components> block where two entries would
+resolve to the same effective name (whether via C<accessor_name> or by
+coincidence with another entry's bare C<$name>), since that would
+silently clobber one entry's slot with the other's.
+
+=head3 Retrying a flaky load (retry_attempts, retry_delay)
+
+C<retry_attempts> (default C<0>) and C<retry_delay> (seconds between
+attempts, default C<0>) let C<open_desk()> try a component's load more
+than once before falling back to C<UnavailableComponent> (or croaking,
+for a non-optional component). C<retry_attempts> counts I<retries>, not
+total attempts: the total number of tries is always
+C<< 1 + retry_attempts >>, so C<< retry_attempts => 1 >> means one retry
+-- try up to twice -- matching ordinary English rather than an
+off-by-one reading. Both are optional and may be omitted entirely;
+omitting them reproduces the exact single-attempt behavior from before
+this feature existed.
+
+    components => {
+        catalog => {
+            class          => 'Concierge::Catalog',
+            optional       => 1,
+            retry_attempts => 2,   # try up to 3 times in total
+            retry_delay    => 2,   # seconds between attempts
+        },
+    },
+
+This applies only to the open-time attempt: a non-C<defer> component's
+C<new($payload)> call, or a C<defer> component's tier 2 probe (see
+L</Deferred component initialization (defer)> below). It never applies to
+tier 3 (a C<defer> component's first real use) -- retrying there would
+block every current user's request, not just the one that triggered it,
+exactly the blocking-retry hazard L<Concierge::Desk::Component> already
+warns C<probe()>/C<new()> authors about.
+
+=head3 Requiring a minimum component version (min_version)
+
+C<min_version> uses Perl's own C<UNIVERSAL::VERSION> mechanism -- it
+requires nothing beyond what every component here already does, since
+each one declares C<$VERSION> the ordinary way
+(C<< package Some::Component vX.Y.Z; >> or C<< our $VERSION = 'vX.Y.Z'; >>).
+There is no provision for a maximum or excluded version -- only a floor.
+
+    components => {
+        catalog => {
+            class       => 'Concierge::Catalog',
+            optional    => 1,
+            min_version => 'v2.1.0',
+        },
+    },
+
+The check runs twice, in two different roles:
+
+=over 4
+
+=item *
+
+B<At build time>, unconditionally -- regardless of C<optional> -- right
+after the component's bare, build-time C<new()> succeeds. A mismatch
+fails the entire build, the same way a C<setup()> failure or a C<defer>
+component's tier 1b probe failure does: catch a stale or incompatible
+component at a human-attended build, rather than only discovering it
+later, unattended, as a silent C<UnavailableComponent> substitution.
+
+=item *
+
+B<At open_desk() time>, subject to C<optional>/C<retry_attempts> like
+any other load check -- the installed module could have changed between
+build and open.
+
+=back
+
+Since an added component need not live under the C<Concierge::>
+namespace or ship from this distribution (see L</Additional Components>
+above), C<min_version> works the same way regardless of where the
+component actually comes from, as long as it declares C<$VERSION>. A
+component that declares no C<$VERSION> at all fails any C<min_version>
+check -- Perl's C<UNIVERSAL::VERSION> itself reports this as "does not
+define $VERSION--version check failed", not a Concierge-specific error.
+
+=head3 Lazy self-healing (revalidate_after)
+
+C<revalidate_after> (seconds; absent by default, meaning never) lets an
+C<UnavailableComponent> stand-in heal itself later in the same process,
+without requiring a desk restart. It is deliberately I<lazy>: there is no
+background timer and no periodic re-probe. Instead, the stand-in checks
+elapsed time only when a method is actually called on it, and only
+re-attempts the real build if at least C<revalidate_after> seconds have
+passed since the last attempt -- a single cheap comparison otherwise, so
+a component called repeatedly while still unavailable is never slowed
+down by this feature. Requires C<optional> (enforced at build time, for
+the same reason C<defer> does): a required component never reaches the
+C<UnavailableComponent> state this has anything to act on.
+
+    components => {
+        catalog => {
+            class            => 'Concierge::Catalog',
+            optional         => 1,
+            revalidate_after => 30,   # seconds since the last attempt
+        },
+    },
+
+A successful re-attempt heals the stand-in I<permanently> for the rest
+of the process: the real object is cached internally and every call from
+then on, including the one that triggered the heal, delegates straight
+to it -- no further revalidation checks, ever, once healed. This mirrors
+C<DeferredComponent>'s own cache-after-first-success behavior exactly.
+C<revalidate_after> works the same way whether the stand-in came from a
+non-C<defer> component's open-time failure or a C<defer> component's
+tier 3 first-use failure (see
+L</Deferred component initialization (defer)> below) -- both ultimately
+become an C<UnavailableComponent>, and both carry C<revalidate_after>
+through to it if configured.
+
+This is purely self-healing from the application's own point of view:
+nothing is pushed to it proactively when a component recovers (or stops
+working). See L<Concierge::Desk::Component/FORWARD REFERENCE:
+AVAILABILITY-CHANGE CALLBACKS> for a not-yet-built idea in that
+direction, and L<Concierge::Desk::UnavailableComponent> for the full
+mechanism.
 
 A component only needs to satisfy the duck-typed contract documented in
 L<Concierge::Desk::Component> -- there is no C<isa> check anywhere in
@@ -1992,9 +2327,13 @@ never open-fatal.
 defers the actual C<new($payload)> call until the first method is
 actually called on it, then caches the result (or, on failure, an
 C<UnavailableComponent> stand-in) and delegates every subsequent call to
-it. A tier 3 failure is permanent for the life of the process -- Concierge
-never retries a failed deferred build, matching the existing
-C<UnavailableComponent> precedent.
+it. By default, a tier 3 failure is permanent for the life of the
+process -- Concierge never retries a failed deferred build on its own,
+matching the existing C<UnavailableComponent> precedent. If
+C<revalidate_after> was configured for this component, it carries
+through to that internal C<UnavailableComponent> stand-in, so a later
+call may still lazily heal -- see L</Lazy self-healing
+(revalidate_after)> above.
 
 =back
 
@@ -2011,15 +2350,18 @@ users' requests are in flight.
 
 =head2 Future Components
 
-L<Concierge::Organizations> is the first component built on this
-mechanism -- a simple JSON-file-backed records store for multi-tenancy
-(users belonging to organizations), installed and namespaced
-independently of this distribution, exactly like Auth/Sessions/Users.
-The following illustrate other kinds of components the C<Concierge::>
-namespace is suited for. These are not roadmap commitments -- they are
-examples of what the component pattern enables:
+No component has been published at the C<Concierge::x> tier described in
+L</Additional Components> -- reaching the same depth of integration as
+the identity-core components turned out to be a harder design problem
+than it first appears, and nothing attempted so far has been worth
+publishing. The following illustrate the kinds of components the
+C<Concierge::> namespace is suited for, once that tier is designed.
+These are not roadmap commitments -- they are examples of what the
+pattern enables:
 
 =over 4
+
+=item * C<Concierge::Organizations> -- organization or tenant records (e.g. multi-tenancy: users belonging to organizations)
 
 =item * C<Concierge::Assets> -- files, images, or other owned resources
 
@@ -2073,8 +2415,6 @@ L<Concierge::Desk::Component> -- contract documentation for additional component
 L<Concierge::Desk::UnavailableComponent> -- stand-in for a failed optional component
 
 L<Concierge::Auth>, L<Concierge::Sessions>, L<Concierge::Users> -- identity core component modules
-
-L<Concierge::Organizations> -- example additional component (multi-tenancy records store)
 
 =head1 AUTHOR
 

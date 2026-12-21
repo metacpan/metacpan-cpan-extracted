@@ -1,6 +1,6 @@
 #!/usr/bin/perl -w
 #
-# Standalone DKIM2 signer CLI (draft-ietf-dkim-dkim2-spec-11).
+# Standalone DKIM2 signer CLI (draft-ietf-dkim-dkim2-spec-12).
 #
 # Reads a message, computes a Message-Instance when the content has changed
 # since the top instance, signs, and writes the result to stdout. The
@@ -70,7 +70,7 @@ GetOptions(
 
 die _usage() unless defined $selector && defined $domain && defined $keyfile;
 
-# -11 §3.1: signer chooses one or both hash algorithms for the
+# -12 §3.1: signer chooses one or both hash algorithms for the
 # Message-Instance h= tag. Default MUST remain sha256 (byte-identical to
 # pre-spec-06 output).
 my %HASH_ALG_SETS = (
@@ -114,7 +114,7 @@ if ($dns_json) {
         return parse_dkim_pubkey($txt) if $txt;
         return $verifier->fetch_public_key($sig, $idx);
     };
-    # The Domain Policy Record (-11 section 3.9) from the same file, for the
+    # The Domain Policy Record (-12 section 3.9) from the same file, for the
     # gate's upstream verification.
     $gate_opts{PolicyCallback} = sub {
         my ($dom, $who) = @_;
@@ -131,7 +131,7 @@ unless ($gate->{ok}) {
 
 my $msg = parse_mime($raw);
 
-# -11 section 12.1: add an instance only if the message has none. One whose
+# -12 section 12.1: add an instance only if the message has none. One whose
 # top instance still describes it is signed over that; one whose top
 # instance does not was refused by the gate above (this tool keeps no
 # snapshot to say what changed).
@@ -182,13 +182,13 @@ usage: $0 -s SELECTOR -d DOMAIN -k KEYFILE [options] [MESSAGE|-]
       --next-domain D  emit nd= for an imaginary forwarding hop, omitting mf=/rt=
       --flag F       f= flag; repeatable
       --exploded     this hop sends the message to more than one address: f=exploded
-                     (-11 section 12.5; also set when --rcptto is given twice; never at i=1)
+                     (-12 section 12.5; also set when --rcptto is given twice; never at i=1)
       --parent-from D  a parent domain whose From this d= may make Authentic
-                     (-11 sections 7.1 item 4, 11.1); repeatable; no DNS lookup
+                     (-12 sections 7.1 item 4, 11.1); repeatable; no DNS lookup
       --allow-null-body-recipe  deprecated (0.29), does nothing: this hop's own
                      null body Recipe is always signed
       --accept-localpass D  accept a Null Recipe set by signing domain D
-                     (-11 section 13.1): an upstream chain that verifies with
+                     (-12 section 13.1): an upstream chain that verifies with
                      one is signed over when every such d= is listed; repeatable
       --ignore-timestamps  do not fail an upstream signature for its t= age
       --dns-json PATH  answer key lookups from an interop dns.json (default \$DKIM2_DNS_JSON)

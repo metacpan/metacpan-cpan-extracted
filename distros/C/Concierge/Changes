@@ -1,5 +1,116 @@
 Revision history for Concierge
 
+v0.15.2  2026-12-20
+    - Concierge.pm POD: distinguished two classes of added component in
+      the "Additional Components" section -- (1) any class satisfying
+      the plain Concierge::Desk::Component contract, published or not,
+      from any namespace, sufficient on its own today; and (2) a more
+      demanding, aspirational C<Concierge::x>-namespaced tier held to
+      the same conventions/scrutiny/integration depth as Auth/Sessions/
+      Users, not yet designed. Reworded the "Future Components" intro to
+      own this explicitly (reaching identity-core-level integration
+      turned out harder than expected; nothing attempted so far has been
+      worth publishing) rather than just stating nothing exists yet.
+      No behavior change.
+    - Version bump only (lockstep with the above):
+      Concierge::Desk::Component, Concierge::Desk::DeferredComponent,
+      Concierge::Desk::Setup, Concierge::Desk::UnavailableComponent,
+      Concierge::Desk::User.
+
+v0.15.1  2026-12-20
+    - Removed all references to Concierge::Organizations (README.md,
+      Concierge.pm, Concierge::Desk::UnavailableComponent.pm,
+      Concierge::Desk::Component.pm). That distribution has been
+      withdrawn -- it depended on Concierge::Desk::RecordsStore, removed
+      from this distribution in v0.10.0, and is not being replaced by
+      another concrete example component at this time. "Organizations"
+      remains, alongside Assets/Guides/Catalog/Calendar, as one of the
+      illustrative *kinds* of subject matter an added component might
+      cover -- no claim of an actual published component is made
+      anywhere in the docs now. Every code example showing a
+      components.$name block now uses an explicit, unmistakably
+      illustrative placeholder (Some::Component / some_component)
+      instead of a concrete class name. No behavior change.
+    - Version bump only (lockstep with the above):
+      Concierge::Desk::Setup, Concierge::Desk::DeferredComponent,
+      Concierge::Desk::User.
+
+v0.15.0  2026-12-20
+    - Reworded the "added component" documentation throughout README.md,
+      Concierge.pm, and Concierge::Desk::Component.pm: replaced the
+      "Concierge's involvement can end at handoff" framing with the
+      actual primary guarantee -- Concierge assures an added component's
+      availability (loading it reliably and reporting clearly when it
+      can't be), without inheriting from it or intervening in how it
+      works. No behavior change, concept clarification only.
+    - Reworded the "User Keys" and "Multi-Worker / Multi-Process
+      Deployments" POD sections to remove ambiguous phrasing ("a view of
+      who is currently logged in") that could be misread as cross-user
+      visibility. Clarified explicitly: every user_keys lookup is scoped
+      to the caller's own user_key/session_id; the only bulk-read path is
+      the administrator-gated list_user_keys(). No behavior change.
+    - open_desk() now returns a 'warnings' arrayref (alongside the
+      existing 'concierge' on success) covering two previously-silent
+      failure modes: the user_keys cleanup-sync step hitting a database
+      error, and an optional added component resolving to
+      UnavailableComponent. Both previously surfaced only on first use
+      (or not at all, for the cleanup-sync case); now visible immediately
+      at desk-open time.
+    - Added four new optional settings to a components.$name entry in
+      build_desk()'s 'components' config block, all backward compatible
+      (omitting any of them reproduces prior behavior exactly):
+        - accessor_name: reach a component under a different name than
+          its components.$name config key ($concierge->{$accessor_name}
+          / $concierge->$accessor_name). build_desk() now rejects a
+          components block where two entries would resolve to the same
+          effective name.
+        - retry_attempts / retry_delay: retry a flaky open-time load
+          (a non-defer component's new(), or a defer component's tier 2
+          probe) before falling back to UnavailableComponent or croaking.
+          retry_attempts counts retries, not total attempts (default 0 --
+          try once); never applies to tier 3 (a defer component's first
+          real use), since a mid-process retry would block every current
+          user, not just the caller that triggered it.
+        - min_version: require a minimum installed version via Perl's own
+          UNIVERSAL::VERSION mechanism (no maximum/prohibited range).
+          Checked unconditionally at build time (regardless of
+          'optional', same precedent as defer's tier 1b probe) and again,
+          independently, at open_desk() time.
+        - revalidate_after: let an UnavailableComponent stand-in lazily
+          heal itself later in the same process, with no desk restart
+          required. Deliberately lazy -- no background timer; a method
+          call only re-attempts the real build if at least
+          revalidate_after seconds have passed since the last attempt,
+          so a component called repeatedly while still unavailable is
+          never slowed down. A successful re-attempt heals permanently
+          for the rest of the process (cache-after-success, matching
+          DeferredComponent's existing precedent). Requires 'optional'
+          (enforced at build time, like 'defer' does) -- a required
+          component never reaches the UnavailableComponent state this
+          has anything to act on.
+      A shared helper, Concierge::Desk::Component::build_component(), was
+      added alongside the existing probe_component() so open_desk()'s
+      non-defer path, DeferredComponent's first-use build, and
+      UnavailableComponent's revalidation attempt all agree on what
+      "successfully building this component" means, including
+      min_version enforcement.
+    - Added a new administrator-gated method, list_components(), mirroring
+      list_user_keys()'s gating. Reports the three identity-core
+      components' backend class and installed version, plus every added
+      component's class, installed version, current per-process state
+      (available/unavailable/deferred), and whichever of its declarative
+      components.$name settings were configured. Deliberately never
+      includes Auth's 'auth_args' or any added component's 'payload' --
+      both may carry backend-specific credentials or connection details
+      that a lower-trust administrator-tier user shouldn't be able to
+      read through this channel; neither is even retained internally for
+      this method to draw on.
+    - Added Concierge::Desk::Component's "FORWARD REFERENCE:
+      AVAILABILITY-CHANGE CALLBACKS" section, documenting a considered
+      but unimplemented on_unavailable/on_recovered hook pair (matching
+      the existing compose() forward-reference precedent) -- not a
+      behavior change, a flag for future design.
+
 v0.14.2  2026-12-20
     - Fixed a GitHub Actions CI failure (t/02-open-desk.t) introduced in
       v0.14.1: the new open_desk() schema-init-failure test used

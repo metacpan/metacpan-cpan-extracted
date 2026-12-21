@@ -10,7 +10,7 @@ build_requires:
 configure_requires:
   Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Minilla/v3.1.29, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -29,31 +29,35 @@ no_index:
 provides:
   App::ansicolumn:
     file: lib/App/ansicolumn.pm
-    version: '1.5702'
+    version: '2.00'
   App::ansicolumn::Border:
     file: lib/App/ansicolumn/Border.pm
   App::ansicolumn::Command:
     file: lib/App/ansicolumn/Command.pm
+  App::ansicolumn::Document:
+    file: lib/App/ansicolumn/Document.pm
   App::ansicolumn::default:
     file: lib/App/ansicolumn/default.pm
 requires:
   Clone: '0'
-  Getopt::EX: v2.2.1
+  Getopt::EX: '3.04'
   Getopt::EX::Hashed: '1.0701'
   Getopt::EX::RPN: '0.01'
+  IO::Factotum: '0.05'
   List::Util: '1.56'
   Math::RPN: '0'
   Term::ANSIColor::Concise: '2.08'
   Term::ReadKey: '0'
-  Text::ANSI::Fold: '2.3303'
+  Text::ANSI::Fold: '2.3901'
   Text::ANSI::Fold::Util: '1.05'
+  Text::ANSI::Highlight: '0.04'
   Text::ANSI::Printf: '2.07'
   perl: v5.16.0
 resources:
   bugtracker: https://github.com/tecolicom/App-ansicolumn/issues
   homepage: https://github.com/tecolicom/App-ansicolumn
   repository: https://github.com/tecolicom/App-ansicolumn.git
-version: '1.5702'
+version: '2.00'
 x_authority: cpan:UTASHIRO
 x_contributors:
   - 'Kazumasa Utashiro <kaz@utashiro.com>'
