@@ -1,6 +1,6 @@
 package API::Docker::Type::ServiceSpec::Mode::ReplicatedJob;
 # ABSTRACT: The mode used for services with a finite number of tasks that run to a completed state
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -25,7 +25,7 @@ API::Docker::Type::ServiceSpec::Mode::ReplicatedJob - The mode used for services
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

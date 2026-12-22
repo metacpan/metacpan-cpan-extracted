@@ -23,7 +23,6 @@ no_index:
     - inc
     - t/lib
 requires:
-  CPAN::Meta::YAML: '0'
   Data::Dump: '0'
   Getopt::Long: '2.39'
   JSON::PP: '0'
@@ -32,10 +31,11 @@ requires:
   MooseX::Singleton: '0.23'
   Path::Tiny: '0.125'
   Pod::Usage: '0'
+  YAML::Tiny: '1.57'
   namespace::autoclean: '0'
-  perl: '5.014'
+  perl: '5.010'
 resources:
   bugtracker: https://github.com/tmhall/perlc/issues
   repository: https://github.com/tmhall/perlc.git
-version: '0.055'
+version: '0.056'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

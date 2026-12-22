@@ -1,5 +1,5 @@
 package CHI::Test::Driver::Readonly;
-$CHI::Test::Driver::Readonly::VERSION = '0.61';
+$CHI::Test::Driver::Readonly::VERSION = '0.63';
 use Carp;
 use Moo;
 use strict;

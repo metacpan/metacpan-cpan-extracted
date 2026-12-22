@@ -1,5 +1,29 @@
 Revision history for Perl extension Perl::APIReference.
 
+0.26  2026-12-22
+  - Pin Sereal::Encoder protocol_version => 4 (compatible with
+    Sereal::Decoder 5.004) and regenerate Data.pm blobs.
+  - Add regression test in t/04compat.t guarding against unintentional
+    Sereal protocol version upgrades.
+
+0.25  2026-12-21
+  - Add Perl 5.40.3-5.40.5, 5.42.0-5.42.3, and 5.44.0 support, plus
+    backfill older maintenance releases (5.18.3-5.18.4, 5.20.3, 5.38.5)
+    and POD sources (5.12.1-5.12.5, 5.14.1-5.14.4, 5.16.1, 5.16.3,
+    5.18.1-5.18.2).
+  - Switch storage to a two-frame (newest + lazy history) deduplicated
+    string-pool + reverse-delta Sereal (zstd-22) store with packed entry
+    IDs in Perl::APIReference::Data and thin V5_XXX_YYY.pm shims (~4.4x
+    smaller on disk, faster single-version load, and lower RSS).
+  - Fix Perl::APIReference::Generator POD parser for consolidated
+    multi-item entries (5.34+), nested =over/=back blocks, double-angle
+    formatting, Undocumented section skipping, and record section names.
+  - Drop non-existent 5.14.5 and 5.26.4 modules.
+  - Add supported_versions() and entry() helpers, auto-generate %Perls
+    aliases, replace string eval require, and clean up Makefile.PL.
+  - Add author_scripts/update-perlapi.pl automation tool (replacing
+    reencode.pl) and expand test suite and GitHub Actions CI.
+
 0.24  Sat May 24 11:00:00 2025
   - Update Sereal dependency version requirement to >5 to avoid
     issues with backward compatibility of the Sereal blobs

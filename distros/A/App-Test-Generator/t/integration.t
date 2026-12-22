@@ -43,6 +43,15 @@ Readonly my $FUZZ_SMALL_ITER  => 5;
 Readonly my $FUZZ_SEED_A      => 11;
 Readonly my $FUZZ_SEED_B      => 22;
 
+# CoverageGuidedFuzzer->new calls srand($seed), so the File::Temp names that
+# follow repeat those of an earlier subtest, and MSWin32 refuses a name whose
+# file is still being deleted ("Permission denied" in Capture::Tiny).
+{
+	no warnings 'redefine';
+	my $subtest = \&subtest;
+	*subtest = sub { srand(); goto &{$subtest} };
+}
+
 # --------------------------------------------------
 # Shared sample Perl module source used across tests
 # --------------------------------------------------
@@ -1574,6 +1583,9 @@ Readonly my %INTEG => (
 	# SchemaExtractor stops a signature child after 3 s (its POD)
 	signature_bound_secs => 10,
 	child_hang_secs      => 30,
+	# Larger than any pipe buffer (64 KiB on Linux), so a child that reads
+	# nothing makes the write fail
+	pipe_overflow_bytes  => 200_000,
 	caller_alarm_secs    => 100,
 	# The caller's alarm must come back with most of its time left
 	caller_alarm_min     => 90,
@@ -1932,6 +1944,39 @@ END_MODULE
 	my @warnings = _warnings_from(sub { lives_ok { $schema = $extract->($garbage) } 'garbage from the child: extract_all lives' });
 	is_deeply(\@warnings, [], 'garbage from the child: no warnings');
 	is_deeply($schema->{input}, $baseline->{input}, 'garbage from the child: the POD and code types are used');
+
+	# A child that exits without reading its payload.  A payload larger than
+	# a pipe buffer makes the write fail every time; before the fix this
+	# process died of SIGPIPE about once in 25 runs, with the small payload
+	my $long_module = _write_file(File::Spec->catfile($work, 'LongSignature.pm'), <<"END_MODULE");
+package TestModule::LongSignature;
+use Types::Standard qw(Num);
+use Type::Params qw(-sigs);
+
+signature_for add_numbers => (
+	method      => 1,
+	positional  => [ Num, Num ],
+	returns     => Num,
+	description => '@{[ 'x' x $INTEG{pipe_overflow_bytes} ]}',
+);
+
+sub add_numbers ( \$self, \$first, \$second ) {
+	return \$first + \$second;
+}
+1;
+END_MODULE
+	@warnings = _warnings_from(sub {
+		lives_ok {
+			local $^X = $garbage;
+			$schema = App::Test::Generator::SchemaExtractor->new(
+				input_file           => $long_module,
+				allow_signature_exec => 1,
+			)->extract_all(no_write => 1)->{add_numbers};
+		} 'a child that reads nothing: extract_all lives';
+	});
+	is_deeply(\@warnings, [], 'a child that reads nothing: no warnings');
+	is_deeply([ sort map { $_->{type} } values %{ $schema->{input} } ], [ 'number', 'number' ],
+		'a child that reads nothing: the POD and code types are used');
 
 	# A child that hangs: it must be stopped, not waited for
 	my $pid_file = File::Spec->catfile($work, 'hung.pid');

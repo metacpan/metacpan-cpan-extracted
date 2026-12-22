@@ -567,8 +567,8 @@ subtest 'with the heat layer, outlines are coloured by what is in them' => sub {
 	$t->content_like(qr/coloured by rows, from green \(fewest\) to red \(most\)\./, 'which the summary says');
 
 	# A total that rounds to nothing is 0, never "-0".
-	is(Database::BI::Controller::Dashboard::_map_total_text(-0.001), '0', 'a tiny negative total is 0');
-	is(Database::BI::Controller::Dashboard::_map_total_text(-1234.5), '-1,234.5', 'a real negative total keeps its sign');
+	is(Database::BI::Controller::Geo::_map_total_text(-0.001), '0', 'a tiny negative total is 0');
+	is(Database::BI::Controller::Geo::_map_total_text(-1234.5), '-1,234.5', 'a real negative total keeps its sign');
 
 	with_fakes($ua, sub { $t->get_ok($people)->status_is(200) });
 	is_deeply($layers->(), [ [ '#555555', [ 'West County', 'East <b>County</b> & Co', 'The City' ] ] ],
@@ -766,11 +766,11 @@ subtest 'colour shade fills each outline, darker for more' => sub {
 	is($Fake::OSM::geojson[2][2]{fillColor}, '#d94801', 'a colour that is not one falls back to the default');
 
 	# A key gives round figures; the popups keep the exact totals.
-	my $round = \&Database::BI::Controller::Dashboard::_map_key_number;
+	my $round = \&Database::BI::Controller::Geo::_map_key_number;
 	is_deeply([ map { $round->($_) } 5, 99.6, 149, 4393, 107766, 142789, 1150309, 1000, -330818 ],
 		[ '5', '99.6', '150', '4,400', '110,000', '140,000', '1,200,000', '1,000', '-330,000' ],
 		'two figures from 100 up, as written below it');
-	my $shade = \&Database::BI::Controller::Dashboard::_shade_colour;
+	my $shade = \&Database::BI::Controller::Geo::_shade_colour;
 	is($shade->('#000000', 1), '#000000', 'the full colour at the top');
 	is($shade->('#000000', 0), '#d9d9d9', 'a light tint, not white, at the bottom');
 };
@@ -834,7 +834,7 @@ subtest 'the page lists outlines with several markers, and markers with no outli
 };
 
 subtest 'colours follow size, so close totals share one' => sub {
-	my $shares = \&Database::BI::Controller::Dashboard::_outline_shares;
+	my $shares = \&Database::BI::Controller::Geo::_outline_shares;
 	my $by_size = $shares->([ 1000, 1001, 1_000_000 ]);
 	is($by_size->{1000}, 0, 'the lowest is at the green end');
 	is($by_size->{1_000_000}, 1, 'the highest at the red end');

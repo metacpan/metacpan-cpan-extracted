@@ -1,6 +1,6 @@
 package API::Docker::Type::Service::JobStatus;
 # ABSTRACT: The status of the service when it is in one of ReplicatedJob or GlobalJob modes
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::ObjectVersion;
 use namespace::clean;
@@ -26,7 +26,7 @@ API::Docker::Type::Service::JobStatus - The status of the service when it is in 
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

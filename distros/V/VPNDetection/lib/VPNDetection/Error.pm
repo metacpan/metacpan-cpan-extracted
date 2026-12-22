@@ -12,13 +12,13 @@ use overload
     'bool' => sub { 1 },
     fallback => 1;
 
-our $VERSION = '4.1.1';
+our $VERSION = '4.1.2';
 
 my %RETRYABLE = (rate_limited => 1, server_error => 1, network => 1);
 
 # What an answer whose cap_reached is true raises: no figure, no plan.
 use constant CAPPED_MESSAGE =>
-    "the organization's lookups with every field are used; this answer has the basics";
+    "the organization's quota is used up; this answer has the basics";
 
 my %MONTH;
 @MONTH{qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec)} = 0 .. 11;
@@ -220,8 +220,8 @@ raised. The header is the only thing that separates them.
 =head2 message
 
 The API's explanation, or a fallback naming the status. For an answer carrying
-C<cap_reached> true, always "the organization's lookups with every field are
-used; this answer has the basics".
+C<cap_reached> true, always "the organization's quota is used up; this answer
+has the basics".
 
 =head2 status
 

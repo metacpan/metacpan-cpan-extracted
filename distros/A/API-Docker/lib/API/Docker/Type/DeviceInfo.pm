@@ -1,6 +1,6 @@
 package API::Docker::Type::DeviceInfo;
 # ABSTRACT: A device that can be used by a container
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -25,7 +25,7 @@ API::Docker::Type::DeviceInfo - A device that can be used by a container
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

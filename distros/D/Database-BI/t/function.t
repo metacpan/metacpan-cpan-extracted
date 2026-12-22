@@ -1833,11 +1833,10 @@ subtest '_reduce_records -- the stage has one implementation, not seventeen' => 
 	# and is now written once.  A test of the behaviour cannot see a copy come
 	# back -- a copy behaves the same, which is how the copies drifted apart in
 	# the first place -- so this reads the module and counts.
-	my $source = Mojo::File->new(
-		File::Spec->catfile('lib', 'Database', 'BI', 'Controller', 'Dashboard.pm')
-	)->slurp;
+	my $source = join "\n", map { Mojo::File->new($_)->slurp }
+		sort(glob(File::Spec->catfile('lib', 'Database', 'BI', 'Controller', '*.pm')));
 
-	my $loops = () = $source =~ /for my \$s \(\@\{ _filter_specs/g;
+	my $loops = () = $source =~ /for my \$f \(\@\{ _filters\(/g;
 	is $loops, 1, 'the filter loop is written once, inside _reduce_records';
 
 	# The routes go through _reduce_or_render, which is the one caller of the
@@ -1894,9 +1893,8 @@ subtest '_apply_filters -- every caller that discards the reduced rows asks for 
 	# earlier and keep only the chip list.  This is the property that keeps them
 	# safe from a non-idempotent stage: if a call site throws the filtered rows
 	# away, it must say chips_only, or the stage runs twice on that page.
-	my $source = Mojo::File->new(
-		File::Spec->catfile('lib', 'Database', 'BI', 'Controller', 'Dashboard.pm')
-	)->slurp;
+	my $source = join "\n", map { Mojo::File->new($_)->slurp }
+		sort(glob(File::Spec->catfile('lib', 'Database', 'BI', 'Controller', '*.pm')));
 
 	my @calls = grep { /_apply_filters\(\$records/ } split /\n/, $source;
 	is scalar(@calls), 7, 'seven call sites reach the entry point';
@@ -7386,7 +7384,8 @@ sub croak_rethrow {
 	Readonly my $PERL_INTERNAL_WARNING => qr/uninitialized|isn't numeric|substr outside|Deep recursion|Odd number|Wide character|filename containing newline|masks earlier|Invalid \\0/;
 
 	no strict 'refs';
-	my %F = map { $_ => \&{"${DASH}::$_"} } qw(
+	my @CONTROLLERS = ($DASH, map { "Database::BI::Controller::$_" } qw(Canvas Charts ExportAccess Geo Models));
+	my %F = map { my $n = $_; my ($pkg) = grep { defined &{"${_}::$n"} } @CONTROLLERS; $n => \&{($pkg // $DASH) . "::$n"} } qw(
 		_pagination _breadcrumb_trail _crumb_local _crumb_parent _crumb_label _crumb_spec_name
 		_crumb_view_suffix _crumb_chart_subject _template_languages _has_templates _data_dir_for
 		_tidy_error _schema_type_name _is_iso_date _to_iso_date _date_key _iso_day _iso_second
@@ -8229,7 +8228,7 @@ sub croak_rethrow {
 	};
 
 	subtest 'Dashboard::_validate_layout' => sub {
-		my $fn = \&Database::BI::Controller::Dashboard::_validate_layout;
+		my $fn = \&Database::BI::Controller::Canvas::_validate_layout;
 		my $c  = dash_controller($app, '/');
 		my $e  = sub { $fn->($c, $_[0]) };
 		my %good = (visual => 0, x => 1, y => 1, w => 3, h => 2);
@@ -8255,7 +8254,7 @@ sub croak_rethrow {
 	};
 
 	subtest 'Dashboard::_validate_analysis -- every refusal is exact' => sub {
-		my $fn = \&Database::BI::Controller::Dashboard::_validate_analysis;
+		my $fn = \&Database::BI::Controller::Canvas::_validate_analysis;
 		my $c  = dash_controller($app, '/');
 		my %good = (name => 'n', datasets => [ { spec => $SALES } ]);
 		my $e = sub { $fn->($c, { %good, @_ }) };
@@ -8280,7 +8279,7 @@ sub croak_rethrow {
 	# to be a strict-refs crash, which is a 500 and a stack trace in the log for a
 	# request that deserves a 400.
 	subtest 'Dashboard::_validate_analysis -- hostile shapes are refused, not crashed on' => sub {
-		my $fn = \&Database::BI::Controller::Dashboard::_validate_analysis;
+		my $fn = \&Database::BI::Controller::Canvas::_validate_analysis;
 		my $c  = dash_controller($app, '/');
 		for my $ds ('x', 5, [ 1 ], undef) {
 			my $got;
@@ -8338,7 +8337,7 @@ sub croak_rethrow {
 	# Why: the validators used to see only a whole document, so a PATCH could store
 	# what a PUT would refuse.
 	subtest 'Dashboard::_validate_analysis_parts -- only the keys that are present' => sub {
-		my $fn = \&Database::BI::Controller::Dashboard::_validate_analysis_parts;
+		my $fn = \&Database::BI::Controller::Canvas::_validate_analysis_parts;
 		my $c  = dash_controller($app, '/');
 		is $fn->($c, {}), undef, 'nothing to judge';
 		is $fn->($c, { bookmarks => [] }), undef, 'a section alone';
@@ -8391,7 +8390,7 @@ sub croak_rethrow {
 	};
 
 	subtest 'Dashboard::_analysis_to_url' => sub {
-		my $fn = \&Database::BI::Controller::Dashboard::_analysis_to_url;
+		my $fn = \&Database::BI::Controller::Canvas::_analysis_to_url;
 		my $c  = dash_controller($app, '/');
 		is $fn->($c, {}), undef, 'no datasets';
 		is $fn->($c, { datasets => [ {} ] }), undef, 'a dataset with no spec';
@@ -8430,7 +8429,7 @@ sub croak_rethrow {
 	};
 
 	subtest 'Dashboard::_bound_canvas_params' => sub {
-		my $fn = \&Database::BI::Controller::Dashboard::_bound_canvas_params;
+		my $fn = \&Database::BI::Controller::Canvas::_bound_canvas_params;
 		my $c  = dash_controller($app, '/');
 		my $none = sub { undef };
 
@@ -8456,7 +8455,7 @@ sub croak_rethrow {
 	# Why: every comparison with NaN is false, so "nan" walked straight past min and
 	# max; looks_like_number says yes to all of these.
 	subtest 'Dashboard::_bound_canvas_params -- cannot be talked round' => sub {
-		my $fn = \&Database::BI::Controller::Dashboard::_bound_canvas_params;
+		my $fn = \&Database::BI::Controller::Canvas::_bound_canvas_params;
 		my $c  = dash_controller($app, '/');
 		for my $evil (qw(nan NaN inf -inf Infinity)) {
 			my ($b, $e) = $fn->($c, { params => { a => { type => 'number', min => 1, max => 5 } } }, sub { $evil });
@@ -8721,11 +8720,11 @@ sub croak_rethrow {
 		my $tm = isolated_app();
 		$tm->app->config->{share_secret} = 'test-secret';
 		my $c  = dash_controller($tm->app, '/');
-		my $mk = \&Database::BI::Controller::Dashboard::_make_share_token;
-		my $vf = \&Database::BI::Controller::Dashboard::_verify_share_token;
+		my $mk = \&Database::BI::Controller::Canvas::_make_share_token;
+		my $vf = \&Database::BI::Controller::Canvas::_verify_share_token;
 		my $later = time() + 1000;
 
-		is Database::BI::Controller::Dashboard::_share_secret($c), 'test-secret', 'the configured secret';
+		is Database::BI::Controller::Canvas::_share_secret($c), 'test-secret', 'the configured secret';
 		my $tok = $mk->($c, 'abc', $later);
 		is $vf->($c, 'abc', $tok), 1, 'a token proves itself';
 		unlike $tok, qr/[+\/=]/, 'and fits in a URL unescaped';
@@ -8749,16 +8748,16 @@ sub croak_rethrow {
 
 		delete $tm->app->config->{share_secret};
 		my $derived;
-		warning_is { $derived = Database::BI::Controller::Dashboard::_share_secret($c) } undef, 'no share_secret: nothing to warn of';
+		warning_is { $derived = Database::BI::Controller::Canvas::_share_secret($c) } undef, 'no share_secret: nothing to warn of';
 		isnt $derived, 'BI_DEFAULT_INSECURE_SECRET', 'and not the fixed key every install once shared';
 		isnt $derived, $tm->app->secrets->[0], 'nor the session key itself';
 		like $derived, qr/\A[0-9a-f]{64}\z/, 'but one derived from it';
 		my $fresh = isolated_app();
 		delete $fresh->app->config->{share_secret};
-		isnt Database::BI::Controller::Dashboard::_share_secret(dash_controller($fresh->app, '/')), $derived,
+		isnt Database::BI::Controller::Canvas::_share_secret(dash_controller($fresh->app, '/')), $derived,
 			'another start (another random secret) has another key';
 		$tm->app->config->{share_secret} = [];
-		is Database::BI::Controller::Dashboard::_share_secret($c), $derived, 'a share_secret that is not a string is not used';
+		is Database::BI::Controller::Canvas::_share_secret($c), $derived, 'a share_secret that is not a string is not used';
 	};
 
 	# ------------------------------------------------------------------------
@@ -8869,7 +8868,7 @@ sub croak_rethrow {
 		for my $doc (@docs) {
 			$n++;
 			Database::BI::Controller::Dashboard::_write_analyses($c, { $id => $doc });
-			my $tok = Database::BI::Controller::Dashboard::_make_share_token($c, $id, time() + 100);
+			my $tok = Database::BI::Controller::Canvas::_make_share_token($c, $id, time() + 100);
 			for my $url ("/a/$id", "/api/analyses/$id", "/api/analyses/$id/export", "/a/$id/visual/0/csv",
 				"/share/$id?token=$tok", "/embed/$id?token=$tok") {
 				$tm->get_ok($url);
@@ -9821,7 +9820,8 @@ sub croak_rethrow {
 {
 	Readonly my $D => 'Database::BI::Controller::Dashboard';
 	no strict 'refs';
-	my %H = map { $_ => \&{"${D}::$_"} } qw(
+	my @CTL = ($D, map { "Database::BI::Controller::$_" } qw(Canvas Charts ExportAccess Geo Models));
+	my %H = map { my $n = $_; my ($pkg) = grep { defined &{"${_}::$n"} } @CTL; $n => \&{($pkg // $D) . "::$n"} } qw(
 		_analysis_json_error _is_sqlite_file is_supported_file canonical_spec _canonical_store_keys
 		_canvas_map_html _canvas_window_columns _color_rule_index _cross_row_aliases _drop_unknown_keys
 		_filter_in_values _lookup_key _model_dir_of _optional_scheme _rows_of_page _scatter_radii
@@ -10472,29 +10472,29 @@ sub croak_rethrow {
 	subtest 'Dashboard::_tile_colour_measure and _tile_colours' => sub {
 		my ($tm) = $fixture_app->();
 		my $c = dash_controller($tm->app, '/');
-		is $c->_tile_colour_measure(undef, 'amount')->{fn}, 'avg', 'average by default';
-		is $c->_tile_colour_measure('SUM', 'amount')->{fn}, 'sum', 'case does not matter';
-		like $c->_tile_colour_measure('evil', 'amount')->{error}, qr/\AUnknown aggregate function "evil"; expected one of: /, 'an unknown function';
-		is $c->_tile_colour_measure([ 'sum' ], 'amount')->{fn}, 'avg', 'a reference is not a function name';
-		my $m = $c->_tile_colour_measure('avg', 'amount');
-		my $colours = $c->_tile_colours(undef, $rows->(), 'region', $m);
+		is Database::BI::Controller::Charts::_tile_colour_measure($c, undef, 'amount')->{fn}, 'avg', 'average by default';
+		is Database::BI::Controller::Charts::_tile_colour_measure($c, 'SUM', 'amount')->{fn}, 'sum', 'case does not matter';
+		like Database::BI::Controller::Charts::_tile_colour_measure($c, 'evil', 'amount')->{error}, qr/\AUnknown aggregate function "evil"; expected one of: /, 'an unknown function';
+		is Database::BI::Controller::Charts::_tile_colour_measure($c, [ 'sum' ], 'amount')->{fn}, 'avg', 'a reference is not a function name';
+		my $m = Database::BI::Controller::Charts::_tile_colour_measure($c, 'avg', 'amount');
+		my $colours = Database::BI::Controller::Charts::_tile_colours($c, undef, $rows->(), 'region', $m);
 		is_deeply $colours, { North => 8.5, South => 5 }, 'one number a tile';
-		is_deeply $c->_tile_colours(undef, $rows->(), undef, $c->_tile_colour_measure('sum', 'amount')), { '' => 22 }, 'one total without a category';
-		is_deeply $c->_tile_colours(undef, [ { region => 'X', amount => 'abc' } ], 'region', $m), {}, 'a group with no number has no colour';
+		is_deeply Database::BI::Controller::Charts::_tile_colours($c, undef, $rows->(), undef, Database::BI::Controller::Charts::_tile_colour_measure($c, 'sum', 'amount')), { '' => 22 }, 'one total without a category';
+		is_deeply Database::BI::Controller::Charts::_tile_colours($c, undef, [ { region => 'X', amount => 'abc' } ], 'region', $m), {}, 'a group with no number has no colour';
 	};
 
 	subtest 'Dashboard::_geo_lookup_sig -- one place, one key' => sub {
 		my ($tm) = $fixture_app->();
 		my $c = dash_controller($tm->app, '/');
-		my $sig = $c->_geo_lookup_sig('Ramsgate');
+		my $sig = Database::BI::Controller::Geo::_geo_lookup_sig($c, 'Ramsgate');
 		like $sig, qr/\A[0-9a-f]{64}\z/, 'a hex HMAC';
-		is $c->_geo_lookup_sig('Ramsgate'), $sig, 'the same place, the same signature';
-		isnt $c->_geo_lookup_sig('Ramsgate '), $sig, 'a different place, a different one';
-		isnt $c->_geo_lookup_sig("\x{10D}"), $c->_geo_lookup_sig("\xC4\x8D"), 'characters are signed as UTF-8, not confused with their bytes';
+		is Database::BI::Controller::Geo::_geo_lookup_sig($c, 'Ramsgate'), $sig, 'the same place, the same signature';
+		isnt Database::BI::Controller::Geo::_geo_lookup_sig($c, 'Ramsgate '), $sig, 'a different place, a different one';
+		isnt Database::BI::Controller::Geo::_geo_lookup_sig($c, "\x{10D}"), Database::BI::Controller::Geo::_geo_lookup_sig($c, "\xC4\x8D"), 'characters are signed as UTF-8, not confused with their bytes';
 		my $other = isolated_app();
-		isnt dash_controller($other->app, '/')->_geo_lookup_sig('Ramsgate'), $sig, 'another start has another secret';
+		isnt Database::BI::Controller::Geo::_geo_lookup_sig(dash_controller($other->app, '/'), 'Ramsgate'), $sig, 'another start has another secret';
 		$tm->app->secrets([ 'fixed' ]);
-		is $c->_geo_lookup_sig('x'), Digest::SHA::hmac_sha256_hex("geo-lookup\0x", 'fixed'), 'keyed by the first secret';
+		is Database::BI::Controller::Geo::_geo_lookup_sig($c, 'x'), Digest::SHA::hmac_sha256_hex("geo-lookup\0x", 'fixed'), 'keyed by the first secret';
 	};
 
 	subtest 'Dashboard::_map_geocoder -- built from the configuration' => sub {
@@ -10502,36 +10502,36 @@ sub croak_rethrow {
 		my $stub = Stub::Geocoder->new;
 		$tm->app->config->{geocoder} = $stub;
 		my $c = dash_controller($tm->app, '/');
-		my $g = $c->_map_geocoder(1);
+		my $g = Database::BI::Controller::Geo::_map_geocoder($c, 1);
 		isa_ok $g, 'Database::BI::Model::Geocode';
 		is $g->{_geocoder}, $stub, 'an injected geocoder is used';
 		is $g->{online}, 1, 'online by default';
-		is $c->_map_geocoder(0)->{online}, 0, 'a false argument keeps it local';
+		is Database::BI::Controller::Geo::_map_geocoder($c, 0)->{online}, 0, 'a false argument keeps it local';
 		$tm->app->config->{map_geocode_online} = 0;
-		is $c->_map_geocoder(1)->{online}, 0, 'and so does the configuration, whatever is asked';
+		is Database::BI::Controller::Geo::_map_geocoder($c, 1)->{online}, 0, 'and so does the configuration, whatever is asked';
 		ok $g->{cache} && $g->{cache}->can('get'), 'answers are kept in files under the model store';
 		$tm->app->config->{geocoder} = 'not an object';
-		ok !exists $c->_map_geocoder(1)->{_geocoder}, 'a configured geocoder that is not one is ignored';
+		ok !exists Database::BI::Controller::Geo::_map_geocoder($c, 1)->{_geocoder}, 'a configured geocoder that is not one is ignored';
 		$tm->app->config->{map_geocode_online_max} = 'lots';
-		lives_ok { $c->_map_geocoder(1) } 'a bad online limit falls back to the default';
+		lives_ok { Database::BI::Controller::Geo::_map_geocoder($c, 1) } 'a bad online limit falls back to the default';
 	};
 
 	subtest 'Dashboard::_map_key -- what HTML::OSM is given' => sub {
 		my ($tm) = $fixture_app->();
 		my $c = dash_controller($tm->app, '/');
-		my %key = $c->_map_key('amount', [ { op => 'gt', val => 6, color => 'red' } ], '#00ff00', 0, '', []);
+		my %key = Database::BI::Controller::Geo::_map_key($c, 'amount', [ { op => 'gt', val => 6, color => 'red' } ], '#00ff00', 0, '', []);
 		is $key{legend_title}, 'amount', 'titled with the colour column';
 		is_deeply [ map { [ @{$_}{qw(label colour group)} ] } @{ $key{legend} } ],
 			[ [ 'amount > 6', '#ff0000', 'rule0' ], [ 'Other', '#00ff00', 'other' ] ], 'colours as hex, with groups';
 		is $key{legend_empty}, 'Nothing in this view', 'what it says when nothing is in view';
-		%key = $c->_map_key('', [], '#3388ff', 0, 'amount', [ 2, 10 ]);
+		%key = Database::BI::Controller::Geo::_map_key($c, '', [], '#3388ff', 0, 'amount', [ 2, 10 ]);
 		is_deeply [ map { $_->{label} } @{ $key{legend} } ], [qw(2 6 10)], 'sizes: smallest, middle, largest';
 		ok !(grep { exists $_->{group} } @{ $key{legend} }), 'sizes have no group, so they always show';
-		%key = $c->_map_key('', [], '#3388ff', 0, 'amount', [ 4, 4 ]);
+		%key = Database::BI::Controller::Geo::_map_key($c, '', [], '#3388ff', 0, 'amount', [ 4, 4 ]);
 		is scalar(@{ $key{legend} }), 1, 'one size when every value is the same';
-		is_deeply [ $c->_map_key('', [], '#000', 0, '', []) ], [], 'nothing to explain, no key';
-		is_deeply [ $c->_map_key('', [], '#000', 0, 'amount', undef) ], [], 'a size column with no values';
-		is_deeply [ $c->_map_key('x', [ 'junk' ], '#000', 0, '', []) ], [], 'rules that are not rules make no key';
+		is_deeply [ Database::BI::Controller::Geo::_map_key($c, '', [], '#000', 0, '', []) ], [], 'nothing to explain, no key';
+		is_deeply [ Database::BI::Controller::Geo::_map_key($c, '', [], '#000', 0, 'amount', undef) ], [], 'a size column with no values';
+		is_deeply [ Database::BI::Controller::Geo::_map_key($c, 'x', [ 'junk' ], '#000', 0, '', []) ], [], 'rules that are not rules make no key';
 	};
 
 	subtest 'Dashboard::_resolve_template -- always a directory that exists' => sub {
@@ -10710,7 +10710,7 @@ sub croak_rethrow {
 	subtest 'Dashboard::_cross_filter_source -- only a whole number names a card' => sub {
 		# int('abc') is 0, which would draw the first card unfiltered as the
 		# source of a cross-filter nobody made from it.
-		my $f = \&Database::BI::Controller::Dashboard::_cross_filter_source;
+		my $f = \&Database::BI::Controller::Canvas::_cross_filter_source;
 		is $f->(undef), -1, 'no cv= is no source';
 		is $f->(''), -1, 'an empty one neither';
 		is $f->('abc'), -1, 'nor a word';
@@ -10832,14 +10832,12 @@ sub croak_rethrow {
 		is canvas_doc($tm, $id)->{visuals}[2]{title}, 'Again', 'a good card is appended';
 	};
 
-	subtest 'analyses_delete_visual -- only a text card, and the layout follows' => sub {
+	subtest 'analyses_delete_visual -- any card, and the layout follows' => sub {
 		my ($tm, undef, $id) = canvas_app();
 		$tm->patch_ok("/api/analyses/$id" => json => {
 			layout    => [ { visual => 0, x => 1, y => 1, w => 6, h => 1 }, { visual => 1, x => 7, y => 1, w => 6, h => 1 } ],
 			bookmarks => [ { name => 'b', state => 'cv=1&cf=region:eq:North' } ],
 		})->status_is(200);
-		$tm->delete_ok("/api/analyses/$id/visuals/0")->status_is($KX{bad})
-			->json_is('/error', 'Only a text card can be removed');
 		$tm->delete_ok("/api/analyses/$id/visuals/7")->status_is($KX{not_found})->json_is('/error', 'No visual at index 7');
 		$tm->delete_ok("/api/analyses/$id/visuals/x")->status_is($KX{bad});
 		$tm->delete_ok("/api/analyses/$KX{missing}/visuals/1")->status_is($KX{not_found});
@@ -10932,7 +10930,7 @@ sub croak_rethrow {
 			$GOOD_PLACE => Stub::GeoPoint->new({ latitude => 51.3, longitude => 1.4, database => 'Test' }),
 		});
 		$tm->app->config->{geocoder} = $stub;
-		my $sig = dash_controller($tm->app, '/')->_geo_lookup_sig($GOOD_PLACE);
+		my $sig = Database::BI::Controller::Geo::_geo_lookup_sig(dash_controller($tm->app, '/'), $GOOD_PLACE);
 
 		$tm->post_ok('/geo/lookup')->status_is($KX{bad})
 			->json_is('/error', 'A lookup needs place= and the sig= the map page gave it');
@@ -10948,7 +10946,7 @@ sub croak_rethrow {
 			->json_is('/status', 'found');
 		is scalar(@{ $stub->{calls} }), 1, 'the second answer came from the cache';
 
-		my $none = dash_controller($tm->app, '/')->_geo_lookup_sig('Nowhere');
+		my $none = Database::BI::Controller::Geo::_geo_lookup_sig(dash_controller($tm->app, '/'), 'Nowhere');
 		$tm->post_ok('/geo/lookup' => form => { place => 'Nowhere', sig => $none })->status_is(200)
 			->json_is('/status', 'not_found');
 	};
@@ -10956,18 +10954,18 @@ sub croak_rethrow {
 	subtest 'Dashboard::_build_canvas_pipeline -- nothing to open is an empty list' => sub {
 		my ($tm, $dir, undef, $spec) = canvas_app();
 		my $c = dash_controller($tm->app, '/');
-		is_deeply [ $c->_build_canvas_pipeline({}) ], [], 'no datasets';
-		is_deeply [ $c->_build_canvas_pipeline({ datasets => [ {} ] }) ], [], 'a dataset with no spec';
-		is_deeply [ $c->_build_canvas_pipeline({ datasets => [ { spec => 'path:/no/such/file.csv' } ] }) ], [], 'one that cannot be opened';
+		is_deeply [ Database::BI::Controller::Canvas::_build_canvas_pipeline($c, {}) ], [], 'no datasets';
+		is_deeply [ Database::BI::Controller::Canvas::_build_canvas_pipeline($c, { datasets => [ {} ] }) ], [], 'a dataset with no spec';
+		is_deeply [ Database::BI::Controller::Canvas::_build_canvas_pipeline($c, { datasets => [ { spec => 'path:/no/such/file.csv' } ] }) ], [], 'one that cannot be opened';
 
-		my ($src, $records, $columns) = $c->_build_canvas_pipeline({ datasets => [ { spec => $spec, alias => 'l' } ] });
+		my ($src, $records, $columns) = Database::BI::Controller::Canvas::_build_canvas_pipeline($c, { datasets => [ { spec => $spec, alias => 'l' } ] });
 		ok $src, 'a source';
 		is scalar(@$records), 3, 'every row';
 		ok((grep { $_ eq 'amount' } @$columns), 'and its columns');
 
 		my $codes = 'path:' . Mojo::File->new($dir)->child('codes.csv')->realpath->to_string;
 		lives_ok {
-			($src, $records) = $c->_build_canvas_pipeline({
+			($src, $records) = Database::BI::Controller::Canvas::_build_canvas_pipeline($c, {
 				datasets => [ { spec => $spec, alias => 'l' }, { spec => $codes, alias => 'r' } ],
 				joins    => [ { left => 'l' }, { left => 'l', right => 'r' } ],
 			});
@@ -10979,25 +10977,25 @@ sub croak_rethrow {
 		my ($tm, undef, $id, $spec) = canvas_app();
 		my $c = dash_controller($tm->app, '/');
 		my $a = { datasets => [ { spec => $spec } ], visuals => [] };
-		is_deeply $c->_canvas_render_context($a, [ 'q' ]), { error => 'query must be a string', status => $KX{bad} }, 'a reference';
-		is_deeply $c->_canvas_render_context($a, 'x' x $KX{long_len}), { error => 'query must be a string', status => $KX{bad} }, 'too long';
-		is $c->_canvas_render_context({ datasets => [] }, '')->{status}, 422, 'no data';
-		is $c->_canvas_render_context($a, '?c=' . url_escape('t:nosuchcol + 1'))->{status}, $KX{bad}, 'a calculated field that does not compile';
+		is_deeply Database::BI::Controller::Canvas::_canvas_render_context($c, $a, [ 'q' ]), { error => 'query must be a string', status => $KX{bad} }, 'a reference';
+		is_deeply Database::BI::Controller::Canvas::_canvas_render_context($c, $a, 'x' x $KX{long_len}), { error => 'query must be a string', status => $KX{bad} }, 'too long';
+		is Database::BI::Controller::Canvas::_canvas_render_context($c, { datasets => [] }, '')->{status}, 422, 'no data';
+		is Database::BI::Controller::Canvas::_canvas_render_context($c, $a, '?c=' . url_escape('t:nosuchcol + 1'))->{status}, $KX{bad}, 'a calculated field that does not compile';
 
-		my $ctx = $c->_canvas_render_context($a, '?cf=region:eq:North&cv=zz');
+		my $ctx = Database::BI::Controller::Canvas::_canvas_render_context($c, $a, '?cf=region:eq:North&cv=zz');
 		is $ctx->{cf_source}, -1, 'a cv= that is not a number names no card';
 		is_deeply $ctx->{cf_specs}, [ 'region:eq:North' ], 'the cross-filter is kept';
 		is scalar(@{ $ctx->{records} }), 3, 'rows are not filtered here';
-		is $c->_canvas_render_context($a, '?cv=1')->{cf_source}, 1, 'a real index';
-		is $c->_canvas_render_context($a, undef)->{spec_key}, $spec, 'no query at all is fine';
+		is Database::BI::Controller::Canvas::_canvas_render_context($c, $a, '?cv=1')->{cf_source}, 1, 'a real index';
+		is Database::BI::Controller::Canvas::_canvas_render_context($c, $a, undef)->{spec_key}, $spec, 'no query at all is fine';
 		memory_cycle_ok $ctx, 'the context holds no cycles';
 	};
 
 	subtest 'Dashboard::_render_visual_html / _markup -- every card is drawn or explained' => sub {
 		my ($tm, undef, undef, $spec) = canvas_app();
 		my $c = dash_controller($tm->app, '/');
-		my ($src, $records, $columns) = $c->_build_canvas_pipeline({ datasets => [ { spec => $spec } ] });
-		my $draw = sub { $c->_render_visual_html($_[0], $records, $columns, $src, 0, $spec, 0) };
+		my ($src, $records, $columns) = Database::BI::Controller::Canvas::_build_canvas_pipeline($c, { datasets => [ { spec => $spec } ] });
+		my $draw = sub { Database::BI::Controller::Canvas::_render_visual_html($c, $_[0], $records, $columns, $src, 0, $spec, 0) };
 
 		my $text = $draw->({ kind => 'text', options => { text => '<b>hi</b>' } });
 		unlike $text->{html}, qr/<b>hi/, 'a text card escapes markup';
@@ -11022,17 +11020,17 @@ sub croak_rethrow {
 		my $rows = [ { region => 'North', amount => 10 }, { region => 'South', amount => 5 }, { region => '', amount => 1 } ];
 		my $cols = [ qw(region amount) ];
 
-		my $data = $c->_map_data($rows, $cols, { loc => 'region' }, {}, '', 'x');
+		my $data = Database::BI::Controller::Geo::_map_data($c, $rows, $cols, { loc => 'region' }, {}, '', 'x');
 		ok ref($data) eq 'HASH', 'an answer';
 		diag explain [ sort keys %$data ] if $ENV{TEST_VERBOSE};
 
-		my $wait = $c->_map_data($rows, $cols, { loc => 'region' }, { lookup => 0 }, '', 'y');
+		my $wait = Database::BI::Controller::Geo::_map_data($c, $rows, $cols, { loc => 'region' }, { lookup => 0 }, '', 'y');
 		ok ref($wait->{pending}) eq 'ARRAY', 'lookup => 0 says what is still to be looked up';
 		ok !(grep { $_ eq '' } @{ $wait->{pending} }), 'an empty cell is never pending';
 
-		lives_ok { $c->_map_data($rows, $cols, { loc => 'nosuch' }, {}, '', 'z') } 'a column that is not there';
-		lives_ok { $c->_map_data([], $cols, { loc => 'region' }, {}, '', 'w') } 'no rows at all';
-		lives_ok { $c->_map_data($rows, $cols, { loc => 'region' }, { color_rules => [ 'junk', 3 ] }, '', 'v') }
+		lives_ok { Database::BI::Controller::Geo::_map_data($c, $rows, $cols, { loc => 'nosuch' }, {}, '', 'z') } 'a column that is not there';
+		lives_ok { Database::BI::Controller::Geo::_map_data($c, [], $cols, { loc => 'region' }, {}, '', 'w') } 'no rows at all';
+		lives_ok { Database::BI::Controller::Geo::_map_data($c, $rows, $cols, { loc => 'region' }, { color_rules => [ 'junk', 3 ] }, '', 'v') }
 			'rules that are not hashes are ignored';
 	};
 }

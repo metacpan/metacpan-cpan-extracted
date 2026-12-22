@@ -2,20 +2,43 @@ use 5.006;
 use strict;
 use warnings;
 use ExtUtils::MakeMaker;
-# See lib/ExtUtils/MakeMaker.pm for details of how to influence
-# the contents of the Makefile that is written.
+
 WriteMakefile(
     NAME              => 'Perl::APIReference',
-    VERSION_FROM      => 'lib/Perl/APIReference.pm', # finds $VERSION
+    VERSION_FROM      => 'lib/Perl/APIReference.pm',
+    MIN_PERL_VERSION  => '5.006',
+    LICENSE           => 'perl_5',
     PREREQ_PM         => {
       'parent'            => '0',
-      'Data::Dumper'      => '0',
+      'version'           => '0.77',
       'Class::XSAccessor' => '1.05',
-      'Sereal::Encoder'   => '5.004',
       'Sereal::Decoder'   => '5.004',
-    }, # e.g., Module::Name => 1.1
+    },
+    TEST_REQUIRES     => {
+      'Test::More'        => '0.88',
+    },
     dist              => { COMPRESS => 'gzip -9f', SUFFIX => 'gz', },
-    ($] >= 5.005 ?     ## Add these new keywords supported since 5.005
-      (ABSTRACT_FROM  => 'lib/Perl/APIReference.pm', # retrieve abstract from module
-       AUTHOR         => 'Steffen Mueller <smueller@cpan.org>') : ()),
+    ABSTRACT_FROM     => 'lib/Perl/APIReference.pm',
+    AUTHOR            => 'Steffen Mueller <smueller@cpan.org>',
+    META_MERGE        => {
+      'meta-spec' => { version => 2 },
+      resources   => {
+        repository => {
+          type => 'git',
+          url  => 'https://github.com/tsee/Perl-APIReference.git',
+          web  => 'https://github.com/tsee/Perl-APIReference',
+        },
+        bugtracker => {
+          web => 'https://github.com/tsee/Perl-APIReference/issues',
+        },
+      },
+      prereqs => {
+        runtime => {
+          recommends => {
+            'Sereal::Encoder' => '5.004',
+            'YAML::Tiny'      => '0',
+          },
+        },
+      },
+    },
 );

@@ -1,5 +1,5 @@
 package CHI::Test::Driver::NonMoose;
-$CHI::Test::Driver::NonMoose::VERSION = '0.61';
+$CHI::Test::Driver::NonMoose::VERSION = '0.63';
 use Carp;
 use strict;
 use warnings;

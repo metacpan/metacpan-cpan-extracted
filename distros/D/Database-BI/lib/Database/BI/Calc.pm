@@ -10,7 +10,7 @@ use Readonly;
 use Database::BI::Util ();
 use Scalar::Util	qw(looks_like_number);
 
-our $VERSION = '0.027.0';
+our $VERSION = '0.028.0';
 
 Readonly my $MAX_EXPR_LEN => 512;
 Readonly my $MAX_DEPTH    => 20;
@@ -481,15 +481,10 @@ sub _iso_second_label {
 #
 # Purpose: A day number that does not move with daylight saving, so the n-day
 #          and n-week buckets can be counted from a fixed origin.  Integer
-#          civil-calendar arithmetic; no part of this reads the clock.
+#          civil-calendar arithmetic; no part of this reads the clock.  The
+#          arithmetic is Util::days_from_civil's, the one copy.
 sub _civil_day {
-	my ($y, $mon, $day) = @_;
-	$y -= ($mon <= 2) ? 1 : 0;
-	my $era = int(($y >= 0 ? $y : $y - 399) / 400);
-	my $yoe = $y - $era * 400;			# [0, 399]
-	my $doy = int((153 * ($mon + ($mon > 2 ? -3 : 9)) + 2) / 5) + $day - 1;
-	my $doe = $yoe * 365 + int($yoe / 4) - int($yoe / 100) + $doy;
-	return $era * 146_097 + $doe - 719_468;
+	return Database::BI::Util::days_from_civil(@_);
 }
 
 # _shift_days($y, $mon, $day, $delta) -> ($y, $mon, $day)
@@ -1309,7 +1304,7 @@ Database::BI::Calc - Safe recursive-descent expression evaluator for Database::B
 
 =head1 VERSION
 
-0.027.0
+0.028.0
 
 =head1 SYNOPSIS
 

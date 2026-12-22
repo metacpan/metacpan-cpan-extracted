@@ -5,8 +5,11 @@ use warnings;
 use 5.008004;
 
 # ABSTRACT: FFI support for structured records data
-our $VERSION = '2.12'; # VERSION
+our $VERSION = '2.17'; # VERSION
 
+
+# thread ownership of the metadata, by address; only used with ithreads
+my %owner;
 
 {
   require FFI::Platypus;
@@ -22,16 +25,15 @@ our $VERSION = '2.12'; # VERSION
 
   $ffi->type('opaque' => 'ffi_type');
 
-  $ffi->custom_type('meta_t' => {
-    native_type    => 'opaque',
-    perl_to_native => sub {
-      ${ $_[0] };
-    },
-  });
+  # Not a custom type: an attached function with a custom type cannot be
+  # called from a thread other than the one that attached it, and these
+  # are attached once, by whichever interpreter loads this module first,
+  # and used by every thread that defines or frees a record (gh#441).
+  $ffi->type('object(FFI::Platypus::Record::Meta)' => 'meta_t');
 
   $ffi->attach( _find_symbol => ['string'] => 'ffi_type');
 
-  $ffi->attach( new => ['ffi_type[]','int'] => 'meta_t', sub {
+  $ffi->attach( new => ['ffi_type[]','int'] => 'opaque', sub {
     my($xsub, $class, $elements, $closure_safe) = @_;
 
     if(ref($elements) ne 'ARRAY')
@@ -58,6 +60,7 @@ our $VERSION = '2.12'; # VERSION
     push @element_type_pointers, undef;
 
     my $ptr = $xsub->(\@element_type_pointers, $closure_safe);
+    $owner{$ptr} = FFI::Platypus::_interpreter() if FFI::Platypus::_ITHREADS;
     bless \$ptr, $class;
   });
 
@@ -66,7 +69,28 @@ our $VERSION = '2.12'; # VERSION
   $ffi->attach( alignment        => ['meta_t'] => 'ushort'     );
   $ffi->attach( element_pointers => ['meta_t'] => 'ffi_type[]' );
 
-  $ffi->attach( DESTROY          => ['meta_t'] => 'void'       );
+  if(FFI::Platypus::_ITHREADS)
+  {
+    # A thread is given a copy of the object, but the metadata belongs to the
+    # interpreter that made it: only that one frees it, and not while a thread
+    # descended from it may still use a function that has the record by value.
+    # (Not a wrapper around the attached function: when an interpreter is
+    # destroyed perl takes the references to objects apart, which can leave
+    # a wrapper without the function that it wraps.)
+    $ffi->attach( [ DESTROY => '_free' ] => ['meta_t'] => 'void' );
+    no strict 'refs';
+    *{__PACKAGE__ . '::DESTROY'} = sub {
+      my($self) = @_;
+      return unless ($owner{$$self}||0) == FFI::Platypus::_interpreter();
+      return if FFI::Platypus::_dying_with_others();
+      delete $owner{$$self};
+      $self->_free;
+    };
+  }
+  else
+  {
+    $ffi->attach( DESTROY          => ['meta_t'] => 'void'       );
+  }
 }
 
 sub ptr { ${ shift() } }
@@ -85,7 +109,7 @@ FFI::Platypus::Record::Meta - FFI support for structured records data
 
 =head1 VERSION
 
-version 2.12
+version 2.17
 
 =head1 DESCRIPTION
 

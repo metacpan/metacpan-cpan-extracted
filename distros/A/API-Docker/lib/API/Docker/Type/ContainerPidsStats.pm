@@ -1,6 +1,6 @@
 package API::Docker::Type::ContainerPidsStats;
 # ABSTRACT: PidsStats contains Linux-specific stats of a container's process-IDs (PIDs)
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -25,7 +25,7 @@ API::Docker::Type::ContainerPidsStats - PidsStats contains Linux-specific stats 
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

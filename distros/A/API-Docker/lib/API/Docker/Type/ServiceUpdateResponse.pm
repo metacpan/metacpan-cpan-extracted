@@ -1,6 +1,6 @@
 package API::Docker::Type::ServiceUpdateResponse;
 # ABSTRACT: The body of the C<200> response to C<POST /services/{id}/update>
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -22,7 +22,7 @@ API::Docker::Type::ServiceUpdateResponse - The body of the C<200> response to C<
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

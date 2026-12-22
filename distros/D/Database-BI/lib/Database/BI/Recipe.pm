@@ -2,7 +2,7 @@ package Database::BI::Recipe;
 
 use strict;
 use warnings;
-our $VERSION = '0.027.0';
+our $VERSION = '0.028.0';
 
 # A recipe is a short text that says what to build: which data to read, the
 # fields and lookups to keep with it, the canvases to draw and the files to
@@ -175,7 +175,7 @@ Database::BI::Recipe - read and run a recipe that builds canvases and reports
 
 =head1 VERSION
 
-0.027.0
+0.028.0
 
 =head1 SYNOPSIS
 
@@ -1122,17 +1122,37 @@ sub _setting_table {
 		$card->{options}{align} = $v;
 		return 1;
 	} },
-	colour     => { kinds => _kinds(qw(text treemap)), read => sub { _colour_or_column(@_) } },
-	color      => { kinds => _kinds(qw(text treemap)), read => sub { _colour_or_column(@_) } },
+	colour     => { kinds => _kinds(qw(text treemap map)), read => sub { _colour_or_column(@_) } },
+	color      => { kinds => _kinds(qw(text treemap map)), read => sub { _colour_or_column(@_) } },
 	background => { kinds => _kinds(qw(text)), read => _colour_setting('background') },
 	bold       => { kinds => _kinds(qw(text)), read => _flag_setting('bold', 1) },
 	italic     => { kinds => _kinds(qw(text)), read => _flag_setting('italic', 1) },
 	framed     => { kinds => _kinds(qw(text)), read => _flag_setting('plain', 0) },
 
+	# A map's markers take their colour from a column's value: "colour COLUMN",
+	# then one "colour rule VALUE #rrggbb" for each value, the first to match
+	# winning, and "colour default #rrggbb" for any other.
+	'colour rule' => { kinds => _kinds(qw(map)), read => \&_colour_rule },
+	'color rule'  => { kinds => _kinds(qw(map)), read => \&_colour_rule },
+	'colour default' => { kinds => _kinds(qw(map)), read => _colour_setting('color_default') },
+	'color default'  => { kinds => _kinds(qw(map)), read => _colour_setting('color_default') },
+
 	# Anything the words above do not reach, by the name the canvas stores.
 	encode => { kinds => _kinds(@charts), read => sub { _raw_setting('encode', @_) } },
 	option => { kinds => _kinds(@CARD_KINDS), read => sub { _raw_setting('options', @_) } },
 	);
+}
+
+# colour rule VALUE #rrggbb: a map's markers whose colour column holds VALUE
+# (any case) take that colour.
+sub _colour_rule {
+	my ($self, $card, $t, $line, $phrase) = @_;
+	my $value  = _value($t);
+	my $colour = _value($t);
+	return $self->_error($line, 'error_one_value', $phrase) unless defined $value && defined $colour && !@$t;
+	return $self->_error($line, 'error_colour', $phrase) unless $colour =~ $COLOUR_RE;
+	push @{ $card->{options}{color_rules} }, { op => 'eq', val => $value, color => lc $colour };
+	return 1;
 }
 
 # colour: a text card's colour is #rrggbb; a treemap's is the column that

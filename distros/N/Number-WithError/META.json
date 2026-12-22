@@ -37,7 +37,6 @@
       },
       "test" : {
          "requires" : {
-            "Test::LectroTest" : "0",
             "Test::More" : "0.88"
          }
       }
@@ -53,6 +52,6 @@
          "web" : "https://github.com/tsee/p5-Number-WithError"
       }
    },
-   "version" : "1.02",
+   "version" : "1.10",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

@@ -6,7 +6,7 @@ use 5.008004;
 use Carp ();
 
 # ABSTRACT: Bundle foreign code with your Perl module
-our $VERSION = '2.12'; # VERSION
+our $VERSION = '2.17'; # VERSION
 
 
 package FFI::Platypus;
@@ -109,6 +109,7 @@ sub _bundle
     or Carp::croak "error loading bundle code: $lib @{[ FFI::Platypus::DL::dlerror() ]}";
 
   $self->{handles}->{$lib} =  $handle;
+  $self->_handle_acquired($lib) if FFI::Platypus::_ITHREADS;
 
   $self->lib($lib);
 
@@ -126,11 +127,26 @@ sub _bundle
 
   if(my $address = $self->find_symbol( 'ffi_pl_bundle_fini' ))
   {
-    push @{ $self->{fini} }, sub {
-      my $self = shift;
-      $self->function( $address => [ 'string' ] => 'void' )
-           ->call( $package );
-    };
+    if(FFI::Platypus::_ITHREADS)
+    {
+      # While an interpreter is destroyed perl takes the references to objects
+      # apart in no particular order, which can happen before this instance is
+      # destroyed and finalized.  A code reference is not taken apart, and this
+      # one does not need anything else from $self.  (It is made with an
+      # instance of its own so that it does not keep $self alive.)
+      my $fini = FFI::Platypus->new( api => 2 )
+                              ->function( $address => [ 'string' ] => 'void' )
+                              ->sub_ref;
+      $self->_push_fini(sub { $fini->($package) });
+    }
+    else
+    {
+      $self->_push_fini(sub {
+        my $self = shift;
+        $self->function( $address => [ 'string' ] => 'void' )
+             ->call( $package );
+      });
+    }
   }
 
   $self;
@@ -150,7 +166,7 @@ FFI::Platypus::Bundle - Bundle foreign code with your Perl module
 
 =head1 VERSION
 
-version 2.12
+version 2.17
 
 =head1 SYNOPSIS
 
@@ -492,6 +508,12 @@ package that called C<bundle> from Perl space when the library was
 loaded.  B<CAVEAT>: if you attach any functions then this will
 never be called, because attaching functions locks the Platypus
 instance into memory along with the libraries which it is using.
+
+[version 2.17]
+
+On a Perl with threads, it is not called for a bundle that is loaded
+by a thread that exits while another thread is still alive (see
+L<FFI::Platypus/"Can I use Platypus with Perl threads (ithreads)?">).
 
 =back
 

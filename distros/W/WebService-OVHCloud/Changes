@@ -1,0 +1,4 @@
+Revision history for WebService-OVHCloud
+
+0.001     2026-12-22 01:52:38+01:00 Europe/Madrid
+  - First release: signed transport, credential requests, /me, /domain and /domain/zone resources.

@@ -1,9 +1,16 @@
 package CHI::Driver::Role::Universal;
-$CHI::Driver::Role::Universal::VERSION = '0.61';
+$CHI::Driver::Role::Universal::VERSION = '0.63';
 use CHI::Constants qw(CHI_Meta_Namespace);
 use Moo::Role;
 use strict;
 use warnings;
+
+# Public keys must round-trip through get, set and remove.
+around 'get_keys' => sub {
+    my ( $orig, $self, @args ) = @_;
+    return scalar $self->$orig(@args) unless wantarray;
+    return map { $self->decode_key($_) } $self->$orig(@args);
+};
 
 around 'get_namespaces' => sub {
     my $orig = shift;

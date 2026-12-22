@@ -1,6 +1,6 @@
 package API::Docker::Type::ContainerConfig;
 # ABSTRACT: Configuration for a container that is portable between hosts
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::HealthConfig;
 use namespace::clean;
@@ -95,7 +95,7 @@ API::Docker::Type::ContainerConfig - Configuration for a container that is porta
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

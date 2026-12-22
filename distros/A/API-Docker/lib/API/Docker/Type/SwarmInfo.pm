@@ -1,6 +1,6 @@
 package API::Docker::Type::SwarmInfo;
 # ABSTRACT: Represents generic information about swarm
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::ClusterInfo;
 use API::Docker::Type::PeerNode;
@@ -49,7 +49,7 @@ API::Docker::Type::SwarmInfo - Represents generic information about swarm
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

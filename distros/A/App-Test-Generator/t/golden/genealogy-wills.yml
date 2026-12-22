@@ -22,8 +22,10 @@ new:
       semantic: existing_file
       type: string
     directory:
+      _note: Existing directory
       _source: input_spec
       optional: 1
+      semantic: directory
       type: string
     logger:
       _omit: 1

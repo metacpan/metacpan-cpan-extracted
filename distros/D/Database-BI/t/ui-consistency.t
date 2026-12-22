@@ -17,6 +17,8 @@ use warnings;
 
 use Test::More;
 use Test::Mojo;
+use lib 't/lib';
+use BI::Test::DashboardJs qw(dashboard_js dashboard_page);
 use Mojo::DOM;
 use Mojo::File;
 use Mojo::JSON ();
@@ -111,8 +113,8 @@ subtest 'a chart page names what it is drawn from' => sub {
 
 subtest 'the toolbar panels are listed once, and the list is complete' => sub {
 	my $body = $t->get_ok('/view/sales')->status_is(200)->tx->res->body;
-	unlike($body, qr/\botherPanels\b/, 'no panel keeps its own list of the others');
-	my ($list) = $body =~ /var BI_PANELS = \[([^\]]*)\]/;
+	unlike(dashboard_page($body), qr/\botherPanels\b/, 'no panel keeps its own list of the others');
+	my ($list) = dashboard_js() =~ /var BI_PANELS = \[([^\]]*)\]/;
 	ok($list, 'BI_PANELS is defined') or return;
 	my %listed = map { $_ => 1 } $list =~ /'([^']+)'/g;
 	my $dom = Mojo::DOM->new($body);
@@ -149,7 +151,7 @@ subtest 'every chart, analysis and model button in the toolbar looks the same' =
 # drift apart: both take their parameters from biViewParams.  No browser runs
 # in the suite, so what is printed is checked as written.
 subtest 'A number column can be filtered between two numbers' => sub {
-	my $tt = Mojo::File->new('templates/web/en/dashboard.html.tt')->slurp;
+	my $tt = dashboard_js();
 	my @numeric = $tt =~ /OPS_NUMERIC\s*=\s*(\[.*?\]\]);/g;
 	is(scalar(@numeric), 2, 'the filter row and the Merge / Filter panel each list number operators');
 	like($_, qr/\['between',/, 'and between is among them') for @numeric;
@@ -167,7 +169,7 @@ subtest 'Print sits to the right of Refresh and prints every row of the view' =>
 	like($next ? $next->all_text : '', qr/Print/, 'named Print');
 	ok($dom->at('#print-status[role="status"]'), 'with a place to say how it went');
 
-	my $tt = Mojo::File->new('templates/web/en/dashboard.html.tt')->slurp;
+	my $tt = dashboard_js();
 	my ($print) = $tt =~ /(\/\/ Print buttons.*?\n\}\(\)\);)/s;
 	ok($print, 'the page has the Print script');
 	$print //= '';

@@ -3,9 +3,9 @@ package App::perlc::Perlcrc;
 use strict;
 use warnings;
 
-use CPAN::Meta::YAML ();
 use List::Util qw(any);
 use Moose;
+use YAML::Tiny ();
 
 # Circular: App::perlc also uses this package; only needed at runtime
 use App::perlc ();
@@ -247,7 +247,7 @@ sub _read_yaml {
         return {};
     }
 
-    my $documents = eval { CPAN::Meta::YAML->read_string($content) };
+    my $documents = eval { YAML::Tiny->read_string($content) };
 
     if ( !$documents ) {
         ( my $error = $@ ) =~ s/[ ]at[ ]\S+[ ]line[ ]\d+[.]?\n?\z//x;
@@ -311,7 +311,8 @@ sub format_option {
     my $custom_option = $self->custom_options->get($name);
 
     my $output = sprintf "--%s  # %s\n", $custom_option->flag, $custom_option->description;
-    $output .= $custom_option->default_cli->format_savable =~ s/^(?=.)/    /mgr;
+    ( my $indented_default = $custom_option->default_cli->format_savable ) =~ s/^(?=.)/    /mg;
+    $output .= $indented_default;
 
     return $output;
 }
@@ -507,7 +508,7 @@ sub save {
 
     my $hash = $self->TO_HASH;
 
-    $self->path->spew_utf8( $self->HEADER . ( %$hash ? CPAN::Meta::YAML->new($hash)->write_string : '' ) );
+    $self->path->spew_utf8( $self->HEADER . ( %$hash ? YAML::Tiny->new($hash)->write_string : '' ) );
 
     return;
 }

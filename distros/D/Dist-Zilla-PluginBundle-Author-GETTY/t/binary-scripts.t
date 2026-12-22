@@ -821,40 +821,40 @@ echo $! > "$REC/child"
 wait
 SH
 
-# A killed process whose parent never reaps it (PID 1 of a CI container is `tail -f`)
-# stays a zombie: kill 0 still reaches it, but it is dead.
-sub zombie {
-  my ($pid) = @_;
-  if (open my $fh, '<', "/proc/$pid/stat") {
-    my $stat = do { local $/; <$fh> };
-    return $stat =~ /\)\s+(\S)/ && $1 eq 'Z' ? 1 : 0;
-  }
-  my $st = `ps -o stat= -p $pid 2>/dev/null`;
-  return defined $st && $st =~ /^\s*Z/ ? 1 : 0;
+# The orphaned child's end is read from a pipe, not from its pid: the gate, the hung
+# binary and its child inherit the write end (not close-on-exec), so the read end sees
+# EOF once every holder has exited, reaped or not. Killed with the group, the child can
+# stay a zombie nobody reaps (PID 1 of a CI container is `tail -f`; GNU/Hurd's proc
+# server hands an already-dead orphan to init without the SIGCHLD that makes init reap
+# it), kill 0 still reaches a zombie, and Hurd's procfs has no stat for one.
+sub inherited_pipe {
+  pipe(my $r, my $w) or die "pipe: $!";
+  require Fcntl;
+  fcntl($w, Fcntl::F_SETFD(), 0) or die "fcntl: $!";
+  return ($r, $w);
 }
 
-sub dead {   # polls up to 10s: a slow system (GNU/Hurd) reaps the orphaned child late
-  my ($pid) = @_;
-  for (1 .. 100) {
-    return 1 unless kill 0, $pid;
-    return 1 if zombie($pid);
-    select undef, undef, undef, 0.1;
-  }
-  return 0;
+sub closed_within {   # EOF within $secs; nothing ever writes to the pipe
+  my ($r, $secs) = @_;
+  my $rin = ''; vec($rin, fileno $r, 1) = 1;
+  return 0 unless select(my $rout = $rin, undef, undef, $secs) > 0;
+  my $n = sysread $r, my $buf, 1;
+  return defined $n && $n == 0 ? 1 : 0;
 }
 
 SKIP: { # timeout alone is not a failure; the process (group) is killed; the cache is still evaluated
   skip $WIN_FAKES, 6 if $WIN_FAKES;
+  my ($held, $hold) = inherited_pipe();
   my ($rc, $out, $rec, $secs) = start_gate_timeout(2, script => $HANG);
+  close $hold;   # the gate has exited; only what it started can still hold the pipe
   is($rc, 0, 'gate_start_timeout_not_a_failure: a binary that never exits -> gate still evaluates the cache, exit 0') or diag $out;
   cmp_ok($secs, '<', 20, 'gate_start_timeout_not_a_failure: gate returned long before the binary would have');
   like($out, qr/time/i, 'gate_start_timeout_not_a_failure: a notice about the timeout is printed');
   like($out, qr/abc123def/, 'gate_start_timeout_not_a_failure: the cache objects are still listed');
   my ($pid, $child) = (rec($rec, 'pid'), rec($rec, 'child'));
-  my $pid_gone   = $pid   ? dead($pid)   : 0;
-  my $child_gone = $child ? dead($child) : 0;
-  ok($pid_gone,   'gate_start_timeout_kills: the hung binary was started and is gone');
-  ok($child_gone, 'gate_start_timeout_kills: its child is gone too (process group killed)');
+  # the hung binary is the gate's own child, which the gate reaps after the kill
+  ok($pid && !kill(0, $pid), 'gate_start_timeout_kills: the hung binary was started and is gone');
+  ok($child && closed_within($held, 10), 'gate_start_timeout_kills: its child is gone too (process group killed)');
   kill 'KILL', $_ for grep { $_ } $pid, $child;   # never leave a sleeper behind
 }
 

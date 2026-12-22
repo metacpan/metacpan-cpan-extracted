@@ -25,7 +25,7 @@ my %WriteMakefileArgs = (
     "Dist::Zilla::Plugin::AlienBuild" => "0.33",
     "Dist::Zilla::Plugin::Authority" => "1.009",
     "Dist::Zilla::Plugin::Deprecated" => "0.007",
-    "Dist::Zilla::Plugin::Docker::API" => "0.108",
+    "Dist::Zilla::Plugin::Docker::API" => "0.109",
     "Dist::Zilla::Plugin::GatherAgentContext" => "0.003",
     "Dist::Zilla::Plugin::Git::CheckFor::CorrectBranch" => "0.015",
     "Dist::Zilla::Plugin::GitHub::CreateRelease" => "0.0012",
@@ -58,7 +58,7 @@ my %WriteMakefileArgs = (
     "Software::License" => 0,
     "Test::More" => "1.302226"
   },
-  "VERSION" => "0.330",
+  "VERSION" => "0.331",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -75,7 +75,7 @@ my %FallbackPrereqs = (
   "Dist::Zilla::Plugin::AlienBuild" => "0.33",
   "Dist::Zilla::Plugin::Authority" => "1.009",
   "Dist::Zilla::Plugin::Deprecated" => "0.007",
-  "Dist::Zilla::Plugin::Docker::API" => "0.108",
+  "Dist::Zilla::Plugin::Docker::API" => "0.109",
   "Dist::Zilla::Plugin::GatherAgentContext" => "0.003",
   "Dist::Zilla::Plugin::Git::CheckFor::CorrectBranch" => "0.015",
   "Dist::Zilla::Plugin::GitHub::CreateRelease" => "0.0012",

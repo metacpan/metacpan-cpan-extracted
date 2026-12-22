@@ -3,7 +3,7 @@ package App::perlc;
 use strict;
 use warnings;
 
-our $VERSION = '0.055';
+our $VERSION = '0.056';
 
 use Carp qw(confess);
 use Data::Dump qw(pp);
@@ -159,8 +159,8 @@ sub build_script {
     my @runtime_hooks  = grep { $is_listed_hook{$_} } App::perlc::Runtime::RUNTIME_HOOKS();
 
     # Lined up beneath hooks => and plugins =>
-    my $runtime_hooks_dump   = pp( \@runtime_hooks )   =~ s/\n/\n        /gr;
-    my $runtime_plugins_dump = pp( \@runtime_plugins ) =~ s/\n/\n        /gr;
+    ( my $runtime_hooks_dump   = pp( \@runtime_hooks ) )   =~ s/\n/\n        /g;
+    ( my $runtime_plugins_dump = pp( \@runtime_plugins ) ) =~ s/\n/\n        /g;
 
     my $fh = $self->open_script;
 
@@ -335,7 +335,7 @@ sub find_lib_dir {
 
         # One notice for both; paths lined up so where clones differ stands out
         my $found_from = $is_unsaved ? "the modules in the git repository at $cwd_git_root" : 'the cwd';
-        my $to_save    = $is_unsaved ? "Run perlc config add --lib $lib_path to save it.\n" : '';
+        my $to_save    = $is_unsaved ? "To save it, run:\n    perlc config add\n"           : '';
 
         if (@copies) {
             my $inc_copies = join "\n           ", @copies;
@@ -346,7 +346,13 @@ sub find_lib_dir {
                 . "A module missing from the cwd's copy may load from the one in \@INC.\n"
                 . "$to_save\n";
         } elsif ($is_unsaved) {
-            warn "Using the lib directory $lib_path, found from $found_from.\n$to_save\n";
+            # Relative, as the repository's path follows; the root itself in full
+            my $lib_dir_in_repo
+                = $lib_path eq $cwd_git_root
+                ? $lib_path
+                : $lib_path->relative($cwd_git_root);
+
+            warn "Using the lib directory $lib_dir_in_repo, found from $found_from.\n$to_save\n";
         }
 
         $self->lib_path($lib_path);
@@ -529,7 +535,8 @@ sub process_plugin {
         my $file = perl_pkg_to_file($module);
 
         if ( !eval { require $file; 1 } ) {
-            my $indented_error = $@ =~ s/\n\z//r =~ s/^/    /gmr;
+            ( my $indented_error = $@ ) =~ s/\n\z//;
+            $indented_error =~ s/^/    /gm;
 
             App::perlc::UsageError->throw("Could not load --plugin $module:\n$indented_error");
         }
@@ -623,7 +630,10 @@ sub open_script {
 sub perlc_lib_dir {
     my $self = shift;
 
-    return path(__FILE__)->parent( scalar( split /::/, __PACKAGE__ ) )->realpath->stringify;
+    my @package_name_parts = split /::/, __PACKAGE__;
+    my $perlc_lib_dir      = path(__FILE__)->parent( scalar @package_name_parts )->realpath->stringify;
+
+    return $perlc_lib_dir;
 }
 
 # Lib dir packages to compile check, as RelativeFiles: set up for, filtered,

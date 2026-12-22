@@ -34,7 +34,25 @@ subtest 'Neighbors' => sub {
     for my $v (@{$fixtures->{neighbors}}) {
         my @nbs = hex_neighbors($v->{coord}[0], $v->{coord}[1]);
         is_deeply(\@nbs, $v->{expected_neighbors}, "hex_neighbors for [@{$v->{coord}}]");
+
+        for my $dir (0 .. 5) {
+            my ($nc, $nr) = hex_neighbor($v->{coord}[0], $v->{coord}[1], $dir);
+            is_deeply([$nc, $nr], $v->{expected_neighbors}[$dir],
+                "hex_neighbor(@{$v->{coord}}, $dir)");
+        }
     }
+
+    # Direction wrapping (negative and >= 6)
+    is_deeply([hex_neighbor(4, 4, -1)], [hex_neighbor(4, 4, 5)], 'dir -1 wraps to 5');
+    is_deeply([hex_neighbor(4, 4, 6)],  [hex_neighbor(4, 4, 0)], 'dir 6 wraps to 0');
+    is_deeply([hex_neighbor(4, 4, 7)],  [hex_neighbor(4, 4, 1)], 'dir 7 wraps to 1');
+    is_deeply([hex_neighbor(4, 4, -7)], [hex_neighbor(4, 4, 5)], 'dir -7 wraps to 5');
+
+    # Negative row parity (-1 is odd, -2 is even)
+    is_deeply([hex_neighbor(0, -1, 1)], [1, -2], 'odd negative row NE');
+    is_deeply([hex_neighbor(0, -1, 2)], [0, -2], 'odd negative row NW');
+    is_deeply([hex_neighbor(0, -2, 1)], [0, -3], 'even negative row NE');
+    is_deeply([hex_neighbor(0, -2, 2)], [-1, -3], 'even negative row NW');
 };
 
 subtest 'Collinear Rays' => sub {

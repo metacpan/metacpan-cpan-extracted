@@ -1,6 +1,6 @@
 package API::Docker::Role::Entity;
 # ABSTRACT: The client reference an entity delegates through
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo::Role;
 use namespace::clean;
 
@@ -33,7 +33,7 @@ API::Docker::Role::Entity - The client reference an entity delegates through
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 

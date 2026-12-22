@@ -1,6 +1,6 @@
 package API::Docker::Type::Mount::VolumeOptions::DriverConfig;
 # ABSTRACT: The volume driver a mount's volume is to be created with
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -25,7 +25,7 @@ API::Docker::Type::Mount::VolumeOptions::DriverConfig - The volume driver a moun
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

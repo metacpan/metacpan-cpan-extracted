@@ -3,15 +3,15 @@ package Database::BI::Util;
 use strict;
 use warnings;
 
-our $VERSION = '0.027.0';
+our $VERSION = '0.028.0';
 
 use Exporter qw(import);
 use Readonly;
 use POSIX ();
 use Carp qw(croak);
 
-our @EXPORT_OK = qw( urlencode parse_number iso_datetime minute_stamp iso8601_utc
-	parse_zone zone_wall frame_epoch local_epoch local_wall data_windows );
+our @EXPORT_OK = qw( urlencode parse_number iso_datetime is_iso_date date_key to_iso_date date_text_key minute_stamp iso8601_utc
+	parse_zone zone_wall frame_epoch local_epoch local_wall days_from_civil data_windows );
 
 # A list rather than any three capitals, or 'SKU 100' would be read as 100.
 Readonly my $CURRENCY_CODES => join '|', qw(AUD BRL CAD CHF CNY DKK EUR GBP HKD INR JPY MXN NOK NZD SEK SGD USD ZAR);
@@ -179,7 +179,7 @@ sub local_epoch {
 	local $!;	# mktime's tzset may leave errno set; see Calc::_epoch_of
 	my $carry = int($mon / 12);
 	$carry-- if $mon % 12 && $mon < 0;
-	my $naive = (_days_from_civil($year + 1900 + $carry, $mon % 12 + 1, 1) + $mday - 1) * 86_400
+	my $naive = (days_from_civil($year + 1900 + $carry, $mon % 12 + 1, 1) + $mday - 1) * 86_400
 		+ $hour * 3_600 + $min * 60 + $sec;
 	return $naive + _old_offset() if $naive < _YEAR_1971;
 	return POSIX::mktime($sec, $min, $hour, $mday, $mon, $year);
@@ -200,7 +200,7 @@ sub local_wall {
 	my $days = POSIX::floor($t / 86_400);
 	my $secs = $t - $days * 86_400;
 
-	# The civil date of a day number: _days_from_civil run backwards.
+	# The civil date of a day number: days_from_civil run backwards.
 	my $z   = $days + 719_468;
 	my $era = POSIX::floor($z / 146_097);
 	my $doe = $z - $era * 146_097;
@@ -212,7 +212,7 @@ sub local_wall {
 	my $y   = $yoe + $era * 400 + ($mon <= 2 ? 1 : 0);
 
 	return ($secs % 60, int($secs / 60) % 60, int($secs / 3_600), $day, $mon - 1, $y - 1900,
-		($days + 4) % 7, $days - _days_from_civil($y, 1, 1), 0);
+		($days + 4) % 7, $days - days_from_civil($y, 1, 1), 0);
 }
 
 # frame_epoch($epoch) -> $epoch'
@@ -229,8 +229,9 @@ sub frame_epoch {
 	return local_epoch(@wall[0 .. 5]) // $epoch;
 }
 
-# _days_from_civil($y, $m, $d) -> days since 1970-01-01 (proleptic Gregorian)
-sub _days_from_civil {
+# days_from_civil($y, $m, $d) -> days since 1970-01-01 (proleptic Gregorian)
+# Calc::_civil_day calls this: keep the one copy.
+sub days_from_civil {
 	my ($y, $m, $d) = @_;
 	$y -= $m <= 2 ? 1 : 0;
 	my $era = int(($y >= 0 ? $y : $y - 399) / 400);
@@ -260,7 +261,7 @@ sub _in_zone {
 	if ($zone_text =~ /\A([+-])([0-9]{2}):?([0-9]{2})?\z/) {
 		$from = ($2 * 3_600 + ($3 // 0) * 60) * ($1 eq '-' ? -1 : 1);
 	}
-	my $epoch = _days_from_civil($y + 0, $mon + 0, $dom + 0) * 86_400
+	my $epoch = days_from_civil($y + 0, $mon + 0, $dom + 0) * 86_400
 		+ $hour * 3_600 + $minute * 60 + ($second // 0) - $from;
 	my @wall = zone_wall($epoch);
 	return (
@@ -287,6 +288,80 @@ sub iso_datetime {
 	return _in_zone($day, $hour, $minute, $second, $zone =~ /\A[Zz]\z/ ? '+00:00' : $zone);
 }
 
+# is_iso_date($value) -> 1 | 0
+#
+# Whether a value names a point in time, by iso_datetime's reading.
+sub is_iso_date {
+	return scalar(() = iso_datetime($_[0])) ? 1 : 0;
+}
+
+# date_key($value, $precision) -> comparable key | undef
+#
+# A date or timestamp as a key that compares as text: the day alone when
+# $precision is under 19, else YYYY-MM-DDTHH:MM:SS with missing parts as 00.
+# undef for a value iso_datetime does not read.
+sub date_key {
+	my ($value, $precision) = @_;
+	my ($day, $hour, $min, $sec) = iso_datetime($value);
+	return undef unless defined $day;
+	return $day if $precision < 19;
+	return sprintf '%sT%s:%s:%s', $day, $hour // '00', $min // '00', $sec // '00';
+}
+
+# The three-letter month names of a D-Mon-YYYY date (15-Jan-2026).
+Readonly my %MONTH_OF => (
+	jan => 1, feb => 2, mar => 3, apr => 4,  may => 5,  jun => 6,
+	jul => 7, aug => 8, sep => 9, oct => 10, nov => 11, dec => 12,
+);
+
+# to_iso_date($value) -> 'YYYY-MM-DD...' | undef
+#
+# The one reading of a date that is written some other way.  Everything the
+# table sorts, the filters compare and the Time range offers goes through this
+# and iso_datetime, and the browser's biIsDateText accepts the same shapes:
+# t/date-reader.t checks the two lists are the same.  An ISO date or timestamp
+# is returned as written (its time is the caller's to keep); M/D/YYYY and
+# D-Mon-YYYY become YYYY-MM-DD.  Anything else, and undef, is undef.  [0-9], not
+# \d: \d takes other scripts' digits, which sprintf reads as 0.  A day or month
+# that cannot exist is not refused here, as iso_datetime does not (the callers
+# that need a real day check it).  An unknown month name is not a date.
+sub to_iso_date {
+	my ($v) = @_;
+	return undef unless defined $v && !ref $v;
+	return $v if is_iso_date($v);
+	if (my ($m, $d, $y) = $v =~ m{\A([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})\z}) {
+		return sprintf '%04d-%02d-%02d', $y, $m, $d;
+	}
+	if (my ($d, $name, $y) = $v =~ m{\A([0-9]{1,2})-([A-Za-z]{3})-([0-9]{4})\z}) {
+		my $m = $MONTH_OF{lc $name} or return undef;
+		return sprintf '%04d-%02d-%02d', $y, $m, $d;
+	}
+	return undef;
+}
+
+# date_text_key($value, $month_first) -> YYYYMMDD number | undef
+#
+# A date as written in a cell (YYYY-MM-DD, M/D/YYYY or D/M/YYYY by
+# $month_first, D-Mon-YYYY) as a number that sorts in time order.  This is the
+# server's copy of the browser's biDateKey, which the table's header sort uses:
+# change one, change the other.  A timestamp is not a date text here (the
+# table's sort has never taken one), so it is undef.
+sub date_text_key {
+	my ($v, $month_first) = @_;
+	return undef unless defined $v && !ref $v;
+	if (my ($y, $m, $d) = $v =~ /\A([0-9]{4})-([0-9]{2})-([0-9]{2})\z/) {
+		return $y * 10_000 + $m * 100 + $d;
+	}
+	if (my ($p1, $p2, $y) = $v =~ m{\A([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})\z}) {
+		return $month_first ? $y * 10_000 + $p1 * 100 + $p2 : $y * 10_000 + $p2 * 100 + $p1;
+	}
+	if (my ($d, $name, $y) = $v =~ m{\A([0-9]{1,2})-([A-Za-z]{3})-([0-9]{4})\z}) {
+		my $m = $MONTH_OF{lc $name} or return undef;
+		return $y * 10_000 + $m * 100 + $d;
+	}
+	return undef;
+}
+
 # minute_stamp(@tm) -> 'YYYY-MM-DD HH:MM'
 # iso8601_utc($epoch) -> 'YYYY-MM-DDTHH:MM:SSZ'
 #
@@ -307,7 +382,7 @@ sub iso8601_utc {
 
 # _civil_from_days($days) -> ($y, $m, $d)
 #
-# The inverse of _days_from_civil above (Howard Hinnant's calendar arithmetic),
+# The inverse of days_from_civil above (Howard Hinnant's calendar arithmetic),
 # in whole days and no clock: a window anchored to the data is a matter of
 # dates, and mktime would make it depend on the server's zone.
 sub _civil_from_days {
@@ -331,7 +406,7 @@ sub _plus_years {
 	$y += $n;
 	my $leap = ($y % 4 == 0 && $y % 100 != 0) || $y % 400 == 0;
 	$d = 28 if $m == 2 && $d == 29 && !$leap;
-	return _days_from_civil($y, $m, $d);
+	return days_from_civil($y, $m, $d);
 }
 
 # data_windows($min, $max) -> \@windows
@@ -355,12 +430,12 @@ sub data_windows {
 		return [] unless defined $day && !ref $day && $day =~ /\A([0-9]{4})-([0-9]{2})-([0-9]{2})\z/;
 		my ($y, $m, $d) = ($1 + 0, $2 + 0, $3 + 0);
 		return [] unless $m >= 1 && $m <= 12 && $d >= 1 && $d <= 31;
-		my @back = _civil_from_days(_days_from_civil($y, $m, $d));
+		my @back = _civil_from_days(days_from_civil($y, $m, $d));
 		return [] unless "@back" eq "$y $m $d";	# 31 February is not a day
 		push @parts, [ $y, $m, $d ];
 	}
-	my $first = _days_from_civil(@{ $parts[0] });
-	my $last  = _days_from_civil(@{ $parts[1] });
+	my $first = days_from_civil(@{ $parts[0] });
+	my $last  = days_from_civil(@{ $parts[1] });
 	return [] if $first > $last;
 
 	my $iso = sub { sprintf '%04d-%02d-%02d', _civil_from_days($_[0]) };
@@ -478,6 +553,81 @@ day (C<YYYY-MM-DD>), then the hour, minute and second as written (two digits
 each, C<undef> when absent), or the empty list when the value is not an ISO
 date or timestamp.
 
+=head2 is_iso_date
+
+True (1) when C<iso_datetime> reads the value, else 0.
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+    $value: scalar, optional
+
+=head4 OUTPUT
+
+1 or 0.
+
+=head2 date_key
+
+A date or timestamp as a key that sorts as text in time order.
+
+    date_key('2026-10-27 09:15', 10);   # '2026-10-27'
+    date_key('2026-10-27 09:15', 19);   # '2026-10-27T09:15:00'
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+    $value:     scalar, optional
+    $precision: integer; under 19 keys by the day, 19 by the second
+
+=head4 OUTPUT
+
+The key, or undef when C<iso_datetime> does not read C<$value>.
+
+=head2 to_iso_date
+
+The one reading of a date written some other way than ISO.
+
+    to_iso_date('2026-11-06T09:15');   # '2026-11-06T09:15' (as written)
+    to_iso_date('5/2/2026');           # '2026-05-02' (month first)
+    to_iso_date('15-Jan-2026');        # '2026-01-15'
+    to_iso_date('Jan 15');             # undef
+
+The filters, the Time range and the table's sort read cells through this, and
+the browser's C<biIsDateText> accepts the same three shapes.  A day or month
+that cannot exist is not refused.
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+    $value: scalar, optional
+
+=head4 OUTPUT
+
+The ISO text, or undef.
+
+=head2 date_text_key
+
+A date as a cell writes it, as a number that sorts in time order.
+
+    date_text_key('15-Jan-2026', 1);   # 20260115
+    date_text_key('3/4/2026', 1);      # 20260304
+    date_text_key('3/4/2026', 0);      # 20260403
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+    $value:       scalar, optional
+    $month_first: boolean; reads a slash date as M/D/YYYY, else D/M/YYYY
+
+=head4 OUTPUT
+
+YYYYMMDD as a number, or undef when the text is not YYYY-MM-DD, a slash date or
+D-Mon-YYYY.
+
 =head2 parse_zone
 
 Read the C<time_zone> setting.
@@ -543,6 +693,24 @@ It is its argument when there is no zone, or the zone is C<local>.
 
   number: the epoch whose C<localtime> shows that zone's clock, or C<$epoch>
   itself when no zone is configured or the zone is C<local>
+
+=head2 days_from_civil
+
+A day number that does not move with daylight saving: the days from 1970-01-01
+to the given date in the proleptic Gregorian calendar (integer arithmetic; no
+part of it reads the clock).  A date before 1970 is negative.
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+    $y   : integer, the year
+    $m   : integer, the month, 1 to 12
+    $d   : integer, the day of the month
+
+=head4 OUTPUT
+
+  integer: days since 1970-01-01
 
 =head2 data_windows
 

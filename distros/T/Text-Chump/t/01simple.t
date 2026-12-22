@@ -1,26 +1,24 @@
 use Test::More qw(no_plan);
 use Text::Chump;
 
-
 my $tc;
 
-ok($tc = Text::Chump->new());
+ok( $tc = Text::Chump->new() );
 
-while (my $in = <DATA>) {
-	next if $in =~ /^\s*$/;
-	next if $in =~ /^#/;
-	$out = <DATA>;
-	print "$in\n\n";
-	chomp($in);
-	chomp($out);
-	is($tc->chump($in), $out);
+while ( my $in = <DATA> ) {
+    next if $in =~ /^\s*$/;
+    next if $in =~ /^#/;
+    $out = <DATA>;
+    # note $in;
+    chomp($in);
+    chomp($out);
+    is( $tc->chump($in), $out );
 }
-
 
 __END__
 # urls
 http://thegestalt.org
-<a href='http://thegestalt.org/' >http://thegestalt.org</a>
+<a href='http://thegestalt.org' >http://thegestalt.org</a>
 
 foo
 foo
@@ -78,14 +76,14 @@ foo
 
 # compound
 hello there http://foobar.com [foo|http://bar.com]
-hello there <a href='http://foobar.com/' >http://foobar.com</a> <a href='http://bar.com' >foo</a>
+hello there <a href='http://foobar.com' >http://foobar.com</a> <a href='http://bar.com' >foo</a>
 
 
 hello there http://foobar.com +[foo|http://bar.com]
-hello there <a href='http://foobar.com/' >http://foobar.com</a> <img src='http://bar.com' alt='foo' title='foo' border='0' />
+hello there <a href='http://foobar.com' >http://foobar.com</a> <img src='http://bar.com' alt='foo' title='foo' border='0' />
 
 hello there http://foobar.com [foo|http://bar.com] quux +[foo|http://quux.org|http://bar.com] fleeg
-hello there <a href='http://foobar.com/' >http://foobar.com</a> <a href='http://bar.com' >foo</a> quux <a href='http://quux.org' ><img src='http://bar.com' alt='foo' title='foo' border='0' /></a> fleeg
+hello there <a href='http://foobar.com' >http://foobar.com</a> <a href='http://bar.com' >foo</a> quux <a href='http://quux.org' ><img src='http://bar.com' alt='foo' title='foo' border='0' /></a> fleeg
 
 
 

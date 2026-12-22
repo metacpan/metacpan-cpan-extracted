@@ -1,6 +1,6 @@
 package API::Docker::Type::ClusterInfo;
 # ABSTRACT: Information about the swarm as is returned by the "/info" endpoint
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::ObjectVersion;
 use API::Docker::Type::SwarmSpec;
@@ -52,7 +52,7 @@ API::Docker::Type::ClusterInfo - Information about the swarm as is returned by t
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

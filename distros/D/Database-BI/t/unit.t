@@ -304,6 +304,13 @@ my %DICTIONARY;
 for my $module (sort keys %MESSAGE_FILES) {
 	# A Windows checkout has CRLF line ends, which would leave the POD in below.
 	(my $source = Mojo::File->new($MESSAGE_FILES{$module})->slurp) =~ s/\r\n/\n/g;
+	# The controller is several files; a message is raised from any of them.
+	if ($module eq 'Dashboard') {
+		for my $area (qw(Canvas Charts ExportAccess Geo Models)) {
+			(my $more = Mojo::File->new("lib/Database/BI/Controller/$area.pm")->slurp) =~ s/\r\n/\n/g;
+			$source .= "\n" . $more;
+		}
+	}
 	my ($block) = $source =~ /%MESSAGES => \((.*?)^\);/ms or BAIL_OUT("no %MESSAGES in $module");
 	my %messages = eval "($block)";	## no critic (ProhibitStringyEval): the module's own constant data
 	$source =~ s/%MESSAGES => \(.*?^\);//ms;
@@ -2996,6 +3003,20 @@ subtest 'Geocode.models_with_cache -- does not mutate the caller hashref' => sub
 		my $bdb = unit_csv('junk.db', ('x' x $BDB_MAGIC_AT) . "\x61\x15\x06\x00" . ('x' x $BDB_MAGIC_AT));
 		message_ok(DataSource => 'error_unsupported_db', $err->(directory => $dir_of->($bdb), table => 'junk'), ['junk']);
 
+		# A zipped file that is not gzip, and one that is far too big once unzipped.
+		my $notgz = unit_csv('notgz.csv.gz', "plain text, not gzip\n");
+		message_ok(DataSource => 'error_gz_unreadable', $err->(directory => $dir_of->($notgz), table => 'notgz'), [$notgz, undef]);
+		require IO::Compress::Gzip;
+		my $bigtext = "id,v\n" . join('', map { "$_,some text to fill the file out\n" } 1 .. 60_000);
+		my $bigdir  = tempdir(CLEANUP => 1);
+		my $bigfile = File::Spec->catfile($bigdir, 'huge.csv.gz');
+		IO::Compress::Gzip::gzip(\$bigtext => $bigfile) or die 'gzip failed';
+		{
+			no warnings 'once';
+			local $Database::BI::Model::DataSource::GZ_MAX_MIB = 1;
+			message_ok(DataSource => 'error_gz_too_big', $err->(directory => $bigdir, table => 'huge'), [$bigfile, 1]);
+		}
+
 		# The backend is what fails here, and only a mock can make it fail on demand.
 		mock('Database::Abstraction::new' => sub { require Carp; Carp::croak('backend down') });
 		my $big = unit_csv('fine.csv', "id,v\n1,2\n");
@@ -3304,9 +3325,6 @@ subtest 'Geocode.models_with_cache -- does not mutate the caller hashref' => sub
 		message_ok(Dashboard => 'error_text_card_size', $text_error->(text => 'x', size => 1), [8, 96]);
 		message_ok(Dashboard => 'error_text_card_colour', $text_error->(text => 'x', colour => 'red'));
 		message_ok(Dashboard => 'error_text_card_align', $text_error->(text => 'x', align => 'up'));
-
-		$tm->delete_ok("/api/analyses/$id/visuals/0")->status_is(400);
-		message_ok(Dashboard => 'error_visual_not_text', $tm->tx->res->json->{error});
 
 		$tm->post_ok("/api/analyses/$id/visuals" => json => { kind => 'text', options => { text => 'x' } })->status_is(201);
 		my $text_at = $tm->tx->res->json->{visual};
@@ -3661,7 +3679,7 @@ subtest 'Geocode.models_with_cache -- does not mutate the caller hashref' => sub
 		message_ok(Dashboard => 'error_alerts_data', $ta->tx->res->json->{error});
 		{
 			no warnings qw(redefine once);
-			local *Database::BI::Controller::Dashboard::_alert_files = sub { () };
+			local *Database::BI::Controller::Canvas::_alert_files = sub { () };
 			$ta->post_ok("/api/analyses/$aid/alerts/check" => json => {})->status_is(503);
 			message_ok(Dashboard => 'error_alerts_store', $ta->tx->res->json->{error});
 		}
@@ -3880,7 +3898,7 @@ subtest 'Geocode.models_with_cache -- does not mutate the caller hashref' => sub
 		restore_all();
 
 		# The export is written to a temporary file beside its name, then renamed.
-		mock('Database::BI::Controller::Dashboard::tempfile' => $boom);
+		mock('Database::BI::Controller::ExportAccess::tempfile' => $boom);
 		my $outdir = tempdir(CLEANUP => 1);
 		$tm->post_ok("/export?l=$SPEC&dir=" . $e->($outdir) . '&filename=x.csv')->status_is(500);
 		message_ok(Dashboard => 'error_write_failed', $tm->tx->res->json->{error}, [undef]);

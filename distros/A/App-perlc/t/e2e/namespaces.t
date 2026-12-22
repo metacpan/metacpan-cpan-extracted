@@ -63,7 +63,7 @@ subtest '--isolated-namespace anywhere in the tree' => sub {
 
         confess "Unrecognized keys: @{[ keys %$error_case ]}" if keys %$error_case;
 
-        my $using_file = $using_pkg =~ s{::}{/}gr . '.pm';
+        ( my $using_file = "$using_pkg.pm" ) =~ s{::}{/}g;
 
         $lib_dir = make_lib_dir( { %files, $using_file => "package $using_pkg;\nuse $used_pkg;\n1;\n" } );
         $result  = run_perlc( '--lib', $lib_dir, map { ( '--isolated-namespace' => $_ ) } @$isolated );

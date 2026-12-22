@@ -1,6 +1,6 @@
 package API::Docker::Type::ClusterVolume;
 # ABSTRACT: Options and information specific to, and only present on, Swarm CSI cluster volumes
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::ClusterVolume::Info;
 use API::Docker::Type::ClusterVolume::PublishStatus;
@@ -44,7 +44,7 @@ API::Docker::Type::ClusterVolume - Options and information specific to, and only
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

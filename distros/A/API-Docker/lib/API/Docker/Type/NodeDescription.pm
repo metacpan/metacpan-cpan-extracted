@@ -1,6 +1,6 @@
 package API::Docker::Type::NodeDescription;
 # ABSTRACT: NodeDescription encapsulates the properties of the Node as reported by the agent
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::EngineDescription;
 use API::Docker::Type::Platform;
@@ -38,7 +38,7 @@ API::Docker::Type::NodeDescription - NodeDescription encapsulates the properties
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

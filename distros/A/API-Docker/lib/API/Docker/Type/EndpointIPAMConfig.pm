@@ -1,6 +1,6 @@
 package API::Docker::Type::EndpointIPAMConfig;
 # ABSTRACT: An endpoint's IPAM configuration
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -28,7 +28,7 @@ API::Docker::Type::EndpointIPAMConfig - An endpoint's IPAM configuration
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

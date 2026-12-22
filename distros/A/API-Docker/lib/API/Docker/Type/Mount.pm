@@ -1,6 +1,6 @@
 package API::Docker::Type::Mount;
 # ABSTRACT: One entry of a container's Mounts specification
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::Mount::BindOptions;
 use API::Docker::Type::Mount::ImageOptions;
@@ -50,7 +50,7 @@ API::Docker::Type::Mount - One entry of a container's Mounts specification
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

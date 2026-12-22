@@ -1,6 +1,6 @@
 package API::Docker::Type::ContainerInspectResponse;
 # ABSTRACT: The body of the C<200> response to C<GET /containers/{id}/json>
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::ContainerConfig;
 use API::Docker::Type::ContainerState;
@@ -9,6 +9,7 @@ use API::Docker::Type::HostConfig;
 use API::Docker::Type::MountPoint;
 use API::Docker::Type::NetworkSettings;
 use API::Docker::Type::OCIDescriptor;
+use API::Docker::Type::Storage;
 use namespace::clean;
 
 
@@ -90,6 +91,9 @@ docker config => 'ContainerConfig', since => '1.51';
 docker network_settings => 'NetworkSettings', since => '1.51';
 
 
+docker storage => 'Storage', since => '1.55';
+
+
 1;
 
 __END__
@@ -104,7 +108,7 @@ API::Docker::Type::ContainerInspectResponse - The body of the C<200> response to
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -256,6 +260,11 @@ L<API::Docker::Type::ContainerConfig>.
 
 NetworkSettings exposes the network settings in the API. See
 L<API::Docker::Type::NetworkSettings>.
+
+=head2 storage
+
+Information about the storage used by the container. See
+L<API::Docker::Type::Storage>.
 
 =head1 SUPPORT
 

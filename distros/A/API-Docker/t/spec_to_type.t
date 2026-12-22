@@ -2,6 +2,7 @@
 use strict;
 use warnings;
 use Test::More;
+use File::Path qw( make_path );
 use File::Spec;
 use File::Temp qw( tempdir );
 use FindBin;
@@ -100,6 +101,64 @@ subtest 'a name with a run of capitals must be in the map' => sub {
   like $report, qr/'EndpointID'.*carries a run of capitals/s,
     'the run stops and names the field';
   like $report, qr/spec-to-type-names\.yaml/, 'and says where to put the answer';
+};
+
+subtest '--verify fails on a class it could not render' => sub {
+  # A class that does not render has nothing to diff, and used to drop out of
+  # the comparison without a word: with PluginInterfaceType's abstract
+  # missing, --verify said "207 class(es) compared" and exited 0, so the
+  # subtest above passed with that class never checked. Taking the prose
+  # file away leaves PluginInterfaceType without an abstract -- the swagger
+  # describes neither the definition nor its schema.
+  my $prose = File::Spec->catfile($stage, 'empty-prose.yaml');
+  open my $fh, '>', $prose or die $!;
+  print $fh "{}\n";
+  close $fh;
+  my $only = '^API::Docker::Type::PluginInterfaceType$';
+  my $out = qx{$^X \Q$SCRIPT\E --verify \Q$stage\E/unrendered --prose \Q$prose\E --only \Q$only\E 2>&1};
+  my $rc = $? >> 8;
+  isnt $rc, 0, 'the run exits non-zero'
+    or diag $out;
+  my ($diff) = $out =~ /(--- DIFF.*)\z/s;
+  $diff //= '';
+  like $diff, qr/\b0 class\(es\) compared, 0 identical, 0 different, 1 not rendered\b/,
+    'the count says one class was not rendered, and only one: --only excludes the rest of lib/'
+    or diag $out;
+  like $diff, qr/^\s+API::Docker::Type::PluginInterfaceType\b/m,
+    'the diff report names the class'
+    or diag $out;
+  unlike $out, qr/the diff is empty/, 'and does not call the diff empty';
+};
+
+subtest '--verify fails on a class in lib/ the spec does not render' => sub {
+  # The same gap from the other side: a class lib/ ships that the model no
+  # longer calls for is never rendered, so it was never compared either. A
+  # stand-in lib/ holds one real class and one the spec has no definition for.
+  my $lib = File::Spec->catdir($stage, 'lib-extra');
+  my $dir = File::Spec->catdir($lib, 'API', 'Docker', 'Type');
+  make_path($dir);
+  {
+    open my $in, '<:raw', File::Spec->catfile($ROOT, 'lib', 'API', 'Docker', 'Type', 'HealthConfig.pm')
+      or die $!;
+    open my $out, '>:raw', File::Spec->catfile($dir, 'HealthConfig.pm') or die $!;
+    print $out do { local $/; <$in> };
+    close $out;
+    close $in;
+  }
+  open my $fh, '>', File::Spec->catfile($dir, 'NoSuchDefinition.pm') or die $!;
+  print $fh "package API::Docker::Type::NoSuchDefinition;\n1;\n";
+  close $fh;
+  my $only = '^API::Docker::Type::(?:HealthConfig|NoSuchDefinition)$';
+  my $out = qx{$^X \Q$SCRIPT\E --verify \Q$stage\E/extra --lib \Q$lib\E --only \Q$only\E 2>&1};
+  my $rc = $? >> 8;
+  isnt $rc, 0, 'the run exits non-zero'
+    or diag $out;
+  like $out, qr/\b1 class\(es\) compared, 1 identical, 0 different, 1 not rendered\b/,
+    'the real class is compared, the other counted as not rendered'
+    or diag $out;
+  like $out, qr/^\s+API::Docker::Type::NoSuchDefinition\b/m,
+    'and the report names it'
+    or diag $out;
 };
 
 done_testing;

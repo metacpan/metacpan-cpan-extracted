@@ -4,6 +4,9 @@ author:
   - 'Steffen Mueller <cpan@steffen-mueller.net>'
 build_requires:
   ExtUtils::MakeMaker: '0'
+  File::Basename: '0'
+  File::Spec: '0'
+  FindBin: '0'
   JSON::PP: '0'
   Test::More: '0.98'
 configure_requires:
@@ -20,8 +23,13 @@ no_index:
     - t
     - inc
 requires:
+  Carp: '0'
+  Exporter: '0'
   XSLoader: '0'
+  overload: '0'
+  perl: '5.014'
 resources:
-  repository: https://github.com/robot-ai-strategy/Math-Geometry-HexGrid.git
-version: '0.01'
+  bugtracker: https://github.com/tsee/p5-Math-Geometry-HexGrid/issues
+  repository: https://github.com/tsee/p5-Math-Geometry-HexGrid.git
+version: '0.02'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -60,3 +60,6 @@
 
 # Avoid clacks persistance files
 example\/clackspersistance\.dat
+
+# Claude
+.claude/settings.local.json

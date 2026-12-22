@@ -1,5 +1,5 @@
 package CHI::Driver::CacheCache;
-$CHI::Driver::CacheCache::VERSION = '0.61';
+$CHI::Driver::CacheCache::VERSION = '0.63';
 use Cache::Cache;
 use Carp;
 use Moo;
@@ -45,7 +45,7 @@ CHI::Driver::CacheCache - CHI wrapper for Cache::Cache
 
 =head1 VERSION
 
-version 0.61
+version 0.63
 
 =head1 SYNOPSIS
 

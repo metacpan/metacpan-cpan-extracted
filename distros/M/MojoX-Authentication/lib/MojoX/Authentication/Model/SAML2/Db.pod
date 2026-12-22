@@ -15,12 +15,17 @@ MojoX::Authentication::Model::SAML2::Db
    use MojoX::MojoDbWrap;
    use MojoX::Authentication::Model::SAML2::Db;
 
-   my $wrap MojoX::MojoDbWrap->new(...);
-   my $cache = MojoX::Authentication::Model::SAML2::Db->new(wmdb => $wrap);
+   my $wrap = MojoX::MojoDbWrap->new(...);
+   my $cache = MojoX::Authentication::Model::SAML2::Db->new(
+      wmdb         => $wrap,
+      user_ttl     =>     60 * 60,
+      user_ttl_max => 4 * 60 * 60,
+   );
 
    my $data = {...};
-   $cache->set($data, $key, $expiration_time);
-   
+   $cache->set($data, $key);                   # expires as a user, OR
+   $cache->set($data, $key, $expiration_time); # expires at a fixed time
+
    my $data_out = $cache->get($key);
 
    $cache->wipe($key);
@@ -35,13 +40,31 @@ L</set> relies on an upsert; L</create_table_query> shows the expected
 schema and, by default, the constructor creates the table if it does not
 exist yet (see C<auto> in L</new>).
 
+The table also needs column C<created>, holding the epoch of the last
+L</set> of each row. Tables created by earlier versions lack it and are
+not changed by the constructor: add the column (e.g. C<ALTER TABLE
+logged_in ADD COLUMN created BIGINT>, C<INTEGER> for SQLite), or drop
+the table and let the constructor create it again. Both log out every
+user.
+
+Expiration works like in L<MojoX::Authentication::Model::SAML2::Hash>
+(loose expiration L</user_ttl> seconds after the last use, strict
+expiration L</user_ttl_max> seconds after the last L</set>), except
+that L</get> moves the loose expiration forward only when it would
+move by at least L</min_refresh_s> seconds, to spare the database a
+write at every request. As a consequence, a user is logged out after
+somewhere between C<user_ttl - min_refresh_s> and C<user_ttl> seconds
+without requests; L</new> requires L</user_ttl> to be greater than
+L</min_refresh_s>, and it's better if it is much greater.
+
 =head1 INTERFACE
 
 =begin hidden
 
 =head2 BUILD
 
-Used to create the table at construction, see C<auto> in L</new>.
+Validates the arguments and creates the table at construction, see
+L</new>.
 
 =end hidden
 
@@ -87,14 +110,34 @@ C<undef>.
 
    my $data = $cache->get($key);
 
-Retrieve an object from the cache, by key.
+Retrieve an object from the cache, by key. If the entry has expired
+(either way, see L</DESCRIPTION>), it is removed and nothing is
+returned; otherwise, its loose expiration is moved to L</user_ttl>
+seconds from now, if this moves it by at least L</min_refresh_s>
+seconds.
+
+=head2 B<< min_refresh_s >>
+
+   my $secs = $cache->min_refresh_s;
+
+Accessor to the minimum move forward, in seconds, for L</get> to update
+the loose expiration of an entry. Defaults to C<60>.
 
 =head2 B<< new >>
 
    my $cache = MojoX::Authentication::Model::SAML2::Db->new(
-      wmdb => $wrap, table => $table_name, auto => $auto);
+      wmdb => $wrap, table => $table_name, auto => $auto,
+      user_ttl => $secs, user_ttl_max => $max_secs,
+      min_refresh_s => $min_secs);
 
 Constructor for an object.
+
+L</user_ttl> and L</user_ttl_max> are required; L</min_refresh_s> is
+optional. L</user_ttl_max> must be greater than L</user_ttl>, which
+must be greater than L</min_refresh_s>; otherwise an exception is
+thrown, before touching the database.
+L<MojoX::Authentication::Model::SAML2> passes its own L</user_ttl> and
+L</user_ttl_max> when it creates the cache.
 
 L</wmdb> is an instance of L<MojoX::MojoDbWrap> object, or compatible.
 
@@ -126,17 +169,39 @@ C<0>: do not create the table, it's up to you.
 
 =head2 B<< set >>
 
+   $cache->set($data, $key);
    $cache->set($data, $key, $expiration_time);
 
-Set an element in the cache, with expiration time (expressed as an
-epoch). Every call also removes the entries that have already
-expired, so that abandoned logins do not pile up.
+Set an element in the cache, starting both its expiration times (see
+L</DESCRIPTION>) from now. Setting a key again (e.g. a new login of the
+same user) starts them again.
+
+The optional C<$expiration_time> (an epoch) replaces the loose
+expiration of this entry, e.g. for short-lived data like login
+requests. Note that L</get> can move it forward anyway.
+
+Every call also removes the entries that have already expired, so that
+abandoned logins do not pile up.
 
 =head2 B<< table >>
 
    my $string = $cache->table;
 
 Accessor to the name of the table holding the cache.
+
+=head2 B<< user_ttl >>
+
+   my $secs = $cache->user_ttl;
+
+Accessor to the time-to-live of an entry since its last use, in
+seconds.
+
+=head2 B<< user_ttl_max >>
+
+   my $secs = $cache->user_ttl_max;
+
+Accessor to the maximum time-to-live of an entry since it was set, in
+seconds.
 
 =head2 B<< wipe >>
 

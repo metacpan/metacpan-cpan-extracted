@@ -38,13 +38,13 @@ has '_custom_options' => (
 sub names {
     my $self = shift;
 
-    my @names = map { $_->name } $self->all;
+    my @names = map { $_->name } $self->sorted;
 
     return @names;
 }
 
 # Custom options, sorted by name
-sub all {
+sub sorted {
     my $self = shift;
 
     my @custom_options = sort { $a->name cmp $b->name } @{ $self->_custom_options };
@@ -97,7 +97,7 @@ sub remove {
 sub TO_HASH {
     my $self = shift;
 
-    my @custom_options = map { $_->TO_HASH } $self->all;
+    my @custom_options = map { $_->TO_HASH } $self->sorted;
 
     return \@custom_options;
 }

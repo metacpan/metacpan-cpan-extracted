@@ -1,6 +1,6 @@
 package API::Docker::Container;
 # ABSTRACT: Removed in 0.004 -- replaced by API::Docker::Type::ContainerSummary and ContainerInspectResponse
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use strict;
 use warnings;
 use Carp qw( croak );
@@ -55,7 +55,7 @@ API::Docker::Container - Removed in 0.004 -- replaced by API::Docker::Type::Cont
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

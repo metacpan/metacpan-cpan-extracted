@@ -226,7 +226,6 @@ subtest 'removing a card' => sub {
 		],
 	})->status_is(200);
 
-	$t->delete_ok("/api/analyses/$id/visuals/0")->status_is(400)->json_like('/error', qr/Only a text card/);
 	$t->delete_ok("/api/analyses/$id/visuals/9")->status_is(404);
 	$t->delete_ok("/api/analyses/$id/visuals/x")->status_is(400);
 	$t->delete_ok('/api/analyses/nosuch/visuals/0')->status_is(404);
@@ -244,6 +243,16 @@ subtest 'removing a card' => sub {
 		'a bookmark still names the card it filtered from';
 	$t->get_ok("/a/$id")->status_is(200);
 	like $t->tx->res->dom->at('#visual-2 .text-card-text')->text, qr/Kept/, 'the page draws what is left';
+
+	# A chart goes the same way: this is how a reader makes a saved picture smaller.
+	$t->delete_ok("/api/analyses/$id/visuals/0")->status_is(200)->json_is('/deleted', 1);
+	$t->get_ok("/api/analyses/$id");
+	$doc = $t->tx->res->json;
+	is_deeply [ map { $_->{kind} } @{ $doc->{visuals} } ], [ qw(pie text) ], 'a chart can be removed';
+	is_deeply [ map { "$_->{visual}:$_->{y}" } @{ $doc->{layout} } ], [ '0:2', '1:3' ], 'and the layout follows';
+	is_deeply [ map { $_->{state} } @{ $doc->{bookmarks} } ],
+		[ '?cf=region:eq:North&cv=0', '?cf=region:eq:North', '?xcv=9' ],
+		'a bookmark naming it forgets it, and the others move down';
 };
 
 subtest 'shared and embedded' => sub {

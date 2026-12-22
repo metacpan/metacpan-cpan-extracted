@@ -8,11 +8,11 @@ Pod::Literate - Write literate programming within POD, for general applications 
 
 =head1 VERSION
 
-This specification describes
+This specification describes Pod::Literate C<D<VERSION>=0.0.7>.
 
 =for literate Literate Version
 
-	our $VERSION='0.0.6';
+	our $VERSION='#< VERSION >#';
 
 =for literate .
 
@@ -146,7 +146,7 @@ During a tangle operation, the new formatting code must be accepted:
 
 =for literate Accept inline declarations
 
-	$parser->accept_codes('D');
+	$self->accept_codes('D');
 
 =for literate .
 
@@ -212,7 +212,7 @@ This chapter describes additional functionality not directly related to section 
 
 =head2 Indexing
 
-TODO:  There is currently no mechanism to enable/disable indexing.
+Line numbers in index entries represent locations I<in the source>, so no index offset occurs in an imported document, for example.
 
 =for literate Enable the index
 
@@ -268,7 +268,8 @@ The C<idxloc> array tracks the current full path in the document, and C<idxidx> 
 		}
 		elsif($header) {
 			$header=~s/\n$//;
-			$$self{$cache}{idxloc}[-1]=sprintf('%s (%d)',$header,$$self{$cache}{idxloc}[-1]);
+			if(my $fn=$self->importing()) { $$self{$cache}{idxloc}[-1]=sprintf('%s (%s %d)',$header,$fn,$$self{$cache}{idxloc}[-1]) }
+			else { $$self{$cache}{idxloc}[-1]=sprintf('%s (%d)',$header,$$self{$cache}{idxloc}[-1]) }
 		}
 	}
 
@@ -312,7 +313,7 @@ Finally, the index information can be saved for use during weaving.
 
 =for literate Write the index file
 
-	if($$self{$cache}{buildidx}&&(my $ifn=$self->source_filename())) {
+	if(!$self->importing()&&$$self{$cache}{buildidx}&&(my $ifn=$self->source_filename())) {
 	if(open(my $fh,'>',"$ifn.idx")) {
 		print $fh Data::Dumper->new([$$self{$cache}{index}],['*index'])->Indent(0)->Purity(0)->Dump();
 		close($fh);
@@ -354,7 +355,7 @@ There are currently two supported output formats for index results.  The first i
 		foreach my $name (sort {$a cmp $b} keys(%{$index{declaration}//{}})) {
 			my (@decls,%seen);
 			foreach my $decl (@{$index{declaration}{$name}}) {
-				my $tgt=$$decl{loc}[-1]; $tgt=~s/ \(\d+\)$//;
+				my $tgt=$$decl{loc}[-1]; $tgt=~s/ \([^()]*\d+\)$//;
 				my $short=sprintf('%s %s',join('.',@{$$decl{idx}}),join(' ',@{$$decl{loc}})); $short=~s/\//E<sol>/g;
 				my $reference=sprintf('L<%s|/"%s">',$short,$tgt);
 				if(!$seen{$reference}) { push @decls,$reference; $seen{$reference}=1 }
@@ -381,6 +382,92 @@ The second supported output is the cross reference of section name callers.
 		}
 		if(!@res) { return '' }
 		return sprintf("\n=over\n\n%s\n\n=back\n\n",join("\n\n",@res));
+	}
+
+=end literate
+
+=head2 Imports
+
+Imports are supported via C<literate:command import=filename>.  Imports are processed in a separated instance of the Pod::Literate formatter.  Imports may be nested.
+
+A file may be imported multiple times, but an import cycle is not permitted.  At this time, if an import appends to an existing section in the parent, a warning is emitted.  This warning cannot currently be disabled in C<podtangle>.
+
+The index offset in the child is set to the current line number in the parent, plus any offset.  Off-by-two corrections are the current, best effort correction for POD command paragraphs.
+
+Both sections and indexes are merged in the parent after the import is processed.
+
+=for literate Handle import command
+
+	elsif(($mode eq 'command')&&($collected=~/^import=(.+)$/)) {
+		my $filename=$1;
+		if(!-r $filename) { print STDERR "Import unreadable for $filename\n" }
+		elsif($$self{$cache}{parents}{$filename}) {
+			my $ourname=$self->source_filename()//'stdin';
+			print STDERR "Circular import when requesting $filename from $ourname\n";
+		}
+		else {
+			my $child=$self->new(
+				noindex=>!$$self{$cache}{buildidx},
+				parents=>[grep {$_} $self->source_filename(),keys(%{$$self{$cache}{parents}})]);
+			$child->parse_from_file($filename);
+			$self->mergeIndex($$child{$cache}{index});
+			#
+			# Do this as two passes to accurately detect naming conflicts
+			foreach my $k (grep {defined($$self{$cache}{section}{$_})} keys %{$$child{$cache}{section}}) {
+				print STDERR "Import $filename appends to parent section $k\n" }
+			while(my ($k,$v)=each %{$$child{$cache}{section}}) { $self->sectionAppend($k,$v) }
+		}
+		$self->clearCollection();
+	}
+
+=for literate .
+
+To prevent circular imports, keep track of the callers.
+
+=for literate Track import parents
+
+	parents  =>{map {$_=>1} @{$opt{parents}//[]}}, # Anything listed here will not be imported again
+
+=for literate .
+
+When the file is being processed as an import, the index file will not be saved separately.  It's helpful to know if this is an imported document.
+
+=begin literate A method to determine if this is an import
+
+	sub importing {
+		my ($self)=@_;
+		if(%{$$self{$cache}{parents}}) {
+			if(my $fn=$self->source_filename()) { $fn=~s/.*[\/\\]//; return $fn }
+			return 1;
+		}
+		return;
+	}
+
+=end literate
+
+When processing an import, C<weave> should not omit C<pod> and C<cut> commands, which are superfluous and may break some formatters.
+
+=for literate Adjust for pod tags in imports
+
+	if($element eq 'Document') {
+		return;
+	}
+
+=for literate .
+
+The C<buildidx> option can still be set separately, however, so the index can still be populated.  The caller may want to merge the imported document index entries.  Note that there is no detection of overlap here.
+
+=begin literate A method to merge indexes
+
+	sub mergeIndex {
+		my ($self,$index)=@_;
+		my $dst=$$self{$cache}{index};
+		while(my ($name,$sections)=each %{$$index{reference}//{}}) {
+		foreach my $section (keys %$sections) {
+			$$dst{reference}{$name}{$section}=1 } }
+		while(my ($k,$v)=each %{$$index{declaration}//{}}) {
+			push @{$$dst{declaration}{$k}},@$v }
+		return $self;
 	}
 
 =end literate
@@ -532,7 +619,8 @@ An output filename is itself a named section, so creating the output file is a s
 
 	foreach my $ofn (@{$$self{$cache}{ofn}}) {
 	if(my $oft=$self->section($ofn)) {
-		open(my $fh,'>',$ofn) or die "open: $!";
+		make_path(dirname($ofn));
+		open(my $fh,'>',$ofn) or die "write $ofn:  $!";
 		print $fh $oft;
 		close($fh);
 	} }
@@ -551,6 +639,8 @@ The C<perlpod> format is provided in a basic module, C<Pod::Literate>:
 	use strict;
 	use warnings;
 	use Data::Dumper; # index dump
+	use File::Basename qw/dirname/;
+	use File::Path qw/make_path/;
 
 	#< Name the cache          >#
 	#< The section name regexp >#
@@ -577,6 +667,7 @@ A subclass of L<Pod::Simple> must implement handlers for the start and end of co
 		#< Fail for non-data paragraphs >#
 		#< Start inline declaration >#
 		#< Start head tracking >#
+		#< Adjust for pod tags in imports >#
 		if($target!~/^literate(?::command)?$/) { return }
 		#< Handle a start element >#
 	}
@@ -586,6 +677,7 @@ A subclass of L<Pod::Simple> must implement handlers for the start and end of co
 		if($element eq 'for') {
 			my ($mode,$collected)=@{$$self{$cache}}{qw/mode collector/};
 			#< Handle tangle target  >#
+			#< Handle import command >#
 			#< Handle index commands >#
 			#< Handle an end element >#
 			$$self{$cache}{mode}='';
@@ -692,6 +784,9 @@ Each instance of a C<Pod::Literate> is a L<Pod::Simple> object with the addition
 		my ($class,%opt)=@_;
 		my $self=$class->SUPER::new();
 		#< Initialize the cache >#
+		$self->accept_targets('literate','literate:command');
+		$self->expand_verbatim_tabs(0);
+		#< Accept inline declarations >#
 		return $self;
 	}
 
@@ -721,6 +816,7 @@ It is checked during initialization just in case:
 		#
 		#< Enable the index >#
 		#
+		#< Track import parents >#
 		dep      =>{},    # used during tangling to compute dependencies
 	};
 
@@ -742,6 +838,8 @@ Each instance of the module will have the following functionality as described b
 	#< A method to indent code                     >#
 	#< A method to update the tracked location     >#
 	#< A method to store index information         >#
+	#< A method to merge indexes                   >#
+	#< A method to determine if this is an import  >#
 
 =for literate .
 
@@ -907,9 +1005,22 @@ A straightforward script provides for parsing files containing C<literate> forma
 
 	#< Perl script header >#
 	use Pod::Literate;
-	my $indexing=1;
-	if($ARGV[0]&&($ARGV[0] eq '--noindex')) { $indexing=0; shift(@ARGV) }
-	#< Tangle from file >#
+	#< Tangle file reader >#
+	#< Tangle options processing >#
+	foreach my $fn (@{$opt{files}}) { tangle($fn,%opt) }
+	__END__
+	#< Tangle POD >#
+
+=end literate
+
+Each individual file is processed separately.
+
+=begin literate Tangle file reader
+
+	sub tangle {
+		my ($fn,%opt)=@_;
+		#< Tangle from file >#
+	}
 
 =end literate
 
@@ -917,13 +1028,50 @@ As L<Pod::Literate> extends L<Pod::Simple>, it is straightforward to declare acc
 
 =for literate Tangle from file
 
-	my $parser=Pod::Literate->new(noindex=>!$indexing);
-	$parser->accept_targets('literate','literate:command');
-	#< Accept inline declarations >#
-	$parser->expand_verbatim_tabs(0);
-	$parser->parse_from_file(shift(@ARGV));
+	my $parser=Pod::Literate->new(noindex=>!$opt{indexing});
+	$parser->parse_from_file($fn);
 
 =for literate .
+
+=head3 Tangle script runtime
+
+Tangle provides basic functionality for one or more files
+
+=begin literate Tangle POD
+
+	=pod
+
+	=head1 NAME
+
+	podtangle.pl - Tangle a Pod::Literate document to its targets
+
+	=head1 SYNOPSIS
+
+	  podtangle.pl [--help] [--no-index] <file...>
+
+	  options:
+	    --index:  generate the index file (default true)
+
+	=cut
+
+=end literate
+
+Tangle uses L<Getopt::Long> to process options and one or more filename inputs.
+
+=begin literate Tangle options processing
+
+	my %opt=(
+		#< Perl script common options >#
+		'indexing'=>1,
+	);
+	#< Perl scripts load filenames >#
+	GetOptions(
+		#< Perl script common getopt >#
+		'index!'=>\$opt{indexing},
+	);
+	#< Perl scripts provide help >#
+
+=end literate
 
 =head2 Weave
 
@@ -934,27 +1082,53 @@ A more complex C<weave> command may be provided in the future.  At this time, ho
 =begin literate podweave.pl
 
 	#< Perl script header >#
-	my ($title);
+	my ($title,%seen);
 	#< Weave index helpers >#
-	while(<>) {
-		#< Weave handles inline declarations >#
-		if(0) { 1 }
-		#< Weave expands index commands >#
-		#< Weave ignores other target commands >#
-		#< Weave ignores ending commands >#
-		#< Weave captures section names >#
-		#< Weave appends section names >#
-		else { print }
+	#< Weave file reader >#
+	#< Weave options processing >#
+	foreach my $fn (@{$opt{files}}) { weave($fn) }
+	__END__
+	#< Weave POD >#
+
+=end literate
+
+Each individual file is processed linewise.
+
+=begin literate Weave file reader
+
+	sub weave {
+		my ($fn,$nested)=@_;
+		if($seen{$fn}) { die "Circular dependency:  $fn" }
+		$seen{$fn}=1;
+		open(my $fh,'<',$fn) or die "open:  $!";
+		my $ignore;
+		while(<$fh>) {
+			#< Weave handles inline declarations >#
+			if(0) { 1 }
+			elsif($ignore&&/^\s*$/) { $ignore=0 }
+			elsif($ignore)          { 1 }
+			#< Weave expands index commands >#
+			#< Weave retrieves imported files >#
+			#< Weave ignores some lines in imports >#
+			#< Weave ignores other target commands >#
+			#< Weave ignores ending commands >#
+			#< Weave captures section names >#
+			#< Weave appends section names >#
+			else { print }
+		}
+		close($fh);
 	}
 
 =end literate
+
+=head3 Weave literate commands
 
 The section names are gathered either from C<begin> or C<for> commands to be added to the code in the following data paragraph.
 
 =for literate Weave captures section names
 
-	elsif(/^=begin\h+literate\h+\+?(\H.*?)\h*$/) { $title=$1 }
-	elsif(/^=for\h+literate\h+\+?(\H.*?)\h*$/)   { $title=$1 }
+	elsif(/^=begin\h+literate\h+\+?(\H.*?)\h*$/) { $title=$1; $ignore=1 }
+	elsif(/^=for\h+literate\h+\+?(\H.*?)\h*$/)   { $title=$1; $ignore=1 }
 
 =for literate .
 
@@ -981,8 +1155,8 @@ Any target commands can be removed.
 
 =for literate Weave ignores other target commands
 
-	elsif(/^=for +literate:command +target=/)  { 1 }
-	elsif(/^=for +literate +target:/)          { 1 } # deprecated
+	elsif(/^=for +literate:command +target=/)  { $ignore=1 }
+	elsif(/^=for +literate +target:/)          { $ignore=1 } # deprecated
 
 =for literate .
 
@@ -990,8 +1164,8 @@ The ending indicates can both be removed, since the end of the associated code s
 
 =for literate Weave ignores ending commands
 
-	elsif(/^=end\h+literate/)                   { undef($title) }
-	elsif(/^=for\h+literate\h+\.\h*$/)          { undef($title) }
+	elsif(/^=end\h+literate/)                   { undef($title); $ignore=1 }
+	elsif(/^=for\h+literate\h+\.\h*$/)          { undef($title); $ignore=1 }
 
 =for literate .
 
@@ -1001,11 +1175,66 @@ To load indexes, dispatch to the appropriate helper.
 
 	elsif(/^=for +literate:command section (\w+)/) {
 		my $cmd=$1;
-		if   ($cmd eq 'names') { print indexNames($ARGV) }
-		elsif($cmd eq 'usage') { print indexUsage($ARGV) }
+		if   ($cmd eq 'names') { print indexNames($fn) }
+		elsif($cmd eq 'usage') { print indexUsage($fn) }
 	}
 
 =for literate .
+
+File imports are handled as a recursive call to C<weave>.  Circular dependencies can be detected, however, the import is removed after loading to permit multiple, non-circular imports.
+
+=for literate Weave retrieves imported files
+
+	elsif(/^=for\h+literate:command\h+import\h*=\h*(.*)$/) {
+		my $ifn=$1;
+		weave($ifn,1);
+		delete($seen{$ifn});
+	}
+
+=for literate .
+
+Imported files can have nested C<pod> or C<cut> commands that aren't necessary.
+
+=for literate Weave ignores some lines in imports
+
+	elsif($nested&&/^=(?:pod|cut)/) { $ignore=1 }
+
+=for literate .
+
+=head3 Weave script runtime
+
+Weave provides basic functionality for one or more files
+
+=begin literate Weave POD
+
+	=pod
+
+	=head1 NAME
+
+	podweave.pl - Weave a Pod::Literate document into plain POD
+
+	=head1 SYNOPSIS
+
+	  podweave.pl [--help] <file...>
+
+	=cut
+
+=end literate
+
+Weave uses L<Getopt::Long> to process options and one or more filename inputs.
+
+=begin literate Weave options processing
+
+	my %opt=(
+		#< Perl script common options >#
+	);
+	#< Perl scripts load filenames >#
+	GetOptions(
+		#< Perl script common getopt >#
+	);
+	#< Perl scripts provide help >#
+
+=end literate
 
 =head2 Common functionality
 
@@ -1016,6 +1245,57 @@ Basic Perl scripts all start the same way
 	#!/usr/bin/perl
 	use strict;
 	use warnings;
+	use Getopt::Long;
+	use Pod::Usage;
+
+=for literate .
+
+The following options are common amongst both tangle and weave scripts.
+
+=for literate Perl script common options
+
+	help   =>undef,
+	verbose=>undef,
+	files  =>[],
+
+=for literate .
+
+And those options are loaded by C<GetOptions> as:
+
+=for literate Perl script common getopt
+
+	'h|help'   =>\$opt{help},
+	'v|verbose'=>\$opt{verbose},
+	'files=s'  =>\@{$opt{files}},
+
+=for literate .
+
+Verbose options are not currently passed/used, but the help facility is standard:
+
+=for literate Perl scripts provide help
+
+	if($opt{help}) { pod2usage(-verbose=>2,-exitval=>2) }
+
+=for literate .
+
+One or more filenames is loaded into the options array during options processing via:
+
+=begin literate Perl scripts load filenames
+
+	sub forFile {
+		my ($fn)=@_;
+		if(!-e $fn) { die "File does not exist:  $fn" }
+		if(!-r $fn) { die "File is not readable:  $fn" }
+		push @{$opt{files}},$fn;
+	}
+
+=end literate
+
+The helper is called from the Getopt argument callback:
+
+=for literate Perl script common getopt
+
+	'<>'       =>\&forFile,
 
 =for literate .
 

@@ -111,7 +111,7 @@
 .ac-actions .tx-remove { margin-left: auto; color: var(--danger-fg, #c0392b); }
 /* The edit control on a map card: changes the columns it plots without
  * deleting the card and adding it again. */
-.visual-edit-btn, .visual-cs-btn, .visual-text-btn {
+.visual-edit-btn, .visual-cs-btn, .visual-text-btn, .visual-remove-btn {
 	font-size: 0.72rem;
 	padding: 0.08rem 0.4rem;
 	margin-left: 0.4rem;
@@ -122,10 +122,12 @@
 	white-space: nowrap;
 	cursor: pointer;
 }
-.visual-edit-btn:hover, .visual-cs-btn:hover, .visual-text-btn:hover { background: var(--hover-bg, #f0f0f0); }
+.visual-remove-btn { color: var(--danger-fg, #c0392b); }
+.visual-edit-btn:hover, .visual-cs-btn:hover, .visual-text-btn:hover, .visual-remove-btn:hover { background: var(--hover-bg, #f0f0f0); }
 /* The small controls in a card header share one height, so they line up with
  * each other; the header centres them on the title. */
 .visual-text-btn,
+.visual-remove-btn,
 .visual-edit-btn,
 .visual-cs-btn,
 .visual-size-select,
@@ -837,7 +839,7 @@ button.ac-cs-chip-text:hover, button.ac-cs-chip-text:focus-visible { text-decora
 	/* The printed canvas is two columns whatever the canvas is, so the size on
 	 * the card would be a number that does not describe the page. */
 	.visual-size-badge { display: none; }
-	.visual-text-btn { display: none; }
+	.visual-text-btn, .visual-remove-btn { display: none; }
 	.text-card-plain { border: 0; }
 	.text-card-plain .visual-card-header { display: none; }
 	.visual-card-body {
@@ -1577,6 +1579,12 @@ button.ac-cs-chip-text:hover, button.ac-cs-chip-text:focus-visible { text-decora
 				<button class="visual-dl-btn" data-fmt="png" title="Download as PNG">PNG</button>
 				<button class="visual-dl-btn" data-fmt="pdf" title="Download as PDF">PDF</button>
 			</span>
+			[% IF canvas_id.length && !sharing_mode %]
+			<button type="button" class="visual-remove-btn"
+			        data-remove-visual="[% v.id %]"
+			        aria-label="Remove [% v.title | html %]"
+			        title="Remove this card from the canvas">Remove</button>
+			[% END %]
 		</div>
 		<div class="visual-card-body">
 		[% IF v.error %]
@@ -4343,6 +4351,12 @@ menu, so it reads without the menu being opened.</p>
 				}, fmt.toUpperCase()));
 			});
 			header.appendChild(download);
+			header.appendChild(element('button', {
+				'class': 'visual-remove-btn', type: 'button',
+				'data-remove-visual': String(idx),
+				'aria-label': 'Remove ' + title,
+				title: 'Remove this card from the canvas',
+			}, 'Remove'));
 
 			var body = element('div', { 'class': 'visual-card-body' });
 			if (json.error) {
@@ -5015,6 +5029,45 @@ menu, so it reads without the menu being opened.</p>
 					});
 			});
 		}());
+
+		/* ---- removing a card of any kind ----
+		 *
+		 * The cards after it are renumbered by the server, so the page is drawn
+		 * again.  A cross-filter that came from the removed card goes with it
+		 * (cv= and cf=); one from a later card moves down to match.  The card can
+		 * be put back by adding it again or by running the recipe again. */
+		grid.addEventListener('click', function (e) {
+			var btn = e.target.closest && e.target.closest('.visual-remove-btn');
+			if (!btn || !grid.contains(btn)) return;
+			var card  = btn.closest('.visual-card');
+			var index = parseInt(btn.getAttribute('data-remove-visual'), 10);
+			if (!card || isNaN(index)) return;
+			var title = (card.querySelector('.visual-card-title') || {}).textContent || 'this card';
+			if (!confirm('Remove "' + title + '" from the canvas?\n\nThis cannot be undone.')) return;
+			btn.disabled = true;
+			fetch('/api/analyses/' + encodeURIComponent(anaId) + '/visuals/' + index, { method: 'DELETE' })
+				.then(function (r) {
+					return r.json().catch(function () { return {}; }).then(function (j) {
+						if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+					});
+				})
+				.then(function () {
+					var u  = new URL(window.location.href);
+					var cv = parseInt(u.searchParams.get('cv'), 10);
+					if (!isNaN(cv) && cv === index) {
+						u.searchParams.delete('cv');
+						u.searchParams.delete('cf');
+					} else if (!isNaN(cv) && cv > index) {
+						u.searchParams.set('cv', String(cv - 1));
+					}
+					window.location.replace(u.toString());
+				})
+				.catch(function (err) {
+					btn.disabled = false;
+					announce('Could not remove "' + title + '": ' + err.message);
+					alert('Could not remove "' + title + '": ' + err.message);
+				});
+		});
 
 		/* ---- editing a card's cross-row plan in place ----
 		 *

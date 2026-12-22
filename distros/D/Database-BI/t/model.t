@@ -1045,18 +1045,18 @@ subtest '3.3: every card\'s chart script has a scope of its own' => sub {
 # and comments talk about these subs by name with their arguments, and a
 # sentence must not be read as a call.
 sub _source {
-	my ($path) = @_;
-	my @lines = -f $path ? split(/\n/, $path->slurp) : ();
+	my (@paths) = @_;
+	my @lines = map { -f $_ ? split(/\n/, $_->slurp) : () } @paths;
 	my (@code, $in_pod);
 	for my $line (@lines) {
 		if    ($line =~ /^=cut\b/) { $in_pod = 0; next }
 		elsif ($line =~ /^=\w/)    { $in_pod = 1; next }
 		push @code, $line unless $in_pod || $line =~ /^\s*#/;
 	}
-	return { file => $path, lines => \@lines, code => \@code };
+	return { file => $paths[0], lines => \@lines, code => \@code };
 }
 
-my $src = _source($t->app->home->child('lib/Database/BI/Controller/Dashboard.pm'));
+my $src = _source(map { $t->app->home->child("lib/Database/BI/Controller/$_.pm") } qw(Dashboard Canvas Charts ExportAccess Geo Models));
 my $tpl = _source($t->app->home->child('templates/web/en/canvas.html.tt'));
 
 # The code of one sub, comments removed: a sentence about a rule must not be

@@ -83,7 +83,7 @@ sub args_for_spawn {
 
     for my $arg (@args) {
         # Backslashes before a quote doubled, and the quote escaped
-        my $quoted_arg = $arg =~ s{(\\*)"}{$1$1\\"}gr;
+        ( my $quoted_arg = $arg ) =~ s{(\\*)"}{$1$1\\"}g;
 
         # Trailing backslashes doubled, so the closing quote stays a quote
         $quoted_arg =~ s{(\\+)\z}{$1$1};
@@ -149,8 +149,12 @@ sub cmd_output {
 sub natural_sort_cmp {
     my ( $string_a, $string_b ) = @_;
 
+    my ( $padded_string_a, $padded_string_b ) = ( $string_a, $string_b );
+
     # Zero-pad digit runs to 8, so numbers sort by value
-    my ( $padded_string_a, $padded_string_b ) = map {s{(?<!\d)(?=(\d+))}{ '0' x (8 - length $1) }egr} ( $string_a, $string_b );
+    for ( $padded_string_a, $padded_string_b ) {
+        s{(?<!\d)(?=(\d+))}{ '0' x (8 - length $1) }eg;
+    }
 
     return $padded_string_a cmp $padded_string_b;
 }
@@ -205,7 +209,8 @@ sub lib_root_for_module {
 sub perl_quote {
     my $string = shift;
 
-    my $quoted_string = "'" . $string =~ s{([\\'])}{\\$1}gr . "'";
+    ( my $escaped_string = $string ) =~ s{([\\'])}{\\$1}g;
+    my $quoted_string = "'$escaped_string'";
 
     return $quoted_string;
 }

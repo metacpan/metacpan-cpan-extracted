@@ -12,8 +12,8 @@ use File::Spec;
 BEGIN { use_ok('App::Test::Generator::CoverageGuidedFuzzer') }
 
 my $have_json = eval { require JSON::MaybeXS; 1 }
-             // eval { require JSON; 1 }
-             // 0;
+	// eval { require JSON; 1 }
+	// 0;
 
 # --------------------------------------------------
 # Helper: build a minimal valid fuzzer

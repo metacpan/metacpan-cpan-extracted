@@ -1,6 +1,6 @@
 package API::Docker::Type::Plugin::Config::Network;
 # ABSTRACT: The network mode a plugin runs in
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -22,7 +22,7 @@ API::Docker::Type::Plugin::Config::Network - The network mode a plugin runs in
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

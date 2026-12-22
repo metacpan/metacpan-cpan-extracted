@@ -12,12 +12,15 @@ require TestSAML2;
 require MojoX::Authentication::Model;
 require MojoX::Authentication::Model::SAML2::Hash;
 
+# the caches need the lifetimes from their caller (SAML2.pm passes its own)
+my @ttls = (user_ttl => 3600, user_ttl_max => 4 * 3600);
+
 # Two SAML2 providers (two IdPs) can share one cache, e.g. the same wmdb
 # and so the same logged_in table. The same NameID at both IdPs is two
 # different users: neither may read, overwrite or wipe the other.
 
 my %cache_for = (
-   Hash => sub { MojoX::Authentication::Model::SAML2::Hash->new },
+   Hash => sub { MojoX::Authentication::Model::SAML2::Hash->new(@ttls) },
 );
 # SAML2::Db::set needs MojoX::MojoDbWrap 0.100 (upsert with "conflicting")
 if (eval { require MojoX::MojoDbWrap; require Mojo::SQLite;
@@ -26,7 +29,8 @@ if (eval { require MojoX::MojoDbWrap; require Mojo::SQLite;
    $cache_for{Db} = sub {
       my $path = tempdir(CLEANUP => 1) . '/cache.sqlite';
       my $wmdb = MojoX::MojoDbWrap->new(db_url => "sqlite:$path");
-      return MojoX::Authentication::Model::SAML2::Db->new(wmdb => $wmdb);
+      return MojoX::Authentication::Model::SAML2::Db
+         ->new(@ttls, wmdb => $wmdb);
    };
 }
 

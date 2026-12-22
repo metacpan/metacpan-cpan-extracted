@@ -1,0 +1,15 @@
+# Regular expressions for files to leave out of the distribution, matched against relative paths
+^\.git/
+^\.github/
+^\.gitignore$
+(^|/)\.DS_Store$
+(^|/)\._
+^blib/
+^pm_to_blib$
+^Makefile(\.old)?$
+^MYMETA\.
+^MANIFEST\.bak$
+^Text-Chump-
+\.tar\.gz$
+^cover_db/
+^\.perltidyrc$

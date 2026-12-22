@@ -96,7 +96,7 @@ sub initialize_project_data {
 	$project->{nama_version} = $VERSION;
 	( $project->{nama_commit} ) = 
 	qw( 
-		b6bb7607b
+		95408826b
 
 	);
 	$project->{repo} = undef;

@@ -1,5 +1,5 @@
 package Typesense::Client::Error;
-$Typesense::Client::Error::VERSION = '0.001';
+$Typesense::Client::Error::VERSION = '0.002';
 use v5.38;
 use warnings;
 use experimental 'signatures';
@@ -30,6 +30,11 @@ sub message  { $_[0]{message} }
 sub code     { $_[0]{code} }
 sub endpoint { $_[0]{endpoint} }
 sub body     { $_[0]{body} }
+
+## Only on a failed bulk import: the summary of the batches indexed before the
+## one that failed, in the same shape import_docs returns.
+sub partial  { $_[0]{partial} }
+sub _set_partial ($self, $sum) { $self->{partial} = $sum; return $self }
 
 ## code 0 = no HTTP response ever arrived (DNS, connection, timeout).
 sub is_connection_error ($self) { return $self->{code} == 0 }
@@ -72,6 +77,7 @@ Typesense::Client::Error - Exception object thrown by Typesense::Client
 Every failure raised by L<Typesense::Client> in its default (strict) mode is an
 object of this class. In C<fail_open> mode the same object is built and stored
 in C<< $client->last_error >>, and the method returns C<undef> instead of dying.
+A promise method (C<_p>) is always rejected with it, in either mode.
 
 The object stringifies to L</message_full>, so C<warn $@> and C<die $@> do the
 right thing without any unpacking.
@@ -86,7 +92,8 @@ request never reached the server.
 =head2 code
 
 The HTTP status code. B<Zero> means no HTTP response was received at all: DNS
-failure, connection refused, or timeout. See L</is_connection_error>.
+failure, connection refused, or timeout. See L</is_connection_error>. A 2xx code
+means that the body of a successful response was not JSON.
 
 =head2 endpoint
 
@@ -97,6 +104,12 @@ logs where several calls are in flight.
 
 The decoded JSON body of the error response, when the server sent one, as a
 hash reference. C<undef> otherwise.
+
+=head2 partial
+
+Only on an error from a bulk import: the summary of the batches indexed before
+the one that failed, shaped like the result of
+L<Typesense::Client::Documents/import_docs>. C<undef> otherwise.
 
 =head2 is_connection_error
 

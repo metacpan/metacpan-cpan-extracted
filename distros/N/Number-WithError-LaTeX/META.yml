@@ -1,21 +1,29 @@
-abstract: LaTeX output for Number::WithError
-author: Steffen Mueller <modules at steffen-mueller dot net>, L<http://steffen-mueller.net/>
-build_requires: 
-  Test::LectroTest: 0
-  Test::More: 0.47
-distribution_type: module
-generated_by: Module::Install version 0.64
+---
+abstract: 'LaTeX output for Number::WithError'
+author:
+  - 'Steffen Mueller <github@steffen-mueller.net>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  Test::More: '0.88'
+configure_requires:
+  ExtUtils::MakeMaker: '6.64'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
 license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
 name: Number-WithError-LaTeX
-no_index: 
-  directory: 
-    - inc
+no_index:
+  directory:
     - t
-requires: 
-  Math::BigFloat: 0
-  Number::WithError: 0.08
-  Params::Util: 0.10
-  TeX::Encode: 0.4
-  perl: 5.8.0
-  prefork: 1.00
-version: 0.06
+    - inc
+requires:
+  Number::WithError: '1.10'
+  TeX::Encode: '0.4'
+  perl: '5.008'
+resources:
+  bugtracker: https://github.com/tsee/p5-Number-WithError-LaTeX/issues
+  repository: https://github.com/tsee/p5-Number-WithError-LaTeX.git
+version: '0.10'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

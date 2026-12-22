@@ -84,10 +84,12 @@ or BAIL_OUT "chdir '$work_d': $!";
 or BAIL_OUT "Missing example/ directory under $work_d";
 
 ########################################################################
-# perl -wc each example script
+# perl -wc each example script.
+#
+# -Ilib puts this checkout's modules first; PERL5LIB is left alone: it
+# holds blib under "make test", and the prerequisites a CPAN client
+# built without installing them.
 ########################################################################
-
-local $ENV{ PERL5LIB } = './lib';
 
 for my $name
 (
@@ -123,7 +125,7 @@ for my $name
         next
     }
 
-    chomp( my @out = qx{ "$^X" -wc "$script" 2>&1 } );
+    chomp( my @out = qx{ "$^X" -Ilib -wc "$script" 2>&1 } );
 
     if( @out && $out[-1] =~ m{ syntax \s OK $}x )
     {

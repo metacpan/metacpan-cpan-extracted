@@ -5,17 +5,19 @@ use warnings;
 
 use Test::More;
 
-plan tests => 11;
+plan tests => 13;
 
 my @module_files = (
     'Typesense/Client.pm',
     'Typesense/Client/Aliases.pm',
     'Typesense/Client/Analytics.pm',
     'Typesense/Client/Collections.pm',
+    'Typesense/Client/CurationSets.pm',
     'Typesense/Client/Documents.pm',
     'Typesense/Client/Error.pm',
     'Typesense/Client/Keys.pm',
     'Typesense/Client/Overrides.pm',
+    'Typesense/Client/SynonymSets.pm',
     'Typesense/Client/Synonyms.pm',
     'Typesense/Client/Version.pm'
 );

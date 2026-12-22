@@ -9,6 +9,8 @@ use warnings;
 #   prove -l t/data-windows.t
 
 use Test::Most;
+use lib 't/lib';
+use BI::Test::DashboardJs qw(dashboard_js dashboard_page);
 use Test::Mojo;
 use File::Temp qw(tempdir);
 use Mojo::File;
@@ -99,8 +101,8 @@ subtest 'the page and the API' => sub {
 	for my $name (qw(data_first_decade data_last_decade data_first_year data_last_year)) {
 		like($page, qr/<option value="$name" disabled>/, "$name starts disabled until the extent is known");
 	}
-	like($page, qr/goAnchored/, 'and the script that applies one');
-	like($page, qr/ge:'/, 'as a filter on the column');
+	like(dashboard_js(), qr/goAnchored/, 'and the script that applies one');
+	like(dashboard_js(), qr/ge:'/, 'as a filter on the column');
 };
 
 ok(!(grep { !/Too late to run CHECK block/ } @warnings), 'no warnings') or diag(@warnings);

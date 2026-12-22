@@ -1,6 +1,6 @@
 package API::Docker::Type::ContainerState;
 # ABSTRACT: Container's running state
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::Health;
 use namespace::clean;
@@ -57,7 +57,7 @@ API::Docker::Type::ContainerState - Container's running state
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

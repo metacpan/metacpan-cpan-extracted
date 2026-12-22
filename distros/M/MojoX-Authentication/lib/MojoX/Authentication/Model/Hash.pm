@@ -1,5 +1,5 @@
 package MojoX::Authentication::Model::Hash;
-{ our $VERSION = '0.102' }
+{ our $VERSION = '0.104' }
 
 use v5.24;
 use Moo;

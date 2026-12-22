@@ -7,7 +7,7 @@ use Carp qw/croak/;
 use version;
 use Sereal::Decoder;
 
-our $VERSION = '0.24';
+our $VERSION = '0.26';
 
 use Class::XSAccessor
   getters => {
@@ -15,33 +15,37 @@ use Class::XSAccessor
     'perl_version' => 'perl_version',
   };
 
+# BEGIN GENERATED VERSIONS
 sub _par_loader_hint {
   require Perl::APIReference::Generator;
-  require Perl::APIReference::V5_040_002;
+  require Perl::APIReference::Data;
+  require Perl::APIReference::V5_044_000;
 }
 
 our %Perls;
 SCOPE: {
   # Generate list of supported Perl versions from shorthand.
   my @perls = (
-    [40, 0..2],
-    [38, 0..4],
+    [44, 0],
+    [42, 0..3],
+    [40, 0..5],
+    [38, 0..5],
     [36, 0..3],
     [34, 0..3],
     [32, 0..1],
     [30, 0..3],
     [28, 0..3],
-    [26, 0..4],
+    [26, 0..3],
     [24, 0..4],
     [22, 0..4],
-    [20, 0..2],
-    [18, 0..2],
+    [20, 0..3],
+    [18, 0..4],
     [16, 0..3],
     [14, 0..4],
     [12, 0..5],
     [10, 0..1],
-    [8,  0..9],
-    [6,  0..2],
+    [8 , 0..9],
+    [6 , 0..2],
   );
 
   foreach my $p (@perls) {
@@ -51,37 +55,17 @@ SCOPE: {
       my $num = sprintf("5.%03u", $major);
       $num .= sprintf("%03u", $minor) if $minor > 0;
       $Perls{$num} = $v;
+      if ($minor == 0) {
+        $Perls{sprintf("5.%03u000", $major)} = $v;
+        $Perls{sprintf("5.0%u", $major / 10)} = $v if $major % 10 == 0;
+      }
     }
   }
 };
 
-our $NewestAPI       = '5.040002';
-our $NewestStableAPI = '5.040002';
-
-# Aliases
-$Perls{'5.04'}     = $Perls{'5.040'};
-$Perls{'5.040000'} = $Perls{'5.040'};
-$Perls{'5.038000'} = $Perls{'5.038'};
-$Perls{'5.036000'} = $Perls{'5.036'};
-$Perls{'5.034000'} = $Perls{'5.034'};
-$Perls{'5.032000'} = $Perls{'5.032'};
-$Perls{'5.03'}     = $Perls{'5.030'};
-$Perls{'5.030000'} = $Perls{'5.030'};
-$Perls{'5.028000'} = $Perls{'5.028'};
-$Perls{'5.026000'} = $Perls{'5.026'};
-$Perls{'5.024000'} = $Perls{'5.024'};
-$Perls{'5.022000'} = $Perls{'5.022'};
-$Perls{'5.02'}     = $Perls{'5.020'};
-$Perls{'5.020000'} = $Perls{'5.020'};
-$Perls{'5.018000'} = $Perls{'5.018'};
-$Perls{'5.016000'} = $Perls{'5.016'};
-$Perls{'5.014000'} = $Perls{'5.014'};
-$Perls{'5.012000'} = $Perls{'5.012'};
-$Perls{'5.010000'} = $Perls{'5.010'};
-$Perls{'5.01'}     = $Perls{'5.010'};
-$Perls{'5.008000'} = $Perls{'5.008'};
-$Perls{'5.006000'} = $Perls{'5.006'};
-#$Perls{'5.000'} = $Perls{5};
+our $NewestAPI       = '5.044000';
+our $NewestStableAPI = '5.044000';
+# END GENERATED VERSIONS
 
 sub _get_class_name {
   my $class_or_self = shift;
@@ -103,10 +87,24 @@ sub new {
     if not exists $Perls{$perl_version};
 
   my $classname = __PACKAGE__->_get_class_name($perl_version);
-  eval "require $classname;";
-  croak("Bad perl version ($@)") if $@;
+  (my $mod_path = "$classname.pm") =~ s{::}{/}g;
+  eval { require $mod_path; 1 } or croak("Bad perl version ($@)");
 
   return $classname->new(perl_version => $perl_version);
+}
+
+sub supported_versions {
+  my %seen;
+  return sort grep { !$seen{$_}++ } map {
+    my ($maj, $min) = /^V5_(\d{3})_(\d{3})$/;
+    sprintf("5.%03u%03u", $maj, $min);
+  } values %Perls;
+}
+
+sub entry {
+  my ($self, $name) = @_;
+  return undef unless defined $name;
+  return $self->index->{$name};
 }
 
 sub as_yaml_calltips {
@@ -135,6 +133,7 @@ sub _new_from_parse {
 # only for ::Generator
 sub _dump_as_class {
   my $self = shift;
+  my $out_dir = shift;
   my $version = $self->perl_version;
   my $classname = $self->_get_class_name($version);
   if (not defined $classname) {
@@ -143,10 +142,15 @@ sub _dump_as_class {
   }
   my $file_name = $classname;
   $file_name =~ s/^.*::([^:]+)$/$1.pm/;
+  if (defined $out_dir && length $out_dir) {
+    require File::Spec;
+    $file_name = File::Spec->catfile($out_dir, $file_name);
+  }
   
   require Sereal::Encoder;
   my $data = $self->{'index'};
   my $dump = Sereal::Encoder->new({
+    protocol_version   => 4,
     compress           => Sereal::Encoder::SRL_ZSTD(),
     compress_level     => 22,
     compress_threshold => 1,
@@ -208,10 +212,9 @@ Perl::APIReference - Programmatically query the perlapi
 This module allows accessing the perlapi documentation for multiple
 releases of perl as an index (a hash).
 
-Currently, ll stable releases between 5.6.0 and 5.40.2 are supported.
-To add support for another release, simply send me the
-release's F<perlapi.pod> via email or via an RT ticket and I'll add it
-in the next release.
+Currently, all stable releases between 5.6.0 and 5.44.0 are supported.
+To add support for another release, please open an issue or pull request
+on GitHub with the release's F<perlapi.pod>.
 
 API docs for development releases
 may be dropped from the distribution
@@ -235,7 +238,22 @@ perl API versions.
 =head2 index
 
 Returns the index of perlapi entries and their documentation as a hash
-reference.
+reference. Each value is a hash reference containing C<name>, C<text>, and
+(when available) C<section>.
+
+=head2 entry
+
+  my $doc = $api->entry('newRV_inc');
+
+Returns the entry hash reference for a single API symbol, or C<undef> if not
+present in this Perl version.
+
+=head2 supported_versions
+
+  my @versions = Perl::APIReference->supported_versions;
+
+Class or object method returning the sorted list of supported canonical
+Perl version strings.
 
 =head2 perl_version
 
@@ -261,7 +279,7 @@ Steffen Mueller, E<lt>smueller@cpan.orgE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (C) 2009-2025 by Steffen Mueller
+Copyright (C) 2009-2026 by Steffen Mueller
 
 This library is free software; you can redistribute it and/or modify
 it under the same terms as Perl itself, either Perl version 5.6.0 or,

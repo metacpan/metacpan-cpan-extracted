@@ -2553,6 +2553,187 @@ END_PM
 		'a deprecated forwarding alias returns what it forwards to');
 };
 
+subtest 'a comparison in a ternary condition yields no inferred bound' => sub {
+	my $src = <<'END_PM';
+package Calendarish;
+
+=head2 days_from_civil
+
+=head4 INPUT
+
+    $y : integer, the year
+
+=cut
+
+sub days_from_civil {
+	my ($y) = @_;
+	my $era = int(($y >= 0 ? $y : $y - 399) / 400);
+	return $era;
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'Calendarish.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+	my $y = $schemas->{days_from_civil}{input}{y};
+
+	ok(!exists($y->{min}), 'the ternary condition is not a minimum');
+	ok(!exists($y->{max}), 'nor a maximum');
+};
+
+subtest 'a POD link to an unqualified class in an Output section is an object' => sub {
+		my $src = <<'END_PM';
+package Cacheish;
+
+=head2 file_cache
+
+=head4 OUTPUT
+
+A L<CHI> object (the C<File> driver), for the C<cache> option of C<new()>.
+
+=cut
+
+sub file_cache {
+	return _file_cache_at(@_);
+}
+
+1;
+END_PM
+
+		my ($pm) = _make_pm($src, 'Cacheish.pm');
+		my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+
+		is($schemas->{file_cache}{output}{type}, 'object',
+			'L<CHI> names an object, not a string');
+	};
+
+subtest 'a POD class-method sentence makes a discarded invocant a class method' => sub {
+	my $src = <<'END_PM';
+package Geocodeish;
+
+use Carp qw(croak);
+
+=head2 file_cache
+
+Return a cache under the model directory.
+
+This is a B<class method>.
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+    $model_dir => string, required; an existing directory
+
+=cut
+
+sub file_cache {
+	my (undef, $dir) = @_;
+	croak 'not a directory' unless defined($dir) && !ref($dir) && -d $dir;
+	return $dir;
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'Geocodeish.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+
+	is($schemas->{file_cache}{invocant}, 'class',
+		'the documented class method is called with the package as invocant');
+	ok(exists($schemas->{file_cache}{input}{model_dir}),
+		'and its documented argument still has position 0');
+	is($schemas->{file_cache}{input}{model_dir}{position}, 0,
+		'because the discarded invocant is not a parameter');
+};
+
+subtest 'a validator object parameter with a can list gets the stand-in and join_column fixture' => sub {
+	my $src = <<'END_PM';
+package Joinish;
+
+use Carp qw(croak);
+use Params::Get ();
+use Params::Validate::Strict qw(validate_strict);
+
+sub new {
+	my ($class, @args) = @_;
+	my $args = validate_strict(
+		schema => {
+			databases   => { type => 'arrayref', required => 1 },
+			join_column => { type => 'string', optional => 1, default => 'entry' },
+		},
+		input => Params::Get::get_params(undef, @args),
+	);
+	croak 'databases is required' unless @{ $args->{databases} };
+	my $cols = $args->{databases}[0]->columns();
+	croak 'join_column is absent' unless grep { $_ eq $args->{join_column} } @{$cols};
+	return bless { %{$args} }, $class;
+}
+
+sub add_database {
+	my ($self, @args) = @_;
+	my $p = validate_strict(
+		schema => {
+			database    => {
+				type     => 'object',
+				optional => 1,
+				can      => [ 'selectall_arrayref', 'columns' ],
+			},
+			join_column => { type => 'string', optional => 1 },
+		},
+		input => Params::Get::get_params(undef, @args),
+	);
+	return 1 if $p->{database} && $p->{database}->can('columns');
+	return 1;
+}
+
+=head2 new
+
+=head4 Input
+
+    databases         => { type => 'arrayref', required => 1 }
+                        # One or more subclass of C<Database::Abstraction> objects.
+
+    join_column       => { type => 'string', optional => 1, default => 'entry' }
+                        # The column shared by every database.
+
+=cut
+
+1;
+END_PM
+
+	my ($pm, $tmpdir) = _make_pm($src, 'Joinish.pm');
+	my $out = File::Spec->catdir($tmpdir, 'schemas');
+	mkdir $out or die $!;
+	my $e = App::Test::Generator::SchemaExtractor->new(
+		input_file => $pm,
+		output_dir => $out,
+	);
+	my $schemas = $e->extract_all(no_write => 0);
+
+	my $add = $schemas->{add_database}{input};
+	is_deeply($add->{database}{can}, [ 'selectall_arrayref', 'columns' ],
+		'the validator can list is kept');
+	is($add->{database}{_stub}{isa}, 'Database::Abstraction',
+		'the database parameter carries the constructor stand-in');
+	is_deeply($add->{database}{_stub}{methods}{columns}, [ 'entry' ],
+		'which publishes the join column');
+	is_deeply($add->{database}{_stub}{methods}{selectall_arrayref}, [],
+		'and answers selectall_arrayref');
+	is_deeply($add->{join_column}{memberof}, [ 'entry' ],
+		'join_column is pinned to a column the stand-in publishes');
+	is($add->{join_column}{_constraint_source}{memberof}, 'fixture',
+		'as a fixture, not a documented domain');
+	ok($add->{join_column}{_fixture}, 'and it is marked as a fixture');
+
+	my $yaml = LoadFile(File::Spec->catfile($out, 'add_database.yml'));
+	is($yaml->{input}{database}{_stub}{isa}, 'Database::Abstraction',
+		'the stand-in is written to YAML');
+	is_deeply($yaml->{input}{join_column}{memberof}, [ 'entry' ],
+		'and the join_column fixture is written to YAML');
+};
+
 subtest 'types quoted in an Input hash dump' => sub {
 	my $src = <<'END_PM';
 package Quoted;
@@ -3863,6 +4044,426 @@ END_PM
 	is_deeply({ map { $_ => $input->{$_}{optional} } keys %{$input} },
 		{ plain => 0, flagged => 1, nullable => 1, depends => 1, defaulted => 1 },
 		'as Params::Validate::Strict reads the same spec');
+};
+
+subtest 'an argument a helper calls methods on is an object; a ternary in call arguments is not the return value' => sub {
+	my $src = <<'END_PM';
+package Recipes;
+
+=head2 run_recipe
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+  $c     a controller of this application
+  $text  the recipe
+  dry    boolean; optional
+
+=head4 OUTPUT
+
+The hashref C<Recipe::run> returns.
+
+=cut
+
+sub run_recipe {
+	my ($c, $text, %opt) = @_;
+	return Recipe->run(text => $text, send => _sender($c), dry => $opt{dry} ? 1 : 0);
+}
+
+sub flag {
+	my ($x) = @_;
+	return run_it(go => $x ? 1 : 0);
+}
+
+sub _sender {
+	my ($c) = @_;
+	my $app = $c->app;
+	return sub { $app };
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'Recipes.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+	is($schemas->{run_recipe}{input}{c}{type}, 'object', '$c passed to _sender, which calls $c->app, is an object');
+	is($schemas->{run_recipe}{input}{c}{optional}, 0, 'and is required');
+	is($schemas->{run_recipe}{input}{text}{type}, 'string', '$text, never a method holder, is not');
+	is($schemas->{run_recipe}{output}{type}, 'hashref', '"The hashref C<...> returns." gives a hashref output');
+	isnt($schemas->{flag}{output}{type} // '', 'boolean', 'a ? 1 : 0 inside call arguments does not make the output boolean');
+};
+
+subtest '_top_level_text' => sub {
+	my %cases = (
+		'$r->run(dry => $x ? 1 : 0)' => 0,
+		'($ok ? 1 : 0)'              => 1,
+		'$x->{a} ? 1 : 0'            => 1,
+		'{ ok => $x ? 1 : 0 }'       => 0,
+		'[ $x ? 1 : 0 ]'             => 0,
+		'(a) ? 1 : 0'                => 1,
+	);
+	for my $expr (sort keys %cases) {
+		my $top = App::Test::Generator::SchemaExtractor::_top_level_text($expr);
+		is(($top =~ /\?\s*1\s*:\s*0\b/) ? 1 : 0, $cases{$expr}, "top-level ternary in '$expr': $cases{$expr}");
+	}
+};
+
+subtest 'output union types do not assert a single type' => sub {
+	my $src = <<'END_PM';
+package UnionModule;
+
+=head2 redact
+
+=head3 API SPECIFICATION
+
+=head4 Output
+
+	{ type => [ 'hashref', 'arrayref', 'string', 'undef' ] }
+
+=cut
+
+sub redact {
+	my ($self, $value) = @_;
+	my $result = $value;
+	return $result;
+}
+
+=head2 count_or_undef
+
+=head3 API SPECIFICATION
+
+=head4 Output
+
+	{ type => [ 'integer', 'undef' ] }
+
+=cut
+
+sub count_or_undef {
+	my ($self, $value) = @_;
+	my $result = $value;
+	return $result;
+}
+
+=head2 alias_or_undef
+
+=head3 API SPECIFICATION
+
+=head4 Output
+
+	{ type => [ 'scalar', 'undef' ] }
+
+=cut
+
+sub alias_or_undef {
+	my ($self, $value) = @_;
+	my $result = $value;
+	return $result;
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'UnionModule.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+
+	my $union = $schemas->{redact}{output};
+	ok(!exists($union->{type}), 'a multi-type union has no single output type');
+	is($union->{optional}, 1, 'a union output is optional');
+	ok(!exists($union->{_union_output}), 'the internal union marker is not emitted');
+
+	my $integer = $schemas->{count_or_undef}{output};
+	is($integer->{type}, 'integer', 'one type plus undef keeps that type');
+	is($integer->{optional}, 1, 'and is optional because of undef');
+
+	my $scalar = $schemas->{alias_or_undef}{output};
+	is($scalar->{type}, 'string', 'the scalar alias maps to string');
+	is($scalar->{optional}, 1, 'and undef still makes it optional');
+};
+
+subtest 'numeric abs guards give symmetric bounds' => sub {
+	my $src = <<'END_PM';
+package GuardModule;
+
+use Carp qw(croak);
+
+=head2 latitude
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{ lat => { type => 'number' } }
+
+=cut
+
+sub latitude {
+	my ($self, %args) = @_;
+	my $lat = $args{lat};
+	croak 'Latitude out of range' if abs($lat) > 90;
+	return $lat;
+}
+
+=head2 level
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{ level => { type => 'integer' } }
+
+=cut
+
+sub level {
+	my ($self, %args) = @_;
+	my $level = $args{level};
+	croak 'Level out of range' unless abs($level) <= 5;
+	return $level;
+}
+
+=head2 count
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{ count => { type => 'integer' } }
+
+=cut
+
+sub count {
+	my ($self, %args) = @_;
+	my $count = $args{count};
+	croak 'Count out of range' if abs($count) >= 10;
+	return $count;
+}
+
+=head2 compound
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{ x => { type => 'number' }, flag => { type => 'boolean', optional => 1 } }
+
+=cut
+
+sub compound {
+	my ($self, %args) = @_;
+	my $x = $args{x};
+	croak 'Bad x' if abs($x) > 5 && $args{flag};
+	return $x;
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'GuardModule.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+
+	my $lat = $schemas->{latitude}{input}{lat};
+	is($lat->{type}, 'number', 'an abs guard gives a number type');
+	is($lat->{min}, -90, 'abs > 90 has a symmetric minimum');
+	is($lat->{max}, 90, 'abs > 90 has a symmetric maximum');
+
+	my $level = $schemas->{level}{input}{level};
+	is($level->{min}, -5, 'unless abs <= 5 accepts the minimum');
+	is($level->{max}, 5, 'unless abs <= 5 accepts the maximum');
+
+	my $count = $schemas->{count}{input}{count};
+	is($count->{min}, -9, 'a strict integer abs guard excludes the bound itself from the minimum');
+	is($count->{max}, 9, 'a strict integer abs guard excludes the bound itself from the maximum');
+
+	my $x = $schemas->{compound}{input}{x};
+	ok(!exists($x->{min}) && !exists($x->{max}),
+		'a compound condition does not invent a bound for x');
+};
+
+subtest 'an inherited parent constructor is serialized as new: ~' => sub {
+	my $src = <<'END_PM';
+package ChildModule;
+
+use parent 'ParentModule';
+
+sub value {
+	my $self = shift;
+	return $self->{value};
+}
+
+1;
+END_PM
+
+	my ($pm, $tmpdir) = _make_pm($src, 'ChildModule.pm');
+	my $out = File::Spec->catdir($tmpdir, 'schemas');
+	my $e = App::Test::Generator::SchemaExtractor->new(
+		input_file => $pm,
+		output_dir => $out,
+	);
+	my $schemas = $e->extract_all(no_write => 0);
+
+	is($schemas->{value}{new}, 'ParentModule',
+		'an instance method without its own new records the parent constructor');
+
+	my $yaml = do {
+		open my $fh, '<', File::Spec->catfile($out, 'value.yml') or die $!;
+		local $/;
+		<$fh>;
+	};
+	like($yaml, qr/^new: ~$/m, 'the parent constructor becomes new: ~');
+	unlike($yaml, qr/^new: ParentModule$/m, 'the parent class name is not written as a constructor');
+};
+
+subtest 'exit and computed-file bodies are skipped with reasons' => sub {
+	my $src = <<'END_PM';
+package SkipModule;
+
+use Carp qw(croak);
+
+sub quit_now {
+	my ($self) = @_;
+	exit 1;
+}
+
+sub cached_data {
+	my ($self) = @_;
+	my $path = $self->data_file();
+	croak "Can't open $path: $!" unless -e $path;
+	open my $fh, '<', $path or die "Can't open $path: $!";
+	local $/;
+	return <$fh>;
+}
+
+sub load_cached_data {
+	my ($self) = @_;
+	return $self->cached_data();
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'SkipModule.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+
+	is($schemas->{quit_now}{skip}, 'exits the process, which a fuzzer cannot capture',
+		'exit is skipped with the process-exit reason');
+	is($schemas->{cached_data}{skip}, 'needs an existing data file whose path it computes',
+		'a path computed from the object is skipped with the data-file reason');
+	like($schemas->{load_cached_data}{skip} // '',
+		qr/^calls cached_data\(\), which is skipped: needs an existing data file/,
+		'a caller inherits the computed-file skip');
+};
+
+subtest 'arrayref elements checked against a regex get a string element schema' => sub {
+	my $src = <<'END_PM';
+package ElementModule;
+
+use Carp qw(croak);
+use Readonly;
+
+Readonly my $COUNTRY_CODE => qr/\A[A-Za-z]{2}\z/;
+
+=head2 countries
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{ countries => { type => 'arrayref' } }
+
+=cut
+
+sub countries {
+	my ($countries) = @_;
+	foreach my $code (grep { length } @{$countries}) {
+		croak "Invalid country code '$code'" if $code !~ $COUNTRY_CODE;
+	}
+	return 1;
+}
+
+=head2 digits
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{ digits => { type => 'arrayref' } }
+
+=cut
+
+sub digits {
+	my ($digits) = @_;
+	foreach my $digit (@{$digits}) {
+		croak "Invalid digit '$digit'" if $digit !~ /\A[0-9]+\z/;
+	}
+	return 1;
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'ElementModule.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+
+	is_deeply($schemas->{countries}{input}{countries}{schema},
+		{ type => 'string', matches => '\A[A-Za-z]{2}\z' },
+		'a Readonly regex gives the arrayref element schema');
+	is_deeply($schemas->{digits}{input}{digits}{schema},
+		{ type => 'string', matches => '\A[0-9]+\z' },
+		'a literal regex gives the arrayref element schema');
+};
+
+subtest '-d checks mark a parameter as a directory' => sub {
+	my $src = <<'END_PM';
+package DirCheckModule;
+
+use Carp qw(croak);
+
+=head2 scan_path
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{ dir => { type => 'string' } }
+
+=cut
+
+sub scan_path {
+	my ($self, $dir) = @_;
+	croak 'Not a directory' unless -d $dir;
+	return $dir;
+}
+
+=head2 scan_named
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{ root => { type => 'string' }, label => { type => 'string' } }
+
+=cut
+
+sub scan_named {
+	my ($self, %args) = @_;
+	croak 'Not a directory' unless -d $args{root};
+	return $args{label};
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'DirCheckModule.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+
+	is($schemas->{scan_path}{input}{dir}{semantic}, 'directory',
+		'-d $dir marks the scalar parameter as a directory');
+	is($schemas->{scan_path}{input}{dir}{type}, 'string', 'and it is a string');
+	is($schemas->{scan_named}{input}{root}{semantic}, 'directory',
+		'-d $args{root} marks the named parameter as a directory');
+	is($schemas->{scan_named}{input}{root}{type}, 'string', 'and it is a string');
+	ok(!exists($schemas->{scan_named}{input}{label}{semantic}),
+		'a parameter not passed to -d is not marked as a directory');
 };
 
 done_testing();

@@ -6,7 +6,15 @@ use 5.008004;
 use FFI::Platypus;
 
 # ABSTRACT: An FFI function object
-our $VERSION = '2.12'; # VERSION
+our $VERSION = '2.17'; # VERSION
+
+# The C structure behind a function object belongs to the thread that
+# created it, and the thread may free it while a child still has a clone
+# of the object, so a child thread gets no copy of it at all.  (Functions
+# that were attached as subs can still be called, see FFI::Platypus::Function
+# attach.)  This only has any effect under ithreads; an unthreaded perl never
+# calls it.
+sub CLONE_SKIP { 1 }
 
 
 use overload '&{}' => sub {
@@ -127,7 +135,7 @@ FFI::Platypus::Function - An FFI function object
 
 =head1 VERSION
 
-version 2.12
+version 2.17
 
 =head1 SYNOPSIS
 

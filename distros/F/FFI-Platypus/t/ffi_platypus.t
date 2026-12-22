@@ -1,11 +1,12 @@
 use Test2::V0 -no_srand => 1;
+use Cwd qw( abs_path );
 use FFI::Platypus;
 use FFI::CheckLib;
 use Data::Dumper;
 use File::Spec;
 use FFI::Platypus::TypeParser;
 
-my @lib = find_lib lib => 'test', symbol => 'f0', libpath => 't/ffi';
+my @lib = find_lib lib => 'test', symbol => 'f0', libpath => abs_path('t/ffi');
 
 sub xdump ($)
 {
@@ -162,13 +163,28 @@ subtest 'custom type' => sub {
       xdump({ "${basic}_1" => $ffi->type_meta("baz_${basic}_2") });
     };
   }
+
+  subtest 'handlers in the metadata' => sub {
+    my %h = (
+      perl_to_native      => sub { 1 },
+      perl_to_native_post => sub { 2 },
+      native_to_perl      => sub { 3 },
+    );
+    $ffi->custom_type( meta_handlers_t => { native_type => 'sint32', %h } );
+    my $meta = $ffi->type_meta('meta_handlers_t');
+    # (the key names are truncated by ffi_pl_get_type_meta, so match on the prefix)
+    my @keys = sort grep { /^custom_/ } keys %$meta;
+    is scalar(@keys), 3, 'three handlers';
+    is [ map { ref $meta->{$_} } @keys ], [ 'REF', 'REF', 'REF' ], 'each is a reference to a code reference';
+    is [ sort map { ${ $meta->{$_} }->() } @keys ], [ 1, 2, 3 ], 'which is the handler';
+  };
 };
 
 subtest 'find lib' => sub {
 
   subtest 'find_lib' =>sub {
     my $ffi = FFI::Platypus->new;
-    $ffi->find_lib(lib => 'test', symbol => 'f0', libpath => 't/ffi');
+    $ffi->find_lib(lib => 'test', symbol => 'f0', libpath => abs_path('t/ffi'));
     my $address = $ffi->find_symbol('f0');
     ok $address, "found f0 = $address";
   };
@@ -221,7 +237,7 @@ subtest 'lib' => sub {
 
     my $ffi = FFI::Platypus->new;
 
-    my($lib) = find_lib lib => 'test', symbol => 'f0', libpath => 't/ffi';
+    my($lib) = find_lib lib => 'test', symbol => 'f0', libpath => abs_path('t/ffi');
     ok -e $lib, "exists $lib";
 
     eval { $ffi->lib($lib) };
@@ -254,7 +270,7 @@ subtest 'lib' => sub {
 
     my $ffi = FFI::Platypus->new;
 
-    my($lib) = find_lib lib => 'test', symbol => 'f0', libpath => 't/ffi';
+    my($lib) = find_lib lib => 'test', symbol => 'f0', libpath => abs_path('t/ffi');
     ok -e $lib, "exists $lib";
 
     eval { $ffi->lib(sub{ $lib }) };

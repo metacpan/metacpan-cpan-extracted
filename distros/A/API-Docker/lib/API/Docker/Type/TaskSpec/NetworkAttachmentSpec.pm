@@ -1,6 +1,6 @@
 package API::Docker::Type::TaskSpec::NetworkAttachmentSpec;
 # ABSTRACT: Read-only spec type for non-swarm containers attached to swarm overlay networks
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -22,17 +22,17 @@ API::Docker::Type::TaskSpec::NetworkAttachmentSpec - Read-only spec type for non
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
 Generated from the inline C<NetworkAttachmentSpec> schema of the C<TaskSpec>
 definition in C<spec/v1.51.yaml>.
 
-> B<Note>: ContainerSpec, NetworkAttachmentSpec, and PluginSpec are >
-mutually exclusive. PluginSpec is only used when the Runtime field > is set
-to C<plugin>. NetworkAttachmentSpec is used when the Runtime > field is set
-to C<attachment>.
+B<Note>: ContainerSpec, NetworkAttachmentSpec, and PluginSpec are mutually
+exclusive. PluginSpec is only used when the Runtime field is set to
+C<plugin>. NetworkAttachmentSpec is used when the Runtime field is set to
+C<attachment>.
 
 =head2 container_id
 

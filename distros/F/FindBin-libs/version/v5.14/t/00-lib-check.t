@@ -19,7 +19,7 @@ my $lib_d;
 BEGIN
 {
     use Cwd                   qw( abs_path );
-    use File::Spec::Functions qw( catdir catpath rel2abs splitdir splitpath );
+    use File::Spec::Functions qw( canonpath catdir catpath rel2abs splitdir splitpath );
     use List::Util            qw( first );
 
     my ( $vol, $dir )   = splitpath rel2abs $0;
@@ -46,8 +46,10 @@ BEGIN
 
         $t_dirz[-1] = 'lib';
 
+        # canonpath: abs_path gives '/' on MSWin32, catpath '\'.
+
         my $expect  = catpath $t_vol, ( catdir @t_dirz ), '';
-        my $found   = abs_path $lib_d;
+        my $found   = canonpath abs_path $lib_d;
 
         $found eq $expect
         or die "Bogus lib: symlink '$lib_d' resolves to '$found', "
@@ -165,22 +167,22 @@ my @layout_casez =
         name    => 'lib symlink outside the checkout: dies'
       , dirz    => [ '../elsewhere-lib' ]
       , linkz   => [ [ 'lib', '../elsewhere-lib' ] ]
-      , expect  => qr{ ^ Bogus [ ] lib: [ ] symlink [ ] '[^']+/dist/lib' [ ] resolves [ ] to [ ] '[^']+/elsewhere-lib', [ ] expected [ ] '[^']+/dist/lib' [ ] next [ ] to [ ] the [ ] test [ ] directory\. $ }x
+      , expect  => qr{ ^ Bogus [ ] lib: [ ] symlink [ ] '[^']+[\\/]dist[\\/]lib' [ ] resolves [ ] to [ ] '[^']+[\\/]elsewhere-lib', [ ] expected [ ] '[^']+[\\/]dist[\\/]lib' [ ] next [ ] to [ ] the [ ] test [ ] directory\. $ }x
     }
   , {
         name    => 'lib symlink to another dir in the checkout: dies'
       , dirz    => [ 'other' ]
       , linkz   => [ [ 'lib', 'other' ] ]
-      , expect  => qr{ ^ Bogus [ ] lib: [ ] symlink [ ] '[^']+/dist/lib' [ ] resolves [ ] to [ ] '[^']+/dist/other', [ ] expected [ ] '[^']+/dist/lib' }x
+      , expect  => qr{ ^ Bogus [ ] lib: [ ] symlink [ ] '[^']+[\\/]dist[\\/]lib' [ ] resolves [ ] to [ ] '[^']+[\\/]dist[\\/]other', [ ] expected [ ] '[^']+[\\/]dist[\\/]lib' }x
     }
   , {
         name    => 'dangling lib symlink: dies'
       , linkz   => [ [ 'lib', 'nonesuch' ] ]
-      , expect  => qr{ ^ Bogus [ ] test [ ] path: [ ] '[^']+/dist/lib' [ ] from [ ] 't/x/probe\.t' [ ] is [ ] not [ ] a [ ] directory\. $ }x
+      , expect  => qr{ ^ Bogus [ ] test [ ] path: [ ] '[^']+[\\/]dist[\\/]lib' [ ] from [ ] 't/x/probe\.t' [ ] is [ ] not [ ] a [ ] directory\. $ }x
     }
   , {
         name    => 'no lib: dies'
-      , expect  => qr{ ^ Bogus [ ] test [ ] path: [ ] '[^']+/dist/lib' [ ] from [ ] 't/x/probe\.t' [ ] is [ ] not [ ] a [ ] directory\. $ }x
+      , expect  => qr{ ^ Bogus [ ] test [ ] path: [ ] '[^']+[\\/]dist[\\/]lib' [ ] from [ ] 't/x/probe\.t' [ ] is [ ] not [ ] a [ ] directory\. $ }x
     }
   , {
         name    => "no 't' directory: dies"
@@ -193,12 +195,29 @@ my @layout_casez =
 
 my $start_d = getcwd;
 
+# symlink is unimplemented on some MSWin32 perls and needs a privilege
+# on others: the layouts using one are skipped where none can be made.
+
+my $can_link
+= eval { symlink 'probe', catfile tempdir( CLEANUP => 1 ), 'link' }
+|| '';
+
 for my $case ( @layout_casez )
 {
     my ( $name, $expect ) = @{ $case }{ qw( name expect ) };
 
     my $dirz    = $case->{ dirz  } // [];
     my $linkz   = $case->{ linkz } // [];
+
+    if( @$linkz && ! $can_link )
+    {
+        SKIP:
+        {
+            skip "lib check: $name: no symlinks on $^O", 1;
+        }
+
+        next;
+    }
     my $argz    = $case->{ argz  } // [];
     my $probe   = $case->{ probe } // 't/x/probe.t';
     my $run     = $case->{ run   } // 't/x/probe.t';
@@ -248,7 +267,9 @@ for my $case ( @layout_casez )
     chdir $start_d
     or die "chdir '$start_d': $!\n";
 
-    chomp $line;
+    # the probe's "\r\n" on MSWin32 leaves a "\r" after chomp.
+
+    $line =~ s{ \s+ \z }{}x;
 
     like $line, $expect, "lib check: $name";
 }

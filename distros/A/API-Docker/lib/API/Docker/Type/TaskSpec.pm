@@ -1,6 +1,6 @@
 package API::Docker::Type::TaskSpec;
 # ABSTRACT: User modifiable task configuration
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::NetworkAttachmentConfig;
 use API::Docker::Type::TaskSpec::ContainerSpec;
@@ -57,7 +57,7 @@ API::Docker::Type::TaskSpec - User modifiable task configuration
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -67,29 +67,29 @@ Generated from the C<TaskSpec> definition of C<spec/v1.51.yaml>.
 
 Plugin spec for the service. *(Experimental release only.)*
 
-> B<Note>: ContainerSpec, NetworkAttachmentSpec, and PluginSpec are >
-mutually exclusive. PluginSpec is only used when the Runtime field > is set
-to C<plugin>. NetworkAttachmentSpec is used when the Runtime > field is set
-to C<attachment>. See L<API::Docker::Type::TaskSpec::PluginSpec>.
+B<Note>: ContainerSpec, NetworkAttachmentSpec, and PluginSpec are mutually
+exclusive. PluginSpec is only used when the Runtime field is set to
+C<plugin>. NetworkAttachmentSpec is used when the Runtime field is set to
+C<attachment>. See L<API::Docker::Type::TaskSpec::PluginSpec>.
 
 =head2 container_spec
 
 Container spec for the service.
 
-> B<Note>: ContainerSpec, NetworkAttachmentSpec, and PluginSpec are >
-mutually exclusive. PluginSpec is only used when the Runtime field > is set
-to C<plugin>. NetworkAttachmentSpec is used when the Runtime > field is set
-to C<attachment>. See L<API::Docker::Type::TaskSpec::ContainerSpec>.
+B<Note>: ContainerSpec, NetworkAttachmentSpec, and PluginSpec are mutually
+exclusive. PluginSpec is only used when the Runtime field is set to
+C<plugin>. NetworkAttachmentSpec is used when the Runtime field is set to
+C<attachment>. See L<API::Docker::Type::TaskSpec::ContainerSpec>.
 
 =head2 network_attachment_spec
 
 Read-only spec type for non-swarm containers attached to swarm overlay
 networks.
 
-> B<Note>: ContainerSpec, NetworkAttachmentSpec, and PluginSpec are >
-mutually exclusive. PluginSpec is only used when the Runtime field > is set
-to C<plugin>. NetworkAttachmentSpec is used when the Runtime > field is set
-to C<attachment>. See L<API::Docker::Type::TaskSpec::NetworkAttachmentSpec>.
+B<Note>: ContainerSpec, NetworkAttachmentSpec, and PluginSpec are mutually
+exclusive. PluginSpec is only used when the Runtime field is set to
+C<plugin>. NetworkAttachmentSpec is used when the Runtime field is set to
+C<attachment>. See L<API::Docker::Type::TaskSpec::NetworkAttachmentSpec>.
 
 =head2 resources
 

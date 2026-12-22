@@ -1,6 +1,6 @@
 package API::Docker::Type::TaskSpec::ContainerSpec::Config::File;
 # ABSTRACT: A specific target that is backed by a file
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -31,14 +31,14 @@ API::Docker::Type::TaskSpec::ContainerSpec::Config::File - A specific target tha
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
 Generated from the inline C<File> schema of
 C<TaskSpec.ContainerSpec.Configs> in C<spec/v1.51.yaml>.
 
-> B<Note>: C<Configs.File> and C<Configs.Runtime> are mutually exclusive.
+B<Note>: C<Configs.File> and C<Configs.Runtime> are mutually exclusive.
 
 =head2 name
 

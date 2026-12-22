@@ -1,14 +1,43 @@
-use inc::Module::Install;
+use 5.008;
+use strict;
+use warnings;
+use ExtUtils::MakeMaker;
 
-name           'Number-WithError-LaTeX';
-all_from       'lib/Number/WithError/LaTeX.pm';
-requires       'Params::Util'            => '0.10';
-requires       'prefork'                 => '1.00';
-requires       'Math::BigFloat'          => '0';
-requires       'Number::WithError'       => '0.08';
-requires       'TeX::Encode'             => '0.4';
+WriteMakefile(
+    NAME             => 'Number::WithError::LaTeX',
+    AUTHOR           => 'Steffen Mueller <github@steffen-mueller.net>',
+    VERSION_FROM     => 'lib/Number/WithError/LaTeX.pm',
+    ABSTRACT_FROM    => 'lib/Number/WithError/LaTeX.pm',
+    LICENSE          => 'perl_5',
+    MIN_PERL_VERSION => '5.008',
 
-build_requires 'Test::More'              => '0.47';
-build_requires 'Test::LectroTest'        => '0';
+    CONFIGURE_REQUIRES => {
+        'ExtUtils::MakeMaker' => '6.64',
+    },
 
-WriteAll();
+    TEST_REQUIRES => {
+        'Test::More' => '0.88',
+    },
+
+    PREREQ_PM => {
+        'Number::WithError' => '1.10',
+        'TeX::Encode'       => '0.4',
+    },
+
+    META_MERGE => {
+        'meta-spec' => { version => 2 },
+        resources   => {
+            repository => {
+                type => 'git',
+                url  => 'https://github.com/tsee/p5-Number-WithError-LaTeX.git',
+                web  => 'https://github.com/tsee/p5-Number-WithError-LaTeX',
+            },
+            bugtracker => {
+                web => 'https://github.com/tsee/p5-Number-WithError-LaTeX/issues',
+            },
+        },
+    },
+
+    dist  => { COMPRESS => 'gzip -9f', SUFFIX => 'gz' },
+    clean => { FILES => 'Number-WithError-LaTeX-*' },
+);

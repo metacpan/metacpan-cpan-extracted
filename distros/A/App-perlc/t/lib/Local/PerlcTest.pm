@@ -13,6 +13,7 @@ BEGIN {
         reset_singletons
         run_perlc
         run_perlc_in
+        skip_reason_for_making_symlinks
         skip_reason_for_perlcrc_in_inc
         skip_reason_for_symlinks
         temp_dir
@@ -245,6 +246,27 @@ sub skip_reason_for_perlcrc_in_inc {
     return $skip_reason;
 }
 
+# Reason to skip a test that makes symlinks: this perl has no symlink, or making
+# one failed, as on Windows without Developer Mode or admin rights (#501).
+# undef if one was made.  Links to a missing target: one to its own dir is a
+# loop.
+#
+#     if ( my $skip_reason = skip_reason_for_making_symlinks() ) {
+#         skip_all $skip_reason;
+#     }
+sub skip_reason_for_making_symlinks {
+    return 'symlinks unsupported' if !eval { symlink '', ''; 1 };
+
+    my $link = temp_dir('symlink_probe')->child('link');
+
+    my $skip_reason
+        = symlink( 'missing', $link )
+        ? undef
+        : "can't make symlinks: $!";
+
+    return $skip_reason;
+}
+
 # Reason to skip a test of following symlinks: this perl can't make them, or
 # it's Windows, where realpath doesn't resolve a linked dir (#470).  undef if
 # neither.
@@ -253,10 +275,8 @@ sub skip_reason_for_perlcrc_in_inc {
 #         skip_all $skip_reason;
 #     }
 sub skip_reason_for_symlinks {
-    my $skip_reason
-        = !eval { symlink '', ''; 1 }  ? 'symlinks unsupported'
-        : $Config{osname} eq 'MSWin32' ? "realpath doesn't resolve symlinks on Windows (#470)"
-        :                                undef;
+    my $skip_reason = skip_reason_for_making_symlinks();
+    $skip_reason //= "realpath doesn't resolve symlinks on Windows (#470)" if $Config{osname} eq 'MSWin32';
 
     return $skip_reason;
 }
@@ -275,7 +295,13 @@ sub reset_singletons {
 
 # Packages loaded so far, from %INC
 sub loaded_classes {
-    my @loaded_classes = map { s{/}{::}gr =~ s{\.pm\z}{}r } grep {/\.pm\z/} keys %INC;
+    my @loaded_classes = grep {/\.pm\z/} keys %INC;
+
+    # File names to package names
+    for my $loaded_class (@loaded_classes) {
+        $loaded_class =~ s{/}{::}g;
+        $loaded_class =~ s{\.pm\z}{};
+    }
 
     return @loaded_classes;
 }

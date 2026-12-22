@@ -32,6 +32,7 @@ t/14-dropped-members.t
 t/15-ispproxy.t
 t/16-ipv6-spellings.t
 t/17-answer-bound.t
+t/18-zoned-address.t
 t/lib/VPNDetectionTest.pm
 t/lib/VPNDetectionTest/Origin.pm
 testdata/testdata.json

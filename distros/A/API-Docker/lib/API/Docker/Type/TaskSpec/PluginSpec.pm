@@ -1,6 +1,6 @@
 package API::Docker::Type::TaskSpec::PluginSpec;
 # ABSTRACT: Plugin spec for the service
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::PluginPrivilege;
 use namespace::clean;
@@ -32,7 +32,7 @@ API::Docker::Type::TaskSpec::PluginSpec - Plugin spec for the service
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -41,10 +41,10 @@ in C<spec/v1.51.yaml>.
 
 *(Experimental release only.)*
 
-> B<Note>: ContainerSpec, NetworkAttachmentSpec, and PluginSpec are >
-mutually exclusive. PluginSpec is only used when the Runtime field > is set
-to C<plugin>. NetworkAttachmentSpec is used when the Runtime > field is set
-to C<attachment>.
+B<Note>: ContainerSpec, NetworkAttachmentSpec, and PluginSpec are mutually
+exclusive. PluginSpec is only used when the Runtime field is set to
+C<plugin>. NetworkAttachmentSpec is used when the Runtime field is set to
+C<attachment>.
 
 =head2 name
 

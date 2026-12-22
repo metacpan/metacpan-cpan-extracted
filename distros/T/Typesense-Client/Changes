@@ -1,5 +1,62 @@
 Revision history for Typesense-Client
 
+0.002     2026-12-22 01:37:38+01:00 Europe/Madrid
+  - Imports, exports and snapshots are no longer cut after 40 seconds
+    without traffic: that was Mojo::UserAgent's inactivity timeout, which
+    ignored bulk_timeout.
+  - Booleans in search parameters (\1, \0, Mojo::JSON->true, native ones) are
+    sent as true/false. Typesense read the "1" sent before as false.
+  - INCOMPATIBLE: a successful response that is not JSON (a proxy's HTML
+    page) is an error. It used to be {}, a search that found nothing.
+  - A list in a search parameter (query_by => [qw(name brand)]) is joined
+    with commas, as the Python and Ruby clients do. Before, a GET sent
+    repeated keys and Typesense used only the last field, silently; in a
+    multi_search body the whole request was refused with a 400.
+  - A hash or other reference in a search parameter dies before the
+    request, naming the parameter, instead of travelling as "HASH(0x...)".
+  - New retries and retry_delay options, off by default: repeat after a
+    failed connection or a 503, only requests that are safe to repeat.
+  - New documents->export_each($collection, $callback): exports without
+    holding the collection in memory.
+  - The _p methods always reject with their own error; fail_open and
+    last_error apply only to the blocking ones.
+  - New examples: search with a fallback, and an asynchronous Mojolicious
+    endpoint.
+  - Typesense v30 support. Tested against 27.1, 28.0, 29.0 and 30.2
+    (./dev/test.sh matrix).
+  - New synonym_sets and curation_sets delegates (v30), with idempotent
+    deletes and escaped paths.
+  - On v30, synonyms and overrides (whose endpoints v30 removed) fail with
+    an error that names the replacement, instead of a bare 404 that a
+    delete reported as "not found".
+  - Analytics: create_rules (one or several), send_event, list_events,
+    flush, status, rules(rule_tag => ...); delete_rule reports a missing
+    rule as not_found on v30 too, where the server answers 400.
+  - multi_search: union => 1 (v28+), sent in the body.
+  - search: past 4,000 characters of query string, posted through
+    /multi_search instead of failing.
+  - snapshot(), needed before upgrading to v30.
+  - Import and delete_by_filter pass Typesense parameters through
+    (dirty_values, return_id, batch_size, truncate...).
+  - Error endpoints no longer carry the query string.
+  - POD: supported versions, and a tested upgrade path to v30.
+  - Add native promise-based HTTP and resource methods: every network
+    operation has a _p counterpart returning a Mojo::Promise.
+  - Add sequential non-blocking bulk import and export.
+  - An error response whose body is not a JSON object no longer breaks the
+    error message.
+  - INCOMPATIBLE: deleting something that does not exist now returns
+    { not_found => 1 } instead of undef. In fail_open mode undef also meant
+    "the request failed", so the two could not be told apart.
+  - Unknown constructor arguments now die (:strict(params) on every class).
+    A misspelt option used to be accepted and ignored.
+  - New failed_searches(): lists the searches of a multi_search result that
+    failed inside an HTTP 200.
+  - import_docs: when a batch fails, the error carries the summary of the
+    batches already indexed in ->partial. batch_size must be a positive
+    integer (0 looped forever).
+  - Collection names, document ids and other path segments are escaped.
+
 0.001     2026-08-29 01:53:21+02:00 Europe/Madrid
   - First release. Full Typesense v28+ API surface: collections, documents
     (including JSONL import/export), aliases, search and multi_search,

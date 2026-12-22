@@ -6,7 +6,7 @@ use diagnostics;
 use mro 'c3';
 use English qw(-no_match_vars);
 use Carp qw[carp croak confess cluck longmess shortmess];
-our $VERSION = 38;
+our $VERSION = 39;
 use autodie qw( close );
 use Array::Contains;
 use utf8;
@@ -17,7 +17,7 @@ no warnings qw(experimental::builtin); ## no critic (TestingAndDebugging::Prohib
 #---AUTOPRAGMAEND---
 
 use XML::Simple;
-use Time::HiRes qw(sleep usleep time);
+use Time::HiRes qw(sleep usleep time clock_gettime CLOCK_MONOTONIC);
 use Sys::Hostname;
 use Errno;
 use IO::Socket::IP;
@@ -32,6 +32,13 @@ use Scalar::Util qw(looks_like_number weaken);
 use Readonly;
 Readonly my $SSL_SESS_CACHE_OFF => 0x0000;
 
+# Version of the server-to-server (interclacks) protocol. Both ends of a link must
+# speak the same one, otherwise the link is refused. Client protocol is not affected.
+Readonly my $INTERCLACKS_PROTOCOL => 2;
+
+# Smallest difference between two cache entry versions (seconds)
+Readonly my $VERSION_STEP => 0.000001;
+
 my %overheadflags = (
     A => "auth_token", # Authentication token
     O => "auth_ok", # Authentication OK
@@ -42,14 +49,13 @@ my %overheadflags = (
     C => "close_all_connections",
     D => "discard_message",
     G => "forward_message",
-    I => "set_interclacks_mode", # value: true/false, disables 'G' and 'U'
+    I => "set_interclacks_mode", # value: "protocolversion serverid" or 0, disables 'G' and 'U'
     L => "lock_for_sync", # value: true/false, only available in interclacks client mode
     M => "informal_message", # informal message, no further operation on it
     N => "no_logging",
     S => "shutdown_service", # value: positive number (number in seconds before shutdown). If interclacks clients are present, should be high
                              # enough to flush all buffers to them
 
-    T => 'timestamp',        # Used before KEYSYNC to compensate for time drift between different systems
     U => "return_to_sender",
     Z => "no_flags", # Only sent when no other flags are set
 );
@@ -148,6 +154,8 @@ sub runOnce($self) {
 
     $self->{workCount} = 0;
 
+    $self->_handleClockJump();
+
     my $now = $self->_getTime();
     if($self->{savecache} && $now > ($self->{lastsavecache} + $self->{persistanceinterval})) {
         $self->{lastsavecache} = $now;
@@ -224,6 +232,7 @@ sub runOnce($self) {
 
             $self->{nodebug} = 0;
             $self->{sendinterclacks} = 1;
+            $self->{interclacksmessage} = $inmsg; # Cache commands replace this with their versioned form
             $self->{discardafterlogging} = 0;
             # Handle OVERHEAD messages before logging (for handling 'N' flag correctly)
             $self->_handleMessageOverhead($cid, $inmsg);
@@ -268,12 +277,7 @@ sub runOnce($self) {
 
             # forward interclacks messages
             if($self->{sendinterclacks}) {
-                foreach my $interclackscid (keys %{$self->{clients}}) {
-                    if($cid eq $interclackscid || !$self->{clients}->{$interclackscid}->{interclacks}) {
-                        next;
-                    }
-                    $self->{clients}->{$interclackscid}->{outbuffer} .= $inmsg . "\r\n";
-                }
+                $self->_sendToInterclacks($self->{interclacksmessage}, $cid);
             }
 
         }
@@ -350,7 +354,7 @@ sub _savePersistanceFile($self) {
         copy($self->{config}->{persistancefile}, $backfname);
     }
 
-    my $persistancedata = chr(0) . 'CLACKSV3' . Dump($self->{cache}) . chr(0) . 'CLACKSV3';
+    my $persistancedata = chr(0) . 'CLACKSV4' . Dump({cache => $self->{cache}, clearversion => $self->{clearversion}}) . chr(0) . 'CLACKSV4';
     $self->_writeBinFile($tempfname, $persistancedata);
     move($tempfname, $self->{config}->{persistancefile});
 
@@ -383,6 +387,307 @@ sub _getTime($self) {
     my $now = time + $self->{timeoffset};
 
     return $now;
+}
+
+# All our timers use wall clock time. If somebody steps the clock, shift every running
+# timer by the same amount. Otherwise a step backwards would stop pings and interclacks
+# reconnects until the clock has caught up again, and a step forward would time out
+# every single client.
+sub _handleClockJump($self) {
+    my $offset = time - clock_gettime(CLOCK_MONOTONIC);
+    if(!defined($self->{clockoffset})) {
+        $self->{clockoffset} = $offset;
+        return;
+    }
+
+    my $jump = $offset - $self->{clockoffset};
+    $self->{clockoffset} = $offset;
+    # Small adjustments (NTP slewing) are harmless
+    return if(abs($jump) < 0.5);
+
+    print STDERR "System clock jumped by $jump seconds, adjusting timers\n";
+
+    foreach my $timer (qw[nextinterclackscheck nextcachecleanup lastsavecache shutdowntime]) {
+        $self->{$timer} += $jump if($self->{$timer});
+    }
+    foreach my $cid (keys %{$self->{clients}}) {
+        my $client = $self->{clients}->{$cid};
+        # Zero means "disabled" or "not running" for some of these
+        foreach my $timer (qw[lastping lastinterclacksping lastmessage authtimeout failtime writefailtime]) {
+            $client->{$timer} += $jump if($client->{$timer});
+        }
+        foreach my $message (@{$client->{inmessages}}, @{$client->{outmessages}}) {
+            $message->{releasetime} += $jump;
+        }
+    }
+
+    return;
+}
+
+# ---- Versioned cache entries ----
+#
+# Every write to the cache gets a version (timestamp + server ID) from the server that
+# FIRST receives it. This version is never changed afterwards. All servers on the network
+# only accept a write if its version is higher than what they already have, so all of them
+# end up with the same value, no matter in which order the messages arrive.
+
+# Remember the highest version timestamp we have seen
+sub _seenVersion($self, $timestamp) {
+    if($timestamp > $self->{highestversion}) {
+        $self->{highestversion} = $timestamp;
+    }
+    return;
+}
+
+# Timestamp for a new write. Always higher than anything we have seen so far, even if
+# our own clock is running behind the clocks of other servers.
+sub _newVersion($self) {
+    my $timestamp = $self->_getTime();
+    if($timestamp < $self->{highestversion} + $VERSION_STEP) {
+        $timestamp = $self->{highestversion} + $VERSION_STEP;
+    }
+    $timestamp = sprintf('%.6f', $timestamp);
+    $self->{highestversion} = $timestamp;
+
+    return $timestamp;
+}
+
+# Compare version of a message to a cache entry (or clearversion): -1 older, 0 same, 1 newer
+sub _compareVersion($self, $timestamp, $serverid, $entry) {
+    return $timestamp <=> $entry->{cachetime} || $serverid cmp $entry->{serverid};
+}
+
+# mode: U = value, D = deleted, S = value from SETANDSTORE
+sub _keyversionMessage($self, $ckey, $mode = '') {
+    my $entry = $self->{cache}->{$ckey};
+    if($mode eq '') {
+        $mode = $entry->{deleted} ? 'D' : 'U';
+    }
+
+    # Send the age instead of a timestamp, so it doesn't matter if the clocks differ
+    my $age = $self->_getTime() - $entry->{accesstime};
+    $age = 0 if($age < 0);
+
+    return 'KEYVERSION ' . $entry->{cachetime} . ' ' . $entry->{serverid} . ' ' . sprintf('%.3f', $age) . ' ' . $mode . ' ' . $ckey . '=' . $entry->{data};
+}
+
+# Write from one of our own clients
+sub _localWrite($self, $ckey, $value, $deleted = 0) {
+    my $now = $self->_getTime();
+    $self->{cache}->{$ckey} = {
+        data => $value,
+        cachetime => $self->_newVersion(),
+        serverid => $self->{serverid},
+        accesstime => $now,
+        announced => $now,
+        deleted => $deleted,
+    };
+    $self->{savecache} = 1;
+    return;
+}
+
+# INCREMENT and DECREMENT are forwarded as operation, not as value. This way, no counts
+# get lost if multiple servers count on the same key at the same time.
+sub _localCount($self, $ckey, $step) {
+    my $timestamp = $self->_newVersion();
+    $self->_applyCount($ckey, $step, $timestamp, $self->{serverid});
+    $self->{interclacksmessage} = 'KEYVERSION ' . $timestamp . ' ' . $self->{serverid} . ' 0 I ' . $ckey . '=' . $step;
+    return;
+}
+
+# Returns true if the operation was applied
+sub _applyCount($self, $ckey, $step, $timestamp, $serverid) {
+    my $now = $self->_getTime();
+    my $entry = $self->{cache}->{$ckey};
+    my $oldval = 0;
+
+    if(defined($entry)) {
+        my $isnewer = $self->_compareVersion($timestamp, $serverid, $entry) > 0;
+        if($entry->{deleted}) {
+            return false if(!$isnewer);
+        } else {
+            $oldval = $entry->{data} if(looks_like_number($entry->{data}));
+            if(!$isnewer) {
+                # Still counts, but the entry keeps the higher version
+                ($timestamp, $serverid) = ($entry->{cachetime}, $entry->{serverid});
+            }
+        }
+    }
+
+    $self->{cache}->{$ckey} = {
+        data => $oldval + $step,
+        cachetime => $timestamp,
+        serverid => $serverid,
+        accesstime => $now,
+        announced => $now,
+        deleted => 0,
+    };
+    $self->{savecache} = 1;
+
+    return true;
+}
+
+# Versioned write from another server
+sub _handleKeyversion($self, $cid, $timestamp, $serverid, $age, $mode, $ckey, $cval) {
+    $self->{sendinterclacks} = 0;
+    if(!looks_like_number($timestamp) || !looks_like_number($age)) {
+        print STDERR "Invalid KEYVERSION from $cid for key $ckey\n";
+        return;
+    }
+
+    my $now = $self->_getTime();
+    $self->_seenVersion($timestamp);
+
+    # Written before the last CLEARCACHE?
+    if(defined($self->{clearversion}) && $self->_compareVersion($timestamp, $serverid, $self->{clearversion}) <= 0) {
+        return;
+    }
+
+    if($mode eq 'I') {
+        $self->{sendinterclacks} = 1 if(looks_like_number($cval) && $self->_applyCount($ckey, $cval, $timestamp, $serverid));
+        return;
+    }
+
+    my $accesstime = $now - $age;
+    my $deleted = $mode eq 'D' ? 1 : 0;
+    my $entry = $self->{cache}->{$ckey};
+
+    if(defined($entry) && $self->_compareVersion($timestamp, $serverid, $entry) <= 0) {
+        # We already have this or something newer. But the key might have been in use
+        # on the other server more recently than here.
+        if(!$deleted && !$entry->{deleted} && $accesstime > $entry->{accesstime}) {
+            $entry->{accesstime} = $accesstime;
+            $self->{savecache} = 1;
+            $self->_announceAccess($ckey, $cid);
+        }
+        return;
+    }
+
+    if(!$deleted && defined($entry) && !$entry->{deleted} && $entry->{accesstime} > $accesstime) {
+        $accesstime = $entry->{accesstime};
+    }
+    $self->{cache}->{$ckey} = {
+        data => $deleted ? '' : $cval,
+        cachetime => $timestamp,
+        serverid => $serverid,
+        accesstime => $accesstime,
+        announced => $accesstime,
+        deleted => $deleted,
+    };
+    $self->{savecache} = 1;
+    $self->{sendinterclacks} = 1;
+
+    if($mode eq 'S') {
+        # Only the winning write gets here, so listeners end up with the same value as the cache
+        push @{$self->{outbox}}, {
+            sender => $cid,
+            type => 'SETANDSTORE',
+            name => $ckey,
+            value => $cval,
+        };
+    }
+
+    return;
+}
+
+# Tell the other servers every now and then that a key is still in use. Otherwise, a key
+# that is only read on one server would go stale and disappear on all others.
+sub _announceAccess($self, $ckey, $excludecid) {
+    my $entry = $self->{cache}->{$ckey};
+    if($entry->{accesstime} - $entry->{announced} < $self->{config}->{stalecachetime} / 10) {
+        return;
+    }
+    $entry->{announced} = $entry->{accesstime};
+    $self->_sendToInterclacks($self->_keyversionMessage($ckey), $excludecid);
+
+    return;
+}
+
+# Forget everything that was written before CLEARCACHE was called
+sub _clearCache($self, $timestamp, $serverid) {
+    $self->{clearversion} = {
+        cachetime => $timestamp,
+        serverid => $serverid,
+    };
+    foreach my $ckey (keys %{$self->{cache}}) {
+        if($self->_compareVersion($timestamp, $serverid, $self->{cache}->{$ckey}) >= 0) {
+            delete $self->{cache}->{$ckey};
+        }
+    }
+    $self->{savecache} = 1;
+    $self->{interclacksmessage} = 'CLEARVERSION ' . $timestamp . ' ' . $serverid;
+
+    return;
+}
+
+sub _sendToInterclacks($self, $message, $excludecid) {
+    foreach my $cid (keys %{$self->{clients}}) {
+        next if($cid eq $excludecid || !$self->{clients}->{$cid}->{interclacks});
+        $self->{clients}->{$cid}->{outbuffer} .= $message . "\r\n";
+    }
+    return;
+}
+
+# Send our complete cache to another server
+sub _sendFullSync($self, $cid) {
+    if(defined($self->{clearversion})) {
+        $self->{clients}->{$cid}->{outbuffer} .= 'CLEARVERSION ' . $self->{clearversion}->{cachetime} . ' ' . $self->{clearversion}->{serverid} . "\r\n";
+    }
+    foreach my $ckey (sort keys %{$self->{cache}}) {
+        $self->{clients}->{$cid}->{outbuffer} .= $self->_keyversionMessage($ckey) . "\r\n";
+    }
+    return;
+}
+
+# Check the "protocolversion serverid" value sent by the other server. Returns true if we
+# can talk to it. If not, tell the other side why and disconnect.
+sub _checkInterclacksPeer($self, $cid, $value) {
+    my ($protocol, $peerid) = split/\ /, $value, 2;
+
+    my $error;
+    if(!defined($peerid) || $peerid eq '' || $protocol ne $INTERCLACKS_PROTOCOL) {
+        $error = 'interclacks_version_mismatch (need interclacks protocol ' . $INTERCLACKS_PROTOCOL . ', please upgrade all servers)';
+    } elsif($peerid eq $self->{serverid}) {
+        $error = 'interclacks_duplicate_serverid (both servers are called ' . $peerid . ', change hostname or appname)';
+    }
+
+    if(defined($error)) {
+        print STDERR "Refusing interclacks link with $cid: $error\n";
+        $self->{clients}->{$cid}->{interclacks} = 0;
+        $self->{clients}->{$cid}->{outbuffer} .= 'OVERHEAD E ' . $error . "\r\n";
+        push @{$self->{toremove}}, $cid;
+        return false;
+    }
+
+    $self->{clients}->{$cid}->{peerid} = $peerid;
+    print "Interclacks link with server $peerid\n";
+    return true;
+}
+
+# Drive the TLS handshake of a connection without ever blocking the main loop. A peer that
+# connects but never finishes its handshake gets removed by the authentication timeout.
+sub _continueHandshake($self, $cid) {
+    my $client = $self->{clients}->{$cid};
+    my $ok = 0;
+    eval { ## no critic (ErrorHandling::RequireCheckingReturnValueOfEval)
+        $ok = $client->{interclacksclient} ? $client->{socket}->connect_SSL : $client->{socket}->accept_SSL;
+    };
+    if($ok) {
+        $client->{sslpending} = 0;
+        $client->{sslwantwrite} = 0;
+        $self->{workCount}++;
+        return;
+    }
+
+    if($SSL_ERROR == SSL_WANT_READ || $SSL_ERROR == SSL_WANT_WRITE) {
+        $client->{sslwantwrite} = $SSL_ERROR == SSL_WANT_WRITE ? 1 : 0;
+        return;
+    }
+
+    print STDERR "startSSL failed for $cid: ", $SSL_ERROR, "\n";
+    push @{$self->{toremove}}, $cid;
+
+    return;
 }
 
 # Returns a process-monotonic serial number used to make client CIDs unique.
@@ -520,6 +825,15 @@ sub _init($self) {
 
     $self->{config} = $config;
 
+    # Unique name of this server on the interclacks network: hostname plus application name
+    my $appname = $config->{appname};
+    if(!defined($appname) || ref $appname || $appname eq '') {
+        $appname = $self->{configfile};
+    }
+    $self->{serverid} = lc($hname) . ':' . lc($appname);
+    $self->{serverid} =~ s/[^a-z0-9\:\.\-]+/_/g;
+    print "Server ID is ", $self->{serverid}, "\n";
+
     if(!defined($self->{config}->{throttle}->{maxsleep})) {
         $self->{config}->{throttle}->{maxsleep} = 100;
     }
@@ -614,10 +928,16 @@ sub _init($self) {
     }
 
     if(!defined($self->{config}->{deletedcachetime})) {
-        $self->{config}->{deletedcachetime} = 60 * 60; # 1 hour
+        $self->{config}->{deletedcachetime} = 60 * 60 * 24 * 2; # 2 days
     }
     if(!defined($self->{config}->{stalecachetime})) {
         $self->{config}->{stalecachetime} = 60 * 60 * 24; # 1 day
+    }
+    if($self->{config}->{deletedcachetime} <= $self->{config}->{stalecachetime}) {
+        # We have to remember deletions longer than other servers keep an unused copy of the
+        # key. Otherwise, deleted keys come back to life after an interclacks link was down.
+        $self->{config}->{deletedcachetime} = $self->{config}->{stalecachetime} * 2;
+        print STDERR "deletedcachetime must be longer than stalecachetime, using ", $self->{config}->{deletedcachetime}, " seconds\n";
     }
 
     if(!defined($self->{config}->{cachecleaninterval})) {
@@ -657,6 +977,8 @@ sub _init($self) {
     $self->{selector} = IO::Select->new();
     $self->{interclackslock} = 0;
     $self->{nextinterclackscheck} = 0;
+    $self->{highestversion} = 0;
+    $self->{clearversion} = undef;
     $self->{keepRunning} = 1;
     $self->{nextcachecleanup} = 0;
     $self->{initHasRun} = 1;
@@ -816,7 +1138,9 @@ retry:
         # Invalid file
         return false;
     }
-    if(substr($data, 0, 9) ne chr(0) . 'CLACKSV3') {
+    # V3 only has the cache itself, V4 adds the version of the last CLEARCACHE
+    my $header = substr($data, 0, 9);
+    if($header ne chr(0) . 'CLACKSV3' && $header ne chr(0) . 'CLACKSV4') {
         if($alreadyupgraded) {
             carp("Upgrade resulted in invalog file (wrong prefix)");
             # Something went wrong with inplace upgrade
@@ -832,33 +1156,80 @@ retry:
     }
 
     if(length($data) < 18) {
-        carp("Incomplete V3 persistance file " . $fname . " (too small)!");
+        carp("Incomplete persistance file " . $fname . " (too small)!");
         return false;
     }
 
     substr($data, 0, 9, ''); # Remove header
 
-    if(substr($data, -9, 9) ne chr(0) . 'CLACKSV3') {
+    if(substr($data, -9, 9) ne $header) {
         # Missing end bytes
-        carp("Incomplete V3 persistance file " . $fname . " (missing end bytes)!");
+        carp("Incomplete persistance file " . $fname . " (missing end bytes)!");
         return false; # Fail
     }
     substr($data, -9, 9, ''); # Remove end bytes
 
     $self->{cache} = {};
+    $self->{clearversion} = undef;
     if(length($data)) {
-        my $loadok = 0;
+        my $loaded;
         eval { ## no critic (ErrorHandling::RequireCheckingReturnValueOfEval)
-            $self->{cache} = Load($data);
-            $loadok = 1;
+            $loaded = Load($data);
         };
-        if(!$loadok) {
-            carp("Invalid V3 persistance file " . $fname . "!");
+        if(ref $loaded ne 'HASH') {
+            carp("Invalid persistance file " . $fname . "!");
             return false; # Fail
+        }
+        if($header eq chr(0) . 'CLACKSV4') {
+            if(ref $loaded->{cache} ne 'HASH') {
+                carp("Invalid persistance file " . $fname . " (no cache data)!");
+                return false; # Fail
+            }
+            $self->{cache} = $loaded->{cache};
+            $self->{clearversion} = $loaded->{clearversion};
+        } else {
+            $self->{cache} = $loaded;
         }
     }
 
+    $self->_normalizeCache();
+
     return true;
+}
+
+# Make sure every cache entry has all required fields. Entries written by older
+# versions have no server ID, their cachetime becomes their version.
+sub _normalizeCache($self) {
+    my $now = $self->_getTime();
+
+    if(defined($self->{clearversion})) {
+        $self->_seenVersion($self->{clearversion}->{cachetime});
+    }
+
+    foreach my $ckey (keys %{$self->{cache}}) {
+        my $entry = $self->{cache}->{$ckey};
+        if(!defined($entry->{cachetime}) || !looks_like_number($entry->{cachetime})) {
+            $entry->{cachetime} = $now;
+        }
+        $entry->{cachetime} = sprintf('%.6f', $entry->{cachetime});
+        if(!defined($entry->{serverid}) || $entry->{serverid} eq '') {
+            $entry->{serverid} = '-';
+        }
+        $entry->{deleted} = (defined($entry->{deleted}) && $entry->{deleted}) ? 1 : 0;
+        if(!defined($entry->{accesstime}) || !looks_like_number($entry->{accesstime}) || !$entry->{accesstime}) {
+            # Old versions synced deleted entries without an access time
+            $entry->{accesstime} = $entry->{deleted} ? $entry->{cachetime} : $now;
+        }
+        if(!defined($entry->{announced})) {
+            $entry->{announced} = 0;
+        }
+        if(!defined($entry->{data})) {
+            $entry->{data} = '';
+        }
+        $self->_seenVersion($entry->{cachetime});
+    }
+
+    return;
 }
 
 sub _inplaceUpgrade($self, $fname) {
@@ -994,7 +1365,7 @@ sub _inplaceUpgrade($self, $fname) {
             data => '',
             cachetime => $cachetime,
             accesstime => $accesstime,
-            deleted => 0,
+            deleted => 1,
         };
     }
 
@@ -1038,22 +1409,23 @@ sub _addInterclacksLink($self) {
             print STDERR "Can't connect to MASTER via interclacks!\n";
         } else {
             print "connected to master\n";
+            my $sslpending = 0;
 
             if(ref $msocket ne 'IO::Socket::UNIX') {
                 # ONLY USE SSL WHEN RUNNING OVER THE NETWORK
                 # There is simply no point in running it over a local socket.
+                # The handshake itself is done in _continueHandshake()
+                $msocket->blocking(0);
                 my $encrypted = IO::Socket::SSL->start_SSL($msocket,
                                                            SSL_verify_mode => SSL_VERIFY_NONE,
+                                                           SSL_startHandshake => 0,
                 );
                 if(!$encrypted) {
-                    # Bare `next` was a bug here — there is no enclosing loop. Without an
-                    # explicit close the failed-handshake $msocket leaks a file descriptor.
-                    # Return cleanly; the next reconnect attempt will be scheduled by
-                    # nextinterclackscheck below.
                     print STDERR "startSSL failed (interclacks master): ", $SSL_ERROR, "\n";
                     $self->_safeCloseSocket($msocket);
                     return;
                 }
+                $sslpending = 1;
             }
 
             $msocket->blocking(0);
@@ -1067,9 +1439,11 @@ sub _addInterclacksLink($self) {
                 mirror => 0,
                 outbuffer => "CLACKS PageCamel $VERSION in interclacks client mode\r\n" .  # Tell the server we are using PageCamel Interclacks...
                              "OVERHEAD A " . $self->{authtoken} . "\r\n" .              # ...send Auth token
-                             "OVERHEAD I 1\r\n",                                        # ...and turn interclacks master mode ON on remote side
+                             "OVERHEAD I $INTERCLACKS_PROTOCOL " . $self->{serverid} . "\r\n", # ...and turn interclacks master mode ON on remote side
                 clientinfo => 'Interclacks link',
-                client_timeoffset => 0,
+                sslpending => $sslpending,
+                sslwantwrite => 0,
+                peerid => '',
                 interclacks => 1,
                 interclacksclient => 1,
                 lastinterclacksping => $now,
@@ -1153,11 +1527,13 @@ sub _addNewClients($self) {
                 }
             }
 
+            my $sslpending = 0;
             if(ref $clientsocket ne 'IO::Socket::UNIX') {
                 # ONLY USE SSL WHEN RUNNING OVER THE NETWORK
                 # There is simply no point in running it over a local socket.
                 my $encrypted = IO::Socket::SSL->start_SSL($clientsocket,
                                                            SSL_server => 1,
+                                                           SSL_startHandshake => 0, # see _continueHandshake()
                                                            SSL_cert_file => $self->{config}->{ssl}->{cert},
                                                            SSL_key_file => $self->{config}->{ssl}->{key},
                                                            SSL_cipher_list => 'ALL:!ADH:!RC4:+HIGH:+MEDIUM:!LOW:!SSLv2:!SSLv3!EXPORT',
@@ -1184,6 +1560,7 @@ sub _addNewClients($self) {
                     $self->_safeCloseSocket($clientsocket);
                     next;
                 }
+                $sslpending = 1;
             }
 
             $clientsocket->blocking(0);
@@ -1197,7 +1574,9 @@ sub _addNewClients($self) {
                 outbuffer => "CLACKS PageCamel $VERSION\r\n" .
                              "OVERHEAD M Authentication required\r\n",  # Informal message
                 clientinfo => 'UNKNOWN',
-                client_timeoffset => 0,
+                sslpending => $sslpending,
+                sslwantwrite => 0,
+                peerid => '',
                 host => $chost,
                 port => $cport,
                 interclacks => 0,
@@ -1336,6 +1715,7 @@ sub _disconnectClients($self) {
                 $flushed{$cid} = 1;
                 next if(!defined($self->{clients}->{$cid}));
                 next if(!length($self->{clients}->{$cid}->{outbuffer}));
+                next if($self->{clients}->{$cid}->{sslpending}); # Can't send anything yet
                 $anyremaining = 1;
                 print "Flushing $cid for removal...\n";
                 $self->_clientOutput($cid);
@@ -1397,6 +1777,12 @@ sub _clientInput($self) {
     #
     my $hasoutbufferwork = 0;
     foreach my $cid (keys %{$self->{clients}}) {
+        if($self->{clients}->{$cid}->{sslpending}) {
+            # Nothing can be sent before the TLS handshake is done
+            next if(!$self->{clients}->{$cid}->{sslwantwrite});
+            $hasoutbufferwork = 1;
+            last;
+        }
         if(length($self->{clients}->{$cid}->{outbuffer}) > 0) {
             # Found some work to do
             $hasoutbufferwork = 1;
@@ -1430,6 +1816,13 @@ sub _clientInput($self) {
     }
 
     my @inclients = $self->{selector}->can_read($selecttimeout);
+
+    foreach my $cid (keys %{$self->{clients}}) {
+        next if(!$self->{clients}->{$cid}->{sslpending});
+        next if(contains($cid, $self->{toremove}));
+        $self->_continueHandshake($cid);
+    }
+
     foreach my $clientsocket (@inclients) {
         # A readable LISTENER means a pending connection, which is
         # _addNewClients()' job, not ours. It is in the selector only so that
@@ -1441,6 +1834,7 @@ sub _clientInput($self) {
         # Skip if client already marked for removal or doesn't exist
         next if(!defined($self->{clients}->{$cid}));
         next if(contains($cid, $self->{toremove}));
+        next if($self->{clients}->{$cid}->{sslpending});
 
         my $totalread = 0;
         my $readchunksleft = 3;
@@ -1519,6 +1913,7 @@ sub _clientOutput($self, $forceclientid = '') {
         if($cid ne $forceclientid && contains($cid, $self->{toremove})) {
             next;
         }
+        next if($self->{clients}->{$cid}->{sslpending});
         if(length($self->{clients}->{$cid}->{outbuffer})) {
             $self->{clients}->{$cid}->{lastmessage} = $now;
         } elsif(($self->{clients}->{$cid}->{lastmessage} + 60) < $now) {
@@ -1609,7 +2004,7 @@ sub _cacheCleanup($self) {
     my $staletime = $now - $self->{config}->{stalecachetime};
     foreach my $ckey (keys %{$self->{cache}}) {
         # Clean deleted entries. Ignore any non-"DELETED" entries as these are run from a different timer
-        if($self->{cache}->{$ckey}->{deleted} && $self->{cache}->{$ckey}->{cachetime} < $deletedtime) {
+        if($self->{cache}->{$ckey}->{deleted} && $self->{cache}->{$ckey}->{accesstime} < $deletedtime) {
             delete $self->{cache}->{$ckey};
 
             my %tmp = (
@@ -1702,6 +2097,9 @@ sub _requirePermission($self, $cid, $type) {
         return 1;
     }
 
+    # Do NOT forward the refused command. Other servers trust our interclacks link and would run it.
+    $self->{sendinterclacks} = 0;
+
     my $now = $self->_getTime();
     push @{$self->{clients}->{$cid}->{outmessages}}, {releasetime => $now + $self->{clients}->{$cid}->{outmessagedelay}, message => 'OVERHEAD E permission_denied'};
 
@@ -1754,16 +2152,14 @@ sub _handleMessageOverhead($self, $cid, $inmsg) {
             return true;
         }
 
-        if($parsedflags{timestamp}) {
-            $now = $self->_getTime(); # Make sure we are at the "latest" $now. This is one of the very few critical sections
-            $self->{clients}->{$cid}->{client_timeoffset} = $now - $value;
-            print "**** CLIENT TIME OFFSET: ", $self->{clients}->{$cid}->{client_timeoffset}, "\n";
-            return true;
-        }
-
         if($parsedflags{lock_for_sync} && $self->{clients}->{$cid}->{interclacksclient}) {
             return true unless($self->_requirePermission($cid, 'interclacks'));
             if($value) {
+                if($self->{clients}->{$cid}->{peerid} eq '') {
+                    # Master did not tell us its protocol version and ID. Must be an old version.
+                    $self->_checkInterclacksPeer($cid, '');
+                    return true;
+                }
                 print "Interclacks sync lock ON.\n";
                 $self->{interclackslock} = 1;
             } else {
@@ -1771,31 +2167,7 @@ sub _handleMessageOverhead($self, $cid, $inmsg) {
                 $self->{interclackslock} = 0;
 
                 # Send server our keys AFTER we got everything FROM the server (e.g. after unlock)
-                $self->{clients}->{$cid}->{outbuffer} .= "OVERHEAD T " . $self->_getTime() . "\r\n"; # Send local time to server for offset calculation
-
-                $now = $self->_getTime();
-                foreach my $ckey (sort keys %{$self->{cache}}) {
-                    # Sanity checks 
-                    if(!defined($self->{cache}->{$ckey}->{cachetime}) || !looks_like_number($self->{cache}->{$ckey}->{cachetime})) {
-                        $self->{cache}->{$ckey}->{cachetime} = $now;
-                    }
-                    if(!defined($self->{cache}->{$ckey}->{accesstime}) || !looks_like_number($self->{cache}->{$ckey}->{accesstime})) {
-                        $self->{cache}->{$ckey}->{accesstime} = $now;
-                    }
-                    if(!defined($self->{cache}->{$ckey}->{deleted}) || !$self->{cache}->{$ckey}->{deleted}) {
-                        $self->{cache}->{$ckey}->{deleted} = 0;
-                    }
-                    if(!defined($self->{cache}->{$ckey}->{data})) {
-                        $self->{cache}->{$ckey}->{data} = '';
-                    }
-                    
-                    # Send KEYSYNC commands
-                    if(!$self->{cache}->{$ckey}->{deleted}) {
-                        $self->{clients}->{$cid}->{outbuffer} .= "KEYSYNC " . $self->{cache}->{$ckey}->{cachetime} . " " . $self->{cache}->{$ckey}->{accesstime} . " U $ckey=" . $self->{cache}->{$ckey}->{data} . "\r\n";
-                    } else {
-                        $self->{clients}->{$cid}->{outbuffer} .= "KEYSYNC " . $self->{cache}->{$ckey}->{cachetime} . " 0 D $ckey=REMOVED\r\n";
-                    }
-                }
+                $self->_sendFullSync($cid);
             }
             $parsedflags{forward_message} = 0; # Don't forward
             $newflags{return_to_sender} = 0; # Don't return to sender
@@ -1838,42 +2210,23 @@ sub _handleMessageOverhead($self, $cid, $inmsg) {
             $newflags{return_to_sender} = 0;
 
             if($value) {
+                return true unless($self->_checkInterclacksPeer($cid, $value));
+                if($self->{clients}->{$cid}->{interclacksclient}) {
+                    # Answer from our master, sync starts next
+                    return true;
+                }
+
                 $self->{clients}->{$cid}->{interclacks} = 1;
                 $self->{clients}->{$cid}->{lastping} = $now;
-
 
                 $self->{clients}->{$cid}->{outbuffer} .= "CLACKS PageCamel $VERSION in interclacks master mode\r\n" .  # Tell client we are in interclacks master mode
                                                "OVERHEAD M Authentication required\r\n" .                 # Informal message
                                                "OVERHEAD A " . $self->{authtoken} . "\r\n" .              # ...and send Auth token...
-                                               "OVERHEAD L 1\r\n" .                                       # ...and lock client for sync
-                                               "OVERHEAD T " . time . "\r\n";                             # ... and send local timestamp
+                                               "OVERHEAD I $INTERCLACKS_PROTOCOL " . $self->{serverid} . "\r\n" . # ...tell client who we are...
+                                               "OVERHEAD L 1\r\n";                                       # ...and lock client for sync
 
-                # Make sure our new interclacks client has an *exact* copy of our buffer
-                #$self->{clients}->{$cid}->{outbuffer} .= "CLEARCACHE\r\n";
-                
-                $now = $self->_getTime();
-                foreach my $ckey (sort keys %{$self->{cache}}) {
-                    # Sanity checks 
-                    if(!defined($self->{cache}->{$ckey}->{cachetime}) || !looks_like_number($self->{cache}->{$ckey}->{cachetime})) {
-                        $self->{cache}->{$ckey}->{cachetime} = $now;
-                    }
-                    if(!defined($self->{cache}->{$ckey}->{accesstime}) || !looks_like_number($self->{cache}->{$ckey}->{accesstime})) {
-                        $self->{cache}->{$ckey}->{accesstime} = $now;
-                    }
-                    if(!defined($self->{cache}->{$ckey}->{deleted}) || !$self->{cache}->{$ckey}->{deleted}) {
-                        $self->{cache}->{$ckey}->{deleted} = 0;
-                    }
-                    if(!defined($self->{cache}->{$ckey}->{data})) {
-                        $self->{cache}->{$ckey}->{data} = '';
-                    }
+                $self->_sendFullSync($cid);
 
-                    # Send KEYSYNC commands
-                    if(!$self->{cache}->{$ckey}->{deleted}) {
-                        $self->{clients}->{$cid}->{outbuffer} .= "KEYSYNC " . $self->{cache}->{$ckey}->{cachetime} . " " . $self->{cache}->{$ckey}->{accesstime} . " U $ckey=" . $self->{cache}->{$ckey}->{data} . "\r\n";
-                    } else {
-                        $self->{clients}->{$cid}->{outbuffer} .= "KEYSYNC " . $self->{cache}->{$ckey}->{cachetime} . " 0 D $ckey=REMOVED\r\n";
-                    }
-                }
                 $self->{clients}->{$cid}->{outbuffer} .= "OVERHEAD L 0\r\n"; # unlock client after sync
                 $self->{clients}->{$cid}->{outbuffer} .= "PING\r\n";
                 $self->{clients}->{$cid}->{lastinterclacksping} = $now;
@@ -1914,46 +2267,30 @@ sub _handleMessageOverhead($self, $cid, $inmsg) {
 sub _handleMessageCaching($self, $cid, $inmsg) {
     my $now = $self->_getTime();
 
-    if($inmsg =~ /^KEYSYNC\ (.+?)\ (.+?)\ (.+?)\ (.+?)\=(.*)/) {
+    if($inmsg =~ /^KEYVERSION\ (\S+)\ (\S+)\ (\S+)\ ([UDSI])\ (.+?)\=(.*)/) {
+        my ($timestamp, $serverid, $age, $mode, $ckey, $cval) = ($1, $2, $3, $4, $5, $6);
         return true unless($self->_requirePermission($cid, 'interclacks'));
-        #print "***** ", $inmsg, "\n";
-        my ($ctimestamp, $atimestamp, $cmode, $ckey, $cval) = ($1, $2, $3, $4, $5);
-        $self->{clients}->{$cid}->{lastping} = $now; # KEYSYNC acts as a PING as well
-
-        $ctimestamp += $self->{clients}->{$cid}->{client_timeoffset}; # Take client time offset into account
-        if($atimestamp) {
-            $atimestamp += $self->{clients}->{$cid}->{client_timeoffset}; # Take client time offset into account
-        }
-
-        if(!defined($self->{cache}->{$ckey}) || $ctimestamp > $self->{cache}->{$ckey}->{cachetime}) {
-            # If *we* have the older entry (or none at all), *only* then work on the keysync command
-            $self->{cache}->{$ckey} = {
-                data => $cval,
-                cachetime => $ctimestamp,
-                accesstime => $atimestamp,
-                deleted => 0,
-            };
-            if($cmode eq 'D') {
-                $self->{cache}->{$ckey}->{data} = '';
-                $self->{cache}->{$ckey}->{deleted} = 1;
+        $self->{clients}->{$cid}->{lastping} = $now; # KEYVERSION acts as a PING as well
+        $self->_handleKeyversion($cid, $timestamp, $serverid, $age, $mode, $ckey, $cval);
+    } elsif($inmsg =~ /^CLEARVERSION\ (\S+)\ (\S+)/) {
+        my ($timestamp, $serverid) = ($1, $2);
+        return true unless($self->_requirePermission($cid, 'interclacks'));
+        $self->{sendinterclacks} = 0;
+        if(looks_like_number($timestamp)) {
+            $self->_seenVersion($timestamp);
+            if(!defined($self->{clearversion}) || $self->_compareVersion($timestamp, $serverid, $self->{clearversion}) > 0) {
+                $self->_clearCache($timestamp, $serverid);
+                $self->{sendinterclacks} = 1;
             }
         }
-
-        $self->{savecache} = 1;
-        $self->{sendinterclacks} = 1;
     } elsif($inmsg =~ /^STORE\ (.+?)\=(.*)/) {
-        return true unless($self->_requirePermission($cid, 'write'));
         my ($ckey, $cval) = ($1, $2);
-        $self->{cache}->{$ckey} = {
-            data => $cval,
-            cachetime => $now,
-            accesstime => $now,
-            deleted => 0,
-        };
-        $self->{savecache} = 1;
+        return true unless($self->_requirePermission($cid, 'write'));
+        $self->_localWrite($ckey, $cval);
+        $self->{interclacksmessage} = $self->_keyversionMessage($ckey);
     } elsif($inmsg =~ /^SETANDSTORE\ (.+?)\=(.*)/) {
-        return true unless($self->_requirePermission($cid, 'write'));
         my ($ckey, $cval) = ($1, $2);
+        return true unless($self->_requirePermission($cid, 'write'));
         my %tmp = (
             sender => $cid,
             type => 'SETANDSTORE',
@@ -1961,13 +2298,8 @@ sub _handleMessageCaching($self, $cid, $inmsg) {
             value => $cval,
         );
         push @{$self->{outbox}}, \%tmp;
-        $self->{cache}->{$ckey} = {
-            data => $cval,
-            cachetime => $now,
-            accesstime => $now,
-            deleted => 0,
-        };
-        $self->{savecache} = 1;
+        $self->_localWrite($ckey, $cval);
+        $self->{interclacksmessage} = $self->_keyversionMessage($ckey, 'S');
     } elsif($inmsg =~ /^RETRIEVE\ (.+)/) {
         return true unless($self->_requirePermission($cid, 'read'));
         #$self->{clients}->{$cid}->{outbuffer} .= "SET ". $line->{name} . "=" . $line->{value} . "\r\n";
@@ -1976,6 +2308,7 @@ sub _handleMessageCaching($self, $cid, $inmsg) {
             $self->{clients}->{$cid}->{outbuffer} .= "RETRIEVED $ckey=" . $self->{cache}->{$ckey}->{data} . "\r\n";
             $self->{cache}->{$ckey}->{accesstime} = $now;
             $self->{savecache} = 1;
+            $self->_announceAccess($ckey, $cid);
         } else {
             $self->{clients}->{$cid}->{outbuffer} .= "NOTRETRIEVED $ckey\r\n";
         }
@@ -1983,13 +2316,8 @@ sub _handleMessageCaching($self, $cid, $inmsg) {
     } elsif($inmsg =~ /^REMOVE\ (.+)/) {
         return true unless($self->_requirePermission($cid, 'write'));
         my $ckey = $1;
-        $self->{cache}->{$ckey} = {
-            data => '',
-            cachetime => $now,
-            accesstime => $now,
-            deleted => 1,
-        };
-        $self->{savecache} = 1;
+        $self->_localWrite($ckey, '', 1);
+        $self->{interclacksmessage} = $self->_keyversionMessage($ckey);
     } elsif($inmsg =~ /^INCREMENT\ (.+)/) {
         return true unless($self->_requirePermission($cid, 'write'));
         my $ckey = $1;
@@ -1999,19 +2327,7 @@ sub _handleMessageCaching($self, $cid, $inmsg) {
             $cval = 0 + $cval;
         }
 
-        my $oldval = 0;
-        if(defined($self->{cache}->{$ckey}) && !$self->{cache}->{$ckey}->{deleted} && looks_like_number($self->{cache}->{$ckey}->{data})) {
-            $oldval = $self->{cache}->{$ckey}->{data};
-        }
-
-        $self->{cache}->{$ckey} = {
-            data => $oldval + $cval,
-            cachetime => $now,
-            accesstime => $now,
-            deleted => 0,
-        };
-
-        $self->{savecache} = 1;
+        $self->_localCount($ckey, $cval);
     } elsif($inmsg =~ /^DECREMENT\ (.+)/) {
         return true unless($self->_requirePermission($cid, 'write'));
         my $ckey = $1;
@@ -2021,31 +2337,19 @@ sub _handleMessageCaching($self, $cid, $inmsg) {
             $cval = 0 + $cval;
         }
 
-        my $oldval = 0;
-        if(defined($self->{cache}->{$ckey}) && !$self->{cache}->{$ckey}->{deleted} && looks_like_number($self->{cache}->{$ckey}->{data})) {
-            $oldval = $self->{cache}->{$ckey}->{data};
-        }
-
-        $self->{cache}->{$ckey} = {
-            data => $oldval - $cval,
-            cachetime => $now,
-            accesstime => $now,
-            deleted => 0,
-        };
-
-        $self->{savecache} = 1;
+        $self->_localCount($ckey, 0 - $cval);
     } elsif($inmsg =~ /^KEYLIST/) {
         return true unless($self->_requirePermission($cid, 'read'));
         $self->{clients}->{$cid}->{outbuffer} .= "KEYLISTSTART\r\n";
         foreach my $ckey (sort keys %{$self->{cache}}) {
+            next if($self->{cache}->{$ckey}->{deleted});
             $self->{clients}->{$cid}->{outbuffer} .= "KEY $ckey\r\n";
         }
         $self->{clients}->{$cid}->{outbuffer} .= "KEYLISTEND\r\n";
         $self->{sendinterclacks} = 0;
     } elsif($inmsg =~ /^CLEARCACHE/) {
         return true unless $self->_requirePermission($cid, 'manage');
-        $self->{cache} = {};
-        $self->{savecache} = 1;
+        $self->_clearCache($self->_newVersion(), $self->{serverid});
     } else {
         # "not handled in this sub"
         return false;

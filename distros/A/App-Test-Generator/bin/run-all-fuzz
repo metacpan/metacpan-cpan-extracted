@@ -92,7 +92,10 @@ if ((${#failures[@]})); then
 		i=${entry%%:*}
 		name=${entry#*:}
 		printf '\n===== %s =====\n' "$name"
-		tail -n 40 "$logs/$i.log"
+		# The summary table fills the end of the log; show the failure
+		# diagnostics and only the FAILED rows of the table.
+		grep -a -v -E '^#   [A-Za-z_:]+ +[A-Za-z_]\w* +([0-9]+|skipped .*)$' \
+			"$logs/$i.log" | tail -n 80
 	done
 	printf '\nFull logs kept in %s\n' "$logs"
 	exit 1

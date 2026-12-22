@@ -92,6 +92,22 @@ sub plugin_index {
   like $changes, qr/^  - something$/m, 'task: the entry stays under the stamped heading';
 }
 
+# An explicit bundle `version` is the major of a task: MAJOR.YYYYMMDD.NNN.
+# version = 0 is explicit too and must not fall back to the prefixless format.
+for my $major (2, 0) {
+  my $tzil = task_dist(version => $major);
+  like $tzil->version, qr/^$major\.\d{8}\.\d{3}$/,
+    "task with version = $major: dist version is $major.YYYYMMDD.NNN";
+  like $tzil->built_in->child('Changes')->slurp_utf8, qr/^$major\.\d{8}\.000  /m,
+    "task with version = $major: built Changes heading carries the $major. prefix";
+}
+
+{
+  my $tzil = task_dist();
+  like $tzil->version, qr/^\d{8}\.\d{3}$/,
+    'task without version: dist version stays the prefixless YYYYMMDD.NNN';
+}
+
 {
   my $tzil = task_dist(no_changes => 1);
 

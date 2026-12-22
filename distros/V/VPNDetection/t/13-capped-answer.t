@@ -16,7 +16,7 @@ use VPNDetectionTest::Origin;
 # and every batch entry. It is never retried and no option turns it off. A bogon,
 # an answer without the flag and one that says false never raise.
 
-use constant MESSAGE => "the organization's lookups with every field are used; this answer has the basics";
+use constant MESSAGE => "the organization's quota is used up; this answer has the basics";
 
 my $as = { asn => 9009, name => 'M247 Europe SRL', domain => 'm247global.com', prefix => '146.70.116.0/24',
     country => 'US', rpki_status => 'valid' };

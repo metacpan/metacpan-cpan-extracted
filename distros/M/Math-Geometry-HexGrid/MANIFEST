@@ -1,14 +1,18 @@
 Changes
-hexgrid.c
-hexgrid.h
+hexgrid_core.c
+hexgrid_core.h
 HexGrid.xs
 lib/Math/Geometry/HexGrid.pm
 lib/Math/Geometry/HexGrid/Hex.pm
 LICENSE
 Makefile.PL
 MANIFEST			This list of files
+ppport.h
+README
 t/01_conformance.t
 t/02_oo.t
+t/03_edge_cases.t
+t/04_threads.t
 t/hex_vectors.json
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

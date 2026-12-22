@@ -31,7 +31,7 @@
       },
       "runtime" : {
          "requires" : {
-            "API::Docker" : "0.006",
+            "API::Docker" : "0.007",
             "Archive::Tar" : "0",
             "Carp" : "0",
             "Dist::Zilla::Role::AfterBuild" : "0",
@@ -63,19 +63,19 @@
    "provides" : {
       "Dist::Zilla::Plugin::Docker::API" : {
          "file" : "lib/Dist/Zilla/Plugin/Docker/API.pm",
-         "version" : "0.108"
+         "version" : "0.109"
       },
       "Dist::Zilla::Plugin::Docker::API::Client" : {
          "file" : "lib/Dist/Zilla/Plugin/Docker/API/Client.pm",
-         "version" : "0.108"
+         "version" : "0.109"
       },
       "Dist::Zilla::Plugin::Docker::API::Result" : {
          "file" : "lib/Dist/Zilla/Plugin/Docker/API/Result.pm",
-         "version" : "0.108"
+         "version" : "0.109"
       },
       "Dist::Zilla::Plugin::Docker::API::TagTemplate" : {
          "file" : "lib/Dist/Zilla/Plugin/Docker/API/TagTemplate.pm",
-         "version" : "0.108"
+         "version" : "0.109"
       }
    },
    "release_status" : "stable",
@@ -90,7 +90,7 @@
          "web" : "https://github.com/Getty/p5-dist-zilla-plugin-docker-api"
       }
    },
-   "version" : "0.108",
+   "version" : "0.109",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.040001"
@@ -101,10 +101,14 @@
             "config" : {
                "Dist::Zilla::Plugin::GatherDir" : {
                   "exclude_filename" : [
+                     ".ack.md",
                      ".karr",
+                     ".worktreeinclude",
                      "README.md"
                   ],
-                  "exclude_match" : [],
+                  "exclude_match" : [
+                     "^docs/superpowers/"
+                  ],
                   "include_dotfiles" : 1,
                   "prefix" : "",
                   "prune_directory" : [],
@@ -180,7 +184,7 @@
          {
             "class" : "Dist::Zilla::Plugin::Author::GETTY::InstallCheck",
             "name" : "@Author::GETTY/Author::GETTY::InstallCheck",
-            "version" : "0.330"
+            "version" : "0.331"
          },
          {
             "class" : "Dist::Zilla::Plugin::ConfirmRelease",
@@ -345,7 +349,7 @@
                      {
                         "class" : "Pod::Weaver::Section::Author::GETTY::Support",
                         "name" : "@GETTY/Support",
-                        "version" : "0.330"
+                        "version" : "0.331"
                      },
                      {
                         "class" : "Pod::Weaver::Section::GenerateSection",
@@ -360,7 +364,7 @@
                      {
                         "class" : "Pod::Weaver::Section::Author::GETTY::Legal",
                         "name" : "@GETTY/Legal",
-                        "version" : "0.330"
+                        "version" : "0.331"
                      },
                      {
                         "class" : "Pod::Weaver::Plugin::Transformer",
@@ -457,7 +461,7 @@
                   "branch" : null,
                   "changelog" : "Changes",
                   "signed" : 0,
-                  "tag" : "0.108",
+                  "tag" : "0.109",
                   "tag_format" : "%v",
                   "tag_message" : "v%V"
                },
@@ -545,7 +549,7 @@
          {
             "class" : "Dist::Zilla::Plugin::Author::GETTY::GitHubRelease",
             "name" : "@Author::GETTY/Author::GETTY::GitHubRelease",
-            "version" : "0.330"
+            "version" : "0.331"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",

@@ -1,6 +1,6 @@
 package API::Docker::Type::Limit;
 # ABSTRACT: An object describing a limit on resources which can be requested by a task
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -28,7 +28,7 @@ API::Docker::Type::Limit - An object describing a limit on resources which can b
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

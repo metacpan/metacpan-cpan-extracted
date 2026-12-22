@@ -1,6 +1,6 @@
 package API::Docker::Type::TaskSpec::ContainerSpec::Privileges::Seccomp;
 # ABSTRACT: Options for configuring seccomp on the container
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -26,7 +26,7 @@ API::Docker::Type::TaskSpec::ContainerSpec::Privileges::Seccomp - Options for co
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

@@ -65,7 +65,9 @@ sub is_package {
 sub name {
     my $self = shift;
 
-    return $self->pkg =~ s/::\z//r;
+    ( my $name = $self->pkg ) =~ s/::\z//;
+
+    return $name;
 }
 
 # Relative to lib dir: Foo/Bar.pm, Foo/Bar, or '.' for lib dir

@@ -1,6 +1,6 @@
 package API::Docker::Type::NetworkSettings;
 # ABSTRACT: NetworkSettings exposes the network settings in the API
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::Address;
 use API::Docker::Type::EndpointSettings;
@@ -78,7 +78,7 @@ API::Docker::Type::NetworkSettings - NetworkSettings exposes the network setting
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -151,87 +151,85 @@ C<SecondaryIpv6Addresses>.
 
 EndpointID uniquely represents a service endpoint in a Sandbox.
 
-> B<Deprecated>: This field is only propagated when attached to the >
-default "bridge" network. Use the information from the "bridge" > network
-inside the C<Networks> map instead, which contains the same > information.
-This field was deprecated in Docker 1.9 and is scheduled > to be removed in
-Docker 17.12.0. Serialised as C<EndpointID> -- spelled out, because deriving
-it from the Perl name would produce C<EndpointId>.
+B<Deprecated>: This field is only propagated when attached to the default
+"bridge" network. Use the information from the "bridge" network inside the
+C<Networks> map instead, which contains the same information. This field was
+deprecated in Docker 1.9 and is scheduled to be removed in Docker 17.12.0.
+Serialised as C<EndpointID> -- spelled out, because deriving it from the
+Perl name would produce C<EndpointId>.
 
 =head2 gateway
 
 Gateway address for the default "bridge" network.
 
-> B<Deprecated>: This field is only propagated when attached to the >
-default "bridge" network. Use the information from the "bridge" > network
-inside the C<Networks> map instead, which contains the same > information.
-This field was deprecated in Docker 1.9 and is scheduled > to be removed in
-Docker 17.12.0.
+B<Deprecated>: This field is only propagated when attached to the default
+"bridge" network. Use the information from the "bridge" network inside the
+C<Networks> map instead, which contains the same information. This field was
+deprecated in Docker 1.9 and is scheduled to be removed in Docker 17.12.0.
 
 =head2 global_ipv6_address
 
 Global IPv6 address for the default "bridge" network.
 
-> B<Deprecated>: This field is only propagated when attached to the >
-default "bridge" network. Use the information from the "bridge" > network
-inside the C<Networks> map instead, which contains the same > information.
-This field was deprecated in Docker 1.9 and is scheduled > to be removed in
-Docker 17.12.0. Serialised as C<GlobalIPv6Address> -- spelled out, because
-deriving it from the Perl name would produce C<GlobalIpv6Address>.
+B<Deprecated>: This field is only propagated when attached to the default
+"bridge" network. Use the information from the "bridge" network inside the
+C<Networks> map instead, which contains the same information. This field was
+deprecated in Docker 1.9 and is scheduled to be removed in Docker 17.12.0.
+Serialised as C<GlobalIPv6Address> -- spelled out, because deriving it from
+the Perl name would produce C<GlobalIpv6Address>.
 
 =head2 global_ipv6_prefix_len
 
 Mask length of the global IPv6 address.
 
-> B<Deprecated>: This field is only propagated when attached to the >
-default "bridge" network. Use the information from the "bridge" > network
-inside the C<Networks> map instead, which contains the same > information.
-This field was deprecated in Docker 1.9 and is scheduled > to be removed in
-Docker 17.12.0. Serialised as C<GlobalIPv6PrefixLen> -- spelled out, because
-deriving it from the Perl name would produce C<GlobalIpv6PrefixLen>.
+B<Deprecated>: This field is only propagated when attached to the default
+"bridge" network. Use the information from the "bridge" network inside the
+C<Networks> map instead, which contains the same information. This field was
+deprecated in Docker 1.9 and is scheduled to be removed in Docker 17.12.0.
+Serialised as C<GlobalIPv6PrefixLen> -- spelled out, because deriving it
+from the Perl name would produce C<GlobalIpv6PrefixLen>.
 
 =head2 ip_address
 
 IPv4 address for the default "bridge" network.
 
-> B<Deprecated>: This field is only propagated when attached to the >
-default "bridge" network. Use the information from the "bridge" > network
-inside the C<Networks> map instead, which contains the same > information.
-This field was deprecated in Docker 1.9 and is scheduled > to be removed in
-Docker 17.12.0. Serialised as C<IPAddress> -- spelled out, because deriving
-it from the Perl name would produce C<IpAddress>.
+B<Deprecated>: This field is only propagated when attached to the default
+"bridge" network. Use the information from the "bridge" network inside the
+C<Networks> map instead, which contains the same information. This field was
+deprecated in Docker 1.9 and is scheduled to be removed in Docker 17.12.0.
+Serialised as C<IPAddress> -- spelled out, because deriving it from the Perl
+name would produce C<IpAddress>.
 
 =head2 ip_prefix_len
 
 Mask length of the IPv4 address.
 
-> B<Deprecated>: This field is only propagated when attached to the >
-default "bridge" network. Use the information from the "bridge" > network
-inside the C<Networks> map instead, which contains the same > information.
-This field was deprecated in Docker 1.9 and is scheduled > to be removed in
-Docker 17.12.0. Serialised as C<IPPrefixLen> -- spelled out, because
-deriving it from the Perl name would produce C<IpPrefixLen>.
+B<Deprecated>: This field is only propagated when attached to the default
+"bridge" network. Use the information from the "bridge" network inside the
+C<Networks> map instead, which contains the same information. This field was
+deprecated in Docker 1.9 and is scheduled to be removed in Docker 17.12.0.
+Serialised as C<IPPrefixLen> -- spelled out, because deriving it from the
+Perl name would produce C<IpPrefixLen>.
 
 =head2 ipv6_gateway
 
 IPv6 gateway address for this network.
 
-> B<Deprecated>: This field is only propagated when attached to the >
-default "bridge" network. Use the information from the "bridge" > network
-inside the C<Networks> map instead, which contains the same > information.
-This field was deprecated in Docker 1.9 and is scheduled > to be removed in
-Docker 17.12.0. Serialised as C<IPv6Gateway> -- spelled out, because
-deriving it from the Perl name would produce C<Ipv6Gateway>.
+B<Deprecated>: This field is only propagated when attached to the default
+"bridge" network. Use the information from the "bridge" network inside the
+C<Networks> map instead, which contains the same information. This field was
+deprecated in Docker 1.9 and is scheduled to be removed in Docker 17.12.0.
+Serialised as C<IPv6Gateway> -- spelled out, because deriving it from the
+Perl name would produce C<Ipv6Gateway>.
 
 =head2 mac_address
 
 MAC address for the container on the default "bridge" network.
 
-> B<Deprecated>: This field is only propagated when attached to the >
-default "bridge" network. Use the information from the "bridge" > network
-inside the C<Networks> map instead, which contains the same > information.
-This field was deprecated in Docker 1.9 and is scheduled > to be removed in
-Docker 17.12.0.
+B<Deprecated>: This field is only propagated when attached to the default
+"bridge" network. Use the information from the "bridge" network inside the
+C<Networks> map instead, which contains the same information. This field was
+deprecated in Docker 1.9 and is scheduled to be removed in Docker 17.12.0.
 
 =head2 networks
 

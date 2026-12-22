@@ -1,5 +1,5 @@
 requires 'perl', '5.022';
-requires 'API::Docker', '0.006';
+requires 'API::Docker', '0.007';
 requires 'Archive::Tar';
 requires 'Carp';
 requires 'Dist::Zilla::Role::AfterBuild';

@@ -8,34 +8,54 @@ use JSON::MaybeXS qw( decode_json is_bool );
 use MIME::Base64 qw( decode_base64 );
 use API::Docker;
 use Test::API::Docker::FakeTransport;
+use Test::API::Docker::Mock qw( load_fixture_raw );
 
 # Nothing here opens a socket or reaches a daemon, and nothing here is gated
 # on is_live().
 #
-# Test::API::Docker::Mock is deliberately not used: under
+# Test::API::Docker::Mock is deliberately not used. Under
 # API_DOCKER_TEST_HOST it ignores its route table and hands back a real
-# client, and the only engine this repo can reach is Podman, which serves
-# none of /plugins -- measured, 2026-08-27, rootless Podman 5.4.2 (API 1.41):
-# GET /v1.41/plugins answers 404 with
-# {"cause":"","message":"Path /v1.41/plugins is not supported","response":0}
-# (that version number just echoes the requested path prefix, not a fixed
-# daemon constant -- re-measured live on 5.8.4 / API 1.44 the same message
-# reads "/v1.44/plugins", karr k62) and every other path in the family
-# answers a bare text/plain 404, i.e. the compat layer has no route for them
-# at all. A live run of this file would therefore be red, and a skip_all
-# would leave the whole class untested on the machine that actually runs the
-# suite.
+# client, so every assertion below would run against whatever that daemon
+# holds. Most of what is worth pinning about this endpoint family is in the
+# request rather than the response -- a privilege list in a POST body, a
+# query parameter that must not be omitted, a path that must not be
+# escaped -- and the requests name a plugin, vieux/sshfs, that a live
+# daemon does not normally have installed; nothing here may install one.
+# The daemon is therefore faked below the socket, in both modes, and the
+# assertions read what was written to it.
 #
-# So the daemon is faked below the socket instead, in both modes. Most of
-# what is worth pinning about this endpoint family is in the request rather
-# than the response -- a privilege list in a POST body, a query parameter
-# that must not be omitted, a path that must not be escaped -- and that is
-# what these assertions read.
+# Which engines serve /plugins, measured:
+#   - Docker Engine 29.8.0 (API 1.56), 2026-12-18: GET /plugins answers.
+#     That is where the two captures below come from (k118).
+#   - Podman 5.8.4 (API 1.44): GET /plugins answers 404 "Path /v1.44/plugins
+#     is not supported" (the version in the message echoes the requested
+#     path prefix, karr k62), and the rest of the family answers a bare
+#     text/plain 404. Measured earlier on rootless Podman 5.4.2 (API 1.41,
+#     2026-08-27) with the same result.
+# So a live run of this file would be red on a Podman-only machine and
+# would test the wrong thing on a Docker one; faking below the socket is
+# what keeps it meaningful on both.
 #
-# The canned responses are the Engine API reference's own example payloads,
-# not daemon captures, which is why they are inline rather than in
-# t/fixtures: a hand-rolled file there would claim a provenance it does not
-# have.
+# Which responses are captures:
+#   - GET /plugins            -> t/fixtures/plugins_list.json
+#   - GET /plugins/{name}/json -> t/fixtures/plugin_inspect.json
+#   Both are byte-for-byte daemon answers for vieux/sshfs; their provenance
+#   is in the header of t/plugin_interface_types.t. The plugin was installed
+#   with --disable, so the captures say Enabled:false; the Enabled:true case
+#   is the same capture with that one key flipped after decoding, and is
+#   marked as derived where it is used.
+#
+# Which responses are still not captures, and why:
+#   - GET /plugins/privileges, POST /plugins/pull, POST .../upgrade,
+#     .../push, .../enable, .../disable, .../set, DELETE /plugins/{name}.
+#     No capture exists, and taking one would mean installing, upgrading,
+#     pushing or removing a plugin on a real daemon, which is out of scope
+#     for the default suite. The privilege list ($PRIVILEGES) is the Engine
+#     API reference's own PluginPrivilege example, the progress lines are
+#     minimal NDJSON written to fit the assertion, and the empty bodies are
+#     what the request side needs, not what the daemon sends. They stand as
+#     reference examples; none of their assertions depends on a daemon
+#     value.
 
 sub fake_client {
   my ($body, $status) = @_;
@@ -84,32 +104,25 @@ my $PRIVILEGES = [
   { Name => 'mount',   Description => '', Value => ['/data'] },
 ];
 
-# One engine Plugin object, as JSON rather than as a Perl structure, so the
+# The captured Plugin object(s), as the raw JSON bytes the daemon sent, so the
 # wrapping is fed exactly what the transport decodes -- Enabled included,
-# which reaches the entity as a decoded JSON boolean and must stay one.
-#
-# Synthesized, and not copied from an example either: the Engine API
-# reference ships no example response for GET /plugins or for
-# GET /plugins/{name}/json, both being a bare $ref to the Plugin definition.
-# What comes from the reference is the field set and the types, checked
-# against moby v20.10.24's swagger.yaml (which declares API 1.41) and the Go
-# struct it describes: these six keys are exactly the struct's members, there
-# is no Tag/Active pair (that is a stale pre-1.25 example block, deleted by
-# 1.41) and no top-level Description; Enabled is a required boolean; Settings
-# always carries Mounts, Env, Args and Devices, with Env and Args as plain
-# KEY=value strings rather than the HashRefs the same two names hold under
-# Config. The values are shaped the way the daemon builds them -- Name
-# familiar and tagged, PluginReference fully qualified. No daemon reachable
-# from this repo serves /plugins, so they are not a capture.
-my $PLUGIN_JSON = '{'
-  . '"Id":"5724e2c8652da337ab2eedd19fc6fc0ec908e4bd907c7421bf6a8dfc70c4c078",'
-  . '"Name":"vieux/sshfs:latest",'
-  . '"Enabled":true,'
-  . '"PluginReference":"docker.io/vieux/sshfs:latest",'
-  . '"Settings":{"Mounts":[],"Env":["DEBUG=0"],"Args":[],"Devices":[]},'
-  . '"Config":{"Description":"sshFS plugin for Docker",'
-  . '"Interface":{"Types":["docker.volumedriver/1.0"],"Socket":"sshfs.sock"}}'
-  . '}';
+# which reaches the entity as a decoded JSON boolean and must stay one on the
+# way in. $PLUGIN_JSON is the GET /plugins/{name}/json capture, $PLUGINS_JSON
+# the GET /plugins one (an array holding the same plugin).
+my $PLUGIN_JSON  = load_fixture_raw('plugin_inspect.json');
+my $PLUGINS_JSON = load_fixture_raw('plugins_list.json');
+chomp $PLUGIN_JSON;
+chomp $PLUGINS_JSON;
+
+# Derived, not captured: the same plugin as the daemon would answer once it
+# is enabled. Only Enabled differs, flipped after decoding.
+my $ENABLED_JSON = do {
+  my $d = decode_json($PLUGIN_JSON);
+  $d->{Enabled} = JSON::MaybeXS::JSON()->true;
+  JSON::MaybeXS->new(canonical => 1)->encode($d);
+};
+
+my $PLUGIN_ID = '6fdc5ae14a9dc116cb656751c6971e20875e4afc33c22d1297bbab62d729fe41';
 
 # ---------------------------------------------------------------------------
 subtest 'list: filters are JSON-encoded, and the filter name is "enabled"' => sub {
@@ -140,16 +153,15 @@ subtest 'list: no filters means no query string' => sub {
 
 # ---------------------------------------------------------------------------
 subtest 'list wraps into API::Docker::Type::Plugin entities' => sub {
-  my $c = fake_client('[' . $PLUGIN_JSON . ']');
+  my $c = fake_client($PLUGINS_JSON);
   my $plugins = $c->plugins->list;
 
   is ref $plugins, 'ARRAY', 'an ArrayRef, one entry per plugin';
+  is scalar @$plugins, 1, 'the capture holds one plugin';
   my $plugin = $plugins->[0];
   isa_ok $plugin, 'API::Docker::Type::Plugin';
 
-  is $plugin->id,
-    '5724e2c8652da337ab2eedd19fc6fc0ec908e4bd907c7421bf6a8dfc70c4c078',
-    'id';
+  is $plugin->id, $PLUGIN_ID, 'id';
   is $plugin->name, 'vieux/sshfs:latest', 'name';
   is $plugin->plugin_reference, 'docker.io/vieux/sshfs:latest',
     'plugin_reference -- the remote the plugin came from, which is not the '
@@ -162,31 +174,36 @@ subtest 'list wraps into API::Docker::Type::Plugin entities' => sub {
     . 'list of KEY=value strings configure() takes';
   is $plugin->config->interface->socket, 'sshfs.sock',
     'config likewise, two levels of generated class down';
-  # The canned payload above is the Engine API reference's example and carries
-  # no Config.Env, so the two shapes of that one key are asserted on the model
-  # rather than on a payload invented to show them.
-  my $settings_env = 'API::Docker::Type::Plugin::Settings'
-    ->docker_attributes->{env}{isa}->display_name;
-  my $config_env = 'API::Docker::Type::Plugin::Config'
-    ->docker_attributes->{env}{isa}->display_name;
-  like $settings_env, qr/Str/, 'Settings.Env is declared as strings';
-  like $config_env, qr/PluginEnv/,
-    'and Config.Env as PluginEnv objects -- same wire name, two shapes, one '
-    . 'level apart';
+  # The capture carries Config.Env, so the two shapes of that one key are
+  # read off the data: strings under Settings, objects under Config.
+  my $config_env = $plugin->config->env;
+  is scalar @$config_env, 1, 'Config.Env carries the one declared variable';
+  isa_ok $config_env->[0], 'API::Docker::Type::PluginEnv',
+    'Config.Env entry -- same wire name as Settings.Env, a different shape, '
+    . 'one level apart';
+  is $config_env->[0]->name, 'DEBUG', 'and it names the variable';
 
   # This claim is the reverse of the one the hand-written entity carried.
   # API::Docker::Plugin mirrored the daemon verbatim, so Enabled stayed the
   # decoded JSON boolean and the test asserted is_bool on it. The generated
   # class declares the field as Bool and normalises it on the way in, so the
   # accessor is a plain 1/0 -- and TO_JSON turns it back into a JSON boolean,
-  # which is where "nothing is lost" now lives.
-  is $plugin->enabled, 1, 'enabled is 1 for an enabled plugin';
+  # which is where "nothing is lost" now lives. The capture is a disabled
+  # plugin (JSON false); the enabled one is the derived $ENABLED_JSON.
+  is $plugin->enabled, 0, 'enabled is 0 for the captured, disabled plugin';
   ok !is_bool($plugin->enabled),
-    'a plain Perl 1, not the decoded JSON boolean -- the model normalises a '
+    'a plain Perl 0, not the decoded JSON boolean -- the model normalises a '
     . 'declared Bool rather than passing it through';
   ok is_bool($plugin->TO_JSON->{Enabled}),
     'and it goes back to the engine as a JSON boolean, so the round trip '
     . 'still says what the daemon said';
+  ok !$plugin->TO_JSON->{Enabled}, 'false stays false on the way back';
+
+  my $on = fake_client($ENABLED_JSON)->plugins->inspect('vieux/sshfs:latest');
+  is $on->enabled, 1, 'derived enabled plugin: enabled is 1';
+  ok !is_bool($on->enabled), 'a plain Perl 1 as well';
+  ok is_bool($on->TO_JSON->{Enabled}) && $on->TO_JSON->{Enabled},
+    'and true goes back as a JSON true';
 
   # Without this the entity is inert: every method below reaches the engine
   # through the client, and a wrapper built without one dies on an
@@ -215,7 +232,7 @@ subtest 'inspect wraps too' => sub {
   isa_ok $plugin, 'API::Docker::Type::Plugin';
   is $plugin->name, 'vieux/sshfs:latest', 'the single object is wrapped, '
     . 'not returned as the HashRef it arrived as';
-  ok $plugin->enabled, 'and its fields are reachable as accessors';
+  is $plugin->id, $PLUGIN_ID, 'and its fields are reachable as accessors';
 
   my $again = $plugin->inspect;
   is request_line($c->written),
@@ -225,7 +242,7 @@ subtest 'inspect wraps too' => sub {
 };
 
 subtest 'the entity threads its name back through the resource class' => sub {
-  my $c = fake_client('[' . $PLUGIN_JSON . ']');
+  my $c = fake_client($PLUGINS_JSON);
   my $plugin = $c->plugins->list->[0];
 
   # Each request writes to a fresh sink, so ->written is always the last one.

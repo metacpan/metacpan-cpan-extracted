@@ -1,6 +1,6 @@
 package API::Docker::Type::ImageConfig;
 # ABSTRACT: Configuration of the image
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::HealthConfig;
 use namespace::clean;
@@ -59,7 +59,7 @@ API::Docker::Type::ImageConfig - Configuration of the image
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

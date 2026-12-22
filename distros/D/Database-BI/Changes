@@ -1,5 +1,46 @@
 Revision history for Database-BI
 
+0.028.0 Mon Dec 21 11:54:51 AM EST 2026
+	[ Enhancements ]
+	- Any card on a canvas can be removed, with the Remove button in its header,
+	  not only a text card, so a saved picture can be made smaller.  The cards
+	  after it move up; run the recipe again to put it back.
+	- A recipe's map card may colour its markers by a column's values: colour,
+	  colour rule and colour default.
+	- A gzipped data file (shop.csv.gz, or a rotated log such as vwf.log.1.gz) is
+	  read as the file it holds, whatever its format, on disc, in a recipe and on
+	  another computer.  It is unzipped in Perl, up to 1 GiB, so no gunzip is
+	  needed.
+	- A date written 15-Jan-2026 is read by the filters, the table sort and Time
+	  range as the browser already read it.  One reader (Util::to_iso_date) now
+	  decides what a date is.
+	- A file on another computer may be written host:path or user@host:path
+	  (as Database::Abstraction 0.59 reads a directory), in a path: source or
+	  /open?path=.  The computer's own name, localhost or a loopback address
+	  means the file here, under the same file_roots check.  Not on Windows.
+	  A recipe's data file "host:path" line reads it too.
+
+	[ Bug fixes ]
+	- An AmberDB table showed two columns, entry and value, with every cell
+	  empty; it now shows entry, field1, field2 ... with its values.
+	- On a computer where a symlink cannot be made (Windows without the
+	  privilege, or a perl built without symlink), a file whose name needed
+	  changing (1data.csv, a-b.csv) and every SQLite .db file would not open.
+	  The file is now hard-linked, or failing that copied.
+
+	[ Other ]
+	- Util::days_from_civil (days since 1970-01-01) is now public: Calc used a
+	  second copy of the same arithmetic, which is gone.
+	- The table page's script is in static files (public/js) instead of the page,
+	  and t/js-dashboard.t runs its number, date and sort rules under node.
+	- Dashboard.pm is split by area into controllers of their own (charts,
+	  canvas, model stores, export and access, geo); the routes are unchanged.
+	- A filter (f=, cf=, h=, a canvas card's own) is read in one place,
+	  Database::BI::Filter, so every page reads it the same way.  A filter
+	  with no column or no operator, which never filtered anything, is now
+	  also left out of the canvas's cross-filter chip and no longer stops a
+	  chart's totals being worked out by the database.
+
 0.027.0	Thu Dec 17 09:10:20 AM EST 2026
 	[ Security ]
 	- bi-alert refuses a canvas whose table: dataset names a path, so it

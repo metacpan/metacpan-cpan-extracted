@@ -1,0 +1,126 @@
+NAME
+
+    WebService::OVHCloud - OVHcloud API client built with Mojo::UserAgent
+    and Object::Pad
+
+SYNOPSIS
+
+      use WebService::OVHCloud;
+    
+      my $ovh = WebService::OVHCloud->new(
+          endpoint           => 'ovh-eu',
+          application_key    => $ENV{OVH_APP_KEY},
+          application_secret => $ENV{OVH_APP_SECRET},
+          consumer_key       => $ENV{OVH_CONSUMER_KEY},
+      );
+    
+      say $ovh->me->{nichandle};
+      say for @{ $ovh->domain->list };
+      print $ovh->zone->export('example.com');
+    
+      # Anything else, raw:
+      my $vps = $ovh->get('/vps');
+
+DESCRIPTION
+
+    A small, modern client for the OVHcloud REST API. Requests are signed
+    as OVH requires, and the clock offset is taken from /auth/time. This is
+    an unofficial client, not affiliated with OVHcloud.
+
+ENDPOINTS
+
+    ovh-eu (default), ovh-ca, ovh-us, kimsufi-eu, kimsufi-ca,
+    soyoustart-eu, soyoustart-ca, or a full base URL. A base URL must use
+    https; plain http is accepted only for localhost.
+
+GETTING KEYS
+
+    Create an application at https://eu.api.ovh.com/createApp/, then call
+    "request_credentials" or use https://eu.api.ovh.com/createToken/. Every
+    access rule needs a path, e.g. /domain/*. A rule without one grants
+    nothing.
+
+METHODS
+
+ new
+
+    Takes application_key (required), application_secret, consumer_key,
+    endpoint and ua (a Mojo::UserAgent to use instead of the default). The
+    secret and the consumer key are required for signed calls, that is,
+    everything except "request_credentials".
+
+ get
+
+      my $data = $ovh->get('/domain/zone/example.com/record', fieldType => 'MX');
+
+    Signed GET. Extra arguments become the query string. Like all raw
+    calls, it returns the decoded JSON, or undef if the response is empty.
+    Paths are used as given, so escape any special characters in them.
+
+ post
+
+      $ovh->post($path, \%data);
+
+    Signed POST with an optional JSON body.
+
+ put
+
+      $ovh->put($path, \%data);
+
+    Signed PUT with an optional JSON body.
+
+ delete
+
+      $ovh->delete($path);
+
+    Signed DELETE.
+
+ me
+
+    Account details, from /me.
+
+ current_credential
+
+    Details of the credential in use, from /auth/currentCredential.
+
+ request_credentials
+
+      my $res = $ovh->request_credentials(
+          access_rules => [ { method => 'GET', path => '/domain/*' } ],
+          redirection  => 'https://example.com/done',
+      );
+      say $res->{validationUrl};
+
+    Asks for a new consumer key and uses it from then on. Returns a hashref
+    with consumerKey, validationUrl and state. The key does not work until
+    the user opens validationUrl and logs in. redirection is optional.
+
+ domain
+
+    The WebService::OVHCloud::Resource::Domain object.
+
+ zone
+
+    The WebService::OVHCloud::Resource::DomainZone object.
+
+ transport
+
+    The WebService::OVHCloud::Transport object.
+
+ERRORS
+
+    Failed calls throw a WebService::OVHCloud::Error, both for HTTP errors
+    and for network errors. Incorrect usage, such as an unknown endpoint or
+    missing keys, dies with a plain string.
+
+AUTHOR
+
+    SeHarrys <listas@nurmol.com>
+
+COPYRIGHT AND LICENSE
+
+    This software is Copyright (c) 2026 by SeHarrys.
+
+    This is free software, licensed under The Artistic License 2.0 (GPL
+    Compatible).
+

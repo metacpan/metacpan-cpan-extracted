@@ -10,7 +10,7 @@ our @EXPORT = qw( scalar_to_buffer buffer_to_scalar );
 our @EXPORT_OK = qw ( scalar_to_pointer grow set_used_length window raw_scalar );
 
 # ABSTRACT: Convert scalars to C buffers
-our $VERSION = '2.12'; # VERSION
+our $VERSION = '2.17'; # VERSION
 
 
 use constant _incantation =>
@@ -50,7 +50,7 @@ FFI::Platypus::Buffer - Convert scalars to C buffers
 
 =head1 VERSION
 
-version 2.12
+version 2.17
 
 =head1 SYNOPSIS
 

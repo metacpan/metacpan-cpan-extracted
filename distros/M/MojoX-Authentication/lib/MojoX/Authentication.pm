@@ -1,5 +1,5 @@
 package MojoX::Authentication;
-{ our $VERSION = '0.102' }
+{ our $VERSION = '0.104' }
 
 use v5.24;
 use Moo;
@@ -83,14 +83,22 @@ sub ctr_credentials_login ($self, $c, $route_for = undef) {
       my $password = $c->param('password');
       $c->authenticate($username, $password, {}) or die 'whatever';
       $c->log->info(logsafe("login successful (credentials): $username"));
-      $c->flash(message => [ info => "Welcome, $username" ]);
+      $c->flash(message => {
+         class => 'info',
+         key   => 'mojox-authentication-welcome',
+         args  => [ $username ],
+      });
       return $c->redirect_to($self->_route_for($route_for, 'ok'));
    }
    catch {
       $username = defined($username) ? qq{'$username'} : '*undef*';
       $c->log->error(logsafe("authentication error (credentials): $username")
          .  bleep());
-      $c->flash(message => [ error => 'Authentication error' ]);
+      $c->flash(message => {
+         class => 'error',
+         key   => 'mojox-authentication-auth-error',
+         args  => [ ],
+      });
       $c->redirect_to($self->_route_for($route_for, 'not_ok'));
    };
    return;
@@ -137,7 +145,11 @@ sub ctr_saml2_login ($self, $c, $route_for) {
    }
    catch {
       $c->log->error('ctr_saml2_login error: ' . bleep());
-      $c->flash(message => [ error => 'error... ask the administrator!' ]);
+      $c->flash(message => {
+         class => 'error',
+         key   => 'mojox-authentication-generic-error',
+         args  => [ ],
+      });
       $c->redirect_to($self->_route_for($route_for, 'not_ok'));
    };
 
@@ -170,7 +182,11 @@ sub ctr_saml2_sso_post ($self, $c, $route_for = undef) {
       # available
       my $uname = $user->{fullname};
       $uname = $uid unless length($uname // '');
-      $c->flash(message => [ info => "Welcome, $uname" ]);
+      $c->flash(message => {
+         class => 'info',
+         key   => 'mojox-authentication-welcome',
+         args  => [ $uname ],
+      });
 
       $c->redirect_to($self->_route_for($route_for, 'ok'));
    }
@@ -182,7 +198,11 @@ sub ctr_saml2_sso_post ($self, $c, $route_for = undef) {
       $message .= ' ' . Dumper($_->data) if eval { $_->isa('Ouch') };
       $c->log->trace('full error: ' . $message);
 
-      $c->flash(message => [ error => 'Authentication error' ]);
+      $c->flash(message => {
+         class => 'error',
+         key   => 'mojox-authentication-auth-error',
+         args  => [ ],
+      });
       $c->redirect_to($self->_route_for($route_for, 'not_ok'));
    };
    return;

@@ -149,7 +149,7 @@ canvas &quot;Sales at a glance&quot;
 	<thead><tr><th>Line</th><th>What it does</th></tr></thead>
 	<tbody>
 		<tr><td><code>recipe &quot;NAME&quot;</code></td><td>The first line. The name finds the canvases this recipe made before.</td></tr>
-		<tr><td><code>data SOURCE</code></td><td>The data the lines after it use: <code>table NAME</code>, <code>file &quot;PATH&quot;</code> (<code>file &quot;PATH&quot; table NAME</code> for a SQLite table), <code>files &quot;PATTERN&quot;</code> (every data file it matches, stacked in name order), <code>url &quot;ADDRESS&quot;</code>, <code>mariadb SERVER/TABLE</code> or <code>spec &quot;SPEC&quot;</code>.</td></tr>
+		<tr><td><code>data SOURCE</code></td><td>The data the lines after it use: <code>table NAME</code>, <code>file &quot;PATH&quot;</code> (<code>file &quot;PATH&quot; table NAME</code> for a SQLite table; PATH may be <code>host:/dir/file</code>, a file on another computer over SFTP), <code>files &quot;PATTERN&quot;</code> (every data file it matches, stacked in name order), <code>url &quot;ADDRESS&quot;</code>, <code>mariadb SERVER/TABLE</code> or <code>spec &quot;SPEC&quot;</code>.</td></tr>
 		<tr><td><code>join SOURCE on A = B</code></td><td>Merges another source in, matching column A of the data with its column B (<code>on A</code> when both are called A).</td></tr>
 		<tr><td><code>stack SOURCE</code></td><td>Adds the rows of another source below.</td></tr>
 		<tr><td><code>field NAME = FORMULA</code></td><td>Saves a <a href="data.html">calculated field</a>. A long formula may go on over indented lines.</td></tr>
@@ -182,7 +182,7 @@ canvas &quot;Sales at a glance&quot;
 		<tr><td><code>stacked</code></td><td>category, series</td><td>value, measure</td></tr>
 		<tr><td><code>treemap</code></td><td>group</td><td>category, value, colour, measure</td></tr>
 		<tr><td><code>histogram</code></td><td>column</td><td>bins</td></tr>
-		<tr><td><code>map</code></td><td>place, or latitude and longitude</td><td>size, add to each place, bounds, heat, weight, shade, shade colour, popup, zoom</td></tr>
+		<tr><td><code>map</code></td><td>place, or latitude and longitude</td><td>size, add to each place, bounds, heat, weight, shade, shade colour, colour (a column), colour rule &quot;VALUE&quot; #rrggbb, colour default, popup, zoom</td></tr>
 		<tr><td><code>wordcloud</code></td><td>column</td><td>top</td></tr>
 		<tr><td><code>table</code></td><td>nothing</td><td>columns, rows</td></tr>
 	</tbody>

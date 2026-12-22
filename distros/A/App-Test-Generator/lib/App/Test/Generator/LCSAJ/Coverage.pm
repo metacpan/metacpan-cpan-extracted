@@ -12,7 +12,7 @@ use Readonly;
 # Not defined on MSWin32, which has no FIFOs to guard against
 Readonly my $O_NONBLOCK => eval { Fcntl::O_NONBLOCK() } // 0;
 
-our $VERSION = '0.55';
+our $VERSION = '0.56';
 
 =head1 NAME
 
@@ -20,7 +20,7 @@ App::Test::Generator::LCSAJ::Coverage - Merge LCSAJ path data with runtime hits
 
 =head1 VERSION
 
-Version 0.55
+Version 0.56
 
 =head1 DESCRIPTION
 

@@ -1,6 +1,8 @@
 use strict;
 use warnings;
 use Test::More;
+use lib 't/lib';
+use BI::Test::DashboardJs qw(dashboard_js dashboard_page);
 use Test::Mojo;
 use POSIX       ();
 use Mojo::DOM   ();
@@ -365,7 +367,7 @@ subtest 'the table view and the export gain the bucket column' => sub {
 	# There is no exported href on this page -- Save export is a POST built by the
 	# panel's own script -- so what carries the bucket is the parameter list that
 	# script collects from the URL it was served with.
-	like $body, qr/\['span', 'tcol', 'as'\]/, 'and its Save-export path carries the bucket';
+	like dashboard_js(), qr/\['span', 'tcol', 'as'\]/, 'and its Save-export path carries the bucket';
 
 	# The raw column is the route's own; the bucket is added, never swapped in.
 	$t->get_ok('/view/hours?span=1d&tcol=when&as=bucket')->status_is(200);

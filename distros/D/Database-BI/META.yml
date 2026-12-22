@@ -6,6 +6,8 @@ build_requires:
   DBD::CSV: '0'
   DBI: '0'
   ExtUtils::MakeMaker: '0'
+  Geo::Location::Point: '0'
+  IO::Compress::Gzip: '0'
   JSON::MaybeXS: '0'
   Test::DescribeMe: '0'
   Test::Memory::Cycle: '0'
@@ -16,6 +18,7 @@ build_requires:
   Test::NoShadow: '0'
   Test::Permissions: v0.1.2
   Test::Returns: '0.005'
+  Test::Which: '0'
   Test::Without::Module: '0'
   Text::xSV::Slurp: '0'
 configure_requires:
@@ -32,6 +35,7 @@ no_index:
     - t
     - inc
 recommends:
+  AmberDB: '0'
   DBD::MariaDB: '0'
   Geo::Coder::Free: '0.48'
   Geo::Coder::List: '0.39'
@@ -55,6 +59,7 @@ requires:
   Excel::Writer::XLSX: '1.07'
   Exporter: '0'
   Fcntl: '0'
+  File::Copy: '0'
   File::Path: '2.07'
   File::Spec: '3.40'
   File::Temp: '0'
@@ -66,6 +71,7 @@ requires:
   HTTP::Message: '0'
   HTTP::Request: '0'
   Hash::Util: '0'
+  IO::Uncompress::Gunzip: '0'
   IPC::System::Simple: '0'
   JSON::PP: '0'
   LWP::UserAgent: '0'
@@ -99,5 +105,5 @@ requires:
 resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Database-BI
   repository: https://github.com/nigelhorne/Database-BI.git
-version: 0.027.0
+version: 0.028.0
 x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

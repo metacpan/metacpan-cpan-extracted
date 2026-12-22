@@ -61,17 +61,7 @@ Clean up cpanfile, remove deps already in DBIO core.
 Add CLAUDE.md and README.md.
 ```
 
-Bad (too vague):
-```
-Update driver code and documentation
-```
-
-Bad (too verbose):
-```
-This commit updates the Sybase driver distribution to use the new
-[DBIO] Dist::Zilla plugin bundle instead of the previous [Author::GETTY]
-bundle. Additionally, it fixes an issue where...
-```
+Bad (too vague): `Update driver code and documentation`
 
 ## Changelog entries
 
@@ -134,9 +124,8 @@ hosting platform resolves against *its* issue 254: a dead link today, someone el
 bug once the repo has that many.
 
 Aim for one to three lines per entry, and let the count of entries fall out of the
-work rather than the detail per entry. For scale: a mature Getty distribution carries
-320 releases in a 348-line `Changes` — a whole history shorter than a single unreleased
-section that was allowed to accrete.
+work rather than the detail per entry: a mature Getty distribution carries 320 releases
+in a 348-line `Changes`.
 
 ## Multi-repo commits
 
@@ -150,11 +139,14 @@ commit with its own message, and that message describes this repo's change.
   `Getty/skills 9c5ed41`): recording the state across repos is its job (skill
   `getty-developer-hub`).
 
-## HEREDOC usage
+## Committing
 
-Always pass commit messages via HEREDOC to preserve formatting:
+Stage the change by name and read what is staged before writing the message (rule
+`git-shared-tree`); pass the message via HEREDOC so its lines survive the shell:
 
 ```bash
+git add lib/Foo.pm t/foo.t      # by name, never -A, . or -u
+git diff --cached               # the whole staged diff: every file-level change named?
 git commit -m "$(cat <<'EOF'
 Summary line
 

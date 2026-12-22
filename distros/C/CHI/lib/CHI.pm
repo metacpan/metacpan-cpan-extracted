@@ -1,5 +1,5 @@
 package CHI;
-$CHI::VERSION = '0.61';
+$CHI::VERSION = '0.63';
 use 5.006;
 use Carp;
 use CHI::Stats;
@@ -175,7 +175,7 @@ CHI - Unified cache handling interface
 
 =head1 VERSION
 
-version 0.61
+version 0.63
 
 =head1 SYNOPSIS
 
@@ -721,7 +721,7 @@ Returns a list of keys in the namespace. This may or may not include expired
 keys, depending on the driver.
 
 The keys may not look the same as they did when passed into L</set>; they may
-have been serialized, utf8 encoded, and/or digested (see L</KEY AND VALUE
+have been serialized or digested (see L</KEY AND VALUE
 TRANSFORMATIONS>). However, they may still be passed back into L</get>,
 L</set>, etc. to access the same underlying objects. i.e. the following code is
 guaranteed to produce all key/value pairs from the cache:
@@ -874,7 +874,9 @@ Keys that are references are serialized - see L</key_serializer>.
 
 =item *
 
-Keys with wide (>255) characters are utf8 encoded.
+All keys are UTF-8 encoded after serialization. A character string and
+its UTF-8 byte sequence are distinct keys when they differ under Perl's
+C<eq>. Pass the original string to all cache operations.
 
 =item *
 

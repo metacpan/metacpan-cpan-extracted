@@ -347,7 +347,13 @@ subtest 'perlc_ok: the real perlc' => sub {
         confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
 
         # Namespaces saved, so perlc writes no notice to STDERR
-        my $saved_namespaces = join '', map { '  - ' . s/\.pm\z//r . "\n" } sort keys %$files;
+        my @namespaces = sort keys %$files;
+
+        for (@namespaces) {
+            s/\.pm\z//;
+        }
+
+        my $saved_namespaces = join '', map {"  - $_\n"} @namespaces;
 
         my $lib_dir = make_lib_dir( { '.perlcrc' => "---\nnamespaces:\n$saved_namespaces", %$files } );
 

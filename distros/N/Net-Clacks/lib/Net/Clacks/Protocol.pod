@@ -225,11 +225,11 @@ B<G> - Forward message. The message should be forwarded to interclacks peers.
 
 =item *
 
-B<I> - Set interclacks mode. Value: 1 (enable) or 0 (disable). Enables server-to-server communication mode.
+B<I> - Set interclacks mode. Value: interclacks protocol version (currently 2) and server ID, or 0 (disable). Enables server-to-server communication mode.
 
 =item *
 
-B<L> - Lock for sync. Value: 1 (lock) or 0 (unlock). Used during KEYSYNC to prevent data races.
+B<L> - Lock for sync. Value: 1 (lock) or 0 (unlock). Used during the full sync to prevent data races.
 
 =item *
 
@@ -238,10 +238,6 @@ B<N> - No logging. The message should not be logged (useful for sensitive data l
 =item *
 
 B<S> - Shutdown service. Value: number of seconds before shutdown. Requires manage permission.
-
-=item *
-
-B<T> - Timestamp. Used before KEYSYNC to calculate time offset between servers.
 
 =item *
 
@@ -304,15 +300,17 @@ The DEBUG command is used to sending implementation-specific server activity, st
                         DEBUG client TestClient22 disconnected
                         DEBUG saving persistance file
 
-=head3 KEYSYNC cachetime accesstime mode variable=value
+=head3 KEYVERSION version serverid age mode variable=value
 
-The KEYSYNC command is used exclusively on interclacks links to synchronize cached data between servers. It is only valid after interclacks mode has been enabled via OVERHEAD I.
+The KEYVERSION command is used exclusively on interclacks links to synchronize cached data between servers, both for live changes and for the full sync when a link is established. It is only valid after interclacks mode has been enabled via OVERHEAD I.
 
-When an interclacks connection is established, the master server locks the slave (OVERHEAD L 1), sends its timestamp (OVERHEAD T), transmits all cached values via KEYSYNC commands, then unlocks the slave (OVERHEAD L 0). The slave then sends its cached values to the master in the same manner.
+The first server that receives a write from a client assigns the version. All other servers MUST store and forward it unchanged. The version timestamp MUST be higher than every version the server has seen so far, even if its own clock is behind. A server MUST only accept a value if its version is higher than the version it already has. If the timestamps are the same, the server IDs are compared as strings. This way, all servers end up with the same value regardless of the order the messages arrive in.
+
+When an interclacks connection is established, the slave sends its protocol version and server ID (OVERHEAD I). The master answers with its own, locks the slave (OVERHEAD L 1), transmits all cached values via KEYVERSION commands, then unlocks the slave (OVERHEAD L 0). The slave then sends its cached values to the master in the same manner. Links between different protocol versions are refused.
 
 Parameters:
 
-The receiving server compares the cachetime with its local copy. If the incoming cachetime is newer, the value is updated. This ensures that the most recent value wins in case of conflicts.
+Mode "I" is always added to the current value, except if the key has been deleted with a higher version.
 
 Example:
 
@@ -320,15 +318,19 @@ Example:
 
 =item *
 
-B<cachetime> - Unix timestamp when the value was last modified.
+B<version> - Unix timestamp of the write, with six decimal places.
 
 =item *
 
-B<accesstime> - Unix timestamp when the value was last accessed.
+B<serverid> - Unique ID of the server that received the write from the client.
 
 =item *
 
-B<mode> - Either "S" (store/active) or "D" (deleted).
+B<age> - Number of seconds since the key was last accessed. Servers repeat the current KEYVERSION of a key occasionally if it is only being read, so it does not expire on the other servers.
+
+=item *
+
+B<mode> - "U" (value), "D" (deleted), "S" (value from SETANDSTORE, listeners have to be informed) or "I" (add value to the current value, used for INCREMENT and DECREMENT).
 
 =item *
 
@@ -340,8 +342,15 @@ B<value> - The cached data value.
 
 =back
 
-    KEYSYNC 1704067200 1704067100 S sensor::temperature=21.5
-    KEYSYNC 1704067000 1704066900 D old::deleted::key=
+    KEYVERSION 1704067200.120000 alpha:clacks 0.000 U sensor::temperature=21.5
+    KEYVERSION 1704067000.500000 beta:clacks 200.000 D old::deleted::key=
+    KEYVERSION 1704067201.000000 beta:clacks 0 I webserver::hits=1
+
+=head3 CLEARVERSION version serverid
+
+Interclacks version of CLEARCACHE. The server MUST remove all cached values with the same or a lower version, and ignore any that arrive later. It is also sent at the start of the full sync.
+
+    CLEARVERSION 1704067300.000000 alpha:clacks
 
 =head3 FLUSH value
 

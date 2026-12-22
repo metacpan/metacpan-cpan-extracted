@@ -1,7 +1,7 @@
 ########################################################################
 # housekeeping
 ########################################################################
-package File::Util::SecureDir v0.1.4;
+package File::Util::SecureDir v0.1.5;
 use v5.36;
 
 use Carp        qw( carp croak );
@@ -341,6 +341,37 @@ our $trim_sid
 
 my $sid_trimmer = $trim_sid;
 
+# Win32::API appends a 12-byte sentinel to the scalar passed for each
+# 'P' parameter and compares the tail after the call, croaking "parameter
+# N had a buffer overflow" when it differs.  A caller's path with the
+# UTF-8 flag on, even a pure ASCII one (string operations on a flagged
+# string leave it on), makes the append upgrade the sentinel's high
+# bytes, so the tail no longer matches: CPAN Testers, v0.1.0, FindBin-libs
+# on Strawberry 5.42.3.  The API is never given the caller's scalar, only
+# a private byte string made here: ASCII goes to the "A" call as bytes,
+# anything else to the "W" call as NUL-terminated UTF-16LE.  Returns
+# ( $wide, $bytes ).  The caller's scalar is not touched.
+
+our $api_path
+= sub( $path )
+{
+    $path =~ m{ \A [[:ascii:]]* \z }x
+    and do
+    {
+        my $bytes = "$path";
+
+        utf8::downgrade( $bytes );
+
+        return ( 0, $bytes )
+    };
+
+    require Encode;
+
+    ( 1, Encode::encode( 'UTF-16LE', $path ) . "\0\0" )
+};
+
+my $path_converter = $api_path;
+
 # Fallback: the SID of the login name, from the OS and not the environment.
 
 our $login_sid
@@ -459,9 +490,28 @@ my $make_win32_handler
 
     my $curr_sid = $sid_chooser->( $token_getter, $login_getter );
 
-    my $GetFileSecurity
-    = Win32::API->new( 'advapi32', 'GetFileSecurityA', 'PNPNP', 'N' )
-    or die "Cannot import GetFileSecurityA: $^E";
+    my %GetFileSecurity
+    = map
+    {
+        my $name = "GetFileSecurity$_";
+
+        $_ => (
+            Win32::API->new( 'advapi32', $name, 'PNPNP', 'N' )
+            or die "Cannot import $name: $^E"
+        )
+    }
+    qw( A W );
+
+    # a fresh private copy of the path for each call, with the API that
+    # takes it.
+
+    my $prepare
+    = sub( $path )
+    {
+        my ( $wide, $bytes ) = $path_converter->( $path );
+
+        ( $GetFileSecurity{ $wide ? 'W' : 'A' }, $bytes )
+    };
 
     my $fetch_sd
     = sub( $path )
@@ -470,7 +520,9 @@ my $make_win32_handler
         my $size   = 512;
         my $buf    = "\0" x $size;
 
-        if( $GetFileSecurity->Call( $path, 0x5, $buf, $size, $needed ) )
+        my ( $api, $bytes ) = $path->$prepare;
+
+        if( $api->Call( $bytes, 0x5, $buf, $size, $needed ) )
         {
             return substr $buf, 0, unpack 'V', $needed;
         }
@@ -478,17 +530,19 @@ my $make_win32_handler
         Win32::GetLastError() == 122
         or do
         {
-            carp "GetFileSecurityA '$path': $^E";
+            carp "GetFileSecurity '$path': $^E";
             return
         };
 
         $size = unpack 'V', $needed;
         $buf  = "\0" x $size;
 
-        $GetFileSecurity->Call( $path, 0x5, $buf, $size, $needed )
+        ( $api, $bytes ) = $path->$prepare;
+
+        $api->Call( $bytes, 0x5, $buf, $size, $needed )
         or do
         {
-            carp "GetFileSecurityA '$path': $^E";
+            carp "GetFileSecurity '$path': $^E";
             return
         };
 

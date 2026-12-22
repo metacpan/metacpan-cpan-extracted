@@ -22,7 +22,7 @@ plan skip_all => "git binary not available"
   unless can_run('git');
 
 sub gathered_files {
-  my ($dzil_config) = @_;
+  my ($dzil_config, @extra) = @_;
 
   my $tempdir = tempdir(CLEANUP => 1);
   my $dist_dir = path($tempdir, 'dist');
@@ -32,6 +32,11 @@ sub gathered_files {
   $dist_dir->child('lib', 'Foo.pm')->parent->mkpath;
   $dist_dir->child('lib', 'Foo.pm')->spew("package Foo;\n1;\n");
   $dist_dir->child('.karr')->spew("karr state\n");
+  for my $rel (@extra) {
+    my $f = $dist_dir->child(split m{/}, $rel);
+    $f->parent->mkpath;
+    $f->spew("content of $rel\n");
+  }
 
   # Git::GatherDir only gathers files tracked by git (`git ls-files`), so the
   # fixture must be a real git working copy. `-C $dist_dir` runs each command
@@ -91,6 +96,66 @@ no_cpan = 1
 CONF
 
   ok((grep { $_ eq '.karr' } @$files), '.karr is gathered when no_cpan = 1');
+}
+
+# k41: agent working files are excluded by default; the ones that belong to
+# the dist stay. Every path is tracked by git, so only the exclusion decides.
+my @agent_noise = ('docs/superpowers/plans/x.md', 'docs/superpowers/specs/y.md', '.ack.md', '.worktreeinclude');
+my @must_stay   = ('.claude/settings.json', '.claude/agents/a.md', '.codex', 'docs/adr/1.md',
+                   'docs/research/r.md', 'docs/agents/a.md', 'docs/other.md');
+{
+  my $files = gathered_files(<<'CONF', @agent_noise, @must_stay);
+name = Test-Dist
+author = Test <test@test.de>
+license = Perl_5
+copyright_holder = Test
+
+[@Author::GETTY]
+CONF
+
+  for my $f (@agent_noise) {
+    ok(!(grep { $_ eq $f } @$files), "$f is excluded by default");
+  }
+  for my $f (@must_stay) {
+    ok((grep { $_ eq $f } @$files), "$f stays in the build by default");
+  }
+}
+
+# A user's gather_exclude_* adds to the defaults, it does not replace them.
+{
+  my $files = gathered_files(<<'CONF', @agent_noise, 'lib/Skip.pm', 'docs/adr/2.md');
+name = Test-Dist
+author = Test <test@test.de>
+license = Perl_5
+copyright_holder = Test
+
+[@Author::GETTY]
+gather_exclude_filename = lib/Skip.pm
+gather_exclude_match = ^docs/adr/
+CONF
+
+  ok(!(grep { $_ eq 'lib/Skip.pm' } @$files), 'the user gather_exclude_filename is excluded');
+  ok(!(grep { $_ eq 'docs/adr/2.md' } @$files), 'the user gather_exclude_match is excluded');
+  for my $f (@agent_noise) {
+    ok(!(grep { $_ eq $f } @$files), "$f stays excluded next to the user's excludes");
+  }
+}
+
+# A tracked dotfile is gathered by default and dropped by
+# gather_include_dotfiles = 0.
+{
+  my $conf = <<'CONF';
+name = Test-Dist
+author = Test <test@test.de>
+license = Perl_5
+copyright_holder = Test
+
+[@Author::GETTY]
+CONF
+  my $with = gathered_files($conf, '.dotfile');
+  ok((grep { $_ eq '.dotfile' } @$with), 'a tracked dotfile is gathered by default');
+  my $without = gathered_files($conf . "gather_include_dotfiles = 0\n", '.dotfile');
+  ok(!(grep { $_ eq '.dotfile' } @$without), 'gather_include_dotfiles = 0 drops it');
 }
 
 done_testing;

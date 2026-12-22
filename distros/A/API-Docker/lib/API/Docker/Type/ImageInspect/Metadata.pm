@@ -1,6 +1,6 @@
 package API::Docker::Type::ImageInspect::Metadata;
 # ABSTRACT: Additional metadata of the image in the local cache
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -22,7 +22,7 @@ API::Docker::Type::ImageInspect::Metadata - Additional metadata of the image in 
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

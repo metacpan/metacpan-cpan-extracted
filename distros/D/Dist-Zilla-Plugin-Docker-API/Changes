@@ -1,3 +1,9 @@
+0.109     2026-12-21 19:54:41Z
+  - Requires API::Docker 0.007, the version tested together with this one.
+  - On Windows a symlink in the build context now points where it did in
+    the build root: its target goes into the tar with "/" between the
+    components instead of the "\" that readlink returns there.
+
 0.108     2026-11-30 23:26:17Z
   - The build-context test passes on Windows: it writes its fixture files
     without line-ending translation and compares the bytes the tar keeps.

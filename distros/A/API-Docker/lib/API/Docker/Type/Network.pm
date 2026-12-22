@@ -1,6 +1,6 @@
 package API::Docker::Type::Network;
 # ABSTRACT: One entry of the C<200> response to C<GET /networks>
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::ConfigReference;
 use API::Docker::Type::IPAM;
@@ -78,7 +78,7 @@ API::Docker::Type::Network - One entry of the C<200> response to C<GET /networks
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

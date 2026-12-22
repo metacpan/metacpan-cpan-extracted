@@ -579,25 +579,20 @@ static infix_status generate_forward_prologue_sysv_x64(code_buffer * buf, infix_
     // Standard Function Prologue
     emit_push_reg(buf, RBP_REG);              // push rbp
     emit_mov_reg_reg(buf, RBP_REG, RSP_REG);  // mov rbp, rsp
-    // Save Callee-Saved Registers
-    // We will use these registers to store our context (target_fn, ret_ptr, args_ptr)
-    // across the native function call, so we must save their original values first.
-    emit_push_reg(buf, R12_REG);  // push r12
-    emit_push_reg(buf, R13_REG);  // push r13
-    emit_push_reg(buf, R14_REG);  // push r14
-    emit_push_reg(buf, R15_REG);  // push r15
+    emit_push_reg(buf, R12_REG);              // push r12 (unbound target_fn / keeps 16-byte align)
+    emit_push_reg(buf, R13_REG);              // push r13 (ret_ptr)
     // Move Trampoline Arguments to Persistent Registers
     if (layout->target_fn == nullptr) {  // Unbound trampoline
         // The trampoline is called with (target_fn, ret_ptr, args_ptr) in RDI, RSI, RDX.
         // We move these into our saved callee-saved registers to protect them.
         emit_mov_reg_reg(buf, R12_REG, RDI_REG);  // r12 = target_fn
         emit_mov_reg_reg(buf, R13_REG, RSI_REG);  // r13 = ret_ptr
-        emit_mov_reg_reg(buf, R14_REG, RDX_REG);  // r14 = args_ptr
+        emit_mov_reg_reg(buf, R10_REG, RDX_REG);  // r10 = args_ptr (volatile)
     }
     else {  // Bound trampoline
         // The trampoline is called with (ret_ptr, args_ptr) in RDI, RSI.
         emit_mov_reg_reg(buf, R13_REG, RDI_REG);  // r13 = ret_ptr
-        emit_mov_reg_reg(buf, R14_REG, RSI_REG);  // r14 = args_ptr
+        emit_mov_reg_reg(buf, R10_REG, RSI_REG);  // r10 = args_ptr (volatile)
     }
     // Allocate Stack Space
     // If any arguments are passed on the stack, allocate space for them.
@@ -631,10 +626,8 @@ static infix_status generate_forward_argument_moves_sysv_x64(code_buffer * buf,
         infix_arg_location * loc = &layout->arg_locations[i];
         if (loc->type == ARG_LOCATION_STACK)
             continue;  // Handle stack arguments in a separate pass.
-        // Load the pointer to the argument's data into a scratch register (r15).
-        // r14 holds the base of the `void** args_array`.
-        // r15 = args_array[i]
-        emit_mov_reg_mem(buf, R15_REG, R14_REG, i * sizeof(void *));
+        // R11 = args_array[i] (args_array is held in volatile R10).
+        emit_mov_reg_mem(buf, R11_REG, R10_REG, i * sizeof(void *));
         switch (loc->type) {
         case ARG_LOCATION_GPR:
             {
@@ -643,8 +636,8 @@ static infix_status generate_forward_argument_moves_sysv_x64(code_buffer * buf,
                 // contains a pointer TO the array data. We must pass this pointer itself,
                 // not the data it points to. R15 already holds this pointer.
                 if (current_type->category == INFIX_TYPE_ARRAY) {
-                    emit_mov_reg_reg(buf, GPR_ARGS[loc->reg_index], R15_REG);
-                    break;  // This case is now handled.
+                    emit_mov_reg_reg(buf, GPR_ARGS[loc->reg_index], R11_REG);
+                    break;
                 }
                 bool is_signed = current_type->category == INFIX_TYPE_PRIMITIVE &&
                     (current_type->meta.primitive_id == INFIX_PRIMITIVE_SINT8 ||
@@ -652,67 +645,58 @@ static infix_status generate_forward_argument_moves_sysv_x64(code_buffer * buf,
                      current_type->meta.primitive_id == INFIX_PRIMITIVE_SINT32);
                 if (is_signed) {
                     if (current_type->size == 1)
-                        emit_movsx_reg64_mem8(buf, GPR_ARGS[loc->reg_index], R15_REG, 0);
+                        emit_movsx_reg64_mem8(buf, GPR_ARGS[loc->reg_index], R11_REG, 0);
                     else if (current_type->size == 2)
-                        emit_movsx_reg64_mem16(buf, GPR_ARGS[loc->reg_index], R15_REG, 0);
+                        emit_movsx_reg64_mem16(buf, GPR_ARGS[loc->reg_index], R11_REG, 0);
                     else
-                        emit_movsxd_reg_mem(buf, GPR_ARGS[loc->reg_index], R15_REG, 0);
+                        emit_movsxd_reg_mem(buf, GPR_ARGS[loc->reg_index], R11_REG, 0);
                 }
                 else {
                     if (current_type->size == 1)
-                        emit_movzx_reg64_mem8(buf, GPR_ARGS[loc->reg_index], R15_REG, 0);
+                        emit_movzx_reg64_mem8(buf, GPR_ARGS[loc->reg_index], R11_REG, 0);
                     else if (current_type->size == 2)
-                        emit_movzx_reg64_mem16(buf, GPR_ARGS[loc->reg_index], R15_REG, 0);
+                        emit_movzx_reg64_mem16(buf, GPR_ARGS[loc->reg_index], R11_REG, 0);
                     else if (current_type->size == 4)
-                        emit_mov_reg32_mem(buf, GPR_ARGS[loc->reg_index], R15_REG, 0);
+                        emit_mov_reg32_mem(buf, GPR_ARGS[loc->reg_index], R11_REG, 0);
                     else
-                        emit_mov_reg_mem(buf, GPR_ARGS[loc->reg_index], R15_REG, 0);
+                        emit_mov_reg_mem(buf, GPR_ARGS[loc->reg_index], R11_REG, 0);
                 }
                 break;
             }
         case ARG_LOCATION_XMM:
-            if (is_float16(arg_types[i]))
-                // movzx eax, word ptr [r15] ; movd xmm_reg, eax
-                // Half-precision is passed in the low 16 bits of the XMM register.
-                // We use a temporary GPR to avoid unaligned 16-bit loads directly into XMM if possible,
-                // although movd/movss would also work.
-                emit_movzx_reg64_mem16(buf, RAX_REG, R15_REG, 0),
-                    emit_movq_xmm_gpr(buf, XMM_ARGS[loc->reg_index], RAX_REG);
+            if (is_float16(arg_types[i])) {
+                emit_movzx_reg64_mem16(buf, RAX_REG, R11_REG, 0);
+                emit_movq_xmm_gpr(buf, XMM_ARGS[loc->reg_index], RAX_REG);
+            }
             else if (is_float(arg_types[i]))
-                // movss xmm_reg, [r15] (Move Scalar Single-Precision)
-                emit_movss_xmm_mem(buf, XMM_ARGS[loc->reg_index], R15_REG, 0);
+                emit_movss_xmm_mem(buf, XMM_ARGS[loc->reg_index], R11_REG, 0);
             else if (arg_types[i]->category == INFIX_TYPE_VECTOR && arg_types[i]->size == 32)
-                // AVX case: Use the new 256-bit move emitter
-                emit_vmovupd_ymm_mem(buf, XMM_ARGS[loc->reg_index], R15_REG, 0);
+                emit_vmovupd_ymm_mem(buf, XMM_ARGS[loc->reg_index], R11_REG, 0);
             else if (arg_types[i]->category == INFIX_TYPE_VECTOR && arg_types[i]->size == 64)
-                // AVX-512 case: Use the new 512-bit move emitter
-                emit_vmovupd_zmm_mem(buf, XMM_ARGS[loc->reg_index], R15_REG, 0);
+                emit_vmovupd_zmm_mem(buf, XMM_ARGS[loc->reg_index], R11_REG, 0);
             else if (arg_types[i]->category == INFIX_TYPE_VECTOR)
-                emit_movups_xmm_mem(buf, XMM_ARGS[loc->reg_index], R15_REG, 0);
+                emit_movups_xmm_mem(buf, XMM_ARGS[loc->reg_index], R11_REG, 0);
             else
-                // movsd xmm_reg, [r15] (Move Scalar Double-Precision)
-                emit_movsd_xmm_mem(buf, XMM_ARGS[loc->reg_index], R15_REG, 0);
+                emit_movsd_xmm_mem(buf, XMM_ARGS[loc->reg_index], R11_REG, 0);
             break;
         case ARG_LOCATION_GPR_PAIR:
-            emit_mov_reg_mem(buf, GPR_ARGS[loc->reg_index], R15_REG, 0);   // mov gpr, [r15]
-            emit_mov_reg_mem(buf, GPR_ARGS[loc->reg_index2], R15_REG, 8);  // movsd xmm, [r15 + 8]
+            emit_mov_reg_mem(buf, GPR_ARGS[loc->reg_index], R11_REG, 0);
+            emit_mov_reg_mem(buf, GPR_ARGS[loc->reg_index2], R11_REG, 8);
             break;
         case ARG_LOCATION_INTEGER_SSE_PAIR:
-            emit_mov_reg_mem(buf, GPR_ARGS[loc->reg_index], R15_REG, 0);     // mov gpr, [r15]
-            emit_movsd_xmm_mem(buf, XMM_ARGS[loc->reg_index2], R15_REG, 8);  // movsd xmm2, [r15 + 8]
+            emit_mov_reg_mem(buf, GPR_ARGS[loc->reg_index], R11_REG, 0);
+            emit_movsd_xmm_mem(buf, XMM_ARGS[loc->reg_index2], R11_REG, 8);
             break;
         case ARG_LOCATION_SSE_INTEGER_PAIR:
-            emit_movsd_xmm_mem(buf, XMM_ARGS[loc->reg_index], R15_REG, 0);  // movsd xmm, [r15]
-            emit_mov_reg_mem(buf, GPR_ARGS[loc->reg_index2], R15_REG, 8);   // mov gpr, [r15 + 8]
+            emit_movsd_xmm_mem(buf, XMM_ARGS[loc->reg_index], R11_REG, 0);
+            emit_mov_reg_mem(buf, GPR_ARGS[loc->reg_index2], R11_REG, 8);
             break;
         case ARG_LOCATION_SSE_SSE_PAIR:
-            emit_movsd_xmm_mem(buf, XMM_ARGS[loc->reg_index], R15_REG, 0);   // movsd xmm, [r15]
-            emit_movsd_xmm_mem(buf, XMM_ARGS[loc->reg_index2], R15_REG, 8);  // movsd xmm, [r15 + 8]
+            emit_movsd_xmm_mem(buf, XMM_ARGS[loc->reg_index], R11_REG, 0);
+            emit_movsd_xmm_mem(buf, XMM_ARGS[loc->reg_index2], R11_REG, 8);
             break;
         case ARG_LOCATION_GPR_REFERENCE:
-            // For large aggregates passed by reference, the pointer *is* the argument.
-            // R15 already holds this pointer from args_array[i].
-            emit_mov_reg_reg(buf, GPR_ARGS[loc->reg_index], R15_REG);
+            emit_mov_reg_reg(buf, GPR_ARGS[loc->reg_index], R11_REG);
             break;
         default:
             // Should be unreachable if layout is correct.
@@ -724,23 +708,22 @@ static infix_status generate_forward_argument_moves_sysv_x64(code_buffer * buf,
         for (size_t i = 0; i < num_args; ++i) {
             if (layout->arg_locations[i].type != ARG_LOCATION_STACK)
                 continue;
-            // Load pointer to argument data into r15.
-            emit_mov_reg_mem(buf, R15_REG, R14_REG, i * sizeof(void *));  // r15 = args_array[i]
+            emit_mov_reg_mem(buf, R11_REG, R10_REG, i * sizeof(void *));  // r11 = args_array[i]
             size_t size = arg_types[i]->size;
-            // Copy the argument data from the user-provided buffer to the stack, 8 bytes at a time.
             for (size_t offset = 0; offset < size; offset += 8) {
-                // mov rax, [r15 + offset] (load 8 bytes into scratch register)
-                emit_mov_reg_mem(buf, RAX_REG, R15_REG, offset);
-                // mov [rsp + stack_offset], rax (store 8 bytes onto the stack)
+                emit_mov_reg_mem(buf, RAX_REG, R11_REG, offset);
                 emit_mov_mem_reg(buf, RSP_REG, layout->arg_locations[i].stack_offset + offset, RAX_REG);
             }
         }
     }
     // Handle Variadic Calls
     // The ABI requires that AL contains the number of XMM registers used for arguments.
-    if (layout->is_variadic)
-        // mov al, num_xmm_args (or mov eax, num_xmm_args)
-        emit_mov_reg_imm32(buf, RAX_REG, (int32_t)layout->num_xmm_args);
+    if (layout->is_variadic) {
+        if (layout->num_xmm_args == 0)
+            EMIT_BYTES(buf, 0x31, 0xC0);  // xor eax, eax
+        else
+            emit_mov_reg_imm32(buf, RAX_REG, (int32_t)layout->num_xmm_args);
+    }
     return INFIX_SUCCESS;
 }
 /**
@@ -752,10 +735,11 @@ static infix_status generate_forward_argument_moves_sysv_x64(code_buffer * buf,
  */
 static infix_status generate_forward_call_instruction_sysv_x64(code_buffer * buf,
                                                                c23_maybe_unused infix_call_frame_layout * layout) {
-    // For a bound trampoline, load the hardcoded address into R12.
-    // For an unbound trampoline, R12 was already loaded from RDI in the prologue.
-    if (layout->target_fn)
-        emit_mov_reg_imm64(buf, R12_REG, (uint64_t)layout->target_fn);
+    if (layout->target_fn) {
+        emit_mov_reg_imm64(buf, R10_REG, (uint64_t)layout->target_fn);
+        emit_call_reg(buf, R10_REG);
+        return INFIX_SUCCESS;
+    }
     // On SysV x64, the target function pointer is stored in R12.
     emit_test_reg_reg(buf, R12_REG, R12_REG);  // test r12, r12 ; check if function pointer is null
     emit_jnz_short(buf, 2);                    // jnz +2       ; if not null, skip the crash instruction
@@ -875,8 +859,6 @@ static infix_status generate_forward_epilogue_sysv_x64(code_buffer * buf,
     if (layout->total_stack_alloc > 0)
         emit_add_reg_imm32(buf, RSP_REG, layout->total_stack_alloc);
     // Restore Registers and Return
-    emit_pop_reg(buf, R15_REG);
-    emit_pop_reg(buf, R14_REG);
     emit_pop_reg(buf, R13_REG);
     emit_pop_reg(buf, R12_REG);
     emit_pop_reg(buf, RBP_REG);
@@ -1527,9 +1509,6 @@ static infix_status generate_direct_forward_argument_moves_sysv_x64(code_buffer 
 static infix_status generate_direct_forward_call_instruction_sysv_x64(code_buffer * buf,
                                                                       infix_direct_call_frame_layout * layout) {
     emit_mov_reg_imm64(buf, R12_REG, (uint64_t)layout->target_fn);
-    emit_test_reg_reg(buf, R12_REG, R12_REG);
-    emit_jnz_short(buf, 2);
-    emit_ud2(buf);
     emit_call_reg(buf, R12_REG);
     return INFIX_SUCCESS;
 }

@@ -253,7 +253,7 @@ else
 WriteMakefile
 (
     NAME             => 'File::Util::SecureDir'
-  , VERSION          => 'v0.1.4'
+  , VERSION          => 'v0.1.5'
   , ABSTRACT_FROM    => 'lib/File/Util/SecureDir.pm'
   , AUTHOR           => 'Steven Lembark <lembark@wrkhors.com>'
   , LICENSE          => 'perl'

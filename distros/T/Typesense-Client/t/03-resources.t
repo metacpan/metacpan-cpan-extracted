@@ -22,6 +22,7 @@ $app->routes->any('/*rest' => sub ($c) {
     %seen = (
         method => $c->req->method,
         path   => '/' . $c->stash('rest'),
+        raw    => $c->req->url->path->to_string,
         query  => $c->req->url->query->to_string,
         json   => (eval { decode_json($c->req->body) } // undef),
     );
@@ -123,6 +124,17 @@ subtest 'server_version wraps GET /debug' => sub {
     isa_ok($v, 'Typesense::Client::Version');
     is("$v", '28.0', 'stringifies to the reported version');
     ok($v->is_at_least('28.0'), 'and compares');
+};
+
+subtest 'path segments are escaped' => sub {
+    $ts->documents->get('p', 'a/b c#1');
+    is($seen{raw}, '/collections/p/documents/a%2Fb%20c%231',
+       'a slash, a space or a # in an id stay inside its segment');
+    is($seen{path}, '/collections/p/documents/a/b c#1', 'and the server decodes it back');
+
+    $ts->synonyms->delete('my coll', 'ss-1');
+    is($seen{raw}, '/collections/my%20coll/synonyms/ss-1', 'collection names too');
+
 };
 
 done_testing();

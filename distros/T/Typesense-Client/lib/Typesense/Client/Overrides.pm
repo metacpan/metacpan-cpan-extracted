@@ -1,26 +1,50 @@
 package Typesense::Client::Overrides;
-$Typesense::Client::Overrides::VERSION = '0.001';
+$Typesense::Client::Overrides::VERSION = '0.002';
 use v5.38;
 use warnings;
 use Object::Pad;
 
-class Typesense::Client::Overrides {
+## Typesense v29 and earlier. v30 removed these endpoints in favour of
+## curation_sets: there each call fails with an error that says so, rather than a
+## bare 404 (which a delete would otherwise report as "not found").
+class Typesense::Client::Overrides :strict(params) {
     field $client :param;
 
     method list ($collection) {
-        $client->request(GET => "/collections/$collection/overrides");
+        $client->request(GET => $client->_path(collections => $collection, 'overrides'), legacy => 'curation_sets');
     }
 
     method get ($collection, $id) {
-        $client->request(GET => "/collections/$collection/overrides/$id");
+        $client->request(GET => $client->_path(collections => $collection, overrides => $id), legacy => 'curation_sets');
     }
 
     method put ($collection, $id, $body) {
-        $client->request(PUT => "/collections/$collection/overrides/$id", json => $body);
+        $client->request(PUT => $client->_path(collections => $collection, overrides => $id),
+                         json => $body, legacy => 'curation_sets');
     }
 
     method delete ($collection, $id) {
-        $client->request(DELETE => "/collections/$collection/overrides/$id", ok_404 => 1);
+        $client->request(DELETE => $client->_path(collections => $collection, overrides => $id),
+                         ok_404 => 1, legacy => 'curation_sets');
+    }
+
+    ## Non-blocking counterparts.
+    method list_p ($collection) {
+        $client->request_p(GET => $client->_path(collections => $collection, 'overrides'), legacy => 'curation_sets');
+    }
+
+    method get_p ($collection, $id) {
+        $client->request_p(GET => $client->_path(collections => $collection, overrides => $id), legacy => 'curation_sets');
+    }
+
+    method put_p ($collection, $id, $body) {
+        $client->request_p(PUT => $client->_path(collections => $collection, overrides => $id),
+                           json => $body, legacy => 'curation_sets');
+    }
+
+    method delete_p ($collection, $id) {
+        $client->request_p(DELETE => $client->_path(collections => $collection, overrides => $id),
+                           ok_404 => 1, legacy => 'curation_sets');
     }
 }
 
@@ -44,6 +68,11 @@ Typesense::Client::Overrides - curation: pinning and hiding results
     });
 
 =head1 DESCRIPTION
+
+B<Typesense v29 and earlier.> v30 removed these endpoints; there, every method
+of this class fails with an error that names L<Typesense::Client::CurationSets>, the
+replacement. A C<delete> in particular does not report C<< { not_found => 1 } >>
+on v30: nothing was deleted. See L<Typesense::Client/UPGRADING TO TYPESENSE V30>.
 
 An override is a merchandising rule: for a given query, force certain documents
 to certain positions, or remove them. It applies on top of the ranking, so the

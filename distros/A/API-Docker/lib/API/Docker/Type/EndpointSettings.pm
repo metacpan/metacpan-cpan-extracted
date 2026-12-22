@@ -1,6 +1,6 @@
 package API::Docker::Type::EndpointSettings;
 # ABSTRACT: Configuration for a network endpoint
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::EndpointIPAMConfig;
 use namespace::clean;
@@ -65,7 +65,7 @@ API::Docker::Type::EndpointSettings - Configuration for a network endpoint
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

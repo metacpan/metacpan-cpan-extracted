@@ -362,7 +362,7 @@ my %dir_prereqz =
             ( map { ( $_ => 0 ) } qw( Carp File::Basename File::Spec::Functions File::stat Symbol parent ) )
           , 'Cwd'                   => version->parse( 'v3.73' )->numify
           , 'List::Util'            => 1.45
-          , 'File::Util::SecureDir' => version->parse( 'v0.1.0' )->numify
+          , 'File::Util::SecureDir' => version->parse( 'v0.1.5' )->numify
         }
       , test    =>
         {
@@ -432,7 +432,7 @@ qw
 (
     NAME            FindBin::libs
     LICENSE         perl
-    VERSION         v5.5.6
+    VERSION         v5.5.8
 ),
 
 # note that the VERSION_FROM path is handled *after* the

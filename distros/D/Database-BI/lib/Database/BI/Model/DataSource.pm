@@ -13,7 +13,7 @@ use Sub::Protected;
 use Params::Validate::Strict qw(validate_strict);
 use Params::Get		();
 
-our $VERSION = '0.027.0';
+our $VERSION = '0.028.0';
 
 =head1 NAME
 
@@ -21,7 +21,7 @@ Database::BI::Model::DataSource - Table-agnostic adapter around Database::Abstra
 
 =head1 VERSION
 
-0.027.0
+0.028.0
 
 =head1 SYNOPSIS
 
@@ -262,6 +262,9 @@ header.
 # it will be called in preference to this table.
 # ---------------------------------------------------------------------------
 
+# The most a gzipped file may hold once unzipped, so a small file cannot fill the disc.
+our $GZ_MAX_MIB = 1024;	# not Readonly: t/gzip.t lowers it with local
+
 Readonly our %MESSAGES => (
 	error_directory_required	=> 'DataSource: argument "directory" is required',
 	error_table_required		=> 'DataSource: argument "table" is required',
@@ -279,6 +282,8 @@ Readonly our %MESSAGES => (
 	error_table_name_others		=> 'Open another table in the file instead: %s.',
 	error_no_usable_tables		=> 'No table in "%s" can be opened, because their names contain characters other than letters, digits and underscores: %s. To open one, rename it in a copy of the file, for example with sqlite3: ALTER TABLE "%s" RENAME TO %s;',
 	error_unsupported_db		=> 'DataSource: "%s" is a Berkeley DB file but the installed DB_File library cannot open it (file may use a newer Berkeley DB format)',
+	error_gz_unreadable		=> 'DataSource: "%s" is not a readable gzip file: %s',
+	error_gz_too_big		=> 'DataSource: "%s" is more than %d MiB once unzipped',
 	error_redis_invalid		=> 'DataSource: Redis URL "%s" must begin with redis://',
 	error_mariadb_unknown_server	=> 'DataSource: no MariaDB server is called "%s"; add it to mariadb_servers in the configuration',
 	error_mariadb_settings		=> 'DataSource: MariaDB server "%s" needs a valid %s in mariadb_servers in the configuration',
@@ -545,6 +550,8 @@ Returns C<$self> (a blessed hashref). Croaks on invalid arguments.
   error_no_tables             -- SQLite file opened successfully but contains no user-defined tables
   error_unsupported_db        -- .db file has BerkeleyDB magic bytes but DB_File could not open it
                                  (file likely uses a newer BDB format than the installed libdb supports)
+  error_gz_unreadable         -- a .gz file could not be unzipped (not gzip, or cut short)
+  error_gz_too_big            -- a .gz file is more than $GZ_MAX_MIB MiB once unzipped
   error_fetch_failed          -- fetch_all raised an exception (wraps the underlying DBI/D::A error)
   error_url_invalid           -- URL passed to the url=> constructor path does not begin
                                  with http:// or https://
@@ -587,6 +594,18 @@ sub new {
 
 	# For remote files (host is set), the directory is on the remote host and
 	# cannot be stat()d locally.  Only check local existence when no host is given.
+	# "host:path" and "user@host:path" are a directory on that computer, as in
+	# Database::Abstraction 0.59: this computer's own name means the folder here.
+	if (!defined $args->{host} && !-d $args->{directory}) {
+		if (my ($rhost, $rpath) = split_remote($args->{directory})) {
+			$args = { %{$args} };
+			if (_is_local_host($rhost)) {
+				$args->{directory} = $rpath;
+			} else {
+				@{$args}{qw(host directory)} = ($rhost, $rpath);
+			}
+		}
+	}
 	croak _fmt('error_directory_missing', $args->{directory})
 		unless defined $args->{host} || -d $args->{directory};
 
@@ -961,6 +980,45 @@ sub _best_id_column {
 	return $fields->[$best];
 }
 
+# _amber_columns( $file ) -> \@columns | undef
+# An AmberDB simple-mode table is a Berkeley DB Hash file whose record values
+# begin with "\0ABR" and which has no header.  Returns ('entry', 'field1' ..
+# 'fieldN'), N being the most fields any record has, the names Database::
+# Abstraction 0.59 gives them; undef when the file is not such a table or
+# AmberDB is not installed.
+sub _amber_columns {
+	my ($file) = @_;
+
+	local ($@, $!);
+	my $names = eval {
+		require DB_File;
+		require Fcntl;
+		my %bdb;
+		my $obj = tie %bdb, 'DB_File', $file, Fcntl::O_RDONLY(), 0644, do { no warnings 'once'; $DB_File::DB_HASH }
+			or return;
+		undef $obj;
+		my ($k) = each %bdb;
+		my $amber = defined($k) && substr($bdb{$k} // '', 0, 4) eq "\0ABR";
+		untie %bdb;
+		return unless $amber;
+
+		require AmberDB;
+		my ($vol, $dir, $base) = File::Spec->splitpath($file);
+		$base =~ s/\.db\z//;
+		my $adb = AmberDB->new(
+			path => { dbase_dir => File::Spec->catpath($vol, $dir, '') },
+			cfg  => { use_simple => 1, no_backup => 1, user => 'Database::BI' },
+		);
+		my $most = 0;
+		for my $rec ($adb->read_all($base)) {
+			next unless ref($rec) eq 'ARRAY' && defined $rec->[0];
+			$most = $#{$rec} if $#{$rec} > $most;
+		}
+		return ['entry', map { "field$_" } 1 .. $most];
+	};
+	return $names;
+}
+
 # _detect_file_info( $dir, $table ) -> \%info
 #
 # Peek at the first header line of a CSV, TSV or PSV file and return a hashref:
@@ -1261,8 +1319,11 @@ sub _detect_file_info :Protected {
 				1;
 			};
 			if ($opens) {
+				# An AmberDB table has no header: Database::Abstraction (0.59)
+				# names its fields field1, field2 ..., so list those.
+				my $amber = _amber_columns($non_sqlite_db);
 				return {
-					columns   => ['entry', 'value'],
+					columns   => $amber || ['entry', 'value'],
 					id        => 'entry',
 					file_size => $fsize,
 				};
@@ -2069,6 +2130,71 @@ sub _cache_key :Protected {
 	return undef;
 }
 
+# _unpack_gz( $self, $dir, $raw_table ) -> ($dir, $raw_table, $gz_path) | ()
+#
+# A gzipped file is read as the file it holds: it is unzipped into a folder of
+# its own (kept in $self->{_gz_tmpdir}, so it goes with the object) and the
+# rest of the opening goes on there, so every format a plain file may have
+# works zipped, and Database::Abstraction need not know.  Looked for: <table>.<ext>.gz for each extension, then
+# <table>.gz; when a plain file is beside it, the zipped one is read, as
+# Database::Abstraction reads shop.csv.gz before shop.csv.
+# What the second holds is told by its own name when that ends in
+# a known extension (shop.csv.gz is shop.csv), else by what is inside it
+# (vwf.log.1.gz), as for a remote file with an extension of its own.  The
+# stem comes back without the zipped extension, so a table is "shop", and
+# the real file's path is returned for its mtime and size to count.
+# Returns the empty list when there is no such file.
+sub _unpack_gz {
+	my ($self, $dir, $raw_table) = @_;
+
+	my @ext = qw(csv db sql sqlite sqlite3 xml tsv psv xlsx xls json jsonl ndjson);
+	my ($gz, $stem, $ext);
+	for my $e (@ext) {
+		my $p = File::Spec->catfile($dir, "$raw_table.$e.gz");
+		next unless -f $p;
+		($gz, $stem, $ext) = ($p, $raw_table, $e);
+		last;
+	}
+	unless (defined $gz) {
+		my $p = File::Spec->catfile($dir, "$raw_table.gz");
+		return () unless -f $p;
+		$gz = $p;
+		my $known = join '|', @ext;
+		($stem, $ext) = $raw_table =~ /\A(.+)\.($known)\z/i ? ($1, lc $2) : ($raw_table, undef);
+	}
+
+	require File::Temp;
+	require IO::Uncompress::Gunzip;
+	my $tmp  = File::Temp->newdir(CLEANUP => 1);
+	my $out  = File::Spec->catfile("$tmp", "$stem." . ($ext // 'tmp'));
+	my $in   = IO::Uncompress::Gunzip->new($gz, MultiStream => 1, Transparent => 0)
+		or croak $self->_msg('error_gz_unreadable', $gz, $IO::Uncompress::Gunzip::GunzipError);
+	my $max  = $GZ_MAX_MIB * 1024 * 1024;
+	my ($total, $buf) = (0, '');
+	open my $ofh, '>:raw', $out;
+	while ((my $n = $in->read($buf, 65_536)) > 0) {
+		$total += $n;
+		if ($total > $max) {
+			close $ofh;
+			croak $self->_msg('error_gz_too_big', $gz, $GZ_MAX_MIB);
+		}
+		print {$ofh} $buf;
+	}
+	my $err = $IO::Uncompress::Gunzip::GunzipError;
+	close $ofh;
+	close $in;
+	croak $self->_msg('error_gz_unreadable', $gz, $err) if $err;
+
+	unless (defined $ext) {
+		$ext = _sniff_data_ext($out);
+		my $named = File::Spec->catfile("$tmp", "$stem.$ext");
+		{ no autodie; rename $out, $named }
+	}
+	$self->{_gz_tmpdir} = $tmp;	# prevents cleanup until $self is destroyed
+	return ("$tmp", $stem, File::Spec->rel2abs($gz));
+}
+
+
 # _init_backend( $self ) -> void
 #
 # Strategy: Database::Abstraction is designed as a base class where the
@@ -2082,6 +2208,27 @@ sub _cache_key :Protected {
 # no_entry => 1: a BI viewer wants every row; we do not need O(1) keyed
 # lookups on a primary key.  This stores data as an arrayref instead of a
 # hashref, which the fast-track path in selectall_arrayref returns directly.
+
+# _alias_file($source, $alias) -> true, or false with $! set
+#
+# Purpose: Make $alias read as $source, in a folder of our own, so D::A can open
+#          a file under a name it accepts.  A symlink is tried first, then a
+#          hard link, then a copy: a Windows account without the symlink
+#          privilege answers EPERM, and a Strawberry perl 5.28 build dies with
+#          "The symlink function is unimplemented" (a CPAN Testers FAIL, 0.027.0:
+#          no file whose name needed changing, and no SQLite .db, would open).
+#          The alias is only ever read, so a copy gives the same answer; it is
+#          the last resort because it costs the file's size in time and space.
+sub _alias_file {
+	my ($source, $alias) = @_;
+	no autodie;	# a failure is an answer here, not an exception
+	local $@;
+	return 1 if eval { symlink($source, $alias) };
+	return 1 if eval { link($source, $alias) };
+	require File::Copy;
+	return File::Copy::copy($source, $alias) ? 1 : 0;
+}
+
 sub _init_backend :Protected {
 	my $self      = shift;
 	my $table     = $self->{_table};     # sanitized: used for pkg name and D::A table param
@@ -2100,7 +2247,7 @@ sub _init_backend :Protected {
 		my ($user, $host) = $self->{_host} =~ /\A([^@]+)\@(.+)\z/
 			? ($1, $2) : (undef, $self->{_host});
 		my $tmpdir = File::Temp->newdir(CLEANUP => 1);
-		my @remote_exts = qw(csv tsv psv xlsx xls sql sqlite sqlite3 db xml json jsonl ndjson);
+		my @remote_exts = qw(csv tsv psv xlsx xls sql sqlite sqlite3 db xml json jsonl ndjson gz);
 		# Try the caller-supplied extension first (e.g. .log), then fall back.
 		if (defined $self->{_file_ext}) {
 			my $hint = lc $self->{_file_ext};
@@ -2134,7 +2281,7 @@ sub _init_backend :Protected {
 		# We do this by sniffing the first bytes/line for format signatures.
 		my %KNOWN_EXT = map { $_ => 1 }
 			qw(csv tsv psv xlsx xls sql sqlite sqlite3 db xml json jsonl ndjson);
-		unless ($KNOWN_EXT{lc $fetched_ext}) {
+		unless ($KNOWN_EXT{lc $fetched_ext} || lc $fetched_ext eq 'gz') {
 			my $orig_file = File::Spec->catfile("$tmpdir", "$raw_table.$fetched_ext");
 			my $std_ext   = _sniff_data_ext($orig_file);
 			if ($std_ext ne lc $fetched_ext) {
@@ -2145,6 +2292,15 @@ sub _init_backend :Protected {
 		}
 
 		$dir = "$tmpdir";	# switch to local temp dir for all subsequent processing
+	}
+
+	# A gzipped file is unzipped and read as the file it holds (see _unpack_gz).
+	my $gz_path;
+	if (my ($gdir, $gstem, $gpath) = $self->_unpack_gz($dir, $raw_table)) {
+		($dir, $raw_table, $gz_path) = ($gdir, $gstem, $gpath);
+		($table = $raw_table) =~ s/[^A-Za-z0-9_]/_/g;
+		$table = '_' . $table if $table =~ /\A[0-9]/;
+		@{$self}{qw(_table _raw_table)} = ($table, $raw_table);
 	}
 
 	require Database::Abstraction;
@@ -2167,6 +2323,9 @@ sub _init_backend :Protected {
 			last;
 		}
 	}
+
+	# The real file is the zipped one: its mtime and size are what count.
+	$self->{_file_path} = $gz_path if defined $gz_path;
 
 	# A JSON file's lists of objects are its tables, as a SQLite file's are.
 	$self->{_sqlite_tables} = $info->{_json_lists}
@@ -2277,10 +2436,10 @@ sub _init_backend :Protected {
 				File::Spec->catfile($dir, "$raw_table.$safe_ext"));
 			my $link    = File::Spec->catfile("$tmp", "$table.$safe_ext");
 			{
-				no autodie;	# symlink failure gives our message, not autodie's
-				symlink($abs_src, $link)
+				no autodie;	# a failure gives our message, not autodie's
+				_alias_file($abs_src, $link)
 					or croak $self->_msg('error_backend_init', $table,
-						"cannot create safe-name symlink for '$raw_table.$safe_ext': $!");
+						"cannot create safe-name link for '$raw_table.$safe_ext': $!");
 			}
 			$self->{_tmpdir} = $tmp;	# prevents cleanup until $self is destroyed
 			$dbname = $table;
@@ -2350,9 +2509,9 @@ sub _init_backend :Protected {
 			my $link = File::Spec->catfile("$tmp", "$target.$link_ext");
 			{
 				no autodie;
-				symlink($abs_src, $link)
+				_alias_file($abs_src, $link)
 					or croak $self->_msg('error_backend_init', $raw_table,
-						"cannot create table-name symlink for '$raw_table.$src_ext': $!");
+						"cannot create table-name link for '$raw_table.$src_ext': $!");
 			}
 			$self->{_tmpdir} = $tmp;
 			$dbname   = $target;		# D::A uses this for the filename stem
@@ -2514,8 +2673,110 @@ sub split_path {
 	# A NUL or a newline cannot be in a Windows file name, and stat on one warns
 	# there ("Invalid \0 character in pathname", "filename containing newline").
 	return ($path, undef) if CORE::index($path, "\0") < 0 && do { no warnings 'newline'; -e $path };
-	return ($1, $2) if $path =~ /\A(.+)#([^#\n]+)\z/s;
-	return ($path, undef);
+	return (host_path($1), $2) if $path =~ /\A(.+)#([^#\n]+)\z/s;
+	return (host_path($path), undef);
+}
+
+=head2 split_remote
+
+  my ($host, $dir) = Database::BI::Model::DataSource::split_remote('web1:/srv/data');
+  # ('web1', '/srv/data')
+
+Splits C<host:path> or C<user@host:path>, the shorthand Database::Abstraction
+0.59 reads as a directory on another computer.  Returns the empty list for
+anything else: a folder that exists here is never split, a path that does not
+start with C</> is not (so C<c:foo> and C<http://...> are left alone), and
+neither is anything on Windows or Cygwin, where a drive letter looks the same.
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+    $text   SCALAR   a directory
+
+=head4 OUTPUT
+
+    ($host, $path)   or the empty list
+
+=head3 MESSAGES
+
+None.
+
+=head3 FORMAL SPECIFICATION
+
+  split_remote == lambda t .
+    if windows \/ isdir(t) then ()
+    else if t = h ++ ":" ++ p /\ p starts with "/" /\ p does not start with "//"
+      then (h, p) else ()
+
+=cut
+
+sub split_remote {
+	my ($text) = @_;
+	return () unless defined $text && !ref $text;
+	return () if $^O eq 'MSWin32' || $^O eq 'cygwin';
+	return () if CORE::index($text, "\0") >= 0 || do { no warnings 'newline'; -d $text };
+	return ($1, $2)
+		if $text =~ m{\A((?:[a-zA-Z0-9][a-zA-Z0-9._-]*\@)?[a-zA-Z0-9][a-zA-Z0-9._-]*):(/(?!/)[^\n]*)\z};
+	return ();
+}
+
+=head2 host_path
+
+  my $path = Database::BI::Model::DataSource::host_path('web1:/srv/data/a.csv');
+  # '/../web1/srv/data/a.csv'
+
+Puts a C<host:path> file in the form the rest of the program already reads for
+a file on another computer (C</../host/dir/file>).  When the host is this
+computer (C<localhost>, a loopback address or its own name) the plain path is
+returned, so every check that applies to a local file applies to it.  Anything
+that is not C<host:path>, or names a file that exists here, comes back as it
+was.
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+    $path   SCALAR   what follows "path:" in a spec
+
+=head4 OUTPUT
+
+    SCALAR   the path, rewritten when it is host:path
+
+=head3 MESSAGES
+
+None.
+
+=head3 FORMAL SPECIFICATION
+
+  host_path == lambda p .
+    if exists(p) \/ split_remote(p) = () then p
+    else let (h, d) = split_remote(p) in
+      if local(h) then d else "/../" ++ h ++ d
+
+=cut
+
+sub host_path {
+	my ($path) = @_;
+	return $path unless defined $path && !ref $path;
+	return $path if CORE::index($path, "\0") < 0 && do { no warnings 'newline'; -e $path };
+	my ($host, $dir) = split_remote($path) or return $path;
+	return $dir if _is_local_host($host);
+	return "/../$host$dir";
+}
+
+# _is_local_host($host) -> $bool: localhost, a loopback address or this
+# computer's own name, with or without a user@ prefix.
+sub _is_local_host {
+	my ($host) = @_;
+	(my $bare = lc $host) =~ s/\A[^@]*@//;
+	return 1 if $bare =~ /\A(?:localhost|127\.0\.0\.1|::1)\z/;
+	require Sys::Hostname;
+	my $me = lc Sys::Hostname::hostname();
+	return 1 if $bare eq $me;
+	(my $me_short = $me) =~ s/\..*//;
+	(my $bare_short = $bare) =~ s/\..*//;
+	return $bare_short eq $me_short;
 }
 
 =head2 json_lists
@@ -3451,7 +3712,9 @@ When C<DataSource> detects a SQLite C<.db> file, it creates a
 temporary symlink named C<E<lt>tableE<gt>.sql> (not C<.db>) pointing to the
 original C<.db> file.  SQLite follows symlinks transparently, so the data is
 read correctly.  If you ever audit temporary directories and see C<*.sql>
-symlinks pointing at C<*.db> files, this is expected and intentional.
+symlinks pointing at C<*.db> files, this is expected and intentional.  Where a
+symlink cannot be made (a Windows account without the privilege, or a perl
+built without C<symlink>) the file is hard-linked, and failing that copied.
 
 =item B<DBD::CSV silently lowercases column names for files larger than 16 KB>
 

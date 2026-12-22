@@ -65,6 +65,8 @@ BEGIN
     or unshift @INC, $lib_d;
 }
 
+use Config      qw( %Config );
+use IPC::Open3  qw( open3   );
 use Test::More;
 
 ########################################################################
@@ -191,10 +193,23 @@ for my $case ( @warn_casez )
 
     # $ENV{ FBF_DEBUG } is read once per process: run in a child.
 
-    local $ENV{ FBF_DEBUG } = $env;
-    local $ENV{ PERL5LIB }  = join ':' => grep { ! ref } @INC;
+    # the child finds the modules via the same lib as this test; the
+    # list separator is ';' on MSWin32.
 
-    my $err   = qx{ $^X -e 'require FindBin::Files; eval { FindBin::Files->import( qw( $argz->@* ) ) }' 2>&1 };
+    local $ENV{ FBF_DEBUG } = $env;
+    local $ENV{ PERL5LIB }  = join $Config{ path_sep } => grep { ! ref } @INC;
+
+    # list form, no shell: sh and cmd.exe quote differently.  stderr
+    # is merged into $out.
+
+    my $code    = 'require FindBin::Files; eval { FindBin::Files->import( @ARGV ) }';
+    my $pid     = open3 my $in, my $out, undef, $^X, '-e', $code, $argz->@*;
+
+    close $in;
+
+    my $err     = do { local $/; readline $out } // '';
+
+    waitpid $pid, 0;
 
     my $found = () = $err =~ m{ ^ Basename [ ] '-' [ ] lacks [ ] any [ ] word [ ] chars $ }xmg;
 

@@ -58,6 +58,7 @@
 				<tr><td><code>module</code></td><td>Module to load. Optional: guessed from the filename, so <code>My-Widget.conf</code> becomes <code>My::Widget</code>. The reserved value <code>builtin</code> means a Perl built-in.</td></tr>
 				<tr><td><code>function</code></td><td>The function or method under test. Defaults to <code>run</code>.</td></tr>
 				<tr><td><code>new</code></td><td>Arguments for the constructor. Its presence makes the routine a method call on a constructed object.</td></tr>
+				<tr><td><code>invocant</code></td><td>The word <code>class</code> for a class method, called as <code>Module-&gt;routine(...)</code>.</td></tr>
 				<tr><td><code>input</code></td><td>Named, positional or single-argument parameter schema.</td></tr>
 				<tr><td><code>output</code></td><td>What a successful return value looks like — or that the routine must die.</td></tr>
 				<tr><td><code>config</code></td><td>Switches controlling which extra probes run.</td></tr>
@@ -91,6 +92,17 @@ function: hexdigest
 
 new:
 </code></pre>
+	<p>
+		A class method that needs no object is marked <code>invocant: class</code>:
+		the harness calls <code>Module-&gt;routine(...)</code> instead of
+		<code>Module::routine(...)</code>. <code>extract-schemas</code> sets it when
+		the POD documents a <code>$class</code> argument or says the routine is a
+		class method.
+	</p>
+<pre><code>module: My::Registry
+function: lookup
+invocant: class
+</code></pre>
 
 	<h2 id="input">input</h2>
 
@@ -115,7 +127,7 @@ new:
   max: 1000
 </code></pre>
 
-	<h3>Positional parameters</h3>
+	<h3 id="positional">Positional parameters</h3>
 	<p>
 		When a routine takes a fixed argument order, say so with
 		<code>position</code>. Positions start at 0. A parameter can carry both a
@@ -136,6 +148,24 @@ output:
   type: number
 </code></pre>
 	<p>
+		Positional arguments can be followed by named options, as in
+		<code>sub publish { my ($message, %opts) = @_ }</code>. Give the leading
+		arguments their positions and mark each trailing option <code>named: 1</code>;
+		it is passed after them as a <code>name =&gt; value</code> pair. In a schema
+		that uses positions, a parameter with neither is an error.
+	</p>
+<pre><code>input:
+  message:
+    type: string
+    position: 0
+  priority:
+    type: integer
+    optional: 1
+    named: 1
+
+# publish($message, priority =&gt; $priority)
+</code></pre>
+	<p>
 		The keyword <code>undef</code> in place of the whole <code>input</code>
 		section means the routine takes no arguments:
 	</p>
@@ -154,6 +184,8 @@ output:
 				<tr><td><code>min</code>, <code>max</code></td><td>numeric</td><td>Inclusive bounds. Three boundary cases are generated per bound.</td></tr>
 				<tr><td><code>min</code>, <code>max</code></td><td>string</td><td>Length bounds, in characters.</td></tr>
 				<tr><td><code>min</code>, <code>max</code></td><td>arrayref, hashref</td><td>Number of elements, or of keys.</td></tr>
+				<tr><td><code>sample_max</code></td><td>numeric</td><td>Upper limit for generated valid values, below <code>max</code>. For an argument whose cost grows with its value (hashing rounds, say): valid data stays at or below <code>sample_max</code>, while <code>max</code> remains the bound that is checked, so a value above it is still tried. <code>extract-schemas</code> sets it when the documented <code>max</code> is at least ten times the documented default.</td></tr>
+				<tr><td><code>named</code></td><td>all</td><td>With <code>1</code>, a named option that follows the positional arguments — see <a href="#positional">positional parameters</a>.</td></tr>
 				<tr><td><code>len</code></td><td>string, arrays</td><td>Exact length, treated as <code>min == max</code>.</td></tr>
 				<tr><td><code>matches</code></td><td>string</td><td>Regex the value must satisfy, written as a plain pattern string. Matching strings are generated from the seeded RNG, inside any <code>min</code>/<code>max</code> length, within <code>regex_timeout</code> seconds.</td></tr>
 				<tr><td><code>nomatch</code></td><td>string</td><td>Regex the value must not match.</td></tr>
@@ -161,7 +193,7 @@ output:
 				<tr><td><code>schema</code></td><td>arrayref, hashref</td><td>A spec for each element of an array or each value of a hash — see <a href="#elements">element schemas</a>.</td></tr>
 				<tr><td><code>value</code></td><td>all</td><td>An exact expected or supplied value.</td></tr>
 				<tr><td><code>semantic</code></td><td>string</td><td>A realistic data generator instead of random characters — see below.</td></tr>
-				<tr><td><code>can</code></td><td>object</td><td>Methods the stub object must provide. Without it, a mandatory object parameter makes the routine untestable and it is skipped.</td></tr>
+				<tr><td><code>can</code></td><td>object</td><td>Methods the stub object must provide: one name, or a list, in which case the stub answers every method in it. Without it, a mandatory object parameter makes the routine untestable and it is skipped.</td></tr>
 				<tr><td><code>isa</code></td><td>object</td><td>Class name; the harness emits <code>use_ok</code> and <code>new_ok</code> for it.</td></tr>
 				<tr><td><code>_source</code></td><td>all</td><td>One provenance value: <code>validator</code>, <code>input_spec</code>, <code>pod</code>, <code>code</code>, <code>signature</code> or <code>field</code>. A <code>validator</code> source makes wrong-typed arguments expected to die; <code>pod</code> and <code>input_spec</code> make constraints documentation-only. <code>extract-schemas</code> sets it; add it by hand where needed.</td></tr>
 			</tbody>
@@ -256,7 +288,7 @@ output:
 				<tr><td><code>json</code>, <code>base64</code></td><td>Simple JSON objects; base64 strings</td></tr>
 				<tr><td><code>md5</code>, <code>sha256</code></td><td>Hex hashes of the right length</td></tr>
 				<tr><td><code>unix_timestamp</code></td><td>Epoch seconds</td></tr>
-				<tr><td><code>directory</code></td><td>The path of a real temporary directory. Set by <code>extract-schemas</code> for a parameter the routine tests with <code>-d</code></td></tr>
+				<tr><td><code>directory</code></td><td>The path of a real temporary directory. Set by <code>extract-schemas</code> for a parameter the routine tests with <code>-d</code>. It is passed in every case, even when the parameter is optional</td></tr>
 				<tr><td><code>existing_file</code></td><td>The path of a real temporary file. Set by <code>extract-schemas</code> for a parameter the routine tests with <code>-e</code> or <code>-f</code> but does not read</td></tr>
 			</tbody>
 		</table>
@@ -293,6 +325,8 @@ output:
 				<tr><td><code>_STATUS: DIES</code></td><td>The routine must croak for this input. Add it to an output spec, or to a single transform's output.</td></tr>
 				<tr><td><code>_STATUS: WARNS</code></td><td>The routine must warn instead of dying.</td></tr>
 				<tr><td><code>type: array</code></td><td>The routine returns a list. The harness captures it in list context and validates the arrayref (needs <code>Return::Set</code> 0.03+).</td></tr>
+				<tr><td><code>optional: 1</code></td><td>The routine may also return <code>undef</code>.</td></tr>
+				<tr><td>no <code>type</code></td><td>The return value is not checked. <code>extract-schemas</code> writes this for a routine documented to return one of several types, such as <code>{ type =&gt; [ 'hashref', 'string', 'undef' ] }</code>, and makes it optional.</td></tr>
 			</tbody>
 		</table>
 	</div>
@@ -548,7 +582,7 @@ iterations: 200
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>App::Test::Generator 0.55 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
+		<p>App::Test::Generator 0.56 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
 		<p>
 			<a href="https://metacpan.org/dist/App-Test-Generator">MetaCPAN</a> ·
 			<a href="https://github.com/nigelhorne/App-Test-Generator">Source</a> ·

@@ -1,6 +1,6 @@
 package API::Docker::Type::ContainerStatsResponse;
 # ABSTRACT: Statistics sample for a container
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::ContainerBlkioStats;
 use API::Docker::Type::ContainerCPUStats;
@@ -53,6 +53,9 @@ docker networks => { Str, 'ContainerNetworkStats' },
   wire => 'networks', since => '1.51';
 
 
+docker os_type => Str, wire => 'os_type', since => '1.55';
+
+
 1;
 
 __END__
@@ -67,7 +70,7 @@ API::Docker::Type::ContainerStatsResponse - Statistics sample for a container
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -160,6 +163,12 @@ This field is omitted if the container has no networking enabled. See
 L<API::Docker::Type::ContainerNetworkStats>. B<The keys are the caller's
 data> and are never translated. Serialised as C<networks> -- spelled out,
 because deriving it from the Perl name would produce C<Networks>.
+
+=head2 os_type
+
+OSType is the OS of the container ("linux" or "windows") to allow
+platform-specific handling of stats. Serialised as C<os_type> -- spelled
+out, because deriving it from the Perl name would produce C<OsType>.
 
 =head1 SUPPORT
 

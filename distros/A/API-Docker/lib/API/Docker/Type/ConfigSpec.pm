@@ -1,6 +1,6 @@
 package API::Docker::Type::ConfigSpec;
 # ABSTRACT: The body of a C<POST /configs/create> request
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::Driver;
 use namespace::clean;
@@ -32,7 +32,7 @@ API::Docker::Type::ConfigSpec - The body of a C<POST /configs/create> request
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

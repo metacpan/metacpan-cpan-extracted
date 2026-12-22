@@ -1,5 +1,94 @@
 Revision history for FFI-Platypus
 
+2.17      2026-12-21 10:37:20 -0700
+  - FFI::Build on macOS now links C++ code with the C++ compiler when
+    Perl's linker is configured as a full path, as with MacPorts' perl
+    (gh#400).
+  - Probes for functions that the system does not have (such as strnlen
+    on older macOS) no longer crash, which brought up the macOS crash
+    reporter while building.  FFI::Probe::Runner now loads libraries
+    with RTLD_NOW by default (gh#400).
+  - Tied arrays, tied elements and tied scalars passed as pointer or
+    array arguments are now read with FETCH and written back with STORE.
+    Values were lost, and opaque and string values could be passed stale
+    or as NULL (gh#448).
+  - Array elements that a C function sets to NULL are now set to undef,
+    instead of becoming read-only (gh#448).
+  - Values that a C function writes to an opaque* or string* argument
+    passed an array reference are now copied back (gh#448).
+  - Pointers copied back to an opaque array are now integers, so those
+    that need more than 53 bits are no longer rounded (gh#448).
+  - Attached functions with a custom type, such as a native destructor
+    attached as DESTROY, now work in global destruction.  Code reference
+    handlers are now called directly, so an overloaded &{} on a blessed
+    code reference is no longer used (gh#453).
+  - Document using Platypus with Perl threads (ithreads): what a new
+    thread can use, the resources that are kept when a thread exits
+    while another is alive (including bundle finalizers that are never
+    run), and recommended usage (gh#440).
+  - A thread can now define records when FFI::Platypus::Record was
+    loaded, and a record defined, by its parent (gh#441).
+  - Attached functions with record or object types, such as the
+    metadata of a record, now work in global destruction (gh#441).
+  - Values returned by custom type perl_to_native handlers are no longer
+    leaked when a call dies, or released while an enclosing call still
+    uses them.  @FFI::Platypus::keep has been removed (gh#424).
+
+2.16_01   2026-12-20 19:35:48 -0700
+  - Type, function and FFI::Platypus objects are now safe under
+    ithreads, fixing double frees when threads are created (gh#417,
+    gh#439).  Type aliases are not available in a new thread, and
+    attached functions with custom types croak when called from another
+    thread.  A perl without threads is not affected.
+  - Small array arguments and copies of string arguments are now put on
+    the stack, up to 1024 bytes per call.  A very large string argument
+    no longer crashes (gh#431).
+  - Fixed reading freed memory when a return value points into a
+    temporary argument buffer (gh#431)
+  - FFI::Platypus::Type::PointerSizeBuffer: fixed reading freed memory
+    when one scalar is passed for more than one buffer, and stale data
+    after a call dies.  An undefined or missing argument is now passed
+    as NULL with a size of zero (gh#444).
+  - Pointer and array arguments are no longer copied back past the end
+    of their native buffer if Perl code that runs during the call (such
+    as a closure or overloading) grows the array (gh#432)
+  - With api 2, a reference to a hash, code or other non-scalar is now
+    passed to a pointer argument as NULL with a warning, as with older
+    api levels.  It was treated as an array, which crashed (gh#432)
+  - Faster conversion of array arguments (gh#432)
+  - Fixed a crash if Perl code that runs during a call frees an array
+    argument.  Tied and other magical arrays are not supported as array
+    arguments (gh#432)
+  - Faster calls with libffi 3.7 or later on platforms where it
+    supports call plans (currently x86-64, other than Windows).  The
+    experimental FFI_PLATYPUS_DEBUG_NO_CALL_PLAN environment variable
+    turns this off (gh#446)
+
+2.15_01   2026-12-18 04:12:30 -0700
+  - Faster calls to functions whose arguments need no work after the
+    call (gh#429)
+  - Much faster calls that pass a closure
+  - Faster calls to attached and non-attached functions
+  - The FFI::Platypus::API argument accessors are now only usable
+    while a custom type handler is running, and keep working in a
+    handler that makes another FFI call
+  - Faster calls that return numbers
+  - Fixed memory leaks when an exception unwinds out of a call, for
+    example from a custom type handler (gh#425)
+  - Faster calls that return arrays, and fixed a leak if converting
+    the elements fails
+
+2.14_01   2026-10-21 10:37:10 -0600
+  - Added FAQ entry about crashes when loading more than one
+    C++ library that statically links libstdc++ (gh#393)
+  - Fixed test suite failures under a hardened-runtime Perl, such as
+    Apple's system Perl on macOS (gh#409)
+  - Closures called from a thread that was not created by Perl now
+    abort with a diagnostic instead of crashing.  See the new FAQ entry
+    for the usual workaround (gh#399, gh#416)
+  - Fixed a double free in global destruction when a Perl thread is
+    created while a closure exists (gh#416)
+
 2.12      2026-09-11 15:02:01 -0600
   - Added FFI::Platypus::Buffer::raw_scalar which allocates an
     uninitialized scalar of a fixed size for use as a buffer

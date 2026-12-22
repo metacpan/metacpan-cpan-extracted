@@ -7,7 +7,14 @@ use Carp qw( croak );
 require FFI::Platypus;
 
 # ABSTRACT: Defining types for FFI::Platypus
-our $VERSION = '2.12'; # VERSION
+our $VERSION = '2.17'; # VERSION
+
+# The C structure behind a type object belongs to the thread that created
+# it, and the thread may free it while a child still has a clone of the
+# object, so a child thread gets no copy of it at all (the TypeParser
+# discards the stale entries that this leaves in its caches).  This only has
+# any effect under ithreads; an unthreaded perl never calls it.
+sub CLONE_SKIP { 1 }
 
 # The TypeParser and Type classes are used internally ONLY and
 # are not to be exposed to the user.  External users should
@@ -58,7 +65,7 @@ FFI::Platypus::Type - Defining types for FFI::Platypus
 
 =head1 VERSION
 
-version 2.12
+version 2.17
 
 =head1 SYNOPSIS
 
@@ -1044,6 +1051,34 @@ indicate the termination of the array.
 Because of the way records are implemented, an array of records
 does not make sense and is not currently supported.
 
+=head2 Perl arrays passed as array arguments
+
+What follows applies to fixed and variable length array arguments, and
+to array references passed as pointer arguments (with api 2 or higher).
+
+The array should be an ordinary Perl array.  Its elements can be
+anything that converts to the native type, including undefined values,
+missing elements and overloaded objects.
+
+[version 2.17]
+
+Tied arrays, and tied elements of an ordinary array, are also
+supported: they are read with C<FETCH>, and the values that the C
+function wrote are copied back with C<STORE>, as an assignment to each
+element would.  The same goes for a reference to a tied scalar passed
+as a pointer argument.  Arrays with other magic are not supported:
+passing one may work, but there is no guarantee that it will.
+
+[version 2.17]
+
+Perl code can run while the arguments are converted (for an overloaded
+element, for example), during the call (in a closure called by the C
+function), or while the values are copied back (in a C<STORE>), and
+that code can change the array or the reference to it.
+The array is kept until the call is done, even if that code drops the
+last reference to it, and no more elements are copied back to the
+array than were passed to the C function.
+
 =head2 Closures
 
 A closure (sometimes called a "callback", we use the C<libffi>
@@ -1301,6 +1336,25 @@ wrapper for new.
 A good example of a C library that uses this pattern, including
 inheritance is C<libarchive>. Platypus comes with a more extensive
 example in C<examples/archive.pl> that demonstrates this.
+
+[version 2.17]
+
+Objects that are still alive when the program (or a thread) exits are
+destroyed in global destruction, in no particular order.  Platypus keeps
+the custom type and its handlers until then.  A handler that is a code
+reference, blessed or not, is kept as the subroutine that it refers to,
+which Platypus calls directly (an overloaded C<&{}> on a blessed code
+reference is not used), so an attached C<DESTROY> like the one above
+still works for them.
+
+This does not extend to other callable handlers, such as a blessed hash
+reference that overloads C<&{}>: early in global destruction perl sets
+references to objects to C<undef>, so such a handler may no longer be
+callable then.  Nor does it extend to anything else that the handlers
+use: as with any C<DESTROY> called in global destruction, it may already
+have been destroyed.  Use plain code references as the handlers of a
+type that is used from C<DESTROY>, and keep them to their arguments
+where you can.
 
 =head4 Example 3: Pointers with pack / unpack
 

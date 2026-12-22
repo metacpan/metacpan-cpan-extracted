@@ -1,6 +1,6 @@
 package API::Docker::Role::Entity::Config;
 # ABSTRACT: Config operations, on the generated config type
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo::Role;
 with 'API::Docker::Role::Entity';
 requires 'id';
@@ -90,7 +90,7 @@ API::Docker::Role::Entity::Config - Config operations, on the generated config t
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 

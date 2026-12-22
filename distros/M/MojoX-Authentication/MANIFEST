@@ -44,6 +44,7 @@ t/10-model-load-user.t
 t/20-saml2-db-cache.t
 t/21-saml2-db-create-table.t
 t/22-saml2-cache-purge.t
+t/24-saml2-cache-expire.t
 t/30-db-save-user.t
 t/32-empty-secret.t
 t/34-one-password-check.t
@@ -51,10 +52,12 @@ t/36-csrf.t
 t/40-saml2-request-ttl.t
 t/45-saml2-error-status.t
 t/46-saml2-assertion.t
+t/47-saml2-force-authn.t
 t/50-controller.t
 t/52-no-secret-in-log.t
 t/54-db-remap-no-hash.t
 t/56-saml2-welcome.t
+t/57-flash-message.t
 t/58-log-injection.t
 t/59-saml2-error-log.t
 t/60-saml2-no-credentials.t

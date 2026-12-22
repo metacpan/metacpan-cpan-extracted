@@ -2,16 +2,16 @@ package Math::Geometry::HexGrid;
 
 use 5.014;
 use warnings;
-use Carp qw(croak);
 use Exporter 'import';
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 our @EXPORT_OK = qw(
     oddr_to_cube
     cube_to_oddr
     hex_distance
     hex_is_collinear
+    hex_neighbor
     hex_neighbors
     hex_collinear_ray
 );
@@ -44,15 +44,15 @@ Math::Geometry::HexGrid - Fast, XS-accelerated hexagonal grid mathematics
 =head1 SYNOPSIS
 
     use Math::Geometry::HexGrid qw(:all);
-
+  
     # 1. High-Performance Functional Interface (Pure C Speed)
     # Convert odd-r offset coordinates to 3D cube coordinates:
     my ($q, $r, $s) = oddr_to_cube(15, 12); # (9, 12, -21)
     my ($col, $row) = cube_to_oddr($q, $r, $s);
-
+  
     # Calculate exact Manhattan hex distance:
     my $dist = hex_distance(0, 0, 15, 12);
-
+  
     # Check if two coordinates lie along a common cardinal hex axis:
     if (hex_is_collinear($c1, $r1, $c2, $r2)) {
         my @ray = hex_collinear_ray($c1, $r1, $c2, $r2);
@@ -60,24 +60,26 @@ Math::Geometry::HexGrid - Fast, XS-accelerated hexagonal grid mathematics
             say "Step: $step->[0], $step->[1]";
         }
     }
-
-    # Fetch 6 immediate neighbors (respects odd-r row parity):
+  
+    # Fetch a single neighbor by direction (0..5) or all 6 neighbors:
+    my ($nc, $nr) = hex_neighbor(4, 4, 0); # East: (5, 4)
     my @neighbors = hex_neighbors(4, 4);
-
+  
     # 2. Object-Oriented Interface (Ergonomic Value Objects)
     my $h1 = Math::Geometry::HexGrid->hex(4, 4);
     my $h2 = Math::Geometry::HexGrid->hex(10, 4);
-
+  
     say $h1->col;              # 4
     say $h1->row;              # 4
     say $h1->distance_to($h2); # 6
     say "$h1";                 # Overloaded stringification: "4,4"
-
+  
     if ($h1 == $h2) {
         # Overloaded equality in C
     }
-
-    my @nbs = $h1->neighbors; # Returns Math::Geometry::HexGrid::Hex objects
+  
+    my $east = $h1->neighbor(0); # Returns Math::Geometry::HexGrid::Hex
+    my @nbs  = $h1->neighbors;   # Returns 6 Math::Geometry::HexGrid::Hex objects
 
 =head1 DESCRIPTION
 
@@ -87,7 +89,7 @@ mathematics implemented in ANSI C with Perl XS bindings.
 Working with hexagonal grids in standard Cartesian C<($col, $row)> offset
 coordinates is notoriously error-prone because movement vectors change depending
 on row or column parity. By mapping offset coordinates to symmetric 3-axis
-B<Cube Coordinates> C<($q, $r, s)> where C<$q + $r + $s == 0>, all hexagonal
+B<Cube Coordinates> C<($q, $r, $s)> where C<$q + $r + $s == 0>, all hexagonal
 operations (distance, direction, adjacency, and line-drawing) become simple,
 branch-free linear algebra.
 
@@ -148,17 +150,18 @@ Equivalently:
 =head2 4. Adjacency & Direction Offsets
 
 Every hexagon has exactly 6 neighbors. In cube coordinates, neighbor directions
-are unit permutations of C<(+1, -1, 0)>:
+are unit permutations of C<(+1, -1, 0)>, ordered counter-clockwise in standard
+screen/matrix coordinates (where C<row> increases downward) starting from East:
 
     Direction 0 (East):      (+1,  0, -1)
-    Direction 1 (Northeast): (+1, -1,  0)  [or (+1, -1) in odd rows]
+    Direction 1 (Northeast): (+1, -1,  0)
     Direction 2 (Northwest): ( 0, -1, +1)
     Direction 3 (West):      (-1,  0, +1)
     Direction 4 (Southwest): (-1, +1,  0)
     Direction 5 (Southeast): ( 0, +1, -1)
 
-C<hex_neighbors> maps these offsets directly to odd-r coordinates taking row
-parity into account.
+C<hex_neighbor> and C<hex_neighbors> map these offsets directly to odd-r
+coordinates taking row parity into account.
 
 =head2 5. Collinear Line-Drawing & Raycasting
 
@@ -204,12 +207,21 @@ Calculates the exact integer Manhattan hex distance between two hexes.
 Returns a boolean indicating whether the two hex coordinates share one of the 6
 cardinal hexagonal axes. Returns false if the coordinates are identical.
 
+=head2 hex_neighbor($col, $row, $dir)
+
+    my ($ncol, $nrow) = hex_neighbor($col, $row, $dir);
+
+Returns the 2-element list C<($ncol, $nrow)> of the adjacent hex in direction
+C<$dir> (0..5, wrapped modulo 6), ordered counter-clockwise in screen/matrix
+coordinates starting from East (0 = East, 1 = NE, 2 = NW, 3 = West, 4 = SW,
+5 = SE).
+
 =head2 hex_neighbors($col, $row)
 
     my @nbs = hex_neighbors($col, $row);
 
 Returns a 6-element list of array references C<([$c, $r], ...)> representing
-the immediate neighboring coordinates in clockwise order starting from East (direction 0).
+the immediate neighboring coordinates in directions 0 through 5.
 
 =head2 hex_collinear_ray($col1, $row1, $col2, $row2, [$max_length = 100])
 
@@ -261,6 +273,13 @@ Returns the integer hex distance to another C<Math::Geometry::HexGrid::Hex> obje
     if ($hex->is_collinear_with($other)) { ... }
 
 Returns true if both hex objects are collinear.
+
+=head2 $hex->neighbor($dir)
+
+    my $neighbor = $hex->neighbor($dir);
+
+Returns a new C<Math::Geometry::HexGrid::Hex> object for the adjacent neighbor
+in direction C<$dir> (0..5, wrapped modulo 6).
 
 =head2 $hex->neighbors
 

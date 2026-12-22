@@ -35,6 +35,9 @@ my $THEMED = qr/(?<![-\w])(?:color|background(?:-color)?|border(?:-(?:top|bottom
 sub _templates {
 	my @files;
 	find(sub { push @files, $File::Find::name if /\.html\.tt\z/ }, $TEMPLATES);
+	# The dashboard's script is a static file now, and builds markup and styles
+	# the page draws, so the rules below still apply to it.
+	find(sub { push @files, $File::Find::name if /\.js\z/ }, "$Bin/../public/js");
 	return sort @files;
 }
 

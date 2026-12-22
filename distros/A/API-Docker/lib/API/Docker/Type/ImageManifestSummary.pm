@@ -1,6 +1,6 @@
 package API::Docker::Type::ImageManifestSummary;
 # ABSTRACT: A summary of an image manifest
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::ImageManifestSummary::AttestationData;
 use API::Docker::Type::ImageManifestSummary::ImageData;
@@ -46,7 +46,7 @@ API::Docker::Type::ImageManifestSummary - A summary of an image manifest
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

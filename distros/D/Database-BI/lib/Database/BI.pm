@@ -21,8 +21,8 @@ use Database::BI::Model::DataSource;
 use Database::BI::Tutorial;
 
 # version->declare here alone: this is VERSION_FROM, and with it MakeMaker
-# writes 0.027.0 into META; a plain dotted string becomes v0.027.0 there.
-use version; our $VERSION = version->declare('0.027.0');
+# writes 0.028.0 into META; a plain dotted string becomes v0.028.0 there.
+use version; our $VERSION = version->declare('0.028.0');
 
 # The roadmap after 0.021.0, from its gap analysis (2026-11-06).
 #
@@ -32,19 +32,6 @@ use version; our $VERSION = version->declare('0.027.0');
 #	SQLite extracts.
 #
 # Technical debt:
-# TODO: Dashboard.pm is over 15,000 lines.  Split it by area (charts, canvas,
-#	model stores, export and access, geo) into controllers of their own;
-#	the routes stay here.
-# TODO: One validated filter representation.  f= is split in _filter_request,
-#	_apply_filter_spec, _filter_specs_to_criteria, _fetch_page and the
-#	canvas, each with its own rules; parse it once into a typed form at the
-#	boundary.
-# TODO: One date reader.  _is_iso_date, _to_iso_date, _date_key,
-#	_time_columns, Calc::date_normalise and the browser's biDetectColType
-#	each recognise dates differently (the browser takes DD-Mon-YYYY, the
-#	server's filter does not).  Share one definition.
-# TODO: Move dashboard.html.tt's inline script into static files (allowed by
-#	script-src 'self') so it can be unit-tested, not only run in Playwright.
 # TODO: Loading Dashboard.pm during the compile phase runs Sub::Protected's
 #	CHECK, which alone turned the SQL path's sums into JSON strings
 #	(t/time-bucket.t).  The server never loads it that way; find which
@@ -135,7 +122,7 @@ Database::BI - Web-based Business Intelligence viewer for data files
 
 =head1 VERSION
 
-0.027.0
+0.028.0
 
 =head1 DESCRIPTION
 
@@ -319,8 +306,9 @@ saved with the canvas, so a card put in row 4 stays in row 4 rather than
 being packed up the page.  B<Add text> in the toolbar adds a card of plain
 text, for a title, an explanation or a credit (a web address in it is a link), with a font, a size in points, colours and
 an alignment of its own; it can hide its frame and header until it is pointed
-at, and a row holding only one-row text cards is as tall as its text.  Double-click the text, or use B<Edit text>, to change it or
-to remove the card.  B<Add current view> in the toolbar appends another
+at, and a row holding only one-row text cards is as tall as its text.  Double-click the text, or use B<Edit text>, to change it.  B<Remove> in any
+card's header takes that card off the canvas (the cards after it move up), so a
+saved picture is smaller; run the recipe again to bring it back.  B<Add current view> in the toolbar appends another
 table, chart or map without leaving the canvas, and a status region announces
 the card and the new visual count; when the card's script has drawn it, the
 region says the chart or map has finished drawing, and if D3 or Leaflet could
@@ -594,6 +582,9 @@ Spec formats:
                                      a file whose own name has a # is that file
   /../hostname/dir/file.csv          remote file via SFTP (hostname: A-Z a-z 0-9 . _ -,
                                      starting with a letter or digit, optionally user@)
+  hostname:/dir/file.csv             the same, written host:path (or user@host:path);
+                                     not on Windows; this computer's own name,
+                                     localhost or 127.0.0.1 means the file here
   redis:tablename|redis://host:port  Redis hash store (requires Redis module)
   mariadb:server/table               a table on a server in mariadb_servers
   mariadb:server                     lists that server's tables
@@ -1558,7 +1549,7 @@ it into frozen dates.
 
 The table page offers Time range in its filter bar only when one of the columns
 on the page holds dates or date-times (C<YYYY-MM-DD>, the same with a time after
-C<T> or a space, or C<M/D/YYYY>) in every non-empty cell, and its column menu
+C<T> or a space, C<M/D/YYYY> or C<D-Mon-YYYY>) in every non-empty cell, and its column menu
 lists only those columns.  A range already in force stays in the bar, so it can
 be changed or removed.
 
@@ -2604,7 +2595,9 @@ table NAME> for one table of a SQLite file), C<files "PATTERN"> (every data
 file the pattern matches, with C<*>, C<?> and C<[...]>, stacked in name
 order as Browse's I<Combine selected> does: fields and lookups are filed under
 the first), C<url "ADDRESS">, C<mariadb SERVER/TABLE> or C<spec "SPEC"> (any
-spec the routes take, such as C<redis:...>).
+spec the routes take, such as C<redis:...>).  A C<file> PATH may be C<host:/dir/file> or C<user@host:/dir/file>: a file on
+another computer, read over SFTP (not while C<file_roots> is set), or the file
+here when the host is this computer.  A C<files> pattern is local only.
 
 =item C<join SOURCE on COLUMN> / C<join SOURCE on COLUMN = COLUMN>
 
@@ -2702,7 +2695,8 @@ under it.
   histogram   column                        bins
   map         place, or latitude and        size, add to each place, bounds,
               longitude                     heat, weight, shade, shade colour,
-                                            popup, zoom
+                                            colour, colour rule, colour
+                                            default, popup, zoom
   wordcloud   column                        top
   table       nothing                       columns, rows
 
@@ -2722,7 +2716,10 @@ A text card's C<font> is C<arial>, C<georgia>, C<times>, C<verdana>,
 C<trebuchet> or C<courier>; C<colour> and C<background> are C<#rrggbb>;
 C<align> is C<left>, C<centre> or C<right>.  It hides its frame until pointed
 at, as a new text card does, unless it says C<framed>.  A web address in it is
-a link.  A map's C<bounds> is C<country>, C<state>, C<county>, C<city>,
+a link.  A map's C<colour COLUMN> colours its markers by that column's values; each
+C<colour rule "VALUE" #rrggbb> line gives one value its colour (the first to match
+wins), and C<colour default #rrggbb> colours the rest.  A map's C<bounds> is
+C<country>, C<state>, C<county>, C<city>,
 C<town> or C<neighbourhood>.
 
 Anything else a stored card holds can be set by its stored name, with
@@ -3215,6 +3212,15 @@ and C<inventory.sqlite3> are both opened as SQLite databases without renaming.
 Excel C<.xlsx> files are read by L<Database::Abstraction>, using
 C<Spreadsheet::ParseXLSX>.
 
+Any of them may be gzipped: C<shop.csv.gz> is the table C<shop>, and a rotated log
+such as C<vwf.log.1.gz> is read by what is inside it (CSV, TSV, PSV, JSON or XML).
+The file is unzipped (in Perl, with no program needed) into a folder of its own
+for as long as the table is open, up to 1 GiB, and several members joined
+together are read as one.  A C<.tar.gz> is not a table.  When C<shop.csv> and
+C<shop.csv.gz> are side by side, the zipped one is read, as Database::Abstraction
+does.  It works for C<host:path> and C</../host/...> files too, which are unzipped
+after they are fetched.
+
 A C<.json> file is a table when it is a list of objects (each one a row), an
 object of objects (each key a row, shown in a column C<id>, or C<key> when the
 rows have an C<id> of their own), or an object holding lists of objects, as a
@@ -3494,7 +3500,7 @@ sub startup ($self) {
 		Scalar::Util::weaken($weak);
 		Mojo::IOLoop->recurring($alert_every => sub {
 			return unless $weak;
-			my $ok = eval { Database::BI::Controller::Dashboard::run_scheduled_alerts($weak, every => $alert_every); 1 };
+			my $ok = eval { Database::BI::Controller::Canvas::run_scheduled_alerts($weak, every => $alert_every); 1 };
 			$weak->log->warn("Alerts: the timed check failed: $@") unless $ok;
 		});
 	}
@@ -3623,7 +3629,9 @@ sub startup ($self) {
 	# before anything asked for it still has one, and it is fresh for every
 	# request: markup that reached a page through its data cannot know it.
 	$self->hook(before_dispatch => sub {
-		shift->stash(csp_nonce => _new_nonce());
+		# asset_version goes on the address of a static script, so a browser that
+		# kept the last release's copy asks for this release's.
+		shift->stash(csp_nonce => _new_nonce(), asset_version => "$VERSION");
 	});
 
 	# The language this request's messages are given in, chosen by CGI::Lingua
@@ -3652,7 +3660,7 @@ sub startup ($self) {
 	$self->hook(before_dispatch => sub {
 		my $c = shift;
 		require Database::BI::Controller::Dashboard;
-		my $refusal = Database::BI::Controller::Dashboard::request_refusal($c) // return;
+		my $refusal = Database::BI::Controller::ExportAccess::request_refusal($c) // return;
 		$c->stash(buffer => 0);
 		return $c->render(json => { error => $refusal }, status => 403)
 			if $c->req->method !~ /\A(?:GET|HEAD)\z/;
@@ -4012,12 +4020,12 @@ sub startup ($self) {
 	# links, whose signed, expiring token is their own permission.  Everything
 	# else goes through require_login, which lets every request in when no
 	# password_hash is set.
-	$r->get('/login')    ->to('Dashboard#login_form');
-	$r->post('/login')   ->to('Dashboard#login');
-	$r->post('/logout')  ->to('Dashboard#logout');
-	$r->get('/share/:id')->to('Dashboard#share_view');
-	$r->get('/embed/:id')->to('Dashboard#embed_view');
-	$r = $r->under('/')->to('Dashboard#require_login');
+	$r->get('/login')    ->to('ExportAccess#login_form');
+	$r->post('/login')   ->to('ExportAccess#login');
+	$r->post('/logout')  ->to('ExportAccess#logout');
+	$r->get('/share/:id')->to('Canvas#share_view');
+	$r->get('/embed/:id')->to('Canvas#embed_view');
+	$r = $r->under('/')->to('ExportAccess#require_login');
 
 	$r->get('/')->to('Dashboard#index');
 	$r->get('/tutorial')->to('Dashboard#tutorial');
@@ -4030,78 +4038,78 @@ sub startup ($self) {
 	$r->get('/api/range')->to('Dashboard#range_api');
 	$r->get('/import')->to('Dashboard#import_url');
 	$r->get('/combine')->to('Dashboard#combine_tables');
-	$r->get('/export')->to('Dashboard#export_data');
-	$r->post('/export')->to('Dashboard#export_write');
-	$r->get('/api/dirs')->to('Dashboard#dirs_api');
-	$r->get('/api/stat')->to('Dashboard#stat_api');
-	$r->post('/upload')->to('Dashboard#upload_file');
-	$r->post('/uploads/clear')->to('Dashboard#clear_uploads');
-	$r->get('/graph')->to('Dashboard#graph_view');
-	$r->get('/pie')->to('Dashboard#pie_view');
-	$r->get('/heatmap')->to('Dashboard#heatmap_view');
-	$r->get('/bar')->to('Dashboard#bar_view');
+	$r->get('/export')->to('ExportAccess#export_data');
+	$r->post('/export')->to('ExportAccess#export_write');
+	$r->get('/api/dirs')->to('ExportAccess#dirs_api');
+	$r->get('/api/stat')->to('ExportAccess#stat_api');
+	$r->post('/upload')->to('ExportAccess#upload_file');
+	$r->post('/uploads/clear')->to('ExportAccess#clear_uploads');
+	$r->get('/graph')->to('Charts#graph_view');
+	$r->get('/pie')->to('Charts#pie_view');
+	$r->get('/heatmap')->to('Charts#heatmap_view');
+	$r->get('/bar')->to('Charts#bar_view');
 	$r->get('/folder')->to('Dashboard#folder_view');
 	$r->get('/tables')->to('Dashboard#tables_view');
-	$r->get('/pivot')->to('Dashboard#pivot_view');
-	$r->get('/stats')->to('Dashboard#stats_view');
-	$r->post('/calc/save')    ->to('Dashboard#calc_save');
-	$r->post('/calc/delete')  ->to('Dashboard#calc_delete');
-	$r->get('/calc/list')     ->to('Dashboard#calc_list');
-	$r->post('/groups/save')  ->to('Dashboard#groups_save');
-	$r->post('/groups/delete')->to('Dashboard#groups_delete');
-	$r->get('/groups/list')   ->to('Dashboard#groups_list');
-	$r->post('/dates/save')   ->to('Dashboard#dates_save');
-	$r->post('/dates/delete') ->to('Dashboard#dates_delete');
-	$r->get('/dates/list')    ->to('Dashboard#dates_list');
-	$r->post('/lookups/save')  ->to('Dashboard#lookups_save');
-	$r->post('/lookups/delete')->to('Dashboard#lookups_delete');
-	$r->post('/lookups/addresses')->to('Dashboard#lookups_addresses');
-	$r->get('/lookups/list')   ->to('Dashboard#lookups_list');
-	$r->post('/extract/save')  ->to('Dashboard#extract_save');
-	$r->post('/extract/delete')->to('Dashboard#extract_delete');
-	$r->get('/extract/list')   ->to('Dashboard#extract_list');
-	$r->post('/geo/save')     ->to('Dashboard#geo_save');
-	$r->post('/geo/delete')   ->to('Dashboard#geo_delete');
-	$r->post('/geo/lookup')   ->to('Dashboard#geo_lookup');
-	$r->post('/geo/boundary') ->to('Dashboard#geo_boundary');
-	$r->get('/geo/list')      ->to('Dashboard#geo_list');
-	$r->get('/scatter')       ->to('Dashboard#scatter_view');
-	$r->get('/stacked')       ->to('Dashboard#stacked_view');
-	$r->get('/combo')         ->to('Dashboard#combo_view');
-	$r->get('/treemap')       ->to('Dashboard#treemap_view');
-	$r->get('/histogram')     ->to('Dashboard#histogram_view');
-	$r->get('/wordcloud')     ->to('Dashboard#wordcloud_view');
-	$r->get('/map')           ->to('Dashboard#map_view');
-	$r->get('/line')          ->to('Dashboard#graph_view');	# alias for /graph
+	$r->get('/pivot')->to('Charts#pivot_view');
+	$r->get('/stats')->to('Charts#stats_view');
+	$r->post('/calc/save')    ->to('Models#calc_save');
+	$r->post('/calc/delete')  ->to('Models#calc_delete');
+	$r->get('/calc/list')     ->to('Models#calc_list');
+	$r->post('/groups/save')  ->to('Models#groups_save');
+	$r->post('/groups/delete')->to('Models#groups_delete');
+	$r->get('/groups/list')   ->to('Models#groups_list');
+	$r->post('/dates/save')   ->to('Models#dates_save');
+	$r->post('/dates/delete') ->to('Models#dates_delete');
+	$r->get('/dates/list')    ->to('Models#dates_list');
+	$r->post('/lookups/save')  ->to('Models#lookups_save');
+	$r->post('/lookups/delete')->to('Models#lookups_delete');
+	$r->post('/lookups/addresses')->to('Models#lookups_addresses');
+	$r->get('/lookups/list')   ->to('Models#lookups_list');
+	$r->post('/extract/save')  ->to('Models#extract_save');
+	$r->post('/extract/delete')->to('Models#extract_delete');
+	$r->get('/extract/list')   ->to('Models#extract_list');
+	$r->post('/geo/save')     ->to('Geo#geo_save');
+	$r->post('/geo/delete')   ->to('Geo#geo_delete');
+	$r->post('/geo/lookup')   ->to('Geo#geo_lookup');
+	$r->post('/geo/boundary') ->to('Geo#geo_boundary');
+	$r->get('/geo/list')      ->to('Geo#geo_list');
+	$r->get('/scatter')       ->to('Charts#scatter_view');
+	$r->get('/stacked')       ->to('Charts#stacked_view');
+	$r->get('/combo')         ->to('Charts#combo_view');
+	$r->get('/treemap')       ->to('Charts#treemap_view');
+	$r->get('/histogram')     ->to('Charts#histogram_view');
+	$r->get('/wordcloud')     ->to('Charts#wordcloud_view');
+	$r->get('/map')           ->to('Geo#map_view');
+	$r->get('/line')          ->to('Charts#graph_view');	# alias for /graph
 	$r->post('/api/ask')       ->to('Dashboard#ask_api');
-	$r->get('/insights')      ->to('Dashboard#insights_view');
+	$r->get('/insights')      ->to('Charts#insights_view');
 	$r->post('/api/summary')  ->to('Dashboard#summary_api');
 
 	# Saved analyses
 	# /api/analyses/import must be registered BEFORE /api/analyses/:id so that the
 	# literal segment "import" is matched before the :id placeholder captures it.
-	$r->get('/a/:id')                   ->to('Dashboard#canvas_render');
-	$r->get('/api/analyses')            ->to('Dashboard#analyses_list');
-	$r->post('/api/analyses')           ->to('Dashboard#analyses_create');
-	$r->post('/api/analyses/import')    ->to('Dashboard#analyses_import');
-	$r->get('/api/analyses/:id')        ->to('Dashboard#analyses_get');
-	$r->put('/api/analyses/:id')        ->to('Dashboard#analyses_update');
-	$r->patch('/api/analyses/:id')      ->to('Dashboard#analyses_patch');	$r->delete('/api/analyses/:id')      ->to('Dashboard#analyses_delete');
-	$r->post('/api/analyses/:id/visuals')->to('Dashboard#analyses_add_visual');
-	$r->patch('/api/analyses/:id/visuals/:visual')->to('Dashboard#analyses_update_visual');
-	$r->delete('/api/analyses/:id/visuals/:visual')->to('Dashboard#analyses_delete_visual');
-	$r->get('/api/analyses/:id/export') ->to('Dashboard#analyses_export');
-	$r->get('/api/analyses/:id/alerts')        ->to('Dashboard#alerts_get');
-	$r->post('/api/analyses/:id/alerts/check') ->to('Dashboard#alerts_check');
+	$r->get('/a/:id')                   ->to('Canvas#canvas_render');
+	$r->get('/api/analyses')            ->to('Canvas#analyses_list');
+	$r->post('/api/analyses')           ->to('Canvas#analyses_create');
+	$r->post('/api/analyses/import')    ->to('Canvas#analyses_import');
+	$r->get('/api/analyses/:id')        ->to('Canvas#analyses_get');
+	$r->put('/api/analyses/:id')        ->to('Canvas#analyses_update');
+	$r->patch('/api/analyses/:id')      ->to('Canvas#analyses_patch');	$r->delete('/api/analyses/:id')      ->to('Canvas#analyses_delete');
+	$r->post('/api/analyses/:id/visuals')->to('Canvas#analyses_add_visual');
+	$r->patch('/api/analyses/:id/visuals/:visual')->to('Canvas#analyses_update_visual');
+	$r->delete('/api/analyses/:id/visuals/:visual')->to('Canvas#analyses_delete_visual');
+	$r->get('/api/analyses/:id/export') ->to('Canvas#analyses_export');
+	$r->get('/api/analyses/:id/alerts')        ->to('Canvas#alerts_get');
+	$r->post('/api/analyses/:id/alerts/check') ->to('Canvas#alerts_check');
 
 	# extracts, catalog, sharing, embedding, per-visual downloads
-	$r->get('/canvases')                      ->to('Dashboard#canvases_view');
-	$r->get('/recipes')               ->to('Dashboard#recipes_view');
-	$r->get('/api/recipes')           ->to('Dashboard#recipes_api');
-	$r->post('/api/recipes/run')      ->to('Dashboard#recipes_run');
+	$r->get('/canvases')                      ->to('Canvas#canvases_view');
+	$r->get('/recipes')               ->to('Canvas#recipes_view');
+	$r->get('/api/recipes')           ->to('Canvas#recipes_api');
+	$r->post('/api/recipes/run')      ->to('Canvas#recipes_run');
 	$r->get('/catalog')                       ->to('Dashboard#catalog_view');
-	$r->get('/a/:id/visual/:n/:fmt')          ->to('Dashboard#visual_download');
-	$r->post('/api/analyses/:id/share')       ->to('Dashboard#analyses_share');
+	$r->get('/a/:id/visual/:n/:fmt')          ->to('Canvas#visual_download');
+	$r->post('/api/analyses/:id/share')       ->to('Canvas#analyses_share');
 
 	# Evict stale upload subdirectories on every startup so the cache cannot
 	# grow unboundedly across server restarts.  Only entries whose mtime is

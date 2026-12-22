@@ -140,7 +140,7 @@ sub module {
 sub message {
     my $stderr = shift;
 
-    my $message = $stderr =~ s/\n\nRun[ ]perlc[ ](?:config[ ])?--help[ ]for[ ]usage[.]\n\z//xr;
+    ( my $message = $stderr ) =~ s/\n\nRun[ ]perlc[ ](?:config[ ])?--help[ ]for[ ]usage[.]\n\z//x;
 
     return $message;
 }

@@ -1,5 +1,49 @@
 Revision history for Perl extension Number::WithError.
 
+1.10  2026-12-21
+  - Load Scalar::Util explicitly in Number::WithError and remove remaining
+    Params::Util usage in tests.
+  - Remove Test::LectroTest dependency and replace t/04arith.t and
+    t/05functions.t with deterministic Test::More suites.
+  - Drop stale Module::Install-generated META.yml and t/regression.txt.
+  - Add t/08compare.t and t/09output_and_misc.t to expand test coverage.
+  - Expand edge-case coverage in t/02constructor.t, t/03round.t,
+    t/04arith.t, and t/05functions.t.
+  - Fix _apply() lexical shadowing so arithmetic methods accept non-object
+    arguments, and return undef cleanly on invalid operands.
+  - Add cross-platform GitHub Actions CI workflow (Linux, macOS, Windows,
+    ithreads, 32-bit, and -Duselongdouble).
+  - Fix constructor bugs: normalize empty arrayref errors to 0, preserve
+    single-arg Math::BigFloat objects, and reject trailing garbage in
+    _parse_string().
+  - Skip zero/undef/Inf/NaN errors in significant_digit(), fix carry-over
+    digit loss in round_a_number(), use native Math::BigFloat rounding, and
+    fix bool overloading for zero values with errors.
+  - Fix full_cmp() asymmetric-vs-symmetric comparison to use the upper bound
+    consistently and preserve antisymmetry.
+  - Handle 0 safely in log(), sqrt(), and exponentiate() instead of dying
+    on domain errors or division by zero.
+  - Update bugtracker URL to GitHub, align minimum Perl to 5.008, remove
+    unused locals, and fix POD typos.
+  - Use overflow/underflow-safe _hypot() quadrature, improve division
+    stability, and swap asymmetric error bounds on negative derivatives.
+  - Add opt-in PDG 3-5-4 rounding mode ($ROUNDING_MODE = 'pdg') and
+    ALGORITHMS AND REFERENCES POD documentation.
+  - Add elementary math methods (exp, log10, asin, acos, atan, sinh, cosh,
+    tanh) and statistical helpers (total_error, combine_errors,
+    relative_error, z_score, within_sigma) with t/10stats_and_math.t.
+  - Validate multi-arg new() inputs, preserve Math::BigFloat in mixed
+    arithmetic, return undef on division by 0 and tan() poles, support
+    negative bases with exact integer exponents, and avoid redundant
+    significant_digit() calls in full_cmp().
+  - Support optional per-call rounding mode in round(), number(), and
+    error(), and add round_shared_exponent() for shared-exponent output.
+  - Add square(), atan2() (method and overloaded), hypot(), interval(),
+    weighted_mean(), chi2(), and reduced_chi2().
+  - Review and expand POD documentation and ALGORITHMS AND REFERENCES math
+    reference section, and regenerate README.
+  - Upgrade actions/cache to v5 in CI and add xt/changes.t release check.
+
 1.02  Sun Dec 20 2026
   - Drop unnecessary legacy dependencies.
   - Add repository metadata for the "new" github repository.

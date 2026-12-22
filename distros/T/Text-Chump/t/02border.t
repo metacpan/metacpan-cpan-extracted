@@ -1,26 +1,23 @@
 use Test::More qw(no_plan);
 use Text::Chump;
 
-
 my $tc;
 
-ok($tc = Text::Chump->new({ border => 1 }));
-
+ok( $tc = Text::Chump->new( { border => 1 } ) );
 
 my $opt   = {};
 my $count = 0;
 
-while (my $in = <DATA>) {
-	next if $in =~ /^\s*$/;
-	next if $in =~ /^#/;
-	$out = <DATA>;
-	print "$in\n\n";
-	chomp($in);
-	chomp($out);
-	is($tc->chump($in, $opt), $out);
-	$opt->{border} = 0 if (++$count>5);
+while ( my $in = <DATA> ) {
+    next if $in =~ /^\s*$/;
+    next if $in =~ /^#/;
+    $out = <DATA>;
+    # note $in;
+    chomp($in);
+    chomp($out);
+    is( $tc->chump( $in, $opt ), $out );
+    $opt->{border} = 0 if ( ++$count > 5 );
 }
-
 
 __END__
 # images

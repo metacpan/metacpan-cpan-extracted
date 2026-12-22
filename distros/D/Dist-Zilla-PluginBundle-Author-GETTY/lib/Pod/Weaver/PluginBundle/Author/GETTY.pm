@@ -1,6 +1,6 @@
 package Pod::Weaver::PluginBundle::Author::GETTY;
 # ABSTRACT: GETTY's default Pod::Weaver config
-our $VERSION = '0.330';
+our $VERSION = '0.331';
 use strict;
 use warnings;
 
@@ -88,7 +88,7 @@ Pod::Weaver::PluginBundle::Author::GETTY - GETTY's default Pod::Weaver config
 
 =head1 VERSION
 
-version 0.330
+version 0.331
 
 =head1 SYNOPSIS
 
@@ -138,7 +138,7 @@ C<-Transformer> with L<Pod::Elemental::Transformer::Author::GETTY> - transforms 
 
 =item *
 
-Standard boilerplate: SUPPORT, CONTRIBUTING, AUTHORS, LICENSE
+Standard boilerplate: SUPPORT, CONTRIBUTING, AUTHOR or AUTHORS, COPYRIGHT AND LICENSE
 
 =back
 
@@ -284,11 +284,11 @@ C<CONTRIBUTING> - contribution guidelines
 
 =item *
 
-C<AUTHORS> - from distribution metadata
+C<AUTHOR> (one author) or C<AUTHORS> (several) - from distribution metadata
 
 =item *
 
-C<LICENSE AND COPYRIGHT> - from distribution metadata
+C<COPYRIGHT AND LICENSE> - from distribution metadata
 
 =back
 

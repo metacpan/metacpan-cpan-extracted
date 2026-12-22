@@ -44,7 +44,7 @@
             "Cwd" : "3.073000",
             "File::Basename" : "0",
             "File::Spec::Functions" : "0",
-            "File::Util::SecureDir" : "0.001000",
+            "File::Util::SecureDir" : "0.001005",
             "File::stat" : "0",
             "List::Util" : "1.45",
             "Symbol" : "0",
@@ -66,6 +66,6 @@
       }
    },
    "release_status" : "stable",
-   "version" : "v5.5.6",
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "version" : "v5.5.8",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

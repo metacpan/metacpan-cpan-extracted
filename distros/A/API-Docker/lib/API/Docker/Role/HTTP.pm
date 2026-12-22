@@ -1,6 +1,6 @@
 package API::Docker::Role::HTTP;
 # ABSTRACT: HTTP transport role for Docker Engine API
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo::Role;
 use IO::Socket::UNIX;
 use IO::Socket::INET;
@@ -8,11 +8,13 @@ use IO::Socket::INET;
 # that IO::Socket::SSL's own gets picked up rather than the builtin. See _pull.
 use IO::Handle;
 use Socket qw( SOL_SOCKET SO_RCVTIMEO );
+use Time::HiRes ();
 # How a read that delivered nothing says it ran out of time rather than out of
 # stream (EAGAIN/EWOULDBLOCK), and how it says it was interrupted rather than
-# either (EINTR). See _pull and _timed_out.
-use Errno qw( EAGAIN EWOULDBLOCK EINTR );
-use JSON::MaybeXS qw( encode_json decode_json );
+# either (EINTR). See _pull and _timed_out. How a socket says it takes no
+# receive timeout (ENOPROTOOPT, EINVAL): see _apply_read_timeout.
+use Errno qw( EAGAIN EWOULDBLOCK EINTR EINVAL ENOPROTOOPT );
+use JSON::MaybeXS qw( encode_json );
 use Scalar::Util qw( looks_like_number );
 use Path::Tiny;
 use Carp qw( croak shortmess );
@@ -53,7 +55,7 @@ my $REQUEST_PATH = qr{\A[A-Za-z0-9\-._~:/\@!\$&'()*+,;=%]*\z};
 # one of them, or none and gets the buffered path; see _stream_handler.
 my @STREAM_OPTION = qw( on_event on_frame on_chunk );
 
-# What a response body has to start with to be worth handing to decode_json.
+# What a response body has to start with to be worth handing to the decoder.
 # An object or an array is not the whole of JSON: the engine answers several
 # endpoints with a bare JSON scalar, and a `null` used to come back as the
 # four-character string 'null'. See _request.
@@ -90,6 +92,19 @@ has _pending_connect => (
   is       => 'rw',
   init_arg => undef,
 );
+
+# The one decoder for everything the daemon sends, with allow_nonref set
+# rather than left to the JSON backend. decode_json leaves it to the backend,
+# and the backends disagree: Cpanel::JSON::XS has accepted a JSON text that is
+# a bare scalar by default only since 4.42, JSON::XS and JSON::PP since 4.0.
+# Where an older one was installed, a body of `null` failed to decode and came
+# back as the four bytes 'null' (karr k119). See _request.
+has _json => (
+  is       => 'lazy',
+  init_arg => undef,
+);
+
+sub _build__json { JSON::MaybeXS->new(utf8 => 1, allow_nonref => 1) }
 
 sub _build__socket {
   my ($self) = @_;
@@ -353,31 +368,69 @@ sub _connect_timeout_value {
   return $self->_timeout_value('connect_timeout', $timeout);
 }
 
-# Why SO_RCVTIMEO and not select(): a bound that reads the socket cannot see
-# what is already buffered above it, and would fire while the data it was
-# waiting for was in hand. That was true of PerlIO's read-ahead when this was
-# written (measured: after one readline of a socket holding
-# "one\ntwo\nthree\n", two whole lines sit in the PerlIO buffer and select()
-# says the handle is not ready), and it is true of _read_buffer now. A
-# select-based bound would have to be asked only when that buffer is empty,
-# which is one more invariant to keep for no gain: SO_RCVTIMEO bounds the one
-# syscall in _pull for one setsockopt, and gets idle-since-the-last-byte
-# semantics for free, which is the semantics these endpoints need (karr k52:
-# the buffered frames arrive, and *then* the socket stalls -- a
-# time-to-first-byte bound would never fire).
+# How the bound is held depends on the system, measured on both kinds.
+#
+# Where SO_RCVTIMEO works (Linux, measured against unix://, plain tcp:// and
+# TLS), it bounds the one syscall in _pull for one setsockopt and gets
+# idle-since-the-last-byte semantics for free, which is the semantics these
+# endpoints need (karr k52: the buffered frames arrive, and *then* the socket
+# stalls -- a time-to-first-byte bound would never fire).
+#
+# On Windows perl accepts the option and does not keep it (Strawberry Perl
+# 5.42.3, over socketpair and over IO::Socket::UNIX: setsockopt succeeds and
+# getsockopt reads the value back, yet recv, sysread and readline on a silent
+# peer wait for as long as the test does; select on the same socket returns
+# after the time it was given). There _pull waits with select before each
+# sysread, and the option is not armed. The wait covers the same thing the
+# option does -- the time until the next byte -- so the bound stays an idle
+# timeout. A select-based bound can only see the socket, so it is asked only
+# when nothing is buffered above it: _pull is entered with an empty
+# _read_buffer, and a TLS socket that already holds decrypted bytes
+# (`pending`) is read without waiting.
+#
+# On Haiku perl accepts the option and keeps the time, but a read that runs out
+# of it does not come back with EAGAIN (CPAN Testers, perl 5.42.2: the read
+# returned after the timeout and raised nothing, and a response cut short was
+# reported as truncated rather than timed out). errno being the only thing
+# that tells an expiry from an end (see _timed_out), the option is no use
+# there, and select holds the time as on Windows.
+#
+# A socket that takes no receive timeout at all is waited on the same way.
+# GNU/Hurd has no SO_RCVTIMEO: setsockopt fails with ENOPROTOOPT (CPAN
+# Testers, perl 5.24.4 and 5.44.0). An armv6l Linux refuses the struct
+# timeval packed below with EINVAL (perl 5.44.0, glibc 2.42, 32-bit IV) --
+# most likely a time_t of 64 bits behind a 32-bit long, which no pack of
+# native longs can match; not measured. Either way the socket has no bound
+# select cannot give it, so _apply_read_timeout marks it and _pull waits for
+# it, instead of refusing the request. Any other failure is still refused.
+#
+# $SELECT_READ_TIMEOUT forces that path on any system, or (0) the option on a
+# socket that takes it; the tests set it.
+our $SELECT_READ_TIMEOUT;
+
+my $NO_RCVTIMEO = __PACKAGE__ . '/no_rcvtimeo';
+
+sub _select_read_timeout {
+  my ($self, $sock) = @_;
+  return 1 if $sock && ${*$sock}{$NO_RCVTIMEO};
+  return $SELECT_READ_TIMEOUT if defined $SELECT_READ_TIMEOUT;
+  return ($^O eq 'MSWin32' || $^O eq 'haiku') ? 1 : 0;
+}
+
 sub _apply_read_timeout {
   my ($self, $sock, $timeout) = @_;
 
   return unless $timeout;
 
+  # _pull holds the time itself; arming an option the platform ignores would
+  # only suggest a bound that is not there.
+  return if $self->_select_read_timeout($sock);
+
   my $packed;
-  if ($^O eq 'MSWin32' || $^O eq 'cygwin') {
+  if ($^O eq 'cygwin') {
     # Winsock takes a DWORD of milliseconds here rather than a struct timeval,
     # and reads a zero as "wait forever" -- so a sub-millisecond request is
-    # rounded up instead of becoming the hang it asked to avoid. Reasoned from
-    # the Winsock documentation and NOT measured: there is no Windows here.
-    # What makes that safe to ship is the croak below -- a shape the platform
-    # rejects is reported rather than ignored.
+    # rounded up instead of becoming the hang it asked to avoid. Not measured.
     my $ms = int($timeout * 1000 + 0.5);
     $ms = 1 if $ms < 1;
     $packed = pack('L', $ms);
@@ -391,16 +444,23 @@ sub _apply_read_timeout {
     $packed = pack('l!l!', $sec, $usec);
   }
 
+  return if setsockopt($sock, SOL_SOCKET, SO_RCVTIMEO, $packed);
+  my $errno  = 0 + $!;
+  my $reason = "$!";
+
+  # The socket takes no receive timeout (see above): _pull waits for it.
+  if ($errno == ENOPROTOOPT || $errno == EINVAL) {
+    ${*$sock}{$NO_RCVTIMEO} = 1;
+    return;
+  }
+
   # Never a warning and never a silent pass. A caller that asked for a bound
   # and did not get one is left waiting on exactly the hang the option exists
   # to end, and would have no way to tell that from a daemon being slow.
-  setsockopt($sock, SOL_SOCKET, SO_RCVTIMEO, $packed)
-    or croak __PACKAGE__ . ': cannot set a read timeout of ' . $timeout
-      . 's on this socket: ' . $! . '. Refusing to continue without it -- a '
-      . 'bound that is not in force is worse than no bound at all, because '
-      . 'the caller is relying on it';
-
-  return;
+  croak __PACKAGE__ . ': cannot set a read timeout of ' . $timeout
+    . 's on this socket: ' . $reason . '. Refusing to continue without it -- a '
+    . 'bound that is not in force is worse than no bound at all, because '
+    . 'the caller is relying on it';
 }
 
 # A read that did not deliver did not deliver for one of two reasons, and they
@@ -562,6 +622,34 @@ sub _read_buffer {
   return \${*$sock}{$RBUF};
 }
 
+# True when a read will not block: decrypted bytes are held by a TLS socket,
+# or select says the handle is readable (data, or the end of the stream). False
+# when $timeout seconds went by without either. A handle without a descriptor
+# (a tied stand-in) cannot be waited on and is read directly.
+sub _wait_readable {
+  my ($self, $sock, $timeout) = @_;
+
+  return 1 if $sock->can('pending') && $sock->pending;
+
+  my $fileno = fileno($sock);
+  return 1 unless defined $fileno && $fileno >= 0;
+
+  my $vec = '';
+  vec($vec, $fileno, 1) = 1;
+
+  my $deadline = Time::HiRes::time() + $timeout;
+  while (1) {
+    my $left = $deadline - Time::HiRes::time();
+    $left = 0 if $left < 0;
+    my $n = select(my $rout = $vec, undef, undef, $left);
+    return 1 if $n > 0;
+    return 0 if $n == 0;
+    # -1: interrupted by a signal is not an answer, retry with what is left;
+    # anything else is left to the read itself to report.
+    return 1 unless $! == EINTR;
+  }
+}
+
 # The one physical read. It answers with what happened rather than with a
 # count, because a count makes every reader re-derive the same distinction and
 # an undef quietly becoming an end of stream at any one of them is the silent
@@ -595,6 +683,17 @@ sub _pull {
   my $buf = $self->_read_buffer($sock);
 
   while (1) {
+    # Where SO_RCVTIMEO does not hold the time -- the platform ignores it or
+    # hides its expiry, or this socket would not take it -- wait for the
+    # socket here, for at most the time of the request. Not readable in that
+    # time is the expiry, reported as the EAGAIN the option would have
+    # produced so that _timed_out reads both the same way. See
+    # _select_read_timeout.
+    if ($ctx->{timeout} && $self->_select_read_timeout($sock)) {
+      my $ready = $self->_wait_readable($sock, $ctx->{timeout});
+      return 'timeout' unless $ready;
+    }
+
     # errno immediately before, errno immediately after, nothing in between:
     # it is only meaningful after a failure, and any operation at all would
     # overwrite it. See _timed_out.
@@ -896,7 +995,7 @@ sub _request {
     my $data;
     if ($body && $body =~ /^\s*[\{\[]/) {
       eval {
-        $data = decode_json($body);
+        $data = $self->_json->decode($body);
         # Docker answers with {"message":...}. Podman answers a failed push
         # with the stream shape instead -- {"errorDetail":{"message":...},
         # "error":...} and no message key at all -- so without these two
@@ -973,11 +1072,16 @@ sub _request {
   #
   # The eval decides, not the pattern: a plain-text body that happens to
   # start with one of these characters fails to decode and is returned as
-  # itself. So must the eval's success, not its result -- decode_json('null')
-  # is a successful decode to undef.
+  # itself. So must the eval's success, not its result -- decoding 'null' is
+  # a successful decode to undef.
+  #
+  # Decoded with _json, never decode_json: whether a scalar is a JSON text at
+  # all is a default of the backend that changed between its versions, and
+  # with the old one every body above that is not an object or array came
+  # back as its bytes again.
   if ($body =~ $JSON_BODY) {
     my $decoded;
-    return $decoded if eval { $decoded = decode_json($body); 1 };
+    return $decoded if eval { $decoded = $self->_json->decode($body); 1 };
   }
 
   return $body;
@@ -991,14 +1095,14 @@ sub _decode_stream {
   my @events;
   for my $line (split /\r?\n/, $body) {
     next unless $line =~ /\S/;
-    my $event = eval { decode_json($line) };
+    my $event = eval { $self->_json->decode($line) };
     push @events, $event if defined $event;
   }
 
   # Fall back to the whole body for a stream that is not newline-framed
   # (a single pretty-printed object), so nothing is silently dropped.
   unless (@events) {
-    my $event = eval { decode_json($body) };
+    my $event = eval { $self->_json->decode($body) };
     push @events, $event if defined $event;
   }
 
@@ -1410,7 +1514,7 @@ sub _stream_handler {
       my ($line) = @_;
       $line =~ s/\r\z//;
       return 1 unless $line =~ /\S/;
-      my $event = eval { decode_json($line) };
+      my $event = eval { $self->_json->decode($line) };
       return 1 unless defined $event;
       # Checked per event rather than over the finished list, so a failed
       # build croaks at the event that reports it instead of when the daemon
@@ -1701,7 +1805,7 @@ API::Docker::Role::HTTP - HTTP transport role for Docker Engine API
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -2011,13 +2115,33 @@ C</build> context sent to a daemon that has stopped reading.
 It is implemented with C<SO_RCVTIMEO> on the socket, which was measured to
 behave the same over C<unix://>, plain C<tcp://> and TLS: the timeout fires,
 the handle is not left unusable, and reading afterwards works. The C<struct
-timeval> it is set with was measured on Linux; on Windows the millisecond
-C<DWORD> Winsock documents is sent instead, which is reasoned rather than
-measured. A platform that rejects either croaks rather than continuing without
-the bound.
+timeval> it is set with was measured on Linux.
 
-Over TLS it is not quite an idle timer on the plaintext. C<SO_RCVTIMEO> bounds
-each blocking receive on the underlying socket, and one plaintext read can
+Where that option does not hold the time, the timeout is held by waiting for
+the socket with C<select> before each read instead, for the same time and with
+the same meaning -- silence since the last byte -- and the option is not set.
+A TLS socket that already holds decrypted bytes is read without waiting. That
+is the case
+
+=over
+
+=item * on Windows, where the option is accepted and not kept: measured with
+Strawberry Perl 5.42.3, C<setsockopt> succeeds and C<getsockopt> reads the
+value back, yet a read from a silent peer waits forever;
+
+=item * on Haiku, where it is kept, but a read that runs out of time cannot be
+told from the end of the response;
+
+=item * on a socket that does not take the option at all -- C<setsockopt> fails
+with C<ENOPROTOOPT> or C<EINVAL>, as on GNU/Hurd and on a 32-bit ARM Linux.
+
+=back
+
+Any other failure to set it croaks rather than continuing without the bound.
+
+Over TLS it is not quite an idle timer on the plaintext. C<SO_RCVTIMEO> (or
+the wait for the socket) bounds each blocking receive on the underlying
+socket, and one plaintext read can
 consume several of those while a TLS record arrives in pieces -- so a record
 dribbling in slowly enough resets the clock without a byte reaching the
 caller. It still bounds the hang, which is what it is for.

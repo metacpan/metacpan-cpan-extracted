@@ -1,5 +1,5 @@
 package CHI::t::Null;
-$CHI::t::Null::VERSION = '0.61';
+$CHI::t::Null::VERSION = '0.63';
 use strict;
 use warnings;
 use CHI::Test;

@@ -8,7 +8,7 @@ use parent qw( FFI::Platypus::TypeParser );
 use constant _version => 1;
 
 # ABSTRACT: FFI Type Parser Version One
-our $VERSION = '2.12'; # VERSION
+our $VERSION = '2.17'; # VERSION
 
 
 our @CARP_NOT = qw( FFI::Platypus FFI::Platypus::TypeParser );
@@ -47,6 +47,11 @@ sub check_alias
 sub set_alias
 {
   my($self, $alias, $type) = @_;
+  if(FFI::Platypus::_ITHREADS)
+  {
+    $self->{aliases}->{$alias} = 1;
+    delete $self->{lost_aliases}->{$alias};
+  }
   $self->types->{$alias} = $type;
 }
 
@@ -84,6 +89,7 @@ sub parse
   $opt ||= {};
 
   return $self->types->{$name} if $self->types->{$name};
+  $self->_check_lost_alias($name) if FFI::Platypus::_ITHREADS;
 
   $name =~ type_regex or croak "bad type name: $name";
 
@@ -300,7 +306,7 @@ FFI::Platypus::TypeParser::Version1 - FFI Type Parser Version One
 
 =head1 VERSION
 
-version 2.12
+version 2.17
 
 =head1 SYNOPSIS
 

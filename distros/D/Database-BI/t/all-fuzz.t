@@ -76,8 +76,6 @@ use IPC::Run3;
 use POSIX qw(_exit);
 use YAML::XS qw(LoadFile);
 
-use Test::Which 'extract-schemas', 'fuzz-harness-generator';
-
 my $VERBOSE = $ENV{TEST_VERBOSE} // 0;
 my $TIMEOUT = $ENV{ALL_FUZZ_TIMEOUT} // 180;
 
@@ -87,10 +85,17 @@ my $lib_dir = File::Spec->catdir($root, 'lib');
 
 plan skip_all => "all-fuzz: no lib/ directory under $root" unless(-d $lib_dir);
 
-# Test::Which has just confirmed both are on PATH; the generated harnesses
-# run them by their bare names.
-my $extract_bin = 'extract-schemas';
-my $fuzz_bin    = 'fuzz-harness-generator';
+# App::Test::Generator's own distribution tests its own tools, run with
+# this perl; anything else uses the installed ones from PATH.
+my @own_bins = map { File::Spec->catfile($root, 'bin', $_) } qw(extract-schemas fuzz-harness-generator);
+my ($extract_bin, $fuzz_bin);
+if(!grep { !-f } @own_bins) {
+	($extract_bin, $fuzz_bin) = map { [ $^X, $_ ] } @own_bins;
+} else {
+	require Test::Which;
+	Test::Which->import('extract-schemas', 'fuzz-harness-generator');
+	($extract_bin, $fuzz_bin) = map { [ $_ ] } qw(extract-schemas fuzz-harness-generator);
+}
 
 # The harness runs in a child process with a scratch cwd, so the module
 # under test is found through PERL5LIB rather than through "prove -l".
@@ -147,7 +152,7 @@ for my $pm_file (@pm_files) {
 
 		my ($out, $err);
 		run3(
-			[$extract_bin, '--output-dir', $tmpdir, '--strict-pod=warn', $pm_file],
+			[@{$extract_bin}, '--output-dir', $tmpdir, '--strict-pod=warn', $pm_file],
 			\undef, \$out, \$err
 		);
 		my $rc = $? >> 8;
@@ -336,7 +341,7 @@ sub _run_harness
 		$ENV{'PERL5LIB'} = join($Config{'path_sep'},
 			grep { defined($_) && length($_) } ($ENV{'PERL5LIB'}, @inc_dirs));
 		chdir($run_dir) or _exit(2);
-		run3([$fuzz_bin, '-r', $schema_file], \undef, $out_file, $err_file);
+		run3([@{$fuzz_bin}, '-r', $schema_file], \undef, $out_file, $err_file);
 		_exit(($? >> 8) ? 1 : 0);
 	}
 

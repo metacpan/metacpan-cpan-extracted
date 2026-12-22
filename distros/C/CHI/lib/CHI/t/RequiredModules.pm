@@ -1,5 +1,5 @@
 package CHI::t::RequiredModules;
-$CHI::t::RequiredModules::VERSION = '0.61';
+$CHI::t::RequiredModules::VERSION = '0.63';
 use strict;
 use warnings;
 use CHI::Test;

@@ -27,34 +27,40 @@ no_index:
 provides:
   Typesense::Client:
     file: lib/Typesense/Client.pm
-    version: '0.001'
+    version: '0.002'
   Typesense::Client::Aliases:
     file: lib/Typesense/Client/Aliases.pm
-    version: '0.001'
+    version: '0.002'
   Typesense::Client::Analytics:
     file: lib/Typesense/Client/Analytics.pm
-    version: '0.001'
+    version: '0.002'
   Typesense::Client::Collections:
     file: lib/Typesense/Client/Collections.pm
-    version: '0.001'
+    version: '0.002'
+  Typesense::Client::CurationSets:
+    file: lib/Typesense/Client/CurationSets.pm
+    version: '0.002'
   Typesense::Client::Documents:
     file: lib/Typesense/Client/Documents.pm
-    version: '0.001'
+    version: '0.002'
   Typesense::Client::Error:
     file: lib/Typesense/Client/Error.pm
-    version: '0.001'
+    version: '0.002'
   Typesense::Client::Keys:
     file: lib/Typesense/Client/Keys.pm
-    version: '0.001'
+    version: '0.002'
   Typesense::Client::Overrides:
     file: lib/Typesense/Client/Overrides.pm
-    version: '0.001'
+    version: '0.002'
+  Typesense::Client::SynonymSets:
+    file: lib/Typesense/Client/SynonymSets.pm
+    version: '0.002'
   Typesense::Client::Synonyms:
     file: lib/Typesense/Client/Synonyms.pm
-    version: '0.001'
+    version: '0.002'
   Typesense::Client::Version:
     file: lib/Typesense/Client/Version.pm
-    version: '0.001'
+    version: '0.002'
 requires:
   Digest::SHA: '0'
   MIME::Base64: '0'
@@ -64,7 +70,7 @@ requires:
 resources:
   bugtracker: https://github.com/SeHarrys/typesense-client-perl/issues
   repository: https://github.com/SeHarrys/typesense-client-perl.git
-version: '0.001'
+version: '0.002'
 x_Dist_Zilla:
   perl:
     version: '5.042002'

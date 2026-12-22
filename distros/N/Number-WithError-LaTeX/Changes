@@ -1,5 +1,16 @@
 Revision history for Perl extension Number::WithError::LaTeX.
 
+0.10  2026-12-21
+  - Move from Module::Install to ExtUtils::MakeMaker.
+  - Drop Params::Util, prefork, and Test::LectroTest dependencies.
+  - Require Number::WithError 1.10.
+  - Update repository metadata and bugtracker URL to GitHub.
+  - Replace Test::LectroTest in t/04arith.t and t/05functions.t with
+    deterministic Test::More suites, and strengthen t/06latex.t.
+  - Support mode => 'pdg' and shared_exponent => 1 in latex(), handle
+    NaN/Inf safely, and drop unnecessary /o regex modifiers.
+  - Add cross-platform GitHub Actions CI workflow and xt/changes.t.
+
 0.06  Wed Dec 20 2006
   - Error report from imacat at
     http://www.nntp.perl.org/group/perl.cpan.testers/388841

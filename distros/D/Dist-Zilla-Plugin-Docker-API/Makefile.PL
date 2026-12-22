@@ -17,7 +17,7 @@ my %WriteMakefileArgs = (
   "MIN_PERL_VERSION" => "5.022",
   "NAME" => "Dist::Zilla::Plugin::Docker::API",
   "PREREQ_PM" => {
-    "API::Docker" => "0.006",
+    "API::Docker" => "0.007",
     "Archive::Tar" => 0,
     "Carp" => 0,
     "Dist::Zilla::Role::AfterBuild" => 0,
@@ -41,7 +41,7 @@ my %WriteMakefileArgs = (
     "Test::More" => 0,
     "Test::Warnings" => 0
   },
-  "VERSION" => "0.108",
+  "VERSION" => "0.109",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -49,7 +49,7 @@ my %WriteMakefileArgs = (
 
 
 my %FallbackPrereqs = (
-  "API::Docker" => "0.006",
+  "API::Docker" => "0.007",
   "Archive::Tar" => 0,
   "Capture::Tiny" => 0,
   "Carp" => 0,

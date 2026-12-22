@@ -10,5 +10,6 @@
 ^nohup.out
 ^Perl-APIReference-.*\.gz$
 \.git/
+^\.github/
 \bMYMETA\..*$
 data/*

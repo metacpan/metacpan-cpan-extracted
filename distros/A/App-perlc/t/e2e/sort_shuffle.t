@@ -37,7 +37,7 @@ subtest 'the printed seed repeats the order' => sub {
 
     my $repeated = run_perlc( '--lib', $lib_dir, '--verbose', '--plugin', "$SORT_SHUFFLE=$picked_seed" );
 
-    my $picked_packages = $picked->{stdout} =~ s/\A \Q$expected_seed_line\E \n \n//xr;
+    ( my $picked_packages = $picked->{stdout} ) =~ s/\A \Q$expected_seed_line\E \n \n//x;
 
     is( $repeated->{exit},   0,                'the seed given: passes' );
     is( $repeated->{stdout}, $picked_packages, 'the seed given: checks the packages in the same order, and prints no seed' );

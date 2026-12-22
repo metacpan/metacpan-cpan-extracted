@@ -1,5 +1,5 @@
 {
-	"version" : "0.0.6",
+	"version" : "0.0.7",
 	"name"    : "Pod-Literate",
 	"author"  : ["Brian Blackmore <BBLACKM@cpan.org>"],
 	"abstract": "Literate programming in POD",
@@ -14,12 +14,18 @@
 			"requires": {
 				"perl": "5.0.0",
 				"Data::Dumper": "0",
-				"Pod::Simple": "3.40"
+				"File::Basename": "0",
+				"File::Path": "0",
+				"Getopt::Long": "2.58",
+				"Pod::Simple": "3.40",
+				"Pod::Usage": "1.64"
 			}
 		},
 		"test": {
 			"requires": {
 				"Data::Dumper": "0",
+				"File::Basename": "0",
+				"File::Path": "0",
 				"File::Temp": "0.2301",
 				"Pod::Simple": "3.40",
 				"Test::More": "1.302209"

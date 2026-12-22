@@ -37,7 +37,7 @@ sub trend_text {
 }
 
 subtest '_trend_line' => sub {
-	my $fit = \&Database::BI::Controller::Dashboard::_trend_line;
+	my $fit = \&Database::BI::Controller::Charts::_trend_line;
 	my $r = $fit->([ map { 3 + 2 * $_ } 0 .. 9 ]);
 	is sprintf('%.6f', $r->{slope}), '2.000000', 'slope';
 	is sprintf('%.6f', $r->{intercept}), '3.000000', 'intercept';

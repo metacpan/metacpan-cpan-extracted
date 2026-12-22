@@ -499,7 +499,7 @@ sub DESTROY {    # Always clean up after yourself before exiting
     my $self = shift;
     substr($self->{'SCREEN'}, 0, length($self->{'START_SCREEN'})) = $self->{'START_SCREEN'};
     delete($self->{'START_SCREEN'});
-    $self->text_mode();
+    $self->text_mode() unless($self->{'SHOW_ERRORS'});
     $self->_screen_close();
     unlink('/tmp/output.gif') if (-e '/tmp/output.gif'); # Get rid of the mplayer temp file.
     _reset()                  if ($self->{'RESET'});       # Exit by calling 'reset' first
@@ -893,7 +893,7 @@ sub new {
         'XOFFSET'             => 0,           # Visible screen X offset
         'YOFFSET'             => 0,           # Visible screen Y offset
         'FB_DEVICE'           => undef,       # Framebuffer device name (defined later)
-        'COLOR_ORDER'         => 'BGR',       # Default color Order.  Redefined later to be an integer
+        'COLOR_ORDER'         => BGR,         # Default color Order.
         'ACCELERATED'         => SOFTWARE,    # Use accelerated graphics
                                               #   0 = PERL     = Pure Perl
                                               #   1 = SOFTWARE = C Accelerated (but still software)
@@ -1125,7 +1125,6 @@ sub new {
             chomp($parameters);
             $parameters =~ s/^\s+//;
             ($self->{'VXRES'}, $self->{'VYRES'}, $self->{'BITS'}) = split(/\s+/, $parameters);
-            $self->{'COLOR_ORDER'} = $self->{ uc($self->{'COLOR_ORDER'}) };                             # Translate the color order
 
             $self->{'vscreeninfo'}->{'bitfields'}->{'red'}->{'length'}      = 8;
             $self->{'vscreeninfo'}->{'bitfields'}->{'red'}->{'msb_right'}   = 0;
@@ -1336,7 +1335,7 @@ sub new {
         };
 ###
         if ($@) {
-            print STDERR qq{
+            warn __LINE__ . qq{
 OUCH!  Graphics::Framebuffer cannot memory map the framebuffer!
 
 This is usually caused by one or more of the following:
@@ -1366,7 +1365,7 @@ Actual error reported:\n\n$@\n};
             exit(1);
         } ## end if ($@)
     } elsif (exists($ENV{'DISPLAY'}) && (-e $self->{'FB_DEVICE'})) {
-        print STDERR qq{
+        warn __LINE__ . qq{
 OUCH!  Graphics::Framebuffer cannot memory map the framebuffer!
 
 You are attempting to run this inside X-Windows/Wayland, which doesn't work.
@@ -1388,7 +1387,6 @@ to F9.  One of them is set aside for X-Windows/Wayland.
         $self->{'SPLASH'}      = FALSE;
         $self->{'RESET'}       = FALSE;
         $self->{'ERROR'}       = 'Framebuffer Device Not Found! Emulation mode.  EXPERIMENTAL!!';
-        $self->{'COLOR_ORDER'} = $self->{ uc($self->{'COLOR_ORDER'}) };                             # Translate the color order
 
         $self->{'vscreeninfo'}->{'bitfields'}->{'red'}->{'length'}      = 8;
         $self->{'vscreeninfo'}->{'bitfields'}->{'red'}->{'msb_right'}   = 0;
@@ -1471,7 +1469,7 @@ to F9.  One of them is set aside for X-Windows/Wayland.
         $self->{'START_SCREEN'} = '' . $self->{'SCREEN'};    # Force Perl to copy the string, not the reference
     }
     chomp($self->{'this_tty'} = `tty`);
-    $self->graphics_mode();
+    $self->graphics_mode() unless ($self->{'SHOW_ERRORS'});
     $self->splash($self->{'SPLASH'});
     $self->attribute_reset();
     if (wantarray) {                                         # For the temporarily supported (but no longer) double buffering mode
@@ -6711,7 +6709,7 @@ sub load_image {
                 my $saved = $self->{'DRAW_MODE'};
                 $self->mask_mode() if ($self->{'ACCELERATED'});
                 $self->blit_write($odata[-1]);
-                print STDERR "LOAD: $bench_load, ROTATE: $bench_rotate, SCALE: $bench_scale, CONVERT: $bench_convert, IMGTIME: $bench_subtotal, TOTAL: $bench_total  \r";
+                warn __LINE__ . "LOAD: $bench_load, ROTATE: $bench_rotate, SCALE: $bench_scale, CONVERT: $bench_convert, IMGTIME: $bench_subtotal, TOTAL: $bench_total  \r";
                 $self->{'DRAW_MODE'} = $saved;
             } ## end if ($self->{'DIAGNOSTICS'...})
         } ## end foreach my $img (@Img)
@@ -6735,7 +6733,7 @@ sub load_image {
 
 =head2 screen_dump
 
-Dumps the screen to a file given in 'file' in the format given in 'format'
+Dumps the screen to a file given in 'file' in the format given in 'format'.  All dumps have alpha values forced to opague.
 
 Formats can be (they are case-insensitive):
 
@@ -6769,7 +6767,7 @@ The Tagged Image File Format.  Sort of an older version of PNG (but not the same
 
  $fb->screen_dump(
      {
-         'file'   => '/path/filename', # name of file to be written
+         'file'   => '/path/filename', # name of file to be written (default "screendump.jpg")
          'format' => 'jpeg',           # jpeg, gif, png, pnm, tga, or tiff
 
          # for JPEG formats only
@@ -6787,43 +6785,102 @@ The Tagged Image File Format.  Sort of an older version of PNG (but not the same
 sub screen_dump {
     my ($self, $params) = @_;
 
-    my $filename  = $params->{'file'} || 'screendump.jpg';
-    my $bytes     = $self->{'BYTES'};
-    my $min_bytes = $self->{'MIN_BYTES'};
-    my ($width, $height) = ($self->{'XRES'}, $self->{'YRES'});
-    my $scrn = $self->blit_read({ 'x' => 0, 'y' => 0, 'width' => $width, 'height' => $height });
+    my $filename = $params->{'file'} // 'screendump.jpg';
+    my ($width, $height) = $self->screen_info();
+    my $scrn;
+    $scrn->{'image'} = "$self->{'SCREEN'}";
+    $scrn->{'width'} = $width;
+    $scrn->{'height'} = $height;
+    my $actual_len   = length($scrn->{'image'} // '');
+    my $expected_len = ($scrn->{'width'} || $width) * ($scrn->{'height'} || $height) * ($self->{'MIN_BYTES'} || 0);
+    warn sprintf "[screen_dump:%s] COLOR_ORDER=%s MIN_BYTES=%s BITS=%s buf_len=%d expected_len=%d scrn_wh=%sx%s\n",
+        __LINE__,
+        defined $self->{'COLOR_ORDER'} ? $COLORORDER[$self->{'COLOR_ORDER'}] : 'UNDEF',
+        defined $self->{'MIN_BYTES'}   ? $self->{'MIN_BYTES'}   : 'UNDEF',
+        defined $self->{'BITS'}        ? $self->{'BITS'}        : 'UNDEF',
+        $actual_len,
+        $expected_len,
+        ($scrn->{'width'} // 'UNDEF'),
+        ($scrn->{'height'} // 'UNDEF') if ($self->{'SHOW_ERRORS'});
 
-    $scrn->{'image'} = $self->_convert_16_to_24($scrn->{'image'}, $self->{'COLOR_MODE'}) if ($self->{'BITS'} == 16);
+    my $channels = $self->{'MIN_BYTES'} || 3;
+    if (($self->{'BITS'} // 0) == 16) {
+        $scrn->{'image'} = $self->_convert_16_to_24($scrn->{'image'}, $self->{'COLOR_MODE'});
+        $channels = 3;
+    }
+
+    my $order = $self->{'COLOR_ORDER'} // 0;
+    if ($channels == 4) {
+        my $img_data = \$scrn->{'image'};
+        my $alpha = chr(255); # We force solid alpha else weirdness happens with JPEG
+        if    ($order == RBG) { $$img_data =~ s/(.)(.)(.)./$1$3$2$alpha/gs } # RBG -> RGB
+        elsif ($order == BGR) { $$img_data =~ s/(.)(.)(.)./$3$2$1$alpha/gs } # BGR -> RGB
+        elsif ($order == BRG) { $$img_data =~ s/(.)(.)(.)./$2$3$1$alpha/gs } # BRG -> RGB
+        elsif ($order == GBR) { $$img_data =~ s/(.)(.)(.)./$3$1$2$alpha/gs } # GBR -> RGB
+        elsif ($order == GRB) { $$img_data =~ s/(.)(.)(.)./$2$1$3$alpha/gs } # GRB -> RGB
+    } elsif ($channels == 3) {
+        my $img_data = \$scrn->{'image'};
+        if    ($order == RBG) { $$img_data =~ s/(.)(.)(.)/$1$3$2/gs } # RBG -> RGB
+        elsif ($order == BGR) { $$img_data =~ s/(.)(.)(.)/$3$2$1/gs } # BGR -> RGB
+        elsif ($order == BRG) { $$img_data =~ s/(.)(.)(.)/$2$3$1/gs } # BRG -> RGB
+        elsif ($order == GBR) { $$img_data =~ s/(.)(.)(.)/$3$1$2/gs } # GBR -> RGB
+        elsif ($order == GRB) { $$img_data =~ s/(.)(.)(.)/$2$1$3/gs } # GRB -> RGB
+    }
+    my $img_w = $scrn->{'width'}  || $width;
+    my $img_h = $scrn->{'height'} || $height;
 
     my $type = lc($params->{'format'} || 'jpeg');
-    $type =~ s/jpg/jpeg/;
-    my $img = Imager::new();
-    $img->read(
-        'xsize'             => $scrn->{'width'},
-        'ysize'             => $scrn->{'height'},
-        'raw_datachannels'  => $min_bytes,
-        'raw_storechannels' => $min_bytes,
-        'raw_interleave'    => FALSE,
-        'data'              => $scrn->{'image'},
-        'type'              => 'raw',
-        'allow_incomplete'  => TRUE
-    );
+    $type =~ s/\Ajpg\z/jpeg/;
+
+    my $img;
+    eval {
+        $img = Imager->new();
+        1;
+    } or do {
+        warn __LINE__ . ': screen_dump: failed to construct Imager instance' if $self->{'SHOW_ERRORS'};
+        return 1;
+    };
+
+    my $read_ok = eval {
+        $img->read(
+            'xsize'             => $img_w,
+            'ysize'             => $img_h,
+            'raw_datachannels'  => $channels,
+            'raw_storechannels' => $channels,
+            'raw_interleave'    => 0,
+            'data'              => $scrn->{'image'},
+            'type'              => 'raw',
+            'allow_incomplete'  => 1,
+        );
+    };
+    if ($@ || !$read_ok) {
+        warn __LINE__ . ': screen_dump: Imager->read failed: ' . ($@ || $img->errstr) if $self->{'SHOW_ERRORS'};
+        return 1;
+    }
+
     my %p = (
         'type'          => $type || 'raw',
-        'datachannels'  => $min_bytes,
-        'storechannels' => $min_bytes,
-        'interleave'    => FALSE,
-        'file'          => $filename
+        'datachannels'  => $channels,
+        'storechannels' => $channels,
+        'interleave'    => 0,
+        'file'          => $filename,
     );
 
     if ($type eq 'jpeg') {
-        $p{'jpegquality'}  = $params->{'quality'} if (exists($params->{'quality'}));
-        $p{'jpegoptimize'} = TRUE;
+        $p{'jpegquality'}  = $params->{'quality'} if exists $params->{'quality'};
+        $p{'jpegoptimize'} = 1;
     } elsif ($type eq 'gif') {
         $p{'translate'} = 'errdiff';
         $p{'errdiff'}   = lc($params->{'dither'} || 'floyd');
     }
-    $img->write(%p);
+
+    my $write_ok = eval { $img->write(%p) };
+    if ($@ || !$write_ok) {
+        warn __LINE__ . ': screen_dump: Imager->write failed: ' . ($@ || $img->errstr) if $self->{'SHOW_ERRORS'};
+        return 1;
+    }
+
+    return 0;
 } ## end sub screen_dump
 
 ### Bitmap conversion routines ###

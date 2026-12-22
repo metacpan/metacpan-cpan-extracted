@@ -1,6 +1,6 @@
 package API::Docker::Type::ImageInspect;
 # ABSTRACT: Information about an image in the local image cache
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::DriverData;
 use API::Docker::Type::ImageConfig;
@@ -82,7 +82,7 @@ API::Docker::Type::ImageInspect - Information about an image in the local image 
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -148,9 +148,9 @@ Depending on how the image was created, this field may be empty and is only
 set for images that were built/created locally. This field is empty if the
 image was pulled from an image registry.
 
-> B<Deprecated>: This field is only set when using the deprecated > legacy
-builder. It is included in API responses for informational > purposes, but
-should not be depended on as it will be omitted > once the legacy builder is
+B<Deprecated>: This field is only set when using the deprecated legacy
+builder. It is included in API responses for informational purposes, but
+should not be depended on as it will be omitted once the legacy builder is
 removed.
 
 =head2 comment
@@ -171,9 +171,9 @@ The version of Docker that was used to build the image.
 
 Depending on how the image was created, this field may be empty.
 
-> B<Deprecated>: This field is only set when using the deprecated > legacy
-builder. It is included in API responses for informational > purposes, but
-should not be depended on as it will be omitted > once the legacy builder is
+B<Deprecated>: This field is only set when using the deprecated legacy
+builder. It is included in API responses for informational purposes, but
+should not be depended on as it will be omitted once the legacy builder is
 removed.
 
 =head2 author

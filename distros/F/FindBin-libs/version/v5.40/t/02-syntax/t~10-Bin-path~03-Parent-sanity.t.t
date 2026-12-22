@@ -115,9 +115,11 @@ SKIP:
     ( stat $path )[9] > $last_prove
     or skip "File unchanged: $path", 1;
 
-    $ENV{ PERL5LIB } = './lib:./t/lib';
+    # -I puts this checkout's modules first; PERL5LIB is left alone: it
+    # holds blib under "make test", and the prerequisites a CPAN client
+    # built without installing them.
 
-    chomp( my @output = qx{ "$^X" -wc "$path" 2>&1 } );
+    chomp( my @output = qx{ "$^X" -Ilib -It/lib -wc "$path" 2>&1 } );
 
     if( $output[-1] =~ m{syntax \s OK $}x )
     {

@@ -764,7 +764,7 @@ subtest 'Map panel colour-by select includes categorical columns' => sub {
 		like($page, qr/id="map-color-sel"/, 'colour-by select is in the page');
 		# The JS function no longer filters to numeric-only: verify the
 		# numeric-guard line is absent from buildColorSelect specifically.
-		my $tpl = do { local $/; open(my $fh, '<', 'templates/web/en/dashboard.html.tt') or die; <$fh> };
+		my $tpl = do { local $/; open(my $fh, '<', 'public/js/dashboard/15-map.js') or die; <$fh> };
 		# Extract just the buildColorSelect function body by finding it and
 		# the closing brace of the function's forEach callback.
 		my ($color_fn) = ($tpl =~ /(function buildColorSelect.*?^  \})/ms);

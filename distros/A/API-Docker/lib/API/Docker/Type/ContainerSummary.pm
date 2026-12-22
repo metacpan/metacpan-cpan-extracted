@@ -1,7 +1,8 @@
 package API::Docker::Type::ContainerSummary;
 # ABSTRACT: One entry of the C<200> response to C<GET /containers/json>
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
+use API::Docker::Type::ContainerSummary::Health;
 use API::Docker::Type::ContainerSummary::HostConfig;
 use API::Docker::Type::ContainerSummary::NetworkSettings;
 use API::Docker::Type::MountPoint;
@@ -59,6 +60,9 @@ docker network_settings => 'ContainerSummary::NetworkSettings';
 docker mounts => [ 'MountPoint' ];
 
 
+docker health => 'ContainerSummary::Health', since => '1.55';
+
+
 1;
 
 __END__
@@ -73,7 +77,7 @@ API::Docker::Type::ContainerSummary - One entry of the C<200> response to C<GET 
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -184,6 +188,15 @@ L<API::Docker::Type::ContainerSummary::NetworkSettings>.
 =head2 mounts
 
 List of mounts used by the container. See L<API::Docker::Type::MountPoint>.
+
+=head2 health
+
+Summary of health status
+
+Added in v1.52, before that version all container summary not include
+Health. After this attribute introduced, it includes containers with no
+health checks configured, or containers that are not running with none. See
+L<API::Docker::Type::ContainerSummary::Health>.
 
 =head1 SUPPORT
 

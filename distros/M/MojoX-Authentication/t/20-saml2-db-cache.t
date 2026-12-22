@@ -13,9 +13,13 @@ plan skip_all => 'MojoX::MojoDbWrap 0.100 or later needed'
 
 use MojoX::Authentication::Model::SAML2::Db;
 
+# the caches need the lifetimes from their caller (SAML2.pm passes its own)
+my @ttls = (user_ttl => 3600, user_ttl_max => 4 * 3600);
+
 my $path = tempdir(CLEANUP => 1) . '/cache.sqlite';
 my $wmdb = MojoX::MojoDbWrap->new(db_url => "sqlite:$path");
-my $cache = MojoX::Authentication::Model::SAML2::Db->new(wmdb => $wmdb);
+my $cache =
+   MojoX::Authentication::Model::SAML2::Db->new(@ttls, wmdb => $wmdb);
 
 my $got = eval { $cache->get('missing') };
 is $@, '', 'get on a missing key does not die';

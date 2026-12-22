@@ -1,11 +1,11 @@
 package CHI::t::Util;
-$CHI::t::Util::VERSION = '0.61';
+$CHI::t::Util::VERSION = '0.63';
 use strict;
 use warnings;
 use CHI::Test;
 use CHI::Util qw(unique_id parse_memory_size);
 use CHI::Test::Util qw(random_string);
-use List::MoreUtils qw(uniq);
+use List::Util qw(uniq);
 use base qw(CHI::Test::Class);
 
 # The inevitably lame unique_id test

@@ -1,6 +1,6 @@
 package API::Docker::Type::NetworkAttachmentConfig;
 # ABSTRACT: Specifies how a service should be attached to a particular network
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -28,7 +28,7 @@ API::Docker::Type::NetworkAttachmentConfig - Specifies how a service should be a
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

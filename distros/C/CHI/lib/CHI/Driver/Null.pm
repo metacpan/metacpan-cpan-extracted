@@ -1,5 +1,5 @@
 package CHI::Driver::Null;
-$CHI::Driver::Null::VERSION = '0.61';
+$CHI::Driver::Null::VERSION = '0.63';
 use Moo;
 use strict;
 use warnings;
@@ -25,7 +25,7 @@ CHI::Driver::Null - Nothing is cached
 
 =head1 VERSION
 
-version 0.61
+version 0.63
 
 =head1 SYNOPSIS
 

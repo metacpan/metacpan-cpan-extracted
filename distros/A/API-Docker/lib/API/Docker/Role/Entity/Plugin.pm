@@ -1,6 +1,6 @@
 package API::Docker::Role::Entity::Plugin;
 # ABSTRACT: Plugin operations, on the generated plugin type
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo::Role;
 with 'API::Docker::Role::Entity';
 requires 'name';
@@ -94,7 +94,7 @@ API::Docker::Role::Entity::Plugin - Plugin operations, on the generated plugin t
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 

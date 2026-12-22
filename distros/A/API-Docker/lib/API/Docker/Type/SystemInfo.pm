@@ -1,12 +1,13 @@
 package API::Docker::Type::SystemInfo;
 # ABSTRACT: The body of the C<200> response to C<GET /info>
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::Commit;
 use API::Docker::Type::ContainerdInfo;
 use API::Docker::Type::DeviceInfo;
 use API::Docker::Type::FirewallInfo;
 use API::Docker::Type::GenericResource;
+use API::Docker::Type::NRIInfo;
 use API::Docker::Type::PluginsInfo;
 use API::Docker::Type::RegistryServiceConfig;
 use API::Docker::Type::Runtime;
@@ -201,6 +202,9 @@ docker cdi_spec_dirs => [Str], wire => 'CDISpecDirs', since => '1.44';
 docker containerd => 'ContainerdInfo', since => '1.51';
 
 
+docker nri => 'NRIInfo', wire => 'NRI', since => '1.55';
+
+
 1;
 
 __END__
@@ -215,7 +219,7 @@ API::Docker::Type::SystemInfo - The body of the C<200> response to C<GET /info>
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -227,9 +231,9 @@ C<200> response to C<GET /info>.
 
 Unique identifier of the daemon.
 
-> B<Note>: The format of the ID itself is not part of the API, and > should
-not be considered stable. Serialised as C<ID> -- spelled out, because
-deriving it from the Perl name would produce C<Id>.
+B<Note>: The format of the ID itself is not part of the API, and should not
+be considered stable. Serialised as C<ID> -- spelled out, because deriving
+it from the Perl name would produce C<Id>.
 
 =head2 containers
 
@@ -265,9 +269,9 @@ pairs.
 This information is provided by the storage driver, and formatted in a way
 consistent with the output of C<docker info> on the command line.
 
-> B<Note>: The information returned in this field, including the >
-formatting of values and labels, should not be considered stable, > and may
-change without notice.
+B<Note>: The information returned in this field, including the formatting of
+values and labels, should not be considered stable, and may change without
+notice.
 
 =head2 docker_root_dir
 
@@ -398,8 +402,8 @@ Name of the host's operating system, for example: "Ubuntu 24.04 LTS" or
 
 Version of the host's operating system
 
-> B<Note>: The information returned in this field, including its > very
-existence, and the formatting of values, should not be considered > stable,
+B<Note>: The information returned in this field, including its very
+existence, and the formatting of values, should not be considered stable,
 and may change without notice. Serialised as C<OSVersion> -- spelled out,
 because deriving it from the Perl name would produce C<OsVersion>.
 
@@ -490,11 +494,11 @@ Hostname of the host.
 
 User-defined labels (key/value metadata) as set on the daemon.
 
-> B<Note>: When part of a Swarm, nodes can both have I<daemon> labels, > set
-through the daemon configuration, and I<node> labels, set from a > manager
-node in the Swarm. Node labels are not included in this > field. Node labels
-can be retrieved using the C</nodes/(id)> endpoint > on a manager node in
-the Swarm.
+B<Note>: When part of a Swarm, nodes can both have I<daemon> labels, set
+through the daemon configuration, and I<node> labels, set from a manager
+node in the Swarm. Node labels are not included in this field. Node labels
+can be retrieved using the C</nodes/(id)> endpoint on a manager node in the
+Swarm.
 
 =head2 experimental_build
 
@@ -635,6 +639,12 @@ it from the Perl name would produce C<CdiSpecDirs>.
 
 Information for connecting to the containerd instance that is used by the
 daemon. See L<API::Docker::Type::ContainerdInfo>.
+
+=head2 nri
+
+Information about the Node Resource Interface (NRI). See
+L<API::Docker::Type::NRIInfo>. Serialised as C<NRI> -- spelled out, because
+deriving it from the Perl name would produce C<Nri>.
 
 =head1 SUPPORT
 

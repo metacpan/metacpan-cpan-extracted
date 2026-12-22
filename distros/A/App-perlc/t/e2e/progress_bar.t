@@ -149,7 +149,7 @@ subtest 'STDERR a narrow terminal' => sub {
 sub strip_syntax_ok {
     my ($stderr) = @_;
 
-    my $stderr_before_syntax_ok = $stderr =~ s/perlc_\S+ [ ] syntax [ ] OK\n\z//xr;
+    ( my $stderr_before_syntax_ok = $stderr ) =~ s/perlc_\S+ [ ] syntax [ ] OK\n\z//x;
 
     return $stderr_before_syntax_ok;
 }

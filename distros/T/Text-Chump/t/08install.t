@@ -3,89 +3,85 @@ use Text::Chump;
 
 my $tc;
 
-ok($tc = Text::Chump->new());
+ok( $tc = Text::Chump->new() );
 
+ok( $tc->install( 'image', \&one ) );
 
-ok($tc->install('image',\&one));
+ok( $tc->install( 'link', \&two ) );
 
-ok($tc->install('link',\&two));
+ok( $tc->install( 'url', \&three ) );
 
-ok($tc->install('url',\&three));
+ok( $tc->install( 'link', \&four, '^\d+$' ) );
 
-ok($tc->install('link',\&four,'^\d+$'));
+ok( $tc->install( 'image', \&five, 'simon wistow' ) );
 
-ok($tc->install('image',\&five,'simon wistow'));
+ok( $tc->install( 'url', \&six, 'simon wistow' ) );
 
-ok($tc->install('url',\&six,'simon wistow'));
+ok( $tc->install( 'link', \&seven, 'aaaa' ) );
 
-ok($tc->install('link',\&seven,'aaaa'));
-
-ok($tc->install('link',\&eight,'aaaaa'));
-
-
-
+ok( $tc->install( 'link', \&eight, 'aaaaa' ) );
 
 my $opt = {};
-while (my $in = <DATA>) {
-	next if $in =~ /^\s*$/;
-	next if $in =~ /^#/;
-	$out = <DATA>;
-	print "$in\n\n";
-	chomp($in);
-	chomp($out);
-	is($tc->chump($in, $opt), $out);
-	$opt = {urls=>1, images=>1, links=>1, border=>1};
+while ( my $in = <DATA> ) {
+    next if $in =~ /^\s*$/;
+    next if $in =~ /^#/;
+    $out = <DATA>;
+    # note $in;
+    chomp($in);
+    chomp($out);
+    is( $tc->chump( $in, $opt ), $out );
+    $opt = { urls => 1, images => 1, links => 1, border => 1 };
 }
 
-sub one  {
-	my ($opt, $url, $alt, $link) = @_;
-	
-	if (defined $link) {
-		return "$alt = $link";
-	} else {
-		return "bar";
-	}
+sub one {
+    my ( $opt, $url, $alt, $link ) = @_;
+
+    if ( defined $link ) {
+        return "$alt = $link";
+    } else {
+        return "bar";
+    }
 }
 
 sub two {
-	my ($opt, $url, $text) = @_;
-	return uc($url);
+    my ( $opt, $url, $text ) = @_;
+    return uc($url);
 }
 
 sub three {
-	my ($opt, $text) = @_;
-	$text =~ s/./a/g;
-	
-	return $text;
+    my ( $opt, $text ) = @_;
+    $text =~ s/./a/g;
+
+    return $text;
 }
 
 sub four {
-	my ($opt, $match, $text) = @_;
-	return "$text=blog.cgi?$match";
+    my ( $opt, $match, $text ) = @_;
+    return "$text=blog.cgi?$match";
 
 }
 
 sub five {
-	my ($opt, $match, $text) = @_;
+    my ( $opt, $match, $text ) = @_;
 
-	return sprintf "%s=%s",lc($text),uc($match);
+    return sprintf "%s=%s", lc($text), uc($match);
 }
 
 sub six {
-	my ($opt, $token) = @_;
-		
-	$token =~  s/simon wistow/muttley/;
-		
-	return $token;
+    my ( $opt, $token ) = @_;
+
+    $token =~ s/simon wistow/muttley/;
+
+    return $token;
 }
 
 sub seven {
-	my ($opt, $match) = @_;
-	return reverse $match;
+    my ( $opt, $match ) = @_;
+    return reverse $match;
 }
 
 sub eight {
-	return "nation";
+    return "nation";
 }
 
 __END__

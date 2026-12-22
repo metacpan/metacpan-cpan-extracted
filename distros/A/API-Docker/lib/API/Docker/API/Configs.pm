@@ -1,6 +1,6 @@
 package API::Docker::API::Configs;
 # ABSTRACT: Docker Engine Configs API
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo;
 with 'API::Docker::Role::Filters', 'API::Docker::Role::Using';
 use API::Docker::Role::Entity::Config;
@@ -128,7 +128,7 @@ API::Docker::API::Configs - Docker Engine Configs API
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 

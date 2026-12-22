@@ -14,7 +14,7 @@ use Capture::Tiny ();
 use File::Path ();
 
 # ABSTRACT: Build shared libraries for use with FFI
-our $VERSION = '2.12'; # VERSION
+our $VERSION = '2.17'; # VERSION
 
 # Platypus-Man,
 # Platypus-Man,
@@ -366,7 +366,7 @@ FFI::Build - Build shared libraries for use with FFI
 
 =head1 VERSION
 
-version 2.12
+version 2.17
 
 =head1 SYNOPSIS
 

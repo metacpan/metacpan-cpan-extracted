@@ -5,12 +5,16 @@ use Test::More;
 use lib 't/lib';
 use Test::API::Docker::Mock;
 use API::Docker::Type::ContainerInspectResponse;
+use API::Docker::Type::ContainerStatsResponse;
 use API::Docker::Type::ContainerSummary;
 use API::Docker::Type::ImageSummary;
 use API::Docker::Type::Network;
+use API::Docker::Type::Plugin;
 use API::Docker::Type::Secret;
+use API::Docker::Type::Service;
 use API::Docker::Type::SystemInfo;
 use API::Docker::Type::SystemVersion;
+use API::Docker::Type::Task;
 use API::Docker::Type::VolumeListResponse;
 
 # karr k81: every fixture under t/fixtures/*.json is captured output from a
@@ -49,6 +53,30 @@ use API::Docker::Type::VolumeListResponse;
 # sites in t/containers.t and t/volumes.t for the note. secrets_list.json
 # (2d5a50c) was already a real capture and stays as it was. All eight
 # fixtures under t/fixtures/*.json are now real captures.
+#
+# karr k121: nine more captures joined the list -- the ones taken for k112
+# (network_inspect_status), k117 and k118. Each is a real capture, none edited
+# but where its own test says so; engine and version, as each test's header
+# gives them:
+#   containers_list_health, container_inspect_storage, container_stats,
+#   tasks_list, service_inspect, system_info_nri
+#                         -- Docker Engine 29.8.0 (API 1.56, linux/amd64), see
+#                            t/container_health.t, t/container_storage.t,
+#                            t/container_stats_os_type.t,
+#                            t/task_resources_swap.t, t/system_info_nri.t
+#                            (system_info_nri: Name redacted to "docker-host",
+#                            as in system_info.json)
+#   plugins_list, plugin_inspect
+#                         -- Docker Engine 29.8.0 (API 1.56) with vieux/sshfs
+#                            installed, byte for byte, t/plugin_interface_types.t
+#   network_inspect_status -- Docker Engine Community 29.8.0 (API 1.56),
+#                            GET /networks/bridge, unmodified, t/network_status.t
+# The generated class for each is the one the endpoint's resource API wraps it
+# in; the client has no tasks or services API, and containers->stats returns
+# the raw sample, so Task, Service and ContainerStatsResponse are the
+# classes the swagger names for GET /tasks, GET /services/{id} and the stats
+# endpoint. All nine round-trip every key (nothing lost, nothing rejected);
+# what they add to the null list below is only explicit nulls.
 #
 # karr k93: at every depth, and with one named exception. The comparison used
 # to be `keys %$item` -- the top level of each object only -- which is why the
@@ -95,6 +123,28 @@ my @CASES = (
     sub { @{ $_[0] } } ],
   [ secrets_list => 'API::Docker::Type::Secret',
     sub { @{ $_[0] } } ],
+  # karr k121: the captures of k112/k117/k118. The class is the one the
+  # resource API wraps the endpoint in (lib/API/Docker/API/*) -- or, where the
+  # client has no resource API (tasks, services) or returns the raw sample
+  # (containers->stats), the one the swagger names for that endpoint.
+  [ containers_list_health => 'API::Docker::Type::ContainerSummary',
+    sub { @{ $_[0] } } ],
+  [ container_inspect_storage => 'API::Docker::Type::ContainerInspectResponse',
+    sub { $_[0] } ],
+  [ container_stats => 'API::Docker::Type::ContainerStatsResponse',
+    sub { $_[0] } ],
+  [ tasks_list => 'API::Docker::Type::Task',
+    sub { @{ $_[0] } } ],
+  [ service_inspect => 'API::Docker::Type::Service',
+    sub { $_[0] } ],
+  [ plugins_list => 'API::Docker::Type::Plugin',
+    sub { @{ $_[0] } } ],
+  [ plugin_inspect => 'API::Docker::Type::Plugin',
+    sub { $_[0] } ],
+  [ system_info_nri => 'API::Docker::Type::SystemInfo',
+    sub { $_[0] } ],
+  [ network_inspect_status => 'API::Docker::Type::Network',
+    sub { $_[0] } ],
 );
 
 # The whole list of keys the round trip is allowed to lose, written out here
@@ -154,6 +204,41 @@ my @CASES = (
 #                                 -- the probe volume was created without
 #                                    driver-specific options
 #   volumes_list[0]/Warnings     -- no warnings for this request
+#   containers_list_health[0] and container_inspect_storage[0]'s
+#     NetworkSettings/Networks/bridge/{Aliases,DNSNames,DriverOpts,
+#     IPAMConfig,Links}          -- as for containers_list/container_inspect
+#                                    above: a container on plain "bridge"
+#   container_inspect_storage[0]/{Config/Entrypoint,Config/Volumes,ExecIDs}
+#                                 -- as for container_inspect above (alpine:3,
+#                                    never started, no exec)
+#   container_inspect_storage[0]/HostConfig/
+#     {Binds,BlkioDevice*,BlkioWeightDevice,CapAdd,CapDrop,Devices,
+#      DeviceCgroupRules,DeviceRequests,Dns*,ExtraHosts,GroupAdd,Links,
+#      MemorySwappiness,PidsLimit,SecurityOpt,Ulimits,VolumesFrom}
+#                                 -- the container was created with no
+#                                    options, so these answer null as for
+#                                    container_inspect above; Binds is the one
+#                                    addition (no bind mount), and
+#                                    OomKillDisable is false here, not null
+#   container_stats[0]/blkio_stats/{io_merged_recursive,io_queue_recursive,
+#     io_service_bytes_recursive,io_serviced_recursive,
+#     io_service_time_recursive,io_time_recursive,io_wait_time_recursive,
+#     sectors_recursive}          -- all eight lists null in the one-shot
+#                                    sample: the engine sent null for every
+#                                    one of the eight; why it reports no
+#                                    block-IO figures was not measured
+#   network_inspect_status[0]/IPAM/Options
+#                                 -- the bridge network has no IPAM options,
+#                                    as for networks_list[2] above
+#   plugins_list[0] and plugin_inspect[0]'s
+#     Config/Args/{Settable,Value}, Config/Linux/Devices[0]/Settable,
+#     Settings/Devices[0]/Settable
+#                                 -- vieux/sshfs declares no settable
+#                                    properties and no Args value, and the
+#                                    engine sends null for each rather than []
+#   system_info_nri[0]/{GenericResources,Warnings},
+#     Plugins/Authorization, Swarm/RemoteManagers
+#                                 -- the same four as system_info above
 my @EXPECTED_NULL_DROPS = (
   'container_inspect[0]/Config/Entrypoint',
   'container_inspect[0]/Config/Volumes',
@@ -185,24 +270,80 @@ my @EXPECTED_NULL_DROPS = (
   'container_inspect[0]/NetworkSettings/Networks/bridge/DriverOpts',
   'container_inspect[0]/NetworkSettings/Networks/bridge/IPAMConfig',
   'container_inspect[0]/NetworkSettings/Networks/bridge/Links',
+  'container_inspect_storage[0]/Config/Entrypoint',
+  'container_inspect_storage[0]/Config/Volumes',
+  'container_inspect_storage[0]/ExecIDs',
+  'container_inspect_storage[0]/HostConfig/Binds',
+  'container_inspect_storage[0]/HostConfig/BlkioDeviceReadBps',
+  'container_inspect_storage[0]/HostConfig/BlkioDeviceReadIOps',
+  'container_inspect_storage[0]/HostConfig/BlkioDeviceWriteBps',
+  'container_inspect_storage[0]/HostConfig/BlkioDeviceWriteIOps',
+  'container_inspect_storage[0]/HostConfig/BlkioWeightDevice',
+  'container_inspect_storage[0]/HostConfig/CapAdd',
+  'container_inspect_storage[0]/HostConfig/CapDrop',
+  'container_inspect_storage[0]/HostConfig/DeviceCgroupRules',
+  'container_inspect_storage[0]/HostConfig/DeviceRequests',
+  'container_inspect_storage[0]/HostConfig/Devices',
+  'container_inspect_storage[0]/HostConfig/Dns',
+  'container_inspect_storage[0]/HostConfig/DnsOptions',
+  'container_inspect_storage[0]/HostConfig/DnsSearch',
+  'container_inspect_storage[0]/HostConfig/ExtraHosts',
+  'container_inspect_storage[0]/HostConfig/GroupAdd',
+  'container_inspect_storage[0]/HostConfig/Links',
+  'container_inspect_storage[0]/HostConfig/MemorySwappiness',
+  'container_inspect_storage[0]/HostConfig/PidsLimit',
+  'container_inspect_storage[0]/HostConfig/SecurityOpt',
+  'container_inspect_storage[0]/HostConfig/Ulimits',
+  'container_inspect_storage[0]/HostConfig/VolumesFrom',
+  'container_inspect_storage[0]/NetworkSettings/Networks/bridge/Aliases',
+  'container_inspect_storage[0]/NetworkSettings/Networks/bridge/DNSNames',
+  'container_inspect_storage[0]/NetworkSettings/Networks/bridge/DriverOpts',
+  'container_inspect_storage[0]/NetworkSettings/Networks/bridge/IPAMConfig',
+  'container_inspect_storage[0]/NetworkSettings/Networks/bridge/Links',
+  'container_stats[0]/blkio_stats/io_merged_recursive',
+  'container_stats[0]/blkio_stats/io_queue_recursive',
+  'container_stats[0]/blkio_stats/io_service_bytes_recursive',
+  'container_stats[0]/blkio_stats/io_service_time_recursive',
+  'container_stats[0]/blkio_stats/io_serviced_recursive',
+  'container_stats[0]/blkio_stats/io_time_recursive',
+  'container_stats[0]/blkio_stats/io_wait_time_recursive',
+  'container_stats[0]/blkio_stats/sectors_recursive',
   'containers_list[0]/NetworkSettings/Networks/bridge/Aliases',
   'containers_list[0]/NetworkSettings/Networks/bridge/DNSNames',
   'containers_list[0]/NetworkSettings/Networks/bridge/DriverOpts',
   'containers_list[0]/NetworkSettings/Networks/bridge/IPAMConfig',
   'containers_list[0]/NetworkSettings/Networks/bridge/Links',
+  'containers_list_health[0]/NetworkSettings/Networks/bridge/Aliases',
+  'containers_list_health[0]/NetworkSettings/Networks/bridge/DNSNames',
+  'containers_list_health[0]/NetworkSettings/Networks/bridge/DriverOpts',
+  'containers_list_health[0]/NetworkSettings/Networks/bridge/IPAMConfig',
+  'containers_list_health[0]/NetworkSettings/Networks/bridge/Links',
   'images_list[2]/Labels',
   'images_list[3]/Labels',
   'images_list[4]/Labels',
+  'network_inspect_status[0]/IPAM/Options',
   'networks_list[0]/IPAM/Config',
   'networks_list[0]/IPAM/Options',
   'networks_list[1]/IPAM/Config',
   'networks_list[1]/IPAM/Options',
   'networks_list[2]/IPAM/Options',
+  'plugin_inspect[0]/Config/Args/Settable',
+  'plugin_inspect[0]/Config/Args/Value',
+  'plugin_inspect[0]/Config/Linux/Devices[0]/Settable',
+  'plugin_inspect[0]/Settings/Devices[0]/Settable',
+  'plugins_list[0]/Config/Args/Settable',
+  'plugins_list[0]/Config/Args/Value',
+  'plugins_list[0]/Config/Linux/Devices[0]/Settable',
+  'plugins_list[0]/Settings/Devices[0]/Settable',
   'secrets_list[1]/Spec/Labels',
   'system_info[0]/GenericResources',
   'system_info[0]/Plugins/Authorization',
   'system_info[0]/Swarm/RemoteManagers',
   'system_info[0]/Warnings',
+  'system_info_nri[0]/GenericResources',
+  'system_info_nri[0]/Plugins/Authorization',
+  'system_info_nri[0]/Swarm/RemoteManagers',
+  'system_info_nri[0]/Warnings',
   'volumes_list[0]/Volumes[0]/Options',
   'volumes_list[0]/Warnings',
 );
@@ -322,8 +463,8 @@ for my $case (@CASES) {
 }
 
 is_deeply [ sort @NULLED ], [ sort @EXPECTED_NULL_DROPS ],
-  'the only keys the fixtures lose are the two known fields the engine sent '
-  . 'as an explicit null, and both of them do lose theirs';
+  'the only keys the fixtures lose are the known fields the engine sent '
+  . 'as an explicit null, and every one of them does lose its key';
 
 subtest 'the null rule, stated rather than exempted' => sub {
   # The rule the loop above encodes, measured directly on one object so that

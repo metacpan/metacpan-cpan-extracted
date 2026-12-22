@@ -1,5 +1,5 @@
 package CHI::Driver;
-$CHI::Driver::VERSION = '0.61';
+$CHI::Driver::VERSION = '0.63';
 use Carp;
 use CHI::CacheObject;
 use CHI::Constants qw(CHI_Max_Time);
@@ -301,7 +301,7 @@ sub get {
             my $busy_lock_time = $time + parse_duration($busy_lock);
             $obj->set_early_expires_at($busy_lock_time);
             $obj->set_expires_at($busy_lock_time);
-            $self->set_object( $key, $obj );
+            $self->set_object( $self->transform_key($key), $obj );
         }
 
         return undef;
@@ -329,7 +329,12 @@ sub get_object {
     my ( $self, $key ) = @_;
 
     croak "must specify key" unless defined($key);
-    $key = $self->transform_key($key);
+    return $self->_get_stored_object( $self->transform_key($key) );
+}
+
+# Internal callers may already have the encoded (and possibly digested) key.
+sub _get_stored_object {
+    my ( $self, $key ) = @_;
 
     my $data = $self->fetch($key) or return undef;
     my $obj = $self->unpack_from_data( $key, $data );
@@ -514,7 +519,7 @@ sub expire {
         my $expires_at = $time - 1;
         $obj->set_early_expires_at($expires_at);
         $obj->set_expires_at($expires_at);
-        $self->set_object( $key, $obj );
+        $self->set_object( $self->transform_key($key), $obj );
     }
 }
 
@@ -649,7 +654,7 @@ sub get_multi_arrayref {
         map {
             my $key = $transformed_keys->[$_];
             my $obj = $keyobjs->{$key};
-            $obj ? $self->get( $key, obj => $obj ) : undef
+            $obj ? $self->get( $keys->[$_], obj => $obj ) : undef
         } ( 0 .. $key_count - 1 )
     ];
 }
@@ -704,14 +709,17 @@ sub transform_key {
     if ( ref($key) ) {
         $key = $self->key_serializer->serialize($key);
     }
-    elsif ( Encode::is_utf8($key) && $key =~ /[^\x00-\xFF]/ ) {
-        $key = $self->encode_key($key);
-    }
+    $key = $self->encode_key($key);
     if ( length($key) > $self->max_key_length ) {
         $key = $self->digest_key($key);
     }
 
     return $key;
+}
+
+sub decode_key {
+    my ( $self, $key ) = @_;
+    return Encode::decode( utf8 => $key, Encode::FB_CROAK );
 }
 
 sub digest_key {
@@ -849,7 +857,7 @@ CHI::Driver - Base class for all CHI drivers
 
 =head1 VERSION
 
-version 0.61
+version 0.63
 
 =head1 DESCRIPTION
 

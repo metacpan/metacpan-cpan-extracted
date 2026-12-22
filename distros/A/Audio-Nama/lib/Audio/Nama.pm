@@ -1,5 +1,5 @@
 package Audio::Nama;
-our $VERSION = "2.000";
+our $VERSION = "2.003";
 use v5.34;
 use warnings;
 use feature qw(signatures isa);

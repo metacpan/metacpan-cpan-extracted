@@ -1,5 +1,30 @@
 Revision history for App-perlc
 
+0.056  2026-12-22
+    [Changed]
+      - The README installs perlc from CPAN, with cpanm App::perlc
+        (#410).
+      - The notice for a lib directory found from git's modules names it
+        within the repository, and gives the command to save it, perlc
+        config add, on a line of its own (#499).
+      - perlc reads and writes the .perlcrc with YAML::Tiny 1.57, rather
+        than CPAN::Meta::YAML, which is for CPAN metadata only (#510).
+      - perlc needs Perl 5.10 or later, rather than 5.14, and CI tests it
+        on 5.10 and 5.12. The README gives the two of Moose's prerequisites
+        to install first on 5.10 (#507).
+    [Fixed]
+      - The tests pass on Perl 5.14 and 5.16 when run from the
+        distribution, as by a CPAN client, rather than only from a checkout
+        (#484).
+      - The tests pass on Windows without the right to make symlinks,
+        skipping those that need them (#501).
+    [Internal]
+      - CI runs make disttest on Perl 5.14 and 5.16 as well as the latest
+        (#497).
+      - perlc no longer uses s///r, a step towards Perl 5.10 (#505).
+      - tools/critic-check passes on Perl 5.42 and later, where all is a
+        builtin (#511).
+
 0.055  2026-12-21
     [Changed]
       - The README no longer repeats its tagline in its first paragraph

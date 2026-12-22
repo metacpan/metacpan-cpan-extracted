@@ -1,4 +1,4 @@
-package Affix::Platform::Solaris v1.4.4 {
+package Affix::Platform::Solaris v1.4.5 {
     use v5.40;
     use parent 'Affix::Platform::Unix';
     use parent 'Exporter';

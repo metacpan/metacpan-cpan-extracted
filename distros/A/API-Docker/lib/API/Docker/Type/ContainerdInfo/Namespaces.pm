@@ -1,6 +1,6 @@
 package API::Docker::Type::ContainerdInfo::Namespaces;
 # ABSTRACT: The namespaces that the daemon uses for running containers and plugins in containerd
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -25,7 +25,7 @@ API::Docker::Type::ContainerdInfo::Namespaces - The namespaces that the daemon u
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

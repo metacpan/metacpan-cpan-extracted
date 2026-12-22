@@ -1084,22 +1084,28 @@ static infix_status prepare_forward_call_frame_riscv64(infix_arena_t * arena,
  *          them, and allocates space for the outgoing stack arguments.
  */
 static infix_status generate_forward_prologue_riscv64(code_buffer * buf, infix_call_frame_layout * layout) {
-    infix_riscv64_emit_addi(buf, X_SP_REG, X_SP_REG, -RV_FWD_SAVED_SIZE);
-    rv64_mem_sd(buf, X_SP_REG, RV_CTX_TARGET_REG, 0);
-    rv64_mem_sd(buf, X_SP_REG, RV_CTX_RET_REG, 8);
-    rv64_mem_sd(buf, X_SP_REG, RV_CTX_ARGS_REG, 16);
-    rv64_mem_sd(buf, X_SP_REG, X_RA_REG, 24);
+    if (layout->target_fn == nullptr) {
+        infix_riscv64_emit_addi(buf, X_SP_REG, X_SP_REG, -RV_FWD_SAVED_SIZE);
+        rv64_mem_sd(buf, X_SP_REG, RV_CTX_TARGET_REG, 0);
+        rv64_mem_sd(buf, X_SP_REG, RV_CTX_RET_REG, 8);
+        rv64_mem_sd(buf, X_SP_REG, X_RA_REG, 16);
+    }
+    else {
+        infix_riscv64_emit_addi(buf, X_SP_REG, X_SP_REG, -16);
+        rv64_mem_sd(buf, X_SP_REG, RV_CTX_RET_REG, 0);
+        rv64_mem_sd(buf, X_SP_REG, X_RA_REG, 8);
+    }
 
     layout->prologue_size = (uint32_t)buf->size;
 
     if (layout->target_fn == nullptr) {  // Unbound trampoline args: (target_fn, ret_ptr, args_ptr) in a0, a1, a2.
         infix_riscv64_emit_addi(buf, RV_CTX_TARGET_REG, X_A0_REG, 0);
         infix_riscv64_emit_addi(buf, RV_CTX_RET_REG, X_A1_REG, 0);
-        infix_riscv64_emit_addi(buf, RV_CTX_ARGS_REG, X_A2_REG, 0);
+        infix_riscv64_emit_addi(buf, RV_SCRATCH3_REG, X_A2_REG, 0);
     }
     else {  // Bound trampoline args: (ret_ptr, args_ptr) in a0, a1.
         infix_riscv64_emit_addi(buf, RV_CTX_RET_REG, X_A0_REG, 0);
-        infix_riscv64_emit_addi(buf, RV_CTX_ARGS_REG, X_A1_REG, 0);
+        infix_riscv64_emit_addi(buf, RV_SCRATCH3_REG, X_A1_REG, 0);
     }
     rv64_emit_stack_sub(buf, (uint32_t)layout->total_stack_alloc);
     return INFIX_SUCCESS;
@@ -1122,7 +1128,7 @@ static infix_status generate_forward_argument_moves_riscv64(code_buffer * buf,
         infix_arg_location * loc = &layout->arg_locations[i];
         infix_type * type = arg_types[i];
         // t0 = args_array[i]
-        rv64_mem_ld(buf, RV_SCRATCH0_REG, RV_CTX_ARGS_REG, (int32_t)(i * sizeof(void *)));
+        rv64_mem_ld(buf, RV_SCRATCH0_REG, RV_SCRATCH3_REG, (int32_t)(i * sizeof(void *)));
 
         switch (loc->type) {
         case ARG_LOCATION_GPR:
@@ -1188,10 +1194,12 @@ static infix_status generate_forward_argument_moves_riscv64(code_buffer * buf,
 static infix_status generate_forward_call_instruction_riscv64(code_buffer * buf,
                                                               c23_maybe_unused infix_call_frame_layout * layout) {
     uint8_t target_reg = RV_SCRATCH0_REG;
-    if (layout->target_fn)
+    if (layout->target_fn) {
         infix_riscv64_emit_load_u64_immediate(buf, target_reg, (uint64_t)layout->target_fn);
-    else
-        infix_riscv64_emit_addi(buf, target_reg, RV_CTX_TARGET_REG, 0);
+        infix_riscv64_emit_jalr(buf, X_RA_REG, target_reg, 0);
+        return INFIX_SUCCESS;
+    }
+    infix_riscv64_emit_addi(buf, target_reg, RV_CTX_TARGET_REG, 0);
     // A non-null target skips the ebreak and calls the target; a null target falls
     // through into the ebreak and traps. The target returns to the epilogue.
     infix_riscv64_emit_bne(buf, target_reg, X_ZERO_REG, 8);
@@ -1230,11 +1238,17 @@ static infix_status generate_forward_epilogue_riscv64(code_buffer * buf,
         }
     }
     rv64_emit_stack_add(buf, (uint32_t)layout->total_stack_alloc);
-    rv64_mem_ld(buf, RV_CTX_TARGET_REG, X_SP_REG, 0);
-    rv64_mem_ld(buf, RV_CTX_RET_REG, X_SP_REG, 8);
-    rv64_mem_ld(buf, RV_CTX_ARGS_REG, X_SP_REG, 16);
-    rv64_mem_ld(buf, X_RA_REG, X_SP_REG, 24);
-    infix_riscv64_emit_addi(buf, X_SP_REG, X_SP_REG, RV_FWD_SAVED_SIZE);
+    if (layout->target_fn == nullptr) {
+        rv64_mem_ld(buf, RV_CTX_TARGET_REG, X_SP_REG, 0);
+        rv64_mem_ld(buf, RV_CTX_RET_REG, X_SP_REG, 8);
+        rv64_mem_ld(buf, X_RA_REG, X_SP_REG, 16);
+        infix_riscv64_emit_addi(buf, X_SP_REG, X_SP_REG, RV_FWD_SAVED_SIZE);
+    }
+    else {
+        rv64_mem_ld(buf, RV_CTX_RET_REG, X_SP_REG, 0);
+        rv64_mem_ld(buf, X_RA_REG, X_SP_REG, 8);
+        infix_riscv64_emit_addi(buf, X_SP_REG, X_SP_REG, 16);
+    }
     infix_riscv64_emit_jalr(buf, X_ZERO_REG, X_RA_REG, 0);
     return INFIX_SUCCESS;
 }
@@ -1738,10 +1752,6 @@ static infix_status generate_direct_forward_argument_moves_riscv64(code_buffer *
 static infix_status generate_direct_forward_call_instruction_riscv64(
     code_buffer * buf, c23_maybe_unused infix_direct_call_frame_layout * layout) {
     infix_riscv64_emit_load_u64_immediate(buf, RV_SCRATCH0_REG, (uint64_t)layout->target_fn);
-    // A non-null target skips the ebreak and calls the target; a null target falls
-    // through into the ebreak and traps. The target returns to the epilogue.
-    infix_riscv64_emit_bne(buf, RV_SCRATCH0_REG, X_ZERO_REG, 8);
-    infix_riscv64_emit_ebreak(buf);
     infix_riscv64_emit_jalr(buf, X_RA_REG, RV_SCRATCH0_REG, 0);
     return INFIX_SUCCESS;
 }

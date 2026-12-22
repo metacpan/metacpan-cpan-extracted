@@ -4,7 +4,7 @@ App::Test::Generator - Fuzz Testing, Mutation Testing, LCSAJ Metrics and Test Da
 
 ## Version
 
-Version 0.55
+Version 0.56
 
 ## Synopsis
 
@@ -353,6 +353,20 @@ A hashref `schema` without a `type` is a map of fixed key names to element
 schemas, so generated valid data uses those keys instead of random filler.
 Generated element values satisfy the element's own constraints.
 
+An `object` parameter can name the methods it must have with `can`, either
+one name or a list.  The harness makes a [Class::Simple](https://metacpan.org/pod/Class%3A%3ASimple) object that answers
+every method in the list, so a routine that calls several methods on the
+object finds all of them:
+
+```
+input:
+  dbh:
+    type: object
+    can:
+      - selectall_arrayref
+      - columns
+```
+
 For routines with one unnamed parameter
 
 ```
@@ -443,6 +457,16 @@ output: undef
 ```
 
 The keyword `undef` is used to indicate that the `function` returns nothing.
+
+An `output` with no `type` is not checked, so the routine may return any
+value; that is what a routine documented to return one of several types
+gets.  `optional: 1` also accepts `undef`:
+
+```
+output:
+  type: integer
+  optional: 1     # an integer or undef
+```
 
 For methods that return a list (rather than a reference), use `type: array`.
 The generated test captures the result in list context and validates it as an
@@ -857,6 +881,8 @@ input:
     pattern can describe "a directory that exists".
     No empty-string case is generated for such a parameter, since routines
     commonly read an empty path as "not given".
+    The directory is passed in every case, even when the parameter is optional,
+    because it is a fixture rather than a value to vary.
     [App::Test::Generator::SchemaExtractor](https://metacpan.org/pod/App%3A%3ATest%3A%3AGenerator%3A%3ASchemaExtractor) sets this for a parameter that the
     routine tests with `-d`.
 

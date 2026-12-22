@@ -41,24 +41,23 @@ Finally, the signature will be checked if there is one.
 
 # RECENT CHANGES
 
-Changes for version v0.6.1 (2026-12-16)
+Changes for version v0.6.2 (2026-12-22)
 
 - Enhancements
     - Added or updated the robot rules for the following:
-        - Channel3Bot
-        - IlaroSiteCheck and IlaroMarketScanBot
-        - PexelsBot
-        - SurfingDogBot
-        - YessleBot
-- Security
-    - Updated recommended version of HTTP::Message::Signature.
-- Documentation
-    - Added SBOM.
-    - Added x\_security\_contact to the distribution metadata.
-    - Corrected Changelog.
-- Tests
-    - Disabled the META.yml author tests, since they can only test up to version 1.4 of the spec.
-    - Updated the file portability tests to allow the SBOM.
+        - amphion
+        - BehavixBot
+        - CarpathianBot
+        - CrolBot
+        - Jambot
+        - IrisBot
+        - KweluxBot
+        - PostelixBot
+        - PoweredByBot (updated network)
+        - PromoPilotBot
+        - Reteimprese
+        - ThirtyDash
+        - WebDecoyBot
 
 See the `Changes` file for more details.
 

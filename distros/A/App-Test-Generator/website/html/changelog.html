@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Changes — App::Test::Generator</title>
-<meta name="description" content="Release history for App::Test::Generator 0.55: named-argument routines fuzzed with their real keys, much more of the POD read, and corpus files that survive a full disk and concurrent use; and 0.54: a per-mutant timeout for test-generator-mutate, a fix for the perl 5.44.0 abort, and an IPC::System::Simple runtime prerequisite.">
+<meta name="description" content="Release history for App::Test::Generator 0.56: union output types, symmetric bounds, directory fixtures and routines skipped with a reason; and 0.55: named-argument routines fuzzed with their real keys, much more of the POD read, and corpus files that survive a full disk and concurrent use.">
 <link rel="canonical" href="changelog.html">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12161b" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="App::Test::Generator">
 <meta property="og:title" content="Changes — App::Test::Generator">
-<meta property="og:description" content="What changed in 0.55 and 0.54, and where to find the rest.">
+<meta property="og:description" content="What changed in 0.56 and 0.55, and where to find the rest.">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="../css/site.css">
 </head>
@@ -46,6 +46,63 @@
 		The two most recent releases in full, then the version history. The
 		distribution's <code>Changes</code> file is the authoritative record.
 	</p>
+
+	<h2 id="v0-56">0.56 — 21 December 2026</h2>
+	<p>
+		Fuzzing Database::Abstraction, Database::BI, Database::Join and
+		Web::VWF turned up routines that were called the wrong way or checked
+		against the wrong type. The extractor now reads more of each
+		routine's code and POD, and harnesses can stub an object with several
+		methods.
+	</p>
+
+	<h3>Enhancements</h3>
+	<ul>
+		<li><strong>Union output types.</strong> An Output section such as
+		<code>{ type =&gt; [ 'hashref', 'arrayref', 'string', 'undef' ] }</code>
+		asserts no single type and makes the output optional; one type plus
+		<code>undef</code> keeps that type and makes it optional.</li>
+		<li><strong>Better bounds and patterns.</strong>
+		<code>croak ... if abs($lat) &gt; 90</code> gives a symmetric
+		<code>min</code> and <code>max</code>, and an arrayref whose elements
+		a loop checks against a pattern (literal, <code>Readonly</code> or
+		<code>use constant</code>) gets a string element schema with that
+		<code>matches</code>.</li>
+		<li><strong>Directories.</strong> A <code>-d</code> test marks a
+		scalar or a named hash entry <code>semantic: directory</code>, and the
+		harness passes a temporary directory in every case, even when the
+		parameter is optional. A formal Input table keeps its
+		<code>can</code> and <code>semantic</code> fields.</li>
+		<li><strong>More routines skipped with a reason.</strong> A routine
+		that calls <code>exit</code>, builds a file's path itself and opens
+		it, or calls a skipped routine of the same file is skipped; an
+		inherited constructor is written as <code>new: ~</code>.</li>
+		<li><code>bin/run-all-fuzz</code> shows a failing suite's diagnostics
+		and the FAILED rows of its summary, not just the end of the log.</li>
+	</ul>
+
+	<h3>Bug fixes</h3>
+	<ul>
+		<li><strong>Return types.</strong> A routine documented to return
+		<code>undef</code> was given an output type of <code>string</code>; it
+		now has none and is optional. A <code>? 1 : 0</code> inside a call's
+		arguments no longer makes the output boolean, a returned
+		<code>{}</code> or <code>[]</code> gives <code>hashref</code> or
+		<code>arrayref</code>, and "The hashref C&lt;...&gt; returns." and
+		"A L&lt;CHI&gt; object" are read as hashref and object.</li>
+		<li><strong>Objects.</strong> An argument passed to a helper in the
+		same file that calls a method on it is typed <code>object</code>. A
+		<code>can</code> list (<code>can =&gt; [ 'selectall_arrayref', 'columns' ]</code>)
+		gets every method stubbed, not one.</li>
+		<li><strong>Class methods.</strong> A routine whose POD says "This is
+		a B&lt;class method&gt;" is called with the package as invocant.</li>
+		<li><strong>Bounds.</strong> A comparison used as a ternary condition
+		no longer becomes a <code>min</code> or <code>max</code>, and an
+		optional numeric parameter with a default is not made required by
+		arithmetic on it.</li>
+		<li><code>t/transaction.t</code> passes where Devel::Cover is not
+		installed.</li>
+	</ul>
 
 	<h2 id="v0-55">0.55 — 18 December 2026</h2>
 	<p>
@@ -118,50 +175,6 @@
 		corrected.</li>
 	</ul>
 
-	<h2 id="v0-54">0.54 — 9 December 2026</h2>
-	<p>
-		Mutation testing no longer hangs on a mutant that loops forever, and
-		the test suite runs cleanly on perl 5.44.0 and from a
-		<code>--notest</code> install.
-	</p>
-
-	<h3>Enhancements</h3>
-	<ul>
-		<li><strong>A per-mutant timeout.</strong>
-		<code>test-generator-mutate --timeout N</code> stops a mutant's
-		<code>prove</code> run, with every test script it started, once it
-		takes longer than <code>N</code> seconds, and counts the mutant as
-		killed: a hang is a change in behaviour the tests caught. Without the
-		option the limit is ten times the baseline run, never less than 60
-		seconds; <code>--timeout 0</code> turns it off. The summary prints
-		<code>Timed out: N</code>, the JSON marks those mutants
-		<code>timed_out</code>, and the dashboard shows the count.</li>
-		<li><strong>Generated tests use <code>Test::Most</code>.</strong> The
-		<code>--replay-corpus</code> harness and the mutant test stubs no
-		longer load <code>Test::More</code>.</li>
-	</ul>
-
-	<h3>Bug fixes</h3>
-	<ul>
-		<li><strong>Perl 5.44.0.</strong> On perl 5.43.8 to 5.45.4, two test
-		files aborted with signal 6 after every test had passed.
-		<code>SchemaExtractor</code> handed a <code>substr()</code> lvalue to
-		<code>Text::Balanced</code>, which trips the core bug
-		<a href="https://github.com/Perl/perl5/issues/24933">perl5#24933</a>;
-		it now passes a copy.</li>
-		<li><strong><code>IPC::System::Simple</code> is a runtime
-		prerequisite.</strong> <code>use autodie qw(:all)</code> needs it to
-		load, so an install without tests gave modules that could not be
-		loaded.</li>
-		<li><strong><code>deploy-workflows</code></strong> installs the current
-		<code>dashboard.yml</code> and <code>mutate.yml</code> again (newer
-		<code>actions-setup-perl</code>, write permission on the job only), and
-		a test now fails when the embedded copies drift.</li>
-		<li><strong><code>test-generator-index</code></strong> does not retry
-		a CPAN Testers request for a distribution that is not on CPAN, which
-		cost 46 seconds of backoff.</li>
-	</ul>
-
 	<h2 id="earlier">Earlier releases</h2>
 	<div class="table-wrap">
 		<table>
@@ -169,6 +182,7 @@
 				<tr><th>Version</th><th>Date</th><th>Highlights</th></tr>
 			</thead>
 			<tbody>
+				<tr><td>0.54</td><td>9 December 2026</td><td>A per-mutant timeout for <code>test-generator-mutate</code>, a fix for the perl 5.44.0 abort, and <code>IPC::System::Simple</code> as a runtime prerequisite.</td></tr>
 				<tr><td>0.53</td><td>7 December 2026</td><td>Bounds and patterns are taken from a routine&#39;s body only when it enforces them, &quot;at least one&quot; is read as a required non-empty list, and the file-descriptor check works on Solaris.</td></tr>
 				<tr><td>0.52</td><td>22 November 2026</td><td>A <code>sample_max</code> key for expensive bounds, positional-plus-named call shapes, class-method invocants, much fuller POD reading, and harnesses that expect only what a routine promises.</td></tr>
 				<tr><td>0.51</td><td>18 November 2026</td><td>Mutants are compile-checked against the project&#39;s own <code>lib/</code>, and mutants that do not compile are counted and shown on the dashboard instead of silently scoring 100%.</td></tr>
@@ -199,7 +213,7 @@
 <pre><code>cpanm App::Test::Generator
 </code></pre>
 	<p>
-		Schemas are compatible across releases: a schema that works with 0.55 has
+		Schemas are compatible across releases: a schema that works with 0.56 has
 		worked since the transform syntax settled. Generated harnesses are
 		regenerated by tooling, so a stale one is replaced rather than migrated.
 		If you keep generated <code>.t</code> files in version control, regenerate
@@ -216,7 +230,7 @@
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>App::Test::Generator 0.55 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
+		<p>App::Test::Generator 0.56 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
 		<p>
 			<a href="https://metacpan.org/dist/App-Test-Generator">MetaCPAN</a> ·
 			<a href="https://github.com/nigelhorne/App-Test-Generator">Source</a> ·

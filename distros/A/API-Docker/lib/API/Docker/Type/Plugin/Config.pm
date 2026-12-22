@@ -1,6 +1,6 @@
 package API::Docker::Type::Plugin::Config;
 # ABSTRACT: The config of a plugin
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::Plugin::Config::Args;
 use API::Docker::Type::Plugin::Config::Interface;
@@ -75,7 +75,7 @@ API::Docker::Type::Plugin::Config - The config of a plugin
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

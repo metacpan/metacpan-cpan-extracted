@@ -13,7 +13,7 @@ authentication in Mojolicious applications (local and SAML2)
 
 =head1 VERSION
 
-This document describes MojoX::Authentication version 0.102.
+This document describes MojoX::Authentication version 0.104.
 
 =begin html
 
@@ -46,10 +46,77 @@ This document describes MojoX::Authentication version 0.102.
 This module aims at being a I<batteries included> facility for handling
 authentication in L<Mojolicious> applications.
 
+=head2 EXAMPLES
+
 More documentation will come, but the application in the C<eg>
 sub-directory contains an example for using the three ways of
 authentication that are supported: local with in-memory hashes, local
 with database (SQLite), remote with SAML 2.0.
+
+=head2 FLASH MESSAGES
+
+Before redirecting, L</ctr_credentials_login>, L</ctr_saml2_login> and
+L</ctr_saml2_sso_post> leave a message for the next request in the
+flash, under key C<message>. The message carries no text: it is a hash
+reference with these keys:
+
+=over
+
+=item C<class>
+
+either C<info> or C<error>;
+
+=item C<key>
+
+identifies the message: the application maps it to its own text, e.g.
+to translate or customize it;
+
+=item C<args>
+
+array reference with the values to put in the text, in the style of
+C<sprintf>. It may be empty.
+
+=back
+
+The keys, with their C<args>, are:
+
+=over
+
+=item C<mojox-authentication-welcome>
+
+class C<info>, a successful login. C<args> holds the name of the user:
+the username for L</ctr_credentials_login>; for L</ctr_saml2_sso_post>
+the C<fullname> of the user, falling back to the user identifier when
+it is missing or empty.
+
+=item C<mojox-authentication-auth-error>
+
+class C<error>, a refused login in L</ctr_credentials_login> or
+L</ctr_saml2_sso_post>, whatever the reason. C<args> is empty.
+
+=item C<mojox-authentication-generic-error>
+
+class C<error>, L</ctr_saml2_login> could not send the user to the
+Identity Provider (e.g. unknown provider). C<args> is empty.
+
+=back
+
+An example in a template:
+
+   % my %text_for = (
+   %    'mojox-authentication-welcome'       => 'Welcome, %s',
+   %    'mojox-authentication-auth-error'    => 'Authentication error',
+   %    'mojox-authentication-generic-error' => 'Error, ask the administrator',
+   % );
+   % if (my $m = flash 'message') {
+     <p class="<%= $m->{class} %>">
+       <%= sprintf $text_for{$m->{key}} // $m->{key}, $m->{args}->@* %>
+     </p>
+   % }
+
+The values in C<args> can come from the user (e.g. the username) or
+from the Identity Provider: let the template escape them, as C<< <%= >>
+does, and don't use them as a format.
 
 
 =head1 INTERFACE

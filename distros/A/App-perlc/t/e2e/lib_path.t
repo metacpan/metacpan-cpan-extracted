@@ -14,6 +14,7 @@ use lib "$Bin/../lib", "$Bin/../../lib";
 use Local::PerlcTest qw(
     make_lib_dir
     run_perlc
+    skip_reason_for_making_symlinks
     temp_dir
 );
 
@@ -38,7 +39,7 @@ END_OF_PM
 );
 
 subtest 'runtime->lib_path' => sub {
-    my $has_symlink = eval { symlink '', ''; 1 };
+    my $can_make_symlinks = !skip_reason_for_making_symlinks();
 
     my @cases = (
         {   test_name => 'the lib dir',
@@ -47,7 +48,7 @@ subtest 'runtime->lib_path' => sub {
         {   test_name => 'the lib dir, given relative',
             lib       => $lib_dir->relative->stringify,
         },
-        $has_symlink
+        $can_make_symlinks
         ? { test_name => 'the lib dir, reached through a symlink',
             lib       => symlink_to($lib_dir),
           }

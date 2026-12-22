@@ -1,5 +1,29 @@
 Change log for Graphics::Framebuffer
 
+8.04   Dec 22, 2026
+
+       It came to my attention that "screen_dump()" was not working and it
+       wasn't.  I fixed that and now it works.
+
+       While fixing that, I fixed other issues:
+
+       * If "SHOW_ERRORS" is true, then the module does NOT force a call to
+         graphics_mode() nor text_mode() in initialization and destroying of
+         the GFB object.  With SHOW_ERRORS as FALSE, then it behaves normally.
+
+         STDERR behaves normally (when SHOW_ERRORS is TRUE) when you are
+         debugging your script and it you can redirect STDERR message to a
+         file now too.
+
+       * COLOR_ORDER had some left over legacy code that threw things off.  It
+         was using a string instead of an integer value.
+
+       screen_dump() wasn't converting color order properly and now that is
+       fixed so the image looks correct.
+
+       * 'examples/template.pl' has been modified to account for the better
+         SHOW_ERRORS behavior.
+
 8.03   Nov 28, 2026
 
        Ugh, the MANIFEST file was missing MANUAL.md.  D'OH!

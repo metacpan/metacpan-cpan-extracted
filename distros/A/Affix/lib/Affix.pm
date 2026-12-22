@@ -1,4 +1,4 @@
-package Affix v1.4.4 {    # 'FFI' is my middle name!
+package Affix v1.4.5 {    # 'FFI' is my middle name!
 
     #~ |-----------------------------------|-----------------------------------||
     #~ |--------------------------4---5~---|--4--------------------------------||
@@ -393,9 +393,8 @@ package Affix v1.4.4 {    # 'FFI' is my middle name!
             if ( builtin::blessed($type) && $type->isa('Affix::Type::Enum') ) {
                 my ( $const_map, $val_map ) = $type->resolve();
                 my $pkg = caller;
-                no strict 'refs';
                 while ( my ( $const_name, $val ) = each %$const_map ) {
-                    *{"${pkg}::${const_name}"} = sub () {$val};
+                    Affix::_install_const( $pkg, $const_name, $val );
                 }
                 &Affix::_register_enum_values( $clean_name, $val_map, $const_map );
             }

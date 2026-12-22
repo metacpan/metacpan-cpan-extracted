@@ -7,7 +7,7 @@ use Carp qw( croak );
 use parent qw( FFI::Platypus::TypeParser );
 
 # ABSTRACT: FFI Type Parser Version Zero
-our $VERSION = '2.12'; # VERSION
+our $VERSION = '2.17'; # VERSION
 
 
 our @CARP_NOT = qw( FFI::Platypus FFI::Platypus::TypeParser );
@@ -29,6 +29,11 @@ sub check_alias
 sub set_alias
 {
   my($self, $alias, $type) = @_;
+  if(FFI::Platypus::_ITHREADS)
+  {
+    $self->{aliases}->{$alias} = 1;
+    delete $self->{lost_aliases}->{$alias};
+  }
   $self->types->{$alias} = $type;
 }
 
@@ -39,6 +44,7 @@ sub parse
   my($self, $name) = @_;
 
   return $self->types->{$name} if defined $self->types->{$name};
+  $self->_check_lost_alias($name) if FFI::Platypus::_ITHREADS;
 
   # Darmock and Legacy Code at Tanagra
   unless($name =~ /-\>/ || $name =~ /^record\s*\([0-9A-Z:a-z_]+\)$/
@@ -165,7 +171,7 @@ FFI::Platypus::TypeParser::Version0 - FFI Type Parser Version Zero
 
 =head1 VERSION
 
-version 2.12
+version 2.17
 
 =head1 SYNOPSIS
 

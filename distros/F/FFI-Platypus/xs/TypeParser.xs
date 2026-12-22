@@ -57,7 +57,7 @@ create_type_record(self, is_by_value, size, record_class=NULL, meta=NULL)
     if(record_class != NULL)
     {
       size = strlen(record_class)+1;
-      type->extra[0].record.class = malloc(size);
+      FFI_PL_Newx(type->extra[0].record.class, size, char);
       memcpy(type->extra[0].record.class, record_class, size);
     }
     else
@@ -81,7 +81,7 @@ create_type_object(self, type_code, class)
     (void)self;
     type = ffi_pl_type_new(sizeof(ffi_pl_type_extra_object));
     size = strlen(class)+1;
-    type->extra[0].object.class = malloc(size);
+    FFI_PL_Newx(type->extra[0].object.class, size, char);
     memcpy(type->extra[0].object.class, class, size);
     type->type_code |= type_code;
     type->type_code |= FFI_PL_SHAPE_OBJECT;
@@ -165,15 +165,15 @@ _create_type_custom(self, basis, perl_to_native, native_to_perl, perl_to_native_
       if(basis->extra[0].record.class)
       {
         size = strlen(basis->extra[0].record.class) + 1;
-        type->extra[0].record.class = malloc(size);
+        FFI_PL_Newx(type->extra[0].record.class, size, char);
         memcpy(type->extra[0].record.class, basis->extra[0].record.class, size);
       }
     }
 
     custom = &type->extra[0].custom_perl;
-    custom->perl_to_native = SvOK(perl_to_native) ? SvREFCNT_inc_simple_NN(perl_to_native) : NULL;
-    custom->perl_to_native_post = SvOK(perl_to_native_post) ? SvREFCNT_inc_simple_NN(perl_to_native_post) : NULL;
-    custom->native_to_perl = SvOK(native_to_perl) ? SvREFCNT_inc_simple_NN(native_to_perl) : NULL;
+    custom->perl_to_native = ffi_pl_custom_handler(perl_to_native);
+    custom->perl_to_native_post = ffi_pl_custom_handler(perl_to_native_post);
+    custom->native_to_perl = ffi_pl_custom_handler(native_to_perl);
     custom->argument_count = argument_count-1;
 
     RETVAL = type;
@@ -245,7 +245,7 @@ create_type_closure(self, abi, return_type, ...)
         break;
     }
 
-    Newx(ffi_argument_types, items-3, ffi_type*);
+    FFI_PL_Newx(ffi_argument_types, items-3, ffi_type*);
     type = ffi_pl_type_new(sizeof(ffi_pl_type_extra_closure) + sizeof(ffi_pl_type)*(items-3));
     type->type_code = FFI_PL_TYPE_CLOSURE;
 
@@ -299,13 +299,13 @@ create_type_closure(self, abi, return_type, ...)
         case FFI_PL_TYPE_RECORD_VALUE:
           if(type->extra[0].closure.argument_types[i]->extra[0].record.meta == NULL)
           {
-            Safefree(ffi_argument_types);
+            FFI_PL_Safefree(ffi_argument_types);
             croak("Only native types and strings are supported as closure argument types (%d)", type->extra[0].closure.argument_types[i]->type_code);
           }
           ffi_argument_types[i] = &type->extra[0].closure.argument_types[i]->extra[0].record.meta->ffi_type;
           break;
         default:
-          Safefree(ffi_argument_types);
+          FFI_PL_Safefree(ffi_argument_types);
           croak("Only native types and strings are supported as closure argument types (%d)", type->extra[0].closure.argument_types[i]->type_code);
           break;
       }
@@ -321,8 +321,8 @@ create_type_closure(self, abi, return_type, ...)
 
     if(ffi_status != FFI_OK)
     {
-      Safefree(type);
-      Safefree(ffi_argument_types);
+      FFI_PL_Safefree(type);
+      FFI_PL_Safefree(ffi_argument_types);
       if(ffi_status == FFI_BAD_TYPEDEF)
         croak("bad typedef");
       else if(ffi_status == FFI_BAD_ABI)

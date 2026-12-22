@@ -1,6 +1,6 @@
 package API::Docker::Type::Node;
 # ABSTRACT: One entry of the C<200> response to C<GET /nodes>
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::ManagerStatus;
 use API::Docker::Type::NodeDescription;
@@ -48,7 +48,7 @@ API::Docker::Type::Node - One entry of the C<200> response to C<GET /nodes>
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

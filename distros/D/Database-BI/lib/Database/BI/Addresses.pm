@@ -3,7 +3,7 @@ package Database::BI::Addresses;
 use strict;
 use warnings;
 
-our $VERSION = '0.027.0';
+our $VERSION = '0.028.0';
 
 use Carp		qw(croak);
 use Digest::MD5		qw(md5_hex);
@@ -53,7 +53,7 @@ Database::BI::Addresses - What a file of IP address ranges says about some addre
 
 =head1 VERSION
 
-0.027.0
+0.028.0
 
 =head1 SYNOPSIS
 

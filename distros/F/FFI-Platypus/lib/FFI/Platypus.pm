@@ -4,11 +4,12 @@ use strict;
 use warnings;
 use 5.008004;
 use Carp qw( croak );
+use Config ();
 use FFI::Platypus::Function;
 use FFI::Platypus::Type;
 
 # ABSTRACT: Write Perl bindings to non-Perl libraries with FFI. No XS required.
-our $VERSION = '2.12'; # VERSION
+our $VERSION = '2.17'; # VERSION
 
 # Platypus-Man,
 # Platypus-Man,
@@ -29,6 +30,31 @@ XSLoader::load(
   'FFI::Platypus', $FFI::Platypus::VERSION || 0
 );
 
+
+# True if this perl was built with ithreads.  It is a constant, so all of
+# the thread specific code below that is guarded by it is removed by the
+# perl compiler on an unthreaded perl.
+use constant _ITHREADS => $Config::Config{useithreads} ? 1 : 0;
+
+# Under ithreads, libraries and finalizers are tagged with the interpreter
+# (thread) that acquired them (see _interpreter), which does not depend on
+# the order in which CLONE hooks run.  A child thread takes its own
+# reference to a library it inherited, and only releases what it acquired.
+
+# Record that a library handle was acquired by this thread.
+sub _handle_acquired
+{
+  my($self, $key) = @_;
+  $self->{handle_owner}->{$key} = _interpreter();
+}
+
+# Add a finalizer, run when the object is destroyed by this thread.
+sub _push_fini
+{
+  my($self, $fini) = @_;
+  push @{ $self->{fini} }, $fini;
+  push @{ $self->{fini_owner} }, _interpreter() if _ITHREADS;
+}
 
 sub new
 {
@@ -105,7 +131,7 @@ sub new
   $self;
 }
 
-sub _lang_class ($)
+sub _lang_class
 {
   my($lang) = @_;
   my $class = $lang =~ m/^=(.*)$/ ? $1 : "FFI::Platypus::Lang::$lang";
@@ -501,6 +527,17 @@ sub find_symbol
 
   foreach my $path (@{ $self->{lib} })
   {
+    if(_ITHREADS)
+    {
+      # a handle inherited from a parent thread is borrowed, so take our own
+      # reference to the library, so it is not unloaded under us.
+      my $key = $path||0;
+      if($self->{handles}->{$key} && ($self->{handle_owner}->{$key}||0) != _interpreter())
+      {
+        $self->{handles}->{$key} = FFI::Platypus::DL::dlopen($path, FFI::Platypus::DL::RTLD_PLATYPUS_DEFAULT());
+        $self->_handle_acquired($key);
+      }
+    }
     my $handle = do { no warnings; $self->{handles}->{$path||0} } || FFI::Platypus::DL::dlopen($path, FFI::Platypus::DL::RTLD_PLATYPUS_DEFAULT());
     unless($handle)
     {
@@ -512,6 +549,7 @@ sub find_symbol
     if($address)
     {
       $self->{handles}->{$path||0} = $handle;
+      $self->_handle_acquired($path||0) if _ITHREADS;
       return $address;
     }
     else
@@ -569,9 +607,46 @@ sub abi
   $self;
 }
 
+# See _interpreter in Platypus.xs.  Objects of this class are never
+# copied into a new thread.
+package FFI::Platypus::_Interp;
+
+sub CLONE_SKIP { 1 }
+
+package FFI::Platypus;
+
 sub DESTROY
 {
   my($self) = @_;
+
+  if(_ITHREADS)
+  {
+    # only release what this thread acquired, not what it inherited
+    my $me = _interpreter();
+    my $fini_owner = $self->{fini_owner} || [];
+    # likewise, a bundle finalizer may tear down state that the attached
+    # functions of a surviving descendant use
+    my $skip_fini = _dying_with_others();
+    my $i = 0;
+    foreach my $fini (@{ $self->{fini} })
+    {
+      $fini->($self) if ($fini_owner->[$i++]||0) == $me && !$skip_fini;
+    }
+    my $handle_owner = $self->{handle_owner} || {};
+    foreach my $key (keys %{ $self->{handles} })
+    {
+      my $handle = $self->{handles}->{$key};
+      next unless $handle;
+      next unless ($handle_owner->{$key}||0) == $me;
+      # while this interpreter is being destroyed a thread descended from it
+      # may still call functions attached from this library, so leave it loaded
+      next if _dying_with_others();
+      FFI::Platypus::DL::dlclose($handle);
+    }
+    delete $self->{handles};
+    return;
+  }
+
   foreach my $fini (@{ $self->{fini} })
   {
     $fini->($self);
@@ -598,7 +673,7 @@ FFI::Platypus - Write Perl bindings to non-Perl libraries with FFI. No XS requir
 
 =head1 VERSION
 
-version 2.12
+version 2.17
 
 =head1 SYNOPSIS
 
@@ -908,6 +983,14 @@ Examples:
  });
 
 Define a custom type.  See L<FFI::Platypus::Type#Custom-Types> for details.
+
+[version 2.17]
+
+When a handler is a code reference, Platypus keeps and calls the
+subroutine that it refers to directly, even if the reference is blessed
+into a class that overloads C<&{}>: that overload is not used.  Other
+handlers, such as an object (that is not a code reference) that
+overloads C<&{}>, are called as they are.
 
 =head2 load_custom_type
 
@@ -2867,6 +2950,191 @@ C<libpthreads> even if it isn't a threaded Perl.
 This is not really an FFI issue, but a Perl issue, as you will have the same
 problem writing XS code for the such libraries.
 
+=head2 Can I call a closure from a thread created by a C library?
+
+No.  A closure's native function pointer can only be called from the thread
+where it was created, which is the thread that first passed the closure to C.
+Some libraries (for example for audio, MIDI, or GUI event loops) start
+their own threads and invoke callbacks from them.  Perl doesn't know
+anything about these threads, so there is no Perl interpreter available
+to run the closure.
+
+[version 2.17]
+
+Platypus remembers which native thread created a closure's function pointer,
+and if it is called from any other thread, it will abort with a diagnostic
+message.  This works whether or not your Perl was built with threads, on
+any platform where Platypus can find a way to identify the current thread
+(thread local storage, or the Windows or POSIX threads API), which covers
+all common platforms.  Where none of these are available, Platypus can
+only detect this on a Perl built with threads or multiplicity, and on
+other Perls the closure may seem to work.  It is still unsafe though,
+because the interpreter is being used from two threads at the same time
+without any locking.
+
+There isn't a way around this from pure Perl.  The usual approach is to
+write a small callback in C (or another compiled language) that passes the
+data to the Perl thread through some other mechanism like a pipe, a queue
+protected by a mutex, or the library's own polling interface.  The Perl thread
+then calls your Perl code.  L<FFI::Platypus::Bundle> makes it fairly
+easy to ship that bit of C with your module.  See
+L<issue #399|https://github.com/PerlFFI/FFI-Platypus/issues/399> for some
+discussion and an example.
+
+=head2 Can I use Platypus with Perl threads (ithreads)?
+
+Yes, with some limits.  Everything described here is specific to a Perl
+built with threads; none of it applies to, or costs anything on, a Perl
+without them.
+
+=over 4
+
+=item What a new thread can use
+
+A new thread gets a copy of the L<FFI::Platypus> instances of its parent,
+and can call the functions that its parent attached with
+L</attach>.  The exceptions are functions with a custom type (see
+L</custom_type>), which use Perl code that belongs to the thread that
+attached them: calling one from another thread dies with a message saying
+so.  Function objects (from L</function>) are not copied into a new
+thread, and neither are the native callbacks of closures: create these in
+the thread that uses them.  Types are parsed again as needed in the new
+thread, but an alias made in the parent (with L</type>) is not available
+until the new thread defines it again.  A thread can load libraries and
+bundles, attach functions and define records (see
+L<FFI::Platypus::Record>) of its own.
+
+=item What is kept when a thread exits
+
+A function that a thread attached can still be called by the threads
+that were created from it, even after the thread that attached it has
+exited.  So, for as long as another thread that uses Platypus is alive,
+some resources of a thread that exits are kept rather than freed, whether
+or not any thread ever calls one of its functions:
+
+=over 4
+
+=item *
+
+Libraries that the thread loaded are not unloaded.  This includes the
+reference that a thread takes to a library it inherited from its parent
+when it looks up a function in it.  (A library is unloaded when the
+Platypus instance that loaded it is destroyed while its thread is still
+running, which never happens to an instance with attached functions, as
+they keep it alive.)
+
+=item *
+
+The metadata of records defined in the thread, and the class names used
+by C<record> and C<object> types, are not freed.
+
+=item *
+
+The finalizers (C<ffi_pl_bundle_fini>) of bundles that the thread loaded
+are not run, and they are not run later either, not even when the program
+exits.  If a finalizer releases resources outside of the process's memory
+(for example removes temporary files, flushes or closes files or network
+connections, or stops threads that the library started), they are not
+released by that thread exiting.  Give such a library a function that you
+can call yourself before the thread exits.
+
+=item *
+
+The C structures of the functions and types of the thread that still
+exist when it exits are not freed.  (The same is true when the program
+exits, with or without threads.)
+
+=back
+
+Also, with threads, a small record is kept for the lifetime of the process
+for every interpreter that loads Platypus, which includes every thread
+created after Platypus was loaded, even one that does not use it.  And
+loading a bundle that has a finalizer keeps a function, and the Platypus
+instance it was made with, for the lifetime of the process.
+
+None of this is a problem for a program with a few long lived threads,
+but it adds up in a program that keeps creating and destroying threads.
+
+=item Recommendations
+
+Load libraries and bundles, attach functions and define records once,
+either in the main thread before any worker threads are created (the
+workers can then call the attached functions, as long as they do not use
+custom types), or once at the start of each worker.  Prefer a fixed pool
+of long lived worker threads, given their work through a queue such as
+L<Thread::Queue>, to creating a new thread for each piece of work.
+
+=back
+
+=head2 I get crashes or weird C++ exceptions when using more than one C++ library.
+
+Libraries written in C++ that statically link the C++ standard library
+(C<libstdc++>) can interfere with each other when they are loaded into
+the same process, even if they are never used at the same time, and even
+if one of them has already been unloaded with C<dlclose>.  This can show
+up as mysterious exceptions like C<std::bad_cast>, or seg faults when
+the libraries are used or when Perl exits.  Two different versions of
+the same library are a common way to run into this, but any two C++
+libraries that each carry their own copy of the standard library can
+trigger it.
+
+The cause is that some symbols in the C++ standard library are marked
+as "unique" global symbols (C<u> in the output of C<nm>), for example
+C<std::string::_Rep::_S_empty_rep_storage>.  The dynamic linker keeps
+only one copy of a unique symbol in the process, even for libraries
+opened with C<RTLD_LOCAL>, so the second library ends up using the
+first library's copy, which may be incompatible with its own copy of
+the standard library.  Libraries that use unique symbols are also
+marked as C<NODELETE>, so C<dlclose> does not actually unload them.
+Setting C<LD_DEBUG=bindings> in the environment can help confirm that
+this is what is happening.
+
+This is not really an FFI issue.  You would see the same problem from a
+C program (or XS) that loads both libraries with C<dlopen>.  It often
+does not happen in a C++ program, because there C<libstdc++.so> is
+already loaded and both libraries bind to it instead of to each other.
+Some options, in rough order of preference:
+
+=over 4
+
+=item Link the libraries against the shared C<libstdc++.so>
+
+If you control how the libraries are built, linking them dynamically
+against C<libstdc++.so> instead of statically avoids the problem.
+
+=item Load C<libstdc++.so> globally first
+
+Before loading the C++ libraries, load the shared C++ standard library
+with C<RTLD_GLOBAL>, so that the libraries bind to it, the same way
+they do in a C++ program:
+
+ use FFI::Platypus::DL;
+ dlopen('libstdc++.so.6', RTLD_PLATYPUS_DEFAULT | RTLD_GLOBAL)
+   or die "unable to load libstdc++: @{[ dlerror ]}";
+
+The exact filename of C<libstdc++> is platform dependent, and it may
+not be installed by default on some systems.
+
+=item Use C<LD_PRELOAD>
+
+Setting C<LD_PRELOAD> to the path of C<libstdc++.so> has the same effect
+as loading it globally, but has to be done outside of Perl, and affects
+every process that inherits the environment.
+
+=item Build Perl with a C++ compiler
+
+Newer versions of Perl can be built with a C++ compiler, which makes
+Perl itself a C++ application linked against C<libstdc++.so>.  This
+is only an option if you control how Perl is built.
+
+=back
+
+Using C<RTLD_DEEPBIND> does not help, because it does not apply to
+unique symbols.
+
+See L<https://github.com/PerlFFI/FFI-Platypus/issues/393> for more
+details.
+
 =head2 Doesn't work on Perl 5.10.0.
 
 The first point release of Perl 5.10 was buggy, and is not supported by Platypus.
@@ -2895,6 +3163,39 @@ a problem for C / XS code as well.
 =item Languages that do not compile to machine code
 
 Like .NET based languages and Java.
+
+=back
+
+Applications that embed a Perl interpreter and use Platypus closures are
+responsible for the lifetime and thread affinity of the interpreter and of
+any callbacks.  The check that a closure is called from the right thread
+(see L</Can I call a closure from a thread created by a C library?>) is
+intended to diagnose ordinary callbacks from foreign threads, and is not a
+general solution to these problems.  In particular:
+
+=over 4
+
+=item Thread identity reuse
+
+Thread identifiers (thread local storage addresses, POSIX thread
+identifiers and Windows thread IDs) can be reused by the operating system
+after a thread exits.  If an embedding application keeps an interpreter and
+its callbacks alive after the thread that created the callbacks has exited,
+a new thread may get the same identity and incorrectly pass the check.
+
+=item Interpreter migration
+
+An embedding application may, with appropriate Perl context management, use
+an interpreter from a different native thread than the one it was created on.
+Platypus callbacks are still tied to the native thread on which their
+function pointers were created.  Moving the interpreter does not move the
+callbacks.
+
+=item Interpreter destruction
+
+Native code must not call a callback after its closure or its Perl
+interpreter has been destroyed.  The thread check cannot protect against
+dangling function pointers or invalid interpreter state.
 
 =back
 
@@ -3083,6 +3384,17 @@ making significant changes to the Platypus Core.  For that I use
 
 =back
 
+[version 2.17]
+
+Where the C<libffi> that Platypus is built with has reusable call plans
+(C<ffi_call_plan_alloc> and friends, added in C<libffi> 3.7), and C<libffi>
+uses them to speed up calls (currently only on x86-64, other than
+Windows), each function gets a plan when it is created, and is called
+through it.  To compare calls with and without plans on the same build,
+set the experimental C<FFI_PLATYPUS_DEBUG_NO_CALL_PLAN> environment
+variable to a true value: functions created while it is set do not get
+a plan.  It is meant for testing and may change or go away.
+
 =head2 System integrators
 
 This distribution uses L<Alien::FFI> in fallback mode, meaning if
@@ -3091,6 +3403,12 @@ to download C<libffi> and build it from source.  If you are including
 Platypus in a larger system (for example a Linux distribution) you
 only need to make sure to declare C<pkg-config> or C<pkgconf> and
 the development package for C<libffi> as prereqs for this module.
+
+[version 2.17]
+
+On x86-64 (other than Windows), function calls are faster with a
+C<libffi> that has reusable call plans (3.7 or later), which Platypus
+uses if it finds them when it is built.
 
 =head1 SEE ALSO
 

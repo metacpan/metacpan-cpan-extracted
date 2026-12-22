@@ -108,11 +108,11 @@ subtest "the map page's geocoder reads cache_dir from database_bi.conf" => sub {
 	my $c     = Database::BI::Controller::Dashboard->new(app => $t->app);
 
 	local $ENV{HARNESS_ACTIVE} = 1;
-	my $geo = Database::BI::Controller::Dashboard::_map_geocoder($c, 1);
+	my $geo = Database::BI::Controller::Geo::_map_geocoder($c, 1);
 	is $geo->{cache_dir}, $kept, 'config cache_dir';
 
 	$t = Test::Mojo->new('Database::BI', { model_dir => $model });
-	$geo = Database::BI::Controller::Dashboard::_map_geocoder(Database::BI::Controller::Dashboard->new(app => $t->app), 1);
+	$geo = Database::BI::Controller::Geo::_map_geocoder(Database::BI::Controller::Dashboard->new(app => $t->app), 1);
 	is $geo->{cache_dir}, File::Spec->catdir($model, 'geocode-cache'), 'else <model_dir>/geocode-cache, as before';
 };
 

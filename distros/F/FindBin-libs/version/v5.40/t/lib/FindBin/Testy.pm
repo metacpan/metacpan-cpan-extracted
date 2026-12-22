@@ -2,6 +2,7 @@ package FindBin::Testy;
 
 use v5.40;
 
+use Config                qw( %Config );
 use Cwd                   qw( abs_path );
 use File::Basename        qw( basename dirname    );
 use File::Path            qw( make_path );
@@ -11,6 +12,45 @@ use List::Util            qw( first );
 use Symbol                qw( qualify_to_ref );
 use Test::More;
 use YAML::Tiny;
+
+########################################################################
+# utility subs
+########################################################################
+
+# true if $path is absolute and ends in the directories $tail, given
+# with '/' as in tests.yaml.  the module builds paths with File::Spec,
+# so the separator depends on the platform, as in FindBin::Bin:
+# MSWin32 uses '\' (and accepts '/'), VMS has its own directory syntax,
+# anything else uses '/'.  the VMS branch has not been run on VMS.
+
+my $ends_with
+= $^O eq 'MSWin32'
+? sub( $path, $tail )
+  {
+      file_name_is_absolute( $path )
+      and ( $path =~ tr{\\}{/}r ) =~ m{ / \Q$tail\E /? \z }x
+  }
+: $^O eq 'VMS'
+  ? sub( $path, $tail )
+    {
+        my @want    = split m{/}, $tail;
+        my @have    = grep { length } splitdir( ( splitpath $path, 1 )[1] );
+
+        file_name_is_absolute( $path )
+        and
+        (
+            $path =~ m{ / \Q$tail\E /? \z }x
+            or
+            @have >= @want
+            && join( '/' => @have[ -@want .. -1 ] ) eq $tail
+        )
+    }
+  : sub( $path, $tail )
+    {
+        file_name_is_absolute( $path )
+        and $path =~ m{ / \Q$tail\E \z }x
+    }
+;
 
 sub run
 {
@@ -120,7 +160,7 @@ sub run
             my @found
             = grep
             {
-                file_name_is_absolute( $_ ) && m{/\Q$e\E$}
+                $ends_with->( $_, $e )
             }
             @INC;
 
@@ -141,7 +181,7 @@ sub run
             my @matches
             = grep
             {
-                file_name_is_absolute( $_ ) && m{/\Q$e\E$}
+                $ends_with->( $_, $e )
             }
             @found;
 
@@ -151,14 +191,15 @@ sub run
     elsif( $check eq 'env' )
     {
         my $env_key = $config->{ env_key };
-        my @found   = split /:/, $ENV{ $env_key } // '';
+        my $sep     = $Config{ path_sep };
+        my @found   = split m{ \Q$sep\E }x, $ENV{ $env_key } // '';
 
         for my $e ( @expect )
         {
             my @matches
             = grep
             {
-                file_name_is_absolute( $_ ) && m{/\Q$e\E$}
+                $ends_with->( $_, $e )
             }
             @found;
 

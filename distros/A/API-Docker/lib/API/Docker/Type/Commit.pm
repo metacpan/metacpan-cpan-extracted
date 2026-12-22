@@ -1,6 +1,6 @@
 package API::Docker::Type::Commit;
 # ABSTRACT: Commit holds the Git-commit (SHA1) that a binary was built from, as reported in the version-string of external tools, such as C<containerd>, or C<runC>
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -22,7 +22,7 @@ API::Docker::Type::Commit - Commit holds the Git-commit (SHA1) that a binary was
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

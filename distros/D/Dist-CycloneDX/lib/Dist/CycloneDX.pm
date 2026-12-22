@@ -17,10 +17,11 @@ use Scalar::Util          qw( blessed );
 use Types::Common         qw( HashRef InstanceOf StrMatch );
 use URI::PackageURL;
 use URI::Template;
+use URI;
 
 use experimental qw( lexical_subs signatures );
 
-our $VERSION = 'v0.2.1';
+our $VERSION = 'v0.3.0';
 
 use namespace::clean;
 
@@ -80,6 +81,20 @@ has author => (
 );
 
 
+has repository_url => (
+    is        => 'ro',
+    isa       => InstanceOf ['URI'],
+    predicate => 1,
+    coerce    => sub($url) {
+        return $url if ref $url;
+        unless ($url =~ m| \A [a-z]+ : (\/{2,3})? |anx) {
+            $url = "https://" . $url;
+        }
+        return URI->new($url);
+    },
+);
+
+
 has metadata => (
     is  => 'lazy',
     isa => HashRef,
@@ -100,7 +115,7 @@ sub _get_metadata_from_metacpan($self) {
     my $data;
 
     my $res = $self->user_agent->get( $uri, @headers ) or return undef;
-    return undef unless $res->is_success;
+    croak "request to ${uri} failed" unless $res->is_success;
 
     $data = decode_json( $res->decoded_content );
 
@@ -145,6 +160,33 @@ sub _build_component($self) {
         },
     );
 
+    my $download = $meta->{download_url};
+    if ($download) {
+        $download = URI->new($download);
+        if ( $self->has_repository_url ) {
+            $download->host( $self->repository_url->host );
+            $download->scheme( $self->repository_url->scheme );
+            $download->port( $self->repository_url->port );
+            if ( $download->port && $download->port == $download->default_port ) {
+                $download->port(undef);
+            }
+        }
+
+        my ($ext) = $download =~ / \. ((?: tar \.)? \w+ ) \z /ax;
+        if ($ext ne "tar.gz") {
+            $purl->qualifiers->{ext} = $ext;
+        }
+
+        my $base = $download->clone;
+        $base->path("/");
+        if ( $base->scheme ne "https" || $base->host ne "www.cpan.org" ) {
+            if ( $base->scheme eq "https" && $base->port == $base->default_port ) {
+                $base = $base->host;
+            }
+            $purl->qualifiers->{repository_url} = $base;
+        }
+    }
+
     my $dist   = $purl->name;
     my $module = $meta->{main_module};
 
@@ -166,8 +208,11 @@ sub _build_component($self) {
     my @externs = (
         SBOM::CycloneDX::ExternalReference->new( type => 'distribution',        url => "https://metacpan.org/dist/${dist}" ),
         SBOM::CycloneDX::ExternalReference->new( type => 'documentation',       url => "https://metacpan.org/pod/${module}" ),
-        SBOM::CycloneDX::ExternalReference->new( type => 'source-distribution', url => $meta->{download_url} ),
     );
+
+    if ($download) {
+        push @externs, SBOM::CycloneDX::ExternalReference->new( type => 'source-distribution', url => "$download" );
+    }
 
     if ( $module ne $self->module ) {
         push @externs,
@@ -203,10 +248,13 @@ sub _build_component($self) {
         bom_ref     => join( '@', $purl->name, $purl->version ),
         purl        => $purl,
         group       => 'CPAN',
-        licenses    => [ map { SBOM::CycloneDX::License->new( cpan_meta_to_spdx_license($_) ) } $meta->{license}->@* ],
+        licenses    => [ map { SBOM::CycloneDX::License->new( cpan_meta_to_spdx_license($_) ) }
+                         grep { $_ ne "unknown" } $meta->{license}->@* ],
         authors     => [
             map { SBOM::CycloneDX::OrganizationalContact->new( name => $_->phrase, email => $_->address ) }
-            map { Email::Address::XS->parse($_) } $meta->{metadata}{author}->@*
+            map { Email::Address::XS->parse($_) }
+            grep { $_ ne "unknown" }
+            $meta->{metadata}{author}->@*
         ],
         external_references => [ sort { $a->type cmp $b->type } @externs ]
     );
@@ -224,7 +272,7 @@ __END__
 
 =encoding UTF-8
 
-=for stopwords SBOM CycloneDX MetaCPAN
+=for stopwords SBOM CycloneDX MetaCPAN pURL
 
 =head1 NAME
 
@@ -232,7 +280,7 @@ Dist::CycloneDX - Generate CycloneDX components from module metadata
 
 =head1 VERSION
 
-version v0.2.1
+version v0.3.0
 
 =head1 SYNOPSIS
 
@@ -297,6 +345,16 @@ This was added in v0.2.0.
 =head2 has_author
 
 Returns true if an L</author> was specified.
+
+=head2 repository_url
+
+The repository_url to use as the base for the download link in the SBOM and pURL.
+
+When unset, it uses whatever is returned by the MetaCPAN API.
+
+=head2 has_repository_url
+
+Returns true when L</repository_url> was specified.
 
 =head2 metadata
 

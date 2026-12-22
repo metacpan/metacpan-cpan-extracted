@@ -293,6 +293,25 @@ subtest 'every template script carries the nonce, and none uses on*' => sub {
 	}
 };
 
+# The dashboard's script is in public/js, where script-src 'self' lets it run
+# without a nonce; the same rule holds there: no on* attribute in markup it builds.
+subtest 'the static scripts use no on* attribute and open no window' => sub {
+	my $root = File::Spec->catdir($t->app->home->to_string, 'public', 'js');
+	my @files = Mojo::File->new($root)->list_tree->grep(qr/\.js\z/)->each;
+	ok(scalar(@files) > 25, 'scripts found');
+	for my $file (@files) {
+		my $name = $file->to_rel($root);
+		(my $code = $file->slurp) =~ s{/\*.*?\*/}{}gs;
+		$code =~ s{^\s*//.*$}{}mg;
+		my @on = $code =~ /(<[a-z][^<>]*\son[a-z]+\s*=)/gi;
+		is(scalar(@on), 0, "$name: no on* attribute") or diag(join "\n", @on);
+		unlike($code, qr/\bwindow\.open\s*\(|\.opener\b/, "$name opens no window and reads no opener");
+		unlike($code, qr/\.download\s*=\s*'/, "$name saves through biSaveFile, not its own link");
+		unlike($code, qr/\bnavigator\.(?:geolocation|mediaDevices|share|usb|serial|hid|credentials|wakeLock)\b|\b(?:requestFullscreen|PaymentRequest|getUserMedia)\b/,
+			"$name asks for no feature the policy turns off");
+	}
+};
+
 subtest 'a page from the page cache keeps the nonce it was drawn with' => sub {
 	my $cache = tempdir(CLEANUP => 1);
 	my $tc = Test::Mojo->new('Database::BI', { page_cache_dir => $cache, model_dir => tempdir(CLEANUP => 1) });

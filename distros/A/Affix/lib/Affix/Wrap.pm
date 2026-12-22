@@ -1,4 +1,4 @@
-package Affix::Wrap v1.4.4 {
+package Affix::Wrap v1.4.5 {
     use v5.40;
     use feature 'class';
     no warnings 'experimental::class';

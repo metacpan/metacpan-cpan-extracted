@@ -1,6 +1,6 @@
 package API::Docker::Type::GenericResource::NamedResourceSpec;
 # ABSTRACT: A string-valued user-defined resource
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -25,7 +25,7 @@ API::Docker::Type::GenericResource::NamedResourceSpec - A string-valued user-def
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

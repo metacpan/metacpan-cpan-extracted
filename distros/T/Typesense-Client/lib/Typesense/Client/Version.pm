@@ -1,5 +1,5 @@
 package Typesense::Client::Version;
-$Typesense::Client::Version::VERSION = '0.001';
+$Typesense::Client::Version::VERSION = '0.002';
 use v5.38;
 use warnings;
 use experimental 'signatures';

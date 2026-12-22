@@ -65,9 +65,13 @@ BEGIN
     or unshift @INC, $lib_d;
 }
 
+use Config                qw( %Config );
+use Cwd                   qw( abs_path );
 use File::Path            qw( make_path );
 use File::Spec::Functions qw( catdir catfile );
 use File::Temp            qw( tempdir );
+use IPC::Open3            qw( open3 );
+use Symbol                qw( gensym );
 use Test::More;
 
 ########################################################################
@@ -86,7 +90,10 @@ use Test::More;
 # scalar.  ignore= keeps a
 # system /etc/app.conf out of the results.
 
-my $root    = tempdir CLEANUP => 1;
+# abs_path: TMPDIR may itself be behind a symlink (/var ->
+# /private/var on darwin), which the search resolves.
+
+my $root    = abs_path tempdir CLEANUP => 1;
 my $a_d     = catdir $root, 'a';
 my $b_d     = catdir $a_d, 'b';
 
@@ -198,9 +205,31 @@ my @casez =
     }
 );
 
-# the child finds the modules via the same lib as this test.
+# the child finds the modules via the same lib as this test; the list
+# separator is ';' on MSWin32.
 
-local $ENV{ PERL5LIB } = join ':' => grep { ! ref } @INC;
+local $ENV{ PERL5LIB } = join $Config{ path_sep } => grep { ! ref } @INC;
+
+# run the script with @argz: its stdout lines, chomped, and its stderr.
+# list form, no shell: sh and cmd.exe quote and redirect differently.
+
+my $run_script
+= sub( @argz )
+{
+    my $err_fh  = gensym;
+    my $pid     = open3 my $in, my $out, $err_fh, $^X, $script, @argz;
+
+    close $in;
+
+    my @out     = readline $out;
+    my $err     = do { local $/; readline $err_fh } // '';
+
+    waitpid $pid, 0;
+
+    chomp @out;
+
+    ( \@out, $err )
+};
 
 for my $case ( @casez )
 {
@@ -209,18 +238,16 @@ for my $case ( @casez )
 
     local $ENV{ FBF_VAR } = $var // 'found';
 
-    my @found   = qx{ $^X $script $argz->@* 2>/dev/null };
+    my ( $found ) = $run_script->( $argz->@* );
 
-    chomp @found;
-
-    is_deeply \@found, $expect, $name;
+    is_deeply $found, $expect, $name;
 }
 
 # the fail carp is its own test.
 
 local $ENV{ FBF_VAR } = 'found';
 
-my $err = qx{ $^X $script file=etc/none export=found ignore= 2>&1 };
+my ( undef, $err ) = $run_script->( qw( file=etc/none export=found ignore= ) );
 
 like $err, qr{ No [ ] 'etc/none' [ ] found }x, 'fail: carps when nothing is found';
 

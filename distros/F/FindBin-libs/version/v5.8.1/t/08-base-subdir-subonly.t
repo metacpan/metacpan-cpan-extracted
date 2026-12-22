@@ -2,8 +2,9 @@ package Testophile;
 
 use v5.8;
 
-use Cwd             qw( abs_path );
-use File::Temp      qw( tempdir );
+use Cwd                     qw( abs_path );
+use File::Spec::Functions   qw( canonpath catdir );
+use File::Temp              qw( tempdir );
 
 use Test::More tests => 2;
 
@@ -12,24 +13,28 @@ use Test::More tests => 2;
 # to the tree, parallel tests cannot collide, and tempdir removes it,
 # and the foo under it, at exit.
 
-my $tmp_d   = tempdir CLEANUP => 1;
+# abs_path: TMPDIR may itself be behind a symlink (/var ->
+# /private/var on darwin), which the module does not resolve in Bin=.
 
-mkdir "$tmp_d/base"
-or die "Cannot create '$tmp_d/base': $!\n";
+my $tmp_d   = abs_path tempdir CLEANUP => 1;
+my $base_d  = catdir $tmp_d,  'base';
+my $foo_d   = catdir $base_d, 'foo';
 
-mkdir "$tmp_d/base/foo", 0555
-or die "Cannot create '$tmp_d/base/foo': $!\n";
+mkdir $base_d
+or die "Cannot create '$base_d': $!\n";
+
+mkdir $foo_d, 0555
+or die "Cannot create '$foo_d': $!\n";
 
 require FindBin::libs;
 
 FindBin::libs->import( "Bin=$tmp_d", qw( base=base subdir=foo subonly ) );
 
-# abs_path gives the same form of the path as the module, whatever
-# the slashes or symlinks in TMPDIR.
+# canonpath both sides: abs_path gives '/' on MSWin32, catdir '\'.
 
-for my $expect ( abs_path "$tmp_d/base/foo" )
+for my $expect ( canonpath abs_path $foo_d )
 {
-    is $INC[0], $expect, "Found only foo subdir ($INC[0])";
+    is canonpath( $INC[0] ), $expect, "Found only foo subdir ($INC[0])";
 }
 
 FindBin::libs->import;

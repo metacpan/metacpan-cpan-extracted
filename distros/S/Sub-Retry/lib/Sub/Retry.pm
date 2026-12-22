@@ -2,7 +2,7 @@ package Sub::Retry;
 use strict;
 use warnings;
 use 5.024;
-our $VERSION = '0.07';
+our $VERSION = '0.08';
 use parent qw/Exporter/;
 use Time::HiRes qw/sleep/;
 
@@ -10,6 +10,9 @@ our @EXPORT = qw/retry/;
 
 sub retry {
     my ( $times, $delay, $code, $retry_if ) = @_;
+
+    # Nobody looks at the return value: neither the caller nor a custom retry_if.
+    my $discard = (!defined wantarray) && !$retry_if;
 
     my $err;
     $retry_if ||= sub { $err };
@@ -24,7 +27,7 @@ sub retry {
                 return @ret;
             }
         }
-        elsif (not defined wantarray) {
+        elsif ($discard) {
             eval { $code->($n) };
             $err = $@;
             unless ($retry_if->()) {
@@ -91,6 +94,16 @@ You can also customize the retry condition. In that case C<< \&retry_if >> speci
         my $res = shift;
         defined $res ? 0 : 1;
     };
+
+The CodeRef receives the return value even if you call C<retry> in void context.
+In that case C<< \&code >> is called in scalar context.
+
+If C<< \&code >> dies, the CodeRef gets no return value (C<undef>, or an empty
+list in list context) and the exception is in C<$@>. Return true to retry; if
+you return false, the exception is discarded. So check C<$@> before you use the
+return value:
+
+    sub { $@ || $_[0]->code == 401 }
 
 If every attempt is judged a failure, C<retry> throws the exception from the
 last attempt if it died. Otherwise (C<< \&retry_if >> kept returning true even

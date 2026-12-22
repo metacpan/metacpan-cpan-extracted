@@ -1,6 +1,6 @@
 package API::Docker::Type::ContainerMemoryStats;
 # ABSTRACT: Aggregates all memory stats since container inception on Linux
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -43,7 +43,7 @@ API::Docker::Type::ContainerMemoryStats - Aggregates all memory stats since cont
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

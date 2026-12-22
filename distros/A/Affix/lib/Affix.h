@@ -12,12 +12,12 @@
 #endif
 
 #if defined(__sun) || defined(__sun__)
-#  ifndef __EXTENSIONS__
-#    define __EXTENSIONS__ 1
-#  endif
-#  ifndef _LARGEFILE64_SOURCE
-#    define _LARGEFILE64_SOURCE 1
-#  endif
+#ifndef __EXTENSIONS__
+#define __EXTENSIONS__ 1
+#endif
+#ifndef _LARGEFILE64_SOURCE
+#define _LARGEFILE64_SOURCE 1
+#endif
 #endif
 
 // Disables the implicit 'pTHX_' context pointer argument, which is good practice for
@@ -124,12 +124,26 @@ struct OutParamInfo {
     const infix_type * pointee_type;  // The type of the data pointed to (e.g., 'int' for 'int*')
     Affix_Out_Param_Writer writer;    // Pre-resolved handler to perform the write-back.
 };
+#define AFFIX_PTR_BUFFER (1U << 0)
+#define AFFIX_PTR_SOCKADDR (1U << 1)
+#define AFFIX_PTR_STRINGLIST (1U << 2)       /* structural char** */
+#define AFFIX_PTR_NAMED_STRINGLIST (1U << 3) /* explicitly named StringList/@StringList */
+#define AFFIX_PTR_FILE (1U << 4)
+#define AFFIX_PTR_PERLIO (1U << 5)
+#define AFFIX_PTR_CALLBACK (1U << 6)
+#define AFFIX_PTR_MAYBE_LAZY (1U << 7)
+#define AFFIX_PTR_SPECIAL_MASK                                                                                    \
+    (AFFIX_PTR_BUFFER | AFFIX_PTR_SOCKADDR | AFFIX_PTR_STRINGLIST | AFFIX_PTR_NAMED_STRINGLIST | AFFIX_PTR_FILE | \
+     AFFIX_PTR_PERLIO | AFFIX_PTR_CALLBACK)
+
 /// The data payload for a single step in the execution plan.
 typedef struct {
     const infix_type * type;  // Type info for this step (arg or ret).
     size_t index;             // Index into perl_stack_frame for args, or c_args for out-params.
     Affix_Pull pull_handler;  // Pre-resolved pull handler for the return step.
     size_t c_arg_offset;      // Pre-calculated offset into the C arguments buffer.
+    uint8_t ptr_flags;        // Pre-computed AFFIX_PTR_* flags for pointer arguments.
+
 } Affix_Step_Data;
 
 typedef enum {
@@ -195,11 +209,10 @@ struct Affix_Plan_Step {
 struct Affix {
     infix_forward_t * infix;          ///< Handle to the infix trampoline and type info.
     infix_arena_t * args_arena;       ///< Persistent arena for type data (init-time only).
-    infix_arena_t * ret_arena;        ///< Persistent arena for return type data (init-time only).
-    infix_arena_t * call_args_arena;  ///< Per-call temp arena for arguments, created on demand (fiber-safe: not restored via SAVEVPTR).
+    infix_arena_t * call_args_arena;  ///< Per-call temp arena for arguments, created on demand (fiber-safe: not
+                                      ///< restored via SAVEVPTR).
     infix_cif_func cif;               ///< A direct function pointer to the JIT-compiled trampoline code.
     infix_library_t * lib_handle;     ///< If affix() loaded a library itself, stores the handle for cleanup.
-    SV * return_sv;                   ///< Pre-allocated, reusable SV to hold the return value.
     Affix_Plan_Step * plan;           ///< The linear array of operations (the "execution plan").
     size_t plan_length;               ///< The total number of steps in the plan.
     size_t num_args;                  ///< Cached number of arguments for faster access.
@@ -215,7 +228,7 @@ struct Affix {
     bool maybe_lazy_args;                   ///< True when an argument can carry lazy aggregate magic.
     bool all_plain_scalars;                 ///< True when every argument is a primitive pass-by-value.
     bool ret_readonly;                      ///< Should the returned aggregate prevent perl-side mutations?
-    void ** c_args;
+    bool fast_xsub_needs_affix;             ///< True when fast_xsub expects Affix* in CvXSUBANY (for fallback).
 
     // Reconstruction info for threading/cloning
     char * sig_str;
@@ -224,9 +237,15 @@ struct Affix {
     char * lib_path;
     dTHXfield(owner_perl)
 
-        // Variadic demo
+        // Variadic cache + single-entry MRU fast path
         HV * variadic_cache;
     size_t num_fixed_args;
+    uint64_t var_mru_key;
+    size_t var_mru_num_args;
+    infix_forward_t * var_mru_tramp;
+    infix_cif_func var_mru_cif;
+    const infix_type * var_mru_ret_type;
+    Affix_Opcode var_mru_ret_opcode;
 };
 
 /**
@@ -343,6 +362,7 @@ void _DD(pTHX_ SV *, const char *, int);
 #include <wchar.h>
 
 void * _extract_pointer_value(pTHX_ SV * sv, MAGIC * ignore_mg);
+void * _extract_pointer_value_ex(pTHX_ SV * sv, MAGIC * ignore_mg, bool * out_is_pin);
 void * get_address_v2(pTHX_ SV * sv);
 bool is_pin_v2(pTHX_ SV * sv);
 const infix_type * resolve_type(pTHX_ const infix_type * type);

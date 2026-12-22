@@ -20,6 +20,7 @@ use lib "$Bin/lib";
 use File::Find ();
 use File::Spec ();
 use File::Temp ();
+use Mojo::File ();
 use Test::Most;
 use Test::Mojo;
 
@@ -90,7 +91,7 @@ subtest 'en-us is what author/make-en-us makes of en' => sub {
 	my $dashboard = "web/$us/dashboard.html.tt";
 	like($have{$dashboard} // '', qr/Color scheme/, 'the American pages are respelled');
 	unlike($have{$dashboard} // '', qr/>Colour scheme</, 'everywhere');
-	like($have{$dashboard} // '', qr/syncTreemapColour/, 'but keep their names');
+	like(Mojo::File->new('public/js/dashboard/11-treemap.js')->slurp, qr/syncTreemapColour/, 'but the script, which is shared, keeps its names');
 };
 
 my $t = Test::Mojo->new('Database::BI');
@@ -121,6 +122,16 @@ subtest 'language => "en-us" in the config chooses it without a header' => sub {
 		->content_like(qr/<html lang="en-us">/, 'the configured variant');
 	$t->get_ok('/view/sales', { 'Accept-Language' => 'en-GB' })->status_is(200)
 		->content_like(qr/<html lang="en">/, 'and a browser asking for en-GB still gets en');
+};
+
+# The scripts in public/js are shared by en and en-us, so nothing in them may
+# read differently once respelled (a message in one would be British to an
+# American reader, or the reverse).
+subtest 'the shared scripts need no respelling' => sub {
+	for my $file (sort map { $_->to_string } @{ Mojo::File->new('public/js')->list_tree->to_array }) {
+		my $text = Mojo::File->new($file)->slurp('UTF-8');
+		ok(americanize($text) eq $text, "$file reads the same in both") or diag('Reword it, or move the text into the template');
+	}
 };
 
 done_testing();

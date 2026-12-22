@@ -79,7 +79,7 @@ require Database::BI::Controller::Dashboard;
 require Mojo::Transaction::HTTP;
 my $c = Database::BI::Controller::Dashboard->new(app => $app, tx => Mojo::Transaction::HTTP->new);
 
-my $result = Database::BI::Controller::Dashboard::run_recipe($c, $text, set => \%set, dry => $opt_dry);
+my $result = Database::BI::Controller::Canvas::run_recipe($c, $text, set => \%set, dry => $opt_dry);
 
 unless ($opt_quiet) {
 	if (defined $result->{title}) {

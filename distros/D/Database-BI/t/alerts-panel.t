@@ -134,9 +134,9 @@ subtest 'the timer' => sub {
 	$t->app->config->{model_dir} = "$dir";
 	my $id2 = canvas();
 	set_alerts($id2, { thresholds => [ { measure => 'count', op => 'gt', value => 3 } ] });
-	is Database::BI::Controller::Dashboard::run_scheduled_alerts($t->app, every => 900, now => 1_000_000), 1, 'a canvas with limits is checked';
-	is Database::BI::Controller::Dashboard::run_scheduled_alerts($t->app, every => 900, now => 1_000_100), 0, 'not again inside the period (another worker, or the same)';
-	is Database::BI::Controller::Dashboard::run_scheduled_alerts($t->app, every => 900, now => 1_000_900), 1, 'and again after it';
+	is Database::BI::Controller::Canvas::run_scheduled_alerts($t->app, every => 900, now => 1_000_000), 1, 'a canvas with limits is checked';
+	is Database::BI::Controller::Canvas::run_scheduled_alerts($t->app, every => 900, now => 1_000_100), 0, 'not again inside the period (another worker, or the same)';
+	is Database::BI::Controller::Canvas::run_scheduled_alerts($t->app, every => 900, now => 1_000_900), 1, 'and again after it';
 };
 
 subtest 'the panel, and the settings' => sub {

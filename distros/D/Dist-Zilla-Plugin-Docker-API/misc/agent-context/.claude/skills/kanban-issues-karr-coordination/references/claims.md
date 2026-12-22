@@ -52,14 +52,15 @@ priority.
 ## handoff
 
 ```bash
-karr handoff 12 --note "Done, needs QA" -t       # to the review column, claim refreshed, note appended with timestamp
+karr handoff 12 --note "Done, needs QA" -t --release   # to the review column, release the claim, note appended with timestamp
 karr handoff 12 --block "waiting for feedback" --release
 karr handoff 12 --claim NAME
 ```
 
 The target is the board's `review` column; a board without one hands off to
-its last non-terminal column instead of failing. The claim is refreshed
-unless `--release` is given.
+its last non-terminal column instead of failing. An implementing agent hands
+off to review with `--release`, so the next person claims the card under their
+own name. Without `--release`, the claim is refreshed.
 
 ## unlock
 
@@ -80,7 +81,7 @@ dies mid-pick leaves one behind. Locks expire after `lock_timeout` (default
 export KARR_CLAIM=$(karr agent-name)
 karr pick --status todo --move in-progress
 # ... work; karr edit 12 -a "..." -t as you go ...
-karr handoff 12 --note "Implementation complete" -t
+karr handoff 12 --note "Implementation complete" -t --release
 # or close directly
 karr edit 12 --release && karr move 12 done
 ```

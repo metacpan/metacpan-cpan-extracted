@@ -41,13 +41,21 @@ repository or behind a custom option of your own. Among them:
 ## Install
 
 ```bash
-cpanm https://github.com/tmhall/perlc.git
+cpanm App::perlc
 ```
 
 Or from a checkout:
 
 ```bash
 perl Makefile.PL && make && make test && make install
+```
+
+On Perl 5.10, first install the last releases of two of Moose's prerequisites
+that run there, one at a time:
+
+```bash
+cpanm Data::OptList@0.113
+cpanm Sub::Exporter@0.990
 ```
 
 ## Usage

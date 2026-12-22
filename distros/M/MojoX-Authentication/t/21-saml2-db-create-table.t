@@ -13,6 +13,9 @@ plan skip_all => 'MojoX::MojoDbWrap 0.100 or later needed'
 
 use MojoX::Authentication::Model::SAML2::Db;
 
+# the caches need the lifetimes from their caller (SAML2.pm passes its own)
+my @ttls = (user_ttl => 3600, user_ttl_max => 4 * 3600);
+
 my $path = tempdir(CLEANUP => 1) . '/cache.sqlite';
 my $wmdb = MojoX::MojoDbWrap->new(db_url => "sqlite:$path");
 
@@ -20,7 +23,7 @@ my $wmdb = MojoX::MojoDbWrap->new(db_url => "sqlite:$path");
 sub cache_for {
    my ($table, %args) = @_;
    return MojoX::Authentication::Model::SAML2::Db->new(
-      auto => 0, %args, wmdb => $wmdb, table => $table);
+      @ttls, auto => 0, %args, wmdb => $wmdb, table => $table);
 }
 
 sub has_table {
@@ -56,9 +59,11 @@ for my $table (qw< logged_in main.dotted >) {
 # that the table comes from the explicit query
 for my $query (
    'CREATE TABLE explicit1 '
-      . '(k TEXT UNIQUE NOT NULL, expire INTEGER, data TEXT, extra TEXT)',
+      . '(k TEXT UNIQUE NOT NULL, created INTEGER, expire INTEGER, '
+      . 'data TEXT, extra TEXT)',
    'create table if not exists explicit2 '
-      . '(k TEXT UNIQUE NOT NULL, expire INTEGER, data TEXT, extra TEXT)',
+      . '(k TEXT UNIQUE NOT NULL, created INTEGER, expire INTEGER, '
+      . 'data TEXT, extra TEXT)',
 ) {
    my ($table) = $query =~ m{(explicit\d)}mxs;
    my $cache = cache_for($table);
@@ -84,16 +89,17 @@ ok !has_table('auto_off'), 'auto => 0: no table created';
 
 ok !has_table('auto_default'), 'auto_default: not there before';
 my $auto = MojoX::Authentication::Model::SAML2::Db->new(
-   wmdb => $wmdb, table => 'auto_default');
+   @ttls, wmdb => $wmdb, table => 'auto_default');
 ok has_table('auto_default'), 'auto by default: table created';
 $auto->set({ v => 4 }, 'k', time() + 60);
 is_deeply $auto->get('k'), { v => 4 }, 'auto by default: round trip';
 eval { MojoX::Authentication::Model::SAML2::Db->new(
-   wmdb => $wmdb, table => 'auto_default') };
+   @ttls, wmdb => $wmdb, table => 'auto_default') };
 is $@, '', 'auto by default: table already there is fine';
 
 cache_for(auto_query => auto => 'CREATE TABLE auto_query '
-   . '(k TEXT UNIQUE NOT NULL, expire INTEGER, data TEXT, extra TEXT)');
+   . '(k TEXT UNIQUE NOT NULL, created INTEGER, expire INTEGER, '
+   . 'data TEXT, extra TEXT)');
 ok eval { $wmdb->db->select(auto_query => ['extra'])->hash; 1 },
    'auto => query: table created by that query';
 
@@ -108,10 +114,10 @@ my $odd = MojoX::MojoDbWrap->new(db_url => "sqlite:$path",
    ]);
 is ref($odd->mdb), 'My::SQLite', 'wrapper with an unknown engine';
 eval { MojoX::Authentication::Model::SAML2::Db->new(
-   wmdb => $odd, table => 'odd') };
+   @ttls, wmdb => $odd, table => 'odd') };
 like "$@", qr{unsupported engine}, 'auto, unknown engine: exception';
 eval { MojoX::Authentication::Model::SAML2::Db->new(
-   wmdb => $odd, table => 'odd', auto => 0) };
+   @ttls, wmdb => $odd, table => 'odd', auto => 0) };
 is $@, '', 'auto => 0, unknown engine: fine';
 
 done_testing();

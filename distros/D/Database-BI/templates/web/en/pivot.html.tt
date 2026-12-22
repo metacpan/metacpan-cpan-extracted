@@ -214,8 +214,8 @@ single header row.  Clicking a header sorts it, and dragging it moves it.</p>
 </nav>
 [%- END -%]
 
+<script nonce="[% csp_nonce | html %]" src="/js/parse_accounting.js?v=[% asset_version %]"></script>
 <script nonce="[% csp_nonce | html %]">
-[% PROCESS "web/en/layouts/parse_accounting.html.tt" %]
 
 // ---------------------------------------------------------------------------
 // Pivot table: click-to-sort and (flat header only) drag-to-reorder columns

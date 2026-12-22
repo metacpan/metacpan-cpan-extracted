@@ -16,7 +16,6 @@
 .claude/skills/api-docker-type-model/references/types.md
 .github/workflows/ci.yml
 .gitignore
-.worktreeinclude
 CLAUDE.md
 Changes
 LICENSE
@@ -95,6 +94,7 @@ lib/API/Docker/Type/ContainerStatsResponse.pm
 lib/API/Docker/Type/ContainerStatus.pm
 lib/API/Docker/Type/ContainerStorageStats.pm
 lib/API/Docker/Type/ContainerSummary.pm
+lib/API/Docker/Type/ContainerSummary/Health.pm
 lib/API/Docker/Type/ContainerSummary/HostConfig.pm
 lib/API/Docker/Type/ContainerSummary/NetworkSettings.pm
 lib/API/Docker/Type/ContainerThrottlingData.pm
@@ -159,6 +159,7 @@ lib/API/Docker/Type/Mount/TmpfsOptions.pm
 lib/API/Docker/Type/Mount/VolumeOptions.pm
 lib/API/Docker/Type/Mount/VolumeOptions/DriverConfig.pm
 lib/API/Docker/Type/MountPoint.pm
+lib/API/Docker/Type/NRIInfo.pm
 lib/API/Docker/Type/Network.pm
 lib/API/Docker/Type/NetworkAttachmentConfig.pm
 lib/API/Docker/Type/NetworkContainer.pm
@@ -203,6 +204,8 @@ lib/API/Docker/Type/Resources.pm
 lib/API/Docker/Type/Resources/BlkioWeightDevice.pm
 lib/API/Docker/Type/Resources/Ulimit.pm
 lib/API/Docker/Type/RestartPolicy.pm
+lib/API/Docker/Type/RootFSStorage.pm
+lib/API/Docker/Type/RootFSStorageSnapshot.pm
 lib/API/Docker/Type/Runtime.pm
 lib/API/Docker/Type/Secret.pm
 lib/API/Docker/Type/SecretSpec.pm
@@ -220,6 +223,7 @@ lib/API/Docker/Type/ServiceSpec/Mode/ReplicatedJob.pm
 lib/API/Docker/Type/ServiceSpec/RollbackConfig.pm
 lib/API/Docker/Type/ServiceSpec/UpdateConfig.pm
 lib/API/Docker/Type/ServiceUpdateResponse.pm
+lib/API/Docker/Type/Storage.pm
 lib/API/Docker/Type/SubnetStatus.pm
 lib/API/Docker/Type/Swarm.pm
 lib/API/Docker/Type/SwarmInfo.pm
@@ -278,6 +282,7 @@ misc/agent-context/.claude/rules/.local.agent-delegation.md
 misc/agent-context/.claude/rules/.local.board-karr.md
 misc/agent-context/.claude/rules/.local.engineering-discipline.md
 misc/agent-context/.claude/rules/.local.getty-cpan-release.md
+misc/agent-context/.claude/rules/.local.git-shared-tree.md
 misc/agent-context/.claude/rules/.local.publish-gate.md
 misc/agent-context/.claude/rules/api-docker-rules.md
 misc/agent-context/.claude/skilletor.json
@@ -322,6 +327,8 @@ misc/agent-context/.claude/skills/getty-perl-core/references/dbic.md
 misc/agent-context/.claude/skills/getty-perl-moo/SKILL.md
 misc/agent-context/.claude/skills/getty-perl-pod/SKILL.md
 misc/agent-context/.claude/skills/getty-perl-release-author-getty/SKILL.md
+misc/agent-context/.claude/skills/getty-perl-release-author-getty/references/bundle-options.md
+misc/agent-context/.claude/skills/getty-perl-release-author-getty/references/license.md
 misc/agent-context/.claude/skills/kanban-issues-karr-coordination/SKILL.md
 misc/agent-context/.claude/skills/kanban-issues-karr-coordination/references/cards.md
 misc/agent-context/.claude/skills/kanban-issues-karr-coordination/references/claims.md
@@ -336,6 +343,9 @@ misc/agent-context/CLAUDE.md
 t/author-pod-syntax.t
 t/basic.t
 t/connect_timeout.t
+t/container_health.t
+t/container_stats_os_type.t
+t/container_storage.t
 t/containers.t
 t/containers_endpoints.t
 t/containers_stats_error.t
@@ -346,8 +356,11 @@ t/entity_roles.t
 t/exec.t
 t/filters.t
 t/fixtures/container_inspect.json
+t/fixtures/container_inspect_storage.json
+t/fixtures/container_stats.json
 t/fixtures/containers_archive.tar
 t/fixtures/containers_list.json
+t/fixtures/containers_list_health.json
 t/fixtures/containers_logs_multiplexed.bin
 t/fixtures/containers_logs_tty.bin
 t/fixtures/containers_logs_tty_json.bin
@@ -361,10 +374,15 @@ t/fixtures/images_load_stream.ndjson
 t/fixtures/images_pull_stream.ndjson
 t/fixtures/network_inspect_status.json
 t/fixtures/networks_list.json
+t/fixtures/plugin_inspect.json
+t/fixtures/plugins_list.json
 t/fixtures/secrets_list.json
+t/fixtures/service_inspect.json
 t/fixtures/system_events_stream.ndjson
 t/fixtures/system_info.json
+t/fixtures/system_info_nri.json
 t/fixtures/system_version.json
+t/fixtures/tasks_list.json
 t/fixtures/volumes_list.json
 t/images.t
 t/images_build_prune.t
@@ -379,14 +397,17 @@ t/lib/Test/API/Docker/Mock.pm
 t/mock_harness.t
 t/network_status.t
 t/networks.t
+t/plugin_interface_types.t
 t/plugins.t
 t/read_timeout.t
+t/read_timeout_platforms.t
 t/registry_auth.t
 t/release-changes_has_content.t
 t/request_write.t
 t/role_http.t
 t/secrets_configs.t
 t/spec_to_type.t
+t/spec_to_type_blockquote.t
 t/stream_error.t
 t/stream_frames.t
 t/stream_incremental.t
@@ -395,9 +416,12 @@ t/streaming_methods.t
 t/streaming_shape.t
 t/system.t
 t/system_auth.t
+t/system_info_nri.t
+t/task_resources_swap.t
 t/timeout_forwarding.t
 t/tls.t
 t/tls_read.t
+t/transport_json_backend.t
 t/transport_shape.t
 t/truncated_response.t
 t/type.t

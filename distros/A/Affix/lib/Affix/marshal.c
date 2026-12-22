@@ -202,20 +202,17 @@ int is_string_array(pTHX_ const infix_type * type, int * out_wide) {
  * @return The resolved infix_type.
  */
 const infix_type * resolve_type(pTHX_ const infix_type * type) {
+    if (!type || type->category != INFIX_TYPE_NAMED_REFERENCE)
+        return type;
     dMY_CXT;
-    while (type) {
-        if (type->category == INFIX_TYPE_NAMED_REFERENCE) {
-            if (!MY_CXT.registry)
-                break;
-            const infix_type * resolved = infix_registry_lookup_type(MY_CXT.registry, type->meta.named_reference.name);
-            if (resolved)
-                type = resolved;
-            else
-                break;
-        }
-        else
+    if (!MY_CXT.registry)
+        return type;
+    do {
+        const infix_type * resolved = infix_registry_lookup_type(MY_CXT.registry, type->meta.named_reference.name);
+        if (!resolved || resolved == type)
             break;
-    }
+        type = resolved;
+    } while (type->category == INFIX_TYPE_NAMED_REFERENCE);
     return type;
 }
 
@@ -1015,7 +1012,8 @@ int set_ptr(pTHX_ SV * sv, MAGIC * mg) {
                 while (s < e) {
                     STRLEN rlen;
                     UV uv = utf8_to_uvchr_buf(s, e, &rlen);
-                    if (rlen == 0) break;
+                    if (rlen == 0)
+                        break;
                     if (el_sz == 2 && uv > 0xFFFF) {
                         uv -= 0x10000;
                         *d++ = (wchar_t)((uv >> 10) + 0xD800);
@@ -1110,10 +1108,20 @@ int lazy_agg_get(pTHX_ SV * sv, MAGIC * mg) {
  * Untouched pins are skipped instead.
  */
 static bool is_same_slot_pin(pTHX_ SV * sv, void * expected_ptr, const infix_type * expected_type) {
-    if (!is_pin_v2(aTHX_ sv))
+    if (!sv)
         return false;
-    Affix_Pin_2_Point_Oh * im = get_pin_v2(aTHX_ sv);
-    return im && im->ptr == expected_ptr && im->type == expected_type;
+    SV * target = SvROK(sv) ? SvRV(sv) : sv;
+    if (!SvMAGICAL(target))
+        return false;
+    MAGIC * mg = mg_find(target, PERL_MAGIC_ext);
+    while (mg) {
+        if (is_v2_vtable(mg->mg_virtual)) {
+            Affix_Pin_2_Point_Oh * im = (Affix_Pin_2_Point_Oh *)mg->mg_ptr;
+            return im && im->ptr == expected_ptr && im->type == expected_type;
+        }
+        mg = mg->mg_moremagic;
+    }
+    return false;
 }
 
 /**
@@ -2070,17 +2078,9 @@ XS_INTERNAL(XS_main_get_mock_cxx_dtor_calls) {
 }
 
 /**
- * @brief Helper to verify if a VTable belongs to the Affix system (v1 or v2).
+ * @brief Helper to verify if a VTable belongs to the Affix system.
  */
-int is_v2_vtable(MGVTBL * v) {
-    if (!v)
-        return 0;
-    return (v == &vtbl_sint8 || v == &vtbl_uint8 || v == &vtbl_sint16 || v == &vtbl_uint16 || v == &vtbl_sint32 ||
-            v == &vtbl_uint32 || v == &vtbl_sint64 || v == &vtbl_uint64 || v == &vtbl_sint128 || v == &vtbl_uint128 ||
-            v == &vtbl_float || v == &vtbl_double || v == &vtbl_float16 || v == &vtbl_bool || v == &vtbl_void ||
-            v == &vtbl_bitfield || v == &vtbl_pointer || v == &vtbl_array || v == &string_vtable ||
-            v == &wstring_vtable || v == &vtbl_lazy_aggregate || v == &vtbl_enum || v == &vtbl_buffer);
-}
+int is_v2_vtable(MGVTBL * v) { return v && v->svt_free == free_v2_pin; }
 
 /**
  * @brief Internal helper to safely extract a pointer address from a Perl scalar.
@@ -2092,20 +2092,22 @@ int is_v2_vtable(MGVTBL * v) {
  * @param ignore_mg A specific magic pointer to skip (prevents self-extraction during assignment).
  * @return The raw C pointer address, or NULL if extraction fails.
  */
-void * _extract_pointer_value(pTHX_ SV * sv, MAGIC * ignore_mg) {
+void * _extract_pointer_value_ex(pTHX_ SV * sv, MAGIC * ignore_mg, bool * out_is_pin) {
+    if (out_is_pin)
+        *out_is_pin = false;
     if (!sv)
         return nullptr;
 
-    // Use a secondary pointer for unwrapping to preserve the original SV (the potential object)
-    SV * target = sv;
-    if (SvROK(sv))
-        target = SvRV(sv);
+    SV * target = SvROK(sv) ? SvRV(sv) : sv;
+
 
     /* Handle Magic Pins (even inside blessed objects) */
     if (SvMAGICAL(target)) {
         MAGIC * mg = mg_find(target, PERL_MAGIC_ext);
         while (mg) {
             if (is_v2_vtable(mg->mg_virtual) && mg != ignore_mg) {
+                if (out_is_pin)
+                    *out_is_pin = true;
                 Affix_Pin_2_Point_Oh * im = (Affix_Pin_2_Point_Oh *)mg->mg_ptr;
                 if (mg->mg_virtual == &vtbl_pointer)
                     return im->absolute ? im->ptr : (im->ptr ? *(void **)im->ptr : nullptr);
@@ -2116,13 +2118,14 @@ void * _extract_pointer_value(pTHX_ SV * sv, MAGIC * ignore_mg) {
     }
 
     /* Handle Affix::Memory Handles */
-    if (sv_isobject(sv) && sv_derived_from(sv, "Affix::Memory")) {
-        SV * rv = SvRV(sv);
-        if (SvTYPE(rv) == SVt_PVAV) {
-            SV ** p = av_fetch((AV *)rv, 0, 0);
+    if (SvROK(sv) && SvOBJECT(target) && sv_derived_from(sv, "Affix::Memory")) {
+        if (out_is_pin)
+            *out_is_pin = true;
+        if (SvTYPE(target) == SVt_PVAV) {
+            SV ** p = av_fetch((AV *)target, 0, 0);
             return (p && *p) ? INT2PTR(void *, SvUV(*p)) : nullptr;
         }
-        return INT2PTR(void *, SvUV(rv));
+        return INT2PTR(void *, SvUV(target));
     }
 
     /* Fallback: Raw Integers */
@@ -2130,6 +2133,10 @@ void * _extract_pointer_value(pTHX_ SV * sv, MAGIC * ignore_mg) {
         return INT2PTR(void *, SvUV(sv));
 
     return nullptr;
+}
+
+void * _extract_pointer_value(pTHX_ SV * sv, MAGIC * ignore_mg) {
+    return _extract_pointer_value_ex(aTHX_ sv, ignore_mg, nullptr);
 }
 
 /**
@@ -2170,38 +2177,27 @@ bool is_pin_v2(pTHX_ SV * sv) {
         return false;
     if (sv_isobject(sv) && sv_derived_from(sv, "Affix::Memory"))
         return true;
-
-    SV * target = (SvROK(sv) && !sv_isobject(sv)) ? SvRV(sv) : sv;
-    if (SvMAGICAL(target)) {
-        MAGIC * mg = mg_find(target, PERL_MAGIC_ext);
-
-        while (mg) {
-            if (is_v2_vtable(mg->mg_virtual))
-                return true;
-            mg = mg->mg_moremagic;
-        }
-    }
-    return false;
+    return get_pin_v2(aTHX_ sv) != nullptr;
 }
 
 /**
- * @brief Utility to extract the 2.0 pin payload from an SV.
+ * @brief Utility to extract the pin payload from an SV.
  * @param sv The Perl Scalar.
  * @return Pointer to the Affix_Pin_2_Point_Oh struct, or nullptr if not a v2 pin.
  */
 Affix_Pin_2_Point_Oh * get_pin_v2(pTHX_ SV * sv) {
-    if (!is_pin_v2(aTHX_ sv))
+    if (!sv)
         return nullptr;
-
-    SV * target = SvROK(sv) ? SvRV(sv) : sv;
+    SV * target = (SvROK(sv) && !sv_isobject(sv)) ? SvRV(sv) : sv;
     if (!SvMAGICAL(target))
         return nullptr;
-
     MAGIC * mg = mg_find(target, PERL_MAGIC_ext);
-    while (mg && !is_v2_vtable(mg->mg_virtual))
+    while (mg) {
+        if (is_v2_vtable(mg->mg_virtual))
+            return (Affix_Pin_2_Point_Oh *)mg->mg_ptr;
         mg = mg->mg_moremagic;
-
-    return mg ? (Affix_Pin_2_Point_Oh *)mg->mg_ptr : nullptr;
+    }
+    return nullptr;
 }
 
 /**

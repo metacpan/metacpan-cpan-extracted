@@ -14,11 +14,15 @@ MojoX::Authentication::Model::SAML2::Hash
 
    use MojoX::Authentication::Model::SAML2::Hash;
 
-   my $cache = MojoX::Authentication::Model::SAML2::Hash;
+   my $cache = MojoX::Authentication::Model::SAML2::Hash->new(
+      user_ttl     =>     60 * 60,
+      user_ttl_max => 4 * 60 * 60,
+   );
 
    my $data = {...};
-   $cache->set($data, $key, $expiration_time);
-   
+   $cache->set($data, $key);                   # expires as a user, OR
+   $cache->set($data, $key, $expiration_time); # expires at a fixed time
+
    my $data_out = $cache->get($key);
 
    $cache->wipe($key);
@@ -35,27 +39,86 @@ C<prefork> command or any other multi-process setup, use
 L<MojoX::Authentication::Model::SAML2::Db> instead (see
 L<MojoX::Authentication::Model::SAML2/create>).
 
+Every entry has two expiration times:
+
+=over
+
+=item *
+
+a I<loose> one, L</user_ttl> seconds after the last L</set> or L</get>
+of the entry: every L</get> pushes it forward, so the entry lives as
+long as it is used at least once every L</user_ttl> seconds;
+
+=item *
+
+a I<strict> one, L</user_ttl_max> seconds after the last L</set> of the
+entry, that L</get> never moves.
+
+=back
+
+The entry expires as soon as either is reached. For a logged-in user
+this means: logged out after L</user_ttl> seconds without requests, and
+in any case L</user_ttl_max> seconds after the login.
+
 =head1 INTERFACE
+
+=begin hidden
+
+=head2 BUILD
+
+Validates the arguments, see L</new>.
+
+=end hidden
 
 =head2 B<< get >>
 
    my $data = $cache->get($key);
 
-Retrieve an object from the cache, by key.
+Retrieve a copy of an object from the cache, by key. If the entry has
+expired (either way, see L</DESCRIPTION>), it is removed and nothing is
+returned; otherwise, its loose expiration is moved to L</user_ttl>
+seconds from now.
 
 =head2 B<< new >>
 
-   my $cache = MojoX::Authentication::Model::SAML2::Hash->new;
+   my $cache = MojoX::Authentication::Model::SAML2::Hash->new(
+      user_ttl => $secs, user_ttl_max => $max_secs);
 
-Constructor for an object.
+Constructor for an object. Both L</user_ttl> and L</user_ttl_max> are
+required, and L</user_ttl_max> must be greater than L</user_ttl>
+(otherwise an exception is thrown).
+L<MojoX::Authentication::Model::SAML2> passes its own values when it
+creates the cache.
 
 =head2 B<< set >>
 
+   $cache->set($data, $key);
    $cache->set($data, $key, $expiration_time);
 
-Set an element in the cache, with expiration time (expressed as an
-epoch). Every call also removes the entries that have already
-expired, so that abandoned logins do not pile up.
+Set an element in the cache, starting both its expiration times (see
+L</DESCRIPTION>) from now. Setting a key again (e.g. a new login of the
+same user) starts them again.
+
+The optional C<$expiration_time> (an epoch) replaces the loose
+expiration of this entry, e.g. for short-lived data like login
+requests. Note that L</get> moves it forward anyway.
+
+Every call also removes the entries that have already expired, so that
+abandoned logins do not pile up.
+
+=head2 B<< user_ttl >>
+
+   my $secs = $cache->user_ttl;
+
+Accessor to the time-to-live of an entry since its last use, in
+seconds.
+
+=head2 B<< user_ttl_max >>
+
+   my $secs = $cache->user_ttl_max;
+
+Accessor to the maximum time-to-live of an entry since it was set, in
+seconds.
 
 =head2 B<< wipe >>
 

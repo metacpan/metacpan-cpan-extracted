@@ -66,7 +66,7 @@
 		</tr>
 		<tr>
 			<td>A file on another host</td>
-			<td><code>/../[user@]host/dir/file.csv</code>, fetched over SFTP.</td>
+			<td><code>/../[user@]host/dir/file.csv</code>, fetched over SFTP. <code>[user@]host:/dir/file.csv</code> means the same on Linux and Mac (not Windows), and <code>localhost:/dir/file.csv</code>, or this computer's own name, is the file here.</td>
 		</tr>
 		<tr>
 			<td>A table in a multi-table SQLite file, or a list in a JSON file</td>
@@ -95,7 +95,7 @@
 	Recognised extensions are <code>csv</code>, <code>psv</code>, <code>tsv</code>,
 	<code>sql</code>, <code>sqlite</code>, <code>sqlite3</code>, <code>db</code>,
 	<code>xml</code>, <code>xlsx</code>, <code>json</code>, <code>jsonl</code> and
-	<code>ndjson</code>. A file whose columns cannot be
+	<code>ndjson</code>. Any of them may be gzipped (<code>shop.csv.gz</code> is the table <code>shop</code>; <code>vwf.log.1.gz</code> is read by what is inside it), and is unzipped as it is opened. A <code>.db</code> file may be SQLite, or an AmberDB table (needs <code>AmberDB</code> and <code>DB_File</code>), which has no header, so its columns are <code>entry</code>, <code>field1</code>, <code>field2</code> and so on. A file whose columns cannot be
 	identified is read as header-less and given synthetic column names rather
 	than silently losing its first row. Nor are rows lost when a column is
 	mostly empty: a bank export whose cheque-number column is filled in only
@@ -231,7 +231,7 @@
 	<dt>Dates</dt>
 	<dd>
 		When the filter value is an ISO <code>YYYY-MM-DD</code> date, a cell
-		written <code>M/D/YYYY</code> is normalised before the comparison, so a
+		written <code>M/D/YYYY</code> or <code>15-Jan-2026</code> is normalised before the comparison, so a
 		link works against either spelling.
 	</dd>
 	<dt>Chips</dt>

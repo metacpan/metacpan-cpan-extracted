@@ -1,40 +1,125 @@
-Number::WithError::LaTeX
-========================
+NAME
+    Number::WithError::LaTeX - LaTeX output for Number::WithError
+
+SYNOPSIS
+      use Number::WithError::LaTeX;
+  
+      my $num = Number::WithError::LaTeX->new(5.647, 0.31);
+      print $num . "\n";
+      # prints '5.65e+00 +/- 3.1e-01'
+      # (I.e. it automatically does scientific rounding)
+  
+      print $num->latex() . "\n";
+      # prints '5.65 \cdot 10^{0} \pm 3.1 \cdot 10^{-1}'
+  
+      print $num->latex(radix => ',', enclose => '$') . "\n";
+      # prints '$5,\!65 \cdot 10^{0} \pm 3,\!1 \cdot 10^{-1}$'
+  
+      print $num->encode("This will encode an e-acute (".chr(0xe9).") as \\'e") . "\n";
+      # Delegated to TeX::Encode::encode().
+      # prints 'This is a German umlaut: \"a'
 
 DESCRIPTION
+    This class is a subclass of Number::WithError. It provides the same
+    interface and the same exports.
 
-This is a subclass of Number::WithError that adds support for printing
-numbers as valid LaTeX.
+    It adds several methods to every object. The main functionality is
+    provided by latex(), which dumps the object as valid LaTeX code. Also,
+    encode() is a convenient way to encode any UTF-8 string into TeX. It is
+    just a convenience thing since it is delegated to TeX::Encode.
 
-INSTALLATION
+    Unlike "Number::WithError", this module requires perl version 5.8 or
+    later. (That is the rationale for creating a separate distribution,
+    too.)
 
-To install this module type the following:
+EXPORT
+    This module exports the following subroutines on demand. It supports the
+    ":all" Exporter tag to export all of them. The subroutines are
+    documented in Number::WithError.
 
-   perl Makefile.PL
-   make
-   make test
-   make install
+  witherror
+  witherror_big
+METHODS
+    This is a list of public methods.
 
-DEPENDENCIES
+  latex
+    This method stringifies the object as valid LaTeX code. The returned
+    string is valid in a LaTeX math mode. That means, you will have to
+    enclose it in dollars or in an "equation" environment by default.
 
-For list of dependencies, please refer to the
-META.yml file in this distribution.
+    The method takes named parameters. All parameters are optional.
+
+    The "enclose" parameter can set a string to enclose the produced latex
+    code in. This can be either a simple string like "$" or an array
+    reference containing two strings. Those two strings will be used for the
+    start and end respectively. (For environments.)
+
+    Example: (let $obj be '5.6e-01 +/- 2.3e-02')
+
+      $obj->latex(enclose => '$');
+      # returns '$5.6 \cdot 10^{-1} \pm 2.3 \cdot 10^{-2}$'
+
+    The asymmetric environment-like "enclose" can be used as follows:
+
+      $obj->latex(enclose => ['\begin{equation}', '\end{equation}']);
+      # returns'\begin{equation}5.6 \cdot 10^{-1} \pm 2.3 \cdot 10^{-2}\end{equation}'
+
+    There are two convenience methods "latex_math" and "latex_equation"
+    which do exactly what the above examples demonstrated.
+
+    The "radix" parameter can set the radix (*decimal point*) used. The
+    default is a dot ("."). If you use a comma, LaTeX will generally typeset
+    it in a way that results in a space after the comma. Since that is not
+    desirable, using a "," as the radix results in the radix being set as
+    ",\!". An example can be found in the synopsis.
+
+    The "mode" parameter is forwarded to "Number::WithError"'s round() or
+    round_shared_exponent() method (e.g. "mode => 'pdg'" for Particle Data
+    Group 3-5-4 rounding).
+
+    Setting "shared_exponent => 1" uses round_shared_exponent() to factor
+    out a common base-10 exponent across the number and all errors (e.g.
+    "(3.268 + 0.250 - 0.300 \pm 0.050) \cdot 10^{-4}").
+
+  latex_math
+    Works exactly like latex() except that the "enclose" string defaults to
+    "$".
+
+  latex_equation
+    Works exactly like latex() except that the "enclose" string defaults to
+    the environment "\begin{equation}\n" and "\n\end{equation}".
+
+  encode
+    This method encodes an arbitrary UTF-8 string as TeX. Syntax:
+
+      my $encoded = $obj->encode($string);
+
+    For detailed documentation, please refer to TeX::Encode.
+
+SUPPORT
+    Bugs should be reported via the GitHub issue tracker at
+
+    <https://github.com/tsee/p5-Number-WithError-LaTeX/issues>
+
+    For other issues, contact the author.
 
 SEE ALSO
+    It is important that you have a look at the TeX::Encode module if you
+    use the encode() method. The decode() operation from that module,
+    however, is not supported by "Number::WithError::LaTeX".
 
-Current versions of this module may be found via http://steffen-mueller.net or
-CPAN.
+    You may use Math::BigFloat with this module. Also, it should be possible
+    to use Math::Symbolic to calculate larger formulas. Just assign a
+    "Number::WithError::LaTeX" object to the "Math::Symbolic" variables and
+    it should work.
 
-Please send your suggestions, inquiries, and feedback to
-modules at steffen-mueller dot net.
+AUTHOR
+    Steffen Mueller <github@steffen-mueller.net>,
+    <http://steffen-mueller.net/>
 
-Any bugs should be reported via
-http://rt.cpan.org/NoAuth/ReportBug.html?Queue=Number-WithError-LaTeX
+COPYRIGHT
+    Copyright 2006, 2026 Steffen Mueller.
 
-COPYRIGHT AND LICENCE
-
-Copyright (c) 2006 Steffen Mueller
-
-This library is free software; you can redistribute it and/or modify
-it under the same terms as Perl itself. 
+    This program is free software; you can redistribute it and/or modify it
+    under the same terms as Perl itself.
 

@@ -1,6 +1,6 @@
 package API::Docker::Type::OCIDescriptor;
 # ABSTRACT: A descriptor struct containing digest, media type, and size, as defined in the L<OCI Content Descriptors Specification|https://github.com/opencontainers/image-spec/blob/v1.0.1/descriptor.md>
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::OCIPlatform;
 use namespace::clean;
@@ -44,7 +44,7 @@ API::Docker::Type::OCIDescriptor - A descriptor struct containing digest, media 
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

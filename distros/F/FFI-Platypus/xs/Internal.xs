@@ -55,3 +55,29 @@ _init()
     newCONSTSUB(stash, "FFI_PL_TYPE_CLOSURE",          newSViv(FFI_PL_TYPE_CLOSURE));
     newCONSTSUB(stash, "FFI_PL_TYPE_RECORD",           newSViv(FFI_PL_TYPE_RECORD));
     newCONSTSUB(stash, "FFI_PL_TYPE_RECORD_VALUE",     newSViv(FFI_PL_TYPE_RECORD_VALUE));
+
+void
+_heap_live()
+  INIT:
+    dMY_CXT;
+  PPCODE:
+    /* (allocations, lists) of temporary call allocations not yet freed */
+    EXTEND(SP, 2);
+    mPUSHi(MY_CXT.heap_live);
+    mPUSHi(MY_CXT.heap_lists_live);
+
+IV
+_temp_stack_budget()
+  CODE:
+    /*
+     * bytes of argument dependent temporaries (arrays, string copies)
+     * that one call may put on the stack, or 0 if they always go on
+     * the heap
+     */
+#ifdef FFI_PL_TEMP_STACK
+    RETVAL = FFI_PL_TEMP_STACK_BUDGET;
+#else
+    RETVAL = 0;
+#endif
+  OUTPUT:
+    RETVAL

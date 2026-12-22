@@ -1,6 +1,6 @@
 package API::Docker::Type::PushImageInfo;
 # ABSTRACT: One event of the stream a C<POST /images/{name}/push> answers with
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::ErrorDetail;
 use API::Docker::Type::ProgressDetail;
@@ -36,7 +36,7 @@ API::Docker::Type::PushImageInfo - One event of the stream a C<POST /images/{nam
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -49,8 +49,8 @@ status line is not the verdict.
 
 Errors encountered during the operation.
 
-> B<Deprecated>: This field is deprecated since API v1.4, and will be
-omitted in a future API version. Use the information in errorDetail instead.
+B<Deprecated>: This field is deprecated since API v1.4, and will be omitted
+in a future API version. Use the information in errorDetail instead.
 Serialised as C<error> -- spelled out, because deriving it from the Perl
 name would produce C<Error>.
 
@@ -74,10 +74,10 @@ because deriving it from the Perl name would produce C<Status>.
 
 Progress is a pre-formatted presentation of progressDetail.
 
-> B<Deprecated>: This field is deprecated since API v1.8, and will be
-omitted in a future API version. Use the information in progressDetail
-instead. Serialised as C<progress> -- spelled out, because deriving it from
-the Perl name would produce C<Progress>.
+B<Deprecated>: This field is deprecated since API v1.8, and will be omitted
+in a future API version. Use the information in progressDetail instead.
+Serialised as C<progress> -- spelled out, because deriving it from the Perl
+name would produce C<Progress>.
 
 =head2 progress_detail
 

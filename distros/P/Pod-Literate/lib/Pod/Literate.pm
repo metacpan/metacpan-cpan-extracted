@@ -1,9 +1,11 @@
 package Pod::Literate;
 use parent 'Pod::Simple';
-our $VERSION='0.0.6';
+our $VERSION='0.0.7';
 use strict;
 use warnings;
 use Data::Dumper; # index dump
+use File::Basename qw/dirname/;
+use File::Path qw/make_path/;
 
 my $cache='--PODLITERATECACHE--';
 my $tagL='#<';
@@ -26,8 +28,12 @@ sub new {
 		idxloc   =>[],    # tracks the current section in the pod
 		index    =>{},    # holds all locations that define or use named sections
 		#
+		parents  =>{map {$_=>1} @{$opt{parents}//[]}}, # Anything listed here will not be imported again
 		dep      =>{},    # used during tangling to compute dependencies
 	};
+	$self->accept_targets('literate','literate:command');
+	$self->expand_verbatim_tabs(0);
+	$self->accept_codes('D');
 	return $self;
 }
 
@@ -103,7 +109,8 @@ sub trackLocation {
 	}
 	elsif($header) {
 		$header=~s/\n$//;
-		$$self{$cache}{idxloc}[-1]=sprintf('%s (%d)',$header,$$self{$cache}{idxloc}[-1]);
+		if(my $fn=$self->importing()) { $$self{$cache}{idxloc}[-1]=sprintf('%s (%s %d)',$header,$fn,$$self{$cache}{idxloc}[-1]) }
+		else { $$self{$cache}{idxloc}[-1]=sprintf('%s (%d)',$header,$$self{$cache}{idxloc}[-1]) }
 	}
 }
 
@@ -111,6 +118,26 @@ sub storeIndex {
 	my ($self,$section)=@_;
 	if(!$$self{$cache}{buildidx}) { return }
 	push @{$$self{$cache}{index}{declaration}{$section}},{ idx=>[@{$$self{$cache}{idxidx}}],loc=>[@{$$self{$cache}{idxloc}}] };
+}
+
+sub mergeIndex {
+	my ($self,$index)=@_;
+	my $dst=$$self{$cache}{index};
+	while(my ($name,$sections)=each %{$$index{reference}//{}}) {
+	foreach my $section (keys %$sections) {
+		$$dst{reference}{$name}{$section}=1 } }
+	while(my ($k,$v)=each %{$$index{declaration}//{}}) {
+		push @{$$dst{declaration}{$k}},@$v }
+	return $self;
+}
+
+sub importing {
+	my ($self)=@_;
+	if(%{$$self{$cache}{parents}}) {
+		if(my $fn=$self->source_filename()) { $fn=~s/.*[\/\\]//; return $fn }
+		return 1;
+	}
+	return;
 }
 
 sub _handle_element_start {
@@ -129,6 +156,9 @@ sub _handle_element_start {
 			$self->clearCollection();
 			$self->initCollection();
 		}
+		return;
+	}
+	if($element eq 'Document') {
 		return;
 	}
 	if($target!~/^literate(?::command)?$/) { return }
@@ -156,6 +186,27 @@ sub _handle_element_end {
 		elsif(($mode eq '=for')&&($collected=~/^target:(.+)$/)) {
 			print STDERR "=for literate target: is deprecated; use =for literate:command\n";
 			push @{$$self{$cache}{ofn}},$1;
+			$self->clearCollection();
+		}
+		elsif(($mode eq 'command')&&($collected=~/^import=(.+)$/)) {
+			my $filename=$1;
+			if(!-r $filename) { print STDERR "Import unreadable for $filename\n" }
+			elsif($$self{$cache}{parents}{$filename}) {
+				my $ourname=$self->source_filename()//'stdin';
+				print STDERR "Circular import when requesting $filename from $ourname\n";
+			}
+			else {
+				my $child=$self->new(
+					noindex=>!$$self{$cache}{buildidx},
+					parents=>[grep {$_} $self->source_filename(),keys(%{$$self{$cache}{parents}})]);
+				$child->parse_from_file($filename);
+				$self->mergeIndex($$child{$cache}{index});
+				#
+				# Do this as two passes to accurately detect naming conflicts
+				foreach my $k (grep {defined($$self{$cache}{section}{$_})} keys %{$$child{$cache}{section}}) {
+					print STDERR "Import $filename appends to parent section $k\n" }
+				while(my ($k,$v)=each %{$$child{$cache}{section}}) { $self->sectionAppend($k,$v) }
+			}
 			$self->clearCollection();
 		}
 		elsif(($mode eq 'command')&&($collected=~/^section (names|usage)/)) { 1 }
@@ -213,11 +264,12 @@ sub tangle {
 	foreach my $name (@todo) { $self->tangleSection($name) }
 	foreach my $ofn (@{$$self{$cache}{ofn}}) {
 	if(my $oft=$self->section($ofn)) {
-		open(my $fh,'>',$ofn) or die "open: $!";
+		make_path(dirname($ofn));
+		open(my $fh,'>',$ofn) or die "write $ofn:  $!";
 		print $fh $oft;
 		close($fh);
 	} }
-	if($$self{$cache}{buildidx}&&(my $ifn=$self->source_filename())) {
+	if(!$self->importing()&&$$self{$cache}{buildidx}&&(my $ifn=$self->source_filename())) {
 	if(open(my $fh,'>',"$ifn.idx")) {
 		print $fh Data::Dumper->new([$$self{$cache}{index}],['*index'])->Indent(0)->Purity(0)->Dump();
 		close($fh);
@@ -286,7 +338,7 @@ Pod::Literate - Literate programming through POD, for general applications or sp
 
 =head1 VERSION
 
-Version 0.0.6
+Version 0.0.7
 
 =head1 SYNOPSIS
 
@@ -534,15 +586,27 @@ A cross reference of section names and callers may be obtained with
 
 The linking limitations of POD apply.  It's recommended that headings/items be unique to avoid linking ambiguity.
 
+Line numbers in index entries are the location in I<the source file>, since different POD formatters will produce different line numbers in the output.
+
+=head2 Imports
+
+Basic functionality for imported POD is available as
+
+	=for literate:command import=filename
+
+Files may be imported multiple times, but import cycles are not permitted.  At this time, imports that append to existing sections emit a warning.
+
+Index entries from imports are rendered as the imported filename and the location in I<the imported file>.  Note that document links may misbehave if files are imported multiple times.
+
 =head1 TODO
 
 The following are being considered.  No particular priority order here.
 
 =over
 
-=item todo Support C<=for literate:command import=filename>
+=item done Support C<=for literate:command import=filename>
 
-Documents may appear in sections, and one large POD can become difficult to manage.  With a specialized weave command, it would be sensible to support imports.
+Import support is basic and not fully tested.  Please report issues and fall back to single document tangle/weave operations pending investigation and repair.
 
 =item done Handle multiple output filenames
 

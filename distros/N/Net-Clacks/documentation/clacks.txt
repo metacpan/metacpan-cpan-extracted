@@ -4,7 +4,7 @@
 
                                                           R. Schickbauer
                                                                 cavac.at
-                                                         15 January 2026
+                                                        14 December 2026
 
 
                  CLACKS interprocess messaging protocol
@@ -55,44 +55,46 @@ Table of Contents
 
 Schickbauer                   Informational                     [Page 1]
 
-                             CLACKS protocol                January 2026
+                             CLACKS protocol               December 2026
 
 
        4.2.8.  UNMONITOR . . . . . . . . . . . . . . . . . . . . . .  10
        4.2.9.  DEBUG value . . . . . . . . . . . . . . . . . . . . .  11
-       4.2.10. KEYSYNC cachetime accesstime mode variable=value  . .  11
-       4.2.11. FLUSH value . . . . . . . . . . . . . . . . . . . . .  12
-         4.2.11.1.  FLUSHED value  . . . . . . . . . . . . . . . . .  12
-       4.2.12. CLIENTLIST  . . . . . . . . . . . . . . . . . . . . .  12
-         4.2.12.1.  CLIENTLISTSTART  . . . . . . . . . . . . . . . .  12
-         4.2.12.2.  CLIENT key=value;key=value;... . . . . . . . . .  12
-         4.2.12.3.  CLIENTLISTEND  . . . . . . . . . . . . . . . . .  13
-       4.2.13. CLIENTDISCONNECT client-id  . . . . . . . . . . . . .  13
-     4.3.  Instant communication . . . . . . . . . . . . . . . . . .  13
+       4.2.10. KEYVERSION version serverid age mode
+               variable=value  . . . . . . . . . . . . . . . . . . .  11
+       4.2.11. CLEARVERSION version serverid . . . . . . . . . . . .  12
+       4.2.12. FLUSH value . . . . . . . . . . . . . . . . . . . . .  12
+         4.2.12.1.  FLUSHED value  . . . . . . . . . . . . . . . . .  12
+       4.2.13. CLIENTLIST  . . . . . . . . . . . . . . . . . . . . .  12
+         4.2.13.1.  CLIENTLISTSTART  . . . . . . . . . . . . . . . .  13
+         4.2.13.2.  CLIENT key=value;key=value;... . . . . . . . . .  13
+         4.2.13.3.  CLIENTLISTEND  . . . . . . . . . . . . . . . . .  13
+       4.2.14. CLIENTDISCONNECT client-id  . . . . . . . . . . . . .  13
+     4.3.  Instant communication . . . . . . . . . . . . . . . . . .  14
        4.3.1.  LISTEN variable . . . . . . . . . . . . . . . . . . .  14
        4.3.2.  UNLISTEN variable . . . . . . . . . . . . . . . . . .  14
        4.3.3.  NOTIFY variable . . . . . . . . . . . . . . . . . . .  14
-       4.3.4.  SET variable=value  . . . . . . . . . . . . . . . . .  14
-     4.4.  Caching . . . . . . . . . . . . . . . . . . . . . . . . .  14
-       4.4.1.  STORE variable=value  . . . . . . . . . . . . . . . .  14
-       4.4.2.  REMOVE variable . . . . . . . . . . . . . . . . . . .  14
-       4.4.3.  RETRIEVE variable . . . . . . . . . . . . . . . . . .  14
+       4.3.4.  SET variable=value  . . . . . . . . . . . . . . . . .  15
+     4.4.  Caching . . . . . . . . . . . . . . . . . . . . . . . . .  15
+       4.4.1.  STORE variable=value  . . . . . . . . . . . . . . . .  15
+       4.4.2.  REMOVE variable . . . . . . . . . . . . . . . . . . .  15
+       4.4.3.  RETRIEVE variable . . . . . . . . . . . . . . . . . .  15
          4.4.3.1.  RETRIEVED variable=value  . . . . . . . . . . . .  15
          4.4.3.2.  NOTRETRIEVED variable . . . . . . . . . . . . . .  15
        4.4.4.  INCREMENT variable=value  . . . . . . . . . . . . . .  15
-       4.4.5.  DECREMENT variable=value  . . . . . . . . . . . . . .  15
-       4.4.6.  SETANDSTORE variable=value  . . . . . . . . . . . . .  15
+       4.4.5.  DECREMENT variable=value  . . . . . . . . . . . . . .  16
+       4.4.6.  SETANDSTORE variable=value  . . . . . . . . . . . . .  16
        4.4.7.  KEYLIST . . . . . . . . . . . . . . . . . . . . . . .  16
          4.4.7.1.  KEYLISTSTART  . . . . . . . . . . . . . . . . . .  16
          4.4.7.2.  KEY variable  . . . . . . . . . . . . . . . . . .  16
-         4.4.7.3.  KEYLISTEND  . . . . . . . . . . . . . . . . . . .  16
-       4.4.8.  CLEARCACHE  . . . . . . . . . . . . . . . . . . . . .  16
-   5.  Reference implementation  . . . . . . . . . . . . . . . . . .  16
-   6.  Dedication  . . . . . . . . . . . . . . . . . . . . . . . . .  16
+         4.4.7.3.  KEYLISTEND  . . . . . . . . . . . . . . . . . . .  17
+       4.4.8.  CLEARCACHE  . . . . . . . . . . . . . . . . . . . . .  17
+   5.  Reference implementation  . . . . . . . . . . . . . . . . . .  17
+   6.  Dedication  . . . . . . . . . . . . . . . . . . . . . . . . .  17
    7.  References  . . . . . . . . . . . . . . . . . . . . . . . . .  17
      7.1.  Normative References  . . . . . . . . . . . . . . . . . .  17
      7.2.  Informative References  . . . . . . . . . . . . . . . . .  17
-   Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  17
+   Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  18
 
 1.  Introduction
 
@@ -107,11 +109,9 @@ Schickbauer                   Informational                     [Page 1]
 
 
 
-
-
 Schickbauer                   Informational                     [Page 2]
 
-                             CLACKS protocol                January 2026
+                             CLACKS protocol               December 2026
 
 
 1.1.  Requirements Language
@@ -167,7 +167,7 @@ Schickbauer                   Informational                     [Page 2]
 
 Schickbauer                   Informational                     [Page 3]
 
-                             CLACKS protocol                January 2026
+                             CLACKS protocol               December 2026
 
 
           +----------+           +----------+
@@ -223,7 +223,7 @@ Schickbauer                   Informational                     [Page 3]
 
 Schickbauer                   Informational                     [Page 4]
 
-                             CLACKS protocol                January 2026
+                             CLACKS protocol               December 2026
 
 
 3.1.  Transport layers
@@ -279,7 +279,7 @@ Schickbauer                   Informational                     [Page 4]
 
 Schickbauer                   Informational                     [Page 5]
 
-                             CLACKS protocol                January 2026
+                             CLACKS protocol               December 2026
 
 
    It is important to note that, as an async protocol, both server and
@@ -335,7 +335,7 @@ Schickbauer                   Informational                     [Page 5]
 
 Schickbauer                   Informational                     [Page 6]
 
-                             CLACKS protocol                January 2026
+                             CLACKS protocol               December 2026
 
 
 3.4.  Units and measurements
@@ -391,7 +391,7 @@ Schickbauer                   Informational                     [Page 6]
 
 Schickbauer                   Informational                     [Page 7]
 
-                             CLACKS protocol                January 2026
+                             CLACKS protocol               December 2026
 
 
 4.  Commands
@@ -447,7 +447,7 @@ Schickbauer                   Informational                     [Page 7]
 
 Schickbauer                   Informational                     [Page 8]
 
-                             CLACKS protocol                January 2026
+                             CLACKS protocol               December 2026
 
 
    *  *F* - Authentication failed.  Sent by server when authentication
@@ -467,20 +467,18 @@ Schickbauer                   Informational                     [Page 8]
    *  *G* - Forward message.  The message should be forwarded to
       interclacks peers.
 
-   *  *I* - Set interclacks mode.  Value: 1 (enable) or 0 (disable).
-      Enables server-to-server communication mode.
+   *  *I* - Set interclacks mode.  Value: interclacks protocol version
+      (currently 2) and server ID, or 0 (disable).  Enables server-to-
+      server communication mode.
 
    *  *L* - Lock for sync.  Value: 1 (lock) or 0 (unlock).  Used during
-      KEYSYNC to prevent data races.
+      the full sync to prevent data races.
 
    *  *N* - No logging.  The message should not be logged (useful for
       sensitive data like credentials).
 
    *  *S* - Shutdown service.  Value: number of seconds before shutdown.
       Requires manage permission.
-
-   *  *T* - Timestamp.  Used before KEYSYNC to calculate time offset
-      between servers.
 
    *  *U* - Return to sender.  The message should also be sent back to
       the originating client.
@@ -501,9 +499,11 @@ Schickbauer                   Informational                     [Page 8]
 
 
 
+
+
 Schickbauer                   Informational                     [Page 9]
 
-                             CLACKS protocol                January 2026
+                             CLACKS protocol               December 2026
 
 
 4.2.2.  PING
@@ -559,7 +559,7 @@ Schickbauer                   Informational                     [Page 9]
 
 Schickbauer                   Informational                    [Page 10]
 
-                             CLACKS protocol                January 2026
+                             CLACKS protocol               December 2026
 
 
 4.2.9.  DEBUG value
@@ -575,39 +575,39 @@ Schickbauer                   Informational                    [Page 10]
                        DEBUG client TestClient22 disconnected
                        DEBUG saving persistance file
 
-4.2.10.  KEYSYNC cachetime accesstime mode variable=value
+4.2.10.  KEYVERSION version serverid age mode variable=value
 
-   The KEYSYNC command is used exclusively on interclacks links to
-   synchronize cached data between servers.  It is only valid after
+   The KEYVERSION command is used exclusively on interclacks links to
+   synchronize cached data between servers, both for live changes and
+   for the full sync when a link is established.  It is only valid after
    interclacks mode has been enabled via OVERHEAD I.
 
-   When an interclacks connection is established, the master server
-   locks the slave (OVERHEAD L 1), sends its timestamp (OVERHEAD T),
-   transmits all cached values via KEYSYNC commands, then unlocks the
-   slave (OVERHEAD L 0).  The slave then sends its cached values to the
-   master in the same manner.
+   The first server that receives a write from a client assigns the
+   version.  All other servers MUST store and forward it unchanged.  The
+   version timestamp MUST be higher than every version the server has
+   seen so far, even if its own clock is behind.  A server MUST only
+   accept a value if its version is higher than the version it already
+   has.  If the timestamps are the same, the server IDs are compared as
+   strings.  This way, all servers end up with the same value regardless
+   of the order the messages arrive in.
+
+   When an interclacks connection is established, the slave sends its
+   protocol version and server ID (OVERHEAD I).  The master answers with
+   its own, locks the slave (OVERHEAD L 1), transmits all cached values
+   via KEYVERSION commands, then unlocks the slave (OVERHEAD L 0).  The
+   slave then sends its cached values to the master in the same manner.
+   Links between different protocol versions are refused.
 
    Parameters:
 
-   *  *cachetime* - Unix timestamp when the value was last modified.
+   *  *version* - Unix timestamp of the write, with six decimal places.
 
-   *  *accesstime* - Unix timestamp when the value was last accessed.
+   *  *serverid* - Unique ID of the server that received the write from
+      the client.
 
-   *  *mode* - Either "S" (store/active) or "D" (deleted).
-
-   *  *variable* - The cache key name.
-
-   *  *value* - The cached data value.
-
-   The receiving server compares the cachetime with its local copy.  If
-   the incoming cachetime is newer, the value is updated.  This ensures
-   that the most recent value wins in case of conflicts.
-
-   Example:
-
-   KEYSYNC 1704067200 1704067100 S sensor::temperature=21.5
-   KEYSYNC 1704067000 1704066900 D old::deleted::key=
-
+   *  *age* - Number of seconds since the key was last accessed.
+      Servers repeat the current KEYVERSION of a key occasionally if it
+      is only being read, so it does not expire on the other servers.
 
 
 
@@ -615,10 +615,35 @@ Schickbauer                   Informational                    [Page 10]
 
 Schickbauer                   Informational                    [Page 11]
 
-                             CLACKS protocol                January 2026
+                             CLACKS protocol               December 2026
 
 
-4.2.11.  FLUSH value
+   *  *mode* - "U" (value), "D" (deleted), "S" (value from SETANDSTORE,
+      listeners have to be informed) or "I" (add value to the current
+      value, used for INCREMENT and DECREMENT).
+
+   *  *variable* - The cache key name.
+
+   *  *value* - The cached data value.
+
+   Mode "I" is always added to the current value, except if the key has
+   been deleted with a higher version.
+
+   Example:
+
+   KEYVERSION 1704067200.120000 alpha:clacks 0.000 U sensor::temperature=21.5
+   KEYVERSION 1704067000.500000 beta:clacks 200.000 D old::deleted::key=
+   KEYVERSION 1704067201.000000 beta:clacks 0 I webserver::hits=1
+
+4.2.11.  CLEARVERSION version serverid
+
+   Interclacks version of CLEARCACHE.  The server MUST remove all cached
+   values with the same or a lower version, and ignore any that arrive
+   later.  It is also sent at the start of the full sync.
+
+   CLEARVERSION 1704067300.000000 alpha:clacks
+
+4.2.12.  FLUSH value
 
    The FLUSH command is used by a client or server to check when a
    communication partner has caught up with any previously sent
@@ -626,23 +651,34 @@ Schickbauer                   Informational                    [Page 11]
    communication partner MUST return a FLUSHED command with the same
    value.  The value can be any arbitrary string.
 
-4.2.11.1.  FLUSHED value
+4.2.12.1.  FLUSHED value
 
    Upon reciept of a FLUSH command, a server or client MUST generate a
    FLUSHED command with the same value.
 
-4.2.12.  CLIENTLIST
+4.2.13.  CLIENTLIST
 
    The CLIENTLIST command requests a list of all connected clients from
    the server.  This command requires manage permission.  The server
    responds with CLIENTLISTSTART, followed by zero or more CLIENT
    entries, followed by CLIENTLISTEND.
 
-4.2.12.1.  CLIENTLISTSTART
+
+
+
+
+
+
+Schickbauer                   Informational                    [Page 12]
+
+                             CLACKS protocol               December 2026
+
+
+4.2.13.1.  CLIENTLISTSTART
 
    Marks the beginning of the client list response.
 
-4.2.12.2.  CLIENT key=value;key=value;...
+4.2.13.2.  CLIENT key=value;key=value;...
 
    Each CLIENT line contains semicolon-separated key=value pairs
    describing one connected client.  Available fields include:
@@ -665,15 +701,6 @@ Schickbauer                   Informational                    [Page 11]
    *  *INTERCLACKS* - 1 if this is an interclacks connection, 0
       otherwise.
 
-
-
-
-
-Schickbauer                   Informational                    [Page 12]
-
-                             CLACKS protocol                January 2026
-
-
    *  *MONITOR* - 1 if monitor mode is enabled for this client, 0
       otherwise.
 
@@ -683,11 +710,11 @@ Schickbauer                   Informational                    [Page 12]
    *  *LASTINTERCLACKSPING* - Unix timestamp of the last interclacks
       ping.
 
-4.2.12.3.  CLIENTLISTEND
+4.2.13.3.  CLIENTLISTEND
 
    Marks the end of the client list response.
 
-4.2.13.  CLIENTDISCONNECT client-id
+4.2.14.  CLIENTDISCONNECT client-id
 
    The CLIENTDISCONNECT command forces the server to disconnect a
    specific client identified by its CID.  This command requires manage
@@ -695,6 +722,13 @@ Schickbauer                   Informational                    [Page 12]
    target client before closing the connection.
 
    Example:
+
+
+
+Schickbauer                   Informational                    [Page 13]
+
+                             CLACKS protocol               December 2026
+
 
    CLIENTDISCONNECT unixdomainsocket:1704067200.12345:67890
 
@@ -716,19 +750,6 @@ Schickbauer                   Informational                    [Page 12]
    sent to any client listening to it.  The signal MUST NOT be
    transmitted back to the original sending client, even if it is
    listening for that signal name.
-
-
-
-
-
-
-
-
-
-Schickbauer                   Informational                    [Page 13]
-
-                             CLACKS protocol                January 2026
-
 
 4.3.1.  LISTEN variable
 
@@ -752,6 +773,18 @@ Schickbauer                   Informational                    [Page 13]
    that the date has changed, so that they can run some daily tasks.
 
    NOTIFY Clock::DayChange
+
+
+
+
+
+
+
+
+Schickbauer                   Informational                    [Page 14]
+
+                             CLACKS protocol               December 2026
+
 
 4.3.4.  SET variable=value
 
@@ -779,13 +812,6 @@ Schickbauer                   Informational                    [Page 13]
    The server MUST either reply with a RETRIEVED or a NOTRETRIEVED
    command.
 
-
-
-Schickbauer                   Informational                    [Page 14]
-
-                             CLACKS protocol                January 2026
-
-
 4.4.3.1.  RETRIEVED variable=value
 
    The server has found the variable in the cache with a value.
@@ -803,6 +829,18 @@ Schickbauer                   Informational                    [Page 14]
    conversion fails.  The same conversion process is applied to the
    value in the increment command.  The value in the increment command
    MUST NOT be empty.
+
+
+
+
+
+
+
+
+Schickbauer                   Informational                    [Page 15]
+
+                             CLACKS protocol               December 2026
+
 
 4.4.5.  DECREMENT variable=value
 
@@ -830,18 +868,6 @@ Schickbauer                   Informational                    [Page 14]
    It allows clients to SET and STORE a variable without transmitting it
    twice.  The same applies to interclacks links.
 
-
-
-
-
-
-
-
-Schickbauer                   Informational                    [Page 15]
-
-                             CLACKS protocol                January 2026
-
-
 4.4.7.  KEYLIST
 
    The KEYLIST command requests a list of all keys currently stored in
@@ -863,6 +889,14 @@ Schickbauer                   Informational                    [Page 15]
 
    Each KEY line contains a single variable name that exists in the
    cache.
+
+
+
+
+Schickbauer                   Informational                    [Page 16]
+
+                             CLACKS protocol               December 2026
+
 
 4.4.7.3.  KEYLISTEND
 
@@ -890,14 +924,6 @@ Schickbauer                   Informational                    [Page 15]
    a short mentioning of "passing names in the overhead" in the story.
    This is done to keep the memory of those people alive.
 
-
-
-
-Schickbauer                   Informational                    [Page 16]
-
-                             CLACKS protocol                January 2026
-
-
    |  “Do you not know that a man is not dead while his name is still
    |  spoken?”
 
@@ -919,6 +945,14 @@ Schickbauer                   Informational                    [Page 16]
               <https://www.rfc-editor.org/info/rfc2119>.
 
 7.2.  Informative References
+
+
+
+
+Schickbauer                   Informational                    [Page 17]
+
+                             CLACKS protocol               December 2026
+
 
    [GoingPostal]
               Pratchett, T., "Going Postal", ISBN 0-385-60342-8, 2004.
@@ -949,4 +983,26 @@ Author's Address
 
 
 
-Schickbauer                   Informational                    [Page 17]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Schickbauer                   Informational                    [Page 18]

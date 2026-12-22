@@ -1,6 +1,6 @@
 package API::Docker::Type::IndexInfo;
 # ABSTRACT: Information about a registry
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -31,7 +31,7 @@ API::Docker::Type::IndexInfo - Information about a registry
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -53,11 +53,10 @@ If C<false>, the registry is insecure. Insecure registries accept
 un-encrypted (HTTP) and/or untrusted (HTTPS with certificates from unknown
 CAs) communication.
 
-> B<Warning>: Insecure registries can be useful when running a local >
-registry. However, because its use creates security vulnerabilities > it
-should ONLY be enabled for testing purposes. For increased > security, users
-should add their CA to their system's list of > trusted CAs instead of
-enabling this option.
+B<Warning>: Insecure registries can be useful when running a local registry.
+However, because its use creates security vulnerabilities it should ONLY be
+enabled for testing purposes. For increased security, users should add their
+CA to their system's list of trusted CAs instead of enabling this option.
 
 =head2 official
 

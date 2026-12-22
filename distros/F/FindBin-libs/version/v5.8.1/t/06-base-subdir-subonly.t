@@ -4,14 +4,20 @@ use v5.8;
 
 use FindBin qw( $Bin );
 
-use File::Spec::Functions  qw( catpath );
+use Cwd                     qw( abs_path );
+use File::Basename          qw( dirname );
+use File::Spec::Functions   qw( canonpath catdir );
 
 use FindBin::libs qw( base=lib subdir=FindBin subonly );
 
 use Test::More tests => 1;
 
-my $expect  = catpath '' => qw( lib FindBin );
+# canonpath both sides: the module returns abs_path's form, '/' on
+# MSWin32, where catdir gives '\'.
 
-ok $INC[0] =~ /\Q$expect\E $/x, "$INC[0] ($expect)";
+my $expect  = canonpath abs_path catdir dirname( $Bin ), qw( lib FindBin );
+my $found   = canonpath $INC[0];
+
+is $found, $expect, 'subonly: $INC[0] is lib/FindBin';
 
 __END__

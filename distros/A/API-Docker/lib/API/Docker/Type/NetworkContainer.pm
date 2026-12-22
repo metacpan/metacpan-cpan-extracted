@@ -1,6 +1,6 @@
 package API::Docker::Type::NetworkContainer;
 # ABSTRACT: One value of C<Network.Containers>
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -34,7 +34,7 @@ API::Docker::Type::NetworkContainer - One value of C<Network.Containers>
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

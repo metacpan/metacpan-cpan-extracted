@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-use 5.014;
+use 5.010;
 
 use ExtUtils::MakeMaker;
 
@@ -32,13 +32,13 @@ WriteMakefile(
     ABSTRACT_FROM    => 'lib/App/perlc.pm',
     AUTHOR           => 'Miller Hall <tmhall@cpan.org>',
     LICENSE          => 'perl_5',
-    MIN_PERL_VERSION => '5.014',
+    MIN_PERL_VERSION => '5.010',
     EXE_FILES        => ['bin/perlc'],
 
     CONFIGURE_REQUIRES => { 'ExtUtils::MakeMaker' => '6.64', },
-    # Minimum versions: the oldest that pass the tests on Perl 5.14 (#407)
+    # Minimum versions: the oldest that pass the tests on Perl 5.10, 5.12 and
+    # 5.14 (#407, #506, #510)
     PREREQ_PM => {
-        'CPAN::Meta::YAML'     => 0,
         'Data::Dump'           => 0,
         'Getopt::Long'         => '2.39',
         'JSON::PP'             => 0,
@@ -48,6 +48,9 @@ WriteMakefile(
         'namespace::autoclean' => 0,
         'Path::Tiny'           => '0.125',
         'Pod::Usage'           => 0,
+        # The oldest that writes the .perlcrc as CPAN::Meta::YAML did; 1.48 and
+        # older write Legacy:: unquoted, which reads back as a hash key
+        'YAML::Tiny'           => '1.57',
     },
     TEST_REQUIRES => {
         'Capture::Tiny'       => '0.12',

@@ -2075,9 +2075,9 @@ Readonly my %EDGE => (
 	search_flood  => 200_000,
 );
 Readonly my $BEST_ID   => \&Database::BI::Model::DataSource::_best_id_column;
-Readonly my $SHIFT_CV  => \&Database::BI::Controller::Dashboard::_shift_card_param;
-Readonly my $CV_SOURCE => \&Database::BI::Controller::Dashboard::_cross_filter_source;
-Readonly my $POPUP     => \&Database::BI::Controller::Dashboard::_map_popup;
+Readonly my $SHIFT_CV  => \&Database::BI::Controller::Canvas::_shift_card_param;
+Readonly my $CV_SOURCE => \&Database::BI::Controller::Canvas::_cross_filter_source;
+Readonly my $POPUP     => \&Database::BI::Controller::Geo::_map_popup;
 Readonly my $HOSTILE   => q{<script>alert(1)</script>"'&};
 
 # Run $code under an alarm, failing (not hanging) when it overruns: the

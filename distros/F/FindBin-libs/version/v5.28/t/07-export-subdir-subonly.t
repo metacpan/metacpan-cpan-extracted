@@ -5,10 +5,14 @@ use v5.8;
 $\ = "\n";
 $, = "\n\t";
 
-BEGIN   { mkdir './lib/foo', 0555   }
-END     { rmdir './lib/foo'         }
+# each test has its own directories: with HARNESS_OPTIONS=j<n> the
+# tests run in parallel, and one removing a shared directory in its
+# END broke another still using it.
 
-use FindBin::libs qw( export subdir=foo subonly );
+BEGIN   { mkdir './lib/foo_07', 0555   }
+END     { rmdir './lib/foo_07'         }
+
+use FindBin::libs qw( export subdir=foo_07 subonly );
 
 use Test::More tests => 1;
 

@@ -1,5 +1,5 @@
 package CHI::Driver::Metacache;
-$CHI::Driver::Metacache::VERSION = '0.61';
+$CHI::Driver::Metacache::VERSION = '0.63';
 use CHI::Constants qw(CHI_Meta_Namespace);
 use Moo;
 use strict;
@@ -62,7 +62,7 @@ CHI::Driver::Metacache - Metacache for internal CHI use
 
 =head1 VERSION
 
-version 0.61
+version 0.63
 
 =head1 SYNOPSIS
 

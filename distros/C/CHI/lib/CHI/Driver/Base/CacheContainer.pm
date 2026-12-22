@@ -1,7 +1,6 @@
 package CHI::Driver::Base::CacheContainer;
-$CHI::Driver::Base::CacheContainer::VERSION = '0.61';
+$CHI::Driver::Base::CacheContainer::VERSION = '0.63';
 use Moo;
-use List::MoreUtils qw( all );
 use strict;
 use warnings;
 
@@ -57,7 +56,7 @@ CHI::Driver::Base::CacheContainer - Caches that delegate to a contained cache
 
 =head1 VERSION
 
-version 0.61
+version 0.63
 
 =head1 DESCRIPTION
 

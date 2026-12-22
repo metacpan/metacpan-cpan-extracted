@@ -1,0 +1,48 @@
+{
+  "ID": "tfdu409bkcdvqvaxm23l3y96e",
+  "Version": {
+    "Index": 11
+  },
+  "CreatedAt": "2026-12-18T04:07:36.763945357Z",
+  "UpdatedAt": "2026-12-18T04:07:36.763945357Z",
+  "Spec": {
+    "Name": "apidocker-k117-probe",
+    "Labels": {},
+    "TaskTemplate": {
+      "ContainerSpec": {
+        "Image": "debian:trixie",
+        "Args": [
+          "sleep",
+          "infinity"
+        ],
+        "Init": false,
+        "DNSConfig": {},
+        "Isolation": "default"
+      },
+      "Resources": {
+        "Limits": {
+          "MemoryBytes": 67108864
+        },
+        "Reservations": {
+          "MemoryBytes": 33554432
+        },
+        "SwapBytes": 134217728,
+        "MemorySwappiness": 10
+      },
+      "Placement": {},
+      "ForceUpdate": 0,
+      "Runtime": "container"
+    },
+    "Mode": {
+      "Replicated": {
+        "Replicas": 1
+      }
+    },
+    "EndpointSpec": {
+      "Mode": "vip"
+    }
+  },
+  "Endpoint": {
+    "Spec": {}
+  }
+}

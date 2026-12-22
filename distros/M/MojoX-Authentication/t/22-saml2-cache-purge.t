@@ -5,12 +5,15 @@ use File::Temp qw< tempdir >;
 
 use MojoX::Authentication::Model::SAML2::Hash;
 
+# the caches need the lifetimes from their caller (SAML2.pm passes its own)
+my @ttls = (user_ttl => 3600, user_ttl_max => 4 * 3600);
+
 # Every SAML2 login attempt stores a request id; an attempt that never
 # comes back is never read again. Expired entries must go away anyway,
 # otherwise anybody can grow the cache just by hitting the login route.
 
 {
-   my $cache = MojoX::Authentication::Model::SAML2::Hash->new;
+   my $cache = MojoX::Authentication::Model::SAML2::Hash->new(@ttls);
    $cache->set({ ts => 1 }, "stale-$_", time() - 10) for 1 .. 3;
    $cache->set({ ts => 2 }, 'fresh', time() + 60);
    is_deeply [ keys $cache->_store->%* ], [ 'fresh' ],
@@ -26,7 +29,8 @@ SKIP: {
 
    my $path = tempdir(CLEANUP => 1) . '/cache.sqlite';
    my $wmdb = MojoX::MojoDbWrap->new(db_url => "sqlite:$path");
-   my $cache = MojoX::Authentication::Model::SAML2::Db->new(wmdb => $wmdb);
+   my $cache =
+      MojoX::Authentication::Model::SAML2::Db->new(@ttls, wmdb => $wmdb);
 
    $cache->set({ ts => 1 }, "stale-$_", time() - 10) for 1 .. 3;
    $cache->set({ ts => 2 }, 'fresh', time() + 60);

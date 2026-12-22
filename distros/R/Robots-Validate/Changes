@@ -1,5 +1,22 @@
 Revision history for Robots-Validate:
 
+v0.6.2    2026-12-22 10:44:03+00:00 Europe/London
+  [Enhancements]
+  - Added or updated the robot rules for the following:
+    - amphion
+    - BehavixBot
+    - CarpathianBot
+    - CrolBot
+    - Jambot
+    - IrisBot
+    - KweluxBot
+    - PostelixBot
+    - PoweredByBot (updated network)
+    - PromoPilotBot
+    - Reteimprese
+    - ThirtyDash
+    - WebDecoyBot
+
 v0.6.1    2026-12-16 18:36:59+00:00 Europe/London
   [Enhancements]
   - Added or updated the robot rules for the following:

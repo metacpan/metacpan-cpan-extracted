@@ -1,6 +1,6 @@
 package API::Docker::Error::HTTP;
 # ABSTRACT: Error status returned by the Docker Engine on the status line
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo;
 # namespace::clean has to come BEFORE "use overload" here, not after it as
 # everywhere else in this distribution -- same reason as in
@@ -72,7 +72,7 @@ API::Docker::Error::HTTP - Error status returned by the Docker Engine on the sta
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 

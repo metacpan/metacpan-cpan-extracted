@@ -1,4 +1,4 @@
-# commit: f8a45ef5c616a00741a6e46b635f803070c32892
+# commit: b172f0c72670e247bbfb16896e951d0ec41d8290
 ---
 _build_aggregate_sql:
   config:
@@ -278,6 +278,8 @@ import:
     test_undef: 0
   function: import
   module: Database::Abstraction
+  output:
+    optional: 1
 init:
   config:
     close_stdin: 1

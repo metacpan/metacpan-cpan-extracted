@@ -1,5 +1,5 @@
 package MojoX::Authentication::Model::Role::Remap;
-{ our $VERSION = '0.102' }
+{ our $VERSION = '0.104' }
 
 use v5.24;
 use Moo::Role;

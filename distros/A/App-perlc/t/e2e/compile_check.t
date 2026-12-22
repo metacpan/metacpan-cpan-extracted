@@ -18,6 +18,7 @@ use Path::Tiny qw(path);
 use Local::PerlcTest qw(
     make_lib_dir
     run_perlc
+    skip_reason_for_making_symlinks
     temp_dir
 );
 
@@ -141,7 +142,9 @@ subtest '--script-id must be one plain filename component' => sub {
 };
 
 subtest 'symlinked dirs are compile checked, stopping at a loop' => sub {
-    plan skip_all => 'symlinks unsupported' if !eval { symlink '', ''; 1 };
+    if ( my $skip_reason = skip_reason_for_making_symlinks() ) {
+        plan skip_all => $skip_reason;
+    }
 
     plan 2;
 

@@ -52,7 +52,7 @@ use Exporter 'import';
 
 our @EXPORT_OK = qw(generate);
 
-our $VERSION = '0.55';
+our $VERSION = '0.56';
 
 Readonly my $DEFAULT_ITERATIONS      => 30;
 Readonly my $DEFAULT_PROPERTY_TRIALS => 1000;
@@ -183,7 +183,7 @@ App::Test::Generator - Fuzz Testing, Mutation Testing, LCSAJ Metrics and Test Da
 
 =head1 VERSION
 
-Version 0.55
+Version 0.56
 
 =head1 SYNOPSIS
 
@@ -576,6 +576,18 @@ A hashref C<schema> without a C<type> is a map of fixed key names to element
 schemas, so generated valid data uses those keys instead of random filler.
 Generated element values satisfy the element's own constraints.
 
+An C<object> parameter can name the methods it must have with C<can>, either
+one name or a list.  The harness makes a L<Class::Simple> object that answers
+every method in the list, so a routine that calls several methods on the
+object finds all of them:
+
+  input:
+    dbh:
+      type: object
+      can:
+        - selectall_arrayref
+        - columns
+
 For routines with one unnamed parameter
 
   input:
@@ -654,6 +666,14 @@ The output can be set to the string 'undef' if the routine should return the und
   output: undef
 
 The keyword C<undef> is used to indicate that the C<function> returns nothing.
+
+An C<output> with no C<type> is not checked, so the routine may return any
+value; that is what a routine documented to return one of several types
+gets.  C<optional: 1> also accepts C<undef>:
+
+  output:
+    type: integer
+    optional: 1     # an integer or undef
 
 For methods that return a list (rather than a reference), use C<type: array>.
 The generated test captures the result in list context and validates it as an
@@ -1085,6 +1105,8 @@ The harness creates a temporary directory and passes its path, because no
 pattern can describe "a directory that exists".
 No empty-string case is generated for such a parameter, since routines
 commonly read an empty path as "not given".
+The directory is passed in every case, even when the parameter is optional,
+because it is a fixture rather than a value to vary.
 L<App::Test::Generator::SchemaExtractor> sets this for a parameter that the
 routine tests with C<-d>.
 

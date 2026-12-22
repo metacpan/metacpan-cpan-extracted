@@ -1,6 +1,6 @@
 package API::Docker::Type::ObjectVersion;
 # ABSTRACT: The version number of the object such as node, service, etc
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -22,7 +22,7 @@ API::Docker::Type::ObjectVersion - The version number of the object such as node
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

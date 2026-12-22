@@ -33,10 +33,33 @@ SYNOPSIS
 DESCRIPTION
 
     A complete, dependency-light client for Typesense
-    <https://typesense.org> v28 and later. It covers collections, documents
-    (including JSONL bulk import and export), aliases, single and federated
-    search, synonyms, curation overrides, the analytics API, and scoped API
-    keys.
+    <https://typesense.org>. It covers collections, documents (including
+    JSONL bulk import and export), aliases, single, federated and union
+    search, synonyms and synonym sets, curation overrides and curation
+    sets, the analytics API, scoped API keys and snapshots.
+
+ Supported server versions
+
+    Tested against Typesense 27.1, 28.0, 29.0 and 30.2 (./dev/test.sh
+    matrix runs the live suite against each). Everything works the same on
+    all of them, except what v30 changed:
+
+      * Synonyms and overrides moved from each collection to named sets:
+      Typesense::Client::SynonymSets and Typesense::Client::CurationSets,
+      v30 only. Typesense::Client::Synonyms and
+      Typesense::Client::Overrides are for v29 and earlier; on v30 every
+      call fails with an error that names the replacement (a delete does
+      not report "not found": it was not deleted).
+
+      * Analytics rules have a new format (type, collection, event_type and
+      params.destination_collection at the top), and v30 lists them as an
+      array. See Typesense::Client::Analytics.
+
+      * API keys need the new actions (synonym_sets:*, curation_sets:*),
+      and the search parameter override_tags is now curation_tags.
+
+    "server_version" tells which one you are talking to:
+    $ts->server_version->major >= 30.
 
     The client is a thin layer over the REST API: it builds requests,
     applies the API key, decodes JSON and turns failures into exceptions.
@@ -57,6 +80,30 @@ DESCRIPTION
 
     If Search::Typesense covers what you need, there is no reason to
     switch.
+
+ASYNCHRONOUS API
+
+    Every network operation has a _p counterpart returning a Mojo::Promise.
+    For example:
+
+        $ts->search_p('products', { q => 'mixer', query_by => 'name' })
+           ->then(sub ($result) { say $result->{found} })
+           ->catch(sub ($error) { warn "$error" })->wait;
+
+    In an existing event loop, return or compose the promise instead of
+    waiting.
+
+    A failed promise is always rejected, with its own
+    Typesense::Client::Error: fail_open and "last_error" belong to the
+    blocking methods. With several requests in flight a shared last_error
+    could hold the error of another one. To degrade instead of failing, do
+    it in catch:
+
+        $ts->search_p('products', \%params)->catch(sub ($err) { search_sql_p(...) });
+
+    Bulk import sends its batches one after another. Encoding and decoding
+    JSON is still synchronous, and so is deriving a scoped key, which makes
+    no request.
 
 CONSTRUCTOR
 
@@ -80,18 +127,36 @@ CONSTRUCTOR
 
       * bulk_timeout
 
-      Seconds, for import and export. Default 120.
+      Seconds, for import, export and snapshot. Default 120.
+
+      * retries, retry_delay
+
+      How many more times to try after a failed connection or an HTTP 503
+      (what Typesense answers while it starts or lags), and the seconds
+      before the first retry; each further wait is double the one before.
+      Default 0 - no retries - and 0.1.
+
+      Only requests that can be repeated without harm are retried: every
+      GET, PUT and DELETE, searches, and import batches in which every
+      document has an id and the action is not create. A request that timed
+      out is never retried. Both the constructor and any call that takes
+      %opt through to "request" accept retries, so a client can retry its
+      imports and not its searches.
 
       * fail_open
 
-      When true, failures return undef and leave the exception in
-      "last_error" instead of dying. See "ERROR HANDLING".
+      When true, failures of the blocking methods return undef and leave
+      the exception in "last_error" instead of dying. See "ERROR HANDLING".
 
       * ua, bulk_ua
 
       Supply your own Mojo::UserAgent instances. Mostly useful in tests,
       where sharing Mojo::IOLoop->singleton with an in-process server
       matters.
+
+    Any other argument is an error. A misspelt option dies at construction
+    instead of being accepted and ignored, which would leave the default in
+    place without a word.
 
 JSON BOOLEANS
 
@@ -111,6 +176,35 @@ JSON BOOLEANS
     index, sort, infix, store, enable_nested_fields, expand_query - and to
     booleans inside documents you index. This client passes your data
     through untouched by design, so the conversion is yours to make.
+
+    Search parameters travel in the query string, where Typesense only
+    understands true and false - it reads prefix=1 as false. \1, \0,
+    Mojo::JSON->true and Perl's own booleans (the result of == or !) are
+    converted there; the plain numbers 1 and 0 are not, because nothing
+    tells them apart from a numeric parameter:
+
+        $ts->search('products', { q => 'lap', query_by => 'name', prefix => \1 });
+
+SEARCH PARAMETERS
+
+    Search parameters - in "search", in each search and in %common of
+    "multi_search" - are written as Typesense reads them, in the query
+    string and in the body alike:
+
+      * a list is joined with commas, so query_by => [qw(name brand)] is
+      name,brand. Without it Typesense used only the last field of a GET,
+      silently, and refused a multi_search with the list in it;
+
+      * booleans become true or false (see "JSON BOOLEANS");
+
+      * an undefined value is left out;
+
+      * any other reference - a hash, a list of lists - dies before the
+      request is made, naming the parameter, also with fail_open: it is a
+      mistake in the calling code, not an engine that is down. The _p
+      methods reject.
+
+    This is the conversion the official Python and Ruby clients make.
 
 ERROR HANDLING
 
@@ -134,15 +228,20 @@ ERROR HANDLING
     answer to "the engine is down" is to serve something else, not to
     return a 500.
 
+    A successful status whose body is not JSON - a login or maintenance
+    page put there by a proxy - is an error too, and not an empty result.
+
 METHODS
 
- collections, documents, aliases, synonyms, overrides, analytics, keys
+ collections, documents, aliases, synonyms, overrides, analytics, keys,
+ synonym_sets, curation_sets
 
     Resource accessors. Each returns a delegate object, created on first
     use: Typesense::Client::Collections, Typesense::Client::Documents,
     Typesense::Client::Aliases, Typesense::Client::Synonyms,
     Typesense::Client::Overrides, Typesense::Client::Analytics,
-    Typesense::Client::Keys.
+    Typesense::Client::Keys, and for v30 Typesense::Client::SynonymSets and
+    Typesense::Client::CurationSets.
 
  search
 
@@ -150,6 +249,12 @@ METHODS
 
     GET /collections/{name}/documents/search. %params is passed through
     unchanged, so every search parameter Typesense supports is available.
+
+    Typesense refuses a GET whose query string is longer than 4,000
+    characters - a filter_by with a long list of ids gets there quickly.
+    Past that length the same search is sent as a POST /multi_search with
+    one search in it, and its result is returned exactly as the GET would
+    have returned it; an error inside that result is raised like any other.
     Query string keys are sorted, so equivalent calls produce
     byte-identical URLs - which is what makes the response cacheable
     upstream.
@@ -168,14 +273,45 @@ METHODS
  multi_search
 
         my $r = $ts->multi_search(\@searches, \%common, %opt);
+        my $u = $ts->multi_search(\@searches, \%common, union => 1);
 
     POST /multi_search. Runs several searches in one round trip.
+
+    With union => 1 (Typesense v28+) the server merges every search into a
+    single result - one hits list, no results - instead of one result per
+    search. It travels in the request body; the server ignores it in the
+    query string, which is why it is an option and not a member of %common.
 
     Important: %common travels in the query string, and Typesense lets
     those values override the per-search ones in the body. A parameter that
     must differ between branches - drop_tokens_threshold is the usual one -
     has to be set inside each element of @searches and kept out of %common,
     or it silently has no effect.
+
+    Also important: the response is HTTP 200 even when some of the searches
+    fail. Each failed one carries code and error inside its result, and
+    looks like a search with no hits unless you check. Use
+    "failed_searches".
+
+ failed_searches
+
+        my @failed = $ts->failed_searches($r);
+        # ( { index => 1, code => 404, error => 'Could not find a field named ...' } )
+    
+        fall_back_to_sql() if @failed == @{ $r->{results} };
+
+    Lists the searches of a "multi_search" result that did not run, with
+    their position in @searches. Makes no request. An empty list means
+    every search ran; an undef result (a failure in fail_open mode) also
+    gives an empty list, so check that first.
+
+ snapshot
+
+        $ts->snapshot('/data/snapshots/before-v30');
+
+    POST /operations/snapshot?snapshot_path=..., on the long-timeout agent.
+    The path is on the server's disk. Taking one is the first step of
+    "UPGRADING TO TYPESENSE V30".
 
  health, stats, metrics, debug
 
@@ -197,7 +333,10 @@ METHODS
     The low-level escape hatch, for endpoints this module does not wrap
     yet. %opt accepts json (body to encode), raw (body sent verbatim, for
     JSONL), bulk (use the long-timeout agent), raw_response (return the
-    undecoded body), ok_404 (treat 404 as success returning undef) and
+    undecoded body), ok_404 (treat 404 as success, see "DELETING WHAT IS
+    NOT THERE"), retries (for this call only), idempotent (this POST or
+    PATCH may be retried), on_read (a callback for each chunk of a
+    successful body, which is then not kept; use it with raw_response) and
     headers (a hash reference of extra request headers).
 
     Your headers are merged after the API key, so they win. That is what
@@ -210,11 +349,85 @@ METHODS
  last_error
 
     The Typesense::Client::Error from the most recent failed call, or
-    undef. Reset at the start of every request. Chiefly for fail_open mode.
+    undef. Its endpoint is the method and path without the query string, so
+    neither kilobytes of filter nor what visitors typed ends up in a log
+    line. Reset at the start of every request. Chiefly for fail_open mode.
 
  url, fail_open
 
-    Read-only accessors for the corresponding constructor arguments.
+    Read-only accessors for the corresponding constructor arguments. So are
+    connect_timeout, request_timeout, bulk_timeout, retries and
+    retry_delay.
+
+UPGRADING TO TYPESENSE V30
+
+    v30 migrates synonyms, overrides and analytics rules to its new
+    resources on first start - but only from a snapshot. Started over a
+    data directory with no recent snapshot, the server comes up with
+    documents intact and no synonyms, no overrides and no analytics rules,
+    and says nothing. This was reproduced going from 28.0 to 30.2: a search
+    that matched through a synonym went from one result to none. With a
+    snapshot taken first, everything arrives: synonyms in
+    {collection}_synonyms_index, overrides in {collection}_curations_index,
+    rules in the new format.
+
+    A safe order, tested on a single node from 28.0 to 30.2 and back to
+    29.0:
+
+    1. Change the code first: Typesense::Client::SynonymSets,
+    Typesense::Client::CurationSets and the v30 rule format, chosen by
+    "server_version" so it runs on both versions. Re-create API keys that
+    use synonyms:* or overrides:* actions.
+
+    2. Export the synonyms, overrides and rules of every collection to JSON
+    as an independent copy, and note num_documents per collection.
+
+    3. Rehearse on a copy of the data: start 30.2 on it and check the sets,
+    the rules and a handful of searches that depend on synonyms.
+
+    4. $ts->snapshot($path), then stop the server and copy its data
+    directory: that copy is the way back.
+
+    5. Start 30.2 on the same data directory with the same flags (the
+    analytics ones included). In a cluster: followers one at a time,
+    waiting for /health, the leader last.
+
+    6. Check $ts->server_version, the document counts,
+    $ts->synonym_sets->list, $ts->curation_sets->list and
+    $ts->analytics->rules.
+
+    7. Freeze changes to synonyms, curation and rules while you watch it:
+    anything edited on v30 is lost if you go back.
+
+    8. Going back: start the previous version on the copy from step 4. From
+    30.2 to 29.0 the original synonyms, overrides and rules return; v30
+    edits do not. Typesense supports downgrading to any version above v27.
+
+    See the v30.0 release notes,
+    https://github.com/typesense/typesense/releases/tag/v30.0.
+
+DELETING WHAT IS NOT THERE
+
+    Every delete (and drop, delete_rule) treats a 404 as success: the thing
+    is gone, which is what was asked for. It returns { not_found => 1 }, a
+    true value, so that it cannot be mistaken for the undef a real failure
+    returns in fail_open mode:
+
+        my $r = $ts->documents->delete('products', $id)
+            or die "delete failed: " . $ts->last_error;
+        say 'was not there' if $r->{not_found};
+
+    A delete that did find something returns what Typesense returns,
+    normally the deleted object.
+
+    v30 answers a delete of a missing analytics rule with 400 "Rule not
+    found" rather than 404; that is reported as { not_found => 1 } too.
+
+PATHS
+
+    Collection names, document ids, alias names and the like are escaped as
+    path segments, so an id such as sku/12 #3 addresses that document and
+    not some other path.
 
 SEE ALSO
 

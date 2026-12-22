@@ -1,6 +1,6 @@
 package API::Docker::Type::FirewallInfo;
 # ABSTRACT: Information about the daemon's firewalling configuration
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -25,7 +25,7 @@ API::Docker::Type::FirewallInfo - Information about the daemon's firewalling con
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -41,9 +41,9 @@ The name of the firewall backend driver.
 
 Information about the firewall backend, provided as "label" / "value" pairs.
 
-> B<Note>: The information returned in this field, including the >
-formatting of values and labels, should not be considered stable, > and may
-change without notice.
+B<Note>: The information returned in this field, including the formatting of
+values and labels, should not be considered stable, and may change without
+notice.
 
 =head1 SUPPORT
 

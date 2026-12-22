@@ -508,8 +508,10 @@ params:
       optional: 1
       type: integer
     upload_dir:
+      _note: Existing directory
       _source: input_spec
       optional: 1
+      semantic: directory
       type: string
   module: CGI::Info
   new: {}

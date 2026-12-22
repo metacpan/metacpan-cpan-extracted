@@ -26,6 +26,7 @@ my %WriteMakefileArgs = (
     "SBOM::CycloneDX" => "1.09",
     "Scalar::Util" => 0,
     "Types::Common" => 0,
+    "URI" => 0,
     "URI::PackageURL" => 0,
     "URI::Template" => 0,
     "experimental" => 0,
@@ -47,7 +48,7 @@ my %WriteMakefileArgs = (
     "strict" => 0,
     "warnings" => 0
   },
-  "VERSION" => "v0.2.1",
+  "VERSION" => "v0.3.0",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -76,6 +77,7 @@ my %FallbackPrereqs = (
   "Test::LWP::UserAgent" => 0,
   "Test::More" => 0,
   "Types::Common" => 0,
+  "URI" => 0,
   "URI::PackageURL" => 0,
   "URI::Template" => 0,
   "experimental" => 0,

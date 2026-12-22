@@ -20,6 +20,8 @@ use File::Temp qw(tempdir);
 use Mojo::File;
 use Mojo::Util qw(url_escape);
 use Test::Most;
+use lib 't/lib';
+use BI::Test::DashboardJs qw(dashboard_js dashboard_page);
 use Test::Mojo;
 
 my $data_dir  = Mojo::File->new(tempdir(CLEANUP => 1));
@@ -150,22 +152,22 @@ subtest 'filters, calculated fields and /open sort the same way' => sub {
 };
 
 subtest 'the browser reads numbers by the server\'s rule' => sub {
-	my $js = Mojo::File->new('templates/web/en/layouts/parse_accounting.html.tt')->slurp;
-	like($js, qr/^function parseAccounting\(v\)/m, 'parseAccounting is defined once, in a layout');
+	my $js = Mojo::File->new('public/js/parse_accounting.js')->slurp;
+	like($js, qr/^function parseAccounting\(v\)/m, 'parseAccounting is defined once, in a static file');
 	my ($codes) = $js =~ /BI_CURRENCY_CODES = '([A-Z|]+)'/;
 	my $util = Mojo::File->new('lib/Database/BI/Util.pm')->slurp;
 	my ($perl) = $util =~ /\$CURRENCY_CODES\s*=>\s*join '\|', qw\(([A-Z ]+)\)/;
 	is($codes, join('|', split ' ', $perl // ''), 'with the same currency codes');
 	for my $page ('dashboard', 'pivot') {
 		like(Mojo::File->new("templates/web/en/$page.html.tt")->slurp,
-			qr{PROCESS "web/en/layouts/parse_accounting\.html\.tt"}, "$page uses it");
+			qr{src="/js/parse_accounting\.js}, "$page uses it");
 	}
 	unlike(Mojo::File->new('templates/web/en/pivot.html.tt')->slurp, qr/\[\^\\d\.\\-\]/,
 		'the pivot no longer strips letters to find a number');
 };
 
 subtest 'the page asks the server when there is more than one page' => sub {
-	my $tt = Mojo::File->new('templates/web/en/dashboard.html.tt')->slurp;
+	my $tt = dashboard_js();
 	like($tt, qr/var PAGED = table\.dataset\.paged === '1';/, 'the table script knows when it holds one page of several');
 	like($tt, qr/if \(PAGED\) \{\s*saveState\(\);[^}]*location\.assign\(serverSort\(sortColIdx, sortAsc\)\);/s,
 		'a header click then reloads with sort= and dir=');

@@ -1,6 +1,6 @@
 package API::Docker::Type::HostConfig;
 # ABSTRACT: Container configuration that depends on the host we are running on
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::HostConfig::LogConfig;
 use API::Docker::Type::Mount;
@@ -142,7 +142,7 @@ API::Docker::Type::HostConfig - Container configuration that depends on the host
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

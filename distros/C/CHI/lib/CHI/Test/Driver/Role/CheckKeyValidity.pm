@@ -1,5 +1,5 @@
 package CHI::Test::Driver::Role::CheckKeyValidity;
-$CHI::Test::Driver::Role::CheckKeyValidity::VERSION = '0.61';
+$CHI::Test::Driver::Role::CheckKeyValidity::VERSION = '0.63';
 use Carp;
 use Moo::Role;
 use strict;

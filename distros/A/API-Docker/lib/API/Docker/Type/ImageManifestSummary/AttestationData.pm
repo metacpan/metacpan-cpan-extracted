@@ -1,6 +1,6 @@
 package API::Docker::Type::ImageManifestSummary::AttestationData;
 # ABSTRACT: The image data for the attestation manifest
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -22,7 +22,7 @@ API::Docker::Type::ImageManifestSummary::AttestationData - The image data for th
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

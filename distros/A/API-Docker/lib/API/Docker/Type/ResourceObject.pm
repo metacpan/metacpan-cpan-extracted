@@ -1,6 +1,6 @@
 package API::Docker::Type::ResourceObject;
 # ABSTRACT: An object describing the resources which can be advertised by a node and requested by a task
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::GenericResource;
 use namespace::clean;
@@ -29,7 +29,7 @@ API::Docker::Type::ResourceObject - An object describing the resources which can
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

@@ -74,11 +74,15 @@ BEGIN
 
 BEGIN
 {
+    use Cwd                   qw( abs_path );
     use File::Spec::Functions qw( catdir catfile );
     use File::Temp            qw( tempdir );
     use File::Path            qw( make_path );
 
-    my $tmp         = tempdir CLEANUP => 1;
+    # abs_path: TMPDIR may itself be behind a symlink (/var ->
+    # /private/var on darwin), which $Bin_p resolves and $Bin_l keeps.
+
+    my $tmp         = abs_path tempdir CLEANUP => 1;
     our $symlink_dir = catdir $tmp, 'link';
     our $real_bin    = catdir $tmp, 'real', 'bin';
 

@@ -1,6 +1,6 @@
 package API::Docker::Error::Truncated;
 # ABSTRACT: The daemon closed before the response it announced was complete
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo;
 # namespace::clean has to come BEFORE "use overload" here, not after it as
 # everywhere else in this distribution -- same reason as in
@@ -82,7 +82,7 @@ API::Docker::Error::Truncated - The daemon closed before the response it announc
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 

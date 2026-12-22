@@ -1,6 +1,6 @@
 package API::Docker::Type::ConfigReference;
 # ABSTRACT: The config-only network source to provide the configuration for this network
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -22,7 +22,7 @@ API::Docker::Type::ConfigReference - The config-only network source to provide t
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

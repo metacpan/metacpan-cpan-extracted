@@ -1,5 +1,22 @@
 Revision history for Perl extension Math-Geometry-HexGrid.
 
+0.02  2026-12-21
+  - Rename hexgrid.c/hexgrid.h to hexgrid_core.c/hexgrid_core.h to prevent
+    case-insensitive filename collisions with HexGrid.c/HexGrid.o on Windows,
+    Cygwin, and macOS.
+  - Extract Math-Geometry-HexGrid into its own standalone repository
+    (p5-Math-Geometry-HexGrid) and update repository/bugtracker metadata.
+  - Convert hexgrid.h and hexgrid.c to strict C89 with pure integer arithmetic
+    (remove stdbool.h, math.h, and signed right shifts).
+  - Add ppport.h and fix XS memory and thread safety:
+    - Validate Hex objects and array slots via extract_hex_oddr().
+    - Replace static buffer in to_string() with newSVpvf().
+    - Use Newx()/Safefree() instead of malloc()/free() in hex_collinear_ray().
+    - Short-circuit SvROK() before sv_derived_from() to avoid undef warnings.
+  - Expose and document hex_neighbor() and Math::Geometry::HexGrid::Hex->neighbor().
+  - Expand test suite (t/03_edge_cases.t, t/04_threads.t) and add xt/changes.t.
+  - Add README, EUMM version guards in Makefile.PL, and GitHub Actions CI.
+
 0.01  2026-10-10
   - Initial release.
   - High-performance ANSI C99 core (hexgrid.c / hexgrid.h) for hex grid math:

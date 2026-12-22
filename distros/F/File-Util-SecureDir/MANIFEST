@@ -14,6 +14,7 @@ t/12-all.t
 t/13-group_no_write.t
 t/14-same_owner-euid.t
 t/15-same_owner-mode.t
+t/17-api_path.t
 t/18-verbose-output.t
 t/19-trim_sid.t
 t/20-parse_sd.t

@@ -1162,7 +1162,8 @@ END_CHILD
 		like($out, $config{refused_write}, 'c: the write fails and save_corpus croaks');
 		ok(-e $path, 'c: the file is still there');
 		ok(_bytes($path) eq $before_c, 'c: rolled back: the old file is whole, not a truncated stump');
-		is($err, '', 'c: no "unable to close filehandle" warning');
+		# Not is($err, ''): without Devel::Cover the fuzzer's constructor warns
+		unlike($err, qr/unable to close filehandle/, 'c: no "unable to close filehandle" warning');
 	}
 
 	# d: a file that is write-only to us cannot be read for a rollback,

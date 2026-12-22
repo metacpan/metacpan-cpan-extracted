@@ -1,6 +1,8 @@
 use strict;
 use warnings;
 use Test::More;
+use lib 't/lib';
+use BI::Test::DashboardJs qw(dashboard_js dashboard_page);
 use Test::Mojo;
 use File::Temp ();
 use Test::Needs;
@@ -43,8 +45,9 @@ subtest 'New canvas starts with the current table' => sub {
 	$t->get_ok('/view/sales')->status_is(200)
 		->content_like(qr{id="save-analysis-panel"[^>]*data-left-spec="table:sales"}s,
 			'the New canvas panel knows the current table even though the URL has no l=')
-		->content_like(qr/var visuals = \[\{ kind: 'table'/,
-			'saving a new canvas builds a table visual');
+		;
+	like(dashboard_js(), qr/var visuals = \[\{ kind: 'table'/,
+		'saving a new canvas builds a table visual');
 
 	$t->get_ok('/pie?l=table:sales&cat=region&val=amount')->status_is(200)
 		->content_like(qr/id="new-canvas-btn"/, 'the chart page has a New canvas button')
@@ -68,7 +71,7 @@ subtest 'Table toolbar has a Map panel' => sub {
 	# Opening any of the other chart panels must close the Map panel, or two
 	# forms would be on screen at once.
 	my $body = $t->tx->res->body;
-	my ($list) = $body =~ /var BI_PANELS = \[([^\]]*)\]/;
+	my ($list) = dashboard_js() =~ /var BI_PANELS = \[([^\]]*)\]/;
 	like($list // '', qr/'map-panel'/, 'every chart panel closes the Map panel');
 };
 

@@ -1,6 +1,6 @@
 package API::Docker::Type::ContainerSummary::NetworkSettings;
 # ABSTRACT: Summary of the container's network settings
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::EndpointSettings;
 use namespace::clean;
@@ -23,7 +23,7 @@ API::Docker::Type::ContainerSummary::NetworkSettings - Summary of the container'
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 3.3.2 are described by their release commits.
 
+## 4.1.2 - 2026-12-22
+
+### Fixes
+
+- Judge a zoned IPv6 address without its zone ([`986bcce`](https://github.com/vpndetection-io/sdk-perl/commit/986bcce2c55ac90a8cafb8ed31ec7ae0d558d429))
+- Capped answer: say the organization's quota is used up ([`a1d8d56`](https://github.com/vpndetection-io/sdk-perl/commit/a1d8d56f0a70d44a19b4100e00b2f5067286b5bd))
+- Spec 2026.12.22: the ISP proxy confidence levels reworded ([`1304f7b`](https://github.com/vpndetection-io/sdk-perl/commit/1304f7b5e9299a31296fec1fe1bc5296d960a9ef))
+
 ## 4.1.1 - 2026-12-15
 
 ### Fixes

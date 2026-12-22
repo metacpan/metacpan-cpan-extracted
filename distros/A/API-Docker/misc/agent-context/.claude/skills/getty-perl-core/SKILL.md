@@ -64,10 +64,21 @@ Class-method-only modules too: `my ( $self, ... ) = @_;` and dispatch through `$
 
 ## Data
 
-- **`Path::Tiny`** for every file operation — not `File::Spec`, not bare `open`.
-- **`JSON::MaybeXS`** always — never `JSON::PP`, `JSON::XS`, `Cpanel::JSON::XS` directly. Encoders get `canonical => 1, convert_blessed => 1`. Booleans `JSON->true` / `JSON->false`, never `JSON::PP::true` barewords.
+- **`Path::Tiny`** for every file operation — not `File::Spec`, not bare `open`, not `IO::All`. Touching code or a requirement that uses `IO::All` directly → move exactly those imports, calls and requirements to `Path::Tiny` in the same change set; an unrelated edit does not start a repo-wide migration.
+- **`JSON::MaybeXS`** always — loaded and called as `JSON::MaybeXS`, never `JSON::PP`, `JSON::XS`, `Cpanel::JSON::XS` directly. Touching a direct import, call or requirement of one of those → replace exactly that spot in the same change set, nothing beyond it. Encoders get `canonical => 1, convert_blessed => 1`. Booleans `JSON->true` / `JSON->false`, never `JSON::PP::true` barewords.
 - **Every serializer is deterministic** — MessagePack `->canonical`, DBIC `serializer_options => { canonical => 1 }`, every format.
-- `$YAML::XS::Boolean = 'JSON::PP'` is a YAML::XS mode name, not a module choice — leave it.
+- **YAML booleans** take one of two forms. `'JSON::PP'` there is the YAML module's mode name, not a module choice, and creates no `JSON::PP` requirement:
+
+  ```perl
+  YAML::PP->new( boolean => 'JSON::PP' );
+
+  {
+    local $YAML::XS::Boolean = 'JSON::PP';
+    my $data = YAML::XS::Load($yaml);
+  }
+  ```
+
+  Scope `local $YAML::XS::Boolean` around each Load/Dump call you own; an assignment at module load time is not the target state.
 - **Align `=>`** in multi-line hashes when keys are of similar length; optional pairs inline: `$cond ? ( experimental => 1 ) : (),`
 
 ## Configuration and DBIC
@@ -84,8 +95,9 @@ Class-method-only modules too: `my ( $self, ... ) = @_;` and dispatch through `$
 
 ## cpanfile
 
-- **Requirements live in `cpanfile`**, not `dist.ini` prereq blocks.
-- **`requires 'Module::Name';`** — omit the version when unpinned, never `'0'`. A version means "or higher": `requires 'Foo', '5.0';`, never `'>= 5.0'`.
+- **Requirements live in `cpanfile`**, not `dist.ini` prereq blocks — a manual `[Prereqs]` block moves there.
+- **Every CPAN-capable distribution** (a `dist.ini` whose `[@Author::GETTY]` block does not set `no_cpan = 1`) **starts with exactly one top-level `requires 'perl', '<minimum>';`.** The minimum is the oldest Perl the distribution consciously supports and tests green on exactly that Perl — not a house default, not the dev machine's perl, not the result of searching downward.
+- **`requires 'Module::Name';`** — omit the version when unpinned: no version argument, never `'0'` or its zero equivalents (`'0.0'`). A version means "or higher": `requires 'Foo', '5.0';`, never `'>= 5.0'`. Touching a requirement with a zero version or a comparator string → rewrite exactly that one to the canonical form.
 - **Alphabetical**, phase blocks (`on test => sub {...}`) at the end.
 
 ### Getty-authored dependencies — CRITICAL

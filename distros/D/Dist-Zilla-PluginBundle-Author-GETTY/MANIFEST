@@ -27,7 +27,6 @@
 .github/workflows/dzil-perl-images.yml
 .github/workflows/simpici-provider.yml
 .gitignore
-.worktreeinclude
 CLAUDE.md
 Changes
 LICENSE
@@ -38,8 +37,6 @@ Makefile.PL
 README
 cpanfile
 dist.ini
-docs/superpowers/plans/2026-05-15-multi-target-docker-implementation.md
-docs/superpowers/specs/2026-05-15-multi-target-docker-design.md
 lib/Dist/Zilla/Plugin/Author/GETTY/Binary.pm
 lib/Dist/Zilla/Plugin/Author/GETTY/GitHubRelease.pm
 lib/Dist/Zilla/Plugin/Author/GETTY/GiteaMeta.pm
@@ -58,6 +55,7 @@ misc/agent-context/.claude/rules/.local.agent-delegation.md
 misc/agent-context/.claude/rules/.local.board-karr.md
 misc/agent-context/.claude/rules/.local.engineering-discipline.md
 misc/agent-context/.claude/rules/.local.getty-cpan-release.md
+misc/agent-context/.claude/rules/.local.git-shared-tree.md
 misc/agent-context/.claude/rules/.local.publish-gate.md
 misc/agent-context/.claude/rules/dist-zilla-pluginbundle-author-getty-rules.md
 misc/agent-context/.claude/skilletor.json
@@ -120,6 +118,7 @@ t/install_check.t
 t/irc_user.t
 t/karr_exclusion_build.t
 t/license_file.t
+t/manual_version.t
 t/no_cpan_release.t
 t/post_release_commit.t
 t/readme_exclusion.t

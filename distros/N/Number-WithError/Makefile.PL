@@ -16,8 +16,7 @@ WriteMakefile(
     },
 
     TEST_REQUIRES => {
-        'Test::More'       => '0.88',
-        'Test::LectroTest' => '0',
+        'Test::More' => '0.88',
     },
 
     PREREQ_PM => {

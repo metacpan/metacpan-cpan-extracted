@@ -1,6 +1,6 @@
 package API::Docker::Type::EndpointPortConfig;
 # ABSTRACT: One entry of C<EndpointSpec.Ports>
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -34,7 +34,7 @@ API::Docker::Type::EndpointPortConfig - One entry of C<EndpointSpec.Ports>
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

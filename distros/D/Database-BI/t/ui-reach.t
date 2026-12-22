@@ -23,6 +23,8 @@ use warnings;
 #
 #   prove -l t/ui-reach.t
 
+use lib 't/lib';
+use BI::Test::DashboardJs qw(dashboard_js dashboard_page);
 use Test::More;
 use Test::Mojo;
 use Mojo::DOM;
@@ -57,7 +59,7 @@ subtest 'every route is named by a page' => sub {
 		=~ /\$r->(?:get|post|put|patch|delete|any)\('([^']+)'/g;
 	ok(scalar(@routes) > 50, 'the routes are found');
 	my $pages = join '', map { Mojo::File->new($_)->slurp }
-		glob('templates/web/en/*.html.tt templates/web/en/layouts/*.html.tt');
+		glob('templates/web/en/*.html.tt templates/web/en/layouts/*.html.tt public/js/*.js public/js/dashboard/*.js');
 	# Reached on purpose without a page of their own: GET / is the home page
 	# itself, and /line is another name for /graph, which the pages use.
 	# /lookups/addresses is a recipe's addresses statement: no page sends it.
@@ -79,7 +81,7 @@ subtest 'lookups and extractions have panels, like the other saved columns' => s
 	ok((grep { $_ eq 'managers.csv' } @files), 'the lookup file menu lists the data directory');
 	ok($dom->at('#extract-col-sel option[value="email"]'), 'the extraction column menu lists the columns');
 
-	my $page = $t->tx->res->body;
+	my $page = dashboard_page($t->tx->res->body);
 	like($page, qr{fetch\('/lookups/list}, 'the lookup panel lists what is saved');
 	like($page, qr{biModelPost\('/lookups/save'}, 'saves');
 	like($page, qr{biModelPost\('/lookups/delete'}, 'and deletes');
@@ -282,7 +284,7 @@ subtest 'the map panel remembers one choice of columns, and forgets it' => sub {
 	$t->post_ok("/geo/save?$l&col=a&kind=lat&col=b")->status_is(400, 'a column without a kind is refused');
 	my $page = $t->get_ok('/view/sales')->status_is(200)->tx->res->body;
 	ok(Mojo::DOM->new($page)->at('#btn-map-forget'), 'the panel offers to forget them');
-	like($page, qr{'&replace=1'}, 'and Remember sends replace=1');
+	like(dashboard_page($page), qr{'&replace=1'}, 'and Remember sends replace=1');
 	$t->post_ok("/geo/delete?$l")->status_is(200);
 	$t->get_ok("/geo/list?$l")->json_is('/columns', {}, 'forgotten');
 };

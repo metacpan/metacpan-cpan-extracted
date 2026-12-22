@@ -24,6 +24,10 @@ $app->routes->post('/collections/:c/documents/import' => sub ($c) {
     ## Typesense answers 200 even when lines are rejected: one result line per
     ## document, each with its own flag.
     return $c->render(data => join("\n", ('{"success":true}') x $n)) if $mode eq 'allok';
+    ## the second batch is refused outright, the first one went through
+    return $c->render(status => 503, json => { message => 'Not Ready or Lagging' })
+        if $mode eq 'second_fails' && @bodies == 2;
+    return $c->render(data => join("\n", ('{"success":true}') x $n)) if $mode eq 'second_fails';
     my @out = ('{"success":true}') x $n;
     $out[0] = '{"success":false,"error":"Field `x` has been declared as int32"}';
     return $c->render(data => join("\n", @out));
@@ -78,6 +82,33 @@ subtest 'configurable action' => sub {
     local $mode = 'allok';
     $ts->documents->import_docs('p', [ { id => 1 } ], action => 'create');
     is($bodies[0]{action}, 'create', 'action=create');
+};
+
+subtest 'a failed batch reports what got through' => sub {
+    my @docs = map { { id => $_ } } 1 .. 6;
+
+    @bodies = ();
+    local $mode = 'second_fails';
+    my $r = eval { $ts->documents->import_docs('p', \@docs, batch_size => 3) };
+    my $err = $@;
+    ok(!$r, 'the import fails');
+    isa_ok($err, 'Typesense::Client::Error');
+    is($err->code, 503, 'with the HTTP error of the batch that failed');
+    is_deeply($err->partial, { total => 6, ok => 3, failed => 0, errors => [] },
+              'and partial: the first batch is indexed');
+
+    my $open = Typesense::Client->new(
+        url => "http://127.0.0.1:$port", api_key => 'k', fail_open => 1,
+        bulk_ua => Mojo::UserAgent->new(ioloop => Mojo::IOLoop->singleton)->request_timeout(10));
+    @bodies = ();
+    is($open->documents->import_docs('p', \@docs, batch_size => 3), undef, 'fail_open: undef');
+    is($open->last_error->partial->{ok}, 3, '... and the partial summary in last_error');
+};
+
+subtest 'batch_size must be a positive integer' => sub {
+    ## 0 used to loop forever
+    my $r = eval { $ts->documents->import_docs('p', [ { id => 1 } ], batch_size => 0) };
+    like($@, qr/batch_size/, 'dies instead');
 };
 
 subtest 'export' => sub {

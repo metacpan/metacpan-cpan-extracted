@@ -4,7 +4,7 @@ Database::BI - Web-based Business Intelligence viewer for data files
 
 ## Version
 
-0.027.0
+0.028.0
 
 ## Description
 
@@ -145,8 +145,9 @@ saved with the canvas, so a card put in row 4 stays in row 4 rather than
 being packed up the page.  **Add text** in the toolbar adds a card of plain
 text, for a title, an explanation or a credit (a web address in it is a link), with a font, a size in points, colours and
 an alignment of its own; it can hide its frame and header until it is pointed
-at, and a row holding only one-row text cards is as tall as its text.  Double-click the text, or use **Edit text**, to change it or
-to remove the card.  **Add current view** in the toolbar appends another
+at, and a row holding only one-row text cards is as tall as its text.  Double-click the text, or use **Edit text**, to change it.  **Remove** in any
+card's header takes that card off the canvas (the cards after it move up), so a
+saved picture is smaller; run the recipe again to bring it back.  **Add current view** in the toolbar appends another
 table, chart or map without leaving the canvas, and a status region announces
 the card and the new visual count; when the card's script has drawn it, the
 region says the chart or map has finished drawing, and if D3 or Leaflet could
@@ -418,6 +419,9 @@ perl Makefile.PL
                                        a file whose own name has a # is that file
     /../hostname/dir/file.csv          remote file via SFTP (hostname: A-Z a-z 0-9 . _ -,
                                        starting with a letter or digit, optionally user@)
+    hostname:/dir/file.csv             the same, written host:path (or user@host:path);
+                                       not on Windows; this computer's own name,
+                                       localhost or 127.0.0.1 means the file here
     redis:tablename|redis://host:port  Redis hash store (requires Redis module)
     mariadb:server/table               a table on a server in mariadb_servers
     mariadb:server                     lists that server's tables
@@ -1423,7 +1427,7 @@ it into frozen dates.
 
 The table page offers Time range in its filter bar only when one of the columns
 on the page holds dates or date-times (`YYYY-MM-DD`, the same with a time after
-`T` or a space, or `M/D/YYYY`) in every non-empty cell, and its column menu
+`T` or a space, `M/D/YYYY` or `D-Mon-YYYY`) in every non-empty cell, and its column menu
 lists only those columns.  A range already in force stays in the bar, so it can
 be changed or removed.
 
@@ -2496,7 +2500,9 @@ absolute is in `data_dir`, whoever runs the recipe and from wherever.
     file the pattern matches, with `*`, `?` and `[...]`, stacked in name
     order as Browse's _Combine selected_ does: fields and lookups are filed under
     the first), `url "ADDRESS"`, `mariadb SERVER/TABLE` or `spec "SPEC"` (any
-    spec the routes take, such as `redis:...`).
+    spec the routes take, such as `redis:...`).  A `file` PATH may be `host:/dir/file` or `user@host:/dir/file`: a file on
+    another computer, read over SFTP (not while `file_roots` is set), or the file
+    here when the host is this computer.  A `files` pattern is local only.
 
 - `join SOURCE on COLUMN` / `join SOURCE on COLUMN = COLUMN`
 
@@ -2595,7 +2601,8 @@ treemap     group                         category, value, colour, measure
 histogram   column                        bins
 map         place, or latitude and        size, add to each place, bounds,
             longitude                     heat, weight, shade, shade colour,
-                                          popup, zoom
+                                          colour, colour rule, colour
+                                          default, popup, zoom
 wordcloud   column                        top
 table       nothing                       columns, rows
 ```
@@ -2616,7 +2623,10 @@ A text card's `font` is `arial`, `georgia`, `times`, `verdana`,
 `trebuchet` or `courier`; `colour` and `background` are `#rrggbb`;
 `align` is `left`, `centre` or `right`.  It hides its frame until pointed
 at, as a new text card does, unless it says `framed`.  A web address in it is
-a link.  A map's `bounds` is `country`, `state`, `county`, `city`,
+a link.  A map's `colour COLUMN` colours its markers by that column's values; each
+`colour rule "VALUE" #rrggbb` line gives one value its colour (the first to match
+wins), and `colour default #rrggbb` colours the rest.  A map's `bounds` is
+`country`, `state`, `county`, `city`,
 `town` or `neighbourhood`.
 
 Anything else a stored card holds can be set by its stored name, with
@@ -3136,6 +3146,15 @@ export "failing.csv" to "~/reports"
     and `inventory.sqlite3` are both opened as SQLite databases without renaming.
     Excel `.xlsx` files are read by [Database::Abstraction](https://metacpan.org/pod/Database%3A%3AAbstraction), using
     `Spreadsheet::ParseXLSX`.
+
+    Any of them may be gzipped: `shop.csv.gz` is the table `shop`, and a rotated log
+    such as `vwf.log.1.gz` is read by what is inside it (CSV, TSV, PSV, JSON or XML).
+    The file is unzipped (in Perl, with no program needed) into a folder of its own
+    for as long as the table is open, up to 1 GiB, and several members joined
+    together are read as one.  A `.tar.gz` is not a table.  When `shop.csv` and
+    `shop.csv.gz` are side by side, the zipped one is read, as Database::Abstraction
+    does.  It works for `host:path` and `/../host/...` files too, which are unzipped
+    after they are fetched.
 
     A `.json` file is a table when it is a list of objects (each one a row), an
     object of objects (each key a row, shown in a column `id`, or `key` when the

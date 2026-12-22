@@ -61,10 +61,19 @@ subtest 'indentation'=>sub {
 };
 
 subtest 'Tangling'=>sub {
-	plan tests=>2;
-	my ($tfha,$tfna)=tempfile(undef,UNLINK => 1);
-	my ($tfhb,$tfnb)=tempfile(undef,UNLINK => 1);
+	plan tests=>4;
+	my ($tfha,$tfna)=tempfile(undef,UNLINK => 1); # target A
+	my ($tfhb,$tfnb)=tempfile(undef,UNLINK => 1); # target B
+	my ($tfhs,$tfns)=tempfile(undef,UNLINK => 1); # source file
+	my ($tfht,$tfnt)=tempfile(undef,UNLINK => 1); # imported source
 	close($tfha); close($tfhb);
+	my $import=qq|
+=for literate Say something in2resting
+
+	print "Hello world!\\n";
+
+=for literate .
+|;
 	my $doc=qq|
 =pod
 
@@ -81,11 +90,7 @@ Some text.
 
 =end literate
 
-=for literate Say something in2resting
-
-	print "Hello world!\\n";
-
-=for literate .
+=for literate:command import=$tfnt
 
 =begin literate $tfna
 
@@ -163,12 +168,11 @@ The print statement is constructed of two components.  With C<D< leading word >S
 
 =cut
 |;
+	print $tfhs $doc;    close($tfhs);
+	print $tfht $import; close($tfht);
 	#
 	my $literate=Pod::Literate->new();
-	$literate->accept_targets('literate','literate:command');
-	$literate->accept_codes('D');
-	$literate->expand_verbatim_tabs(0);
-	$literate->parse_string_document($doc);
+	$literate->parse_from_file($tfns);
 	#
 	my $result;
 	{ open(my $fh,'<',$tfna); local($/); $result=<$fh>; close($fh); }
@@ -197,14 +201,19 @@ use strict; use warnings;
 print "Second output!\n";
 print "Hello world!\n";
 |,'Generated second script');
+	#
+	#
+	my %index;
+	{ open(my $fh,'<',"$tfns.idx"); local($/); my $t=<$fh>; close($fh); eval($t) };
+	ok($index{reference}{'Fifty percent chance'}{'Inline conditional'},'Generated index:  reference');
+	is($index{declaration}{'Inline conditional'}[0]{loc}[0],'First target (6)','Generated index:  declaration');
+	unlink("$tfns.idx");
 };
 
 subtest 'invalid declarations'=>sub {
 	plan tests=>2;
 	my $doc=qq|=begin :literate Section\n\n  Code\n\n=end :literate\n|;
 	my $literate=Pod::Literate->new();
-	$literate->accept_targets('literate');
-	$literate->expand_verbatim_tabs(0);
 	eval { $literate->parse_string_document($doc) };
 	like($@,qr/not .*supported/,'=begin :literate');
 	#

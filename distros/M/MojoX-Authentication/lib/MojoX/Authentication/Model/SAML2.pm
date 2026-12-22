@@ -1,5 +1,5 @@
 package MojoX::Authentication::Model::SAML2;
-{ our $VERSION = '0.102' }
+{ our $VERSION = '0.104' }
 
 use v5.24;
 use Moo;
@@ -18,10 +18,12 @@ use MojoX::Authentication::Util qw< encode_name >;
 
 use constant DEFAULT_FOR => {
    name => 'saml2',
-   request_ttl => 30,
    user_key => 'key',
-   user_ttl => 5 * 60,
+   request_ttl    =>      3 * 60,
+   user_ttl       =>     60 * 60,
+   user_ttl_max   => 4 * 60 * 60,
    sig_hash => undef,
+   force_authn => 0,
 
    # we don't need to worry about backwards mappings here
    remaps => [
@@ -47,29 +49,6 @@ sub join_if_array ($x) {
    return join(', ', $x->@*);
 }
 
-sub coerce_cache ($x) {
-   # as a shortcut, if we're passed a MojoX::MojoDbWrap instance, we assume
-   # that we want a ::SAML2::Db cache using $x as its wmdb
-   $x = {
-      class => 'MojoX::Authentication::Model::SAML2::Db',
-      args => { wmdb => $x },
-   } if eval { $x->isa('MojoX::MojoDbWrap') };
-
-   # anything still blessed at this point is assumed to be a valid cache
-   return $x if blessed($x);
-
-   # set defaults and normalize
-   $x //= 'MojoX::Authentication::Model::SAML2::Hash';
-   $x = { class => $x } unless ref($x);
-
-   # extract (optional) args, normalizing them too
-   my $args = $x->{args} // [];
-   my @args = ref($args) eq 'ARRAY' ? $args->@* : $args->%*;
-
-   # time to create something
-   return use_module($x->{class})->new(@args);
-}
-
 sub coerce_idp ($x) {
    return $x if blessed($x);
    require Net::SAML2::IdP;
@@ -88,7 +67,9 @@ use namespace::clean;
 with 'MojoX::Authentication::Model::Role::Creator';
 with 'MojoX::Authentication::Model::Role::Remap';
 
-has cache => (is => 'ro', coerce => \&coerce_cache, default => undef);
+has _cache => (is => 'ro', init_arg => 'cache', default => undef);
+has cache => (is => 'lazy', init_arg => undef);
+has force_authn => (is => 'ro', default => DEFAULT_FOR->{force_authn});
 has idp => (is => 'ro', required => 1, coerce => \&coerce_idp);
 has name => (is => 'rw', default => DEFAULT_FOR->{name});
 has remaps => (is => 'ro', default => sub { DEFAULT_FOR->{remaps} });
@@ -97,11 +78,47 @@ has sig_hash => (is => 'ro', default => DEFAULT_FOR->{sig_hash});
 has sp_configuration => (is => 'ro', required => 1);
 has user_key  => (is => 'ro', default => DEFAULT_FOR->{user_key});
 has user_ttl  => (is => 'ro', default => DEFAULT_FOR->{user_ttl});
+has user_ttl_max => (is => 'ro', default => DEFAULT_FOR->{user_ttl_max});
 has username_validator => (is => 'lazy');
+
+sub _build_cache ($self) {
+   my $x = $self->_cache // 'MojoX::Authentication::Model::SAML2::Hash';
+
+   if (blessed($x)) {
+      return $x unless $x->isa('MojoX::MojoDbWrap');
+
+      # DWIM with the input "cache"
+      $x = {
+         class => 'MojoX::Authentication::Model::SAML2::Db',
+         args => { wmdb => $x },
+      };
+   }
+
+   # normalize
+   if (my $ref = ref($x)) {
+      ouch 400, "invalid SAML 2.0 cache ($ref)" if $ref ne 'HASH';
+   }
+   else {
+      $x = { class => $x };
+   }
+
+   # time to create something
+   my ($class, $args) = $x->@{qw< class args >};
+   return use_module($class)->new(
+      user_ttl     => $self->user_ttl,
+      user_ttl_max => $self->user_ttl_max,
+      (ref($args //= []) eq 'ARRAY' ? $args->@* : $args->%*),
+   );
+}
 
 sub _build_username_validator ($self) {
    return sub ($name) { return 'by all means' };
 };
+
+sub BUILD ($self, $args) {
+   $self->cache; # ensure it's built and validated
+
+}
 
 sub _key ($self, $prefix, $x) {
    my $bare = ref($x) eq 'HASH' ? $x->{$self->user_key} : $x;
@@ -109,10 +126,9 @@ sub _key ($self, $prefix, $x) {
    return "$prefix-$ename/$bare";
 }
 
-sub _cache_user ($self, $user, $ttl = undef) {
+sub _cache_user ($self, $user) {
    my $key = $self->_key(user => $user);
-   my $expire = time() + ($ttl //= $self->user_ttl);
-   $self->cache->set($user, $key, $expire);
+   $self->cache->set($user, $key);
    return $self;
 }
 
@@ -142,14 +158,14 @@ sub idp_login ($self) {
       issuer        => $sp_conf->{identifier},
       destination   => $sso_url,
       (defined($assertion_url) ? (assertion_url => $assertion_url) : ()),
+      force_authn   => $self->force_authn,
    );
 
    # Store the request's id for later verification
    my $id = $authnreq->id;
    my $key = $self->_key(authnreq_id => $id);
    my $ts = time();
-   my $expire = $ts + $self->request_ttl;
-   $self->cache->set({ ts => $ts }, $key, $expire);
+   $self->cache->set({ ts => $ts }, $key, $ts + $self->request_ttl);
 
    my $sig_hash = $self->sig_hash;
    my $redirect = Net::SAML2::Binding::Redirect->new(

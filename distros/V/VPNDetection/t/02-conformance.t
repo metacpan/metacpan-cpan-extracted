@@ -16,7 +16,7 @@ use VPNDetectionTest::Origin;
 my $corpus = VPNDetectionTest::corpus();
 
 use constant CAPPED_MESSAGE =>
-    "the organization's lookups with every field are used; this answer has the basics";
+    "the organization's quota is used up; this answer has the basics";
 
 my (%routes, @batch_sizes, @batch_sent);
 my $origin = VPNDetectionTest::Origin->new(sub {

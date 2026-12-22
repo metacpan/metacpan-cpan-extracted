@@ -1,6 +1,6 @@
 package API::Docker::Type::Runtime;
 # ABSTRACT: An L<OCI compliant|https://github.com/opencontainers/runtime-spec> runtime
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -28,7 +28,7 @@ API::Docker::Type::Runtime - An L<OCI compliant|https://github.com/opencontainer
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -64,11 +64,11 @@ in the L<OCI Runtime
 Specification|https://github.com/opencontainers/runtime-spec/blob/main/features.md>,
 in a JSON string representation.
 
-> B<Note>: The information returned in this field, including the >
-formatting of values and labels, should not be considered stable, > and may
-change without notice. B<The keys are the caller's data> and are never
-translated. Serialised as C<status> -- spelled out, because deriving it from
-the Perl name would produce C<Status>.
+B<Note>: The information returned in this field, including the formatting of
+values and labels, should not be considered stable, and may change without
+notice. B<The keys are the caller's data> and are never translated.
+Serialised as C<status> -- spelled out, because deriving it from the Perl
+name would produce C<Status>.
 
 =head1 SUPPORT
 

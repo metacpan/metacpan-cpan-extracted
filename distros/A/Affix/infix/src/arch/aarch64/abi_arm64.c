@@ -448,8 +448,6 @@ static infix_status generate_forward_prologue_arm64(code_buffer * buf, infix_cal
     emit_arm64_stp_pre_index(buf, true, X29_FP_REG, X30_LR_REG, SP_REG, -16);
     // `stp x19, x20, [sp, #-16]!` : Save callee-saved registers that we will use for our context.
     emit_arm64_stp_pre_index(buf, true, X19_REG, X20_REG, SP_REG, -16);
-    // `stp x21, x22, [sp, #-16]!`
-    emit_arm64_stp_pre_index(buf, true, X21_REG, X22_REG, SP_REG, -16);
     // `mov x29, sp` : Establish the new Frame Pointer after all registers are pushed.
     emit_arm64_mov_reg(buf, true, X29_FP_REG, SP_REG);
 
@@ -459,11 +457,11 @@ static infix_status generate_forward_prologue_arm64(code_buffer * buf, infix_cal
     if (layout->target_fn == nullptr) {  // Unbound trampoline args: (target_fn, ret_ptr, args_ptr) in X0, X1, X2.
         emit_arm64_mov_reg(buf, true, X19_REG, X0_REG);  // mov x19, x0 (x19 will hold target_fn)
         emit_arm64_mov_reg(buf, true, X20_REG, X1_REG);  // mov x20, x1 (x20 will hold ret_ptr)
-        emit_arm64_mov_reg(buf, true, X21_REG, X2_REG);  // mov x21, x2 (x21 will hold args_ptr)
+        emit_arm64_mov_reg(buf, true, X12_REG, X2_REG);  // mov x12, x2 (args_ptr, volatile)
     }
     else {                                               // Bound trampoline args: (ret_ptr, args_ptr) in X0, X1.
         emit_arm64_mov_reg(buf, true, X20_REG, X0_REG);  // mov x20, x0 (x20 = ret_ptr)
-        emit_arm64_mov_reg(buf, true, X21_REG, X1_REG);  // mov x21, x1 (x21 = args_ptr)
+        emit_arm64_mov_reg(buf, true, X12_REG, X1_REG);  // mov x12, x1 (args_ptr, volatile)
     }
     // Allocate stack space for arguments that will be passed on the stack.
     if (layout->total_stack_alloc > 0)
@@ -508,7 +506,7 @@ static infix_status generate_forward_argument_moves_arm64(code_buffer * buf,
         infix_type * type = arg_types[i];
         // Load the pointer to the current argument's data into scratch register x9.
         // x21 holds the base of the void** args_array.
-        emit_arm64_ldr_imm(buf, true, X9_REG, X21_REG, (int32_t)(i * sizeof(void *)));  // ldr x9, [x21, #offset]
+        emit_arm64_ldr_imm(buf, true, X9_REG, X12_REG, (int32_t)(i * sizeof(void *)));  // ldr x9, [x21, #offset]
         switch (loc->type) {
         case ARG_LOCATION_GPR:
             {
@@ -658,10 +656,11 @@ static infix_status generate_forward_argument_moves_arm64(code_buffer * buf,
  */
 static infix_status generate_forward_call_instruction_arm64(code_buffer * buf,
                                                             c23_maybe_unused infix_call_frame_layout * layout) {
-    if (layout->target_fn)
-        // For a bound trampoline, the target is hardcoded. Load it into X19.
-        emit_arm64_load_u64_immediate(buf, X19_REG, (uint64_t)layout->target_fn);
-    // For an unbound trampoline, X19 was already loaded from the first argument in the prologue.
+    if (layout->target_fn) {
+        emit_arm64_load_u64_immediate(buf, X16_REG, (uint64_t)layout->target_fn);
+        emit_arm64_blr_reg(buf, X16_REG);
+        return INFIX_SUCCESS;
+    }
     // `cbnz x19, #8` : If the target function pointer in x19 is not zero, branch 8 bytes forward.
     emit_arm64_cbnz(buf, true, X19_REG, 8);
     // `brk #0` : If the pointer was null, execute a breakpoint instruction to cause a deliberate crash.
@@ -790,7 +789,6 @@ static infix_status generate_forward_epilogue_arm64(code_buffer * buf,
     // mov sp, x29
     emit_arm64_mov_reg(buf, true, SP_REG, X29_FP_REG);
 
-    emit_arm64_ldp_post_index(buf, true, X21_REG, X22_REG, SP_REG, 16);        // ldp x21, x22, [sp], #16
     emit_arm64_ldp_post_index(buf, true, X19_REG, X20_REG, SP_REG, 16);        // ldp x19, x20, [sp], #16
     emit_arm64_ldp_post_index(buf, true, X29_FP_REG, X30_LR_REG, SP_REG, 16);  // ldp x29, x30, [sp], #16
     emit_arm64_ret(buf, X30_LR_REG);                                           // ret
@@ -1584,8 +1582,6 @@ static infix_status generate_direct_forward_argument_moves_arm64(code_buffer * b
 static infix_status generate_direct_forward_call_instruction_arm64(code_buffer * buf,
                                                                    infix_direct_call_frame_layout * layout) {
     emit_arm64_load_u64_immediate(buf, X19_REG, (uint64_t)layout->target_fn);
-    emit_arm64_cbnz(buf, true, X19_REG, 8);
-    emit_arm64_brk(buf, 0);
     emit_arm64_blr_reg(buf, X19_REG);
     return INFIX_SUCCESS;
 }

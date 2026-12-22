@@ -1,6 +1,8 @@
 use strict;
 use warnings;
 use Test::Most;
+use lib 't/lib';
+use BI::Test::DashboardJs qw(dashboard_js dashboard_page);
 use Test::Mojo;
 use Test::Mockingbird	qw(mock restore_all);
 use Readonly;
@@ -1154,8 +1156,8 @@ subtest 'GET /view/sales has chk-totals checkbox in toolbar' => sub {
 	$t->get_ok('/view/sales')
 	  ->status_is(200)
 	  ->content_like(qr/id="chk-totals"/, 'Totals checkbox input present in toolbar')
-	  ->content_like(qr/id="lbl-totals"/, 'Totals label present in toolbar')
-	  ->content_like(qr/buildTotals/,     'buildTotals JS function defined in page');
+	  ->content_like(qr/id="lbl-totals"/, 'Totals label present in toolbar');
+	like(dashboard_js(), qr/buildTotals/, 'buildTotals JS function defined in page');
 };
 
 subtest 'GET /view/sales chk-totals localStorage state includes totals key' => sub {
@@ -1170,11 +1172,12 @@ subtest 'GET /view/sales chk-totals localStorage state includes totals key' => s
 
 subtest 'GET /view/sales dashboard JS defines __biDropCallback and __biDropLabel hooks' => sub {
 	$t->get_ok('/view/sales')
-	  ->status_is(200)
-	  ->content_like(qr/__biDropCallback/, '__biDropCallback hook defined in dashboard JS')
-	  ->content_like(qr/__biDropLabel/,    '__biDropLabel hook defined in dashboard JS')
-	  ->content_like(qr/registerDropHooks/, 'registerDropHooks function defined')
-	  ->content_like(qr/clearDropHooks/,    'clearDropHooks function defined');
+	  ->status_is(200);
+	my $js = dashboard_js();
+	like($js, qr/__biDropCallback/, '__biDropCallback hook defined in dashboard JS');
+	like($js, qr/__biDropLabel/,    '__biDropLabel hook defined in dashboard JS');
+	like($js, qr/registerDropHooks/, 'registerDropHooks function defined');
+	like($js, qr/clearDropHooks/,    'clearDropHooks function defined');
 };
 
 

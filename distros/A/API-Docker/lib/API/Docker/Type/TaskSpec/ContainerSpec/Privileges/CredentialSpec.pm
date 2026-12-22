@@ -1,6 +1,6 @@
 package API::Docker::Type::TaskSpec::ContainerSpec::Privileges::CredentialSpec;
 # ABSTRACT: CredentialSpec for managed service account (Windows only)
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -28,7 +28,7 @@ API::Docker::Type::TaskSpec::ContainerSpec::Privileges::CredentialSpec - Credent
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -41,7 +41,7 @@ Load credential spec from a Swarm Config with the given ID. The specified
 config must also be present in the Configs field with the Runtime property
 set.
 
-> B<Note>: C<CredentialSpec.File>, C<CredentialSpec.Registry>, > and
+B<Note>: C<CredentialSpec.File>, C<CredentialSpec.Registry>, and
 C<CredentialSpec.Config> are mutually exclusive.
 
 =head2 file
@@ -53,7 +53,7 @@ directory, which defaults to C<C:\ProgramData\Docker\> on Windows.
 For example, specifying C<spec.json> loads
 C<C:\ProgramData\Docker\CredentialSpecs\spec.json>.
 
-> B<Note>: C<CredentialSpec.File>, C<CredentialSpec.Registry>, > and
+B<Note>: C<CredentialSpec.File>, C<CredentialSpec.Registry>, and
 C<CredentialSpec.Config> are mutually exclusive.
 
 =head2 registry
@@ -64,7 +64,7 @@ registry value must be located in:
 C<HKLM\SOFTWARE\Microsoft\Windows
 NT\CurrentVersion\Virtualization\Containers\CredentialSpecs>
 
-> B<Note>: C<CredentialSpec.File>, C<CredentialSpec.Registry>, > and
+B<Note>: C<CredentialSpec.File>, C<CredentialSpec.Registry>, and
 C<CredentialSpec.Config> are mutually exclusive.
 
 =head1 SUPPORT

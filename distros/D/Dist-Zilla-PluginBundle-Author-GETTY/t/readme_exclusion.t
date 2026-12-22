@@ -13,7 +13,7 @@ use Dist::Zilla::PluginBundle::Author::GETTY;
 
   is_deeply(
     $bundle->effective_gather_exclude_filename,
-    ['README.md', '.karr'],
+    ['README.md', '.karr', '.ack.md', '.worktreeinclude'],
     'README.md is excluded by default, .karr is also excluded for CPAN releases (the default)',
   );
 }
@@ -26,7 +26,7 @@ use Dist::Zilla::PluginBundle::Author::GETTY;
 
   is_deeply(
     $bundle->effective_gather_exclude_filename,
-    ['.karr'],
+    ['.karr', '.ack.md', '.worktreeinclude'],
     'include_readme opt-in disables the default README.md exclusion, but not the .karr exclusion (still a CPAN release by default)',
   );
 }
@@ -39,7 +39,7 @@ use Dist::Zilla::PluginBundle::Author::GETTY;
 
   is_deeply(
     $bundle->effective_gather_exclude_filename,
-    [ 'local/file', 'README.md', '.karr' ],
+    [ 'local/file', 'README.md', '.karr', '.ack.md', '.worktreeinclude' ],
     'custom gather exclusions are preserved alongside the default README.md and .karr exclusions',
   );
 }
@@ -55,7 +55,7 @@ use Dist::Zilla::PluginBundle::Author::GETTY;
 
   is_deeply(
     $bundle->effective_gather_exclude_filename,
-    ['.karr'],
+    ['.karr', '.ack.md', '.worktreeinclude'],
     '.karr is excluded exactly once even if also listed explicitly',
   );
 }
@@ -72,7 +72,7 @@ use Dist::Zilla::PluginBundle::Author::GETTY;
 
   is_deeply(
     $bundle->effective_gather_exclude_filename,
-    ['README.md'],
+    ['README.md', '.ack.md', '.worktreeinclude'],
     '.karr is NOT excluded when no_cpan = 1 (only README.md stays excluded by its own default)',
   );
 }

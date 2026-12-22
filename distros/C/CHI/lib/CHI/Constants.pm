@@ -1,5 +1,5 @@
 package CHI::Constants;
-$CHI::Constants::VERSION = '0.61';
+$CHI::Constants::VERSION = '0.63';
 use strict;
 use warnings;
 use base qw(Exporter);
@@ -26,7 +26,7 @@ CHI::Constants - Internal constants
 
 =head1 VERSION
 
-version 0.61
+version 0.63
 
 =head1 DESCRIPTION
 

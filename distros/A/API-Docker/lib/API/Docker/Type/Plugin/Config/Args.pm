@@ -1,6 +1,6 @@
 package API::Docker::Type::Plugin::Config::Args;
 # ABSTRACT: The command-line arguments a plugin accepts
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -31,7 +31,7 @@ API::Docker::Type::Plugin::Config::Args - The command-line arguments a plugin ac
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

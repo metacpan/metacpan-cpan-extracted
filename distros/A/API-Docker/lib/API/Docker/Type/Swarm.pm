@@ -1,6 +1,6 @@
 package API::Docker::Type::Swarm;
 # ABSTRACT: The body of the C<200> response to C<GET /swarm>
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::JoinTokens;
 use namespace::clean;
@@ -25,7 +25,7 @@ API::Docker::Type::Swarm - The body of the C<200> response to C<GET /swarm>
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

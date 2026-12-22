@@ -1,6 +1,6 @@
 package API::Docker::Type::Task;
 # ABSTRACT: One entry of the C<200> response to C<GET /tasks>
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::GenericResource;
 use API::Docker::Type::ObjectVersion;
@@ -69,7 +69,7 @@ API::Docker::Type::Task - One entry of the C<200> response to C<GET /tasks>
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

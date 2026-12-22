@@ -1,6 +1,6 @@
 package API::Docker::Type::ContainerBlkioStats;
 # ABSTRACT: BlkioStats stores all IO service stats for data read and write
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::ContainerBlkioStatEntry;
 use namespace::clean;
@@ -52,7 +52,7 @@ API::Docker::Type::ContainerBlkioStats - BlkioStats stores all IO service stats 
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

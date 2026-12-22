@@ -11,7 +11,7 @@ use File::Spec;
 use FFI::Platypus::ShareConfig;
 
 # ABSTRACT: Platform specific configuration.
-our $VERSION = '2.12'; # VERSION
+our $VERSION = '2.17'; # VERSION
 
 
 sub new
@@ -166,8 +166,11 @@ sub cxxld
 
   if($self->osname eq 'darwin')
   {
+    # the C compiler in ld can be a full path, as in
+    # "env MACOSX_DEPLOYMENT_TARGET=10.3 /usr/bin/cc" (gh#400), but
+    # environment assignments and options are left as they are
     my @cxx = @{ $self->cxx };
-    return [map { /^(cc|clang|gcc)$/ ? @cxx : $_ } @{ $self->ld }];
+    return [map { !/=/ && !/^-/ && m{^(?:.*/)?(?:cc|clang|gcc)$} ? @cxx : $_ } @{ $self->ld }];
   }
   else
   {
@@ -443,7 +446,7 @@ FFI::Build::Platform - Platform specific configuration.
 
 =head1 VERSION
 
-version 2.12
+version 2.17
 
 =head1 SYNOPSIS
 

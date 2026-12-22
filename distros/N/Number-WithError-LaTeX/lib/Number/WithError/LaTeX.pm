@@ -4,8 +4,9 @@ use 5.008;
 use strict;
 use warnings;
 
-our $VERSION = '0.06';
+our $VERSION = '0.10';
 
+use Number::WithError 1.10 ();
 use base 'Number::WithError';
 
 use base 'Exporter';
@@ -18,8 +19,6 @@ use Carp qw/croak/;
 
 sub witherror {	Number::WithError::LaTeX->new(@_) }
 sub witherror_big {	Number::WithError::LaTeX->new_big(@_) }
-
-use Params::Util qw/_ARRAY0/;
 
 
 =head1 NAME
@@ -103,9 +102,17 @@ exactly what the above examples demonstrated.
 
 The C<radix> parameter can set the radix (I<decimal point>) used. The default is
 a dot (C<.>). If you use a comma, LaTeX will generally typeset it in a way that
-results in a space after the comma. Since that is not desireable, using a C<,>
+results in a space after the comma. Since that is not desirable, using a C<,>
 as the radix results in the radix being set as C<,\!>. An example can be found
 in the synopsis.
+
+The C<mode> parameter is forwarded to C<Number::WithError>'s C<round()> or
+C<round_shared_exponent()> method (e.g. C<mode =E<gt> 'pdg'> for Particle Data
+Group 3-5-4 rounding).
+
+Setting C<shared_exponent =E<gt> 1> uses C<round_shared_exponent()> to factor
+out a common base-10 exponent across the number and all errors (e.g.
+C<(3.268 + 0.250 - 0.300 \pm 0.050) \cdot 10^{-4}>).
 
 =cut
 
@@ -128,21 +135,48 @@ sub latex {
 
 	my $enclose = $opt{enclose};
 	$enclose = '' if not defined $enclose;
-	$enclose = '' if _ARRAY0($enclose) and @$enclose != 2;
-	
-	my $str = "".$self->round();
+	$enclose = '' if ref($enclose) eq 'ARRAY' and @$enclose != 2;
 
-	my $result;
+	my $wrap = sub {
+		my ($body) = @_;
+		return ref($enclose) eq 'ARRAY'
+			? $enclose->[0] . $body . $enclose->[1]
+			: $enclose . $body . $enclose;
+	};
+
+	if ($opt{shared_exponent}) {
+		my $str = '' . $self->round_shared_exponent($opt{mode});
+		if ($str =~ /^\((.+)\)e([+-]?\d+)$/) {
+			my ($body, $exp) = ($1, 0 + $2);
+			$body =~ s/\./$radix/g;
+			$body =~ s/\+\/-/\\pm/g;
+			return $wrap->("($body) \\cdot 10^{$exp}");
+		}
+		if ($str !~ /(?:nan|inf)/i) {
+			$str =~ s/\./$radix/g;
+			$str =~ s/\+\/-/\\pm/g;
+			return $wrap->($str);
+		}
+	}
+
+	my $str = '' . $self->round($opt{mode});
+
+	if ($str =~ /(?:nan|inf)/i) {
+		$str =~ s/\+\/-/\\pm/g;
+		return $wrap->($str);
+	}
+
+	my $result = '';
 	pos($str) = 0;
 	my $p = -1;
 	my $number = 1;
 	while (defined pos($str) and pos($str) < length($str)) {
 		die "Failed to advance string parser at position $p in '$str'." if pos($str) == $p;
 		$p = pos($str);
-		
+
 		# number
 		if ($number) {
-			$str =~ /\G\s*$CFloatCapture\s*/cgo or die "Expected number starting at position $p in '$str'.";
+			$str =~ /\G\s*$CFloatCapture\s*/cg or die "Expected number starting at position $p in '$str'.";
 			my $sgn = $1;
 			my $num = $2;
 			my $exp = $3;
@@ -150,15 +184,15 @@ sub latex {
 			unless ($exp =~ s/^[eE]([+-]?)(\d+)$/" \\cdot 10^{".($1eq'-'?'-':'').(0+$2)."}"/e) {
 				$exp = ' \cdot 10^{0}';
 			}
-			
+
 			$num =~ s/\./$radix/;
-			
+
 			$result .= "$sgn$num$exp";
 			$number = 0;
 		}
 		# +/-, +, -
 		else {
-			$str =~ /\G\s*(\+\/\-|\+|\-)\s*/cgo or die "Expected operator (+/-, +, -) starting at position $p in '$str'.";
+			$str =~ /\G\s*(\+\/\-|\+|\-)\s*/cg or die "Expected operator (+/-, +, -) starting at position $p in '$str'.";
 			my $op = $1;
 			if ($op eq '+/-') {
 				$op = '\pm';
@@ -167,15 +201,9 @@ sub latex {
 			$result .= " $op ";
 			$number = 1;
 		}
-		
 	}
-	
-	if (_ARRAY0($enclose)) {
-		return $enclose->[0].$result.$enclose->[1];
-	}
-	else {
-		return $enclose.$result.$enclose;
-	}
+
+	return $wrap->($result);
 }
 
 =head2 latex_math
@@ -223,9 +251,9 @@ __END__
 
 =head1 SUPPORT
 
-Bugs should be reported via the CPAN bug tracker at
+Bugs should be reported via the GitHub issue tracker at
 
-L<http://rt.cpan.org/NoAuth/ReportBug.html?Queue=Number-WithError-LaTeX>
+L<https://github.com/tsee/p5-Number-WithError-LaTeX/issues>
 
 For other issues, contact the author.
 
@@ -240,22 +268,13 @@ use L<Math::Symbolic> to calculate larger formulas. Just assign a
 C<Number::WithError::LaTeX> object to the C<Math::Symbolic> variables and it should
 work.
 
-You also possibly want to have a look at the L<prefork> pragma.
-
-The test suite is implemented using the L<Test::LectroTest> module. In order to
-keep the total test time in reasonable bounds, the default number of test attempts
-to falsify the test properties is kept at a low number of 100. You can
-enable more rigorous testing by setting the environment variable
-C<PERL_TEST_ATTEMPTS> to a higher value. A value in the range of C<1500> to
-C<3000> is probably a good idea, but takes a long time to test.
-
 =head1 AUTHOR
 
-Steffen Mueller E<lt>modules at steffen-mueller dot netE<gt>, L<http://steffen-mueller.net/>
+Steffen Mueller E<lt>github@steffen-mueller.netE<gt>, L<http://steffen-mueller.net/>
 
 =head1 COPYRIGHT
 
-Copyright 2006 Steffen Mueller. All rights reserved.
+Copyright 2006, 2026 Steffen Mueller.
 
 This program is free software; you can redistribute
 it and/or modify it under the same terms as Perl itself.

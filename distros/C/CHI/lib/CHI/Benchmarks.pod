@@ -10,7 +10,7 @@ CHI::Benchmarks - Benchmarks of CHI and non-CHI drivers
 
 =head1 VERSION
 
-version 0.61
+version 0.63
 
 =head1 DESCRIPTION
 

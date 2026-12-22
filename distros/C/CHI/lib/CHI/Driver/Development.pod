@@ -10,7 +10,7 @@ CHI::Driver::Development - Manual for developing new CHI drivers
 
 =head1 VERSION
 
-version 0.61
+version 0.63
 
 =head1 SYNOPSIS
 
@@ -208,16 +208,19 @@ returns one key each time it is called. The closure should maintain state so
 that each key is only returned once.
 
 For example, here's the Memory driver's LRU implementation. It utilizes a hash
-containing the last used time for each key.
+containing the most recent access number for each key in the namespace.
 
    sub discard_policy_lru {
        my ($self) = @_;
    
-       my $last_used_time = $self->{metadata_for_namespace}->{last_used_time};
+       my $last_used = $self->{datastore}->{ CHI_Meta_Namespace() }->{lru}
+         ->{ $self->{namespace} }->{last_used};
        my @keys_in_lru_order =
-         sort { $last_used_time->{$a} <=> $last_used_time->{$b} } $self->get_keys;
+         sort { $last_used->{$a} <=> $last_used->{$b} }
+         keys %{ $self->{datastore}->{ $self->{namespace} } };
        return sub {
-           shift(@keys_in_lru_order);
+           return unless @keys_in_lru_order;
+           return $self->decode_key( shift @keys_in_lru_order );
        };
    }
 

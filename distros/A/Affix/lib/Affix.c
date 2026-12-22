@@ -12,22 +12,23 @@
 
 #include "Affix.h"
 #if defined(__sun) && !defined(alloca)
-#  include <alloca.h>    /* Solaris/Illumos only declare alloca() here (perl.h pulls it in on glibc/MSVC) */
+#include <alloca.h> /* Solaris/Illumos only declare alloca() here (perl.h pulls it in on glibc/MSVC) */
 #endif
 /* alloca() must always expand to the compiler builtin: several platforms
    (e.g. NetBSD aarch64/riscv64) do not export an alloca symbol from libc,
    and gcc emits an external reference unless it resolves to __builtin_alloca. */
 #if defined(_MSC_VER)
-#  define AFFIX_ALLOCA(_size) _alloca(_size)
+#define AFFIX_ALLOCA(_size) _alloca(_size)
 #elif defined(__GNUC__) || defined(__clang__)
-#  define AFFIX_ALLOCA(_size) __builtin_alloca(_size)
+#define AFFIX_ALLOCA(_size) __builtin_alloca(_size)
 #else
-#  define AFFIX_ALLOCA(_size) alloca(_size)
+#define AFFIX_ALLOCA(_size) alloca(_size)
 #endif
 
 static c23_maybe_unused void rebuild_affix_data(pTHX_ Affix * affix);
 static const infix_type * _resolve_type(pTHX_ const infix_type * type);
 static infix_library_t * _get_lib_from_registry(pTHX_ const char * path);
+static inline double affix_fast_sv_to_double(pTHX_ SV * sv);
 
 //
 static void _cleanup_arena(pTHX_ void * ptr) {
@@ -458,16 +459,28 @@ void Affix_trigger_backend(pTHX_ CV * cv) {
 }
 
 static infix_direct_value_t affix_marshaller_sint(void * sv_raw) {
-    dTHX;
     infix_direct_value_t val;
-    val.i64 = SvIV((SV *)sv_raw);
+    SV * sv = (SV *)sv_raw;
+    U32 flags = SvFLAGS(sv);
+    if (LIKELY((flags & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK)) {
+        val.i64 = (int64_t)SvIVX(sv);
+        return val;
+    }
+    dTHX;
+    val.i64 = SvIV(sv);
     return val;
 }
 
 static infix_direct_value_t affix_marshaller_uint(void * sv_raw) {
-    dTHX;
     infix_direct_value_t val;
-    val.u64 = SvUV((SV *)sv_raw);
+    SV * sv = (SV *)sv_raw;
+    U32 flags = SvFLAGS(sv);
+    if (LIKELY((flags & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK)) {
+        val.u64 = (uint64_t)SvUVX(sv);
+        return val;
+    }
+    dTHX;
+    val.u64 = SvUV(sv);
     return val;
 }
 
@@ -808,6 +821,54 @@ static void push_union(pTHX_ Affix * affix, const infix_type * type, SV * sv, vo
         return;                                                                   \
     }
 
+static uint8_t _compute_ptr_flags(pTHX_ const infix_type * type) {
+    uint8_t flags = 0;
+    const char * type_name = infix_type_get_name(type);
+    if (!type_name && type->category == INFIX_TYPE_NAMED_REFERENCE)
+        type_name = type->meta.named_reference.name;
+    if (type_name) {
+        if (strEQ(type_name, "Buffer") || strEQ(type_name, "@Buffer"))
+            flags |= AFFIX_PTR_BUFFER;
+        else if (strEQ(type_name, "SockAddr") || strEQ(type_name, "@SockAddr"))
+            flags |= AFFIX_PTR_SOCKADDR;
+        else if (strEQ(type_name, "StringList") || strEQ(type_name, "@StringList"))
+            flags |= AFFIX_PTR_NAMED_STRINGLIST | AFFIX_PTR_STRINGLIST;
+    }
+    if (!(flags & AFFIX_PTR_STRINGLIST) && is_string_list_type(aTHX_ type))
+        flags |= AFFIX_PTR_STRINGLIST;
+
+    const infix_type * pointee = type->meta.pointer_info.pointee_type;
+    if (pointee) {
+        const char * pointee_name = infix_type_get_name(pointee);
+        if (!pointee_name && pointee->category == INFIX_TYPE_NAMED_REFERENCE)
+            pointee_name = pointee->meta.named_reference.name;
+        if (pointee_name) {
+            if (strEQ(pointee_name, "File") || strEQ(pointee_name, "@File"))
+                flags |= AFFIX_PTR_FILE;
+            else if (strEQ(pointee_name, "PerlIO") || strEQ(pointee_name, "@PerlIO"))
+                flags |= AFFIX_PTR_PERLIO;
+        }
+        const infix_type * res = resolve_type(aTHX_ pointee);
+        if (res) {
+            switch (res->category) {
+            case INFIX_TYPE_REVERSE_TRAMPOLINE:
+                flags |= AFFIX_PTR_CALLBACK;
+                break;
+            case INFIX_TYPE_VOID:
+            case INFIX_TYPE_STRUCT:
+            case INFIX_TYPE_UNION:
+            case INFIX_TYPE_ARRAY:
+            case INFIX_TYPE_VECTOR:
+            case INFIX_TYPE_COMPLEX:
+                flags |= AFFIX_PTR_MAYBE_LAZY;
+                break;
+            default:
+                break;
+            }
+        }
+    }
+    return flags;
+}
 static Affix_Opcode get_opcode_for_type(pTHX_ const infix_type * type) {
     switch (type->category) {
     case INFIX_TYPE_PRIMITIVE:
@@ -969,7 +1030,6 @@ static Affix_Opcode get_ret_opcode_for_type(pTHX_ const infix_type * type) {
                  pointee->meta.primitive_id == INFIX_PRIMITIVE_UINT32) &&
                 infix_type_get_size(pointee) == sizeof(wchar_t))
                 return OP_RET_PTR_WCHAR;
-
         }
         return OP_RET_PTR;
     }
@@ -1146,29 +1206,15 @@ static void plan_step_push_pointer(pTHX_ Affix * affix,
         return;
     }
 
-    const char * type_name = infix_type_get_name(type);
-    if (!type_name && type->category == INFIX_TYPE_NAMED_REFERENCE)
-        type_name = type->meta.named_reference.name;
-    if ((type_name &&
-         (strEQ(type_name, "Buffer") || strEQ(type_name, "@Buffer") || strEQ(type_name, "SockAddr") ||
-          strEQ(type_name, "@SockAddr") || strEQ(type_name, "StringList") || strEQ(type_name, "@StringList"))) ||
-        (is_string_list_type(aTHX_ type) && SvROK(sv) && SvTYPE(SvRV(sv)) == SVt_PVAV)) {
+    const uint8_t pflags = step->data.ptr_flags;
+    if ((pflags &
+         (AFFIX_PTR_BUFFER | AFFIX_PTR_SOCKADDR | AFFIX_PTR_NAMED_STRINGLIST | AFFIX_PTR_FILE | AFFIX_PTR_PERLIO)) ||
+        ((pflags & AFFIX_PTR_STRINGLIST) && SvROK(sv) && SvTYPE(SvRV(sv)) == SVt_PVAV)) {
         sv2ptr(aTHX_ affix, sv, c_arg_ptr, type);
         return;
     }
 
-    const char * pointee_name = infix_type_get_name(pointee_type);
-    if (!pointee_name && pointee_type->category == INFIX_TYPE_NAMED_REFERENCE)
-        pointee_name = pointee_type->meta.named_reference.name;
-    if (pointee_name &&
-        (strEQ(pointee_name, "File") || strEQ(pointee_name, "@File") || strEQ(pointee_name, "PerlIO") ||
-         strEQ(pointee_name, "@PerlIO"))) {
-        sv2ptr(aTHX_ affix, sv, c_arg_ptr, type);
-        return;
-    }
-
-    if (pointee_type->category == INFIX_TYPE_REVERSE_TRAMPOLINE &&
-        (SvTYPE(sv) == SVt_PVCV || (SvROK(sv) && SvTYPE(SvRV(sv)) == SVt_PVCV))) {
+    if ((pflags & AFFIX_PTR_CALLBACK) && (SvTYPE(sv) == SVt_PVCV || (SvROK(sv) && SvTYPE(SvRV(sv)) == SVt_PVCV))) {
         push_reverse_trampoline(aTHX_ affix, pointee_type, sv, c_arg_ptr);
         return;
     }
@@ -1217,9 +1263,10 @@ static void plan_step_push_pointer(pTHX_ Affix * affix,
             : pointee_type;
         if (!copy_type)
             return;
-        void * dest_c_ptr =
-            infix_arena_alloc(_affix_call_args_arena(aTHX_ affix), infix_type_get_size(copy_type),
-                              infix_type_get_alignment(copy_type));
+        void * dest_c_ptr = infix_arena_alloc(
+            _affix_call_args_arena(aTHX_ affix), infix_type_get_size(copy_type), infix_type_get_alignment(copy_type));
+        if (copy_type->category != INFIX_TYPE_STRUCT && copy_type->category != INFIX_TYPE_UNION)
+            memset(dest_c_ptr, 0, infix_type_get_size(copy_type));
         SV * sv_to_marshal = (SvTYPE(rv) == SVt_PVHV) ? sv : rv;
         sv2ptr(aTHX_ affix, sv_to_marshal, dest_c_ptr, copy_type);
         *(void **)c_arg_ptr = dest_c_ptr;
@@ -1365,8 +1412,8 @@ static void plan_step_push_array(pTHX_ Affix * affix,
 
 
     // Allocate transient memory in the args_arena
-    void * temp_array = infix_arena_alloc(_affix_call_args_arena(aTHX_ affix), total_size > 0 ? total_size : 1,
-                                          infix_type_get_alignment(element_type));
+    void * temp_array = infix_arena_alloc(
+        _affix_call_args_arena(aTHX_ affix), total_size > 0 ? total_size : 1, infix_type_get_alignment(element_type));
     if (!temp_array)
         croak("Failed to allocate memory for array argument");
 
@@ -1495,30 +1542,6 @@ static void plan_step_push_callback(pTHX_ Affix * affix,
     void * c_arg_ptr = (char *)args_buffer + step->data.c_arg_offset;
     c_args[step->data.index] = c_arg_ptr;
     push_reverse_trampoline(aTHX_ affix, type, sv, c_arg_ptr);
-}
-
-static c23_maybe_unused void plan_step_call_c_function(pTHX_ Affix * affix,
-                                      Affix_Plan_Step * step,
-                                      SV ** perl_stack_frame,
-                                      void * args_buffer,
-                                      void ** c_args,
-                                      void * ret_buffer) {
-    PERL_UNUSED_VAR(step);
-    PERL_UNUSED_VAR(perl_stack_frame);
-    PERL_UNUSED_VAR(args_buffer);
-    affix->cif(ret_buffer, c_args);
-}
-
-static c23_maybe_unused void plan_step_pull_return_value(pTHX_ Affix * affix,
-                                        Affix_Plan_Step * step,
-                                        SV ** perl_stack_frame,
-                                        void * args_buffer,
-                                        void ** c_args,
-                                        void * ret_buffer) {
-    PERL_UNUSED_VAR(perl_stack_frame);
-    PERL_UNUSED_VAR(args_buffer);
-    PERL_UNUSED_VAR(c_args);
-    step->data.pull_handler(aTHX_ affix, affix->return_sv, step->data.type, ret_buffer, affix->ret_readonly);
 }
 
 Affix_Step_Executor get_plan_step_executor(const infix_type * type) {
@@ -1792,479 +1815,588 @@ Affix_Out_Param_Writer get_out_param_writer(const infix_type * pointee_type) {
 // On little-endian, the low-order bytes are at offset 0; on big-endian they are
 // at (sizeof(IV) - target_size). BYTEORDER is defined by perl's config.h.
 #if BYTEORDER == 0x12345678 || BYTEORDER == 0x1234
-#  define AFFIX_INT_BYTE_OFFSET(iv_size, target_size) 0
+#define AFFIX_INT_BYTE_OFFSET(iv_size, target_size) 0
 #else
-#  define AFFIX_INT_BYTE_OFFSET(iv_size, target_size) ((iv_size) - (target_size))
+#define AFFIX_INT_BYTE_OFFSET(iv_size, target_size) ((iv_size) - (target_size))
 #endif
 
 // Attempt to point c_args directly at the SV's IV slot when it holds a valid
 // public integer value. The trampoline reads only the target type's bytes with
 // the correct sign/zero extension, so low-byte truncation matches the fallback.
-#define AFFIX_TRY_DIRECT_INT(sv, flags, target_size, dest)                                       \
-    if (LIKELY((flags & SVf_IOK) && !(flags & SVs_GMG) && !SvROK(sv) &&                          \
-               (target_size) <= sizeof(IV))) {                                                   \
-        dest = (void *)((char *)&SvIVX(sv) + AFFIX_INT_BYTE_OFFSET(sizeof(IV), (target_size)));  \
-        DISPATCH();                                                                              \
+#define AFFIX_TRY_DIRECT_INT(sv, flags, target_size, dest)                                             \
+    if (LIKELY(((flags) & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK && (target_size) <= sizeof(IV))) { \
+        dest = (void *)((char *)&SvIVX(sv) + AFFIX_INT_BYTE_OFFSET(sizeof(IV), (target_size)));        \
+        DISPATCH();                                                                                    \
     }
 
 // Forward declaration for the lazy rebuilder
 static void rebuild_affix_data(pTHX_ Affix * affix);
 
 // We use a macro to generate two variants (Stack vs Arena) to ensure logic sync.
-#define GENERATE_TRIGGER_XSUB(NAME, USE_STACK_ALLOC)                                                            \
-    void NAME(pTHX_ CV * cv) {                                                                                  \
-        if (UNLIKELY(PL_dirty))                                                                                 \
-            return;                                                                                             \
-        dSP;                                                                                                    \
-        dAXMARK;                                                                                                \
-        dXSTARG;                                                                                                \
-        Affix * affix = (Affix *)CvXSUBANY(cv).any_ptr;                                                         \
-                                                                                                                \
-        if (UNLIKELY(!affix->infix))                                                                            \
-            rebuild_affix_data(aTHX_ affix);                                                                    \
-                                                                                                                \
-        I32 items = (I32)(SP - MARK);                                                                           \
-        /* LAZY REBUILD: If we are in a new thread and data hasn't been built yet */                            \
-        if (UNLIKELY(!affix->infix))                                                                            \
-            rebuild_affix_data(aTHX_ affix);                                                                    \
-                                                                                                                \
-        if (UNLIKELY((SP - MARK) != affix->num_args))                                                           \
-            croak("Wrong number of arguments. Expected %d, got %d", (int)affix->num_args, (int)(SP - MARK));    \
-                                                                                                                \
-        register Affix_Plan_Step * step = affix->plan;                                                          \
-        if (UNLIKELY(affix->maybe_lazy_args)) {                                                          \
-        for (I32 i = 0; i < items; i++) {                                                                       \
-            SV * arg = ST(i);                                                                                   \
-            SV * target = (arg && SvROK(arg)) ? SvRV(arg) : arg;                                                \
-            if (target && SvMAGICAL(target)) {                                                                  \
-                MAGIC * mg = mg_find(target, PERL_MAGIC_ext);                                                   \
-                if (mg && (mg->mg_virtual == &vtbl_lazy_aggregate || mg->mg_virtual == &vtbl_array)) {          \
-                    if (mg->mg_virtual->svt_set)                                                                \
-                        mg->mg_virtual->svt_set(aTHX_ target, mg);                                              \
-                }                                                                                               \
-            }                                                                                                   \
-        }                                                                                                       \
-                                                                                                                \
-        }                                                                                                  \
-        /* The argument arena is built on demand by _affix_call_args_arena().
-         * Resetting it here also drops any pointer left over from an earlier
-         * call whose scope has already released it. */                                                      \
-        affix->call_args_arena = nullptr;                                                                       \
-                                                                                                                \
-        /* ALLOCATION STRATEGY */                                                                               \
-        void * args_buffer;                                                                                     \
-        if (USE_STACK_ALLOC && affix->total_args_size <= 2048) {                                                \
-            /* Fast path: Stack allocation if under 2k */                                                       \
-            args_buffer = AFFIX_ALLOCA(affix->total_args_size);                                                 \
-            if (!affix->all_plain_scalars)                                                                      \
-                memset(args_buffer, 0, affix->total_args_size);                                                     \
-        }                                                                                                       \
-        else {                                                                                                  \
-            /* Slow path: Arena allocation */                                                                   \
-            args_buffer = infix_arena_calloc(_affix_call_args_arena(aTHX_ affix), 1, affix->total_args_size, 64);\
-        }                                                                                                       \
-                                                                                                                \
-        size_t c_args_alloc_size = affix->num_args * sizeof(void *);                                            \
-        register void ** c_args;                                                                                \
-        if (c_args_alloc_size <= 2048)                                                                          \
-            c_args = (void **)AFFIX_ALLOCA(c_args_alloc_size);                                                  \
-        else {                                                                                                  \
-            Newx(c_args, affix->num_args, void *);                                                              \
-            SAVEFREEPV(c_args);                                                                                 \
-        }                                                                                                       \
-        if (!affix->all_plain_scalars)                                                                          \
-            memset(c_args, 0, c_args_alloc_size);                                                                   \
-                                                                                                                \
-        size_t ret_size = affix->ret_type->size;                                                                \
-        size_t ret_align = affix->ret_type->alignment;                                                          \
-        if (ret_align < 1)                                                                                      \
-            ret_align = 1;                                                                                      \
-        void * ret_buffer;                                                                                      \
-        if (ret_size <= 2048) {                                                                                 \
-            char * raw = (char *)AFFIX_ALLOCA(ret_size + ret_align);                                            \
-            UV addr = PTR2UV(raw);                                                                              \
-            addr = ((addr + (UV)ret_align - 1) / (UV)ret_align) * (UV)ret_align;                                \
-            ret_buffer = INT2PTR(void *, addr);                                                                 \
-            if (!affix->all_plain_scalars)                                                                      \
-                memset(ret_buffer, 0, ret_size);                                                                    \
-        }                                                                                                       \
-        else {                                                                                                  \
-            ret_buffer = infix_arena_calloc(_affix_call_args_arena(aTHX_ affix), 1, ret_size, ret_align);       \
-        }                                                                                                       \
-                                                                                                                \
-        DEFINE_DISPATCH_TABLE();                                                                                \
-                                                                                                                \
-        DISPATCH_START();                                                                                       \
-                                                                                                                \
-CASE_OP_PUSH_BOOL:                                                                                              \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            *(bool *)ptr = SvTRUE(sv);                                                                          \
-            c_args[step->data.index] = ptr;                                                                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_SINT8:                                                                                             \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            U32 flags = SvFLAGS(sv);                                                                            \
-            AFFIX_TRY_DIRECT_INT(sv, flags, sizeof(int8_t), c_args[step->data.index])                           \
-            *(int8_t *)ptr = (int8_t)SvIV(sv);                                                                  \
-            c_args[step->data.index] = ptr;                                                                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_UINT8:                                                                                             \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            U32 flags = SvFLAGS(sv);                                                                            \
-            AFFIX_TRY_DIRECT_INT(sv, flags, sizeof(uint8_t), c_args[step->data.index])                          \
-            *(uint8_t *)ptr = (uint8_t)SvUV(sv);                                                                \
-            c_args[step->data.index] = ptr;                                                                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_SINT16:                                                                                            \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            U32 flags = SvFLAGS(sv);                                                                            \
-            AFFIX_TRY_DIRECT_INT(sv, flags, sizeof(int16_t), c_args[step->data.index])                          \
-            *(int16_t *)ptr = (int16_t)SvIV(sv);                                                                \
-            c_args[step->data.index] = ptr;                                                                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_UINT16:                                                                                            \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            U32 flags = SvFLAGS(sv);                                                                            \
-            AFFIX_TRY_DIRECT_INT(sv, flags, sizeof(uint16_t), c_args[step->data.index])                         \
-            *(uint16_t *)ptr = (uint16_t)SvUV(sv);                                                              \
-            c_args[step->data.index] = ptr;                                                                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_SINT32:                                                                                            \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            U32 flags = SvFLAGS(sv);                                                                            \
-            AFFIX_TRY_DIRECT_INT(sv, flags, sizeof(int32_t), c_args[step->data.index])                          \
-            *(int32_t *)ptr = (int32_t)SvIV(sv);                                                                \
-            c_args[step->data.index] = ptr;                                                                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_UINT32:                                                                                            \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            U32 flags = SvFLAGS(sv);                                                                            \
-            AFFIX_TRY_DIRECT_INT(sv, flags, sizeof(uint32_t), c_args[step->data.index])                         \
-            *(uint32_t *)ptr = (uint32_t)SvUV(sv);                                                              \
-            c_args[step->data.index] = ptr;                                                                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_SINT64:                                                                                            \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            U32 flags = SvFLAGS(sv);                                                                            \
-            AFFIX_TRY_DIRECT_INT(sv, flags, sizeof(int64_t), c_args[step->data.index])                          \
-            *(int64_t *)ptr = (int64_t)SvIV(sv);                                                                \
-            c_args[step->data.index] = ptr;                                                                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_UINT64:                                                                                            \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            U32 flags = SvFLAGS(sv);                                                                            \
-            AFFIX_TRY_DIRECT_INT(sv, flags, sizeof(uint64_t), c_args[step->data.index])                         \
-            *(uint64_t *)ptr = (uint64_t)SvUV(sv);                                                              \
-            c_args[step->data.index] = ptr;                                                                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_SINT128:                                                                                           \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            sv_to_int128_safe(sv, ptr);                                                                         \
-            c_args[step->data.index] = ptr;                                                                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_UINT128:                                                                                           \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            sv_to_uint128_safe(sv, ptr);                                                                        \
-            c_args[step->data.index] = ptr;                                                                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_FLOAT16:                                                                                           \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            *(infix_float16_t *)ptr = float_to_half((float)SvNV(sv));                                           \
-            c_args[step->data.index] = ptr;                                                                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_FLOAT:                                                                                             \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            U32 flags = SvFLAGS(sv);                                                                            \
-            if (LIKELY(flags & SVf_NOK))                                                                        \
-                *(float *)ptr = (float)SvNVX(sv);                                                               \
-            else if (flags & SVf_IOK)                                                                           \
-                *(float *)ptr = (float)((flags & SVf_IVisUV) ? SvUVX(sv) : SvIVX(sv));                          \
-            else                                                                                                \
-                *(float *)ptr = (float)SvNV(sv);                                                                \
-            c_args[step->data.index] = ptr;                                                                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_DOUBLE:                                                                                            \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            U32 flags = SvFLAGS(sv);                                                                            \
-            /* Point the generic trampoline at the SV's NV when it is safe to do so. */                         \
-            if (LIKELY((flags & SVf_NOK) && !(flags & SVs_GMG) && !SvROK(sv) &&                                 \
-                       (sizeof(NV) == sizeof(double)))) {                                                      \
-                c_args[step->data.index] = (void *)&SvNVX(sv);                                                  \
-                DISPATCH();                                                                                     \
-            }                                                                                                   \
-            if (LIKELY(flags & SVf_NOK))                                                                        \
-                *(double *)ptr = SvNVX(sv);                                                                     \
-            else if (flags & SVf_IOK)                                                                           \
-                *(double *)ptr = (double)((flags & SVf_IVisUV) ? SvUVX(sv) : SvIVX(sv));                        \
-            else                                                                                                \
-                *(double *)ptr = (double)SvNV(sv);                                                              \
-            c_args[step->data.index] = ptr;                                                                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_LONGDOUBLE:                                                                                        \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            U32 flags = SvFLAGS(sv);                                                                            \
-            if (LIKELY(flags & SVf_NOK))                                                                        \
-                *(long double *)ptr = SvNVX(sv);                                                                \
-            else if (flags & SVf_IOK)                                                                           \
-                *(long double *)ptr = (long double)((flags & SVf_IVisUV) ? SvUVX(sv) : SvIVX(sv));              \
-            else                                                                                                \
-                *(long double *)ptr = (long double)SvNV(sv);                                                    \
-            c_args[step->data.index] = ptr;                                                                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_PTR_CHAR:                                                                                          \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            /* Point the trampoline straight at the SV's PV slot when it holds a plain string. */               \
-            if (LIKELY(SvPOK_nog(sv) && !SvROK(sv))) {                                                           \
-                c_args[step->data.index] = (void *)&SvPVX(sv);                                                  \
-                DISPATCH();                                                                                     \
-            }                                                                                                   \
-            c_args[step->data.index] = ptr;                                                                     \
-            if (SvPOK(sv))                                                                                      \
-                *(const char **)ptr = SvPV_nolen(sv);                                                           \
-            else if (!SvOK(sv))                                                                                 \
-                *(void **)ptr = nullptr;                                                                        \
-            else if (is_pin_v2(aTHX_ sv))                                                                       \
-                *(void **)ptr = get_address_v2(aTHX_ sv);                                                       \
-            else                                                                                                \
-                step->executor(aTHX_ affix, step, &ST(0), args_buffer, c_args, ret_buffer);                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_PTR_WCHAR:                                                                                         \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            c_args[step->data.index] = ptr;                                                                     \
-            if (SvPOK(sv)) {                                                                                    \
-                STRLEN len;                                                                                     \
-                U8 * s = (U8 *)SvPVutf8(sv, len);                                                               \
-                U8 * e = s + len;                                                                               \
-                size_t el_sz = sizeof(wchar_t);                                                                 \
-                wchar_t * wbuf =                                                                                \
-                    (wchar_t *)infix_arena_alloc(_affix_call_args_arena(aTHX_ affix), (len + 1) * el_sz, el_sz);\
-                wchar_t * d = wbuf;                                                                             \
-                while (s < e) {                                                                                 \
-                    STRLEN rlen;                                                                                \
-                    UV uv = utf8_to_uvchr_buf(s, e, &rlen);                                                     \
-                    if (rlen == 0)                                                                              \
-                        break;                                                                                  \
-                    if (el_sz == 2 && uv > 0xFFFF) {                                                            \
-                        uv -= 0x10000;                                                                          \
-                        *d++ = (wchar_t)((uv >> 10) + 0xD800);                                                  \
-                        *d++ = (wchar_t)((uv & 0x3FF) + 0xDC00);                                                \
-                    }                                                                                           \
-                    else                                                                                        \
-                        *d++ = (wchar_t)uv;                                                                     \
-                    s += rlen;                                                                                  \
-                }                                                                                               \
-                *d = 0;                                                                                         \
-                *(wchar_t **)ptr = wbuf;                                                                        \
-            }                                                                                                   \
-            else if (!SvOK(sv))                                                                                 \
-                *(void **)ptr = nullptr;                                                                        \
-            else if (is_pin_v2(aTHX_ sv))                                                                       \
-                *(void **)ptr = get_address_v2(aTHX_ sv);                                                       \
-            else                                                                                                \
-                step->executor(aTHX_ affix, step, &ST(0), args_buffer, c_args, ret_buffer);                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_POINTER:                                                                                           \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            c_args[step->data.index] = ptr;                                                                     \
-            void * addr = get_address_v2(aTHX_ sv);                                                             \
-            if (addr)                                                                                           \
-                *(void **)ptr = addr;                                                                           \
-            else if (is_pin_v2(aTHX_ sv))                                                                       \
-                *(void **)ptr = get_address_v2(aTHX_ sv);                                                       \
-            else if (!SvOK(sv) && SvREADONLY(sv))                                                               \
-                *(void **)ptr = nullptr;                                                                        \
-            else                                                                                                \
-                step->executor(aTHX_ affix, step, &ST(0), args_buffer, c_args, ret_buffer);                     \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_SV:                                                                                                \
-        {                                                                                                       \
-            /* The Perl stack slot is already an SV **; hand it to the trampoline directly. */                  \
-            c_args[step->data.index] = &ST(step->data.index);                                                   \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_VECTOR:                                                                                            \
-        {                                                                                                       \
-            SV * sv = ST(step->data.index);                                                                     \
-            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                         \
-            c_args[step->data.index] = ptr;                                                                     \
-            if (SvPOK(sv)) {                                                                                    \
-                STRLEN len;                                                                                     \
-                const char * buf = SvPV(sv, len);                                                               \
-                size_t sz = infix_type_get_size(step->data.type);                                               \
-                if (len >= sz) {                                                                                \
-                    memcpy(ptr, buf, sz);                                                                       \
-                    DISPATCH();                                                                                 \
-                }                                                                                               \
-            }                                                                                                   \
-            step->executor(aTHX_ affix, step, &ST(0), args_buffer, c_args, ret_buffer);                         \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_PUSH_STRUCT:                                                                                            \
-CASE_OP_PUSH_UNION:                                                                                             \
-CASE_OP_PUSH_ARRAY:                                                                                             \
-CASE_OP_PUSH_CALLBACK:                                                                                          \
-CASE_OP_PUSH_ENUM:                                                                                              \
-CASE_OP_PUSH_COMPLEX:                                                                                           \
-        {                                                                                                       \
-            step->executor(aTHX_ affix, step, &ST(0), args_buffer, c_args, ret_buffer);                         \
-            DISPATCH();                                                                                         \
-        }                                                                                                       \
-CASE_OP_DONE:                                                                                                   \
-        DISPATCH_END();                                                                                         \
-                                                                                                                \
-        affix->cif(ret_buffer, c_args);                                                                         \
-                                                                                                                \
-        switch (affix->ret_opcode) {                                                                            \
-        case OP_RET_VOID:                                                                                       \
-            sv_setsv(TARG, &PL_sv_undef);                                                                       \
-            break;                                                                                              \
-        case OP_RET_BOOL:                                                                                       \
-            sv_setbool(TARG, *(bool *)ret_buffer);                                                              \
-            break;                                                                                              \
-        case OP_RET_SINT8:                                                                                      \
-            sv_setiv(TARG, *(int8_t *)ret_buffer);                                                              \
-            break;                                                                                              \
-        case OP_RET_UINT8:                                                                                      \
-            sv_setuv(TARG, *(uint8_t *)ret_buffer);                                                             \
-            break;                                                                                              \
-        case OP_RET_SINT16:                                                                                     \
-            sv_setiv(TARG, *(int16_t *)ret_buffer);                                                             \
-            break;                                                                                              \
-        case OP_RET_UINT16:                                                                                     \
-            sv_setuv(TARG, *(uint16_t *)ret_buffer);                                                            \
-            break;                                                                                              \
-        case OP_RET_SINT32:                                                                                     \
-            sv_setiv(TARG, *(int32_t *)ret_buffer);                                                             \
-            break;                                                                                              \
-        case OP_RET_UINT32:                                                                                     \
-            sv_setuv(TARG, *(uint32_t *)ret_buffer);                                                            \
-            break;                                                                                              \
-        case OP_RET_SINT64:                                                                                     \
-            sv_setiv(TARG, *(int64_t *)ret_buffer);                                                             \
-            break;                                                                                              \
-        case OP_RET_UINT64:                                                                                     \
-            sv_setuv(TARG, *(uint64_t *)ret_buffer);                                                            \
-            break;                                                                                              \
-        case OP_RET_SINT128:                                                                                    \
-            sv_from_int128_safe(TARG, ret_buffer);                                                              \
-            break;                                                                                              \
-        case OP_RET_UINT128:                                                                                    \
-            sv_from_uint128_safe(TARG, ret_buffer);                                                             \
-            break;                                                                                              \
-        case OP_RET_FLOAT:                                                                                      \
-            sv_setnv(TARG, (double)*(float *)ret_buffer);                                                       \
-            break;                                                                                              \
-        case OP_RET_FLOAT16:                                                                                    \
-            sv_setnv(TARG, (double)half_to_float(*(infix_float16_t *)ret_buffer));                              \
-            break;                                                                                              \
-        case OP_RET_DOUBLE:                                                                                     \
-            sv_setnv(TARG, *(double *)ret_buffer);                                                              \
-            break;                                                                                              \
-        case OP_RET_PTR:                                                                                        \
-            {                                                                                                   \
-                void * c_ptr = *(void **)ret_buffer;                                                            \
-                if (c_ptr == nullptr)                                                                           \
-                    sv_setsv(TARG, &PL_sv_undef);                                                               \
-                else                                                                                            \
-                    pull_pointer_as_pin(aTHX_ nullptr, TARG, affix->ret_type, ret_buffer, affix->ret_readonly); \
-                break;                                                                                          \
-            }                                                                                                   \
-        case OP_RET_PTR_CHAR:                                                                                   \
-            {                                                                                                   \
-                char * p = *(char **)ret_buffer;                                                                \
-                if (p)                                                                                          \
-                    sv_setpv(TARG, p);                                                                          \
-                else                                                                                            \
-                    sv_setsv(TARG, &PL_sv_undef);                                                               \
-                break;                                                                                          \
-            }                                                                                                   \
-        case OP_RET_PTR_WCHAR:                                                                                  \
-            pull_pointer_as_wstring(aTHX_ affix, TARG, affix->ret_type, ret_buffer, affix->ret_readonly);       \
-            break;                                                                                              \
-        case OP_RET_SV:                                                                                         \
-            {                                                                                                   \
-                SV * s = *(SV **)ret_buffer;                                                                    \
-                if (s)                                                                                          \
-                    sv_setsv(TARG, s);                                                                          \
-                else                                                                                            \
-                    sv_setsv(TARG, &PL_sv_undef);                                                               \
-                break;                                                                                          \
-            }                                                                                                   \
-        case OP_RET_CUSTOM:                                                                                     \
-        default:                                                                                                \
-            if (affix->ret_pull_handler)                                                                        \
-                affix->ret_pull_handler(aTHX_ affix, TARG, affix->ret_type, ret_buffer, affix->ret_readonly);   \
-            break;                                                                                              \
-        }                                                                                                       \
-        if (UNLIKELY(affix->num_out_params > 0)) {                                                              \
-            for (size_t i = 0; i < affix->num_out_params; ++i) {                                                \
-                const OutParamInfo * info = &affix->out_param_info[i];                                          \
-                SV * arg_sv = ST(info->perl_stack_index);                                                       \
-                if (SvROK(arg_sv) && !is_pin_v2(aTHX_ arg_sv)) {                                                \
-                    SV * rsv = SvRV(arg_sv);                                                                    \
-                    info->writer(aTHX_ affix, info, rsv, c_args[info->perl_stack_index]);                       \
-                }                                                                                               \
-                else if (!SvOK(arg_sv) && !SvREADONLY(arg_sv))                                                  \
-                    info->writer(aTHX_ affix, info, arg_sv, c_args[info->perl_stack_index]);                    \
-            }                                                                                                   \
-        }                                                                                                       \
-                                                                                                                \
-        ST(0) = TARG;                                                                                           \
-        XSRETURN(1);                                                                                            \
+#define GENERATE_TRIGGER_XSUB(NAME, USE_STACK_ALLOC)                                                              \
+    void NAME(pTHX_ CV * cv) {                                                                                    \
+        if (UNLIKELY(PL_dirty))                                                                                   \
+            return;                                                                                               \
+        dSP;                                                                                                      \
+        dAXMARK;                                                                                                  \
+        dXSTARG;                                                                                                  \
+        Affix * affix = (Affix *)CvXSUBANY(cv).any_ptr;                                                           \
+                                                                                                                  \
+        /* LAZY REBUILD: If we are in a new thread and data hasn't been built yet */                              \
+        if (UNLIKELY(!affix->infix))                                                                              \
+            rebuild_affix_data(aTHX_ affix);                                                                      \
+                                                                                                                  \
+        I32 items = (I32)(SP - MARK);                                                                             \
+                                                                                                                  \
+        if (UNLIKELY(items != affix->num_args))                                                                   \
+            croak("Wrong number of arguments. Expected %d, got %d", (int)affix->num_args, (int)items);            \
+                                                                                                                  \
+        register Affix_Plan_Step * step = affix->plan;                                                            \
+        if (UNLIKELY(affix->maybe_lazy_args)) {                                                                   \
+            for (I32 i = 0; i < items; i++) {                                                                     \
+                SV * arg = ST(i);                                                                                 \
+                SV * target = (arg && SvROK(arg)) ? SvRV(arg) : arg;                                              \
+                if (target && SvMAGICAL(target)) {                                                                \
+                    MAGIC * mg = mg_find(target, PERL_MAGIC_ext);                                                 \
+                    if (mg && (mg->mg_virtual == &vtbl_lazy_aggregate || mg->mg_virtual == &vtbl_array)) {        \
+                        if (mg->mg_virtual->svt_set)                                                              \
+                            mg->mg_virtual->svt_set(aTHX_ target, mg);                                            \
+                    }                                                                                             \
+                }                                                                                                 \
+            }                                                                                                     \
+        }                                                                                                         \
+        /* The argument arena is built on demand by _affix_call_args_arena().                                     \
+         * Resetting it here also drops any pointer left over from an earlier                                     \
+         * call whose scope has already released it. */                                                           \
+        affix->call_args_arena = nullptr;                                                                         \
+                                                                                                                  \
+        /* ALLOCATION STRATEGY */                                                                                 \
+        _Alignas(16) uint8_t args_stack[128];                                                                     \
+                                                                                                                  \
+        void * args_buffer;                                                                                       \
+        if (USE_STACK_ALLOC && affix->total_args_size <= sizeof(args_stack))                                      \
+            args_buffer = args_stack;                                                                             \
+        else if (USE_STACK_ALLOC && affix->total_args_size <= 2048)                                               \
+            args_buffer = AFFIX_ALLOCA(affix->total_args_size);                                                   \
+        else                                                                                                      \
+            args_buffer = infix_arena_calloc(_affix_call_args_arena(aTHX_ affix), 1, affix->total_args_size, 64); \
+                                                                                                                  \
+        void * c_args_stack[16];                                                                                  \
+        size_t c_args_alloc_size = affix->num_args * sizeof(void *);                                              \
+        register void ** c_args;                                                                                  \
+        if (LIKELY(affix->num_args <= 16))                                                                        \
+            c_args = c_args_stack;                                                                                \
+        else if (c_args_alloc_size <= 2048)                                                                       \
+            c_args = (void **)AFFIX_ALLOCA(c_args_alloc_size);                                                    \
+        else {                                                                                                    \
+            Newx(c_args, affix->num_args, void *);                                                                \
+            SAVEFREEPV(c_args);                                                                                   \
+        }                                                                                                         \
+                                                                                                                  \
+        _Alignas(16) uint8_t ret_stack[32];                                                                       \
+        size_t ret_size = affix->ret_type->size;                                                                  \
+        size_t ret_align = affix->ret_type->alignment;                                                            \
+        if (ret_align < 1)                                                                                        \
+            ret_align = 1;                                                                                        \
+        void * ret_buffer;                                                                                        \
+        if (LIKELY(ret_size <= sizeof(ret_stack) && ret_align <= 16)) {                                           \
+            ret_buffer = ret_stack;                                                                               \
+            if (UNLIKELY(affix->ret_opcode == OP_RET_CUSTOM && ret_size > 0))                                     \
+                memset(ret_buffer, 0, ret_size);                                                                  \
+        }                                                                                                         \
+        else if (ret_size <= 2048) {                                                                              \
+            char * raw = (char *)AFFIX_ALLOCA(ret_size + ret_align);                                              \
+            UV addr = PTR2UV(raw);                                                                                \
+            addr = (addr + (UV)ret_align - 1) & ~((UV)ret_align - 1);                                             \
+            ret_buffer = INT2PTR(void *, addr);                                                                   \
+            if (UNLIKELY(affix->ret_opcode == OP_RET_CUSTOM))                                                     \
+                memset(ret_buffer, 0, ret_size);                                                                  \
+        }                                                                                                         \
+        else {                                                                                                    \
+            ret_buffer = infix_arena_calloc(_affix_call_args_arena(aTHX_ affix), 1, ret_size, ret_align);         \
+        }                                                                                                         \
+        _Alignas(16) uint8_t ptr_scratch[256];                                                                    \
+        size_t ptr_scratch_used = 0;                                                                              \
+        bool need_writeback = false;                                                                              \
+                                                                                                                  \
+        DEFINE_DISPATCH_TABLE();                                                                                  \
+                                                                                                                  \
+        DISPATCH_START();                                                                                         \
+                                                                                                                  \
+CASE_OP_PUSH_BOOL:                                                                                                \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            *(bool *)ptr = SvTRUE(sv);                                                                            \
+            c_args[step->data.index] = ptr;                                                                       \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_SINT8:                                                                                               \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            U32 flags = SvFLAGS(sv);                                                                              \
+            AFFIX_TRY_DIRECT_INT(sv, flags, sizeof(int8_t), c_args[step->data.index])                             \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            *(int8_t *)ptr = (int8_t)SvIV(sv);                                                                    \
+            c_args[step->data.index] = ptr;                                                                       \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_UINT8:                                                                                               \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            U32 flags = SvFLAGS(sv);                                                                              \
+            AFFIX_TRY_DIRECT_INT(sv, flags, sizeof(uint8_t), c_args[step->data.index])                            \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            *(uint8_t *)ptr = (uint8_t)SvUV(sv);                                                                  \
+            c_args[step->data.index] = ptr;                                                                       \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_SINT16:                                                                                              \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            U32 flags = SvFLAGS(sv);                                                                              \
+            AFFIX_TRY_DIRECT_INT(sv, flags, sizeof(int16_t), c_args[step->data.index])                            \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            *(int16_t *)ptr = (int16_t)SvIV(sv);                                                                  \
+            c_args[step->data.index] = ptr;                                                                       \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_UINT16:                                                                                              \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            U32 flags = SvFLAGS(sv);                                                                              \
+            AFFIX_TRY_DIRECT_INT(sv, flags, sizeof(uint16_t), c_args[step->data.index])                           \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            *(uint16_t *)ptr = (uint16_t)SvUV(sv);                                                                \
+            c_args[step->data.index] = ptr;                                                                       \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_SINT32:                                                                                              \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            U32 flags = SvFLAGS(sv);                                                                              \
+            AFFIX_TRY_DIRECT_INT(sv, flags, sizeof(int32_t), c_args[step->data.index])                            \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            *(int32_t *)ptr = (int32_t)SvIV(sv);                                                                  \
+            c_args[step->data.index] = ptr;                                                                       \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_UINT32:                                                                                              \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            U32 flags = SvFLAGS(sv);                                                                              \
+            AFFIX_TRY_DIRECT_INT(sv, flags, sizeof(uint32_t), c_args[step->data.index])                           \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            *(uint32_t *)ptr = (uint32_t)SvUV(sv);                                                                \
+            c_args[step->data.index] = ptr;                                                                       \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_SINT64:                                                                                              \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            U32 flags = SvFLAGS(sv);                                                                              \
+            AFFIX_TRY_DIRECT_INT(sv, flags, sizeof(int64_t), c_args[step->data.index])                            \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            *(int64_t *)ptr = (int64_t)SvIV(sv);                                                                  \
+            c_args[step->data.index] = ptr;                                                                       \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_UINT64:                                                                                              \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            U32 flags = SvFLAGS(sv);                                                                              \
+            AFFIX_TRY_DIRECT_INT(sv, flags, sizeof(uint64_t), c_args[step->data.index])                           \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            *(uint64_t *)ptr = (uint64_t)SvUV(sv);                                                                \
+            c_args[step->data.index] = ptr;                                                                       \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_SINT128:                                                                                             \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            sv_to_int128_safe(sv, ptr);                                                                           \
+            c_args[step->data.index] = ptr;                                                                       \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_UINT128:                                                                                             \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            sv_to_uint128_safe(sv, ptr);                                                                          \
+            c_args[step->data.index] = ptr;                                                                       \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_FLOAT16:                                                                                             \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            *(infix_float16_t *)ptr = float_to_half((float)SvNV(sv));                                             \
+            c_args[step->data.index] = ptr;                                                                       \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_FLOAT:                                                                                               \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            U32 flags = SvFLAGS(sv);                                                                              \
+            if (LIKELY(flags & SVf_NOK))                                                                          \
+                *(float *)ptr = (float)SvNVX(sv);                                                                 \
+            else if (flags & SVf_IOK)                                                                             \
+                *(float *)ptr = (float)((flags & SVf_IVisUV) ? SvUVX(sv) : SvIVX(sv));                            \
+            else                                                                                                  \
+                *(float *)ptr = (float)SvNV(sv);                                                                  \
+            c_args[step->data.index] = ptr;                                                                       \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_DOUBLE:                                                                                              \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            U32 flags = SvFLAGS(sv);                                                                              \
+            /* Point the generic trampoline at the SV's NV when it is safe to do so. */                           \
+            if (LIKELY((flags & (SVf_NOK | SVs_GMG | SVf_ROK)) == SVf_NOK && (sizeof(NV) == sizeof(double)))) {   \
+                c_args[step->data.index] = (void *)&SvNVX(sv);                                                    \
+                DISPATCH();                                                                                       \
+            }                                                                                                     \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            if (LIKELY(flags & SVf_NOK))                                                                          \
+                *(double *)ptr = SvNVX(sv);                                                                       \
+            else if (flags & SVf_IOK)                                                                             \
+                *(double *)ptr = (double)((flags & SVf_IVisUV) ? SvUVX(sv) : SvIVX(sv));                          \
+            else                                                                                                  \
+                *(double *)ptr = (double)SvNV(sv);                                                                \
+            c_args[step->data.index] = ptr;                                                                       \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_LONGDOUBLE:                                                                                          \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            U32 flags = SvFLAGS(sv);                                                                              \
+            if (LIKELY(flags & SVf_NOK))                                                                          \
+                *(long double *)ptr = SvNVX(sv);                                                                  \
+            else if (flags & SVf_IOK)                                                                             \
+                *(long double *)ptr = (long double)((flags & SVf_IVisUV) ? SvUVX(sv) : SvIVX(sv));                \
+            else                                                                                                  \
+                *(long double *)ptr = (long double)SvNV(sv);                                                      \
+            c_args[step->data.index] = ptr;                                                                       \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_PTR_CHAR:                                                                                            \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            /* Point the trampoline straight at the SV's PV slot when it holds a plain string. */                 \
+            if (LIKELY(SvPOK_nog(sv) && !SvROK(sv))) {                                                            \
+                c_args[step->data.index] = (void *)&SvPVX(sv);                                                    \
+                DISPATCH();                                                                                       \
+            }                                                                                                     \
+            c_args[step->data.index] = ptr;                                                                       \
+            if (SvPOK(sv) && !SvROK(sv))                                                                          \
+                *(const char **)ptr = SvPV_nolen(sv);                                                             \
+            else if (!SvOK(sv))                                                                                   \
+                *(void **)ptr = nullptr;                                                                          \
+            else if (is_pin_v2(aTHX_ sv))                                                                         \
+                *(void **)ptr = get_address_v2(aTHX_ sv);                                                         \
+            else {                                                                                                \
+                need_writeback = true;                                                                            \
+                step->executor(aTHX_ affix, step, &ST(0), args_buffer, c_args, ret_buffer);                       \
+            }                                                                                                     \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_PTR_WCHAR:                                                                                           \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            c_args[step->data.index] = ptr;                                                                       \
+            if (SvPOK(sv) && !SvROK(sv)) {                                                                        \
+                STRLEN len;                                                                                       \
+                U8 * s = (U8 *)SvPVutf8(sv, len);                                                                 \
+                U8 * e = s + len;                                                                                 \
+                size_t el_sz = sizeof(wchar_t);                                                                   \
+                size_t need = (len + 1) * el_sz;                                                                  \
+                size_t aligned = (ptr_scratch_used + el_sz - 1) & ~(el_sz - 1);                                   \
+                wchar_t * wbuf;                                                                                   \
+                if (LIKELY(aligned + need <= sizeof(ptr_scratch))) {                                              \
+                    wbuf = (wchar_t *)(ptr_scratch + aligned);                                                    \
+                    ptr_scratch_used = aligned + need;                                                            \
+                }                                                                                                 \
+                else {                                                                                            \
+                    wbuf = (wchar_t *)infix_arena_alloc(_affix_call_args_arena(aTHX_ affix), need, el_sz);        \
+                }                                                                                                 \
+                wchar_t * d = wbuf;                                                                               \
+                while (s < e) {                                                                                   \
+                    if (LIKELY(*s < 0x80)) {                                                                      \
+                        *d++ = (wchar_t) * s++;                                                                   \
+                        continue;                                                                                 \
+                    }                                                                                             \
+                    STRLEN rlen;                                                                                  \
+                    UV uv = utf8_to_uvchr_buf(s, e, &rlen);                                                       \
+                    if (rlen == 0)                                                                                \
+                        break;                                                                                    \
+                    if (el_sz == 2 && uv > 0xFFFF) {                                                              \
+                        uv -= 0x10000;                                                                            \
+                        *d++ = (wchar_t)((uv >> 10) + 0xD800);                                                    \
+                        *d++ = (wchar_t)((uv & 0x3FF) + 0xDC00);                                                  \
+                    }                                                                                             \
+                    else                                                                                          \
+                        *d++ = (wchar_t)uv;                                                                       \
+                    s += rlen;                                                                                    \
+                }                                                                                                 \
+                *d = 0;                                                                                           \
+                *(wchar_t **)ptr = wbuf;                                                                          \
+            }                                                                                                     \
+            else if (!SvOK(sv))                                                                                   \
+                *(void **)ptr = nullptr;                                                                          \
+            else if (is_pin_v2(aTHX_ sv))                                                                         \
+                *(void **)ptr = get_address_v2(aTHX_ sv);                                                         \
+            else {                                                                                                \
+                need_writeback = true;                                                                            \
+                step->executor(aTHX_ affix, step, &ST(0), args_buffer, c_args, ret_buffer);                       \
+            }                                                                                                     \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_POINTER:                                                                                             \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            c_args[step->data.index] = ptr;                                                                       \
+            U32 flags = SvFLAGS(sv);                                                                              \
+            if ((flags & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK && sizeof(UV) == sizeof(void *)) {             \
+                c_args[step->data.index] = (void *)&SvUVX(sv);                                                    \
+                DISPATCH();                                                                                       \
+            }                                                                                                     \
+            if ((flags & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK)                                               \
+                *(void **)ptr = INT2PTR(void *, SvUVX(sv));                                                       \
+            else if (!SvOK(sv)) {                                                                                 \
+                if (SvREADONLY(sv))                                                                               \
+                    *(void **)ptr = nullptr;                                                                      \
+                else {                                                                                            \
+                    const infix_type * pointee = step->data.type->meta.pointer_info.pointee_type;                 \
+                    size_t sz = pointee->size;                                                                    \
+                    size_t al = pointee->alignment;                                                               \
+                    if (sz == 0) {                                                                                \
+                        sz = sizeof(void *);                                                                      \
+                        al = _Alignof(void *);                                                                    \
+                    }                                                                                             \
+                    if (al == 0)                                                                                  \
+                        al = 1;                                                                                   \
+                    size_t aligned = (ptr_scratch_used + al - 1) & ~(al - 1);                                     \
+                    void * slot;                                                                                  \
+                    if (LIKELY(aligned + sz <= sizeof(ptr_scratch))) {                                            \
+                        slot = ptr_scratch + aligned;                                                             \
+                        ptr_scratch_used = aligned + sz;                                                          \
+                    }                                                                                             \
+                    else {                                                                                        \
+                        slot = infix_arena_alloc(_affix_call_args_arena(aTHX_ affix), sz, al);                    \
+                    }                                                                                             \
+                    memset(slot, 0, sz);                                                                          \
+                    *(void **)ptr = slot;                                                                         \
+                    need_writeback = true;                                                                        \
+                }                                                                                                 \
+            }                                                                                                     \
+            else if (SvROK(sv) && !(step->data.ptr_flags & AFFIX_PTR_SPECIAL_MASK)) {                             \
+                SV * const rv = SvRV(sv);                                                                         \
+                if (!SvOBJECT(rv) && !SvMAGICAL(rv)) {                                                            \
+                    const infix_type * pointee = step->data.type->meta.pointer_info.pointee_type;                 \
+                    if (pointee->category == INFIX_TYPE_PRIMITIVE && SvTYPE(rv) < SVt_PVAV) {                     \
+                        size_t sz = pointee->size;                                                                \
+                        size_t al = pointee->alignment ? pointee->alignment : 1;                                  \
+                        size_t aligned = (ptr_scratch_used + al - 1) & ~(al - 1);                                 \
+                        void * slot = LIKELY(aligned + sz <= sizeof(ptr_scratch))                                 \
+                            ? (ptr_scratch_used = aligned + sz, (void *)(ptr_scratch + aligned))                  \
+                            : infix_arena_alloc(_affix_call_args_arena(aTHX_ affix), sz, al);                     \
+                        primitive_push_handlers[pointee->meta.primitive_id](aTHX_ affix, rv, slot);               \
+                        *(void **)ptr = slot;                                                                     \
+                        need_writeback = true;                                                                    \
+                        DISPATCH();                                                                               \
+                    }                                                                                             \
+                    if (pointee->category == INFIX_TYPE_STRUCT && SvTYPE(rv) == SVt_PVHV) {                       \
+                        size_t sz = pointee->size;                                                                \
+                        size_t al = pointee->alignment ? pointee->alignment : 1;                                  \
+                        size_t aligned = (ptr_scratch_used + al - 1) & ~(al - 1);                                 \
+                        void * slot = LIKELY(aligned + sz <= sizeof(ptr_scratch))                                 \
+                            ? (ptr_scratch_used = aligned + sz, (void *)(ptr_scratch + aligned))                  \
+                            : infix_arena_alloc(_affix_call_args_arena(aTHX_ affix), sz, al);                     \
+                        push_struct(aTHX_ affix, pointee, sv, slot);                                              \
+                        *(void **)ptr = slot;                                                                     \
+                        need_writeback = true;                                                                    \
+                        DISPATCH();                                                                               \
+                    }                                                                                             \
+                }                                                                                                 \
+                bool is_pin = false;                                                                              \
+                void * addr = _extract_pointer_value_ex(aTHX_ sv, nullptr, &is_pin);                              \
+                if (addr || is_pin)                                                                               \
+                    *(void **)ptr = addr;                                                                         \
+                else {                                                                                            \
+                    need_writeback = true;                                                                        \
+                    step->executor(aTHX_ affix, step, &ST(0), args_buffer, c_args, ret_buffer);                   \
+                }                                                                                                 \
+            }                                                                                                     \
+            else {                                                                                                \
+                bool is_pin = false;                                                                              \
+                void * addr = _extract_pointer_value_ex(aTHX_ sv, nullptr, &is_pin);                              \
+                if (addr || is_pin)                                                                               \
+                    *(void **)ptr = addr;                                                                         \
+                else {                                                                                            \
+                    need_writeback = true;                                                                        \
+                    step->executor(aTHX_ affix, step, &ST(0), args_buffer, c_args, ret_buffer);                   \
+                }                                                                                                 \
+            }                                                                                                     \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_SV:                                                                                                  \
+        {                                                                                                         \
+            /* The Perl stack slot is already an SV **; hand it to the trampoline directly. */                    \
+            c_args[step->data.index] = &ST(step->data.index);                                                     \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_VECTOR:                                                                                              \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            void * ptr = (char *)args_buffer + step->data.c_arg_offset;                                           \
+            c_args[step->data.index] = ptr;                                                                       \
+            if (SvPOK(sv)) {                                                                                      \
+                STRLEN len;                                                                                       \
+                const char * buf = SvPV(sv, len);                                                                 \
+                size_t sz = infix_type_get_size(step->data.type);                                                 \
+                if (len >= sz) {                                                                                  \
+                    memcpy(ptr, buf, sz);                                                                         \
+                    DISPATCH();                                                                                   \
+                }                                                                                                 \
+            }                                                                                                     \
+            step->executor(aTHX_ affix, step, &ST(0), args_buffer, c_args, ret_buffer);                           \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_ARRAY:                                                                                               \
+        {                                                                                                         \
+            need_writeback = true;                                                                                \
+            step->executor(aTHX_ affix, step, &ST(0), args_buffer, c_args, ret_buffer);                           \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_STRUCT:                                                                                              \
+CASE_OP_PUSH_UNION:                                                                                               \
+CASE_OP_PUSH_CALLBACK:                                                                                            \
+CASE_OP_PUSH_COMPLEX:                                                                                             \
+        {                                                                                                         \
+            step->executor(aTHX_ affix, step, &ST(0), args_buffer, c_args, ret_buffer);                           \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_PUSH_ENUM:                                                                                                \
+        {                                                                                                         \
+            SV * sv = ST(step->data.index);                                                                       \
+            U32 flags = SvFLAGS(sv);                                                                              \
+            const infix_type * underlying = step->data.type->meta.enum_info.underlying_type;                      \
+            if (LIKELY((flags & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK && underlying->size <= sizeof(IV))) {   \
+                c_args[step->data.index] =                                                                        \
+                    (void *)((char *)&SvIVX(sv) + AFFIX_INT_BYTE_OFFSET(sizeof(IV), underlying->size));           \
+                DISPATCH();                                                                                       \
+            }                                                                                                     \
+            step->executor(aTHX_ affix, step, &ST(0), args_buffer, c_args, ret_buffer);                           \
+            DISPATCH();                                                                                           \
+        }                                                                                                         \
+CASE_OP_DONE:                                                                                                     \
+        DISPATCH_END();                                                                                           \
+                                                                                                                  \
+        affix->cif(ret_buffer, c_args);                                                                           \
+        SV * ret_sv = TARG;                                                                                       \
+        switch (affix->ret_opcode) {                                                                              \
+        case OP_RET_VOID:                                                                                         \
+            ret_sv = &PL_sv_undef;                                                                                \
+            break;                                                                                                \
+        case OP_RET_BOOL:                                                                                         \
+            ret_sv = *(bool *)ret_buffer ? &PL_sv_yes : &PL_sv_no;                                                \
+            break;                                                                                                \
+        case OP_RET_SINT8:                                                                                        \
+            sv_setiv(TARG, *(int8_t *)ret_buffer);                                                                \
+            break;                                                                                                \
+        case OP_RET_UINT8:                                                                                        \
+            sv_setuv(TARG, *(uint8_t *)ret_buffer);                                                               \
+            break;                                                                                                \
+        case OP_RET_SINT16:                                                                                       \
+            sv_setiv(TARG, *(int16_t *)ret_buffer);                                                               \
+            break;                                                                                                \
+        case OP_RET_UINT16:                                                                                       \
+            sv_setuv(TARG, *(uint16_t *)ret_buffer);                                                              \
+            break;                                                                                                \
+        case OP_RET_SINT32:                                                                                       \
+            sv_setiv(TARG, *(int32_t *)ret_buffer);                                                               \
+            break;                                                                                                \
+        case OP_RET_UINT32:                                                                                       \
+            sv_setuv(TARG, *(uint32_t *)ret_buffer);                                                              \
+            break;                                                                                                \
+        case OP_RET_SINT64:                                                                                       \
+            sv_setiv(TARG, *(int64_t *)ret_buffer);                                                               \
+            break;                                                                                                \
+        case OP_RET_UINT64:                                                                                       \
+            sv_setuv(TARG, *(uint64_t *)ret_buffer);                                                              \
+            break;                                                                                                \
+        case OP_RET_SINT128:                                                                                      \
+            sv_from_int128_safe(TARG, ret_buffer);                                                                \
+            break;                                                                                                \
+        case OP_RET_UINT128:                                                                                      \
+            sv_from_uint128_safe(TARG, ret_buffer);                                                               \
+            break;                                                                                                \
+        case OP_RET_FLOAT:                                                                                        \
+            sv_setnv(TARG, (double)*(float *)ret_buffer);                                                         \
+            break;                                                                                                \
+        case OP_RET_FLOAT16:                                                                                      \
+            sv_setnv(TARG, (double)half_to_float(*(infix_float16_t *)ret_buffer));                                \
+            break;                                                                                                \
+        case OP_RET_DOUBLE:                                                                                       \
+            sv_setnv(TARG, *(double *)ret_buffer);                                                                \
+            break;                                                                                                \
+        case OP_RET_PTR:                                                                                          \
+            {                                                                                                     \
+                void * c_ptr = *(void **)ret_buffer;                                                              \
+                if (c_ptr == nullptr)                                                                             \
+                    sv_setsv(TARG, &PL_sv_undef);                                                                 \
+                else                                                                                              \
+                    pull_pointer_as_pin(aTHX_ nullptr, TARG, affix->ret_type, ret_buffer, affix->ret_readonly);   \
+                break;                                                                                            \
+            }                                                                                                     \
+        case OP_RET_PTR_CHAR:                                                                                     \
+            {                                                                                                     \
+                char * p = *(char **)ret_buffer;                                                                  \
+                if (p)                                                                                            \
+                    sv_setpv(TARG, p);                                                                            \
+                else                                                                                              \
+                    sv_setsv(TARG, &PL_sv_undef);                                                                 \
+                break;                                                                                            \
+            }                                                                                                     \
+        case OP_RET_PTR_WCHAR:                                                                                    \
+            pull_pointer_as_wstring(aTHX_ affix, TARG, affix->ret_type, ret_buffer, affix->ret_readonly);         \
+            break;                                                                                                \
+        case OP_RET_SV:                                                                                           \
+            {                                                                                                     \
+                SV * s = *(SV **)ret_buffer;                                                                      \
+                if (s)                                                                                            \
+                    sv_setsv(TARG, s);                                                                            \
+                else                                                                                              \
+                    sv_setsv(TARG, &PL_sv_undef);                                                                 \
+                break;                                                                                            \
+            }                                                                                                     \
+        case OP_RET_CUSTOM:                                                                                       \
+        default:                                                                                                  \
+            if (affix->ret_pull_handler)                                                                          \
+                affix->ret_pull_handler(aTHX_ affix, TARG, affix->ret_type, ret_buffer, affix->ret_readonly);     \
+            break;                                                                                                \
+        }                                                                                                         \
+        if (UNLIKELY(need_writeback && affix->num_out_params > 0)) {                                              \
+            for (size_t i = 0; i < affix->num_out_params; ++i) {                                                  \
+                const OutParamInfo * info = &affix->out_param_info[i];                                            \
+                SV * arg_sv = ST(info->perl_stack_index);                                                         \
+                if (SvROK(arg_sv) && !is_pin_v2(aTHX_ arg_sv)) {                                                  \
+                    SV * rsv = SvRV(arg_sv);                                                                      \
+                    info->writer(aTHX_ affix, info, rsv, c_args[info->perl_stack_index]);                         \
+                }                                                                                                 \
+                else if (!SvOK(arg_sv) && !SvREADONLY(arg_sv))                                                    \
+                    info->writer(aTHX_ affix, info, arg_sv, c_args[info->perl_stack_index]);                      \
+            }                                                                                                     \
+        }                                                                                                         \
+                                                                                                                  \
+        ST(0) = ret_sv;                                                                                           \
+        XSRETURN(1);                                                                                              \
     }
 
 // Generate the two XSUBs
@@ -2282,121 +2414,218 @@ GENERATE_TRIGGER_XSUB(Affix_trigger_arena, 0)
  * structs, callbacks, out-params and variadic calls keep the generic path so
  * Affix's marshalling magic is preserved.
  */
-#define AFFIX_FAST_TO_DOUBLE(sv) SvNV(sv)
-#define AFFIX_FAST_TO_FLOAT(sv)  ((float)SvNV(sv))
-#define AFFIX_FAST_TO_SINT32(sv) ((int32_t)SvIV(sv))
-#define AFFIX_FAST_TO_UINT32(sv) ((uint32_t)SvUV(sv))
+static inline double affix_fast_sv_to_double(pTHX_ SV * sv) {
+    U32 flags = SvFLAGS(sv);
+    if (LIKELY((flags & (SVf_NOK | SVs_GMG | SVf_ROK)) == SVf_NOK))
+        return (double)SvNVX(sv);
+    if ((flags & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK)
+        return (flags & SVf_IVisUV) ? (double)SvUVX(sv) : (double)SvIVX(sv);
+    return (double)SvNV(sv);
+}
+static inline int32_t affix_fast_sv_to_sint32(pTHX_ SV * sv) {
+    U32 flags = SvFLAGS(sv);
+    if (LIKELY((flags & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK))
+        return (int32_t)SvIVX(sv);
+    return (int32_t)SvIV(sv);
+}
+static inline uint32_t affix_fast_sv_to_uint32(pTHX_ SV * sv) {
+    U32 flags = SvFLAGS(sv);
+    if (LIKELY((flags & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK))
+        return (uint32_t)SvUVX(sv);
+    return (uint32_t)SvUV(sv);
+}
+static inline int64_t affix_fast_sv_to_sint64(pTHX_ SV * sv) {
+    U32 flags = SvFLAGS(sv);
+    if (LIKELY((flags & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK))
+        return (int64_t)SvIVX(sv);
+    return (int64_t)SvIV(sv);
+}
+static inline uint64_t affix_fast_sv_to_uint64(pTHX_ SV * sv) {
+    U32 flags = SvFLAGS(sv);
+    if (LIKELY((flags & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK))
+        return (uint64_t)SvUVX(sv);
+    return (uint64_t)SvUV(sv);
+}
+static inline bool affix_fast_sv_to_cstr(SV * sv, const char ** out) {
+    if (LIKELY(SvPOK_nog(sv) && !SvROK(sv))) {
+        *out = SvPVX(sv);
+        return true;
+    }
+    if (!SvOK(sv)) {
+        *out = nullptr;
+        return true;
+    }
+    return false;
+}
+static inline bool affix_fast_sv_to_voidptr(pTHX_ SV * sv, void ** out) {
+    U32 flags = SvFLAGS(sv);
+    if ((flags & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK) {
+        *out = INT2PTR(void *, SvUVX(sv));
+        return true;
+    }
+    if (!SvOK(sv)) {
+        if (SvREADONLY(sv)) {
+            *out = nullptr;
+            return true;
+        }
+        return false;
+    }
+    SV * target = SvROK(sv) ? SvRV(sv) : sv;
+    if (SvMAGICAL(target)) {
+        MAGIC * mg = mg_find(target, PERL_MAGIC_ext);
+        while (mg) {
+            if (mg->mg_virtual == &vtbl_pointer) {
+                Affix_Pin_2_Point_Oh * im = (Affix_Pin_2_Point_Oh *)mg->mg_ptr;
+                *out = im->absolute ? im->ptr : (im->ptr ? *(void **)im->ptr : nullptr);
+                return true;
+            }
+            if (mg->mg_virtual == &vtbl_lazy_aggregate || mg->mg_virtual == &vtbl_array)
+                return false;
+            mg = mg->mg_moremagic;
+        }
+    }
+    return false;
+}
+
+#define AFFIX_FAST_TO_DOUBLE(sv) affix_fast_sv_to_double(aTHX_(sv))
+#define AFFIX_FAST_TO_FLOAT(sv) ((float)affix_fast_sv_to_double(aTHX_(sv)))
+#define AFFIX_FAST_TO_SINT8(sv) ((int8_t)affix_fast_sv_to_sint32(aTHX_(sv)))
+#define AFFIX_FAST_TO_UINT8(sv) ((uint8_t)affix_fast_sv_to_uint32(aTHX_(sv)))
+#define AFFIX_FAST_TO_SINT16(sv) ((int16_t)affix_fast_sv_to_sint32(aTHX_(sv)))
+#define AFFIX_FAST_TO_UINT16(sv) ((uint16_t)affix_fast_sv_to_uint32(aTHX_(sv)))
+#define AFFIX_FAST_TO_SINT32(sv) affix_fast_sv_to_sint32(aTHX_(sv))
+#define AFFIX_FAST_TO_UINT32(sv) affix_fast_sv_to_uint32(aTHX_(sv))
+#define AFFIX_FAST_TO_SINT64(sv) affix_fast_sv_to_sint64(aTHX_(sv))
+#define AFFIX_FAST_TO_UINT64(sv) affix_fast_sv_to_uint64(aTHX_(sv))
+#define AFFIX_FAST_TO_BOOL(sv) (SvTRUE(sv) ? true : false)
 
 #define AFFIX_FAST_SET_NV(targ, val) sv_setnv((targ), (double)(val))
 #define AFFIX_FAST_SET_IV(targ, val) sv_setiv((targ), (IV)(val))
 #define AFFIX_FAST_SET_UV(targ, val) sv_setuv((targ), (UV)(val))
+#define AFFIX_FAST_SET_BOOL(targ, val) sv_setbool((targ), (val))
 
-#define AFFIX_FAST_CHECK(n)                                                                     \
-    if (UNLIKELY(items != (n)))                                                                 \
-        croak("Wrong number of arguments. Expected " #n ", got %" IVdf, (IV)items)
+#define AFFIX_FAST_CHECK(n)     \
+    if (UNLIKELY(items != (n))) \
+    croak("Wrong number of arguments. Expected " #n ", got %" IVdf, (IV)items)
 
+/* Restore the mark popped by dXSARGS before tail-calling the generic XSUB. */
+#define AFFIX_FAST_FALLBACK()          \
+    do {                               \
+        ++PL_markstack_ptr;            \
+        Affix_trigger_stack(aTHX_ cv); \
+        return;                        \
+    } while (0)
+
+#define AFFIX_DEFINE_FAST_0(name, R, set_r)    \
+    static void name(pTHX_ CV * cv) {          \
+        if (UNLIKELY(PL_dirty))                \
+            return;                            \
+        dXSARGS;                               \
+        dXSTARG;                               \
+        AFFIX_FAST_CHECK(0);                   \
+        typedef R (*fn_t)(void);               \
+        fn_t fn = (fn_t)CvXSUBANY(cv).any_ptr; \
+        R ret = fn();                          \
+        set_r(TARG, ret);                      \
+        ST(0) = TARG;                          \
+        XSRETURN(1);                           \
+    }
 /* Conversions are deliberately in separate statements: SvNV/SvIV can invoke
  * magic, so left-to-right evaluation order is observable. */
-#define AFFIX_DEFINE_FAST_1(name, A, conv_a, R, set_r)                                           \
-    static void name(pTHX_ CV * cv) {                                                            \
-        if (UNLIKELY(PL_dirty))                                                                  \
-            return;                                                                              \
-        dXSARGS;                                                                                 \
-        dXSTARG;                                                                                 \
-        AFFIX_FAST_CHECK(1);                                                                     \
-        typedef R (*fn_t)(A);                                                                    \
-        fn_t fn = (fn_t)CvXSUBANY(cv).any_ptr;                                                   \
-        A a = conv_a(ST(0));                                                                     \
-        R ret = fn(a);                                                                           \
-        set_r(TARG, ret);                                                                        \
-        ST(0) = TARG;                                                                            \
-        XSRETURN(1);                                                                             \
+#define AFFIX_DEFINE_FAST_1(name, A, conv_a, R, set_r) \
+    static void name(pTHX_ CV * cv) {                  \
+        if (UNLIKELY(PL_dirty))                        \
+            return;                                    \
+        dXSARGS;                                       \
+        dXSTARG;                                       \
+        AFFIX_FAST_CHECK(1);                           \
+        typedef R (*fn_t)(A);                          \
+        fn_t fn = (fn_t)CvXSUBANY(cv).any_ptr;         \
+        A a = conv_a(ST(0));                           \
+        R ret = fn(a);                                 \
+        set_r(TARG, ret);                              \
+        ST(0) = TARG;                                  \
+        XSRETURN(1);                                   \
     }
 
-#define AFFIX_DEFINE_FAST_2(name, A, conv_a, B, conv_b, R, set_r)                                \
-    static void name(pTHX_ CV * cv) {                                                            \
-        if (UNLIKELY(PL_dirty))                                                                  \
-            return;                                                                              \
-        dXSARGS;                                                                                 \
-        dXSTARG;                                                                                 \
-        AFFIX_FAST_CHECK(2);                                                                     \
-        typedef R (*fn_t)(A, B);                                                                 \
-        fn_t fn = (fn_t)CvXSUBANY(cv).any_ptr;                                                   \
-        A a = conv_a(ST(0));                                                                     \
-        B b = conv_b(ST(1));                                                                     \
-        R ret = fn(a, b);                                                                        \
-        set_r(TARG, ret);                                                                        \
-        ST(0) = TARG;                                                                            \
-        XSRETURN(1);                                                                             \
+#define AFFIX_DEFINE_FAST_2(name, A, conv_a, B, conv_b, R, set_r) \
+    static void name(pTHX_ CV * cv) {                             \
+        if (UNLIKELY(PL_dirty))                                   \
+            return;                                               \
+        dXSARGS;                                                  \
+        dXSTARG;                                                  \
+        AFFIX_FAST_CHECK(2);                                      \
+        typedef R (*fn_t)(A, B);                                  \
+        fn_t fn = (fn_t)CvXSUBANY(cv).any_ptr;                    \
+        A a = conv_a(ST(0));                                      \
+        B b = conv_b(ST(1));                                      \
+        R ret = fn(a, b);                                         \
+        set_r(TARG, ret);                                         \
+        ST(0) = TARG;                                             \
+        XSRETURN(1);                                              \
     }
 
-#define AFFIX_DEFINE_FAST_3(name, A, conv_a, B, conv_b, C, conv_c, R, set_r)                     \
-    static void name(pTHX_ CV * cv) {                                                            \
-        if (UNLIKELY(PL_dirty))                                                                  \
-            return;                                                                              \
-        dXSARGS;                                                                                 \
-        dXSTARG;                                                                                 \
-        AFFIX_FAST_CHECK(3);                                                                     \
-        typedef R (*fn_t)(A, B, C);                                                              \
-        fn_t fn = (fn_t)CvXSUBANY(cv).any_ptr;                                                   \
-        A a = conv_a(ST(0));                                                                     \
-        B b = conv_b(ST(1));                                                                     \
-        C c = conv_c(ST(2));                                                                     \
-        R ret = fn(a, b, c);                                                                     \
-        set_r(TARG, ret);                                                                        \
-        ST(0) = TARG;                                                                            \
-        XSRETURN(1);                                                                             \
+#define AFFIX_DEFINE_FAST_3(name, A, conv_a, B, conv_b, C, conv_c, R, set_r) \
+    static void name(pTHX_ CV * cv) {                                        \
+        if (UNLIKELY(PL_dirty))                                              \
+            return;                                                          \
+        dXSARGS;                                                             \
+        dXSTARG;                                                             \
+        AFFIX_FAST_CHECK(3);                                                 \
+        typedef R (*fn_t)(A, B, C);                                          \
+        fn_t fn = (fn_t)CvXSUBANY(cv).any_ptr;                               \
+        A a = conv_a(ST(0));                                                 \
+        B b = conv_b(ST(1));                                                 \
+        C c = conv_c(ST(2));                                                 \
+        R ret = fn(a, b, c);                                                 \
+        set_r(TARG, ret);                                                    \
+        ST(0) = TARG;                                                        \
+        XSRETURN(1);                                                         \
     }
 
-#define AFFIX_DEFINE_FAST_VOID_1(name, A, conv_a)                                                \
-    static void name(pTHX_ CV * cv) {                                                            \
-        if (UNLIKELY(PL_dirty))                                                                  \
-            return;                                                                              \
-        dXSARGS;                                                                                 \
-        dXSTARG;                                                                                 \
-        AFFIX_FAST_CHECK(1);                                                                     \
-        typedef void (*fn_t)(A);                                                                 \
-        fn_t fn = (fn_t)CvXSUBANY(cv).any_ptr;                                                   \
-        A a = conv_a(ST(0));                                                                     \
-        fn(a);                                                                                   \
-        sv_setsv(TARG, &PL_sv_undef);                                                            \
-        ST(0) = TARG;                                                                            \
-        XSRETURN(1);                                                                             \
+#define AFFIX_DEFINE_FAST_VOID_1(name, A, conv_a) \
+    static void name(pTHX_ CV * cv) {             \
+        if (UNLIKELY(PL_dirty))                   \
+            return;                               \
+        dXSARGS;                                  \
+        AFFIX_FAST_CHECK(1);                      \
+        typedef void (*fn_t)(A);                  \
+        fn_t fn = (fn_t)CvXSUBANY(cv).any_ptr;    \
+        A a = conv_a(ST(0));                      \
+        fn(a);                                    \
+        ST(0) = &PL_sv_undef;                     \
+        XSRETURN(1);                              \
     }
 
-#define AFFIX_DEFINE_FAST_VOID_2(name, A, conv_a, B, conv_b)                                     \
-    static void name(pTHX_ CV * cv) {                                                            \
-        if (UNLIKELY(PL_dirty))                                                                  \
-            return;                                                                              \
-        dXSARGS;                                                                                 \
-        dXSTARG;                                                                                 \
-        AFFIX_FAST_CHECK(2);                                                                     \
-        typedef void (*fn_t)(A, B);                                                              \
-        fn_t fn = (fn_t)CvXSUBANY(cv).any_ptr;                                                   \
-        A a = conv_a(ST(0));                                                                     \
-        B b = conv_b(ST(1));                                                                     \
-        fn(a, b);                                                                                \
-        sv_setsv(TARG, &PL_sv_undef);                                                            \
-        ST(0) = TARG;                                                                            \
-        XSRETURN(1);                                                                             \
+#define AFFIX_DEFINE_FAST_VOID_2(name, A, conv_a, B, conv_b) \
+    static void name(pTHX_ CV * cv) {                        \
+        if (UNLIKELY(PL_dirty))                              \
+            return;                                          \
+        dXSARGS;                                             \
+        AFFIX_FAST_CHECK(2);                                 \
+        typedef void (*fn_t)(A, B);                          \
+        fn_t fn = (fn_t)CvXSUBANY(cv).any_ptr;               \
+        A a = conv_a(ST(0));                                 \
+        B b = conv_b(ST(1));                                 \
+        fn(a, b);                                            \
+        ST(0) = &PL_sv_undef;                                \
+        XSRETURN(1);                                         \
     }
 
-#define AFFIX_DEFINE_FAST_VOID_3(name, A, conv_a, B, conv_b, C, conv_c)                          \
-    static void name(pTHX_ CV * cv) {                                                            \
-        if (UNLIKELY(PL_dirty))                                                                  \
-            return;                                                                              \
-        dXSARGS;                                                                                 \
-        dXSTARG;                                                                                 \
-        AFFIX_FAST_CHECK(3);                                                                     \
-        typedef void (*fn_t)(A, B, C);                                                           \
-        fn_t fn = (fn_t)CvXSUBANY(cv).any_ptr;                                                   \
-        A a = conv_a(ST(0));                                                                     \
-        B b = conv_b(ST(1));                                                                     \
-        C c = conv_c(ST(2));                                                                     \
-        fn(a, b, c);                                                                             \
-        sv_setsv(TARG, &PL_sv_undef);                                                            \
-        ST(0) = TARG;                                                                            \
-        XSRETURN(1);                                                                             \
+#define AFFIX_DEFINE_FAST_VOID_3(name, A, conv_a, B, conv_b, C, conv_c) \
+    static void name(pTHX_ CV * cv) {                                   \
+        if (UNLIKELY(PL_dirty))                                         \
+            return;                                                     \
+        dXSARGS;                                                        \
+        AFFIX_FAST_CHECK(3);                                            \
+        typedef void (*fn_t)(A, B, C);                                  \
+        fn_t fn = (fn_t)CvXSUBANY(cv).any_ptr;                          \
+        A a = conv_a(ST(0));                                            \
+        B b = conv_b(ST(1));                                            \
+        C c = conv_c(ST(2));                                            \
+        fn(a, b, c);                                                    \
+        ST(0) = &PL_sv_undef;                                           \
+        XSRETURN(1);                                                    \
     }
 
 /* Scalar returns. */
@@ -2405,17 +2634,80 @@ AFFIX_DEFINE_FAST_1(Affix_fast_sint32_sint32, int32_t, AFFIX_FAST_TO_SINT32, int
 AFFIX_DEFINE_FAST_1(Affix_fast_uint32_uint32, uint32_t, AFFIX_FAST_TO_UINT32, uint32_t, AFFIX_FAST_SET_UV)
 AFFIX_DEFINE_FAST_1(Affix_fast_float_float, float, AFFIX_FAST_TO_FLOAT, float, AFFIX_FAST_SET_NV)
 
-AFFIX_DEFINE_FAST_2(Affix_fast_double_pair_double, double, AFFIX_FAST_TO_DOUBLE, double, AFFIX_FAST_TO_DOUBLE, double, AFFIX_FAST_SET_NV)
-AFFIX_DEFINE_FAST_2(Affix_fast_sint32_pair_sint32, int32_t, AFFIX_FAST_TO_SINT32, int32_t, AFFIX_FAST_TO_SINT32, int32_t, AFFIX_FAST_SET_IV)
-AFFIX_DEFINE_FAST_2(Affix_fast_uint32_pair_uint32, uint32_t, AFFIX_FAST_TO_UINT32, uint32_t, AFFIX_FAST_TO_UINT32, uint32_t, AFFIX_FAST_SET_UV)
-AFFIX_DEFINE_FAST_2(Affix_fast_float_pair_float, float, AFFIX_FAST_TO_FLOAT, float, AFFIX_FAST_TO_FLOAT, float, AFFIX_FAST_SET_NV)
-AFFIX_DEFINE_FAST_2(Affix_fast_double_sint32_double, double, AFFIX_FAST_TO_DOUBLE, int32_t, AFFIX_FAST_TO_SINT32, double, AFFIX_FAST_SET_NV)
-AFFIX_DEFINE_FAST_2(Affix_fast_sint32_double_double, int32_t, AFFIX_FAST_TO_SINT32, double, AFFIX_FAST_TO_DOUBLE, double, AFFIX_FAST_SET_NV)
+AFFIX_DEFINE_FAST_2(Affix_fast_double_pair_double,
+                    double,
+                    AFFIX_FAST_TO_DOUBLE,
+                    double,
+                    AFFIX_FAST_TO_DOUBLE,
+                    double,
+                    AFFIX_FAST_SET_NV)
+AFFIX_DEFINE_FAST_2(Affix_fast_sint32_pair_sint32,
+                    int32_t,
+                    AFFIX_FAST_TO_SINT32,
+                    int32_t,
+                    AFFIX_FAST_TO_SINT32,
+                    int32_t,
+                    AFFIX_FAST_SET_IV)
+AFFIX_DEFINE_FAST_2(Affix_fast_uint32_pair_uint32,
+                    uint32_t,
+                    AFFIX_FAST_TO_UINT32,
+                    uint32_t,
+                    AFFIX_FAST_TO_UINT32,
+                    uint32_t,
+                    AFFIX_FAST_SET_UV)
+AFFIX_DEFINE_FAST_2(
+    Affix_fast_float_pair_float, float, AFFIX_FAST_TO_FLOAT, float, AFFIX_FAST_TO_FLOAT, float, AFFIX_FAST_SET_NV)
+AFFIX_DEFINE_FAST_2(Affix_fast_double_sint32_double,
+                    double,
+                    AFFIX_FAST_TO_DOUBLE,
+                    int32_t,
+                    AFFIX_FAST_TO_SINT32,
+                    double,
+                    AFFIX_FAST_SET_NV)
+AFFIX_DEFINE_FAST_2(Affix_fast_sint32_double_double,
+                    int32_t,
+                    AFFIX_FAST_TO_SINT32,
+                    double,
+                    AFFIX_FAST_TO_DOUBLE,
+                    double,
+                    AFFIX_FAST_SET_NV)
 
-AFFIX_DEFINE_FAST_3(Affix_fast_double_triple_double, double, AFFIX_FAST_TO_DOUBLE, double, AFFIX_FAST_TO_DOUBLE, double, AFFIX_FAST_TO_DOUBLE, double, AFFIX_FAST_SET_NV)
-AFFIX_DEFINE_FAST_3(Affix_fast_sint32_triple_sint32, int32_t, AFFIX_FAST_TO_SINT32, int32_t, AFFIX_FAST_TO_SINT32, int32_t, AFFIX_FAST_TO_SINT32, int32_t, AFFIX_FAST_SET_IV)
-AFFIX_DEFINE_FAST_3(Affix_fast_uint32_triple_uint32, uint32_t, AFFIX_FAST_TO_UINT32, uint32_t, AFFIX_FAST_TO_UINT32, uint32_t, AFFIX_FAST_TO_UINT32, uint32_t, AFFIX_FAST_SET_UV)
-AFFIX_DEFINE_FAST_3(Affix_fast_float_triple_float, float, AFFIX_FAST_TO_FLOAT, float, AFFIX_FAST_TO_FLOAT, float, AFFIX_FAST_TO_FLOAT, float, AFFIX_FAST_SET_NV)
+AFFIX_DEFINE_FAST_3(Affix_fast_double_triple_double,
+                    double,
+                    AFFIX_FAST_TO_DOUBLE,
+                    double,
+                    AFFIX_FAST_TO_DOUBLE,
+                    double,
+                    AFFIX_FAST_TO_DOUBLE,
+                    double,
+                    AFFIX_FAST_SET_NV)
+AFFIX_DEFINE_FAST_3(Affix_fast_sint32_triple_sint32,
+                    int32_t,
+                    AFFIX_FAST_TO_SINT32,
+                    int32_t,
+                    AFFIX_FAST_TO_SINT32,
+                    int32_t,
+                    AFFIX_FAST_TO_SINT32,
+                    int32_t,
+                    AFFIX_FAST_SET_IV)
+AFFIX_DEFINE_FAST_3(Affix_fast_uint32_triple_uint32,
+                    uint32_t,
+                    AFFIX_FAST_TO_UINT32,
+                    uint32_t,
+                    AFFIX_FAST_TO_UINT32,
+                    uint32_t,
+                    AFFIX_FAST_TO_UINT32,
+                    uint32_t,
+                    AFFIX_FAST_SET_UV)
+AFFIX_DEFINE_FAST_3(Affix_fast_float_triple_float,
+                    float,
+                    AFFIX_FAST_TO_FLOAT,
+                    float,
+                    AFFIX_FAST_TO_FLOAT,
+                    float,
+                    AFFIX_FAST_TO_FLOAT,
+                    float,
+                    AFFIX_FAST_SET_NV)
 
 /* Void returns preserve the generic path's single undef result. */
 AFFIX_DEFINE_FAST_VOID_1(Affix_fast_void_double, double, AFFIX_FAST_TO_DOUBLE)
@@ -2426,16 +2718,281 @@ AFFIX_DEFINE_FAST_VOID_2(Affix_fast_void_double_pair, double, AFFIX_FAST_TO_DOUB
 AFFIX_DEFINE_FAST_VOID_2(Affix_fast_void_sint32_pair, int32_t, AFFIX_FAST_TO_SINT32, int32_t, AFFIX_FAST_TO_SINT32)
 AFFIX_DEFINE_FAST_VOID_2(Affix_fast_void_uint32_pair, uint32_t, AFFIX_FAST_TO_UINT32, uint32_t, AFFIX_FAST_TO_UINT32)
 
-AFFIX_DEFINE_FAST_VOID_3(Affix_fast_void_double_triple, double, AFFIX_FAST_TO_DOUBLE, double, AFFIX_FAST_TO_DOUBLE, double, AFFIX_FAST_TO_DOUBLE)
-AFFIX_DEFINE_FAST_VOID_3(Affix_fast_void_sint32_triple, int32_t, AFFIX_FAST_TO_SINT32, int32_t, AFFIX_FAST_TO_SINT32, int32_t, AFFIX_FAST_TO_SINT32)
-AFFIX_DEFINE_FAST_VOID_3(Affix_fast_void_uint32_triple, uint32_t, AFFIX_FAST_TO_UINT32, uint32_t, AFFIX_FAST_TO_UINT32, uint32_t, AFFIX_FAST_TO_UINT32)
+AFFIX_DEFINE_FAST_VOID_3(Affix_fast_void_double_triple,
+                         double,
+                         AFFIX_FAST_TO_DOUBLE,
+                         double,
+                         AFFIX_FAST_TO_DOUBLE,
+                         double,
+                         AFFIX_FAST_TO_DOUBLE)
+AFFIX_DEFINE_FAST_VOID_3(Affix_fast_void_sint32_triple,
+                         int32_t,
+                         AFFIX_FAST_TO_SINT32,
+                         int32_t,
+                         AFFIX_FAST_TO_SINT32,
+                         int32_t,
+                         AFFIX_FAST_TO_SINT32)
+AFFIX_DEFINE_FAST_VOID_3(Affix_fast_void_uint32_triple,
+                         uint32_t,
+                         AFFIX_FAST_TO_UINT32,
+                         uint32_t,
+                         AFFIX_FAST_TO_UINT32,
+                         uint32_t,
+                         AFFIX_FAST_TO_UINT32)
+/* 0-arg scalars and void. */
+static void Affix_fast_0_void(pTHX_ CV * cv) {
+    if (UNLIKELY(PL_dirty))
+        return;
+    dXSARGS;
+    AFFIX_FAST_CHECK(0);
+    typedef void (*fn_t)(void);
+    ((fn_t)CvXSUBANY(cv).any_ptr)();
+    ST(0) = &PL_sv_undef;
+    XSRETURN(1);
+}
+AFFIX_DEFINE_FAST_0(Affix_fast_0_bool, bool, AFFIX_FAST_SET_BOOL)
+AFFIX_DEFINE_FAST_0(Affix_fast_0_sint32, int32_t, AFFIX_FAST_SET_IV)
+AFFIX_DEFINE_FAST_0(Affix_fast_0_uint32, uint32_t, AFFIX_FAST_SET_UV)
+AFFIX_DEFINE_FAST_0(Affix_fast_0_sint64, int64_t, AFFIX_FAST_SET_IV)
+AFFIX_DEFINE_FAST_0(Affix_fast_0_uint64, uint64_t, AFFIX_FAST_SET_UV)
+AFFIX_DEFINE_FAST_0(Affix_fast_0_float, float, AFFIX_FAST_SET_NV)
+AFFIX_DEFINE_FAST_0(Affix_fast_0_double, double, AFFIX_FAST_SET_NV)
+static void Affix_fast_0_str(pTHX_ CV * cv) {
+    if (UNLIKELY(PL_dirty))
+        return;
+    dXSARGS;
+    AFFIX_FAST_CHECK(0);
+    typedef const char * (*fn_t)(void);
+    const char * ret = ((fn_t)CvXSUBANY(cv).any_ptr)();
+    if (LIKELY(ret != nullptr)) {
+        dXSTARG;
+        sv_setpv(TARG, ret);
+        ST(0) = TARG;
+    }
+    else {
+        ST(0) = &PL_sv_undef;
+    }
+    XSRETURN(1);
+}
 
+/* 64-bit (Long/ULong/Size_t/SSize_t on LP64), bool, and narrow ints. */
+AFFIX_DEFINE_FAST_1(Affix_fast_bool_bool, bool, AFFIX_FAST_TO_BOOL, bool, AFFIX_FAST_SET_BOOL)
+AFFIX_DEFINE_FAST_1(Affix_fast_sint8_sint8, int8_t, AFFIX_FAST_TO_SINT8, int8_t, AFFIX_FAST_SET_IV)
+AFFIX_DEFINE_FAST_1(Affix_fast_uint8_uint8, uint8_t, AFFIX_FAST_TO_UINT8, uint8_t, AFFIX_FAST_SET_UV)
+AFFIX_DEFINE_FAST_1(Affix_fast_sint16_sint16, int16_t, AFFIX_FAST_TO_SINT16, int16_t, AFFIX_FAST_SET_IV)
+AFFIX_DEFINE_FAST_1(Affix_fast_uint16_uint16, uint16_t, AFFIX_FAST_TO_UINT16, uint16_t, AFFIX_FAST_SET_UV)
+AFFIX_DEFINE_FAST_1(Affix_fast_sint64_sint64, int64_t, AFFIX_FAST_TO_SINT64, int64_t, AFFIX_FAST_SET_IV)
+AFFIX_DEFINE_FAST_1(Affix_fast_uint64_uint64, uint64_t, AFFIX_FAST_TO_UINT64, uint64_t, AFFIX_FAST_SET_UV)
+
+AFFIX_DEFINE_FAST_VOID_1(Affix_fast_void_bool, bool, AFFIX_FAST_TO_BOOL)
+AFFIX_DEFINE_FAST_VOID_1(Affix_fast_void_sint64, int64_t, AFFIX_FAST_TO_SINT64)
+AFFIX_DEFINE_FAST_VOID_1(Affix_fast_void_uint64, uint64_t, AFFIX_FAST_TO_UINT64)
+
+AFFIX_DEFINE_FAST_2(Affix_fast_sint64_pair_sint64,
+                    int64_t,
+                    AFFIX_FAST_TO_SINT64,
+                    int64_t,
+                    AFFIX_FAST_TO_SINT64,
+                    int64_t,
+                    AFFIX_FAST_SET_IV)
+AFFIX_DEFINE_FAST_2(Affix_fast_uint64_pair_uint64,
+                    uint64_t,
+                    AFFIX_FAST_TO_UINT64,
+                    uint64_t,
+                    AFFIX_FAST_TO_UINT64,
+                    uint64_t,
+                    AFFIX_FAST_SET_UV)
+AFFIX_DEFINE_FAST_VOID_2(Affix_fast_void_sint64_pair, int64_t, AFFIX_FAST_TO_SINT64, int64_t, AFFIX_FAST_TO_SINT64)
+AFFIX_DEFINE_FAST_VOID_2(Affix_fast_void_uint64_pair, uint64_t, AFFIX_FAST_TO_UINT64, uint64_t, AFFIX_FAST_TO_UINT64)
+
+AFFIX_DEFINE_FAST_3(Affix_fast_sint64_triple_sint64,
+                    int64_t,
+                    AFFIX_FAST_TO_SINT64,
+                    int64_t,
+                    AFFIX_FAST_TO_SINT64,
+                    int64_t,
+                    AFFIX_FAST_TO_SINT64,
+                    int64_t,
+                    AFFIX_FAST_SET_IV)
+AFFIX_DEFINE_FAST_3(Affix_fast_uint64_triple_uint64,
+                    uint64_t,
+                    AFFIX_FAST_TO_UINT64,
+                    uint64_t,
+                    AFFIX_FAST_TO_UINT64,
+                    uint64_t,
+                    AFFIX_FAST_TO_UINT64,
+                    uint64_t,
+                    AFFIX_FAST_SET_UV)
+
+/* SV* passthrough (never falls back, uses target_addr directly). */
+static void Affix_fast_sv_sv(pTHX_ CV * cv) {
+    if (UNLIKELY(PL_dirty))
+        return;
+    dXSARGS;
+    AFFIX_FAST_CHECK(1);
+    typedef SV * (*fn_t)(SV *);
+    SV * ret = ((fn_t)CvXSUBANY(cv).any_ptr)(ST(0));
+    if (LIKELY(ret != nullptr)) {
+        dXSTARG;
+        sv_setsv(TARG, ret);
+        ST(0) = TARG;
+    }
+    else {
+        ST(0) = &PL_sv_undef;
+    }
+    XSRETURN(1);
+}
+
+/* String (*char) and Pointer[Void] (*void) fast XSUBs (store Affix* for fallback). */
+#define AFFIX_DEFINE_FAST_STR_1(name, R, set_r)          \
+    static void name(pTHX_ CV * cv) {                    \
+        if (UNLIKELY(PL_dirty))                          \
+            return;                                      \
+        dXSARGS;                                         \
+        AFFIX_FAST_CHECK(1);                             \
+        const char * a;                                  \
+        if (UNLIKELY(!affix_fast_sv_to_cstr(ST(0), &a))) \
+            AFFIX_FAST_FALLBACK();                       \
+        Affix * affix = (Affix *)CvXSUBANY(cv).any_ptr;  \
+        typedef R (*fn_t)(const char *);                 \
+        R ret = ((fn_t)affix->target_addr)(a);           \
+        dXSTARG;                                         \
+        set_r(TARG, ret);                                \
+        ST(0) = TARG;                                    \
+        XSRETURN(1);                                     \
+    }
+
+static void Affix_fast_str_void(pTHX_ CV * cv) {
+    if (UNLIKELY(PL_dirty))
+        return;
+    dXSARGS;
+    AFFIX_FAST_CHECK(1);
+    const char * a;
+    if (UNLIKELY(!affix_fast_sv_to_cstr(ST(0), &a)))
+        AFFIX_FAST_FALLBACK();
+    Affix * affix = (Affix *)CvXSUBANY(cv).any_ptr;
+    typedef void (*fn_t)(const char *);
+    ((fn_t)affix->target_addr)(a);
+    ST(0) = &PL_sv_undef;
+    XSRETURN(1);
+}
+AFFIX_DEFINE_FAST_STR_1(Affix_fast_str_sint32, int32_t, AFFIX_FAST_SET_IV)
+AFFIX_DEFINE_FAST_STR_1(Affix_fast_str_uint32, uint32_t, AFFIX_FAST_SET_UV)
+AFFIX_DEFINE_FAST_STR_1(Affix_fast_str_sint64, int64_t, AFFIX_FAST_SET_IV)
+AFFIX_DEFINE_FAST_STR_1(Affix_fast_str_uint64, uint64_t, AFFIX_FAST_SET_UV)
+static void Affix_fast_str_str(pTHX_ CV * cv) {
+    if (UNLIKELY(PL_dirty))
+        return;
+    dXSARGS;
+    AFFIX_FAST_CHECK(1);
+    const char * a;
+    if (UNLIKELY(!affix_fast_sv_to_cstr(ST(0), &a)))
+        AFFIX_FAST_FALLBACK();
+    Affix * affix = (Affix *)CvXSUBANY(cv).any_ptr;
+    typedef const char * (*fn_t)(const char *);
+    const char * ret = ((fn_t)affix->target_addr)(a);
+    if (LIKELY(ret != nullptr)) {
+        dXSTARG;
+        sv_setpv(TARG, ret);
+        ST(0) = TARG;
+    }
+    else {
+        ST(0) = &PL_sv_undef;
+    }
+    XSRETURN(1);
+}
+static void Affix_fast_str_pair_sint32(pTHX_ CV * cv) {
+    if (UNLIKELY(PL_dirty))
+        return;
+    dXSARGS;
+    AFFIX_FAST_CHECK(2);
+    const char * a;
+    if (UNLIKELY(!affix_fast_sv_to_cstr(ST(0), &a)))
+        AFFIX_FAST_FALLBACK();
+    const char * b;
+    if (UNLIKELY(!affix_fast_sv_to_cstr(ST(1), &b)))
+        AFFIX_FAST_FALLBACK();
+    Affix * affix = (Affix *)CvXSUBANY(cv).any_ptr;
+    typedef int32_t (*fn_t)(const char *, const char *);
+    int32_t ret = ((fn_t)affix->target_addr)(a, b);
+    dXSTARG;
+    sv_setiv(TARG, (IV)ret);
+    ST(0) = TARG;
+    XSRETURN(1);
+}
+static void Affix_fast_str_pair_void(pTHX_ CV * cv) {
+    if (UNLIKELY(PL_dirty))
+        return;
+    dXSARGS;
+    AFFIX_FAST_CHECK(2);
+    const char * a;
+    if (UNLIKELY(!affix_fast_sv_to_cstr(ST(0), &a)))
+        AFFIX_FAST_FALLBACK();
+    const char * b;
+    if (UNLIKELY(!affix_fast_sv_to_cstr(ST(1), &b)))
+        AFFIX_FAST_FALLBACK();
+    Affix * affix = (Affix *)CvXSUBANY(cv).any_ptr;
+    typedef void (*fn_t)(const char *, const char *);
+    ((fn_t)affix->target_addr)(a, b);
+    ST(0) = &PL_sv_undef;
+    XSRETURN(1);
+}
+static void Affix_fast_ptr_void(pTHX_ CV * cv) {
+    if (UNLIKELY(PL_dirty))
+        return;
+    dXSARGS;
+    AFFIX_FAST_CHECK(1);
+    void * a;
+    if (UNLIKELY(!affix_fast_sv_to_voidptr(aTHX_ ST(0), &a)))
+        AFFIX_FAST_FALLBACK();
+    Affix * affix = (Affix *)CvXSUBANY(cv).any_ptr;
+    typedef void (*fn_t)(void *);
+    ((fn_t)affix->target_addr)(a);
+    ST(0) = &PL_sv_undef;
+    XSRETURN(1);
+}
+static void Affix_fast_ptr_sint32(pTHX_ CV * cv) {
+    if (UNLIKELY(PL_dirty))
+        return;
+    dXSARGS;
+    AFFIX_FAST_CHECK(1);
+    void * a;
+    if (UNLIKELY(!affix_fast_sv_to_voidptr(aTHX_ ST(0), &a)))
+        AFFIX_FAST_FALLBACK();
+    Affix * affix = (Affix *)CvXSUBANY(cv).any_ptr;
+    typedef int32_t (*fn_t)(void *);
+    int32_t ret = ((fn_t)affix->target_addr)(a);
+    dXSTARG;
+    sv_setiv(TARG, (IV)ret);
+    ST(0) = TARG;
+    XSRETURN(1);
+}
+static void Affix_fast_ptr_uint64(pTHX_ CV * cv) {
+    if (UNLIKELY(PL_dirty))
+        return;
+    dXSARGS;
+    AFFIX_FAST_CHECK(1);
+    void * a;
+    if (UNLIKELY(!affix_fast_sv_to_voidptr(aTHX_ ST(0), &a)))
+        AFFIX_FAST_FALLBACK();
+    Affix * affix = (Affix *)CvXSUBANY(cv).any_ptr;
+    typedef uint64_t (*fn_t)(void *);
+    uint64_t ret = ((fn_t)affix->target_addr)(a);
+    dXSTARG;
+    sv_setuv(TARG, (UV)ret);
+    ST(0) = TARG;
+    XSRETURN(1);
+}
+
+#undef AFFIX_DEFINE_FAST_0
 #undef AFFIX_DEFINE_FAST_1
 #undef AFFIX_DEFINE_FAST_2
 #undef AFFIX_DEFINE_FAST_3
 #undef AFFIX_DEFINE_FAST_VOID_1
 #undef AFFIX_DEFINE_FAST_VOID_2
 #undef AFFIX_DEFINE_FAST_VOID_3
+#undef AFFIX_DEFINE_FAST_STR_1
+#undef AFFIX_FAST_FALLBACK
 #undef AFFIX_FAST_CHECK
 
 static XSUBADDR_t _select_fast_xsub(const Affix * affix) {
@@ -2443,46 +3000,172 @@ static XSUBADDR_t _select_fast_xsub(const Affix * affix) {
     const Affix_Opcode b = affix->num_args > 1 ? affix->plan[1].opcode : OP_DONE;
     const Affix_Opcode c = affix->num_args > 2 ? affix->plan[2].opcode : OP_DONE;
 
+    if (affix->num_args == 0) {
+        switch (affix->ret_opcode) {
+        case OP_RET_VOID:
+            return Affix_fast_0_void;
+        case OP_RET_BOOL:
+            return Affix_fast_0_bool;
+        case OP_RET_SINT32:
+            return Affix_fast_0_sint32;
+        case OP_RET_UINT32:
+            return Affix_fast_0_uint32;
+        case OP_RET_SINT64:
+            return Affix_fast_0_sint64;
+        case OP_RET_UINT64:
+            return Affix_fast_0_uint64;
+        case OP_RET_FLOAT:
+            return Affix_fast_0_float;
+        case OP_RET_DOUBLE:
+            return Affix_fast_0_double;
+        case OP_RET_PTR_CHAR:
+            return Affix_fast_0_str;
+        default:
+            return nullptr;
+        }
+    }
+
     if (affix->ret_opcode == OP_RET_VOID) {
         if (affix->num_args == 1) {
-            if (a == OP_PUSH_DOUBLE) return Affix_fast_void_double;
-            if (a == OP_PUSH_SINT32) return Affix_fast_void_sint32;
-            if (a == OP_PUSH_UINT32) return Affix_fast_void_uint32;
+            if (a == OP_PUSH_BOOL)
+                return Affix_fast_void_bool;
+            if (a == OP_PUSH_DOUBLE)
+                return Affix_fast_void_double;
+            if (a == OP_PUSH_SINT32)
+                return Affix_fast_void_sint32;
+            if (a == OP_PUSH_UINT32)
+                return Affix_fast_void_uint32;
+            if (a == OP_PUSH_SINT64)
+                return Affix_fast_void_sint64;
+            if (a == OP_PUSH_UINT64)
+                return Affix_fast_void_uint64;
         }
         else if (affix->num_args == 2) {
-            if (a == OP_PUSH_DOUBLE && b == OP_PUSH_DOUBLE) return Affix_fast_void_double_pair;
-            if (a == OP_PUSH_SINT32 && b == OP_PUSH_SINT32) return Affix_fast_void_sint32_pair;
-            if (a == OP_PUSH_UINT32 && b == OP_PUSH_UINT32) return Affix_fast_void_uint32_pair;
+            if (a == OP_PUSH_DOUBLE && b == OP_PUSH_DOUBLE)
+                return Affix_fast_void_double_pair;
+            if (a == OP_PUSH_SINT32 && b == OP_PUSH_SINT32)
+                return Affix_fast_void_sint32_pair;
+            if (a == OP_PUSH_UINT32 && b == OP_PUSH_UINT32)
+                return Affix_fast_void_uint32_pair;
+            if (a == OP_PUSH_SINT64 && b == OP_PUSH_SINT64)
+                return Affix_fast_void_sint64_pair;
+            if (a == OP_PUSH_UINT64 && b == OP_PUSH_UINT64)
+                return Affix_fast_void_uint64_pair;
         }
         else if (affix->num_args == 3) {
-            if (a == OP_PUSH_DOUBLE && b == OP_PUSH_DOUBLE && c == OP_PUSH_DOUBLE) return Affix_fast_void_double_triple;
-            if (a == OP_PUSH_SINT32 && b == OP_PUSH_SINT32 && c == OP_PUSH_SINT32) return Affix_fast_void_sint32_triple;
-            if (a == OP_PUSH_UINT32 && b == OP_PUSH_UINT32 && c == OP_PUSH_UINT32) return Affix_fast_void_uint32_triple;
+            if (a == OP_PUSH_DOUBLE && b == OP_PUSH_DOUBLE && c == OP_PUSH_DOUBLE)
+                return Affix_fast_void_double_triple;
+            if (a == OP_PUSH_SINT32 && b == OP_PUSH_SINT32 && c == OP_PUSH_SINT32)
+                return Affix_fast_void_sint32_triple;
+            if (a == OP_PUSH_UINT32 && b == OP_PUSH_UINT32 && c == OP_PUSH_UINT32)
+                return Affix_fast_void_uint32_triple;
         }
         return nullptr;
     }
 
     if (affix->num_args == 1) {
-        if (a == OP_PUSH_DOUBLE && affix->ret_opcode == OP_RET_DOUBLE) return Affix_fast_double_double;
-        if (a == OP_PUSH_SINT32 && affix->ret_opcode == OP_RET_SINT32) return Affix_fast_sint32_sint32;
-        if (a == OP_PUSH_UINT32 && affix->ret_opcode == OP_RET_UINT32) return Affix_fast_uint32_uint32;
-        if (a == OP_PUSH_FLOAT  && affix->ret_opcode == OP_RET_FLOAT)  return Affix_fast_float_float;
+        if (a == OP_PUSH_BOOL && affix->ret_opcode == OP_RET_BOOL)
+            return Affix_fast_bool_bool;
+        if (a == OP_PUSH_SINT8 && affix->ret_opcode == OP_RET_SINT8)
+            return Affix_fast_sint8_sint8;
+        if (a == OP_PUSH_UINT8 && affix->ret_opcode == OP_RET_UINT8)
+            return Affix_fast_uint8_uint8;
+        if (a == OP_PUSH_SINT16 && affix->ret_opcode == OP_RET_SINT16)
+            return Affix_fast_sint16_sint16;
+        if (a == OP_PUSH_UINT16 && affix->ret_opcode == OP_RET_UINT16)
+            return Affix_fast_uint16_uint16;
+        if (a == OP_PUSH_DOUBLE && affix->ret_opcode == OP_RET_DOUBLE)
+            return Affix_fast_double_double;
+        if (a == OP_PUSH_SINT32 && affix->ret_opcode == OP_RET_SINT32)
+            return Affix_fast_sint32_sint32;
+        if (a == OP_PUSH_UINT32 && affix->ret_opcode == OP_RET_UINT32)
+            return Affix_fast_uint32_uint32;
+        if (a == OP_PUSH_SINT64 && affix->ret_opcode == OP_RET_SINT64)
+            return Affix_fast_sint64_sint64;
+        if (a == OP_PUSH_UINT64 && affix->ret_opcode == OP_RET_UINT64)
+            return Affix_fast_uint64_uint64;
+        if (a == OP_PUSH_FLOAT && affix->ret_opcode == OP_RET_FLOAT)
+            return Affix_fast_float_float;
     }
     else if (affix->num_args == 2) {
-        if (a == OP_PUSH_DOUBLE && b == OP_PUSH_DOUBLE && affix->ret_opcode == OP_RET_DOUBLE) return Affix_fast_double_pair_double;
-        if (a == OP_PUSH_SINT32 && b == OP_PUSH_SINT32 && affix->ret_opcode == OP_RET_SINT32) return Affix_fast_sint32_pair_sint32;
-        if (a == OP_PUSH_UINT32 && b == OP_PUSH_UINT32 && affix->ret_opcode == OP_RET_UINT32) return Affix_fast_uint32_pair_uint32;
-        if (a == OP_PUSH_FLOAT  && b == OP_PUSH_FLOAT  && affix->ret_opcode == OP_RET_FLOAT)  return Affix_fast_float_pair_float;
-        if (a == OP_PUSH_DOUBLE && b == OP_PUSH_SINT32 && affix->ret_opcode == OP_RET_DOUBLE) return Affix_fast_double_sint32_double;
-        if (a == OP_PUSH_SINT32 && b == OP_PUSH_DOUBLE && affix->ret_opcode == OP_RET_DOUBLE) return Affix_fast_sint32_double_double;
+        if (a == OP_PUSH_DOUBLE && b == OP_PUSH_DOUBLE && affix->ret_opcode == OP_RET_DOUBLE)
+            return Affix_fast_double_pair_double;
+        if (a == OP_PUSH_SINT32 && b == OP_PUSH_SINT32 && affix->ret_opcode == OP_RET_SINT32)
+            return Affix_fast_sint32_pair_sint32;
+        if (a == OP_PUSH_UINT32 && b == OP_PUSH_UINT32 && affix->ret_opcode == OP_RET_UINT32)
+            return Affix_fast_uint32_pair_uint32;
+        if (a == OP_PUSH_SINT64 && b == OP_PUSH_SINT64 && affix->ret_opcode == OP_RET_SINT64)
+            return Affix_fast_sint64_pair_sint64;
+        if (a == OP_PUSH_UINT64 && b == OP_PUSH_UINT64 && affix->ret_opcode == OP_RET_UINT64)
+            return Affix_fast_uint64_pair_uint64;
+        if (a == OP_PUSH_FLOAT && b == OP_PUSH_FLOAT && affix->ret_opcode == OP_RET_FLOAT)
+            return Affix_fast_float_pair_float;
+        if (a == OP_PUSH_DOUBLE && b == OP_PUSH_SINT32 && affix->ret_opcode == OP_RET_DOUBLE)
+            return Affix_fast_double_sint32_double;
+        if (a == OP_PUSH_SINT32 && b == OP_PUSH_DOUBLE && affix->ret_opcode == OP_RET_DOUBLE)
+            return Affix_fast_sint32_double_double;
     }
     else if (affix->num_args == 3) {
-        if (a == OP_PUSH_DOUBLE && b == OP_PUSH_DOUBLE && c == OP_PUSH_DOUBLE && affix->ret_opcode == OP_RET_DOUBLE) return Affix_fast_double_triple_double;
-        if (a == OP_PUSH_SINT32 && b == OP_PUSH_SINT32 && c == OP_PUSH_SINT32 && affix->ret_opcode == OP_RET_SINT32) return Affix_fast_sint32_triple_sint32;
-        if (a == OP_PUSH_UINT32 && b == OP_PUSH_UINT32 && c == OP_PUSH_UINT32 && affix->ret_opcode == OP_RET_UINT32) return Affix_fast_uint32_triple_uint32;
-        if (a == OP_PUSH_FLOAT  && b == OP_PUSH_FLOAT  && c == OP_PUSH_FLOAT  && affix->ret_opcode == OP_RET_FLOAT)  return Affix_fast_float_triple_float;
+        if (a == OP_PUSH_DOUBLE && b == OP_PUSH_DOUBLE && c == OP_PUSH_DOUBLE && affix->ret_opcode == OP_RET_DOUBLE)
+            return Affix_fast_double_triple_double;
+        if (a == OP_PUSH_SINT32 && b == OP_PUSH_SINT32 && c == OP_PUSH_SINT32 && affix->ret_opcode == OP_RET_SINT32)
+            return Affix_fast_sint32_triple_sint32;
+        if (a == OP_PUSH_UINT32 && b == OP_PUSH_UINT32 && c == OP_PUSH_UINT32 && affix->ret_opcode == OP_RET_UINT32)
+            return Affix_fast_uint32_triple_uint32;
+        if (a == OP_PUSH_SINT64 && b == OP_PUSH_SINT64 && c == OP_PUSH_SINT64 && affix->ret_opcode == OP_RET_SINT64)
+            return Affix_fast_sint64_triple_sint64;
+        if (a == OP_PUSH_UINT64 && b == OP_PUSH_UINT64 && c == OP_PUSH_UINT64 && affix->ret_opcode == OP_RET_UINT64)
+            return Affix_fast_uint64_triple_uint64;
+        if (a == OP_PUSH_FLOAT && b == OP_PUSH_FLOAT && c == OP_PUSH_FLOAT && affix->ret_opcode == OP_RET_FLOAT)
+            return Affix_fast_float_triple_float;
     }
-    /* String -> int stays generic: OP_PUSH_PTR_CHAR already uses SvPVX. */
+    return nullptr;
+}
+
+static XSUBADDR_t _select_fast_ptr_xsub(const Affix * affix, bool * needs_affix) {
+    const Affix_Opcode a = affix->num_args > 0 ? affix->plan[0].opcode : OP_DONE;
+    const Affix_Opcode b = affix->num_args > 1 ? affix->plan[1].opcode : OP_DONE;
+    *needs_affix = false;
+
+    if (affix->num_args == 1 && a == OP_PUSH_SV && affix->ret_opcode == OP_RET_SV)
+        return Affix_fast_sv_sv;
+
+    *needs_affix = true;
+    if (affix->num_args == 1 && a == OP_PUSH_PTR_CHAR) {
+        switch (affix->ret_opcode) {
+        case OP_RET_VOID:
+            return Affix_fast_str_void;
+        case OP_RET_SINT32:
+            return Affix_fast_str_sint32;
+        case OP_RET_UINT32:
+            return Affix_fast_str_uint32;
+        case OP_RET_SINT64:
+            return Affix_fast_str_sint64;
+        case OP_RET_UINT64:
+            return Affix_fast_str_uint64;
+        case OP_RET_PTR_CHAR:
+            return Affix_fast_str_str;
+        default:
+            break;
+        }
+    }
+    else if (affix->num_args == 2 && a == OP_PUSH_PTR_CHAR && b == OP_PUSH_PTR_CHAR) {
+        if (affix->ret_opcode == OP_RET_SINT32)
+            return Affix_fast_str_pair_sint32;
+        if (affix->ret_opcode == OP_RET_VOID)
+            return Affix_fast_str_pair_void;
+    }
+    else if (affix->num_args == 1 && a == OP_PUSH_POINTER &&
+             !(affix->plan[0].data.ptr_flags & AFFIX_PTR_SPECIAL_MASK) &&
+             affix->plan[0].data.type->meta.pointer_info.pointee_type->category == INFIX_TYPE_VOID) {
+        if (affix->ret_opcode == OP_RET_VOID)
+            return Affix_fast_ptr_void;
+        if (affix->ret_opcode == OP_RET_SINT32)
+            return Affix_fast_ptr_sint32;
+        if (affix->ret_opcode == OP_RET_UINT64)
+            return Affix_fast_ptr_uint64;
+    }
+    *needs_affix = false;
     return nullptr;
 }
 
@@ -2575,20 +3258,14 @@ static void _affix_destroy(pTHX_ Affix * affix) {
         infix_forward_destroy(affix->infix);
     if (affix->args_arena)
         infix_arena_destroy(affix->args_arena);
-    if (affix->ret_arena)
-        infix_arena_destroy(affix->ret_arena);
     if (affix->plan)
         safefree(affix->plan);
     if (affix->out_param_info)
         safefree(affix->out_param_info);
-    if (affix->c_args)
-        safefree(affix->c_args);
     if (affix->sig_str)
         safefree(affix->sig_str);
     if (affix->sym_name)
         safefree(affix->sym_name);
-    if (affix->return_sv)
-        SvREFCNT_dec(affix->return_sv);
     safefree(affix);
 }
 
@@ -2618,6 +3295,7 @@ static int Affix_cv_dup(pTHX_ MAGIC * mg, CLONE_PARAMS * param) {
     new_affix->total_args_size = old_affix->total_args_size;
     new_affix->ret_opcode = old_affix->ret_opcode;
     new_affix->fast_xsub = old_affix->fast_xsub;
+    new_affix->fast_xsub_needs_affix = old_affix->fast_xsub_needs_affix;
     new_affix->maybe_lazy_args = old_affix->maybe_lazy_args;
     new_affix->all_plain_scalars = old_affix->all_plain_scalars;
     new_affix->num_out_params = old_affix->num_out_params;
@@ -2633,12 +3311,9 @@ static int Affix_cv_dup(pTHX_ MAGIC * mg, CLONE_PARAMS * param) {
 
     new_affix->infix = nullptr;
     new_affix->args_arena = nullptr;
-    new_affix->ret_arena = nullptr;
     new_affix->call_args_arena = nullptr;
-    new_affix->c_args = nullptr;
     new_affix->plan = nullptr;
     new_affix->out_param_info = nullptr;
-    new_affix->return_sv = nullptr;
     new_affix->variadic_cache = nullptr;  // Don't copy cache, let it rebuild
 
     mg->mg_ptr = (char *)new_affix;
@@ -2651,7 +3326,7 @@ static int Affix_cv_dup(pTHX_ MAGIC * mg, CLONE_PARAMS * param) {
     // target through a typed C function pointer, so no per-thread rebuild is
     // needed and the hot path needs no Affix pointer dereference.
     CV * new_cv = (CV *)mg->mg_obj;
-    if (new_affix->fast_xsub)
+    if (new_affix->fast_xsub && !new_affix->fast_xsub_needs_affix)
         CvXSUBANY(new_cv).any_ptr = old_affix->target_addr;
     else
         CvXSUBANY(new_cv).any_ptr = (void *)new_affix;
@@ -2719,12 +3394,9 @@ static void rebuild_affix_data(pTHX_ Affix * affix) {
 
     // Allocate arenas & SV
     affix->args_arena = infix_arena_create(4096);
-    affix->ret_arena = infix_arena_create(1024);
-    affix->return_sv = newSV(0);
-    if (affix->num_args > 0)
-        Newx(affix->c_args, affix->num_args, void *);
 
-    affix->variadic_cache = newHV();
+    if (affix->sig_str && strchr(affix->sig_str, ';'))
+        affix->variadic_cache = newHV();
 
     // Rebuild plan
     Newxz(affix->plan, affix->plan_length + 1, Affix_Plan_Step);
@@ -2732,7 +3404,7 @@ static void rebuild_affix_data(pTHX_ Affix * affix) {
     size_t out_param_count = 0;
     OutParamInfo * temp_out_info = safemalloc(sizeof(OutParamInfo) * (affix->num_args > 0 ? affix->num_args : 1));
     size_t current_offset = 0;
-
+    affix->maybe_lazy_args = false;
     for (size_t i = 0; i < affix->num_args; ++i) {
         // Deep copy types from parse_arena to persistent args_arena
         const infix_type * original_type = _copy_type_graph_to_arena(affix->args_arena, args[i].type);
@@ -2759,6 +3431,13 @@ static void rebuild_affix_data(pTHX_ Affix * affix) {
         affix->plan[i].data.type = original_type;
         affix->plan[i].data.index = i;
 
+        affix->plan[i].data.ptr_flags =
+            (original_type->category == INFIX_TYPE_POINTER) ? _compute_ptr_flags(aTHX_ original_type) : 0;
+        if (original_type->category == INFIX_TYPE_STRUCT || original_type->category == INFIX_TYPE_UNION ||
+            original_type->category == INFIX_TYPE_ARRAY || original_type->category == INFIX_TYPE_VECTOR ||
+            original_type->category == INFIX_TYPE_COMPLEX || (affix->plan[i].data.ptr_flags & AFFIX_PTR_MAYBE_LAZY)) {
+            affix->maybe_lazy_args = true;
+        }
         // Re-detect out params
         if (original_type->category == INFIX_TYPE_POINTER) {
             const infix_type * pointee = original_type->meta.pointer_info.pointee_type;
@@ -2818,140 +3497,331 @@ static const char * _get_coerced_sig(pTHX_ SV * sv) {
     }
     return nullptr;
 }
+
 void Affix_trigger_variadic(pTHX_ CV * cv) {
+    if (UNLIKELY(PL_dirty))
+        return;
     dSP;
     dAXMARK;
     dXSTARG;
     Affix * affix = (Affix *)CvXSUBANY(cv).any_ptr;
     I32 items_raw = SP - MARK;
-    if (items_raw < 0)
+    if (UNLIKELY(items_raw < 0))
         croak("Affix: internal error, negative argument count");
     size_t items = (size_t)items_raw;
 
-    /* The call arena is built on demand (see _affix_call_args_arena). */
-    affix->call_args_arena = nullptr;
-
-    // Build the dynamic signature string
-    SV * sig_sv = sv_2mortal(newSVpv("", 0));
-    char * semi_ptr = strchr(affix->sig_str, ';');
-
-    // Copy the fixed portion of the signature exactly as defined
-    sv_catpvn(sig_sv, affix->sig_str, (semi_ptr - affix->sig_str));
-    sv_catpvs(sig_sv, ";");
-
-    // Coerce variadic arguments into types
-    for (size_t i = affix->num_fixed_args; i < items; ++i) {
-        SV * arg = ST(i);
-        SvGETMAGIC(arg);
-        const char * coerced_sig = _get_coerced_sig(aTHX_ arg);
-
-        if (i > affix->num_fixed_args)
-            sv_catpvs(sig_sv, ",");
-
-        if (coerced_sig) {
-            sv_catpv(sig_sv, coerced_sig);
-        }
-        else if (is_pin_v2(aTHX_ arg)) {
-            // Intelligent Pin Coercion: use the underlying C type
-            const infix_type * res = resolve_type(aTHX_ get_pin_v2(aTHX_ arg)->type);
-            char type_buf[64];
-            if (infix_type_print(type_buf, sizeof(type_buf), res, INFIX_DIALECT_SIGNATURE) == INFIX_SUCCESS)
-                sv_catpv(sig_sv, type_buf);
-            else
-                sv_catpvs(sig_sv, "*void");
-        }
-        else {
-            // Default scalar coercion (C promotion rules)
-            if (SvIOK(arg))
-                sv_catpvs(sig_sv, "sint32");
-            else if (SvNOK(arg))
-                sv_catpvs(sig_sv, "double");
-            else if (SvPOK(arg))
-                sv_catpvs(sig_sv, "*char");
-            else
-                sv_catpvs(sig_sv, "sint32");
+    /* Fast path: pack up to 31 plain non-magical variadic arg types into a uint64_t MRU key.
+     * Sentinel 1 avoids colliding with 0 (invalid) and distinguishes arity with items. */
+    uint64_t var_key = 0;
+    if (LIKELY(items >= affix->num_fixed_args && (items - affix->num_fixed_args) <= 31)) {
+        var_key = 1;
+        for (size_t i = affix->num_fixed_args; i < items; ++i) {
+            SV * arg = ST(i);
+            if (UNLIKELY(SvMAGICAL(arg) || SvROK(arg))) {
+                var_key = 0;
+                break;
+            }
+            U32 flags = SvFLAGS(arg);
+            uint64_t tag = (flags & SVf_IOK) ? 1ULL : (flags & SVf_NOK) ? 2ULL : (flags & SVf_POK) ? 3ULL : 1ULL;
+            var_key = (var_key << 2) | tag;
         }
     }
 
-    // Finalize signature (append return type)
-    sv_catpv(sig_sv, strrchr(affix->sig_str, ')'));
-    const char * full_sig = SvPV_nolen(sig_sv);
-
-    // JIT or Fetch from Cache
-    // We check the variadic_cache so we don't re-compile for identical calls
     infix_forward_t * trampoline = nullptr;
-    SV ** cache_entry = hv_fetch(affix->variadic_cache, full_sig, strlen(full_sig), 0);
-    if (cache_entry) {
-        trampoline = INT2PTR(infix_forward_t *, SvIV(*cache_entry));
+    infix_cif_func cif = nullptr;
+    const infix_type * variadic_ret_type = nullptr;
+    Affix_Opcode ret_opcode = OP_RET_CUSTOM;
+
+    if (LIKELY(var_key != 0 && var_key == affix->var_mru_key && items == affix->var_mru_num_args &&
+               affix->var_mru_tramp != nullptr)) {
+        trampoline = affix->var_mru_tramp;
+        cif = affix->var_mru_cif;
+        variadic_ret_type = affix->var_mru_ret_type;
+        ret_opcode = affix->var_mru_ret_opcode;
     }
     else {
-        // Compile a new specialized trampoline via infix
-        infix_arena_t * temp_arena = nullptr;
-        infix_type * ret_type;
-        infix_function_argument * args;
-        size_t n_args, n_fixed;
-        dMY_CXT;
+        const char * semi_ptr = strchr(affix->sig_str, ';');
+        const char * close_ptr = strrchr(affix->sig_str, ')');
+        size_t fixed_len = (size_t)(semi_ptr - affix->sig_str);
+        size_t tail_len = strlen(close_ptr);
 
-        if (infix_signature_parse(full_sig, &temp_arena, &ret_type, &args, &n_args, &n_fixed, MY_CXT.registry) !=
-            INFIX_SUCCESS)
-            croak("Internal error: Variadic JIT failed to parse signature");
+        char sig_stack[512];
+        SV * sig_sv = nullptr;
+        const char * full_sig = nullptr;
+        size_t full_sig_len = 0;
 
-        infix_type ** arg_types = safemalloc(sizeof(infix_type *) * n_args);
-        for (size_t i = 0; i < n_args; ++i)
-            arg_types[i] = args[i].type;
+        if (LIKELY(fixed_len + 1 + tail_len + (items - affix->num_fixed_args) * 8 + 1 < sizeof(sig_stack) &&
+                   var_key != 0)) {
+            char * p = sig_stack;
+            memcpy(p, affix->sig_str, fixed_len);
+            p += fixed_len;
+            *p++ = ';';
+            for (size_t i = affix->num_fixed_args; i < items; ++i) {
+                if (i > affix->num_fixed_args)
+                    *p++ = ',';
+                SV * arg = ST(i);
+                U32 flags = SvFLAGS(arg);
+                if (flags & SVf_IOK) {
+                    memcpy(p, "sint32", 6);
+                    p += 6;
+                }
+                else if (flags & SVf_NOK) {
+                    memcpy(p, "double", 6);
+                    p += 6;
+                }
+                else if (flags & SVf_POK) {
+                    memcpy(p, "*char", 5);
+                    p += 5;
+                }
+                else {
+                    memcpy(p, "sint32", 6);
+                    p += 6;
+                }
+            }
+            memcpy(p, close_ptr, tail_len);
+            p += tail_len;
+            *p = '\0';
+            full_sig = sig_stack;
+            full_sig_len = (size_t)(p - sig_stack);
+        }
+        else {
+            sig_sv = sv_2mortal(newSVpvn(affix->sig_str, fixed_len));
+            sv_catpvs(sig_sv, ";");
+            for (size_t i = affix->num_fixed_args; i < items; ++i) {
+                SV * arg = ST(i);
+                if (i > affix->num_fixed_args)
+                    sv_catpvs(sig_sv, ",");
+                if (SvMAGICAL(arg)) {
+                    SvGETMAGIC(arg);
+                    const char * coerced_sig = _get_coerced_sig(aTHX_ arg);
+                    if (coerced_sig) {
+                        sv_catpv(sig_sv, coerced_sig);
+                        continue;
+                    }
+                }
+                Affix_Pin_2_Point_Oh * pin = get_pin_v2(aTHX_ arg);
+                if (pin) {
+                    const infix_type * res = resolve_type(aTHX_ pin->type);
+                    char type_buf[64];
+                    if (infix_type_print(type_buf, sizeof(type_buf), res, INFIX_DIALECT_SIGNATURE) == INFIX_SUCCESS)
+                        sv_catpv(sig_sv, type_buf);
+                    else
+                        sv_catpvs(sig_sv, "*void");
+                }
+                else if (SvIOK(arg))
+                    sv_catpvs(sig_sv, "sint32");
+                else if (SvNOK(arg))
+                    sv_catpvs(sig_sv, "double");
+                else if (SvPOK(arg))
+                    sv_catpvs(sig_sv, "*char");
+                else
+                    sv_catpvs(sig_sv, "sint32");
+            }
+            sv_catpvn(sig_sv, close_ptr, tail_len);
+            STRLEN len;
+            full_sig = SvPV(sig_sv, len);
+            full_sig_len = (size_t)len;
+        }
 
-        // Note: passing n_fixed is CRITICAL for ARM64 stack placement
-        if (infix_forward_create_manual(&trampoline, ret_type, arg_types, n_args, n_fixed, affix->target_addr) !=
-            INFIX_SUCCESS)
-            croak("Internal error: Variadic JIT failed to create trampoline");
+        SV ** cache_entry = hv_fetch(affix->variadic_cache, full_sig, full_sig_len, 0);
+        if (cache_entry) {
+            trampoline = INT2PTR(infix_forward_t *, SvIV(*cache_entry));
+        }
+        else {
+            infix_arena_t * temp_arena = nullptr;
+            infix_type * ret_type;
+            infix_function_argument * args;
+            size_t n_args, n_fixed;
+            dMY_CXT;
 
-        safefree(arg_types);
-        infix_arena_destroy(temp_arena);
-        hv_store(affix->variadic_cache, full_sig, strlen(full_sig), newSViv(PTR2IV(trampoline)), 0);
+            if (infix_signature_parse(full_sig, &temp_arena, &ret_type, &args, &n_args, &n_fixed, MY_CXT.registry) !=
+                INFIX_SUCCESS)
+                croak("Internal error: Variadic JIT failed to parse signature");
+
+            infix_type ** arg_types = safemalloc(sizeof(infix_type *) * (n_args > 0 ? n_args : 1));
+            for (size_t i = 0; i < n_args; ++i)
+                arg_types[i] = args[i].type;
+
+            if (infix_forward_create_manual(&trampoline, ret_type, arg_types, n_args, n_fixed, affix->target_addr) !=
+                INFIX_SUCCESS) {
+                safefree(arg_types);
+                infix_arena_destroy(temp_arena);
+                croak("Internal error: Variadic JIT failed to create trampoline");
+            }
+
+            safefree(arg_types);
+            infix_arena_destroy(temp_arena);
+            hv_store(affix->variadic_cache, full_sig, full_sig_len, newSViv(PTR2IV(trampoline)), 0);
+        }
+
+        cif = infix_forward_get_code(trampoline);
+        variadic_ret_type = infix_forward_get_return_type(trampoline);
+        ret_opcode = get_ret_opcode_for_type(aTHX_ variadic_ret_type);
+
+        if (var_key != 0) {
+            affix->var_mru_key = var_key;
+            affix->var_mru_num_args = items;
+            affix->var_mru_tramp = trampoline;
+            affix->var_mru_cif = cif;
+            affix->var_mru_ret_type = variadic_ret_type;
+            affix->var_mru_ret_opcode = ret_opcode;
+        }
     }
 
-    // Execution
-    size_t c_args_size = sizeof(void *) * items;
+    /* Argument arena is only created lazily if a non-primitive/large arg needs it. */
+    affix->call_args_arena = nullptr;
+
+    void * c_args_stack[16];
+    _Alignas(16) uint64_t val_stack[16];
     void ** c_args;
-    if (c_args_size <= 2048)
-        c_args = AFFIX_ALLOCA(c_args_size);
+    if (LIKELY(items <= 16))
+        c_args = c_args_stack;
     else {
         Newx(c_args, items, void *);
         SAVEFREEPV(c_args);
     }
-    const infix_type * variadic_ret_type = infix_forward_get_return_type(trampoline);
-    size_t ret_size = infix_type_get_size(variadic_ret_type);
+
+    _Alignas(16) uint8_t ret_stack[32];
+    size_t ret_size = variadic_ret_type->size;
     if (ret_size < sizeof(void *))
         ret_size = sizeof(void *);
-    size_t ret_align = infix_type_get_alignment(variadic_ret_type);
+    size_t ret_align = variadic_ret_type->alignment;
     if (ret_align < 1)
         ret_align = 1;
     void * ret_buffer;
-    if (ret_size <= 2048) {
+    if (LIKELY(ret_size <= sizeof(ret_stack) && ret_align <= 16)) {
+        ret_buffer = ret_stack;
+        if (UNLIKELY(ret_opcode == OP_RET_CUSTOM))
+            memset(ret_buffer, 0, ret_size);
+    }
+    else if (ret_size <= 2048) {
         char * raw = (char *)AFFIX_ALLOCA(ret_size + ret_align);
         UV addr = PTR2UV(raw);
-        addr = ((addr + (UV)ret_align - 1) / (UV)ret_align) * (UV)ret_align;
+        addr = (addr + (UV)ret_align - 1) & ~((UV)ret_align - 1);
         ret_buffer = INT2PTR(void *, addr);
-        memset(ret_buffer, 0, ret_size);
+        if (UNLIKELY(ret_opcode == OP_RET_CUSTOM))
+            memset(ret_buffer, 0, ret_size);
     }
     else {
         ret_buffer = infix_arena_calloc(_affix_call_args_arena(aTHX_ affix), 1, ret_size, ret_align);
     }
 
+    infix_type ** arg_types = trampoline->arg_types;
     for (size_t i = 0; i < items; ++i) {
-        const infix_type * arg_type = infix_forward_get_arg_type(trampoline, i);
-        void * data = infix_arena_alloc(_affix_call_args_arena(aTHX_ affix), infix_type_get_size(arg_type), 8);
-        sv2ptr(aTHX_ affix, ST(i), data, arg_type);
+        const infix_type * arg_type = arg_types[i];
+        SV * sv = ST(i);
+        U32 flags = SvFLAGS(sv);
+
+        if (LIKELY(arg_type->category == INFIX_TYPE_PRIMITIVE)) {
+            switch (arg_type->meta.primitive_id) {
+            case INFIX_PRIMITIVE_SINT32:
+                if (LIKELY((flags & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK)) {
+                    c_args[i] = (void *)((char *)&SvIVX(sv) + AFFIX_INT_BYTE_OFFSET(sizeof(IV), sizeof(int32_t)));
+                    continue;
+                }
+                if (LIKELY(i < 16)) {
+                    *(int32_t *)&val_stack[i] = (int32_t)SvIV(sv);
+                    c_args[i] = &val_stack[i];
+                    continue;
+                }
+                break;
+            case INFIX_PRIMITIVE_DOUBLE:
+                if (LIKELY((flags & (SVf_NOK | SVs_GMG | SVf_ROK)) == SVf_NOK && (sizeof(NV) == sizeof(double)))) {
+                    c_args[i] = (void *)&SvNVX(sv);
+                    continue;
+                }
+                if (LIKELY(i < 16)) {
+                    *(double *)&val_stack[i] = affix_fast_sv_to_double(aTHX_ sv);
+                    c_args[i] = &val_stack[i];
+                    continue;
+                }
+                break;
+            case INFIX_PRIMITIVE_UINT32:
+                if (LIKELY((flags & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK)) {
+                    c_args[i] = (void *)((char *)&SvIVX(sv) + AFFIX_INT_BYTE_OFFSET(sizeof(IV), sizeof(uint32_t)));
+                    continue;
+                }
+                if (LIKELY(i < 16)) {
+                    *(uint32_t *)&val_stack[i] = (uint32_t)SvUV(sv);
+                    c_args[i] = &val_stack[i];
+                    continue;
+                }
+                break;
+            case INFIX_PRIMITIVE_SINT64:
+            case INFIX_PRIMITIVE_UINT64:
+                if (LIKELY((flags & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK && sizeof(IV) == 8)) {
+                    c_args[i] = (void *)&SvIVX(sv);
+                    continue;
+                }
+                break;
+            default:
+                break;
+            }
+        }
+        else if (arg_type->category == INFIX_TYPE_POINTER) {
+            const infix_type * pointee = arg_type->meta.pointer_info.pointee_type;
+            if (pointee && pointee->category == INFIX_TYPE_PRIMITIVE &&
+                (pointee->meta.primitive_id == INFIX_PRIMITIVE_SINT8 ||
+                 pointee->meta.primitive_id == INFIX_PRIMITIVE_UINT8) &&
+                SvPOK_nog(sv) && !SvROK(sv)) {
+                c_args[i] = (void *)&SvPVX(sv);
+                continue;
+            }
+        }
+
+        size_t sz = infix_type_get_size(arg_type);
+        void * data = (i < 16 && sz <= sizeof(uint64_t))
+            ? (void *)&val_stack[i]
+            : infix_arena_alloc(_affix_call_args_arena(aTHX_ affix), sz, 8);
+        sv2ptr(aTHX_ affix, sv, data, arg_type);
         c_args[i] = data;
     }
 
-    infix_forward_get_code(trampoline)(ret_buffer, c_args);
-    ptr2sv(aTHX_ affix, ret_buffer, TARG, infix_forward_get_return_type(trampoline), affix->ret_readonly);
+    cif(ret_buffer, c_args);
 
-    ST(0) = TARG;
+    SV * ret_sv = TARG;
+    switch (ret_opcode) {
+    case OP_RET_VOID:
+        ret_sv = &PL_sv_undef;
+        break;
+    case OP_RET_BOOL:
+        sv_setbool(TARG, *(bool *)ret_buffer);
+        break;
+    case OP_RET_SINT32:
+        sv_setiv(TARG, *(int32_t *)ret_buffer);
+        break;
+    case OP_RET_UINT32:
+        sv_setuv(TARG, *(uint32_t *)ret_buffer);
+        break;
+    case OP_RET_SINT64:
+        sv_setiv(TARG, *(int64_t *)ret_buffer);
+        break;
+    case OP_RET_UINT64:
+        sv_setuv(TARG, *(uint64_t *)ret_buffer);
+        break;
+    case OP_RET_FLOAT:
+        sv_setnv(TARG, (double)*(float *)ret_buffer);
+        break;
+    case OP_RET_DOUBLE:
+        sv_setnv(TARG, *(double *)ret_buffer);
+        break;
+    case OP_RET_PTR_CHAR:
+        {
+            char * p = *(char **)ret_buffer;
+            if (p)
+                sv_setpv(TARG, p);
+            else
+                ret_sv = &PL_sv_undef;
+            break;
+        }
+    default:
+        ptr2sv(aTHX_ affix, ret_buffer, TARG, variadic_ret_type, affix->ret_readonly);
+        break;
+    }
+
+    ST(0) = ret_sv;
     XSRETURN(1);
 }
-
 XS_INTERNAL(Affix_coerce) {
     dXSARGS;
     if (items != 2)
@@ -3072,7 +3942,7 @@ XS_INTERNAL(Affix_affix) {
                 if (lib_handle_for_symbol)
                     created_implicit_handle = true;
                 else
-                    open_error = infix_get_last_error();    // dlopen() failed: keep the reason
+                    open_error = infix_get_last_error();  // dlopen() failed: keep the reason
             }
 
             if (lib_handle_for_symbol && symbol_name_str)
@@ -3082,8 +3952,9 @@ XS_INTERNAL(Affix_affix) {
         if (symbol == nullptr) {
             // A failed dlopen() sets an error we must report; a failed dlsym()
             // does not set one, so prefer the open failure when we have it.
-            const infix_error_details_t load_err = open_error.message[0] != '\0' ? open_error :
-                                                   ( created_implicit_handle ? infix_get_last_error() : open_error );
+            const infix_error_details_t load_err = open_error.message[0] != '\0'
+                ? open_error
+                : (created_implicit_handle ? infix_get_last_error() : open_error);
             if (created_implicit_handle) {
                 const char * lookup_path = SvOK(target_sv) ? SvPV_nolen(target_sv) : "";
                 SV ** entry_sv_ptr = hv_fetch(MY_CXT.lib_registry, lookup_path, strlen(lookup_path), 0);
@@ -3098,7 +3969,8 @@ XS_INTERNAL(Affix_affix) {
                 }
             }
             if (load_err.message[0] != '\0')
-                warn("Failed to locate symbol '%s': %s", symbol_name_str ? symbol_name_str : "(null)", load_err.message);
+                warn(
+                    "Failed to locate symbol '%s': %s", symbol_name_str ? symbol_name_str : "(null)", load_err.message);
             else
                 warn("Failed to locate symbol '%s'", symbol_name_str ? symbol_name_str : "(null)");
             XSRETURN_UNDEF;
@@ -3215,7 +4087,7 @@ XS_INTERNAL(Affix_affix) {
     }
 
     // Direct marshalling path
-    if (ix == 2) {
+    if (ix == 2 || ix == 3) {
         Affix_Backend * backend;
         Newxz(backend, 1, Affix_Backend);
 
@@ -3336,10 +4208,10 @@ XS_INTERNAL(Affix_affix) {
     // Object init & trampoline generation
     Affix * affix;
     Newxz(affix, 1, Affix);
-    affix->return_sv = newSV(0);
-    affix->variadic_cache = newHV();
 
     bool is_variadic = (strstr(signature, ";") != nullptr);
+    if (is_variadic)
+        affix->variadic_cache = newHV();
     affix->sig_str = savepv(signature);
     if (rename_str)
         affix->sym_name = savepv(rename_str);
@@ -3384,13 +4256,7 @@ XS_INTERNAL(Affix_affix) {
         XSRETURN_UNDEF;
     }
 
-    if (affix->num_args > 0)
-        Newx(affix->c_args, affix->num_args, void *);
-    else
-        affix->c_args = nullptr;
-
     affix->args_arena = infix_arena_create(4096);
-    affix->ret_arena = infix_arena_create(1024);
 
     // Build execution plan
     affix->plan_length = affix->num_args;
@@ -3428,12 +4294,19 @@ XS_INTERNAL(Affix_affix) {
         affix->plan[i].opcode = get_opcode_for_type(aTHX_ original_type);
         affix->plan[i].data.type = original_type;  // Now points to persistent memory
         affix->plan[i].data.index = i;
+        affix->plan[i].data.ptr_flags =
+            (original_type->category == INFIX_TYPE_POINTER) ? _compute_ptr_flags(aTHX_ original_type) : 0;
 
         if (original_type->category == INFIX_TYPE_PRIMITIVE)
             all_plain_scalars = all_plain_scalars && true;
         else {
             all_plain_scalars = false;
-            maybe_lazy_args = true;
+            if (original_type->category == INFIX_TYPE_STRUCT || original_type->category == INFIX_TYPE_UNION ||
+                original_type->category == INFIX_TYPE_ARRAY || original_type->category == INFIX_TYPE_VECTOR ||
+                original_type->category == INFIX_TYPE_COMPLEX ||
+                (affix->plan[i].data.ptr_flags & AFFIX_PTR_MAYBE_LAZY)) {
+                maybe_lazy_args = true;
+            }
         }
 
         if (original_type->category == INFIX_TYPE_POINTER) {
@@ -3474,8 +4347,15 @@ XS_INTERNAL(Affix_affix) {
      * trigger, including pointers, lvalues, enums, structs, callbacks, output
      * parameters, variadic calls, and unsupported scalar shapes. */
     affix->fast_xsub = nullptr;
+    affix->fast_xsub_needs_affix = false;
     if (!is_variadic && affix->num_out_params == 0 && affix->all_plain_scalars)
         affix->fast_xsub = _select_fast_xsub(affix);
+    else if (!is_variadic && !affix->maybe_lazy_args)
+        affix->fast_xsub = _select_fast_ptr_xsub(affix, &affix->fast_xsub_needs_affix);
+    else if (!is_variadic && affix->num_args == 1 && affix->plan[0].opcode == OP_PUSH_POINTER &&
+             !(affix->plan[0].data.ptr_flags & AFFIX_PTR_SPECIAL_MASK) &&
+             affix->plan[0].data.type->meta.pointer_info.pointee_type->category == INFIX_TYPE_VOID)
+        affix->fast_xsub = _select_fast_ptr_xsub(affix, &affix->fast_xsub_needs_affix);
 
     if (out_param_count > 0) {
         affix->out_param_info = safemalloc(sizeof(OutParamInfo) * out_param_count);
@@ -3510,18 +4390,15 @@ XS_INTERNAL(Affix_affix) {
     CV * cv_new = newXSproto_portable(ix == 0 ? rename_str : nullptr, trigger, __FILE__, nullptr);
     if (UNLIKELY(cv_new == nullptr)) {
         infix_forward_destroy(affix->infix);
-        SvREFCNT_dec(affix->return_sv);
         infix_arena_destroy(affix->args_arena);
-        infix_arena_destroy(affix->ret_arena);
         safefree(affix->plan);
         if (affix->out_param_info)
             safefree(affix->out_param_info);
-        if (affix->c_args)
-            safefree(affix->c_args);
         safefree(affix->sig_str);
         if (affix->sym_name)
             safefree(affix->sym_name);
-        SvREFCNT_dec(affix->variadic_cache);
+        if (affix->variadic_cache)
+            SvREFCNT_dec(affix->variadic_cache);
         safefree(affix);
         warn("Failed to install new XSUB");
         infix_arena_destroy(parse_arena);
@@ -3536,8 +4413,8 @@ XS_INTERNAL(Affix_affix) {
 
     // Set optimization pointer. Specialized XSUBs call the target directly
     // through a typed C function pointer; generic triggers keep the Affix pointer.
-    CvXSUBANY(cv_new).any_ptr = affix->fast_xsub ? (void *)affix->target_addr : (void *)affix;
-
+    CvXSUBANY(cv_new).any_ptr =
+        (affix->fast_xsub && !affix->fast_xsub_needs_affix) ? (void *)affix->target_addr : (void *)affix;
     //
     SV * obj = (ix == 1 || ix == 3) ? newRV_noinc(MUTABLE_SV(cv_new)) : newRV_inc(MUTABLE_SV(cv_new));
     sv_bless(obj, gv_stashpv("Affix", GV_ADD));
@@ -3588,7 +4465,7 @@ XS_INTERNAL(Affix_Bundled_DESTROY) {
 
 c23_maybe_unused XS_INTERNAL(Affix_DESTROY) {
     dXSARGS;
-    //dMY_CXT;
+    // dMY_CXT;
     PERL_UNUSED_VAR(items);
     Affix * affix;
     STMT_START {
@@ -3901,7 +4778,8 @@ static void pull_pointer_as_string(pTHX_ Affix * affix, SV * sv, const infix_typ
         sv_setpv(sv, (const char *)c_ptr);
 }
 
-static c23_maybe_unused void pull_pointer_as_struct(pTHX_ Affix * affix, SV * sv, const infix_type * type, void * p, bool readonly) {
+static c23_maybe_unused void pull_pointer_as_struct(
+    pTHX_ Affix * affix, SV * sv, const infix_type * type, void * p, bool readonly) {
     void * c_ptr = *(void **)p;
     if (c_ptr == nullptr)
         sv_setsv(sv, &PL_sv_undef);
@@ -3926,7 +4804,8 @@ static void pull_struct_as_live(pTHX_ Affix * affix, SV * sv, const infix_type *
     SvREFCNT_dec(rv);
 }
 #endif
-static c23_maybe_unused void pull_pointer_as_array(pTHX_ Affix * affix, SV * sv, const infix_type * type, void * p, bool readonly) {
+static c23_maybe_unused void pull_pointer_as_array(
+    pTHX_ Affix * affix, SV * sv, const infix_type * type, void * p, bool readonly) {
     void * c_ptr = *(void **)p;
     if (c_ptr == nullptr)
         sv_setsv(sv, &PL_sv_undef);
@@ -4065,8 +4944,8 @@ static void push_stringlist(pTHX_ Affix * affix, SV * sv, void * c_arg_ptr) {
 
     // Allocate array of pointers + 1 for nullptr terminator
     // We use the args_arena so this memory is automatically freed after the call
-    char ** list = (char **)infix_arena_alloc(_affix_call_args_arena(aTHX_ affix), (len + 1) * sizeof(char *),
-                                              _Alignof(char *));
+    char ** list =
+        (char **)infix_arena_alloc(_affix_call_args_arena(aTHX_ affix), (len + 1) * sizeof(char *), _Alignof(char *));
 
     for (size_t i = 0; i < len; ++i) {
         SV ** elem = av_fetch(av, i, 0);
@@ -4206,7 +5085,7 @@ Affix_Pull get_pull_handler(pTHX_ const infix_type * type) {
                     return pull_pointer_as_string;
             }
             if ((pointee_type->meta.primitive_id == INFIX_PRIMITIVE_UINT16 ||
-                pointee_type->meta.primitive_id == INFIX_PRIMITIVE_UINT32) &&
+                 pointee_type->meta.primitive_id == INFIX_PRIMITIVE_UINT32) &&
                 infix_type_get_size(pointee_type) == sizeof(wchar_t))
                 return pull_pointer_as_wstring;
             /* Structural StringList Detection (char **) */
@@ -4506,6 +5385,7 @@ void push_struct(pTHX_ Affix * affix, const infix_type * type, SV * sv, void * p
         hv = (HV *)sv;
     else
         croak("Expected a HASH or HASH reference for struct marshalling");
+    memset(p, 0, infix_type_get_size(type));
     for (size_t i = 0; i < type->meta.aggregate_info.num_members; ++i) {
         const infix_struct_member * member = &type->meta.aggregate_info.members[i];
         if (!member->name)
@@ -4531,6 +5411,43 @@ void push_struct(pTHX_ Affix * affix, const infix_type * type, SV * sv, void * p
                 memcpy(member_ptr, &current, sz);
             }
             else {
+                const infix_type * mt = member->type;
+                if (mt->category == INFIX_TYPE_PRIMITIVE) {
+                    U32 f = SvFLAGS(*member_sv_ptr);
+                    switch (mt->meta.primitive_id) {
+                    case INFIX_PRIMITIVE_DOUBLE:
+                        *(double *)member_ptr = ((f & (SVf_NOK | SVs_GMG | SVf_ROK)) == SVf_NOK) ? SvNVX(*member_sv_ptr)
+                                                                                                 : SvNV(*member_sv_ptr);
+                        continue;
+                    case INFIX_PRIMITIVE_FLOAT:
+                        *(float *)member_ptr = ((f & (SVf_NOK | SVs_GMG | SVf_ROK)) == SVf_NOK)
+                            ? (float)SvNVX(*member_sv_ptr)
+                            : (float)SvNV(*member_sv_ptr);
+                        continue;
+                    case INFIX_PRIMITIVE_SINT32:
+                        *(int32_t *)member_ptr = ((f & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK)
+                            ? (int32_t)SvIVX(*member_sv_ptr)
+                            : (int32_t)SvIV(*member_sv_ptr);
+                        continue;
+                    case INFIX_PRIMITIVE_UINT32:
+                        *(uint32_t *)member_ptr = ((f & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK)
+                            ? (uint32_t)SvUVX(*member_sv_ptr)
+                            : (uint32_t)SvUV(*member_sv_ptr);
+                        continue;
+                    case INFIX_PRIMITIVE_SINT64:
+                        *(int64_t *)member_ptr = ((f & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK)
+                            ? (int64_t)SvIVX(*member_sv_ptr)
+                            : (int64_t)SvIV(*member_sv_ptr);
+                        continue;
+                    case INFIX_PRIMITIVE_UINT64:
+                        *(uint64_t *)member_ptr = ((f & (SVf_IOK | SVs_GMG | SVf_ROK)) == SVf_IOK)
+                            ? (uint64_t)SvUVX(*member_sv_ptr)
+                            : (uint64_t)SvUV(*member_sv_ptr);
+                        continue;
+                    default:
+                        break;
+                    }
+                }
                 sv2ptr(aTHX_ affix, *member_sv_ptr, member_ptr, member->type);
             }
         }
@@ -4550,6 +5467,7 @@ void push_union(pTHX_ Affix * affix, const infix_type * type, SV * sv, void * p)
         hv = (HV *)sv;
     else
         croak("Expected a HASH or HASH reference for union marshalling");
+    memset(p, 0, infix_type_get_size(type));
     for (size_t i = 0; i < type->meta.aggregate_info.num_members; ++i) {
         const infix_struct_member * member = &type->meta.aggregate_info.members[i];
         if (member->name) {
@@ -4807,13 +5725,8 @@ XS_INTERNAL(Affix_error) {
     DWORD win_err = GetLastError();
     if (win_err != 0) {
         char buf[256];
-        DWORD len = FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-                                   nullptr,
-                                   win_err,
-                                   0,
-                                   buf,
-                                   sizeof(buf),
-                                   nullptr);
+        DWORD len = FormatMessageA(
+            FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, win_err, 0, buf, sizeof(buf), nullptr);
         if (len > 0) {
             while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r'))
                 buf[--len] = '\0';
@@ -4836,7 +5749,7 @@ XS_INTERNAL(Affix_error) {
 
 XS_INTERNAL(Affix_find_symbol) {
     dXSARGS;
-    //dMY_CXT;  // Require the thread-local context
+    // dMY_CXT;  // Require the thread-local context
     if (items != 2 || !sv_isobject(ST(0)) || !sv_derived_from(ST(0), "Affix::Lib"))
         croak_xs_usage(cv, "Affix_Lib_object, symbol_name");
     IV tmp = SvIV((SV *)SvRV(ST(0)));
@@ -5411,7 +6324,7 @@ XS_INTERNAL(Affix_malloc) {
 
 XS_INTERNAL(Affix_calloc) {
     dXSARGS;
-    //dMY_CXT;
+    // dMY_CXT;
     if (items != 2)
         croak_xs_usage(cv, "count, size");
 
@@ -5854,7 +6767,7 @@ XS_INTERNAL(Affix_memchr) {
     }
     int val = (int)SvIV(ST(1));
     size_t n = (size_t)SvUV(ST(2));
-    void * res = (void*) memchr(ptr, val, n);
+    void * res = (void *)memchr(ptr, val, n);
     if (res) {
         SV * sv = newSV(0);
         SV * owner = _borrow_lifeline(aTHX_ ST(0));
@@ -6206,6 +7119,15 @@ XS_INTERNAL(Affix_CLONE) {
     XSRETURN_EMPTY;
 }
 
+XS_INTERNAL(Affix_install_const) {
+    dXSARGS;
+    if (items != 3)
+        croak_xs_usage(cv, "pkg, name, value");
+    HV * stash = gv_stashpv(SvPV_nolen(ST(0)), GV_ADD);
+    const char * name = SvPV_nolen(ST(1));
+    newCONSTSUB(stash, (char *)name, newSVsv(ST(2)));
+    XSRETURN_EMPTY;
+}
 
 #include "Affix/marshal.c"
 
@@ -6360,13 +7282,14 @@ void boot_Affix(pTHX_ CV * cv) {
         (void)newXSproto_portable("Affix::_pin_count", Affix_pin_count, __FILE__, nullptr);
         (void)newXSproto_portable("Affix::_pin_size", Affix_pin_size, __FILE__, nullptr);
         (void)newXSproto_portable("Affix::_attach_destructor", Affix_attach_destructor, __FILE__, "$$;$");
+
+        (void)newXSproto_portable("Affix::_install_const", Affix_install_const, __FILE__, "$$$");
     }
 
     XSUB_EXPORT(coerce, "$$", "core");
 
     XSUB_EXPORT(errno, "", "core");
     (void)newXSproto_portable("Affix::set_destruct_level", Affix_set_destruct_level, __FILE__, "$");
-
 
     {
         (void)newXSproto_portable("main::define_types", XS_main_define_types, __FILE__, "$");

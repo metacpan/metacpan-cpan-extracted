@@ -1,0 +1,51 @@
+[
+  {
+    "ID": "rm6x0j4ug2rihet4arx4ouy5x",
+    "Version": {
+      "Index": 18
+    },
+    "CreatedAt": "2026-12-18T04:07:36.769866318Z",
+    "UpdatedAt": "2026-12-18T04:07:38.775942227Z",
+    "Labels": {},
+    "Spec": {
+      "ContainerSpec": {
+        "Image": "debian:trixie",
+        "Args": [
+          "sleep",
+          "infinity"
+        ],
+        "Init": false,
+        "DNSConfig": {},
+        "Isolation": "default"
+      },
+      "Resources": {
+        "Limits": {
+          "MemoryBytes": 67108864
+        },
+        "Reservations": {
+          "MemoryBytes": 33554432
+        },
+        "SwapBytes": 134217728,
+        "MemorySwappiness": 10
+      },
+      "Placement": {},
+      "ForceUpdate": 0
+    },
+    "ServiceID": "tfdu409bkcdvqvaxm23l3y96e",
+    "Slot": 1,
+    "NodeID": "ftkhvujorrcrlkqtklpimg0f4",
+    "Status": {
+      "Timestamp": "2026-12-18T04:07:38.69797253Z",
+      "State": "running",
+      "Message": "started",
+      "ContainerStatus": {
+        "ContainerID": "1e3750edca2e3769eb997ed4d8d42c85db74c08528ddc34e2e27702d7358aa78",
+        "PID": 1057623,
+        "ExitCode": 0
+      },
+      "PortStatus": {}
+    },
+    "DesiredState": "running",
+    "Volumes": null
+  }
+]

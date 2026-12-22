@@ -1,5 +1,5 @@
 package Typesense::Client::Keys;
-$Typesense::Client::Keys::VERSION = '0.001';
+$Typesense::Client::Keys::VERSION = '0.002';
 use v5.38;
 use warnings;
 use Object::Pad;
@@ -8,18 +8,18 @@ use Digest::SHA qw(hmac_sha256_base64);
 use MIME::Base64 qw(encode_base64);
 use Mojo::JSON qw(encode_json);
 
-class Typesense::Client::Keys {
+class Typesense::Client::Keys :strict(params) {
     field $client :param;
 
     method list { $client->request(GET => '/keys') }
 
-    method get ($id) { $client->request(GET => "/keys/$id") }
+    method get ($id) { $client->request(GET => $client->_path(keys => $id)) }
 
     ## CAREFUL: the key in the clear comes back ONLY in this response. After
     ## that Typesense stores a hash and there is no way to recover it.
     method create ($body) { $client->request(POST => '/keys', json => $body) }
 
-    method delete ($id) { $client->request(DELETE => "/keys/$id", ok_404 => 1) }
+    method delete ($id) { $client->request(DELETE => $client->_path(keys => $id), ok_404 => 1) }
 
     ## Scoped key: derived locally, with no call to the server, by signing the
     ## embedded parameters with a search-only key. Use it to hand a browser a
@@ -33,6 +33,15 @@ class Typesense::Client::Keys {
         my $prefix  = substr($search_key, 0, 4);
         return encode_base64($digest . $prefix . $payload, '');
     }
+
+    ## Non-blocking counterparts.
+    method list_p { $client->request_p(GET => '/keys') }
+
+    method get_p ($id) { $client->request_p(GET => $client->_path(keys => $id)) }
+
+    method create_p ($body) { $client->request_p(POST => '/keys', json => $body) }
+
+    method delete_p ($id) { $client->request_p(DELETE => $client->_path(keys => $id), ok_404 => 1) }
 }
 
 1;

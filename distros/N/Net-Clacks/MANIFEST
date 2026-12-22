@@ -1,4 +1,3 @@
-.claude/settings.local.json
 Changes
 devscripts/fixpragmas.pl
 devscripts/resetpod.pl
@@ -40,6 +39,7 @@ t/04-perlcritic.t
 t/05-disconnect.t
 t/06-protocol.t
 t/07-interclacks.t
+t/08-interclacks-sync.t
 t/perlcriticrc
 t/test_server.xml
 META.yml                                 Module YAML meta-data (added by MakeMaker)

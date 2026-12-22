@@ -1,5 +1,89 @@
 Revision history for App-Test-Generator
 
+0.56	Mon Dec 21 02:13:03 PM EST 2026
+	[Enhancements]
+	- bin/run-all-fuzz shows the failure diagnostics of a failing suite and
+	  the FAILED rows of its summary table, instead of the last 40 lines of
+	  the log, which were only the table
+	- SchemaExtractor reads union output types written as an arrayref
+	  (`{ type => [ 'hashref', 'arrayref', 'string', 'undef' ] }`).  A
+	  union of more than one type asserts no single output type and is
+	  optional; one type plus `undef` keeps that type and is optional
+	  (Database::Abstraction::import, Web::VWF::Utils::redact_config)
+	- Numeric guards such as `croak ... if abs($lat) > 90` give symmetric
+	  `min` and `max` bounds, including the strict integer case
+	- An arrayref whose elements a loop checks against a regex (a literal,
+	  or a `Readonly` / `use constant` pattern) gets a string element
+	  schema with that `matches` pattern
+	- A `-d` test marks the parameter as `semantic => 'directory'`, for a
+	  scalar or a named hash entry, and a formal input table keeps `can`
+	  and `semantic` fields
+	- A routine that calls `exit`, or computes a file path and opens it,
+	  is skipped with a reason; a method that calls a skipped sibling is
+	  skipped too.  An inherited parent constructor is serialized as
+	  `new: ~`
+	- An optional directory fixture is always passed by the generated
+	  tests, not dropped as other optional fields are
+	[Bug fixes]
+	- A routine whose POD says it returns `undef` no longer gets an output
+	  type of `string`: the extractor accepted `undef` from the POD and
+	  then replaced it with `string`, so the harness failed a routine that
+	  returns something else (Database::Abstraction::import returns the
+	  defaults hashref).  No output type is asserted now, and the output is
+	  optional
+	- t/transaction.t T19c failed wherever Devel::Cover is not installed: it
+	  required the child perl's stderr to be empty, and the fuzzer warns
+	  that it runs without coverage guidance.  It now checks only for the
+	  "unable to close filehandle" warning it is named after
+	- t/integration.t could fail on MSWin32 with "Permission denied" from
+	  Capture::Tiny: the fuzzer reseeds the process, so File::Temp handed
+	  out a name from an earlier subtest whose file Windows was still
+	  deleting.  Each subtest now starts from a random seed
+	- SchemaExtractor with allow_signature_exec no longer dies of SIGPIPE
+	  when the child perl that compiles a signature_for exits without
+	  reading its input (killed by its memory limit, say): the types come
+	  from the POD and code, as for any other child failure.  It showed as
+	  t/integration.t being killed, about once in 25 runs
+	  Fixes https://www.cpantesters.org/cpan/report/799f201c-fb20-11f1-867f-a7459908f874
+	- An argument a routine passes to a helper in the same file, which calls
+	  a method on it, is typed object.  Database::BI::Controller::Canvas::
+	  run_recipe($c, ...) passes $c to _recipe_sender($c), which calls
+	  $c->app; $c was typed string and every fuzz case died
+	- A `? 1 : 0` inside a call's arguments (`return $r->run(dry => $x ? 1 : 0)`)
+	  no longer makes the output boolean: only a ternary at the top level of
+	  the returned expression counts
+	- An Output section that reads "The hashref C<...> returns." gives a
+	  hashref output; only "A", "An" or no article was accepted before
+	- A returned variable assigned an empty `{}` or `[]` gives output
+	  `hashref` or `arrayref`, not `scalar`
+	- An optional numeric parameter with a default is no longer made
+	  required by arithmetic use or `+0`; a default assignment check no
+	  longer matches `=>`, `==` or `=~`
+	- Generated harnesses handle a validator object parameter whose `can`
+	  is a list (`can => [ 'selectall_arrayref', 'columns' ]`): every
+	  named method is stubbed, not just one.  A method that accepts the
+	  constructor's stand-in object gets that stand-in passed, and its
+	  `join_column` is pinned to the stub's column as a fixture.  This
+	  fixes the Database::Join::add_database failure in t/all-fuzz.t
+	- A routine whose POD says it is a class method ("This is a
+	  B<class method>") is called with the package as invocant, even when
+	  its INPUT table names only the arguments and the sub discards the
+	  invocant (`my (undef, $dir) = @_`).  Database::BI::Model::Geocode::
+	  file_cache was called without its invocant, so its argument was
+	  undef and every call croaked
+	- An Output section that starts with a link to an unqualified class
+	  ("A L<CHI> object ...") gives output type object, not string, so the
+	  harness does not reject the object the routine returns
+	- A numeric comparison used as a ternary condition (`$y >= 0 ? $y :
+	  $y - 399`) no longer becomes a min or max bound.  Database::BI::Util::
+	  days_from_civil got a minimum year of 0 and expected negative years
+	  to die, though the routine returns a number for them
+	[Documentation]
+	- The POD and the schema reference page describe `can` lists, output
+	  type unions and `optional` outputs, directory fixtures, the reasons a
+	  routine is skipped, and the `sample_max`, `named` and `invocant`
+	  schema keys
+
 0.55	Fri Dec 18 02:22:17 PM EST 2026
 	[Enhancements]
 	- Routines that take named arguments (`my (%args) = @_` or

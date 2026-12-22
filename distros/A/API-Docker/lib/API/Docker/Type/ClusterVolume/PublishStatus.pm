@@ -1,6 +1,6 @@
 package API::Docker::Type::ClusterVolume::PublishStatus;
 # ABSTRACT: One entry of C<ClusterVolume.PublishStatus>
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -32,7 +32,7 @@ API::Docker::Type::ClusterVolume::PublishStatus - One entry of C<ClusterVolume.P
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

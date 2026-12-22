@@ -142,12 +142,47 @@ subtest 'a 404 on DELETE is not an error' => sub {
     my $r = eval { $ts->collections->drop('ghost') };
     is($@, '', 'deleting something that is not there does not throw')
         or diag "died: $@";
-    is($r, undef, 'returns undef');
+    is_deeply($r, { not_found => 1 }, 'returns a true value that says it was not there');
 
     ## but a 404 on GET is an error
     my $g = eval { $ts->collections->get('ghost') };
     isa_ok($@, 'Typesense::Client::Error');
     ok($@->is_not_found, 'is_not_found');
+
+    ## In fail_open mode the two outcomes must stay apart: "not there" is
+    ## true, a real failure is undef with the error in last_error.
+    my $open = client(fail_open => 1);
+    is_deeply($open->collections->drop('ghost'), { not_found => 1 }, 'fail_open: not_found');
+    is($open->last_error, undef, '... and no error recorded');
+    local $mode = 'e500';
+    is($open->collections->drop('ghost'), undef, 'fail_open: a 500 is still undef');
+    is($open->last_error->code, 500, '... with the error in last_error');
+};
+
+subtest 'an unknown constructor argument dies' => sub {
+    ## A typo must not be accepted and ignored: bulk_timeout would silently
+    ## stay at its default.
+    my $c = eval { Typesense::Client->new(url => 'http://x', api_key => 'k', import_timeout => 42) };
+    ok(!$c, 'not built');
+    like($@, qr/import_timeout/, 'the error names the argument');
+
+    ok(eval { Typesense::Client->new(url => 'http://x', api_key => 'k', bulk_timeout => 42) },
+       'the right name is accepted');
+};
+
+subtest 'failed_searches finds the errors inside a 200 multi_search' => sub {
+    my $ts = client();
+    my $r  = { results => [
+        { found => 3, hits => [] },
+        { code => 400, error => 'Could not find a field named `x`.' },
+        { found => 0, hits => [] },
+    ] };
+    is_deeply([ $ts->failed_searches($r) ],
+              [ { index => 1, code => 400, error => 'Could not find a field named `x`.' } ],
+              'only the failed search, with its position');
+    is_deeply([ $ts->failed_searches({ results => [ { found => 0 } ] }) ], [],
+              'no hits is not a failure');
+    is_deeply([ $ts->failed_searches(undef) ], [], 'undef (fail_open) gives an empty list');
 };
 
 done_testing();

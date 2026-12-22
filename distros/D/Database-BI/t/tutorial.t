@@ -345,7 +345,7 @@ subtest 'Every GET page is covered by a chapter or exempt with a reason' => sub 
 		$app_routes{$2} = 1;
 	}
 
-	while ($source =~ /\$r->get\(\s*(['"])([^'"]+)\1\s*\)\s*->to\(\s*(['"])Dashboard#([A-Za-z0-9_]+)\3/g) {
+	while ($source =~ /\$r->get\(\s*(['"])([^'"]+)\1\s*\)\s*->to\(\s*(['"])(?:Dashboard|Canvas|Charts|ExportAccess|Geo|Models)#([A-Za-z0-9_]+)\3/g) {
 		$app_actions{$2} = $4;
 	}
 

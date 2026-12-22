@@ -1,6 +1,6 @@
 package API::Docker::Type::SwarmSpec;
 # ABSTRACT: User modifiable swarm configuration
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::SwarmSpec::CAConfig;
 use API::Docker::Type::SwarmSpec::Dispatcher;
@@ -49,7 +49,7 @@ API::Docker::Type::SwarmSpec - User modifiable swarm configuration
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

@@ -1,6 +1,6 @@
 package API::Docker::Type::Service::Endpoint::VirtualIP;
 # ABSTRACT: One entry of C<Service.Endpoint.VirtualIPs>
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -25,7 +25,7 @@ API::Docker::Type::Service::Endpoint::VirtualIP - One entry of C<Service.Endpoin
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

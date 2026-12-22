@@ -16,7 +16,7 @@ BEGIN {
 	}
 }
 
-use Test::More tests => 612;
+use Test::More 0.88;
 
 
 #####################################################################
@@ -204,9 +204,58 @@ test_construction_method(
     \@test_args
 );
 
+# Edge cases: negative errors normalized, 1-element arrayref, invalid strings, whitespace, Math::BigFloat args
+{
+    my $n1 = Number::WithError->new(5, -0.1);
+    is( $n1->{errors}[0], 0.1, 'negative symmetric error normalized via abs' );
 
+    my $n2 = Number::WithError->new(5, [-0.1, -0.2]);
+    is_deeply( $n2->{errors}[0], [0.1, 0.2], 'negative asymmetric errors normalized via abs' );
 
+    my $n3 = Number::WithError->new(5, [0.25]);
+    is( ref($n3->{errors}[0]), '', '1-element arrayref error normalized to scalar' );
+    is( $n3->{errors}[0], 0.25, '1-element arrayref error value' );
 
+    ok( !defined(Number::WithError->new('')),    'empty string returns undef' );
+    ok( !defined(Number::WithError->new('abc')), 'non-numeric string returns undef' );
 
+    my $ws = Number::WithError->new('  5.0  +/-  0.1  ');
+    isa_ok( $ws, 'Number::WithError', 'whitespace around +/-' );
+    is( $ws->{num}, '5.0', 'whitespace string num' );
+    is( $ws->{errors}[0], 0.1, 'whitespace string err' );
 
-1;
+    my $signed = Number::WithError->new('+5.0 - 0.1 + 0.2');
+    isa_ok( $signed, 'Number::WithError', 'signed num with -/+ error' );
+    is( $signed->{num}, '+5.0', 'signed num value' );
+    is_deeply( $signed->{errors}[0], [0.2, 0.1], 'signed -/+ error order' );
+
+    my $bf_num = Math::BigFloat->new('3.14');
+    my $bf_err = Math::BigFloat->new('0.01');
+    my $nb = Number::WithError->new_big($bf_num, $bf_err);
+    isa_ok( $nb->{num}, 'Math::BigFloat', 'new_big with BigFloat num' );
+    isa_ok( $nb->{errors}[0], 'Math::BigFloat', 'new_big with BigFloat err' );
+    is( $nb->{num}->bstr(), '3.14', 'new_big BigFloat num value' );
+    is( $nb->{errors}[0]->bstr(), '0.01', 'new_big BigFloat err value' );
+
+    # Regression: empty arrayref error, single-arg Math::BigFloat, trailing garbage
+    my $empty_err = Number::WithError->new(5, []);
+    is( ref($empty_err->{errors}[0]), '', 'empty arrayref error normalized to scalar' );
+    is( $empty_err->{errors}[0], 0, 'empty arrayref error is 0' );
+
+    my $hi = Math::BigFloat->new('1.2345678901234567890123456789');
+    my $single_bf = Number::WithError->new($hi);
+    isa_ok( $single_bf->{num}, 'Math::BigFloat', 'new(BigFloat) preserves Math::BigFloat' );
+    is( $single_bf->{num}->bstr(), '1.2345678901234567890123456789', 'new(BigFloat) preserves full precision' );
+    $hi->badd(10);
+    is( $single_bf->{num}->bstr(), '1.2345678901234567890123456789', 'new(BigFloat) clones input BigFloat' );
+
+    ok( !defined(Number::WithError->new('5 +/- 0.1 garbage')), 'trailing garbage returns undef' );
+    ok( !defined(Number::WithError->new('5 + 0.1')),         'incomplete asymmetric error returns undef' );
+    ok( !defined(Number::WithError->new('5 +/-')),           'dangling +/- returns undef' );
+
+    ok( !defined(Number::WithError->new('abc', 0.1)),        'multi-arg invalid num returns undef' );
+    ok( !defined(Number::WithError->new(5, 'abc')),          'multi-arg invalid scalar err returns undef' );
+    ok( !defined(Number::WithError->new(5, ['abc', 0.1])),   'multi-arg invalid asym err returns undef' );
+}
+
+done_testing();

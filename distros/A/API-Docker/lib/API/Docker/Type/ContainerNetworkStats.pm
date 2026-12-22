@@ -1,6 +1,6 @@
 package API::Docker::Type::ContainerNetworkStats;
 # ABSTRACT: Aggregates the network stats of one container
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -49,7 +49,7 @@ API::Docker::Type::ContainerNetworkStats - Aggregates the network stats of one c
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

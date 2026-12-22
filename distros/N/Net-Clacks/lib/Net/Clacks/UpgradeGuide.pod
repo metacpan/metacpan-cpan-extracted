@@ -415,6 +415,32 @@ This version squashes some long standing bugs server sleep and noping handling.
 
 While this version is fully backwards compatible to Version 34, it is very much recommended to upgrade to Version 38.
 
+=head2 VERSION 39
+
+WARNING: BREAKING CHANGE for interclacks! All servers on an interclacks network have to be upgraded at the same time. Servers refuse
+links to older versions. The client protocol has not changed.
+
+Every write to the cache now has a version (timestamp and server ID) that is the same on all servers. This fixes servers disagreeing about
+a value after two clients wrote to the same key at the same time. The clocks of the servers should still be reasonably in sync: if the same key
+gets changed on both sides of a broken link, the clocks decide which change was the last one.
+
+Every server needs a unique name, which is made from its hostname and the "appname" in the config file.
+
+Keys that are only read on one server don't expire on the others anymore.
+
+"deletedcachetime" now defaults to 2 days and has to be longer than "stalecachetime" (it will be adjusted if it isn't). This prevents deleted keys
+from coming back after a link was down for some time. CLEARCACHE now also affects servers that were disconnected at the time.
+
+KEYLIST doesn't return deleted keys anymore.
+
+Commands refused due to missing permissions are not forwarded to other servers anymore.
+
+A client that connects via TCP but doesn't finish its TLS handshake can't block the server anymore.
+
+L<Net::Clacks::Client> now renews its LISTENs (and monitor mode) automatically after a reconnect.
+
+The persistance file is converted automatically. Older versions can't read the new format, so make a backup if you might want to go back.
+
 =head1 AUTHOR
 
 Rene Schickbauer, E<lt>cavac@cpan.orgE<gt>

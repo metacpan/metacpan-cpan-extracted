@@ -75,6 +75,20 @@
           </div>
         </div>
       </form>
+% } elsif ( @ambiguous_offerings ) {
+      <p class="mb-1 ms-3 text-danger"><% $ambiguous_reason %></p>
+      <p class="mb-1 ms-3"><&|/l&>Nothing can be purchased until this is resolved. Offerings returned by AWS:</&></p>
+      <ul>
+%   for my $item ( @ambiguous_offerings ) {
+        <li>
+          <% $item->ProductDescription %>, <% $item->DBInstanceClass %>, <% $item->MultiAZ ? loc('MultiAZ') : loc('Single-AZ') %>, <% $item->OfferingType %>
+%     if ( my $charge = ( $item->RecurringCharges || [] )->[0] ) {
+          (<% $item->CurrencyCode %> <% $charge->RecurringChargeAmount %>/<% $charge->RecurringChargeFrequency %>)
+%     }
+          <br><small class="text-muted"><% $item->ReservedDBInstancesOfferingId %></small>
+        </li>
+%   }
+      </ul>
 % } else {
       <p class="mb-1 ms-3"><&|/l&>No appropriate offerings found.</&></p>
 % }
@@ -104,6 +118,8 @@ for my $link ( @{ $Asset->DependsOn->ItemsArrayRef || [] } ) {
 }
 
 my $offering;
+my @ambiguous_offerings;
+my $ambiguous_reason;
 my $reserved_db_instance_id;
 
 my $credentials = RT::Extension::AWS::Assets::AWSCredentials();
@@ -131,7 +147,31 @@ else {
         'Duration'           => '1y',
         'OfferingType'       => 'No Upfront',
     );
-    $offering = $result->ReservedDBInstancesOfferings->[0];
+
+    # AWS matches ProductDescription as a substring, so "postgresql" also
+    # returns "aurora-postgresql" offerings. Instances report the engine
+    # as "postgres" while offerings call it "postgresql".
+    my $product = lc( $Asset->FirstCustomFieldValue('Engine') // '' );
+    $product = 'postgresql' if $product eq 'postgres';
+
+    my @returned = @{ $result->ReservedDBInstancesOfferings || [] };
+    my @matched = grep { lc $_->ProductDescription eq $product } @returned;
+
+    if ( @matched == 1 ) {
+        $offering = $matched[0];
+    }
+    elsif (@returned) {
+        @ambiguous_offerings = @matched ? @matched : @returned;
+        $ambiguous_reason
+            = @matched
+            ? loc( 'Found [_1] offerings for "[_2]", expected exactly one.', scalar @matched, $product )
+            : loc( 'None of the returned offerings exactly match "[_1]".', $product );
+        RT->Logger->error(
+            "Unable to pick an RDS reservation offering for asset #" . $Asset->id . " ($product): "
+            . join ', ',
+            map { $_->ProductDescription . ' ' . $_->ReservedDBInstancesOfferingId } @ambiguous_offerings
+        );
+    }
 
     my $today = RT::Date->new( $session{CurrentUser} );
     $today->SetToNow;

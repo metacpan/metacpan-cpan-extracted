@@ -1,6 +1,6 @@
 package API::Docker::Config;
 # ABSTRACT: Removed in 0.004 -- replaced by API::Docker::Type::Config
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use strict;
 use warnings;
 use Carp qw( croak );
@@ -54,7 +54,7 @@ API::Docker::Config - Removed in 0.004 -- replaced by API::Docker::Type::Config
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

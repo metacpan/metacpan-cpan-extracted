@@ -1,6 +1,6 @@
 package API::Docker::Type::HealthcheckResult;
 # ABSTRACT: Information about a single run of a healthcheck probe
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -31,7 +31,7 @@ API::Docker::Type::HealthcheckResult - Information about a single run of a healt
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

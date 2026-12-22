@@ -3,7 +3,7 @@ package Database::BI::Tutorial;
 use strict;
 use warnings;
 
-our $VERSION = '0.027.0';
+our $VERSION = '0.028.0';
 
 # ---------------------------------------------------------------------------
 # The tutorial that the application shows at GET /tutorial.
@@ -60,7 +60,7 @@ my @CHAPTERS = (
 			'Click the card. The file opens as a table: a grid of rows and columns, like a spreadsheet.',
 			'You can also drop a file from your computer onto the page. The program opens it at once.',
 		],
-		tip   => 'The program reads CSV, TSV, PSV, XLSX, XML, JSON, SQLite and Berkeley DB files. Start with a CSV file if you can. If no cards appear, the data folder is empty: drop a file on the page. An Excel file with several sheets shows one card for each sheet.',
+		tip   => 'The program reads CSV, TSV, PSV, XLSX, XML, JSON, SQLite and Berkeley DB files, including AmberDB tables. Any of them may be gzipped, such as shop.csv.gz. Start with a CSV file if you can. If no cards appear, the data folder is empty: drop a file on the page. An Excel file with several sheets shows one card for each sheet.',
 		try   => { href => '/', label => 'Open the home page' },
 		routes => [ '/' ],
 	},
@@ -133,6 +133,8 @@ my @CHAPTERS = (
 		steps => [
 			'In the path box, type /../hostname/folder/file.csv where hostname is the server name.',
 			'To connect as a specific user, type /../user@hostname/folder/file.csv instead.',
+			'You can also write it as hostname:/folder/file.csv, or user@hostname:/folder/file.csv. This works on Linux and Mac, not on Windows.',
+			'If hostname is this computer, such as localhost, the program opens the file here.',
 			'Click Open. The program downloads the file over SSH and shows it as a table.',
 			'The remote path also works in the Merge data panel and the column selector.',
 			'Files with unusual extensions such as .log are read and detected automatically.',
@@ -898,7 +900,7 @@ my @CHAPTERS = (
 			'Click Open canvas. The current table or chart is the first card.',
 			'Click Add visual... to add another view from a data file.',
 			'In that panel, choose the Aggregate a chart works out: Sum, Average, Median, Std dev, or a percentile.',
-			'Drag a card by its header to move it. Use the Size menu to change its width and height.',
+			'Drag a card by its header to move it. Use the Size menu to change its width and height. Click Remove in its header to take a card off the canvas; run the recipe again to put it back.',
 			'Click Add text to put a title or an explanation on the canvas. The next chapter shows how.',
 			'To show only a recent window on every card, choose a Time range and its column above the cards. Then click Apply range.',
 			'Click Edit cross-row in a card header to see that card\'s cross-row columns, and to change or remove one.',
@@ -936,7 +938,7 @@ my @CHAPTERS = (
 			'Use the Size menu in the header to make the card narrower, or to make it taller.',
 			'To change the words or the look, double-click the text. You can also click Edit text in the header.',
 			'Change what you want and click Save text. The card shows each change as you make it, and Cancel puts it back.',
-			'To remove the card, double-click the text, click Remove card and confirm.',
+			'To remove the card, click Remove in its header and confirm. Any card can be removed this way, not only text.',
 		],
 		tip   => 'Text is shown exactly as you type it, so HTML tags and Markdown appear as ordinary characters. A web address that starts with http:// or https:// becomes a link, which opens in a new tab. A filter never changes a text card, because a text card reads no data.',
 		table => {
@@ -1383,7 +1385,7 @@ my @FAQ = (
 	},
 	{
 		question => 'The program will not open my file.',
-		answer   => 'Check the end of the file name. The program reads CSV, TSV, PSV, XLSX, XML, JSON, SQLite and Berkeley DB files.',
+		answer   => 'Check the end of the file name. The program reads CSV, TSV, PSV, XLSX, XML, JSON, SQLite and Berkeley DB files, including AmberDB tables, and any of them zipped with gzip.',
 	},
 	{
 		question => 'Accents and symbols look wrong in my file.',
@@ -1423,7 +1425,7 @@ my @FAQ = (
 	},
 	{
 		question => 'Undo did not bring back my text card.',
-		answer   => 'Undo and Redo step through filters and other page state. They do not undo a change to a card, so a removed text card has to be added again.',
+		answer   => 'Undo and Redo step through filters and other page state. They do not undo a change to a card, so a removed card has to be added again.',
 	},
 	{
 		question => 'Can I open a MariaDB or MySQL database?',
@@ -1474,7 +1476,7 @@ my @FAQ = (
 
 my @GLOSSARY = (
 	{ term => 'Aggregate',   meaning => 'Work one number out of many, such as a sum, an average or a count.' },
-	{ term => 'Berkeley DB', meaning => 'A database file that ends in .db.' },
+	{ term => 'Berkeley DB', meaning => 'A database file that ends in .db. An AmberDB table is one of these. It has no column names, so its columns are called field1, field2 and so on.' },
 	{ term => 'Breadcrumb',  meaning => 'The row of links that shows each page between Home and this one.' },
 	{ term => 'Browser',     meaning => 'The program that shows web pages, for example Firefox or Chrome.' },
 	{ term => 'Bin',         meaning => 'One bar of a histogram: a range of values, such as 10 to 20.' },

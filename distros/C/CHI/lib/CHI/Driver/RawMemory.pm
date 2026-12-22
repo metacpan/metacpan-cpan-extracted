@@ -1,5 +1,5 @@
 package CHI::Driver::RawMemory;
-$CHI::Driver::RawMemory::VERSION = '0.61';
+$CHI::Driver::RawMemory::VERSION = '0.63';
 use Moo;
 use strict;
 use warnings;
@@ -26,7 +26,7 @@ CHI::Driver::RawMemory - In-process memory cache that stores direct references
 
 =head1 VERSION
 
-version 0.61
+version 0.63
 
 =head1 SYNOPSIS
 

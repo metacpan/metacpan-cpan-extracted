@@ -1,6 +1,6 @@
 package API::Docker::Type::TaskSpec::ContainerSpec::Config;
 # ABSTRACT: One entry of C<TaskSpec.ContainerSpec.Configs>
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::TaskSpec::ContainerSpec::Config::File;
 use namespace::clean;
@@ -32,7 +32,7 @@ API::Docker::Type::TaskSpec::ContainerSpec::Config - One entry of C<TaskSpec.Con
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -44,15 +44,15 @@ leaves undescribed.
 
 File represents a specific target that is backed by a file.
 
-> B<Note>: C<Configs.File> and C<Configs.Runtime> are mutually exclusive.
-See L<API::Docker::Type::TaskSpec::ContainerSpec::Config::File>.
+B<Note>: C<Configs.File> and C<Configs.Runtime> are mutually exclusive. See
+L<API::Docker::Type::TaskSpec::ContainerSpec::Config::File>.
 
 =head2 runtime
 
 Runtime represents a target that is not mounted into the container but is
 used by the task
 
-> B<Note>: C<Configs.File> and C<Configs.Runtime> are mutually > exclusive.
+B<Note>: C<Configs.File> and C<Configs.Runtime> are mutually exclusive.
 
 =head2 config_id
 

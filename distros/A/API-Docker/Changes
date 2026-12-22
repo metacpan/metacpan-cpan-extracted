@@ -1,5 +1,34 @@
 Revision history for API-Docker
 
+0.007     2026-12-21 19:48:04Z
+
+  - The POD of the generated `API::Docker::Type::*` classes renders the
+    swagger's "Note", "Deprecated" and "Warning" asides as paragraphs of
+    their own instead of running them into the text with stray `>` markers.
+
+  - `maint/spec-to-type.pl --verify` fails on a class it did not render,
+    and on a class lib/ ships that the spec no longer calls for.
+
+  - New typed fields, grafted from v1.55 through `maint/spec-overlay.yaml`:
+    `SystemInfo->nri`, `TaskSpec::Resources` `memory_swappiness` and
+    `swap_bytes`, `ContainerStatsResponse->os_type`, `containers->list`
+    `health`, `containers->inspect` `storage`. A client pinned to an
+    `api_version` below the field's `since` does not see it.
+
+  - A plugin's `config->interface->types` holds the interface type strings
+    the daemon sends (`docker.volumedriver/1.0`), as v1.55 declares them.
+    Building an `Interface` with `PluginInterfaceType` objects in `types`
+    croaks; pass the strings.
+
+  - A response body that is a bare JSON scalar (`null`, `true`, `"text"`)
+    is decoded with every JSON backend JSON::MaybeXS picks.
+
+  - `read_timeout` holds on Windows, on sockets that refuse the
+    receive-timeout option (GNU/Hurd, 32-bit ARM Linux) and on Haiku: there
+    a request waits with `select` before each read.
+
+  - The test suite runs on Windows.
+
 0.006     2026-11-18 01:20:29Z
 
   - The test suite runs again in an installed distribution (`perl Makefile.PL

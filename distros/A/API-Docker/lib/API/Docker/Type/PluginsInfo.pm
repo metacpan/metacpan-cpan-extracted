@@ -1,6 +1,6 @@
 package API::Docker::Type::PluginsInfo;
 # ABSTRACT: Available plugins per type
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -31,15 +31,15 @@ API::Docker::Type::PluginsInfo - Available plugins per type
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
 Generated from the C<PluginsInfo> definition of C<spec/v1.51.yaml>.
 
-> B<Note>: Only unmanaged (V1) plugins are included in this list. > V1
-plugins are "lazily" loaded, and are not returned in this list > if there is
-no resource using the plugin.
+B<Note>: Only unmanaged (V1) plugins are included in this list. V1 plugins
+are "lazily" loaded, and are not returned in this list if there is no
+resource using the plugin.
 
 =head2 volume
 

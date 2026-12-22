@@ -1,3 +1,27 @@
+-   5.5.8 Mon Dec 21 18:44:48 EST 2026
+
+    Tests pass when run in parallel (HARNESS_OPTIONS=j<n>): tests for
+    perls before v5.40 shared fixture directories (darwin).
+
+-   5.5.7 Fri Dec 18 17:43:08 EST 2026
+
+    Requires File::Util::SecureDir v0.1.5, which fixes "parameter 1 had
+    a buffer overflow" from Win32::API on MSWin32 (v5.40 and later).
+
+    p5lib and ld_lib join directories with the platform's path list
+    separator, ';' on MSWin32, not ':' (v5.40 and later).
+
+    Tests no longer replace PERL5LIB: they failed with "Can't locate
+    File/Util/SecureDir.pm" when CPAN clients test with prerequisites
+    built but not installed.
+
+    Tests pass with the temporary directory behind a symlink (darwin,
+    haiku, midnightbsd), and skip the removed working directory checks
+    where getcwd still returns a path (cygwin, haiku).
+
+    Tests compare paths in the platform's form on MSWin32 and skip
+    symlink layouts where symlinks are not available.
+
 -   5.5.6 Fri Dec  4 16:04:18 EST 2026
 
     Installing no longer needs bash: the build no longer runs a bash

@@ -1,6 +1,6 @@
 package API::Docker::Type::ClusterVolume::Info;
 # ABSTRACT: Information about the global status of the volume
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::Topology;
 use namespace::clean;
@@ -32,7 +32,7 @@ API::Docker::Type::ClusterVolume::Info - Information about the global status of 
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

@@ -1,3 +1,26 @@
+0.104  2026-12-21 18:14:55 CET
+   - Model::SAML2: new option force_authn (default false), sets
+     ForceAuthn in the authentication request, so that the Identity
+     Provider authenticates the user again
+   - BREAKING: flash 'message' set by the ctr_* controller methods is
+     a hash reference { class, key, args } instead of [ class, text ],
+     so that applications can translate or customize the texts. Keys
+     are documented in MojoX::Authentication (FLASH MESSAGES)
+   - BREAKING: SAML2 logins slide: each request of a logged-in user
+     pushes the expiration forward by user_ttl (now 1 hour, was 5
+     minutes), up to the new user_ttl_max (default 4 hours) since the
+     login. request_ttl is now 3 minutes (was 30 seconds)
+   - BREAKING: SAML2 caches (Hash, Db) require user_ttl and
+     user_ttl_max in their constructor (user_ttl_max > user_ttl) and
+     compute expirations themselves; set takes an optional expiration
+     epoch, get extends the expiration. The provider passes its own
+     values when it creates the cache, and builds it at construction
+   - BREAKING: Model::SAML2::Db needs a column "created" in its table;
+     existing tables must be altered or dropped (both log out every
+     user). New option min_refresh_s (default 60, must be less than
+     user_ttl): expirations are written only when they move at least
+     this much
+
 0.102  2026-12-01 07:41:47 CET
    - release after 62 PASSes in CPAN Testers (thanks!).
 

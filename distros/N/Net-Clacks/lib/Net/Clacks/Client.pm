@@ -6,7 +6,7 @@ use diagnostics;
 use mro 'c3';
 use English qw(-no_match_vars);
 use Carp qw[carp croak confess cluck longmess shortmess];
-our $VERSION = 38;
+our $VERSION = 39;
 use autodie qw( close );
 use Array::Contains;
 use utf8;
@@ -130,6 +130,14 @@ sub init($self, $username, $password, $clientname, $iscaching) {
     # quiet. Found on a PageCamel web backend 2026-09-03, whose ClacksCache
     # calls disablePing() once at connect and never again.
     $self->{noping} = 0;
+
+    # LISTEN and MONITOR are connection state as well, and have to be replayed
+    # for the same reason. Not every reconnect is announced by a "disconnect"
+    # message (a timed out retrieve() only results in "reconnected"), so
+    # clients that renew their LISTENs on "disconnect" went deaf without
+    # noticing.
+    $self->{listening} = {};
+    $self->{monitoring} = 0;
 
     # Maximum time to spend trying to drain the outbuffer when the server isn't
     # reading (kernel send buffer full -> syswrite returns EAGAIN repeatedly).
@@ -307,6 +315,11 @@ sub reconnect($self) {
     if($self->{firstconnect}) {
         $self->{firstconnect} = 0;
     } else {
+        # The client still needs to see these messages, but they are about the OLD
+        # connection. Make sure getNext() doesn't drop the new connection because of them.
+        foreach my $line (@{$self->{inlines}}) {
+            $line =~ s/^(QUIT|TIMEOUT)/DISCONNECTED $1/;
+        }
         push @{$self->{inlines}}, "RECONNECTED";
     }
 
@@ -320,6 +333,12 @@ sub reconnect($self) {
     # has not authenticated yet, so a NOPING sent ahead of it is thrown away.
     if($self->{noping}) {
         $self->{outbuffer} .= "NOPING\r\n";
+    }
+    foreach my $varname (sort keys %{$self->{listening}}) {
+        $self->{outbuffer} .= "LISTEN $varname\r\n";
+    }
+    if($self->{monitoring}) {
+        $self->{outbuffer} .= "MONITOR\r\n";
     }
 
     $self->doNetwork();
@@ -594,10 +613,16 @@ restartgetnext:
             data => 'timeout',
         );
         $self->{needreconnect} = 1;
+    } elsif($line =~ /^DISCONNECTED\ (QUIT|TIMEOUT)/) {
+        # We already have a new connection
+        %data = (
+            type => 'disconnect',
+            data => lc $1,
+        );
     } elsif($line =~ /^RECONNECTED/) {
         %data = (
             type => 'reconnected',
-            data => 'send your LISTEN requests again',
+            data => 'LISTEN requests have been renewed',
         );
     } elsif($line =~ /^OVERHEAD\ (.+?)\ (.+)/) {
         # Minimal handling of OVERHEAD flags
@@ -763,6 +788,7 @@ sub listen($self, $varname) { ## no critic (Subroutines::ProhibitBuiltinHomonyms
         $self->reconnect;
     }
 
+    $self->{listening}->{$varname} = 1;
     $self->{outbuffer} .= "LISTEN $varname\r\n";
 
     return;
@@ -778,6 +804,7 @@ sub unlisten($self, $varname) {
         $self->reconnect;
     }
 
+    delete $self->{listening}->{$varname};
     $self->{outbuffer} .= "UNLISTEN $varname\r\n";
 
     return;
@@ -789,8 +816,10 @@ sub setMonitormode($self, $active) {
     }
 
     if(!defined($active) || !$active) {
+        $self->{monitoring} = 0;
         $self->{outbuffer} .= "UNMONITOR\r\n";
     } else {
+        $self->{monitoring} = 1;
         $self->{outbuffer} .= "MONITOR\r\n";
     }
 
@@ -1539,6 +1568,9 @@ SET a value for a CLACKS variable to other clients.
 =head2 listen
 
 LISTEN to specific NOTIFY and SET events.
+
+This is remembered and re-sent automatically if the connection is re-established. Messages sent by
+other clients while there was no connection are still lost.
 
 =head2 unlisten
 

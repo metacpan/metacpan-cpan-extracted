@@ -1,5 +1,5 @@
 package CHI::Test::Driver::Writeonly;
-$CHI::Test::Driver::Writeonly::VERSION = '0.61';
+$CHI::Test::Driver::Writeonly::VERSION = '0.63';
 use Carp;
 use strict;
 use warnings;

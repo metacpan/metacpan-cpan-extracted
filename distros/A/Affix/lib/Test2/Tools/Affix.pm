@@ -1,5 +1,5 @@
 package    #
-    Test2::Tools::Affix v1.4.4 {
+    Test2::Tools::Affix v1.4.5 {
     use v5.40;
     use blib;
     use Affix qw[:all];

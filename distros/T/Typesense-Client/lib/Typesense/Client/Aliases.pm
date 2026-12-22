@@ -1,21 +1,38 @@
 package Typesense::Client::Aliases;
-$Typesense::Client::Aliases::VERSION = '0.001';
+$Typesense::Client::Aliases::VERSION = '0.002';
 use v5.38;
 use warnings;
 use Object::Pad;
 
-class Typesense::Client::Aliases {
+class Typesense::Client::Aliases :strict(params) {
     field $client :param;
 
     method list { $client->request(GET => '/aliases') }
 
-    method get ($alias) { $client->request(GET => "/aliases/$alias") }
+    method get ($alias) { $client->request(GET => $client->_path(aliases => $alias)) }
 
     method set ($alias, $collection) {
-        $client->request(PUT => "/aliases/$alias", json => { collection_name => $collection });
+        $client->request(PUT => $client->_path(aliases => $alias),
+                         json => { collection_name => $collection });
     }
 
-    method delete ($alias) { $client->request(DELETE => "/aliases/$alias", ok_404 => 1) }
+    method delete ($alias) {
+        $client->request(DELETE => $client->_path(aliases => $alias), ok_404 => 1);
+    }
+
+    ## Non-blocking counterparts.
+    method list_p { $client->request_p(GET => '/aliases') }
+
+    method get_p ($alias) { $client->request_p(GET => $client->_path(aliases => $alias)) }
+
+    method set_p ($alias, $collection) {
+        $client->request_p(PUT => $client->_path(aliases => $alias),
+                           json => { collection_name => $collection });
+    }
+
+    method delete_p ($alias) {
+        $client->request_p(DELETE => $client->_path(aliases => $alias), ok_404 => 1);
+    }
 }
 
 1;

@@ -1,3 +1,16 @@
+- v0.1.5 Fri Dec 18 17:42:27 EST 2026
+
+  Win32: the directory path is passed to GetFileSecurity as a private
+  byte copy (A call for ASCII, W call with UTF-16LE otherwise).
+
+  Win32::API appends a sentinel to each pointer argument and croaks
+  "parameter 1 had a buffer overflow" if it changed; a UTF-8 flagged
+  path, even pure ASCII, changed it, so every use of SecureDir on
+  Windows with such a path died (seen via FindBin::libs).
+
+  Tests: new 17-api_path.t checks the bytes handed to the API on every
+  platform.
+
 - v0.1.4 Fri Dec 18 16:48:06 EST 2026
 
   Win32: login_sid trims the NUL-padded SID from LookupAccountName.

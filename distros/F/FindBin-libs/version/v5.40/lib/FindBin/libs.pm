@@ -8,6 +8,7 @@ use v5.40;
 use File::Basename;
 
 use Carp        qw( carp croak              );
+use Config      qw( %Config                 );
 use List::Util  qw( uniq first              );
 use Symbol      qw( qualify qualify_to_ref  );
 
@@ -360,7 +361,10 @@ sub import
     state $secure = File::Util::SecureDir->new;
     if( my @clean = $secure->filter_dirs( @libz ) )
     {
-        my $lib_str = join ':', @clean;
+        # the platform's list separator: ':' on unix, ';' on MSWin32.
+
+        my $sep     = $Config{ path_sep };
+        my $lib_str = join $sep, @clean;
 
         for
         (
@@ -373,15 +377,15 @@ sub import
             defined $argz->{ $arg }
             or next;
 
-            # prepend found libs; add ':' separator only when the var
-            # is already populated -- a trailing ':' on an empty string
-            # silently adds '.' to the search path.
+            # prepend found libs; add the separator only when the var
+            # is already populated -- a trailing separator on an empty
+            # string silently adds '.' to the search path.
 
             $ENV{ $name } //= '';
 
             substr $ENV{ $name }, 0, 0,
                 $ENV{ $name }
-                ? $lib_str . ':'
+                ? $lib_str . $sep
                 : $lib_str
             ;
 
@@ -670,8 +674,9 @@ L</Testing with Symlinks>.
 =item p5lib
 
 Prefix $ENV{ PERL5LIB } with the directories found, separated by
-':'.  If PERL5LIB is empty no trailing ':' is added (which would add
-'.' to the search path).  This affects processes started after the
+the platform's path separator, $Config{ path_sep }: ':' on unix, ';'
+on MSWin32.  If PERL5LIB is empty no trailing separator is added
+(which would add '.' to the search path).  This affects processes started after the
 use, not @INC in the running program; add C<use> for both:
 
     use FindBin::libs qw( p5lib use );

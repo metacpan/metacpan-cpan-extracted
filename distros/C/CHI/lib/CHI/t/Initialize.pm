@@ -1,5 +1,5 @@
 package CHI::t::Initialize;
-$CHI::t::Initialize::VERSION = '0.61';
+$CHI::t::Initialize::VERSION = '0.63';
 use strict;
 use warnings;
 use CHI::Test;

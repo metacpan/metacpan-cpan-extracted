@@ -274,7 +274,7 @@ sub new_from_argv {
             push @given_custom_options, { name => "$name", value => $value };
         };
 
-        push @getopt_specs, map { $_->getopt_spec => $add_given_custom_option_sub } $perlcrc->custom_options->all;
+        push @getopt_specs, map { $_->getopt_spec => $add_given_custom_option_sub } $perlcrc->custom_options->sorted;
     }
 
     my @getopt_errors;
@@ -639,7 +639,7 @@ sub print_help {
         $footer = "Run $script config --help for saving options in the .perlcrc.\n";
     }
 
-    if ( $perlcrc && ( my @custom_options = $perlcrc->custom_options->all ) ) {
+    if ( $perlcrc && ( my @custom_options = $perlcrc->custom_options->sorted ) ) {
         push @sections, {    #
             heading => "Custom options saved in @{[ $perlcrc->path ]}:",
             rows    => [ map { [ '    --' . $_->flag, $_->description ] } @custom_options ],

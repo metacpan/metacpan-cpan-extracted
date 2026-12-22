@@ -1,5 +1,5 @@
 package CHI::t::SetError;
-$CHI::t::SetError::VERSION = '0.61';
+$CHI::t::SetError::VERSION = '0.63';
 use strict;
 use warnings;
 use CHI::Test;

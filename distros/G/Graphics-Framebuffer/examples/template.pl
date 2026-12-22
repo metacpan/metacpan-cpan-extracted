@@ -27,7 +27,8 @@ $FB->cls('OFF');                                 # Turn off the console cursor
 # You can optionally set graphics mode here, but remember to turn on text mode
 # before exiting.
 
-$FB->graphics_mode();    # Shuts off all text and cursors.
+# $FB->graphics_mode();    # Shuts off all text and cursors. Now done
+                           # automatically when SHOW_ERRORS is FALSE
 
 # Gathers information on the screen for you to use as global information
 our $screen_info = $FB->screen_dimensions();
@@ -38,8 +39,9 @@ our $screen_info = $FB->screen_dimensions();
 
 ##############################################################################
 
-$FB->text_mode();        # Turn text and cursor back on.  You MUST do this if
-                         # graphics mode was set.
+# $FB->text_mode();        # Turn text and cursor back on.  You MUST do this if
+                           # graphics mode was set.  Now done automatically if
+                           # SHOW_ERRORS is FALSE.
 $FB->cls('ON');          # Turn the console cursor back on
 exit(0);
 

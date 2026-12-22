@@ -1,6 +1,6 @@
 package API::Docker::Type::TaskSpec::Resources;
 # ABSTRACT: Resource requirements which apply to each individual container created as part of the service
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::Limit;
 use API::Docker::Type::ResourceObject;
@@ -11,6 +11,12 @@ docker limits => 'Limit';
 
 
 docker reservations => 'ResourceObject';
+
+
+docker memory_swappiness => Int, since => '1.55';
+
+
+docker swap_bytes => Int, since => '1.55';
 
 
 1;
@@ -27,7 +33,7 @@ API::Docker::Type::TaskSpec::Resources - Resource requirements which apply to ea
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -41,6 +47,19 @@ Define resources limits. See L<API::Docker::Type::Limit>.
 =head2 reservations
 
 Define resources reservation. See L<API::Docker::Type::ResourceObject>.
+
+=head2 memory_swappiness
+
+Tune the service's containers' memory swappiness (0 to 100). If not
+specified, defaults to the containers' OS' default, generally 60, or
+whatever value was predefined in the image. Set to -1 to unset a previously
+set value.
+
+=head2 swap_bytes
+
+Amount of swap in bytes - can only be used together with a memory limit. If
+not specified, the default behaviour is to grant a swap space twice as big
+as the memory limit. Set to -1 to enable unlimited swap.
 
 =head1 SUPPORT
 

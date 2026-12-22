@@ -1,12 +1,11 @@
 package API::Docker::Type::Plugin::Config::Interface;
 # ABSTRACT: The interface between Docker and the plugin
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
-use API::Docker::Type::PluginInterfaceType;
 use namespace::clean;
 
 
-docker types => [ 'PluginInterfaceType' ];
+docker types => [Str];
 
 
 docker socket => Str;
@@ -29,7 +28,7 @@ API::Docker::Type::Plugin::Config::Interface - The interface between Docker and 
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 
@@ -38,11 +37,13 @@ C<spec/v1.51.yaml>.
 
 =head2 types
 
-Undocumented upstream. The plugin API contracts the plugin implements. The
-swagger's example is the bare string C<docker.volumedriver/1.0> even though
-the items are objects, and its three parts line up with the C<Prefix>,
-C<Capability> and C<Version> of the class each item actually is, in that
-order. See L<API::Docker::Type::PluginInterfaceType>.
+Undocumented upstream. The plugin API contracts the plugin implements, each
+a string of the form prefix.capability/version -- C<docker.volumedriver/1.0>
+in the swagger's example. The v1.51 swagger declares the items as
+L<API::Docker::Type::PluginInterfaceType> objects and v1.55 as strings. The
+daemon sends strings -- measured on Docker Engine 29.8.0 (API 1.56),
+byte-identical under C</v1.41>, C</v1.51> and C</v1.56> -- so they are typed
+as v1.55 declares them.
 
 =head2 socket
 

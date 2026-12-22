@@ -19,37 +19,37 @@ name: Dist-Zilla-PluginBundle-Author-GETTY
 provides:
   Dist::Zilla::Plugin::Author::GETTY::Binary:
     file: lib/Dist/Zilla/Plugin/Author/GETTY/Binary.pm
-    version: '0.330'
+    version: '0.331'
   Dist::Zilla::Plugin::Author::GETTY::GitHubRelease:
     file: lib/Dist/Zilla/Plugin/Author/GETTY/GitHubRelease.pm
-    version: '0.330'
+    version: '0.331'
   Dist::Zilla::Plugin::Author::GETTY::GiteaMeta:
     file: lib/Dist/Zilla/Plugin/Author/GETTY/GiteaMeta.pm
-    version: '0.330'
+    version: '0.331'
   Dist::Zilla::Plugin::Author::GETTY::InstallCheck:
     file: lib/Dist/Zilla/Plugin/Author/GETTY/InstallCheck.pm
-    version: '0.330'
+    version: '0.331'
   Dist::Zilla::PluginBundle::Author::GETTY:
     file: lib/Dist/Zilla/PluginBundle/Author/GETTY.pm
-    version: '0.330'
+    version: '0.331'
   Dist::Zilla::PluginBundle::Author::GETTY::Binary:
     file: lib/Dist/Zilla/PluginBundle/Author/GETTY/Binary.pm
-    version: '0.330'
+    version: '0.331'
   Dist::Zilla::PluginBundle::Author::GETTY::Docker:
     file: lib/Dist/Zilla/PluginBundle/Author/GETTY/Docker.pm
-    version: '0.330'
+    version: '0.331'
   Pod::Elemental::Transformer::Author::GETTY:
     file: lib/Pod/Elemental/Transformer/Author/GETTY.pm
-    version: '0.330'
+    version: '0.331'
   Pod::Weaver::PluginBundle::Author::GETTY:
     file: lib/Pod/Weaver/PluginBundle/Author/GETTY.pm
-    version: '0.330'
+    version: '0.331'
   Pod::Weaver::Section::Author::GETTY::Legal:
     file: lib/Pod/Weaver/Section/Author/GETTY/Legal.pm
-    version: '0.330'
+    version: '0.331'
   Pod::Weaver::Section::Author::GETTY::Support:
     file: lib/Pod/Weaver/Section/Author/GETTY/Support.pm
-    version: '0.330'
+    version: '0.331'
 recommends:
   PAR::Packer: '1.031'
 requires:
@@ -61,7 +61,7 @@ requires:
   Dist::Zilla::Plugin::AlienBuild: '0.33'
   Dist::Zilla::Plugin::Authority: '1.009'
   Dist::Zilla::Plugin::Deprecated: '0.007'
-  Dist::Zilla::Plugin::Docker::API: '0.108'
+  Dist::Zilla::Plugin::Docker::API: '0.109'
   Dist::Zilla::Plugin::GatherAgentContext: '0.003'
   Dist::Zilla::Plugin::Git::CheckFor::CorrectBranch: '0.015'
   Dist::Zilla::Plugin::GitHub::CreateRelease: '0.0012'
@@ -92,7 +92,7 @@ resources:
   bugtracker: https://github.com/Getty/p5-dist-zilla-pluginbundle-author-getty/issues
   homepage: https://github.com/Getty/p5-dist-zilla-pluginbundle-author-getty
   repository: https://github.com/Getty/p5-dist-zilla-pluginbundle-author-getty.git
-version: '0.330'
+version: '0.331'
 x_Dist_Zilla:
   perl:
     version: '5.040001'
@@ -113,9 +113,12 @@ x_Dist_Zilla:
       config:
         Dist::Zilla::Plugin::GatherDir:
           exclude_filename:
+            - .ack.md
             - .karr
+            - .worktreeinclude
             - README.md
-          exclude_match: []
+          exclude_match:
+            - ^docs/superpowers/
           include_dotfiles: 1
           prefix: ''
           prune_directory: []
@@ -174,7 +177,7 @@ x_Dist_Zilla:
     -
       class: Dist::Zilla::Plugin::Author::GETTY::InstallCheck
       name: '@Author::GETTY/Author::GETTY::InstallCheck'
-      version: '0.330'
+      version: '0.331'
     -
       class: Dist::Zilla::Plugin::ConfirmRelease
       name: '@Author::GETTY/ConfirmRelease'
@@ -304,7 +307,7 @@ x_Dist_Zilla:
             -
               class: Pod::Weaver::Section::Author::GETTY::Support
               name: '@GETTY/Support'
-              version: '0.330'
+              version: '0.331'
             -
               class: Pod::Weaver::Section::GenerateSection
               name: '@GETTY/Contributing'
@@ -316,7 +319,7 @@ x_Dist_Zilla:
             -
               class: Pod::Weaver::Section::Author::GETTY::Legal
               name: '@GETTY/Legal'
-              version: '0.330'
+              version: '0.331'
             -
               class: Pod::Weaver::Plugin::Transformer
               name: '@GETTY/List'
@@ -387,7 +390,7 @@ x_Dist_Zilla:
           branch: ~
           changelog: Changes
           signed: 0
-          tag: '0.330'
+          tag: '0.331'
           tag_format: '%v'
           tag_message: v%V
         Dist::Zilla::Role::Git::Repo:
@@ -452,7 +455,7 @@ x_Dist_Zilla:
     -
       class: Dist::Zilla::Plugin::Author::GETTY::GitHubRelease
       name: '@Author::GETTY/Author::GETTY::GitHubRelease'
-      version: '0.330'
+      version: '0.331'
     -
       class: Dist::Zilla::Plugin::FinderCode
       name: ':InstallModules'

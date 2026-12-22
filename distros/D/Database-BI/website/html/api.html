@@ -248,8 +248,7 @@ Content-Type: application/json
 DELETE /api/analyses/:id/visuals/:visual</code></pre>
 <p>
 	PATCH replaces all the options, keeping the card's place and size. DELETE answers
-	<code>{ "deleted": 1 }</code>; it accepts only text cards, and any other kind is a
-	400. Later cards move down one index, and the layout and any <code>cv</code> in a
+	<code>{ "deleted": 1 }</code>, for a card of any kind. Later cards move up one place, and the layout and any <code>cv</code> in a
 	bookmark move with them.
 </p>
 

@@ -1,5 +1,5 @@
 package CHI::Driver::Memory;
-$CHI::Driver::Memory::VERSION = '0.61';
+$CHI::Driver::Memory::VERSION = '0.63';
 use Carp qw(cluck croak);
 use CHI::Constants qw(CHI_Meta_Namespace);
 use Moo;
@@ -36,33 +36,50 @@ sub BUILD {
     }
 }
 
+# Keep the sequence shared by all caches using this namespace and datastore.
+sub _record_access {
+    my ( $self, $key ) = @_;
+
+    my $lru = $self->{datastore}->{ CHI_Meta_Namespace() }->{lru}
+      ->{ $self->{namespace} } ||= {};
+    $lru->{last_used}->{$key} = ++$lru->{counter};
+}
+
 sub fetch {
     my ( $self, $key ) = @_;
 
-    if ( $self->{is_size_aware} ) {
-        $self->{datastore}->{ CHI_Meta_Namespace() }->{last_used_time}->{$key}
-          = time;
+    my $data = $self->{datastore}->{ $self->{namespace} }->{$key};
+    if ( $self->{is_size_aware} && defined($data) ) {
+        $self->_record_access($key);
     }
-    return $self->{datastore}->{ $self->{namespace} }->{$key};
+    return $data;
 }
 
 sub store {
     my ( $self, $key, $data ) = @_;
 
     $self->{datastore}->{ $self->{namespace} }->{$key} = $data;
+    if ( $self->{is_size_aware} ) {
+        $self->_record_access($key);
+    }
 }
 
 sub remove {
     my ( $self, $key ) = @_;
 
     delete $self->{datastore}->{ $self->{namespace} }->{$key};
-    delete $self->{datastore}->{ CHI_Meta_Namespace() }->{last_used_time}
-      ->{$key};
+    my $meta = $self->{datastore}->{ CHI_Meta_Namespace() };
+    my $lru = $meta && $meta->{lru};
+    delete $lru->{ $self->{namespace} }->{last_used}->{$key}
+      if $lru && $lru->{ $self->{namespace} };
 }
 
 sub clear {
     my ($self) = @_;
 
+    my $meta = $self->{datastore}->{ CHI_Meta_Namespace() };
+    my $lru = $meta && $meta->{lru};
+    delete $lru->{ $self->{namespace} } if $lru;
     $self->{datastore}->{ $self->{namespace} } = {};
 }
 
@@ -81,12 +98,15 @@ sub get_namespaces {
 sub discard_policy_lru {
     my ($self) = @_;
 
-    my $last_used_time =
-      $self->{datastore}->{ CHI_Meta_Namespace() }->{last_used_time};
+    my $last_used =
+      $self->{datastore}->{ CHI_Meta_Namespace() }->{lru}
+      ->{ $self->{namespace} }->{last_used};
     my @keys_in_lru_order =
-      sort { $last_used_time->{$a} <=> $last_used_time->{$b} } $self->get_keys;
+      sort { $last_used->{$a} <=> $last_used->{$b} }
+      keys %{ $self->{datastore}->{ $self->{namespace} } };
     return sub {
-        shift(@keys_in_lru_order);
+        return unless @keys_in_lru_order;
+        return $self->decode_key( shift @keys_in_lru_order );
     };
 }
 
@@ -102,7 +122,7 @@ CHI::Driver::Memory - In-process memory based cache
 
 =head1 VERSION
 
-version 0.61
+version 0.63
 
 =head1 SYNOPSIS
 

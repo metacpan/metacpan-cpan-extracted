@@ -1,6 +1,8 @@
 use strict;
 use warnings;
 use Test::Most;
+use lib 't/lib';
+use BI::Test::DashboardJs qw(dashboard_js dashboard_page js_like);
 use Test::Mojo;
 use File::Temp		qw(tempdir);
 use Mojo::File		();
@@ -1047,9 +1049,9 @@ subtest 'Transaction 14: Refresh button — presence, placement, and isolation' 
 			->content_like(qr/btn-refresh[^>]*title=/,
 				'Phase 1: btn-refresh carries a title attribute')
 			->content_like(qr/class="btn-export-open"/,
-				'Phase 1: export button also present (both share left_spec guard)')
-			->content_like(qr/location\.reload\(\)/,
-				'Phase 1: JS wires btn-refresh to location.reload()');
+				'Phase 1: export button also present (both share left_spec guard)');
+		js_like(qr/location\.reload\(\)/,
+			'Phase 1: JS wires btn-refresh to location.reload()');
 
 		# Phase 2: /open — refresh button present for arbitrary filesystem files.
 		my $tmpdir = tempdir(CLEANUP => 1);
@@ -1110,7 +1112,7 @@ subtest 'Transaction 15: from=saved — bi:recent suppression contract' => sub {
 		q{Phase 3: home makeSection call passes 'saved' as fromTag for bi-saved section};
 
 	# Phase 4: dashboard template strips the marker via history.replaceState.
-	my $dash_body = $t->get_ok('/open?path=' . url_escape($path))->tx->res->body;
+	my $dash_body = dashboard_page($t->get_ok('/open?path=' . url_escape($path))->tx->res->body);
 	like $dash_body, qr/history\.replaceState/,
 		'Phase 4: dashboard JS uses history.replaceState to clean from= from address bar';
 
@@ -1351,21 +1353,16 @@ subtest 'Transaction 20: Graph UI polish, date-sort JS, and numeric Y-axis filte
 	# numeric Y-axis filter helpers, and the Plot-before-Cancel DOM order.
 	$t->get_ok('/view/sales')
 		->status_is(200, 'Phase 1: /view/sales loads')
-		->content_like(qr/biDateKey/,
-			'Phase 1: biDateKey date-sort helper present in page JS')
-		->content_like(qr/monthFirst/,
-			'Phase 1: monthFirst auto-detection logic present')
 		->content_like(qr/btn-graph/,
 			'Phase 1: btn-graph class present (button styled like toolbar peers)')
 		->content_like(
 			qr/btn-do-graph[^<]*>Plot<\/button>\s*<button[^>]*btn-cancel-graph/s,
-			'Phase 1: Plot button appears before Cancel in graph panel DOM')
-		->content_like(qr/buildYSelect/,
-			'Phase 1: buildYSelect helper present (numeric Y-axis filter)')
-		->content_like(qr/isNumericVal/,
-			'Phase 1: isNumericVal helper present')
-		->content_like(qr/isDateVal/,
-			'Phase 1: isDateVal exclusion helper present');
+			'Phase 1: Plot button appears before Cancel in graph panel DOM');
+	js_like(qr/biDateKey/,   'Phase 1: biDateKey date-sort helper present in page JS');
+	js_like(qr/monthFirst/,  'Phase 1: monthFirst auto-detection logic present');
+	js_like(qr/buildYSelect/, 'Phase 1: buildYSelect helper present (numeric Y-axis filter)');
+	js_like(qr/isNumericVal/, 'Phase 1: isNumericVal helper present');
+	js_like(qr/isDateVal/,    'Phase 1: isDateVal exclusion helper present');
 
 	SKIP: {
 		eval { require HTML::D3 } or skip 'HTML::D3 not available', 9;
@@ -1461,12 +1458,12 @@ subtest 'Transaction 22: Graph button disabled when no numeric column' => sub {
 	# column is available.  We check the static HTML contract: the JS behaviour
 	# string "Line graphs need a numeric column" must be present in the page
 	# source so the browser-side code has the right message to display.
-	$t->content_like(
+	js_like(
 		qr/Line graphs need a numeric column/,
 		'Phase 3: no-numeric-column tooltip text present in page source');
 
 	# The initGraphBtn IIFE is also present in the source.
-	$t->content_like(qr/initGraphBtn/,
+	js_like(qr/initGraphBtn/,
 		'Phase 3: initGraphBtn IIFE present (greys out btn-graph on load)');
 
 	# Regression guard: buildYSelect iterates tHead.cells (which includes the
@@ -1477,7 +1474,7 @@ subtest 'Transaction 22: Graph button disabled when no numeric column' => sub {
 	# and producing wrong Y-axis options (e.g. "Description" shown as numeric
 	# because Debit values were tested against it).
 	my $body = $t->tx->res->body;
-	my ($build_y_body) = ($body =~ /function buildYSelect\b(.*?)return ySel\.options\.length/s);
+	my ($build_y_body) = (dashboard_js() =~ /function buildYSelect\b(.*?)return ySel\.options\.length/s);
 	ok(defined $build_y_body && $build_y_body !~ /idx\s*\+\s*SEL/,
 		'Phase 3: buildYSelect uses r.cells[idx] not r.cells[idx+SEL] (column-alignment guard)');
 
@@ -1496,12 +1493,10 @@ subtest 'Transaction 22: Graph button disabled when no numeric column' => sub {
 
 	$t->get_ok('/open?path=' . url_escape($one_path))
 		->status_is(200, 'Phase 4: /open returns 200 for single-numeric CSV')
-		->content_like(qr/applyYAutoSelect/,
-			'Phase 4: applyYAutoSelect helper present (single-column auto-fill)')
 		->content_like(qr/graph-y-text/,
-			'Phase 4: graph-y-text input present (shows auto-selected column name)')
-		->content_like(qr/Y axis \(auto-selected\)/,
-			'Phase 4: auto-selected label text present in page source');
+			'Phase 4: graph-y-text input present (shows auto-selected column name)');
+	js_like(qr/applyYAutoSelect/, 'Phase 4: applyYAutoSelect helper present (single-column auto-fill)');
+	js_like(qr/Y axis \(auto-selected\)/, 'Phase 4: auto-selected label text present in page source');
 };
 
 # ======================================================================
@@ -1617,8 +1612,8 @@ subtest 'Transaction 24 -- Totals row feature lifecycle' => sub {
 	$t->content_like(qr/id="lbl-totals"/, 'Phase 1: lbl-totals label present in HTML');
 
 	# Phase 2: JS functions defined.
-	$t->content_like(qr/function buildTotals\b/,  'Phase 2: buildTotals function defined in JS');
-	$t->content_like(qr/function removeTotals\b/, 'Phase 2: removeTotals function defined in JS');
+	js_like(qr/function buildTotals\b/,  'Phase 2: buildTotals function defined in JS');
+	js_like(qr/function removeTotals\b/, 'Phase 2: removeTotals function defined in JS');
 
 	# Phase 3: localStorage stored shape includes totals.
 	$t->content_like(qr/totals\s*:/, 'Phase 3: totals key present in localStorage stored shape');
@@ -1655,11 +1650,11 @@ subtest 'Transaction 25 -- Combine panel drag-and-drop lifecycle' => sub {
 	# Phase 1 & 2: hook functions and global variables defined in JS.
 	$t->get_ok('/view/sales')
 	  ->status_is(200, 'Phase 1: /view/sales renders for JS inspection');
-	$t->content_like(qr/registerDropHooks/,  'Phase 1: registerDropHooks function defined');
-	$t->content_like(qr/clearDropHooks/,     'Phase 1: clearDropHooks function defined');
-	$t->content_like(qr/__biDropCallback/,   'Phase 2: __biDropCallback global referenced');
-	$t->content_like(qr/__biDropLabel/,      'Phase 2: __biDropLabel global referenced');
-	$t->content_like(qr/Drop to add to Combine/i,
+	js_like(qr/registerDropHooks/,  'Phase 1: registerDropHooks function defined');
+	js_like(qr/clearDropHooks/,     'Phase 1: clearDropHooks function defined');
+	js_like(qr/__biDropCallback/,   'Phase 2: __biDropCallback global referenced');
+	js_like(qr/__biDropLabel/,      'Phase 2: __biDropLabel global referenced');
+	js_like(qr/Drop to add to Combine/i,
 		'Phase 2: "Drop to add to Combine" label text present in JS');
 
 	# Phase 3: upload simulates the drop side-channel path, then combine.
@@ -1880,25 +1875,25 @@ subtest 'Transaction 30 -- Row and column selection / deletion UI contract' => s
 	);
 
 	# JS: selector-column injection function present.
-	$t->content_like(
+	js_like(
 		qr/injectSelCol/,
 		'injectSelCol function present in JS'
 	);
 
 	# JS: deleteSelected function defined.
-	$t->content_like(
+	js_like(
 		qr/function deleteSelected/,
 		'deleteSelected function defined in JS'
 	);
 
 	# JS: toggleColSel function for Ctrl+click column selection.
-	$t->content_like(
+	js_like(
 		qr/function toggleColSel/,
 		'toggleColSel function defined in JS'
 	);
 
 	# JS: toggleRowSel function for row selection.
-	$t->content_like(
+	js_like(
 		qr/function toggleRowSel/,
 		'toggleRowSel function defined in JS'
 	);
@@ -1910,7 +1905,7 @@ subtest 'Transaction 30 -- Row and column selection / deletion UI contract' => s
 	);
 
 	# JS: SEL offset constant defined (used to skip the checkbox column in index math).
-	$t->content_like(
+	js_like(
 		qr/var SEL\s*=\s*1/,
 		'SEL offset constant (= 1) defined for checkbox column'
 	);
@@ -1930,7 +1925,7 @@ subtest 'Transaction 30 -- Row and column selection / deletion UI contract' => s
 	);
 
 	# JS: Delete key listener wired to deleteSelected.
-	$t->content_like(
+	js_like(
 		qr/e\.key.*Delete|key.*===.*Delete/,
 		'Delete key handler present in JS'
 	);
@@ -2094,9 +2089,8 @@ subtest 'Transaction 32 -- Database::Join backend => auto in join pipeline' => s
 
 	# Phase 7 runs regardless of Database::Join availability: it checks the
 	# source code, not the runtime behaviour of Database::Join itself.
-	my $dash = Mojo::File->new(
-		$t->app->home->child('lib/Database/BI/Controller/Dashboard.pm')
-	)->slurp;
+	my $dash = join "\n", map { Mojo::File->new($_)->slurp }
+		sort { $a cmp $b } map { "$_" } $t->app->home->child('lib/Database/BI/Controller')->list->each;
 	my $auto_count = () = $dash =~ /backend\s*=>\s*'auto'/g;
 	is $auto_count, 3,
 		'Phase 7: Dashboard.pm passes backend => auto at all join call sites';	# 10
@@ -2413,9 +2407,9 @@ subtest 'Transaction 36 -- Copy-link button lifecycle (filter bookmark feature)'
 	$t->content_like(qr/id="btn-copy-link"/, 'Phase 3: copy-link button present with multiple filters');
 
 	# Phase 4: the JS IIFE that drives the copy behaviour is present in the page.
-	$t->content_like(qr/btn-copy-link/, 'Phase 4: copy-link JS block is in the page');
-	$t->content_like(qr/navigator\.clipboard/, 'Phase 4: modern Clipboard API path present');
-	$t->content_like(qr/execCommand.*copy/s, 'Phase 4: legacy execCommand fallback present');
+	js_like(qr/btn-copy-link/, 'Phase 4: copy-link JS block is in the page');
+	js_like(qr/navigator\.clipboard/, 'Phase 4: modern Clipboard API path present');
+	js_like(qr/execCommand.*copy/s, 'Phase 4: legacy execCommand fallback present');
 	$t->content_like(qr/btn-copy-link--copied/, 'Phase 4: CSS feedback class referenced in JS');
 
 	# Phase 5: CSS class is defined in the stylesheet (default.html.tt inlined styles).
@@ -3182,7 +3176,7 @@ RECORD
 
 	my $check = sub {
 		my ($app, $when, %o) = @_;
-		return Database::BI::Controller::Dashboard::check_alerts(Database::BI::Controller::Dashboard->new(app => $app->app), $id, now => $when, %o);
+		return Database::BI::Controller::Canvas::check_alerts(Database::BI::Controller::Dashboard->new(app => $app->app), $id, now => $when, %o);
 	};
 	my $state_file = $model->child('alerts-state.json');
 	my $log_file   = $model->child('alerts-log.json');

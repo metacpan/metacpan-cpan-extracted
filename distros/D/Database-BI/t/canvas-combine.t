@@ -108,7 +108,8 @@ subtest 'file_roots applies to each stacked file' => sub {
 
 subtest 'Save as canvas sends the stacked files' => sub {
 	for my $lang (qw(en en-us)) {
-		for my $file ("templates/web/$lang/dashboard.html.tt", "templates/web/$lang/layouts/default.html.tt") {
+		# The dashboard's script is a static file, the same in both languages.
+		for my $file ("public/js/dashboard/26-save-canvas.js", "templates/web/$lang/layouts/default.html.tt") {
 			my $src = Mojo::File->new($file)->slurp;
 			like($src, qr/combines: combines/, "$file saves combines");
 			like($src, qr{\^\(\?:path\|table\|url\|redis\|mariadb\):}, "$file keeps only source specs");

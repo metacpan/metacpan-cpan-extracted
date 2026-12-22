@@ -1,6 +1,6 @@
 package API::Docker::Type::DistributionInspect;
 # ABSTRACT: Describes the result obtained from contacting the registry to retrieve image metadata
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::OCIDescriptor;
 use API::Docker::Type::OCIPlatform;
@@ -27,7 +27,7 @@ API::Docker::Type::DistributionInspect - Describes the result obtained from cont
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

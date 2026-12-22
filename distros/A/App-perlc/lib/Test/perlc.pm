@@ -62,7 +62,7 @@ sub perlc_ok {
     my $perlc_run = _run_perlc( options => $options, perlc => $perlc );
 
     # perl's own last line on a clean check, as "perlc-1234.pl syntax OK"
-    my $stderr_beyond_syntax_ok = $perlc_run->{stderr} =~ s/^ [^\n]+ [ ] syntax [ ] OK \n \z//xmr;
+    ( my $stderr_beyond_syntax_ok = $perlc_run->{stderr} ) =~ s/^ [^\n]+ [ ] syntax [ ] OK \n \z//xm;
 
     my $is_exit_ok   = $perlc_run->{wait_status} == 0;
     my $is_stderr_ok = $allow_warnings || $stderr_beyond_syntax_ok eq '';
@@ -158,7 +158,7 @@ sub _format_failure {
 
         next if $output eq '';
 
-        my $indented_output = $output =~ s/^/    /gmr;
+        ( my $indented_output = $output ) =~ s/^/    /gm;
 
         $formatted_failure .= "  $stream:\n" . $indented_output;
         $formatted_failure .= "\n" if $output !~ /\n\z/;

@@ -35,6 +35,13 @@ unless ($reachable) {
     plan skip_all => "live tests: $url is not answering ($why)";
 }
 
+## The suite runs against Typesense 27 to 30. v30 removed the per-collection
+## synonyms and overrides and changed the analytics API, so a few subtests
+## branch on the server's major version; everything else is the same code.
+my $MAJOR = $ts->server_version->major;
+my $V30   = $MAJOR >= 30;
+diag "live server: Typesense " . $ts->server_version;
+
 ## Everything this test creates carries this prefix, and is dropped both before
 ## and after the run: a crashed run must not poison the next one.
 my $PREFIX = 'tsclient_live_';
@@ -43,9 +50,12 @@ my $QUERIES = "${PREFIX}queries";
 
 sub cleanup {
     $ts->aliases->delete("${PREFIX}alias");
-    $ts->analytics->delete_rule("${PREFIX}popular");
-    $ts->analytics->delete_rule("${PREFIX}counter");
+    $ts->analytics->delete_rule("${PREFIX}$_") for qw(popular counter click log);
     $ts->collections->drop($_) for $COLL, "${COLL}_new", $QUERIES, "${PREFIX}bad";
+    if ($V30) {
+        $ts->synonym_sets->delete("${PREFIX}syn");
+        $ts->curation_sets->delete("${PREFIX}cur");
+    }
 }
 cleanup();
 
@@ -90,7 +100,7 @@ subtest 'collections: create, get, update, drop' => sub {
     my $fields = $ts->collections->get($COLL)->{fields};
     ok((grep { $_->{name} eq 'stock' } @$fields), 'PATCH added a field');
 
-    is($ts->collections->drop('no_such_collection_here'), undef, 'dropping what is gone returns undef');
+    is_deeply($ts->collections->drop('no_such_collection_here'), { not_found => 1 }, 'dropping what is gone says so');
 };
 
 subtest 'documents: CRUD, batched import, export' => sub {
@@ -121,8 +131,15 @@ subtest 'documents: CRUD, batched import, export' => sub {
     like($ts->documents->export($COLL, raw => 1), qr/^\{/, 'raw => 1 returns the JSONL text');
 
     is($ts->documents->delete($COLL, '25')->{id}, '25', 'delete');
-    is($ts->documents->delete($COLL, '25'), undef, 'deleting it again is not an error');
+    is_deeply($ts->documents->delete($COLL, '25'), { not_found => 1 }, 'deleting it again is not an error');
     is($ts->documents->delete_by_filter($COLL, 'popularity:<3')->{num_deleted}, 1, 'delete_by_filter');
+
+    ## An id with a slash, a space and a '#' is a valid Typesense id; unescaped
+    ## it would turn into a different path.
+    my $odd = 'sku/12 #3';
+    $ts->documents->upsert($COLL, { id => $odd, name => 'Odd id', brand => 'ACME', popularity => 1 });
+    is($ts->documents->get($COLL, $odd)->{id}, $odd, 'an id with / space and # reads back');
+    is($ts->documents->delete($COLL, $odd)->{id}, $odd, '... and deletes');
 };
 
 subtest 'search and multi_search' => sub {
@@ -143,6 +160,18 @@ subtest 'search and multi_search' => sub {
     );
     is(scalar @{ $multi->{results} }, 2, 'two result sets in one round trip');
     ok(!exists $multi->{results}[0]{error}, 'first branch ran') or diag explain $multi->{results}[0];
+    is_deeply([ $ts->failed_searches($multi) ], [], 'failed_searches: none failed');
+
+    ## One branch on a field that does not exist: still HTTP 200, the error
+    ## rides inside its result.
+    my $mixed = $ts->multi_search(
+        [ { collection => $COLL, q => 'laptop', query_by => 'name' },
+          { collection => $COLL, q => 'laptop', query_by => 'no_such_field' } ],
+    );
+    my @failed = $ts->failed_searches($mixed);
+    is(scalar @failed, 1, 'failed_searches spots the failed branch inside a 200');
+    is($failed[0]{index}, 1, '... at its position');
+    is($failed[0]{code}, 404, '... with its code') or diag explain \@failed;
 };
 
 subtest 'aliases: the zero-downtime reindex' => sub {
@@ -163,10 +192,11 @@ subtest 'aliases: the zero-downtime reindex' => sub {
     ok((grep { $_->{name} eq "${PREFIX}alias" } @{ $ts->aliases->list->{aliases} }), 'shows up in the listing');
 
     $ts->aliases->delete("${PREFIX}alias");
-    is($ts->aliases->delete("${PREFIX}alias"), undef, 'deleting a gone alias is not an error');
+    is_deeply($ts->aliases->delete("${PREFIX}alias"), { not_found => 1 }, 'deleting a gone alias is not an error');
 };
 
-subtest 'synonyms' => sub {
+subtest 'synonyms (v29 and earlier)' => sub {
+    plan skip_all => 'removed in v30' if $V30;
     my $s = $ts->synonyms->put($COLL, 'syn1', { synonyms => [qw(laptop notebook computer)] });
     is_deeply($s->{synonyms}, [qw(laptop notebook computer)], 'multi-way stored');
 
@@ -179,10 +209,11 @@ subtest 'synonyms' => sub {
     ok(scalar @{ $ts->synonyms->list($COLL)->{synonyms} } >= 2, 'both listed');
 
     $ts->synonyms->delete($COLL, 'syn2');
-    is($ts->synonyms->delete($COLL, 'syn2'), undef, 'deleting a gone synonym is not an error');
+    is_deeply($ts->synonyms->delete($COLL, 'syn2'), { not_found => 1 }, 'deleting a gone synonym is not an error');
 };
 
-subtest 'overrides (curation)' => sub {
+subtest 'overrides (v29 and earlier)' => sub {
+    plan skip_all => 'removed in v30' if $V30;
     my $o = $ts->overrides->put($COLL, "${PREFIX}promo", {
         rule     => { query => 'laptop', match => 'exact' },
         includes => [ { id => '7', position => 1 } ],
@@ -197,10 +228,74 @@ subtest 'overrides (curation)' => sub {
 
     ok(scalar @{ $ts->overrides->list($COLL)->{overrides} } >= 1, 'listed');
     $ts->overrides->delete($COLL, "${PREFIX}promo");
-    is($ts->overrides->delete($COLL, "${PREFIX}promo"), undef, 'deleting a gone override is not an error');
+    is_deeply($ts->overrides->delete($COLL, "${PREFIX}promo"), { not_found => 1 }, 'deleting a gone override is not an error');
 };
 
-subtest 'analytics rules and events' => sub {
+subtest 'v30: the old endpoints fail with a pointer to the new ones' => sub {
+    plan skip_all => 'v30 only' unless $V30;
+    my $r = eval { $ts->synonyms->put($COLL, 'syn1', { synonyms => [qw(a b)] }) };
+    like($@, qr/removed in Typesense v30: use ->synonym_sets/, 'synonyms->put says where to go');
+    ## the trap this closes: a delete used to read the 404 as "already gone"
+    eval { $ts->synonyms->delete($COLL, 'syn1') };
+    like($@, qr/use ->synonym_sets/, 'synonyms->delete does not pretend it worked');
+    eval { $ts->overrides->list($COLL) };
+    like($@, qr/use ->curation_sets/, 'overrides point to curation_sets');
+
+    my $soft = Typesense::Client->new(url => $url, api_key => $key, fail_open => 1);
+    is($soft->synonyms->delete($COLL, 'syn1'), undef, 'fail_open: undef, not not_found');
+    like($soft->last_error->message, qr/synonym_sets/, '... with the explanation in last_error');
+};
+
+subtest 'v30: synonym sets' => sub {
+    plan skip_all => 'v30 only' unless $V30;
+    my $sets = $ts->synonym_sets;
+    my $set  = "${PREFIX}syn";
+    my $put = $sets->put($set, { items => [ { id => 'laptops', synonyms => [qw(laptop notebook computer)] } ] });
+    is($put->{name}, $set, 'set stored');
+    $ts->collections->update($COLL, { synonym_sets => [$set] });
+    ok($ts->search($COLL, { q => 'notebook', query_by => 'name' })->{found} > 0,
+       'linked to the collection, "notebook" finds the laptops');
+
+    is($sets->put_item($set, 'ultra', { root => 'laptop', synonyms => ['ultrabook'] })->{id}, 'ultra', 'put_item');
+    is($sets->get_item($set, 'ultra')->{root}, 'laptop', 'get_item');
+    is(scalar @{ $sets->list_items($set) }, 2, 'list_items');
+    ok((grep { $_->{name} eq $set } @{ $sets->list }), 'list');
+    is($sets->get($set)->{name}, $set, 'get');
+
+    my $odd = 'a/b c#1';
+    $sets->put_item($set, $odd, { synonyms => [qw(x y)] });
+    is($sets->get_item($set, $odd)->{id}, $odd, 'an item id with / space # round-trips');
+
+    $sets->delete_item($set, 'ultra');
+    is_deeply($sets->delete_item($set, 'ultra'), { not_found => 1 }, 'deleting a gone item is not an error');
+    $ts->collections->update($COLL, { synonym_sets => [] });
+    ok($sets->delete($set), 'delete the set');
+    is_deeply($sets->delete($set), { not_found => 1 }, 'deleting a gone set is not an error');
+};
+
+subtest 'v30: curation sets' => sub {
+    plan skip_all => 'v30 only' unless $V30;
+    my $sets = $ts->curation_sets;
+    my $set  = "${PREFIX}cur";
+    $sets->put($set, { items => [ {
+        id       => 'promo',
+        rule     => { query => 'laptop', match => 'exact' },
+        includes => [ { id => '7', position => 1 } ],
+        excludes => [ { id => '8' } ],
+    } ] });
+    $ts->collections->update($COLL, { curation_sets => [$set] });
+    my $r = $ts->search($COLL, { q => 'laptop', query_by => 'name' });
+    is($r->{hits}[0]{document}{id}, '7', 'the pinned document comes first');
+    ok(!(grep { $_->{document}{id} eq '8' } @{ $r->{hits} }), 'the excluded one is gone');
+
+    is(scalar @{ $sets->list_items($set) }, 1, 'list_items');
+    $ts->collections->update($COLL, { curation_sets => [] });
+    $sets->delete($set);
+    is_deeply($sets->delete($set), { not_found => 1 }, 'deleting a gone set is not an error');
+};
+
+subtest 'analytics rules and events (v29 and earlier)' => sub {
+    plan skip_all => 'v30 changed the rule format' if $V30;
     $ts->collections->create({
         name   => $QUERIES,
         fields => [ { name => 'q', type => 'string' }, { name => 'count', type => 'int32' } ],
@@ -244,7 +339,124 @@ subtest 'analytics rules and events' => sub {
        'top_queries searches the destination collection');
 
     $ts->analytics->delete_rule("${PREFIX}popular");
-    is($ts->analytics->delete_rule("${PREFIX}popular"), undef, 'deleting a gone rule is not an error');
+    is_deeply($ts->analytics->delete_rule("${PREFIX}popular"), { not_found => 1 }, 'deleting a gone rule is not an error');
+};
+
+subtest 'v30: analytics rules and events' => sub {
+    plan skip_all => 'v30 only' unless $V30;
+    my $an = $ts->analytics;
+    $ts->collections->create({
+        name   => $QUERIES,
+        fields => [ { name => 'q', type => 'string' }, { name => 'count', type => 'int32' } ],
+    });
+
+    ## the v28 body is refused: the format really changed
+    eval { $an->upsert_rule("${PREFIX}popular", { type => 'popular_queries',
+        params => { source => { collections => [$COLL] }, destination => { collection => $QUERIES } } }) };
+    is($@->code, 400, 'a v28-style rule is refused by v30');
+
+    my $created = $an->create_rules({
+        name => "${PREFIX}popular", type => 'popular_queries', collection => $COLL,
+        event_type => 'search', rule_tag => "${PREFIX}tag",
+        params => { destination_collection => $QUERIES, limit => 100 },
+    });
+    is($created->{name}, "${PREFIX}popular", 'create_rules with one rule');
+
+    my $many = $an->create_rules([
+        { name => "${PREFIX}log", type => 'log', collection => $COLL, event_type => 'click' },
+        { name => "${PREFIX}counter", type => 'counter', collection => $COLL, event_type => 'click',
+          params => { destination_collection => $COLL, counter_field => 'popularity', weight => 1 } },
+    ]);
+    is(ref $many, 'ARRAY', 'create_rules with several answers a list');
+    ok(!(grep { $_->{error} } @$many), 'none refused') or diag explain $many;
+
+    my $rules = $an->rules;
+    is(ref $rules, 'ARRAY', 'v30 lists rules as an array');
+    is(scalar @{ $an->rules(rule_tag => "${PREFIX}tag") }, 1, 'filtered by rule_tag');
+    is($an->rule("${PREFIX}popular")->{collection}, $COLL, 'reads back by name');
+
+    ## events are kept per user across runs: a fresh user each time
+    my $user = "u-$$-" . time;
+    SKIP: {
+        ## The server rate-limits events per client (HTTP 500 "event rate
+        ## limit reached"); several runs in a row against one server hit it.
+        my $sent = eval { $an->send_event({ name => "${PREFIX}log", event_type => 'click',
+                                            data => { doc_id => '7', user_id => $user } }) };
+        skip "the server's event rate limit was reached", 4
+            if !$sent && ref $@ && $@->message =~ /rate limit/;
+        ok($sent && $sent->{ok}, 'send_event (v30 body)') or diag "$@";
+        ok($an->click("${PREFIX}log", { doc_id => '8', user_id => $user })->{ok},
+           'click (the v28 body) is still accepted by v30');
+        my $events = $an->list_events($user, "${PREFIX}log", 10);
+        is(scalar @{ $events->{events} }, 2, 'list_events returns both') or diag explain $events;
+        pass('events round-trip');
+    }
+
+    ok($an->flush->{ok}, 'flush');
+    my $status = $an->status;
+    ok(exists $status->{doc_log_events}, 'status reports its counters') or diag explain $status;
+
+    $an->delete_rule("${PREFIX}popular");
+    ## v30 answers this with 400 "Rule not found"
+    is_deeply($an->delete_rule("${PREFIX}popular"), { not_found => 1 }, 'deleting a gone rule is not an error');
+};
+
+subtest 'union, long searches and the extra parameters' => sub {
+    SKIP: {
+        skip 'union is v28+', 2 if $MAJOR < 28;
+        my $u = $ts->multi_search(
+            [ { collection => $COLL, q => 'laptop', query_by => 'name', per_page => 2 },
+              { collection => $COLL, q => 'acme',   query_by => 'brand', per_page => 2 } ],
+            {}, union => 1);
+        ok(exists $u->{hits} && !exists $u->{results}, 'union => 1 returns one merged result');
+        ok($u->{found} > 0, '... with hits');
+    }
+
+    ## Over 4000 characters of query string a GET is refused; search() posts it.
+    my $ids  = join ',', map { "x$_" } 1 .. 1500;
+    my $long = $ts->search($COLL, { q => '*', query_by => 'name', filter_by => "id:!=[$ids]", per_page => 1 });
+    ok($long->{found} > 0, 'a search with a 10 KB filter_by still works');
+    my $bad = eval { $ts->search($COLL, { q => '*', query_by => 'no_such_field', filter_by => "id:!=[$ids]" }) };
+    is($@->code, 404, 'and its error is raised, not lost inside the 200') or diag "$@";
+    unlike($@->endpoint, qr/\?/, 'the endpoint in the error carries no query string');
+
+    my $r = $ts->documents->import_docs($COLL,
+        [ { id => '500', name => 'Coerced', brand => 'ACME', popularity => '12' } ],
+        dirty_values => 'coerce_or_reject');
+    is($r->{ok}, 1, 'import passes dirty_values through: "12" coerced to int');
+    is($ts->documents->delete_by_filter($COLL, 'id:=500', batch_size => 10)->{num_deleted}, 1,
+       'delete_by_filter passes batch_size through');
+};
+
+subtest 'boolean search parameters and a streamed export' => sub {
+    my $c = "${PREFIX}stream";
+    $ts->collections->create({ name => $c, fields => [ { name => 'name', type => 'string' } ] });
+    $ts->documents->import_docs($c, [ map { { id => "$_", name => "laptop $_ ni\x{f1}o" } } 1 .. 500 ]);
+
+    ## The server reads prefix=1 as false: this is what the conversion is for.
+    my $found = sub (@prefix) {
+        $ts->search($c, { q => 'lapt', query_by => 'name', num_typos => 0, @prefix })->{found};
+    };
+    is($found->(prefix => \1), 500, 'prefix => \\1 is true');
+    is($found->(prefix => \0), 0,   'prefix => \\0 is false');
+
+
+    my %seen;
+    is($ts->documents->export_each($c, sub ($doc) { $seen{ $doc->{id} } = $doc->{name} }), 500,
+       'export_each counts every document');
+    is(scalar keys %seen, 500, 'and hands over each one');
+    is($seen{7}, "laptop 7 ni\x{f1}o", 'decoded');
+    ## A list: sent as repeated keys the server kept the last field only, and
+    ## refused a multi_search outright.
+    $ts->documents->upsert($c, { id => 'x', name => 'altavoz' });
+    is($ts->search($c, { q => 'altavoz', query_by => [qw(name name)] })->{found}, 1, 'a list in a GET');
+    my $m = $ts->multi_search([ { collection => $c, q => 'altavoz', query_by => [qw(name name)], prefix => \1 } ]);
+    is_deeply([ $ts->failed_searches($m) ], [], 'and in a multi_search body, with a boolean as text');
+    is($m->{results}[0]{found}, 1, 'which finds it');
+    my $long = $ts->search($c, { q => 'altavoz', query_by => [qw(name name)],
+                                 filter_by => 'id:!=[' . join(',', 1 .. 1500) . ']' });
+    is($long->{found}, 1, 'and in a search long enough to go by POST');
+    $ts->collections->drop($c);
 };
 
 subtest 'API keys, and a scoped key derived without the server' => sub {
@@ -273,7 +485,7 @@ subtest 'API keys, and a scoped key derived without the server' => sub {
        'a per-request scoped key is honoured, filter and all');
 
     $ts->keys->delete($k->{id});
-    is($ts->keys->delete($k->{id}), undef, 'deleting a gone key is not an error');
+    is_deeply($ts->keys->delete($k->{id}), { not_found => 1 }, 'deleting a gone key is not an error');
 };
 
 subtest 'errors carry the real server message' => sub {

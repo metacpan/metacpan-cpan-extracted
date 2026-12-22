@@ -20,9 +20,12 @@ MojoX::Authentication::Model::SAML2
 Manage the model for the interaction with an Identity Provider in SAML
 2.0.
 
-Outstanding requests are cached for L</request_ttl> seconds (30 by
-default), users parsed from a valid response for L</user_ttl> seconds
-(5 minutes by default).
+Outstanding requests are cached for L</request_ttl> seconds (3 minutes
+by default). Users parsed from a valid response stay logged in as long
+as they make a request at least every L</user_ttl> seconds (1 hour by
+default), but no longer than L</user_ttl_max> seconds after the login
+(4 hours by default); after that, a new interaction with the Identity
+Provider is needed.
 
 This module needs L<Net::SAML2> 0.86 or later, and refuses to load
 with older versions: they silently skip the check on the Issuer of the
@@ -30,6 +33,15 @@ assertion. L<Net::SAML2> is an optional dependency of this
 distribution, so install it to use SAML2 providers.
 
 =head1 INTERFACE
+
+=begin hidden
+
+=head2 BUILD
+
+Builds the L</cache> at construction, so that errors in its
+configuration show up immediately.
+
+=end hidden
 
 =head2 B<< cache >>
 
@@ -54,9 +66,10 @@ The merging of C<$config> and C<%args> is such that C<$config> wins
 except for the C<name> key, which either comes from C<$args{name}> or
 defaults to C<saml2>.
 
-Supported keys are L</cache>, L</idp>, L</name> (only from C<%args>, see
-above), L</remaps>, L</request_ttl>, L</sig_hash>, L</sp_configuration>,
-L</user_key>, L</user_ttl>, and L</username_validator>.
+Supported keys are L</cache>, L</force_authn>, L</idp>, L</name> (only
+from C<%args>, see above), L</remaps>, L</request_ttl>, L</sig_hash>,
+L</sp_configuration>, L</user_key>, L</user_ttl>, L</user_ttl_max>, and
+L</username_validator>.
 
 The value for key L</cache> is turned into a cache-management object
 with an interface like L<MojoX::Authentication::Model::SAML2::Hash>. In
@@ -68,22 +81,34 @@ particular, you can pass:
 
 an object of class L<MojoX::MojoDbWrap>, in which case class
 L<MojoX::Authentication::Model::SAML2::Db> is used, passing the object
-as parameter C<wmdb>; the cache table is created if it does not exist
+as parameter C<wmdb> (and the provider's L</user_ttl> and
+L</user_ttl_max>); the cache table is created if it does not exist
 yet (PostgreSQL and SQLite only, use the hash reference form below to
 pass C<auto> for other engines)
 
 =item *
 
 a blessed object, in which case it's assumed to be already a valid cache
-management object
+management object. It keeps the lifetimes it was created with: the
+provider's L</user_ttl> and L</user_ttl_max> are not used
 
 =item *
 
 a hash reference with instructions to instantiate a cache management
 object. Expected to provide a C<class> (required) and C<args> (optional,
-either as hash or array reference if present).
+either as hash or array reference if present). The constructor of
+C<class> receives the provider's L</user_ttl> and L</user_ttl_max>,
+followed by C<args> (so C<args> can override them)
 
 =back
+
+A cache management object provides C<get($key)>, C<set($data, $key)>
+with an optional expiration epoch as third parameter, and
+C<wipe($key)>, with the expiration rules described in
+L<MojoX::Authentication::Model::SAML2::Hash>. The cache is created
+along with the provider, so an invalid configuration (e.g. a
+L</user_ttl_max> not greater than L</user_ttl>) throws an exception
+immediately.
 
 If no L</cache> is given, L<MojoX::Authentication::Model::SAML2::Hash>
 is used. It keeps everything in the memory of the process, so it only
@@ -130,6 +155,20 @@ An exception is thrown if it cannot be read.
 The value for key L</remaps> is an array reference, see the accessor
 documentation for its format.
 
+=head2 B<< force_authn >>
+
+   my $bool = $provider->force_authn;
+
+Whether to ask the Identity Provider to authenticate the user again
+(e.g. asking for the password), even if the user already has a session
+with it. It sets attribute C<ForceAuthn> of the authentication request
+sent by L</idp_login>. Defaults to false, i.e. the Identity Provider can
+log the user in without interaction, as part of its own single sign-on.
+
+Any Perl boolean works, including booleans from JSON or YAML
+configurations (e.g. C<Mojo::JSON::true>); strings like C<"true"> or
+C<"false"> do not, and make L</idp_login> fail.
+
 =head2 B<< handles_username >>
 
    my $bool = $provider->handles_username($controller, $username);
@@ -159,7 +198,9 @@ L</request_ttl> seconds.
 
    my $user = $provider->load_user($ignored, $uid);
 
-Load a user, if present. The interface is compatible with the call done
+Load a user, if present and not expired. Each load counts as a use of
+the login, i.e. it pushes forward its expiration by L</user_ttl> (see
+L</user_ttl_max> for the limit). The interface is compatible with the call done
 by L<MojoX::Authentication::Model>, which in turn implements what
 expected by L<Mojolicious::Plugin::Authentication>.
 
@@ -192,8 +233,8 @@ providers sharing a cache never share its entries.
 Parse an incoming C<$response> (the base64-encoded C<SAMLResponse> as
 posted by the client), arguably associated to an ongoing request with
 identifier C<$request_id>. In case the parsing is successful, the user
-is considered logged in, saved in the cache for L</user_ttl> seconds and
-returned (after applying L</remaps>).
+is considered logged in, saved in the cache (see L</user_ttl> and
+L</user_ttl_max> for how long) and returned (after applying L</remaps>).
 
 The request identifier can be used only once: it is removed from the
 cache as soon as a response for it is processed, whatever the outcome,
@@ -264,7 +305,7 @@ sets C<fullname> to the two joined by a space.
 
 Accessor for the time-to-live related to caching of request identifiers.
 When a request is received past this time-to-live, it is considered
-expired.
+expired. Defaults to 180 seconds (3 minutes).
 
 =head2 B<< sig_hash >>
 
@@ -321,9 +362,24 @@ users. Defaults to C<key>.
 
    my $secs = $provider->user_ttl;
 
-The time-to-live of the cached user when it is correctly parsed. After
-this, there will be the need to perform a new interaction with the
-Identity Provider.
+The time-to-live of the cached user since its last use (i.e. the last
+L</load_user>, which happens at each request of the logged-in user).
+After this time without requests, there will be the need to perform a
+new interaction with the Identity Provider. Defaults to 3600 seconds (1
+hour).
+
+With L<MojoX::Authentication::Model::SAML2::Db>, the time without
+requests can be up to its C<min_refresh_s> shorter (one minute by
+default).
+
+=head2 B<< user_ttl_max >>
+
+   my $secs = $provider->user_ttl_max;
+
+The maximum time-to-live of the cached user since the login, however
+often it is used. After this, there will be the need to perform a new
+interaction with the Identity Provider. Must be greater than
+L</user_ttl>; defaults to 14400 seconds (4 hours).
 
 =head2 B<< username_validator >>
 

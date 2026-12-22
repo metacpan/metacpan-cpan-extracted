@@ -1,6 +1,6 @@
 package API::Docker::Type::EngineDescription;
 # ABSTRACT: EngineDescription provides information about an engine
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::EngineDescription::Plugin;
 use namespace::clean;
@@ -29,7 +29,7 @@ API::Docker::Type::EngineDescription - EngineDescription provides information ab
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

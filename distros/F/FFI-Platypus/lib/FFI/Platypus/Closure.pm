@@ -12,7 +12,7 @@ use overload '&{}' => sub {
 }, bool => sub { 1 }, fallback => 1;
 
 # ABSTRACT: Platypus closure object
-our $VERSION = '2.12'; # VERSION
+our $VERSION = '2.17'; # VERSION
 
 
 sub new
@@ -33,7 +33,9 @@ sub get_data
 {
   my($self, $type) = @_;
 
-  if (exists $self->{cbdata}->{$type}) {
+  # under ithreads the data from the parent thread is not cloned (see
+  # CLONE_SKIP below), so it will be undef in a child thread.
+  if (exists $self->{cbdata}->{$type} && defined ${$self->{cbdata}->{$type}}) {
       return ${$self->{cbdata}->{$type}};
   }
 
@@ -71,7 +73,11 @@ sub unstick
 
 package FFI::Platypus::ClosureData;
 
-our $VERSION = '2.12'; # VERSION
+our $VERSION = '2.17'; # VERSION
+
+# The C closure belongs to the thread that created it, so don't let a
+# child thread use it, or free it when the child thread exits.
+sub CLONE_SKIP { 1 }
 
 1;
 
@@ -87,7 +93,7 @@ FFI::Platypus::Closure - Platypus closure object
 
 =head1 VERSION
 
-version 2.12
+version 2.17
 
 =head1 SYNOPSIS
 
@@ -115,6 +121,17 @@ typically have a different way of handling lifetimes of objects.  You have to ma
 sure that if the compiled code is going to call a closure that the closure object
 is still in scope somewhere, or has been made sticky, otherwise you may get a
 segment violation or other mysterious crash.
+
+[version 2.17]
+
+The native function pointer for a closure must be called from the same thread
+where that function pointer was created.  This happens the first time the
+closure is passed to a C function, not when the closure object is constructed
+with L</new>.  With L<threads> a closure object cloned into a child thread gets
+its own function pointer, belonging to the child thread, the first time it is
+passed to C from that thread.  If a library calls your callback from a thread
+that it created itself, see the FAQ entry
+L<FFI::Platypus/Can I call a closure from a thread created by a C library?>.
 
 =head1 CONSTRUCTOR
 

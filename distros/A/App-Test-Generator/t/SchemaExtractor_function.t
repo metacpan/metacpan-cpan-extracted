@@ -782,6 +782,14 @@ subtest '_validate_output() normalises unknown type to string' => sub {
 	is($output{type}, 'string', 'unknown type -> string');
 };
 
+subtest '_validate_output() asserts no type for a documented undef return' => sub {
+	my $e = _extractor();
+	my %output = (type => 'undef');
+	$e->_validate_output(\%output);
+	ok(!exists $output{type}, 'undef type dropped, not turned into string');
+	is($output{optional}, 1, 'output made optional');
+};
+
 subtest '_validate_output() leaves known types unchanged' => sub {
 	my $e = _extractor();
 	for my $t (qw(string integer number boolean arrayref hashref object void)) {

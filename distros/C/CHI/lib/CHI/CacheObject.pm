@@ -1,5 +1,5 @@
 package CHI::CacheObject;
-$CHI::CacheObject::VERSION = '0.61';
+$CHI::CacheObject::VERSION = '0.63';
 use CHI::Constants qw(CHI_Max_Time);
 use Encode;
 use strict;
@@ -178,7 +178,7 @@ CHI::CacheObject - Contains information about cache entries
 
 =head1 VERSION
 
-version 0.61
+version 0.63
 
 =head1 SYNOPSIS
 

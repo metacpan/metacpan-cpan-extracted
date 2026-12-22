@@ -7,7 +7,7 @@ use Capture::Tiny qw( capture );
 use FFI::Probe::Runner::Result;
 
 # ABSTRACT: Probe runner for FFI
-our $VERSION = '2.12'; # VERSION
+our $VERSION = '2.17'; # VERSION
 
 
 sub new
@@ -85,7 +85,7 @@ FFI::Probe::Runner - Probe runner for FFI
 
 =head1 VERSION
 
-version 2.12
+version 2.17
 
 =head1 SYNOPSIS
 
@@ -115,8 +115,13 @@ The path to the dlrun wrapper.  The default is usually correct.
 
 =item flags
 
-The flags to pass into C<dlopen>.  The default is C<RTLD_LAZY> on Unix
-and C<0> on windows..
+The flags to pass into C<dlopen>.  The default is C<0> on windows.
+
+[version 2.17]
+
+On Unix the default is C<RTLD_NOW>, so that a library that uses a
+function that does not exist fails to load, instead of the runner being
+killed when it calls the function.  It was C<RTLD_LAZY> before.
 
 =back
 

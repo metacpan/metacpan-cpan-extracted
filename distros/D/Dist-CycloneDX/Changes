@@ -1,5 +1,20 @@
 Revision history for Dist-CycloneDX:
 
+v0.3.0    2026-12-22 10:48:54+00:00 Europe/London
+  [Enhancements]
+  - Added a repository_url attribute to coerce the download_url.
+    Otherwise it sets the pURL reposistory_url qualifier (GH#1).
+
+  - Add the ext for alternative extensions to the pURL (GH#1).
+
+  [Bug Fixes]
+  - Changed the code to die with an explicit error about network requests failing, instead of returning undef.
+
+  - Changed to ignore "unknown" author addresses and licenses.
+
+  [Tests]
+  - Added more tests.
+
 v0.2.1    2026-12-20 23:13:25+00:00 Europe/London
   [Bug Fixes]
   - Enable lexical_subs feature on older Perls.

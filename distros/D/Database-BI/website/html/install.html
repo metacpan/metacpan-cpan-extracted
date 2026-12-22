@@ -263,7 +263,7 @@ hypnotoad -s script/database-bi</code></pre>
 	and goes no higher. Anything outside is refused (403), whether it is there or
 	not, so nothing is learnt about it; a link inside that points outside counts as
 	outside. A root that is not an existing folder stops the start. Remote files
-	(<code>/../host/...</code>) are refused while this is set, because over SFTP they
+	(<code>/../host/...</code> or <code>host:/...</code>) are refused while this is set, because over SFTP they
 	could reach any folder. Redis and MariaDB are not affected.
 </p>
 <p>

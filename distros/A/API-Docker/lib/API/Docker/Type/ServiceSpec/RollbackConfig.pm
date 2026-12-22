@@ -1,6 +1,6 @@
 package API::Docker::Type::ServiceSpec::RollbackConfig;
 # ABSTRACT: Specification for the rollback strategy of the service
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -37,7 +37,7 @@ API::Docker::Type::ServiceSpec::RollbackConfig - Specification for the rollback 
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

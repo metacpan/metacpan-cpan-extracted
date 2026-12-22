@@ -1,6 +1,6 @@
 package API::Docker::Type::ContainerCreateResponse;
 # ABSTRACT: OK response to ContainerCreate operation
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -25,7 +25,7 @@ API::Docker::Type::ContainerCreateResponse - OK response to ContainerCreate oper
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

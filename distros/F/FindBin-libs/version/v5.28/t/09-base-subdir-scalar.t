@@ -2,7 +2,7 @@ package Testophile;
 
 use v5.8;
 
-use File::Spec::Functions   qw( catpath         );
+use File::Spec::Functions   qw( canonpath catdir );
 use Symbol                  qw( qualify_to_ref  );
 
 use Test::More tests => 2;
@@ -30,12 +30,16 @@ SKIP:
     );
 
     my $ref     = qualify_to_ref 'snark';
-    my $expect  = catpath '' => qw( blib blort );
+    my $expect  = catdir qw( blib blort );
 
     my $value   = ${ *$ref };
 
     ok $value, "Exported scalar '\$snark'";
-    like $value, qr{\Q$expect\E $}x, "Found 'blib/blort' ($value)";
+
+    # canonpath: the module returns abs_path's form, '/' on MSWin32,
+    # where catdir gives '\'.
+
+    like canonpath( $value ), qr{ \Q$expect\E \z }x, "Found 'blib/blort' ($value)";
 
 }
 

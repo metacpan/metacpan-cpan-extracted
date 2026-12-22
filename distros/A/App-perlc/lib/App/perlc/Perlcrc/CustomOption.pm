@@ -124,10 +124,11 @@ sub default_cli_for_value {
     for my $name ( keys %$default_hash ) {
         my $default = $default_hash->{$name};
 
-        $filled_in{$name}
-            = ref $default eq 'ARRAY'
-            ? [ map {s/$value_token_regex/$value/gr} @$default ]
-            : $default =~ s/$value_token_regex/$value/gr;
+        $filled_in{$name} = ref $default eq 'ARRAY' ? [@$default] : $default;
+
+        for ( ref $default eq 'ARRAY' ? @{ $filled_in{$name} } : $filled_in{$name} ) {
+            s/$value_token_regex/$value/g;
+        }
     }
 
     my $default_cli_for_value = App::perlc::CLI->new( %filled_in, is_savable => 1 );

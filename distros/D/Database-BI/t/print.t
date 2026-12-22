@@ -4,6 +4,8 @@
 use strict;
 use warnings;
 use Test::Most;
+use lib 't/lib';
+use BI::Test::DashboardJs qw(dashboard_js dashboard_page);
 use Test::Mojo;
 use File::Temp qw(tempdir);
 use Mojo::JSON qw(decode_json);
@@ -79,7 +81,8 @@ subtest 'the heading' => sub {
 	like decode_json($attr)->{lines}[0], qr/\ATime range: .* on day \(\d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d\)\z/, 'and the time range';
 
 	$t->get_ok('/view/sales')->content_like(qr/id="btn-print-shown"/)->content_like(qr/id="btn-print-pdf"/)
-		->content_like(qr/window\.biShownRows\s*=/)->content_like(qr/print-heading/);
+		->content_like(qr/print-heading/);
+	like(dashboard_js(), qr/window\.biShownRows\s*=/, 'and the script that reads the rows shown');
 };
 
 subtest 'the PDF' => sub {

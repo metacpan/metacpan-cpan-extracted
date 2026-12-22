@@ -1,3 +1,20 @@
+0.331     2026-12-21 20:29:44Z
+
+  - A task dist with an explicit "version" (0 included) gets versions of the
+    form MAJOR.YYYYMMDD.NNN; without it the format stays YYYYMMDD.NNN.
+  - The POD matches the behavior again: manual_version is a Bool switch with
+    the version at the top level of dist.ini, include_dotfiles defaults to 1
+    in the "equivalent to" block, and the weaver bundle names its sections
+    AUTHOR/AUTHORS and COPYRIGHT AND LICENSE.
+  - Agent working files stay out of the tarball by default: docs/superpowers/,
+    .ack.md and .worktreeinclude, next to .karr. .claude/, .codex, docs/adr,
+    docs/research and docs/agents are still shipped; gather_exclude_* add to
+    the defaults.
+  - Requires Dist::Zilla::Plugin::Docker::API 0.109.
+  - The test of the start timeout passes on GNU/Hurd: it sees the end of
+    the killed child from a pipe the child inherited, whether or not anyone
+    reaps it.
+
 0.330     2026-12-01 00:49:32Z
 
   - The bundle requires the plugin versions released together with it:

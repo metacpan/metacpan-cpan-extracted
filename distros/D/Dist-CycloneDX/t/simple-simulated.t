@@ -33,6 +33,25 @@ subtest "dist + version (simulated)" => sub {
 
     ok $cdx;
 
+    is $cdx->component->purl, "pkg:cpan/URI-PackageURL@2.26?repository_url=cpan.metacpan.org";
+
+    note $cdx->component->to_string;
+
+};
+
+subtest "dist + version (simulated)" => sub {
+
+    my $cdx = Dist::CycloneDX->new(
+        user_agent => $ua,
+        name => 'URI-PackageURL',
+        version => '2.26',
+        repository_url => 'www.cpan.org',
+    );
+
+    ok $cdx;
+
+    is $cdx->component->purl, "pkg:cpan/URI-PackageURL@2.26";
+
     note $cdx->component->to_string;
 
 };

@@ -1,6 +1,6 @@
 package API::Docker::Type::SystemVersion::Platform;
 # ABSTRACT: The name of the platform the daemon reports itself as
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -22,7 +22,7 @@ API::Docker::Type::SystemVersion::Platform - The name of the platform the daemon
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

@@ -301,8 +301,8 @@ c23_nodiscard infix_executable_t infix_executable_alloc(size_t size) {
     }
     exec.rw_ptr = code;
     exec.rx_ptr = code;
-#elif defined(INFIX_OS_MACOS) || defined(INFIX_OS_ANDROID) || defined(INFIX_OS_OPENBSD) || defined(INFIX_OS_DRAGONFLY) || \
-    defined(INFIX_OS_HURD)
+#elif defined(INFIX_OS_MACOS) || defined(INFIX_OS_ANDROID) || defined(INFIX_OS_OPENBSD) || \
+    defined(INFIX_OS_DRAGONFLY) || defined(INFIX_OS_HURD)
     // Single-mapping POSIX platforms. Allocate as RW, later change to RX via mprotect.
     void * code = MAP_FAILED;
 #if defined(MAP_ANON)
@@ -462,8 +462,42 @@ static void _infix_register_seh_windows_x64(infix_executable_t * exec,
         ui->UnwindCode[3].UnwindOp = UWOP_PUSH_NONVOL;
         ui->UnwindCode[3].OpInfo = 5;  // RBP
     }
+    else if (category != INFIX_EXECUTABLE_DIRECT && prologue_size == 6) {
+        // Bound forward trampoline: push rbp (1), push r13 (2), mov rbp, rsp (3)
+        ui->CountOfCodes = 3;
+        ui->UnwindCode[0].CodeOffset = 6;
+        ui->UnwindCode[0].UnwindOp = UWOP_SET_FPREG;
+        ui->UnwindCode[0].OpInfo = 0;
+
+        ui->UnwindCode[1].CodeOffset = 3;
+        ui->UnwindCode[1].UnwindOp = UWOP_PUSH_NONVOL;
+        ui->UnwindCode[1].OpInfo = 13;  // R13
+
+        ui->UnwindCode[2].CodeOffset = 1;
+        ui->UnwindCode[2].UnwindOp = UWOP_PUSH_NONVOL;
+        ui->UnwindCode[2].OpInfo = 5;  // RBP
+    }
+    else if (category != INFIX_EXECUTABLE_DIRECT && prologue_size == 8) {
+        // Unbound forward trampoline: push rbp (1), push r12 (2), push r13 (2), mov rbp, rsp (3)
+        ui->CountOfCodes = 4;
+        ui->UnwindCode[0].CodeOffset = 8;
+        ui->UnwindCode[0].UnwindOp = UWOP_SET_FPREG;
+        ui->UnwindCode[0].OpInfo = 0;
+
+        ui->UnwindCode[1].CodeOffset = 5;
+        ui->UnwindCode[1].UnwindOp = UWOP_PUSH_NONVOL;
+        ui->UnwindCode[1].OpInfo = 13;  // R13
+
+        ui->UnwindCode[2].CodeOffset = 3;
+        ui->UnwindCode[2].UnwindOp = UWOP_PUSH_NONVOL;
+        ui->UnwindCode[2].OpInfo = 12;  // R12
+
+        ui->UnwindCode[3].CodeOffset = 1;
+        ui->UnwindCode[3].UnwindOp = UWOP_PUSH_NONVOL;
+        ui->UnwindCode[3].OpInfo = 5;  // RBP
+    }
     else {
-        // Forward or Direct Trampoline: push rbp, push r12-r15, mov rbp, rsp, and rsp -16, [sub rsp, alloc]
+        // Direct Trampoline: push rbp, push r12-r15, mov rbp, rsp, and rsp -16, [sub rsp, alloc]
         ui->CountOfCodes = 6;
         // Opcodes in reverse order:
         ui->UnwindCode[0].CodeOffset = 12;  // After mov rbp, rsp
@@ -561,9 +595,15 @@ static void _infix_register_seh_windows_arm64(infix_executable_t * exec,
         unwind_codes[code_idx++] = 0xC8;  // stp x29, x30, [sp, #-16]!
         unwind_codes[code_idx++] = 0xE4;  // end
     }
+    else if (category != INFIX_EXECUTABLE_DIRECT) {
+        // Forward Prologue: stp x29, x30; stp x19, x20; mov x29, sp
+        unwind_codes[code_idx++] = 0xE1;  // mov x29, sp
+        unwind_codes[code_idx++] = 0xD2;  // stp x19, x20, [sp, #-16]!
+        unwind_codes[code_idx++] = 0xC8;  // stp x29, x30, [sp, #-16]!
+        unwind_codes[code_idx++] = 0xE4;  // end
+    }
     else {
-        // Forward or Direct Prologue: stp x29, x30, [sp, #-16]!; stp x19, x20, ...; stp x21, x22, ...; mov x29, sp; sub
-        // sp, sp, #alloc
+        // Direct Prologue: stp x29, x30; stp x19, x20; stp x21, x22; mov x29, sp
         unwind_codes[code_idx++] = 0xE1;  // mov x29, sp
         unwind_codes[code_idx++] = 0xD4;  // stp x21, x22, [sp, #-16]!
         unwind_codes[code_idx++] = 0xD2;  // stp x19, x20, [sp, #-16]!
@@ -637,7 +677,8 @@ static void _infix_register_seh_windows_arm64(infix_executable_t * exec,
  *          and a Frame Description Entry (FDE) that match the stack behavior
  *          of our trampolines (standard RBP-based frame).
  */
-static c23_maybe_unused void _infix_register_eh_frame_linux_x64(infix_executable_t * exec, infix_executable_category_t category) {
+static c23_maybe_unused void _infix_register_eh_frame_linux_x64(infix_executable_t * exec,
+                                                                infix_executable_category_t category) {
     // Simplified .eh_frame layout: [ CIE | FDE | Terminator ]
     const size_t cie_size = 32;
     const size_t fde_size = 64;
@@ -701,6 +742,23 @@ static c23_maybe_unused void _infix_register_eh_frame_linux_x64(infix_executable
         *p++ = 0x41;  // loc +1 (after push rdi)
         *p++ = 0x85;
         *p++ = 0x04;  // offset rdi (5), 4
+    }
+    else if (category != INFIX_EXECUTABLE_DIRECT) {
+        // Forward Prologue: push rbp; mov rbp, rsp; push r12; push r13
+        *p++ = 0x41;
+        *p++ = 0x0e;
+        *p++ = 16;  // loc +1: def_cfa_offset 16
+        *p++ = 0x86;
+        *p++ = 0x02;  // rbp at CFA - 16
+        *p++ = 0x43;
+        *p++ = 0x0d;
+        *p++ = 0x06;  // loc +3: def_cfa_register rbp
+        *p++ = 0x42;
+        *p++ = 0x8c;
+        *p++ = 0x03;  // loc +2: r12 at CFA - 24
+        *p++ = 0x42;
+        *p++ = 0x8d;
+        *p++ = 0x04;  // loc +2: r13 at CFA - 32
     }
     else {
         // push rbp; mov rbp, rsp; push r12; push r13; push r14; push r15
@@ -807,6 +865,26 @@ static void _infix_register_eh_frame_arm64(infix_executable_t * exec, infix_exec
         *p++ = 0x0d;
         *p++ = 29;  // def_cfa_register r29
     }
+    else if (category != INFIX_EXECUTABLE_DIRECT) {
+        // stp x29, x30; stp x19, x20; mov x29, sp
+        *p++ = 0x41;
+        *p++ = 0x0e;
+        *p++ = 16;
+        *p++ = 0x9d;
+        *p++ = 2;  // x29 at CFA - 16
+        *p++ = 0x9e;
+        *p++ = 1;  // x30 at CFA - 8
+        *p++ = 0x41;
+        *p++ = 0x0e;
+        *p++ = 32;
+        *p++ = 0x93;
+        *p++ = 4;  // x19 at CFA - 32
+        *p++ = 0x94;
+        *p++ = 3;  // x20 at CFA - 24
+        *p++ = 0x41;
+        *p++ = 0x0d;
+        *p++ = 29;  // def_cfa_register x29
+    }
     else {
         // stp x29, x30, [sp, #-16]!; stp x19, x20, ...; stp x21, x22, ...; mov x29, sp
         *p++ = 0x41;  // after stp x29, x30
@@ -884,11 +962,10 @@ void infix_executable_free(infix_executable_t exec) {
         mprotect(exec.rw_ptr, exec.size, PROT_NONE);
         munmap(exec.rw_ptr, exec.size);
     }
-#elif defined(INFIX_OS_ANDROID) || defined(INFIX_OS_OPENBSD) || defined(INFIX_OS_DRAGONFLY) || \
-    defined(INFIX_OS_HURD)
+#elif defined(INFIX_OS_ANDROID) || defined(INFIX_OS_OPENBSD) || defined(INFIX_OS_DRAGONFLY) || defined(INFIX_OS_HURD)
     // Other single-mapping POSIX systems.
     if (exec.rw_ptr) {
-        //mprotect(exec.rw_ptr, exec.size, PROT_NONE);
+        // mprotect(exec.rw_ptr, exec.size, PROT_NONE);
         munmap(exec.rw_ptr, exec.size);
     }
 #else
@@ -1013,8 +1090,7 @@ c23_nodiscard bool infix_executable_make_executable(infix_executable_t * exec,
     }
     if (!result)
         _infix_set_system_error(INFIX_CATEGORY_ALLOCATION, INFIX_CODE_PROTECTION_FAILURE, errno, nullptr);
-#elif defined(INFIX_OS_ANDROID) || defined(INFIX_OS_OPENBSD) || defined(INFIX_OS_DRAGONFLY) || \
-    defined(INFIX_OS_HURD)
+#elif defined(INFIX_OS_ANDROID) || defined(INFIX_OS_OPENBSD) || defined(INFIX_OS_DRAGONFLY) || defined(INFIX_OS_HURD)
     // Other single-mapping POSIX platforms use mprotect.
     result = (mprotect(exec->rw_ptr, exec->size, PROT_READ | PROT_EXEC) == 0);
     if (!result)

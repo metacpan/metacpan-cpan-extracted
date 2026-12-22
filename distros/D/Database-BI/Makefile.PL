@@ -23,6 +23,7 @@ WriteMakefile(
 		'Carp'		=> 0,
 		'Exporter'	=> 0,		# Core
 		'Fcntl'		=> 0,		# Core; the store lock's flock constants
+		'File::Copy'	=> 0,		# Core: the last resort when a file cannot be linked
 		'File::Temp'	=> 0,		# Core
 		'FindBin'	=> 0,		# Core; the scripts' lib path
 		'Getopt::Long'	=> 0,		# Core; the scripts' options
@@ -57,6 +58,7 @@ WriteMakefile(
 		'Scalar::Util'			=> 0,		# Used in DataSource.pm (blessed, looks_like_number)
 		'JSON::PP'			=> 0,		# Boundary.pm reads Nominatim's replies with it (core, declared for completeness)
 		'DB_File'			=> 0,		# Used in DataSource.pm for Berkeley DB magic-byte detection
+		'IO::Uncompress::Gunzip'	=> 0,		# DataSource unzips a .gz file (core); Addresses reads gzipped ranges
 		'Mojolicious'	=> '9.49',
 		'Mojolicious::Plugin::Buffer'          => '0.001.1',
 		'Mojolicious::Plugin::TemplateToolkit' => 0,
@@ -78,6 +80,9 @@ WriteMakefile(
 	}, TEST_REQUIRES => {
 		'DBI' => 0,	# SQLite fixtures; the application itself uses Database::Join::Catalog
 		'DBD::CSV' => 0,
+		'Geo::Location::Point' => 0,	# t/lib/BI/Test/Nominatim.pm builds the places its stand-in geocoder returns
+		'IO::Compress::Gzip' => 0,	# t/gzip.t makes gzipped fixtures (core)
+		'Test::Which' => 0,	# t/gzip.t checks its files against the system gunzip, when there is one
 		'JSON::MaybeXS' => 0,	# The browser tests speak Marionette and decode its frames
 		'Test::DescribeMe' => 0,	# Author tests (t/pod.t, t/manifest.t, t/version.t) declare themselves with this; the tools they need are optional and skipped without them
 		'Test::Memory::Cycle' => 0,
@@ -108,6 +113,9 @@ WriteMakefile(
 		}, prereqs => {
 			runtime => {
 				recommends => {
+					# AmberDB tables (Database::Abstraction 0.59 reads them, with DB_File):
+					# a table shows its fields as field1, field2 ...; t/amberdb.t skips without it.
+					'AmberDB' => 0,
 					# Geocoding a dataset's location column (Phase 6.2).  Loaded with a
 					# runtime require, never a hard prerequisite: 0.46 added
 					# valid_location() and 0.47 added geocode_many(), 0.48 added the

@@ -1,89 +1,416 @@
-README for Text::Chump 1.02
+NAME
+    Text::Chump - a module for parsing Chump like syntax
 
-=head1 NAME
+SYNOPSIS
+            use Text::Chump;
 
-Text::Chump - a module for parsing Chump like syntax
+            my $tc = Text::Chump->new();
 
+            $tc->chump('[all mine!|http://thegestalt.org]');
+            # returns <a href='http://thegestalt.org'>all mine!</a>
 
-=head1 SYNOPSIS
+            $tc->chump('+[all mine!|http://thegestalt.org]');
+            # returns <img src='http://thegestalt.org' alt='all mine!'>
 
-	use Text::Chump;
+            $tc->chump('http://thegestalt.org');
+            # returns <a href='http://thegestalt.org'>http://thegestalt.org</a>
 
-	my $tc = Text::Chump->new();
+            $tc->chump('[all mine!|http://thegestalt.org]', { format => 'markdown' });
+            # returns [all mine!](http://thegestalt.org)
 
-	$tc->chump('[all mine!|http://thegestalt.org]');
-	# returns <a href='http://thegestalt.org'>all mine!</a>
+            my $tc = Text::Chump->new({images=>0});
 
-	$tc->chump('+[all mine!|http://thegestalt.org]');
-	# returns <img src='http://thegestalt.org' alt='all mine!'>
+            $tc->chump('+[all mine!|http://thegestalt.org]');
+            # returns '+[all mine!|http://thegestalt.org]'
 
-	$tc->chump('http://thegestalt.org');
-	# returns <a href='http://thegestalt.org'>http;//thegestalt.org</a>
+            sub foo {
+                    my ($url, $label) = @_;
 
-	my $tc = Text::Chump->new({images=>0});
+                    return "$label ($url)";
+            }
 
-	$tc->chump('+[all mine!|http://thegestalt.org]');
-	# returns '+[all mine!|http://thegestalt.org]'
+            $tc->install('link',\&foo);
+            $tc->chump('[foo|http://bar.com]');
+            # returns 'foo (http://bar.com)'
 
+            sub quirka {
+                    my ($opts, $match, $label) = @_;
 
-	sub foo {
-		my ($url, $label) = @_;
+                    return "<a href="blog.cgi?entry=$match">$label</a>";
 
-		return "$label ($url)";
-	}
+            }
 
-	$tc->install('link',\&foo);
-	$tc->chump('[foo|http://bar.com]');
-	# returns 'foo (http://bar.com)'
+            $tc->install('link',\$quirka,'\d+');
+            $tc->chump('[stuff|4444]');
+            # returns "<a href="blog.cgi?entry=4444">stuff</a>"
 
-	sub quirka {
-		my ($opts, $match, $label) = @_;
+DESCRIPTION
+    Chump is an IRC bot that allows people to post links and comments onto a
+    website from within an IRC Channel. Some people call this a blog but I
+    hate that term. Hate it. *HATE IT*! ... *cough* ... so I'll avoid it
+    from now on.
 
-		return "<a href="blog.cgi?entry=$match">$label</a>";
+    The Chump is based on an original idea by Bijan Parsia. Bijan wrote a
+    bot in Squeak called DiaWebLogBot, which powers the Monkeyfist Daily
+    Churn and subsequently Useful Inc. "stole all his good ideas". Therefore
+    The Chump syntax is derived and extended from diaweblogbot.
 
-	}
+    The bot was available from http://usefulinc.com/chump/ and the original
+    page that used this form of markup was http://pants.heddley.com. Neither
+    is online any more, but the Internet Archive has copies from 2003:
+    <http://web.archive.org/web/20031205015852/http://usefulinc.com:80/chump
+    /> and
+    <http://web.archive.org/web/20031227231522/http://pants.heddley.com:80/>
+    .
 
+    The items which are displayed on the page can have a special format.
+    These, in turn get marked up as HTML (by default). Essentially this
+    provides a simple markup language. Yes - they could have used XML and
+    been fully buzzword compliant (it uses XML in the backend if that's any
+    help) but they didn't.
 
+    Since then the syntax has been appropriated by a number of projects
+    including one of my own, so, like the good little code that I am, it all
+    went in a module.
 
-	$tc->install('link',\$quirka,'\d+');
-	$tc->chump('[stuff|4444]');
-	# returns "<a href="blog.cgi?entry=4444">stuff</a>"
+    Which I may as well release because somebody else wants to release a
+    module which depends on it and it might be useful to someone else.
 
+    Alternatives to this module include Text::WikiFormat and HTML::FromText
+    although they do subtly different things. In fact you could probably
+    chain them together - especially HTML::FromText with uri set to 0.
 
+SYNTAX
+    Chump markup has three forms: links, images and bare URLs. Anything else
+    is left as it is.
 
+    A URL here is anything URI::Find recognises with a scheme, such as
+    "http://foobar.com", "https://...", "ftp://..." or "mailto:...";
+    "www.foobar.com" on its own is not one.
 
-=head1 DEPENDENCIES
+    *   Links :
 
-This module has external dependencies on the following modules:
+          [text|url]
 
- Test::More
- Text::DelimMatch
- Tie::IxHash
- URI::Find
+        Turns the text into a link to the URL. So
 
-=head1 INSTALLATION
+          They also have [another site|http://foobar.com]
 
- perl Makefile.PL
- make test
+        makes the words "another site" a link to http://foobar.com. The URL
+        can come first or last, so "[http://foobar.com|another site]" does
+        the same, and on its own, "[http://foobar.com]", it is its own text.
+        A middle part, as in "[text|middle|url]", is passed to handlers but
+        not used by the default one. If neither the first nor the last part
+        is a URL, the markup is left as written.
 
-and if all goes well
+    *   Images :
 
- make install
+          +[http://url.of.image.com/image.jpg]
 
-=head1 HISTORY
+        An inline image. Text before the URL becomes its alt text, which is
+        considered a good thing to provide:
 
+          +[This is the alt text|http://url.of.image.com/image.jpg]
 
-v1.02 - Fixing some potential undef warnings
+        and a URL in the middle makes the image a link to it:
 
-	Found by Tom insam
+          +[This is the alt text|http://foobar.com|http://url.of.image.com/image.jpg]
 
-=head1 AUTHOR
+        As with links, the image URL can come first or last.
 
-Copyright 2003, Simon Wistow <simon@thegestalt.org>
+    *   Urls :
 
-=head1 SEE ALSO
+          http://foobar.com
 
-B<http://usefulinc.com/chump/>, L<Bot::Basic::Pluggable::Blog>, 
-L<Template::Plugin::Chump>, L<Text::WikiFormat>, L<HTML::FromText>,
-L<Tie::IxHash>
+        A URL anywhere else in the text becomes a link to itself.
+
+    *   Escapes :
+
+          [a \] in a label|http://foobar.com]
+
+        Inside markup, "\]", "\[", "\|" and "\\" stand for "]", "[", "|" and
+        "\", so a label or alt text can contain them. Other backslashes, and
+        any outside markup, are left as they are. Brackets that balance, as
+        in "[a [b] c|http://foobar.com]", need no escaping.
+
+    *   Other types :
+
+        *new_type* adds markup with a marker of your own in front of the
+        "[", in the way "+" marks an image.
+
+    The syntax comes from the Chump bot's manual, which is now only in the
+    Internet Archive at
+    <http://web.archive.org/web/20031205022623/http://usefulinc.com:80/chump
+    /MANUAL.txt>.
+
+METHODS
+  new <opts>
+    Can take a hashref of options. *chump* takes the same options, for one
+    call. They are:
+
+    *   target :
+
+        The target for links, such as "_blank". Default: none, so links have
+        no "target" attribute.
+
+    *   border :
+
+        The width of the border around images, as in "border='1'". Default:
+        0.
+
+    *   links :
+
+        Whether to turn link markup into links. Default: 1 (yes).
+
+    *   images :
+
+        Whether to turn image markup into images. Default: 1 (yes).
+
+    *   urls :
+
+        Whether to turn bare URLs into links. Default: 1 (yes).
+
+    *   *name*s :
+
+        For each type added with *new_type*, whether to process it, for
+        example "percents" for a type called "percent". Default: 1 (yes).
+
+    *   escape :
+
+        Whether to HTML-escape the text, labels, alt text, URLs and target,
+        so that markup in the text can't get into the output. Off by
+        default; see "SECURITY". Only used for HTML output.
+
+    *   format :
+
+        What to turn the markup into: "html" (the default), "markdown" or
+        "text". In Markdown a link is "[label](url)", a bare URL "<url>" and
+        an image "![alt](url)", wrapped in a link if it has one. As plain
+        text a link is "label (url)", a bare URL is left as it is and an
+        image is "alt (url)". *target* and *border* only apply to HTML. Any
+        other value makes *new* or *chump* die.
+
+  new_type [name] [char] [coderef] <regexp>
+    Installs a new type so that if the parser comes across
+
+            $char[stuff|nonsense]
+
+    then the parts will be passed to the coderef in the normal way. $char
+    must be a single character that isn't a letter, a digit, "[" or "]";
+    anything else makes *new_type* die. If you pass in a regexp then that
+    will be used to determine the match, just like if you install a new
+    handler.
+
+    In order to turn off handling of the new type pass in
+
+            $opt->{"${name}s"} = 0;
+
+    as the options to *chump()*. So
+
+            my $text = 'foo bar %[foo|http://quux.com]';
+
+            $mc->new_type('percent','%', sub { return $_[1] });
+            $mc->chump($text);
+
+    returns
+
+            'foo bar http://quux.com'
+
+    but
+
+            my $text = 'foo bar %[foo|http://quux.com]';
+
+            $mc->new_type('percent','%', sub { return $_[1] }, 'foo');
+            $mc->chump($text);
+
+    returns
+
+            'foo bar foo'
+
+    but
+
+            my $text = 'foo bar %[foo|http://quux.com]';
+
+            $mc->new_type('percent','%', sub { return $_[1] }, 'foo');
+            $mc->chump($text, { 'percents' => 0 });
+
+    returns
+
+            'foo bar %[foo|http://quux.com]'
+
+    So that's all clear then :)
+
+  chump [text] <opts>
+    Takes some text to munge and returns it, fully chumped. Can optionally
+    take a hashref with the same options as *new*, which then apply to this
+    text only; options it leaves out come from *new*.
+
+  install [type] [coderef] <regexp>
+    if you pass in either 'image', 'link' or 'url' and a valid coderef then
+    that code ref will be called on the original sting instead of the
+    default behaviour.
+
+    This is useful for outputting something other than HTML.
+
+    And, in a special, one time only offer, if optionally you pass in a
+    regexp then you can add your own handlers. So, for example, if you did :
+
+            $tc->install('link', sub { return 'foo' }, '\d{4}');
+            print $tc->chump('[test|1234]'); # prints "foo"
+
+    However you regexps are checked in reverse order they're put in so if
+    you then do :
+
+            $tc->install('link', sub { return 'bar' }, '\d{5}');
+
+    then :
+
+            print $tc->chump('[test|1234]');  # prints "foo"
+            print $tc->chump('[test|12345]'); # prints "bar"
+
+    Note: all regexps are assumed to be case insensitive.
+
+    If you want to monkey around with the ordering post install then the
+    IxHash object that they're installed in can be found in
+
+            $tc->{plugins}->{[name]}->{regexp}
+
+    For a link or and image the values passed to the coderef are a hashref
+    of options then the match then the label and then optionally a middle
+    value.
+
+    If no label is passed then it will be set to the same value as the link.
+
+    So for these
+
+            [foo|bar|http://thegestalt.org]
+            [http://thegestaltorg|bar|foo]
+
+    a sub will be passed
+
+            my ($opt, $link, $label, $middle) = @_;
+        
+            # $opt    = hashref of options
+            # $link   = http://thegestalt.org
+            # $label  = foo
+            # $middle = bar
+
+    and for
+
+            [http://thegestalt.org]
+
+    you'll get
+
+            # $opt    = hashref of options
+            # $link   = http://thegestalt.org
+            # $label  = http://thegestalt.org
+            # $middle = undef
+
+    For a url you'll only get passed an opt and the original string.
+
+    *install* dies if it isn't given a type name and a coderef.
+
+  _order_params [function] [@params]
+    Given a function and an array of params it will return the first
+    parameter that matches the function.
+
+    The order that it checks in is last element of the array and then the
+    first element.
+
+    Why this weird order? Because it's more natural to write
+
+            [foo|http://bar.com]
+
+    or, at least, that seems to be the behaviour I've observed.
+
+    A typical function would look like this
+
+            sub {
+                    return $_[0] =~ /\d+/;
+            }
+
+  Default handlers
+    These methods are what *chump* uses for links, images and URLs unless
+    you *install* something else. A plugin can call them, for example to
+    wrap the usual output, and a subclass can override them.
+
+    Before 1.10 they were only documented with a leading underscore
+    (*_chump_link* and so on); those names still work.
+
+  chump_link [opts] [url] [label]
+    The default action for links. Calls *make_link*.
+
+  chump_image [opts] [url] [label] <link>
+    The default action for images.
+
+    Returns
+
+            <img src='$url' alt='$label' title='$label' $opts->{border} />
+
+    wrapped in a link to $link by *make_link* if that is a URL.
+
+  chump_url [opts] [text]
+    The default action for plain text: calls *make_link* for each URL in it,
+    if "$opts->{urls}" is true.
+
+  make_link [link] [text] <opts>
+    Returns
+
+            <a href='$link' target='$target'>$text</a>
+
+    where the target comes from "$opts->{target}" or the object's *target*
+    option, and is left out if neither is set.
+
+  is_url [text]
+    Returns true if the text, apart from any space around it, is a URL, and
+    false if it isn't, including when it only contains one.
+
+  escape_html [text]
+    Returns the text with "&", "<", ">", """ and "'" replaced by HTML
+    entities: what the *escape* option does to text, labels and URLs. For
+    plugins that want to do the same.
+
+BUGS
+    Not that I know of.
+
+    Please report bugs at
+    <https://github.com/simonwistow/text-chump/issues>. The source is at
+    <https://github.com/simonwistow/text-chump>.
+
+SECURITY
+    By default Text::Chump doesn't escape anything: whatever is in the text,
+    including HTML, goes straight into the output, in link text and in the
+    "href", "src", "alt" and "title" attributes. If the text comes from
+    someone you don't trust, turn on the *escape* option:
+
+            my $tc = Text::Chump->new({ escape => 1 });
+
+    Handlers you *install* get the text as it was written, and must escape
+    it themselves, for example with *escape_html*.
+
+    It is off by default so that code which already escapes the text before
+    passing it to *chump*, as earlier versions advised, doesn't escape it
+    twice. That works too, for example with
+
+            use HTML::Entities qw(encode_entities);
+            print $tc->chump(encode_entities($text));
+
+    Chump's own markup ("[", "]", "|" and "+") is left alone by that, and
+    the "&" in URLs comes out as "&amp;", which is right in HTML.
+
+COPYING
+    Copyright 2002-2026 Simon Wistow
+
+    Distributed under the same terms as Perl itself.
+
+    This software is under no warranty and will probably ruin your life,
+    kill your friends, burn your house and bring about the apocalypse
+
+AUTHOR
+    Simon Wistow <simon@thegestalt.org>
+
+SEE ALSO
+    <http://web.archive.org/web/20031205015852/http://usefulinc.com:80/chump
+    />, Template::Plugin::Chump, Text::WikiFormat, HTML::FromText,
+    Tie::IxHash
 

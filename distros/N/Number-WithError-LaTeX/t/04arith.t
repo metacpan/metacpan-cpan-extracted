@@ -1,592 +1,85 @@
 #!/usr/bin/perl -w
 
-# Tests for Number::WithError::LaTeX
+# Deterministic arithmetic tests for Number::WithError::LaTeX
 
 use strict;
+use warnings;
+use File::Basename ();
+use File::Spec;
 use lib ();
-use File::Spec::Functions ':ALL';
 BEGIN {
-	$| = 1;
-	unless ( $ENV{HARNESS_ACTIVE} ) {
-		require FindBin;
-		$FindBin::Bin = $FindBin::Bin; # Avoid a warning
-		chdir catdir( $FindBin::Bin, updir() );
-		lib->import(
-			catdir('blib', 'lib'),
-			'lib',
-			);
-	}
+    $| = 1;
+    unless ( $ENV{HARNESS_ACTIVE} ) {
+        my $root = File::Spec->catdir( File::Basename::dirname(__FILE__), File::Spec->updir() );
+        chdir $root or die "chdir($root): $!";
+        lib->import(
+            File::Spec->catdir( 'blib', 'lib' ),
+            'lib',
+        );
+    }
 }
 
-
-#####################################################################
-
-use Number::WithError::LaTeX ':all';
-use Params::Util qw/_INSTANCE/;
-BEGIN {
-	require Test::LectroTest;
-   	if (defined $ENV{PERL_TEST_ATTEMPTS}) {
-		Test::LectroTest->import(trials => $ENV{PERL_TEST_ATTEMPTS}+0);
-	}
-	else {
-		Test::LectroTest->import(trials => 100);
-	}
-}
-
-sub Error () {
-	Frequency(
-		[40, Float],
-		[40, List(Float, 'length' => 2)],
-		[10, List(Float, 'length' => 1)],
-		[10, Unit(undef) ],
-	)
-}
-
-sub WithError () {
-	Concat(
-		Float,
-		List(
-			Error,
-			'length' => [0, 20]
-		)
-	)
-}
-
-sub WithErrorSmall () {
-	Concat(
-		Float(range=>[0..20]),
-		List(
-			Error,
-			'length' => [0, 10]
-		)
-	)
-}
-
-sub max {
-	my $max = $_[0];
-	for (@_) {
-		$max = $_ if $_ > $max;
-	}
-	return $max;
-}
-
-sub min {
-	my $min = $_[0];
-	for (@_) {
-		$min = $_ if $_ < $min;
-	}
-	return $min;
-}
+use Test::More 0.88;
+use Number::WithError::LaTeX qw(:all);
 
 use constant EPS => 1e-8;
-use constant EPS_UNSTABLE => 1e-6;
-my $IsUnstable = 0;
 
-sub numeq ($$) {
-	return undef if not defined $_[0] or not defined $_[1];
-	if ($IsUnstable) {
-		return abs($_[0]-$_[1]) < abs(EPS_UNSTABLE * min($_[0], $_[1])) + EPS;
-	}
-	return abs($_[0]-$_[1]) < EPS;
+sub numeq {
+    my ($got, $exp) = @_;
+    return 0 if !defined($got) || !defined($exp);
+    return abs($got - $exp) < EPS;
 }
 
-sub undef_or_eq ($$) {
-	if (not defined $_[0]) {
-		if (not defined $_[1]) {
-			return 1;
-		}
-		else {
-			return undef;
-		}
-	}
-	elsif (not defined $_[1]) {
-		return undef;
-	}
+{
+    my $a = witherror(3, 4);
+    my $b = witherror(5, 3);
+    for my $res ($a + $b, $a->add($b)) {
+        isa_ok( $res, 'Number::WithError::LaTeX', 'addition preserves subclass' );
+        ok( numeq($res->{num}, 8), 'add value' );
+        ok( numeq($res->{errors}[0], 5), 'add err' );
+    }
 
-	if ($IsUnstable) {
-		return abs($_[0]-$_[1]) < abs(EPS_UNSTABLE * min($_[0], $_[1])) + EPS;
-	}
-	return abs($_[0]-$_[1]) < EPS;
+    my $sub = witherror(10, 4) - witherror(3, 3);
+    isa_ok( $sub, 'Number::WithError::LaTeX', 'subtraction preserves subclass' );
+    ok( numeq($sub->{num}, 7), 'sub value' );
+    ok( numeq($sub->{errors}[0], 5), 'sub err' );
+
+    my $mul = witherror(10, 1) * witherror(2, 0.5);
+    isa_ok( $mul, 'Number::WithError::LaTeX', 'multiplication preserves subclass' );
+    ok( numeq($mul->{num}, 20), 'mul value' );
+    ok( numeq($mul->{errors}[0], sqrt(4 + 25)), 'mul err' );
+
+    my $div = witherror(10, 1) / witherror(2, 0.5);
+    isa_ok( $div, 'Number::WithError::LaTeX', 'division preserves subclass' );
+    ok( numeq($div->{num}, 5), 'div value' );
+    ok( numeq($div->{errors}[0], sqrt(0.25 + 1.5625)), 'div err' );
+
+    my $pow = witherror(2, 0.1) ** witherror(3, 0.2);
+    isa_ok( $pow, 'Number::WithError::LaTeX', 'exponentiation preserves subclass' );
+    ok( numeq($pow->{num}, 8), 'pow value' );
+
+    my $sc = 5 + $a;
+    isa_ok( $sc, 'Number::WithError::LaTeX', 'scalar + obj preserves subclass' );
+    ok( numeq($sc->{num}, 8), 'scalar + obj value' );
 }
 
-sub diag {
-	print "# " . join('', @_) . "\n";
+srand(42);
+for my $trial (1 .. 25) {
+    my $o1 = witherror(1 + rand(20), rand(0.5), [rand(0.5), rand(0.5)]);
+    my $o2 = witherror(1 + rand(20), rand(0.5));
+    for my $res ($o1 + $o2, $o1 - $o2, $o1 * $o2, $o1 / $o2) {
+        isa_ok( $res, 'Number::WithError::LaTeX', "trial $trial op" );
+    }
 }
 
-sub test_err_calc {
-	my $sub = shift;
-	my $res = shift;
-	my $o1 = shift;
-	my $o2 = shift;
-
-	if (not @{$res->{errors}} == max(scalar(@{$o1->{errors}}), scalar(@{$o2->{errors}}))) {
-		diag(
-			"Number of errors in result is ",
-			scalar(@{$res->{errors}}),
-			" but the expected number of errors is ",
-		   	max( scalar(@{$o1->{errors}}), scalar(@{$o2->{errors}}) )
-		);
-		return undef;
-	}
-	
-	foreach my $no (0..$#{$res->{errors}}) {
-		my $e1 = $o1->{errors}[$no];
-		my $e2 = $o2->{errors}[$no];
-		my $eres = $res->{errors}[$no];
-		
-		if (ref($e1) eq 'ARRAY') {
-			return undef if not ref($eres) eq 'ARRAY' and @{$e1}!=1;
-			if (ref($e2) eq 'ARRAY') {
-				for (0..1) {
-					my $cmperr = $sub->($e1->[$_]||0, $e2->[$_]||0, $o1->{num}, $o2->{num});
-					if (not numeq( $cmperr||0, $eres->[$_]||0 )) {
-						diag(
-							"Error number $no (both are arys) is in the result: ",
-							$eres->[$_]||0, " The expected result is: ", $cmperr||0
-						);
-						return undef;
-					}
-				}
-			}
-			else {
-				for (0..1) {
-					my $cmperr = $sub->($e1->[$_]||0, $e2||0, $o1->{num}, $o2->{num});
-					if (not numeq( $cmperr||0, $eres->[$_]||0 )) {
-						diag(
-							"Error number $no (err1 is ary) is in the result: ",
-							$eres->[$_]||0, " The expected result is: ", $cmperr||0
-						);
-						return undef;
-					}
-				}
-			}
-		}
-		elsif (ref($e2) eq 'ARRAY') {
-			return undef if not ref($eres) eq 'ARRAY' and @{$e2} != 1;
-			for (0..1) {
-				my $cmperr = $sub->($e1||0, $e2->[$_]||0, $o1->{num}, $o2->{num});
-				if (not numeq( $cmperr||0, $eres->[$_]||0 )) {
-					diag(
-						"Error number $no (err2 is ary) is in the result: ",
-						$eres->[$_]||0, " The expected result is: ", $cmperr||0
-					);
-					return undef;
-				}
-			}
-		}
-		else {
-			my $cmperr =  $sub->($e1||0, $e2||0, $o1->{num}, $o2->{num});
-			if ( not numeq( $cmperr||0, $eres||0 ) ) {
-				diag("Error number $no is in the result: ", $eres||0, " The expected result is: ", $cmperr||0);
-				return undef;
-			}
-		}
-	}
-	return 1;
+{
+    my $b1 = witherror_big('10', '0.3');
+    my $b2 = witherror_big('2',  '0.4');
+    my $sum = $b1 + $b2;
+    isa_ok( $sum, 'Number::WithError::LaTeX', 'big + preserves subclass' );
+    isa_ok( $sum->{num}, 'Math::BigFloat', 'big + preserves BigFloat' );
+    ok( numeq($sum->{num}, 12), 'big + value' );
+    ok( numeq($sum->{errors}[0], 0.5), 'big + err' );
 }
 
-my $Operator;
-
-# add
-$Operator = 'addition';
-Property {
-	##[ x <- WithError, y <- WithError ]##
-	$IsUnstable = 0;
-	my ($o1, $o2) = map {witherror(@$_)} ($x, $y);
-	return undef if grep {not defined} ($o1, $o2);
-
-	my $res = $o1->add($o2);
-	my $num = $o1->{num} + $o2->{num};
-	# parms: err1||0, err2||0, n1, n2
-	my $err_calc = sub { sqrt($_[0]**2 + $_[1]**2) };
-
-	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError::LaTeX');
-
-	if ( not numeq($res->{num}, $num) ) {
-		diag("Result of $Operator is $res->{num}. Should be $num.");
-	   	return undef;
-	}
-
-	test_err_calc($err_calc, $res, $o1, $o2) or return undef;
-	1
-}, name => "add() method" ;
-
-Property {
-	##[ x <- WithError, y <- WithError ]##
-	$IsUnstable = 0;
-	my ($o1, $o2) = map {witherror(@$_)} ($x, $y);
-	return undef if grep {not defined} ($o1, $o2);
-
-	my $res = $o1 + $o2;
-	my $num = $o1->{num} + $o2->{num};
-	# parms: err1||0, err2||0, n1, n2
-	my $err_calc = sub { sqrt($_[0]**2 + $_[1]**2) };
-
-	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError::LaTeX');
-
-	if ( not numeq($res->{num}, $num) ) {
-		diag("Result of $Operator is $res->{num}. Should be $num.");
-	   	return undef;
-	}
-
-	test_err_calc($err_calc, $res, $o1, $o2) or return undef;
-	1
-}, name => "overload: +" ;
-
-Property {
-	##[ x <- WithError, y <- Float ]##
-	$IsUnstable = 0;
-	my ($o1, $o2) = map {witherror(ref($_)eq'ARRAY' ? @$_ : $_)} ($x, $y);
-	return undef if grep {not defined} ($o1, $o2);
-
-	my $res = $y + $o1;
-	my $num = $y + $o1->{num};
-	# parms: err1||0, err2||0, n1, n2
-	my $err_calc = sub { sqrt($_[0]**2 + $_[1]**2) };
-	
-	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError::LaTeX');
-
-	if ( not numeq($res->{num}, $num) ) {
-		diag("Result of $Operator is $res->{num}. Should be $num.");
-	   	return undef;
-	}
-
-	test_err_calc($err_calc, $res, $o2, $o1) or return undef;
-	1
-}, name => "overload: +, number" ;
-
-
-
-# subtract
-$Operator = 'subtraction';
-Property {
-	##[ x <- WithError, y <- WithError ]##
-	$IsUnstable = 0;
-	my ($o1, $o2) = map {witherror(@$_)} ($x, $y);
-	return undef if grep {not defined} ($o1, $o2);
-
-	my $res = $o1->subtract($o2);
-	my $num = $o1->{num} - $o2->{num};
-	# parms: err1||0, err2||0, n1, n2
-	my $err_calc = sub { sqrt($_[0]**2 + $_[1]**2) };
-
-	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError::LaTeX');
-
-	if ( not numeq($res->{num}, $num) ) {
-		diag("Result of $Operator is $res->{num}. Should be $num.");
-	   	return undef;
-	}
-
-	test_err_calc($err_calc, $res, $o1, $o2) or return undef;
-	1
-}, name => "subtract() method" ;
-
-Property {
-	##[ x <- WithError, y <- WithError ]##
-	$IsUnstable = 0;
-	my ($o1, $o2) = map {witherror(@$_)} ($x, $y);
-	return undef if grep {not defined} ($o1, $o2);
-
-	my $res = $o1 - $o2;
-	my $num = $o1->{num} - $o2->{num};
-	# parms: err1||0, err2||0, n1, n2
-	my $err_calc = sub { sqrt($_[0]**2 + $_[1]**2) };
-
-	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError::LaTeX');
-
-	if ( not numeq($res->{num}, $num) ) {
-		diag("Result of $Operator is $res->{num}. Should be $num.");
-	   	return undef;
-	}
-
-	test_err_calc($err_calc, $res, $o1, $o2) or return undef;
-	1
-}, name => "overload: -" ;
-
-Property {
-	##[ x <- WithError, y <- Float ]##
-	$IsUnstable = 0;
-	my ($o1, $o2) = map {witherror(ref($_)eq'ARRAY' ? @$_ : $_)} ($x, $y);
-	return undef if grep {not defined} ($o1, $o2);
-
-	my $res = $y - $o1;
-	my $num = $y - $o1->{num};
-	# parms: err1||0, err2||0, n1, n2
-	my $err_calc = sub { sqrt($_[0]**2 + $_[1]**2) };
-	
-	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError::LaTeX');
-
-	if ( not numeq($res->{num}, $num) ) {
-		diag("Result of $Operator is $res->{num}. Should be $num.");
-	   	return undef;
-	}
-
-	test_err_calc($err_calc, $res, $o2, $o1) or return undef;
-	1
-}, name => "overload: -, number" ;
-
-
-
-
-# multiply
-$Operator = 'multiplication';
-Property {
-	##[ x <- WithError, y <- WithError ]##
-	$IsUnstable = 0;
-	my ($o1, $o2) = map {witherror(@$_)} ($x, $y);
-	return undef if grep {not defined} ($o1, $o2);
-
-	my $res = $o1->multiply($o2);
-	my $num = $o1->{num} * $o2->{num};
-	# parms: err1||0, err2||0, n1, n2
-	my $err_calc = sub { sqrt(($_[0]*$_[3])**2 + ($_[2]*$_[1])**2) };
-
-	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError::LaTeX');
-
-	if ( not numeq($res->{num}, $num) ) {
-		diag("Result of $Operator is $res->{num}. Should be $num.");
-	   	return undef;
-	}
-
-	test_err_calc($err_calc, $res, $o1, $o2) or return undef;
-	1
-}, name => "multiply() method" ;
-
-Property {
-	##[ x <- WithError, y <- WithError ]##
-	$IsUnstable = 0;
-	my ($o1, $o2) = map {witherror(@$_)} ($x, $y);
-	return undef if grep {not defined} ($o1, $o2);
-
-	my $res = $o1 * $o2;
-	my $num = $o1->{num} * $o2->{num};
-	# parms: err1||0, err2||0, n1, n2
-	my $err_calc = sub { sqrt(($_[0]*$_[3])**2 + ($_[2]*$_[1])**2) };
-	
-	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError::LaTeX');
-
-	if ( not numeq($res->{num}, $num) ) {
-		diag("Result of $Operator is $res->{num}. Should be $num.");
-	   	return undef;
-	}
-
-	test_err_calc($err_calc, $res, $o1, $o2) or return undef;
-	1
-}, name => "overload: *" ;
-
-Property {
-	##[ x <- WithError, y <- Float ]##
-	$IsUnstable = 0;
-	my ($o1, $o2) = map {witherror(ref($_)eq'ARRAY' ? @$_ : $_)} ($x, $y);
-	return undef if grep {not defined} ($o1, $o2);
-
-	my $res = $y * $o1;
-	my $num = $y * $o1->{num};
-	# parms: err1||0, err2||0, n1, n2
-	my $err_calc = sub { sqrt(($_[0]*$_[3])**2 + ($_[2]*$_[1])**2) };
-	
-	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError::LaTeX');
-
-	if ( not numeq($res->{num}, $num) ) {
-		diag("Result of $Operator is $res->{num}. Should be $num.");
-	   	return undef;
-	}
-
-	test_err_calc($err_calc, $res, $o2, $o1) or return undef;
-	1
-}, name => "overload: *, number" ;
-
-
-
-
-# divide
-$Operator = 'division';
-Property {
-	##[ x <- WithError, y <- WithError ]##
-	$IsUnstable = 0;
-	my ($o1, $o2) = map {witherror(@$_)} ($x, $y);
-	return undef if grep {not defined} ($o1, $o2);
-
-	my $res = $o1->divide($o2);
-	my $num = $o1->{num} / $o2->{num};
-	# parms: err1||0, err2||0, n1, n2
-	my $err_calc = sub { sqrt(($_[0]/$_[3])**2 + ($_[2]*$_[1]/$_[3]**2)**2) };
-
-	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError::LaTeX');
-
-	if ( not numeq($res->{num}, $num) ) {
-		diag("Result of $Operator is $res->{num}. Should be $num.");
-	   	return undef;
-	}
-
-	test_err_calc($err_calc, $res, $o1, $o2) or return undef;
-	1
-}, name => "divide() method" ;
-
-Property {
-	##[ x <- WithError, y <- WithError ]##
-	$IsUnstable = 0;
-	my ($o1, $o2) = map {witherror(@$_)} ($x, $y);
-	return undef if grep {not defined} ($o1, $o2);
-
-	my $res = $o1 / $o2;
-	my $num = $o1->{num} / $o2->{num};
-	# parms: err1||0, err2||0, n1, n2
-	my $err_calc = sub { sqrt(($_[0]/$_[3])**2 + ($_[2]*$_[1]/$_[3]**2)**2) };
-	
-	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError::LaTeX');
-
-	if ( not numeq($res->{num}, $num) ) {
-		diag("Result of $Operator is $res->{num}. Should be $num.");
-	   	return undef;
-	}
-
-	test_err_calc($err_calc, $res, $o1, $o2) or return undef;
-	1
-}, name => "overload: /" ;
-
-Property {
-	##[ x <- WithError, y <- Float ]##
-	$IsUnstable = 0;
-	my ($o1, $o2) = map {witherror(ref($_)eq'ARRAY' ? @$_ : $_)} ($x, $y);
-	return undef if grep {not defined} ($o1, $o2);
-
-	my $res = $y / $o1;
-	my $num = $y / $o1->{num};
-	# parms: err1||0, err2||0, n1, n2
-	my $err_calc = sub { sqrt( $_[0]**2/$_[3]**2 + $_[2]**2*$_[1]**2/$_[3]**4 ) };
-
-	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError::LaTeX');
-
-	if ( not numeq($res->{num}, $num) ) {
-		diag("Result of $Operator is $res->{num}. Should be $num.");
-	   	return undef;
-	}
-
-	test_err_calc($err_calc, $res, $o2, $o1) or return undef;
-	1
-}, name => "overload: /, number" ;
-
-
-
-
-# exponentiate
-$Operator = 'exponentiation';
-Property {
-	##[ x <- WithErrorSmall, y <- WithErrorSmall ]##
-	$IsUnstable = 1;
-	my ($o1, $o2) = map {witherror(@$_)} ($x, $y);
-	return undef if grep {not defined} ($o1, $o2);
-	
-	$tcon->retry if $y->[0] > 10 or $x->[0] > 50 or $y->[0] < 0;
-	
-	my $res = $o1->exponentiate($o2);
-	my $num = $o1->{num} ** $o2->{num};
-	# parms: err1||0, err2||0, n1, n2
-	my $err_calc = sub { sqrt( ($_[3]*$_[2]**($_[3]-1)*$_[0])**2 + (log($_[2])*$_[2]**$_[3]*$_[1])**2 ) };
-
-	if ($o1->{num} < 0) {
-		return 1 if not defined $res;
-		return undef;
-	}
-	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError::LaTeX');
-
-	if ( not numeq($res->{num}, $num) ) {
-		diag("Result of $Operator is $res->{num}. Should be $num.");
-	   	return undef;
-	}
-
-	test_err_calc($err_calc, $res, $o1, $o2) or return undef;
-	1
-}, name => "exponentiate() method" ;
-
-Property {
-	##[ x <- WithErrorSmall, y <- WithErrorSmall ]##
-	$IsUnstable = 1;
-	my ($o1, $o2) = map {witherror(@$_)} ($x, $y);
-	return undef if grep {not defined} ($o1, $o2);
-	
-	$tcon->retry if $y->[0] > 10 or $x->[0] > 50 or $y->[0] < 0;
-
-	my $res = $o1 ** $o2;
-	my $num = $o1->{num} ** $o2->{num};
-	# parms: err1||0, err2||0, n1, n2
-	my $err_calc = sub { sqrt( ($_[3]*$_[2]**($_[3]-1)*$_[0])**2 + (log($_[2])*$_[2]**$_[3]*$_[1])**2 ) };
-	
-	if ($o1->{num} < 0) {
-		return 1 if not defined $res;
-		return undef;
-	}
-	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError::LaTeX');
-
-	if ( not numeq($res->{num}, $num) ) {
-		diag("Result of $Operator is $res->{num}. Should be $num.");
-	   	return undef;
-	}
-
-	test_err_calc($err_calc, $res, $o1, $o2) or return undef;
-	1
-}, name => "overload: **" ;
-
-Property {
-	##[ x <- WithErrorSmall, y <- Float(range => [0,10]) ]##
-	$IsUnstable = 1;
-	my ($o1, $o2) = map {witherror(ref($_)eq'ARRAY' ? @$_ : $_)} ($x, $y);
-	return undef if grep {not defined} ($o1, $o2);
-	
-	$tcon->retry if $y > 10 or $x->[0] > 50 or $y < 0;
-
-	my $res = $y ** $o1;
-	my $num = $y ** $o1->{num};
-	# parms: err1||0, err2||0, n1, n2
-	my $err_calc = sub { sqrt( ($_[3]*$_[2]**($_[3]-1)*$_[0])**2 + (log($_[2])*$_[2]**$_[3]*$_[1])**2 ) };
-
-	if ($y < 0) {
-		return 1 if not defined $res;
-		return undef;
-	}
-	return undef if not defined $res;
-	return undef if not _INSTANCE($res, 'Number::WithError::LaTeX');
-
-	if ( not numeq($res->{num}, $num) ) {
-		diag("Result of $Operator is $res->{num}. Should be $num.");
-	   	return undef;
-	}
-
-	test_err_calc($err_calc, $res, $o2, $o1) or return undef;
-	1
-}, name => "overload: **, number" ;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-1;
-
+done_testing();

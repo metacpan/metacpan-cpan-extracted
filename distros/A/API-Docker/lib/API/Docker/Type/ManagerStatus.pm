@@ -1,6 +1,6 @@
 package API::Docker::Type::ManagerStatus;
 # ABSTRACT: The status of a manager
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use namespace::clean;
 
@@ -28,7 +28,7 @@ API::Docker::Type::ManagerStatus - The status of a manager
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

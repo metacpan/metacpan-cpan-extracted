@@ -1,6 +1,8 @@
 use strict;
 use warnings;
 use Test::Most;
+use lib 't/lib';
+use BI::Test::DashboardJs qw(dashboard_js dashboard_page);
 use Test::Mojo;
 use File::Temp qw(tempdir);
 use Mojo::File qw(path);
@@ -55,9 +57,9 @@ $t->get_ok("/open?path=" . url_escape("$data/p.csv") . '&f=billed:differ:paid')-
 my $page = $t->get_ok("/open?path=" . url_escape("$data/p.csv"))->tx->res->body;
 like($page, qr/id="btn-combine".*?id="btn-delta"/s, 'Delta follows Combine data');
 like($page, qr/id="delta-panel"/, 'and has a panel');
-like($page, qr/'delta-panel'/, 'listed in BI_PANELS');
+like(dashboard_js(), qr/'delta-panel'/, 'listed in BI_PANELS');
 like($page, qr/class="join-fields delta-fields"/, 'its two menus are a plain row, not the three-column merge grid');
-like($page, qr/function sameWidth\(\)/, 'and are given one width, that of the longest column name');
+like(dashboard_js(), qr/function sameWidth\(\)/, 'and are given one width, that of the longest column name');
 
 # A SQL-backed source: the filter is never pushed to SQL, and locked rows are only read.
 SKIP: {

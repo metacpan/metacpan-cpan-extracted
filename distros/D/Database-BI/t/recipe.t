@@ -223,6 +223,37 @@ RECIPE
 	], 'cards flow left to right, a new row when one does not fit';
 };
 
+subtest 'reading: a map coloured by a column' => sub {
+	my $r = $R->parse(text => <<'RECIPE');
+recipe "M"
+data table sales
+canvas "C"
+    map "Visitors"
+        latitude lat
+        longitude lon
+        colour kind
+        colour rule "person" #2E7D32
+        color rule "robot or refused" #c62828
+        colour default #757575
+RECIPE
+	is_deeply [ $r->errors ], [], 'it reads';
+	my ($canvas) = grep { $_->{type} eq 'canvas' } $r->items;
+	my ($map) = @{ $canvas->{cards} };
+	is_deeply $map->{encode}, { lat => 'lat', lon => 'lon', color => 'kind' }, 'the colour is a column';
+	is_deeply $map->{options}{color_rules}, [
+		{ op => 'eq', val => 'person',           color => '#2e7d32' },
+		{ op => 'eq', val => 'robot or refused', color => '#c62828' },
+	], 'a rule for each value, in order';
+	is $map->{options}{color_default}, '#757575', 'and the colour of the rest';
+
+	for my $bad ('colour rule "person"', 'colour rule "person" green', 'colour default red', 'colour rule "a" #ffffff extra') {
+		my $b = $R->parse(text => qq{recipe "M"\ndata table sales\ncanvas "C"\n    map\n        latitude a\n        longitude b\n        $bad\n});
+		like(($b->errors)[0] // '', qr/\Aline 7: .*(needs|colour)/, "refused: $bad");
+	}
+	my $c = $R->parse(text => qq{recipe "M"\ndata table sales\ncanvas "C"\n    bar "B"\n        category region\n        colour rule "x" #ffffff\n});
+	like(($c->errors)[0] // '', qr/\Aline 6:/, 'a bar has no colour rules');
+};
+
 subtest 'reading: joins, stacks and the data each line uses' => sub {
 	my $r = $R->parse(text => <<'RECIPE');
 recipe "T"
@@ -506,5 +537,30 @@ subtest 'script/bi-recipe' => sub {
 	($code) = $run->('--set', 'bad', $recipe);
 	is $code, 2, 'a --set without =: 2';
 };
+
+# host:path, as a file statement: this computer's own name is the file here, and
+# another computer is read over SFTP, which file_roots refuses.
+SKIP: {
+	skip('host:path is not read on Windows', 1) if $^O eq 'MSWin32' || $^O eq 'cygwin';
+	subtest 'file "host:path"' => sub {
+		my $t = new_app();
+		my $sales = $data_dir->child('sales.csv')->to_string;
+		for my $host (qw(localhost 127.0.0.1)) {
+			my $r = run_ok($t, qq{recipe "H"\ndata file "$host:$sales"\nfield f = 1\ncanvas "C"\n  table\n});
+			is $r->{ok}, 1, "data file $host:path is read" or diag explain $r;
+		}
+		my $r = run_ok($t, qq{recipe "H"\ndata file "localhost:$data_dir/none.csv"\nfield f = 1});
+		like $r->{errors}[0], qr/\Aline 2: there is no file/, 'a file that is not there is reported';
+
+		my $outside = Mojo::File->new(tempdir(CLEANUP => 1));
+		$outside->child('secret.csv')->spew("a\n1\n");
+		$t = new_app(file_roots => [ $data_dir->to_string ]);
+		$r = run_ok($t, qq{recipe "H"\ndata file "localhost:$outside/secret.csv"\nfield f = 1});
+		like $r->{errors}[0], qr/\Aline 2: .*outside/i, 'localhost:path obeys file_roots';
+		$r = run_ok($t, qq{recipe "H"\ndata file "me\@elsewhere.invalid:/tmp/x.csv"\nfield f = 1});
+		like $r->{errors}[0], qr/\Aline 2: there is no file/, 'another computer is refused while file_roots is set';
+	};
+}
+
 
 done_testing();

@@ -1,0 +1,98 @@
+{
+  "blkio_stats" : {
+    "io_merged_recursive" : null,
+    "io_queue_recursive" : null,
+    "io_service_bytes_recursive" : null,
+    "io_service_time_recursive" : null,
+    "io_serviced_recursive" : null,
+    "io_time_recursive" : null,
+    "io_wait_time_recursive" : null,
+    "sectors_recursive" : null
+  },
+  "cpu_stats" : {
+    "cpu_usage" : {
+      "total_usage" : 64102000,
+      "usage_in_kernelmode" : 25544000,
+      "usage_in_usermode" : 38558000
+    },
+    "online_cpus" : 16,
+    "system_cpu_usage" : 48605981930000000,
+    "throttling_data" : {
+      "periods" : 0,
+      "throttled_periods" : 0,
+      "throttled_time" : 0
+    }
+  },
+  "id" : "df9fbef5f9abe49a04bcbd5749484b39c13b41d7d2b8db159885c5c8fedbbefb",
+  "memory_stats" : {
+    "limit" : 67431886848,
+    "stats" : {
+      "active_anon" : 49152,
+      "active_file" : 0,
+      "anon" : 49152,
+      "anon_thp" : 0,
+      "file" : 0,
+      "file_dirty" : 0,
+      "file_mapped" : 0,
+      "file_writeback" : 0,
+      "inactive_anon" : 0,
+      "inactive_file" : 0,
+      "kernel_stack" : 16384,
+      "pgactivate" : 0,
+      "pgdeactivate" : 0,
+      "pgfault" : 707,
+      "pglazyfree" : 0,
+      "pglazyfreed" : 0,
+      "pgmajfault" : 0,
+      "pgrefill" : 0,
+      "pgscan" : 0,
+      "pgsteal" : 0,
+      "shmem" : 0,
+      "slab" : 201000,
+      "slab_reclaimable" : 71400,
+      "slab_unreclaimable" : 129600,
+      "sock" : 0,
+      "thp_collapse_alloc" : 0,
+      "thp_fault_alloc" : 2,
+      "unevictable" : 0,
+      "workingset_activate" : 0,
+      "workingset_nodereclaim" : 0,
+      "workingset_refault" : 0
+    },
+    "usage" : 364544
+  },
+  "name" : "/apidocker-k117-stats-probe-4045826",
+  "networks" : {
+    "eth0" : {
+      "rx_bytes" : 736,
+      "rx_dropped" : 0,
+      "rx_errors" : 0,
+      "rx_packets" : 8,
+      "tx_bytes" : 126,
+      "tx_dropped" : 0,
+      "tx_errors" : 0,
+      "tx_packets" : 3
+    }
+  },
+  "num_procs" : 0,
+  "os_type" : "linux",
+  "pids_stats" : {
+    "current" : 1,
+    "limit" : 77102
+  },
+  "precpu_stats" : {
+    "cpu_usage" : {
+      "total_usage" : 0,
+      "usage_in_kernelmode" : 0,
+      "usage_in_usermode" : 0
+    },
+    "throttling_data" : {
+      "periods" : 0,
+      "throttled_periods" : 0,
+      "throttled_time" : 0
+    }
+  },
+  "preread" : "0001-01-01T00:00:00Z",
+  "read" : "2026-12-17T03:55:01.74739931Z",
+  "storage_stats" : {}
+}

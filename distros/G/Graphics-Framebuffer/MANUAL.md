@@ -2014,7 +2014,7 @@ Many of the parameters you pass to the "new" method are also special variables.
 
 ## screen\_dump
 
-   Dumps the screen to a file given in 'file' in the format given in 'format'
+   Dumps the screen to a file given in 'file' in the format given in 'format'.  All dumps have alpha values forced to opague.
 
    Formats can be (they are case-insensitive):
 
@@ -2045,7 +2045,7 @@ Many of the parameters you pass to the "new" method are also special variables.
       ```perl
       $FB->screen_dump(
           {
-              'file'   => '/path/filename', # name of file to be written
+              'file'   => '/path/filename', # name of file to be written (default is "screendump.jpg")
               'format' => 'jpeg',           # jpeg, gif, png, pnm, tga, or tiff
 
               # for JPEG formats only
@@ -2485,7 +2485,7 @@ Many of the parameters you pass to the "new" method are also special variables.
 
 # VERSION
 
-   Version 8.03 (Nov 28, 2026)
+   Version 8.04 (Dec 22, 2026)
 
    ![Pink Divider](pics/pink.jpg?raw=true "Pink Divider")
 

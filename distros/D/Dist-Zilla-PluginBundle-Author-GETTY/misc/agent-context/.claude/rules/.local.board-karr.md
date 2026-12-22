@@ -19,9 +19,18 @@ public as the repository: no secrets, no home-directory paths.
 
 - `karr list --compact` / `karr board` — open work · `karr show ID` — detail
 - `karr create "Title" --priority high --tags a,b --body '…'` — new ticket
-- `karr edit ID -a "note"` · `--claim NAME` · `--block "why"` — update
-- `karr move ID in-progress --claim NAME` — start · `karr handoff ID --claim NAME --note "…"` — to review
-- `karr sync` — pull, then push, by hand: after a failed push or `--local-only`
+- `karr edit ID -t -a "note"` — append a timestamped note · `--body '…'` replaces the body ·
+  `--block "why"`
+- `karr move ID in-progress --claim NAME` — start · `karr handoff ID --claim NAME --note "…" --release` — to review, freeing the card for the reviewer's own claim
+- `karr sync` — pull, then push `refs/karr/*`, by hand: after a failed push or `--local-only`
+
+**A claimed card takes writes only from its claimer.** `move`, `edit` and `handoff` on it
+need the claimer's name — `export KARR_CLAIM=<claimer>` once (default `karr agent-name`,
+the checkout's directory name) or `--claim <claimer>`; the refusal names the claimer.
+On a default board `in-progress` and `review` refuse a card without one. Never pass another agent's name
+to take its card over: the one handing on releases its claim (`handoff --release`), the next
+claims under its own name. A claim that has expired, or a card in a done state, is the
+exception the refusal itself names.
 
 **Write ticket ids as `kNN`** (`k12`) in commits, notes and docs — never `#12`, which every
 hosting platform links to its own issue 12.

@@ -1,0 +1,63 @@
+[
+  {
+    "Id": "0c8e90c768e17bb5782724570aa920259fbae6373a9156371b22e6ccbb1dd574",
+    "Names": [
+      "/apidocker-k117-health-probe-3956691"
+    ],
+    "Image": "alpine:3",
+    "ImageID": "sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b",
+    "ImageManifestDescriptor": {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:79ff19e9084a00eece421b2523fb93e22d730e2c0e525905de047e848e56d95f",
+      "size": 1022,
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "amd64",
+        "org.opencontainers.image.base.name": "scratch",
+        "org.opencontainers.image.created": "2026-06-16T00:01:04Z",
+        "org.opencontainers.image.revision": "398ff0c866d27e9f46f53e48184fe36c674b8897",
+        "org.opencontainers.image.source": "https://github.com/alpinelinux/docker-alpine.git#398ff0c866d27e9f46f53e48184fe36c674b8897:x86_64",
+        "org.opencontainers.image.url": "https://hub.docker.com/_/alpine",
+        "org.opencontainers.image.version": "3.24.1"
+      },
+      "platform": {
+        "architecture": "amd64",
+        "os": "linux"
+      }
+    },
+    "Command": "sleep 120",
+    "Created": 1797475527,
+    "Ports": [],
+    "Labels": {},
+    "State": "running",
+    "Status": "Up 2 seconds (healthy)",
+    "HostConfig": {
+      "NetworkMode": "bridge"
+    },
+    "Health": {
+      "Status": "healthy",
+      "FailingStreak": 0
+    },
+    "NetworkSettings": {
+      "Networks": {
+        "bridge": {
+          "IPAMConfig": null,
+          "Links": null,
+          "Aliases": null,
+          "DriverOpts": null,
+          "GwPriority": 0,
+          "NetworkID": "499835c60e02629bedd5a1148ee4676899f4891c2d8685857c3dc595767cb927",
+          "EndpointID": "90721bb7585c578ed71fd8c45f054ba8ed50de305b9f915b001d3dddb6337119",
+          "Gateway": "172.17.0.1",
+          "IPAddress": "172.17.0.2",
+          "MacAddress": "1e:8a:fe:18:0f:d7",
+          "IPPrefixLen": 16,
+          "IPv6Gateway": "",
+          "GlobalIPv6Address": "",
+          "GlobalIPv6PrefixLen": 0,
+          "DNSNames": null
+        }
+      }
+    },
+    "Mounts": []
+  }
+]

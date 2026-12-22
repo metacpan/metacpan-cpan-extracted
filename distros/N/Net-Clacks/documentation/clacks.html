@@ -13,25 +13,25 @@
           for load balancing and reducing network load between internet hosts.
        
     " name="description">
-<meta content="xml2rfc 3.20.0" name="generator">
+<meta content="xml2rfc 3.30.2" name="generator">
 <meta content="clacks" name="keyword">
 <meta name="ietf.draft">
 <!-- Generator version information:
-  xml2rfc 3.20.0
-    Python 3.12.3
+  xml2rfc 3.30.2
+    Python 3.14.4
     ConfigArgParse 1.7
     google-i18n-address 2.4.0
     intervaltree 3.0.2
-    Jinja2 3.1.2
-    lxml 5.2.1
-    platformdirs 4.2.0
-    pycountry 23.12.11
-    PyYAML 6.0.1
-    requests 2.31.0
-    setuptools 68.1.2
-    six 1.16.0
-    wcwidth 0.2.5
-    weasyprint 61.1
+    Jinja2 3.1.6
+    lxml 6.0.2
+    platformdirs 4.9.4
+    pycountry 24.6.1
+    pypdf 6.9.2
+    PyYAML 6.0.3
+    requests 2.32.5
+    setuptools 78.1.1
+    wcwidth 0.2.14
+    weasyprint 67.0
 -->
 <link href="clacks.xml" rel="alternate" type="application/rfc+xml">
 <link href="#copyright" rel="license">
@@ -164,6 +164,12 @@ div {
 }
 svg {
   display: block;
+}
+@media print {
+  svg {
+    max-height: 850px;
+    max-width: 660px;
+  }
 }
 svg[font-family~="serif" i], svg [font-family~="serif" i] {
   font-family: var(--font-serif);
@@ -317,6 +323,9 @@ cite {
   text-align: right;
   font-style: italic;
 }
+.xref {
+  overflow-wrap: normal;
+}
 
 /* tables */
 table {
@@ -405,7 +414,7 @@ hr {
 /* Fix PDF info block run off issue */
 @media print {
   #identifiers dd {
-    float: none;
+    max-width: 100%;
   }
 }
 #identifiers .authors .author {
@@ -1081,7 +1090,7 @@ table {
 ol.type-a { list-style-type: lower-alpha; }
 ol.type-A { list-style-type: upper-alpha; }
 ol.type-i { list-style-type: lower-roman; }
-ol.type-I { list-style-type: lower-roman; }
+ol.type-I { list-style-type: upper-roman; }
 /* Apply the print table and row borders in general, on request from the RPC,
 and increase the contrast between border and odd row background slightly */
 table {
@@ -1161,7 +1170,7 @@ section .olCompact {
 tt, code {
   background-color: transparent;
 }
-p tt, p code, li tt, li code {
+p tt, p code, li tt, li code, dt tt, dt code {
   background-color: #f8f8f8;
 }
 /* Tweak the pre margin -- 0px doesn't come out well */
@@ -1184,6 +1193,7 @@ dl > dd > dl {
 /* This should match the element list in writer.text.TextWriter.render_dl() */
 dd > div.artwork:first-child,
 dd > aside:first-child,
+dd > blockquote:first-child,
 dd > figure:first-child,
 dd > ol:first-child,
 dd > div.sourcecode:first-child,
@@ -1208,12 +1218,11 @@ li > p:last-of-type:only-child {
 <script type="application/javascript">async function addMetadata(){try{const e=document.styleSheets[0].cssRules;for(let t=0;t<e.length;t++)if(/#identifiers/.exec(e[t].selectorText)){const a=e[t].cssText.replace("#identifiers","#external-updates");document.styleSheets[0].insertRule(a,document.styleSheets[0].cssRules.length)}}catch(e){console.log(e)}const e=document.getElementById("external-metadata");if(e)try{var t,a="",o=function(e){const t=document.getElementsByTagName("meta");for(let a=0;a<t.length;a++)if(t[a].getAttribute("name")===e)return t[a].getAttribute("content");return""}("rfc.number");if(o){t="https://www.rfc-editor.org/rfc/rfc"+o+".json";try{const e=await fetch(t);a=await e.json()}catch(e){t=document.URL.indexOf("html")>=0?document.URL.replace(/html$/,"json"):document.URL+".json";const o=await fetch(t);a=await o.json()}}if(!a)return;e.style.display="block";const s="",d="https://datatracker.ietf.org/doc",n="https://datatracker.ietf.org/ipr/search",c="https://www.rfc-editor.org/info",l=a.doc_id.toLowerCase(),i=a.doc_id.slice(0,3).toLowerCase(),f=a.doc_id.slice(3).replace(/^0+/,""),u={status:"Status",obsoletes:"Obsoletes",obsoleted_by:"Obsoleted By",updates:"Updates",updated_by:"Updated By",see_also:"See Also",errata_url:"Errata"};let h="<dl style='overflow:hidden' id='external-updates'>";["status","obsoletes","obsoleted_by","updates","updated_by","see_also","errata_url"].forEach(e=>{if("status"==e){a[e]=a[e].toLowerCase();var t=a[e].split(" "),o=t.length,w="",p=1;for(let e=0;e<o;e++)p<o?w=w+r(t[e])+" ":w+=r(t[e]),p++;a[e]=w}else if("obsoletes"==e||"obsoleted_by"==e||"updates"==e||"updated_by"==e){var g,m="",b=1;g=a[e].length;for(let t=0;t<g;t++)a[e][t]&&(a[e][t]=String(a[e][t]).toLowerCase(),m=b<g?m+"<a href='"+s+"/rfc/".concat(a[e][t])+"'>"+a[e][t].slice(3)+"</a>, ":m+"<a href='"+s+"/rfc/".concat(a[e][t])+"'>"+a[e][t].slice(3)+"</a>",b++);a[e]=m}else if("see_also"==e){var y,L="",C=1;y=a[e].length;for(let t=0;t<y;t++)if(a[e][t]){a[e][t]=String(a[e][t]);var _=a[e][t].slice(0,3),v=a[e][t].slice(3).replace(/^0+/,"");L=C<y?"RFC"!=_?L+"<a href='"+s+"/info/"+_.toLowerCase().concat(v.toLowerCase())+"'>"+_+" "+v+"</a>, ":L+"<a href='"+s+"/info/"+_.toLowerCase().concat(v.toLowerCase())+"'>"+v+"</a>, ":"RFC"!=_?L+"<a href='"+s+"/info/"+_.toLowerCase().concat(v.toLowerCase())+"'>"+_+" "+v+"</a>":L+"<a href='"+s+"/info/"+_.toLowerCase().concat(v.toLowerCase())+"'>"+v+"</a>",C++}a[e]=L}else if("errata_url"==e){var R="";R=a[e]?R+"<a href='"+a[e]+"'>Errata exist</a> | <a href='"+d+"/"+l+"'>Datatracker</a>| <a href='"+n+"/?"+i+"="+f+"&submit="+i+"'>IPR</a> | <a href='"+c+"/"+l+"'>Info page</a>":"<a href='"+d+"/"+l+"'>Datatracker</a> | <a href='"+n+"/?"+i+"="+f+"&submit="+i+"'>IPR</a> | <a href='"+c+"/"+l+"'>Info page</a>",a[e]=R}""!=a[e]?"Errata"==u[e]?h+=`<dt>More info:</dt><dd>${a[e]}</dd>`:h+=`<dt>${u[e]}:</dt><dd>${a[e]}</dd>`:"Errata"==u[e]&&(h+=`<dt>More info:</dt><dd>${a[e]}</dd>`)}),h+="</dl>",e.innerHTML=h}catch(e){console.log(e)}else console.log("Could not locate metadata <div> element");function r(e){return e.charAt(0).toUpperCase()+e.slice(1)}}window.removeEventListener("load",addMetadata),window.addEventListener("load",addMetadata);</script>
 </head>
 <body class="xml2rfc">
-<script src="metadata.min.js"></script>
 <table class="ears">
 <thead><tr>
 <td class="left"></td>
 <td class="center">CLACKS protocol</td>
-<td class="right">January 2026</td>
+<td class="right">December 2026</td>
 </tr></thead>
 <tfoot><tr>
 <td class="left">Schickbauer</td>
@@ -1226,7 +1235,7 @@ li > p:last-of-type:only-child {
 <dl id="identifiers">
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-01-15" class="published">15 January 2026</time>
+<time datetime="2026-12-14" class="published">14 December 2026</time>
     </dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
@@ -1360,32 +1369,35 @@ li > p:last-of-type:only-child {
                     <p id="section-toc.1-1.4.2.2.2.9.1"><a href="#section-4.2.9" class="auto internal xref">4.2.9</a>.  <a href="#name-debug-value" class="internal xref">DEBUG value</a></p>
 </li>
                   <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.2.2.10">
-                    <p id="section-toc.1-1.4.2.2.2.10.1"><a href="#section-4.2.10" class="auto internal xref">4.2.10</a>. <a href="#name-keysync-cachetime-accesstim" class="internal xref">KEYSYNC cachetime accesstime mode variable=value</a></p>
+                    <p id="section-toc.1-1.4.2.2.2.10.1"><a href="#section-4.2.10" class="auto internal xref">4.2.10</a>. <a href="#name-keyversion-version-serverid" class="internal xref">KEYVERSION version serverid age mode variable=value</a></p>
 </li>
                   <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.2.2.11">
-                    <p id="section-toc.1-1.4.2.2.2.11.1"><a href="#section-4.2.11" class="auto internal xref">4.2.11</a>. <a href="#name-flush-value" class="internal xref">FLUSH value</a></p>
-<ul class="compact toc ulBare ulEmpty">
-<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.2.2.11.2.1">
-                        <p id="section-toc.1-1.4.2.2.2.11.2.1.1"><a href="#section-4.2.11.1" class="auto internal xref">4.2.11.1</a>.  <a href="#name-flushed-value" class="internal xref">FLUSHED value</a></p>
-</li>
-                    </ul>
+                    <p id="section-toc.1-1.4.2.2.2.11.1"><a href="#section-4.2.11" class="auto internal xref">4.2.11</a>. <a href="#name-clearversion-version-server" class="internal xref">CLEARVERSION version serverid</a></p>
 </li>
                   <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.2.2.12">
-                    <p id="section-toc.1-1.4.2.2.2.12.1"><a href="#section-4.2.12" class="auto internal xref">4.2.12</a>. <a href="#name-clientlist" class="internal xref">CLIENTLIST</a></p>
+                    <p id="section-toc.1-1.4.2.2.2.12.1"><a href="#section-4.2.12" class="auto internal xref">4.2.12</a>. <a href="#name-flush-value" class="internal xref">FLUSH value</a></p>
 <ul class="compact toc ulBare ulEmpty">
 <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.2.2.12.2.1">
-                        <p id="section-toc.1-1.4.2.2.2.12.2.1.1"><a href="#section-4.2.12.1" class="auto internal xref">4.2.12.1</a>.  <a href="#name-clientliststart" class="internal xref">CLIENTLISTSTART</a></p>
-</li>
-                      <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.2.2.12.2.2">
-                        <p id="section-toc.1-1.4.2.2.2.12.2.2.1"><a href="#section-4.2.12.2" class="auto internal xref">4.2.12.2</a>.  <a href="#name-client-keyvaluekeyvalue" class="internal xref">CLIENT key=value;key=value;...</a></p>
-</li>
-                      <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.2.2.12.2.3">
-                        <p id="section-toc.1-1.4.2.2.2.12.2.3.1"><a href="#section-4.2.12.3" class="auto internal xref">4.2.12.3</a>.  <a href="#name-clientlistend" class="internal xref">CLIENTLISTEND</a></p>
+                        <p id="section-toc.1-1.4.2.2.2.12.2.1.1"><a href="#section-4.2.12.1" class="auto internal xref">4.2.12.1</a>.  <a href="#name-flushed-value" class="internal xref">FLUSHED value</a></p>
 </li>
                     </ul>
 </li>
                   <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.2.2.13">
-                    <p id="section-toc.1-1.4.2.2.2.13.1"><a href="#section-4.2.13" class="auto internal xref">4.2.13</a>. <a href="#name-clientdisconnect-client-id" class="internal xref">CLIENTDISCONNECT client-id</a></p>
+                    <p id="section-toc.1-1.4.2.2.2.13.1"><a href="#section-4.2.13" class="auto internal xref">4.2.13</a>. <a href="#name-clientlist" class="internal xref">CLIENTLIST</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.2.2.13.2.1">
+                        <p id="section-toc.1-1.4.2.2.2.13.2.1.1"><a href="#section-4.2.13.1" class="auto internal xref">4.2.13.1</a>.  <a href="#name-clientliststart" class="internal xref">CLIENTLISTSTART</a></p>
+</li>
+                      <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.2.2.13.2.2">
+                        <p id="section-toc.1-1.4.2.2.2.13.2.2.1"><a href="#section-4.2.13.2" class="auto internal xref">4.2.13.2</a>.  <a href="#name-client-keyvaluekeyvalue" class="internal xref">CLIENT key=value;key=value;...</a></p>
+</li>
+                      <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.2.2.13.2.3">
+                        <p id="section-toc.1-1.4.2.2.2.13.2.3.1"><a href="#section-4.2.13.3" class="auto internal xref">4.2.13.3</a>.  <a href="#name-clientlistend" class="internal xref">CLIENTLISTEND</a></p>
+</li>
+                    </ul>
+</li>
+                  <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.2.2.14">
+                    <p id="section-toc.1-1.4.2.2.2.14.1"><a href="#section-4.2.14" class="auto internal xref">4.2.14</a>. <a href="#name-clientdisconnect-client-id" class="internal xref">CLIENTDISCONNECT client-id</a></p>
 </li>
                 </ul>
 </li>
@@ -1801,10 +1813,10 @@ CLACKS Homeautomation ZigBee Bridge
               <strong>G</strong> - Forward message. The message should be forwarded to interclacks peers.<a href="#section-4.2.1-3.8" class="pilcrow">¶</a>
 </li>
             <li class="normal" id="section-4.2.1-3.9">
-              <strong>I</strong> - Set interclacks mode. Value: 1 (enable) or 0 (disable). Enables server-to-server communication mode.<a href="#section-4.2.1-3.9" class="pilcrow">¶</a>
+              <strong>I</strong> - Set interclacks mode. Value: interclacks protocol version (currently 2) and server ID, or 0 (disable). Enables server-to-server communication mode.<a href="#section-4.2.1-3.9" class="pilcrow">¶</a>
 </li>
             <li class="normal" id="section-4.2.1-3.10">
-              <strong>L</strong> - Lock for sync. Value: 1 (lock) or 0 (unlock). Used during KEYSYNC to prevent data races.<a href="#section-4.2.1-3.10" class="pilcrow">¶</a>
+              <strong>L</strong> - Lock for sync. Value: 1 (lock) or 0 (unlock). Used during the full sync to prevent data races.<a href="#section-4.2.1-3.10" class="pilcrow">¶</a>
 </li>
             <li class="normal" id="section-4.2.1-3.11">
               <strong>N</strong> - No logging. The message should not be logged (useful for sensitive data like credentials).<a href="#section-4.2.1-3.11" class="pilcrow">¶</a>
@@ -1813,13 +1825,10 @@ CLACKS Homeautomation ZigBee Bridge
               <strong>S</strong> - Shutdown service. Value: number of seconds before shutdown. Requires manage permission.<a href="#section-4.2.1-3.12" class="pilcrow">¶</a>
 </li>
             <li class="normal" id="section-4.2.1-3.13">
-              <strong>T</strong> - Timestamp. Used before KEYSYNC to calculate time offset between servers.<a href="#section-4.2.1-3.13" class="pilcrow">¶</a>
+              <strong>U</strong> - Return to sender. The message should also be sent back to the originating client.<a href="#section-4.2.1-3.13" class="pilcrow">¶</a>
 </li>
             <li class="normal" id="section-4.2.1-3.14">
-              <strong>U</strong> - Return to sender. The message should also be sent back to the originating client.<a href="#section-4.2.1-3.14" class="pilcrow">¶</a>
-</li>
-            <li class="normal" id="section-4.2.1-3.15">
-              <strong>Z</strong> - No flags. Placeholder when no other flags are set.<a href="#section-4.2.1-3.15" class="pilcrow">¶</a>
+              <strong>Z</strong> - No flags. Placeholder when no other flags are set.<a href="#section-4.2.1-3.14" class="pilcrow">¶</a>
 </li>
           </ul>
 <p id="section-4.2.1-4">Examples:<a href="#section-4.2.1-4" class="pilcrow">¶</a></p>
@@ -1910,135 +1919,159 @@ OVERHEAD L 1
 </div>
 </section>
 <section id="section-4.2.10">
-          <h4 id="name-keysync-cachetime-accesstim">
-<a href="#section-4.2.10" class="section-number selfRef">4.2.10. </a><a href="#name-keysync-cachetime-accesstim" class="section-name selfRef">KEYSYNC cachetime accesstime mode variable=value</a>
+          <h4 id="name-keyversion-version-serverid">
+<a href="#section-4.2.10" class="section-number selfRef">4.2.10. </a><a href="#name-keyversion-version-serverid" class="section-name selfRef">KEYVERSION version serverid age mode variable=value</a>
           </h4>
 <p id="section-4.2.10-1">
-                    The KEYSYNC command is used exclusively on interclacks links to synchronize cached data between servers.
+                    The KEYVERSION command is used exclusively on interclacks links to synchronize cached data between servers,
+                    both for live changes and for the full sync when a link is established.
                     It is only valid after interclacks mode has been enabled via OVERHEAD I.<a href="#section-4.2.10-1" class="pilcrow">¶</a></p>
 <p id="section-4.2.10-2">
-                    When an interclacks connection is established, the master server locks the slave (OVERHEAD L 1), sends its
-                    timestamp (OVERHEAD T), transmits all cached values via KEYSYNC commands, then unlocks the slave (OVERHEAD L 0).
-                    The slave then sends its cached values to the master in the same manner.<a href="#section-4.2.10-2" class="pilcrow">¶</a></p>
-<p id="section-4.2.10-3">Parameters:<a href="#section-4.2.10-3" class="pilcrow">¶</a></p>
+                    The first server that receives a write from a client assigns the version. All other servers MUST store
+                    and forward it unchanged. The version timestamp MUST be higher than every version the server has seen so far,
+                    even if its own clock is behind. A server MUST only accept a value if its version is higher than
+                    the version it already has. If the timestamps are the same, the server IDs are compared as strings.
+                    This way, all servers end up with the same value regardless of the order the messages arrive in.<a href="#section-4.2.10-2" class="pilcrow">¶</a></p>
+<p id="section-4.2.10-3">
+                    When an interclacks connection is established, the slave sends its protocol version and server ID (OVERHEAD I).
+                    The master answers with its own, locks the slave (OVERHEAD L 1), transmits all cached
+                    values via KEYVERSION commands, then unlocks the slave (OVERHEAD L 0). The slave then sends its cached values to
+                    the master in the same manner. Links between different protocol versions are refused.<a href="#section-4.2.10-3" class="pilcrow">¶</a></p>
+<p id="section-4.2.10-4">Parameters:<a href="#section-4.2.10-4" class="pilcrow">¶</a></p>
 <ul class="normal">
-<li class="normal" id="section-4.2.10-4.1">
-              <strong>cachetime</strong> - Unix timestamp when the value was last modified.<a href="#section-4.2.10-4.1" class="pilcrow">¶</a>
+<li class="normal" id="section-4.2.10-5.1">
+              <strong>version</strong> - Unix timestamp of the write, with six decimal places.<a href="#section-4.2.10-5.1" class="pilcrow">¶</a>
 </li>
-            <li class="normal" id="section-4.2.10-4.2">
-              <strong>accesstime</strong> - Unix timestamp when the value was last accessed.<a href="#section-4.2.10-4.2" class="pilcrow">¶</a>
+            <li class="normal" id="section-4.2.10-5.2">
+              <strong>serverid</strong> - Unique ID of the server that received the write from the client.<a href="#section-4.2.10-5.2" class="pilcrow">¶</a>
 </li>
-            <li class="normal" id="section-4.2.10-4.3">
-              <strong>mode</strong> - Either "S" (store/active) or "D" (deleted).<a href="#section-4.2.10-4.3" class="pilcrow">¶</a>
+            <li class="normal" id="section-4.2.10-5.3">
+              <strong>age</strong> - Number of seconds since the key was last accessed. Servers repeat the current KEYVERSION of a key occasionally if it is only being read, so it does not expire on the other servers.<a href="#section-4.2.10-5.3" class="pilcrow">¶</a>
 </li>
-            <li class="normal" id="section-4.2.10-4.4">
-              <strong>variable</strong> - The cache key name.<a href="#section-4.2.10-4.4" class="pilcrow">¶</a>
+            <li class="normal" id="section-4.2.10-5.4">
+              <strong>mode</strong> - "U" (value), "D" (deleted), "S" (value from SETANDSTORE, listeners have to be informed) or "I" (add value to the current value, used for INCREMENT and DECREMENT).<a href="#section-4.2.10-5.4" class="pilcrow">¶</a>
 </li>
-            <li class="normal" id="section-4.2.10-4.5">
-              <strong>value</strong> - The cached data value.<a href="#section-4.2.10-4.5" class="pilcrow">¶</a>
+            <li class="normal" id="section-4.2.10-5.5">
+              <strong>variable</strong> - The cache key name.<a href="#section-4.2.10-5.5" class="pilcrow">¶</a>
+</li>
+            <li class="normal" id="section-4.2.10-5.6">
+              <strong>value</strong> - The cached data value.<a href="#section-4.2.10-5.6" class="pilcrow">¶</a>
 </li>
           </ul>
-<p id="section-4.2.10-5">
-                    The receiving server compares the cachetime with its local copy. If the incoming cachetime is newer,
-                    the value is updated. This ensures that the most recent value wins in case of conflicts.<a href="#section-4.2.10-5" class="pilcrow">¶</a></p>
-<p id="section-4.2.10-6">Example:<a href="#section-4.2.10-6" class="pilcrow">¶</a></p>
-<div class="sourcecode" id="section-4.2.10-7">
+<p id="section-4.2.10-6">
+                    Mode "I" is always added to the current value, except if the key has been deleted with a higher version.<a href="#section-4.2.10-6" class="pilcrow">¶</a></p>
+<p id="section-4.2.10-7">Example:<a href="#section-4.2.10-7" class="pilcrow">¶</a></p>
+<div class="sourcecode" id="section-4.2.10-8">
 <pre>
-KEYSYNC 1704067200 1704067100 S sensor::temperature=21.5
-KEYSYNC 1704067000 1704066900 D old::deleted::key=
-</pre><a href="#section-4.2.10-7" class="pilcrow">¶</a>
+KEYVERSION 1704067200.120000 alpha:clacks 0.000 U sensor::temperature=21.5
+KEYVERSION 1704067000.500000 beta:clacks 200.000 D old::deleted::key=
+KEYVERSION 1704067201.000000 beta:clacks 0 I webserver::hits=1
+</pre><a href="#section-4.2.10-8" class="pilcrow">¶</a>
 </div>
 </section>
 <section id="section-4.2.11">
-          <h4 id="name-flush-value">
-<a href="#section-4.2.11" class="section-number selfRef">4.2.11. </a><a href="#name-flush-value" class="section-name selfRef">FLUSH value</a>
+          <h4 id="name-clearversion-version-server">
+<a href="#section-4.2.11" class="section-number selfRef">4.2.11. </a><a href="#name-clearversion-version-server" class="section-name selfRef">CLEARVERSION version serverid</a>
           </h4>
 <p id="section-4.2.11-1">
-                    The FLUSH command is used by a client or server to check when a communication partner has caught up with any previously sent commands,
-                    since many of them may not generate an answer. The communication partner <span class="bcp14">MUST</span> return a FLUSHED command with the same value.
-                    The value can be any arbitrary string.<a href="#section-4.2.11-1" class="pilcrow">¶</a></p>
-<section id="section-4.2.11.1">
-            <h5 id="name-flushed-value">
-<a href="#section-4.2.11.1" class="section-number selfRef">4.2.11.1. </a><a href="#name-flushed-value" class="section-name selfRef">FLUSHED value</a>
-            </h5>
-<p id="section-4.2.11.1-1">
-                        Upon reciept of a FLUSH command, a server or client <span class="bcp14">MUST</span> generate a FLUSHED command with the same value.<a href="#section-4.2.11.1-1" class="pilcrow">¶</a></p>
-</section>
+                    Interclacks version of CLEARCACHE. The server MUST remove all cached values with the same or a lower version,
+                    and ignore any that arrive later. It is also sent at the start of the full sync.<a href="#section-4.2.11-1" class="pilcrow">¶</a></p>
+<div class="sourcecode" id="section-4.2.11-2">
+<pre>
+CLEARVERSION 1704067300.000000 alpha:clacks
+</pre><a href="#section-4.2.11-2" class="pilcrow">¶</a>
+</div>
 </section>
 <section id="section-4.2.12">
-          <h4 id="name-clientlist">
-<a href="#section-4.2.12" class="section-number selfRef">4.2.12. </a><a href="#name-clientlist" class="section-name selfRef">CLIENTLIST</a>
+          <h4 id="name-flush-value">
+<a href="#section-4.2.12" class="section-number selfRef">4.2.12. </a><a href="#name-flush-value" class="section-name selfRef">FLUSH value</a>
           </h4>
 <p id="section-4.2.12-1">
-                    The CLIENTLIST command requests a list of all connected clients from the server. This command requires
-                    manage permission. The server responds with CLIENTLISTSTART, followed by zero or more CLIENT entries,
-                    followed by CLIENTLISTEND.<a href="#section-4.2.12-1" class="pilcrow">¶</a></p>
+                    The FLUSH command is used by a client or server to check when a communication partner has caught up with any previously sent commands,
+                    since many of them may not generate an answer. The communication partner <span class="bcp14">MUST</span> return a FLUSHED command with the same value.
+                    The value can be any arbitrary string.<a href="#section-4.2.12-1" class="pilcrow">¶</a></p>
 <section id="section-4.2.12.1">
-            <h5 id="name-clientliststart">
-<a href="#section-4.2.12.1" class="section-number selfRef">4.2.12.1. </a><a href="#name-clientliststart" class="section-name selfRef">CLIENTLISTSTART</a>
+            <h5 id="name-flushed-value">
+<a href="#section-4.2.12.1" class="section-number selfRef">4.2.12.1. </a><a href="#name-flushed-value" class="section-name selfRef">FLUSHED value</a>
             </h5>
-<p id="section-4.2.12.1-1">Marks the beginning of the client list response.<a href="#section-4.2.12.1-1" class="pilcrow">¶</a></p>
-</section>
-<section id="section-4.2.12.2">
-            <h5 id="name-client-keyvaluekeyvalue">
-<a href="#section-4.2.12.2" class="section-number selfRef">4.2.12.2. </a><a href="#name-client-keyvaluekeyvalue" class="section-name selfRef">CLIENT key=value;key=value;...</a>
-            </h5>
-<p id="section-4.2.12.2-1">
-                        Each CLIENT line contains semicolon-separated key=value pairs describing one connected client.
-                        Available fields include:<a href="#section-4.2.12.2-1" class="pilcrow">¶</a></p>
-<ul class="normal">
-<li class="normal" id="section-4.2.12.2-2.1">
-                <strong>CID</strong> - Unique client identifier assigned by the server.<a href="#section-4.2.12.2-2.1" class="pilcrow">¶</a>
-</li>
-              <li class="normal" id="section-4.2.12.2-2.2">
-                <strong>HOST</strong> - Client's hostname or IP address.<a href="#section-4.2.12.2-2.2" class="pilcrow">¶</a>
-</li>
-              <li class="normal" id="section-4.2.12.2-2.3">
-                <strong>PORT</strong> - Client's source port number.<a href="#section-4.2.12.2-2.3" class="pilcrow">¶</a>
-</li>
-              <li class="normal" id="section-4.2.12.2-2.4">
-                <strong>CLIENTINFO</strong> - Software identification string from the client's CLACKS command.<a href="#section-4.2.12.2-2.4" class="pilcrow">¶</a>
-</li>
-              <li class="normal" id="section-4.2.12.2-2.5">
-                <strong>OUTBUFFER_LENGTH</strong> - Bytes pending in the output buffer for this client.<a href="#section-4.2.12.2-2.5" class="pilcrow">¶</a>
-</li>
-              <li class="normal" id="section-4.2.12.2-2.6">
-                <strong>INBUFFER_LENGTH</strong> - Bytes pending in the input buffer from this client.<a href="#section-4.2.12.2-2.6" class="pilcrow">¶</a>
-</li>
-              <li class="normal" id="section-4.2.12.2-2.7">
-                <strong>INTERCLACKS</strong> - 1 if this is an interclacks connection, 0 otherwise.<a href="#section-4.2.12.2-2.7" class="pilcrow">¶</a>
-</li>
-              <li class="normal" id="section-4.2.12.2-2.8">
-                <strong>MONITOR</strong> - 1 if monitor mode is enabled for this client, 0 otherwise.<a href="#section-4.2.12.2-2.8" class="pilcrow">¶</a>
-</li>
-              <li class="normal" id="section-4.2.12.2-2.9">
-                <strong>LASTPING</strong> - Unix timestamp of the last PING received from this client.<a href="#section-4.2.12.2-2.9" class="pilcrow">¶</a>
-</li>
-              <li class="normal" id="section-4.2.12.2-2.10">
-                <strong>LASTINTERCLACKSPING</strong> - Unix timestamp of the last interclacks ping.<a href="#section-4.2.12.2-2.10" class="pilcrow">¶</a>
-</li>
-            </ul>
-</section>
-<section id="section-4.2.12.3">
-            <h5 id="name-clientlistend">
-<a href="#section-4.2.12.3" class="section-number selfRef">4.2.12.3. </a><a href="#name-clientlistend" class="section-name selfRef">CLIENTLISTEND</a>
-            </h5>
-<p id="section-4.2.12.3-1">Marks the end of the client list response.<a href="#section-4.2.12.3-1" class="pilcrow">¶</a></p>
+<p id="section-4.2.12.1-1">
+                        Upon reciept of a FLUSH command, a server or client <span class="bcp14">MUST</span> generate a FLUSHED command with the same value.<a href="#section-4.2.12.1-1" class="pilcrow">¶</a></p>
 </section>
 </section>
 <section id="section-4.2.13">
-          <h4 id="name-clientdisconnect-client-id">
-<a href="#section-4.2.13" class="section-number selfRef">4.2.13. </a><a href="#name-clientdisconnect-client-id" class="section-name selfRef">CLIENTDISCONNECT client-id</a>
+          <h4 id="name-clientlist">
+<a href="#section-4.2.13" class="section-number selfRef">4.2.13. </a><a href="#name-clientlist" class="section-name selfRef">CLIENTLIST</a>
           </h4>
 <p id="section-4.2.13-1">
+                    The CLIENTLIST command requests a list of all connected clients from the server. This command requires
+                    manage permission. The server responds with CLIENTLISTSTART, followed by zero or more CLIENT entries,
+                    followed by CLIENTLISTEND.<a href="#section-4.2.13-1" class="pilcrow">¶</a></p>
+<section id="section-4.2.13.1">
+            <h5 id="name-clientliststart">
+<a href="#section-4.2.13.1" class="section-number selfRef">4.2.13.1. </a><a href="#name-clientliststart" class="section-name selfRef">CLIENTLISTSTART</a>
+            </h5>
+<p id="section-4.2.13.1-1">Marks the beginning of the client list response.<a href="#section-4.2.13.1-1" class="pilcrow">¶</a></p>
+</section>
+<section id="section-4.2.13.2">
+            <h5 id="name-client-keyvaluekeyvalue">
+<a href="#section-4.2.13.2" class="section-number selfRef">4.2.13.2. </a><a href="#name-client-keyvaluekeyvalue" class="section-name selfRef">CLIENT key=value;key=value;...</a>
+            </h5>
+<p id="section-4.2.13.2-1">
+                        Each CLIENT line contains semicolon-separated key=value pairs describing one connected client.
+                        Available fields include:<a href="#section-4.2.13.2-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-4.2.13.2-2.1">
+                <strong>CID</strong> - Unique client identifier assigned by the server.<a href="#section-4.2.13.2-2.1" class="pilcrow">¶</a>
+</li>
+              <li class="normal" id="section-4.2.13.2-2.2">
+                <strong>HOST</strong> - Client's hostname or IP address.<a href="#section-4.2.13.2-2.2" class="pilcrow">¶</a>
+</li>
+              <li class="normal" id="section-4.2.13.2-2.3">
+                <strong>PORT</strong> - Client's source port number.<a href="#section-4.2.13.2-2.3" class="pilcrow">¶</a>
+</li>
+              <li class="normal" id="section-4.2.13.2-2.4">
+                <strong>CLIENTINFO</strong> - Software identification string from the client's CLACKS command.<a href="#section-4.2.13.2-2.4" class="pilcrow">¶</a>
+</li>
+              <li class="normal" id="section-4.2.13.2-2.5">
+                <strong>OUTBUFFER_LENGTH</strong> - Bytes pending in the output buffer for this client.<a href="#section-4.2.13.2-2.5" class="pilcrow">¶</a>
+</li>
+              <li class="normal" id="section-4.2.13.2-2.6">
+                <strong>INBUFFER_LENGTH</strong> - Bytes pending in the input buffer from this client.<a href="#section-4.2.13.2-2.6" class="pilcrow">¶</a>
+</li>
+              <li class="normal" id="section-4.2.13.2-2.7">
+                <strong>INTERCLACKS</strong> - 1 if this is an interclacks connection, 0 otherwise.<a href="#section-4.2.13.2-2.7" class="pilcrow">¶</a>
+</li>
+              <li class="normal" id="section-4.2.13.2-2.8">
+                <strong>MONITOR</strong> - 1 if monitor mode is enabled for this client, 0 otherwise.<a href="#section-4.2.13.2-2.8" class="pilcrow">¶</a>
+</li>
+              <li class="normal" id="section-4.2.13.2-2.9">
+                <strong>LASTPING</strong> - Unix timestamp of the last PING received from this client.<a href="#section-4.2.13.2-2.9" class="pilcrow">¶</a>
+</li>
+              <li class="normal" id="section-4.2.13.2-2.10">
+                <strong>LASTINTERCLACKSPING</strong> - Unix timestamp of the last interclacks ping.<a href="#section-4.2.13.2-2.10" class="pilcrow">¶</a>
+</li>
+            </ul>
+</section>
+<section id="section-4.2.13.3">
+            <h5 id="name-clientlistend">
+<a href="#section-4.2.13.3" class="section-number selfRef">4.2.13.3. </a><a href="#name-clientlistend" class="section-name selfRef">CLIENTLISTEND</a>
+            </h5>
+<p id="section-4.2.13.3-1">Marks the end of the client list response.<a href="#section-4.2.13.3-1" class="pilcrow">¶</a></p>
+</section>
+</section>
+<section id="section-4.2.14">
+          <h4 id="name-clientdisconnect-client-id">
+<a href="#section-4.2.14" class="section-number selfRef">4.2.14. </a><a href="#name-clientdisconnect-client-id" class="section-name selfRef">CLIENTDISCONNECT client-id</a>
+          </h4>
+<p id="section-4.2.14-1">
                     The CLIENTDISCONNECT command forces the server to disconnect a specific client identified by its CID.
                     This command requires manage permission. The server will attempt to send a QUIT message to the target
-                    client before closing the connection.<a href="#section-4.2.13-1" class="pilcrow">¶</a></p>
-<p id="section-4.2.13-2">Example:<a href="#section-4.2.13-2" class="pilcrow">¶</a></p>
-<div class="sourcecode" id="section-4.2.13-3">
+                    client before closing the connection.<a href="#section-4.2.14-1" class="pilcrow">¶</a></p>
+<p id="section-4.2.14-2">Example:<a href="#section-4.2.14-2" class="pilcrow">¶</a></p>
+<div class="sourcecode" id="section-4.2.14-3">
 <pre>
 CLIENTDISCONNECT unixdomainsocket:1704067200.12345:67890
-</pre><a href="#section-4.2.13-3" class="pilcrow">¶</a>
+</pre><a href="#section-4.2.14-3" class="pilcrow">¶</a>
 </div>
 </section>
 </section>

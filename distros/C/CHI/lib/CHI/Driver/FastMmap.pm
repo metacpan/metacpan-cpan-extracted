@@ -1,5 +1,5 @@
 package CHI::Driver::FastMmap;
-$CHI::Driver::FastMmap::VERSION = '0.61';
+$CHI::Driver::FastMmap::VERSION = '0.63';
 use Carp;
 use Cache::FastMmap;
 use CHI::Util qw(read_dir);
@@ -86,7 +86,7 @@ CHI::Driver::FastMmap - Persistent interprocess cache via mmap'ed files
 
 =head1 VERSION
 
-version 0.61
+version 0.63
 
 =head1 SYNOPSIS
 

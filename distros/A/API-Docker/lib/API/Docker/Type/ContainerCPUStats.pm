@@ -1,6 +1,6 @@
 package API::Docker::Type::ContainerCPUStats;
 # ABSTRACT: CPU related info of the container
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::ContainerCPUUsage;
 use API::Docker::Type::ContainerThrottlingData;
@@ -34,7 +34,7 @@ API::Docker::Type::ContainerCPUStats - CPU related info of the container
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

@@ -1,6 +1,6 @@
 package API::Docker::Type::PortStatus;
 # ABSTRACT: represents the port status of a task's host ports whose service has published host ports
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use API::Docker::Type;
 use API::Docker::Type::EndpointPortConfig;
 use namespace::clean;
@@ -23,7 +23,7 @@ API::Docker::Type::PortStatus - represents the port status of a task's host port
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 DESCRIPTION
 

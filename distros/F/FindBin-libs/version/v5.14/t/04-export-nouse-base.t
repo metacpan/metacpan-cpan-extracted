@@ -4,9 +4,10 @@ use v5.8;
 
 use Test::More;
 
-use Cwd         qw( abs_path        );
-use List::Util  qw( first           );
-use Symbol      qw( qualify_to_ref  );
+use Cwd                     qw( abs_path        );
+use File::Spec::Functions   qw( canonpath       );
+use List::Util              qw( first           );
+use Symbol                  qw( qualify_to_ref  );
 
 $\ = "\n";
 $, = "\n\t";
@@ -51,12 +52,14 @@ for my $base ( @basz )
         }
         or skip "Failed search: '$base', $@" => 2;
 
-        my $expect  = abs_path $dir;
+        # canonpath both sides: the separators differ by platform.
+
+        my $expect  = canonpath abs_path $dir;
         my $ref     = qualify_to_ref $base;
 
         ok @{ *$ref }, "Installed $ref";
 
-        first { $_ eq $expect } @{ *$ref }
+        first { canonpath( $_ ) eq $expect } @{ *$ref }
         ? pass "Found '$expect' (/lib)"
         : fail "Missing: '/lib'"
         ;

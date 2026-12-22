@@ -2243,6 +2243,12 @@ network=[
   "98.87.95.44",
 ]
 
+[amphion]
+## About: https://probelab.io/abuse/
+
+agents="amphion"
+domain=".probelab.io"
+
 [apocsys]
 ## See-Also: https://apcosys.net
 
@@ -2326,7 +2332,7 @@ domain=".archivo.pt"
 network="194.210.235.0/24"
 
 [askrobots]
-## Date: 2026-10-16
+## Date: 2026-12-21
 ## About: https://search.askrobots.com/bot
 
 agents="AskRobotsBot"
@@ -2357,7 +2363,7 @@ domain=[
 ]
 
 [bakenbot]
-## Date: 2026-11-06
+## Date: 2026-12-21
 ## About: https://baken.dev/bakenbot
 
 agents="BakenBot"
@@ -2388,6 +2394,12 @@ network=[
   "217.113.194.0/24",
   "154.54.249.0/24",
 ]
+
+[behavixbot]
+## About: https://behavix.io/bot
+
+agents="BehavixBot"
+auth="behavix.io"
 
 [bertinabot]
 ## Date: 2026-10-20
@@ -2546,6 +2558,12 @@ network=[
 
 agents="Bytespider"
 domain=".crawl.bytedance.com"
+
+[carpathianbot]
+## About: https://search.carpathian.ai/bot
+
+agents="CarpathianBot"
+auth="search.carpathian.ai"
 
 [cartographerbot]
 ## About: https://cartographer.so/bot
@@ -3166,6 +3184,20 @@ network=[
   "116.213.20.0/22",
   "182.161.72.0/22",
   "2406:2600::/32",
+]
+
+[crolbot]
+## Date: 2026-12-21
+## About: https://cloro.com/crolbot/
+
+agents="CrolBot"
+auth="crolbot.cloro.com"
+network=[
+  "175.110.113.241",
+  "175.110.115.203",
+  "175.110.115.227",
+  "175.110.115.241",
+  "185.100.235.175"
 ]
 
 [cysmos]
@@ -7196,6 +7228,12 @@ auth="app.intutiv.ai"
 agents="IonCrawl"
 domain=".1and1.org"
 
+[irisbot]
+## About: https://irisseek.com/bot
+
+agents="IrisBot"
+domain=".irisseek.com"
+
 [isonsearchbot]
 ## Date: 2026-11-25
 ## About: https://search.isonai.com/bot
@@ -7208,6 +7246,17 @@ network=[
   "103.150.197.169/32",
   "103.156.115.103/32",
   "66.96.228.183/32",
+]
+
+[jambot]
+## Date: 2026-12-21
+## About: https://jambot.com/webmaster.html
+## Host crawler.jambot.com does not resolve via reverse DNS
+
+agents="Jambot"
+domain=".jambot.com"
+network=[
+  "99.76.146.125"
 ]
 
 [justsearchuk]
@@ -7315,6 +7364,20 @@ auth="www.stibnite.co"
 agents="KosoBot"
 domain=[ ".koov.tech", ".koso.ai" ]
 network="174.129.148.39"
+
+[kweluxbot]
+## Date: 2026-12-22
+## About: https://kwelux.com/bot
+
+agents="KweluxBot/"
+domain=".kwelux.com"
+network=[
+  "103.195.102.75",
+  "104.128.74.7",
+  "104.128.74.9",
+  "104.128.74.10",
+  "104.128.74.12",
+]
 
 [kyprosabot]
 ## Date: 2026-12-07
@@ -7939,19 +8002,36 @@ network=[
 agents="PlytikBot"
 domain=".plytik.com"
 
+[postelix]
+## Date: 2026-12-17
+## About: https://www.postelix.com/bot
+## Network: https://www.postelix.com/postelixbot-ips.json
+
+agents=[ "PostelixBot", "PostelixFetcher", "PostelixFeeds" ]
+network=[
+  "209.71.114.177/32",
+  "2a09:8280:e612:1:0:1f1:7444:0/128",
+  "209.71.73.218/32",
+  "2a09:8280:e610:1:0:1f1:7444:0/128",
+]
+
 [poweredbybot]
-## Date: 2026-09-16
+## Date: 2026-12-21
 ## About: https://poweredby.keywordseverywhere.com/bot
 
 agents="PoweredByBot"
 domain=".poweredby.keywordseverywhere.com"
 network=[
-  "50.116.52.253",
-  "173.255.228.181",
-  "173.255.228.202",
-  "172.104.20.70",
-  "72.235.150.244",
+  "172.238.207.187",
+  "172.238.207.156",
+  "172.235.150.244",
 ]
+
+[promopilotbot]
+## About: https://promopilot.link/en/public/bot.php
+
+agents="PromoPilotBot"
+domain=".promopilot.link"
 
 [puritybot]
 ## Date: 2026-10-29
@@ -7982,6 +8062,23 @@ agents="Qwantbot"
 domain=".qwant.com"
 network=[
   "194.187.171.0/24",
+]
+
+[retimpresse]
+## Date: 2026-12-22
+## About: https://www.reteimprese.it/bot
+
+agents="Reteimprese"
+domain=[
+  ".reteimprese.net",
+  ".reteimprese.it",
+]
+network=[
+  "94.23.162.209",
+  "5.196.117.196",
+  "5.196.117.197",
+  "5.196.117.198",
+  "5.196.117.199",
 ]
 
 [ricciutibot]
@@ -9494,11 +9591,11 @@ auth="techleads.fyi"
 agents="TelegramBot"
 domain=".telegram.org"
 
-[tphotobot]
-## About: https://crawler.estidraft.com/bot
+[thirtydash]
+## About: https://thirtydash.app/bot
 
-agents="tphotobot"
-domain=".crawler.estidraft.com"
+agents="ThirtyDash"
+auth="my.thirtydash.app"
 
 [threadsearch]
 ## About: https://threadsearch.app/crawler
@@ -9514,6 +9611,12 @@ agents="TinEye"
 network=[
   "184.149.21.115",
 ]
+
+[tphotobot]
+## About: https://crawler.estidraft.com/bot
+
+agents="tphotobot"
+domain=".crawler.estidraft.com"
 
 [turnitin]
 ## Date: 2026-10-17
@@ -9648,6 +9751,12 @@ network=[
   "195.113.134.0/25",
   "195.113.132.0/23",
 ]
+
+[webdecoybot]
+## About: https://bot.webdecoy.com/
+
+agents="WebDecoyBot"
+auth="bot.webdecoy.com"
 
 [webmcpindex]
 ## About: https://webmcpshield.com/bot

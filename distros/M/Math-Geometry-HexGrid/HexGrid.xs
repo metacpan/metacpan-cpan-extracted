@@ -2,8 +2,38 @@
 #include "EXTERN.h"
 #include "perl.h"
 #include "XSUB.h"
+#include "ppport.h"
 
-#include "hexgrid.h"
+#include "hexgrid_core.h"
+
+static int
+extract_hex_oddr(pTHX_ SV *sv, HexOddr *out, int do_croak, const char *method)
+{
+    AV *av;
+    SV **col_svp;
+    SV **row_svp;
+
+    if (!sv || !SvROK(sv) ||
+        !sv_derived_from(sv, "Math::Geometry::HexGrid::Hex") ||
+        SvTYPE(SvRV(sv)) != SVt_PVAV) {
+        if (do_croak)
+            croak("%s called on invalid Math::Geometry::HexGrid::Hex object", method);
+        return 0;
+    }
+
+    av = (AV *)SvRV(sv);
+    col_svp = av_fetch(av, 0, 0);
+    row_svp = av_fetch(av, 1, 0);
+    if (!col_svp || !*col_svp || !row_svp || !*row_svp) {
+        if (do_croak)
+            croak("%s called on invalid Math::Geometry::HexGrid::Hex object", method);
+        return 0;
+    }
+
+    out->col = (int)SvIV(*col_svp);
+    out->row = (int)SvIV(*row_svp);
+    return 1;
+}
 
 MODULE = Math::Geometry::HexGrid    PACKAGE = Math::Geometry::HexGrid
 
@@ -11,9 +41,13 @@ PROTOTYPES: DISABLE
 
 void
 oddr_to_cube(int col, int row)
+    PREINIT:
+        HexOddr o;
+        HexCube c;
     PPCODE:
-        HexOddr o = { col, row };
-        HexCube c = hex_oddr_to_cube(o);
+        o.col = col;
+        o.row = row;
+        c = hex_oddr_to_cube(o);
         EXTEND(SP, 3);
         PUSHs(sv_2mortal(newSViv(c.q)));
         PUSHs(sv_2mortal(newSViv(c.r)));
@@ -22,9 +56,14 @@ oddr_to_cube(int col, int row)
 
 void
 cube_to_oddr(int q, int r, int s)
+    PREINIT:
+        HexCube c;
+        HexOddr o;
     PPCODE:
-        HexCube c = { q, r, s };
-        HexOddr o = hex_cube_to_oddr(c);
+        c.q = q;
+        c.r = r;
+        c.s = s;
+        o = hex_cube_to_oddr(c);
         EXTEND(SP, 2);
         PUSHs(sv_2mortal(newSViv(o.col)));
         PUSHs(sv_2mortal(newSViv(o.row)));
@@ -32,64 +71,116 @@ cube_to_oddr(int q, int r, int s)
 
 int
 hex_distance(int col1, int row1, int col2, int row2)
+    PREINIT:
+        HexOddr a;
+        HexOddr b;
     CODE:
-        HexOddr a = { col1, row1 };
-        HexOddr b = { col2, row2 };
+        a.col = col1;
+        a.row = row1;
+        b.col = col2;
+        b.row = row2;
         RETVAL = hex_distance(a, b);
     OUTPUT:
         RETVAL
 
 bool
 hex_is_collinear(int col1, int row1, int col2, int row2)
+    PREINIT:
+        HexOddr a;
+        HexOddr b;
     CODE:
-        HexOddr a = { col1, row1 };
-        HexOddr b = { col2, row2 };
-        RETVAL = hex_is_collinear(a, b);
+        a.col = col1;
+        a.row = row1;
+        b.col = col2;
+        b.row = row2;
+        RETVAL = hex_is_collinear(a, b) ? TRUE : FALSE;
     OUTPUT:
         RETVAL
 
 void
-hex_neighbors(int col, int row)
+hex_neighbor(int col, int row, int dir_index)
+    PREINIT:
+        HexOddr o;
+        HexOddr nb;
     PPCODE:
-        HexOddr o = { col, row };
+        o.col = col;
+        o.row = row;
+        nb = hex_neighbor(o, dir_index);
+        EXTEND(SP, 2);
+        PUSHs(sv_2mortal(newSViv(nb.col)));
+        PUSHs(sv_2mortal(newSViv(nb.row)));
+        XSRETURN(2);
+
+void
+hex_neighbors(int col, int row)
+    PREINIT:
+        HexOddr o;
         HexOddr nbs[6];
+        int i;
+    PPCODE:
+        o.col = col;
+        o.row = row;
         hex_neighbors(o, nbs);
 
         EXTEND(SP, 6);
-        for (int i = 0; i < 6; i++) {
-            AV* av = newAV();
+        for (i = 0; i < 6; i++) {
+            AV *av = newAV();
+            av_extend(av, 1);
             av_push(av, newSViv(nbs[i].col));
             av_push(av, newSViv(nbs[i].row));
-            PUSHs(sv_2mortal(newRV_noinc((SV*)av)));
+            PUSHs(sv_2mortal(newRV_noinc((SV *)av)));
         }
         XSRETURN(6);
 
 void
 hex_collinear_ray(int col1, int row1, int col2, int row2, int max_length = 100)
-    PPCODE:
-        HexOddr from = { col1, row1 };
-        HexOddr to   = { col2, row2 };
-
-        if (max_length <= 0) XSRETURN_EMPTY;
-
+    PREINIT:
+        HexOddr from;
+        HexOddr to;
         HexOddr stack_buf[128];
-        HexOddr* buf = (max_length <= 128) ? stack_buf : (HexOddr*)malloc(max_length * sizeof(HexOddr));
+        HexOddr *buf;
+        int dist;
+        int alloc_len;
+        int count;
+        int i;
+    PPCODE:
+        from.col = col1;
+        from.row = row1;
+        to.col   = col2;
+        to.row   = row2;
 
-        int count = hex_collinear_ray(from, to, buf, max_length);
+        if (max_length <= 0 || !hex_is_collinear(from, to))
+            XSRETURN_EMPTY;
+
+        dist = hex_distance(from, to);
+        if (dist <= 0)
+            XSRETURN_EMPTY;
+
+        alloc_len = dist < max_length ? dist : max_length;
+        if (alloc_len <= 128) {
+            buf = stack_buf;
+        } else {
+            Newx(buf, alloc_len, HexOddr);
+        }
+
+        count = hex_collinear_ray(from, to, buf, alloc_len);
         if (count <= 0) {
-            if (buf != stack_buf) free(buf);
+            if (buf != stack_buf)
+                Safefree(buf);
             XSRETURN_EMPTY;
         }
 
         EXTEND(SP, count);
-        for (int i = 0; i < count; i++) {
-            AV* av = newAV();
+        for (i = 0; i < count; i++) {
+            AV *av = newAV();
+            av_extend(av, 1);
             av_push(av, newSViv(buf[i].col));
             av_push(av, newSViv(buf[i].row));
-            PUSHs(sv_2mortal(newRV_noinc((SV*)av)));
+            PUSHs(sv_2mortal(newRV_noinc((SV *)av)));
         }
 
-        if (buf != stack_buf) free(buf);
+        if (buf != stack_buf)
+            Safefree(buf);
         XSRETURN(count);
 
 
@@ -97,40 +188,47 @@ MODULE = Math::Geometry::HexGrid    PACKAGE = Math::Geometry::HexGrid::Hex
 
 SV*
 new(const char* class, int col, int row)
+    PREINIT:
+        AV *av;
+        SV *rv;
     CODE:
-        AV* av = newAV();
+        av = newAV();
+        av_extend(av, 1);
         av_push(av, newSViv(col));
         av_push(av, newSViv(row));
-        SV* rv = newRV_noinc((SV*)av);
+        rv = newRV_noinc((SV *)av);
         RETVAL = sv_bless(rv, gv_stashpv(class, GV_ADD));
     OUTPUT:
         RETVAL
 
 int
 col(SV* self)
+    PREINIT:
+        HexOddr o;
     CODE:
-        if (!sv_isobject(self)) croak("col called on non-object");
-        AV* av = (AV*)SvRV(self);
-        RETVAL = SvIV(*av_fetch(av, 0, 0));
+        extract_hex_oddr(aTHX_ self, &o, 1, "col");
+        RETVAL = o.col;
     OUTPUT:
         RETVAL
 
 int
 row(SV* self)
+    PREINIT:
+        HexOddr o;
     CODE:
-        if (!sv_isobject(self)) croak("row called on non-object");
-        AV* av = (AV*)SvRV(self);
-        RETVAL = SvIV(*av_fetch(av, 1, 0));
+        extract_hex_oddr(aTHX_ self, &o, 1, "row");
+        RETVAL = o.row;
     OUTPUT:
         RETVAL
 
 void
 to_cube(SV* self)
+    PREINIT:
+        HexOddr o;
+        HexCube c;
     PPCODE:
-        if (!sv_isobject(self)) croak("to_cube called on non-object");
-        AV* av = (AV*)SvRV(self);
-        HexOddr o = { SvIV(*av_fetch(av, 0, 0)), SvIV(*av_fetch(av, 1, 0)) };
-        HexCube c = hex_oddr_to_cube(o);
+        extract_hex_oddr(aTHX_ self, &o, 1, "to_cube");
+        c = hex_oddr_to_cube(o);
         EXTEND(SP, 3);
         PUSHs(sv_2mortal(newSViv(c.q)));
         PUSHs(sv_2mortal(newSViv(c.r)));
@@ -139,57 +237,49 @@ to_cube(SV* self)
 
 int
 distance_to(SV* self, SV* other)
+    PREINIT:
+        HexOddr a;
+        HexOddr b;
     CODE:
-        if (!sv_isobject(self) || !sv_isobject(other))
-            croak("distance_to called on non-object");
-        AV* av_self  = (AV*)SvRV(self);
-        AV* av_other = (AV*)SvRV(other);
-        HexOddr a = { SvIV(*av_fetch(av_self, 0, 0)),  SvIV(*av_fetch(av_self, 1, 0)) };
-        HexOddr b = { SvIV(*av_fetch(av_other, 0, 0)), SvIV(*av_fetch(av_other, 1, 0)) };
+        extract_hex_oddr(aTHX_ self, &a, 1, "distance_to");
+        extract_hex_oddr(aTHX_ other, &b, 1, "distance_to");
         RETVAL = hex_distance(a, b);
     OUTPUT:
         RETVAL
 
 bool
 is_collinear_with(SV* self, SV* other)
+    PREINIT:
+        HexOddr a;
+        HexOddr b;
     CODE:
-        if (!sv_isobject(self) || !sv_isobject(other))
-            croak("is_collinear_with called on non-object");
-        AV* av_self  = (AV*)SvRV(self);
-        AV* av_other = (AV*)SvRV(other);
-        HexOddr a = { SvIV(*av_fetch(av_self, 0, 0)),  SvIV(*av_fetch(av_self, 1, 0)) };
-        HexOddr b = { SvIV(*av_fetch(av_other, 0, 0)), SvIV(*av_fetch(av_other, 1, 0)) };
-        RETVAL = hex_is_collinear(a, b);
+        extract_hex_oddr(aTHX_ self, &a, 1, "is_collinear_with");
+        extract_hex_oddr(aTHX_ other, &b, 1, "is_collinear_with");
+        RETVAL = hex_is_collinear(a, b) ? TRUE : FALSE;
     OUTPUT:
         RETVAL
 
 bool
 equals(SV* self, SV* other, ...)
+    PREINIT:
+        HexOddr a;
+        HexOddr b;
     CODE:
-        if (!sv_isobject(self) || !sv_isobject(other)) {
-            RETVAL = false;
+        if (!extract_hex_oddr(aTHX_ self, &a, 0, "equals") ||
+            !extract_hex_oddr(aTHX_ other, &b, 0, "equals")) {
+            RETVAL = FALSE;
         } else {
-            AV* av_self  = (AV*)SvRV(self);
-            AV* av_other = (AV*)SvRV(other);
-            IV c1 = SvIV(*av_fetch(av_self, 0, 0));
-            IV r1 = SvIV(*av_fetch(av_self, 1, 0));
-            IV c2 = SvIV(*av_fetch(av_other, 0, 0));
-            IV r2 = SvIV(*av_fetch(av_other, 1, 0));
-            RETVAL = (c1 == c2 && r1 == r2);
+            RETVAL = (a.col == b.col && a.row == b.row) ? TRUE : FALSE;
         }
     OUTPUT:
         RETVAL
 
-const char*
+SV*
 to_string(SV* self, ...)
     PREINIT:
-        static char buf[64];
+        HexOddr o;
     CODE:
-        if (!sv_isobject(self)) croak("to_string called on non-object");
-        AV* av = (AV*)SvRV(self);
-        IV c = SvIV(*av_fetch(av, 0, 0));
-        IV r = SvIV(*av_fetch(av, 1, 0));
-        snprintf(buf, sizeof(buf), "%ld,%ld", (long)c, (long)r);
-        RETVAL = buf;
+        extract_hex_oddr(aTHX_ self, &o, 1, "to_string");
+        RETVAL = newSVpvf("%d,%d", o.col, o.row);
     OUTPUT:
         RETVAL

@@ -6169,7 +6169,9 @@ subtest 'SchemaExtractor - statements in the POD are not read backwards' => sub 
 	ok(!$se->_pod_documents_file_write($_), 'no such section') for (undef, '', "=head3 NOTES\n\nWrites a file.\n");
 
 	ok($se->_pod_documents_class_invocant("=head4 Input\n\n    \$class - the class name\n\n=head4 Output\n"), 'a documented class invocant');
-	ok(!$se->_pod_documents_class_invocant($_), 'not one') for (undef, '', "=head4 Input\n\n    \$classes\n", "=head4 Input\n\nnone\n\n=head4 Output\n\n\$class\n");
+	ok($se->_pod_documents_class_invocant('This is a B<class method>.'), 'a class-method sentence');
+	ok($se->_pod_documents_class_invocant('cache_from_models and models_with_cache are class methods.'), 'a plural class-method sentence');
+	ok(!$se->_pod_documents_class_invocant($_), 'not one') for (undef, '', "=head4 Input\n\n    \$classes\n", "=head4 Input\n\nnone\n\n=head4 Output\n\n\$class\n", 'This is not a class method.', 'any other invocant carps C<Reset is a class method>');
 
 	is(_extractor_sub('_pod_constructor_element_class', $_->[0]), $_->[1], $_->[0] // 'undef') for (
 		[ 'instances of C<Foo::Bar>', 'Foo::Bar' ], [ 'a subclass of Foo::Bar', 'Foo::Bar' ], [ q{isa('Foo::Bar')}, 'Foo::Bar' ], [ 'instances of things', undef ], [ '', undef ], [ undef, undef ],

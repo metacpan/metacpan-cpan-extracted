@@ -1,3 +1,53 @@
+1.10    2026-12-21
+        - Fix the tests, which have failed since URI::Find 20140709 stopped
+          adding a trailing slash to URLs like http://example.com, and
+          require that version (RT#128797, thanks Slaven Rezić).
+        - Labels, alt text and text of "0" are no longer dropped, and a
+          plugin that returns "0" is used.
+        - Only a part that is a URL is taken as the link: in
+          [see http://a.com|http://b.com] the link is now http://b.com.
+        - _chump_image and _chump_url, which plugins may call, no longer die
+          when called before chump().
+        - Objects are freed when no longer used; they used to refer to
+          themselves and leak.
+        - new_type dies if the marker isn't one character other than a
+          letter, a digit, [ or ]; letters used to break all parsing.
+        - A plugin that dies is reported with a warning instead of silently.
+        - new() and chump() no longer change the options hashes passed in.
+        - install dies when it isn't given a type name and a coderef; it used
+          to warn and install the junk, breaking that type.
+        - Find the markup with a few lines of Perl instead of Text::DelimMatch,
+          which hasn't been updated since 2003, so it is no longer needed.
+        - Inside markup, \] \[ \| and \\ stand for ] [ | and \, so labels
+          and alt text can contain them.
+        - The default handlers have public names: chump_link, chump_image,
+          chump_url, make_link and is_url. The old names with a leading
+          underscore still work. chump() calls them as methods, so a
+          subclass can override them.
+        - A new escape option HTML-escapes the text, labels, alt text, URLs
+          and target. It is off by default. escape_html does the same for
+          plugins.
+        - A new format option produces Markdown or plain text instead of
+          HTML.
+        - The SYNTAX section now describes the markup in full instead of
+          relying on the archived Chump manual.
+        - The documentation for new lists every option with its default.
+        - A new SECURITY section explains how to make the output safe when
+          the text comes from someone you don't trust.
+        - Point the documentation's links to the Chump bot and its manual,
+          which are no longer online, at copies in the Internet Archive.
+        - Remove a See Also link to a module that never existed, fix a typo
+          in the synopsis and update the copyright.
+        - Move the source to GitHub, at
+          https://github.com/simonwistow/text-chump, and take bug reports
+          there instead of on rt.cpan.org.
+        - Modernise the build: lib/ layout, a standard Makefile.PL with
+          licence and repository metadata, a README made from the POD, and
+          POD and MANIFEST tests that run with RELEASE_TESTING set.
+        - Add GitHub Actions: tests on Perl 5.10 to 5.44 on Linux and the
+          latest Perl on macOS and Windows, and a release workflow that
+          makes the GitHub release and uploads to CPAN when a version is
+          tagged.
 
 v1.02 - Fixing some potential undef warnings
 

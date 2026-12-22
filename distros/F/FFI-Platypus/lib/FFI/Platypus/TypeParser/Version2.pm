@@ -7,7 +7,7 @@ use parent qw( FFI::Platypus::TypeParser::Version1 );
 use constant _version => 2;
 
 # ABSTRACT: FFI Type Parser Version Two
-our $VERSION = '2.12'; # VERSION
+our $VERSION = '2.17'; # VERSION
 
 
 1;
@@ -24,7 +24,7 @@ FFI::Platypus::TypeParser::Version2 - FFI Type Parser Version Two
 
 =head1 VERSION
 
-version 2.12
+version 2.17
 
 =head1 SYNOPSIS
 

@@ -117,7 +117,10 @@ SKIP:
     #   $Bin_l = $tmp/home/app/bin     (logical, symlink preserved)
     #   $Bin_p = $tmp/projects/app/bin (physical, symlink resolved)
 
-    my $tmp = tempdir CLEANUP => 1;
+    # abs_path: TMPDIR may itself be behind a symlink (/var ->
+    # /private/var on darwin), which noabspath would keep.
+
+    my $tmp = abs_path tempdir CLEANUP => 1;
     my ( $vol ) = splitpath $tmp, 1;
 
     my $real_bin  = catdir $tmp, 'projects', 'app', 'bin';
@@ -159,8 +162,7 @@ SKIP:
       grep { /^noabs:/ }
       @lines;
 
-    # abs_path resolves any symlinks in the tempdir prefix itself
-    # (e.g. /tmp -> /private/tmp on macOS).
+    # abs_path resolves the home/app symlink in the expected paths.
     my $abs_phys  = abs_path $phys_lib;
     my $abs_logic = abs_path $logic_lib;
 

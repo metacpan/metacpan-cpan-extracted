@@ -109,6 +109,18 @@ SKIP:
     local $ENV{ PWD }   = $gone_d;
 
     my $cwd     = getcwd;
+
+    # some systems (cygwin, haiku) still return a path for the removed
+    # directory: there is no getcwd failure to test.
+
+    if( defined $cwd )
+    {
+        chdir $start_d
+        or die "chdir '$start_d': $!";
+
+        skip "getcwd returns '$cwd' in removed '$gone_d' on $^O", 4;
+    }
+
     my @warnz   = ();
 
     my $ok
@@ -149,7 +161,8 @@ C<pwd()> must die with an error naming the C<getcwd> failure rather
 than return undef, and must not first issue the stale-PWD warning.
 
 Skipped on MSWin32 and VMS, which do not allow removing the working
-directory.
+directory, and where C<getcwd> still returns a path for the removed
+directory (cygwin, haiku).
 
 =head1 SEE ALSO
 

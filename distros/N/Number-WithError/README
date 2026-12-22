@@ -29,16 +29,16 @@ SYNOPSIS
       $num = witherror('0.00032678', ['2.5e-5', '3e-5'], 5e-6);
       # can deal with any number of errors, even with asymmetric errors
       print $num . "\n";
-      # prints '3.268e-04 + 2.5e-05 - 3.00e-05 +/- 5.0e-06'
-      # Note: It may be annyoing that they don't all have the same
-      # exponent, but they *do* all have the sam significant digit!
+      # prints '3.268e-04 + 2.50e-05 - 3.00e-05 +/- 5.0e-06'
+      # Note: It may be annoying that they don't all have the same
+      # exponent, but they *do* all have the same significant digit!
 
 DESCRIPTION
     This class is a container class for numbers with a number of associated
     symmetric and asymmetric errors. It overloads practically all common
     arithmetic operations and trigonometric functions to propagate the
     errors. It can do proper scientific rounding (as explained in more
-    detail below in the documentation of the "significant_digit()" method).
+    detail below in the documentation of the significant_digit() method).
 
     You can use Math::BigFloat objects as the internal representation of
     numbers in order to support arbitrary precision calculations.
@@ -53,39 +53,62 @@ DESCRIPTION
 OVERLOADED INTERFACE
     This module uses overload to enable the use of the ordinary Perl
     arithmetic operators on objects. All overloaded operations are also
-    availlable via methods. Here is a list of overloaded operators and the
+    available via methods. Here is a list of overloaded operators and the
     equivalent methods. The assignment forms of arithmetic operators (e.g.
-    "+=") are availlable if their normal counterpart is overloaded.
+    "+=") are available if their normal counterpart is overloaded.
 
-    Addition: "$x + $y" implemented by the "$x->add($y)" method.
-    Increment: "$x++" implemented by the "$x->add(1)" method.
-    Subtraction: "$x - $y" implemented by the "$x->subtract($y)" method
-    Decrement: "$x--" implemented by the "$x->subtract(1)" method.
-    Multiplication: "$x * $y" implemented by the "$x->multiply($y)" method.
-    Division: "$x / $y" implemented by the "$x->divide($y)" method.
-    Exponentiation: "$x ** $y" implemented by the "$x->exponentiate($y)"
-    method.
-    Sine: "sin($x)" implemented by the "$x->sin()" method.
-    Cosine: "cos($x)" implemented by the "$x->cos()" method.
-    Stringification "$x" is implemented by the "$x->round()" method.
-    Cast to a number (i.e. numeric context) is implemented by the
-    "$x->number()" method.
-    Boolean context is implemented by the "$x->number()" method.
-    Unary minus "-$x" is implemented by the "$x->multiply(-1)" method.
-    Logical not is implemented via a boolean context.
-    Absolute value "abs($x)" is implemented via "$x->abs()".
-    Natural logarithm "log($x)" is implemented via "$x->log()".
-    Square Root "sqrt($x)" is implemented via "$x->sqrt()".
-    Numeric comparison operators "$x == $y", "$x != $y", etc. are
-    implemented via "$x-$<gt"numeric_cmp($y)>.
-    String comparison operators "$x eq $y", "$x ne $y", etc. are implemented
-    via "$x-$<gt"full_cmp($y)>. They might not do what you expect. Please
-    read the documentation.
+    * Addition: "$x + $y" implemented by the "$x->add($y)" method.
+
+    * Increment: "$x++" implemented by the "$x->add(1)" method.
+
+    * Subtraction: "$x - $y" implemented by the "$x->subtract($y)" method
+
+    * Decrement: "$x--" implemented by the "$x->subtract(1)" method.
+
+    * Multiplication: "$x * $y" implemented by the "$x->multiply($y)"
+      method.
+
+    * Division: "$x / $y" implemented by the "$x->divide($y)" method.
+
+    * Exponentiation: "$x ** $y" implemented by the "$x->exponentiate($y)"
+      method.
+
+    * Sine: sin($x) implemented by the "$x->sin()" method.
+
+    * Cosine: cos($x) implemented by the "$x->cos()" method.
+
+    * Stringification "$x" is implemented by the "$x->round()" method.
+
+    * Cast to a number (i.e. numeric context) is implemented by the
+      "$x->number()" method.
+
+    * Boolean context is implemented via numeric context ("0 +
+      $x->number()").
+
+    * Unary minus "-$x" is implemented via subtraction from zero ("0 - $x").
+
+    * Logical not is implemented via a boolean context.
+
+    * Absolute value abs($x) is implemented via "$x->abs()".
+
+    * Natural logarithm log($x) is implemented via "$x->log()".
+
+    * Square Root sqrt($x) is implemented via "$x->sqrt()".
+
+    * Two-argument arc tangent "atan2($y, $x)" is implemented via
+      "$y->atan2($x)".
+
+    * Numeric comparison operators "$x == $y", "$x != $y", etc. are
+      implemented via "$x->numeric_cmp($y)".
+
+    * String comparison operators "$x eq $y", "$x ne $y", etc. are
+      implemented via "$x->full_cmp($y)". They might not do what you expect.
+      Please read the documentation.
 
     Here's a list of overloadable operations that aren't overloaded in the
     context of this module:
 
-      << >> x . & ^ | atan2 int
+      << >> x . & ^ | int
 
 CONSTRUCTORS
     All constructors accept Math::BigFloat objects in place of numbers.
@@ -128,7 +151,8 @@ CONSTRUCTORS
       it'll accept your numbers. Or go read "perldoc -q float" or pick up a
       book on C and read up on how they define floating point numbers.
 
-    Note that trailing zeros currently have no effect. (Yes, this is a BUG!)
+    Note that trailing zeros in input strings do not imply an implicit error
+    magnitude; specify errors explicitly if needed.
 
     The constructor returns a new object of this class or undef if something
     went wrong.
@@ -138,14 +162,9 @@ CONSTRUCTORS
     works exactly like "new" except that it makes all internal numbers
     instances of "Math::BigFloat" for high precision calculations.
 
-    The module does not load "Math::BigFloat" at compile time to avoid
-    loading a big module that isn't needed all the time. Instead, this
-    module makes use of the prefork pragma and loads "Math::BigFloat" when
-    needed at run-time.
-
   witherror
     This constructor is not a method. It is a subroutine that can be
-    exported to your namespace on demand. It works exactly as the "new()"
+    exported to your namespace on demand. It works exactly as the new()
     method except it's a subroutine and shorter.
 
     I'm normally not for this kind of shortcut in object-oriented code, but
@@ -153,15 +172,15 @@ CONSTRUCTORS
     you'll appreciate it. Trust me.
 
     Note to authors of subclasses: If you inherit from this module, you'll
-    need to implement your own "witherror()" because otherwise, it will
-    still return objects of this class, not your subclass.
+    need to implement your own witherror() because otherwise, it will still
+    return objects of this class, not your subclass.
 
   witherror_big
-    This is also not a method. It does the same as "witherror()". It can
-    also be optionally be exported to your namespace.
+    This is also not a method. It does the same as witherror(). It can also
+    be optionally be exported to your namespace.
 
     It uses the "new_big" constructor instead of the "new" constructor used
-    by "witherror()".
+    by witherror().
 
 ARITHMETIC METHODS
     All of these methods implement an arithmetic operation on the object and
@@ -199,7 +218,8 @@ ARITHMETIC METHODS
     Error Propagation: "err_c = sqrt( b^2 * err_a^2 + a^2 * err_b^2 )"
 
   divide
-    Divides the object a by the argument b. Returns a new object c.
+    Divides the object a by the argument b. Returns a new object c, or
+    "undef" if b is zero or invalid.
 
     Formula: "c = a / b"
 
@@ -207,8 +227,9 @@ ARITHMETIC METHODS
 
   exponentiate
     Raises the object a to the power of the argument b. Returns a new object
-    c. Returns "undef" if a is negative because the error cannot be
-    propagated in that case. (Can't take log of a negative value.)
+    c. Returns "undef" if a is negative (unless b is an exact integer with
+    zero error) or if a is zero with a negative exponent or non-zero
+    exponent error.
 
     Also, please have a look at the error propagation formula below.
     Exponentiation and logarithms are operations that can become numerically
@@ -216,8 +237,8 @@ ARITHMETIC METHODS
 
     Formula: "c = a ^ b"
 
-    Error Propagation: "err-c = sqrt( b^2 * a^(b-1) * err_a^2 + ln(a)^2 *
-    a^b * err_b^2 )"
+    Error Propagation: "err-c = sqrt( b^2 * a^(2*(b-1)) * err_a^2 + ln(a)^2
+    * a^(2*b) * err_b^2 )"
 
 METHODS FOR BUILTIN FUNCTIONS
     These methods calculate functions of the object and return the result as
@@ -260,14 +281,14 @@ METHODS FOR BUILTIN FUNCTIONS
 
   tan
     Calculates the tangent of the object a and returns the result as a new
-    object c.
+    object c, or "undef" if "cos(a) == 0".
 
     Formula: "c = tan(a)"
 
     Error Propagation: "err-c = sqrt( err-a^2 / cos(a)^4 ) = abs( err-a /
     cos(a)^2 )"
 
-    Since there is no built-in "tan()" function, this operation is not
+    Since there is no built-in tan() function, this operation is not
     available via the overloaded interface.
 
   abs
@@ -278,6 +299,82 @@ METHODS FOR BUILTIN FUNCTIONS
 
     Error Propagation: "err-c = err-a"
 
+  exp
+    Calculates "e**a" for the object a and returns the result as a new
+    object.
+
+    Formula: "c = exp(a)"
+
+    Error Propagation: "err-c = exp(a) * err-a"
+
+  log10
+    Calculates the base-10 logarithm of the object a. Returns "undef" if a
+    is less than or equal to zero.
+
+    Formula: "c = log10(a)"
+
+    Error Propagation: "err-c = abs( err-a / (a * ln(10)) )"
+
+  asin
+    Calculates the arc sine of the object a. Returns "undef" if "abs(a) >
+    1", or if "abs(a) == 1" with non-zero errors.
+
+    Formula: "c = asin(a)"
+
+    Error Propagation: "err-c = abs( err-a / sqrt(1 - a^2) )"
+
+  acos
+    Calculates the arc cosine of the object a. Returns "undef" if "abs(a) >
+    1", or if "abs(a) == 1" with non-zero errors.
+
+    Formula: "c = acos(a)"
+
+    Error Propagation: "err-c = abs( err-a / sqrt(1 - a^2) )"
+
+  atan
+    Calculates the arc tangent of the object a.
+
+    Formula: "c = atan(a)"
+
+    Error Propagation: "err-c = abs( err-a / (1 + a^2) )"
+
+  sinh
+    Calculates the hyperbolic sine of the object a.
+
+    Formula: "c = sinh(a)"
+
+    Error Propagation: "err-c = abs( cosh(a) * err-a )"
+
+  cosh
+    Calculates the hyperbolic cosine of the object a.
+
+    Formula: "c = cosh(a)"
+
+    Error Propagation: "err-c = abs( sinh(a) * err-a )"
+
+  tanh
+    Calculates the hyperbolic tangent of the object a.
+
+    Formula: "c = tanh(a)"
+
+    Error Propagation: "err-c = abs( err-a / cosh(a)^2 )"
+
+  square
+    Calculates "a^2" for the object a with exact self-correlation ("err-c =
+    2 * abs(a) * err-a"), unlike "$a * $a" which assumes independent
+    factors.
+
+  atan2
+    Calculates the two-argument arc tangent "atan2(a, b)" (where a is the
+    object and b is the argument) and returns a new object. Returns "undef"
+    if b is invalid or both a and b are zero. Also available via the
+    overloaded "atan2($y, $x)" function.
+
+  hypot
+    Calculates "sqrt(a^2 + b^2)" for the object a and argument b in an
+    overflow- and underflow-safe manner. Returns "undef" if b is invalid or
+    if both a and b are zero with non-zero errors.
+
 ROUNDING, STRINGIFICATION AND OUTPUT METHODS
     This section documents methods dealing with the extraction of data from
     the object. The methods implement rounding of numbers, stringification
@@ -285,9 +382,9 @@ ROUNDING, STRINGIFICATION AND OUTPUT METHODS
     digit.
 
   number
-    Determines the significant digit using the "significant_digit()" method,
-    rounds the number that the object "number()" is called on represents to
-    that digit and returns the rounded number.
+    Determines the significant digit using significant_digit($mode) (where
+    $mode is optional and defaults to $Number::WithError::ROUNDING_MODE),
+    rounds the number to that digit, and returns the rounded number.
 
     Regardless of the internal representation of the number, this returns an
     unblessed string / an unblessed floating point number.
@@ -306,9 +403,10 @@ ROUNDING, STRINGIFICATION AND OUTPUT METHODS
     "Math::BigFloat" objects either. So make sure you do that if necessary!
 
   round
-    This method determines the significant digit using the
-    "significant_digit()" method. Then, it rounds the number represented by
-    the object and all associated errors to that digit.
+    Determines the significant digit using significant_digit($mode) (where
+    $mode is optional and defaults to $Number::WithError::ROUNDING_MODE),
+    rounds the number and all associated errors to that digit, and returns
+    the formatted string.
 
     Then, the method concatenates the number with its errors and returns the
     resulting string. In case of symmetric errors, the string "+/-" will be
@@ -317,6 +415,12 @@ ROUNDING, STRINGIFICATION AND OUTPUT METHODS
     second/lower error component.
 
     Returns the previously described string.
+
+  round_shared_exponent
+    Like round(), but factors out a common base-10 exponent across the
+    number and all of its errors (e.g. "(3.268 + 0.250 - 0.300 +/-
+    0.050)e-04", or "5.65 +/- 0.31" when the shared exponent is zero).
+    Accepts an optional rounding $mode ('default' or 'pdg').
 
   significant_digit
     This method returns the significant digit of the number it is called on
@@ -348,25 +452,26 @@ ROUNDING, STRINGIFICATION AND OUTPUT METHODS
     in stone. The way the significant digit is computed in the presence of
     errors is merely a convention. In this case, it stems from particle
     physics. It might well be that in your particular scientific community,
-    there are other conventions. One, for example, is to use the second
-    non-zero digit only if the first is a 1.
+    there are other conventions. You can pass an optional rounding mode
+    ('default' or 'pdg') to significant_digit($mode), or set
+    "$Number::WithError::ROUNDING_MODE = 'pdg'" to opt into the Particle
+    Data Group 3-5-4 rule.
 
   error
     This method returns a reference to an array of errors of the object it
     is called on.
 
-    Unlike the "raw_error()" method, this method takes proper care to copy
-    all objects and references to defy action at a distance. The structure
-    of the returned array reference is akin to that returned by
-    "raw_error()".
+    Unlike the raw_error() method, this method takes proper care to copy all
+    objects and references to defy action at a distance. The structure of
+    the returned array reference is akin to that returned by raw_error().
 
     Furthermore, this method rounds all errors to the significant digit as
-    determined by "significant_digit()".
+    determined by significant_digit($mode) (accepting an optional $mode).
 
   raw_error
     Returns the internal representation of the errors of the current object.
-    Note that (just like "raw_number()", this does not clone the data for
-    safe use without action at a distance. Instead, it directly returns the
+    Note that (just like raw_number()) this does not clone the data for safe
+    use without action at a distance. Instead, it directly returns the
     internal reference to the error structure. The structure is an array of
     errors. Each error may either be a string or floating point number or a
     "Math::BigFloat" object or an array reference. In case of an array
@@ -378,8 +483,8 @@ ROUNDING, STRINGIFICATION AND OUTPUT METHODS
 
   as_array
     This method returns the information stored in the object as an array
-    (i.e. a list in this context) which can be passed to the "new()" method
-    to recreate the object.
+    (i.e. a list in this context) which can be passed to the new() method to
+    recreate the object.
 
     The first element of the return list will be the number itself. If the
     object uses "Math::BigFloat" for the internal representation, this
@@ -390,6 +495,60 @@ ROUNDING, STRINGIFICATION AND OUTPUT METHODS
     "Math::BigFloat" objects or arrays containing two asymmetric errors.
     (Either as numbers or objects as explained above.) The data returned by
     this method will be copied deeply before being returned.
+
+  total_error
+    Combines all error components in quadrature and returns the resulting
+    total error. Returns 0 if the object has no errors, a scalar (or
+    "Math::BigFloat") if all errors are symmetric, or an array reference
+    "[upper, lower]" if any error is asymmetric.
+
+  combine_errors
+    Returns a new "Number::WithError" object with the same value and a
+    single combined error produced by total_error() (or no errors if the
+    original object had none).
+
+  relative_error
+    Returns the total error divided by abs(raw_number), or "undef" if the
+    number is zero. Returns an array reference "[upper, lower]" if any error
+    is asymmetric.
+
+  z_score
+    Computes the signed pull "(a - b) / sigma_combined" between the object a
+    and the argument b, where "sigma_combined" is the quadrature sum of the
+    two objects' total errors (using the appropriate upper/lower sides for
+    asymmetric errors). Returns "undef" if b is invalid or "sigma_combined"
+    is zero.
+
+  within_sigma
+    Returns true if "abs($self->z_score($other)) <= $n_sigma" (where
+    $n_sigma defaults to 1), false otherwise, or "undef" if z_score() is
+    undefined.
+
+  interval
+    Returns the two-element list "($lower, $upper)" representing the
+    interval "[num - $n_sigma * err_lower, num + $n_sigma * err_upper]",
+    where $n_sigma defaults to 1 and "err_lower"/"err_upper" come from
+    total_error().
+
+  weighted_mean
+    Class method: "Number::WithError->weighted_mean(@measurements)".
+    Computes the inverse-variance weighted mean of one or more measurements,
+    returning a new object with a single combined uncertainty. Asymmetric
+    errors use the average of their upper and lower bounds. Returns "undef"
+    if the list is empty, any element is invalid, or any element has zero
+    total error.
+
+  chi2
+    Class method: "Number::WithError->chi2(@measurements)". Computes the
+    chi-squared statistic of two or more measurements with respect to their
+    inverse-variance weighted mean. Returns "undef" if fewer than two
+    measurements are given, any element is invalid, or any element has zero
+    total error.
+
+  reduced_chi2
+    Class method: "Number::WithError->reduced_chi2(@measurements)". Returns
+    "chi2(@measurements) / (@measurements - 1)", or "undef" if chi2() is
+    undefined.
 
   round_a_number
     This is a helper function which can round a number to the specified
@@ -410,7 +569,7 @@ COMPARISON
 
     *Numeric comparison* means in this case that the represented numbers
     will be rounded and then compared. If you would like a comparison that
-    takes care of errors, please have a look at the "full_cmp()" method.
+    takes care of errors, please have a look at the full_cmp() method.
 
     The method returns -1 if the rounded number represented by the object is
     numerically less than the rounded number represented by the first
@@ -422,7 +581,7 @@ COMPARISON
   full_cmp
     This method implements a full comparison of two objects. That means, it
     takes their numeric values, rounds them and compares them just like the
-    "numeric_cmp()" method.
+    numeric_cmp() method.
 
     If, however, the numbers are equal, this method iterates over the
     errors, rounds them and then compares them. If all errors are equal,
@@ -435,35 +594,81 @@ COMPARISON
     Instead, it guesses which error is larger by using the upper error bound
     of the asymmetric error. (Well, yes, not very useful.)
 
-SUPPORT
-    Bugs should be reported via the CPAN bug tracker at
+ALGORITHMS AND REFERENCES
+    * Gaussian Error Propagation: All binary and unary operations propagate
+      uncertainties using first-order Taylor expansion assuming uncorrelated
+      (zero-covariance) errors:
 
-    <http://rt.cpan.org/NoAuth/ReportBug.html?Queue=Number-WithError>
+        sigma_f = sqrt( sum_i ( (df/dx_i) * sigma_i )^2 )
+
+      All quadrature sums use scaled _hypot() to avoid intermediate overflow
+      and underflow. Because zero covariance is assumed, expressions such as
+      "$x - $x" or "$x / $x" combine errors in quadrature rather than
+      cancelling (use square() for "$x**2" with self-correlation). See JCGM
+      100:2008 (GUM), Section 5.1.
+
+    * Partial Derivatives: For "c = f(a, b)" or "c = f(a)":
+
+        a + b          df/da = 1,                 df/db = 1
+        a - b          df/da = 1,                 df/db = -1
+        a * b          df/da = b,                 df/db = a
+        a / b          df/da = 1 / b,             df/db = -a / b^2
+        a ** b         df/da = b * a^(b-1),       df/db = ln(a) * a^b
+        atan2(a, b)    df/da = b / (a^2 + b^2),   df/db = -a / (a^2 + b^2)
+        hypot(a, b)    df/da = a / r,             df/db = b / r   (r = hypot(a,b))
+        sqrt(a)        df/da = 1 / (2 * sqrt(a))
+        exp(a)         df/da = exp(a)
+        log(a)         df/da = 1 / a
+        log10(a)       df/da = 1 / (a * ln(10))
+        sin/cos/tan    df/da = cos(a), -sin(a), 1 / cos(a)^2
+        asin/acos/atan df/da = 1/sqrt(1-a^2), -1/sqrt(1-a^2), 1/(1+a^2)
+        sinh/cosh/tanh df/da = cosh(a), sinh(a), 1 / cosh(a)^2
+
+    * Asymmetric Errors: Asymmetric errors "[upper, lower]" are propagated
+      component-wise with sign-aware bound swapping when "df/dx_i < 0" (so a
+      positive excursion in "x_i" maps to the lower bound of "f", and vice
+      versa). Combining asymmetric errors in quadrature (split-Gaussian /
+      dimidiated Gaussian approximation) is a first-order approximation; see
+      R. Barlow, "Asymmetric Statistical Errors", PHYSTAT 2003
+      (arXiv:physics/0406120).
+
+    * Combination and Goodness-of-Fit: weighted_mean() uses inverse-variance
+      weights "w_i = 1 / sigma_i^2" (averaging "(upper + lower) / 2" for
+      asymmetric errors), giving "mean = sum(w_i * x_i) / sum(w_i)" and
+      "sigma = 1 / sqrt(sum(w_i))". chi2() computes "sum( ((x_i - mean) /
+      sigma_i)^2 )", and z_score() computes the signed pull "(a - b) /
+      sigma_combined" using the facing bounds for asymmetric errors.
+
+    * Rounding Conventions: By default ("$ROUNDING_MODE = 'default'"),
+      errors are rounded to two significant digits. When "$ROUNDING_MODE =
+      'pdg'" (or significant_digit('pdg') / round('pdg')), the Particle Data
+      Group 3-5-4 rule is used: three-digit mantissas in 100..354 keep two
+      significant digits, 355..949 keep one significant digit, and 950..999
+      round up to 1000 keeping two significant digits. See Particle Data
+      Group, *Review of Particle Physics*, Section "Presentation of
+      Results".
+
+SUPPORT
+    Bugs should be reported via the GitHub issue tracker at
+
+    <https://github.com/tsee/p5-Number-WithError/issues>
 
     For other issues, contact the author.
 
 SEE ALSO
+    Number::WithError::LaTeX provides LaTeX formatting for
+    "Number::WithError" objects.
+
     You may use Math::BigFloat with this module. Also, it should be possible
     to use Math::Symbolic to calculate larger formulas. Just assign a
     "Number::WithError" object to the "Math::Symbolic" variables and it
     should work.
 
-    You also possibly want to have a look at the prefork pragma.
-
-    The test suite is implemented using the Test::LectroTest module. In
-    order to keep the total test time in reasonable bounds, the default
-    number of test attempts to falsify the test properties is kept at a low
-    number of 100. You can enable more rigorous testing by setting the
-    environment variable "PERL_TEST_ATTEMPTS" to a higher value. A value in
-    the range of 1500 to 3000 is probably a good idea, but takes a long time
-    to test.
-
 AUTHOR
-    Steffen Mueller <modules at steffen-mueller dot net>,
-    <http://steffen-mueller.net/>
+    Steffen Mueller <smueller@cpan.org>, <http://steffen-mueller.net/>
 
 COPYRIGHT
-    Copyright 2006-2010 Steffen Mueller.
+    Copyright 2006-2010, 2026 Steffen Mueller.
 
     This program is free software; you can redistribute it and/or modify it
     under the same terms as Perl itself.

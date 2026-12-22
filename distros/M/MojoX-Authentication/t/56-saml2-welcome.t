@@ -15,9 +15,9 @@ use experimental qw< signatures >;   # after Mojolicious::Lite, which re-enables
 use MojoX::Authentication;
 require TestSAML2;
 
-# The welcome message uses "fullname" and falls back to the uid. With the
-# default remaps, an IdP that sends no name claims must give the uid, not
-# an empty name.
+# The welcome name (args of the flash message) uses "fullname" and falls
+# back to the uid. With the default remaps, an IdP that sends no name
+# claims must give the uid, not an empty name.
 
 my $saml2 = TestSAML2->new;
 my $mauth = MojoX::Authentication->new(model => { providers => [ $saml2 ] });
@@ -25,8 +25,8 @@ $mauth->app_startup(app);
 app->log->level('fatal');
 
 get  '/protected' => sub ($c) {
-   my $message = $c->flash('message') // [ none => '' ];
-   $c->render(text => $message->[1]);
+   my $message = $c->flash('message') // { args => [''] };
+   $c->render(text => $message->{args}[0]);
 } => 'protected_root';
 get  '/saml2' => sub ($c) { $mauth->ctr_saml2_login($c, {}) };
 post '/sso'   => sub ($c) { $mauth->ctr_saml2_sso_post($c) };
@@ -47,9 +47,9 @@ is welcome_for({
       'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname'
          => ['Alice'],
    }),
-   'Welcome, Alice', 'name claims give the full name';
+   'Alice', 'name claims give the full name';
 
 is welcome_for({ key => 'bob@example.com' }),
-   'Welcome, bob@example.com', 'no name claims: fall back to the uid';
+   'bob@example.com', 'no name claims: fall back to the uid';
 
 done_testing();

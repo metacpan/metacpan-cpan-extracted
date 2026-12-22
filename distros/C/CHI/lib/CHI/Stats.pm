@@ -1,5 +1,5 @@
 package CHI::Stats;
-$CHI::Stats::VERSION = '0.61';
+$CHI::Stats::VERSION = '0.63';
 use CHI::Util qw(json_encode json_decode);
 use List::Util qw(sum);
 use Log::Any qw($log);
@@ -163,7 +163,7 @@ CHI::Stats - Record and report per-namespace cache statistics
 
 =head1 VERSION
 
-version 0.61
+version 0.63
 
 =head1 SYNOPSIS
 

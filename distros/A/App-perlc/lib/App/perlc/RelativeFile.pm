@@ -62,10 +62,11 @@ sub new {
 
             $pkg = perl_file_to_pkg( join '/', @path_parts );
         } else {
-            $pkg
-                = $is_namespace
-                ? $value =~ s/[:]*\z/::/r
-                : $value;
+            $pkg = $value;
+
+            if ($is_namespace) {
+                $pkg =~ s/[:]*\z/::/;
+            }
         }
     }
 
@@ -86,7 +87,7 @@ sub new {
             my $no_match_message = "$option $value does not match anything in @{[ App::perlc::LibPath::given_lib_path() ]}";
 
             # Package given, but only its namespace's dir exists: how to name that
-            my $namespace_dir = $relative_file->file =~ s/\.pm\z//r;
+            ( my $namespace_dir = $relative_file->file ) =~ s/\.pm\z//;
 
             if ( !$is_path_value && !$relative_file->is_namespace && -d "$lib_path/$namespace_dir" ) {
                 $no_match_message .= "\nFor the namespace, use @{[ $relative_file->pkg ]}:: or $namespace_dir/";

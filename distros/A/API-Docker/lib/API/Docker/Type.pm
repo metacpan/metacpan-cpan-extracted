@@ -1,6 +1,6 @@
 package API::Docker::Type;
 # ABSTRACT: The DSL and attribute registry behind the generated Docker types
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 our %REGISTRY;
 use Moo ();
 use Moo::Role ();
@@ -339,7 +339,7 @@ API::Docker::Type - The DSL and attribute registry behind the generated Docker t
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 

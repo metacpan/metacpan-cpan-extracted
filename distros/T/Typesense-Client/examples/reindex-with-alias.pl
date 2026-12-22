@@ -17,6 +17,14 @@ my @stamp = localtime;
 my $new   = sprintf '%s_%04d%02d%02d%02d%02d%02d', $alias,
             $stamp[5] + 1900, $stamp[4] + 1, @stamp[3, 2, 1, 0];
 
+## Synonyms: up to v29 they belong to each collection, so a new collection
+## starts without them. From v30 they live in a named set that the schema
+## points at, so they survive a reindex by themselves.
+my $v30  = $ts->server_version->major >= 30;
+my @syns = qw(laptop notebook computer);
+$ts->synonym_sets->put("$alias-terms", { items => [ { id => 'common-terms', synonyms => \@syns } ] })
+    if $v30;
+
 say "building $new";
 $ts->collections->create({
     name   => $new,
@@ -26,6 +34,7 @@ $ts->collections->create({
         { name => 'popularity', type => 'int32'             },
     ],
     default_sorting_field => 'popularity',
+    ($v30 ? (synonym_sets => ["$alias-terms"]) : ()),
 });
 
 my @docs = map {
@@ -55,15 +64,13 @@ if ($indexed < @docs * 0.99) {
     die "short index ($indexed of ${\ scalar @docs}), alias untouched\n";
 }
 
+## Before v30, restore the synonyms BEFORE the alias moves: after it, the
+## site would search the new collection without them for a moment.
+$ts->synonyms->put($new, 'common-terms', { synonyms => \@syns }) unless $v30;
+
 my $old = eval { $ts->aliases->get($alias)->{collection_name} };
 $ts->aliases->set($alias, $new);
 say "alias $alias -> $new";
-
-## Synonyms belong to the collection, not the server. A newly created
-## collection starts without them, so they must be restored explicitly.
-$ts->synonyms->put($new, 'common-terms', {
-    synonyms => [qw(laptop notebook computer)]
-});
 
 ## Keep the previous collection around: rollback is just another alias swap.
 say "previous collection kept for rollback: $old"

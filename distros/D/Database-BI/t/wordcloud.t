@@ -17,6 +17,8 @@ use utf8;
 #   prove -l t/wordcloud.t
 
 use Test::More;
+use lib 't/lib';
+use BI::Test::DashboardJs qw(dashboard_js dashboard_page);
 use Test::Mojo;
 use Mojo::DOM;
 use Mojo::File;
@@ -309,7 +311,7 @@ subtest 'the table page offers the cloud' => sub {
 
 	# Every other panel closes when this one opens: the panel is in the one
 	# list of panels biClosePanels() walks.
-	my ($list) = $body =~ /var BI_PANELS = \[([^\]]*)\]/;
+	my ($list) = dashboard_js() =~ /var BI_PANELS = \[([^\]]*)\]/;
 	like($list // '', qr/'wordcloud-panel'/, 'the panel is in BI_PANELS');
 };
 
