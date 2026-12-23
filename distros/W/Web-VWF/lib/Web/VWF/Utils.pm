@@ -23,11 +23,11 @@ Provides cross-driver cache initialization and Haversine formula implementation.
 
 =head1 VERSION
 
-Version 0.005.0
+Version 0.005.1
 
 =cut
 
-use version; our $VERSION = version->declare('0.005.0');
+use version; our $VERSION = version->declare('0.005.1');
 
 use v5.20;
 use strict;
@@ -114,8 +114,25 @@ Parameters:
 File-based drivers store their files in $CACHEDIR, or failing that $CACHE_DIR,
 when either is set (the directory is created if need be); otherwise in the
 first of $root_dir, the root_dir argument and the configured root_dir.
+When a file-based driver uses the root_dir argument, it must name an existing
+writable directory.
 
 Returns: CHI cache object
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{
+		config => { type => 'hashref' },
+		logger => { type => 'object', can => 'debug', optional => 1 },
+		namespace => { type => 'string', optional => 1 },
+		root_dir => { type => 'string', optional => 1, semantic => 'directory' },
+	}
+
+=head4 OUTPUT
+
+	{ type => 'object' }
 
 =cut
 
@@ -136,6 +153,21 @@ Parameters:
 - root_dir: Root directory override (optional)
 
 Returns: CHI cache object
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{
+		config => { type => 'hashref' },
+		logger => { type => 'object', can => 'debug', optional => 1 },
+		namespace => { type => 'string', optional => 1 },
+		root_dir => { type => 'string', optional => 1 },
+	}
+
+=head4 OUTPUT
+
+	{ type => 'object' }
 
 =cut
 

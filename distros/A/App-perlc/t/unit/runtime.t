@@ -8,7 +8,6 @@ use Test2::V0;
 plan 4;
 
 use Capture::Tiny qw(capture_stdout);
-use Carp qw(confess);
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
@@ -16,6 +15,7 @@ use App::perlc::LibPath;
 use App::perlc::Plugin::Verbose;
 use App::perlc::Runtime;
 
+use Local::NamedArgs;
 use Local::PerlcTest qw(make_lib_dir);
 
 # Lib dir of plugins that print each hook they're given, as First and Second.
@@ -65,14 +65,15 @@ subtest 'new([invalid args])' => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $test_name        = delete $case->{test_name}        // confess 'test_name is required';
-        my $args             = delete $case->{args}             // confess 'args is required';
-        my $expected_message = delete $case->{expected_message} // confess 'expected_message is required';
+        my $named_args       = Local::NamedArgs->new(%$case);
+        my $test_name        = $named_args->get_r('test_name');
+        my $args             = $named_args->get_r('args');
+        my $expected_message = $named_args->get_r('expected_message');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $named_args->done;
 
         my $error     = dies { App::perlc::Runtime->new(@$args) };
-        my ($message) = split /\n/, $error // '';
+        my ($message) = split /\n/, $error || '';
 
         like( $message, qr/\A\Q$expected_message\E[ ]at[ ]/x, "$test_name: confesses" );
     }
@@ -139,7 +140,7 @@ subtest 'hooks call only the plugins listing them in runtime_hooks' => sub {
 sub recorder_plugin {
     my ( $name, $extra_code ) = @_;
 
-    $extra_code //= '';
+    $extra_code ||= '';
 
     my $plugin_code = <<"END_OF_PM";
 package Recorder::$name;

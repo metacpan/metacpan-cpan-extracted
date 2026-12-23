@@ -19,7 +19,7 @@ require Exporter;
 require DynaLoader;
 
 @ISA = qw(Exporter DynaLoader);
-$VERSION = '1.85';
+$VERSION = '1.86';
 
 bootstrap DBD::Firebird $VERSION;
 
@@ -840,8 +840,8 @@ by one, so the results are the same.
 
 Needs a Firebird 4.0 or later server and client library, and the driver
 built with the headers of Firebird 4.0 or later, as for
-L</SCROLLABLE CURSORS>; otherwise the rows
-are executed one by one. (since 1.69)
+L</SCROLLABLE CURSORS> (L<DBD::FirebirdPP> needs only the server);
+otherwise the rows are executed one by one. (since 1.69)
 
 =head1 TRANSACTION SUPPORT
 

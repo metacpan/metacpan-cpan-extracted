@@ -7,7 +7,7 @@ use JSON;
 use Lemonldap::NG::Common::PSGI::Constants;
 use Lemonldap::NG::Common::PSGI::Request;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 our $_json = JSON->new->allow_nonref;
 
@@ -246,6 +246,8 @@ sub sendError {
     my ( $self, $req, $err, $code ) = @_;
     $err  ||= $req->error || '';
     $code ||= 500;
+    require HTML::Entities;
+    my $safeErr = HTML::Entities::encode_entities( $err, q{<>&"'} );
     $self->lmLog( "Error $code: $err", $code > 499 ? 'error' : 'notice' );
 
     # SOAP responses
@@ -253,7 +255,7 @@ sub sendError {
         my $s = '<soapenv:Body>
  <soapenv:Fault>
   <Faultcode>soapenv:Client</Faultcode>
-  <Faultstring>' . $err . '.</Faultstring>
+  <Faultstring>' . $safeErr . '.</Faultstring>
   <Detail>
    <Key>Fred</Key>
   </Detail>
@@ -289,11 +291,20 @@ body{background:#000;color:#fff;padding:10px 50px;font-family:sans-serif;}a{text
 </head>
 <body>
 <h1>$title</h1>
-<p>$err</p>
+<p>$safeErr</p>
 <center><a href=\"https://lemonldap-ng.org\">LemonLDAP::NG</a></center>
 </body>
 </html>";
-        return $self->sendRawHtml( $req, $s, code => $code );
+        return $self->sendRawHtml(
+            $req, $s,
+            code    => $code,
+            headers => [
+                $req->spliceHdrs,
+                'Content-Security-Policy' =>
+                  "default-src 'none'; style-src 'unsafe-inline'",
+                'X-Content-Type-Options' => 'nosniff',
+            ]
+        );
     }
 }
 
@@ -409,7 +420,7 @@ sub sendHtml {
             search_path_on_include => 1,
             die_on_bad_params      => 0,
             die_on_missing_include => 1,
-            cache                  => 0,
+            cache                  => 1,
             global_vars            => 1,
             loop_context_vars      => 1,
         );

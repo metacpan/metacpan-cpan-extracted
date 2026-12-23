@@ -63,6 +63,14 @@ EXAMPLE
             webdir
             srvdir
 
+    Sys::Path sets the install destination for each path type managed by
+    this builder. For a managed path type, both "perl Build.PL" and "./Build
+    install" accept an "--install_path" value that matches the configured
+    directory. An empty or conflicting value is an error. Standard
+    Module::Build destinations, such as "lib", can still be set with
+    "--install_path". Use "--destdir" to stage an install. The staged SPc.pm
+    contains the final runtime paths without the staging root.
+
     Folders in:
 
         cachedir
@@ -123,9 +131,13 @@ EXAMPLE
    Configuration files
     Configuration files get a special (Debian like) treatment. All files in
     "sysconfdir" and all files specified as
-    "$builder->{'properties'}->{'conffiles'}" are configuration files. Using
-    "install_checksums" in Sys::Path the c<conffile>s checksums are tracked.
-    Here are the model situations:
+    "$builder->{'properties'}->{'conffiles'}" are configuration files.
+    "install_checksums" in Sys::Path tracks their checksums. A real install
+    with selected conffiles requires the syspath directory under the system
+    Sys::Path "sharedstatedir" to exist and be writable and searchable
+    before files are copied. Installs without selected conffiles and staged
+    installs using "--destdir" skip the checksum registry. Here are the
+    model situations:
 
     "conffile" was never installed jet
         The file is just copied in place (to sysconfdir) as it is. MD5 is

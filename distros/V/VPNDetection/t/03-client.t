@@ -861,15 +861,19 @@ subtest 'a batch entry of the wrong type is that address error alone' => sub {
         '9.9.9.1' => { ip => '9.9.9.1', is_vpn => \1, is_cdn => 'yes' },
         '9.9.9.2' => { ip => '9.9.9.2', is_vpn => \1, pubproxy => { num_ports => '3' } },
         '9.9.9.3' => { ip => '9.9.9.3', is_vpn => undef },
+        '9.9.9.6' => undef,
         '1.1.1.1' => { ip => '1.1.1.1', is_vpn => \0, pubproxy => {} },
     );
-    my %errors = ('9.9.9.4' => { status => '400', error => 'bad' }, '9.9.9.5' => { status => 400, error => undef });
+    my %errors = (
+        '9.9.9.4' => { status => '400', error => 'bad' }, '9.9.9.5' => { status => 400, error => undef },
+        '9.9.9.7' => undef,
+    );
     my $origin = VPNDetectionTest::Origin->new(sub { $_[0]->render(json => { results => \%results, errors => \%errors }) });
     my $client = VPNDetection->new(base_url => $origin->url, retries => 1, cache_size => 0);
     my $answers = $client->lookup_batch([sort(keys %results, keys %errors)]);
 
-    is($answers->{'1.1.1.1'}->is_vpn, 0, 'the readable entry is the answer');
-    for my $ip (qw(9.9.9.1 9.9.9.2 9.9.9.3 9.9.9.4 9.9.9.5)) {
+    is(eval { $answers->{'1.1.1.1'}->is_vpn }, 0, 'the readable entry is the answer');
+    for my $ip (qw(9.9.9.1 9.9.9.2 9.9.9.3 9.9.9.4 9.9.9.5 9.9.9.6 9.9.9.7)) {
         isa_ok($answers->{$ip}, 'VPNDetection::Error', $ip);
         is($answers->{$ip}->kind, 'server_error', "$ip: a server_error");
         is($answers->{$ip}->status, 200, "$ip: carrying the status");

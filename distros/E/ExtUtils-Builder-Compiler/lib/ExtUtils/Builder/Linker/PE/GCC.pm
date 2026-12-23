@@ -1,5 +1,5 @@
 package ExtUtils::Builder::Linker::PE::GCC;
-$ExtUtils::Builder::Linker::PE::GCC::VERSION = '0.038';
+$ExtUtils::Builder::Linker::PE::GCC::VERSION = '0.039';
 use strict;
 use warnings;
 

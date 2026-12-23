@@ -22,7 +22,7 @@
       "configure" : {
          "requires" : {
             "Module::Build" : "0.4004",
-            "XS::Parse::Keyword::Builder" : "0.13",
+            "XS::Parse::Keyword::Builder" : "0.52",
             "XS::Parse::Sublike::Builder" : "0.31"
          }
       },
@@ -30,7 +30,7 @@
          "requires" : {
             "File::ShareDir" : "1.00",
             "Future" : "0.50",
-            "XS::Parse::Keyword" : "0.13",
+            "XS::Parse::Keyword" : "0.52",
             "XS::Parse::Sublike" : "0.31",
             "perl" : "5.016"
          }
@@ -45,19 +45,19 @@
    "provides" : {
       "Future::AsyncAwait" : {
          "file" : "lib/Future/AsyncAwait.pm",
-         "version" : "0.72"
+         "version" : "0.73"
       },
       "Future::AsyncAwait::Awaitable" : {
          "file" : "lib/Future/AsyncAwait/Awaitable.pm",
-         "version" : "0.72"
+         "version" : "0.73"
       },
       "Future::AsyncAwait::ExtensionBuilder" : {
          "file" : "lib/Future/AsyncAwait/ExtensionBuilder.pm",
-         "version" : "0.72"
+         "version" : "0.73"
       },
       "Test::Future::AsyncAwait::Awaitable" : {
          "file" : "lib/Test/Future/AsyncAwait/Awaitable.pm",
-         "version" : "0.72"
+         "version" : "0.73"
       }
    },
    "release_status" : "stable",
@@ -67,6 +67,6 @@
       ],
       "x_IRC" : "irc://irc.perl.org/#io-async"
    },
-   "version" : "0.72",
+   "version" : "0.73",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

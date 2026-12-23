@@ -1,6 +1,6 @@
 use v5.12.0;
 use warnings;
-package Email::Simple::Header 2.219;
+package Email::Simple::Header 2.220;
 # ABSTRACT: the header of an Email::Simple message
 
 use Carp ();
@@ -454,9 +454,12 @@ sub __fold_objless {
   my ($self, $line, $limit, $indent, $crlf) = @_;
 
   # We know it will not contain any new lines at present
+  #
+  # Fold only at a space: the line break and the indent replace it, and
+  # unfolding turns them back into a space.
   my $folded = "";
   while (length $line) {
-    if ($line =~ s/^(.{0,$limit})(\s|\z)//) {
+    if ($line =~ s/^(.{0,$limit})( |\z)//) {
       $folded .= $1 . $crlf;
       $folded .= $indent if length $line;
     } else {
@@ -501,7 +504,7 @@ Email::Simple::Header - the header of an Email::Simple message
 
 =head1 VERSION
 
-version 2.219
+version 2.220
 
 =head1 SYNOPSIS
 

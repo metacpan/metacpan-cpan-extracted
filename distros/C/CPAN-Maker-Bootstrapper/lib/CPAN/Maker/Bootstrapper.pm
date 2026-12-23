@@ -3,7 +3,7 @@ package CPAN::Maker::Bootstrapper;
 use strict;
 use warnings;
 
-use CLI::Simple ();
+use CLI::Simple 2.8.0 ();
 use CLI::Simple::Constants qw(:booleans);
 use IO::Interactive qw(is_interactive);
 
@@ -13,9 +13,9 @@ with 'CPAN::Maker::Role::ModuleUtils';
 
 CLI::Simple->import(qw(:roles .roles/*/role.yml));
 
-our $VERSION   = '2.6.4';
-our $GIT_SHA   = '36d036e3fc3aab2a248ed656596863049a5eec2a';
-our $GIT_DIRTY = '2.0.0-38-g36d036e3fc3aab2a248ed656596863049a5eec2a';
+our $VERSION   = '2.6.7';
+our $GIT_SHA   = '025c635c580d82aae70b9b32d64024338677be8a';
+our $GIT_DIRTY = '2.0.0-46-g025c635c580d82aae70b9b32d64024338677be8a';
 
 with 'CPAN::Maker::Bootstrapper::Role::Init';
 
@@ -1370,9 +1370,13 @@ F<~/.local/share/bash-completion/completions/E<lt>aliasE<gt>>.
  # then, as it instructs:
  source ~/.local/share/bash-completion/completions/<alias>
 
-The target depends on the modulino, so it will build F<bin/E<lt>aliasE<gt>>
-first if needed. Completion is only available for modulinos that
-subclass C<CLI::Simple>.
+The target depends on the modulino, the project's primary YAML manifest
+(if present), and registered F<.roles/*/role.yml> manifests. Changes to
+these files or plugin registrations cause completion to be regenerated.
+Install changes to the primary manifest before generating completion if
+your application loads it from its installed share directory.
+
+Completion is only available for modulinos that subclass C<CLI::Simple>.
 
 =item C<make help>
 
@@ -1877,7 +1881,7 @@ Filters C<source-file> to STDOUT, substituting C<@TOKEN@> placeholders
 with values drawn from the environment (or from a C<--vars-file>). This
 is the mechanism the generated F<Makefile> uses to turn F<.pm.in> and
 F<.pl.in> sources into their built C<.pm>/C<.pl> counterparts -- for
-example filling C<2.6.4> from the F<VERSION> file or
+example filling C<2.6.7> from the F<VERSION> file or
 C<@BUILD_DATE@> at build time.
 
 A placeholder is required to have a value only when it appears in live
@@ -2173,7 +2177,8 @@ extension's commands and options with those provided by
 C<CPAN::Maker::Bootstrapper>.
 
 When an extension is added to a project, C<add-plugin> verifies that
-F<role.yml> exists and that its declared roles can be loaded.
+F<role.yml> exists, that the merged manifest is valid, and that the
+roles contributed by the extension can be loaded.
 
 =head3 Perl Roles
 
@@ -2260,22 +2265,48 @@ Extension commands are registered through their F<role.yml>
 manifests. When C<cmb> recognizes a command, C<CLI::Simple> composes
 the roles associated with that command using C<Role::Tiny>.
 
-Option specifications are registered globally across all loaded
-manifests. This is necessary because command-line arguments must be
-parsed before the selected command and its roles can be determined.
+Role declarations may use the original scalar class name or a mapping
+containing a description and references to command-specific options.
+For example:
+
+  roles:
+    example-list:
+      role: CPAN::Maker::Bootstrapper::Role::Example
+      description: List resources
+    example-create:
+      role: CPAN::Maker::Bootstrapper::Role::Example
+      description: Create a resource
+      options:
+        - example-name
+      required:
+        - example-name
+  options:
+    - spec: example-name=s
+      description: Resource name
+
+C<cmb -h> lists the registered commands. C<cmb example-create -h>
+(or C<cmb help example-create>) displays the command's description and
+available options, including required options. Help does not execute
+the command or load its role.
+
+Option specifications are declared once at the top level of the
+manifest. Options not referenced by a command's C<options> list remain
+global. A command-specific list references canonical option names,
+not Getopt specifications. Core Bootstrapper options must remain global
+because the common initialization role depends on their accessors. Do
+not list core options in a plugin's C<options> references; they are
+already available to every command. They may be referenced by
+C<required> when appropriate.
 
 Extension authors should prefix option names with an identifier
 associated with their extension to avoid collisions with core options
-or options provided by other extensions.
+or options provided by other extensions, for example C<example-model>
+or C<example-max-items>. Option names and aliases must be unique across
+all registered manifests.
 
-For example, an extension named C<example> might declare:
-
-  example-model=s
-  example-max-items=i
-
-Option names and aliases must be unique across all registered
-manifests. The prefix is a convention, not a requirement imposed by
-C<CLI::Simple>.
+Extensions may also define command groups using nested C<commands>
+mappings inside role declarations, with roles and options inherited
+by descendants. See L<CLI::Simple> for the complete manifest format.
 
 =head2 Extension Configuration
 
@@ -3758,7 +3789,7 @@ are managed separately and are not part of the distribution metadata.
 
 =head1 VERSION
 
-This documentation refers to version 2.6.4
+This documentation refers to version 2.6.7
 
 =head1 AUTHOR
 

@@ -20,7 +20,7 @@ use Time::HiRes qw(time);
 
 use Role::Tiny;
 
-our $VERSION = '2.6.4';
+our $VERSION = '2.6.7';
 
 ########################################################################
 sub cmd_install {
@@ -223,7 +223,16 @@ sub _import_project {
     push @args, sprintf q{NO_ECHO='%s'}, $ENV{NO_ECHO};
   }
 
-  my $syntax_checking = $ENV{SYNTAX_CHECKING} // 'on';
+  my $syntax_checking = choose {
+    return $ENV{SYNTAX_CHECKING}
+      if exists $ENV{SYNTAX_CHECKING};
+
+    return 'off'
+      if !$self->get_syntax;
+
+    return 'on';
+  };
+
   push @args, sprintf q{SYNTAX_CHECKING='%s'}, $syntax_checking;
 
   my $lint = $ENV{LINT} // 'off';

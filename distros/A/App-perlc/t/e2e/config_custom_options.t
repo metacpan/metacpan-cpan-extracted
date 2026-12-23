@@ -5,12 +5,14 @@ use warnings;
 
 use Test2::V0;
 
-plan 5;
+plan 7;
 
-use Carp qw(confess);
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
+use App::perlc::Path qw(path);
+
+use Local::NamedArgs;
 use Local::PerlcTest qw(
     make_lib_dir
     run_perlc
@@ -35,7 +37,7 @@ subtest 'custom options' => sub {
     my $result = run_perlc( qw(config add no-soap), '--lib', $lib_dir, '--ignore', 'Soap::' );
     is( $result->{exit}, 2, 'a new custom option requires a description' );
     is( $result->{stderr},
-        "The custom option no-soap is new, so needs a --description.\n\nRun perlc config --help for usage.\n",
+        "--no-soap is neither a perlc option nor a saved custom option.  To add it, give a --description.\n\nRun perlc config --help for usage.\n",
         'explains why, then where the usage is'
       );
 
@@ -50,7 +52,7 @@ subtest 'custom options' => sub {
     is( $result->{exit}, 0, 'the custom option is accepted' ) or diag $result->{stderr};
 
     chomp( my $script_path = $result->{stdout} );
-    my $script = Path::Tiny::path($script_path);
+    my $script = path($script_path);
     my @used   = $script->slurp_utf8 =~ /^.* use (\S+) \(\);/mg;
     is( \@used, [qw(Foo Legacy::Old)], 'and applies its --ignore' );
     $script->remove;
@@ -59,7 +61,7 @@ subtest 'custom options' => sub {
     is( $result->{exit}, 0, 'the custom option may be abbreviated' ) or diag $result->{stderr};
 
     chomp( $script_path = $result->{stdout} );
-    $script = Path::Tiny::path($script_path);
+    $script = path($script_path);
     @used   = $script->slurp_utf8 =~ /^.* use (\S+) \(\);/mg;
     is( \@used, [qw(Foo Legacy::Old)], 'and still applies its --ignore' );
     $script->remove;
@@ -84,7 +86,7 @@ subtest 'custom options are saved sorted by name' => sub {
     run_perlc( qw(config add zeta),  '--lib', $lib_dir, '--description', 'Last' );
     run_perlc( qw(config add alpha), '--lib', $lib_dir, '--description', 'First' );
 
-    my @saved_names = $lib_dir->child('.perlcrc')->slurp_utf8 =~ /^    name: (\S+)$/mg;
+    my @saved_names = $lib_dir->child('.perlcrc')->slurp_utf8 =~ /^    name: (\S+)\n/mg;
     is( \@saved_names, [qw(alpha zeta)], 'whatever order they were added in' );
 };
 
@@ -117,15 +119,116 @@ subtest 'a custom option named after the action' => sub {
     is( $result->{stdout}, "--testdb  # Point to the test db\n", 'and lists everything saved' );
 };
 
+subtest 'a custom option may be named with its dashes' => sub {
+    my @cases = (
+        {   test_name   => 'a flag',
+            custom_args => [qw(--description Skip --ignore Soap::)],
+            name        => 'no-soap',
+            name_to_add => 'no-soap',
+            delete_args => [qw(--ignore Soap::)],
+        },
+        {   test_name   => 'one taking a value',
+            custom_args => [qw(--description Check --ignore NAMESPACE)],
+            name        => 'skip-one',
+            name_to_add => 'skip-one=NAMESPACE',
+            delete_args => [qw(--ignore NAMESPACE)],
+        },
+    );
+
+    plan 11 * @cases;
+
+    for my $case (@cases) {
+        my $args        = Local::NamedArgs->new(%$case);
+        my $test_name   = $args->get_r('test_name');
+        my $custom_args = $args->get_r('custom_args');
+        my $name        = $args->get_r('name');
+        my $name_to_add = $args->get_r('name_to_add');
+        my $delete_args = $args->get_r('delete_args');
+
+        $args->done;
+
+        my $lib_dir        = make_lib_dir( \%files );
+        my $dashed_lib_dir = make_lib_dir( \%files );
+
+        # Each command without dashes, then with them, on lib dirs otherwise alike
+        my @commands = (
+            [ 'add',    $name_to_add, @$custom_args ],
+            [ 'add',    $name,        qw(--ignore Legacy::) ],
+            [ 'list',   $name ],
+            [ 'delete', $name, @$delete_args ],
+            [ 'delete', $name ],
+        );
+
+        for my $command (@commands) {
+            my ( $action, $name_given, @options ) = @$command;
+
+            my $result        = run_perlc( 'config', $action, $name_given,     '--lib', $lib_dir,        @options );
+            my $dashed_result = run_perlc( 'config', $action, "--$name_given", '--lib', $dashed_lib_dir, @options );
+
+            is( $dashed_result->{exit},   0,                 "$test_name: $action exits 0" ) or diag $dashed_result->{stderr};
+            is( $dashed_result->{stdout}, $result->{stdout}, "$test_name: $action prints the same with dashes" );
+        }
+
+        is( $dashed_lib_dir->child('.perlcrc')->slurp_utf8,
+            $lib_dir->child('.perlcrc')->slurp_utf8,
+            "$test_name: saves the same with dashes"
+          );
+    }
+};
+
+subtest 'after the action, a perlc option is saved as a default' => sub {
+    plan 2;
+
+    my $lib_dir = make_lib_dir( \%files );
+
+    my $result = run_perlc( qw(config add --ign Soap::), '--lib', $lib_dir );
+    is( $result->{exit},   0,                   'even abbreviated' ) or diag $result->{stderr};
+    is( $result->{stdout}, "--ignore Soap::\n", 'under its full name' );
+};
+
 subtest 'mistakes in a config subcommand are explained' => sub {
     my @cases = (
-        {   test_name        => 'a name given with dashes',
+        {   test_name        => 'a new name given with dashes',
             args             => [qw(config add --no-soap)],
-            expected_message => "Unknown option: no-soap",
+            expected_message =>
+                '--no-soap is neither a perlc option nor a saved custom option.  To add it, give a --description.',
         },
-        {   test_name        => 'a name taking a value given with dashes',
+        {   test_name        => 'a new name taking a value given with dashes',
             args             => [qw(config add --db=DATABASE)],
-            expected_message => "Unknown option: db",
+            expected_message => '--db is neither a perlc option nor a saved custom option.  To add it, give a --description.',
+        },
+        {   test_name        => 'a mistyped option with =',
+            args             => [qw(config add --ignroe=QA/)],
+            expected_message => '--ignroe is neither a perlc option nor a saved custom option.  To add it, give a --description.',
+        },
+        {   test_name        => 'a mistyped option, then its value',
+            args             => [qw(config add --ignroe QA/)],
+            expected_message => '--ignroe is neither a perlc option nor a saved custom option.  To add it, give a --description.',
+        },
+        {   test_name        => 'a mistyped option to delete, then its value',
+            args             => [qw(config delete --ignroe QA/)],
+            expected_message => '--ignroe is neither a perlc option nor a saved custom option.',
+        },
+        {   test_name        => 'listing a name with dashes that is not saved',
+            args             => [qw(config list --nope)],
+            expected_message => '--nope is neither a perlc option nor a saved custom option.',
+        },
+        {   test_name        => 'a name with dashes after an unknown action',
+            args             => [qw(config remove --no-soap)],
+            expected_message => 'Unknown config action: remove.  It may be add, delete or list.',
+        },
+        {   test_name        => 'a name with dashes without an action',
+            args             => [qw(config --no-soap)],
+            expected_message => 'Unknown option: no-soap',
+        },
+        {   test_name        => 'a name with dashes after the options',
+            args             => [qw(config add --ignore Foo --no-soap)],
+            expected_message => 'Unknown option: no-soap',
+        },
+        {   test_name        => 'a name with three dashes',
+            args             => [qw(config add ---no-soap --description x)],
+            expected_message => 'The custom option -no-soap may only contain letters, numbers, underscores, and dashes, '
+                . 'and must not start with a dash or underscore.',
         },
         {   test_name        => 'a name after the options',
             args             => [qw(config add --ignore Foo no-soap)],
@@ -142,11 +245,15 @@ subtest 'mistakes in a config subcommand are explained' => sub {
         },
         {   test_name        => 'listing a custom option that is not saved',
             args             => [qw(config list nope)],
-            expected_message => 'The custom option nope is not saved.',
+            expected_message => '--nope is neither a perlc option nor a saved custom option.',
         },
         {   test_name        => 'deleting a custom option that is not saved',
             args             => [qw(config delete nope)],
-            expected_message => 'The custom option nope is not saved.',
+            expected_message => '--nope is neither a perlc option nor a saved custom option.',
+        },
+        {   test_name        => 'a name that is not saved, before an unknown option',
+            args             => [qw(config delete nope --bogus)],
+            expected_message => '--nope is neither a perlc option nor a saved custom option.',
         },
         {   test_name        => 'a custom option named config',
             args             => [qw(config add config --description x)],
@@ -163,12 +270,13 @@ subtest 'mistakes in a config subcommand are explained' => sub {
     my $lib_dir = make_lib_dir( \%files );
 
     for my $case (@cases) {
-        my $test_name        = delete $case->{test_name}        // confess 'test_name is required';
-        my $args             = delete $case->{args}             // confess 'args is required';
-        my $expected_message = delete $case->{expected_message} // confess 'expected_message is required';
-        my $help_command     = delete $case->{help_command}     // 'perlc config --help';
+        my $named_args       = Local::NamedArgs->new(%$case);
+        my $test_name        = $named_args->get_r('test_name');
+        my $args             = $named_args->get_r('args');
+        my $expected_message = $named_args->get_r('expected_message');
+        my $help_command     = $named_args->get_o( 'help_command', 'perlc config --help' );
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $named_args->done;
 
         my $result = run_perlc( @$args, '--lib', $lib_dir );
 

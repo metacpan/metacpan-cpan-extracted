@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Script::Common;
-$Bitcoin::Crypto::Script::Common::VERSION = '4.006';
+$Bitcoin::Crypto::Script::Common::VERSION = '4.007';
 use v5.14;
 use warnings;
 

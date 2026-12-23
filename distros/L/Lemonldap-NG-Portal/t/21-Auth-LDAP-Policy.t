@@ -7,6 +7,8 @@ require 't/test-lib.pm';
 
 use lib 't/lib';
 
+use_ok('Lemonldap::NG::Portal::Lib::Net::LDAP');
+
 my $res;
 
 no warnings 'once';
@@ -24,6 +26,7 @@ SKIP: {
       PE_PP_PASSWORD_EXPIRES_SOON
       PE_PP_CHANGE_AFTER_RESET
       PE_PP_PASSWORD_TOO_SHORT
+      PE_LDAPERROR
     );
 
     my %ini = (
@@ -102,7 +105,104 @@ SKIP: {
         );
         runTests($client);
     };
+
+    # With two schemes in olcPasswordHash, the Password Modify extended
+    # operation (ldapSetPassword) sends two values, which the ppolicy overlay
+    # refuses with constraintViolation and a password policy control that
+    # carries no error. The portal must report the error instead of a success
+    subtest "Password Modify refused by ppolicy without error code" => sub {
+        plan skip_all => 'slapmodify (OpenLDAP 2.5+) is required'
+          unless -x $main::slapmodify_bin;
+        resetLdapData( config => <<'EOT' );
+dn: olcDatabase={-1}frontend,cn=config
+changetype: modify
+add: olcPasswordHash
+olcPasswordHash: {SSHA}
+olcPasswordHash: {SHA}
+EOT
+        my $client = LLNG::Manager::Test->new( {
+                ini => {
+                    %ini,
+                    authentication           => 'LDAP',
+                    userDB                   => 'Same',
+                    passwordDB               => 'LDAP',
+                    ldapSetPassword          => 1,
+                    ldapChangePasswordAsUser => 1,
+                }
+            }
+        );
+
+        ok(
+            $res = $client->_post(
+                '/', IO::String->new('user=dwho&password=dwho'),
+                length => 23,
+            ),
+            'Auth query'
+        );
+        expectOK($res);
+        my $id = expectCookie($res);
+
+        my $query =
+          'oldpassword=dwho&newpassword=Newp1@&confirmpassword=Newp1@';
+        ok(
+            $res = $client->_post(
+                '/', IO::String->new($query),
+                cookie => "lemonldap=$id",
+                accept => 'text/html',
+                length => length($query),
+            ),
+            'Change password'
+        );
+        my $match = 'trmsg="' . PE_LDAPERROR . '"';
+        ok( $res->[2]->[0] =~ /$match/, 'LDAP error reported' );
+        $client->logout($id);
+
+        ok(
+            $res = $client->_post(
+                '/', IO::String->new('user=dwho&password=Newp1@'),
+                length => 25,
+            ),
+            'Auth query with the refused password'
+        );
+        expectReject($res);
+
+        ok(
+            $res = $client->_post(
+                '/', IO::String->new('user=dwho&password=dwho'),
+                length => 23,
+            ),
+            'Auth query with the old password'
+        );
+        expectOK($res);
+        $client->logout( expectCookie($res) );
+        resetLdapData();
+    };
 }
+
+subtest 'convertSec boundaries' => sub {
+    my $l = bless {}, 'Lemonldap::NG::Portal::Lib::Net::LDAP';
+
+    # [ seconds, days, hours, minutes, seconds ]
+    my @cases = (
+        [ 0,     0, 0,  0,  0 ],
+        [ 59,    0, 0,  0,  59 ],
+        [ 60,    0, 0,  1,  0 ],
+        [ 61,    0, 0,  1,  1 ],
+        [ 3599,  0, 0,  59, 59 ],
+        [ 3600,  0, 1,  0,  0 ],
+        [ 3601,  0, 1,  0,  1 ],
+        [ 86399, 0, 23, 59, 59 ],
+        [ 86400, 1, 0,  0,  0 ],
+        [ 86401, 1, 0,  0,  1 ],
+        [ 90061, 1, 1,  1,  1 ],
+    );
+
+    foreach my $case (@cases) {
+        my ( $sec, @expected ) = @$case;
+        is_deeply( [ $l->convertSec($sec) ],
+            \@expected, "convertSec($sec) = @expected" );
+    }
+};
 
 sub runTests {
     my ($client) = @_;
@@ -141,7 +241,7 @@ sub runTests {
                 'newpassword', 'confirmpassword' );
             $query =~ s/((?:confirm|new)password)=/$1=Newp1@/g;
             if ( $client->p->conf->{hideOldPassword} ) {
-                $query =~ s/(oldpassword)=\d{10}_\d+/$1=1234567890_12345/;
+                $query =~ s/(oldpassword)=\d{10}_[0-9a-f]+/$1=1234567890_12345/;
             }
             else {
                 $query =~ s/(oldpassword)=$user/$1=xxxx/;
@@ -176,7 +276,7 @@ sub runTests {
             if ( $client->p->conf->{hideOldPassword} ) {
                 ok(
                     $res->[2]->[0] =~
-m%<input id="oldpassword" name="oldpassword" type="hidden" value="\d{10}_\d+" aria-required="true">%,
+m%<input id="oldpassword" name="oldpassword" type="hidden" value="\d{10}_[0-9a-f]+" aria-required="true">%,
                     ' oldpassword token found'
                   )
                   or print STDERR Dumper( $res->[2]->[0], 'oldpassword token' );
@@ -453,7 +553,7 @@ m%<input id="staticUser" type="text" readonly class="form-control" value="$user"
         if ( $client->p->conf->{hideOldPassword} ) {
             ok(
                 $res->[2]->[0] =~
-m%<input id="oldpassword" name="oldpassword" type="hidden" value="\d{10}_\d+" aria-required="true">%,
+m%<input id="oldpassword" name="oldpassword" type="hidden" value="\d{10}_[0-9a-f]+" aria-required="true">%,
                 ' oldpassword token found'
             ) or print STDERR Dumper( $res->[2]->[0], 'oldpassword token' );
         }

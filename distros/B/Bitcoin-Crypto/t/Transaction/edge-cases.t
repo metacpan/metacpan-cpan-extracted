@@ -3,6 +3,7 @@ use Crypt::Digest::SHA256 qw(sha256);
 use Bitcoin::Crypto qw(btc_script btc_transaction btc_prv btc_utxo);
 use Bitcoin::Crypto::Util qw(to_format);
 use Bitcoin::Crypto::Constants qw(:sighash);
+use Bitcoin::Crypto::Transaction::Input;
 
 use lib 't/lib';
 use TransactionStore;
@@ -329,7 +330,7 @@ subtest 'should automatically enfore cleanstack rule on P2SH nested in P2WSH' =>
 
 	my $ex = dies { $tx->verify };
 	isa_ok $ex, 'Bitcoin::Crypto::Exception::TransactionScript';
-	like $ex, qr{\Qsegwit redeem script: execution yielded failure\E}, 'fail reason ok';
+	like $ex, qr{\Qinvalid state after execution\E}, 'fail reason ok';
 };
 
 subtest 'setting rbf on transaction should refresh digest' => sub {
@@ -352,6 +353,41 @@ subtest 'setting rbf on transaction should refresh digest' => sub {
 	my $digest1 = $tx->get_digest_object(signing_index => 0);
 	$tx->set_rbf;
 	ok $tx->get_digest_object(signing_index => 0) != $digest1, 'digest object refreshed ok';
+};
+
+subtest 'taproot signer should dump without error at the end of the script' => sub {
+	$tx = btc_transaction->new;
+	$tx->add_input(
+		utxo => btc_utxo->new(
+			txid => "\x01" x 32,
+			output_index => 0,
+			output => {
+				locking_script => [address => $prv->get_public_key->get_taproot_address],
+				value => 1000,
+			},
+		),
+	);
+
+	$tx->add_output(
+		value => 1000,
+		locking_script => [NULLDATA => 'rbf'],
+	);
+
+	my $signer = $tx->sign(signing_index => 0);
+
+	$signer->add_signature($prv);
+	ok lives { $signer->dump }, 'dumping survives ok';
+};
+
+subtest 'should die with a proper error when deserializing input with cutoff sequence' => sub {
+	my $prev_hash = "\x01" x 32;
+	my $prev_input = "\x00" x 4;
+	my $input = "$prev_hash$prev_input\x00\x01";
+
+	my $pos = 0;
+	isa_ok dies { Bitcoin::Crypto::Transaction::Input->from_serialized($input, pos => \$pos) },
+		['Bitcoin::Crypto::Exception::Transaction'],
+		'input deserialization error ok';
 };
 
 done_testing;

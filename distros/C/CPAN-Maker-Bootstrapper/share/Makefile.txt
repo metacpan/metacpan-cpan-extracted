@@ -84,15 +84,15 @@ endef
 
 $(eval $(call find-files,PERL_MODULES,lib,*.pm.in))
 
-ifeq ($(strip $(PERL_MODULES)),)
-ifneq ($(strip $(MODULE_PATH)),)
-PERL_MODULES := $(MODULE_PATH)
-endif
-endif
+# The primary module and unit test may not exist on the first build.
+PERL_MODULES := $(sort $(PERL_MODULES) $(MODULE_PATH))
 
 $(eval $(call find-files,BIN_FILES,bin,*.in))
 $(eval $(call find-files,TESTS,t,*.t,*.p[ml]))
 $(eval $(call find-files,SOURCE_FILES,lib bin,*.p[ml].in))
+
+SOURCE_FILES := $(sort $(SOURCE_FILES) $(PERL_MODULES))
+TESTS := $(sort $(TESTS) $(UNIT_TEST_NAME))
 
 SOURCE_FILES_IN := $(addsuffix .in,$(SOURCE_FILES))
 
@@ -257,12 +257,15 @@ README.md: $(MODULE_PATH)
 else
 # Generate README.md from a Markdown template
 README.md: README.md.in
-	$(NO_ECHO)if [[ -z "$(MD_UTILS)" ]]; then \
+	$(NO_ECHO)readme="$$(mktemp)"; trap 'rm -f $$readme' EXIT; \
+	if [[ -z "$(MD_UTILS)" ]]; then \
 	  echo "WARNING: install Markdown::Render to generate .md files"; \
-	  cp $< $@; \
+	  cp $< $$readme; \
 	else \
-	  $(MD_UTILS) $< > $@; \
-	fi
+	  $(MD_UTILS) $< > $$readme; \
+	fi; \
+	version="$(VERSION)"; \
+	sed -e "s/[@]PACKAGE_VERSION[@]/$$version/g" $$readme > $@
 endif
 
 ifneq ($(scan_on),)
@@ -388,7 +391,7 @@ buildspec.yml.tmpl:
 buildspec.yml: | buildspec.yml.tmpl
 	$(call gen-vars-file,buildspec.yml.tmpl.vars)
 	$(NO_ECHO)buildspec=$$(mktemp); \
-	trap 'rm -f buildspec.yml.tmpl.vars' EXIT; \
+	trap 'rm -f buildspec.yml.tmpl.vars $$buildspec' EXIT; \
 	specfile="$(PROJECT_NAME)"; \
 	specfile="$${specfile,,}.yml"; \
 	if [[ -e "$$specfile" ]]; then \
@@ -431,7 +434,9 @@ CLEANFILES += \
 clean-local::
 
 clean: clean-local ## removes temporary build artifacts
-	$(NO_ECHO)rm -f $(CLEANFILES)
+	$(NO_ECHO)rm -f $(CLEANFILES); \
+	find lib -name '*.pm' -delete
+
 
 .PHONY: basedir
 basedir:
@@ -478,4 +483,34 @@ extra-files.mk: extra-files
 ifeq ($(BOOTSTRAP_BUILD),)
 -include extra-files.mk
 endif
+
+########################################################################
+# make install
+########################################################################
+.PHONY: install
+install: $(TARBALL) ## install the tarball to your $(HOME)/lib/perl5 directory
+	$(NO_ECHO)if [[ -n "$(CPM)" ]]; then \
+	  $(CPM) install \
+	    -L $(HOME) \
+	    --resolver 02packages,https://cpan.openbedrock.net/orepan2 \
+	    --verbose \
+	    --show-build-log-on-failure $<; \
+	elif [[ -n "$(CARTON)" ]]; then \
+	  test -n "$(SKIP_TESTS)" && skip_tests='-n'; \
+	  PERL_CPANM_OPT='' cpanm $$skip_tests -v -l $(HOME) $<; \
+	fi
+
+########################################################################
+# make archive
+########################################################################
+.PHONY: archive $(PROJECT_NAME)-$(VERSION)-archive.tar.gz
+archive: $(PROJECT_NAME)-$(VERSION)-archive.tar.gz ## create a git archive of the currently stage and tracked files
+
+$(PROJECT_NAME)-$(VERSION)-archive.tar.gz:
+	$(NO_ECHO)git archive \
+	  --format=tar.gz \
+	  --prefix=$(PROJECT_NAME)/ \
+	  -o $@ $$(stash=$$(git stash create); \
+	echo $${stash:-HEAD}); \
+	ls -arlt $@
 

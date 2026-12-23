@@ -47,7 +47,8 @@ launched when a message enter in the main events channel.
 
 =head1 METHODS
 
-Except C<applyConf>, all this methods must exist in a Message Broker.
+Except C<applyConf> and C<lostMessages>, all this methods must exist in a
+Message Broker.
 
 =head2 new
 
@@ -120,6 +121,14 @@ Arguments:
 
 Optional method called after configuration save. It is used only with default
 message broker to launch previous behavior: call all "reload URLs".
+
+=head2 lostMessages
+
+Optional method, called on the reader after each read of the main events
+channel. Returns true, once, when the broker connected after a lost
+connection or a failed attempt of the same process: the messages published
+meanwhile are lost, so LLNG checks the configuration. A first connection after
+a fork does not count.
 
 =head1 MESSAGE FORMAT
 

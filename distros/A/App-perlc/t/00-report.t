@@ -66,7 +66,7 @@ sub makefile_args {
 
 sub git_version {
     open my $fh, '-|', 'git', '--version' or return 'N/A';
-    my $output = <$fh> // '';
+    my $output = <$fh> || '';
     close $fh or return 'N/A';
 
     my $git_version = $output =~ /(\d+(?:\.\d+)+)/ ? $1 : 'N/A';

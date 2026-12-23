@@ -56,11 +56,48 @@ count(2);
 # Try to compare confs 1 & 2
 $res = &client->jsonResponse('/view/diff/1/2');
 
-ok( $res->[1]->{captcha_login_enabled} eq '1', 'Key found' );
-ok( $res->[1]->{captcha_mail_enabled} eq '0',  'Key found' );
-ok( 7 == keys %{ $res->[1] },                  'Right number of keys found' )
+ok( $res->[1]->{captcha_mail_enabled} eq '0', 'Key found' );
+
+# captcha_login_enabled has changed too, but it is listed in viewerHiddenKeys
+ok( !exists $res->[0]->{captcha_login_enabled}, 'Hidden key not sent (old)' )
   or print STDERR Dumper($res);
+ok( !exists $res->[1]->{captcha_login_enabled}, 'Hidden key not sent (new)' )
+  or print STDERR Dumper($res);
+ok( 6 == keys %{ $res->[1] }, 'Right number of keys found' )
+  or print STDERR Dumper($res);
+count(4);
+
+# The full configuration export must hide viewerHiddenKeys too (#3621)
+$res = &client->jsonResponse( '/view/2', 'full=1' );
+ok( ref($res) eq 'HASH', 'Full configuration exported' ) or explain($res);
+ok( !exists $res->{captcha_login_enabled}, 'Hidden key not in full export' )
+  or explain($res);
+ok( exists $res->{captcha_mail_enabled}, 'Visible key in full export' )
+  or explain($res);
 count(3);
+
+# The normal Manager export must not be filtered
+$res = &client->jsonResponse( '/confs/2', 'full=1' );
+ok( exists $res->{captcha_login_enabled},
+    'Hidden key still exported by the Manager' )
+  or explain($res);
+count(1);
+
+# Hidden keys are removed at any level of the diff, without modifying the
+# structures shared with the configurations
+{
+    my $node = { rp1 => { secret => 's', name => 'n' } };
+    my $diff = Lemonldap::NG::Manager::Viewer::_filterHiddenKeys(
+        { secret => 1, nodes => $node, list => [ { secret => 2, a => 3 } ] },
+        { secret => 1 } );
+    is_deeply(
+        $diff,
+        { nodes => { rp1 => { name => 'n' } }, list => [ { a => 3 } ] },
+        'Hidden keys removed at every level'
+    );
+    ok( $node->{rp1}->{secret}, 'Original structure untouched' );
+    count(2);
+}
 
 # Try to display previous conf
 $res = &client->jsonResponse('/view/1');

@@ -40,7 +40,13 @@ sub newSession {
                 _session_kind => $kind,
                 (
                     defined $sfaDevices
-                    ? ( _2fDevices => to_json($sfaDevices) )
+                    ? (
+                        _2fDevices => (
+                            ref($sfaDevices)
+                            ? to_json($sfaDevices)
+                            : $sfaDevices
+                        )
+                      )
                     : ()
                 ),
             }
@@ -755,5 +761,19 @@ checkSearchNotFound("uid=m*&type=TOTP");
 checkSearch( "uid=dwho&type=TOTP", [qw/dwho/] );
 checkSearchNotFound("uid=dwho&type=Yubikey");
 checkSearch( "type=TOTP&type=WebAuthn", [qw/dwho/] );
+
+# Corrupted _2fDevices values (raw strings): they still match the "type"
+# pre-filter but must be returned as an empty list, not break the search
+newSession(
+    'clara',      '127.10.0.1',
+    'Persistent', '[{"type":"TOTP","name":"truncated"'
+);
+newSession( 'yaz', '127.10.0.1', 'Persistent',
+    '{"type":"TOTP","name":"hash"}' );
+$result = checkSearch( "uid=clara", [qw/clara/] );
+is_deeply( $result->[0]->{secondFactors},
+    [], "Undecodable devices: empty list" );
+$result = checkSearch( "uid=yaz", [qw/yaz/] );
+is_deeply( $result->[0]->{secondFactors}, [], "Non-list devices: empty list" );
 
 done_testing();

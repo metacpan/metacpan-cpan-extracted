@@ -1,6 +1,19 @@
+0.03   22.12.2026
+    - validate formula syntax and apply consistent numeric literal rules
+      (whitespace separates tokens, numeric literals take precedence over
+      variable keys, and standalone decimal literals return numeric values)
+    - expose syntax errors without evaluating formulas
+    - support unary minus in operand position
+    - add checked binary64 and exact Math::BigInt arithmetic
+    - use the configured missing-variable value or callback
+    - stop evaluation and return the error handler's result on failure
+    - require a formula at construction and declare the Perl minimum
+    - clarify and proofread the documentation
+    - add repository instructions for coding agents
+
 0.02    1 July 2021
-    - add division operator (thanks domm)
-    - strict constructor
+    - add the division operator (thanks to domm)
+    - use a strict constructor
 
 0.01 Thu 28 May 09:19:08 CEST 2015
     - initial release

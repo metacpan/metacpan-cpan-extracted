@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::PSBT::Map;
-$Bitcoin::Crypto::PSBT::Map::VERSION = '4.006';
+$Bitcoin::Crypto::PSBT::Map::VERSION = '4.007';
 use v5.14;
 use warnings;
 

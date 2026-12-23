@@ -6,6 +6,7 @@ use File::Copy "cp";
 use LWP::UserAgent;
 use LWP::Protocol::PSGI;
 use MIME::Base64;
+use POSIX qw(strftime);
 
 BEGIN {
     require 't/test-lib.pm';
@@ -13,7 +14,7 @@ BEGIN {
 }
 
 my $debug = $ENV{DEBUG} ? 'debug' : 'error';
-my ( $issuer, $sp, $res );
+my ( $issuer, $sp, $sp2, $res );
 
 # Redefine LWP methods for tests
 LWP::Protocol::PSGI->register( denyLwpRequests() );
@@ -27,6 +28,7 @@ SKIP: {
     # Initialization
     $issuer = register( 'issuer', \&issuer );
     $sp     = register( 'sp',     \&sp );
+    $sp2    = register( 'sp2',    \&sp2 );
 
     subtest "Test logging in to a federated IDP" => sub {
 
@@ -133,6 +135,71 @@ SKIP: {
         );
     };
 
+    # #3872: a federated IDP loaded without any template must get secure
+    # defaults: an unsigned (forged) response must be rejected
+    subtest "Unsigned response from a federated IDP without template" => sub {
+        my $idp = 'https://idp4.crous-lorraine.fr/idp/shibboleth';
+        ok(
+            $res = $sp2->_get(
+                '/',
+                accept => 'text/html',
+                query  => buildForm( { idp => $idp } )
+            ),
+            'Start login to federated IDP'
+        );
+        my ( $host, $url, $query ) =
+          expectAutoPost( $res, "idp4.crous-lorraine.fr",
+            "/idp/profile/SAML2/POST/SSO", "SAMLRequest" );
+        my $requestId =
+          expectXPath( expectSamlRequest($query), '/samlp:AuthnRequest/@ID' );
+        is(
+            $sp2->p->loadedModules->{'Lemonldap::NG::Portal::Auth::SAML'}
+              ->idpOptions->{$idp}
+              ->{samlIDPMetaDataOptionsCheckSSOMessageSignature},
+            1, 'Signature check enabled by default'
+        );
+
+        # Forge an unsigned response for this request (large validity window
+        # because Lasso does not see the Time::Fake offset)
+        my $now      = strftime( "%Y-%m-%dT%H:%M:%SZ", gmtime(time) );
+        my $before   = strftime( "%Y-%m-%dT%H:%M:%SZ", gmtime( time - 3600 ) );
+        my $later    = strftime( "%Y-%m-%dT%H:%M:%SZ", gmtime( time + 3600 ) );
+        my $acs      = 'http://auth.sp2.com/saml/proxySingleSignOnPost';
+        my $entityID = 'http://auth.sp2.com/saml/metadata';
+        my $forged   = <<"EOT";
+<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_forgedresponse" Version="2.0" IssueInstant="$now" Destination="$acs" InResponseTo="$requestId">
+<saml:Issuer>$idp</saml:Issuer>
+<samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status>
+<saml:Assertion ID="_forgedassertion" Version="2.0" IssueInstant="$now">
+<saml:Issuer>$idp</saml:Issuer>
+<saml:Subject>
+<saml:NameID Format="urn:oasis:names:tc:SAML:2.0:nameid-format:transient">dwho</saml:NameID>
+<saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer">
+<saml:SubjectConfirmationData NotOnOrAfter="$later" Recipient="$acs" InResponseTo="$requestId"/>
+</saml:SubjectConfirmation>
+</saml:Subject>
+<saml:Conditions NotBefore="$before" NotOnOrAfter="$later">
+<saml:AudienceRestriction><saml:Audience>$entityID</saml:Audience></saml:AudienceRestriction>
+</saml:Conditions>
+<saml:AuthnStatement AuthnInstant="$now" SessionIndex="_forgedsession">
+<saml:AuthnContext><saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport</saml:AuthnContextClassRef></saml:AuthnContext>
+</saml:AuthnStatement>
+</saml:Assertion>
+</samlp:Response>
+EOT
+        my $body =
+          buildForm( { SAMLResponse => encode_base64( $forged, '' ) } );
+        ok(
+            $res = $sp2->_post(
+                '/saml/proxySingleSignOnPost', IO::String->new($body),
+                accept => 'text/html',
+                length => length($body),
+            ),
+            'Post forged SAML response'
+        );
+        expectPortalError( $res, 57, 'Unsigned response is rejected' );
+        ok( !getCookies($res)->{lemonldap}, 'No session created' );
+    };
 }
 
 clean_sessions();
@@ -229,6 +296,32 @@ sub sp {
                 samlOrganizationDisplayName       => "SP",
                 samlOrganizationName              => "SP",
                 samlOrganizationURL               => "http://www.sp.com",
+                samlServicePublicKeySig           => saml_key_sp_public_sig,
+                samlServicePrivateKeyEnc          => saml_key_sp_private_enc,
+                samlServicePrivateKeySig          => saml_key_sp_private_sig,
+                samlServicePublicKeyEnc           => saml_key_sp_public_enc,
+                samlSPSSODescriptorAuthnRequestsSigned => 1,
+            },
+        }
+    );
+}
+
+# SP using SAML federation metadata, without any template
+sub sp2 {
+    return LLNG::Manager::Test->new( {
+            ini => {
+                samlFederationFiles    => "t/main-idps-renater-metadata.xml",
+                logLevel               => $debug,
+                domain                 => 'sp2.com',
+                portal                 => 'http://auth.sp2.com/',
+                authentication         => 'SAML',
+                userDB                 => 'Same',
+                issuerDBSAMLActivation => 0,
+                samlIDPMetaDataOptions => {},
+                samlIDPMetaDataExportedAttributes => {},
+                samlOrganizationDisplayName       => "SP",
+                samlOrganizationName              => "SP",
+                samlOrganizationURL               => "http://www.sp2.com",
                 samlServicePublicKeySig           => saml_key_sp_public_sig,
                 samlServicePrivateKeyEnc          => saml_key_sp_private_enc,
                 samlServicePrivateKeySig          => saml_key_sp_private_sig,

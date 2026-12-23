@@ -15,6 +15,7 @@ getter(self)
     const autoxs_hashkey * readfrom = CXAH_GET_HASHKEY;
     SV** svp;
   PPCODE:
+    CXSA_CHECK_NOT_LVALUE();
     CXA_CHECK_HASH(self);
     CXAH_OPTIMIZE_ENTERSUB(getter);
     if (LIKELY((svp = cxsa_hash_fetch_fast(aTHX_ (HV *)SvRV(self), readfrom)) != NULL)) {
@@ -49,6 +50,7 @@ setter(self, newvalue)
     /* Get the const hash key struct from the global storage */
     const autoxs_hashkey * readfrom = CXAH_GET_HASHKEY;
   PPCODE:
+    CXSA_CHECK_NOT_LVALUE();
     CXA_CHECK_HASH(self);
     CXAH_OPTIMIZE_ENTERSUB(setter);
     CXSA_HASH_STORE((HV*)SvRV(self), readfrom, newvalue);
@@ -65,6 +67,7 @@ chained_setter(self, newvalue)
     /* Get the const hash key struct from the global storage */
     const autoxs_hashkey * readfrom = CXAH_GET_HASHKEY;
   PPCODE:
+    CXSA_CHECK_NOT_LVALUE();
     CXA_CHECK_HASH(self);
     CXAH_OPTIMIZE_ENTERSUB(chained_setter);
     CXSA_HASH_STORE((HV*)SvRV(self), readfrom, newvalue);
@@ -81,6 +84,7 @@ accessor(self, ...)
     const autoxs_hashkey * readfrom = CXAH_GET_HASHKEY;
     SV** svp;
   PPCODE:
+    CXSA_CHECK_NOT_LVALUE();
     CXA_CHECK_HASH(self);
     CXAH_OPTIMIZE_ENTERSUB(accessor);
     if (items > 1) {
@@ -108,6 +112,7 @@ chained_accessor(self, ...)
     const autoxs_hashkey * readfrom = CXAH_GET_HASHKEY;
     SV** svp;
   PPCODE:
+    CXSA_CHECK_NOT_LVALUE();
     CXA_CHECK_HASH(self);
     CXAH_OPTIMIZE_ENTERSUB(chained_accessor);
     if (items > 1) {
@@ -134,6 +139,7 @@ exists_predicate(self)
     /* Get the const hash key struct from the global storage */
     const autoxs_hashkey * readfrom = CXAH_GET_HASHKEY;
   PPCODE:
+    CXSA_CHECK_NOT_LVALUE();
     CXA_CHECK_HASH(self);
     CXAH_OPTIMIZE_ENTERSUB(exists_predicate);
     if (cxsa_hash_exists_fast(aTHX_ (HV *)SvRV(self), readfrom))
@@ -149,6 +155,7 @@ defined_predicate(self)
     const autoxs_hashkey * readfrom = CXAH_GET_HASHKEY;
     SV** svp;
   PPCODE:
+    CXSA_CHECK_NOT_LVALUE();
     CXA_CHECK_HASH(self);
     CXAH_OPTIMIZE_ENTERSUB(defined_predicate);
     if ((svp = cxsa_hash_fetch_fast(aTHX_ (HV *)SvRV(self), readfrom))) {
@@ -213,6 +220,7 @@ constant_false(self)
   SV *self;
   PPCODE:
     PERL_UNUSED_VAR(self);
+    CXSA_CHECK_NOT_LVALUE();
     CXAH_OPTIMIZE_ENTERSUB(constant_false);
     {
       XSRETURN_NO;
@@ -223,6 +231,7 @@ constant_true(self)
     SV* self;
   PPCODE:
     PERL_UNUSED_VAR(self);
+    CXSA_CHECK_NOT_LVALUE();
     CXAH_OPTIMIZE_ENTERSUB(constant_true);
     {
       XSRETURN_YES;

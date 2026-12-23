@@ -1,6 +1,6 @@
 package Lemonldap::NG::Manager::Api::Providers::OidcRp;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 package Lemonldap::NG::Manager::Api;
 
@@ -20,7 +20,7 @@ sub getOidcRpByConfKey {
     $self->logger->debug("[API] OIDC RP $confKey configuration requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     my $oidcRp = $self->_getOidcRpByConfKey( $conf, $confKey );
 
@@ -53,7 +53,7 @@ sub findOidcRpByConfKey {
         "[API] Find OIDC RPs by confKey regexp $pattern requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     my @oidcRps =
       map { $_ =~ $pattern ? $self->_getOidcRpByConfKey( $conf, $_ ) : () }
@@ -79,7 +79,7 @@ sub findOidcRpByClientId {
     $self->logger->debug("[API] Find OIDC RPs by clientId $clientId requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     my $oidcRp = $self->_getOidcRpByClientId( $conf, $clientId );
     return $self->sendError( $req,
@@ -126,7 +126,7 @@ sub addOidcRp {
     );
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     return $self->sendError(
         $req,
@@ -144,7 +144,7 @@ sub addOidcRp {
     $add->{options}->{clientId}     = $add->{clientId};
     $add->{options}->{redirectUris} = $add->{redirectUris};
 
-    my $res = $self->_pushOidcRp( $conf, $add->{confKey}, $add, 1 );
+    my $res = $self->_pushOidcRp( $req, $conf, $add->{confKey}, $add, 1 );
 
     return $self->sendError( $req, $res->{msg}, 400 )
       unless ( $res->{res} eq 'ok' );
@@ -180,7 +180,7 @@ sub updateOidcRp {
         "[API] OIDC RP $confKey configuration update requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     my $current = $self->_getOidcRpByConfKey( $conf, $confKey );
 
@@ -196,7 +196,7 @@ sub updateOidcRp {
     return $self->sendError( $req, $res->{msg}, 409 )
       unless ( $res->{res} eq 'ok' );
 
-    $res = $self->_pushOidcRp( $conf, $confKey, $update, 0 );
+    $res = $self->_pushOidcRp( $req, $conf, $confKey, $update, 0 );
 
     return $self->sendError( $req, $res->{msg}, 400 )
       unless ( $res->{res} eq 'ok' );
@@ -233,7 +233,7 @@ sub replaceOidcRp {
         "[API] OIDC RP $confKey configuration replace requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     # Return 404 if not found
 
@@ -250,7 +250,7 @@ sub replaceOidcRp {
     $replace->{options}->{clientId} = $replace->{clientId};
     $replace->{options}->{redirectUris} = $replace->{redirectUris};
 
-    $res = $self->_pushOidcRp( $conf, $confKey, $replace, 1 );
+    $res = $self->_pushOidcRp( $req, $conf, $confKey, $replace, 1 );
     return $self->sendError( $req, $res->{msg}, 400 )
       unless ( $res->{res} eq 'ok' );
 
@@ -263,7 +263,7 @@ sub deleteOidcRp {
       or return $self->sendError( $req, 'confKey is missing', 400 );
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     my $delete = $self->_getOidcRpByConfKey( $conf, $confKey );
 
@@ -280,7 +280,7 @@ sub deleteOidcRp {
     delete $conf->{oidcRPMetaDataScopeRules}->{$confKey};
 
     # Save configuration
-    $self->_saveApplyConf($conf);
+    $self->_saveApplyConf( $req, $conf );
 
     return $self->sendJSONresponse( $req, undef, code => 204 );
 }
@@ -369,7 +369,7 @@ sub _isNewOidcRpClientIdUnique {
 }
 
 sub _pushOidcRp {
-    my ( $self, $conf, $confKey, $push, $replace ) = @_;
+    my ( $self, $req, $conf, $confKey, $push, $replace ) = @_;
 
     my $translatedOptions = {};
     if ($replace) {
@@ -474,7 +474,7 @@ sub _pushOidcRp {
 
     # Test new configuration
     my $parser = Lemonldap::NG::Manager::Conf::Parser->new( {
-            refConf => $self->_confAcc->getConf( { noCache => 1 } ),
+            refConf => $self->_getConf,
             newConf => $conf,
             req     => {},
         }
@@ -489,7 +489,7 @@ sub _pushOidcRp {
     }
 
     # Save configuration
-    $self->_saveApplyConf($conf);
+    $self->_saveApplyConf( $req, $conf, $confKey );
 
     return { res => 'ok' };
 }

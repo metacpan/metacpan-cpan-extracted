@@ -7,10 +7,11 @@ use JSON         qw(decode_json from_json to_json);
 use Digest::SHA  qw(sha256);
 use URI;
 use Carp;
+use Scalar::Util qw(looks_like_number);
 with 'Lemonldap::NG::Portal::Lib::2fDevices';
 use Lemonldap::NG::Common::Util qw/display2F/;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 has trust_anchors => (
     is      => 'rw',
@@ -364,8 +365,13 @@ sub _serializeTransportsFromJsonResponse {
       eval { from_json($credential_json)->{response}->{transports} };
     $self->logger->debug("Could not read transports from response: $@") if $@;
 
-    my $transports_str = join( ",", @{ $transports || [] } );
-    return $transports_str;
+    # transports is optional and must be an array of strings: ignore any
+    # other JSON value instead of dying after a valid attestation
+    return '' if $@ or ref($transports) ne 'ARRAY';
+
+    my @transports =
+      grep { defined and !ref and !looks_like_number($_) } @$transports;
+    return join( ',', @transports );
 }
 
 sub _getTransportsFromCredential {

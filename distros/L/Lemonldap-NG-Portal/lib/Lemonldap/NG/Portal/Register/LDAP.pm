@@ -2,6 +2,7 @@ package Lemonldap::NG::Portal::Register::LDAP;
 
 use strict;
 use Mouse;
+use Net::LDAP::Util qw(escape_dn_value escape_filter_value);
 use Lemonldap::NG::Portal::Main::Constants qw(
   PE_OK
   PE_LDAPERROR
@@ -14,7 +15,11 @@ extends qw(
   Lemonldap::NG::Portal::Register::Base
 );
 
-our $VERSION = '2.0.14';
+our $VERSION = '2.24.0';
+
+# Safety net: applyLoginRule() can only build one login, so a directory full
+# of homonyms could make computeLogin() loop forever
+use constant MAX_LOGIN_TRIES => 100;
 
 # RUNNING METHODS
 
@@ -29,11 +34,29 @@ sub computeLogin {
     return PE_MALFORMEDUSER unless $login;
 
     my $finalLogin = $login;
+    my $i          = 0;
+
+    # userControl is the configured authority on allowed login values: do not
+    # create an account with a login that the portal would refuse at
+    # authentication time. No LDAP-specific restriction is applied here.
+    my $userControl = $self->conf->{userControl};
 
     # The uid must be unique
-    my $i = 0;
-    while ( $self->isLoginUsed($finalLogin) ) {
-        $i++;
+    while (1) {
+        return PE_MALFORMEDUSER unless $finalLogin =~ /$userControl/;
+
+        my $used = $self->isLoginUsed($finalLogin);
+
+        # undef means that the LDAP search failed: refuse rather than create
+        # an account that may already exist
+        return PE_LDAPERROR unless defined $used;
+        last                unless $used;
+
+        if ( ++$i > MAX_LOGIN_TRIES ) {
+            $self->logger->error(
+                "Unable to find a free login based on \"$login\"");
+            return PE_LDAPERROR;
+        }
         $finalLogin = $login . $i;
     }
 
@@ -56,7 +79,7 @@ sub createUser {
     utf8::decode($gn);
     my $mesg = $self->ldap->add(
         "uid="
-          . $req->data->{registerInfo}->{login} . ","
+          . escape_dn_value( $req->data->{registerInfo}->{login} ) . ","
           . $self->conf->{ldapBase},
         attrs => [
             objectClass  => [qw/top person organizationalPerson inetOrgPerson/],
@@ -85,19 +108,20 @@ sub createUser {
 # PRIVATE METHODS
 
 # Search if login is already in use
+# @return 1 if used, 0 if free, undef if the LDAP search failed
 sub isLoginUsed {
     my ( $self, $login ) = @_;
 
     my $mesg = $self->ldap->search(
         base   => $self->conf->{ldapBase},
-        filter => "(uid=$login)",
+        filter => "(uid=" . escape_filter_value($login) . ")",
         scope  => "sub",
         attrs  => ['1.1'],
     );
 
     if ( $mesg->code() != 0 ) {
         $self->logger->warn( "LDAP Search error for $login: " . $mesg->error );
-        return 1;
+        return;
     }
 
     if ( $mesg->count() > 0 ) {

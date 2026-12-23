@@ -69,6 +69,96 @@ SKIP: {
     );
 
     runTest(
+        "City database, city precision, forced english",
+        {
+            locationDetect               => 1,
+            locationDetectIpDetail       => "city",
+            locationDetectGeoIpDatabase  => 't/geoip/GeoIP2-City-Test.mmdb',
+            locationDetectGeoIpLanguages => 'en',
+        },
+        {
+            cookie => "llnglanguage=fr",
+            ip     => "81.2.69.161",
+        },
+        {
+            '_location_detect_env'    => 'mozilla/vms/2643743/GB',
+            '_location_detect_env_ip' => 'London (United Kingdom)',
+        }
+    );
+
+    runTest(
+        "City database, city precision, forced french",
+        {
+            locationDetect               => 1,
+            locationDetectIpDetail       => "city",
+            locationDetectGeoIpDatabase  => 't/geoip/GeoIP2-City-Test.mmdb',
+            locationDetectGeoIpLanguages => 'fr',
+        },
+        {
+            ip => "81.2.69.161",
+        },
+        {
+            '_location_detect_env'    => 'mozilla/vms/2643743/GB',
+            '_location_detect_env_ip' => 'Londres (Royaume-Uni)',
+        }
+    );
+
+    runTest(
+        "City database, city precision, spanish with default languages",
+        {
+            locationDetect              => 1,
+            locationDetectIpDetail      => "city",
+            locationDetectGeoIpDatabase => 't/geoip/GeoIP2-City-Test.mmdb',
+            languages                   => 'en, fr, es',
+        },
+        {
+            cookie => "llnglanguage=es",
+            ip     => "81.2.69.161",
+        },
+        {
+            '_location_detect_env'    => 'mozilla/vms/2643743/GB',
+            '_location_detect_env_ip' => 'Londres (Reino Unido)',
+        }
+    );
+
+    runTest(
+        "City database, city precision, brazilian portuguese",
+        {
+            locationDetect              => 1,
+            locationDetectIpDetail      => "city",
+            locationDetectGeoIpDatabase => 't/geoip/GeoIP2-City-Test.mmdb',
+            languages                   => 'en, fr, pt_BR',
+        },
+        {
+            cookie => "llnglanguage=pt_BR",
+            ip     => "81.2.69.161",
+        },
+        {
+            '_location_detect_env'    => 'mozilla/vms/2643743/GB',
+            '_location_detect_env_ip' => 'Londres (Reino Unido)',
+        }
+    );
+
+    runTest(
+        "City database, city precision, portal-style locale in configuration",
+        {
+            locationDetect               => 1,
+            locationDetectIpDetail       => "city",
+            locationDetectGeoIpDatabase  => 't/geoip/GeoIP2-City-Test.mmdb',
+            locationDetectGeoIpLanguages => 'pt_BR',
+            languages                    => 'en, fr, pt_BR',
+        },
+        {
+            cookie => "llnglanguage=pt_BR",
+            ip     => "81.2.69.161",
+        },
+        {
+            '_location_detect_env'    => 'mozilla/vms/2643743/GB',
+            '_location_detect_env_ip' => 'Londres (Reino Unido)',
+        }
+    );
+
+    runTest(
         "City database, city precision, unknown IP",
         {
             locationDetect               => 1,

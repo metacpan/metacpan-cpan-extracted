@@ -1,5 +1,5 @@
 package ExtUtils::Builder::Linker::ELF::GCC;
-$ExtUtils::Builder::Linker::ELF::GCC::VERSION = '0.038';
+$ExtUtils::Builder::Linker::ELF::GCC::VERSION = '0.039';
 use strict;
 use warnings;
 

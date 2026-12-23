@@ -1,5 +1,10 @@
 Revision history for Perl extension Email::Simple
 
+2.220     2026-12-22 07:42:32-05:00 America/New_York
+        - when folding a long header value, break lines only at spaces;
+          breaking at a tab turned it into a space, and breaking at the
+          0xA0 byte of a UTF-8 character corrupted the character
+
 2.219     2026-12-20 19:51:11-05:00 America/New_York
         - This release fixes a number of security problems reported by the
           CPAN Security Group, with thanks to Robert Rothenberg.

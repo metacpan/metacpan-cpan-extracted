@@ -4,9 +4,10 @@ description: >-
   Use when a Perl application or distribution must install or locate
   configuration, templates, state, cache, log, lock, or served files outside
   lib/, including choosing how to do so, or when a Build.PL uses
-  Module::Build::SysPath or a *::SPc module exists. Not for Dist::Zilla or
-  ExtUtils::MakeMaker builds, or read-only data of reusable CPAN libraries
-  (use File::ShareDir).
+  Module::Build::SysPath or a *::SPc module exists, or when moving a
+  distribution from Dist::Zilla to Module::Build::SysPath. Not for
+  distributions that stay on Dist::Zilla or ExtUtils::MakeMaker, or read-only
+  data of reusable CPAN libraries (use File::ShareDir).
 ---
 
 # Module::Build::SysPath file installation
@@ -18,10 +19,10 @@ hard-codes `/etc` or `/var`.
 
 ## Decide fit
 
-Use it for system-installed applications or services that have config, state,
-or logs. For read-only data of a reusable library, use `File::ShareDir`. For
-`dist.ini` builds, follow the Dist::Zilla workflow (a `perl-dzil` skill, if
-available).
+Use it for system-installed applications or services that have config, state, or
+logs. For read-only data of a reusable library, use `File::ShareDir`. For
+distributions that stay on `dist.ini`, follow the Dist::Zilla workflow (a
+`perl-dzil` skill, if available).
 
 ## Procedure
 
@@ -50,11 +51,24 @@ available).
    and call `$self->SUPER::ACTION_install` from an overridden install.
 1. At runtime, build paths from the accessors:
    `File::Spec->catfile(Acme::Notes::SPc->sysconfdir, 'acme-notes', 'notes.ini')`.
-1. Verify with `perl Build.PL && ./Build && ./Build test`, then run
-   `./Build install --destdir=/tmp/stage` and inspect the staged tree and the
-   staged `SPc.pm`. Run a real install only when the user authorizes it.
+1. When the distribution comes from Dist::Zilla, go through `dist.ini` line by
+   line and move what each plugin produced, including metadata links
+   (`MetaResources`, `GithubMeta`) and generated tests (`PodSyntaxTests`,
+   `PodCoverageTests`), which exist nowhere else.
+1. Put repository and bug tracker links into `meta_merge`. The nested form
+   (`repository => {url => …}`, `bugtracker => {web => …}`) also needs
+   `'meta-spec' => {version => 2}`; without it, Module::Build drops them without
+   a warning. Run `./Build distmeta` and look for both under `resources` in
+   `META.json`.
 1. List every shipped file, `.exists` markers included, in `MANIFEST`. From
    0.20 on, unlisted files are not installed.
+1. Verify with `perl Build.PL && ./Build && ./Build test && ./Build disttest`.
+   Only `disttest` runs the tests on the files as shipped: just those in
+   `MANIFEST`, read-only (0444, executables 0555). A test that changes copied
+   fixtures must make the copies writable; one that only removes them can use
+   Path::Tiny's `remove_tree({safe => 0})`.
+1. Run `./Build install --destdir=/tmp/stage` and inspect the staged tree and
+   the staged `SPc.pm`. Run a real install only when the user authorizes it.
 
 ## SPc.pm contract
 
@@ -76,6 +90,13 @@ contract is broken, the install dies.
 
 ## Install rules
 
+- Sys::Path sets managed destinations such as `docdir` and `sysconfdir`.
+  `Build.PL` and `Build install` compare each managed `--install_path`
+  value with the Sys::Path destination. An empty or different value fails
+  even if passed to both commands.
+  Standard Module::Build destinations such as `lib` still accept
+  overrides. Use `--destdir` when you need to stage a package and inspect
+  its final runtime paths in the staged `SPc.pm`.
 - `cachedir`, `logdir`, `spooldir`, `rundir`, `lockdir`, and `sharedstatedir`
   start empty. An empty `.exists` file creates its directory; the marker itself
   is not installed. To install a seed file, pass
@@ -105,9 +126,11 @@ contract is broken, the install dies.
   so remove it after merging. Unattended installs (`PERL_MM_USE_DEFAULT`, or no
   terminal and empty stdin) keep the edited copy. A system file without a
   recorded checksum counts as locally edited. Checksums are stored in
-  `Sys::Path->sharedstatedir/syspath/install-checksums.json`. With `--destdir`,
-  there is no prompt and no checksum, so a staged install cannot test upgrade
-  behavior.
+  `Sys::Path->sharedstatedir/syspath/install-checksums.json`. A real install
+  with selected conffiles requires the `syspath` directory to exist and be
+  writable and searchable before copying. Installs without selected conffiles
+  skip the registry. Staged installs with `--destdir` also skip prompts and the
+  registry.
 - After install, `sysconfdir` and `sharedstatedir` files are chmod 0644;
   other files keep ExtUtils::Install's 0444 (0555 for executables).
 - A new file belongs to the installing user. The install never assigns

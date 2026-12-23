@@ -99,22 +99,31 @@ sub add {
 
 sub checkAdd {
     my ( $test, $type, $add ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check201( $test, add( $test, $type, $add ) );
+    checkConfStored( $test, $cfgNum,
+        "[API] POST /api/v1/menu/$type ($add->{confKey})" );
 }
 
 sub checkAddNotFound {
     my ( $test, $type, $add ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check404( $test, add( $test, $type, $add ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub checkAddFailsIfExists {
     my ( $test, $type, $add ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check409( $test, add( $test, $type, $add ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub checkAddFailsOnInvalidConfkey {
     my ( $test, $type, $add ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check400( $test, add( $test, $type, $add ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub get {
@@ -185,22 +194,31 @@ sub update {
 
 sub checkUpdate {
     my ( $test, $type, $confKey, $update ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check204( $test, update( $test, $type, $confKey, $update ) );
+    checkConfStored( $test, $cfgNum,
+        "[API] PATCH /api/v1/menu/$type/$confKey" );
 }
 
 sub checkUpdateNotFound {
     my ( $test, $type, $confKey, $update ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check404( $test, update( $test, $type, $confKey, $update ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub checkUpdateFailsIfExists {
     my ( $test, $type, $confKey, $update ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check409( $test, update( $test, $type, $confKey, $update ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub checkUpdateWithUnknownAttributes {
     my ( $test, $type, $confKey, $update ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check400( $test, update( $test, $type, $confKey, $update ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub replace {
@@ -221,22 +239,30 @@ sub replace {
 
 sub checkReplace {
     my ( $test, $type, $confKey, $replace ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check204( $test, replace( $test, $type, $confKey, $replace ) );
+    checkConfStored( $test, $cfgNum, "[API] PUT /api/v1/menu/$type/$confKey" );
 }
 
 sub checkReplaceAlreadyThere {
     my ( $test, $type, $confKey, $replace ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check400( $test, replace( $test, $type, $confKey, $replace ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub checkReplaceNotFound {
     my ( $test, $type, $confKey, $update ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check404( $test, replace( $test, $type, $confKey, $update ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub checkReplaceWithInvalidAttribute {
     my ( $test, $type, $confKey, $replace ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check400( $test, replace( $test, $type, $confKey, $replace ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub findByConfKey {
@@ -287,12 +313,17 @@ sub deleteMenu {
 
 sub checkDelete {
     my ( $test, $type, $confKey ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check204( $test, deleteMenu( $test, $type, $confKey ) );
+    checkConfStored( $test, $cfgNum,
+        "[API] DELETE /api/v1/menu/$type/$confKey" );
 }
 
 sub checkDeleteNotFound {
     my ( $test, $type, $confKey ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check404( $test, deleteMenu( $test, $type, $confKey ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 my $test;
@@ -334,6 +365,15 @@ delete $cat1->{catname};
 checkUpdate( $test, 'cat', 'mycat1', $cat1 );
 checkGet( $test, 'cat', 'mycat1', 'catname', 'My Cat 1' );
 checkGet( $test, 'cat', 'mycat1', 'order',   3 );
+
+$test = "Cat - Update should set the translation key";
+checkUpdate( $test, 'cat', 'mycat1', { translation => 'myCat1' } );
+checkGet( $test, 'cat', 'mycat1', 'translation', 'myCat1' );
+checkGet( $test, 'cat', 'mycat1', 'catname',     'My Cat 1' );
+
+$test = "Cat - Update should fail on invalid translation key";
+check400( $test,
+    update( $test, 'cat', 'mycat1', { translation => 'my cat' } ) );
 
 $test = "Cat - Update should fail if confKey not found";
 $cat1->{confKey} = 'mycat3';
@@ -510,6 +550,161 @@ checkDelete( $test, 'cat', 'mycat1' );
 checkDelete( $test, 'cat', 'mycat2' );
 $test = "cat - Entity should not be found after clean up";
 checkDeleteNotFound( $test, 'cat', 'mycat1' );
+
+# Placeholders are stored as is, not replaced by their values (#3893)
+subtest 'Placeholders are kept' => sub {
+    local &client->p->{_confAcc}->{useServerEnv} = 1;
+    local $ENV{LLNG_TEST_SECRET} = 's3cr3t';
+
+    # Configuration with placeholders
+    my $conf = lastConf();
+    $conf->{cfgNum}++;
+    $conf->{SMTPAuthPass} = '%SERVERENV:LLNG_TEST_SECRET%';
+    $conf->{globalStorageOptions}->{envOption} =
+      'x-%SERVERENV:LLNG_TEST_SECRET%';
+    open my $fh, '>', "$main::tmpdir/conf/lmConf-$conf->{cfgNum}.json"
+      or die $!;
+    print $fh to_json($conf);
+    close $fh;
+
+    foreach my $action (qw(add delete)) {
+        if ( $action eq 'add' ) {
+            checkAdd(
+                'Cat - Add with placeholders',
+                'cat',
+                {
+                    confKey => 'mycatenv',
+                    catname => 'Env %SERVERENV:LLNG_TEST_SECRET%'
+                }
+            );
+
+            # Reads return the placeholders, not their values
+            checkGet(
+                'Cat - Get with placeholders', 'cat',
+                'mycatenv',                    'catname',
+                'Env %SERVERENV:LLNG_TEST_SECRET%'
+            );
+        }
+        else {
+            checkDelete( 'Cat - Delete with placeholders', 'cat', 'mycatenv' );
+        }
+        my $stored = lastConf();
+        is(
+            $stored->{SMTPAuthPass},
+            '%SERVERENV:LLNG_TEST_SECRET%',
+            "$action: placeholder is stored"
+        );
+        is(
+            $stored->{globalStorageOptions}->{envOption},
+            'x-%SERVERENV:LLNG_TEST_SECRET%',
+            "$action: placeholder in a sub-key is stored"
+        );
+    }
+};
+
+# Translation keys saved from the configuration tree
+my $cfgNum = lastConf()->{cfgNum};
+my @confFiles =
+  map { "$main::tmpdir/conf/lmConf-$_.json" } ( $cfgNum .. $cfgNum + 2 );
+
+sub tree_with_translations {
+    my ( $catKey, $appKey ) = @_;
+    return get_conf_body_from_fixture(
+        't/jsonfiles/02-base-tree-all-nodes-opened.json',
+        sub {
+            my @todo = @{ $_[0] };
+            while ( my $node = shift @todo ) {
+                if ( ( $node->{id} // '' ) eq 'applicationList' ) {
+                    my $cat = $node->{nodes}->[0];
+                    $cat->{data} = { translation => $catKey };
+                    $cat->{nodes}->[0]->{data}->{translation} = $appKey;
+                    return;
+                }
+                push @todo, @{ $node->{nodes} || [] };
+            }
+            die 'applicationList not found';
+        }
+    );
+}
+
+sub save {
+    my ( $cfgNum, $len, $body ) = @_;
+    my $res;
+    ok(
+        $res = &client->_post(
+            '/confs/', "cfgNum=$cfgNum", $body, 'application/json', $len
+        ),
+        'Request succeed'
+    );
+    ok( $res->[0] == 200, 'Result code is 200' );
+    return from_json( $res->[2]->[0] );
+}
+
+sub translationChanges {
+    my ($resBody) = @_;
+    return [
+        map  { $_->{new} }
+        grep { ( $_->{key} // '' ) =~ /translation/ }
+          @{ $resBody->{details}->{__changes__} }
+    ];
+}
+
+sub sampleCat {
+    my ($file) = @_;
+    open my $fh, '<', $file or die $!;
+    my $conf = from_json( do { local $/; <$fh> } );
+    return $conf->{applicationList}->{'0001-cat'};
+}
+
+subtest 'Reject bad translation keys' => sub {
+    my $resBody =
+      save( $cfgNum, tree_with_translations( 'my cat', 'myTest1' ) );
+    is( $resBody->{result}, 0, 'Configuration rejected' )
+      or diag explain $resBody;
+    like(
+        join( ' ',
+            map { $_->{message} } @{ $resBody->{details}->{__errors__} } ),
+        qr/Bad menu translation key\(s\): my cat/,
+        'Error is reported'
+    ) or diag explain $resBody;
+    ok( !-e $confFiles[1], 'No configuration created' );
+};
+
+subtest 'Save translation keys' => sub {
+    my $resBody =
+      save( $cfgNum, tree_with_translations( 'mySampleCat', 'myTest1' ) );
+    is( $resBody->{result}, 1, 'Configuration saved' )
+      or diag explain $resBody;
+    is_deeply(
+        translationChanges($resBody),
+        [ 'mySampleCat', 'myTest1' ],
+        'Changes are reported'
+    ) or diag explain $resBody;
+    my $cat = sampleCat( $confFiles[1] );
+    is( $cat->{options}->{translation},
+        'mySampleCat', 'Category translation key is stored' );
+    is( $cat->{'0002-app'}->{options}->{translation},
+        'myTest1', 'Application translation key is stored' );
+    ok(
+        !exists $cat->{'0003-app'}->{options}->{translation},
+        'No translation key for other applications'
+    );
+};
+
+subtest 'Remove translation keys' => sub {
+    my $resBody = save( $cfgNum + 1, tree_with_translations( '', '' ) );
+    is( $resBody->{result}, 1, 'Configuration saved' )
+      or diag explain $resBody;
+    is_deeply(
+        translationChanges($resBody),
+        [ undef, undef ],
+        'Changes are reported'
+    ) or diag explain $resBody;
+    my $cat = sampleCat( $confFiles[2] );
+    ok( !exists $cat->{options}, 'Category translation key is removed' );
+    ok( !exists $cat->{'0002-app'}->{options}->{translation},
+        'Application translation key is removed' );
+};
 
 # Clean up generated conf files, except for "lmConf-1.json"
 unlink grep { $_ ne "$main::tmpdir/conf/lmConf-1.json" }

@@ -549,4 +549,54 @@ class TestCase::UV {
     return 1;
   }
   
+  static method loop_fork : int () {
+    
+    my $uv_loop = UV::Loop->new;
+    my $uv_timer = UV::Handle::Timer->new;
+    $uv_loop->timer_init($uv_timer);
+    
+    my $pid = Sys->fork;
+    unless ($pid >= 0) {
+      $uv_timer->close_safe;
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+      diag "fork failed";
+      return 0;
+    }
+    
+    if ($pid == 0) {
+      # Child process: reinitialize loop after fork
+      $uv_loop->fork;
+      
+      my $fired = [0];
+      my $timer_cb = [$fired : ] method : void ($handle : UV::Handle::Timer) {
+        $fired->[0]++;
+        $handle->stop;
+        $handle->close;
+      };
+      
+      $uv_timer->start($timer_cb, 10, 0);
+      $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+      
+      if ($fired->[0] == 1 && !$uv_loop->alive) {
+        Sys->exit(0);
+      }
+      else {
+        Sys->exit(1);
+      }
+    }
+    
+    # Parent process: close local handle and wait for child
+    $uv_timer->close_safe;
+    $uv_loop->run(UV_C->UV_RUN_DEFAULT);
+    
+    my $status = 0;
+    Sys->waitpid($pid, 0, \$status);
+    
+    unless (Sys::Process->WIFEXITED($status) && Sys::Process->WEXITSTATUS($status) == 0) {
+      diag "child process failed. status=$status";
+      return 0;
+    }
+    
+    return 1;
+  }
 }

@@ -12,6 +12,26 @@ BEGIN {
 
 my $debug = 'error';
 my ( $issuer, $res );
+my $pad = '<!--' . ( 'a' x 262144 ) . '-->';
+
+# Fake CAS server used by the client side tests: /big/proxy returns a
+# response bigger than casMaxMessageSize
+LWP::Protocol::PSGI->register(
+    sub {
+        my $req = Plack::Request->new(@_);
+        return [
+            200,
+            [ 'Content-Type' => 'text/xml' ],
+            [
+                '<cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas">'
+                  . '<cas:proxySuccess><cas:proxyTicket>PT-1</cas:proxyTicket>'
+                  . '</cas:proxySuccess>'
+                  . ( $req->path =~ m#^/big/# ? $pad : '' )
+                  . '</cas:serviceResponse>'
+            ]
+        ];
+    }
+);
 
 ok( $issuer = issuer(), 'Issuer portal' );
 count(1);
@@ -81,6 +101,50 @@ expectCasFail( casGetResponse( $issuer, $ticket, "http://auth.sp.com/" ) );
 $ticket = casGetTicket( $issuer, $idpId, "http://auth.sp.com/" );
 Time::Fake->offset("+10m");
 expectCasFail( casGetResponse( $issuer, $ticket, "http://auth.sp.com/" ) );
+
+# Too big messages received as CAS client are rejected
+my $cas = $issuer->p->loadedModules->{'Lemonldap::NG::Portal::Issuer::CAS'};
+
+subtest 'Too big validation responses' => sub {
+    my $xml =
+        '<cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas">'
+      . '<cas:authenticationSuccess><cas:user>dwho</cas:user>'
+      . '</cas:authenticationSuccess></cas:serviceResponse>';
+    ok( $cas->getAttributesFromServiceValidateResponse($xml)->{success},
+        'Small serviceValidate response accepted' );
+    $xml =~ s#(</cas:serviceResponse>)#$pad$1#;
+    is_deeply(
+        $cas->getAttributesFromServiceValidateResponse($xml),
+        { success => 0, message => 'serviceValidate response too big' },
+        'Too big serviceValidate response rejected'
+    );
+    is_deeply(
+        $cas->getAttributesFromSamlValidateResponse( '<x>' . $pad . '</x>' ),
+        { success => 0, message => 'samlValidate response too big' },
+        'Too big samlValidate response rejected'
+    );
+};
+count(1);
+
+subtest 'Too big proxy response' => sub {
+    is(
+        $cas->retrievePT(
+            'http://app.example.com/', 'PGT-1',
+            { casSrvMetaDataOptionsUrl => 'http://cas.example.com/small' }
+        ),
+        'PT-1',
+        'Small proxy response accepted'
+    );
+    is(
+        $cas->retrievePT(
+            'http://app.example.com/', 'PGT-1',
+            { casSrvMetaDataOptionsUrl => 'http://cas.example.com/big' }
+        ),
+        0,
+        'Too big proxy response rejected'
+    );
+};
+count(1);
 
 clean_sessions();
 done_testing( count() );

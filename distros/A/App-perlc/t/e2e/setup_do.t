@@ -9,11 +9,11 @@ use Test2::V0;
 
 plan 1;
 
-use Carp qw(confess);
 use File::Spec;
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
+use Local::NamedArgs;
 use Local::PerlcTest qw(
     make_lib_dir
     run_perlc
@@ -35,11 +35,11 @@ subtest '--setup-do runs each file before any package is used' => sub {
         },
         {   test_name      => 'a file that cannot be read',
             files          => ['setup/missing.pl'],
-            expected_error => qr/^--setup-do setup\/missing\.pl is not a readable file$/m,
+            expected_error => qr/^--setup-do setup\/missing\.pl is not a readable file\n/m,
         },
         {   test_name      => 'code that dies',
             files          => ['setup/dies.pl'],
-            expected_error => qr/^--setup-do setup\/dies\.pl failed: no setup at \S+\Q$dies_file\E line 1\.$/m,
+            expected_error => qr/^--setup-do setup\/dies\.pl failed: no setup at \S+\Q$dies_file\E line 1\.\n/m,
         },
     );
 
@@ -50,7 +50,7 @@ subtest '--setup-do runs each file before any package is used' => sub {
 package NeedsEnv;
 use strict;
 use warnings;
-BEGIN { die "PERLC_TEST_ENV is not set\n" if ( $ENV{PERLC_TEST_ENV} // '' ) ne 'on' }
+BEGIN { die "PERLC_TEST_ENV is not set\n" if ( $ENV{PERLC_TEST_ENV} || '' ) ne 'on' }
 1;
 END_OF_PM
             'setup/env.pl'            => q{$ENV{PERLC_TEST_ENV} = "on";},
@@ -62,14 +62,16 @@ END_OF_PM
     my $outside_file = $lib_dir->sibling('outside')->child('env.pl');
     $outside_file->touchpath->spew_utf8(q{$ENV{PERLC_TEST_ENV} = "on";});
 
-    local $ENV{PERLC_TEST_ENV} = undef;
+    local %ENV = %ENV;
+    delete $ENV{PERLC_TEST_ENV};
 
     for my $case (@cases) {
-        my $test_name      = delete $case->{test_name} // confess 'test_name is required';
-        my $files          = delete $case->{files}     // confess 'files is required';
-        my $expected_error = delete $case->{expected_error};
+        my $args           = Local::NamedArgs->new(%$case);
+        my $test_name      = $args->get_r('test_name');
+        my $files          = $args->get_r('files');
+        my $expected_error = $args->get_o('expected_error');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $result = run_perlc( '--lib', $lib_dir, map { ( '--setup-do', $_ ) } @$files );
 

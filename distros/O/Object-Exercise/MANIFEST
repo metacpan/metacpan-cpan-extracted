@@ -1,20 +1,25 @@
-MANIFEST
-Changes
-Makefile.PL
+CHANGES
 README
+MANIFEST
+Makefile.PL
 lib/Object/Exercise.pm
 lib/Object/Exercise/Execute.pm
 t/00-use_ok.t
-t/01-simple-queue.t
 t/02-run-long-list.t
 t/03-bench-long-list.t
-t/04-output-messages.t
-t/05-fail-without-continue.t
-t/06-fail-with-continue.t
-t/07-Single-Benchmark.t
-t/10-GlobalBenchmark.t
-t/11-MultiBenchmark.t
-t/12-Local-Benchmark.t
-t/13-stacked-test.t
+t/20-summary.t
+t/21-flags.t
+t/22-local-flags.t
+t/23-expect.t
+t/24-messages.t
+t/25-errors.t
+t/26-continue.t
+t/27-plans.t
+t/28-export.t
+t/29-output.t
+t/30-debug.t
+t/31-location.t
+t/lib/Exercise/Summary.pm
+t/lib/Exercise/Toy.pm
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

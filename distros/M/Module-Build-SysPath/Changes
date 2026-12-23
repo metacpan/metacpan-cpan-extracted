@@ -1,5 +1,14 @@
 Revision history for Module-Build-SysPath
 
+0.23    22.12.2026
+    - perl-module-build-syspath agent skill: cover moving a distribution from
+      Dist::Zilla, keeping repository and bug tracker links in META.json, and
+      running ./Build disttest before a release.
+    - Reject changes to managed --install_path destinations at configuration
+      and install time so that payloads, conffile handling, and SPc agree.
+    - Skip the checksum registry when no conffiles are selected. Check the
+      registry directory before copying files for real conffile installs.
+
 0.22    26 November 2026
     - Fix integration tests failing when PERL_MB_OPT or .modulebuildrc sets
       an install base, for example under local::lib. Module::Build applied

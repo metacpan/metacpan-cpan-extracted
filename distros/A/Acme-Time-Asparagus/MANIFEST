@@ -6,6 +6,12 @@ README
 bin/veggietime
 lib/Acme/Time/Asparagus.pm
 lib/Acme/Time/Aubergine.pm
+lib/Acme/Time/Clock.pm
+lib/Acme/Time/Clock/asparagus.json
+lib/Acme/Time/Clock/aubergine.json
+lib/Acme/Time/Clock/dimsum.json
+lib/Acme/Time/Clock/donut.json
+lib/Acme/Time/Clock/sushi.json
 lib/Acme/Time/DimSum.pm
 lib/Acme/Time/Donut.pm
 lib/Acme/Time/FooClock.pm
@@ -23,5 +29,8 @@ t/11_no_cvs_keywords.t
 t/12_test_files.t
 t/13_pod.t
 t/14_synopsis.t
+t/15_clock_files.t
+t/16_clock.t
+t/17_new_clock.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

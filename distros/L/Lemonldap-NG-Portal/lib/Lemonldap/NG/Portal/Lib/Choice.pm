@@ -11,7 +11,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
 extends 'Lemonldap::NG::Portal::Lib::Wrapper';
 with 'Lemonldap::NG::Portal::Lib::OverConf';
 
-our $VERSION = '2.23.1';
+our $VERSION = '2.24.0';
 
 has modules    => ( is => 'rw', default => sub { {} } );
 has rules      => ( is => 'rw', default => sub { {} } );
@@ -105,6 +105,21 @@ sub checkChoice {
 
     unless ( defined $self->modules->{$name} ) {
         $self->logger->error("Unknown choice '$name'");
+        return 0;
+    }
+
+    # The choice condition restricts the use of the choice, not only its
+    # display: check it when the choice comes from the client (parameter,
+    # pdata cookie, caught path, hook). Choices taken from the configuration
+    # (password authentication, FindUser), from the current session, or
+    # already checked during this request are not evaluated again.
+    if ( $how =~ /^(?:pdata|param|caught path|hook)/
+        and not $self->p->_evaluateRule( $req, $name ) )
+    {
+        $self->userLogger->warn(
+            "Choice $name refused by its condition (selected from $how)");
+        delete $req->pdata->{_choice}
+          if ( ( $req->pdata->{_choice} // '' ) eq $name );
         return 0;
     }
 
@@ -255,8 +270,9 @@ sub _buildAuthLoop {
                 # Default URL
                 $req->data->{cspFormAction} ||= {};
                 if ( defined $url and $url =~ URIRE ) {
-                    my $csp_uri = $self->cspGetHost($url);
-                    $req->data->{cspFormAction}->{$csp_uri} = 1;
+                    if ( my $csp_uri = $self->cspGetHost($url) ) {
+                        $req->data->{cspFormAction}->{$csp_uri} = 1;
+                    }
                 }
                 else {
                     $url .= '#';
@@ -373,7 +389,7 @@ sub _evaluateRule {
         $self->logger->error("$choice has no rule");
         $_choiceRules->{$choice} = sub { 1 };
     }
-    return $_choiceRules->{$_}->( $req, $extraData );
+    return $_choiceRules->{$choice}->( $req, $extraData );
 }
 
 1;

@@ -33,6 +33,7 @@ sub newSession {
             _session_kind => $kind,
             _session_uid  => $uid,
             _2fDevices    => to_json($sfaDevices),
+            _password     => "secret-$uid",
         }
     );
     return $tmp->{id};
@@ -145,6 +146,51 @@ ok( ( $res->{_2fDevices} and $res->{_2fDevices} =~ /"type":\s*"UBK"/s ),
     'UBK found' )
   or print STDERR Dumper($res);
 count(5);
+
+# 2F devices are displayed without their key material, hidden attributes
+# are masked (#3895)
+foreach my $path ( "/sfa/persistent/$ids[3]", "/sessions/persistent/$ids[3]" ) {
+    $res = &client->jsonResponse($path);
+    is( $res->{_password}, '******', "$path: password is masked" );
+    my $devices = from_json( $res->{_2fDevices} );
+    is_deeply( [ sort map { $_->{type} } @$devices ],
+        [qw(TOTP U2F UBK)], "$path: all devices are displayed" );
+    is_deeply( [ grep { /^_/ } map { keys %$_ } @$devices ],
+        [], "$path: no device key material" );
+    unlike( $res->{_2fDevices}, qr/123456|654321/, "$path: no secret" );
+    is( $devices->[0]->{epoch}, $epoch, "$path: device epoch is displayed" );
+    count(5);
+}
+foreach my $query ( 'groupBy=_2fDevices', '_2fDevices=*123456*' ) {
+    $res = &client->_get( '/sfa/persistent', $query );
+    is( $res->[0], 400, "$query is refused" );
+    count(1);
+}
+
+# Field names are sent to the session backend (#4019)
+foreach my $query ( 'z,pg_sleep(1)=x', 'groupBy=z,pg_sleep(1)', "groupBy=z'" ) {
+    $res = &client->_get( '/sfa/persistent', $query );
+    is( $res->[0], 400, "$query is refused" );
+    count(1);
+}
+{
+    my $client = LLNG::Manager::Test->new(
+        ini => { hiddenAttributes => '_password, ipAddr /^_utime$/' } );
+    foreach
+      my $path ( "/sfa/persistent/$ids[3]", "/sessions/persistent/$ids[3]" )
+    {
+        $res = $client->jsonResponse($path);
+        is( $res->{uid},    'dwho',   "$path: uid is displayed" );
+        is( $res->{ipAddr}, '******', "$path: hiddenAttributes is honoured" );
+        is( $res->{_utime}, '******', "$path: hidden regexp is honoured" );
+        unlike( $res->{_2fDevices}, qr/123456|654321/,
+            "$path: no secret when _2fDevices is not in hiddenAttributes" );
+        count(4);
+    }
+    $res = $client->_get( '/sfa/persistent', 'groupBy=ipAddr' );
+    is( $res->[0], 400, 'Hidden attribute can not be used to group' );
+    count(1);
+}
 
 ## "All" query
 $res = &client->jsonResponse( '/sfa/persistent', 'groupBy=substr(uid,1)' );
@@ -302,6 +348,18 @@ ok( $res->{values}->[0]->{count} == 1,
 ok( $res->{values}->[1]->{count} == 1,
     'Found 1 session starting with "r" & U2F & UBK' );
 count(7);
+
+## Hidden attributes can't be used to group or filter sessions (#3896)
+foreach my $query (
+    'groupBy=_password',  'groupBy=substr(_password,1)',
+    '_password=secret-*', 'uid=d*&_password=s*&groupBy=substr(uid,1)'
+  )
+{
+    $res = &client->_get( '/sfa/persistent', $query );
+    is( $res->[0], 400, "$query is refused" );
+    unlike( $res->[2]->[0], qr/secret-/, "$query: password not disclosed" );
+    count(2);
+}
 
 ## Delete 2F devices
 # Delete U2F devices

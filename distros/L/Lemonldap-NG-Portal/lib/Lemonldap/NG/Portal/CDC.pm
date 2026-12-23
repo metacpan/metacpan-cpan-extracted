@@ -12,7 +12,7 @@ use Regexp::Assemble;
 use Lemonldap::NG::Common::FormEncode;
 use URI;
 
-our $VERSION = '2.23.1';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Common::PSGI';
 
@@ -24,6 +24,8 @@ has httpOnly         => ( is => 'rw' );
 has cookieExpiration => ( is => 'rw' );
 has oldStyleUrl      => ( is => 'rw' );
 has cdc_values       => ( is => 'rw' );
+
+# TrustedDomain regexp (matches host names only)
 has trustedDomainsRe => ( is => 'rw' );
 
 # INITIALIZATION
@@ -75,7 +77,7 @@ sub _buildTrustedDomainsRe {
     if (    $conf->{trustedDomains}
         and $conf->{trustedDomains} =~ /^\s*\*\s*$/ )
     {
-        $self->trustedDomainsRe(qr#^https?://#);
+        $self->trustedDomainsRe(qr/^.+$/);
         return;
     }
 
@@ -106,9 +108,18 @@ sub _buildTrustedDomainsRe {
         $td =~ s/^\s*(.*?)\s*$/$1/;
         foreach ( split( /\s+/, $td ) ) {
             next unless ($_);
-            s#^\.#([^/]+\.)?#;
+
+            # A host:port entry is accepted as a host name: the port is
+            # not part of the trust check
+            s/^(\[[^\]]+\]|[^:]+):\d+$/$1/;
+
+            # A leading dot means "this domain and its subdomains". Only
+            # host name labels are allowed: characters that can appear in a
+            # URL but not in a host name ("?", "#", "@", "\", "/"...) must
+            # never make a URL trusted (#3806)
+            s#^\.#(?:(?:[a-zA-Z0-9_][-a-zA-Z0-9_]*)?[a-zA-Z0-9_]\.)*#;
             s/\./\\./g;
-            s/\*\\\./(?:(?:[a-zA-Z0-9][-a-zA-Z0-9]*)?[a-zA-Z0-9]\\.)*/g;
+            s/\*\\\./(?:(?:[a-zA-Z0-9_][-a-zA-Z0-9_]*)?[a-zA-Z0-9_]\\.)*/g;
             $re->add($_);
             $count++;
         }
@@ -116,7 +127,11 @@ sub _buildTrustedDomainsRe {
 
     # 3. The portal hosting this CDC
     if ( my $portal = $conf->{portal} ) {
-        $portal =~ s#https?://([^/]*).*$#$1#;
+        $portal =~ s#^https?://##i;
+        $portal =~ s#/.*##;
+
+        # trustedDomainsRe matches a host name only: drop the port
+        $portal =~ s#:\d+$##;
         if ($portal) {
             $re->add( quotemeta($portal) );
             $count++;
@@ -130,8 +145,9 @@ sub _buildTrustedDomainsRe {
         return;
     }
 
-    my $tmp = '^https?://' . $re->as_string . '(?::\d+)?(?:/|$)';
-    $self->trustedDomainsRe(qr/$tmp/);
+    # trustedDomainsRe matches a host name only (see _isTrustedRedirectUrl)
+    my $tmp = $re->as_string;
+    $self->trustedDomainsRe(qr/^(?:$tmp)$/i);
     return;
 }
 
@@ -141,9 +157,25 @@ sub _buildTrustedDomainsRe {
 sub _isTrustedRedirectUrl {
     my ( $self, $url ) = @_;
     return 0 unless defined $url and length $url;
+    my $u = eval { URI->new($url) };
+    return 0 unless $u and $u->can('host');
+    return 0 unless ( $u->scheme // '' ) =~ /^https?$/i;
+
+    # URI and browsers disagree on "https://evil.tld\@example.org/": URI
+    # sees "evil.tld\" as userinfo and example.org as host, while browsers
+    # treat "\" as "/" and redirect to evil.tld. Redirects never need
+    # userinfo (#3806)
+    return 0 if defined $u->userinfo;
+
+    my $host = $u->host;
+    return 0 unless defined $host and length $host;
     my $re = $self->trustedDomainsRe;
     return 0 unless $re;
-    return $url =~ $re ? 1 : 0;
+    return 1 if $host =~ $re;
+
+    # URI->host strips the brackets of an IPv6 literal
+    return 1 if $host =~ /:/ and "[$host]" =~ $re;
+    return 0;
 }
 
 ## @method int process()

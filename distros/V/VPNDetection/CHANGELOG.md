@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 3.3.2 are described by their release commits.
 
+## 4.1.3 - 2026-12-23
+
+### Fixes
+
+- Download: a write that fails part way fails the call with its reason ([`91a879a`](https://github.com/vpndetection-io/sdk-perl/commit/91a879ad1c8ec7d7427ecaf6c2b1be44bc9fab1f), [`671dfe4`](https://github.com/vpndetection-io/sdk-perl/commit/671dfe46d4e083a2dc71b81f7a81818030118835))
+- Lookup: send an address as its UTF-8, and refuse a reference ([`814c96e`](https://github.com/vpndetection-io/sdk-perl/commit/814c96e3db4c1b86a0324d3467b4bb395303da84))
+- Batch: a null entry is that address's error alone ([`6572474`](https://github.com/vpndetection-io/sdk-perl/commit/6572474d383e5c458575a883cf4defc5bc39a478))
+- Wait out a device sign-in's interval or lifetime in pieces, never as one timer ([`f8ac8c3`](https://github.com/vpndetection-io/sdk-perl/commit/f8ac8c36970efc89808cf564d6811dcba718e8de))
+- Spec 2026.12.22.2: a spent quota, in place of an allowance ([`ec429d2`](https://github.com/vpndetection-io/sdk-perl/commit/ec429d26306a30b97c09bfb03002dd7a7889e6ed))
+
 ## 4.1.2 - 2026-12-22
 
 ### Fixes

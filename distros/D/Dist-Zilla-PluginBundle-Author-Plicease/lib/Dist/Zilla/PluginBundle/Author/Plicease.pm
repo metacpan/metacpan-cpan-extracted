@@ -1,4 +1,4 @@
-package Dist::Zilla::PluginBundle::Author::Plicease 2.82 {
+package Dist::Zilla::PluginBundle::Author::Plicease 2.83 {
 
   use 5.024;
   use Moose;
@@ -148,8 +148,14 @@ package Dist::Zilla::PluginBundle::Author::Plicease 2.82 {
 
     if(Dist::Zilla::Plugin::Author::Plicease->git)
     {
+      # In a GitHub Actions workflow the workflow itself is responsible for
+      # tagging, and for getting the post-release changes (eg. Changes) back
+      # into the repository, so only keep the sanity check.
+      my $in_gh_actions = ($ENV{GITHUB_ACTIONS} // '') eq 'true';
+
       foreach my $plugin (qw( Git::Check Git::Commit Git::Tag Git::Push ))
       {
+        next if $in_gh_actions && $plugin ne 'Git::Check';
         my %args;
         $args{'allow_dirty'} = [ qw( dist.ini Changes README.md ), @{ $self->payload->{allow_dirty} || [] } ]
           if $plugin =~ /^Git::(Check|Commit)$/;
@@ -333,7 +339,7 @@ Dist::Zilla::PluginBundle::Author::Plicease - Dist::Zilla plugin bundle used by 
 
 =head1 VERSION
 
-version 2.82
+version 2.83
 
 =head1 SYNOPSIS
 
@@ -452,7 +458,7 @@ This plugin bundle is mostly equivalent to
  type = gfm
  
  [Author::Plicease::NoUnsafeInc]
- [Libarchive]
+ [ArchiveTar]
  [Author::Plicease::Cleaner]
 
 =head1 OPTIONS

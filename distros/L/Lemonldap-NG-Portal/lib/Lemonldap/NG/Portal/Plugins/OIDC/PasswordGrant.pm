@@ -8,7 +8,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_FIRSTACCESS
 );
 
-our $VERSION = '2.23.1';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Portal::Lib::OIDCPlugin';
 
@@ -146,7 +146,7 @@ sub _run {
                 user_session_id            => $req->id,
                 grant_type                 => "password",
                 $self->conf->{whatToTrace} => $user,
-                _oidc_logout_sub =>
+                _oidc_logout_sub           =>
                   $oidc->getUserIDForRP( $req, $rp, $req->userData ),
             },
             0,
@@ -155,8 +155,8 @@ sub _run {
         unless ($refreshTokenSession) {
             $self->userLogger->error(
                 "Unable to create OIDC session for refresh_token");
-            return $oidc->sendOIDCError( $req,
-                'Could not create refresh token session', 500 );
+            return $oidc->sendOIDCError( $req, 'server_error', 500,
+                'Could not create refresh token session' );
         }
 
         $refresh_token = $refreshTokenSession->id;

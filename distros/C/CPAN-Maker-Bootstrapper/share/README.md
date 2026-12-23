@@ -1320,9 +1320,13 @@ regenerated so the build incorporates the updated settings.
         # then, as it instructs:
         source ~/.local/share/bash-completion/completions/<alias>
 
-    The target depends on the modulino, so it will build `bin/<alias>`
-    first if needed. Completion is only available for modulinos that
-    subclass `CLI::Simple`.
+    The target depends on the modulino, the project's primary YAML manifest
+    (if present), and registered `.roles/*/role.yml` manifests. Changes to
+    these files or plugin registrations cause completion to be regenerated.
+    Install changes to the primary manifest before generating completion if
+    your application loads it from its installed share directory.
+
+    Completion is only available for modulinos that subclass `CLI::Simple`.
 
 - `make help`
 
@@ -1823,7 +1827,7 @@ If you want to generate `README.md` from a custom source, create a
     with values drawn from the environment (or from a `--vars-file`). This
     is the mechanism the generated `Makefile` uses to turn `.pm.in` and
     `.pl.in` sources into their built `.pm`/`.pl` counterparts -- for
-    example filling `2.6.4` from the `VERSION` file or
+    example filling `2.6.7` from the `VERSION` file or
     `@BUILD_DATE@` at build time.
 
     A placeholder is required to have a value only when it appears in live
@@ -2093,7 +2097,8 @@ extension's commands and options with those provided by
 `CPAN::Maker::Bootstrapper`.
 
 When an extension is added to a project, `add-plugin` verifies that
-`role.yml` exists and that its declared roles can be loaded.
+`role.yml` exists, that the merged manifest is valid, and that the
+roles contributed by the extension can be loaded.
 
 ### Perl Roles
 
@@ -2176,22 +2181,48 @@ Extension commands are registered through their `role.yml`
 manifests. When `cmb` recognizes a command, `CLI::Simple` composes
 the roles associated with that command using `Role::Tiny`.
 
-Option specifications are registered globally across all loaded
-manifests. This is necessary because command-line arguments must be
-parsed before the selected command and its roles can be determined.
+Role declarations may use the original scalar class name or a mapping
+containing a description and references to command-specific options.
+For example:
+
+    roles:
+      example-list:
+        role: CPAN::Maker::Bootstrapper::Role::Example
+        description: List resources
+      example-create:
+        role: CPAN::Maker::Bootstrapper::Role::Example
+        description: Create a resource
+        options:
+          - example-name
+        required:
+          - example-name
+    options:
+      - spec: example-name=s
+        description: Resource name
+
+`cmb -h` lists the registered commands. `cmb example-create -h`
+(or `cmb help example-create`) displays the command's description and
+available options, including required options. Help does not execute
+the command or load its role.
+
+Option specifications are declared once at the top level of the
+manifest. Options not referenced by a command's `options` list remain
+global. A command-specific list references canonical option names,
+not Getopt specifications. Core Bootstrapper options must remain global
+because the common initialization role depends on their accessors. Do
+not list core options in a plugin's `options` references; they are
+already available to every command. They may be referenced by
+`required` when appropriate.
 
 Extension authors should prefix option names with an identifier
 associated with their extension to avoid collisions with core options
-or options provided by other extensions.
+or options provided by other extensions, for example `example-model`
+or `example-max-items`. Option names and aliases must be unique across
+all registered manifests.
 
-For example, an extension named `example` might declare:
-
-    example-model=s
-    example-max-items=i
-
-Option names and aliases must be unique across all registered
-manifests. The prefix is a convention, not a requirement imposed by
-`CLI::Simple`.
+Extensions may also define command groups using nested `commands`
+mappings inside role declarations, with roles and options inherited
+by descendants. See [CLI::Simple](https://metacpan.org/pod/CLI%3A%3ASimple) for the complete manifest format.
 
 ## Extension Configuration
 
@@ -3572,7 +3603,7 @@ are managed separately and are not part of the distribution metadata.
 
 # VERSION
 
-This documentation refers to version 2.6.4
+This documentation refers to version 2.6.7
 
 # AUTHOR
 

@@ -9,12 +9,12 @@ use Test2::V0;
 
 plan 2;
 
-use Carp qw(confess);
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
 use App::perlc::LibEntry;
 
+use Local::NamedArgs;
 use Local::PerlcTest qw(temp_dir);
 
 # Namespaces in a lib dir; each case is its files
@@ -82,12 +82,13 @@ subtest namespaces => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $name         = delete $case->{name}     // confess 'name is required';
-        my $files        = delete $case->{files}    // confess 'files is required';
-        my $expected     = delete $case->{expected} // confess 'expected is required';
-        my $as_finely_as = delete $case->{as_finely_as};
+        my $args         = Local::NamedArgs->new(%$case);
+        my $name         = $args->get_r('name');
+        my $files        = $args->get_r('files');
+        my $expected     = $args->get_r('expected');
+        my $as_finely_as = $args->get_o('as_finely_as');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $lib = App::perlc::LibEntry->new( lib_dir => make_lib_dir(@$files) );
 
@@ -139,12 +140,13 @@ subtest lib_dirs_sharing_namespaces => sub {
     plan @cases + 2;
 
     for my $case (@cases) {
-        my $name        = delete $case->{name}     // confess 'name is required';
-        my $of_files    = delete $case->{of}       // confess 'of is required';
-        my $among_files = delete $case->{among}    // confess 'among is required';
-        my $expected    = delete $case->{expected} // confess 'expected is required';
+        my $args        = Local::NamedArgs->new(%$case);
+        my $name        = $args->get_r('name');
+        my $of_files    = $args->get_r('of');
+        my $among_files = $args->get_r('among');
+        my $expected    = $args->get_r('expected');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my ( $of, @among ) = map { make_lib_dir(@$_) } $of_files, @$among_files;
 

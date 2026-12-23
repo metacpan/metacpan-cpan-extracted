@@ -16,7 +16,7 @@
       <input type="hidden" id="confirm" name="confirm" value="<TMPL_VAR NAME="CONFIRMKEY">" />
     </TMPL_IF>
     <TMPL_IF NAME="LOGIN_HINT">
-      <input type="hidden" name="login_hint" value="<TMPL_VAR NAME="LOGIN_HINT">" />
+      <input type="hidden" name="login_hint" value="<TMPL_VAR NAME="LOGIN_HINT" ESCAPE=HTML>" />
     </TMPL_IF>
     <input type="hidden" name="skin" value="<TMPL_VAR NAME="SKIN">" />
 

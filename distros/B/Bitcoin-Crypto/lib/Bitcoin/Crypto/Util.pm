@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Util;
-$Bitcoin::Crypto::Util::VERSION = '4.006';
+$Bitcoin::Crypto::Util::VERSION = '4.007';
 use v5.14;
 use warnings;
 use Exporter qw(import);
@@ -174,14 +174,26 @@ signature_for has_even_y => (
 );
 
 signature_for get_taproot_ext => (
-	head => [PositiveOrZeroInt],
-	positional => [
-		Dict [] | Dict [
-			script_tree => BitcoinScriptTree,
-			leaf_id => ByteStr,
-			codesep_pos => Optional [Maybe [PositiveOrZeroInt]],
-		],
-		{slurpy => !!1}
+	multiple => [
+		{
+			head => [IntRange [0, 0]],
+			named => [],
+			bless => !!0,
+		},
+		{
+			head => [IntRange [1, 1]],
+			named => [
+				script_tree => BitcoinScriptTree,
+				leaf_id => ByteStr,
+				codesep_pos => Optional [Maybe [PositiveOrZeroInt]],
+			],
+			bless => !!0,
+		},
+		{
+			head => [Int],
+			named => [],
+			bless => !!0,
+		},
 	],
 );
 
@@ -208,6 +220,8 @@ Bitcoin::Crypto::Util - General Bitcoin utilities
 		to_format
 		pack_compactsize
 		unpack_compactsize
+		pack_array
+		unpack_array
 		hash160
 		hash256
 		merkle_root

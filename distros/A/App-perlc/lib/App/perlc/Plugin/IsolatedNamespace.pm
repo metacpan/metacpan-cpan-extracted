@@ -20,7 +20,7 @@ use parent 'App::perlc::Plugin';
 sub isolated {
     my $self = shift;
 
-    return $self->{isolated} //= [];
+    return $self->{isolated} ||= [];
 }
 
 # True: also catch use of an isolated namespace as it happens, by overriding

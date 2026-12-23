@@ -2,8 +2,9 @@ package Lemonldap::NG::Common::MessageBroker::Redis;
 
 use strict;
 use JSON;
+use Scalar::Util qw(weaken);
 
-our $VERSION    = '2.23.0';
+our $VERSION    = '2.24.0';
 our $REDISCLASS = 'Redis::Fast';
 
 sub new {
@@ -21,7 +22,24 @@ sub new {
     #  - try to reconnect every 1s up to 3600s
     $args->{reconnect} //= 3600;
     $args->{every}     //= 1000000;
-    $self->{redis}    = $REDISCLASS->new(%$args);
+
+    # Called at each connection: after a reconnection of this process, the
+    # messages sent meanwhile are lost (not after a fork: the child connects
+    # for the first time)
+    my $userCb = $args->{on_connect};
+    my $s      = $self;
+    weaken($s);
+    $self->{redis} = $REDISCLASS->new(
+        %$args,
+        on_connect => sub {
+            if ($s) {
+                $s->{lost} = 1
+                  if $s->{connectedPid} and $s->{connectedPid} == $$;
+                $s->{connectedPid} = $$;
+            }
+            $userCb->(@_) if ref $userCb eq 'CODE';
+        }
+    );
     $self->{messages} = {};
     return $self;
 }
@@ -62,6 +80,9 @@ sub getNextMessage {
       if @{ $self->{messages}{$channel} };
     return;
 }
+
+# True once after a reconnection: messages may have been lost
+sub lostMessages { delete $_[0]->{lost} }
 
 sub waitForNextMessage {
     my ( $self, $channel ) = @_;

@@ -2,6 +2,7 @@ use warnings;
 use Test::More;
 use strict;
 use IO::String;
+use URI::Escape qw(uri_escape);
 
 BEGIN {
     require 't/test-lib.pm';
@@ -183,6 +184,82 @@ m%<form id="lformKerberos" action="#" method="post" class="login Kerberos">%,
     );
     expectOK($res);
     my $id = expectCookie($res);
+    $client->logout($id);
+
+    # A choice whose condition is false cannot be used, whatever its source
+    # Condition "0", selected by parameter
+    ok(
+        $res = $client->_post(
+            '/',
+            {
+                user     => "dwho",
+                password => "dwho",
+                test     => "1_demo",
+            },
+            accept => "text/html",
+        ),
+        'Auth query with a hidden choice'
+    );
+    ok( !getCookies($res)->{lemonldap},
+        'Choice with a false condition refused (parameter)' )
+      or explain( $res->[1], 'no lemonldap cookie' );
+    ok( $res->[2]->[0] =~ /2_sql/, 'Choice menu displayed' );
+    count(3);
+
+    # Condition "0", selected by the pdata cookie
+    my $pdata = uri_escape( JSON::to_json( { _choice => '1_demo' } ) );
+    ok(
+        $res = $client->_post(
+            '/',
+            {
+                user     => "dwho",
+                password => "dwho",
+            },
+            accept => "text/html",
+            cookie => "lemonldappdata=$pdata",
+        ),
+        'Auth query with a hidden choice in pdata'
+    );
+    ok( !getCookies($res)->{lemonldap},
+        'Choice with a false condition refused (pdata)' )
+      or explain( $res->[1], 'no lemonldap cookie' );
+    ok( $res->[2]->[0] =~ /2_sql/, 'Choice menu displayed' );
+    count(3);
+
+    # Condition on the client address, false for this client
+    ok(
+        $res = $client->_post(
+            '/',
+            {
+                user     => "dwho",
+                password => "dwho",
+                test     => "4_demo",
+            },
+            accept => "text/html",
+        ),
+        'Auth query with a choice restricted to another address'
+    );
+    ok( !getCookies($res)->{lemonldap},
+        'Choice with a false condition refused (address)' )
+      or explain( $res->[1], 'no lemonldap cookie' );
+    count(2);
+
+    # Same choice from the allowed address
+    ok(
+        $res = $client->_post(
+            '/',
+            {
+                user     => "dwho",
+                password => "dwho",
+                test     => "4_demo",
+            },
+            ip => '1.2.3.4',
+        ),
+        'Auth query with a choice restricted to this address'
+    );
+    count(1);
+    expectOK($res);
+    $id = expectCookie($res);
     $client->logout($id);
 
     # Test selection by hook

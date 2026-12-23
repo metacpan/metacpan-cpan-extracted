@@ -3,7 +3,7 @@
 #
 #  (C) Paul Evans, 2022-2024 -- leonerd@leonerd.org.uk
 
-package Future::AsyncAwait::ExtensionBuilder 0.72;
+package Future::AsyncAwait::ExtensionBuilder 0.73;
 
 use v5.14;
 use warnings;

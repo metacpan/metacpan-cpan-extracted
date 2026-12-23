@@ -5,7 +5,7 @@ use Mouse;
 
 extends 'Lemonldap::NG::Portal::Lib::OIDCTokenExchange';
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 sub validateAudience {
     my ( $self, $req, $rp, $target, $requestedTokenType ) = @_;
@@ -59,9 +59,45 @@ sub getUid {
         return 0;
     }
 
-    my $id      = $accessTokenSession->data->{user_session_id};
-    my $session = $self->p->getApacheSession($id);
+    # Access tokens generated from a refresh token can be tied either to the
+    # SSO session (online) or to the refresh token itself (offline)
+    my $session = $self->oidc->_getSessionFromAccessTokenData(
+        $accessTokenSession->data );
+    unless ($session) {
+        $self->logger->debug("Unable to find session for subject_token");
+        return 0;
+    }
+
+    # The exchanged token must not get more than the subject token: give its
+    # scope and its SSO session (if any) to the base class
+    my $data = $accessTokenSession->data;
+    $req->data->{oidcTokenExchangeSubject} = {
+        scope => $data->{scope} // '',
+        (
+            $data->{user_session_id}
+            ? ( user_session_id => $data->{user_session_id} )
+            : ()
+        ),
+    };
+
+    # Keep the access token session for getAct() so that we don't fetch it
+    # twice during the same exchange
+    $req->data->{_tokenExchangeAccessTokenSession} = $accessTokenSession;
+
     return $session->data->{ $self->conf->{whatToTrace} };
+}
+
+sub getAct {
+    my ( $self, $req, $rp, $subjectToken, $subjectTokenType ) = @_;
+
+    return undef
+      if $subjectTokenType and $subjectTokenType ne 'access_token';
+
+    # getUid() validated the subject token and cached its session
+    my $accessTokenSession = $req->data->{_tokenExchangeAccessTokenSession};
+    return undef unless $accessTokenSession;
+
+    return $accessTokenSession->data->{_oidc_act};
 }
 
 package Lemonldap::NG::Portal::Plugins::OIDCInternalTokenExchange;

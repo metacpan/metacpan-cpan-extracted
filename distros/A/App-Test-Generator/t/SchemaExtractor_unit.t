@@ -1914,6 +1914,59 @@ END_PM
 	is($json->{invocant}, 'class', 'a documented $class makes the routine a class method');
 };
 
+subtest 'code infers a class invocant unless a positional input table controls the shape' => sub {
+	my $src = <<'END_PM';
+package InvocantSpec;
+
+=head2 positional
+
+=head4 Input
+
+  id : string
+
+=cut
+
+sub positional {
+	my ($class, $id) = @_;
+	return $id;
+}
+
+=head2 named
+
+=head4 Input
+
+  { id => { type => 'string' } }
+
+=cut
+
+sub named {
+	my ($class, %args) = @_;
+	return $args{id};
+}
+
+=head2 new
+
+=cut
+
+sub new {
+	my ($class, %args) = @_;
+	return bless {}, $class;
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'InvocantSpec.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+
+	ok(!exists($schemas->{positional}{invocant}),
+		'a positional input table keeps its first column a parameter despite the $class unpacking');
+	is($schemas->{named}{invocant}, 'class',
+		'a named spec with $class unpacked first is a class method');
+	ok(!exists($schemas->{new}{invocant}),
+		'new is not marked as an ordinary class method');
+};
+
 subtest 'a helper block after the subs, method holders and variable regexes' => sub {
 	my $src = <<'END_PM';
 package LaterModule;
@@ -3606,6 +3659,48 @@ END_PM
 	is($schemas->{previous}{input}{name}{optional}, 0, 'a default for $self->{name} is not a default for $name');
 };
 
+subtest 'prose member lists accept marked type words and an exactly prefix' => sub {
+	my $src = <<'END_PM';
+package ProseLists;
+
+=head2 choose
+
+=over 4
+
+=item C<$kind>
+
+C<string> or C<integer>
+
+=item C<$style>
+
+exactly C<plain> or C<fancy>.
+
+=item C<$who>
+
+Username or email of the person.
+
+=back
+
+=cut
+
+sub choose {
+	my ($self, $kind, $style, $who) = @_;
+	return 1;
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'ProseLists.pm');
+	my $input = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1)->{choose}{input};
+
+	is_deeply($input->{kind}{memberof}, [qw(string integer)],
+		'marked words that are also type names still form a member list');
+	is_deeply($input->{style}{memberof}, [qw(plain fancy)],
+		'an exactly prefix before a marked list is ignored');
+	ok(!exists($input->{who}{memberof}), 'unmarked prose is not a member list');
+};
+
 subtest 'prose is not a member list or a constraint' => sub {
 	my $src = <<'END_PM';
 package ProseLike;
@@ -4412,6 +4507,74 @@ END_PM
 		'a literal regex gives the arrayref element schema');
 };
 
+subtest 'an isa class is removed when the output type is not an object' => sub {
+	my $src = <<'END_PM';
+package OutputClass;
+
+=head2 listing
+
+=head4 OUTPUT
+
+  isa => "Widget"
+
+=cut
+
+sub listing {
+	return [1, 2];
+}
+
+=head2 mapping
+
+=head4 OUTPUT
+
+  isa => "Widget"
+
+=cut
+
+sub mapping {
+	return { a => 1 };
+}
+
+=head2 text
+
+=head4 OUTPUT
+
+  isa => "Widget"
+
+=cut
+
+sub text {
+	return 'hello';
+}
+
+=head2 maker
+
+=head4 OUTPUT
+
+  isa => "Widget"
+
+=cut
+
+sub maker {
+	return bless {}, 'Widget';
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'OutputClass.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+
+	is($schemas->{listing}{output}{type}, 'arrayref', 'the list result is an arrayref');
+	ok(!exists($schemas->{listing}{output}{isa}), 'an arrayref output drops the object isa');
+	is($schemas->{mapping}{output}{type}, 'hashref', 'the map result is a hashref');
+	ok(!exists($schemas->{mapping}{output}{isa}), 'a hashref output drops the object isa');
+	is($schemas->{text}{output}{type}, 'string', 'the text result is a string');
+	ok(!exists($schemas->{text}{output}{isa}), 'a string output drops the object isa');
+	is($schemas->{maker}{output}{type}, 'object', 'the blessed result is an object');
+	is($schemas->{maker}{output}{isa}, 'Widget', 'an object output keeps its isa');
+};
+
 subtest '-d checks mark a parameter as a directory' => sub {
 	my $src = <<'END_PM';
 package DirCheckModule;
@@ -4464,6 +4627,114 @@ END_PM
 	is($schemas->{scan_named}{input}{root}{type}, 'string', 'and it is a string');
 	ok(!exists($schemas->{scan_named}{input}{label}{semantic}),
 		'a parameter not passed to -d is not marked as a directory');
+};
+
+subtest 'a POD bullet list names only its parameters' => sub {
+	my $src = <<'END_PM';
+package BulletList;
+
+=head2 read_lines
+
+Parameters:
+
+- C<$file>: an existing file (required)
+- count (integer, optional): how many lines to read
+- lat, lon: the position, in degrees
+
+=cut
+
+sub read_lines {
+	my ($self, %args) = @_;
+	return $args{file};
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'BulletList.pm');
+	my $input = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1)->{read_lines}{input};
+
+	cmp_deeply([ sort keys %{$input} ], [ qw(count file lat lon) ],
+		'POD formatting and parenthesised words are not parameters');
+	is($input->{count}{type}, 'integer', 'the type in parentheses is used');
+	is($input->{count}{optional}, 1, 'optional in parentheses is used');
+	is($input->{file}{semantic}, 'existing_file', 'an existing file is marked');
+	is($input->{lat}{type}, 'number', 'degrees are a number');
+};
+
+subtest 'formal spec matches keeps qr modifiers, and prose does not hide a class method' => sub {
+	my $src = <<'END_PM';
+package SpecPattern;
+
+=head2 code
+
+=head4 Input
+
+  {
+    code => { type => 'string', matches => qr/^[a-z]+$/i },
+  }
+
+=cut
+
+sub code {
+	my ($self, %args) = @_;
+	return $args{code};
+}
+
+=head2 build
+
+=head4 Input
+
+Note: the class is passed by the caller.
+
+  { size => { type => 'integer' } }
+
+=cut
+
+sub build {
+	my ($class, %args) = @_;
+	return $args{size};
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'SpecPattern.pm');
+	my $schemas = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1);
+
+	is($schemas->{code}{input}{code}{matches}, '(?i:^[a-z]+$)', 'the /i modifier is kept inline');
+	like('ABC', qr/$schemas->{code}{input}{code}{matches}/, 'and still matches upper case');
+	is($schemas->{build}{invocant}, 'class', 'a "Note:" line is not a positional input table');
+};
+
+subtest 'POD alternatives may mark their names with C<>' => sub {
+	my $src = <<'END_PM';
+package MarkedAlternatives;
+
+=head2 locate
+
+=head4 Input
+
+  { latlng => { type => 'string', optional => 1 },
+    lat => { type => 'number', optional => 1 },
+    lon => { type => 'number', optional => 1 } }
+
+C<latlng> or C<lat>+C<lon> required.
+
+=cut
+
+sub locate {
+	my ($self, %args) = @_;
+	return 1;
+}
+
+1;
+END_PM
+
+	my ($pm) = _make_pm($src, 'MarkedAlternatives.pm');
+	my $rels = App::Test::Generator::SchemaExtractor->new(input_file => $pm)->extract_all(no_write => 1)->{locate}{relationships} // [];
+	my ($alt) = grep { $_->{type} eq 'alternatives' } @{$rels};
+	cmp_deeply($alt ? $alt->{params} : undef, [ ['latlng'], ['lat', 'lon'] ], 'C<> around the names is read');
 };
 
 done_testing();

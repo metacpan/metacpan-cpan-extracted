@@ -7,7 +7,6 @@ use Test2::V0;
 
 plan 2;
 
-use Carp qw(confess);
 use Config qw(%Config);
 use Cwd ();
 use FindBin qw($Bin);
@@ -15,6 +14,7 @@ use lib "$Bin/../lib", "$Bin/../../lib";
 
 use App::perlc::Util qw(cmd_output);
 
+use Local::NamedArgs;
 use Local::PerlcTest qw(temp_dir);
 
 subtest 'cmd_output([invalid args])' => sub {
@@ -36,14 +36,15 @@ subtest 'cmd_output([invalid args])' => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $test_name        = delete $case->{test_name}        // confess 'test_name is required';
-        my $args             = delete $case->{args}             // confess 'args is required';
-        my $expected_message = delete $case->{expected_message} // confess 'expected_message is required';
+        my $named_args       = Local::NamedArgs->new(%$case);
+        my $test_name        = $named_args->get_r('test_name');
+        my $args             = $named_args->get_r('args');
+        my $expected_message = $named_args->get_r('expected_message');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $named_args->done;
 
         my $error     = dies { cmd_output(@$args) };
-        my ($message) = split /\n/, $error // '';
+        my ($message) = split /\n/, $error || '';
 
         like( $message, qr/\A\Q$expected_message\E[ ]at[ ]/x, "$test_name: confesses" );
     }
@@ -97,13 +98,14 @@ subtest 'cmd_output(cmd => ?, working_dir => ?)' => sub {
     my $cwd = Cwd::getcwd();
 
     for my $case (@cases) {
-        my $test_name       = delete $case->{test_name}   // confess 'test_name is required';
-        my $cmd             = delete $case->{cmd}         // confess 'cmd is required';
-        my $working_dir     = delete $case->{working_dir} // confess 'working_dir is required';
-        my $expected_output = delete $case->{expected_output};
-        my $expected_error  = delete $case->{expected_error};
+        my $args            = Local::NamedArgs->new(%$case);
+        my $test_name       = $args->get_r('test_name');
+        my $cmd             = $args->get_r('cmd');
+        my $working_dir     = $args->get_r('working_dir');
+        my $expected_output = $args->get_o('expected_output');
+        my $expected_error  = $args->get_o('expected_error');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $output;
         my $error = dies { $output = cmd_output( cmd => $cmd, working_dir => $working_dir ) };

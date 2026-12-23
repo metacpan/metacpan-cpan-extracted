@@ -11,7 +11,7 @@ BEGIN {
     require 't/saml-lib.pm';
 }
 
-my $maintests = 10;
+my $maintests = 14;
 my $debug     = 'error';
 my ( $issuer, $sp, $res );
 
@@ -52,6 +52,77 @@ SKIP: {
     $issuer = register( 'issuer', \&issuer );
 
     $sp = register( 'sp', \&sp );
+
+    # Simple SP access, authentication on IdP and artifact push to SP
+    my ( $res, $idpId ) = samlLogin($sp);
+    my $spId = expectCookie($res);
+    expectRedirection( $res, 'http://auth.sp.com/' );
+
+    # Verify authentication
+    ok( $res = $sp->_get( '/', cookie => "lemonldap=$spId" ), 'Get / on SP' );
+    expectOK($res);
+    expectAuthenticatedAs( $res, 'fa@badwolf.org@idp' );
+
+    # Verify UTF-8
+    ok( getSession($spId)->data->{cn} eq 'Frédéric Accents', 'UTF-8 values' )
+      or explain( $res, 'cn => Frédéric Accents' );
+
+    # Logout initiated by SP
+    ok(
+        $res = $sp->_get(
+            '/',
+            query  => 'logout',
+            cookie => "lemonldap=$spId",
+            accept => 'text/html'
+        ),
+        'Query SP for logout'
+    );
+    expectOK($res);
+
+#($url,$query)=expectRedirection($res,qr#http://auth.idp.com(/saml/singleLogout)\?(SAMLart=.*)#);
+
+    ## Push logout artifact to IdP
+#ok($res=$issuer->_get($url,query=>$query,accept=>'text/html',cookie=>"lemonldap=$idpId"),'Follow redirection');
+
+    my $removedCookie = expectCookie($res);
+    is( $removedCookie, 0, "SSO cookie removed" );
+
+    # Test if logout is done
+    ok(
+        $res = $issuer->_get(
+            '/', cookie => "lemonldap=$idpId",
+        ),
+        'Test if user is reject on IdP'
+    );
+    expectReject($res);
+
+    ok(
+        $res = $sp->_get(
+            '/',
+            accept => 'text/html',
+            cookie => "lemonldap=$spId"
+        ),
+        'Test if user is reject on SP'
+    );
+    expectRedirection( $res,
+        qr#^http://auth.idp.com(/saml/singleSignOnArtifact)\?(SAMLart=.+)# );
+
+    # A mandatory attribute missing from the assertion is requested to the
+    # IdP with an AttributeQuery, and the session is refused if the IdP does
+    # not return it ("mail" is not exported to this SP by the IdP)
+    $sp = register( 'sp', sub { sp( mail => '1;mail;;' ) } );
+    ($res) = samlLogin($sp);
+    expectPortalError( $res, 61, 'Missing mandatory attribute' );
+}
+
+count($maintests);
+clean_sessions();
+done_testing( count() );
+
+# Full SSO flow: returns the response of the SP to the artifact and the IdP
+# session id
+sub samlLogin {
+    my ($sp) = @_;
 
     # Simple SP access
     my $res;
@@ -113,62 +184,8 @@ SKIP: {
         ),
         'Push artifact to SP'
     );
-    my $spId = expectCookie($res);
-    expectRedirection( $res, 'http://auth.sp.com/' );
-
-    # Verify authentication
-    ok( $res = $sp->_get( '/', cookie => "lemonldap=$spId" ), 'Get / on SP' );
-    expectOK($res);
-    expectAuthenticatedAs( $res, 'fa@badwolf.org@idp' );
-
-    # Verify UTF-8
-    ok( getSession($spId)->data->{cn} eq 'Frédéric Accents', 'UTF-8 values' )
-      or explain( $res, 'cn => Frédéric Accents' );
-
-    # Logout initiated by SP
-    ok(
-        $res = $sp->_get(
-            '/',
-            query  => 'logout',
-            cookie => "lemonldap=$spId",
-            accept => 'text/html'
-        ),
-        'Query SP for logout'
-    );
-    expectOK($res);
-
-#($url,$query)=expectRedirection($res,qr#http://auth.idp.com(/saml/singleLogout)\?(SAMLart=.*)#);
-
-    ## Push logout artifact to IdP
-#ok($res=$issuer->_get($url,query=>$query,accept=>'text/html',cookie=>"lemonldap=$idpId"),'Follow redirection');
-
-    my $removedCookie = expectCookie($res);
-    is( $removedCookie, 0, "SSO cookie removed" );
-
-    # Test if logout is done
-    ok(
-        $res = $issuer->_get(
-            '/', cookie => "lemonldap=$idpId",
-        ),
-        'Test if user is reject on IdP'
-    );
-    expectReject($res);
-
-    ok(
-        $res = $sp->_get(
-            '/',
-            accept => 'text/html',
-            cookie => "lemonldap=$spId"
-        ),
-        'Test if user is reject on SP'
-    );
-    expectRedirection( $res,
-        qr#^http://auth.idp.com(/saml/singleSignOnArtifact)\?(SAMLart=.+)# );
+    return ( $res, $idpId );
 }
-
-count($maintests);
-clean_sessions();
-done_testing( count() );
 
 sub issuer {
     return LLNG::Manager::Test->new( {
@@ -383,22 +400,16 @@ EOF
 }
 
 sub sp {
+    my (%extraAttributes) = @_;
     return LLNG::Manager::Test->new( {
             ini => {
-                logLevel                          => $debug,
-                domain                            => 'sp.com',
-                portal                            => 'http://auth.sp.com/',
-                authentication                    => 'SAML',
-                userDB                            => 'Same',
-                issuerDBSAMLActivation            => 0,
-                restSessionServer                 => 1,
-                samlIDPMetaDataExportedAttributes => {
-                    idp => {
-                        mail => "0;mail;;",
-                        uid  => "1;uid",
-                        cn   => "0;cn"
-                    }
-                },
+                logLevel               => $debug,
+                domain                 => 'sp.com',
+                portal                 => 'http://auth.sp.com/',
+                authentication         => 'SAML',
+                userDB                 => 'Same',
+                issuerDBSAMLActivation => 0,
+                restSessionServer      => 1,
                 samlIDPMetaDataOptions => {
                     idp => {
                         samlIDPMetaDataOptionsEncryptionMode => 'none',
@@ -415,6 +426,7 @@ sub sp {
                     idp => {
                         "uid" => "0;uid;;",
                         "cn"  => "1;cn;;",
+                        %extraAttributes,
                     },
                 },
                 samlIDPMetaDataXML => {

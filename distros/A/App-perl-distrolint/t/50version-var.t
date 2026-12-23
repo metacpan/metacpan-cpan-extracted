@@ -12,7 +12,7 @@ use App::perl::distrolint::Check::VersionVar;
 my $check = App::perl::distrolint::Check::VersionVar->new;
 
 is( [ diags_from_treesitter( $check, <<'EOPERL' ) ],
-package My::Package v1.23;
+package My::Package v0.10;
 EOPERL
    [],
    'no diags from OK file using package VER' );

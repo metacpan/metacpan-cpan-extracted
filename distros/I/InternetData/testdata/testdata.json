@@ -206,7 +206,7 @@
     },
     {
       "name": "a-429-without-retry-after-is-not-retryable",
-      "why": "No Retry-After: a spent allowance, which retrying does not help. A paid plan past its overage cap is answered with cap_reached, never a 429.",
+      "why": "No Retry-After: a spent quota, which retrying does not help. A paid plan past its overage cap is answered with cap_reached, never a 429.",
       "status": 429,
       "headers": {},
       "body": {
@@ -219,16 +219,16 @@
     },
     {
       "name": "keyless-lookups-spent-is-not-retryable",
-      "why": "The API's own 429 without Retry-After: a source address's lookups with no key are used for the UTC day. On an address, an AS and a domain lookup alike it is a spent allowance, never retried, with the API's message as served.",
+      "why": "The API's own 429 without Retry-After: a source address with no key has used its own quota. On an address, an AS and a domain lookup alike it is a spent quota, never retried, with the API's message as served.",
       "status": 429,
       "headers": {},
       "body": {
-        "error": "lookups without an API key are used up for today; a free key answers on: https://app.internetdata.io/auth/signup"
+        "error": "this address's quota without an API key is used until it resets; a free key answers on: https://app.internetdata.io/auth/signup?utm_source=api&utm_medium=referral&utm_campaign=keyless-limit"
       },
       "expect": {
         "kind": "quota_exceeded",
         "retryable": false,
-        "message": "lookups without an API key are used up for today; a free key answers on: https://app.internetdata.io/auth/signup"
+        "message": "this address's quota without an API key is used until it resets; a free key answers on: https://app.internetdata.io/auth/signup?utm_source=api&utm_medium=referral&utm_campaign=keyless-limit"
       }
     },
     {
@@ -426,6 +426,7 @@
       "is_web": false,
       "is_dns_resolver": false,
       "is_bittorrent": false,
+      "is_place": false,
       "location": {
         "continent": "",
         "continent_name": "",
@@ -466,6 +467,7 @@
       "web": [],
       "dns_resolver": {},
       "bittorrent": {},
+      "place": {},
       "asn": {
         "asn": 0,
         "name": "",
@@ -771,6 +773,36 @@
       "ip": "192.0.3.0",
       "expect": false,
       "why": "first address past 192.0.2.0/24; a mask one bit too wide claims it"
+    },
+    {
+      "ip": "fe80::1%eth0",
+      "expect": true,
+      "why": "link-local with its zone, as a peer on a local interface arrives: the zone names the interface and is no part of the address"
+    },
+    {
+      "ip": "::1%lo",
+      "expect": true,
+      "why": "loopback with its zone"
+    },
+    {
+      "ip": "fe80::1%12",
+      "expect": true,
+      "why": "a zone written as the interface's index, as Windows writes it"
+    },
+    {
+      "ip": "::ffff:10.0.0.1%eth0",
+      "expect": true,
+      "why": "the zone is dropped first, then the mapped address is judged as the 10.0.0.1 it carries"
+    },
+    {
+      "ip": "2606:4700:4700::1111%eth0",
+      "expect": false,
+      "why": "a public address stays public with a zone, so a zone alone makes no bogon"
+    },
+    {
+      "ip": "10.0.0.1%eth0",
+      "expect": false,
+      "why": "IPv4 has no zones (RFC 4007), so this is no address and no bogon"
     },
     {
       "ip": "0.255.255.255",
@@ -1906,6 +1938,35 @@
       "ip": "e000::",
       "expect": true,
       "why": "just above c000::/3"
+    }
+  ],
+  "ipv6Spellings": [
+    {
+      "carries": "2606:4700:4700::1111",
+      "ips": [
+        "2606:4700:4700::1111",
+        "2606:4700:4700:0:0:0:0:1111",
+        "2606:4700:4700:0000:0000:0000:0000:1111",
+        "2606:4700:4700:0:0::1111"
+      ],
+      "why": "zero groups written out, padded or partly compressed: one address, so one cache entry and one request"
+    },
+    {
+      "carries": "2a00:1450::1",
+      "ips": [
+        "2A00:1450::1",
+        "2a00:1450:0:0:0:0:0:1",
+        "2a00:1450::0001"
+      ],
+      "why": "uppercase hex and a padded group: hex is case-blind, so uppercase is the same address"
+    },
+    {
+      "carries": "2001:4860:4801:10::1",
+      "ips": [
+        "2001:4860:4801:0010:0000:0000:0000:0001",
+        "2001:4860:4801:10::1"
+      ],
+      "why": "the fully padded form a proxy header can carry, and its compressed form"
     }
   ],
   "ipv4Mapped": [
@@ -8263,7 +8324,7 @@
     },
     {
       "name": "an-entry-error-is-classified-by-its-status",
-      "why": "A per-entry failure arrives as {status, error} with no headers, so a 429 there is always a spent allowance (never a throttle, which refuses the whole call with Retry-After) and a 500 is a server error. Neither is retried per entry; the whole call's retry rule is unchanged.",
+      "why": "A per-entry failure arrives as {status, error} with no headers, so a 429 there is always a spent quota (never a throttle, which refuses the whole call with Retry-After) and a 500 is a server error. Neither is retried per entry; the whole call's retry rule is unchanged.",
       "input": [
         "1.1.1.1",
         "8.8.8.8",
@@ -15274,6 +15335,22 @@
         }
       }
     ],
+    "bogonWarning": {
+      "why": "A client address that is not public means a proxy is in front and the middleware reads the wrong one, so the middleware warns, once however many addresses it sees. A header a visitor writes can name a different private address on every request, so a warning kept per address is a log line and a remembered entry per request. Serve each address in ips, through a selector that reads a header, to one middleware: exactly warnings warnings come out, no lookup is sent, and a warning of another kind (a condition naming a member the plan does not serve) still comes out after it. Then, on a middleware of its own, zoned.ip arrives: the text after the % is whatever the visitor wrote, so its warning names zoned.names and holds no part of the zone.",
+      "ips": [
+        "10.0.0.1",
+        "10.0.0.2",
+        "192.168.1.1",
+        "172.16.0.9",
+        "fe80::1%eth0",
+        "fd00::7"
+      ],
+      "warnings": 1,
+      "zoned": {
+        "ip": "fe80::1%\u001b[2J forged log text",
+        "names": "fe80::1"
+      }
+    },
     "capped": {
       "why": "A capped answer is a failed lookup to a middleware: it fails open with nothing attached, or refuses under failClosed, and logs at error level naming quota_exceeded at most once a minute per middleware, however many requests it fails open.",
       "body": {
@@ -17434,7 +17511,10 @@
       "+http",
       "accessstatus",
       "adretriever",
+      "adyen",
       "ahrefssiteaudit",
+      "alertsite",
+      "amazon-kendra",
       "amzn-user",
       "anthropic-ai",
       "apis-google",
@@ -17450,7 +17530,8 @@
       "censysinspect",
       "chatgpt-user",
       "check-host check-host.cc",
-      "checkly",
+      "checkly, ",
+      "checkly/",
       "citoid/wmf",
       "claude-agent",
       "claude-user",
@@ -17460,13 +17541,18 @@
       "cloudflare-ssldetector",
       "cloudtrellis",
       "cohere-ai",
+      "compatible; detectify",
+      "conductor monitoring",
       "crawl",
       "cronjob.de",
       "customerslo prober",
       "cutestat",
       "datadogsynthetics",
       "dataprovider.com",
+      "daum-search/",
       "daum/",
+      "digiflazz-hookshot",
+      "dmbrowser/",
       "embedly",
       "euplatesc transaction engine",
       "expanse",
@@ -17478,38 +17564,63 @@
       "flipboardrss",
       "geedoproductfinder",
       "geedoshopproductfinder",
+      "ghost inspector",
       "github-hookshot/",
       "google-agent",
       "google-businesslinkverification",
+      "google-calendar-importer",
       "google-extended",
       "google-inspectiontool",
       "google-read-aloud",
       "google-safety",
       "google-site-verification",
+      "google-travelads-live",
       "googleother",
       "googleproducer",
+      "gtmetrix",
       "gtranslate-translation-proxy",
       "hatenabookmark",
+      "hey.com/imageproxy",
+      "httpstatus",
       "iframely",
       "internetmeasurement",
       "jscrambler",
       "keenable-user",
+      "klaviyo/",
+      "known agent/",
+      "legalmonster",
       "linkcheck by siteimprove",
+      "logicmonitor sitemonitor",
       "lumar",
       "marketgoo/",
       "masscan",
       "mediapartners-google",
+      "mediavinemetadataparser",
       "meta-externalagent",
       "meta-externalfetcher",
       "meta-webindexer",
       "mistralai-user",
       "montoniowebhooks",
+      "mrfcompass",
+      "netumo",
+      "newsblur content fetcher",
+      "newsblur favicon fetcher",
+      "newsblur feed fetcher",
+      "newsblur og image fetcher",
+      "newsblur page fetcher",
+      "newsnow/",
+      "nitro-optimizer-agent",
+      "nitro-warmup-agent",
+      "nitro-webhook-agent",
       "nmap",
+      "noibu js beautifier",
       "notabis seo auditor",
       "notebooklm",
       "nuclei",
       "nyt_scraping",
       "ohdear.app",
+      "omnisend/",
+      "onetrust;",
       "oscarseo-productimport/",
       "pagefreezer",
       "paloaltonetworks.com",
@@ -17525,14 +17636,17 @@
       "placerai",
       "playwire",
       "pro-sitemaps/",
+      "proratainc",
       "proximic",
       "pulsetic.com",
       "pwabuilderhttpagent",
       "redactuswebclassifier/",
       "rsiteauditor",
       "rssapi/",
+      "s encrypt validation server",
       "sansec security monitor",
       "screaming frog",
+      "search.marginalia.nu",
       "securityheaders",
       "semonto/",
       "sendcloud/",
@@ -17550,11 +17664,14 @@
       "stape",
       "statuscake",
       "stripe/1.0",
+      "trustedsite/",
       "ttd-content",
       "uptime",
       "uptimia",
       "websiteops",
       "webstatus247",
+      "whatis.conductor.com",
+      "whatis.contentkingapp.com",
       "whatsapp",
       "wordfence central",
       "wp-compress/saas",
@@ -17588,6 +17705,14 @@
       "Mozilla/5.0 (compatible; Qwantify/Bleriot/1.1; +https://help.qwant.com/bot)",
       "BotWitness/1.0 (+https://bot-witness.com/bot; contact: hello@bot-witness.com)",
       "PubMatic Crawler Bot",
+      "readylist-scrapper/0.1 (company-site crawler; obeys robots.txt)",
+      "video-workshop-research/0.1 (local research bot; honours robots.txt; contact: hello@example.com)",
+      "Mozilla/5.0 (compatible; SaaSRadar/0.1; research crawler; respects robots.txt)",
+      "ethicrawl/0.1 (Ethical crawler respecting robots and AI directives; https://ethicrawl.ai/crawler.html)",
+      "research crawler (robots.txt-compliant)",
+      "RobotsTxtFetcher/1.0",
+      "Mozilla/5.0 (Linux; Android 13; SM-S901B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/23.0 Chrome/115.0.0.0 Mobile Safari/537.36 (research crawler; obeys robots.txt)",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/151.0.0.0 Mobile/15E148 Safari/604.1 (compatible; crawler) AcmeCheck/1.0",
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0; 360Spider",
       "Mozilla/5.0 (compatible; AhrefsSiteAudit/6.1; +http://ahrefs.com/robot/site-audit)",
       "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.2; +https://openai.com/gptbot",
@@ -17644,6 +17769,12 @@
       "Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
       "Mozilla/5.0 (Linux; U; Android 13; en-US; V2027 Build/TP1A) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/114.0.0.0 UCBrowser/13.4.0.1306 Mobile Safari/537.36",
       "Opera/9.80 (J2ME/MIDP; Opera Mini/9.80/37.7327; U; en) Presto/2.12.423 Version/12.16",
+      "Mozilla/5.0 (iPhone3,1; iOS 6.1.3) FreeWheelAdManager/5.3.0-r9485-201301220720;com.cnn.iphone CNN/4254",
+      "ArcGISRuntime-iOS/10.3.0 (iOS 10.2.1; iPad5,4) arcgis-collector/19.0.2",
+      "Mozilla/4.0 (compatible; MSIE 6.0; Windows CE; IEMobile 6.12) ASUS-GalaxyII/1.0",
+      "atc/1.0 watchOS/5.2 model/Watch4,4 hwp/t8006 build/16T225 (6; dt:193)",
+      "BlackBerry9000/4.6.0.167 Profile/MIDP-2.0 Configuration/CLDC-1.1 VendorID/102",
+      "Mozilla/5.0 (SymbianOS/9.2; U; Series60/3.1 NokiaN95/12.0.013; Profile/MIDP-2.0 Configuration/CLDC-1.1 ) AppleWebKit/413 (KHTML, like Gecko) Safari/413",
       "Mozilla/5.0 (SMART-TV; LINUX; Tizen 7.0) AppleWebKit/537.36 (KHTML, like Gecko) Version/7.0 Chrome/145.0.0.0 TV Safari/537.36",
       "Mozilla/5.0 (PlayStation; PlayStation 5/2.26) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.0 Safari/605.1.15",
       "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 340.0.0.28.106",
@@ -17669,6 +17800,7 @@
       "Debian APT-HTTP/1.3 (2.8.4)",
       "",
       "Mozilla/5.0",
+      "(HTC/bravo/HTC Desire)API 8. Language Deutsch",
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36",
       "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36",
       "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36",

@@ -5,7 +5,7 @@ use warnings;
 
 use parent qw( Exporter );
 
-our $VERSION = '2.0.13';
+our $VERSION = '2.0.14';
 
 our @EXPORT_OK = ();
 

@@ -1,5 +1,5 @@
 package ExtUtils::Builder::Linker::XCOFF;
-$ExtUtils::Builder::Linker::XCOFF::VERSION = '0.038';
+$ExtUtils::Builder::Linker::XCOFF::VERSION = '0.039';
 use strict;
 use warnings;
 
@@ -10,7 +10,6 @@ use File::Basename ();
 sub _init {
 	my ($self, %args) = @_;
 	$args{ld} //= ['ld'];
-	$self->ExtUtils::Builder::Linker::Unixy::_init(%args);
 	$self->ExtUtils::Builder::Linker::COFF::_init(%args);
 	return;
 }
@@ -22,9 +21,10 @@ sub linker_flags {
 
 	my $type = $self->type;
 	if ($type eq 'shared-library' or $type eq 'loadable-object') {
+		push @ret, $self->new_argument(ranking => 10, value => ['-G', '-bnoentry']);
 		if ($self->export eq 'some') {
-			my $basename = $opts{basename} // File::Basename::basename($to);
-			push @ret, $self->new_arguments(ranking => 20, value => ["-bE:$basename.exp"]);
+			my $export_file = $opts{dl_file} // $opts{basename} // File::Basename::basename($to);
+			push @ret, $self->new_argument(ranking => 20, value => ["-bE:$export_file.exp"]);
 		}
 		elsif ($self->export eq 'all') {
 			push @ret, $self->new_argument(ranking => 20, value => ['-bexpfull']);

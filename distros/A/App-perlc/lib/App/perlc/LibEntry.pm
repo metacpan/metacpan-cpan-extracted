@@ -4,12 +4,13 @@ use strict;
 use warnings;
 
 use Carp qw(confess);
-use List::Util qw(any);
 use Moose;
 
-use App::perlc::Util qw(perl_pkg_to_file);
-
-use namespace::autoclean;
+use App::perlc::Path;
+use App::perlc::Util qw(
+    any
+    perl_pkg_to_file
+);
 
 # Entry in lib dir: lib dir itself (root namespace ''), namespace (Foo::,
 # a dir) or package (Foo, a .pm).  Foo.pm and Foo/ are two entries.
@@ -19,7 +20,7 @@ use namespace::autoclean;
 
 has 'lib_dir' => (
     is       => 'ro',
-    isa      => 'Path::Tiny',
+    isa      => 'App::perlc::Path',
     required => 1,
 );
 
@@ -196,7 +197,7 @@ sub all_packages {
 sub namespaces {
     my ( $self, %args ) = @_;
 
-    my $as_finely_as = delete $args{as_finely_as} // [];
+    my $as_finely_as = delete $args{as_finely_as} || [];
 
     confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
 
@@ -245,14 +246,14 @@ sub namespaces {
     return @namespaces;
 }
 
-# Lib dirs of among (Path::Tiny) sharing one of namespaces with this one, in
+# Lib dirs of among (App::perlc::Path) sharing one of namespaces with this one, in
 # among's order
 #
 #     $lib->lib_dirs_sharing_namespaces( among => [ map { path($_) } @INC ] );
 sub lib_dirs_sharing_namespaces {
     my ( $self, %args ) = @_;
 
-    my $among = delete $args{among} // confess 'among is required';
+    my $among = delete $args{among} or confess 'among is required';
 
     confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
 

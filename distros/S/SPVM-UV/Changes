@@ -1,8 +1,12 @@
 Version history for SPVM::UV
-
+  
+0.024 2026-12-23
+  [New Features]
+    - Add fork method to UV::Loop class.
+    
 0.023 2026-12-21
   [Requirement Changes]
-    * Require SPVM::Sys 0.581 in PREREQ_PM.
+    - Require SPVM::Sys 0.581 in PREREQ_PM.
     
 0.022 2026-12-21
   [Summary]
@@ -26,7 +30,7 @@ Version history for SPVM::UV
 
 0.019 2026-12-08
   [Changes]
-    * If uv_is_closing or closed, stop dont call uv function.
+    - If uv_is_closing or closed, stop dont call uv function.
   
 0.018 2026-12-08
   [Changes]

@@ -1,6 +1,6 @@
 package Lemonldap::NG::Manager::Api::Menu::App;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 package Lemonldap::NG::Manager::Api;
 
@@ -20,7 +20,7 @@ sub getMenuApp {
     my $appConfKey = $req->params('appConfKey');
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     # Check if catConfKey is defined
     return $self->sendError( $req,
@@ -94,7 +94,7 @@ sub findMenuAppByConfKey {
     );
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     # Check if catConfKey is defined
     return $self->sendError( $req,
@@ -147,7 +147,7 @@ sub addMenuApp {
     );
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     # Check if catConfKey is defined
     return $self->sendError( $req,
@@ -164,7 +164,7 @@ sub addMenuApp {
             $add->{confKey} ) );
 
     my $res =
-      $self->_pushMenuApp( $conf, $catConfKey, $add->{confKey}, $add, 1 );
+      $self->_pushMenuApp( $req, $conf, $catConfKey, $add->{confKey}, $add, 1 );
 
     return $self->sendError( $req, $res->{msg}, 400 )
       unless ( $res->{res} eq 'ok' );
@@ -195,7 +195,7 @@ sub updateMenuApp {
     );
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     # Return 404 if not found
 
@@ -213,7 +213,7 @@ sub updateMenuApp {
       );
 
     my $res =
-      $self->_pushMenuApp( $conf, $catConfKey, $appConfKey, $update, 0 );
+      $self->_pushMenuApp( $req, $conf, $catConfKey, $appConfKey, $update, 0 );
 
     return $self->sendError( $req, $res->{msg}, 400 )
       unless ( $res->{res} eq 'ok' );
@@ -257,7 +257,7 @@ sub replaceMenuApp {
     );
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     # Return 404 if not found
 
@@ -275,7 +275,7 @@ sub replaceMenuApp {
       );
 
     my $res =
-      $self->_pushMenuApp( $conf, $catConfKey, $appConfKey, $replace, 1 );
+      $self->_pushMenuApp( $req, $conf, $catConfKey, $appConfKey, $replace, 1 );
     return $self->sendError( $req, $res->{msg}, 400 )
       unless ( $res->{res} eq 'ok' );
 
@@ -296,7 +296,7 @@ sub deleteMenuApp {
     );
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     return $self->sendError( $req,
         "Menu category '$catConfKey' not found", 404 )
@@ -313,7 +313,7 @@ sub deleteMenuApp {
     delete $conf->{applicationList}->{$catConfKey}->{$appConfKey};
 
     # Save configuration
-    $self->_saveApplyConf($conf);
+    $self->_saveApplyConf( $req, $conf );
 
     return $self->sendJSONresponse( $req, undef, code => 204 );
 }
@@ -358,7 +358,7 @@ sub _getMenuAppByConfKey {
 }
 
 sub _pushMenuApp {
-    my ( $self, $conf, $catConfKey, $appConfKey, $push, $replace ) = @_;
+    my ( $self, $req, $conf, $catConfKey, $appConfKey, $push, $replace ) = @_;
 
     if ($replace) {
         $conf->{applicationList}->{$catConfKey}->{$appConfKey} = {};
@@ -384,7 +384,7 @@ sub _pushMenuApp {
 
     # Test new configuration
     my $parser = Lemonldap::NG::Manager::Conf::Parser->new( {
-            refConf => $self->_confAcc->getConf( { noCache => 1 } ),
+            refConf => $self->_getConf,
             newConf => $conf,
             req     => {},
         }
@@ -399,7 +399,7 @@ sub _pushMenuApp {
     }
 
     # Save configuration
-    $self->_saveApplyConf($conf);
+    $self->_saveApplyConf( $req, $conf, $appConfKey );
 
     return { res => 'ok' };
 }

@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-use Test::More tests => 19;
+use Test::More tests => 21;
 
 BEGIN { use_ok('Class::XSAccessor') };
 
@@ -69,3 +69,9 @@ like $err, qr{Class::XSAccessor: invalid instance method invocant: no hash ref s
 
 is Hash::foo($hash), 'FOO';
 is Hash::bar($hash), 'BAR';
+
+# Reject lvalue assignment to non-lvalue accessors (Perl RT #117947 on 5.16.1-5.17.11)
+$ok = eval '$hash->foo = 42; 1';
+$err = $@ || '';
+ok(!$ok && $err =~ /Can't modify non-lvalue subroutine call/, 'hash accessor rejects lvalue assignment');
+is $hash->foo, 'FOO', 'hash accessor value unchanged after rejected lvalue assignment';

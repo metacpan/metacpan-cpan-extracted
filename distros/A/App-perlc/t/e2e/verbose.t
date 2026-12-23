@@ -22,7 +22,7 @@ subtest '--verbose prints each package' => sub {
 
     my $result = run_perlc( '--lib', $lib_dir, '--verbose' );
     is( $result->{exit}, 0, 'passes' ) or diag $result->{stderr};
-    like( $result->{stdout}, qr/^ +Foo$/m, 'printing the package' );
+    like( $result->{stdout}, qr/^ +Foo\n/m, 'printing the package' );
 };
 
 subtest '--no-verbose switches it off' => sub {

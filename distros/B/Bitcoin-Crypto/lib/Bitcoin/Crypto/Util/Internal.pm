@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Util::Internal;
-$Bitcoin::Crypto::Util::Internal::VERSION = '4.006';
+$Bitcoin::Crypto::Util::Internal::VERSION = '4.007';
 use v5.14;
 use warnings;
 
@@ -151,7 +151,7 @@ sub get_address_type
 		my $byte = substr $data, 0, 1, '';
 
 		$type = 'P2PKH' if $byte eq $network->p2pkh_byte;
-		$type = 'P2SH' if $byte eq $network->p2sh_byte;
+		$type = 'P2SH' if $network->supports_p2sh && $byte eq $network->p2sh_byte;
 
 		Bitcoin::Crypto::Exception::Address->raise(
 			'invalid legacy address'
@@ -305,6 +305,7 @@ sub unpack_compactsize
 	my $value = ord substr $stream, $pos++, 1;
 	if ($value > 0xfc) {
 		my $length = 1 << ($value - 0xfc);
+		my $threshold;
 
 		Bitcoin::Crypto::Exception->raise(
 			"cannot unpack CompactSize: not enough data in stream"
@@ -312,9 +313,11 @@ sub unpack_compactsize
 
 		if ($length == 2) {
 			$value = unpack "\@$pos v", $stream;
+			$threshold = 0xfc;
 		}
 		elsif ($length == 4) {
 			$value = unpack "\@$pos V", $stream;
+			$threshold = 0xffff;
 		}
 		else {
 			Bitcoin::Crypto::Exception->raise(
@@ -323,7 +326,12 @@ sub unpack_compactsize
 
 			my ($lower, $higher) = unpack "\@$pos VV", $stream;
 			$value = ($higher << 32) + $lower;
+			$threshold = 0xffffffff;
 		}
+
+		Bitcoin::Crypto::Exception->raise(
+			"cannot unpack CompactSize: value is not canonical"
+		) if $value <= $threshold;
 
 		$pos += $length;
 	}
@@ -357,7 +365,7 @@ sub unpack_array
 
 	my $count = unpack_compactsize $serialized, \$pos;
 	my @array;
-	for (1 .. $count) {
+	while ($count--) {
 		my $size = unpack_compactsize $serialized, \$pos;
 
 		push @array, substr $serialized, $pos, $size;
@@ -365,7 +373,7 @@ sub unpack_array
 	}
 
 	Bitcoin::Crypto::Exception->raise(
-		'array data is corruputed'
+		'array data is corrupted'
 	) if !$partial && $pos != length $serialized;
 
 	$$pos_ref = $pos

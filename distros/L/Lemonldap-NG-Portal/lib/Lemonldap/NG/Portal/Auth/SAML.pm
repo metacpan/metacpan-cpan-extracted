@@ -25,7 +25,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_SENDRESPONSE
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends qw(
   Lemonldap::NG::Portal::Main::Auth
@@ -620,13 +620,13 @@ sub extractFormInfo {
             # Get NameID and SessionIndex
             my $name_id       = $logout->request()->NameID;
             my $session_index = $logout->request()->SessionIndex;
-            my $user          = $name_id->content;
 
             unless ($name_id) {
                 $self->userLogger->error(
                     "Fail to get NameID from logout request");
-                $logout_error = 1;
+                return PE_SLO_ERROR;
             }
+            my $user = $name_id->content;
 
             $self->logger->debug("Logout request NameID content: $user");
 

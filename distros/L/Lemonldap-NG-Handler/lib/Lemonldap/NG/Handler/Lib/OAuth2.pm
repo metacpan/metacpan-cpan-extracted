@@ -1,13 +1,21 @@
 package Lemonldap::NG::Handler::Lib::OAuth2;
-use Lemonldap::NG::Common::JWT qw(getAccessTokenSessionId);
+use Lemonldap::NG::Common::JWT qw(getAccessTokenSessionId hashToken);
 
 use strict;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 sub retrieveSession {
     my ( $class, $req, $id ) = @_;
-    my ($offlineId) = $id =~ /^O-(.*)/;
+
+    # An "O-" id is accepted only when fetchId() derived it from the
+    # "offline_session_id" of an access token, never from a cookie (#3886)
+    my $offlineId;
+    if (    $req->data->{_oauth2OfflineId}
+        and $id eq $req->data->{_oauth2OfflineId} )
+    {
+        ($offlineId) = $id =~ /^O-(.*)/;
+    }
 
     # Retrieve regular session if this is not an offline access token
     unless ($offlineId) {
@@ -40,6 +48,17 @@ sub retrieveSession {
     );
 
     unless ( $session->error ) {
+
+        # The offline session must be a refresh token (#3886). The portal
+        # stores "_type" in every OIDC session since 2.0.6
+        my $type = $session->data->{_type} // 'untyped session';
+        if ( $type ne 'refresh_token' ) {
+            $class->userLogger->warn(
+                "OIDC session $offlineId is a $type, not a refresh token");
+            $class->data( {} );
+            $req->data->{oauth2_error} = 'invalid_token';
+            return 0;
+        }
         my $data = { %{ $session->data }, $class->_getTokenAttributes($req) };
 
         $class->data($data);
@@ -58,6 +77,7 @@ sub retrieveSession {
 
             # Clean cached data
             $class->data( {} );
+            $req->data->{oauth2_error} = 'invalid_token';
             return 0;
         }
 
@@ -66,7 +86,8 @@ sub retrieveSession {
     else {
         $class->logger->info("Session $offlineId can not be retrieved");
         $class->logger->info( $session->error );
-
+        $class->data( {} );
+        $req->data->{oauth2_error} = 'invalid_token';
         return 0;
     }
 }
@@ -97,6 +118,27 @@ sub fetchId {
         return;
     }
 
+    # Only access tokens are accepted: authorization codes, refresh tokens and
+    # other OIDC sessions are refused (#3886). The portal stores "_type" in
+    # every OIDC session since 2.0.6, so a session without it is refused too
+    my $type = $infos->{_type} // 'untyped session';
+    if ( $type ne 'access_token' ) {
+        $class->userLogger->warn( "OIDC session $access_token_sid is a "
+              . "$type, not an access token" );
+        $req->data->{oauth2_error} = 'invalid_token';
+        return;
+    }
+
+    # JWT access tokens: the presented token must be the one that was issued
+    if ( my $stored_hash = $infos->{sha256_hash} ) {
+        unless ( hashToken( $access_token, 256 ) eq $stored_hash ) {
+            $class->userLogger->warn( "Access token hash does not match the "
+                  . "one stored in OIDC session $access_token_sid" );
+            $req->data->{oauth2_error} = 'invalid_token';
+            return;
+        }
+    }
+
     # Store scope and rpid for future session attributes
     if ( $infos->{rp} ) {
         my $rp = $infos->{rp};
@@ -122,7 +164,7 @@ sub fetchId {
     # If this token is tied to an Offline session
     if ( my $_session_id = $infos->{offline_session_id} ) {
         $class->logger->debug( 'Get offline session id ' . $_session_id );
-        return "O-$_session_id";
+        return $req->data->{_oauth2OfflineId} = "O-$_session_id";
     }
 
     my $value = $class->Lemonldap::NG::Handler::Main::fetchId($req);
@@ -134,7 +176,9 @@ sub fetchId {
 
 ## @rmethod protected hash getOIDCInfos(id)
 # Tries to retrieve the OIDC session, get infos
-# @return OIDC session infos
+# @return OIDC session infos, undef if the session can't be retrieved, has no
+# _utime or is expired: the Bearer token is then invalid, whatever the cookies
+# (#3954)
 sub getOIDCInfos {
     my ( $class, $id ) = @_;
     my $infos = {};
@@ -173,6 +217,7 @@ sub getOIDCInfos {
     else {
         $class->logger->info("OIDC session $id can not be retrieved");
         $class->logger->info( $oidcSession->error );
+        return;
     }
 
     return $infos;

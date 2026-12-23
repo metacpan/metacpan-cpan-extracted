@@ -1,0 +1,12 @@
+{
+  "name": "aubergine",
+  "title": "The Vegetable Clock, in British English",
+  "function": "veggietime",
+  "description": "The same vegetable clock, as it would be read in London. Thanks to Kate L Pugh for the patch.",
+  "url": "https://drbacchus.com/images/clock.jpg",
+  "hours": [
+    "Tomato", "Aubergine", "Carrot", "Garlic",
+    "Spring Onion", "Pumpkin", "Asparagus", "Onion",
+    "Sweetcorn", "Brussel Sprout", "Red Pepper", "Cabbage"
+  ]
+}

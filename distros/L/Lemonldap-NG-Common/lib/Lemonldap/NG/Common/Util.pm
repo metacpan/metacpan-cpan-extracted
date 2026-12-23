@@ -4,11 +4,12 @@ require Exporter;
 use strict;
 use Digest::MD5;
 use MIME::Base64 qw(encode_base64);
+use POSIX        ();
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 our @ISA     = qw(Exporter);
 our @EXPORT_OK =
-  qw(getSameSite getPSessionID genId2F display2F filterKey2F isHiddenAttr);
+  qw(getSameSite getPSessionID genId2F display2F filterKey2F isHiddenAttr dropPrivileges);
 
 sub getPSessionID {
     my ($uid) = @_;
@@ -82,6 +83,37 @@ sub getSameSite {
     # TODO: try to detect when we can use 'Strict'?
     # Any scenario that uses pdata to save state during login,
     # Issuers, and CDA all require at least Lax
+}
+
+# Drop root privileges to $user/$group (used by command line scripts).
+# Does nothing when not running as root. As root, dies if the account is
+# unknown or if the switch can't be done or verified.
+sub dropPrivileges {
+    my ( $user, $group ) = @_;
+    return 1 if $> != 0;
+    my $gid = defined $group ? getgrnam($group) : undef;
+    die "Unknown group '" . ( $group // '' ) . "', use --group option\n"
+      unless defined $gid;
+    my @pw  = defined $user ? getpwnam($user) : ();
+    my $uid = $pw[2];
+    die "Unknown user '" . ( $user // '' ) . "', use --user option\n"
+      unless defined $uid;
+
+    # Set supplementary groups and gid, then uid (order matters)
+    $! = 0;
+    $) = "$gid $gid";
+    die "Unable to set gid to $gid: $!\n" if $!;
+    POSIX::setgid($gid) or die "Unable to set gid to $gid: $!\n";
+    POSIX::setuid($uid) or die "Unable to set uid to $uid: $!\n";
+    my ($egid) = split /\s+/, $);
+    my ($rgid) = split /\s+/, $(;
+    die "Privilege drop to $user:$group failed\n"
+      unless $> == $uid
+      and $< == $uid
+      and $egid == $gid
+      and $rgid == $gid;
+    $ENV{HOME} = $pw[7] if $pw[7];
+    return 1;
 }
 
 1;

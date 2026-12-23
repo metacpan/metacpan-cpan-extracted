@@ -4,7 +4,7 @@ Web::VWF - Versatile Web Framework - easily build a website to support different
 
 ## Version
 
-Version 0.005.0
+Version 0.005.1
 
 ## Synopsis
 
@@ -27,8 +27,8 @@ database back end the site uses.
 
 This module is the distribution's front door: it holds the version number, this
 overview, and the one thing a site builds by hand - ["new"](#new), the site's
-configuration and the directory the server keeps it in.  Working the framework
-does these modules:
+configuration and the directory the server keeps it in.  The work of the
+framework is done by these modules:
 
 - [Web::VWF::Display](https://metacpan.org/pod/Web%3A%3AVWF%3A%3ADisplay)
 
@@ -548,12 +548,14 @@ language from `LANG` and prints debug logging to STDOUT among the response.
 still being compiled, which happens when something reads the page script as if
 it were a configuration file.  It prints a message on STDERR and returns.
 
+The value of a `csrf_token` parameter is not written to the access log or to
+syslog.
+
 If the access log (the `vwflog` setting) does not exist or is empty, it is
 created with its header row before the page is rendered.  A log that cannot be
 written does not stop the request.  The first failure is reported to the logger,
 and no more until a record is written again.  Text in the access log and in
-syslog is written as UTF-8.  The value of a `csrf_token` parameter is not written
-to either.
+syslog is written as UTF-8.
 
 Apart from `200` for a rendered page, and `304` from [FCGI::Buffer](https://metacpan.org/pod/FCGI%3A%3ABuffer) when the
 client's copy is current, the responses are:
@@ -644,47 +646,6 @@ as for an unknown page, where the status line is sent elsewhere.
     { type => 'undef' }
 ```
 
-### Send\_Error
-
-Internal: a plain function.  Sends a short plain-text error response, and
-records the status in the request's [CGI::Info](https://metacpan.org/pod/CGI%3A%3AInfo).  Takes a hash or a hashref:
-
-- `status`
-
-    The HTTP status code.  Required.
-
-- `body`
-
-    The text to send.  It is not sent for `HEAD`.
-
-- `headers`
-
-    Extra header lines, each ending in a newline, such as `Retry-After`.
-
-- `buffered`
-
-    True once [FCGI::Buffer](https://metacpan.org/pod/FCGI%3A%3ABuffer) is capturing the output: it sends the `Status` line
-    itself, so this does not.
-
-#### Api Specification
-
-##### Input
-
-```perl
-    {
-            status => { type => 'integer', min => 100, max => 599 },
-            body => { type => 'string', optional => 1 },
-            headers => { type => 'string', optional => 1 },
-            buffered => { type => 'boolean', optional => 1 },
-    }
-```
-
-##### Output
-
-```perl
-    { type => 'integer', value => 1 }
-```
-
 ### Duration\_Seconds
 
 Internal: a plain function.  Converts a duration such as `60s`, `2 minutes` or
@@ -750,6 +711,273 @@ warning, returns false for the few harmless ones that are not worth logging
 ```perl
     { type => 'boolean' }
 ```
+
+## Send\_Error
+
+Internal: a plain function.  Sends a short plain-text error response, and
+records the status in the request's [CGI::Info](https://metacpan.org/pod/CGI%3A%3AInfo).  Takes a hash or a hashref:
+
+- `status`
+
+    The HTTP status code.  Required.
+
+- `body`
+
+    The text to send.  It is not sent for `HEAD`.
+
+- `headers`
+
+    Extra header lines, each ending in a newline, such as `Retry-After`.
+
+- `buffered`
+
+    True once [FCGI::Buffer](https://metacpan.org/pod/FCGI%3A%3ABuffer) is capturing the output: it sends the `Status` line
+    itself, so this does not.
+
+### Api Specification
+
+#### Input
+
+```perl
+    {
+            status => { type => 'integer', min => 100, max => 599 },
+            body => { type => 'string', optional => 1 },
+            headers => { type => 'string', optional => 1 },
+            buffered => { type => 'boolean', optional => 1 },
+    }
+```
+
+#### Output
+
+```perl
+    { type => 'integer', value => 1 }
+```
+
+## How to View Data on the Web Traffic
+
+Every request a site handles is one line in its access log (the `vwflog`
+setting; see ["Other settings"](#other-settings)): the site's name, the time, the client's
+address and country, the kind of client (`web`, `mobile`, `search`,
+`robot`), the language, the HTTP status, the template used, the arguments, any
+messages or error, and how long the request took in milliseconds.  The
+`meta_data` page shows a few counts.  To see more - who the visitors are, when
+they come, which pages they read, where in the world they are, and which of them
+look like people - read the log with [Database::BI](https://metacpan.org/pod/Database%3A%3ABI) (0.028.0 or later), a web
+application that turns data files into charts, tables and maps.
+
+The log needs no preparation.  It is an ordinary CSV file; it holds every site
+on the server, one after another, so the recipe below keeps only one site's rows.
+
+- 1. Install Database::BI on your own computer, not on the web server.
+
+    ```
+    cpanm Database::BI
+    ```
+
+    It reads the log over SSH, so it needs a login on the server that works without
+    asking for a password (a key in `ssh-agent`, say).  It never writes to the
+    server.
+
+- 2. For the map, fetch two free files of address ranges.
+
+    The log says where a client is only as a country code.  To put a visitor on a
+    map, DB-IP's free _IP to City Lite_ and _IP to ASN Lite_ downloads
+    ([https://db-ip.com/db/lite.php](https://db-ip.com/db/lite.php), CC BY 4.0, so credit DB-IP) turn an address
+    into a place.  Save them in a folder called `dbip` in your home directory.  Leave
+    this step, and the `addresses` and `lookup` lines of the recipe, out if the map
+    is not wanted.
+
+- 3. Save the recipe below as `bandsman.recipe`.
+
+    Change `bandsman.com` to your site's name (the first column of the log), and
+    `LOG` to the login and the place of the log on the server.  The rotated copies
+    that `logrotate` makes (`vwf.log.1.gz`, `vwf.log.2.gz`, and so on) are read
+    too; Database::BI unzips each as it is read.  Delete the `stack` lines for any the
+    server does not keep.
+
+- 4. Run it.
+
+    ```
+    database-bi
+    # open http://127.0.0.1:3000/recipes, paste the recipe, click Check, then Run
+    ```
+
+    or, for a cron job that keeps the page up to date,
+
+    ```
+    bi-recipe bandsman.recipe
+    ```
+
+    Running it again reads the log again and brings the same page up to date, in
+    place.
+
+### The Recipe
+
+```
+# What the Web::VWF access log says about bandsman.com.
+#
+# The log is read where it is, over SFTP, as the user named in LOG, and so are
+# the rotated copies (vwf.log.1.gz to vwf.log.5.gz), which are gzipped: they are
+# unzipped here as they are read.  It holds every site on the server, so each
+# card keeps only this site's rows.  If the server keeps fewer rotated logs, delete
+# the stack lines for the ones it does not.
+
+recipe "bandsman.com traffic"
+
+set SITE "bandsman.com"
+set LOG "me@bandsman.com:/var/log/bandsman.com/vwf.log"
+
+data file "$LOG"
+stack file "$LOG.1.gz"
+stack file "$LOG.2.gz"
+stack file "$LOG.3.gz"
+stack file "$LOG.4.gz"
+stack file "$LOG.5.gz"
+
+# Where each address is, from DB-IP's free city and network files (CC BY 4.0,
+# https://db-ip.com/db/lite.php), which are in ~/dbip.  The first run reads the
+# city file once (about 15 seconds); after that only new addresses are looked up.
+addresses "$TMPDIR/vwf-places.csv" from IP
+    ranges "~/dbip/dbip-city-lite*.csv.gz"
+        columns -, geo_country, region, city, latitude, longitude
+    ranges "~/dbip/dbip-asn-lite-*.csv.gz"
+        columns asn, owner
+lookup places file "$TMPDIR/vwf-places.csv" key ip column IP
+
+field day = substr(time, 0, 10)
+field hour_of_day = hour(time)
+# A request refused before a page was drawn (a 403) has no template, so its
+# page is read from the request's arguments (page=people) instead; "(none)"
+# is left for a request that named no page.
+field page = coalesce(rx(template, '([^/]+)\.tmpl$'), rx(args, 'page=([^;]+)'), "(none)")
+field outcome = if(http_code >= 400, "refused", "served")
+
+# Who is asking, for the map: a person (web or mobile, and let in), a search
+# engine (type search), or a robot or a refused request.
+field visitor = if(http_code >= 400, "robot or refused", if(type = "robot", "robot or refused", if(type = "search", "search engine", "person")))
+
+canvas "bandsman.com: what the log shows"
+    text "bandsman.com traffic, from the Web::VWF log"
+        size 20
+        bold
+    bar "Requests a day"
+        category day
+        value rows
+        where domain_name is "$SITE"
+        width half
+    bar "Requests by hour of the day"
+        category hour_of_day
+        value rows
+        where domain_name is "$SITE"
+        width half
+    pie "Who is asking (web, mobile, search engine, robot)"
+        category type
+        where domain_name is "$SITE"
+        width third
+    pie "Served or refused"
+        category outcome
+        where domain_name is "$SITE"
+        width third
+    pie "Language"
+        category language
+        where domain_name is "$SITE"
+        width third
+    bar "Busiest pages"
+        category page
+        value rows
+        top 10
+        horizontal
+        where domain_name is "$SITE"
+        where page is not "(none)"
+        width half
+    bar "Slowest pages (average milliseconds)"
+        category page
+        value avg of duration_ms
+        top 10
+        horizontal
+        where domain_name is "$SITE"
+        where page is not "(none)"
+        width half
+    map "Where the visitors are"
+        latitude latitude
+        longitude longitude
+        colour visitor
+        colour rule "person" #2e7d32
+        colour rule "search engine" #1565c0
+        colour rule "robot or refused" #c62828
+        colour default #757575
+        popup city, geo_country, visitor, type, http_code
+        where domain_name is "$SITE"
+        width full
+        height 4
+    bar "Visitors by country"
+        category country
+        value rows
+        top 10
+        where domain_name is "$SITE"
+        width half
+    bar "Visitors by address (the heaviest users)"
+        category IP
+        value rows
+        top 10
+        where domain_name is "$SITE"
+        width half
+    table "Refused or failed requests"
+        columns time, IP, country, type, http_code, args, messages, error
+        where domain_name is "$SITE"
+        where http_code >= 400
+    table "Requests that logged a message or error"
+        columns time, IP, page, args, messages, error
+        where domain_name is "$SITE"
+        where error is not empty
+```
+
+### What You See
+
+One page of charts and tables:
+
+- Requests a day, and by hour of the day.
+- Who is asking: people on a computer (`web`) or a phone (`mobile`),
+search engines and robots; and which requests were served and which refused.
+- The language of each request.
+- The busiest pages, and the slowest, by average milliseconds.
+- A map of the visitors, coloured by who they look like: green for a person
+(a `web` or `mobile` client that was let in), blue for a search engine, red for
+a robot or for any request that was refused.  Click a marker for the city, the
+country and the kind of client behind it.  Many visitors in one place share a
+marker.
+- The countries and the addresses with the most requests.
+- Two tables: the requests that were refused (status 400 or more), with the
+address, country and arguments of each, and the requests that logged an error.
+
+A request counts as _legitimate_ here when its client is a `web` or `mobile`
+one and it was let in.  The server decides the kind of client and refuses
+(`403`) what its access rules deny, so a robot that pretends to be a browser is
+shown as a person.  To read it differently, change the `visitor` line of the
+recipe, which is the whole rule.  Use the _Recipes_ page's _Check_ button to
+test a change without running it.
+
+Every card is an ordinary Database::BI card, so click one to filter, sort or
+export its rows.
+
+## Limitations
+
+- An error thrown while a page is being rendered gives the client an empty
+`200` response, and no line in the access log.
+- The rate-limit and throttle counts are not updated atomically, and with
+the default `Memory` cache each worker counts on its own.
+- The SQL-injection filter can match ordinary text such as "order by", and
+then refuses that address for the life of the worker.
+- A response served from the [FCGI::Buffer](https://metacpan.org/pod/FCGI%3A%3ABuffer) cache is not written to the
+access log, so the `meta_data` counts are too low.
+- Loading this module sets `PATH` to Unix directories (except on
+Windows), and turns on
+[Carp::Always](https://metacpan.org/pod/Carp%3A%3AAlways) and [CGI::Carp](https://metacpan.org/pod/CGI%3A%3ACarp)'s `fatalsToBrowser`, which can show internal
+details to a client.
+- The `lint_content` CGI parameter lets any client turn on HTML checking.
+- [CGI::Alert](https://metacpan.org/pod/CGI%3A%3AAlert), which mails the administrator when a request dies or warns,
+is recommended and not required, because it cannot be installed on Windows.  It
+is loaded when it is installed, except on Windows.  Without it, nothing is mailed.
 
 ## See Also
 

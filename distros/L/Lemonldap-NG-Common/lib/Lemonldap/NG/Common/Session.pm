@@ -13,7 +13,7 @@ use JSON;
 use Lemonldap::NG::Common::Apache::Session;
 use Lemonldap::NG::Common::Apache::Session::Generate::SHA256;
 
-our $VERSION = '2.20.0';
+our $VERSION = '2.24.0';
 
 # Export method needed to handle hashed storage
 our @EXPORT = qw(id2storage hashedKinds reHashedKinds);
@@ -145,8 +145,7 @@ sub BUILD {
     my $data = $self->_tie_session;
 
     # Is it a session creation request?
-    my $creation = 1
-      if ( !$self->id or ( $self->id and !$data and $self->force ) );
+    my $creation = ( !$self->id or ( !$data and $self->force ) ) ? 1 : 0;
 
     # If session id was submitted but session is not found
     # And we want to force id
@@ -197,8 +196,33 @@ sub BUILD {
             $data->{_session_hashed} ||= 1;
         }
 
-        untie(%$data);
+        $self->_untie_session($data);
     }
+}
+
+# Apache::Session writes session data when the tied object is destroyed,
+# where exceptions become mere warnings: save it explicitly to catch errors
+sub _untie_session {
+    my ( $self, $data ) = @_;
+    my $err;
+    {
+        my $obj = tied(%$data);
+        if ( $obj and $obj->isa('Apache::Session') ) {
+            eval { $obj->save };
+            if ( $err = $@ ) {
+                chomp $err;
+
+                # Do not try again when the object is destroyed
+                $obj->{status} = Apache::Session::SYNCED();
+            }
+        }
+    }
+    untie(%$data);
+    if ($err) {
+        $self->error("Unable to save session: $err");
+        return 0;
+    }
+    return 1;
 }
 
 sub _tie_session {
@@ -294,8 +318,7 @@ sub update {
             $data->{_session_hashed} ||= 1;
         }
 
-        untie(%$data);
-        return 1;
+        return $self->_untie_session($data);
     }
 
     $self->error("No data found in session");

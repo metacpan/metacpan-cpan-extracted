@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-use Test::More tests => 13;
+use Test::More tests => 15;
 
 BEGIN { use_ok('Class::XSAccessor') };
 
@@ -55,3 +55,9 @@ like $@, qr{Class::XSAccessor: invalid instance method invocant: no array ref su
 
 is Array::foo($array), 'FOO';
 is Array::bar($array), 'BAR';
+
+# Reject lvalue assignment to non-lvalue accessors (Perl RT #117947 on 5.16.1-5.17.11)
+my $ok = eval '$array->foo = 42; 1';
+my $err = $@ || '';
+ok(!$ok && $err =~ /Can't modify non-lvalue subroutine call/, 'array accessor rejects lvalue assignment');
+is $array->foo, 'FOO', 'array accessor value unchanged after rejected lvalue assignment';

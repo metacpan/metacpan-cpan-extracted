@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Script::Runner;
-$Bitcoin::Crypto::Script::Runner::VERSION = '4.006';
+$Bitcoin::Crypto::Script::Runner::VERSION = '4.007';
 use v5.14;
 use warnings;
 
@@ -42,6 +42,8 @@ has param 'flags' => (
 has field 'stack' => (
 	isa => ArrayRef [ByteStr],
 	writer => -hidden,
+	lazy => sub { [] },
+	clearer => 1,
 );
 
 has field 'alt_stack' => (
@@ -107,13 +109,10 @@ sub to_int
 	return 0 if !length $bytes;
 	my $orig_bytes = $bytes;
 
-	my $negative = !!0;
-	my $last = substr $bytes, -1, 1;
-	my $ord = ord $last;
-	if ($ord >= 0x80) {
-		$negative = !!1;
-		substr $bytes, -1, 1, chr($ord - 0x80);
-	}
+	my $last = ord substr $bytes, -1, 1;
+	my $negative = $last >= 0x80;
+	substr $bytes, -1, 1, chr($last - 0x80)
+		if $negative;
 
 	my $value;
 	if (USE_BIGINTS) {
@@ -121,8 +120,7 @@ sub to_int
 		$value->bneg if $negative;
 	}
 	else {
-		my $bytes = ensure_length scalar(reverse $bytes), 8;
-		my ($higher, $lower) = unpack 'NN', $bytes;
+		my ($higher, $lower) = unpack 'NN', ensure_length scalar(reverse $bytes), 8;
 		$value = ($higher << 32) + $lower;
 		$value = -$value if $negative;
 	}
@@ -156,24 +154,16 @@ sub from_int
 		$negative = $value < 0;
 		$value = abs $value if $negative;
 
-		$bytes = pack 'V', $value & 0xffffffff;
-		$bytes .= pack 'V', $value >> 32;
-
+		$bytes = pack 'VV', $value & 0xffffffff, $value >> 32;
 		$bytes =~ s/\x00+$//;
 	}
 
-	my $last = substr $bytes, -1, 1;
-	my $ord = ord $last;
-	if ($ord >= 0x80) {
-		if ($negative) {
-			$bytes .= "\x80";
-		}
-		else {
-			$bytes .= "\x00";
-		}
+	my $last = ord substr $bytes, -1, 1;
+	if ($last >= 0x80) {
+		$bytes .= $negative ? "\x80" : "\x00";
 	}
 	elsif ($negative) {
-		substr $bytes, -1, 1, chr($ord + 0x80);
+		substr $bytes, -1, 1, chr($last + 0x80);
 	}
 
 	return $bytes;
@@ -248,13 +238,13 @@ sub execute
 {
 	my ($self, $script, $initial_stack) = @_;
 
+	# optimization: a lot of operations may want to check bytestrings here, but
+	# all bytestrings were already checked and accepted
+	local $Bitcoin::Crypto::Types::CHECK_BYTESTRINGS = !!0;
+
 	$self->start($script, $initial_stack);
 	if (!$self->success) {
 		my $stepper = $self->_step;
-
-		# optimization: a lot of operations may want to check bytestrings here, but
-		# all bytestrings were already checked and accepted
-		local $Bitcoin::Crypto::Types::CHECK_BYTESTRINGS = !!0;
 
 		1 while $stepper->();
 	}
@@ -270,6 +260,7 @@ signature_for start => (
 sub start
 {
 	my ($self, $script, $initial_stack) = @_;
+	my $flags = $self->flags;
 
 	$self->set_script($script);
 	$self->_set_alt_stack([]);
@@ -282,7 +273,7 @@ sub start
 
 	Bitcoin::Crypto::Exception::ScriptRuntime->raise(
 		'cannot run tapscript without taproot flag'
-	) if $is_tapscript && !$self->flags->taproot;
+	) if $is_tapscript && !$flags->taproot;
 
 	# set and increment opcode count. Incrementing is checking for too many
 	# opcodes (SCRIPT_MAX_OPCODES)
@@ -293,12 +284,19 @@ sub start
 	if (!$compiler->unconditionally_valid) {
 		Bitcoin::Crypto::Exception::ScriptRuntime->trap_into(
 			sub {
+				my $tx = $self->transaction;
+				my $ops = $self->operations;
+
 				die_no_trace 'script size exceeded'
 					if !$is_tapscript
 					&& length $script->to_serialized > SCRIPT_MAX_SIZE;
 
 				die_no_trace 'maximum stack element size exceeded'
-					if any { $_->[0]->pushop && length $_->[2] > SCRIPT_MAX_ELEMENT_SIZE } @{$self->operations};
+					if any { $_->[0]->pushop && length $_->[2] > SCRIPT_MAX_ELEMENT_SIZE } @{$ops};
+
+				die_no_trace 'script is not constant'
+					if $tx && $flags->const_script && !$tx->is_segwit
+					&& any { $_->[0]->name eq 'OP_CODESEPARATOR' } @{$ops};
 			}
 		);
 
@@ -310,9 +308,18 @@ sub start
 				die_no_trace 'maximum initial stack element size exceeded'
 					if any { length $_ > SCRIPT_MAX_ELEMENT_SIZE } @$initial_stack;
 
-				$self->_set_stack($initial_stack);
+				# shallow-clone the stack
+				$self->_set_stack([@{$initial_stack}]);
 			}
 		);
+	}
+	else {
+		# NOTE: if there are more mechanisms to make script
+		# unconditionally_valid in the future than OP_SUCCESS, this
+		# will require changing
+		Bitcoin::Crypto::Exception::ScriptRuntime->raise(
+			'OP_SUCCESS encountered'
+		) if $flags->illegal_op_success;
 	}
 
 	return $self;
@@ -407,7 +414,7 @@ sub _subscript_segwit
 sub subscript
 {
 	goto \&_subscript_segwit
-		if $_[0]->transaction->this_input->is_segwit;
+		if $_[0]->transaction->is_segwit;
 
 	goto \&_subscript_legacy;
 }
@@ -420,21 +427,30 @@ sub success
 	return !!0 if $self->pos != @{$self->operations};
 
 	my $stack = $self->stack;
-	return !!0 if !$stack;
 	return !!0 if !defined $stack->[-1];
 	return !!0 if !$self->to_bool($stack->[-1]);
+
+	return !!1;
+}
+
+sub check_state
+{
+	my ($self) = @_;
+
+	return !!0 unless $self->success;
 
 	# NOTE: clean_stack rule does not check altstack, because altstack can only
 	# be manipulated by the script itself, so there is no chance for witness
 	# malleability
-	if (@$stack > 1) {
-		return !!0 if
+
+	my $not_clean = @{$self->stack} > 1
+		&& (
 			$self->is_tapscript
 			|| ($self->has_transaction && $self->transaction->is_segwit)
-			|| $self->flags->clean_stack;
-	}
+			|| $self->flags->clean_stack
+		);
 
-	return !!1;
+	return !$not_clean;
 }
 
 sub is_tapscript
@@ -469,7 +485,7 @@ Bitcoin::Crypto::Script::Runner - Bitcoin Script runner
 		print Dumper($runner->stack);
 	}
 
-	print 'FAILURE' unless $runner->success;
+	print 'FAILURE' unless $runner->check_state;
 	print 'resulting stack: ';
 	print Dumper($runner->stack);
 
@@ -525,6 +541,8 @@ Each item on the stack is a byte string. Use L</to_int> and L</to_bool> to
 transform it into an integer or boolean value in the same fashion bitcoin
 script interpreter does it.
 
+I<clearer:> C<clear_stack>
+
 =head3 alt_stack
 
 B<Not assignable in the constructor>
@@ -564,7 +582,7 @@ Returns class instance.
 
 =head3 execute
 
-	$object = $object->execute($script, \@initial_stack = [])
+	$object = $object->execute($script, $initial_stack = [])
 
 Executes the script in one go. Returns runner instance (for chaining).
 
@@ -583,7 +601,7 @@ If errors occur, an exception will be thrown.
 
 =head3 start
 
-	$object = $object->start($script, \@initial_stack = [])
+	$object = $object->start($script, $initial_stack = [])
 
 Same as L</execute>, but only sets initial runner state and does not actually
 execute any script opcodes. L</step> must be called to continue the execution.
@@ -644,7 +662,21 @@ Only removes the part up to the last executed C<OP_CODESEPARATOR>.
 
 	$boolean = $object->success()
 
-Returns a boolean indicating whether the script execution was successful.
+Returns a boolean indicating whether the script execution was successful. This
+is checked by inspecting the top value on the stack (without popping it) in
+boolean context.
+
+=head3 check_state
+
+	$boolean = $object->check_state()
+
+Returns a boolean indicating whether the runner is in correct state after the
+scripts were run. Currently it only checks L</success> and whether
+L<Bitcoin::Crypto::Transaction::Flags/clean_stack> rule is satisfied, but more
+similar checks may be added in the future.
+
+If multiple scripts are run in single verification context, it should be called
+only once after the last script is run.
 
 =head3 is_tapscript
 

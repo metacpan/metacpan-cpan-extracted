@@ -1,17 +1,53 @@
 Revision history for App-perlc
 
-0.056  2026-12-22
+0.057  2026-12-23
+    [Added]
+      - perlc supports Perl 5.8.3, Moose's minimum, and later, rather than
+        only 5.10 and later, and CI tests it on 5.8.3 and 5.8.9. The README
+        gives what to install first on 5.8 (#516, #517, #519).
+      - perlc config takes a custom option's name with its leading dashes
+        too, as in perlc config delete --no-soap (#525).
     [Changed]
-      - The README installs perlc from CPAN, with cpanm App::perlc
-        (#410).
+      - perlc requires parent 0.221, which isn't core before Perl 5.10.1,
+        the oldest that passes the tests on Perl 5.8.3 and 5.8.9 as well as
+        5.10 to 5.14 (#518).
+      - perlc requires File::Path 2.08, as with 5.8.9's 2.07_02, File::Temp
+        warns on loading (#519).
+      - perlc writes the generated script with Data::Dumper, which is core,
+        and no longer requires Data::Dump (#531).
+      - perlc no longer requires namespace::autoclean, which brought in
+        namespace::clean and B::Hooks::EndOfScope (#534).
+      - perlc works with any version of List::Util, which is core, rather than
+        requiring 1.33, newer than Perls before 5.20 ship (#536).
+      - perlc no longer requires MooseX::Singleton, which needed
+        Module::Build::Tiny to install (#535).
+      - perlc requires Getopt::Long 2.36, rather than 2.39, so Perl 5.8.9 and
+        later ship one new enough, not only 5.18 and later (#544).
+      - perlc no longer requires Path::Tiny, which on Perl 5.8 needed
+        Digest::SHA, compiled there. A small class of its own over core
+        modules replaces it (#556).
+      - The error for a .perlcrc that can't be read or written gives only the
+        file and why, not where in perlc it was raised (#556).
+      - A name given to perlc config that isn't a saved custom option is
+        reported as neither that nor a perlc option, as it may be a mistyped
+        one, and before a mistake in the options after it (#525).
+    [Internal]
+      - Test names given with dashes in perlc config, and move the reading of
+        its arguments into a sub of its own (#525).
+
+0.056  2026-12-22
+    [Added]
+      - perlc supports Perl 5.10 and later, rather than only 5.14 and
+        later, and CI tests it on 5.10 and 5.12. The README gives the two of
+        Moose's prerequisites to install first on 5.10 (#507).
+    [Changed]
+      - perlc reads and writes the .perlcrc with YAML::Tiny 1.57, rather
+        than CPAN::Meta::YAML, which is for CPAN metadata only (#510).
       - The notice for a lib directory found from git's modules names it
         within the repository, and gives the command to save it, perlc
         config add, on a line of its own (#499).
-      - perlc reads and writes the .perlcrc with YAML::Tiny 1.57, rather
-        than CPAN::Meta::YAML, which is for CPAN metadata only (#510).
-      - perlc needs Perl 5.10 or later, rather than 5.14, and CI tests it
-        on 5.10 and 5.12. The README gives the two of Moose's prerequisites
-        to install first on 5.10 (#507).
+      - The README installs perlc from CPAN, with cpanm App::perlc
+        (#410).
     [Fixed]
       - The tests pass on Perl 5.14 and 5.16 when run from the
         distribution, as by a CPAN client, rather than only from a checkout
@@ -19,34 +55,34 @@ Revision history for App-perlc
       - The tests pass on Windows without the right to make symlinks,
         skipping those that need them (#501).
     [Internal]
+      - perlc no longer uses s///r, a step towards Perl 5.10 (#505).
       - CI runs make disttest on Perl 5.14 and 5.16 as well as the latest
         (#497).
-      - perlc no longer uses s///r, a step towards Perl 5.10 (#505).
       - tools/critic-check passes on Perl 5.42 and later, where all is a
         builtin (#511).
 
 0.055  2026-12-21
     [Changed]
-      - The README no longer repeats its tagline in its first paragraph
-        (#478).
-      - App::perlc::UsageError's documentation is for plugin authors, who
-        throw one with throw_usage_error (#479).
-      - perlc's SYNOPSIS gives saved configuration one line, rather than
-        three of its four (#482).
+      - A usage error points to perlc --help, or perlc config --help,
+        rather than printing the SYNOPSIS (#450).
       - A mistake in perlc config is separated from the usage by a blank
         line, as other usage errors are (#453).
       - App::perlc::RelativeFile's documentation says its listed methods
         are all plugins can rely on, and App::perlc::Plugin's that perlc
         builds the objects its hooks are given (#416).
-      - A usage error points to perlc --help, or perlc config --help,
-        rather than printing the SYNOPSIS (#450).
+      - App::perlc::UsageError's documentation is for plugin authors, who
+        throw one with throw_usage_error (#479).
+      - perlc's SYNOPSIS gives saved configuration one line, rather than
+        three of its four (#482).
+      - The README no longer repeats its tagline in its first paragraph
+        (#478).
     [Fixed]
+      - The tests pass on OpenBSD, where /bin/sh exits with 128 plus a
+        signal rather than dying by it (#474).
       - perlc config add no longer saves a --script-id that a run then
         rejects (#450).
       - perlc looks past a directory above the cwd that it can't read, as /
         under Termux on Android, rather than dying (#475).
-      - The tests pass on OpenBSD, where /bin/sh exits with 128 plus a
-        signal rather than dying by it (#474).
       - On Perl 5.14, perlc no longer rejects a well-formed .perlcrc as
         having malformed namespaces (#484).
     [Internal]

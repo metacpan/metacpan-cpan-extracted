@@ -15,7 +15,7 @@ extends qw(
   Lemonldap::NG::Common::Conf::AccessLib
 );
 
-our $VERSION = '2.18.0';
+our $VERSION = '2.24.0';
 
 #############################
 # I. INITIALIZATION METHODS #
@@ -44,7 +44,7 @@ sub init {
 
     $self->setTypes($conf);
     $self->{multiValuesSeparator} ||= '; ';
-    $self->{hiddenAttributes} //= "_password";
+    $self->{hiddenAttributes} //= $self->explorerHiddenAttributes($conf);
     $self->{hiddenAttributes} .= ' _session_id'
       unless $conf->{displaySessionId};
 

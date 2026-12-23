@@ -1,5 +1,5 @@
 package ExtUtils::Builder::BuildTools::Base;
-$ExtUtils::Builder::BuildTools::Base::VERSION = '0.038';
+$ExtUtils::Builder::BuildTools::Base::VERSION = '0.039';
 use strict;
 use warnings;
 
@@ -94,7 +94,7 @@ ExtUtils::Builder::BuildTools::Base - A base class for BuildTools implementation
 
 =head1 VERSION
 
-version 0.038
+version 0.039
 
 =head1 DESCRIPTION
 

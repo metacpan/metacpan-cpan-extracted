@@ -14,6 +14,12 @@ init(
             'test3.example.com' => {
                 vhostDevOpsRulesUrl => 'http://devops.example.com/myfile.json',
             },
+
+            # Defined in the configuration, but with the DevOps type
+            'test4.example.com' => {
+                vhostType           => 'DevOps',
+                vhostDevOpsRulesUrl => 'http://devops.example.com/myfile.json',
+            },
         },
     }
 );
@@ -72,6 +78,31 @@ ok(
 );
 ok( $res->[0] == 403, 'Code is 403' ) or explain( $res->[0], 403 );
 count(2);
+
+# A virtual host of the configuration with the DevOps type uses its
+# rules.json (its configured rule is "accept")
+ok(
+    $res = $client->_get(
+        '/deny',             undef,
+        'test4.example.com', "lemonldap=$sessionId",
+        VHOSTTYPE => 'DevOps',
+    ),
+    'Denied query to a configured DevOps vhost'
+);
+ok( $res->[0] == 403, 'Code is 403' ) or explain( $res->[0], 403 );
+ok(
+    $res = $client->_get(
+        '/testyes',          undef,
+        'test4.example.com', "lemonldap=$sessionId",
+        VHOSTTYPE => 'DevOps',
+    ),
+    'Authorized query to a configured DevOps vhost'
+);
+ok( $res->[0] == 200, 'Code is 200' ) or explain( $res->[0], 200 );
+%headers = @{ $res->[1] };
+ok( $headers{User} eq 'dwho', "'User' => 'dwho'" )
+  or explain( \%headers, 'dwho' );
+count(5);
 
 done_testing( count() );
 

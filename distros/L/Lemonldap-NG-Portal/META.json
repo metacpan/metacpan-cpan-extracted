@@ -95,7 +95,7 @@
          },
          "requires" : {
             "Clone" : "0",
-            "Lemonldap::NG::Handler" : "v2.23.4",
+            "Lemonldap::NG::Handler" : "v2.24.0",
             "Regexp::Assemble" : "0"
          }
       }
@@ -112,6 +112,6 @@
       ],
       "x_MailingList" : "mailto:lemonldap-ng-dev@ow2.org"
    },
-   "version" : "v2.23.4",
+   "version" : "v2.24.0",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

@@ -7,6 +7,8 @@ use LWP::Protocol::PSGI;
 use MIME::Base64;
 use URI;
 use URI::QueryParam;
+use Crypt::JWT qw(encode_jwt);
+use JSON       qw(from_json);
 
 BEGIN {
     require 't/test-lib.pm';
@@ -14,7 +16,7 @@ BEGIN {
 }
 
 my $debug = 'error';
-my ( $op, $rp, $res );
+my ( $op, $rp, $res, $rpAssertion );
 
 LWP::Protocol::PSGI->register(
     sub {
@@ -24,6 +26,10 @@ LWP::Protocol::PSGI->register(
         my $url  = $2;
         my ( $res, $client );
         count(1);
+
+        # Keep the client assertion sent by the RP to the token endpoint
+        $rpAssertion = $req->parameters->{client_assertion}
+          if $url =~ m#^/oauth2/token#;
         if ( $host eq 'op' ) {
             pass("  Request from RP to OP,     endpoint $url");
             $client = $op;
@@ -99,6 +105,7 @@ $rp = register( 'rp', sub { rp( $jwks, $metadata ) } );
 
 # Query RP for auth
 ok( $res = $rp->_get( '/', accept => 'text/html' ), 'Unauth RP request' );
+my $rpPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
 count(1);
 my ( $url, $query ) =
   expectRedirection( $res, qr#http://auth.op.com(/oauth2/authorize)\?(.*)$# );
@@ -161,10 +168,197 @@ count(1);
 
 # Push OP response to RP
 
-ok( $res = $rp->_get( '/', query => $query, accept => 'text/html' ),
-    'Call openidconnectcallback on RP' );
+ok(
+    $res = $rp->_get(
+        '/',
+        query  => $query,
+        accept => 'text/html',
+        cookie => $rpPdata
+    ),
+    'Call openidconnectcallback on RP'
+);
 count(1);
 my $spId = expectCookie($res);
+
+# Client assertion checks (#3860), on the introspection endpoint: an
+# authenticated client gets a response, else invalid_client
+sub introspectWithAssertion {
+    my ($jwt) = @_;
+    return $op->_post(
+        '/oauth2/introspect',
+        {
+            token                 => 'unknown',
+            client_id             => 'rpid',
+            client_assertion_type =>
+              'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+            client_assertion => $jwt,
+        },
+        accept => 'application/json',
+    );
+}
+
+sub assertion {
+    my (%claims) = @_;
+    return encode_jwt(
+        payload => {
+            iss => 'rpid',
+            sub => 'rpid',
+            exp => time + 60,
+            %claims,
+        },
+        alg => 'HS256',
+        key => 'rpsecret',
+    );
+}
+
+sub expectAccepted {
+    my ( $res, $msg ) = @_;
+    is( $res->[0], 200, "$msg: accepted" );
+    like( $res->[2]->[0], qr/"active":false/, "$msg: response" );
+    count(2);
+}
+
+sub expectInvalidClient {
+    my ( $res, $msg ) = @_;
+    is( $res->[0], 400, "$msg: refused" );
+    is( eval { from_json( $res->[2]->[0] )->{error} },
+        'invalid_client', "$msg: invalid_client" );
+    count(2);
+}
+
+ok( $rpAssertion, 'RP sent a client assertion to the token endpoint' );
+ok( getJWTPayload($rpAssertion)->{jti}, 'RP client assertion has a jti' );
+count(2);
+expectInvalidClient( introspectWithAssertion($rpAssertion),
+    'Replayed RP client assertion' );
+
+my $jti = 0;
+foreach my $aud (
+    'http://auth.op.com/',
+    'http://auth.op.com',
+    'http://auth.op.com/oauth2/token',
+    'http://auth.op.com/oauth2/introspect',
+    [ 'https://other-as.example.com/token', 'http://auth.op.com/' ],
+  )
+{
+    my $name = ref $aud ? '[' . join( ', ', @$aud ) . ']' : $aud;
+    expectAccepted(
+        introspectWithAssertion( assertion( aud => $aud, jti => ++$jti ) ),
+        "aud $name" );
+}
+foreach my $aud (
+    'https://other-as.example.com/token',
+    'http://auth.op.com.example.com/oauth2/token',
+    'http://auth.op.com/oauth2/authorize',
+    [ 'https://other-as.example.com/token', 'rpid' ],
+    [],
+  )
+{
+    my $name = ref $aud ? '[' . join( ', ', @$aud ) . ']' : $aud;
+    expectInvalidClient(
+        introspectWithAssertion( assertion( aud => $aud, jti => ++$jti ) ),
+        "aud $name" );
+}
+
+# Wrong aud on the token endpoint
+$res = $op->_post(
+    '/oauth2/token',
+    {
+        grant_type            => 'authorization_code',
+        code                  => 'unknown',
+        redirect_uri          => 'http://auth.rp.com/?openidconnectcallback=1',
+        client_id             => 'rpid',
+        client_assertion_type =>
+          'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+        client_assertion => assertion(
+            aud => 'https://other-as.example.com/token',
+            jti => ++$jti
+        ),
+    },
+    accept => 'application/json',
+);
+expectInvalidClient( $res, 'Token endpoint, wrong aud' );
+
+# jti: an assertion may be used only once
+my $jwt = assertion( aud => 'http://auth.op.com/oauth2/token', jti => 'once' );
+expectAccepted( introspectWithAssertion($jwt), 'jti, first use' );
+expectInvalidClient( introspectWithAssertion($jwt), 'jti, replay' );
+expectInvalidClient(
+    introspectWithAssertion(
+        assertion( aud => 'http://auth.op.com/', jti => 'once' )
+    ),
+    'jti, reuse in another assertion'
+);
+
+# jti is not required
+$jwt = assertion( aud => 'http://auth.op.com/oauth2/token' );
+expectAccepted( introspectWithAssertion($jwt), 'No jti' );
+
+# nbf
+expectInvalidClient(
+    introspectWithAssertion(
+        assertion(
+            aud => 'http://auth.op.com/oauth2/token',
+            jti => ++$jti,
+            nbf => time + 600,
+            exp => time + 900,
+        )
+    ),
+    'nbf in the future'
+);
+expectAccepted(
+    introspectWithAssertion(
+        assertion(
+            aud => 'http://auth.op.com/oauth2/token',
+            jti => ++$jti,
+            nbf => time - 10,
+        )
+    ),
+    'nbf in the past'
+);
+
+# Expired assertion
+expectInvalidClient(
+    introspectWithAssertion(
+        assertion(
+            aud => 'http://auth.op.com/oauth2/token',
+            jti => ++$jti,
+            exp => time - 10,
+        )
+    ),
+    'Expired assertion'
+);
+
+# Maximum lifetime of the assertion
+expectInvalidClient(
+    introspectWithAssertion(
+        assertion(
+            aud => 'http://auth.op.com/oauth2/token',
+            jti => ++$jti,
+            exp => time + 7200,
+        )
+    ),
+    'exp too far in the future'
+);
+expectInvalidClient(
+    introspectWithAssertion(
+        assertion(
+            aud => 'http://auth.op.com/oauth2/token',
+            exp => time + 7200,
+        )
+    ),
+    'exp too far in the future, no jti'
+);
+expectAccepted(
+    introspectWithAssertion(
+        assertion(
+            aud => 'http://auth.op.com/oauth2/token',
+            jti => ++$jti,
+            exp => time + 600,
+        )
+    ),
+    'exp within the maximum lifetime'
+);
 
 # Logout initiated by OP
 

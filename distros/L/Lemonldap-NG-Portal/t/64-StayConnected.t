@@ -138,5 +138,91 @@ subtest "Make sure connection ID is saved on first login too" => sub {
     clean_sessions();
 };
 
-done_testing();
+subtest "Rule is false: posted stayconnected is ignored" => sub {
+    my $res;
+    ok(
+        $res = $client->_post(
+            '/',
+            IO::String->new('user=dwho&password=dwho&stayconnected=1'),
+            length => 39,
+            ip     => '10.0.0.1',
+            accept => 'text/html',
+        ),
+        'Auth query from a forbidden address'
+    );
+    expectRedirection( $res, 'http://auth.example.com/' );
+    my $id = expectCookie($res);
+    ok( !grep( /llngpersistent=[^0;]/, @{ $res->[1] } ),
+        'No stayconnected cookie' );
+    $client->logout($id);
+    clean_sessions();
+};
 
+subtest "Rule is false: persistent cookie does not skip authentication" => sub {
+    my $res;
+    ok(
+        $res = $client->_post(
+            '/',
+            IO::String->new('user=dwho&password=dwho&stayconnected=1'),
+            length => 39
+        ),
+        'Auth query'
+    );
+    my ( $host, $url, $query ) =
+      expectForm( $res, undef, '/registerbrowser', 'fg', 'token' );
+    $query =~ s/fg=/fg=aaa/;
+    ok(
+        $res = $client->_post(
+            '/registerbrowser',
+            IO::String->new($query),
+            length => length($query),
+            accept => 'text/html',
+        ),
+        'Post fingerprint'
+    );
+    my $id  = expectCookie($res);
+    my $cid = expectCookie( $res, 'llngpersistent' );
+
+    # Get a fingerprint challenge from the allowed address
+    ok(
+        $res = $client->_get(
+            '/',
+            cookie => "llngpersistent=$cid",
+            accept => 'text/html',
+        ),
+        'Try to auth with persistent cookie'
+    );
+    ( $host, $url, $query ) = expectForm( $res, '#', undef, 'fg', 'token' );
+    $query =~ s/fg=/fg=aaa/;
+
+    # Use it from a forbidden address
+    ok(
+        $res = $client->_get(
+            '/',
+            cookie => "llngpersistent=$cid",
+            accept => 'text/html',
+            ip     => '10.0.0.1',
+        ),
+        'Try to auth with persistent cookie from a forbidden address'
+    );
+    expectForm( $res, undef, undef, 'user', 'password' );
+    ok(
+        $res = $client->_post(
+            '/',
+            IO::String->new($query),
+            cookie => "llngpersistent=$cid",
+            length => length($query),
+            accept => 'text/html',
+            ip     => '10.0.0.1',
+        ),
+        'Post fingerprint from a forbidden address'
+    );
+    ok( !grep( /^lemonldap=[^;]+/, @{ $res->[1] } ),
+        'User is not authenticated' )
+      or explain( $res->[1], 'No lemonldap cookie' );
+
+    $client->logout($id);
+    clean_sessions();
+};
+
+done_testing();

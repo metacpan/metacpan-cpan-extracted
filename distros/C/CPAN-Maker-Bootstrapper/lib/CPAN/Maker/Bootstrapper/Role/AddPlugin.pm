@@ -3,12 +3,11 @@ package CPAN::Maker::Bootstrapper::Role::AddPlugin;
 use strict;
 use warnings;
 
+use CLI::Simple ();
 use CLI::Simple::Constants qw(:booleans);
-use CLI::Simple::Utils qw(choose slurp);
 
-use Data::Dumper;
 use English qw(-no_match_vars);
-use File::ShareDir qw(dist_dir dist_file);
+use File::ShareDir qw(dist_dir);
 use File::Copy;
 use File::Path qw(make_path);
 use Scalar::Util qw(reftype);
@@ -16,7 +15,7 @@ use YAML::Tiny;
 
 use Role::Tiny;
 
-our $VERSION = '2.6.4';
+our $VERSION = '2.6.7';
 
 ########################################################################
 sub cmd_add_plugin {
@@ -84,7 +83,8 @@ sub cmd_add_plugin {
   print {*STDOUT} <<"END_OF_TEXT";
 Plugin $plugin successfully installed.
 
-Plugin targets are now available. Try 'make help' to see all targets.
+Plugin commands are now available. Try 'cmb -h' or 'cmb COMMAND -h'.
+Use 'make help' to see available Makefile targets.
 
 To make this plugin available to others who check out the project,
 consider adding its files to version control:
@@ -100,18 +100,54 @@ sub _check_roles {
 ########################################################################
   my ( $self, $plugin_dir ) = @_;
 
-  my $roles = eval {
-    my $yaml = YAML::Tiny->read("$plugin_dir/role.yml");
-    return $yaml->[0]->{roles};
+  my $manifest_file = "$plugin_dir/role.yml";
+  my $roles         = eval {
+    my $manifest = YAML::Tiny::LoadFile($manifest_file);
+    return $manifest->{roles};
   };
 
   die "ERROR: unable to determine roles from role.yml\n"
     if !$roles || $EVAL_ERROR;
 
-  die "ERROR: roles must be a hash of command/class pairs. Example: foo: C\n"
+  die "ERROR: roles must be a mapping of command names to role declarations\n"
     if !ref $roles || reftype($roles) ne 'HASH';
 
-  foreach my $class ( values %{$roles} ) {
+  my $primary = $self->get_dist_dir . '/cpan-maker-bootstrapper.yml';
+  my @plugins = grep { $_ ne $manifest_file } glob '.roles/*/role.yml';
+
+  # Validate the same merged manifest that cmb will load on its next
+  # invocation, without replacing the active application's manifest.
+  local $CPAN::Maker::Bootstrapper::Role::AddPlugin::ManifestCheck::_CLI_MANIFEST;
+
+  CLI::Simple->_load_manifest( __PACKAGE__ . '::ManifestCheck', $primary, @plugins, $manifest_file, );
+
+  my $manifest = $CPAN::Maker::Bootstrapper::Role::AddPlugin::ManifestCheck::_CLI_MANIFEST;
+
+  # Core option accessors are used by the common initialization role.
+  # A plugin must not restrict their availability to its own commands.
+  my $core = YAML::Tiny::LoadFile($primary);
+  my ( undef, $core_options ) = CLI::Simple->normalize_option_specs( $core->{options} // [] );
+
+  foreach my $name ( sort keys %{$core_options} ) {
+    die sprintf "ERROR: core option '%s' must remain global\n", $name
+      if $manifest->{_scoped}{$name};
+  }
+
+  # CLI::Simple has already resolved inherited and multiple roles.
+  # Load only those contributed by the plugin being registered.
+  my %classes;
+
+  foreach my $command ( keys %{$roles} ) {
+    foreach my $path ( keys %{ $manifest->{_roles} } ) {
+      next if $path ne $command && index( $path, "$command " ) != 0;
+
+      foreach my $class ( @{ $manifest->{_roles}{$path} } ) {
+        $classes{$class} = 1;
+      }
+    }
+  }
+
+  foreach my $class ( sort keys %classes ) {
     eval {
       my $package_name = $class;
       $package_name =~ s{::}{/}xmsg;

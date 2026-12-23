@@ -9,12 +9,12 @@ use Test2::V0;
 
 plan 22;
 
-use Carp qw(confess);
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
-use Path::Tiny qw(path);
+use App::perlc::Path qw(path);
 
+use Local::NamedArgs;
 use Local::PerlcTest qw(
     make_lib_dir
     run_perlc
@@ -227,13 +227,14 @@ subtest '--env-override-json applies before any package is used' => sub {
 package NeedsEnv;
 use strict;
 use warnings;
-BEGIN { die "PERLC_TEST_ENV is not set\n" if ( $ENV{PERLC_TEST_ENV} // '' ) ne 'on' }
+BEGIN { die "PERLC_TEST_ENV is not set\n" if ( $ENV{PERLC_TEST_ENV} || '' ) ne 'on' }
 1;
 END_OF_PM
         }
     );
 
-    local $ENV{PERLC_TEST_ENV} = undef;
+    local %ENV = %ENV;
+    delete $ENV{PERLC_TEST_ENV};
 
     my $result = run_perlc( '--lib', $lib_dir );
     isnt( $result->{exit}, 0, 'fails without it' );
@@ -254,8 +255,8 @@ subtest '--env-override-json options apply in order, null deleting a key' => sub
 package NeedsEnv;
 use strict;
 use warnings;
-BEGIN { die "PERLC_TEST_LATER is not 'second'\n" if ( $ENV{PERLC_TEST_LATER} // '' ) ne 'second' }
-BEGIN { die "PERLC_TEST_KEPT is not 'kept'\n" if ( $ENV{PERLC_TEST_KEPT} // '' ) ne 'kept' }
+BEGIN { die "PERLC_TEST_LATER is not 'second'\n" if ( $ENV{PERLC_TEST_LATER} || '' ) ne 'second' }
+BEGIN { die "PERLC_TEST_KEPT is not 'kept'\n" if ( $ENV{PERLC_TEST_KEPT} || '' ) ne 'kept' }
 BEGIN { die "PERLC_TEST_DELETED exists\n" if exists $ENV{PERLC_TEST_DELETED} }
 1;
 END_OF_PM
@@ -280,7 +281,7 @@ subtest '--env-override-json given again applies again, after those between' => 
 package NeedsEnv;
 use strict;
 use warnings;
-BEGIN { die "PERLC_TEST_REPEATED is not 'first'\n" if ( $ENV{PERLC_TEST_REPEATED} // '' ) ne 'first' }
+BEGIN { die "PERLC_TEST_REPEATED is not 'first'\n" if ( $ENV{PERLC_TEST_REPEATED} || '' ) ne 'first' }
 1;
 END_OF_PM
         }
@@ -324,7 +325,7 @@ package NoPerlcDependencies;
 use strict;
 use warnings;
 BEGIN { die "Moose is loaded\n" if $INC{'Moose.pm'} }
-BEGIN { die "Path::Tiny is loaded\n" if $INC{'Path/Tiny.pm'} }
+BEGIN { die "YAML::Tiny is loaded\n" if $INC{'YAML/Tiny.pm'} }
 BEGIN { die "JSON::PP is loaded\n" if $INC{'JSON/PP.pm'} }
 BEGIN { die "List::Util is loaded\n" if $INC{'List/Util.pm'} }
 1;
@@ -336,10 +337,11 @@ END_OF_PM
     );
 
     for my $case (@cases) {
-        my $test_name = delete $case->{test_name} // confess 'test_name is required';
-        my $options   = delete $case->{options}   // confess 'options is required';
+        my $args      = Local::NamedArgs->new(%$case);
+        my $test_name = $args->get_r('test_name');
+        my $options   = $args->get_r('options');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $result = run_perlc( '--lib', $lib_dir, @$options );
 
@@ -347,15 +349,15 @@ END_OF_PM
     }
 };
 
-subtest 'a module using Path::Tiny without loading it fails' => sub {
+subtest 'a module using YAML::Tiny without loading it fails' => sub {
     plan 2;
 
     my $lib_dir = make_lib_dir(
-        {   'ForgotPathTiny.pm' => <<'END_OF_PM',
-package ForgotPathTiny;
+        {   'ForgotYAMLTiny.pm' => <<'END_OF_PM',
+package ForgotYAMLTiny;
 use strict;
 use warnings;
-my $dir = Path::Tiny::path('.');
+my $documents = YAML::Tiny::Load('');
 1;
 END_OF_PM
         }
@@ -364,7 +366,7 @@ END_OF_PM
     my $result = run_perlc( '--lib', $lib_dir );
 
     isnt( $result->{exit}, 0, 'non-zero exit' );
-    like( $result->{stderr}, qr/Undefined subroutine &Path::Tiny::path called/, 'as it would under plain perl' );
+    like( $result->{stderr}, qr/Undefined subroutine &YAML::Tiny::Load called/, 'as it would under plain perl' );
 };
 
 subtest 'unknown options are an error' => sub {

@@ -44,8 +44,9 @@ ok(
                     },
                 },
 
-                # A non-SAML federation member, allowed via trustedDomains
-                trustedDomains => 'partner.example.org',
+                # Non-SAML federation members, allowed via trustedDomains
+                trustedDomains =>
+                  'partner.example.org .trusted.example.org ported.example.org:8443',
             },
             class => 'Lemonldap::NG::Portal::CDC'
         }
@@ -78,6 +79,33 @@ ok(
     'Return URL allowed by trustedDomains'
 );
 expectRedirection( $res, $partner );
+
+# Subdomain of a domain listed with a leading dot
+my $trustedSub = 'https://app.trusted.example.org/';
+ok(
+    $res =
+      $cdc->_get( '/', query => 'url=' . encode_base64( $trustedSub, '' ) ),
+    'Return URL in a trusted subdomain'
+);
+expectRedirection( $res, $trustedSub );
+
+# Underscore in a subdomain
+my $trustedUnderscore = 'https://foo_bar.trusted.example.org/';
+ok(
+    $res = $cdc->_get( '/',
+        query => 'url=' . encode_base64( $trustedUnderscore, '' ) ),
+    'Return URL with an underscore in a trusted subdomain'
+);
+expectRedirection( $res, $trustedUnderscore );
+
+# A trustedDomains entry with a port is accepted as a host
+my $ported = 'https://ported.example.org/';
+ok(
+    $res =
+      $cdc->_get( '/', query => 'url=' . encode_base64( $ported, '' ) ),
+    'Return URL for a trustedDomains entry with a port'
+);
+expectRedirection( $res, $ported );
 
 # The portal hosting the CDC is also a valid target
 my $portal = 'http://auth.example.com/';
@@ -159,6 +187,25 @@ ok(
 );
 my $loc = getHeader( $res, 'Location' ) // '';
 unlike( $loc, qr/[\r\n]/, 'Location header is free of CR/LF' );
+
+# Host name tricks against a leading-dot trusted domain: the host is
+# "evil.tld", not "trusted.example.org" (#3806)
+foreach my $url (
+    'https://evil.tld?.trusted.example.org/',
+    'https://evil.tld#.trusted.example.org/',
+    'https://evil.tld@.trusted.example.org/',
+    'https://evil.tld\.trusted.example.org/',
+    'https://evil.tld\@partner.example.org/',
+    'https://user:pass@partner.example.org/',
+  )
+{
+    ok(
+        $res =
+          $cdc->_get( '/', query => 'url=' . encode_base64( $url, '' ) ),
+        "Host name trick is refused: $url"
+    );
+    expectBadRequest($res);
+}
 
 clean_sessions();
 done_testing();

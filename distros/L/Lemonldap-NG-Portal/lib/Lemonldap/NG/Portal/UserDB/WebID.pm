@@ -10,7 +10,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
 
 extends 'Lemonldap::NG::Portal::Main::UserDB';
 
-our $VERSION = '2.19.0';
+our $VERSION = '2.24.0';
 
 # INITIALIZATION
 
@@ -41,14 +41,14 @@ sub setSessionInfo {
     );
     while ( my ( $k, $v ) = each %vars ) {
         my $attr = $k;
-        my $req;
-        $attr =~ s/^!// and $req = 1;
+        my $required;
+        $attr =~ s/^!// and $required = 1;
         eval { $req->{sessionInfo}->{$attr} = $req->data->{_webid}->get($v) };
         $self->logger->error("Unable to get $v from FOAF document: $@")
           if ($@);
-        if ( $req and not $req->{sessionInfo}->{$attr} ) {
+        if ( $required and not $req->{sessionInfo}->{$attr} ) {
             $self->userLogger->warn(
-                "Required attribute $v is missing (user: $req->{user})");
+                "Required attribute $v is missing (user: " . $req->user . ")" );
             return PE_MISSINGREQATTR;
         }
     }

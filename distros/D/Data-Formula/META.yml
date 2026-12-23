@@ -1,5 +1,5 @@
 ---
-abstract: 'formulas evaluation and calculation'
+abstract: 'evaluate arithmetic formulas with variables'
 author:
   - 'Jozef Kutej <jkutej@cpan.org>'
 build_requires:
@@ -7,7 +7,7 @@ build_requires:
 configure_requires:
   Module::Build: '0.38'
 dynamic_config: 1
-generated_by: 'Module::Build version 0.4231, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Module::Build version 0.4234, CPAN::Meta::Converter version 2.150010'
 keywords:
   - formula
   - calculation
@@ -20,15 +20,18 @@ name: Data-Formula
 provides:
   Data::Formula:
     file: lib/Data/Formula.pm
-    version: '0.02'
+    version: '0.03'
 requires:
   Carp: '0'
   List::MoreUtils: '0'
+  Math::BigInt: '1.88'
   Moose: '0'
   MooseX::StrictConstructor: '0'
+  Scalar::Util: '0'
+  perl: '5.010'
 resources:
   bugtracker: http://github.com/meon/Data-Formula/issues
   license: http://dev.perl.org/licenses/
   repository: http://github.com/meon/Data-Formula
-version: '0.02'
+version: '0.03'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

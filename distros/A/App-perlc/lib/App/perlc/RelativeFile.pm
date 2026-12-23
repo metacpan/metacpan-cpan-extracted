@@ -70,7 +70,7 @@ sub new {
         }
     }
 
-    $pkg //= perl_file_to_pkg($file);
+    $pkg ||= perl_file_to_pkg($file);
 
     my $relative_file = bless {
         option       => $option,

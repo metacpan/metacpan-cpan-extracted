@@ -1,4 +1,13 @@
-Revision history for SPVM::IO::Socket::SSL
+Version history for SPVM::IO::Socket::SSL
+
+0.033 2026-12-23
+  [Requirement Changes]
+    - Require SPVM::IO 0.268.
+  [Incompatible Changes]
+    - Change IO::Socket::SSL#recv return type from int (length) to Sys::Socket::Sockaddr.
+    - Change IO::Socket::SSL#send arguments to accept an optional $to : Sys::Socket::Sockaddr parameter (matching latest IO::Socket#send).
+  [Internal Changes]
+    - Use Go::Socket instead of Go::Poll.
 
 0.032 2026-12-17
   [Changes]

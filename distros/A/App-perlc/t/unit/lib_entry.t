@@ -9,12 +9,12 @@ use Test2::V0;
 
 plan 7;
 
-use Carp qw(confess);
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
 use App::perlc::LibEntry;
 
+use Local::NamedArgs;
 use Local::PerlcTest qw(
     skip_reason_for_symlinks
     temp_dir
@@ -52,14 +52,15 @@ subtest 'what an entry is, from its pkg' => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $pkg          = delete $case->{pkg}          // confess 'pkg is required';
-        my $is_lib_dir   = delete $case->{is_lib_dir}   // confess 'is_lib_dir is required';
-        my $is_namespace = delete $case->{is_namespace} // confess 'is_namespace is required';
-        my $name         = delete $case->{name}         // confess 'name is required';
-        my $file         = delete $case->{file}         // confess 'file is required';
-        my $path         = delete $case->{path}         // confess 'path is required';
+        my $args         = Local::NamedArgs->new(%$case);
+        my $pkg          = $args->get_r('pkg');
+        my $is_lib_dir   = $args->get_r('is_lib_dir');
+        my $is_namespace = $args->get_r('is_namespace');
+        my $name         = $args->get_r('name');
+        my $file         = $args->get_r('file');
+        my $path         = $args->get_r('path');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $entry = App::perlc::LibEntry->new( lib_dir => $lib_dir, pkg => $pkg );
 
@@ -129,11 +130,12 @@ subtest exists => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $test_name       = delete $case->{test_name}       // confess 'test_name is required';
-        my $pkg             = delete $case->{pkg}             // confess 'pkg is required';
-        my $expected_exists = delete $case->{expected_exists} // confess 'expected_exists is required';
+        my $args            = Local::NamedArgs->new(%$case);
+        my $test_name       = $args->get_r('test_name');
+        my $pkg             = $args->get_r('pkg');
+        my $expected_exists = $args->get_r('expected_exists');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $entry = App::perlc::LibEntry->new( lib_dir => $lib_dir, pkg => $pkg );
 
@@ -200,12 +202,12 @@ subtest contains_package => sub {
     plan @cases + 1;
 
     for my $case (@cases) {
-        my $test_name                 = delete $case->{test_name} // confess 'test_name is required';
-        my $files                     = delete $case->{files}     // confess 'files is required';
-        my $expected_contains_package = delete $case->{expected_contains_package}
-            // confess 'expected_contains_package is required';
+        my $args                      = Local::NamedArgs->new(%$case);
+        my $test_name                 = $args->get_r('test_name');
+        my $files                     = $args->get_r('files');
+        my $expected_contains_package = $args->get_r('expected_contains_package');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $lib = App::perlc::LibEntry->new( lib_dir => make_lib_dir(@$files) );
 
@@ -263,12 +265,13 @@ subtest 'symlinks: followed, as perl does, but never round a loop' => sub {
     plan @cases + 2;
 
     for my $case (@cases) {
-        my $name     = delete $case->{name}     // confess 'name is required';
-        my $links    = delete $case->{links}    // confess 'links is required';
-        my $files    = delete $case->{files}    // [];
-        my $expected = delete $case->{expected} // confess 'expected is required';
+        my $args     = Local::NamedArgs->new(%$case);
+        my $name     = $args->get_r('name');
+        my $links    = $args->get_r('links');
+        my $files    = $args->get_o( 'files', [] );
+        my $expected = $args->get_r('expected');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $lib_dir = make_linked_lib_dir( $links, @$files );
         my $lib     = App::perlc::LibEntry->new( lib_dir => $lib_dir );
@@ -311,12 +314,13 @@ subtest all_packages => sub {
     plan @cases + 1;
 
     for my $case (@cases) {
-        my $test_name     = delete $case->{test_name}     // confess 'test_name is required';
-        my $files         = delete $case->{files}         // confess 'files is required';
-        my $pkg           = delete $case->{pkg}           // '';
-        my $expected_pkgs = delete $case->{expected_pkgs} // confess 'expected_pkgs is required';
+        my $args          = Local::NamedArgs->new(%$case);
+        my $test_name     = $args->get_r('test_name');
+        my $files         = $args->get_r('files');
+        my $pkg           = $args->get_o( 'pkg', '' );
+        my $expected_pkgs = $args->get_r('expected_pkgs');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $namespace = App::perlc::LibEntry->new( lib_dir => make_lib_dir(@$files), pkg => $pkg );
 

@@ -14,7 +14,7 @@ extends qw(
   Lemonldap::NG::Portal::Password::Base
 );
 
-our $VERSION = '2.0.16';
+our $VERSION = '2.24.0';
 
 sub init {
     my ($self) = @_;
@@ -52,6 +52,7 @@ sub modifyPassword {
         $self->logger->error('"dn" is not set, aborting password modification');
         return PE_ERROR;
     }
+    $requireOldPassword = 1 if $args{requireOldPassword};
     $requireOldPassword = 0 if $args{passwordReset};
 
     # Ensure connection is valid

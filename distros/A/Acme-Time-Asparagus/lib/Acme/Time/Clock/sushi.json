@@ -1,0 +1,12 @@
+{
+  "name": "sushi",
+  "title": "The Original Sushi Clock",
+  "function": "sushitime",
+  "description": "Noriko Kuwabara's handmade sushi clock, with twelve pieces of sushi on a real sushi tray. Ebi (shrimp) is one o'clock and California Roll is twelve. There is no module for this one. It is just this file.",
+  "url": "https://www.sushiclock.com/sushi.html",
+  "hours": [
+    "Ebi", "Ika", "Uni", "Maguro",
+    "Kappa", "Tamago", "Hamachi", "Tekka",
+    "Saba", "Ikura", "Unagi", "California Roll"
+  ]
+}

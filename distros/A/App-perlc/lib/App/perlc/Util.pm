@@ -5,6 +5,8 @@ use warnings;
 
 BEGIN {
     our @EXPORT_OK = qw(
+        all
+        any
         args_for_spawn
         cmd_output
         lazy_confess
@@ -14,6 +16,7 @@ BEGIN {
         lib_root_for_module
         natural_sort_cmp
         perl_file_to_pkg
+        perl_literal
         perl_pkg_to_file
         perl_quote
         shell_quote
@@ -65,6 +68,31 @@ sub throw_usage_error {
     return App::perlc::UsageError->throw($message);
 }
 
+# all and any: as List::Util's, which has them only from 1.33, newer than any
+# perl before 5.20 ships
+
+# True if $code is true for every item, each in $_; true for no items
+sub all(&@) {    ## no critic (ProhibitSubroutinePrototypes RequireArgUnpacking) called as all { ... } @items
+    my $code = shift;
+
+    for (@_) {
+        return 0 if !$code->();
+    }
+
+    return 1;
+}
+
+# True if $code is true for some item, each in $_; false for no items
+sub any(&@) {    ## no critic (ProhibitSubroutinePrototypes RequireArgUnpacking) called as any { ... } @items
+    my $code = shift;
+
+    for (@_) {
+        return 1 if $code->();
+    }
+
+    return 0;
+}
+
 # Command for system LIST or open3, so the program gets each argument as
 # given.  On Windows perl joins them into one command line, which the program
 # splits again by the C runtime's rules, losing quotes and splitting at
@@ -100,8 +128,8 @@ sub args_for_spawn {
 sub cmd_output {
     my %args = @_;
 
-    my $cmd         = delete $args{cmd}         // lazy_confess('cmd is required');
-    my $working_dir = delete $args{working_dir} // lazy_confess('working_dir is required');
+    my $cmd         = delete $args{cmd}         or lazy_confess('cmd is required');
+    my $working_dir = delete $args{working_dir} or lazy_confess('working_dir is required');
 
     lazy_confess("Unrecognized parameters: @{[ keys %args ]}") if keys %args;
 
@@ -109,8 +137,7 @@ sub cmd_output {
     require Cwd;
 
     # Checked, as chdir undef would go to $HOME
-    my $cwd = Cwd::getcwd()    #
-        // die "unable to find the cwd: $!\n";
+    my $cwd = Cwd::getcwd() or die "unable to find the cwd: $!\n";
 
     chdir $working_dir
         or die "unable to chdir to $working_dir: $!\n";
@@ -201,6 +228,25 @@ sub lib_root_for_module {
     }
 
     return;
+}
+
+# Perl literal of plain data, for generated code: one line, the same for the
+# same data, safe for any string
+#
+#     perl_literal( { b => 1, a => "x\ty" } );    # {a => "x\ty",b => 1}
+sub perl_literal {
+    my ($value) = @_;
+
+    require Data::Dumper;    # only when called, as Util loads nothing else
+
+    local $Data::Dumper::Indent    = 0;
+    local $Data::Dumper::Quotekeys = 0;
+    local $Data::Dumper::Sortkeys  = 1;
+    local $Data::Dumper::Terse     = 1;
+    local $Data::Dumper::Useqq     = 1;
+
+    my $literal = Data::Dumper::Dumper($value);
+    return $literal;
 }
 
 # Perl single-quoted string literal, for generated code

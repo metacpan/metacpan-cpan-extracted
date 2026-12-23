@@ -8,10 +8,10 @@ use Test2::V0;
 plan 9;
 
 use Capture::Tiny qw(capture_stdout);
-use Carp qw(confess);
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
+use Local::NamedArgs;
 use Local::PerlcTest qw(
     make_lib_dir
     new_perlc
@@ -182,10 +182,11 @@ subtest 'new(value => ?, ...)' => sub {
     is_relative_file(%$_) for @cases;
 
     for my $error_case (@error_cases) {
-        my $args             = delete $error_case->{args}             // confess 'args is required';
-        my $expected_message = delete $error_case->{expected_message} // confess 'expected_message is required';
+        my $named_args       = Local::NamedArgs->new(%$error_case);
+        my $args             = $named_args->get_r('args');
+        my $expected_message = $named_args->get_r('expected_message');
 
-        confess "Unrecognized keys: @{[ keys %$error_case ]}" if keys %$error_case;
+        $named_args->done;
 
         my $error = dies { App::perlc::RelativeFile->new(@$args) };
 
@@ -352,10 +353,11 @@ subtest namespaces => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $pkg                 = delete $case->{pkg}                 // confess 'pkg is required';
-        my $expected_namespaces = delete $case->{expected_namespaces} // confess 'expected_namespaces is required';
+        my $args                = Local::NamedArgs->new(%$case);
+        my $pkg                 = $args->get_r('pkg');
+        my $expected_namespaces = $args->get_r('expected_namespaces');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my @expected_relative_files;
 
@@ -425,11 +427,12 @@ subtest subsumes => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $pkg      = delete $case->{pkg}      // confess 'pkg is required';
-        my $other    = delete $case->{other}    // confess 'other is required';
-        my $expected = delete $case->{expected} // confess 'expected is required';
+        my $args     = Local::NamedArgs->new(%$case);
+        my $pkg      = $args->get_r('pkg');
+        my $other    = $args->get_r('other');
+        my $expected = $args->get_r('expected');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $relative_file       = App::perlc::RelativeFile->new( pkg => $pkg );
         my $other_relative_file = App::perlc::RelativeFile->new( pkg => $other );
@@ -446,21 +449,21 @@ subtest 'loads without Moose' => sub {
         system $^X, "-I$Bin/../../lib", '-MApp::perlc::RelativeFile', '-e', 'print map {"$_\n"} sort keys %INC';
     };
 
-    unlike( $loaded_files, qr/^Moose[.]pm$/m, 'Moose is not loaded' );
+    unlike( $loaded_files, qr/^Moose[.]pm\n/m, 'Moose is not loaded' );
 };
 
 # One test: RelativeFile from args has the expected values, and exists
-sub is_relative_file {
-    my %args = @_;
+sub is_relative_file {    ## no critic (RequireArgUnpacking) unpacked by Local::NamedArgs
+    my $named_args = Local::NamedArgs->new(@_);
 
-    my $args                  = delete $args{args}                  // confess 'args is required';
-    my $expected_pkg          = delete $args{expected_pkg}          // confess 'expected_pkg is required';
-    my $expected_file         = delete $args{expected_file}         // confess 'expected_file is required';
-    my $expected_is_namespace = delete $args{expected_is_namespace} // confess 'expected_is_namespace is required';
-    my $expected_basename     = delete $args{expected_basename}     // confess 'expected_basename is required';
-    my $expected_dirname      = delete $args{expected_dirname}      // confess 'expected_dirname is required';
+    my $args                  = $named_args->get_r('args');
+    my $expected_pkg          = $named_args->get_r('expected_pkg');
+    my $expected_file         = $named_args->get_r('expected_file');
+    my $expected_is_namespace = $named_args->get_r('expected_is_namespace');
+    my $expected_basename     = $named_args->get_r('expected_basename');
+    my $expected_dirname      = $named_args->get_r('expected_dirname');
 
-    confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
+    $named_args->done;
 
     is( App::perlc::RelativeFile->new(@$args),
         object {
@@ -478,18 +481,18 @@ sub is_relative_file {
 }
 
 # One test: RelativeFile from args confesses expected_message, first line only
-sub confesses_like {
-    my %args = @_;
+sub confesses_like {    ## no critic (RequireArgUnpacking) unpacked by Local::NamedArgs
+    my $named_args = Local::NamedArgs->new(@_);
 
-    my $args             = delete $args{args}             // confess 'args is required';
-    my $expected_message = delete $args{expected_message} // confess 'expected_message is required';
+    my $args             = $named_args->get_r('args');
+    my $expected_message = $named_args->get_r('expected_message');
 
-    confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
+    $named_args->done;
 
     my $error     = dies { App::perlc::RelativeFile->new(@$args) };
-    my ($message) = split /\n/, $error // '';
+    my ($message) = split /\n/, $error || '';
 
-    my $args_name = join ' ', map { $_ // 'undef' } @$args;
+    my $args_name = join ' ', map { defined $_ ? $_ : 'undef' } @$args;
 
     like( $message, qr/\A\Q$expected_message\E[ ]at[ ]/x, "new($args_name): confesses" );
 

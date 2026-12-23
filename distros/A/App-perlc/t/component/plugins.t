@@ -7,10 +7,10 @@ use Test2::V0;
 
 plan 15;
 
-use Carp qw(confess);
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
+use Local::NamedArgs;
 use Local::PerlcTest qw(make_lib_dir new_perlc);
 
 use App::perlc::RelativeFile;
@@ -174,11 +174,12 @@ subtest 'isolated namespaces deep in the tree' => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $test_name        = delete $case->{test_name}        // confess 'test_name is required';
-        my $isolated         = delete $case->{isolated}         // confess 'isolated is required';
-        my $expected_ordered = delete $case->{expected_ordered} // confess 'expected_ordered is required';
+        my $args             = Local::NamedArgs->new(%$case);
+        my $test_name        = $args->get_r('test_name');
+        my $isolated         = $args->get_r('isolated');
+        my $expected_ordered = $args->get_r('expected_ordered');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $perlc = new_perlc($deep_lib_dir);
 
@@ -217,11 +218,12 @@ subtest 'on_build_sort by build_sort_priority' => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $test_name        = delete $case->{test_name}        // confess 'test_name is required';
-        my $sort_plugins     = delete $case->{sort_plugins}     // confess 'sort_plugins is required';
-        my $expected_ordered = delete $case->{expected_ordered} // confess 'expected_ordered is required';
+        my $args             = Local::NamedArgs->new(%$case);
+        my $test_name        = $args->get_r('test_name');
+        my $sort_plugins     = $args->get_r('sort_plugins');
+        my $expected_ordered = $args->get_r('expected_ordered');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $perlc = new_perlc($lib_dir);
 
@@ -254,12 +256,13 @@ subtest 'on_build_sort plugins with the same build_sort_priority' => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $test_name      = delete $case->{test_name}      // confess 'test_name is required';
-        my $isolated       = delete $case->{isolated}       // confess 'isolated is required';
-        my $sort_plugins   = delete $case->{sort_plugins}   // confess 'sort_plugins is required';
-        my $expected_error = delete $case->{expected_error} // confess 'expected_error is required';
+        my $args           = Local::NamedArgs->new(%$case);
+        my $test_name      = $args->get_r('test_name');
+        my $isolated       = $args->get_r('isolated');
+        my $sort_plugins   = $args->get_r('sort_plugins');
+        my $expected_error = $args->get_r('expected_error');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $perlc = new_perlc($lib_dir);
 
@@ -301,11 +304,12 @@ subtest 'on_build_sort_setup' => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $test_name        = delete $case->{test_name}        // confess 'test_name is required';
-        my $filtered_out     = delete $case->{filtered_out}     // confess 'filtered_out is required';
-        my $expected_ordered = delete $case->{expected_ordered} // confess 'expected_ordered is required';
+        my $args             = Local::NamedArgs->new(%$case);
+        my $test_name        = $args->get_r('test_name');
+        my $filtered_out     = $args->get_r('filtered_out');
+        my $expected_ordered = $args->get_r('expected_ordered');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $perlc = new_perlc($lib_dir);
 
@@ -372,11 +376,12 @@ subtest 'SortMostUsed: what counts as a use' => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $test_name        = delete $case->{test_name}        // confess 'test_name is required';
-        my $aaa_source       = delete $case->{aaa_source}       // confess 'aaa_source is required';
-        my $expected_ordered = delete $case->{expected_ordered} // confess 'expected_ordered is required';
+        my $args             = Local::NamedArgs->new(%$case);
+        my $test_name        = $args->get_r('test_name');
+        my $aaa_source       = $args->get_r('aaa_source');
+        my $expected_ordered = $args->get_r('expected_ordered');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $use_lib_dir = make_lib_dir(
             {   'Aaa.pm' => $aaa_source,
@@ -490,19 +495,17 @@ sub plugin_with_config {
 # config NAME=value
 package Local::TestPlugin;
 
-use Carp qw(confess);
-
 use parent -norequire, 'App::perlc::Plugin';
 
 sub on_build_setup {
     my $self = shift;
 
-    my %setting = map { split /=/, $_, 2 } @{ $self->config };
+    my $settings = Local::NamedArgs->new( map { split /=/, $_, 2 } @{ $self->config } );
 
-    $self->{first_pkg}           = delete $setting{first_pkg}           // '';
-    $self->{build_sort_priority} = delete $setting{build_sort_priority} // 0;
+    $self->{first_pkg}           = $settings->get_o( 'first_pkg',           '' );
+    $self->{build_sort_priority} = $settings->get_o( 'build_sort_priority', 0 );
 
-    confess "Unrecognized settings: @{[ keys %setting ]}" if keys %setting;
+    $settings->done;
 
     return;
 }
@@ -526,16 +529,16 @@ sub on_build_sort {
 # Plugin leaving out each config, a package
 package Local::FilterPlugin;    ## no critic (ProhibitMultiplePackages) test plugin, beside the others
 
-use List::Util qw(none);
+use App::perlc::Util qw(any);
 
 use parent -norequire, 'App::perlc::Plugin';
 
 sub on_build_filter {
     my ( $self, $relative_file ) = @_;
 
-    my $is_kept = none { $_ eq $relative_file->pkg } @{ $self->config };
+    my $is_left_out = any { $_ eq $relative_file->pkg } @{ $self->config };
 
-    return $is_kept;
+    return !$is_left_out;
 }
 
 # Plugin sorting packages in dirs with the fewest packages first, counted in

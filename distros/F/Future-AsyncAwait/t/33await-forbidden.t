@@ -76,6 +76,46 @@ use Future::AsyncAwait;
    $ok and like( $e, qr/^await is not allowed inside sort /, '' );
 }
 
+if( $^V ge v5.36 ) {
+   # await inside defer
+   my $ok = !eval q{
+      use feature 'defer';
+      no warnings 'experimental::defer';
+      async sub with_defer
+      {
+         my $f;
+         defer {
+            await $f;
+         }
+      }
+   };
+   my $e = $@;
+
+   ok( $ok, 'await in defer fails to compile' );
+   $ok and like( $e, qr/^await is not allowed inside defer or finally /, '' );
+}
+
+if( $^V ge v5.36 ) {
+   # await inside finally
+   my $ok = !eval q{
+      use feature 'try';
+      no warnings 'experimental::try';
+      async sub with_try
+      {
+         my $f;
+         try { A() }
+         catch ($e) { B() }
+         finally {
+            await $f;
+         }
+      }
+   };
+   my $e = $@;
+
+   ok( $ok, 'await in finally fails to compile' );
+   $ok and like( $e, qr/^await is not allowed inside defer or finally /, '' );
+}
+
 # await at string-eval level should be forbidden (RT126035)
 {
    my $ok;

@@ -1138,7 +1138,12 @@
               node.data = parseInt(node.data, 10);
             }
             if (node.type && node.type.match(/^select$/)) {
-              node.data = node.data ? node.data.toString() : '';
+              // Use default value if empty, unless '' is one of the choices
+              // (note that 0 is a valid value)
+              if (node.data === null || node.data === undefined || node.data === '') {
+                node.data = node.select.some(item => item.k === '') ? '' : node['default'] ?? '';
+              }
+              node.data = node.data.toString();
               // Split SAML types
             } else if (node.type && node.type.match(/^(saml(Service|Assertion)|blackWhiteList)$/) && !(node.data && typeof node.data === 'object')) {
               node.data = node.data ? node.data.split(';') : [];

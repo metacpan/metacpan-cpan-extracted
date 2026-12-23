@@ -1,4 +1,4 @@
-package Dist::Zilla::Plugin::Author::Plicease::Cleaner 2.82 {
+package Dist::Zilla::Plugin::Author::Plicease::Cleaner 2.83 {
 
   use 5.024;
   use Moose;
@@ -127,7 +127,7 @@ Dist::Zilla::Plugin::Author::Plicease::Cleaner - Clean things up
 
 =head1 VERSION
 
-version 2.82
+version 2.83
 
 =head1 SYNOPSIS
 

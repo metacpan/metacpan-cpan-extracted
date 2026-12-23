@@ -52,7 +52,7 @@ use Exporter 'import';
 
 our @EXPORT_OK = qw(generate);
 
-our $VERSION = '0.56';
+our $VERSION = '0.57';
 
 Readonly my $DEFAULT_ITERATIONS      => 30;
 Readonly my $DEFAULT_PROPERTY_TRIALS => 1000;
@@ -183,7 +183,7 @@ App::Test::Generator - Fuzz Testing, Mutation Testing, LCSAJ Metrics and Test Da
 
 =head1 VERSION
 
-Version 0.56
+Version 0.57
 
 =head1 SYNOPSIS
 
@@ -2182,6 +2182,14 @@ sub generate
 				join(', ', map { perl_quote($_) } @{$rel->{params}}) .
 				"], logic => " . perl_quote($rel->{logic} // 'or') . " },\n";
 
+		# Alternatives: one of the alternatives, each a list of parameters, must be present
+		} elsif($type eq 'alternatives') {
+			my @alts = map {
+				'[' . join(', ', map { perl_quote($_) } @{$_}) . ']'
+			} @{$rel->{params} // []};
+			$relationships_code .= "{ type => 'alternatives', params => [" .
+				join(', ', @alts) . "] },\n";
+
 		# Conditional requirement: if one param is set, another becomes mandatory
 		} elsif($type eq 'conditional_requirement') {
 			$relationships_code .= "{ type => 'conditional_requirement', if => " .
@@ -2615,6 +2623,17 @@ sub generate
 	# example a file the routine parses).  The harness then has nothing to
 	# assert and says so instead of failing on a call it cannot make.
 	my $skip_reason = $schema->{skip};
+	# A hand-written schema may give skip as a mapping: its reason key, or
+	# else its keys, are the reason.
+	if(ref($skip_reason) eq 'HASH') {
+		$skip_reason = defined($skip_reason->{reason})
+			? "$skip_reason->{reason}"
+			: join(', ', sort keys %{$skip_reason});
+	} elsif(ref($skip_reason) eq 'ARRAY') {
+		$skip_reason = join(', ', map { $_ // '' } @{$skip_reason});
+	} elsif(ref($skip_reason)) {
+		$skip_reason = "$skip_reason";
+	}
 
 	# The generated harness needs the seed both to seed Perl's RNG (which the
 	# regex generator uses) and to name it in failure diagnostics.
@@ -2660,7 +2679,8 @@ sub generate
 		property_trials => $config{properties}{trials} // $DEFAULT_PROPERTY_TRIALS,
 		relationships_code => $relationships_code,
 		module => $module,
-		skip_reason => $skip_reason
+		skip_reason => $skip_reason,
+		skip_reason_quoted => (defined($skip_reason) ? q_wrap($skip_reason) : 'undef')
 	};
 
 	my $test;

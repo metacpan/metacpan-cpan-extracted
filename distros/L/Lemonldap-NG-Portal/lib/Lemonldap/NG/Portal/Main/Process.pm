@@ -1,10 +1,11 @@
 package Lemonldap::NG::Portal::Main::Process;
 
-our $VERSION = '2.23.4';
+our $VERSION = '2.24.0';
 
 package Lemonldap::NG::Portal::Main;
 
 use strict;
+use HTML::Entities ();
 use MIME::Base64;
 use POSIX                                  qw(strftime);
 use Lemonldap::NG::Common::Util            qw(isHiddenAttr);
@@ -141,28 +142,61 @@ sub importHandlerData {
     return PE_OK;
 }
 
+# Replace a "confirm" stamp built by stamp() (optionally prefixed by "-")
+# by 1 or -1, or by 0 if it is invalid, too old (10 minutes) or issued for
+# another session. Literal 1 and -1 are kept: they are a documented way to
+# bypass confirmation pages, but they are not a user consent, see
+# userConfirmed() (#3822).
+# The check is done once per PSGI env: issuers replace the env when they
+# restore a stored request, so restored parameters are checked again.
+sub checkConfirm {
+    my ( $self, $req ) = @_;
+    return if $req->env->{llng_confirm_checked};
+    $req->env->{llng_confirm_checked} = 1;
+    my $c = $req->param('confirm');
+    return if !$c or $c eq '1' or $c eq '-1';
+    my ( $res, $consent ) = ( 0, 0 );
+    if ( my ( $sign, $value ) = $c =~ /^(-?)(.+)$/s ) {
+        my $stamp =
+          $self->conf->{cipher} ? $self->conf->{cipher}->decrypt($value) : '';
+        my ( $time, $sid ) = ( $stamp // '' ) =~ /^(\d+):([0-9a-f]*)$/;
+        if ( !defined $time ) {
+            $self->logger->info('Bad confirmation stamp, refused');
+        }
+        elsif ( time() - $time >= 600 ) {
+            $self->logger->notice('Confirmation too old, refused');
+        }
+        elsif ( $sid ne $self->_confirmSid($req) ) {
+            $self->logger->notice(
+                'Confirmation issued for another session, refused');
+        }
+        else {
+            $res = "${sign}1";
+            $self->logger->debug("Confirm parameter accepted $res");
+
+            # A stamp issued without session (confirmation page displayed
+            # before authentication) is not a user consent
+            $consent = $res if length $sid;
+        }
+    }
+    $req->env->{llng_confirm_stamp} = $consent;
+    $req->set_param( 'confirm', $res );
+    return;
+}
+
+# Return 1 or -1 only if the user really clicked on a confirmation page
+# displayed by this portal for the current authenticated session, 0
+# otherwise
+sub userConfirmed {
+    my ( $self, $req ) = @_;
+    $self->checkConfirm($req);
+    return $req->env->{llng_confirm_stamp} || 0;
+}
+
 # Verify url and confirm parameter
 sub controlUrl {
     my ( $self, $req ) = @_;
-    if ( my $c = $req->param('confirm') ) {
-
-        # Replace confirm stamp by 1 or -1
-        $c =~ s/^(-?)(.*)$/${1}1/;
-
-        # Decrypt confirm stamp if cipher available
-        # and confirm not already decrypted
-        if ( $self->conf->{cipher} and $2 ne "1" ) {
-            my $time = time() - $self->conf->{cipher}->decrypt($2);
-            if ( $time < 600 ) {
-                $self->logger->debug("Confirm parameter accepted $c");
-                $req->set_param( 'confirm', $c );
-            }
-            else {
-                $self->logger->notice('Confirmation too old, refused');
-                $req->set_param( 'confirm', 0 );
-            }
-        }
-    }
+    $self->checkConfirm($req);
     $req->{data}->{_url} ||= '';
     my $url = $req->param('url') || $req->pdata->{_url};
     if ($url) {
@@ -203,6 +237,7 @@ sub controlUrl {
                 message => "Bad URL $tmp",
                 code    => "UNAUTHORIZED_REDIRECT",
                 url     => $tmp,
+                user    => $self->auditUser($req),
             );
             delete $req->{urldc};
             return PE_BADURL;
@@ -214,6 +249,19 @@ sub controlUrl {
                 $proto  = $u->scheme;
                 $vhost  = $u->host if $u->can("host");
                 $appuri = $self->HANDLER->canonicalUri( $u->path_query );
+
+                # URI->host is percent-decoded: refuse anything that is not
+                # a plain host name (#3861)
+                unless ( $self->isValidHost($vhost) ) {
+                    $self->auditLog(
+                        $req,
+                        message => "Bad host in URL $tmp",
+                        code    => "UNAUTHORIZED_REDIRECT",
+                        url     => $tmp,
+                    );
+                    delete $req->{urldc};
+                    return PE_BADURL;
+                }
             }
         }
 
@@ -244,6 +292,7 @@ sub controlUrl {
                 ),
                 code => "UNAUTHORIZED_REDIRECT",
                 url  => $tmp,
+                user => $self->auditUser($req),
             );
             delete $req->{urldc};
             return PE_UNPROTECTEDURL;
@@ -417,8 +466,11 @@ sub deleteSession {
 
             $self->logger->debug("Find logout service $_ ($logoutServiceUrl)");
 
+            my $src =
+              HTML::Entities::encode_entities( $logoutServiceUrl, q{<>&"'} );
+            my $alt = HTML::Entities::encode_entities( $_, q{<>&"'} );
             my $iframe =
-                qq'<iframe src="$logoutServiceUrl" alt="$_"'
+                qq'<iframe src="$src" alt="$alt"'
               . ' marginwidth="0" marginheight="0" scrolling="no"'
               . ' class="hiddenFrame" width="0" height="0"'
               . ' frameborder="0"></iframe>';
@@ -707,6 +759,10 @@ sub store {
         info      => $infos
     );
     return PE_APACHESESSIONERROR unless $session;
+
+    # A session created by this request: no other node can hold it in its
+    # cache yet, its cookie is not even sent (see updateSession)
+    $req->data->{_createdSessionId} = $session->id unless $req->id;
 
     # Update current request
     $req->id( $session->id );

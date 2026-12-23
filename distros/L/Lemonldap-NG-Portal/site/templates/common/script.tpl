@@ -27,7 +27,7 @@
  "choicetab":"<TMPL_VAR NAME="CHOICE_VALUE">",
  "language": "<TMPL_VAR NAME="LANGUAGE">",
  "newwindow":<TMPL_VAR NAME="NEWWINDOW" DEFAULT="0">,
- "appslistorder":"<TMPL_VAR NAME="APPSLIST_ORDER">",
+ "appslistorder":"<TMPL_VAR NAME="APPSLIST_ORDER" ESCAPE="HTML">",
  "activeTimer":<TMPL_VAR NAME="ACTIVE_TIMER" DEFAULT="0">,
  "pingInterval":<TMPL_VAR NAME="PING" DEFAULT="0">,
  "trOver":<TMPL_VAR NAME="TROVER" DEFAULT="[]">,<TMPL_IF NAME="DISPLAY_PPOLICY">

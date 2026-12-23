@@ -11,7 +11,7 @@ use Crypt::URandom;
 use Crypt::OpenSSL::RSA;
 use Crypt::OpenSSL::X509;
 use Crypt::JWT  qw(encode_jwt decode_jwt);
-use Digest::SHA qw/sha1 hmac_sha256_base64 sha256 sha384 sha512 sha256_base64/;
+use Digest::SHA qw/sha1 hmac_sha256_base64 sha256 sha256_base64/;
 use JSON;
 use Lemonldap::NG::Common::FormEncode;
 use Lemonldap::NG::Common::OpenIDConnect::Constants;
@@ -21,7 +21,7 @@ use Lemonldap::NG::Common::JWT
   qw(getAccessTokenSessionId getJWTPayload getJWTHeader getJWTSignature getJWTSignedData);
 use MIME::Base64
   qw/encode_base64 decode_base64 encode_base64url decode_base64url/;
-use Scalar::Util qw/looks_like_number/;
+use Scalar::Util qw/looks_like_number blessed/;
 use URI;
 use URI::Escape qw(uri_unescape);
 use URI::QueryParam;
@@ -29,13 +29,21 @@ use URI::QueryParam;
 use Lemonldap::NG::Portal::Main::Constants
   qw(PE_OK PE_REDIRECT PE_ERROR portalConsts);
 
-our $VERSION = '2.23.4';
+our $VERSION = '2.24.0';
 
 use constant oidcErrorLevel => {
     server_error     => 'error',
     invalid_request  => 'warn',
     consent_required => 'notice',
 };
+
+# Clock skew allowed on the "nbf" claim of client assertions, in seconds
+use constant CLIENT_ASSERTION_NBF_LEEWAY => 30;
+
+# Maximum lifetime of client assertions, in seconds: their "exp" claim can't
+# be further in the future. A long-lived assertion is a replayable credential,
+# and this bounds the retention of the recorded jti values
+use constant CLIENT_ASSERTION_MAX_LIFETIME => 3600;
 
 # PROPERTIES
 
@@ -52,6 +60,9 @@ has rpScopes     => ( is => 'rw', default => sub { {} } );
 has rpScopeRules => ( is => 'rw', default => sub { {} } );
 has rpEncKey     => ( is => 'rw', default => sub { {} } );
 has rpSigKey     => ( is => 'rw', default => sub { {} } );
+
+# Warnings already logged about the published encryption key algorithm
+has _encAlgWarned => ( is => 'rw', default => sub { {} } );
 
 # Deprecated names, remove in 3.0
 *oidcOPList   = \&opMetadata;
@@ -70,6 +81,31 @@ has ua => (
         return $ua;
     }
 );
+
+# User agent that does not follow redirections, see uaForRp()
+has uaNoRedirect => (
+    is      => 'rw',
+    lazy    => 1,
+    builder => sub {
+        my $ua = Lemonldap::NG::Common::UserAgent->new( $_[0]->{conf} );
+        $ua->env_proxy();
+        $ua->max_redirect(0);
+        return $ua;
+    }
+);
+
+# User agent for the URLs given by a relying party (request_uri, JWKS,
+# back-channel logout). The URLs of a dynamically registered relying party
+# (key "register-...") were chosen by an anonymous client: a redirection is
+# not followed, since it could lead to an internal host (#3838)
+# @param rp configuration key of the relying party
+# @return LWP::UserAgent
+sub uaForRp {
+    my ( $self, $rp ) = @_;
+    return ( defined $rp and $rp =~ /^register-/ )
+      ? $self->uaNoRedirect
+      : $self->ua;
+}
 
 has state_ott => (
     is      => 'rw',
@@ -265,7 +301,7 @@ sub load_rp {
             and my $url = $config{options}->{oidcRPMetaDataOptionsJwksUri} )
         {
             $self->logger->debug("Fetching JWKS URL: $url for RP $rp");
-            my $resp = $self->ua->get($url);
+            my $resp = $self->uaForRp($rp)->get($url);
             if ( $resp->is_success ) {
                 my $content = $self->decodeJSON( $resp->decoded_content );
                 if ( $content and ref($content) eq 'HASH' and $content->{keys} )
@@ -292,12 +328,17 @@ sub load_rp {
                 next unless $type =~ /^(?:enc|sig)$/;
                 $key->{alg} = 'RSA-OAEP'
                   if !$key->{alg} and $key->{kty} eq 'RSA';
-                $key->{alg} = 'ES256'
+
+                # An EC encryption key without "alg" is usable with ECDH-ES
+                $key->{alg} = ( $type eq 'enc' ? 'ECDH-ES' : 'ES256' )
                   if !$key->{alg} and $key->{kty} eq 'EC';
                 if ( $type eq 'sig' ) {
                     push @{ $validKeys{sig} }, $key;
                 }
-                if ( $key->{alg} ) {
+
+                # Only encryption keys are looked up by algorithm: a signature
+                # key must not hide an encryption key with the same "alg"
+                elsif ( $key->{alg} ) {
                     $keys{ $key->{alg} } ||= $key;
                 }
                 else {
@@ -309,7 +350,6 @@ sub load_rp {
                     $self->logger->debug(
                         "Found encryption key with algorith $alg");
                     $validKeys{enc}{$alg} = $keys{$alg};
-                    last;
                 }
             }
             unless (%validKeys) {
@@ -618,9 +658,18 @@ sub buildAuthorizationCodeAuthnRequest {
 sub isResponseModeAllowed {
     my ( $self, $flow, $response_mode ) = @_;
 
+    # No mode given: the default mode of the flow is used
+    return 1 unless defined $response_mode;
+
+    # Only the modes defined by OAuth 2.0 Multiple Response Type Encoding
+    # Practices (query, fragment) and OAuth 2.0 Form Post Response Mode
+    # (form_post) are supported: an unknown mode would make sendOidcResponse()
+    # fail and the error could not be sent to the client
+    return 0 unless $response_mode =~ /^(?:query|fragment|form_post)$/;
+
     # Query encoding can only be used for authorization code flow
     # cf oauth-v2-multiple-response-types-1_0.html
-    if ( $response_mode and $response_mode eq "query" ) {
+    if ( $response_mode eq "query" ) {
         return ( $flow eq "authorizationcode" );
     }
 
@@ -1006,12 +1055,9 @@ sub checkIDTokenValidity {
             return 0;
         }
 
-        if ( $#audience > 1 ) {
-            unless ( $id_token->{azp} eq $client_id ) {
-                $self->logger->error(
-                    "More than one audience, and azp not equal to client ID");
-                return 0;
-            }
+        if ( @audience > 1 and !defined $id_token->{azp} ) {
+            $self->logger->error("More than one audience, and no azp");
+            return 0;
         }
     }
     else {
@@ -1019,6 +1065,12 @@ sub checkIDTokenValidity {
             $self->logger->error("Audience mismatch");
             return 0;
         }
+    }
+
+    # Check authorized party
+    if ( defined $id_token->{azp} and $id_token->{azp} ne $client_id ) {
+        $self->logger->error("azp not equal to client ID");
+        return 0;
     }
 
     # Check time
@@ -1029,6 +1081,10 @@ sub checkIDTokenValidity {
 
     # Check iat
     my $iat = $id_token->{iat};
+    unless ( defined $iat ) {
+        $self->logger->error("ID token has no iat");
+        return 0;
+    }
     if ($id_token_max_age) {
         unless ( $iat + $id_token_max_age > time ) {
             $self->logger->error(
@@ -1268,8 +1324,11 @@ sub decodeJSON {
 
     eval { $json_hash = from_json( $json, { allow_nonref => 1 } ); };
     return undef if ($@);
-    unless ( ref $json_hash ) {
-        $self->logger->error("Wanted a JSON object, got: $json_hash");
+
+    # Every caller dereferences the result as a hash: refuse JSON arrays too
+    unless ( ref($json_hash) eq 'HASH' ) {
+        $self->logger->error( "Wanted a JSON object, got: "
+              . ( ref($json_hash) ? 'an array' : $json_hash ) );
         return undef;
     }
 
@@ -1285,6 +1344,8 @@ sub decodeUserInfo {
 }
 
 # Create a new Authorization Code
+# Authorization codes are not kept in the local cache: a code exchanged on
+# another node would still be found in the cache of the node that issued it
 # @param info hashref of session info
 # @return new Lemonldap::NG::Common::Session object
 
@@ -1297,7 +1358,8 @@ sub newAuthorizationCode {
         ttl => $self->rpOptions->{$rp}
           ->{oidcRPMetaDataOptionsAuthorizationCodeExpiration}
           || $self->conf->{oidcServiceAuthorizationCodeExpiration},
-        info => $info
+        info    => $info,
+        noCache => 1,
     );
 }
 
@@ -1308,7 +1370,8 @@ sub newAuthorizationCode {
 sub getAuthorizationCode {
     my ( $self, $id ) = @_;
 
-    return $self->getOpenIDConnectSession( $id, "authorization_code" );
+    return $self->getOpenIDConnectSession( $id, "authorization_code",
+        noCache => 1 );
 }
 
 # Create a new Access Token
@@ -1331,6 +1394,10 @@ sub newAccessToken {
         aud       => $self->getAudiences($rp),
         %{$info},
     };
+
+    # Hook for plugins to add data to access token session
+    $self->p->processHook( $req, 'oidcGenerateAccessTokenSession', $at_info, $rp );
+
     my $ttl =
          $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsAccessTokenExpiration}
       || $self->conf->{oidcServiceAccessTokenExpiration};
@@ -1345,29 +1412,44 @@ sub newAccessToken {
             my $at_jwt =
               $self->makeJWT( $req, $session->id, $sessionInfo, $at_info,
                 $ttl );
-            return undef unless $at_jwt;
-            $at_jwt = $self->encryptToken(
+            $at_jwt &&= $self->encryptToken(
                 $rp,
                 $at_jwt,
                 $self->rpOptions->{$rp}
-                  ->{oidcRPMetaDataOptionsIdTokenEncKeyMgtAlg},
+                  ->{oidcRPMetaDataOptionsAccessTokenEncKeyMgtAlg},
                 $self->rpOptions->{$rp}
-                  ->{oidcRPMetaDataOptionsIdTokenEncContentEncAlg},
+                  ->{oidcRPMetaDataOptionsAccessTokenEncContentEncAlg},
+
+                # Replicate jti in the JWE header (RFC 7519 section 5.3) so
+                # that this access token can still be resolved by LLNG
+                { jti => $session->id },
             );
+            unless ($at_jwt) {
+
+                # Don't keep an access token that was never issued
+                $session->remove;
+                return undef;
+            }
             $at_info->{sha256_hash} = $self->createHash( $at_jwt, 256 );
             $self->updateToken( $session->id, $at_info );
             return $at_jwt;
         }
         else {
-            my $user = $sessionInfo->{ $self->conf->{whatToTrace} };
+            my $user  = $sessionInfo->{ $self->conf->{whatToTrace} };
+            my $act   = $self->_oidcAct($at_info);
+            my $actor = $act ? $act->{sub} : undef;
             $self->auditLog(
                 $req,
                 code    => "ISSUER_OIDC_ACCESS_TOKEN",
                 rp      => $rp,
-                message =>
-                  ("Access Token for $user generated for $rp with TTL $ttl"),
+                message => (
+                        "Access Token for $user generated for $rp"
+                      . ( $actor ? " on behalf of $actor" : '' )
+                      . " with TTL $ttl"
+                ),
                 user => $user,
                 ttl  => $ttl,
+                ( $actor ? ( actor => $actor ) : () ),
             );
             return $session->id;
         }
@@ -1398,6 +1480,8 @@ sub makeJWT {
     };
     $access_token_payload->{$_} = $at_info->{$_}
       foreach (qw(scope client_id iat));
+    my $act = $self->_oidcAct($at_info);
+    $access_token_payload->{act} = $act if $act;
 
     my $claims =
       $self->buildUserInfoResponseFromData( $req, $at_info->{scope}, $rp,
@@ -1409,6 +1493,10 @@ sub makeJWT {
     # Release claims, or only sub
     if ( $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsAccessTokenClaims} ) {
         foreach ( keys %$claims ) {
+
+            # "act" is reserved by RFC 8693: in an access token, it must never
+            # come from a user attribute
+            next if $_ eq 'act';
             unless ( $access_token_payload->{$_} ) {
                 $extra_attr{$_} = $access_token_payload->{$_} = $claims->{$_};
             }
@@ -1435,18 +1523,22 @@ sub makeJWT {
         : ''
     );
 
-    my $user = $sessionInfo->{ $self->conf->{whatToTrace} };
+    my $user  = $sessionInfo->{ $self->conf->{whatToTrace} };
+    my $actor = $act ? $act->{sub} : undef;
     $self->auditLog(
         $req,
         code    => "ISSUER_OIDC_ACCESS_TOKEN",
         rp      => $rp,
         message => (
-"Access Token for $user generated for $rp as $sub with TTL $ttl$attr_str"
+                "Access Token for $user generated for $rp as $sub"
+              . ( $actor ? " on behalf of $actor" : '' )
+              . " with TTL $ttl$attr_str"
         ),
         user       => $user,
         ttl        => $ttl,
         oidc_sub   => $sub,
         attributes => \%extra_attr,
+        ( $actor ? ( actor => $actor ) : () ),
     );
     return $jwt;
 }
@@ -1663,6 +1755,12 @@ sub storeState {
     # Session type
     $infos->{_type} = "state";
 
+    # Bind the state to the browser that started the login (login CSRF,
+    # #3877): a random value is kept in the pdata cookie and its hash is
+    # stored with the state
+    $req->pdata->{_oidcStateBind} ||= $self->generateNonce;
+    $infos->{_bind} = sha256_base64( $req->pdata->{_oidcStateBind} );
+
     # Create state session and store infos
     return $self->state_ott->createToken($infos);
 }
@@ -1679,6 +1777,17 @@ sub extractState {
     return 0 unless $stateSession;
     return 0 unless $stateSession->{_type} eq "state";
     return 0 unless $stateSession->{state};
+
+    # Check that the state was created for this browser (#3877)
+    my $bind = $req->pdata->{_oidcStateBind};
+    unless ($bind
+        and $stateSession->{_bind}
+        and $stateSession->{_bind} eq sha256_base64($bind) )
+    {
+        $self->userLogger->error(
+            "OIDC state $state was not issued to this browser");
+        return 0;
+    }
 
     # Push values in $self
     foreach ( keys %{ $stateSession->{state} } ) {
@@ -1708,6 +1817,9 @@ sub decodeJWT {
     my $jwt_header  = getJWTHeader($jwt);
     my $signed_data = getJWTSignedData($jwt);
     my $signature   = getJWTSignature($jwt);
+
+    # A JWT header must be a JSON object
+    return unless ref($jwt_header) eq 'HASH';
 
     # Get signature algorithm
     my $alg = $jwt_header->{alg};
@@ -1820,6 +1932,10 @@ sub decodeJWT {
         $self->logger->error($_) foreach @$error;
         return;
     }
+
+    # The payload must be a JSON object: callers dereference it as a hash
+    return unless ref($content) eq 'HASH';
+
     return wantarray ? ( $content, $alg ) : $content;
 }
 
@@ -1848,6 +1964,9 @@ sub verifyHash {
     $self->logger->debug("Verification of value $value with hash $hash");
 
     my $jwt_header = getJWTHeader($id_token);
+
+    # A JWT header must be a JSON object
+    return 0 unless ref($jwt_header) eq 'HASH';
 
     # Get signature algorithm
     my $alg = $jwt_header->{alg};
@@ -1893,58 +2012,67 @@ sub createHash {
 
     $self->logger->debug("Use SHA $hash_level to hash $value");
 
-    my $hash;
-
-    if ( $hash_level eq "256" ) { $hash = sha256($value); }
-    if ( $hash_level eq "384" ) { $hash = sha384($value); }
-    if ( $hash_level eq "512" ) { $hash = sha512($value); }
-
-    $hash = substr( $hash, 0, length($hash) / 2 );
-    $hash = encode_base64url( $hash, "" );
-
-    return $hash;
+    return Lemonldap::NG::Common::JWT::hashToken( $value, $hash_level );
 }
 
-# Create error redirection
-# @param redirect_url Redirection URL
-# @param error Error code
-# @param error_description Human-readable ASCII encoded text description of the error
-# @param error_uri URI of a web page that includes additional information about the error
-# @param state OAuth 2.0 state value
-# @param fragment Set to true to return fragment component
-# @return void
-
+# Send an authorization error to the RP
+# RFC 6749 section 4.1.2.1: the error is returned to the client's redirection
+# endpoint, using the same response mode as a successful response
+# @param redirect_url redirection endpoint
+# @param error OAuth error code
+# @param error_description optional description
+# @param error_uri optional URI
+# @param state optional state
+# @param flow authorization code, implicit or hybrid flow (used to compute the
+# default response mode when response_mode is not given)
+# @param response_mode query, fragment or form_post (optional)
 sub returnRedirectError {
-    my ( $self, $req, $redirect_url, $error, $error_description,
-        $error_uri, $state, $fragment )
-      = @_;
+    my (
+        $self,              $req,       $redirect_url, $error,
+        $error_description, $error_uri, $state,        $flow,
+        $response_mode,     $portal_error
+    ) = @_;
+
+    my $user = $req->sessionInfo->{ $self->conf->{whatToTrace} };
 
     my $reason = $error_description ? ": $error_description" : "";
     $self->auditLog(
         $req,
         code    => "ISSUER_OIDC_LOGIN_FAILED",
-        message => ( "OIDC login failed" . $reason ),
+        message =>
+          ( "OIDC login failed" . ( $user ? " for $user" : '' ) . $reason ),
         ( $error_description ? ( reason => $error_description ) : () ),
         oauth_error  => $error,
-        portal_error => portalConsts->{PE_REDIRECT},
-        user         => $req->sessionInfo->{ $self->conf->{whatToTrace} },
-    );
-
-    my $urldc =
-        $redirect_url
-      . ( $fragment ? '#' : $redirect_url =~ /\?/ ? '&' : '?' )
-      . build_urlencoded(
-        error => $error,
+        portal_error =>
+          portalConsts->{ defined $portal_error ? $portal_error : PE_REDIRECT },
         (
-            defined $error_description
-            ? ( error_description => $error_description )
+            $user
+            ? ( user => $user )
             : ()
         ),
-        ( defined $error_uri ? ( error_uri => $error_uri ) : () ),
-        ( defined $state     ? ( state     => $state )     : () )
-      );
-    $req->urldc($urldc);
-    return PE_REDIRECT;
+    );
+
+    # Use the same rendering as a successful response: sendOidcResponse()
+    # honours response_mode, falls back to the default mode of the flow, and
+    # adds the RFC 9207 "iss" parameter. An unknown response_type is answered
+    # as an authorization code request, so that the error is sent in the query
+    # string
+    return $self->sendOidcResponse(
+        $req,
+        $flow || 'authorizationcode',
+        $response_mode,
+        $redirect_url,
+        {
+            error => $error,
+            (
+                defined $error_description
+                ? ( error_description => $error_description )
+                : ()
+            ),
+            ( defined $error_uri ? ( error_uri => $error_uri ) : () ),
+            ( defined $state     ? ( state     => $state )     : () )
+        }
+    );
 }
 
 #sub returnJSONStatus {
@@ -1969,24 +2097,62 @@ sub sendOIDCError {
     );
 }
 
+# RFC 6749 section 3.1: request parameters MUST NOT be included more than
+# once. Plack merges duplicated parameters (the last value wins), so the
+# underlying Hash::MultiValue has to be checked.
+# Some parameters may be repeated: "resource" (RFC 8707 section 2) and
+# "audience" (RFC 8693 section 2.1).
+# @param allowed names of parameters that may be repeated
+# @return true if a parameter is given more than once
+sub hasDuplicatedParameters {
+    my ( $self, $req, @allowed ) = @_;
+    my %allowed = map { $_ => 1 } @allowed;
+
+    # Query string and body are checked separately: the portal posts OIDC
+    # parameters as hidden fields on the same URL, so the same parameter is
+    # legitimately present in both
+    foreach my $params ( $req->query_parameters, $req->body_parameters ) {
+        next unless ( blessed($params) and $params->can('get_all') );
+
+        # keys() returns a repeated parameter as many times as it is present.
+        # Don't call get_all() here: it reads all the parameters each time
+        my %seen;
+        foreach my $name ( $params->keys ) {
+            next if $allowed{$name};
+            return 1 if $seen{$name}++;
+        }
+    }
+    return 0;
+}
+
 #sub returnJSON {
 #my ( $self, $content ) = @_;
 #replace this call by $self->p->sendJSONresponse($req,$content)
 
-# Return Bearer error
-# @param error_code Error code
+# Return Bearer error (RFC 6750 section 3)
+# @param error_code Error code (optional: without it, a bare challenge is sent)
 # @param error_message Error message
+# @param status HTTP status code (default: 401)
 # @return GI response
 sub returnBearerError {
-    my ( $self, $req, $error_code, $error_message ) = @_;
+    my ( $self, $req, $error_code, $error_message, $status ) = @_;
+
+    # RFC 6750 section 3: the challenge must use the Bearer scheme and
+    # error/error_description must be quoted-strings (RFC 7235)
+    my $challenge = 'Bearer';
+    if ($error_code) {
+        $error_code =~ s/[^\w.\-]/_/g;
+        $challenge .= qq{ error="$error_code"};
+        if ( defined $error_message and length $error_message ) {
+            $error_message =~ s/["\\\x00-\x1f\x7f]/ /g;
+            $challenge .= qq{, error_description="$error_message"};
+        }
+    }
 
     my $res = $self->p->sendBinaryResponse(
         $req, '',
-        code    => 401,
-        headers => [
-            'WWW-Authenticate' =>
-              "error=$error_code,error_description=$error_message"
-        ]
+        code    => $status || 401,
+        headers => [ 'WWW-Authenticate' => $challenge ]
     );
 
     $self->p->setCorsHeaderFromConfig($res);
@@ -1994,35 +2160,60 @@ sub returnBearerError {
     return $res;
 }
 
+# Send the response of a failed client authentication
+# @param error optional hashref { error => ..., description => ... } when the
+# request is malformed rather than a client authentication failure
+# (RFC 6749 section 5.2)
 sub invalidClientResponse {
-    my ( $self, $req ) = @_;
-    if ( $req->authorization ) {
-        my ($method) = $req->authorization =~ qw/^(\w+) /;
-        if ($method) {
-            $req->respHeaders( [ 'WWW-Authenticate' => $method ] );
-            return $self->sendOIDCError( $req, 'invalid_client', 401 );
-        }
+    my ( $self, $req, $error ) = @_;
+
+    if ( $error and $error->{error} ) {
+        return $self->sendOIDCError( $req, $error->{error}, 400,
+            $error->{description} );
     }
-    else {
-        return $self->sendOIDCError( $req, 'invalid_client', 400 );
+
+    # RFC 6749 section 5.2: 401 with a WWW-Authenticate challenge matching the
+    # authentication scheme is only required when the client tried to
+    # authenticate with the "Authorization" header field
+    my $authorization = $req->authorization || '';
+    if ( my ($method) = $authorization =~ /^(\w+)/ ) {
+
+        # RFC 7617 section 2: "realm" is mandatory in a Basic challenge
+        my $challenge =
+          $method =~ /^Basic$/i ? 'Basic realm="LemonLDAP::NG"' : $method;
+        $req->respHeaders( [ 'WWW-Authenticate' => $challenge ] );
+        return $self->sendOIDCError( $req, 'invalid_client', 401 );
     }
+
+    # No Authorization header, or an unusable one
+    return $self->sendOIDCError( $req, 'invalid_client', 400 );
 }
 
+# Authenticate the client on an OAuth2 endpoint
+# @return array (rp, method, error): rp is undef when the client could not be
+# authenticated, error being set when the request is malformed. In scalar
+# context, rp only
 sub checkEndPointAuthenticationCredentials {
     my ( $self, $req ) = @_;
 
     # Check authentication
-    my ( $client_id, $client_secret, $method ) =
+    my ( $client_id, $client_secret, $method, $error ) =
       $self->getEndPointAuthenticationCredentials($req);
 
     $self->logger->debug(
         'Authentication method: ' . ( $method || 'undefined' ) );
 
     unless ($client_id) {
+
+        # A malformed request is already logged by
+        # getEndPointAuthenticationCredentials
         $self->logger->error(
 "No authentication provided to get token, or authentication type not supported"
-        );
-        return undef;
+        ) unless $error;
+
+        # In scalar context, only rp is returned: the error hashref must not be
+        # mistaken for an authenticated client
+        return wantarray ? ( undef, undef, $error ) : undef;
     }
 
     # Verify that client_id is registered in configuration
@@ -2062,7 +2253,8 @@ sub checkEndPointAuthenticationCredentials {
                 $method = 'none';
             }
             elsif ( $client_secret ne $secret ) {
-                $self->logger->error("Wrong credentials for $rp");
+                $self->logger->error( "Wrong credentials for $rp"
+                      . ( $rp ne $client_id ? " ($client_id)" : '' ) );
                 return undef;
             }
         }
@@ -2084,7 +2276,8 @@ sub checkEndPointAuthenticationCredentials {
             unless ( $client_secret eq
                 $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsClientSecret} )
             {
-                $self->logger->error("Wrong credentials for $rp");
+                $self->logger->error( "Wrong credentials for $rp"
+                      . ( $rp ne $client_id ? " ($client_id)" : '' ) );
                 return undef;
             }
         }
@@ -2100,14 +2293,15 @@ sub checkEndPointAuthenticationCredentials {
     }
     $self->p->HANDLER->set_user( $req,
         $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsClientID} );
-    return ( $rp, $method );
+    return wantarray ? ( $rp, $method ) : $rp;
 }
 
 # Get Client ID and Client Secret
-# @return array (client_id, client_secret)
+# @return array (client_id, client_secret, method, error), error being set
+# when the request is malformed (several authentication methods used)
 sub getEndPointAuthenticationCredentials {
     my ( $self, $req ) = @_;
-    my ( $client_id, $client_secret, $scheme );
+    my ( $client_id, $client_secret, $scheme, $error );
 
     my $authorization = $req->authorization;
     if ( $authorization and $authorization =~ m#^Basic ([[:alnum:]+/=]+)#i ) {
@@ -2132,6 +2326,13 @@ sub getEndPointAuthenticationCredentials {
           )
         {
             $self->logger->error("Multiple client authentication methods used");
+
+            # RFC 6749 section 5.2: this is a malformed request, not a client
+            # authentication failure: the error is returned to the caller
+            $error = {
+                error       => 'invalid_request',
+                description => 'Multiple client authentication methods used',
+            };
             ( $client_id, $client_secret ) = ( undef, undef );
         }
     }
@@ -2175,21 +2376,17 @@ sub getEndPointAuthenticationCredentials {
                               ? 'client_secret_jwt'
                               : 'private_key_jwt';
 
-                            # Token must be time-valid
-                            if ( $jwt->{aud} and $jwt->{exp} ) {
-                                if ( time < $jwt->{exp} ) {
-                                    $self->logger->debug("JWS is valid");
+                            # Claims must be valid: audience, time, replay
+                            if (
+                                $self->_checkClientAssertionClaims(
+                                    $req, $rp, $_clientId, $jwt
+                                )
+                              )
+                            {
+                                $self->logger->debug("JWS is valid");
 
-                                    # Then export the client_id !
-                                    $client_id = $_clientId;
-                                }
-                                else {
-                                    $self->logger->error('JWS expired');
-                                }
-                            }
-                            else {
-                                $self->logger->error(
-                                    'Bad JWS content (missing aud or exp)');
+                                # Then export the client_id !
+                                $client_id = $_clientId;
                             }
                         }
                         else {
@@ -2206,7 +2403,9 @@ sub getEndPointAuthenticationCredentials {
                 }
             }
             else {
-                $self->logger->error("Bad JWS payload: $jws");
+                # Do not log the assertion: it is a client credential
+                $self->logger->error( "Bad JWS payload for client_id"
+                      . " $_clientId: unreadable, or iss/sub not client_id" );
             }
         }
         else {
@@ -2227,11 +2426,192 @@ sub getEndPointAuthenticationCredentials {
         $client_id = $req->param('client_id');
     }
 
-    return ( $client_id, $client_secret, $scheme );
+    return ( $client_id, $client_secret, $scheme, $error );
+}
+
+# RFC 8693 delegation chain ("act" claim) stored in the session data of a
+# token issued by a token exchange
+# @param data session data
+# @return hashref, undef if missing or malformed
+sub _oidcAct {
+    my ( $self, $data ) = @_;
+    my $act = $data->{_oidc_act};
+    return ref($act) eq 'HASH' ? $act : undef;
+}
+
+# Check the claims of a client assertion (client_secret_jwt, private_key_jwt)
+# whose signature was already verified (RFC 7523 section 3, OIDC Core
+# section 9)
+# @param req current request
+# @param rp configuration key of the RP
+# @param client_id client_id of the RP
+# @param jwt decoded assertion payload
+# @return boolean
+sub _checkClientAssertionClaims {
+    my ( $self, $req, $rp, $client_id, $jwt ) = @_;
+    my $now = time;
+
+    # The audience must identify this server
+    my @aud =
+      grep { defined $_ and !ref $_ and length $_ }
+      ( ref $jwt->{aud} eq 'ARRAY' ? @{ $jwt->{aud} } : $jwt->{aud} );
+    unless (@aud) {
+        $self->logger->error("Client assertion of $client_id: missing aud");
+        return 0;
+    }
+    my $accepted = $self->_clientAssertionAudiences($req);
+    unless ( grep { ( my $u = $_ ) =~ s#/+$##; $accepted->{$u} } @aud ) {
+
+        # aud values come from the client: sanitize them before logging
+        my @logAud = map {
+            my $u = s/[^\x20-\x7e]/?/gr;
+            length($u) > 256 ? substr( $u, 0, 256 ) . '...' : $u
+        } @aud;
+        $self->logger->error( "Client assertion of $client_id: aud ("
+              . join( ', ', @logAud )
+              . ") does not identify this server" );
+        return 0;
+    }
+
+    # The assertion must be time-valid
+    unless ( looks_like_number( $jwt->{exp} ) ) {
+        $self->logger->error("Client assertion of $client_id: missing exp");
+        return 0;
+    }
+    unless ( $now < $jwt->{exp} ) {
+        $self->logger->error("Client assertion of $client_id: JWS expired");
+        return 0;
+    }
+    if ( $jwt->{exp} > $now + CLIENT_ASSERTION_MAX_LIFETIME ) {
+        $self->logger->error( "Client assertion of $client_id: exp too far"
+              . " in the future (more than "
+              . CLIENT_ASSERTION_MAX_LIFETIME
+              . " seconds)" );
+        return 0;
+    }
+    if ( defined $jwt->{nbf} ) {
+        unless ( looks_like_number( $jwt->{nbf} )
+            and $jwt->{nbf} <= $now + CLIENT_ASSERTION_NBF_LEEWAY )
+        {
+            $self->logger->error(
+                "Client assertion of $client_id: not yet valid (nbf)");
+            return 0;
+        }
+    }
+
+    # The assertion must not be replayed. jti is required by OIDC Core but
+    # not by RFC 7523: keep accepting assertions without it
+    if ( defined $jwt->{jti} and length $jwt->{jti} ) {
+        if ( ref $jwt->{jti} ) {
+            $self->logger->error("Client assertion of $client_id: bad jti");
+            return 0;
+        }
+        return $self->_registerClientAssertionJti( $rp, $client_id,
+            $jwt->{jti}, $jwt->{exp} );
+    }
+    $self->logger->warn( "Client assertion of $client_id has no jti,"
+          . " its replay cannot be detected" );
+    return 1;
+}
+
+# Audiences accepted in client assertions: the issuer identifier of this OP
+# and the URLs of the endpoints that authenticate clients (token,
+# introspection, revocation), built as in the discovery metadata (see
+# Lemonldap::NG::Common::OpenIDConnect::Metadata::metadataDoc). The same URLs
+# built from the portal URL are accepted too, for RPs configured without the
+# discovery metadata. The request host is never used. Trailing slashes are
+# removed
+# @param req current request
+# @return hashref of accepted audiences
+sub _clientAssertionAudiences {
+    my ( $self, $req ) = @_;
+    my $issuer =
+        $self->can('get_issuer')
+      ? $self->get_issuer($req)
+      : ( $self->conf->{oidcServiceMetaDataIssuer} || $req->portal );
+    my $path = ( $self->can('path') and $self->path ) ? $self->path : 'oauth2';
+    my %aud;
+    foreach my $base ( grep { defined $_ and length $_ } $issuer, $req->portal )
+    {
+        $aud{$base} = 1;
+        my $baseUrl = $base . ( $base =~ m#/$# ? '' : '/' ) . "$path/";
+        foreach (
+            qw(oidcServiceMetaDataTokenURI oidcServiceMetaDataIntrospectionURI
+            oidcServiceMetaDataRevokeURI)
+          )
+        {
+            $aud{ $baseUrl . $self->conf->{$_} } = 1 if $self->conf->{$_};
+        }
+    }
+    return { map { ( my $u = $_ ) =~ s#/+$##; ( $u => 1 ) } keys %aud };
+}
+
+# Record the jti of a client assertion until its expiration, and refuse it if
+# it was already recorded. Assertions are stored in the OIDC session storage,
+# with authorization codes and tokens, which must already be shared between
+# all the portal nodes. The record is kept until exp, which is at most
+# CLIENT_ASSERTION_MAX_LIFETIME seconds ahead (see _checkClientAssertionClaims)
+# @param rp configuration key of the RP
+# @param client_id client_id of the RP
+# @param jti jti claim of the assertion
+# @param exp exp claim of the assertion
+# @return boolean, false if the jti was already used or can't be recorded
+sub _registerClientAssertionJti {
+    my ( $self, $rp, $client_id, $jti, $exp ) = @_;
+    my $type = 'client_assertion_jti';
+
+    # Session backends require hexadecimal IDs
+    my $id   = Digest::SHA::sha256_hex( join( "\0", $type, $client_id, $jti ) );
+    my %opts = (
+        $self->_storeOpts(),
+        hashStore => $self->conf->{hashedSessionStore},
+        kind      => $self->sessionKind,
+    );
+
+    # Known limitation: two concurrent requests with the same jti can both
+    # pass this check before one of them records it. Apache::Session backends
+    # don't all provide an atomic check-and-set; this small window is
+    # accepted
+    my $previous = Lemonldap::NG::Common::Session->new( { %opts, id => $id } );
+    if (    !$previous->error
+        and ( $previous->data->{_type} // '' ) eq $type
+        and $previous->data->{_utime} + $self->conf->{timeout} >= time )
+    {
+        $self->logger->error(
+            "Client assertion of $client_id: jti already used (replay)");
+        return 0;
+    }
+
+    my $session = Lemonldap::NG::Common::Session->new( {
+            %opts,
+            id    => $id,
+            force => 1,
+            info  => {
+                _type     => $type,
+                _utime    => $exp - $self->conf->{timeout},
+                rp        => $rp,
+                client_id => $client_id,
+            },
+        }
+    );
+
+    # Fail closed: if the jti can't be recorded, its replay couldn't be
+    # detected, so the client authentication is deliberately refused
+    if ( $session->error ) {
+        $self->logger->error(
+            "Unable to record the jti of the client assertion of $client_id: "
+              . $session->error );
+        return 0;
+    }
+    return 1;
 }
 
 # Get Access Token
-# @return access_token
+# @return ( access_token, method, error ) in list context, access_token in
+# scalar context. When the request is malformed (RFC 6750 section 2: the token
+# must not be transmitted with more than one method), no access token is
+# returned and "error" contains a hashref { error => ..., description => ... }
+# to answer with
 sub getEndPointAccessToken {
     my ( $self, $req ) = @_;
     my ( $access_token, $method );
@@ -2242,12 +2622,33 @@ sub getEndPointAccessToken {
         $access_token = $1;
         $method       = 'header';
     }
-    elsif ( $access_token = $req->param('access_token') ) {
+
+    if ( my $param_token = $req->param('access_token') ) {
+
+        # RFC 6750 section 2: the client MUST NOT use more than one method to
+        # transmit the access token in each request; section 3.1 answers this
+        # case with "invalid_request"
+        if ($method) {
+            $self->userLogger->error(
+                    "Access token sent both in the Authorization header "
+                  . "and in a request parameter" );
+
+            # The error is returned to the caller so that it can answer the
+            # request, whatever the endpoint (see returnBearerError)
+            my $error = {
+                error       => 'invalid_request',
+                description => 'Access token sent with more than one method',
+            };
+
+            # In scalar context, only the access token is returned
+            return wantarray ? ( undef, undef, $error ) : undef;
+        }
         $self->logger->debug("GET/POST access token");
-        $method = 'param';
+        $access_token = $param_token;
+        $method       = 'param';
     }
 
-    return wantarray ? ( $access_token, $method ) : $access_token;
+    return wantarray ? ( $access_token, $method, undef ) : $access_token;
 }
 
 # DEPRECATED, remove in 3.0, use getAttributeListFromScopeValue instead
@@ -2679,9 +3080,16 @@ sub createIDToken {
     return $self->encryptToken(
         $rp,
         $id_token,
-        $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsAccessTokenEncKeyMgtAlg},
-        $self->rpOptions->{$rp}
-          ->{oidcRPMetaDataOptionsAccessTokenEncContentEncAlg},
+        $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsIdTokenEncKeyMgtAlg},
+        $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsIdTokenEncContentEncAlg},
+
+        # Native SSO: the OP must read ds_hash in the ID token given back as
+        # subject_token, but can't decrypt it: replicate it in the JWE header
+        (
+            $payload->{ds_hash}
+            ? { ds_hash => $payload->{ds_hash} }
+            : ()
+        ),
     );
 }
 
@@ -2690,6 +3098,10 @@ sub createIDToken {
 # @return String flow
 sub getFlowType {
     my ( $self, $response_type ) = @_;
+
+    # A missing response_type is not an error here: the caller decides what to
+    # answer
+    return unless defined $response_type;
 
     return {
         "code"                => "authorizationcode",
@@ -2707,6 +3119,7 @@ sub getFlowType {
 sub getIDTokenSub {
     my ( $self, $id_token ) = @_;
     my $payload = getJWTPayload($id_token);
+    return unless ref($payload) eq 'HASH';
     return $payload->{sub};
 }
 
@@ -2770,20 +3183,37 @@ sub _buildJwk {
     my $publicKeyOrCert = $key->{public};
     my $keyId           = $key->{external_id};
     my $keytype         = $self->_getKeyType($key);
+    my $alg =
+      ( $publicKeyOrCert and $type eq 'Enc' )
+      ? $self->_encKeyAlg($keytype)
+      : undef;
     return $publicKeyOrCert
       ? {
         kty => $keytype,
         use => lc($type),
-        (
-            $type eq 'Enc'
-            ? ( alg => $self->conf->{oidcServiceEncAlgorithmAlg} )
-            : ()
-        ),
+        ( $alg   ? ( alg => $alg )   : () ),
         ( $keyId ? ( kid => $keyId ) : () ),
         %{ $self->key2jwks( $publicKeyOrCert, $keytype ) },
         %{ $self->getCertInfo($publicKeyOrCert) },
       }
       : ();
+}
+
+# Key management algorithm to publish with the encryption key: the configured
+# one if it fits the key type, else a default one for this key type
+sub _encKeyAlg {
+    my ( $self, $keytype ) = @_;
+    my $alg  = $self->conf->{oidcServiceEncAlgorithmAlg};
+    my $ecdh = ( $alg and $alg =~ /^ECDH-ES/ );
+    my $fixed =
+        ( $keytype eq 'EC'  and !$ecdh ) ? 'ECDH-ES'
+      : ( $keytype eq 'RSA' and $ecdh )  ? 'RSA-OAEP'
+      :                                    undef;
+    return $alg unless $fixed;
+    $self->logger->warn( "Encryption algorithm $alg can't be used with the"
+          . " $keytype encryption key, publishing it with $fixed" )
+      if $alg and !$self->_encAlgWarned->{"$keytype:$alg"}++;
+    return $fixed;
 }
 
 # Handle jwks endpoint
@@ -2883,13 +3313,15 @@ sub createSessionState {
 
 # Get request JWT from request uri
 # @param request_uri request uri
+# @param rp configuration key of the relying party
 # return String request JWT
 sub getRequestJWT {
-    my ( $self, $request_uri ) = @_;
+    my ( $self, $request_uri, $rp ) = @_;
 
-    my $response = $self->ua->get($request_uri);
+    my $response = $self->uaForRp($rp)->get($request_uri);
 
-    if ( $response->is_error ) {
+    # A redirection not followed fails
+    unless ( $response->is_success ) {
         $self->logger->error( "Unable to get request JWT on $request_uri: "
               . $response->message );
         $self->logger->debug(
@@ -3075,7 +3507,15 @@ sub decryptJwt {
     my @count = split /\./, $jwt;
     if ( $#count == 4 ) {
         my $key = $self->conf->{oidcServicePrivateKeyEnc};
-        $self->logger->debug("Receive an encrypted JWT: $jwt");
+
+        # Never log the token itself: it may be a bearer token
+        my $header = getJWTHeader($jwt) || {};
+        $self->logger->debug(
+            'Receive an encrypted JWT ('
+              . join( ', ',
+                map { "$_: " . ( $header->{$_} // '' ) } qw(alg enc kid) )
+              . ')'
+        );
         unless ($key) {
             $self->logger->error('Receive an encrypted JWT but no key defined');
             return $jwt;
@@ -3093,7 +3533,7 @@ sub decryptJwt {
             }
         }
         $jwt = $tmp;
-        $self->logger->debug("Decrypted JWT: $jwt");
+        $self->logger->debug('JWT decrypted');
     }
     return $jwt;
 }
@@ -3252,15 +3692,36 @@ Create Hash
 
 =head2 returnBearerError
 
-Return Bearer error
+Return a Bearer error response (RFC 6750): send a C<WWW-Authenticate: Bearer>
+challenge, with C<error> and C<error_description> parameters when an error code
+is given. The HTTP status code defaults to 401 and can be overridden.
 
 =head2 getEndPointAuthenticationCredentials
 
-Get Client ID and Client Secret
+Get Client ID and Client Secret. Returns C<( client_id, client_secret, method,
+error )>: C<error> is set to C<{ error =E<gt> ..., description =E<gt> ... }>
+when the request is malformed (several client authentication methods used),
+C<client_id> being then undefined.
+
+=head2 checkEndPointAuthenticationCredentials
+
+Authenticate the client on an OAuth2 endpoint. Returns C<( rp, method, error )>:
+C<rp> is undefined when the client could not be authenticated, C<error> being
+set when the request is malformed (see L</getEndPointAuthenticationCredentials>).
+In scalar context, returns C<rp> only.
+
+=head2 invalidClientResponse
+
+Send the response of a failed client authentication: C<invalid_client> (401
+with a C<WWW-Authenticate> challenge when the client used the C<Authorization>
+header, 400 otherwise), or the error given as second argument (400).
 
 =head2 getEndPointAccessToken
 
-Get Access Token
+Get Access Token, its transmission method and, when the request is malformed
+(several methods used to transmit the access token), the error to answer with,
+as C<{ error =E<gt> ..., description =E<gt> ... }>. In scalar context, returns
+the access token only.
 
 =head2 getAttributesListFromClaim
 

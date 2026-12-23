@@ -76,6 +76,32 @@ ok( $res->[0] == 403, '/test-uri1 -> Code is 403' )
   or explain( $res->[0], 403 );
 count(2);
 
+# varIsInUri ignores the query string (#3891)
+ok(
+    $res =
+      $client->_get( '/test-uri1/dwho', 'a=b', undef, "lemonldap=$sessionId" ),
+    'Authentified query with a query string'
+);
+ok( $res->[0] == 200, '/test-uri1?a=b -> Code is 200' )
+  or explain( $res, 200 );
+count(2);
+
+# varIsInUri: another user's path is denied (#3891)
+foreach my $case (
+    [ '/test-uri2/rtyler/private', 'x=/test-uri2/dwho' ],
+    [ '/test-uri1/rtyler',         '/test-uri1/dwho' ],
+    [ '/test-uri2/dwhoever',       undef ],
+    [ '/test-uri2/dwho/../rtyler', undef ],
+  )
+{
+    my ( $path, $query ) = @$case;
+    ok( $res = $client->_get( $path, $query, undef, "lemonldap=$sessionId" ),
+        'Denied query' );
+    ok( $res->[0] == 403, "$path?" . ( $query // '' ) . ' -> Code is 403' )
+      or explain( $res->[0], 403 );
+    count(2);
+}
+
 # Denied query
 ok( $res = $client->_get( '/deny', undef, undef, "lemonldap=$sessionId" ),
     'Denied query' );
@@ -317,6 +343,38 @@ ok(
 );
 ok( $res->[0] == 403, ' Code is 403' ) or explain( $res->[0], 403 );
 count(2);
+
+# Logout methods remove the current session from the local cache
+{
+    my @ids;
+    my $localUnlog = \&Lemonldap::NG::Handler::Main::localUnlog;
+    no warnings 'redefine';
+    local *Lemonldap::NG::Handler::Main::localUnlog = sub {
+        my ( $class, $req, $id ) = @_;
+        push @ids, $id // $class->fetchId($req);
+        return $localUnlog->(@_);
+    };
+    my $newReq = sub {
+        Lemonldap::NG::Common::PSGI::Request->new(
+            {
+                HTTP_HOST   => 'test1.example.com',
+                HTTP_COOKIE => "lemonldap=$sessionId",
+                REQUEST_URI => '/',
+                PATH_INFO   => '/',
+            }
+        );
+    };
+    my $class = 'Lemonldap::NG::Handler::PSGI::Main';
+    $class->unlog( $newReq->() );
+    my ($sub) = $class->logout_app_sso('http://test1.example.com/');
+    $sub->( $newReq->(), {} );
+    is_deeply(
+        \@ids,
+        [ $sessionId, $sessionId ],
+        'unlog and logout_app_sso remove the session from the local cache'
+    );
+    count(1);
+}
 
 done_testing( count() );
 

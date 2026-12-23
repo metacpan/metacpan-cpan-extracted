@@ -62,7 +62,7 @@ sub raised {
     return ($answer, $@);
 }
 
-subtest 'a lookup past the allowance raises quota_exceeded with the basics as its result' => sub {
+subtest 'a lookup past the quota raises quota_exceeded with the basics as its result' => sub {
     %served = ('9.9.9.1' => \&basics);
     $origin->reset;
     my ($answer, $error) = raised(sub { client()->lookup('9.9.9.1') });
@@ -88,7 +88,7 @@ subtest 'a lookup past the allowance raises quota_exceeded with the basics as it
     is($result->asn->{type}, undef, 'which reads as undef, never an empty string');
 };
 
-subtest 'an answer within the allowance, with cap_reached false, absent or null, raises nothing' => sub {
+subtest 'an answer within the quota, with cap_reached false, absent or null, raises nothing' => sub {
     $origin->reset;
     my %cases = (
         'false' => sub { full($_[0]) },
@@ -149,7 +149,7 @@ subtest 'a batch entry that is capped is that entry\'s error, and the rest answe
         is($entry->result && $entry->result->ip, $ip, "$ip: carries its own answer");
         is($entry->result && $entry->result->cap_reached, 1, "$ip: cap_reached is true");
     }
-    isa_ok($answers->{'9.9.7.2'}, 'VPNDetection::Result', 'the entry within the allowance');
+    isa_ok($answers->{'9.9.7.2'}, 'VPNDetection::Result', 'the entry within the quota');
     isa_ok($answers->{'10.0.0.1'}, 'VPNDetection::Result', 'the bogon');
     is($origin->count, 1, 'one request, nothing retried per entry');
 };

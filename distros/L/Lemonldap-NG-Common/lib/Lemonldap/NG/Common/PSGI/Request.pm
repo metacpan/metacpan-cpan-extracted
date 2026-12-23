@@ -6,7 +6,7 @@ use JSON;
 use Plack::Request;
 use URI::Escape;
 
-our $VERSION = '2.19.0';
+our $VERSION = '2.24.0';
 
 our @ISA = ('Plack::Request');
 
@@ -96,9 +96,12 @@ sub error {
 
 sub set_param {
     my ( $self, $k, $v ) = @_;
-    $self->param;
-    $self->env->{'plack.request.merged'}->{$k} =
-      $self->env->{'plack.request.query'}->{$k} = $v;
+
+    # Hash::MultiValue::set() modifies in place the objects cached by
+    # Plack::Request, other parameters of the request are kept
+    $self->parameters->set( $k, $v );
+    $self->query_parameters->set( $k, $v );
+    return $v;
 }
 
 sub wantJSON {
@@ -112,7 +115,13 @@ sub wantJSON {
 sub jsonBodyToObj {
     my $self = shift;
     return $self->{json_body} if ( $self->{json_body} );
-    unless ( $self->content_type =~ /application\/json/ ) {
+
+    # The media type itself must be application/json: a CORS-safelisted type
+    # such as "text/plain; x=application/json" must not be accepted, since a
+    # browser sends it cross-site without preflight (#3876)
+    unless (
+        ( $self->content_type // '' ) =~ m#^\s*application/json\s*(?:;|$)#i )
+    {
         $self->error('Data is not JSON');
         return undef;
     }
@@ -182,7 +191,8 @@ constant).
 
 =head2 jsonBodyToObj
 
-Get the content of a JSON POST request as Perl object.
+Get the content of a JSON POST request as Perl object. The request media type
+must be C<application/json> (parameters such as C<charset> are allowed).
 
 =head2 languages
 
@@ -219,7 +229,10 @@ Returns headers array and flush it.
 =head2 set_param( $key, $value )
 
 L<Plack::Request> param() method is read-only. This method can be used to
-modify a GET parameter value
+modify a GET parameter value.
+
+The value is visible through C<param()>, C<parameters()> and
+C<query_parameters()>, the other parameters of the request being preserved.
 
 =head2 uri
 

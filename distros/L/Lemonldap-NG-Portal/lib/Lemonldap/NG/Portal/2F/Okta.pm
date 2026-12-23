@@ -15,7 +15,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_TOKENEXPIRED
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Portal::Lib::Code2F';
 with 'Lemonldap::NG::Portal::Lib::Okta';
@@ -82,6 +82,10 @@ sub run {
 
     $self->logger->debug("Found factors for $okta_userid");
     $self->p->_dump($okta_factors);
+
+    # Keep the list of factors the user may choose from
+    $self->ott->updateToken( $token,
+        __oktaFactors => join( ' ', sort keys %$okta_factors ) );
 
     # Only one factor available, skip choice
     if ( scalar keys %$okta_factors == 1 ) {
@@ -282,13 +286,17 @@ sub _issueFactor {
     my $token;
     unless ( $token = $req->param('token') ) {
         $self->userLogger->error( $self->prefix . ' 2F access without token' );
-        eval { $self->setSecurity($req) };
+        $self->p->setAuthSecurity( $req, $self );
         $req->mustRedirect(1);
         return $self->p->doPE( $req, PE_NOTOKEN );
     }
 
     my $session;
-    unless ( $session = $self->ott->getToken( $token, 1 ) ) {
+
+    # Accept only 2FA login tokens (#3855)
+    unless ( $session = $self->ott->getToken( $token, 1 )
+        and ( $session->{_type} // '' ) eq 'sfLogin' )
+    {
         $self->userLogger->info(
             'Invalid token during ' . $self->prefix . '2f choice' );
         $req->noLoginDisplay(1);
@@ -296,13 +304,27 @@ sub _issueFactor {
     }
 
     my $okta_userid     = $session->{__oktaUserId};
-    my $selected_factor = $req->param('sf');
+    my $selected_factor = $req->param('sf') // '';
+
+    # The chosen factor must be one of the active factors listed for this
+    # user (#3883)
+    my %okta_factors =
+      map { $_ => 1 } split /\s+/, ( $session->{__oktaFactors} // '' );
+    unless ($selected_factor =~ /^[A-Za-z0-9]+$/
+        and $okta_factors{$selected_factor} )
+    {
+        $self->userLogger->warn(
+            "Okta 2F: invalid factor chosen by $okta_userid");
+        $self->p->setAuthSecurity( $req, $self );
+        $req->mustRedirect(1);
+        return $self->p->doPE( $req, PE_ERROR );
+    }
     $self->ott->updateToken( $token, __oktaFactorId => $selected_factor );
 
     my $issue_factor_response =
       $self->issueFactor( $okta_userid, $selected_factor );
     unless ($issue_factor_response) {
-        eval { $self->setSecurity($req) };
+        $self->p->setAuthSecurity( $req, $self );
         $req->mustRedirect(1);
         return $self->p->doPE( $req, PE_ERROR );
     }
@@ -343,7 +365,7 @@ sub _issueFactor {
         return $self->p->do( $req, ['autoPost'] );
     }
 
-    eval { $self->setSecurity($req) };
+    $self->p->setAuthSecurity( $req, $self );
     $req->mustRedirect(1);
     return $self->p->doPE( $req, PE_ERROR );
 }

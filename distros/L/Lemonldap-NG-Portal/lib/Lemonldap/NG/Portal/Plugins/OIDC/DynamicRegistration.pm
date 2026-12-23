@@ -2,13 +2,21 @@ package Lemonldap::NG::Portal::Plugins::OIDC::DynamicRegistration;
 
 use strict;
 use Mouse;
-use String::Random                         qw/random_string/;
+use Net::CIDR;
+use Socket qw(
+  getaddrinfo getnameinfo inet_aton inet_ntoa inet_pton inet_ntop
+  AF_INET6 NI_NUMERICHOST NI_NUMERICSERV SOCK_STREAM
+);
+use String::Random qw/random_string/;
+use URI;
+use Lemonldap::NG::Common::IP              qw(isPublicIP);
 use Lemonldap::NG::Portal::Main::Constants qw(
   PE_OK
   PE_SENDRESPONSE
 );
+use URI;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends qw(
   Lemonldap::NG::Portal::Lib::OIDCPlugin
@@ -17,6 +25,41 @@ extends qw(
 
 # random_string mask for auto-registration client-id/secret
 use constant RS_MSK => 's' x 30;
+
+# Maximum number of request_uris: each one may need a DNS resolution
+use constant MAX_REQUEST_URIS => 20;
+
+# Networks that the URIs requested by the portal may target
+# (oidcServiceDynamicRegistrationAllowedNetworks), by family. The "public"
+# keyword stands for every address outside the special-purpose ranges (see
+# Lemonldap::NG::Common::IP)
+has allowedNetworks => (
+    is      => 'ro',
+    lazy    => 1,
+    default => sub {
+        my ($self) = @_;
+        my $nets   = { 4 => [], 6 => [], public => 0 };
+        my $conf = $self->conf->{oidcServiceDynamicRegistrationAllowedNetworks}
+          // 'public';
+        foreach ( split /\s+/, $conf ) {
+            next unless length;
+            if ( lc($_) eq 'public' ) {
+                $nets->{public} = 1;
+                next;
+            }
+
+            # Normalize: a single address becomes a /32 or /128
+            my $net = Net::CIDR::cidrvalidate($_);
+            unless ($net) {
+                $self->logger->error( 'Ignoring malformed network in '
+                      . "oidcServiceDynamicRegistrationAllowedNetworks: $_" );
+                next;
+            }
+            push @{ $nets->{ $net =~ /:/ ? 6 : 4 } }, $net;
+        }
+        return $nets;
+    }
+);
 
 has configStorage => (
     is      => 'ro',
@@ -72,7 +115,12 @@ sub registration {
     # Check dynamic registration is allowed
     unless ( $self->conf->{oidcServiceAllowDynamicRegistration} ) {
         $self->logger->error("Dynamic registration is not allowed");
-        return $self->p->sendError( $req, 'server_error' );
+
+        # RFC 7591 section 3.2.2 defines no error code for a disabled
+        # registration endpoint, and a disabled endpoint is not a server
+        # failure: answer with a plain 403
+        return $self->p->sendError( $req,
+            'Dynamic registration is not allowed', 403 );
     }
 
     # Let hooks filter registration requests
@@ -85,6 +133,15 @@ sub registration {
         return $self->p->sendError( $req, 'invalid_request', 400 );
     }
 
+    # Client metadata are stored in the configuration: refuse configuration
+    # placeholders (%SERVERENV:...%), they would be expanded when the
+    # configuration is loaded (#3892)
+    if ( my $bad = $self->confAcc->hasPlaceholders($client_metadata) ) {
+        $self->userLogger->error(
+            "Registration tried with a configuration placeholder: $bad");
+        return $self->p->sendError( $req, 'invalid_client_metadata', 400 );
+    }
+
     # Check redirect_uris
     my $redirect_uris = $client_metadata->{redirect_uris};
     unless ( $redirect_uris and ref($redirect_uris) eq 'ARRAY' ) {
@@ -93,7 +150,15 @@ sub registration {
     }
     else {
         foreach (@$redirect_uris) {
-            if ( /^\s*((?:java|vb)script|data):/i
+
+            # RFC 7591 section 2: redirect_uris is an array of strings
+            unless ( defined($_) and !ref($_) and /\S/ ) {
+                $self->logger->error(
+                    "Field redirect_uris must contain non-empty strings");
+                return $self->p->sendError( $req, 'invalid_client_metadata',
+                    400 );
+            }
+            if (   $self->p->isScriptUrl($_)
                 or $self->p->checkXSSAttack( 'redirect_uri', $_ ) )
             {
                 $self->userLogger->error(
@@ -101,6 +166,73 @@ sub registration {
                 return $self->p->sendError( $req, 'invalid_client_metadata',
                     400 );
             }
+        }
+    }
+
+    # Check request_uris: RFC 7591 section 2 defines it as an array of strings
+    my $request_uris = $client_metadata->{request_uris};
+    if (
+        defined $request_uris
+        and ( ref($request_uris) ne 'ARRAY'
+            or grep { !defined($_) or ref($_) or $_ eq '' } @$request_uris )
+      )
+    {
+        $self->logger->error("Field request_uris must be an array of strings");
+        return $self->p->sendError( $req, 'invalid_client_metadata', 400 );
+    }
+
+    # Check the other URIs: they are stored in the RP configuration and used
+    # by the portal (logout, keys, logo), so only plain http(s) URLs. The
+    # front-channel logout host goes into the CSP: it must be a plain host
+    # name (#3861)
+    foreach my $field (
+        qw(frontchannel_logout_uri backchannel_logout_uri logo_uri jwks_uri))
+    {
+        my $uri = $client_metadata->{$field};
+        next unless defined $uri;
+        unless ( !ref($uri)
+            and $uri =~ m#^https?://\S+$#i
+            and $self->p->isValidHost( URI->new($uri)->host )
+            and !$self->p->checkXSSAttack( $field, $uri ) )
+        {
+            $self->userLogger->error(
+                "Registration tried with a forbidden $field: "
+                  . ( ref($uri) ? ref($uri) . ' reference' : $uri ) );
+            return $self->p->sendError( $req, 'invalid_client_metadata', 400 );
+        }
+    }
+
+    # client_name is displayed by the portal (consent page, "Consents" tab)
+    # and stored in cfgAuthor: only a string without control characters
+    my $name = $client_metadata->{client_name};
+    if ( defined $name and ( ref($name) or $name =~ /[\x00-\x1f\x7f]/ ) ) {
+        $self->userLogger->error(
+            "Registration tried with a forbidden client_name");
+        return $self->p->sendError( $req, 'invalid_client_metadata', 400 );
+    }
+
+    # The portal itself requests request_uris, jwks_uri and
+    # backchannel_logout_uri (#3838). Each host is checked once
+    my %checkedHosts;
+    foreach my $field (qw(request_uris jwks_uri backchannel_logout_uri)) {
+        my $value = $client_metadata->{$field};
+        my @uris =
+            ref($value) eq 'ARRAY' ? @$value
+          : defined($value)        ? ($value)
+          :                          ();
+        if ( @uris > MAX_REQUEST_URIS ) {
+            $self->userLogger->error( "Registration tried with "
+                  . scalar(@uris)
+                  . " $field, maximum is "
+                  . MAX_REQUEST_URIS );
+            return $self->p->sendError( $req, 'invalid_client_metadata', 400 );
+        }
+        foreach my $uri (@uris) {
+            my $error = $self->_checkFetchedUri( $field, $uri, \%checkedHosts )
+              or next;
+            $self->userLogger->error(
+                "Registration tried with $error in $field: $uri");
+            return $self->p->sendError( $req, 'invalid_client_metadata', 400 );
         }
     }
 
@@ -160,7 +292,6 @@ sub registration {
       || ( $default_signing_key_type eq 'EC' ? 'ES256' : 'RS256' );
     my $userinfo_signed_response_alg =
       $client_metadata->{userinfo_signed_response_alg};
-    my $request_uris           = $client_metadata->{request_uris};
     my $backchannel_logout_uri = $client_metadata->{backchannel_logout_uri};
     my $backchannel_logout_session_required =
       $client_metadata->{backchannel_logout_session_required};
@@ -338,6 +469,129 @@ sub registration {
     $self->logger->debug("Registration response sent");
     return $self->p->sendJSONresponse( $req, $registration_response,
         code => 201 );
+}
+
+## @method string _checkFetchedUri($field, $uri, $checkedHosts)
+# Check a URI that the portal will request itself: an http(s) URL, without
+# wildcard (a request_uris wildcard would let the client choose any
+# request_uri), whose host is in oidcServiceDynamicRegistrationAllowedNetworks.
+# The host is resolved now: a later DNS change is not detected, and the
+# portal does not follow redirections on these URIs
+# @param $field client metadata field
+# @param $uri URI
+# @param $checkedHosts optional hashref caching the result of each host
+# @return undef if acceptable, a description of the problem otherwise
+sub _checkFetchedUri {
+    my ( $self, $field, $uri, $checkedHosts ) = @_;
+    return 'a malformed URL'
+      unless defined($uri)
+      and !ref($uri)
+      and $self->_isSafeUrl($uri);
+    return 'a wildcard' if $field eq 'request_uris' and $uri =~ /\*/;
+    return 'a host outside the allowed networks'
+      unless $self->_isAllowedUri( $uri, $checkedHosts );
+    return;
+}
+
+## @method boolean _isSafeUrl($uri)
+# Tell if $uri is an http(s) URL made of URI characters (RFC 3986 section 2)
+# only, without quote nor encoded NUL, "<", '"' or "'" (also double-encoded).
+# These URIs are stored in the configuration and displayed by the Manager:
+# this does not depend on the checkXSS option
+# @param $uri URI
+# @return boolean
+sub _isSafeUrl {
+    my ( $self, $uri ) = @_;
+    return 0
+      unless $uri =~ m{^https?://[A-Za-z0-9\-._~:/?#\[\]\@!\$&()*+,;=%]+\z}i;
+    ( my $decoded = $uri ) =~ s/%25/%/gi;
+    return $decoded =~ /%(?:00|22|27|3C)/i ? 0 : 1;
+}
+
+## @method boolean _isAllowedUri($uri, $checkedHosts)
+# Tell if every address of the host of $uri is in
+# oidcServiceDynamicRegistrationAllowedNetworks
+# @param $uri http(s) URI
+# @param $checkedHosts optional hashref caching the result of each host
+# @return 1 if allowed, 0 otherwise
+sub _isAllowedUri {
+    my ( $self, $uri, $checkedHosts ) = @_;
+    my $host = eval { URI->new($uri)->host };
+    return 0 unless defined $host and length $host;
+    $host = lc $host;
+    $host =~ s/\.$//;
+    return $checkedHosts->{$host} //= $self->_isAllowedHost($host)
+      if $checkedHosts;
+    return $self->_isAllowedHost($host);
+}
+
+## @method boolean _isAllowedHost($host)
+# Tell if every address of $host is in
+# oidcServiceDynamicRegistrationAllowedNetworks. The host is an IP address,
+# in any form accepted by inet_aton (decimal, octal, hexadecimal, short) or
+# IPv6, or a name that is resolved
+# @param $host host, lower case, without trailing dot
+# @return 1 if allowed, 0 otherwise
+sub _isAllowedHost {
+    my ( $self, $host ) = @_;
+
+    my @ips;
+    if ( $host =~ /:/ ) {
+        @ips = ($host);
+    }
+    elsif ( $host =~ /^(?:0x[0-9a-f]*|\d+)(?:\.(?:0x[0-9a-f]*|\d+)){0,3}$/ ) {
+        my $packed = inet_aton($host) or return 0;
+        @ips = ( inet_ntoa($packed) );
+    }
+    else {
+        @ips = _resolveHost($host);
+        unless (@ips) {
+            $self->logger->error("Unable to resolve $host");
+            return 0;
+        }
+        $self->logger->debug( "$host resolves to " . join( ' ', @ips ) );
+    }
+    foreach (@ips) {
+        return 0 unless $self->_isAllowedAddress($_);
+    }
+    return 1;
+}
+
+## @method boolean _isAllowedAddress($ip)
+# @param $ip IPv4 or IPv6 address
+# @return 1 if $ip is in oidcServiceDynamicRegistrationAllowedNetworks
+sub _isAllowedAddress {
+    my ( $self, $ip ) = @_;
+    $ip =~ s/%.*$//;    # IPv6 zone index
+    my $family = 4;
+    if ( $ip =~ /:/ ) {
+        my $packed = inet_pton( AF_INET6, $ip ) or return 0;
+        ( $ip, $family ) = ( inet_ntop( AF_INET6, $packed ), 6 );
+    }
+    my $nets = $self->allowedNetworks;
+    return 1
+      if @{ $nets->{$family} }
+      and eval { Net::CIDR::cidrlookup( $ip, @{ $nets->{$family} } ) };
+    return 0 unless $nets->{public};
+
+    # Fail closed if the address cannot be checked
+    return isPublicIP($ip);
+}
+
+## @function list _resolveHost($host)
+# @param $host host name
+# @return the IPv4 and IPv6 addresses of $host, empty if it cannot be resolved
+sub _resolveHost {
+    my ($host) = @_;
+    my ( $err, @res ) = getaddrinfo( $host, '', { socktype => SOCK_STREAM } );
+    return () if $err;
+    my %ips;
+    foreach (@res) {
+        my ( $e, $ip ) =
+          getnameinfo( $_->{addr}, NI_NUMERICHOST | NI_NUMERICSERV );
+        $ips{$ip} = 1 unless $e;
+    }
+    return sort keys %ips;
 }
 
 1;

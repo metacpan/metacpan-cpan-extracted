@@ -1,5 +1,14 @@
 Revision history for App-perl-distrolint
 
+0.10    2026-12-22
+        [CHANGES]
+         * Include the name of the sub/method with missing signature in the
+           SubSignatures check
+
+        [BUGFIXES]
+         * Update Pod checker for newer `tree-sitter-pod` that now has a
+           separate `for_paragraph` node type
+
 0.09    2026-01-12
         [CHANGES]
          * Added check for correct use of postfix deref, similar to the sub

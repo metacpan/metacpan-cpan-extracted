@@ -21,6 +21,8 @@ tests/authorization.pl
 tests/candidate.pl
 tests/candidate_binding.pl
 tests/execution.pl
+tests/http_integration.pl
+tests/http_integration.py
 tests/kelivela_adapter_test.pl
 tests/portable_config.pl
 t/load.t

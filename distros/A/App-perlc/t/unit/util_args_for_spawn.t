@@ -8,9 +8,12 @@ use Test2::V0;
 plan 1;
 
 use Capture::Tiny qw(capture);
-use Carp qw(confess);
+use FindBin qw($Bin);
+use lib "$Bin/../lib", "$Bin/../../lib";
 
 use App::perlc::Util qw(args_for_spawn);
+
+use Local::NamedArgs;
 
 # Each argument printed by a child perl, NUL-separated, so it can be seen as received
 my $print_args_code = 'binmode STDOUT; print join "\0", @ARGV';
@@ -31,10 +34,11 @@ subtest 'each argument reaches the program as given' => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $name = delete $case->{name} // confess 'name is required';
-        my $arg  = delete $case->{arg}  // confess 'arg is required';
+        my $args = Local::NamedArgs->new(%$case);
+        my $name = $args->get_r('name');
+        my $arg  = $args->get_r('arg');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         # Between two others, so an argument lost or split shows
         my @args = ( 'before', $arg, 'after' );

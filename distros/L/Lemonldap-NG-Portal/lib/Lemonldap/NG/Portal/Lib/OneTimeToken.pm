@@ -5,7 +5,7 @@ use Mouse;
 use JSON qw(from_json to_json);
 use Crypt::URandom;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Common::Module';
 
@@ -66,8 +66,11 @@ sub createToken {
     $infos->{_type} ||= "token";
 
     if ( $self->cache ) {
+
+        # The _utime prefix is used by getToken() to detect expired tokens,
+        # the random part (256 bits, like session ids) makes the id unguessable
         my $id =
-          $infos->{_utime} . '_' . unpack( 'S', Crypt::URandom::urandom(2) );
+          $infos->{_utime} . '_' . unpack( 'H*', Crypt::URandom::urandom(32) );
 
         # Dereference $infos
         my %h = %$infos;

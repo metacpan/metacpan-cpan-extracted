@@ -1,3 +1,29 @@
+Tue Dec 22 07:36:00 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.0.14]:
+	* VERSION: bump
+	* project.mk
+	(install): removed
+
+	[build-system]: updated by CPAN::Maker::Bootstrapper
+	* .includes/bash-completion.mk
+	* .includes/builder.mk
+	* .includes/git.mk
+	* .includes/local.mk
+	* .includes/perl.mk
+	* .includes/test.mk
+	* .includes/update.mk
+	* .includes/version.mk
+	* Makefile
+
+	[code]:
+	* lib/CPAN/Maker.pm.in
+	(write_pl_files): UNLINK => $TRUE
+	(parse_buildspec): likewise
+	(stage_distribution): likewise
+	* lib/CPAN/Maker/Role/FileUtils.pm.in
+	(create_temp_filelist): likewise
+
 Mon Oct 19 06:35:52 2026  Rob Lauer  <rclauer@gmail.com>
 
 	[2.0.13]:

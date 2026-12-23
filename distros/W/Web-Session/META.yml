@@ -17,7 +17,7 @@ name: Web-Session
 provides:
   Web::Session:
     file: lib/Web/Session.pm
-    version: v1.2.0
+    version: v1.2.1
   Web::Session::Cassandra:
     file: lib/Web/Session/Cassandra.pm
     version: v1.2.0
@@ -56,7 +56,7 @@ provides:
     version: v1.2.0
   Web::Session::Redis:
     file: lib/Web/Session/Redis.pm
-    version: v1.2.0
+    version: v1.2.1
   Web::Session::SQLite:
     file: lib/Web/Session/SQLite.pm
     version: v1.2.0
@@ -91,7 +91,7 @@ provides:
     version: v1.2.0
   Web::Session::Store::Redis:
     file: lib/Web/Session/Store/Redis.pm
-    version: v1.2.0
+    version: v1.2.1
   Web::Session::Store::SQLite:
     file: lib/Web/Session/Store/SQLite.pm
     version: v1.2.0
@@ -109,5 +109,5 @@ requires:
 resources:
   license: http://dev.perl.org/licenses/
   repository: https://github.com/linagora/perl-Web-Session
-version: v1.2.0
+version: v1.2.1
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

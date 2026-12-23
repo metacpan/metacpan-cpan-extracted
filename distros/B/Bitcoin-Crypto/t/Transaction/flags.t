@@ -1,7 +1,7 @@
 use Test2::V0;
-use Bitcoin::Crypto qw(btc_prv btc_transaction btc_script btc_utxo);
+use Bitcoin::Crypto qw(btc_prv btc_transaction btc_script btc_script_tree btc_tapscript btc_utxo btc_block);
 use Bitcoin::Crypto::Transaction::Flags;
-use Bitcoin::Crypto::Constants qw(:sighash);
+use Bitcoin::Crypto::Constants qw(:sighash :script);
 
 use lib 't/lib';
 use TransactionStore;
@@ -123,6 +123,19 @@ subtest 'checking checksequenceverify' => sub {
 		btc_script->new
 			->push_number(-1),
 	);
+
+	ok dies { $tx->verify }, 'checking with all flags ok';
+	ok lives { $tx->verify(flags => $flags) }, 'checking with disabled checksequenceverify ok';
+};
+
+subtest 'checking locktime_sequence' => sub {
+	my $flags = Bitcoin::Crypto::Transaction::Flags->new(locktime_sequence => !!0);
+	my $block = btc_block->new(height => 600000);
+	my $prev_block = btc_block->new(height => 599990);
+	my $tx = build_tx(btc_script->new->add('OP_1'), undef, undef, $prev_block);
+
+	$tx->set_block($block);
+	$tx->inputs->[0]->set_sequence_no(100);
 
 	ok dies { $tx->verify }, 'checking with all flags ok';
 	ok lives { $tx->verify(flags => $flags) }, 'checking with disabled checksequenceverify ok';
@@ -365,22 +378,110 @@ subtest 'checking illegal_upgradeable_nops' => sub {
 	ok dies { $tx->verify(flags => $flags) }, 'checking with test flag ok';
 };
 
+subtest 'checking illegal_op_success' => sub {
+	my $tree = btc_script_tree->new(
+		tree => [
+			{
+				id => 'test',
+				script => btc_tapscript->new->add('OP_SUCCESS80'),
+				leaf_version => TAPSCRIPT_LEAF_VERSION,
+			}
+		]
+	);
+
+	my $flags = Bitcoin::Crypto::Transaction::Flags->new(
+		illegal_op_success => !!1
+	);
+
+	my $tx = build_tx(
+		[address => $privkey->get_public_key->get_taproot_address($tree)],
+		undef,
+		[
+			$tree->get_leaf('test')->script->to_serialized,
+			$tree->get_control_block('test', $privkey->get_public_key)->to_serialized,
+		],
+	);
+
+	ok lives { $tx->verify }, 'checking with consensus flags ok';
+	ok dies { $tx->verify(flags => $flags) }, 'checking with test flag ok';
+};
+
+subtest 'checking illegal_upgradeable_taproot' => sub {
+	my $tree = btc_script_tree->new(
+		tree => [
+			{
+				id => 'test',
+				script => btc_tapscript->new->add('OP_1'),
+				leaf_version => TAPSCRIPT_LEAF_VERSION + 4,
+			}
+		]
+	);
+
+	my $flags = Bitcoin::Crypto::Transaction::Flags->new(
+		illegal_upgradeable_taproot => !!1
+	);
+
+	my $internal_key = $privkey->get_public_key;
+	my $tx = build_tx(
+		[address => $internal_key->get_taproot_address($tree)],
+		undef,
+		[
+			$tree->get_leaf('test')->script->to_serialized,
+			$tree->get_control_block('test', $internal_key)->to_serialized,
+		],
+	);
+
+	ok lives { $tx->verify }, 'checking with consensus flags ok';
+	ok dies { $tx->verify(flags => $flags) }, 'checking with test flag ok';
+};
+
+subtest 'checking illegal_upgradeable_pubkey' => sub {
+	my $tree = btc_script_tree->new(
+		tree => [
+			{
+				id => 'test',
+				script => btc_tapscript->new->push("\x02" x 10)->add('OP_CHECKSIG'),
+				leaf_version => TAPSCRIPT_LEAF_VERSION,
+			}
+		]
+	);
+
+	my $flags = Bitcoin::Crypto::Transaction::Flags->new(
+		illegal_upgradeable_pubkey => !!1
+	);
+
+	my $internal_key = $privkey->get_public_key;
+	my $tx = build_tx(
+		[address => $internal_key->get_taproot_address($tree)],
+		undef,
+		[
+			"\x03\x04\x05\x06",
+			$tree->get_leaf('test')->script->to_serialized,
+			$tree->get_control_block('test', $internal_key)->to_serialized,
+		],
+	);
+
+	ok lives { $tx->verify }, 'checking with consensus flags ok';
+	ok dies { $tx->verify(flags => $flags) }, 'checking with test flag ok';
+};
+
 done_testing;
 
 sub build_tx
 {
-	my ($locking, $signature, $witness) = @_;
+	my ($locking, $signature, $witness, $utxo_block) = @_;
 
 	my $utxo = btc_utxo->new(
 		txid => "\x01" x 32,
 		output_index => 0,
+		($utxo_block ? (block => $utxo_block) : ()),
 		output => {
 			locking_script => $locking,
 			value => 500,
 		}
 	);
 
-	my $tx = btc_transaction->new;
+	my $tx = btc_transaction->new(version => 2);
 
 	$tx->add_input(
 		utxo => $utxo,

@@ -3,15 +3,14 @@ package App::perlc::Git;
 use strict;
 use warnings;
 
-use List::Util qw(
-    any
-    sum0
-);
+use List::Util qw(sum);
 use Moose;
 
-use App::perlc::Util qw(lib_root_for_module);
-
-use namespace::autoclean;
+use App::perlc::Path;
+use App::perlc::Util qw(
+    any
+    lib_root_for_module
+);
 
 # Git repo, for finding lib dir to compile check when no .perlcrc saved
 #
@@ -22,7 +21,7 @@ use namespace::autoclean;
 # Repo's top dir, holding the .git
 has 'root' => (
     is       => 'ro',
-    isa      => 'Path::Tiny',
+    isa      => 'App::perlc::Path',
     required => 1,
 );
 
@@ -45,8 +44,8 @@ sub lib_dirs {
 
     for my $file ( $self->pm_files ) {
         # Raw: only package lines needed, and those are ascii
-        my $content = eval { $self->root->child($file)->slurp_raw } // next;
-        my $lib_dir = lib_root_for_module( $file, $content )        // next;
+        my $content = eval { $self->root->child($file)->slurp_raw } or next;
+        my $lib_dir = lib_root_for_module( $file, $content )        or next;
 
         next if any { $IS_EXCLUDED_DIR{$_} } split m{/}, $lib_dir;
 
@@ -55,7 +54,7 @@ sub lib_dirs {
 
     my @lib_dirs = sort { $modules_in{$b} <=> $modules_in{$a} || $a cmp $b } keys %modules_in;
 
-    my $total = sum0 values %modules_in;
+    my $total = sum( 0, values %modules_in );
 
     if ( @lib_dirs && $modules_in{ $lib_dirs[0] } * 2 > $total ) {
         @lib_dirs = $lib_dirs[0];
@@ -70,7 +69,7 @@ sub lib_dirs {
 sub pm_files {
     my $self = shift;
 
-    my $output = $self->_git_output(qw(ls-files -z -- *.pm)) // return;
+    my $output = $self->_git_output(qw(ls-files -z -- *.pm)) or return;
 
     return split /\0/, $output;
 }
@@ -79,7 +78,7 @@ sub pm_files {
 sub branch {
     my $self = shift;
 
-    my $branch = $self->_git_output(qw(symbolic-ref --short -q HEAD)) // return;
+    my $branch = $self->_git_output(qw(symbolic-ref --short -q HEAD)) or return;
 
     chomp $branch;
 

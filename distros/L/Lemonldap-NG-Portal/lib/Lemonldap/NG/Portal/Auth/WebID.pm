@@ -13,7 +13,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
 
 );
 
-our $VERSION = '2.0.12';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Portal::Main::Auth';
 
@@ -58,7 +58,7 @@ sub extractFormInfo {
     my ( $self, $req ) = @_;
 
     # 1. Verify SSL exchange
-    unless ( $req->{SSL_CLIENT_S_DN} ) {
+    unless ( $req->env->{SSL_CLIENT_S_DN} ) {
         $self->userLogger->warn( 'No certificate found for ' . $req->address );
         return PE_CERTIFICATEREQUIRED;
     }
@@ -67,7 +67,7 @@ sub extractFormInfo {
     #    NB: WebID URI is used as user field
     eval {
         $req->data->{_webid} =
-          Web::ID->new( certificate => $req->{SSL_CLIENT_CERT} );
+          Web::ID->new( certificate => $req->env->{SSL_CLIENT_CERT} );
         $req->user( $req->data->{_webid}->uri->as_string );
     };
     return PE_BADCERTIFICATE if ( $@ or not( $req->user ) );

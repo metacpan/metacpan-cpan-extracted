@@ -4,6 +4,7 @@ use strict;
 use Mouse;
 use JSON qw(from_json);
 use Lemonldap::NG::Common::UserAgent;
+use Lemonldap::NG::Handler::Main::Jail;
 use Lemonldap::NG::Common::Util            qw(isHiddenAttr);
 use Lemonldap::NG::Portal::Main::Constants qw(
   URIRE
@@ -16,7 +17,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_REGISTERFORMEMPTY
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends qw(
   Lemonldap::NG::Portal::Main::Plugin
@@ -187,7 +188,6 @@ sub parse {
     # Parse JSON
     if ($json) {
         my $handler = $self->p->HANDLER;
-        my $vhost   = $handler->resolveAlias($req);
 
         # Removed hidden session attributes
         foreach ( keys %{ $json->{headers} } ) {
@@ -203,17 +203,7 @@ sub parse {
         }
 
         # Parse rules
-        my $cpt = new Safe;
-        $cpt->share_from( 'MIME::Base64', ['&encode_base64'] );
-        $cpt->share_from(
-            'Lemonldap::NG::Handler::Main::Jail',
-            [
-                '&encrypt', '&token',
-                @Lemonldap::NG::Handler::Main::Jail::builtCustomFunctions
-            ]
-        );
-        $cpt->share_from( 'Lemonldap::NG::Common::Safelib',
-            $Lemonldap::NG::Common::Safelib::functions );
+        my $cpt = Lemonldap::NG::Handler::Main::Jail->validationJail;
 
         foreach ( keys %{ $json->{rules} } ) {
             $cpt->reval( $json->{rules}->{$_} );
@@ -233,9 +223,10 @@ sub parse {
             }
         }
 
-        # Compile headers
-        $handler->headersInit( undef, { $vhost => $json->{headers} } );
-        $headers = $handler->checkHeaders( $req, $req->userData );
+        # Compile headers locally: the handler tables are shared with the
+        # handler running in this process, so they must not be modified
+        $headers = $self->_compileHeaders( $req, $json->{headers} )
+          or $bad_json = 1;
 
         # Check attributes if required
         if ( $self->conf->{checkDevOpsCheckSessionAttributes} ) {
@@ -243,7 +234,7 @@ sub parse {
             $bad_json = 1 if scalar @$unknown;
         }
 
-        if ( $handler->tsv->{maintenance}->{$vhost} || $bad_json ) {
+        if ($bad_json) {
 
             # Prepare form params
             undef $json;
@@ -251,7 +242,6 @@ sub parse {
             $alert   = 'alert-danger';
             $msg     = 'PE' . PE_BAD_DEVOPS_FILE;
             $self->userLogger->error("CheckDevOps: bad 'rules.json' file");
-            $handler->tsv->{maintenance}->{$vhost} = 0;
         }
         else {
 
@@ -320,6 +310,44 @@ sub parse {
 
     # Display form
     return $self->p->sendHtml( $req, 'checkdevops', params => $params );
+}
+
+# Compile the headers of a rules.json file into a local sub and evaluate it
+# with the current user data. Return an array of { key, value } sorted by
+# header name, or undef if the headers are invalid
+sub _compileHeaders {
+    my ( $self, $req, $headers ) = @_;
+    my $handler = $self->p->HANDLER;
+    $headers ||= {};
+    unless ( ref $headers eq 'HASH' ) {
+        $self->userLogger->error('CheckDevOps: headers must be an object');
+        return;
+    }
+
+    my $sub = '';
+    foreach ( sort keys %$headers ) {
+        unless (/^[\w-]+$/) {
+            $self->userLogger->error("CheckDevOps: bad header name '$_'");
+            return;
+        }
+        my $val = $headers->{$_} || "''";
+        $sub .= "('$_' => " . $handler->substitute($val) . " // ''),";
+    }
+
+    my $forge = $handler->buildSub($sub);
+    unless ($forge) {
+        $self->userLogger->error('CheckDevOps: unable to compile headers');
+        return;
+    }
+    my %values = eval { $forge->( $req, $req->userData ) };
+    if ($@) {
+        $self->userLogger->error("CheckDevOps: unable to compute headers ($@)");
+        return;
+    }
+    return [
+        map { { key => $_, value => $values{$_} // '' } }
+        sort keys %values
+    ];
 }
 
 sub _checkSessionAttrs {

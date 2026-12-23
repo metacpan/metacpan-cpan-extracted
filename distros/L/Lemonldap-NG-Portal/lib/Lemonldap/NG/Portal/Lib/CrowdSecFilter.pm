@@ -4,7 +4,7 @@ use strict;
 use Mouse::Role;
 use Regexp::Assemble;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 # Known special categories (urlskip is whitelist, url is legacy fallback)
 use constant knownCat      => (qw(url urlskip));
@@ -202,6 +202,9 @@ sub _readConfigFile {
         return undef;
     }
     my $value;
+
+    # Don't modify caller's $_ (the loop may stop with "last")
+    local $_;
     while (<$fh>) {
         chomp;
         s/[^\x21-\x7E]//g;    # Remove non-printable characters and spaces

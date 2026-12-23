@@ -7,10 +7,10 @@ use Test2::V0;
 
 plan 1;
 
-use Carp qw(confess);
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
+use Local::NamedArgs;
 use Local::PerlcTest qw(
     make_lib_dir
     run_perlc
@@ -41,11 +41,12 @@ subtest 'a broken core package fails on its own' => sub {
     plan 2 * @cases;
 
     for my $case (@cases) {
-        my $test_name            = delete $case->{test_name}            // confess 'test_name is required';
-        my $args                 = delete $case->{args}                 // confess 'args is required';
-        my $expected_trace_files = delete $case->{expected_trace_files} // confess 'expected_trace_files is required';
+        my $named_args           = Local::NamedArgs->new(%$case);
+        my $test_name            = $named_args->get_r('test_name');
+        my $args                 = $named_args->get_r('args');
+        my $expected_trace_files = $named_args->get_r('expected_trace_files');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $named_args->done;
 
         my $result = run_perlc( '--lib', $lib_dir, @$args );
 

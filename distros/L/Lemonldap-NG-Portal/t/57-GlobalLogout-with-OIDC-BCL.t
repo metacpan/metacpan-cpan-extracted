@@ -132,6 +132,7 @@ sub runScenario {
     count(1);
 
     ok( $res = $rp->_get( '/', accept => 'text/html' ), 'Unauth RP request' );
+    my $rpPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
     count(1);
     my ( $url, $query ) =
       expectRedirection( $res,
@@ -165,8 +166,15 @@ sub runScenario {
 
     ($query) = expectRedirection( $res, qr#^http://auth.rp.com/?\?(.*)$# );
 
-    ok( $res = $rp->_get( '/', query => $query, accept => 'text/html' ),
-        'Complete OIDC callback on RP' );
+    ok(
+        $res = $rp->_get(
+            '/',
+            query  => $query,
+            accept => 'text/html',
+            cookie => $rpPdata
+        ),
+        'Complete OIDC callback on RP'
+    );
     count(1);
     my $rpId = expectCookie($res);
 

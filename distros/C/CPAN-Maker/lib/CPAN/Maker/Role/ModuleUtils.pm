@@ -5,7 +5,7 @@ use ExtUtils::MM;
 
 use Role::Tiny;
 
-our $VERSION = '2.0.13';
+our $VERSION = '2.0.14';
 
 ########################################################################
 sub make_path_from_module {

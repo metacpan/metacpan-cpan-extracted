@@ -1,9 +1,11 @@
 package Lemonldap::NG::Portal::Issuer::OpenIDConnect;
 
 use strict;
+use HTML::Entities             qw(encode_entities);
 use JSON                       qw(from_json to_json);
 use Lemonldap::NG::Common::JWT qw(getJWTPayload);
 use Mouse;
+use URI;
 use Lemonldap::NG::Common::FormEncode;
 use Lemonldap::NG::Portal::Main::Constants qw(
   portalConsts
@@ -11,7 +13,6 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_DONE
   PE_ERROR
   PE_CONFIRM
-  PE_REDIRECT
   PE_LOGOUT_OK
   PE_PASSWORD_OK
   PE_BADCREDENTIALS
@@ -24,7 +25,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_SLO_ERROR
 );
 
-our $VERSION = '2.23.4';
+our $VERSION = '2.24.0';
 
 extends qw(
   Lemonldap::NG::Portal::Main::Issuer
@@ -132,6 +133,22 @@ sub init {
         oidcServiceMetaDataIntrospectionURI => 'introspection',
         oidcServiceMetaDataRevokeURI        => 'authRevokeToken',
     );
+
+    # Dynamic registration: the OIDC::DynamicRegistration plugin is loaded only
+    # when the feature is allowed (see Main::Plugins). Register the URI here
+    # when it is disabled, so that clients get an explicit 403 instead of
+    # falling back to the portal login page
+    unless ( $self->conf->{oidcServiceAllowDynamicRegistration} ) {
+        my $uri =
+          $self->conf->{oidcServiceMetaDataRegistrationURI} || 'register';
+        foreach my $type (qw(Unauth Auth)) {
+            my $adder = "add${type}Route";
+            $self->$adder(
+                $self->path => { $uri => 'registrationDisabled' },
+                [ 'GET', 'POST' ]
+            );
+        }
+    }
 
     # Metadata (.well-known/openid-configuration)
     $self->addUnauthRoute(
@@ -300,6 +317,12 @@ sub run {
         }
     }
 
+    unless ($path) {
+        $self->logger->warn( "Direct access to /oauth2"
+              . ( $req->env->{REFERER} ? " ($req->{env}->{REFERER})" : '' ) );
+        return PE_OK;
+    }
+
     $self->logger->error(
         $path
         ? "Unknown OIDC endpoint: $path, skipping"
@@ -308,19 +331,93 @@ sub run {
     return PE_ERROR;
 }
 
+# Dynamic registration endpoint while oidcServiceAllowDynamicRegistration is
+# not enabled: the plugin is not loaded, so this method is registered instead
+sub registrationDisabled {
+    my ( $self, $req ) = @_;
+
+    # RFC 7591 section 3.2.2 defines no error code for a disabled endpoint,
+    # and a disabled endpoint is not a server failure
+    $self->logger->error("Dynamic registration is not allowed");
+    return $self->sendError( $req, 'Dynamic registration is not allowed', 403 );
+}
+
+# Return the redirection URI of the request when errors can be sent back to
+# the client: RFC 6749 section 4.1.2.1 requires it when the client and its
+# redirection URI are valid, and section 3.1.2.4 forbids redirecting to an URI
+# that is not registered. This method never fails: an invalid URI is reported
+# later by _checkErrorsInAuthorizeEndpoint()
+# @param already redirection URI already validated (the request object may not
+# have changed it)
+# @return the validated redirection URI, undef otherwise
+sub _checkAuthorizeRedirectUri {
+    my ( $self, $req, $rp, $oidc_request, $already ) = @_;
+
+    my $redirect_uri = $oidc_request->{'redirect_uri'};
+
+    # Not provided (yet): the request object may contain it
+    return unless $redirect_uri;
+
+    # Already validated and unchanged
+    return $already if ( $already and $already eq $redirect_uri );
+
+    return
+      unless $self->_validateRedirectUri( $req, $rp, $redirect_uri,
+        "authorization" );
+
+    return $redirect_uri;
+}
+
+# Send an authorization error back to the client when its client_id and its
+# redirection URI are known to be valid, and display a portal error page
+# otherwise: RFC 6749 section 3.1.2.4 forbids redirecting to an URI that is
+# not registered
+sub _sendAuthorizeError {
+    my ( $self, $req, $oidc_request, $redirect_uri, $error, $description ) = @_;
+
+    if ($redirect_uri) {
+        my $flow = $self->getFlowType( $oidc_request->{'response_type'} )
+          || 'authorizationcode';
+        my $response_mode = $oidc_request->{'response_mode'};
+
+        # The requested mode is not allowed for this flow (it is the reason of
+        # the error): use the default mode of the flow instead
+        $response_mode = undef
+          unless $self->isResponseModeAllowed( $flow, $response_mode );
+
+        return $self->returnRedirectError( $req, $redirect_uri,
+            $error, $description, undef, $oidc_request->{'state'},
+            $flow,  $response_mode );
+    }
+
+    return $self->_failAuthorize( $req, msg => $description );
+}
+
 sub _checkErrorsInAuthorizeEndpoint {
     my ( $self, $req ) = @_;
+
+    # RFC 6749 section 3.1: request parameters MUST NOT be included more than
+    # once. "resource" may be repeated (RFC 8707 section 2). As the client and
+    # its redirection URI are not validated yet, the user is informed with a
+    # portal error page
+    if ( $self->hasDuplicatedParameters( $req, 'resource' ) ) {
+        return $self->_failAuthorize( $req,
+            msg => "Duplicated parameters in authorization request" );
+    }
 
     # Get and save parameters
     my $oidc_request = {};
     foreach my $param (
         qw/response_type scope client_id state redirect_uri nonce
         response_mode display prompt max_age ui_locales id_token_hint
-        login_hint acr_values request request_uri code_challenge code_challenge_method/
+        login_hint acr_values claims request request_uri code_challenge
+        code_challenge_method/
       )
     {
-        if ( $req->param($param) ) {
-            $oidc_request->{$param} = $req->param($param);
+        # Keep "0" values (max_age=0 for example)
+        my $value = $req->param($param);
+        if ( defined $value and length $value ) {
+            $oidc_request->{$param} = $value;
             $self->logger->debug(
                 "OIDC request parameter $param: " . $oidc_request->{$param} );
             $self->p->setHiddenFormValue( $req, $param, $oidc_request->{$param},
@@ -334,30 +431,6 @@ sub _checkErrorsInAuthorizeEndpoint {
         message => "oidcGotRequest hook failed",
         res     => $h
     ) if ( $h != PE_OK );
-
-    # Detect requested flow
-    my $response_type = $oidc_request->{'response_type'};
-
-    unless ($response_type) {
-        return $self->_failAuthorize( $req,
-            msg => "No response type provided" );
-    }
-
-    my $flow = $self->getFlowType($response_type);
-
-    unless ($flow) {
-        return $self->_failAuthorize( $req,
-            msg => "Unknown response type: $response_type" );
-    }
-    $self->logger->debug(
-        "OIDC $flow flow requested (response type: $response_type)");
-
-    # Check if response mode is allowed for flow
-    my $response_mode = $oidc_request->{'response_mode'};
-    if ( !$self->isResponseModeAllowed( $flow, $response_mode ) ) {
-        return $self->_failAuthorize( $req,
-            msg => "Reponse mode $response_mode is not allowed in $flow Flow" );
-    }
 
     # Client ID must be provided and cannot come from
     # request or request_uri
@@ -386,33 +459,72 @@ sub _checkErrorsInAuthorizeEndpoint {
         $self->logger->debug("Client id $client_id matches RP $rp");
     }
 
-    # Scope must be provided and cannot come from request or request_uri
+    # RFC 6749 section 4.1.2.1: when the client and its redirection URI are
+    # valid, errors must be sent back to the client; section 3.1.2.4 forbids
+    # redirecting to an URI that is not registered. Validate the redirection
+    # URI as soon as possible, so that the checks below can answer with a
+    # redirection. The request object may change it, so it is checked again
+    # after its content has been applied
+    my $checked_redirect_uri =
+      $self->_checkAuthorizeRedirectUri( $req, $rp, $oidc_request );
+
+    # Detect requested flow
+    my $response_type = $oidc_request->{'response_type'};
+
+    unless ($response_type) {
+        return $self->_sendAuthorizeError( $req, $oidc_request,
+            $checked_redirect_uri,
+            'invalid_request', "No response type provided" );
+    }
+
+    my $flow = $self->getFlowType($response_type);
+
+    unless ($flow) {
+        return $self->_sendAuthorizeError( $req, $oidc_request,
+            $checked_redirect_uri, 'unsupported_response_type',
+            "Unknown response type: $response_type" );
+    }
+    $self->logger->debug(
+        "OIDC $flow flow requested (response type: $response_type)");
+
+    # Check if response mode is allowed for flow
+    my $response_mode = $oidc_request->{'response_mode'};
+    if ( !$self->isResponseModeAllowed( $flow, $response_mode ) ) {
+        return $self->_sendAuthorizeError( $req, $oidc_request,
+            $checked_redirect_uri, 'invalid_request',
+            "Response mode $response_mode is not allowed in $flow flow" );
+    }
+
+    # Scope must be provided and cannot come from request or request_uri:
+    # OpenID Connect Core section 6.1 requires it in the OAuth 2.0 request
+    # syntax even when the request object contains it, so it is checked before
+    # the request object is applied
     unless ( $oidc_request->{'scope'} ) {
-        return $self->_failAuthorize( $req, msg => "Scope is required" );
+        return $self->_sendAuthorizeError( $req, $oidc_request,
+            $checked_redirect_uri, 'invalid_request', "Scope is required" );
     }
 
     # Extract request_uri/request parameter
     if ( my $request_uri = $oidc_request->{'request_uri'} ) {
-        if (
+        unless (
             $self->isUriAllowedForRP(
                 $request_uri, $rp, "oidcRPMetaDataOptionsRequestUris", 1
             )
           )
         {
-            my $request = $self->getRequestJWT($request_uri);
+            return $self->_sendAuthorizeError( $req, $oidc_request,
+                $checked_redirect_uri, 'invalid_request_uri',
+                "Request URI $request_uri is not allowed for $rp" );
+        }
 
-            if ($request) {
-                $oidc_request->{'request'} = $request;
-            }
-            else {
-                return $self->_failAuthorize( $req,
-                    msg => "Error with Request URI resolution" );
-            }
+        my $request = $self->getRequestJWT( $request_uri, $rp );
+
+        unless ($request) {
+            return $self->_sendAuthorizeError( $req, $oidc_request,
+                $checked_redirect_uri,
+                'invalid_request_uri', "Error with Request URI resolution" );
         }
-        else {
-            return $self->_failAuthorize( $req,
-                msg => "Request URI $request_uri is not allowed for $rp" );
-        }
+        $oidc_request->{'request'} = $request;
     }
 
     my $authMethod;
@@ -427,32 +539,52 @@ sub _checkErrorsInAuthorizeEndpoint {
               ? 'client_secret_jwt'
               : 'private_key_jwt';
 
+            # client_id and response_type must match the request: check both
+            # before applying anything, so that the error is not sent with a
+            # partially overridden request (state, response_mode, ...)
+            foreach my $param (qw(client_id response_type)) {
+                next unless exists $request->{$param};
+                next
+                  if (
+                    ( $oidc_request->{$param} // '' ) eq $request->{$param} );
+                return $self->_sendAuthorizeError(
+                    $req,
+                    $oidc_request,
+                    $checked_redirect_uri,
+                    'invalid_request_object',
+                    "$param from request JWT ("
+                      . ( $oidc_request->{$param} // '' )
+                      . ") does not match $param from request URI ("
+                      . $request->{$param} . ")"
+                );
+            }
+
             # Override OIDC parameters by request content
             foreach ( keys %$request ) {
                 $self->logger->debug( "Override $_ OIDC param"
                       . " by value present in request parameter" );
-
-                if ( $_ eq "client_id" or $_ eq "response_type" ) {
-                    if ( $oidc_request->{$_} ne $request->{$_} ) {
-                        return $self->_failAuthorize(
-                            $req,
-                            msg => (
-                                    "$_ from request JWT ("
-                                  . $oidc_request->{$_}
-                                  . ") does not match $_ from request URI ("
-                                  . $request->{$_} . ")"
-                            )
-                        );
-                    }
-                }
                 $oidc_request->{$_} = $request->{$_};
                 $self->p->setHiddenFormValue( $req, $_, $request->{$_}, '', 0 );
             }
         }
         else {
-            return $self->_failAuthorize( $req,
-                msg => "JWT signature request can not be verified" );
+            return $self->_sendAuthorizeError( $req, $oidc_request,
+                $checked_redirect_uri, 'invalid_request_object',
+                "JWT signature request can not be verified" );
         }
+    }
+
+    # The request object may have changed the redirection URI and the response
+    # mode
+    $checked_redirect_uri =
+      $self->_checkAuthorizeRedirectUri( $req, $rp, $oidc_request,
+        $checked_redirect_uri );
+
+    $response_mode = $oidc_request->{'response_mode'};
+    if ( !$self->isResponseModeAllowed( $flow, $response_mode ) ) {
+        return $self->_sendAuthorizeError( $req, $oidc_request,
+            $checked_redirect_uri, 'invalid_request',
+            "Response mode $response_mode is not allowed in $flow flow" );
     }
 
     # Check all required parameters
@@ -464,32 +596,10 @@ sub _checkErrorsInAuthorizeEndpoint {
             msg => "Nonce is required for implicit flow" );
     }
 
-    # Check if this RP is authorized
-    if ( my $rule = $self->rpRules->{$rp} ) {
-        my $ruleVariables =
-          { %{ $req->sessionInfo || {} }, _oidc_grant_type => $flow };
-        unless ( $rule->( $req, $ruleVariables ) ) {
-            return $self->_failAuthorize(
-                $req,
-                msg => (
-                        'User '
-                      . $req->sessionInfo->{ $self->conf->{whatToTrace} }
-                      . " is not authorized to access $rp"
-                ),
-                res        => PE_UNAUTHORIZEDPARTNER,
-                userLogger => 1,
-            );
-        }
-    }
-
-    # Check redirect_uri
-    my $redirect_uri = $oidc_request->{'redirect_uri'};
-    if (
-        !$self->_validateRedirectUri(
-            $req, $rp, $redirect_uri, "authorization"
-        )
-      )
-    {
+    # Check redirect_uri: _checkAuthorizeRedirectUri() only recorded whether
+    # errors could be redirected
+    unless ($checked_redirect_uri) {
+        my $redirect_uri = $oidc_request->{'redirect_uri'};
         return $self->_failAuthorize(
             $req,
             msg        => "Redirect URI $redirect_uri not allowed",
@@ -503,27 +613,34 @@ sub _checkErrorsInAuthorizeEndpoint {
         and not $self->conf->{oidcServiceAllowAuthorizationCodeFlow} )
     {
         return $self->returnRedirectError(
-            $req,           $oidc_request->{'redirect_uri'},
-            "server_error", "Authorization code flow not allowed",
-            undef,          $oidc_request->{'state'}, 0
+            $req,
+            $oidc_request->{'redirect_uri'},
+            "unsupported_response_type",
+            "Authorization code flow not allowed",
+            undef,
+            $oidc_request->{'state'},
+            $flow,
+            $oidc_request->{'response_mode'}
         );
     }
     if ( $flow eq "implicit"
         and not $self->conf->{oidcServiceAllowImplicitFlow} )
     {
         return $self->returnRedirectError(
-            $req,           $oidc_request->{'redirect_uri'},
-            "server_error", "Implicit flow not allowed",
-            undef,          $oidc_request->{'state'}, 1
+            $req,                        $oidc_request->{'redirect_uri'},
+            "unsupported_response_type", "Implicit flow not allowed",
+            undef,                       $oidc_request->{'state'},
+            $flow,                       $oidc_request->{'response_mode'}
         );
     }
     if ( $flow eq "hybrid"
         and not $self->conf->{oidcServiceAllowHybridFlow} )
     {
         return $self->returnRedirectError(
-            $req,           $oidc_request->{'redirect_uri'},
-            "server_error", "Hybrid flow not allowed",
-            undef,          $oidc_request->{'state'}, 1
+            $req,                        $oidc_request->{'redirect_uri'},
+            "unsupported_response_type", "Hybrid flow not allowed",
+            undef,                       $oidc_request->{'state'},
+            $flow,                       $oidc_request->{'response_mode'}
         );
     }
 
@@ -535,19 +652,24 @@ sub _checkErrorsInAuthorizeEndpoint {
         $self->logger->debug('JWS authentication is required');
         unless ($authMethod) {
             return $self->returnRedirectError(
-                $req,           $oidc_request->{'redirect_uri'},
-                'server_error', 'JWS authentication required',
-                undef,          $oidc_request->{'state'}, 1
+                $req,              $oidc_request->{'redirect_uri'},
+                'invalid_request', 'JWS authentication required',
+                undef,             $oidc_request->{'state'},
+                $flow,             $oidc_request->{'response_mode'}
             );
         }
         my $methodAllowed =
           $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsAuthMethod};
         if ( $methodAllowed and $authMethod ne $methodAllowed ) {
             return $self->returnRedirectError(
-                $req,           $oidc_request->{'redirect_uri'},
-                'server_error', "Authentication must use $methodAllowed",
-                undef,          $oidc_request->{'state'},
-                1
+                $req,
+                $oidc_request->{'redirect_uri'},
+                'invalid_request_object',
+                "Authentication must use $methodAllowed",
+                undef,
+                $oidc_request->{'state'},
+                $flow,
+                $oidc_request->{'response_mode'}
             );
         }
     }
@@ -557,9 +679,9 @@ sub _checkErrorsInAuthorizeEndpoint {
         and not( $oidc_request->{'state'} ) )
     {
         return $self->returnRedirectError(
-            $req,           $oidc_request->{'redirect_uri'},
-            "server_error", "State required",
-            undef,          undef, 1
+            $req,              $oidc_request->{'redirect_uri'},
+            "invalid_request", "State required",
+            undef,             undef, $flow, $oidc_request->{'response_mode'}
         );
     }
 
@@ -568,9 +690,9 @@ sub _checkErrorsInAuthorizeEndpoint {
         and not( $oidc_request->{'nonce'} ) )
     {
         return $self->returnRedirectError(
-            $req,           $oidc_request->{'redirect_uri'},
-            "server_error", "Nonce required",
-            undef,          undef, 1
+            $req,              $oidc_request->{'redirect_uri'},
+            "invalid_request", "Nonce required",
+            undef,             undef, $flow, $oidc_request->{'response_mode'}
         );
     }
 
@@ -581,13 +703,22 @@ sub _checkErrorsInAuthorizeEndpoint {
     # Scope names are restricted to printable ASCII characters,
     # excluding double quote and backslash
     unless ( $oidc_request->{'scope'} =~ /^[\x20\x21\x23-\x5B\x5D-\x7E]*$/ ) {
-        return $self->_failAuthorize( $req,
-            msg => "Submitted scope is not valid" );
+        return $self->returnRedirectError(
+            $req,            $oidc_request->{'redirect_uri'},
+            'invalid_scope', 'Submitted scope is not valid',
+            undef,           $oidc_request->{'state'},
+            $flow,           $oidc_request->{'response_mode'}
+        );
     }
 
     # Check openid scope
     unless ( $self->_hasScope( 'openid', $oidc_request->{'scope'} ) ) {
-        return $self->_failAuthorize( $req, msg => "No openid scope found" );
+        return $self->returnRedirectError(
+            $req,            $oidc_request->{'redirect_uri'},
+            'invalid_scope', 'No openid scope found',
+            undef,           $oidc_request->{'state'},
+            $flow,           $oidc_request->{'response_mode'}
+        );
     }
     $req->data->{_oidc_request} = $oidc_request;
     $req->data->{_oidc_rp}      = $rp;
@@ -599,12 +730,49 @@ sub _authorizeEndpoint {
     my ( $self, $req ) = @_;
 
     my $res = $self->_checkErrorsInAuthorizeEndpoint($req);
-    return $res if $res;
+
+    # An error answered with the "form_post" response mode returns PE_OK, so
+    # the check must be done on definedness, not on truthiness
+    return $res if defined $res;
     my $oidc_request  = $req->data->{_oidc_request};
     my $rp            = $req->data->{_oidc_rp};
     my $flow          = $req->data->{_oidc_flow};
     my $client_id     = $oidc_request->{client_id};
     my $response_type = $oidc_request->{'response_type'};
+    my $prompt        = $oidc_request->{'prompt'};
+
+    # Check if this RP is authorized
+    if ( my $rule = $self->rpRules->{$rp} ) {
+        my $ruleVariables =
+          { %{ $req->sessionInfo || {} }, _oidc_grant_type => $flow };
+        unless ( $rule->( $req, $ruleVariables ) ) {
+            if ( $prompt and $prompt =~ /\bnone\b/ ) {
+                return $self->returnRedirectError(
+                    $req,
+                    $oidc_request->{'redirect_uri'},
+                    'access_denied',
+                    "User is not authorized to access $rp",
+                    undef,
+                    $oidc_request->{'state'},
+                    $flow,
+                    $oidc_request->{'response_mode'},
+                    PE_UNAUTHORIZEDPARTNER
+                );
+            }
+            else {
+                return $self->_failAuthorize(
+                    $req,
+                    msg => (
+                            'User '
+                          . $req->sessionInfo->{ $self->conf->{whatToTrace} }
+                          . " is not authorized to access $rp"
+                    ),
+                    res        => PE_UNAUTHORIZEDPARTNER,
+                    userLogger => 1,
+                );
+            }
+        }
+    }
 
     my $spAuthnLevel = $self->rpLevelRules->{$rp}->( $req, $req->sessionInfo );
     $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsAuthnLevel}
@@ -612,10 +780,13 @@ sub _authorizeEndpoint {
       || 0;
 
     # RP may increase, but not lower, the requirement set in LLNG conf
-    if ( $oidc_request->{'acr_values'} ) {
-        my $requested_authn_level =
-          $self->_get_authn_level_from_acr_values(
-            $oidc_request->{'acr_values'} );
+    if (
+        my $requested_authn_level = $self->_get_requested_authn_level(
+            $oidc_request->{'acr_values'},
+            $oidc_request->{'claims'}
+        )
+      )
+    {
         if ( $requested_authn_level > $spAuthnLevel ) {
             $spAuthnLevel = $requested_authn_level;
         }
@@ -627,18 +798,20 @@ sub _authorizeEndpoint {
         }
     }
 
-    # Check if user needs to be reauthenticated
-    my $prompt = $oidc_request->{'prompt'};
-    if (
-            $prompt
-        and $prompt =~ /\blogin\b/
+    # Check if user needs to be reauthenticated. OIDC Core 3.1.2.1:
+    # max_age=0 is equivalent to prompt=login
+    my $max_age = $oidc_request->{'max_age'};
+    if ( (
+               ( $prompt and $prompt =~ /\blogin\b/ )
+            or ( defined $max_age and $max_age eq '0' )
+        )
         and (
             time - $req->sessionInfo->{_lastAuthnUTime} >
             $self->conf->{portalForceAuthnInterval} )
       )
     {
-        $self->logger->debug(
-            "Reauthentication required by Relying Party in prompt parameter");
+        $self->logger->debug( "Reauthentication required by Relying Party"
+              . " in prompt or max_age parameter" );
         $req->pdata->{targetAuthnLevel} = $spAuthnLevel;
         return $self->reAuth($req);
     }
@@ -662,7 +835,8 @@ sub _authorizeEndpoint {
                 "Current user does not match id_token_hint sub",
                 undef,
                 $oidc_request->{'state'},
-                ( $flow ne "authorizationcode" )
+                $flow,
+                $oidc_request->{'response_mode'}
             );
         }
         else {
@@ -670,7 +844,6 @@ sub _authorizeEndpoint {
         }
     }
 
-    my $max_age         = $oidc_request->{'max_age'};
     my $_lastAuthnUTime = $req->{sessionInfo}->{_lastAuthnUTime};
     if ( $max_age && time > $_lastAuthnUTime + $max_age ) {
         $self->logger->debug(
@@ -690,6 +863,22 @@ sub _authorizeEndpoint {
         # Reauth with sp auth level as target
         $req->pdata->{targetAuthnLevel} = $spAuthnLevel;
         return $self->upgradeAuth($req);
+    }
+
+    # OIDC Core 5.5.1.1: an essential "acr" claim that cannot be met is a
+    # failed authentication attempt. Known values have already raised the
+    # required level above, so only unknown values remain
+    if ( $self->_isEssentialAcrUnmet( $oidc_request->{'claims'} ) ) {
+        return $self->returnRedirectError(
+            $req,
+            $oidc_request->{'redirect_uri'},
+            'unmet_authentication_requirements',
+            'None of the requested acr values is supported',
+            undef,
+            $oidc_request->{'state'},
+            $flow,
+            $oidc_request->{'response_mode'}
+        );
     }
 
     # Compute scopes
@@ -747,8 +936,9 @@ sub _authorizeEndpoint {
                   . " (time: $consent_time, scope: $consent_scope)" );
 
             # Check accepted scope
+            my %accepted = map { $_ => 1 } split( /\s+/, $consent_scope );
             foreach my $requested_scope ( split( /\s+/, $scope ) ) {
-                if ( $self->_hasScope( $requested_scope, $consent_scope ) ) {
+                if ( $accepted{$requested_scope} ) {
                     $self->logger->debug(
                         "Scope $requested_scope already accepted");
                 }
@@ -765,9 +955,8 @@ sub _authorizeEndpoint {
               if ( $prompt and $prompt =~ /\bconsent\b/ );
         }
         if ($ask_for_consent) {
-            if (    $req->param('confirm')
-                and $req->param('confirm') == 1 )
-            {
+            my $confirmed = $self->p->userConfirmed($req);
+            if ( $confirmed == 1 ) {
                 $RPoidcConsent[0]{epoch} = time;
                 $RPoidcConsent[0]{scope} = $scope;
 
@@ -783,19 +972,14 @@ sub _authorizeEndpoint {
 
                 $self->logger->debug("Consent given for Relying Party $rp");
             }
-            elsif ( $req->param('confirm')
-                and $req->param('confirm') == -1 )
-            {
+            elsif ( $confirmed == -1 ) {
                 $self->logger->debug(
                     "User refused consent for Relying party $rp");
                 return $self->returnRedirectError(
-                    $req,
-                    $oidc_request->{'redirect_uri'},
-                    "consent_required",
-                    "consent not given",
-                    undef,
-                    $oidc_request->{'state'},
-                    ( $flow ne "authorizationcode" )
+                    $req,               $oidc_request->{'redirect_uri'},
+                    "consent_required", "consent not given",
+                    undef,              $oidc_request->{'state'},
+                    $flow,              $oidc_request->{'response_mode'}
                 );
             }
             else {
@@ -807,13 +991,10 @@ sub _authorizeEndpoint {
                     $self->logger->debug(
                         "Consent is requiered but prompt is set to none");
                     return $self->returnRedirectError(
-                        $req,
-                        $oidc_request->{'redirect_uri'},
-                        "consent_required",
-                        "consent required",
-                        undef,
-                        $oidc_request->{'state'},
-                        ( $flow ne "authorizationcode" )
+                        $req,               $oidc_request->{'redirect_uri'},
+                        "consent_required", "consent required",
+                        undef,              $oidc_request->{'state'},
+                        $flow,              $oidc_request->{'response_mode'}
                     );
                 }
 
@@ -883,7 +1064,25 @@ sub _authorizeEndpoint {
             $req,              $oidc_request->{'redirect_uri'},
             'invalid_request', "Code challenge is required",
             undef,             $oidc_request->{'state'},
-            ( $flow ne "authorizationcode" )
+            $flow,             $oidc_request->{'response_mode'}
+        );
+    }
+
+    # Accept only S256 as PKCE method (plain or missing method refused)
+    if (
+            $oidc_request->{'code_challenge'}
+        and ( $oidc_request->{'code_challenge_method'} // '' ) ne 'S256'
+        and (  $self->conf->{oidcServicePKCES256Only}
+            or $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsPKCES256Only} )
+      )
+    {
+        $self->userLogger->error(
+            "Relying Party $rp: only S256 is accepted as PKCE method");
+        return $self->returnRedirectError(
+            $req,              $oidc_request->{'redirect_uri'},
+            'invalid_request', "Code challenge method must be S256",
+            undef,             $oidc_request->{'state'},
+            $flow,             $oidc_request->{'response_mode'}
         );
     }
 
@@ -1018,12 +1217,14 @@ sub _authorizeEndpoint {
                 }
             );
 
+            # Do not continue without an access token: the error redirect
+            # would be overwritten by the response sent below
             unless ($access_token) {
-                $self->returnRedirectError(
+                return $self->returnRedirectError(
                     $req,           $oidc_request->{'redirect_uri'},
                     "server_error", "Unable to create Access Token",
                     undef,          $oidc_request->{'state'},
-                    1
+                    $flow,          $oidc_request->{'response_mode'}
                 );
             }
 
@@ -1157,7 +1358,7 @@ sub _authorizeEndpoint {
                     $req,           $oidc_request->{'redirect_uri'},
                     "server_error", "Unable to create Access Token",
                     undef,          $oidc_request->{'state'},
-                    1
+                    $flow,          $oidc_request->{'response_mode'}
                 );
             }
 
@@ -1257,7 +1458,7 @@ sub _failAuthorize {
         $req,
         code    => "ISSUER_OIDC_LOGIN_FAILED",
         message => ( "OIDC login failed" . $reason ),
-        ( $reason ? ( reason => $reason ) : () ),
+        ( $params{'msg'} ? ( reason => $params{'msg'} ) : () ),
         portal_error => portalConsts->{$res},
         user         => $req->sessionInfo->{ $self->conf->{whatToTrace} },
     );
@@ -1430,8 +1631,68 @@ sub _validateRedirectUri {
         $rp, $uri, $current_endpoint, $state );
     return $state->{result} if ( $h == PE_DONE );
 
-    return $self->isUriAllowedForRP( $uri, $rp,
+    return 1
+      if $self->isUriAllowedForRP( $uri, $rp,
         'oidcRPMetaDataOptionsRedirectUris' );
+
+    # RFC 8252 section 7.3: a native app listens on a port chosen by the
+    # system at each request
+    return $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsLoopbackAnyPort}
+      ? $self->isLoopbackUriAllowedForRP( $uri, $rp )
+      : 0;
+}
+
+# Loopback IP redirect URI (RFC 8252 section 7.3): returns host and
+# path + query, or an empty list. Only the literal 127.0.0.1 and [::1] hosts
+# are accepted: localhost is not covered (RFC 8252 section 8.3), and a fragment
+# is refused (RFC 6749 section 3.1.2)
+sub _splitLoopbackUri {
+    my ($uri) = @_;
+    return () unless defined $uri;
+    my $u = URI->new($uri);
+
+    # Refuse anything URI had to rewrite (whitespace, unsafe characters)
+    return () unless $u->as_string eq $uri and ( $u->scheme // '' ) eq 'http';
+    return () if defined $u->fragment;
+
+    my $host = $u->host;
+    return () unless $host eq '127.0.0.1' or $host eq '::1';
+
+    my $port = $u->_port;
+    return ()
+      if defined $port
+      and ( $port !~ /^\d{1,5}$/ or $port < 1 or $port > 65535 );
+
+    # Authority must be the literal host and the optional port: no user info,
+    # no percent-encoded host
+    my $authority =
+      ( $host eq '::1' ? '[::1]' : $host ) . ( defined $port ? ":$port" : '' );
+    return () unless $u->authority eq $authority;
+
+    return ( $host, $u->path_query );
+}
+
+## @method boolean isLoopbackUriAllowedForRP($uri, $rp)
+# Check a loopback redirect URI against the RP redirect URIs, ignoring the
+# port: scheme, host, path and query must be identical
+# @param $uri requested redirect URI
+# @param $rp RP configuration key
+# @return 1 if allowed, 0 otherwise
+sub isLoopbackUriAllowedForRP {
+    my ( $self, $uri, $rp ) = @_;
+    my ( $host, $rest ) = _splitLoopbackUri($uri) or return 0;
+    my $allowed_uris =
+      $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsRedirectUris} // '';
+
+    foreach my $allowed ( split /\s+/, $allowed_uris ) {
+        my ( $a_host, $a_rest ) = _splitLoopbackUri($allowed) or next;
+        if ( $a_host eq $host and $a_rest eq $rest ) {
+            $self->logger->debug(
+                "Loopback redirect URI $uri allowed for $rp (any port)");
+            return 1;
+        }
+    }
+    return 0;
 }
 
 sub _validatePostLogoutRedirectUri {
@@ -1481,10 +1742,71 @@ sub isUriAllowedForRP {
     return $is_uri_allowed;
 }
 
+# Returns the authentication level requested with the "acr_values" parameter
+# or with the "acr" claim of the "claims" parameter (OIDC Core 5.5.1.1)
+sub _get_requested_authn_level {
+    my ( $self, $acr_values, $claims ) = @_;
+    my $level =
+        $acr_values
+      ? $self->_get_authn_level_from_acr_values( split /\s+/, $acr_values )
+      : 0;
+    if ( my @acr = $self->_get_acr_values_from_claims($claims) ) {
+        my $claims_level = $self->_get_authn_level_from_acr_values(@acr);
+        $level = $claims_level if $claims_level > $level;
+    }
+    return $level;
+}
+
+# Returns the "acr" claim request of the "claims" parameter, which is
+# either a JSON string (query) or a hash (request object):
+#   {"id_token":{"acr":{"essential":true,"values":["acr1","acr2"]}}}
+sub _get_acr_claim {
+    my ( $self, $claims ) = @_;
+    return unless $claims;
+    unless ( ref $claims ) {
+        $claims = eval { from_json($claims) };
+        if ($@) {
+            $self->logger->warn("Unable to decode claims parameter: $@");
+            return;
+        }
+    }
+    return
+      unless ref $claims eq 'HASH' and ref $claims->{id_token} eq 'HASH';
+    my $acr = $claims->{id_token}->{acr};
+    return ref $acr eq 'HASH' ? $acr : undef;
+}
+
+# Returns the ACR values requested in the "claims" parameter
+sub _get_acr_values_from_claims {
+    my ( $self, $claims ) = @_;
+    my $acr = $self->_get_acr_claim($claims) or return ();
+    return _acr_claim_values($acr);
+}
+
+sub _acr_claim_values {
+    my ($acr) = @_;
+    return grep { defined $_ and !ref $_ } (
+        ( ref $acr->{values} eq 'ARRAY' ? @{ $acr->{values} } : () ),
+        $acr->{value}
+    );
+}
+
+# True when the "acr" claim is essential and none of the requested values is
+# a known Authn Context
+sub _isEssentialAcrUnmet {
+    my ( $self, $claims ) = @_;
+    my $acr = $self->_get_acr_claim($claims) or return 0;
+    return 0 unless $acr->{essential};
+    my @values = _acr_claim_values($acr);
+
+    # Without values, any acr satisfies the request
+    return 0 unless @values;
+    return !$self->_get_authn_level_from_acr_values(@values);
+}
+
 # Picks the first ACR value from the list that matches a known Authn Context
 sub _get_authn_level_from_acr_values {
-    my ( $self, $acr_values ) = @_;
-    my @acr_values = split( /\s+/, $acr_values );
+    my ( $self, @acr_values ) = @_;
     for my $acr_value (@acr_values) {
         if ( my $level =
             $self->conf->{oidcServiceMetaDataAuthnContext}->{$acr_value} )
@@ -1517,10 +1839,33 @@ sub token {
     $req->data->{dropCsp} = 1 if $self->conf->{oidcDropCspHeaders};
     $self->logger->debug("URL detected as an OpenID Connect TOKEN URL");
 
-    my ( $rp, $method ) = $self->checkEndPointAuthenticationCredentials($req);
-    return $self->invalidClientResponse($req) unless ($rp);
+    # RFC 6749 section 3.2: the token endpoint must be called with POST
+    unless ( $req->method =~ /^POST$/i ) {
+        $self->userLogger->error(
+            "Token endpoint called with " . $req->method . " method" );
+        return $self->sendOIDCError( $req, 'invalid_request', 400 );
+    }
+
+    # RFC 6749 section 5.2: a repeated parameter makes the request malformed.
+    # "resource" and "audience" may be repeated (RFC 8707, RFC 8693)
+    if ( $self->hasDuplicatedParameters( $req, 'resource', 'audience' ) ) {
+        $self->userLogger->error(
+            "Token endpoint called with duplicated parameters");
+        return $self->sendOIDCError( $req, 'invalid_request', 400 );
+    }
+
+    my ( $rp, $method, $auth_error ) =
+      $self->checkEndPointAuthenticationCredentials($req);
+    return $self->invalidClientResponse( $req, $auth_error ) unless ($rp);
 
     my $grant_type = $req->param('grant_type') || '';
+
+    # RFC 6749 section 5.2: "invalid_request" is returned when a required
+    # parameter is missing
+    unless ($grant_type) {
+        $self->userLogger->error("Missing grant_type parameter");
+        return $self->sendOIDCError( $req, 'invalid_request', 400 );
+    }
 
     # Hook to allow plugins to handle custom grant_types or modify parameters
     # (e.g., CIBA, Device Authorization RFC 8628)
@@ -1542,12 +1887,12 @@ sub token {
                 message =>
 "An oidcGotTokenRequest plugin rejected this request with code $h",
             );
-            return $self->sendOIDCError( $req, 'Bad request', 400 );
+            return $self->sendOIDCError( $req, 'invalid_request', 400 );
         }
         else {
             $self->logger->error(
-                "An oidcGotTokenRequest plugin returned an usable code: $h");
-            return $self->sendOIDCError( $req, 'Server error', 500 );
+                "An oidcGotTokenRequest plugin returned an unusable code: $h");
+            return $self->sendOIDCError( $req, 'server_error', 500 );
         }
     }
 
@@ -1566,13 +1911,9 @@ sub token {
         return $self->_handleTokenExchange( $req, $rp );
     }
 
-    # Unknown or unspecified grant type
+    # Unknown grant type
     else {
-        $self->userLogger->error(
-            $grant_type
-            ? "Unknown grant type: $grant_type"
-            : "Missing grant_type parameter"
-        );
+        $self->userLogger->error("Unknown grant type: $grant_type");
         return $self->sendOIDCError( $req, 'unsupported_grant_type', 400 );
     }
 
@@ -1587,8 +1928,38 @@ sub _handleTokenExchange {
         return $req->response;
     }
 
+    # A plugin recognized this grant type but refused the request: the grant
+    # type is supported, so "unsupported_grant_type" must not be returned
+    # (RFC 8693 section 2.2.2)
+    if ( $h > 0 ) {
+        $self->auditLog(
+            $req,
+            code    => 'ISSUER_OIDC_BAD_REQUEST',
+            rp      => $rp,
+            message =>
+"An oidcGotTokenExchange plugin rejected this request with code $h",
+        );
+        return $self->sendOIDCError( $req, 'invalid_request', 400 );
+    }
+    elsif ( $h < 0 ) {
+        $self->logger->error(
+            "An oidcGotTokenExchange plugin returned an unusable code: $h");
+        return $self->sendOIDCError( $req, 'server_error', 500 );
+    }
+
+    # No plugin accepted this request. If a plugin handles token exchange,
+    # the grant type is supported and the request (subject_token,
+    # requested_token_type, audience...) is not acceptable: RFC 8693
+    # section 2.2.2 requires "invalid_request"
+    if ( @{ $self->p->hook->{oidcGotTokenExchange} || [] } ) {
+        $self->userLogger->warn(
+            "Token exchange request of $rp not accepted by any plugin");
+        return $self->sendOIDCError( $req, 'invalid_request', 400 );
+    }
+
+    # No plugin is able to handle this grant type
     $self->logger->error("Unsupported OAuth 2.0 Token Exchange request");
-    return $self->sendOIDCError( $req, 'invalid_request', 400 );
+    return $self->sendOIDCError( $req, 'unsupported_grant_type', 400 );
 }
 
 sub _handleAuthorizationCodeGrant {
@@ -1625,16 +1996,19 @@ sub _handleAuthorizationCodeGrant {
         }
     }
 
-    # Check PKCE requirement (mode 1: always required)
+    # Check PKCE requirement (mode 1: always required). The code was issued to
+    # a known client, so this is a grant problem, not an authentication one
     if ( $require_pkce and $require_pkce != 2 and !$has_pkce ) {
         $self->userLogger->error("Relying Party $rp requires PKCE");
-        return $self->invalidClientResponse($req);
+        return $self->sendOIDCError( $req, 'invalid_grant', 400 );
     }
 
-    # Validate PKCE challenge
+    # Validate PKCE challenge. The verifier is read in scalar context: in list
+    # context, a missing (or repeated) parameter would shift the arguments
+    my $code_verifier = $req->param('code_verifier');
     unless (
         $self->validatePKCEChallenge(
-            $req->param('code_verifier'),
+            $code_verifier,
             $codeSession->data->{'code_challenge'},
             $codeSession->data->{'code_challenge_method'}
         )
@@ -1851,11 +2225,11 @@ sub _handleRefreshTokenGrant {
 
     unless ($refreshSession) {
         $self->logger->warn("Unable to find OIDC session $refresh_token");
-        return $self->sendOIDCError( $req, 'invalid_request', 400 );
-    }
 
-    $refreshSession =
-      $self->_rotateRefreshSession( $req, $rp, $refreshSession );
+        # RFC 6749 section 5.2: an expired, revoked or unknown refresh token
+        # must be answered with "invalid_grant"
+        return $self->sendOIDCError( $req, 'invalid_grant', 400 );
+    }
 
     # Check we have the same client_id value
     unless ( $client_id eq $refreshSession->data->{client_id} ) {
@@ -1863,6 +2237,9 @@ sub _handleRefreshTokenGrant {
               . $refreshSession->data->{client_id} );
         return $self->sendOIDCError( $req, 'invalid_grant', 400 );
     }
+
+    # Check refresh token activity. This must be done on the presented token:
+    # a rotated token gets a fresh "_oidcRtUpdate" value
     if ( my $delay =
         $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsRtActivity} )
     {
@@ -1878,7 +2255,7 @@ sub _handleRefreshTokenGrant {
                     user => $user,
                 );
                 $refreshSession->remove;
-                return $self->sendOIDCError( $req, 'invalid_grant', 401 );
+                return $self->sendOIDCError( $req, 'invalid_grant', 400 );
             }
         }
         else {
@@ -1887,6 +2264,11 @@ sub _handleRefreshTokenGrant {
             );
         }
     }
+
+    # Rotation removes the presented refresh token: it is done below, only
+    # once every check that can refuse the refresh has passed, so that a wrong
+    # client_id, an inactive token, a vanished SSO session or an unresolvable
+    # user can not destroy a valid token (#3781, #4005)
 
     my $access_token;
     my $userData;
@@ -1903,6 +2285,9 @@ sub _handleRefreshTokenGrant {
             return $self->sendOIDCError( $req, 'invalid_grant', 400 );
         }
 
+        $refreshSession =
+          $self->_rotateRefreshSession( $req, $rp, $refreshSession );
+
         my $h = $self->p->processHook( $req, 'oidcGotOnlineRefresh', $rp,
             $refreshSession->data, $userData );
         if ( $h != PE_OK ) {
@@ -1918,6 +2303,7 @@ sub _handleRefreshTokenGrant {
             {
                 user_session_id => $user_session_id,
                 grant_type      => $refreshSession->data->{grant_type},
+                _oidc_act       => $self->_oidcAct( $refreshSession->data ),
             }
         );
 
@@ -1949,12 +2335,20 @@ sub _handleRefreshTokenGrant {
         delete $req->sessionInfo->{_startTime};
         delete $req->sessionInfo->{_lastSeen};
 
+        # The delegation chain is internal data: a user attribute must not
+        # overwrite it
+        delete $req->sessionInfo->{_oidc_act};
+
         # Update refresh session
         $self->updateRefreshToken( $refreshSession->id, $req->sessionInfo );
-        $userData = $refreshSession->data;
         for ( keys %{ $req->sessionInfo } ) {
             $refreshSession->data->{$_} = $req->sessionInfo->{$_};
         }
+
+        # The rotated token is created from the updated data
+        $refreshSession =
+          $self->_rotateRefreshSession( $req, $rp, $refreshSession );
+        $userData = $refreshSession->data;
 
         my $h = $self->p->processHook( $req, 'oidcGotOfflineRefresh', $rp,
             $refreshSession->data );
@@ -1971,6 +2365,7 @@ sub _handleRefreshTokenGrant {
             {
                 offline_session_id => $refreshSession->id,
                 grant_type         => $refreshSession->data->{grant_type},
+                _oidc_act          => $self->_oidcAct( $refreshSession->data ),
             }
         );
 
@@ -2090,7 +2485,31 @@ sub userInfo {
     $req->data->{dropCsp} = 1 if $self->conf->{oidcDropCspHeaders};
     $self->logger->debug("URL detected as an OpenID Connect USERINFO URL");
 
-    my ( $access_token, $authMethod ) = $self->getEndPointAccessToken($req);
+    # RFC 6750 section 3.1: a repeated parameter makes the request malformed
+    if ( $self->hasDuplicatedParameters($req) ) {
+        $self->userLogger->error(
+            "UserInfo endpoint called with duplicated parameters");
+        return $self->returnBearerError( $req, 'invalid_request',
+            'Duplicated parameter in request', 400 );
+    }
+
+    my ( $access_token, $authMethod, $access_error ) =
+      $self->getEndPointAccessToken($req);
+
+    # RFC 6750 section 2: the access token must not be sent with more than one
+    # method; section 3.1: this makes the request malformed
+    if ( $access_error and $access_error->{error} ) {
+        $self->auditLog(
+            $req,
+            code    => 'ISSUER_OIDC_USERINFO_FAILED',
+            message => $access_error->{description},
+        );
+        return $self->returnBearerError(
+            $req,
+            $access_error->{error},
+            $access_error->{description}, 400
+        );
+    }
 
     unless ($access_token) {
         $self->auditLog(
@@ -2098,8 +2517,10 @@ sub userInfo {
             code    => 'ISSUER_OIDC_USERINFO_FAILED',
             message => 'Missing access_token',
         );
-        return $self->returnBearerError( $req, 'invalid_request',
-            "Access token not found in request", 401 );
+
+        # RFC 6750 section 3.1: no authentication information, so no error
+        # code is sent in the challenge
+        return $self->returnBearerError($req);
     }
 
     $self->logger->debug("Received Access Token $access_token");
@@ -2112,8 +2533,8 @@ sub userInfo {
             code    => 'ISSUER_OIDC_USERINFO_FAILED',
             message => 'Invalid or expired access_token',
         );
-        return $self->returnBearerError( $req, 'invalid_request',
-            'Invalid request', 401 );
+        return $self->returnBearerError( $req, 'invalid_token',
+            'Invalid or expired access token' );
     }
 
     # Get access token session data
@@ -2135,7 +2556,7 @@ sub userInfo {
             message => 'Missing required authentication header',
         );
         return $self->returnBearerError( $req, 'invalid_request',
-            'Invalid request', 400 );
+            'Access token must be sent in the Authorization header', 400 );
     }
 
     # Make sure $rp has been lazy loaded
@@ -2151,15 +2572,20 @@ sub userInfo {
             code    => 'ISSUER_OIDC_USERINFO_FAILED',
             message => 'Unable to get session corresponding to access-token',
         );
-        return $self->returnBearerError( $req, 'invalid_request',
-            'Invalid request', 401 );
+        return $self->returnBearerError( $req, 'invalid_token',
+            'Invalid or expired access token' );
     }
 
     my $userinfo_response =
       $self->buildUserInfoResponse( $req, $scope, $rp, $session );
-    return $self->returnBearerError( $req, 'invalid_request',
-        'Invalid request', 401 )
-      unless ($userinfo_response);
+
+    # RFC 6750 section 3 defines a closed list of challenge error codes
+    # (invalid_request, invalid_token, insufficient_scope): an internal failure
+    # is reported with HTTP 500 only, without an "error" attribute
+    unless ($userinfo_response) {
+        $self->userLogger->error("Unable to build UserInfo response");
+        return $self->returnBearerError( $req, undef, undef, 500 );
+    }
 
     my $attr_str = join( ',', sort( keys(%$userinfo_response) ) );
     my $sub      = $userinfo_response->{sub};
@@ -2180,13 +2606,25 @@ sub userInfo {
       $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsUserInfoSignAlg};
 
     unless ($userinfo_sign_alg) {
-        my $debug_response = to_json($userinfo_response);
-        utf8::downgrade($debug_response);
-        $self->logger->debug( "Return UserInfo as JSON: " . $debug_response );
+
+        # Encoded for the debug line only when it is written: above logLevel
+        # debug, the logger drops it once the response has been encoded
+        if ( ( $self->conf->{logLevel} // '' ) eq 'debug' ) {
+            my $debug_response = to_json($userinfo_response);
+            utf8::downgrade($debug_response);
+            $self->logger->debug(
+                "Return UserInfo as JSON: " . $debug_response );
+        }
         return $self->p->sendJSONresponse( $req, $userinfo_response );
 
     }
     else {
+
+        # Signed UserInfo must contain iss and aud (OIDC Core 5.3.2)
+        $userinfo_response->{iss} //= $self->get_issuer($req);
+        $userinfo_response->{aud} //=
+          $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsClientID};
+
         my $userinfo_jwt = $self->encryptToken(
             $rp,
             $self->createJWT( $userinfo_response, $userinfo_sign_alg, $rp ),
@@ -2195,6 +2633,10 @@ sub userInfo {
             $self->rpOptions->{$rp}
               ->{oidcRPMetaDataOptionsUserInfoEncContentEncAlg},
         );
+        unless ($userinfo_jwt) {
+            $self->logger->error("Unable to build UserInfo JWT for $rp");
+            return $self->returnBearerError( $req, undef, undef, 500 );
+        }
         $self->logger->debug("Return UserInfo as JWT: $userinfo_jwt");
         return $self->p->sendBinaryResponse( $req, $userinfo_jwt,
             type => 'application/jwt' );
@@ -2228,15 +2670,32 @@ sub introspection {
     $req->data->{dropCsp} = 1 if $self->conf->{oidcDropCspHeaders};
     $self->logger->debug("URL detected as an Oauth2 INTROSPECTION URL");
 
-    my ( $rp, $authMethod ) =
+    # RFC 7662 section 2.1: the introspection endpoint must be called with POST
+    unless ( $req->method =~ /^POST$/i ) {
+        $self->userLogger->error(
+            "Introspection endpoint called with " . $req->method . " method" );
+        return $self->sendOIDCError( $req, 'invalid_request', 400 );
+    }
+
+    # RFC 6749 section 5.2: a repeated parameter makes the request malformed
+    if ( $self->hasDuplicatedParameters($req) ) {
+        $self->userLogger->error(
+            "Introspection endpoint called with duplicated parameters");
+        return $self->sendOIDCError( $req, 'invalid_request', 400 );
+    }
+
+    my ( $rp, $authMethod, $auth_error ) =
       $self->checkEndPointAuthenticationCredentials($req);
-    return $self->invalidClientResponse($req) unless ($rp);
+    return $self->invalidClientResponse( $req, $auth_error ) unless ($rp);
 
     if ( !$authMethod or $authMethod eq 'none' ) {
         $self->logger->error(
 "Unauthenticated clients are not allowed to access the introspection endpoint"
         );
-        return $self->sendOIDCError( $req, 'unauthorized_client', 401 );
+
+        # RFC 7662 section 2.3 refers to RFC 6749 section 5.2: a missing or
+        # invalid client authentication is "invalid_client"
+        return $self->invalidClientResponse($req);
     }
 
     my $token = $req->param('token');
@@ -2259,6 +2718,11 @@ sub introspection {
                 nbf        => int( $oidcSession->data->{nbf} ),
                 scope      => $oidcSession->{data}->{scope},
                 token_type => 'bearer',
+                (
+                    $self->_oidcAct( $oidcSession->data )
+                    ? ( act => $self->_oidcAct( $oidcSession->data ) )
+                    : ()
+                ),
 
                 # The ID attribute we choose is the one of the calling
                 # webservice, which might be different from the OIDC client the
@@ -2313,6 +2777,10 @@ sub introspection {
         $introspection_jwt =
           $self->encryptToken( $rp, $introspection_jwt, $enc_alg, $enc_enc );
     }
+    unless ($introspection_jwt) {
+        $self->logger->error("Unable to build introspection JWT for $rp");
+        return $self->sendOIDCError( $req, 'server_error', 500 );
+    }
 
     return $self->p->sendBinaryResponse( $req, $introspection_jwt,
         type => 'application/token-introspection+jwt' );
@@ -2323,9 +2791,9 @@ sub unauthRevokeToken {
     $req->data->{dropCsp} = 1 if $self->conf->{oidcDropCspHeaders};
     $self->logger->debug("URL detected as an Oauth2 TOKEN REVOCATION URL");
 
-    my ( $rp, $authMethod ) =
+    my ( $rp, $authMethod, $auth_error ) =
       $self->checkEndPointAuthenticationCredentials($req);
-    return $self->invalidClientResponse($req) unless ($rp);
+    return $self->invalidClientResponse( $req, $auth_error ) unless ($rp);
 
     return $self->_revokeToken(
         $req,
@@ -2385,6 +2853,13 @@ sub _revokeToken {
 
     return $self->sendOIDCError( $req, 'invalid_request', 400 )
       unless ( $req->method =~ /^POST$/i );
+
+    # RFC 6749 section 5.2: a repeated parameter makes the request malformed
+    if ( $self->hasDuplicatedParameters($req) ) {
+        $self->userLogger->error(
+            "Revoke endpoint called with duplicated parameters");
+        return $self->sendOIDCError( $req, 'invalid_request', 400 );
+    }
 
     my $token = $req->param('token');
     return $self->sendOIDCError( $req, 'invalid_request', 400 ) unless ($token);
@@ -2548,6 +3023,9 @@ sub logout {
                             )
                           );
                     }
+
+                    # The URL may come from dynamic registration
+                    $url = encode_entities( $url, q{<>&"'} );
                     $req->info( qq'<iframe src="$url" class="noborder">'
                           . '</iframe>' );
                 }
@@ -2616,12 +3094,19 @@ sub _backChannelLogout {
         $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsLogoutEncKeyMgtAlg},
         $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsLogoutEncContentEncAlg},
     );
-    my $resp = $self->ua->post(
+    unless ($jwt) {
+        $self->logger->error( "OIDC back channel: unable to build logout"
+              . " token for $rp, $userId not unlogged" );
+        return PE_SLO_ERROR;
+    }
+    my $resp = $self->uaForRp($rp)->post(
         $self->rpOptions->{$rp}->{oidcRPMetaDataOptionsLogoutUrl},
         { logout_token => $jwt },
         'Content-Type' => 'application/x-www-form-urlencoded',
     );
-    if ( $resp->is_error ) {
+
+    # A redirection not followed fails
+    unless ( $resp->is_success ) {
         $self->logger->warn( "OIDC back channel: unable to unlog"
               . " $userId from $rp: "
               . $resp->message );
@@ -2669,7 +3154,7 @@ sub exportRequestParameters {
     foreach my $param (
         qw/response_type scope client_id state redirect_uri nonce
         response_mode display prompt max_age ui_locales id_token_hint
-        login_hint acr_values request request_uri/
+        login_hint acr_values claims request request_uri/
       )
     {
         if ( $req->param($param) ) {
@@ -2695,7 +3180,7 @@ sub exportRequestParameters {
             )
           )
         {
-            $request = $self->getRequestJWT($request_uri);
+            $request = $self->getRequestJWT( $request_uri, $rp );
         }
     }
 
@@ -2710,9 +3195,14 @@ sub exportRequestParameters {
     if ($rp) {
         my $targetAuthnLevel = $self->rpLevelRules->{$rp}->( $req, {} );
 
-        if ( my $acr_values = $req->env->{'llng_oidc_acr_values'} ) {
-            $targetAuthnLevel =
-              $self->_get_authn_level_from_acr_values($acr_values);
+        if (
+            my $requested_authn_level = $self->_get_requested_authn_level(
+                $req->env->{'llng_oidc_acr_values'},
+                $req->env->{'llng_oidc_claims'}
+            )
+          )
+        {
+            $targetAuthnLevel = $requested_authn_level;
         }
 
         $req->pdata->{targetAuthnLevel} = $targetAuthnLevel
@@ -2725,18 +3215,16 @@ sub exportRequestParameters {
 sub _unauthPromptNone {
     my ( $self, $req ) = @_;
     my $res = $self->_checkErrorsInAuthorizeEndpoint($req);
-    return $res if $res;
+    return $res if defined $res;
 
     my $oidc_request = $req->data->{_oidc_request};
-    my $uri          = $oidc_request->{redirect_uri};
-    $uri =
-        $uri
-      . ( $uri =~ /\?/ ? '&' : '?' )
-      . build_urlencoded(
-        error => 'login_required',
-        ( $oidc_request->{state} ? ( state => $oidc_request->{state} ) : () ),
-      );
-    return $self->_redirectToUrl( $req, $uri );
+
+    # RFC 6749 section 4.1.2.1: the error is sent like any other
+    # authorization error, with the response mode of the request and the
+    # RFC 9207 issuer identifier
+    return $self->_sendAuthorizeError( $req, $oidc_request,
+        $oidc_request->{redirect_uri},
+        'login_required', undef );
 }
 
 sub _hasScope {
@@ -2930,10 +3418,19 @@ sub getAmr {
     return $result;
 }
 
+# Encrypt a signed JWT for a RP, resulting in a nested JWT
+# @param rp configuration key of the RP
+# @param token signed JWT
+# @param alg key management algorithm
+# @param enc content encryption algorithm
+# @param extra_headers optional hashref of JWE protected header parameters
+# @return the JWE on success; the token unchanged when no algorithm is
+#   configured, or when no key is available for this RP and algorithm (an
+#   error is logged); undef if encryption fails
 sub encryptToken {
-    my ( $self, $rp, $token, $alg, $enc ) = @_;
+    my ( $self, $rp, $token, $alg, $enc, $extra_headers ) = @_;
     return $token unless $alg;
-    my $keys = $self->rpEncKey->{$rp};
+    my $keys = $self->rpEncKey->{$rp} && $self->rpEncKey->{$rp}->{keys};
     unless ($keys) {
         $self->logger->error(
             "No key defined for $rp, unable to encrypt tokens");
@@ -2952,13 +3449,20 @@ sub encryptToken {
             alg     => $alg,
             key     => $key,
             enc     => $enc || 'A128CBC-HS256',
+
+            # Nested JWT: "cty" must be "JWT" (RFC 7519 section 5.2)
+            extra_headers => {
+                cty => 'JWT',
+                ( $key->{kid} ? ( kid => $key->{kid} ) : () ),
+                %{ $extra_headers || {} }
+            },
         );
     };
     if ($@) {
         $self->logger->error("Unable to encrypt token: $@");
         return undef;
     }
-    return $token;
+    return $tmp;
 }
 
 # Used to build refresh_token

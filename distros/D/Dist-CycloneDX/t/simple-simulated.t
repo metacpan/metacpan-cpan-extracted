@@ -33,7 +33,7 @@ subtest "dist + version (simulated)" => sub {
 
     ok $cdx;
 
-    is $cdx->component->purl, "pkg:cpan/URI-PackageURL@2.26?repository_url=cpan.metacpan.org";
+    is $cdx->component->purl, 'pkg:cpan/URI-PackageURL@2.26?repository_url=cpan.metacpan.org';
 
     note $cdx->component->to_string;
 
@@ -50,7 +50,7 @@ subtest "dist + version (simulated)" => sub {
 
     ok $cdx;
 
-    is $cdx->component->purl, "pkg:cpan/URI-PackageURL@2.26";
+    is $cdx->component->purl, 'pkg:cpan/URI-PackageURL@2.26';
 
     note $cdx->component->to_string;
 

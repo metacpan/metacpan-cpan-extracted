@@ -34,6 +34,7 @@ MANIFEST			This list of files
 MANIFEST.SKIP
 README.md
 SECURITY.md
+t/all-fuzz.t
 t/data-config.t
 t/example-data.t
 t/example-site.t

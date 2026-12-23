@@ -11,8 +11,8 @@ use InternetData;
 use InternetDataTest;
 use InternetDataTest::Origin;
 
-# A capped answer, the basics for a key past its allowance, ends with a new UTC day or
-# a raised cap, so it is cached for a minute at most rather than for the client's TTL,
+# A capped answer, the basics for a key past its quota, ends once the quota resets or
+# a cap is raised, so it is cached for a minute at most rather than for the client's TTL,
 # and is still cached: each hit raises again.
 
 my %FLAGS = (

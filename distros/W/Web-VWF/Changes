@@ -1,5 +1,35 @@
 Revision history for Web-VWF
 
+0.005.1	Tue Dec 22 11:26:06 AM EST 2026
+	[ Incompatible changes ]
+	- CGI::Alert is no longer a prerequisite, because it cannot be installed on
+	Windows (its Build.PL and Makefile.PL die with "OS unsupported"), which made
+	every Windows install of this distribution fail.  It is a recommendation: it is
+	loaded when installed, except on Windows, and a warning says so when it is
+	missing elsewhere.  Without it, errors are not mailed to SERVER_ADMIN.  Install
+	it if your site relies on those mails.
+	[ Other ]
+	- The documentation has a new section, How to view data on the web traffic, with
+	a Database::BI recipe that charts and maps vwf.log.
+	- create_disc_cache documents that root_dir must name an existing writable
+	directory when used, and marks root_dir as a directory so that generated
+	tests supply one.
+	- Web::VWF::Data::vwf_log is documented as the framework's own: a site must not
+	keep a copy of vwf_log.pm in its data directory, since it is then loaded over
+	the framework's and warns "Subroutine _open redefined".  Delete the copy.
+	- t/example-site.t no longer fails when XML::SAX has only its pure-Perl parser.
+	XML::SAX::PurePerl 1.02 rejects a valid configuration with "End of data seen
+	while looking for close comment marker" when a comment ends at a certain
+	offset, and the tests that edit the example's configuration moved the comments
+	by the length of a temporary directory name.  They now leave the comments out.
+	See https://www.cpantesters.org/cpan/report/4f3d1440-f35b-11f1-81a4-ccb207a5b518
+	(0.005.0 on OpenBSD).  The bug is in XML::SAX::PurePerl, and has been reported.
+	See RT#184343
+	- App::Test::Generator, IPC::Run3, Test::Which and YAML::XS are listed as test
+	recommendations: t/all-fuzz.t skips itself without them.
+	- The Chromium version that linux.yml installs for the chart test is updated, as
+	Debian had dropped the one it named.
+
 0.005.0	Fri Dec  4 11:28:16 AM EST 2026
 	[ Incompatible changes ]
 	- The contact page sends mail only for a POST of a form with a CSRF token; a

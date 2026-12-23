@@ -20,10 +20,14 @@ no_index:
 requires:
   Carp: '0'
   Exporter: '0'
+  File::Path: '0'
+  File::Spec: '0'
+  File::Temp: '0'
+  JSON::PP: '0'
   Test::More: '0'
   perl: '5.006'
 resources:
   bugtracker: https://github.com/rbowen/acme-time-asparagus/issues
   repository: https://github.com/rbowen/acme-time-asparagus.git
-version: '1.25'
+version: '1.29'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

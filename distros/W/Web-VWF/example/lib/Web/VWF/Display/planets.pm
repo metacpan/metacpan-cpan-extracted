@@ -6,7 +6,7 @@ package Web::VWF::Display::planets;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.005.0');
+use version; our $VERSION = version->declare('0.005.1');
 
 use Web::VWF::Display;
 use Web::VWF::Display::table;
@@ -37,7 +37,7 @@ Web::VWF::Display::planets - The example site's page of planets
 
 =head1 VERSION
 
-Version 0.005.0
+Version 0.005.1
 
 =head1 DESCRIPTION
 

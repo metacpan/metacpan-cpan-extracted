@@ -36,6 +36,9 @@ LWP::Protocol::PSGI->register(
         if ( $req->path_info eq "/badclientid" ) {
             $payload->{client_id} = "otherid";
         }
+        if ( $req->path_info eq "/withscope" ) {
+            $payload->{scope} = "openid";
+        }
         my $res = Plack::Response->new(200);
         $res->content_type('application/json');
         $res->body( $i->createJWT( $payload, "HS256", "rp" ) );
@@ -122,6 +125,27 @@ subtest "Allowed request URI, bad redirect URI override" => sub {
         }
     );
     expectPortalError( $res, 108 );
+};
+
+# OpenID Connect Core section 6.1: scope must be passed using the OAuth 2.0
+# request syntax, even if the request object contains it
+subtest "Scope only in request object" => sub {
+    my $idpId = login( $op, "french" );
+    local $call_allowed = 0;
+    $res = authorize(
+        $op, $idpId,
+        {
+            response_type => "code",
+            client_id     => "rpid",
+            state         => "xxyy",
+            redirect_uri  => "http://redirect.uri/",
+            request_uri   => "http://request.uri/withscope"
+        }
+    );
+    my ($query) = expectRedirection( $res, qr,^http://redirect\.uri/\?(.*)$, );
+    like( $query, qr/\berror=invalid_request\b/, "invalid_request error" );
+    like( $query, qr/\bstate=xxyy\b/,            "state is returned" );
+    unlike( $query, qr/\bcode=/, "no authorization code" );
 };
 
 subtest "Undeclared request_uri is not called before auth" => sub {

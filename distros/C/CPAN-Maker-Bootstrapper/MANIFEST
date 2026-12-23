@@ -66,9 +66,13 @@ share/update.mk
 share/upgrade.mk
 share/version.mk
 t/00-cpan-maker-bootstrapper.t
+t/author-testing.t
+t/bash-completion.t
+t/cli-scaffolding.t
 t/find-primary-package.t
 t/import-dist-comparison.t
 t/import-dist-dependencies.t
 t/import-dist-inspection.t
+t/plugin-help.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

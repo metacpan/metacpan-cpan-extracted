@@ -11,7 +11,7 @@ BEGIN {
     require 't/saml-lib.pm';
 }
 
-my $maintests = 16;
+my $maintests = 33;
 my $debug     = 'error';
 my ( $issuer, $sp, $res );
 
@@ -152,6 +152,27 @@ m#iframe src="http://auth.idp.com(/saml/relaySingleLogoutPOST)\?(relay=.*?)"#s,
       expectAutoPost( $res, 'auth.sp.com', '/saml/proxySingleLogout',
         'SAMLRequest' );
 
+    # Unknown relay ID is not reflected as HTML (#3890)
+    foreach my $relayUrl ( '/saml/relaySingleLogoutPOST',
+        '/saml/relaySingleLogoutTermination' )
+    {
+        ok(
+            $res = $issuer->_get(
+                $relayUrl,
+                query  => 'relay=%3Cscript%3Ealert(1)%3C%2Fscript%3E',
+                accept => 'text/html'
+            ),
+            "Get $relayUrl with a bad relay ID"
+        );
+        unlike( $res->[2]->[0], qr/<script>/, ' Relay ID is not injected' )
+          or explain( $res->[2]->[0], 'Escaped relay ID' );
+        like(
+            getHeader( $res, 'Content-Security-Policy' ),
+            qr/default-src 'none'/,
+            ' Restrictive CSP on the error page'
+        );
+    }
+
     # Post SAML logout request to SP
     ok(
         $res = $sp->_post(
@@ -196,11 +217,75 @@ m#iframe src="http://auth.idp.com(/saml/relaySingleLogoutPOST)\?(relay=.*?)"#s,
     );
     expectOK($res);
     expectAutoPost($res);
+
+    # URL in RelayState
+    ok(
+        $res = $issuer->_post(
+            '/', IO::String->new('user=russian&password=russian'),
+            length => 29
+        ),
+        'Auth query'
+    );
+    expectOK($res);
+    $idpId = expectCookie($res);
+
+    # RelayState URL not allowed: even a trusted URL is ignored
+    $res = idpInitiatedWithRelayState( $idpId, 'http://test1.sp.com/' );
+    expectRedirection( $res, 'http://auth.sp.com/' );
+
+    # RelayState URL allowed
+    $sp =
+      register( 'sp', sub { sp( samlIDPMetaDataOptionsRelayStateURL => 1 ) } );
+
+    # Trusted URL is followed
+    $res = idpInitiatedWithRelayState( $idpId, 'http://test1.sp.com/foo?a=1' );
+    expectRedirection( $res, 'http://test1.sp.com/foo?a=1' );
+
+    # Untrusted URLs are ignored
+    foreach my $url (
+        'https://www.evil.com/',
+        'http://test1.sp.com@www.evil.com/',
+        'http://test1.sp.com/"><script>'
+      )
+    {
+        $res = idpInitiatedWithRelayState( $idpId, $url );
+        expectRedirection( $res, 'http://auth.sp.com/' );
+    }
 }
 
 count($maintests);
 clean_sessions();
 done_testing( count() );
+
+# IdP-initiated SSO with a RelayState added to the SAML response
+# (RelayState is not covered by the assertion signature)
+sub idpInitiatedWithRelayState {
+    my ( $idpId, $relayState ) = @_;
+    my $res;
+    ok(
+        $res = $issuer->_get(
+            '/saml/singleSignOn',
+            query  => 'IDPInitiated=1&spConfKey=sp.com',
+            cookie => "lemonldap=$idpId",
+            accept => 'test/html'
+        ),
+        'Query IdP to access to SP'
+    );
+    my ( $host, $url, $query ) =
+      expectAutoPost( $res, 'auth.sp.com', '/saml/proxySingleSignOnPost',
+        'SAMLResponse' );
+    $query .= '&' . buildForm( { RelayState => $relayState } );
+    ok(
+        $res = $sp->_post(
+            $url, IO::String->new($query),
+            accept => 'text/html',
+            length => length($query),
+        ),
+        'Post SAML response with RelayState to SP'
+    );
+    expectCookie($res);
+    return $res;
+}
 
 sub issuer {
     return LLNG::Manager::Test->new( {
@@ -248,6 +333,7 @@ sub issuer {
 }
 
 sub sp {
+    my (%idpOptions) = @_;
     return LLNG::Manager::Test->new( {
             ini => {
                 logLevel                          => $debug,
@@ -257,6 +343,7 @@ sub sp {
                 userDB                            => 'Same',
                 issuerDBSAMLActivation            => 0,
                 restSessionServer                 => 1,
+                trustedDomains                    => 'test1.sp.com',
                 samlIDPMetaDataExportedAttributes => {
                     idp => {
                         mail => "0;mail;;",
@@ -275,6 +362,7 @@ sub sp {
                         samlIDPMetaDataOptionsCheckSLOMessageSignature => 1,
                         samlIDPMetaDataOptionsForceUTF8                => 1,
                         samlIDPMetaDataOptionsAllowLoginFromIDP        => 1,
+                        %idpOptions,
                     }
                 },
                 samlIDPMetaDataExportedAttributes => {

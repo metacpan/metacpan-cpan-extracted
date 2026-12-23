@@ -358,6 +358,51 @@ subtest '_detect_dependencies() detects "if $x && !$y" directly' => sub {
 	is($rel->{requires}, 'host', 'correct required parameter');
 };
 
+subtest 'POD Input prose yields required_group and alternatives relationships' => sub {
+	my $pod_module = File::Spec->catfile($tempdir, 'PodRelationshipTest.pm');
+	open my $pfh, '>', $pod_module or die "Can't create test module: $!";
+	print $pfh <<'END_MODULE';
+package PodRelationshipTest;
+
+=head2 route
+
+=head4 Input
+
+  { latlng => { type => 'string', optional => 1 },
+    lat => { type => 'number', optional => 1 },
+    lon => { type => 'number', optional => 1 },
+    label => { type => 'string', optional => 1 } }
+
+At least one of $latlng or $label is required.
+latlng or lat+lon required.
+
+=cut
+
+sub route {
+	my ($self, %args) = @_;
+	die 'need latlng or label' unless $args{latlng} || $args{label};
+	return 1;
+}
+
+1;
+END_MODULE
+	close $pfh;
+
+	my $pod_extractor = App::Test::Generator::SchemaExtractor->new(
+		input_file => $pod_module,
+		output_dir => File::Spec->catdir($tempdir, 'pod_schemas'),
+	);
+	my $rels = $pod_extractor->extract_all(no_write => 1)->{route}{relationships} // [];
+
+	my ($group) = grep { $_->{type} eq 'required_group' } @{$rels};
+	ok($group, 'POD prose gives a required_group relationship');
+	is_deeply($group->{params}, [qw(latlng label)], 'required_group names the documented parameters') if $group;
+
+	my ($alt) = grep { $_->{type} eq 'alternatives' } @{$rels};
+	ok($alt, 'POD prose gives an alternatives relationship');
+	is_deeply($alt->{params}, [ ['latlng'], ['lat', 'lon'] ], 'alternatives groups the documented parameters') if $alt;
+};
+
 done_testing();
 
 __END__

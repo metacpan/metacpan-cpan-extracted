@@ -43,6 +43,7 @@ lib/Lemonldap/NG/Common/Crypto.pm
 lib/Lemonldap/NG/Common/EmailAddress.pm
 lib/Lemonldap/NG/Common/EmailTransport.pm
 lib/Lemonldap/NG/Common/FormEncode.pm
+lib/Lemonldap/NG/Common/IP.pm
 lib/Lemonldap/NG/Common/IPv6.pm
 lib/Lemonldap/NG/Common/JWT.pm
 lib/Lemonldap/NG/Common/Languages.pm
@@ -122,6 +123,8 @@ t/11-Logger.t
 t/11-LokiLogger.t
 t/11-TestLogger.t
 t/30-Common-Safelib.t
+t/31-Common-IPv6.t
+t/31-Common-JWT.t
 t/35-Common-Crypto.t
 t/36-Common-Regexp.t
 t/37-Common-TOTP.t

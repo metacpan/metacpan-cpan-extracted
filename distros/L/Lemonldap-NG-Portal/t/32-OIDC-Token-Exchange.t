@@ -84,9 +84,10 @@ my $code = codeAuthorize(
 my $res = codeGrant( $portal, 'rpid', $code, 'http://test' );
 $res = expectJSON($res);
 
-# Unhandled token exchange request
+# Token exchange request not accepted by the plugin: the grant type is
+# supported, so the request is invalid (RFC 8693 section 2.2.2)
 $res = tokenExchange( $portal, 'rpid', xxx => "zzz" );
-expectReject( $res, 400, 'invalid_request' );
+expectReject( $res, 400, "invalid_request" );
 
 # handled token exchange request
 $res = tokenExchange( $portal, 'rpid', testtokenexchange => 1 );

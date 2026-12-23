@@ -99,6 +99,7 @@ count(1);
 
 # Query RP for auth
 ok( $res = $rp->_get( '/', accept => 'text/html' ), 'Unauth SP request' );
+my $rpPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
 count(1);
 my ( $url, $query ) =
   expectRedirection( $res, qr#http://auth.op.com(/oauth2/authorize)\?(.*)$# );
@@ -158,8 +159,15 @@ count(1);
 
 # Push OP response to RP
 
-ok( $res = $rp->_get( '/', query => $query, accept => 'text/html' ),
-    'Call openidconnectcallback on RP' );
+ok(
+    $res = $rp->_get(
+        '/',
+        query  => $query,
+        accept => 'text/html',
+        cookie => $rpPdata
+    ),
+    'Call openidconnectcallback on RP'
+);
 count(1);
 my $spId = expectCookie($res);
 
@@ -239,6 +247,19 @@ $Lemonldap::NG::Portal::UserDB::Demo::demoAccounts{french} = {
     type => '',
 };
 ok( $op->_get( '/refresh', cookie => "lemonldap=$idpId" ) );
+count(1);
+
+# Direct access to /oauth2 without endpoint redirects to the portal,
+# without cancelling anything (#3768)
+ok(
+    $res = $op->_get(
+        '/oauth2',
+        cookie => "lemonldap=$idpId",
+        accept => 'text/html'
+    ),
+    'Direct access to /oauth2'
+);
+expectRedirection( $res, 'http://auth.op.com/' );
 count(1);
 
 # Test session refresh (before access token refresh)
@@ -393,6 +414,7 @@ ok(
     'Test if user is reject on SP'
 );
 count(1);
+$rpPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
 ( $url, $query ) =
   expectRedirection( $res, qr#^http://auth.op.com(/oauth2/authorize)\?(.*)$# );
 
@@ -422,8 +444,15 @@ $idpId = expectCookie($res);
 ($query) = expectRedirection( $res, qr#^http://auth.rp.com/?\?(.*)$# );
 
 # Push OP response to RP
-ok( $res = $rp->_get( '/', query => $query, accept => 'text/html' ),
-    'Call openidconnectcallback on RP' );
+ok(
+    $res = $rp->_get(
+        '/',
+        query  => $query,
+        accept => 'text/html',
+        cookie => $rpPdata
+    ),
+    'Call openidconnectcallback on RP'
+);
 count(1);
 $spId = expectCookie($res);
 
@@ -494,6 +523,53 @@ expectRedirection( $res, "http://test1.example.com", "Correctly redirected" );
 
 count(1);
 
+# Login CSRF (#3877): a callback URL obtained by an attacker must be refused
+# in another browser, with no pdata cookie or with the pdata of another login
+foreach my $victimHasPdata ( 0, 1 ) {
+    ok( $res = $rp->_get( '/', accept => 'text/html' ),
+        'Attacker starts a login on RP' );
+    count(1);
+    ( $url, $query ) =
+      expectRedirection( $res,
+        qr#http://auth.op.com(/oauth2/authorize)\?(.*)$# );
+    $query = "user=french&password=french&$query";
+    ok(
+        $res = $op->_post(
+            $url,
+            IO::String->new($query),
+            accept => 'text/html',
+            length => length($query),
+        ),
+        'Attacker authenticates on OP'
+    );
+    count(1);
+    expectCookie($res);
+    my ($attackerCallback) =
+      expectRedirection( $res, qr#^http://auth.rp.com/?\?(.*)$# );
+
+    my @victimCookie;
+    if ($victimHasPdata) {
+        ok( $res = $rp->_get( '/', accept => 'text/html' ),
+            'Victim starts its own login on RP' );
+        count(1);
+        @victimCookie = ( cookie => 'lemonldappdata='
+              . expectCookie( $res, 'lemonldappdata' ) );
+    }
+    ok(
+        $res = $rp->_get(
+            '/',
+            query  => $attackerCallback,
+            accept => 'text/html',
+            @victimCookie,
+        ),
+        'Victim opens the callback URL of the attacker'
+    );
+    count(1);
+    expectPortalError( $res, 106 );
+    ok( !getCookies($res)->{lemonldap}, 'No session created on RP' );
+    count(1);
+}
+
 # Test OIDC auth retry (#3427)
 ok(
     $res = $rp->_get(
@@ -502,6 +578,7 @@ ok(
     "Initiate login"
 );
 count(1);
+my $retryPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
 
 ( $url, $query ) =
   expectRedirection( $res, qr#http://auth.op.com(/oauth2/authorize)\?(.*)$# );
@@ -524,6 +601,7 @@ ok(
             prompt => "none",
         },
         accept => 'text/html',
+        cookie => $retryPdata,
     ),
     "Return with error"
 );
@@ -558,6 +636,39 @@ my $new_state = do {
 ok( $new_state, "New state was generated" );
 isnt( $new_state, $state, "New state is different than previous" );
 count(2);
+
+# ID token checks of the RP (#3965)
+my $rpAuth =
+  $rp->p->loadedModules->{'Lemonldap::NG::Portal::Auth::OpenIDConnect'};
+my $checkIDToken = sub {
+    my ($claims) = @_;
+    my %token = (
+        iss       => 'http://auth.op.com/',
+        aud       => 'rpid',
+        sub       => 'french',
+        exp       => time + 30,
+        iat       => time,
+        auth_time => time,
+        nonce     => 'nonce',
+        acr       => 'loa-32',
+        %$claims,
+    );
+    delete @token{ grep { !defined $token{$_} } keys %token };
+    return $rpAuth->checkIDTokenValidity( 'op', \%token, 'nonce' );
+};
+ok( $checkIDToken->( {} ), 'Valid ID token' );
+ok( !$checkIDToken->( { iat => undef } ), 'ID token without iat is refused' );
+ok( $checkIDToken->( { aud => [ 'rpid', 'otherrp' ], azp => 'rpid' } ),
+    'ID token with two audiences and azp' );
+ok(
+    !$checkIDToken->( { aud => [ 'rpid', 'otherrp' ] } ),
+    'ID token with two audiences and no azp is refused'
+);
+ok(
+    !$checkIDToken->( { azp => 'otherrp' } ),
+    'ID token with another azp is refused'
+);
+count(5);
 
 clean_sessions();
 done_testing( count() );

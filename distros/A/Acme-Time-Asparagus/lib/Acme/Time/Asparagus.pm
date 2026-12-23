@@ -2,25 +2,22 @@ package Acme::Time::Asparagus;
 use strict;
 use warnings;
 
-our $VERSION = '1.25';
+our $VERSION = '1.29';
 
 BEGIN {
     use Exporter();
     our (@ISA, @EXPORT, $times);
     use Acme::Time::FooClock;
+    use Acme::Time::Clock ();
 
     @ISA       = qw (Exporter Acme::Time::FooClock);
     @EXPORT = qw ( veggietime );
     our @EXPORT_OK = qw ( realtime );
 
-    # Got your own clock with different veggies?
-    # See Acme::Time::FooClock for details about making arbitrary
-    # picture clock modules.
-    $times = [
-        'Tomato',      'Eggplant',       'Carrot',     'Garlic',
-        'Green Onion', 'Pumpkin',        'Asparagus',  'Onion',
-        'Corn',        'Brussels Sprout', 'Red Pepper', 'Cabbage',
-    ];
+    # The twelve names live in Acme/Time/Clock/asparagus.json. Got your
+    # own clock with different veggies? Write a data file. See
+    # Acme::Time::Clock.
+    $times = Acme::Time::Clock->new('asparagus')->hours;
 }
 
 # Documentation {{{
@@ -80,9 +77,19 @@ A dim sum clock.
 
 A donut clock.
 
+=item The sushi clock
+
+The original sushi clock, from sushiclock.com. It has no module of its
+own. Use it through L<Acme::Time::Clock>, or C<veggietime -c sushi>.
+
+=item L<Acme::Time::Clock>
+
+Reads every clock from its data file. To make a clock of your own, write
+a data file. See L<Acme::Time::Clock/THE CLOCK FILE>.
+
 =item L<Acme::Time::FooClock>
 
-The code behind all of them. Use it to make a clock of your own.
+The code behind all of them.
 
 =back
 
@@ -165,8 +172,8 @@ L<https://github.com/rbowen/acme-time-asparagus/issues>.
 
 =head1 SEE ALSO
 
-L<Acme::Time::FooClock>, L<Acme::Time::Aubergine>, L<Acme::Time::DimSum>,
-L<Acme::Time::Donut>, L<http://www.sushiclock.com/>
+L<Acme::Time::Clock>, L<Acme::Time::FooClock>, L<Acme::Time::Aubergine>,
+L<Acme::Time::DimSum>, L<Acme::Time::Donut>, L<http://www.sushiclock.com/>
 
 =head1 AUTHOR
 

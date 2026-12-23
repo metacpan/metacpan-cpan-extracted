@@ -15,6 +15,7 @@ sub client {
     return HTTP::Tiny->new(
         timeout => $timeout,
         max_size => $limit,
+        max_redirect => 0,
     );
 }
 

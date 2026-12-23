@@ -102,6 +102,7 @@ ok(
     'Unauthenticated request on gateway'
 );
 count(1);
+my $gwPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
 
 # Gateway is not authenticated yet -> redirect to upstream OP
 my ( $url, $query ) =
@@ -131,7 +132,12 @@ my $opId = expectCookie($res);
 
 # OP redirects back to the gateway's callback
 ok(
-    $res = $gw->_get( '/', query => $query, accept => 'text/html' ),
+    $res = $gw->_get(
+        '/',
+        query  => $query,
+        accept => 'text/html',
+        cookie => $gwPdata
+    ),
     'Call openidconnectcallback on gateway'
 );
 count(1);

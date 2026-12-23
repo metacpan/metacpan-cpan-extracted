@@ -6,7 +6,7 @@ use Carp qw/croak/;
 use Class::XSAccessor;
 use Class::XSAccessor::Heavy;
 
-our $VERSION = '1.20';
+our $VERSION = '1.22';
 
 sub import {
   my $own_class = shift;
@@ -22,9 +22,10 @@ sub import {
   my $acc_subs       = $opts{accessors} || {};
   my $lvacc_subs     = $opts{lvalue_accessors} || {};
   my $pred_subs      = $opts{predicates} || {};
-  my $construct_subs = $opts{constructors} || [defined($opts{constructor}) ? $opts{constructor} : ()];  
-  my $true_subs      = $opts{true} || [];
-  my $false_subs     = $opts{false} || [];
+  my $construct_subs     = $opts{constructors} || [defined($opts{constructor}) ? $opts{constructor} : ()];
+  my $pos_construct_subs = $opts{positional_constructors} || [defined($opts{positional_constructor}) ? $opts{positional_constructor} : ()];
+  my $true_subs          = $opts{true} || [];
+  my $false_subs         = $opts{false} || [];
 
 
   foreach my $subtype ( ["getter", $read_subs],
@@ -41,6 +42,7 @@ sub import {
   }
    
   foreach my $subtype ( ["constructor", $construct_subs],
+                        ["positional_constructor", $pos_construct_subs],
                         ["true", $true_subs],
                         ["false", $false_subs] )
   {
@@ -53,7 +55,7 @@ sub import {
 sub _generate_method {
   my ($caller_pkg, $subname, $array_index, $opts, $type) = @_;
 
-  if ($type ne 'constructor' && $type ne 'true' && $type ne 'false') {
+  if ($type ne 'constructor' && $type ne 'positional_constructor' && $type ne 'true' && $type ne 'false') {
     croak("Cannot use undef as a array index for generating an XS $type accessor. (Sub: $subname)")
       if not defined $array_index;
 
@@ -85,6 +87,9 @@ sub _generate_method {
   }
   elsif ($type eq 'constructor') {
     newxs_constructor($subname);
+  }
+  elsif ($type eq 'positional_constructor') {
+    newxs_positional_constructor($subname);
   }
   elsif ($type eq 'true') {
     Class::XSAccessor::newxs_boolean($subname, 1);
@@ -174,8 +179,17 @@ These constructors do the equivalent of the following Perl code:
 
 That means they can be called on objects and classes but will not
 clone objects entirely. Note that any parameters to new() will be
-discarded! If there is a better idiom for array-based objects, let
-me know.
+discarded!
+
+For a positional constructor that populates the array from its
+arguments, use C<positional_constructor =E<gt> 'constructor_name'> or
+C<positional_constructors =E<gt> ['new', 'create']>, which does the
+equivalent of:
+
+  sub new {
+    my $class = shift;
+    return bless [ @_ ], ref($class)||$class;
+  }
 
 While generally more obscure than hash-based objects,
 objects using blessed arrays as internal representation
@@ -240,8 +254,8 @@ yet.
 The following example demonstrates an lvalue accessor:
 
   package Address;
-  use Class::XSAccessor
-    constructor => 'new',
+  use Class::XSAccessor::Array
+    positional_constructor => 'new',
     lvalue_accessors => { zip_code => 0 };
   
   package main;

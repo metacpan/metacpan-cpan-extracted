@@ -76,7 +76,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_PASSWORD_OK
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Portal::Main::Plugin';
 
@@ -502,6 +502,14 @@ sub getMyKey {
     return $self->session( $req, $id, $key || $self->exportedAttr );
 }
 
+# Regexp of a mySessionAuthorizedRWKeys entry with wildcards: "*" matches any
+# string, the rest is literal (#3946)
+sub _rwKeyRe {
+    my ($key) = @_;
+    my $re    = join '.*', map { quotemeta } split /\*/, $key, -1;
+    return qr/^$re$/;
+}
+
 sub updateMySession {
     my ( $self, $req ) = @_;
 
@@ -514,26 +522,34 @@ sub updateMySession {
     if ( my $token = $req->param('token') ) {
         if ( $self->ott->getToken($token) ) {
             if ( $req->param('sessionType') eq 'persistent' ) {
+                my %done;
                 foreach
                   my $key ( @{ $self->conf->{mySessionAuthorizedRWKeys} } )
                 {
-                    my $v;
+                    my @keys = ($key);
                     if ( $key =~ /\*/ ) {
-                        $key =~ s/\*/\.\*/g;
-                        if ( my ($k) = grep( /$key/, $req->params ) ) {
-                            $v = $req->param($k);
+                        my $re = _rwKeyRe($key);
+                        @keys = sort grep { $_ =~ $re } $req->params;
+                    }
+                    foreach my $k ( grep { !$done{$_} } @keys ) {
+                        my $v = $req->param($k);
+                        next unless defined $v;
+
+                        # The menu prints this key in its init block: accept
+                        # only a list of application ids (#3880)
+                        if (    $k eq '_appsListOrder'
+                            and $v !~ /^[\w.,-]*$/a )
+                        {
+                            $self->userLogger->warn(
+                                "Refused update of $k: bad characters");
+                            next;
                         }
-                    }
-                    else {
-                        $v = $req->param($key);
-                    }
-                    if ( defined $v ) {
+                        $done{$k} = 1;
                         $res++;
-                        push @$mKeys, $key;
-                        $self->p->updatePersistentSession( $req,
-                            { $key => $v } );
+                        push @$mKeys, $k;
+                        $self->p->updatePersistentSession( $req, { $k => $v } );
                         $self->logger->debug(
-                            "Request to update session -> Key : $key");
+                            "Request to update session -> Key : $k");
                     }
                 }
             }
@@ -569,10 +585,7 @@ sub delKeyInMySession {
                   my $key ( @{ $self->conf->{mySessionAuthorizedRWKeys} } )
                 {
                     if ( $key =~ /\*/ ) {
-                        $key =~ s/\*/\.\*/g;
-                        if ( $dkey =~ /^$key$/ ) {
-                            $res++;
-                        }
+                        $res++ if $dkey =~ _rwKeyRe($key);
                     }
                     elsif ( $dkey eq $key ) {
                         $res++;
@@ -886,7 +899,14 @@ sub _checkSecret {
 
     if ($secret) {
         my $t;
-        if ( $t = $self->conf->{cipher}->decrypt($secret) ) {
+
+        # The secret is "<time> REST" encrypted with the SSO key. A plain
+        # encrypted time is refused: the portal hands it to any visitor
+        # (CONFIRMKEY stamp) and the jail token() has the same format (#3887)
+        if ( ( $t = $self->conf->{cipher}->decrypt($secret) )
+            and $t =~ /^(\d+) REST$/ )
+        {
+            $t = $1;
             if (    $t <= time + $self->conf->{restClockTolerance}
                 and $t > time - $self->conf->{restClockTolerance} )
             {

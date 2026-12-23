@@ -9,12 +9,15 @@ use Lemonldap::NG::Common::FormEncode;
 use HTML::Entities qw(decode_entities encode_entities);
 use XML::LibXML;
 use MIME::Base64;
+use IO::Uncompress::RawInflate;
+use URI::Escape ();
 use HTTP::Request;         # SOAP call
 use POSIX qw(strftime);    # Convert SAML2 date into timestamp
 use Time::Local;           # Convert SAML2 date into timestamp
 use Encode;                # Encode attribute values
 use URI;                   # Get metadata URL path
 use Lemonldap::NG::Portal::Main::Constants qw(
+  URIRE
   PE_OK
   PE_REDIRECT
   PE_LOGOUT_OK
@@ -23,7 +26,22 @@ use Lemonldap::NG::Portal::Main::Constants qw(
 
 with 'Lemonldap::NG::Portal::Lib::LazyLoadedConfiguration';
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
+
+# Security options applied to providers whose options do not set them: loaded
+# on demand (getSamlConfig hook, e.g. SAML federation files, #3872), or
+# declared in a configuration not written by the Manager (#4022). They match
+# the Manager defaults
+my %idpDefaultOptions = (
+    samlIDPMetaDataOptionsCheckSSOMessageSignature => 1,
+    samlIDPMetaDataOptionsCheckSLOMessageSignature => 1,
+    samlIDPMetaDataOptionsCheckTime                => 1,
+    samlIDPMetaDataOptionsCheckAudience            => 1,
+);
+my %spDefaultOptions = (
+    samlSPMetaDataOptionsCheckSSOMessageSignature => 1,
+    samlSPMetaDataOptionsCheckSLOMessageSignature => 1,
+);
 
 # PROPERTIES
 
@@ -303,6 +321,9 @@ sub load_idp_metadata {
     my ( $self, $idpConfKey, $idp_metadata, $entityID, $attributes, $options )
       = @_;
 
+    # Options not set get secure defaults
+    $options = { %idpDefaultOptions, %{ $options || {} } };
+
     # Add this IDP to Lasso::Server
     my $result = $self->addIDP( $self->lassoServer, $idp_metadata );
 
@@ -438,6 +459,9 @@ sub load_sp_metadata {
     my ( $self, $spConfKey, $sp_metadata, $entityID, $attributes, $options,
         $macros )
       = @_;
+
+    # Options not set get secure defaults
+    $options = { %spDefaultOptions, %{ $options || {} } };
 
     my $valid = 1;
 
@@ -728,6 +752,12 @@ sub checkMessage {
 
     }
 
+    # 3. Basic line of defense: messages that are too big are not given to
+    # Lasso, the caller then gets no message
+    foreach ( $request, $response ) {
+        $_ = undef if defined and !$self->checkMessageSize($_);
+    }
+
     # 4. Return values
     return ( $request, $response, $method, $relaystate, $artifact ? 1 : 0 );
 }
@@ -753,6 +783,24 @@ sub _isArtifactSamlResponse {
     else {
         return 0;
     }
+}
+
+## @method boolean checkMessageSize(string message)
+# Basic line of defense: refuse SAML messages bigger than samlMaxMessageSize
+# before giving them to Lasso. The size of the message as received is checked
+# (base64 or deflated messages are not decoded)
+# @param message SAML message
+# @return 1 if message size is acceptable
+sub checkMessageSize {
+    my ( $self, $message ) = @_;
+    my $max = $self->conf->{samlMaxMessageSize};
+    return 1 unless $max and defined $message;
+    if ( length($message) > $max ) {
+        $self->logger->error(
+            "SAML message too big (more than $max bytes), rejected");
+        return 0;
+    }
+    return 1;
 }
 
 ## @method boolean checkLassoError(Lasso::Error error, string level)
@@ -809,26 +857,22 @@ sub createServer {
       = @_;
     my $server;
 
-    # https://dev.entrouvert.org/issues/51415
-    my $save_env = $ENV{'SSL_CERT_FILE'};
-    $ENV{'SSL_CERT_FILE'} = "/dev/null";
+    {
+        # https://dev.entrouvert.org/issues/51415
+        local $ENV{'SSL_CERT_FILE'} = "/dev/null";
 
-    eval {
-        $server = Lasso::Server::new_from_buffers( $metadata, $private_key,
-            $private_key_password, $certificate );
+        eval {
+            $server = Lasso::Server::new_from_buffers(
+                $metadata,             $private_key,
+                $private_key_password, $certificate
+            );
 
-        # Set private key for encryption
-        if ( $server && $private_key_enc ) {
-            Lasso::Server::set_encryption_private_key_with_password( $server,
-                $private_key_enc, $private_key_enc_password );
-        }
-    };
-
-    if ( defined $save_env ) {
-        $ENV{'SSL_CERT_FILE'} = $save_env;
-    }
-    else {
-        delete $ENV{'SSL_CERT_FILE'};
+            # Set private key for encryption
+            if ( $server && $private_key_enc ) {
+                Lasso::Server::set_encryption_private_key_with_password(
+                    $server, $private_key_enc, $private_key_enc_password );
+            }
+        };
     }
 
     if ($@) {
@@ -904,20 +948,14 @@ sub addProvider {
         and defined $role
         and defined $metadata );
 
-    # https://dev.entrouvert.org/issues/51415
-    my $save_env = $ENV{'SSL_CERT_FILE'};
-    $ENV{'SSL_CERT_FILE'} = "/dev/null";
+    {
+        # https://dev.entrouvert.org/issues/51415
+        local $ENV{'SSL_CERT_FILE'} = "/dev/null";
 
-    eval {
-        Lasso::Server::add_provider_from_buffer( $server, $role, $metadata,
-            $public_key, $ca_cert_chain );
-    };
-
-    if ( defined $save_env ) {
-        $ENV{'SSL_CERT_FILE'} = $save_env;
-    }
-    else {
-        delete $ENV{'SSL_CERT_FILE'};
+        eval {
+            Lasso::Server::add_provider_from_buffer( $server, $role, $metadata,
+                $public_key, $ca_cert_chain );
+        };
     }
 
     return $self->checkLassoError($@);
@@ -1491,8 +1529,24 @@ sub extractRelayState {
     return 0 unless $relaystate;
     if ( $relayStateURL and $relaystate =~ /^https?:\/\// ) {
         $self->logger->debug("RelayState is a redirection URL: $relaystate");
-        $req->{urldc} = $relaystate;
-        return 1;
+        my $url = URI->new($relaystate)->as_string;
+
+        # Apply the same checks as for the "url" parameter
+        if (    $url =~ URIRE
+            and !$self->p->checkXSSAttack( 'RelayState', $url )
+            and $self->p->isTrustedUrl($url) )
+        {
+            $req->{urldc} = $url;
+            return 1;
+        }
+        $self->p->auditLog(
+            $req,
+            message => "RelayState contains an untrusted URL: $relaystate",
+            code    => "UNAUTHORIZED_REDIRECT",
+            url     => $relaystate,
+            user    => $self->p->auditUser($req),
+        );
+        return 0;
     }
     else {
 
@@ -1873,6 +1927,9 @@ sub processLogoutResponseMsg {
 sub processLogoutRequestMsg {
     my ( $self, $logout, $request ) = @_;
 
+    # Lasso aborts the process on some malformed LogoutRequest (#4002)
+    return 0 unless $self->checkLogoutRequestStructure($request);
+
     $self->lazy_load_message($request);
 
     # Process the request
@@ -1892,6 +1949,150 @@ sub processLogoutRequestMsg {
     my $expirationTime = $self->samldate2timestamp($notOnOrAfter);
 
     return ( time < $expirationTime );
+}
+
+## @method boolean checkLogoutRequestStructure(string request)
+# Lasso aborts the whole process, instead of returning an error, when it parses
+# a LogoutRequest that has not exactly one usable BaseID, NameID or EncryptedID
+# (#4002). This decodes the message as Lasso does (base64, query string with
+# deflated SAMLRequest, SOAP or XML) and checks the children Lasso reads, in the
+# order it reads them, before the message is given to Lasso
+# @param request SAML request
+# @return 1 if the request can be given to Lasso
+sub checkLogoutRequestStructure {
+    my ( $self, $request ) = @_;
+    my $samlp = Lasso::Constants::SAML2_PROTOCOL_HREF;
+    my $saml  = Lasso::Constants::SAML2_ASSERTION_HREF;
+    my $xenc  = Lasso::Constants::XMLENC_HREF;
+
+    my $lr = $self->_decodeLogoutRequest($request);
+    unless ( _isSamlElement( $lr, $samlp, 'LogoutRequest' ) ) {
+        $self->logger->error('Unable to decode SAML logout request');
+        return 0;
+    }
+
+    # The identifier must be alone. Lasso reads the children in schema order:
+    # anything else before the identifier, even text, makes it miss it. A
+    # failure when the identifier is built leaves it unset too, and Lasso has
+    # no class for BaseID
+    my @before = (
+        [ $saml,                     'Issuer' ],
+        [ Lasso::Constants::DS_HREF, 'Signature' ],
+        [ $samlp,                    'Extensions' ],
+    );
+    my @encrypted =
+      ( [ $xenc, 'EncryptedData' ], [ $xenc, 'EncryptedKey', 1 ] );
+    my @ids =
+      grep { $_->localname =~ /^(?:BaseID|NameID|EncryptedID)$/ }
+      $lr->getChildrenByTagNameNS( $saml, '*' );
+    my $id = $ids[0];
+    my $valid =
+         @ids == 1
+      && $id->localname ne 'BaseID'
+      && !$id->hasAttributeNS( 'http://www.w3.org/2001/XMLSchema-instance',
+        'type' )
+      && _samlChildrenInOrder( $lr, \@before, $id )
+      && (
+        $id->localname eq 'NameID'
+        ? !$id->getChildrenByTagName('*')->size
+        : _samlChildrenInOrder( $id, \@encrypted )
+      );
+    unless ($valid) {
+        $self->logger->error( 'SAML logout request refused: it must hold'
+              . ' exactly one valid NameID or EncryptedID' );
+        return 0;
+    }
+    return 1;
+}
+
+# Return the LogoutRequest element of a SAML message, decoded as Lasso does in
+# lasso_node_init_from_message_with_format(). Messages that Lasso would read
+# differently (NUL bytes, DTD) return undef
+sub _decodeLogoutRequest {
+    my ( $self, $msg ) = @_;
+    my $soap = Lasso::Constants::SOAP_ENV_HREF;
+    return unless defined $msg and length $msg;
+
+    # HTTP-POST binding: base64
+    $msg = decode_base64($msg) if $msg =~ m#\A[A-Za-z0-9+/\r\n]*[=\r\n]*\z#;
+    return if $msg =~ /\0/;
+
+    # SOAP or XML
+    if ( index( $msg, '<' ) >= 0 ) {
+        my $root = $self->_parseLogoutRequestXml($msg) or return;
+        return $root unless _isSamlElement( $root, $soap, 'Envelope' );
+        my @parts = $root->getChildrenByTagName('*');
+        shift @parts if _isSamlElement( $parts[0], $soap, 'Header' );
+        return unless _isSamlElement( $parts[0], $soap, 'Body' );
+        return ( $parts[0]->getChildrenByTagName('*') )[0];
+    }
+
+    # HTTP-Redirect binding: query string with a deflated SAMLRequest
+    return unless $msg =~ /[&=]/;
+    my ( $value, $encoding );
+    foreach ( split /[&;]/, $msg ) {
+        my $field = URI::Escape::uri_unescape($_);
+        return if $field =~ /\0/;
+        my ( $key, $val ) = split /=/, $field, 2;
+        next unless defined $val;
+        $encoding = $val if $key eq 'SAMLEncoding';
+        $value    = $val if $key =~ /^SAML(?:Request|Response)$/;
+    }
+    return unless defined $value;
+    return
+      if defined $encoding
+      and $encoding ne Lasso::Constants::SAML2_DEFLATE_ENCODING;
+    my $deflated = decode_base64( URI::Escape::uri_unescape($value) );
+
+    # Lasso refuses messages inflated more than 20 times
+    my $max = 20 * length($deflated);
+    my $z   = IO::Uncompress::RawInflate->new( \$deflated, Transparent => 0 )
+      or return;
+    my ( $xml, $buf, $status ) = ('');
+    while ( $status = $z->read( $buf, 65536 ) ) {
+        return if $status < 0 or length( $xml .= $buf ) > $max;
+    }
+    return if $xml =~ /\0/;
+    return $self->_parseLogoutRequestXml($xml);
+}
+
+sub _parseLogoutRequestXml {
+    my ( $self, $xml ) = @_;
+    my $doc = eval { $self->parser->parse_string($xml) };
+
+    # Lasso denies messages with a DTD
+    return unless $doc and !$doc->internalSubset;
+    return $doc->documentElement;
+}
+
+sub _isSamlElement {
+    my ( $node, $ns, $name ) = @_;
+    return (  $node
+          and $node->nodeType == XML_ELEMENT_NODE
+          and ( $node->namespaceURI // '' ) eq $ns
+          and $node->localname eq $name );
+}
+
+# Check that the children of $node, up to $stop, follow $sequence like Lasso
+# reads them: each item is [ namespace, name, repeatable ] and is optional.
+# Comments, processing instructions and blank text are ignored
+sub _samlChildrenInOrder {
+    my ( $node, $sequence, $stop ) = @_;
+    my @seq = @$sequence;
+    foreach my $child ( $node->childNodes ) {
+        my $type = $child->nodeType;
+        next if $type == XML_COMMENT_NODE or $type == XML_PI_NODE;
+        if ( $type == XML_TEXT_NODE or $type == XML_CDATA_SECTION_NODE ) {
+            next if $child->data =~ /\A[ \t\r\n]*\z/;
+            return 0;
+        }
+        return 0 unless $type == XML_ELEMENT_NODE;
+        return 1 if $stop and $child->isSameNode($stop);
+        shift @seq while @seq and !_isSamlElement( $child, @{ $seq[0] } );
+        return 0   unless @seq;
+        shift @seq unless $seq[0]->[2];
+    }
+    return 1;
 }
 
 ## @method boolean validateLogoutRequest(Lasso::Logout logout)
@@ -2222,6 +2423,9 @@ sub createArtifactResponse {
 sub processArtRequestMsg {
     my ( $self, $profile, $request ) = @_;
 
+    # SOAP endpoint, the message does not come from checkMessage()
+    return 0 unless $self->checkMessageSize($request);
+
     # Login profile
     if ( $profile->isa("Lasso::Login") ) {
 
@@ -2402,6 +2606,9 @@ sub validateAttributeRequest {
 sub processAttributeRequest {
     my ( $self, $server, $request ) = @_;
     my $query;
+
+    # SOAP endpoint, the message does not come from checkMessage()
+    return unless $self->checkMessageSize($request);
 
     # Create assertion query
     return unless ( $query = $self->createAssertionQuery($server) );
@@ -2899,8 +3106,9 @@ sub sendLogoutRequestToProvider {
                 name => $providerName,
             }
         );
-        $req->data->{cspChildSrc}->{ $self->p->cspGetHost( $logout->msg_url ) }
-          = 1;
+        if ( my $h = $self->p->cspGetHost( $logout->msg_url ) ) {
+            $req->data->{cspChildSrc}->{$h} = 1;
+        }
     }
 
     # HTTP-SOAP
@@ -3826,6 +4034,10 @@ Process logout response message
 =head2 processLogoutRequestMsg
 
 Process logout request message
+
+=head2 checkLogoutRequestStructure
+
+Refuse a logout request that Lasso cannot parse safely
 
 =head2 validateLogoutRequest
 

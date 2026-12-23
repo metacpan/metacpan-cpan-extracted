@@ -679,3 +679,19 @@ int32_t SPVM__UV__Loop__udp_init(SPVM_ENV* env, SPVM_VALUE* stack) {
   
   return 0;
 }
+
+int32_t SPVM__UV__Loop__fork(SPVM_ENV* env, SPVM_VALUE* stack) {
+  
+  SPVM_OBJ* obj_uv_loop = stack[0].oval;
+  
+  uv_loop_t* uv_loop = env->get_pointer(env, stack, obj_uv_loop);
+  assert(uv_loop);
+  
+  int32_t status = uv_loop_fork(uv_loop);
+  
+  if (!(status == 0)) {
+    return env->die(env, stack, "uv_loop_fork failed. status=%d (%s).", __func__, FILE_NAME, __LINE__, status, uv_strerror(status));
+  }
+  
+  return 0;
+}

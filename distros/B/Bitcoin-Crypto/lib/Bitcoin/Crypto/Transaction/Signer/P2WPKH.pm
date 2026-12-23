@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction::Signer::P2WPKH;
-$Bitcoin::Crypto::Transaction::Signer::P2WPKH::VERSION = '4.006';
+$Bitcoin::Crypto::Transaction::Signer::P2WPKH::VERSION = '4.007';
 use v5.14;
 use warnings;
 

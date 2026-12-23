@@ -7,13 +7,13 @@ use Test::More;
 use VPNDetection;
 use VPNDetectionTest::Origin;
 
-# A key past its organization's allowance gets the basics: no `is_vpn`, no AS
+# A key past its organization's quota gets the basics: no `is_vpn`, no AS
 # `type`, and `cap_reached` true. Such an answer raises `quota_exceeded` in a
 # lookup, my_ip and a batch entry alike, carrying the basics as its `result`, and
 # there `is_vpn` reads as absent: the key is not in the hash and the reader gives
 # undef. One that is served still reads as served, and a null or a wrong type is
-# still a retried server_error. A lookup with no key past its address's lookups
-# for the day is a 429 without Retry-After, sent once, with the API's own words.
+# still a retried server_error. A lookup with no key past its address's quota is
+# a 429 without Retry-After, sent once, with the API's own words.
 
 my $basics = {
     ip => '9.9.9.9', is_relay => \0, is_tor => \0, is_anycast => \0, cap_reached => \1,
@@ -129,9 +129,9 @@ subtest 'an is_vpn that is null or of the wrong type is a retried server_error' 
     }
 };
 
-subtest 'a keyless lookup or batch past the address day is sent once, with the API\'s words' => sub {
-    my $words = 'lookups without an API key are used up for today; a free key answers on: '
-        . 'https://app.vpndetection.io/auth/signup';
+subtest 'a keyless lookup or batch past the address quota is sent once, with the API\'s words' => sub {
+    my $words = 'this address\'s quota without an API key is used until it resets; a free key answers on: '
+        . 'https://app.vpndetection.io/auth/signup?utm_source=api&utm_medium=referral&utm_campaign=keyless-limit';
     my $spent = VPNDetectionTest::Origin->new(sub { $_[0]->render(json => { error => $words }, status => 429) });
     my $keyless = VPNDetection->new(base_url => $spent->url, retries => 2, cache_size => 0);
 

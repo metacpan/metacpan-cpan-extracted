@@ -10,6 +10,7 @@ use warnings;
 use Test::More;
 use Test::Output;
 use File::Path;
+use POSIX ();
 use JSON;
 
 BEGIN {
@@ -444,6 +445,68 @@ subtest 'History commands' => sub {
         sub { $cli->run( "history", {}, "lastsuccessdate", "rtyler" ); } );
     is( $stdout, '', "No stdout on missing history" );
     like( $stderr, qr/No login history found/, "Error message on stderr" );
+};
+
+subtest 'dropPrivileges' => sub {
+    require Lemonldap::NG::Common::Util;
+    Lemonldap::NG::Common::Util->import('dropPrivileges');
+    if ( $> != 0 ) {
+        my $uid = $>;
+        ok( dropPrivileges( 'nobody', 'nogroup' ), 'no-op when not root' );
+        is( $>, $uid, 'uid unchanged' );
+        ok( dropPrivileges( 'no-such-user-x', 'no-such-group-x' ),
+            'no-op even with unknown account' );
+        return;
+    }
+
+    # Root: run each check in a forked child
+    my $child = sub {
+        my ($code) = @_;
+        my $pid = fork();
+        die "fork: $!" unless defined $pid;
+        if ( !$pid ) {
+            my $r = eval { $code->() };
+            POSIX::_exit( $r ? 0 : 1 );
+        }
+        waitpid $pid, 0;
+        return $? >> 8;
+    };
+  SKIP: {
+        skip 'nobody user or group missing', 4
+          unless defined getpwnam('nobody')
+          and defined getgrnam('nogroup');
+        my $uid = getpwnam('nobody');
+        my $gid = getgrnam('nogroup');
+        isnt(
+            $child->(
+                sub { dropPrivileges( 'no-such-user-x', 'nogroup' ); 1 }
+            ),
+            0,
+            'unknown user dies'
+        );
+        isnt(
+            $child->(
+                sub { dropPrivileges( 'nobody', 'no-such-group-x' ); 1 }
+            ),
+            0,
+            'unknown group dies'
+        );
+        is(
+            $child->(
+                sub {
+                    dropPrivileges( 'nobody', 'nogroup' ) or return 0;
+                    my ($g) = split / /, $);
+                          $> == $uid
+                      and $< == $uid
+                      and $g == $gid
+                      and $) eq "$gid $gid";
+                }
+            ),
+            0,
+            'drop to nobody:nogroup'
+        );
+        is( $>, 0, 'parent still root' );
+    }
 };
 
 rmtree $dir;

@@ -174,7 +174,7 @@ subtest "Make sure token endpoint loads RP" => sub {
             payload => {
                 iss => "hookclient",
                 sub => "hookclient",
-                aud => "auth.example.com",
+                aud => "http://auth.op.com/oauth2/token",
                 exp => ( time + 100 ),
             },
             alg => "RS256",

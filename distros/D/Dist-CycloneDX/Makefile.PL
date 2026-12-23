@@ -21,8 +21,11 @@ my %WriteMakefileArgs = (
     "Cpanel::JSON::XS" => "4.09",
     "Email::Address::XS" => 0,
     "LWP::UserAgent" => 0,
+    "List::Util" => 0,
+    "Module::CoreList" => 0,
     "Module::Load" => 0,
     "Moo" => 1,
+    "PerlX::Maybe" => 0,
     "SBOM::CycloneDX" => "1.09",
     "Scalar::Util" => 0,
     "Types::Common" => 0,
@@ -30,7 +33,8 @@ my %WriteMakefileArgs = (
     "URI::PackageURL" => 0,
     "URI::Template" => 0,
     "experimental" => 0,
-    "namespace::clean" => 0
+    "namespace::clean" => 0,
+    "version" => "0.77"
   },
   "TEST_REQUIRES" => {
     "Digest::SHA" => 0,
@@ -48,7 +52,7 @@ my %WriteMakefileArgs = (
     "strict" => 0,
     "warnings" => 0
   },
-  "VERSION" => "v0.3.0",
+  "VERSION" => "v0.4.2",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -66,10 +70,13 @@ my %FallbackPrereqs = (
   "IO::Handle" => 0,
   "IPC::Open3" => 0,
   "LWP::UserAgent" => 0,
+  "List::Util" => 0,
+  "Module::CoreList" => 0,
   "Module::Load" => 0,
   "Module::Metadata" => 0,
   "Moo" => 1,
   "Path::Tiny" => 0,
+  "PerlX::Maybe" => 0,
   "SBOM::CycloneDX" => "1.09",
   "Scalar::Util" => 0,
   "Test2::Require::Internet" => 0,
@@ -83,6 +90,7 @@ my %FallbackPrereqs = (
   "experimental" => 0,
   "namespace::clean" => 0,
   "strict" => 0,
+  "version" => "0.77",
   "warnings" => 0
 );
 

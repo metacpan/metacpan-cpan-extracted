@@ -6,6 +6,7 @@ use LWP::UserAgent;
 use LWP::Protocol::PSGI;
 use MIME::Base64;
 use JSON;
+use Lemonldap::NG::Common::JWT qw(getAccessTokenSessionId);
 
 BEGIN {
     require 't/test-lib.pm';
@@ -68,6 +69,7 @@ my $op = LLNG::Manager::Test->new( {
             oidcServicePrivateKeySig            => oidc_key_op_private_sig,
             oidcServicePublicKeySig             => oidc_cert_op_public_sig,
             oidcServiceAllowDynamicRegistration => 1,
+            oidcServiceAllowImplicitFlow        => 1,
             customPlugins                       => 't::OidcHookPlugin',
         }
     }
@@ -361,6 +363,38 @@ is( $json->{custom_grant}, 1,
 is( $json->{grant_type}, "urn:test:custom_grant",
     "Correct grant_type in hook response" );
 
+# Hook rejecting the request with an error code
+$query = "grant_type=urn:test:rejected";
+ok(
+    $res = $op->_post(
+        "/oauth2/token",
+        IO::String->new($query),
+        accept => 'application/json',
+        length => length($query),
+        custom => {
+            HTTP_AUTHORIZATION => "Basic " . encode_base64("oauth:service"),
+        },
+    ),
+    "oidcGotTokenRequest hook rejected the request"
+);
+expectReject( $res, 400, "invalid_request" );
+
+# Hook returning an unusable code
+$query = "grant_type=urn:test:unusable_code";
+ok(
+    $res = $op->_post(
+        "/oauth2/token",
+        IO::String->new($query),
+        accept => 'application/json',
+        length => length($query),
+        custom => {
+            HTTP_AUTHORIZATION => "Basic " . encode_base64("oauth:service"),
+        },
+    ),
+    "oidcGotTokenRequest hook returned an unusable code"
+);
+expectReject( $res, 500, "server_error" );
+
 # --------------------------------------------------------------------------
 # Test oidcGenerateRefreshToken hook
 # --------------------------------------------------------------------------
@@ -491,6 +525,32 @@ $json = expectJSON($res);
 ok( $json->{access_token},
     'Offline refresh: normal refresh works after PE_SENDRESPONSE' );
 
+# --------------------------------------------------------------------------
+# Test oidcGenerateAccessTokenSession hook
+# --------------------------------------------------------------------------
+note "Testing oidcGenerateAccessTokenSession hook";
+
+# Get a new code and exchange it - hook is called during token generation
+$code = codeAuthorize(
+    $op, $idpId,
+    {
+        response_type => 'code',
+        scope         => 'openid',
+        client_id     => 'rpid',
+        state         => 'teststate7',
+        redirect_uri  => 'http://rp2.com/',
+    }
+);
+$json = expectJSON( codeGrant( $op, 'rpid', $code, "http://rp2.com/" ) );
+ok( $json->{access_token}, "Access token present" );
+
+# Verify hook added data to access token session
+my $at_session_id = getAccessTokenSessionId( $json->{access_token} );
+ok( $at_session_id, "Got access token session ID from JWT" );
+my $at_session = getSamlSession($at_session_id);
+is( $at_session->data->{at_session_hook}, "hooked_rp",
+    "oidcGenerateAccessTokenSession hook added custom data to session" );
+
 # Testing oidcGenerateMetadata hook
 note "Testing oidcGenerateMetadata hook";
 ok(
@@ -569,16 +629,38 @@ my $savedConf = from_json(
 );
 my ($newRpKey) =
   grep {
-    ( $savedConf->{oidcRPMetaDataOptions}->{$_}
-          ->{oidcRPMetaDataOptionsClientID} || '' ) eq $json->{client_id}
+    ( $savedConf->{oidcRPMetaDataOptions}->{$_}->{oidcRPMetaDataOptionsClientID}
+          || '' ) eq $json->{client_id}
   } keys %{ $savedConf->{oidcRPMetaDataOptions} };
 ok( $newRpKey, "Newly registered RP found in saved configuration" );
 is(
     $savedConf->{oidcRPMetaDataOptions}->{$newRpKey}
       ->{oidcRPMetaDataOptionsBypassConsent},
-    1,
-    "oidcRegisterClient hook set BypassConsent on the new RP"
+    1, "oidcRegisterClient hook set BypassConsent on the new RP"
 );
+
+# --------------------------------------------------------------------------
+# Test access token creation failure in the implicit flow
+# --------------------------------------------------------------------------
+note "Testing access token creation failure in the implicit flow";
+
+$t::OidcHookPlugin::accessTokenError = 1;
+$res = authorize(
+    $op, $idpId,
+    {
+        response_type => 'id_token token',
+        scope         => 'openid',
+        client_id     => 'rpid',
+        state         => 'teststate4',
+        nonce         => 'testnonce',
+        redirect_uri  => 'http://rp2.com/',
+    }
+);
+my ($implicit_error) =
+  expectRedirection( $res, qr{http://rp2\.com/#.*error=([^&]*)} );
+is( $implicit_error, 'server_error',
+    "Access token creation failure is reported as an error" );
+$t::OidcHookPlugin::accessTokenError = 0;
 
 clean_sessions();
 done_testing();

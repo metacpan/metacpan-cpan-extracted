@@ -3,21 +3,16 @@ package App::perlc;
 use strict;
 use warnings;
 
-our $VERSION = '0.056';
+our $VERSION = '0.057';
 
 use Carp qw(confess);
-use Data::Dump qw(pp);
-use List::Util qw(
-    all
-    any
-);
-use MooseX::Singleton;
-use Path::Tiny qw(path);
+use Moose;
 
 use App::perlc::CLI;
 use App::perlc::Git;
 use App::perlc::LibEntry;
 use App::perlc::LibPath;
+use App::perlc::Path qw(path);
 use App::perlc::Perlcrc;
 use App::perlc::Plugin;
 use App::perlc::PluginBuild;
@@ -25,11 +20,12 @@ use App::perlc::RelativeFile;
 use App::perlc::Runtime;
 use App::perlc::UsageError;
 use App::perlc::Util qw(
+    all
+    any
     natural_sort_cmp
+    perl_literal
     perl_pkg_to_file
 );
-
-use namespace::autoclean;
 
 has 'argv' => (
     is      => 'ro',
@@ -78,7 +74,7 @@ has 'instance_for_plugin' => (
 has 'tempdir_path' => (
     is      => 'ro',
     lazy    => 1,
-    default => sub { Path::Tiny->tempfile()->parent },
+    default => sub { App::perlc::Path->tempfile()->parent },
 );
 
 has 'script_path' => (
@@ -87,8 +83,37 @@ has 'script_path' => (
     default => sub { path($0) },
 );
 
+# The one App::perlc of a run, which Perlcrc reads the command line from
+{
+    my $instance;
+
+    sub initialize {
+        my ( $class, %args ) = @_;
+
+        my $argv = delete $args{argv} or confess 'argv is required';
+
+        confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
+        confess 'App::perlc is already initialized'          if $instance;
+
+        $instance = $class->new( argv => $argv );
+
+        return $instance;
+    }
+
+    sub instance {
+        return $instance || confess 'App::perlc is not initialized';
+    }
+
+    # So initialize can be called again
+    sub clear_instance {
+        undef $instance;
+
+        return;
+    }
+}
+
 # Kept on LibPath, so the checked process reads them without App::perlc or
-# Path::Tiny.  Set from the dir as given or found, undef to unset; read as its
+# App::perlc::Path.  Set from the dir as given or found, undef to unset; read as its
 # real path
 sub lib_path {
     my ( $self, @given_lib_path ) = @_;
@@ -123,7 +148,7 @@ sub build_script {
     # A mistake in the options or .perlcrc, a usage error: says why, and where
     # the usage is
     if ( !eval { $self->process_configuration; 1 } ) {
-        my $usage_error = App::perlc::UsageError->caught($@) // die $@;
+        my $usage_error = App::perlc::UsageError->caught($@) or die $@;
 
         ( my $script = $0 ) =~ s{.*/}{};
 
@@ -158,10 +183,6 @@ sub build_script {
     my %is_listed_hook = map  { $_ => 1 } map { $_->runtime_hooks } @runtime_plugins;
     my @runtime_hooks  = grep { $is_listed_hook{$_} } App::perlc::Runtime::RUNTIME_HOOKS();
 
-    # Lined up beneath hooks => and plugins =>
-    ( my $runtime_hooks_dump   = pp( \@runtime_hooks ) )   =~ s/\n/\n        /g;
-    ( my $runtime_plugins_dump = pp( \@runtime_plugins ) ) =~ s/\n/\n        /g;
-
     my $fh = $self->open_script;
 
     $fh->print(<<"END_OF_HEADER");
@@ -172,18 +193,18 @@ sub build_script {
 use strict;
 use warnings;
 
-use lib @{[ pp( $self->perlc_lib_dir ) ]};
+use lib @{[ perl_literal( $self->perlc_lib_dir ) ]};
 
 use App::perlc::Runtime;
 
 my \$perlc;
 BEGIN {
     \$perlc = App::perlc::Runtime->new(
-        lib_dir       => @{[ pp( $self->lib_path->stringify ) ]},
-        given_lib_dir => @{[ pp( $self->given_lib_path->stringify ) ]},
+        lib_dir       => @{[ perl_literal( $self->lib_path->stringify ) ]},
+        given_lib_dir => @{[ perl_literal( $self->given_lib_path->stringify ) ]},
         package_count => @{[ scalar @relative_files ]},
-        hooks         => $runtime_hooks_dump,
-        plugins       => $runtime_plugins_dump,
+        hooks         => @{[ perl_literal( \@runtime_hooks ) ]},
+        plugins       => @{[ perl_literal( \@runtime_plugins ) ]},
     );
     \$perlc->on_runtime_setup();
 }
@@ -197,7 +218,7 @@ END_OF_HEADER
             next if $is_seen_namespace{ $namespace->pkg }++;
 
             # Spaces align namespace with packages after it in generated script
-            $fh->print(qq{BEGIN { \$perlc->on_runtime_namespace_start(       @{[ pp( $namespace->pkg ) ]}); }\n});
+            $fh->print(qq{BEGIN { \$perlc->on_runtime_namespace_start(       @{[ perl_literal( $namespace->pkg ) ]}); }\n});
         }
 
         my $pkg = $relative_file->pkg;
@@ -249,7 +270,7 @@ sub process_configuration {
     # No lib dir, or an invalid .perlcrc: --help prints anyway, even beside an
     # invalid option, without custom options, saying why
     if ( !$perlcrc ) {
-        my $usage_error = App::perlc::UsageError->caught($@) // die $@;
+        my $usage_error = App::perlc::UsageError->caught($@) or die $@;
 
         if ( $cli_initial->help ) {
             $cli_initial->print_help( perlcrc_error => $usage_error );
@@ -262,6 +283,9 @@ sub process_configuration {
     if ( $cli_initial->help ) {
         $cli_initial->print_help( perlcrc => $perlcrc );
     }
+
+    # Before the strict parse, which would report a mistyped option's value instead
+    $perlcrc->validate_config_words;
 
     # Strict, with the custom options: any other argument a usage error
     my $strict_cli_initial = App::perlc::CLI->new_from_argv( argv => $self->argv, perlcrc => $perlcrc );
@@ -388,7 +412,7 @@ sub find_lib_dir {
 sub search_cwd {
     my ( $self, $dir ) = @_;
 
-    $dir = path( $dir // Path::Tiny->cwd )->absolute;
+    $dir = path( $dir || App::perlc::Path->cwd )->absolute;
 
     my ( $cwd_git_root, @cwd_lib_dirs );
 
@@ -421,7 +445,7 @@ sub search_cwd {
 sub get_inc_lib_dirs {
     my ( $self, %args ) = @_;
 
-    my $cwd_lib_dirs = delete $args{cwd_lib_dirs} // [];
+    my $cwd_lib_dirs = delete $args{cwd_lib_dirs} || [];
 
     confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
 
@@ -440,7 +464,7 @@ sub get_inc_lib_dirs {
 
         # Load error names the file, as warning does: "it" instead
         if ( !eval { $perlcrc->load; 1 } ) {
-            my $usage_error = App::perlc::UsageError->caught($@) // die $@;
+            my $usage_error = App::perlc::UsageError->caught($@) or die $@;
             my $load_error  = "$usage_error";
 
             my $perlcrc_path = $perlcrc->path;
@@ -514,7 +538,7 @@ sub process_plugins {
         }
     }
 
-    for my $module_and_config_string ( @{ $self->cli_final->plugin // [] } ) {
+    for my $module_and_config_string ( @{ $self->cli_final->plugin || [] } ) {
         my ( $module, $config_string ) = split /=/, $module_and_config_string, 2;
 
         # Module still loaded, its config string checked once filled in
@@ -583,7 +607,7 @@ sub determine_script_id {
     # Dir tells repos apart in shared tempdir; branch, work within one
     my $dir_name = $git_root->basename;
 
-    my $branch = App::perlc::Git->new( root => $git_root )->branch // return $dir_name;
+    my $branch = App::perlc::Git->new( root => $git_root )->branch or return $dir_name;
     $branch =~ s/[^\w.-]/-/g;
 
     # A worktree is often already named after its branch

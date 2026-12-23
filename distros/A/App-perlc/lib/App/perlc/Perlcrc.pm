@@ -3,7 +3,6 @@ package App::perlc::Perlcrc;
 use strict;
 use warnings;
 
-use List::Util qw(any);
 use Moose;
 use YAML::Tiny ();
 
@@ -11,12 +10,14 @@ use YAML::Tiny ();
 use App::perlc ();
 use App::perlc::CLI;
 use App::perlc::LibEntry;
+use App::perlc::Path;
 use App::perlc::Perlcrc::CustomOption;
 use App::perlc::Perlcrc::CustomOptions;
 use App::perlc::UsageError;
-use App::perlc::Util qw(whole_word_regex);
-
-use namespace::autoclean;
+use App::perlc::Util qw(
+    any
+    whole_word_regex
+);
 
 # Lib dir's .perlcrc: marks dir for perlc to find, holds defaults saved with
 # perlc config add.  Defaults: a CLI object with only Savable options given, saved
@@ -68,7 +69,7 @@ END
 # Dir holding the .perlcrc; not saved
 has 'dir' => (
     is       => 'ro',
-    isa      => 'Path::Tiny',
+    isa      => 'App::perlc::Path',
     required => 1,
 );
 
@@ -206,7 +207,7 @@ sub load {
         App::perlc::UsageError->throw("$path has unknown fields: @unknown");
     }
 
-    my $namespaces = $hash->{namespaces} // [];
+    my $namespaces = $hash->{namespaces} || [];
 
     # grep, not List::Util's any: $_ seemed lost here on Perl 5.14 (#484)
     my @malformed_namespaces
@@ -219,8 +220,8 @@ sub load {
     }
 
     # Each validated before any set, so a badly formed .perlcrc sets none
-    my $default_cli    = App::perlc::CLI->FROM_HASH( $hash->{default_cli}                       // {}, $path, 'default_cli' );
-    my $custom_options = App::perlc::Perlcrc::CustomOptions->FROM_HASH( $hash->{custom_options} // [], $path, 'custom_options' );
+    my $default_cli    = App::perlc::CLI->FROM_HASH( $hash->{default_cli}                       || {}, $path, 'default_cli' );
+    my $custom_options = App::perlc::Perlcrc::CustomOptions->FROM_HASH( $hash->{custom_options} || [], $path, 'custom_options' );
 
     $self->namespaces( [ sort @$namespaces ] );
     $self->_set_default_cli($default_cli);
@@ -275,7 +276,9 @@ sub does_string_hold_value_token_being_added {
 
     return 0 if !$cli->is_config_action('add');
 
-    my $name        = $cli->custom_option_name // return 0;
+    my $name = $cli->custom_option_name;
+    return 0 if !defined $name;
+
     my $value_token = $cli->custom_option_value_token;
 
     if ( !defined $value_token && $self->custom_options->is_saved($name) ) {
@@ -317,31 +320,42 @@ sub format_option {
     return $output;
 }
 
-# perlc config's words, and --description, which only config add <name> takes
-sub validate_config_command {
+# perlc config's action, and its name: a saved custom option, or a new one to
+# add.  Needs only the lenient parse
+sub validate_config_words {
     my $self = shift;
 
     my $cli    = $self->cli_initial;
     my $action = $cli->config_action;
     my $name   = $cli->custom_option_name;
 
-    if ( defined $action ) {
-        if ( !any { $action eq $_ } App::perlc::CLI::CONFIG_ACTIONS() ) {
-            App::perlc::UsageError->throw("Unknown config action: $action.  It may be add, delete or list.");
-        }
+    return if !defined $action;
 
-        if ( $cli->is_config_action('add') || $cli->is_config_action('delete') ) {
-            $cli->validate_only_savable( allow_global_and_config_only => 1 );
-        }
-    }
-
-    # Given even without perlc config
-    if ( defined $cli->description && !( $cli->is_config_action('add') && defined $name ) ) {
-        App::perlc::UsageError->throw('--description is only for perlc config add <name>.');
+    if ( !any { $action eq $_ } App::perlc::CLI::CONFIG_ACTIONS() ) {
+        App::perlc::UsageError->throw("Unknown config action: $action.  It may be add, delete or list.");
     }
 
     if ( defined $name && !$self->custom_options->is_saved($name) ) {
         $self->_validate_new_custom_option;
+    }
+
+    return;
+}
+
+# The rest of perlc config's command line, from the strict parse, and
+# --description, which only config add <name> takes
+sub validate_config_command {
+    my $self = shift;
+
+    my $cli = $self->cli_initial;
+
+    if ( $cli->is_config_action('add') || $cli->is_config_action('delete') ) {
+        $cli->validate_only_savable( allow_global_and_config_only => 1 );
+    }
+
+    # Given even without perlc config
+    if ( defined $cli->description && !( $cli->is_config_action('add') && defined $cli->custom_option_name ) ) {
+        App::perlc::UsageError->throw('--description is only for perlc config add <name>.');
     }
 
     if ( $cli->is_config_action('add') ) {
@@ -352,7 +366,7 @@ sub validate_config_command {
 }
 
 # Custom option not saved yet: only add creates one, with a valid name and a
-# --description
+# --description.  Else maybe a mistyped built-in option, so the error says both
 sub _validate_new_custom_option {
     my $self = shift;
 
@@ -360,7 +374,7 @@ sub _validate_new_custom_option {
     my $name = $cli->custom_option_name;
 
     if ( !$cli->is_config_action('add') ) {
-        App::perlc::UsageError->throw("The custom option $name is not saved.");
+        App::perlc::UsageError->throw("--$name is neither a perlc option nor a saved custom option.");
     }
 
     if ( my $error = App::perlc::Perlcrc::CustomOption->name_error($name) ) {
@@ -368,7 +382,8 @@ sub _validate_new_custom_option {
     }
 
     if ( !defined $cli->description ) {
-        App::perlc::UsageError->throw("The custom option $name is new, so needs a --description.");
+        App::perlc::UsageError->throw(
+            "--$name is neither a perlc option nor a saved custom option.  To add it, give a --description.");
     }
 
     return;
@@ -382,7 +397,8 @@ sub _validate_option_value_token {
 
     my $cli         = $self->cli_initial;
     my $name        = $cli->custom_option_name;
-    my $value_token = $cli->custom_option_value_token // return;
+    my $value_token = $cli->custom_option_value_token;
+    return if !defined $value_token;
 
     if ( my $error = App::perlc::Perlcrc::CustomOption->value_token_error($value_token) ) {
         App::perlc::UsageError->throw("In $name=$value_token, the value token $error.");

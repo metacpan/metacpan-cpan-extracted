@@ -1,0 +1,12 @@
+{
+  "name": "donut",
+  "title": "The Donut Clock",
+  "function": "donuttime",
+  "description": "A clock with a donut (or a danish, or a bear claw) at each hour. Mmmm, donuts.",
+  "url": "https://www.sushiclock.com/donut.html",
+  "hours": [
+    "Glazed Donut", "Chocolate Bar", "Cinnamon Roll", "Cheese & Strawberry Danish",
+    "Glazed Twist", "Powdered Sugar Donut", "Bear Claw", "Blueberry Muffin",
+    "Maple Donut", "Chocolate Donut w/Peanuts", "Plain Old Fashioned", "Apple Turnover"
+  ]
+}

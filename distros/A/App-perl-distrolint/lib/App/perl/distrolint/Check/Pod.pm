@@ -6,7 +6,7 @@
 use v5.36;
 use Object::Pad 0.807;
 
-class App::perl::distrolint::Check::Pod 0.09;
+class App::perl::distrolint::Check::Pod 0.10;
 
 apply App::perl::distrolint::CheckRole::EachFile;
 apply App::perl::distrolint::CheckRole::TreeSitterPerl;
@@ -73,6 +73,9 @@ method run ( $app )
 my $HEAD_QUERY = <<'EOF';
 (command_paragraph
    (command) @command
+   _ @content) @para
+(for_paragraph
+   (for_command) @command
    _ @content) @para
 (plain_paragraph
    _ @content) @para

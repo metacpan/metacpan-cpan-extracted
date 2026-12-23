@@ -410,6 +410,28 @@ ENDKEY
 
     my $id = login_and_check_display($client);
 
+    # A non-array transports value must be ignored, not die after the
+    # attestation has been validated
+    subtest 'non-array transports' => sub {
+        my $wa = $portal->loadedModules->{
+            'Lemonldap::NG::Portal::2F::Register::WebAuthn'};
+        ok( $wa, 'WebAuthn registration module is loaded' );
+        for my $bad ( '"usb"', '5', '{}', 'true' ) {
+            my $str = eval {
+                $wa->_serializeTransportsFromJsonResponse(
+                    '{"response":{"transports":' . $bad . '}}' );
+            };
+            is( $@,   '', "no die for transports=$bad" ) or diag $@;
+            is( $str, '', "transports=$bad is ignored" );
+        }
+        is(
+            $wa->_serializeTransportsFromJsonResponse(
+                '{"response":{"transports":["usb","nfc",5,null]}}'),
+            'usb,nfc',
+            'only plain strings are kept'
+        );
+    };
+
     my $user_handle_1 =
       register_new_device( $client, $id, $webauthn_tester_1, "MyFirstDevice",
         [] );

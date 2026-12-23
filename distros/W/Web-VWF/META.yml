@@ -34,11 +34,11 @@ no_index:
   package:
     - Data::Throttler::Backend::VWF
 recommends:
+  CGI::Alert: '0'
   Filesys::Df: '0'
   Mail::DKIM: '0'
 requires:
   CGI::ACL: '0.06'
-  CGI::Alert: '0'
   CGI::Carp: '0'
   CGI::IDS: '0'
   CGI::Info: '1.14'
@@ -115,5 +115,5 @@ requires:
 resources:
   bugtracker: https://github.com/nigelhorne/Web-VWF/issues
   repository: https://github.com/nigelhorne/Web-VWF.git
-version: 0.005.0
-x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+version: 0.005.1
+x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

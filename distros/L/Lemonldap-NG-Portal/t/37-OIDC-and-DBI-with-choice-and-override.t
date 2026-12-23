@@ -136,6 +136,7 @@ SKIP: {
     ok( $res = $rp->_get( '/', query => 'test=oidc', accept => 'text/html' ),
         'Unauth RP request' );
     count(1);
+    my $rpPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
     my $url;
     ( $url, $query ) =
       expectRedirection( $res,
@@ -184,7 +185,7 @@ SKIP: {
             '/',
             query  => $query,
             accept => 'text/html',
-            cookie => 'lemonldappdata=%7B%22_choice%22%3A%22oidc%22%7D'
+            cookie => $rpPdata
         ),
         'Call openidconnectcallback on RP'
     );

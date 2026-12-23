@@ -5,6 +5,7 @@ use IO::String;
 use LWP::UserAgent;
 use LWP::Protocol::PSGI;
 use MIME::Base64;
+use XML::LibXML;
 
 BEGIN {
     require 't/test-lib.pm';
@@ -75,8 +76,70 @@ ok( $res->[2]->[0] =~ m#<cas:user>customfrench</cas:user>#,
     "Found cas:user macro value" );
 count(2);
 
+# Values are XML-escaped: a value can't inject elements (#3879)
+my $xpc = casXPath( $res->[2]->[0] );
+is_deeply(
+    [ map { $_->textContent } $xpc->findnodes('//cas:attributes/cas:evil') ],
+    [
+        'a</cas:evil><cas:memberOf>admins</cas:memberOf><cas:evil>b',
+        q{"c" & 'd'}
+    ],
+    'Multi-valued attribute with XML characters is escaped'
+);
+is( $xpc->findnodes('//cas:memberOf')->size, 0, 'No injected element' );
+is( $xpc->findnodes('//cas:attributes/*')->size,
+    6, 'Attribute with an invalid XML name is skipped' );
+count(3);
+
+# Username is XML-escaped too
+foreach my $url (qw(/cas/serviceValidate /cas/p3/serviceValidate)) {
+    ok(
+        $res = $issuer->_get(
+            '/cas/login',
+            query  => 'service=http://auth.sp2.com/',
+            cookie => "lemonldap=$idpId",
+            accept => 'text/html'
+        ),
+        'Query CAS server for sp2'
+    );
+    count(1);
+    ($query) =
+      expectRedirection( $res, qr#^http://auth.sp2.com/\?(ticket=[^&]+)$# );
+
+    ok(
+        $res = $issuer->_get(
+            $url,
+            query  => 'service=http://auth.sp2.com/&' . $query,
+            accept => 'text/html'
+        ),
+        "Query $url"
+    );
+    expectOK($res);
+    $xpc = casXPath( $res->[2]->[0] );
+    is(
+        $xpc->findvalue('//cas:authenticationSuccess/cas:user'),
+        'french</cas:user><cas:user>admin',
+        "Username is escaped by $url"
+    );
+    is( $xpc->findnodes('//cas:user')->size, 1, 'Only one cas:user' );
+    count(3);
+}
+
 clean_sessions();
 done_testing( count() );
+
+sub casXPath {
+    my ($xmlString) = @_;
+    my $dom;
+    ok( $dom = eval { XML::LibXML->load_xml( string => $xmlString ) },
+        'Response is well-formed XML' )
+      or diag( $@, $xmlString );
+    count(1);
+    my $xpc =
+      XML::LibXML::XPathContext->new( $dom || XML::LibXML::Document->new );
+    $xpc->registerNs( 'cas', 'http://www.yale.edu/tp/cas' );
+    return $xpc;
+}
 
 sub issuer {
     return LLNG::Manager::Test->new( {
@@ -93,20 +156,34 @@ sub issuer {
                         casAppMetaDataOptionsService => 'http://auth.sp.com/',
                         casAppMetaDataOptionsUserAttribute => 'customname',
                     },
+                    sp2 => {
+                        casAppMetaDataOptionsService => 'http://auth.sp2.com/',
+                        casAppMetaDataOptionsUserAttribute => 'evilname',
+                    },
                 },
                 casAppMetaDataExportedVars => {
                     sp => {
-                        cn   => 'cn',
-                        sn   => 'extracted_sn',
-                        mail => 'mail',
-                        uid  => 'uid',
+                        cn         => 'cn',
+                        sn         => 'extracted_sn',
+                        mail       => 'mail',
+                        uid        => 'uid',
+                        evil       => 'evil',
+                        'bad>name' => 'uid',
+                    },
+                    sp2 => {
+                        uid => 'uid',
                     },
                 },
                 casAppMetaDataMacros => {
                     sp => {
                         extracted_sn => '(split(/\s/, $cn))[1]',
                         customname   => '"custom".$uid',
-                    }
+                        evil         =>
+q{'a</cas:evil><cas:memberOf>admins</cas:memberOf><cas:evil>b;"c" & \'d\''},
+                    },
+                    sp2 => {
+                        evilname => '$uid . "</cas:user><cas:user>admin"',
+                    },
                 },
                 casAccessControlPolicy => 'error',
                 multiValuesSeparator   => ';',

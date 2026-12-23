@@ -8,7 +8,7 @@
 #                  of lemonldap-ng.ini) and underlying handler configuration
 package Lemonldap::NG::Portal::Main::Init;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 package Lemonldap::NG::Portal::Main;
 
@@ -51,7 +51,7 @@ has _macros     => ( is => 'rw' );
 has _groups     => ( is => 'rw' );
 has _jsRedirect => ( is => 'rw' );
 
-# TrustedDomain regexp
+# TrustedDomain regexp (matches host names only)
 has trustedDomainsRe         => ( is => 'rw' );
 has additionalTrustedDomains => ( is => 'rw', default => sub { [] } );
 
@@ -399,15 +399,24 @@ sub reloadConf {
     if (    $self->conf->{trustedDomains}
         and $self->conf->{trustedDomains} =~ /^\s*\*\s*$/ )
     {
-        $self->trustedDomainsRe(qr#^https?://#);
+        $self->trustedDomainsRe(qr/^.+$/);
     }
     else {
         my $re = Regexp::Assemble->new();
         if ( my $td = $self->conf->{trustedDomains} ) {
             $td =~ s/^\s*(.*?)\s*/$1/;
             foreach ( split( /\s+/, $td ) ) {
-                next unless ($td);
-                s#^\.#([^/]+\.)?#;
+                next unless ($_);
+
+                # A host:port entry is accepted as a host name: the port is
+                # not part of the trust check
+                s/^(\[[^\]]+\]|[^:]+):\d+$/$1/;
+
+                # A leading dot means "this domain and its subdomains".
+                # Only host name labels are allowed: characters that can
+                # appear in a URL but not in a host name ("?", "#", "@",
+                # "\", "/"...) must never make a URL trusted (#3806)
+                s#^\.#(?:(?:[a-zA-Z0-9_][-a-zA-Z0-9_]*)?[a-zA-Z0-9_]\.)*#;
                 $self->logger->debug("Domain $_ added in trusted domains");
                 s/\./\\./g;
 
@@ -417,14 +426,18 @@ sub reloadConf {
                 # $domainlabel is build looking RFC2396
                 # (see Regexp::Common::URI::RFC2396)
                 $_ =~
-                  s/\*\\\./(?:(?:[a-zA-Z0-9][-a-zA-Z0-9]*)?[a-zA-Z0-9]\\.)*/g;
+                  s/\*\\\./(?:(?:[a-zA-Z0-9_][-a-zA-Z0-9_]*)?[a-zA-Z0-9_]\\.)*/g;
                 $re->add("$_");
             }
         }
         my $default_portal = HANDLER->tsv->{portal}->();
         foreach ( @{ $self->{additionalTrustedDomains} }, $default_portal ) {
             my $p = $_;
-            $p =~ s#https?://([^/]*).*$#$1#;
+            $p =~ s#^https?://##i;
+            $p =~ s#/.*##;
+
+            # trustedDomainsRe matches a host name only: drop the port
+            $p =~ s#:\d+$##;
             $re->add( quotemeta($p) );
         }
 
@@ -450,8 +463,10 @@ sub reloadConf {
             }
         }
 
-        my $tmp = '^https?://' . $re->as_string . '(?::\d+)?(?:/|$)';
-        $self->trustedDomainsRe(qr/$tmp/);
+        # trustedDomainsRe matches a host name only. Callers must parse the
+        # URL and match URI->host, never the raw URL (#3806)
+        my $tmp = $re->as_string;
+        $self->trustedDomainsRe(qr/^(?:$tmp)$/i);
 
     }
 

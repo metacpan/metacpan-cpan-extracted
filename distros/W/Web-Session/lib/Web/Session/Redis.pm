@@ -9,7 +9,7 @@ use Apache::Session::Lock::Null;
 use Web::Session::Serialize::JSON;
 use Web::Session::_common;
 
-our $VERSION = '1.2.0';
+our $VERSION = '1.2.1';
 our @ISA     = qw(Apache::Session);
 
 sub populate {
@@ -919,7 +919,17 @@ it on a read-only replica (C<READONLY>), the connection is forgotten and the
 next tie opens a new one (with Sentinel, to the new primary). The read of an
 existing session and the write of a new one (same id, same data) are tried
 again at once on a new connection, so they succeed if Redis is back; an
-update is not tried again: its error is raised, as it may have been done.
+update is not tried again: its error is raised, as it may have been done;
+
+=item * once a command is sent, the connection can't be used for another one
+until the reply is read. If the command is interrupted before (alarm of
+Lemonldap::NG, exception raised by a signal handler), or if it can't be known
+whether the reply was read, the connection is closed and the next tie opens a
+new one: the late reply would be taken for the one of the next command;
+
+=item * the C<_session_id> of the session read must be the ID requested,
+otherwise the connection is forgotten and the session is read again on a new
+one. This is also checked without C<reuse>, but the tie then fails.
 
 =back
 

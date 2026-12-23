@@ -5,7 +5,7 @@ package Lemonldap::NG::Handler::Server::Main;
 
 use strict;
 
-our $VERSION = '2.19.0';
+our $VERSION = '2.24.0';
 
 use base 'Lemonldap::NG::Handler::PSGI::Main';
 

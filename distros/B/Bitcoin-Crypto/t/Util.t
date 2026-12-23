@@ -218,6 +218,7 @@ subtest 'testing from_format' => sub {
 	is from_format [hex => '00ff55'], "\x00\xff\x55", 'should handle hex';
 	is from_format [base58 => '13C9fhDMSM'], "\x00\xff\x55", 'should handle base58';
 	is from_format [base64 => 'AP9V'], "\x00\xff\x55", 'should handle base64';
+	is from_format [base64 => " AP\n9V"], "\x00\xff\x55", 'should handle base64 with whitespace';
 };
 
 subtest 'testing compactsize one byte' => sub {
@@ -275,6 +276,20 @@ subtest 'testing compactsize with no data' => sub {
 	isa_ok dies {
 		unpack_compactsize('');
 	}, 'Bitcoin::Crypto::Exception';
+};
+
+subtest 'testing compactsize canonical' => sub {
+	ok lives { unpack_compactsize("\xfc") }, 'single byte positive ok';
+	ok dies { unpack_compactsize("\xfd") }, 'single byte negative ok';
+
+	ok lives { unpack_compactsize("\xfd\xfd\x00") }, 'two bytes positive ok';
+	ok dies { unpack_compactsize("\xfd\xfc\x00") }, 'two bytes negative ok';
+
+	ok lives { unpack_compactsize("\xfe\x00\x00\x01\x00") }, 'four bytes positive ok';
+	ok dies { unpack_compactsize("\xfe\xff\xff\x00\x00") }, 'four bytes negative ok';
+
+	ok lives { unpack_compactsize("\xff\x00\x00\x00\x00\x01\x00\x00\x00") }, 'eight bytes positive ok';
+	ok dies { unpack_compactsize("\xff\xff\xff\xff\xff\x00\x00\x00\x00") }, 'eight bytes negative ok';
 };
 
 subtest 'testing merkle_root' => sub {
@@ -382,7 +397,7 @@ subtest 'testing get_taproot_ext' => sub {
 
 	my $expected_base = $tree->get_leaf([hex => 'deadbeef'])->hash . "\x00";
 
-	is get_taproot_ext(0), '', 'next_flag=0 ok';
+	is get_taproot_ext(0), '', 'ext_flag=0 ok';
 
 	is get_taproot_ext(
 		1,
@@ -397,7 +412,7 @@ subtest 'testing get_taproot_ext' => sub {
 		leaf_id => [hex => 'deadbeef'],
 		codesep_pos => 0,
 		),
-		$expected_base . pack('V', 0), 'zext_flag=1 ero codeseparator ok';
+		$expected_base . pack('V', 0), 'ext_flag=1 zero codeseparator ok';
 
 	is get_taproot_ext(
 		1,
@@ -405,17 +420,27 @@ subtest 'testing get_taproot_ext' => sub {
 		leaf_id => [hex => 'deadbeef'],
 		codesep_pos => 1,
 		),
-		$expected_base . pack('V', 1), 'oext_flag=1 ne codeseparator ok';
+		$expected_base . pack('V', 1), 'ext_flag=1 one codeseparator ok';
+
+	ok dies { get_taproot_ext(0, one => 2) }, 'bad arguments with flag 0 ok';
+	ok dies { get_taproot_ext(1) }, 'bad arguments with flag 1 ok';
+	ok dies { get_taproot_ext(2) }, 'bad arguments with flag 2 ok';
 };
 
 subtest 'testing unpack_array' => sub {
 	is unpack_array("\x00"), [], 'zero elements ok';
 	is unpack_array("\x02\x02\xde\xad\x03\xfe\xee\xed"), ["\xde\xad", "\xfe\xee\xed"], 'two elements ok';
-	is unpack_array("\x01\xfd\x01\x00\x00"), ["\x00"], 'multi-byte handling ok';
+	is unpack_array("\x01\xfd\xfd\x00" . ("\x00" x 0xfd)), ["\x00" x 0xfd], 'multi-byte handling ok';
 
 	my $pos = 1;
-	is unpack_array("\xff\x01\xfd\x01\x00\x00\xff", \$pos), ["\x00"], 'pos handling ok';
-	is $pos, 6, 'pos modified ok';
+	is unpack_array("\xff\x02\x02\xde\xad\x03\xfe\xee\xed\xff", \$pos), ["\xde\xad", "\xfe\xee\xed"],
+		'pos handling ok';
+	is $pos, 9, 'pos modified ok';
+};
+
+subtest 'unpack_array should die with correct error on malformed huge element counts' => sub {
+	my $ex = dies { unpack_array("\xff\xff\xff\xff\xff\xff\xff\xff\xff\xde\xad") };
+	isa_ok $ex, 'Bitcoin::Crypto::Exception';
 };
 
 subtest 'testing pack_array' => sub {

@@ -8,7 +8,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_OK
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends qw(
   Lemonldap::NG::Portal::Main::Plugin
@@ -37,6 +37,7 @@ sub check {
 
     if ( !$self->rule->( $req, $req->sessionInfo ) ) {
         $self->logger->debug("Stay Connected not allowed");
+        return PE_OK;
     }
 
     my $trustedBrowser = $self->p->getService('trustedBrowser');

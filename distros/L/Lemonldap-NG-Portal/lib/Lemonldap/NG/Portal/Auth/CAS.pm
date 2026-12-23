@@ -12,7 +12,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_SENDRESPONSE
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends qw(
   Lemonldap::NG::Portal::Main::Auth
@@ -120,7 +120,11 @@ sub extractFormInfo {
     }
 
     if ($req->param('logoutRequest')) {
-        my $xml = eval { $self->parser->parse_string( $req->param('logoutRequest') ) };
+        my $xml = eval {
+            die "message too big\n"
+              unless $self->checkMessageSize( $req->param('logoutRequest') );
+            $self->parser->parse_string( $req->param('logoutRequest') );
+        };
         if ($@) {
             $self->logger->error("Could not process logoutRequest: $@");
         } else {

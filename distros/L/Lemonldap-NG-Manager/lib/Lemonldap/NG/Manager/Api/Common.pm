@@ -1,6 +1,6 @@
 package Lemonldap::NG::Manager::Api::Common;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 package Lemonldap::NG::Manager::Api;
 
@@ -8,6 +8,8 @@ use strict;
 use Exporter 'import';
 use Lemonldap::NG::Manager::Build::Attributes;
 use Lemonldap::NG::Manager::Build::CTrees;
+use Lemonldap::NG::Manager::Attributes ();
+use Lemonldap::NG::Common::Conf::ReConstants ();
 
 our @EXPORTS = qw(&_listAttributes);
 
@@ -39,8 +41,10 @@ sub _isSimpleKeyValueHash {
 
 sub _getDefaultValues {
     my ( $self, $rootNode ) = @_;
-    my @allAttrs     = $self->_listAttributes($rootNode);
-    my $defaultAttrs = Lemonldap::NG::Manager::Build::Attributes::attributes();
+    my @allAttrs = $self->_listAttributes($rootNode);
+
+    # Generated attributes: they include those declared by plugins
+    my $defaultAttrs = Lemonldap::NG::Manager::Attributes::attributes();
     my $attrs        = {};
 
     foreach my $attr (@allAttrs) {
@@ -79,6 +83,25 @@ sub _listAttributes {
     my $mainTree   = Lemonldap::NG::Manager::Build::CTrees::cTrees();
     my $rootNodes  = [ grep { ref($_) eq "HASH" } @{ $mainTree->{$rootNode} } ];
     my @attributes = map { $self->_listNodeAttributes($_) } @$rootNodes;
+
+    # Build::CTrees only knows core options. Options declared by plugins are
+    # merged into the tree by llng-build-manager-files and only end up in the
+    # generated files: the node keys regexp of ReConstants and the attributes
+    # of Manager::Attributes. Add the options found there.
+    my ($prefix) = $rootNode =~ /^(\w+?)MetaDataNode$/;
+    my $keys;
+    {
+        no strict 'refs';
+        $keys = ${"Lemonldap::NG::Common::Conf::ReConstants::${rootNode}Keys"};
+    }
+    if ( $prefix and $keys ) {
+        my %known = map { $_ => 1 } @attributes;
+        push @attributes, sort grep {
+                  !$known{$_}
+              and /^${prefix}MetaDataOptions/
+              and /^(?:$keys)$/
+        } keys %{ Lemonldap::NG::Manager::Attributes::attributes() };
+    }
 
     return @attributes;
 }
@@ -172,10 +195,51 @@ sub _getSSOMod {
     return $mod;
 }
 
+# Latest configuration, to read or to modify and save with _saveApplyConf().
+# It is loaded raw, as the manager web interface does: its placeholders
+# (%SERVERENV:...%) are returned and saved as is, never replaced by their
+# values (secrets kept in environment variables,...)
+sub _getConf {
+    my ($self) = @_;
+    return $self->_confAcc->getConf( { noCache => 1, raw => 1 } );
+}
+
+# Save the modified configuration with its metadata (author, date, log), as
+# the manager web interface does, then audit and apply it
 sub _saveApplyConf {
-    my ( $self, $conf ) = @_;
-    $self->_confAcc->saveConf($conf);
-    $self->applyConf($conf);
+    my ( $self, $req, $conf, $confKey ) = @_;
+
+    # API client identity (OAuth2 client ID, user, web server basic auth)
+    my $user = $self->p->userId($req);
+    $user = $req->env->{REMOTE_USER}
+      if ( $user eq 'anonymous' and $req->env->{REMOTE_USER} );
+
+    my $log = '[API] ' . $req->method . ' ' . $req->path_info;
+    $log .= " ($confKey)"
+      if ( defined $confKey and $req->path_info !~ m#/\Q$confKey\E$# );
+
+    $conf->{cfgAuthor}   = $user;
+    $conf->{cfgAuthorIP} = $req->address;
+    $conf->{cfgDate}     = time;
+    $conf->{cfgVersion}  = $Lemonldap::NG::Manager::VERSION;
+    $conf->{cfgLog}      = $log;
+
+    my $s = $self->_confAcc->saveConf($conf);
+    if ( $s > 0 ) {
+        $self->auditLog(
+            $req,
+            message => "User $user has stored conf $s: $log",
+            code    => "CONF_STORED",
+            user    => $user,
+            cfgNum  => $s,
+        );
+        $self->applyConf($conf);
+    }
+    else {
+        $self->logger->error( "[API] Unable to store configuration ($s): "
+              . ( $Lemonldap::NG::Common::Conf::msg // '' ) );
+    }
+    return $s;
 }
 
 sub _merge_hash {

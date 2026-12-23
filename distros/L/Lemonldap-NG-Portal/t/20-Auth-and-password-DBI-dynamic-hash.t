@@ -7,7 +7,7 @@ use IO::String;
 use Digest::SHA;
 
 require 't/test-lib.pm';
-my $maintests = 10;
+my $maintests = 13;
 
 # Hook SHA512 function into all new DBI connections
 sub hook {
@@ -72,6 +72,16 @@ SKIP: {
     $dbh->do(
 "INSERT INTO users VALUES ('jenny','\$6\$LvcDEZkf9SAFXpnQ\$Dzy6.c.dxPfZ1IvE.xdIYVu7iX9ia8BYhPbR9SKv7.u1WWCd0AIFIM4eVd7q24CElR.NkGA.zlK86q48n7IUL1','The Doctors Daughter')"
     );
+
+    # password secret2, stored with a scheme that is a regexp matching an
+    # allowed scheme and an SQL expression: it must not be accepted
+    $dbh->do(
+        "INSERT INTO users VALUES (?,?,?)",
+        undef,
+        'badscheme',
+"{ssha256('00')||sha256}bjQLnP+zepicpUTmu3gKLHiQHT+zNzh2hRGjBhevoB1SiRwA4pQDVutrgUzuREzAqpy1GCizkYdv+prMAs3mEDEyMzQ1Njc4",
+        'Bad Scheme'
+    );
     my $client = LLNG::Manager::Test->new( {
             ini => {
                 logLevel                         => 'error',
@@ -119,6 +129,16 @@ SKIP: {
     expectOK($res);
     $id = expectCookie($res);
     $client->logout($id);
+
+    # Scheme stored in database must match an allowed scheme literally
+    ok(
+        $res = $client->_post(
+            '/', IO::String->new('user=badscheme&password=secret2'),
+            length => 31
+        ),
+        'Authentication against password with a crafted hash scheme'
+    );
+    expectReject( $res, 401, 5 );
 
     # Try to authenticate against unix password
     ok(
@@ -213,6 +233,20 @@ SKIP: {
     $row = $sth->fetchrow_array;
     ok( $row =~ /^{ssha256}/,
         'Verify that password is hashed with correct scheme' );
+
+    # The salt is made of 8 random bytes
+    my ($b64) = $row =~ /^\{ssha256\}(.*)$/;
+    ok(
+        length( decode_base64($b64) ) == 40,
+        'SHA-256 hash is followed by a 8 bytes salt'
+    );
+    {
+        no warnings 'redefine';
+        local *Crypt::URandom::urandom = sub { "\x01\xab" x ( $_[0] / 2 ) };
+        my $salt = Lemonldap::NG::Portal::Lib::DBI->gen_salt;
+        is( $salt, '01AB01AB01AB01AB',
+            'gen_salt uses 8 bytes from Crypt::URandom' );
+    }
 
     clean_sessions();
 }

@@ -85,10 +85,11 @@ SKIP: {
         'SAMLResponse' );
     ok(
         $res->[2]->[0] =~
-m#<iframe.*src="http://auth.cdc.com/\?(action=write&idp=http://auth.idp.com/saml/metadata)"#,
-        'Found CDC iframe'
+m#<iframe.*src="http://auth.cdc.com/\?action=write&amp;(idp=http://auth.idp.com/saml/metadata)"#,
+        'Found CDC iframe (HTML-escaped URL)'
     );
-    ok( $res = $cdc->_get( '/', query => $1 ), 'CDC write request' );
+    ok( $res = $cdc->_get( '/', query => "action=write&$1" ),
+        'CDC write request' );
     expectOK($res);
     my $commonCookie = expectCookie( $res, '_saml_idp' );
     ok(

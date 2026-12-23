@@ -1,3 +1,53 @@
+0.034     2026-12-22 14:55:17-08:00 America/Los_Angeles
+
+    - Remove zstd compression, so compress large payloads yourself and send them with write_message().
+    - Mixed data mode frames now carry their length instead of ending at \x0F, so bursts may hold any bytes.
+    - Mixed data mode frames carry a 4-byte check of their header, so printed binary data is almost never taken for a burst or message.
+    - The wire format changed, so both ends of a pipe must run this version.
+    - A mixed data mode burst holds at most 65535 bytes.
+    - In mixed data mode, a \x0E in printed text that does not start a frame is read as line text.
+    - Remove the burst_prefix, burst_postfix and message_key options.
+    - Remove the undocumented delimiter_size() method.
+    - The constructors croak on unknown options instead of ignoring them, and name the valid ones.
+    - The constructors accept read_blocking and write_blocking and set the handle's blocking mode.
+    - write_message() and write_burst() croak before queueing anything if called on a reader, a closed handle or a disconnected pipe, and write_message() croaks if given an undefined message.
+    - blocking(), read_blocking() and write_blocking() return 1 on a pipe whose blocking mode was never set, instead of a false value.
+    - clone_reader() and clone_writer() keep mixed data mode, read_size(), use_io_select() and the blocking setting, and clone_reader() keeps partial_timeout().
+    - write_burst('') on a plain pipe returns 1 at once instead of hanging.
+    - On GNU/Hurd, messages and bursts from concurrent writers no longer interleave when a pipe is nearly full, though they still can on a named FIFO.
+    - Require perl 5.14.
+    - resize() croaks on a size that is not a whole number from 1 to 2**31-1, instead of letting a large value wrap and shrink the pipe.
+    - Declare Win32::API and Win32API::File as prerequisites on Windows, where every use of Atomic::Pipe needs them.
+    - Use Atomic::Pipe::XS when it is installed and ATOMIC_PIPE_NO_XS is not set, and report the backend in use with BACKEND().
+    - Send character strings in messages and bursts as their stored bytes instead of dying, and return such messages from the reader as the same string.
+    - Readers older than 0.034 cannot read messages sent from character strings.
+    - A forked child or new thread drops the output queue it inherited instead of sending the parent's queued parts a second time.
+    - Keep queued output intact when a signal handler writes to the same pipe while a write is blocked.
+    - Read printed lines in mixed data mode in linear time, so text-heavy streams are several times faster in pure Perl.
+    - If a writer stops partway through a message, only that message is lost, and reading carries on after read_message() croaks once or get_line_burst_or_data() returns ('error', \%info).
+    - Report a message whose first part never arrived, or whose writer started another message, instead of returning a corrupt message.
+    - If a message part is cut off at EOF or a read fails, the pipe no longer becomes permanently invalid, which now happens only for a plain-mode part with an impossible size.
+    - In mixed data mode, if a frame's length cannot fit in one atomic write, the frame is read as line text.
+    - write_burst() croaks if given undefined data, instead of warning and sending an empty burst.
+    - A signal handler that dies during a write no longer makes the writer send a message part twice.
+    - If a writer set to block has a non-blocking handle, flush() now waits for room in a full pipe instead of spinning.
+    - Report a message with a missing or repeated part, instead of returning a corrupt message.
+    - A blocking reader retries a read that a signal interrupted, instead of returning nothing.
+    - A non-blocking reader reports a select() error, such as a closed handle, instead of treating the pipe as empty.
+    - read_message() croaks in mixed data mode, where it used to misread frames.
+    - from_fh() works on a handle with O_NONBLOCK set, and its error shows the mode when given an invalid one.
+    - read_blocking() and write_blocking() store 0 or 1, so after you pass undef they return 0 instead of claiming a non-blocking handle blocks.
+    - close() closes both handles even when its final flush croaks.
+    - get_line_burst_or_data(peek_line => 1) copies the unfinished line once per call instead of once for each frame it reads past.
+    - If the system accepts only part of a frame, the writer marks the pipe invalid and drops the frame instead of sending it again later.
+    - Add the partial_timeout reader option, which reports a message whose writer stopped between parts for longer than the timeout, even on a blocking reader. It is not available on Windows.
+    - A blocking read with use_io_select keeps waiting when a signal handler returns, instead of returning undef as if at EOF.
+    - eof() returns false at once when data is buffered, instead of a blocking reader waiting for more.
+    - eof() stays false while a message part is still in the read buffer, so a reader loop reports a writer that died partway through a message part instead of ending quietly.
+    - Send an empty message as one part instead of silently dropping it.
+    - get_line_burst_or_data(peek_line => 1) now peeks a pending line of "0" too.
+    - In mixed data mode, a \r\n split across two reads now ends one line, not two, and after a lone \r the reader waits for the next byte or EOF.
+
 0.033     2026-10-18 11:15:32-07:00 America/Los_Angeles
 
     - Fix quadratic reads in get_line_burst_or_data(): the reader no longer pulls the whole pipe into memory or copies the rest of the buffer per burst (100 MB mixed-mode stream: ~0.3 MB/s -> ~530 MB/s).

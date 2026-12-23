@@ -6,7 +6,7 @@ use Lemonldap::NG::Portal::Main::Constants qw( PE_OK);
 use Carp                                   qw(croak);
 use XML::LibXML::Reader;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 use constant hook => { getSamlConfig => 'getSamlConfig' };
 
@@ -106,11 +106,15 @@ sub get_sp_config_from_placeholders {
                 "Using federation defaults $federationConfKey for $entityID");
             $options =
               $self->conf->{samlSPMetaDataOptions}->{$federationConfKey};
+            $macros = $self->conf->{samlSPMetaDataMacros}->{$federationConfKey};
             $attributes =
               $self->configure_attributes_for_sp( $federationConfKey,
                 $attributes );
         }
     }
+
+    # Copy options, so that the template is not modified below
+    $options = { %{ $options || {} } };
 
     # if SP wants a persistent NameID (eduPersonTargetedID)
     if ( $attributes->{__persistent_name_id} ) {
@@ -373,6 +377,10 @@ sub get_federation {
 
 sub lookup_llng_config {
     my ( $self, $entityID, $role ) = @_;
+
+    # A federation without Name must not match every provider
+    # that has no FederationEntityID
+    return unless defined $entityID and length $entityID;
     my $xml = $self->conf->{"saml${role}MetaDataOptions"} || {};
     for my $confKey ( keys %$xml ) {
         if ( (

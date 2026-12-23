@@ -2,7 +2,7 @@ package Lemonldap::NG::Common::MessageBroker::MQTT;
 
 use strict;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 sub new {
     my ( $class, $conf, $logger ) = @_;
@@ -39,7 +39,14 @@ sub publish {
     die 'Not a hash msg' unless ref $msg eq 'HASH';
     my $j = eval { JSON::to_json($msg) };
     die "MessageBroker publish only hashes! $@" if $@;
-    $self->{mqtt}->publish( "llng/$channel", $j );
+
+    # Net::MQTT::Simple uses QoS 0 and clean sessions: the server keeps
+    # nothing for a disconnected client, and an idle process is disconnected
+    # after 1.5 x keepalive. A retained newConf is sent again at each
+    # subscription, so a process that missed it checks the configuration when
+    # it reconnects. Other messages are not retained: they do not replace it
+    my $method = ( $msg->{action} // '' ) eq 'newConf' ? 'retain' : 'publish';
+    $self->{mqtt}->$method( "llng/$channel", $j );
 }
 
 sub subscribe {

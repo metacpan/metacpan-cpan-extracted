@@ -1,5 +1,9 @@
 Revision history for Perl extension App::Bitcoin::PaperWallet.
 
+1.16 Tue Dec 22, 2026
+	- revert back to generating segwit addresses by default
+	- update documentation
+
 1.15 Mon Dec 15, 2025
 	- minimum perl version was increased to 5.14 (same as Bitcoin::Crypto)
 

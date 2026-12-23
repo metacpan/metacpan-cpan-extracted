@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Script;
-$Bitcoin::Crypto::Script::VERSION = '4.006';
+$Bitcoin::Crypto::Script::VERSION = '4.007';
 use v5.14;
 use warnings;
 
@@ -8,6 +8,7 @@ use Types::Common -sigs;
 use Crypt::Digest::SHA256 qw(sha256);
 use Scalar::Util qw(blessed);
 use List::Util qw(any);
+use Feature::Compat::Try;
 
 use Bitcoin::Crypto::Base58 qw(encode_base58check decode_base58check);
 use Bitcoin::Crypto::Bech32 qw(encode_segwit decode_segwit get_hrp);
@@ -142,14 +143,14 @@ sub _build
 					'P2MS script number of signatures should not be negative or exceed the number of pubkeys'
 				) unless $signatures_num >= 0 && $signatures_num <= @pubkeys;
 
-				$self->push(chr $signatures_num);
+				$self->push_number($signatures_num);
 
 				foreach my $pubkey (@pubkeys) {
 					$self->push($pubkey);
 				}
 
 				$self
-					->push(chr scalar @pubkeys)
+					->push_number(scalar @pubkeys)
 					->add('OP_CHECKMULTISIG');
 			},
 
@@ -417,6 +418,12 @@ sub witness_program
 sub get_legacy_address
 {
 	my ($self) = @_;
+
+	# network field is not required, lazy check for completeness
+	Bitcoin::Crypto::Exception::NetworkConfig->raise(
+		'this network does not support P2SH'
+	) unless $self->network->supports_p2sh;
+
 	return encode_base58check($self->network->p2sh_byte . $self->get_hash);
 }
 
@@ -424,10 +431,14 @@ sub get_compat_address
 {
 	my ($self) = @_;
 
-	# network field is not required, lazy check for completeness
+	# network fields are not required, lazy checks for completeness
 	Bitcoin::Crypto::Exception::NetworkConfig->raise(
 		'this network does not support segregated witness'
 	) unless $self->network->supports_segwit;
+
+	Bitcoin::Crypto::Exception::NetworkConfig->raise(
+		'this network does not support P2SH'
+	) unless $self->network->supports_p2sh;
 
 	return $self->witness_program->get_legacy_address;
 }
@@ -459,8 +470,15 @@ sub get_address
 			'this network does not support segregated witness'
 		) unless $self->network->supports_segwit;
 
-		my $version = pack 'C', $self->segwit_version;
-		return encode_segwit($self->network->segwit_hrp, $version . $address);
+		# return undef on invalid segwit programs instead of raising an
+		# exception. Example: v0 segwit with length of 5 is invalid
+		try {
+			return encode_segwit($self->network->segwit_hrp, pack('C', $self->segwit_version) . $address);
+		}
+		catch ($ex) {
+			die $ex unless blessed $ex && $ex->isa('Bitcoin::Crypto::Exception::SegwitProgram');
+			return undef;
+		}
 	}
 	elsif ($self->type eq 'P2PKH') {
 		return encode_base58check($self->network->p2pkh_byte . $address);
@@ -709,7 +727,7 @@ The exception is the C<NULLDATA> script, for which this method returns data
 inside double quotes, for example C<"some data">.
 
 Currently handles script of types C<P2PKH>, C<P2SH>, C<P2WPKH>, C<P2WSH>,
-C<P2TR>, C<NULLDATA>.
+C<P2TR>, C<NULLDATA>, C<UNKNOWN_SEGWIT>.
 
 =head3 get_raw_address
 
@@ -740,7 +758,7 @@ and L</assert_valid>.
 
 	$bool = $object->has_errors()
 
-Returns a true value if the script is syntax is invalid - has pushes past end
+Returns a true value if the script syntax is invalid - has pushes past end
 of the script, opcode errors like unclosed OP_IFs, or opcodes that make it
 invalid on compilation like OP_VERIF.
 

@@ -6,7 +6,7 @@
 use v5.36;
 use Object::Pad 0.807;
 
-class App::perl::distrolint::Check::SubSignatures 0.09;
+class App::perl::distrolint::Check::SubSignatures 0.10;
 
 apply App::perl::distrolint::CheckRole::EachFile;
 apply App::perl::distrolint::CheckRole::TreeSitterPerl;
@@ -49,10 +49,10 @@ my $QUERY = <<'EOF';
    module: _ @module (#eq? @module "feature"))
    @use_module
 
-(subroutine_declaration_statement (signature) ? @signature)
+(subroutine_declaration_statement name: _ @name (signature) ? @signature)
    @sub
 
-(method_declaration_statement (signature) ? @signature)
+(method_declaration_statement name: _ @name (signature) ? @signature)
    @method
 
 (anonymous_subroutine_expression (signature) ? @signature)
@@ -112,7 +112,10 @@ method check_file ( $file )
          }
 
          if( $context->{use_feature_signatures} and !$has_signature ) {
-            App->diag( App->format_file( $file, $node->start_row + 1 ), " declares a $kw without signature" );
+            my $decl = ( defined $capture->{name} )
+               ? App->format_literal( "$kw " . $capture->{name}->text )
+               : ( "anonymous " . App->format_literal( $kw ) );
+            App->diag( App->format_file( $file, $node->start_row + 1 ), " declares $decl without signature" );
             $ok = 0;
          }
       }

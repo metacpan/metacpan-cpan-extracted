@@ -17,7 +17,7 @@
 
 package Lemonldap::NG::Manager::Build::Tree;
 
-our $VERSION = '2.23.3';
+our $VERSION = '2.24.0';
 
 sub tree {
     return [ {
@@ -1387,8 +1387,8 @@ sub tree {
                             title => 'forms',
                             form  => 'simpleInputContainer',
                             nodes => [
-                                'infoFormMethod',     'confirmFormMethod',
-                                'redirectFormMethod', 'activeTimer',
+                                'infoFormMethod', 'confirmFormMethod',
+                                'activeTimer',
                             ]
                         },
                         {
@@ -1555,6 +1555,7 @@ sub tree {
                     nodes => [
                         'samlMetadataForceUTF8',
                         'samlRelayStateTimeout',
+                        'samlMaxMessageSize',
                         'samlUseQueryStringSpecific',
                         'samlOverrideIDPEntityID',
 
@@ -1629,6 +1630,7 @@ sub tree {
                         'oidcServiceAllowDynamicRegistration',
                         'oidcServiceDynamicRegistrationExportedVars',
                         'oidcServiceDynamicRegistrationExtraClaims',
+                        'oidcServiceDynamicRegistrationAllowedNetworks',
                     ],
                 },
                 {
@@ -1687,6 +1689,7 @@ sub tree {
                         'oidcServiceEncAlgorithmEnc',
                         'oidcServiceHideMetadata',
                         'oidcServiceMetaDataDisallowNoneAlg',
+                        'oidcServicePKCES256Only',
                     ],
                 },
                 {
@@ -1718,6 +1721,7 @@ sub tree {
                 'casAccessControlPolicy',
                 'casStrictMatching',
                 'casTicketExpiration',
+                'casMaxMessageSize',
                 'casBackChannelSingleLogout',
                 'casAttributes',
                 {

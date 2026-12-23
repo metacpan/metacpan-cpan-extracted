@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction::Input;
-$Bitcoin::Crypto::Transaction::Input::VERSION = '4.006';
+$Bitcoin::Crypto::Transaction::Input::VERSION = '4.007';
 use v5.14;
 use warnings;
 
@@ -152,7 +152,7 @@ sub from_serialized
 
 	Bitcoin::Crypto::Exception::Transaction->raise(
 		'serialized input script data is corrupted'
-	) if $pos + $script_size > length $serialized;
+	) if $pos + $script_size + 4 > length $serialized;
 
 	my ($script, $sequence) = unpack "\@$pos a${script_size}V", $serialized;
 	$pos += $script_size + 4;

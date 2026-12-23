@@ -10,7 +10,7 @@ use Mouse;
 use Time::Local;
 use MIME::Base64;
 
-our $VERSION = '2.21.0';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Common::Notifications';
 
@@ -41,7 +41,8 @@ sub get {
     my $identifier = &getIdentifier( $self, $uid, $ref );
 
     opendir D, $self->{dirName};
-    my @notif = grep /^\d{8}${fns}${identifier}\S*\.$ext$/, readdir(D);
+    my @notif = grep /^\d{8}\Q${fns}${identifier}\E(?:\Q${fns}\E\S*)?\.$ext$/,
+      readdir(D);
     closedir D;
 
     my $files;
@@ -66,7 +67,9 @@ sub getAccepted {
     my $identifier = &getIdentifier( $self, $uid, $ref );
 
     opendir D, $self->{dirName};
-    my @notif = grep /^\d{8}${fns}${identifier}\S*\.(?:done|$ext)$/, readdir(D);
+    my @notif =
+      grep /^\d{8}\Q${fns}${identifier}\E(?:\Q${fns}\E\S*)?\.(?:done|$ext)$/,
+      readdir(D);
     closedir D;
 
     my $files;

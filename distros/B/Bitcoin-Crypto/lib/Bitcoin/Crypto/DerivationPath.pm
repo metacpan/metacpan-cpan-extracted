@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::DerivationPath;
-$Bitcoin::Crypto::DerivationPath::VERSION = '4.006';
+$Bitcoin::Crypto::DerivationPath::VERSION = '4.007';
 use v5.14;
 use warnings;
 
@@ -49,7 +49,7 @@ sub from_string
 
 	Bitcoin::Crypto::Exception->raise(
 		"Invalid derivation path string: not a valid 'm' notation"
-	) unless $string =~ m{\A ([mM]) ((?: / \d+ '?)*) \z}x;
+	) unless $string =~ m{\A ([mM]) ((?: / [0-9]+ '?)*) \z}x;
 
 	my ($head, $rest) = ($1, $2);
 	my @path;

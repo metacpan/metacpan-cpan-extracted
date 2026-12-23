@@ -8,6 +8,7 @@
 package main;
 use strict;
 use warnings;
+use B ();
 require 't/test.pm';
 
 use Test::More tests => 4;
@@ -93,6 +94,18 @@ sub runTests {
     is( ref($r), "CODE",    "Returned code ref" );
     is( $r->(),  "abc def", "Returned abc def" );
 
+    # Plain numbers do not go through the jail
+    for my $c ( [ '1', 1 ], [ ' 0 ', 0 ], [ '42', 42 ] ) {
+        $r = compileRule( $c->[0] );
+        is( $r->(), $c->[1], "Rule '$c->[0]' returns $c->[1]" );
+        unlike( B::svref_2object($r)->FILE,
+            qr/Safe\.pm$/, "Rule '$c->[0]' is not wrapped by Safe" );
+    }
+
+    # Other numeric literals keep Perl's meaning
+    $r = compileRule('010');
+    is( $r->(), 8, "Rule '010' is an octal number" );
+
     # Access sessionInfo
     $r = compileRule('$foo');
     is( ref($r),                      "CODE", "Returned code ref" );
@@ -117,6 +130,16 @@ sub runTests {
 
     is( $r->( { env => { REMOTE_ADDR => "192.168.0.1" } }, {} ),
         "1", "ipInSubnet works" );
+
+    # "public" keyword (#3974)
+    $r = compileRule("inSubnet('public', '10.1.0.0/16')");
+    is( ref($r), "CODE", "Returned code ref" );
+    is( $r->( { env => { REMOTE_ADDR => "8.8.8.8" } }, {} ),
+        "1", "inSubnet('public') accepts a public address" );
+    is( $r->( { env => { REMOTE_ADDR => "10.1.2.3" } }, {} ),
+        "1", "inSubnet('public', ...) accepts the listed networks" );
+    is( $r->( { env => { REMOTE_ADDR => "192.168.0.1" } }, {} ),
+        "0", "inSubnet('public') refuses a private address" );
 
     # ipInSubnet
     $r = compileRule("ipInSubnet(\$ENV{X_FORWARDED_FOR},'127.0.0.1/8')");
@@ -185,7 +208,7 @@ eval { $h->localConfig($conf); $h->logLevelInit() };
 ok( !$@, 'init' );
 
 subtest "Safe jail off" => sub {
-    plan tests => 37;
+    plan tests => 48;
     ok( $h->configReload($conf), 'Load conf' );
     is(
         ref( $h->tsv->{jail}->jail ),
@@ -198,7 +221,7 @@ subtest "Safe jail off" => sub {
 };
 
 subtest "Safe jail on" => sub {
-    plan tests => 35;
+    plan tests => 46;
     ok( $h->configReload( { %$conf, useSafeJail => 1 } ), 'Load conf' );
     is( ref( $h->tsv->{jail}->jail ), "Safe", "Safe jail is enabled" );
 

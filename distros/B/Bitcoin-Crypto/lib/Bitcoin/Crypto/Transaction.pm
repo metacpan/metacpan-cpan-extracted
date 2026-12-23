@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction;
-$Bitcoin::Crypto::Transaction::VERSION = '4.006';
+$Bitcoin::Crypto::Transaction::VERSION = '4.007';
 use v5.14;
 use warnings;
 
@@ -7,7 +7,7 @@ use Mooish::Base -standard;
 use Types::Common -sigs;
 use Scalar::Util qw(blessed);
 use Carp qw(carp);
-use List::Util qw(any uniqstr);
+use List::Util qw(any uniqstr sum);
 use Feature::Compat::Try;
 
 use Bitcoin::Crypto qw(btc_pub btc_script btc_tapscript btc_script_tree btc_utxo);
@@ -204,7 +204,7 @@ sub from_serialized
 
 	Bitcoin::Crypto::Exception::Transaction->raise(
 		'cannot deserialize transaction: no data in stream'
-	) if length $serialized < $pos + 6;
+	) if $pos + 6 > length $serialized;
 
 	my ($version, $witness_flag) = unpack "\@$pos Vn", $serialized;
 	$pos += 6;
@@ -236,6 +236,10 @@ sub from_serialized
 			$input->set_serialized_witness($serialized, pos => \$pos);
 		}
 	}
+
+	Bitcoin::Crypto::Exception::Transaction->raise(
+		'cannot deserialize transaction: locktime data is corrupted'
+	) if $pos + 4 > length $serialized;
 
 	my $locktime = unpack "\@$pos V", $serialized;
 	$pos += 4;
@@ -309,12 +313,11 @@ sub fee
 {
 	my ($self, $require_value) = @_;
 
-	my $value = 0;
-
 	try {
-		foreach my $input (@{$self->inputs}) {
-			$value += $input->utxo->output->value;
-		}
+		return sum(
+			(map { $_->utxo->output->value } @{$self->inputs}),
+			(map { -1 * $_->value } @{$self->outputs}),
+		) // 0;
 	}
 	catch ($e) {
 
@@ -322,12 +325,6 @@ sub fee
 		die $e if $require_value;
 		return undef;
 	}
-
-	foreach my $output (@{$self->outputs}) {
-		$value -= $output->value;
-	}
-
-	return $value;
 }
 
 sub fee_rate
@@ -446,32 +443,25 @@ sub _verify_script_default
 	# execute input to get initial stack
 	$script_runner->execute($input->signature_script);
 	my @stack = @{$script_runner->stack};
-	my @locking_stack;
-	my $redeem_script;
-
-	if ($is_p2sh) {
-		$redeem_script = pop @stack;
-		@locking_stack = ($redeem_script)
-			if defined $redeem_script;
-	}
-	else {
-		@locking_stack = @stack;
-	}
 
 	# execute previous output
 	Bitcoin::Crypto::Exception::TransactionScript->trap_into(
 		sub {
-			$script_runner->execute($locking_script, \@locking_stack);
+			$script_runner->execute($locking_script, \@stack);
 			die_no_trace 'execution yielded failure'
 				unless $script_runner->success;
 		},
 		'locking script'
 	);
 
-	if (defined $redeem_script) {
-		$redeem_script = btc_script->from_serialized($redeem_script);
+	if ($is_p2sh) {
+		my $redeem_script = btc_script->from_serialized(pop @stack);
 
 		if ($script_runner->flags->segwit && $redeem_script->is_native_segwit) {
+			Bitcoin::Crypto::Exception::TransactionScript->raise(
+				'bad compat segwit script'
+			) if @stack;
+
 			$self->_verify_script_segwit($input, $script_runner, $redeem_script);
 		}
 		else {
@@ -485,6 +475,8 @@ sub _verify_script_default
 			);
 		}
 	}
+
+	return !!1;
 }
 
 sub _verify_script_segwit
@@ -496,20 +488,17 @@ sub _verify_script_segwit
 
 	# use shallow copy of witness as initial stack
 	my @stack = @{$input->witness // []};
-	my $redeem_script;
-	my @locking_stack;
+	my $is_p2sh;
 
 	my $locking_script = $compat_script // $input->utxo->output->locking_script;
 	my $hash = substr $locking_script->to_serialized, 2;
 	my $actual_locking_script;
 	if ($locking_script->type eq 'P2WPKH') {
 		$actual_locking_script = Bitcoin::Crypto::Script::Common->new(PKH => $hash);
-		@locking_stack = @stack;
 	}
 	elsif ($locking_script->type eq 'P2WSH') {
 		$actual_locking_script = Bitcoin::Crypto::Script::Common->new(WSH => $hash);
-		$redeem_script = pop @stack;
-		@locking_stack = ($redeem_script) if defined $redeem_script;
+		$is_p2sh = !!1;
 	}
 	else {
 		# not a known segwit version 0 output
@@ -522,7 +511,7 @@ sub _verify_script_segwit
 	# execute locking script
 	Bitcoin::Crypto::Exception::TransactionScript->trap_into(
 		sub {
-			$script_runner->execute($actual_locking_script, \@locking_stack);
+			$script_runner->execute($actual_locking_script, \@stack);
 			die_no_trace 'execution yielded failure'
 				unless $script_runner->success;
 		},
@@ -530,8 +519,8 @@ sub _verify_script_segwit
 	);
 
 	# execute redeem script
-	if (defined $redeem_script) {
-		$redeem_script = btc_script->from_serialized($redeem_script);
+	if ($is_p2sh) {
+		my $redeem_script = btc_script->from_serialized(pop @stack);
 
 		Bitcoin::Crypto::Exception::TransactionScript->trap_into(
 			sub {
@@ -542,6 +531,8 @@ sub _verify_script_segwit
 			'segwit redeem script'
 		);
 	}
+
+	return !!1;
 }
 
 sub _verify_script_taproot
@@ -579,11 +570,13 @@ sub _verify_script_taproot
 			$script_runner->transaction->set_taproot_ext_flag(1);
 		}
 		else {
-			$script = btc_script->from_serialized($raw_script);
+			die_no_trace 'upgradeable taproot leaf version encountered'
+				if $script_runner->flags->illegal_upgradeable_taproot;
 
 			# future compatibility - script must succeed
 			# https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki#cite_note-12
 			$run_script = !!0;
+			$script = btc_script->from_serialized($raw_script);
 		}
 
 		my $tree = btc_script_tree->from_path(
@@ -616,6 +609,8 @@ sub _verify_script_taproot
 		},
 		'taproot script'
 	) if $run_script;
+
+	return $run_script;
 }
 
 sub verify_script
@@ -626,27 +621,32 @@ sub verify_script
 	# input has already been checked.
 	local $Bitcoin::Crypto::Types::CHECK_BYTESTRINGS = !!0;
 
+	$script_runner->clear_stack;
 	$script_runner->transaction->_clear;
 	$script_runner->transaction->set_input_index($input_index);
 
 	my $input = $self->inputs->[$input_index];
-	my $utxo = $input->utxo;
+	my $utxo_script = $input->utxo->output->locking_script;
+	my $flags = $script_runner->flags;
 
 	# run bitcoin script
 	my $procedure = '_verify_script_default';
-	if ($script_runner->flags->taproot && $utxo->output->locking_script->is_taproot) {
+	if ($flags->taproot && $utxo_script->is_taproot) {
 		$procedure = '_verify_script_taproot';
 	}
-	elsif ($script_runner->flags->segwit && $utxo->output->locking_script->is_native_segwit) {
+	elsif ($flags->segwit && $utxo_script->is_native_segwit) {
 		$procedure = '_verify_script_segwit';
 	}
 
 	Bitcoin::Crypto::Exception::TransactionScript->trap_into(
 		sub {
 			die_no_trace 'witness in non-witness input'
-				if !$input->is_segwit && $input->has_witness;
+				if $input->has_witness && $flags->segwit && !$input->is_segwit;
 
-			$self->$procedure($input, $script_runner);
+			my $scripts_run = $self->$procedure($input, $script_runner);
+
+			die_no_trace 'invalid state after execution'
+				if $scripts_run && !$script_runner->check_state;
 		},
 		"transaction input $input_index verification has failed"
 	);
@@ -693,6 +693,33 @@ signature_for verify => (
 	bless => !!0,
 );
 
+sub _verify_relative_locktime
+{
+	my ($self, $input, $block) = @_;
+	return unless $self->version >= 2 && !($input->sequence_no & (1 << 31));
+
+	my $sequence = $input->sequence_no;
+	my $utxo = $input->utxo;
+	my $time_based = $sequence & (1 << 22);
+	my $relative_locktime = $sequence & 0x0000ffff;
+	my $has_block = defined $block && ($time_based || $block->has_height);
+	my $has_utxo_block = $utxo->has_block && ($time_based || $utxo->block->has_height);
+
+	if ($has_block && $has_utxo_block) {
+		my $utxo_block = $utxo->block;
+		my $now = $time_based ? $block->median_time_past : $block->height;
+		my $then = $time_based ? $utxo_block->median_time_past : $utxo_block->height;
+		$relative_locktime <<= 9 if $time_based;
+
+		Bitcoin::Crypto::Exception::Transaction->raise(
+			'relative locktime was not satisfied'
+		) if $now < $then + $relative_locktime;
+	}
+	else {
+		carp 'trying to verify relative locktime but block or utxo block was not set';
+	}
+}
+
 sub verify
 {
 	my ($self, $args) = @_;
@@ -722,7 +749,7 @@ sub verify
 	# check output values
 	Bitcoin::Crypto::Exception::Transaction->raise(
 		'output value is out of range'
-	) if any { $_->value > MAX_MONEY } @$outputs;
+	) if (sum map { $_->value } @$outputs) > MAX_MONEY;
 
 	# use special procedure if coinbase
 	return $self->_verify_coinbase($script_runner)
@@ -760,28 +787,8 @@ sub verify
 		$self->verify_script($input_index, $script_runner);
 
 		# check sequence (BIP 68)
-		if ($self->version >= 2 && !($inputs->[$input_index]->sequence_no & (1 << 31))) {
-			my $sequence = $inputs->[$input_index]->sequence_no;
-			my $utxo = $inputs->[$input_index]->utxo;
-			my $time_based = $sequence & (1 << 22);
-			my $relative_locktime = $sequence & 0x0000ffff;
-			my $has_block = defined $block && ($time_based || $block->has_height);
-			my $has_utxo_block = $utxo->has_block && ($time_based || $utxo->block->has_height);
-
-			if ($has_block && $has_utxo_block) {
-				my $utxo_block = $utxo->block;
-				my $now = $time_based ? $block->median_time_past : $block->height;
-				my $then = $time_based ? $utxo_block->median_time_past : $utxo_block->height;
-				$relative_locktime <<= 9 if $time_based;
-
-				Bitcoin::Crypto::Exception::Transaction->raise(
-					'relative locktime was not satisfied'
-				) if $now < $then + $relative_locktime;
-			}
-			else {
-				carp 'trying to verify relative locktime but block or utxo block was not set';
-			}
-		}
+		$self->_verify_relative_locktime($inputs->[$input_index], $block)
+			if $script_runner->flags->locktime_sequence;
 	}
 
 	# TODO: check if coinbase transaction within 100 blocks is spent in any input
@@ -1093,12 +1100,16 @@ Advanced use only.
 
 =head3 fee
 
-	$fee = $object->fee()
+	$fee = $object->fee($require_value = !!0)
 
 Returns the fee - the difference between sum of input values and the sum of
-output values. The correct fee is always zero or positive integer, but can
+output values. The correct fee is always zero or positive integer, but can be
 negative for badly built / incomplete transactions, or undefined if the UTXOs
 were not registered.
+
+If C<$require_value> is passed as a true value, this function will always
+return a defined value, but raise an exception in cases where an undef would be
+returned.
 
 =head3 fee_rate
 
@@ -1198,9 +1209,9 @@ as opposed to default set of flags which only validates the consensus layer
 
 	$bool = $object->is_coinbase()
 
-Returns true if this transaction is coinbase: its first input has an empty
-previous transaction hash. Does not check any further - actual validation of
-coinbase is done in L</verify>.
+Returns true if this transaction is coinbase: its first and only input points
+to a NULL_UTXO. Does not check any further - actual validation of coinbase is
+done in L</verify>.
 
 =head3 sign
 

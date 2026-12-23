@@ -6,6 +6,7 @@ use Data::Dumper;
 
 require 't/test-lib.pm';
 my $debug = 'error';
+my @issued;
 
 subtest "Choose Okta SMS" => sub {
 
@@ -42,7 +43,7 @@ subtest "Choose Okta SMS" => sub {
 
     ( $host, $url, $query ) = expectForm( $res, undef, '/okta2fchoice' );
 
-    $query =~ s/sf=/sf=sms2gt8gzgEBPUWBIFHN/;
+    $query .= '&sf=sms2gt8gzgEBPUWBIFHN';
     ok(
         $res = $client->_post(
             '/okta2fchoice',
@@ -110,7 +111,7 @@ subtest "Choose Okta Push" => sub {
 
     ( $host, $url, $query ) = expectForm( $res, undef, '/okta2fchoice' );
 
-    $query =~ s/sf=/sf=opf9xr59yyB0t7RL9417/;
+    $query .= '&sf=opf9xr59yyB0t7RL9417';
     ok(
         $res = $client->_post(
             '/okta2fchoice',
@@ -140,6 +141,112 @@ subtest "Choose Okta Push" => sub {
         _2f   => "okta",
     );
     $client->logout($id);
+};
+
+subtest "Reject a factor id that was not listed for the user" => sub {
+
+    my $client = LLNG::Manager::Test->new( {
+            ini => {
+                logLevel             => $debug,
+                authentication       => 'Demo',
+                userDB               => 'Same',
+                okta2fActivation     => 1,
+                okta2fAdminURL       => 'https://fake/',
+                okta2fApiKey         => 'fake',
+                okta2fLoginAttribute => "uid",
+                restSessionServer    => 1,
+            }
+        }
+    );
+
+    my $res;
+    ok( $res = $client->_get( '/', accept => 'text/html' ), 'Get Portal', );
+    my ( $host, $url, $query ) =
+      expectForm( $res, '#', undef, 'user', 'password' );
+
+    $query =~ s/user=/user=dwho/;
+    $query =~ s/password=/password=dwho/;
+    ok(
+        $res = $client->_post(
+            '/',
+            IO::String->new($query),
+            length => length($query),
+            accept => 'text/html',
+        ),
+        'Auth query'
+    );
+
+    ( $host, $url, $query ) = expectForm( $res, undef, '/okta2fchoice' );
+
+    foreach my $sf (
+        '..%2F..%2FoktaID0fTheFakeUsermsmith%2Flifecycle%2Freset_factors%23',
+        'sms9i0k87tZuc9aoU417', 'ostf2gsyictRQDSGTDZE', '' )
+    {
+        @issued = ();
+        my $forged = "$query&sf=$sf";
+        ok(
+            $res = $client->_post(
+                '/okta2fchoice',
+                IO::String->new($forged),
+                length => length($forged),
+                accept => 'text/html',
+            ),
+            "Choose forged factor '$sf'"
+        );
+        expectPortalError( $res, 24 );
+        is( scalar @issued, 0, 'Okta API was not called' )
+          or explain \@issued;
+    }
+
+    # A listed factor is still accepted with the same token
+    @issued = ();
+    $query .= '&sf=sms2gt8gzgEBPUWBIFHN';
+    ok(
+        $res = $client->_post(
+            '/okta2fchoice',
+            IO::String->new($query),
+            length => length($query),
+            accept => 'text/html',
+        ),
+        'Choose SMS'
+    );
+    expectForm( $res, undef, '/okta2fcheck?skin=bootstrap' );
+    is_deeply(
+        \@issued,
+        [ [ 'oktaID0fTheFakeUserdwho', 'sms2gt8gzgEBPUWBIFHN' ] ],
+        'Listed factor was issued'
+    );
+};
+
+subtest "Okta API URLs and body are escaped" => sub {
+    my @requests;
+    my $fake = bless {
+        conf => { okta2fAdminURL => 'https://fake' },
+        ua   => bless( { requests => \@requests }, 'FakeOktaUA' ),
+      },
+      'FakeOktaLib';
+
+    Lemonldap::NG::Portal::Lib::Okta::issueFactor( $fake, 'u1',
+        '../../u2/lifecycle/reset_factors#' );
+    is(
+        $requests[0]->uri->as_string,
+        'https://fake/api/v1/users/u1/factors/'
+          . '..%2F..%2Fu2%2Flifecycle%2Freset_factors%23/verify',
+        'Factor id is escaped in issueFactor URL'
+    );
+
+    Lemonldap::NG::Portal::Lib::Okta::verifyFactor( $fake, 'u1/../u2', 'f1',
+        '12"}, "x": "y' );
+    is(
+        $requests[1]->uri->as_string,
+        'https://fake/api/v1/users/u1%2F..%2Fu2/factors/f1/verify',
+        'User id is escaped in verifyFactor URL'
+    );
+    is_deeply(
+        JSON::from_json( $requests[1]->content ),
+        { passCode => '12"}, "x": "y' },
+        'passCode is JSON-encoded'
+    );
 };
 
 clean_sessions();
@@ -458,6 +565,7 @@ sub Lemonldap::NG::Portal::2F::Okta::searchFactors {
 
 sub Lemonldap::NG::Portal::2F::Okta::issueFactor {
     my ( $self, $okta_userid, $okta_factorid ) = @_;
+    push @issued, [ $okta_userid, $okta_factorid ];
     return '{
     "factorResult": "CHALLENGE",
     "profile": {
@@ -535,4 +643,19 @@ sub Lemonldap::NG::Portal::2F::Okta::verifyFactor {
   "factorResult": "SUCCESS"
 }';
 
+}
+
+package FakeOktaLib;
+sub conf   { $_[0]->{conf} }
+sub ua     { $_[0]->{ua} }
+sub logger { $_[0] }
+sub error  { }
+
+package FakeOktaUA;
+use HTTP::Response;
+
+sub request {
+    my ( $self, $request ) = @_;
+    push @{ $self->{requests} }, $request;
+    return HTTP::Response->new( 200, 'OK', [], '{}' );
 }

@@ -19,7 +19,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_CAS_SERVICE_NOT_ALLOWED
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Portal::Main::Issuer',
   'Lemonldap::NG::Portal::Lib::CAS';
@@ -539,7 +539,7 @@ sub proxy {
     # Required parameters: pgt and targetService
     unless ( $pgt and $targetService ) {
         $self->logger->error("Pgt and TargetService parameters required");
-        $self->returnCasProxyError( $req, 'INVALID_REQUEST',
+        return $self->returnCasProxyError( $req, 'INVALID_REQUEST',
             'Missing mandatory parameters (pgt, targetService)' );
     }
 
@@ -550,15 +550,20 @@ sub proxy {
     unless ( $pgt =~ s/^PGT-// ) {
         $self->logger->error(
             "Provided ticket is not a proxy granting ticket (PGT)");
-        $self->returnCasProxyError( $req, 'BAD_PGT',
+        return $self->returnCasProxyError( $req, 'BAD_PGT',
             'Provided ticket is not a proxy granting ticket' );
     }
 
-    my $casProxyGrantingSession = $self->getCasSession($pgt);
+    # ST, PT and PGT are stored in the same kind of session: only accept an
+    # unexpired proxy granting ticket
+    my $casProxyGrantingSession =
+      $self->getCasSession( $pgt, undef, undef, type => 'casProxyGranting' );
 
     unless ($casProxyGrantingSession) {
-        $self->logger->warn("Proxy granting ticket session $pgt not found");
-        $self->returnCasProxyError( $req, 'BAD_PGT', 'Ticket not found' );
+        $self->logger->warn(
+            "Proxy granting ticket session $pgt not found or not valid");
+        return $self->returnCasProxyError( $req, 'BAD_PGT',
+            'Ticket not found' );
     }
 
     $self->logger->debug("Proxy granting session $pgt found");
@@ -571,7 +576,7 @@ sub proxy {
 
     unless ($casProxySession) {
         $self->logger->error("Unable to create CAS proxy session");
-        $self->returnCasProxyError( $req, 'INTERNAL_ERROR',
+        return $self->returnCasProxyError( $req, 'INTERNAL_ERROR',
             'Error in proxy session management' );
     }
 
@@ -678,7 +683,8 @@ sub _validate_generic {
           . " validate request with ticket $ticket for service $service" );
 
     # Get CAS session corresponding to ticket
-    if ( $urlType eq 'SERVICE' and !( $ticket =~ s/^ST-// ) ) {
+    my $ticketPrefix = ( $ticket =~ s/^(ST|PT)-// ) ? $1 : '';
+    if ( $urlType eq 'SERVICE' and $ticketPrefix ne 'ST' ) {
         $self->logger->error("Provided ticket is not a service ticket (ST)");
         return $self->$failure(
             $req,
@@ -686,9 +692,9 @@ sub _validate_generic {
             msg  => 'Provided ticket is not a service ticket'
         );
     }
-    elsif ( $urlType eq 'PROXY' and !( $ticket =~ s/^(P|S)T-// ) ) {
+    elsif ( $urlType eq 'PROXY' and !$ticketPrefix ) {
         $self->userLogger->error(
-            "Provided ticket is not a service or proxy ticket ($1T)");
+            "Provided ticket is not a service or proxy ticket");
         return $self->$failure(
             $req,
             code => 'INVALID_TICKET',
@@ -696,33 +702,24 @@ sub _validate_generic {
         );
     }
 
-    my $casServiceSession = $self->getCasSession($ticket);
+    # ST, PT and PGT are stored in the same kind of session: only accept an
+    # unexpired ticket whose stored type matches the prefix (ST- for service
+    # tickets, PT- for proxy tickets, the latter being only accepted by
+    # proxyValidate)
+    my $casServiceSession = $self->getCasSession( $ticket, undef, undef,
+        type => ( $ticketPrefix eq 'PT' ? 'casProxy' : 'casService' ) );
 
     unless ($casServiceSession) {
-        $self->logger->warn("$urlType ticket session $ticket not found");
+        $self->logger->warn(
+            "$urlType ticket session $ticket not found or not valid");
         return $self->$failure(
             $req,
             code => 'INVALID_TICKET',
             msg  => 'Ticket not found'
         );
     }
-    $self->deleteCasSession($casServiceSession);
 
-    # Make sure the token is still valid, we already compensated for
-    # different TTLs when storing _utime
-    if ( $casServiceSession->{data}->{_utime} ) {
-        if (
-            time >
-            ( $casServiceSession->{data}->{_utime} + $self->conf->{timeout} ) )
-        {
-            $self->logger->info("$urlType ticket session $ticket has expired");
-            return $self->$failure(
-                $req,
-                code => 'INVALID_TICKET',
-                msg  => 'Ticket expired'
-            );
-        }
-    }
+    $self->deleteCasSession($casServiceSession);
 
     my $app = $casServiceSession->data->{_casApp};
 

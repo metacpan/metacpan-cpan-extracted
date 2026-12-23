@@ -10,7 +10,7 @@ package Lemonldap::NG::Common::Logger::Sentry;
 use strict;
 use Sentry::Raven;
 
-our $VERSION = '2.0.15';
+our $VERSION = '2.24.0';
 
 sub new {
     my $self   = bless {}, shift;
@@ -20,8 +20,8 @@ sub new {
 
     foreach (qw(error warn notice info debug)) {
         my $rl = $_;
-        $rl = 'warning' if ( $rl = 'warn' );
-        $rl = 'info'    if ( $rl = 'notice' );
+        $rl = 'warning' if ( $rl eq 'warn' );
+        $rl = 'info'    if ( $rl eq 'notice' );
         if ($show) {
             eval
 qq'sub $_ {\$_[0]->{raven}->capture_message(\$_[1],level => "$rl")}';

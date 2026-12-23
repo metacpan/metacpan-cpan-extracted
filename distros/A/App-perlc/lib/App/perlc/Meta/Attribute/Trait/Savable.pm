@@ -5,8 +5,6 @@ use warnings;
 
 use Moose::Role;
 
-use namespace::autoclean;
-
 # CLI option savable as a lib dir default with perlc config add: traits => ['Savable'].
 # Only options changing the compile check's behavior: not --lib (implied
 # by the .perlcrc's location), nor display-only ones like --verbose.  CLI

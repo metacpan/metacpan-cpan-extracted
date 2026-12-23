@@ -2,6 +2,8 @@ use warnings;
 use Test::More;
 use strict;
 use IO::String;
+use JSON;
+use URI::Escape;
 use LWP::UserAgent;
 use LWP::Protocol::PSGI;
 
@@ -119,6 +121,59 @@ ok( $res->{uid} eq 'french', ' Uid is french' )
 #ok( $res->{cn} eq 'Frédéric Accents', 'UTF-8 values' )
 #  or explain( $res->{cn}, 'Frédéric Accents' );
 count(2);
+
+# Forced operations need the REST secret, not any encrypted time (#3887)
+my $cipher = $issuer->p->conf->{cipher};
+my $stamp  = $issuer->p->stamp;
+$stamp =~ s/%2B/+/g;
+foreach (
+    [ $stamp,                                      'CONFIRMKEY stamp' ],
+    [ $cipher->encrypt(time),                      'Plain encrypted time' ],
+    [ $cipher->encrypt( time . ':dwho' ),          'Jail token' ],
+    [ $cipher->encrypt( ( time - 60 ) . ' REST' ), 'Expired REST secret' ],
+  )
+{
+    my ( $secret, $desc ) = @$_;
+    my $body = to_json( { __secret => $secret } );
+    ok(
+        $res = $issuer->_post(
+            '/sessions/global', IO::String->new($body),
+            query  => 'all=1',
+            type   => 'application/json',
+            length => length($body),
+        ),
+        "List all sessions with $desc"
+    );
+    is( $res->[0], 400, "$desc is refused" );
+    ok(
+        $res = $issuer->_post(
+            '/sessions/global/0123456789abcdef',
+            IO::String->new(
+                'user=dwho&password=dwho&secret=' . uri_escape($secret)
+            ),
+            query  => 'auth',
+            accept => 'application/json',
+            length =>
+              length( 'user=dwho&password=dwho&secret=' . uri_escape($secret) ),
+        ),
+        "Authenticate with chosen session id and $desc"
+    );
+    is( $res->[0], 403, "$desc is refused" );
+    count(4);
+}
+my $body = to_json( { __secret => $cipher->encrypt( time . ' REST' ) } );
+ok(
+    $res = $issuer->_post(
+        '/sessions/global', IO::String->new($body),
+        query  => 'all=1',
+        type   => 'application/json',
+        length => length($body),
+    ),
+    'List all sessions with REST secret'
+);
+is( $res->[0], 200, 'REST secret is accepted' );
+ok( ref( from_json( $res->[2]->[0] ) ) eq 'HASH', 'Got sessions' );
+count(3);
 
 # Logout
 ok(

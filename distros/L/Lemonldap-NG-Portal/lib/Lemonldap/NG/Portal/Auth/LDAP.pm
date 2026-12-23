@@ -14,7 +14,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_PP_PASSWORD_EXPIRES_SOON
 );
 
-our $VERSION = '2.22.0';
+our $VERSION = '2.24.0';
 
 # Inheritance: UserDB::LDAP provides all needed ldap functions
 extends qw(
@@ -44,8 +44,7 @@ sub authenticate {
     # Set the dn unless done before
     unless ( $req->data->{dn} ) {
         if ( my $tmp = $self->getUser($req) ) {
-            eval { $self->setSecurity($req) };
-            $self->logger->warn($@) if ($@);
+            $self->p->setAuthSecurity( $req, $self );
             return $tmp;
         }
     }

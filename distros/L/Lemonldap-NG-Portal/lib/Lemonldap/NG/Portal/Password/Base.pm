@@ -18,7 +18,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
 extends
   qw/Lemonldap::NG::Portal::Main::Plugin Lemonldap::NG::Portal::Lib::SMTP/;
 
-our $VERSION = '2.20.0';
+our $VERSION = '2.24.0';
 
 # INITIALIZATION
 
@@ -94,8 +94,13 @@ sub _modifyPassword {
     );
     return $hook_result if ( $hook_result != PE_OK );
 
-    # Call password package
-    my $res = $self->modifyPassword( $req, $req->data->{newpassword} );
+    # Call password package. Backends which check the old password themselves
+    # (LDAP, AD) need to know that the caller requires it
+    my $res = $self->modifyPassword(
+        $req,
+        $req->data->{newpassword},
+        ( $requireOldPwd ? ( requireOldPassword => 1 ) : () )
+    );
     if ( $res == PE_PASSWORD_OK ) {
 
         my $hook_result = $self->p->processHook(

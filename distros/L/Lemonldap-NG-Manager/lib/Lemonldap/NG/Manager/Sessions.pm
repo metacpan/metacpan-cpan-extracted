@@ -17,7 +17,7 @@ extends qw(
   Lemonldap::NG::Common::Conf::AccessLib
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 #############################
 # I. INITIALIZATION METHODS #
@@ -66,7 +66,7 @@ sub init {
     $self->{cookieName}           ||= $conf->{cookieName};
     $self->{multiValuesSeparator} ||= '; ';
     $self->{impersonationPrefix} = $conf->{impersonationPrefix} || 'real_';
-    $self->{hiddenAttributes} //= '_password';
+    $self->{hiddenAttributes} //= $self->explorerHiddenAttributes($conf);
     $self->{hiddenAttributes} .= ' _session_id'
       unless $conf->{displaySessionId};
     $self->{tokenRevokeSecret} = $conf->{adminLogoutServerSecret};
@@ -231,6 +231,26 @@ sub sessions {
 
     my $whatToTrace = Lemonldap::NG::Handler::Main->tsv->{whatToTrace};
 
+    # 2.0 Hidden attributes can't be used to filter, group or order sessions:
+    #     their values would be disclosed
+    {
+        my @requested =
+          grep { !/^(?:(?:group|order)By|doubleIp)$/ } keys %$params;
+        if ( my $groupBy = $params->{groupBy} ) {
+            $groupBy =~ s/^(?:substr|net[46]?)\(([\w:]+)(?:,\d+)*\)$/$1/;
+            push @requested, $groupBy;
+        }
+        if ( my $order = $params->{orderBy} ) {
+            push @requested,
+              map { s/^net(?:4|6|)\(([\w:]+)\)$/$1/r } split /,/, $order;
+        }
+        s/\b_whatToTrace\b/$whatToTrace/ foreach @requested;
+        if ( my $hidden = $self->hiddenField(@requested) ) {
+            return $self->sendError( $req,
+                qq{Hidden attribute "$hidden" can't be used}, 400 );
+        }
+    }
+
     # 2.1 Get fields to require
     my @fields = ( '_httpSessionType', $self->{ipField}, $whatToTrace );
     if ( my $groupBy = $params->{groupBy} ) {
@@ -240,9 +260,8 @@ sub sessions {
           or push @fields, $groupBy;
     }
     elsif ( my $order = $params->{orderBy} ) {
-        $order =~ s/^net(?:4|6|)\(([\w:]+)\)$/$1/;
-        $order =~ s/^_whatToTrace$/$whatToTrace/o
-          or push @fields, split( /, /, $order );
+        push @fields, grep { $_ ne '_whatToTrace' }
+          map { s/^net(?:4|6|)\(([\w:]+)\)$/$1/r } split /,/, $order;
     }
     else {
         push @fields, '_utime';
@@ -264,6 +283,12 @@ sub sessions {
     {
         my %seen;
         @fields = grep { !$seen{$_}++ } @fields;
+    }
+
+    # Field names go into the backend query (SQL with Browseable *JSON
+    # backends): only plain attribute names are allowed (#4019)
+    if ( grep { !/^[\w:]+$/a } @fields ) {
+        return $self->sendError( $req, 'Bad field name', 400 );
     }
 
     # For now, only one argument can be passed to

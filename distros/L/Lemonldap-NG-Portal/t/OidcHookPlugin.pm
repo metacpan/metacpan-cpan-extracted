@@ -3,13 +3,15 @@ package t::OidcHookPlugin;
 use Mouse;
 extends 'Lemonldap::NG::Portal::Main::Plugin';
 
-use Lemonldap::NG::Portal::Main::Constants qw(PE_OK PE_SENDRESPONSE PE_DONE);
+use Lemonldap::NG::Portal::Main::Constants
+  qw(PE_OK PE_SENDRESPONSE PE_DONE PE_ERROR PE_INFO);
 use Data::Dumper;
 use Test::More;
 
 our $generateRefreshTokenCalled = '';
 our $lastTokenResponseGrantType = '';
 our $refreshSendResponse        = 0;
+our $accessTokenError           = 0;
 
 has confEnabled => (
     is      => 'rw',
@@ -51,6 +53,7 @@ use constant hook => {
     oidcGenerateRefreshToken          => 'generateRefreshToken',
     oidcGotRegistrationRequest        => 'gotRegistrationRequest',
     oidcRegisterClient                => 'registerClient',
+    oidcGenerateAccessTokenSession    => 'generateAccessTokenSession',
     oidcGenerateMetadata              => 'addCustomMetadata',
 };
 
@@ -96,6 +99,9 @@ sub modifyRedirectUri {
 
 sub addClaimToAccessToken {
     my ( $self, $req, $payload, $rp, $extra_headers ) = @_;
+
+    # Used to test the failure of the access token creation
+    return PE_ERROR if $accessTokenError;
 
     $payload->{"access_token_hook"} = 1;
 
@@ -247,6 +253,10 @@ sub gotTokenRequest {
         return PE_SENDRESPONSE;
     }
 
+    # Handle grant types used to test error responses
+    return PE_ERROR if ( $grant_type eq 'urn:test:rejected' );
+    return PE_INFO  if ( $grant_type eq 'urn:test:unusable_code' );
+
     return PE_OK;
 }
 
@@ -283,6 +293,15 @@ sub registerClient {
 
     # Add a custom option to the new RP
     $newRp->{options}->{oidcRPMetaDataOptionsBypassConsent} = 1;
+
+    return PE_OK;
+}
+
+sub generateAccessTokenSession {
+    my ( $self, $req, $at_info, $rp ) = @_;
+
+    # Add custom data to access token session
+    $at_info->{at_session_hook} = "hooked_$rp";
 
     return PE_OK;
 }

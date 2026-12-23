@@ -21,15 +21,22 @@ use Lemonldap::NG::Common::Conf::DefaultValues;    #inherits
 use Lemonldap::NG::Common::Crypto
   ;    #link protected cipher Object "cypher" in configuration hash
 use Config::IniFiles;
+use Hash::Util::FieldHash qw(fieldhash);
 
 #inherits Lemonldap::NG::Common::Conf::Backends::File
 #inherits Lemonldap::NG::Common::Conf::Backends::DBI
 #inherits Lemonldap::NG::Common::Conf::Backends::SOAP
 #inherits Lemonldap::NG::Common::Conf::Backends::LDAP
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 our $msg     = '';
 our $iniObj;
+
+# Placeholders replaced in the configurations returned by getConf() without
+# "raw", indexed by configuration (entries are removed when the configuration
+# is destroyed). saveConf() uses them to store the placeholders, not their
+# values. See _restorePlaceholders()
+fieldhash my %_replacedPlaceholders;
 
 BEGIN {
     eval {
@@ -155,8 +162,9 @@ sub saveConf {
     $conf->{cfgNum} = $last + 1 unless ( $args{cfgNumFixed} );
     delete $conf->{cipher};
 
-    # Try to store configuration
-    my $tmp = $self->store($conf);
+    # Try to store configuration, with its placeholders if it was loaded
+    # without "raw"
+    my $tmp = $self->store( $self->_restorePlaceholders($conf) );
 
     unless ( $tmp > 0 ) {
         $msg .= "Error: Configuration $conf->{cfgNum} not stored.\n";
@@ -281,7 +289,11 @@ sub getConf {
     # Create cipher object and replace variable placeholder
     unless ($raw) {
 
-        $self->replacePlaceholders($res);
+        # Replacements are recorded, so that saveConf() never stores the
+        # values of the placeholders
+        my $replaced = [];
+        $self->replacePlaceholders( $res, $replaced );
+        $_replacedPlaceholders{$res} = $replaced if @$replaced;
         eval {
             $res->{cipher} = Lemonldap::NG::Common::Crypto->new( $res->{key} );
         };
@@ -600,11 +612,14 @@ sub _substPlaceHolders {
     return $string;
 }
 
-## @method void replacePlaceholders(res: LLNG_Conf)
+## @method void replacePlaceholders(res: LLNG_Conf, arrayRef replaced)
 #
 # Recursively replace %SERVERENV:VariableName% by $ENV{VariableName} value
+# @param $conf Configuration (or local configuration) hashRef
+# @param $replaced Optional arrayRef where the replacements are recorded, see
+# _restorePlaceholders()
 sub replacePlaceholders {
-    my ( $self, $conf ) = @_;
+    my ( $self, $conf, $replaced ) = @_;
 
     my $placeholder_config = {};
     if ( $self->{useServerEnv} ) {
@@ -622,25 +637,74 @@ sub replacePlaceholders {
         }
     }
 
-    return $self->_replacePlaceholder_recurse( $conf, $placeholder_config );
+    return $self->_replacePlaceholder_recurse( $conf, $placeholder_config,
+        $replaced );
+}
+
+## @method string hasPlaceholders(data)
+#
+# Look for placeholders that replacePlaceholders() may expand in $data (a
+# string or a hash/array structure, keys included): %SERVERENV:...%, whatever
+# useServerEnv says, and the prefixes of configPlaceHolderModules. Used to
+# refuse such values in configuration data that does not come from an
+# administrator (OIDC dynamic registration for example)
+#
+# @return the first string containing a placeholder, undef otherwise
+sub hasPlaceholders {
+    my ( $self, $data ) = @_;
+    my @prefixes = ('SERVERENV');
+    if ( ref($self) and my $moduleList = $self->{configPlaceHolderModules} ) {
+        for my $moduledef ( split( /[,\s]+/, $moduleList ) ) {
+            if ( my ($prefix) = $moduledef =~ /(\w+)\s*=\s*[\w:]+/ ) {
+                push @prefixes, $prefix;
+            }
+        }
+    }
+    my $re = '%(?:' . join( '|', map { quotemeta } @prefixes ) . '):';
+    $re = qr/$re/;
+    my @todo = ($data);
+    while (@todo) {
+        my $item = shift @todo;
+        if ( ref $item eq 'HASH' ) {
+            push @todo, %$item;
+        }
+        elsif ( ref $item eq 'ARRAY' ) {
+            push @todo, @$item;
+        }
+        elsif ( defined $item and !ref $item and $item =~ $re ) {
+            return $item;
+        }
+    }
+    return;
 }
 
 sub _replacePlaceholder_recurse {
-    my ( $self, $conf, $placeholder_config ) = @_;
+    my ( $self, $conf, $placeholder_config, $replaced, @path ) = @_;
     if ( ref $conf eq 'HASH' ) {
         foreach my $oldkey ( keys %$conf ) {
             my $key = $self->_substPlaceHolders( $oldkey, $placeholder_config );
             if ( $key ne $oldkey ) {
                 $conf->{$key} = delete $conf->{$oldkey};
+                push @$replaced,
+                  { path => [@path], key => $key, raw => $oldkey }
+                  if $replaced;
             }
             next unless ( $conf->{$key} );
             if ( ref $conf->{$key} ) {
                 $self->_replacePlaceholder_recurse( $conf->{$key},
-                    $placeholder_config );
+                    $placeholder_config, $replaced, @path, $key );
             }
             else {
-                $conf->{$key} = $self->_substPlaceHolders( $conf->{$key},
-                    $placeholder_config );
+                my $raw = $conf->{$key};
+                $conf->{$key} =
+                  $self->_substPlaceHolders( $raw, $placeholder_config );
+                push @$replaced,
+                  {
+                    path  => [ @path, $key ],
+                    value => $conf->{$key},
+                    raw   => $raw
+                  }
+                  if ( $replaced and ( $conf->{$key} // '' ) ne $raw );
             }
         }
     }
@@ -648,14 +712,110 @@ sub _replacePlaceholder_recurse {
         for ( my $i = 0 ; $i < @$conf ; $i++ ) {
             if ( ref $conf->[$i] ) {
                 $self->_replacePlaceholder_recurse( $conf->[$i],
-                    $placeholder_config );
+                    $placeholder_config, $replaced, @path, $i );
             }
             else {
+                my $raw = $conf->[$i];
                 $conf->[$i] =
-                  $self->_substPlaceHolders( $conf->[$i], $placeholder_config );
+                  $self->_substPlaceHolders( $raw, $placeholder_config );
+                push @$replaced,
+                  { path => [ @path, $i ], value => $conf->[$i], raw => $raw }
+                  if (  $replaced
+                    and defined $raw
+                    and ( $conf->[$i] // '' ) ne $raw );
             }
         }
     }
+}
+
+## @method hashRef _restorePlaceholders(hashRef conf)
+# If $conf was returned by getConf() without "raw", return a copy of it where
+# the values and keys resolved from placeholders, if they were not modified
+# since, are replaced by their placeholders again. Otherwise return $conf.
+# This prevents a configuration loaded, modified and saved from storing the
+# values of its placeholders (secrets kept in environment variables,...)
+# @param $conf Lemonldap::NG configuration hashRef
+# @return configuration to store
+sub _restorePlaceholders {
+    my ( $self, $conf ) = @_;
+    my $replaced = $_replacedPlaceholders{$conf};
+    return $conf unless ( $replaced and @$replaced );
+
+    # Copy only the containers that are modified, the caller keeps its
+    # configuration with resolved values
+    my $copy   = {%$conf};
+    my $copied = {};
+    my $restored;
+
+    # Values first, then keys from the deepest ones, since paths contain
+    # resolved keys
+    foreach my $r (
+        ( grep { exists $_->{value} } @$replaced ),
+        reverse grep { exists $_->{key} } @$replaced
+      )
+    {
+        my @path = @{ $r->{path} };
+        my $last = exists $r->{value} ? pop @path : undef;
+        my $c    = _copyPath( $copy, $copied, @path ) or next;
+        if ( exists $r->{value} ) {
+            my $v;
+            if ( ref $c eq 'HASH' ) {
+                next unless exists $c->{$last};
+                $v = \$c->{$last};
+            }
+            elsif ( ref $c eq 'ARRAY' ) {
+                next unless $last < @$c;
+                $v = \$c->[$last];
+            }
+            else {
+                next;
+            }
+            next
+              unless ( defined $$v
+                and !ref $$v
+                and $$v eq ( $r->{value} // '' ) );
+            $$v = $r->{raw};
+        }
+        else {
+            next
+              unless ( ref $c eq 'HASH'
+                and exists $c->{ $r->{key} }
+                and !exists $c->{ $r->{raw} } );
+            $c->{ $r->{raw} } = delete $c->{ $r->{key} };
+        }
+        $restored++;
+    }
+    $msg .= "$restored placeholder(s) restored before saving.\n" if $restored;
+    return $copy;
+}
+
+# Return the container found at @path in $copy, after having replaced it and
+# its parents by shallow copies (once, $copied stores the copied paths)
+sub _copyPath {
+    my ( $copy, $copied, @path ) = @_;
+    my $c  = $copy;
+    my $id = '';
+    foreach my $p (@path) {
+        my $child;
+        if ( ref $c eq 'HASH' ) {
+            return undef unless exists $c->{$p};
+            $child = \$c->{$p};
+        }
+        elsif ( ref $c eq 'ARRAY' and $p =~ /^\d+$/ and $p < @$c ) {
+            $child = \$c->[$p];
+        }
+        else {
+            return undef;
+        }
+        $id .= "\0$p";
+        unless ( $copied->{$id}++ ) {
+            if    ( ref $$child eq 'HASH' )  { $$child = {%$$child} }
+            elsif ( ref $$child eq 'ARRAY' ) { $$child = [@$$child] }
+            else                             { return undef }
+        }
+        $c = $$child;
+    }
+    return $c;
 }
 
 1;

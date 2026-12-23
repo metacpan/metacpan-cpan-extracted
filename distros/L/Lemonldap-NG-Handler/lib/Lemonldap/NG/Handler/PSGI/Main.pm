@@ -5,7 +5,7 @@ package Lemonldap::NG::Handler::PSGI::Main;
 
 use strict;
 use base 'Lemonldap::NG::Handler::Main';
-our $VERSION = '2.19.0';
+our $VERSION = '2.24.0';
 
 # Specific modules and constants for Test or CGI
 use constant FORBIDDEN         => 403;
@@ -133,7 +133,7 @@ sub logout_app_sso {
     return (
         sub {
             my ( $req, $session ) = @_;
-            $class->localUnlog( $req, @_ );
+            $class->localUnlog($req);
             my $portal = $class->tsv->{portal}->($req);
             my $dest   = $u || $portal;
             my $rurl =

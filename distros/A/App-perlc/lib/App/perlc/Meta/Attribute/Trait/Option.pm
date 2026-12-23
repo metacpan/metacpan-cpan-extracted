@@ -4,10 +4,9 @@ use strict;
 use warnings;
 
 use Carp qw(confess);
-use List::Util qw(any);
 use Moose::Role;
 
-use namespace::autoclean;
+use App::perlc::Util qw(any);
 
 # App::perlc::CLI field that is a command line option: traits => ['Option']
 Moose::Util::meta_attribute_alias('Option');

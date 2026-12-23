@@ -512,4 +512,174 @@ YAML
 		'the nested schema keyword is handled');
 };
 
+# ==================================================================
+# relationships in generated harnesses
+#
+# required_group and alternatives cases must use values the routine
+# accepts, and the relationship block must run once per generate_tests
+# pass rather than once per iteration and field.
+# ==================================================================
+
+subtest 'alternatives and required_group harness tests are generated once' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $lib = File::Spec->catdir($dir, 'lib');
+	make_path(File::Spec->catdir($lib, 'RelTest'));
+
+	my $module = File::Spec->catfile($lib, 'RelTest', 'Pick.pm');
+	open(my $mh, '>', $module) or die "cannot write $module: $!";
+	print {$mh} <<'MODULE';
+package RelTest::Pick;
+use strict;
+use warnings;
+use Carp qw(croak);
+
+sub pick
+{
+	my (%args) = @_;
+	croak 'need alpha or beta' unless $args{alpha} || $args{beta};
+	croak 'need gamma or delta plus epsilon' unless $args{gamma} || ($args{delta} && $args{epsilon});
+	return 'ok';
+}
+1;
+MODULE
+	close($mh) or die "cannot close $module: $!";
+
+	my $harness = File::Spec->catfile($dir, 'rel.t');
+	my ($generated) = capture(sub {
+		App::Test::Generator->generate(
+			schema => {
+				module   => 'RelTest::Pick',
+				function => 'pick',
+				input    => {
+					map { $_ => { type => 'string', named => 1, optional => 0 } }
+						qw(alpha beta gamma delta epsilon)
+				},
+				output => { type => 'string' },
+				relationships => [
+					{ type => 'required_group', params => ['alpha', 'beta'], logic => 'or' },
+					{ type => 'alternatives', params => [ ['gamma'], ['delta', 'epsilon'] ] },
+				],
+				iterations => 3,
+				seed       => 7,
+				config     => {
+					dedup          => 0,
+					test_empty     => 0,
+					test_nuls      => 0,
+					test_non_ascii => 0,
+					test_security  => 0,
+					test_undef     => 0,
+				},
+			},
+			output_file => $harness,
+			quiet       => 1,
+		);
+	});
+
+	open my $fh, '<', $harness or die "cannot read $harness: $!";
+	my $src = do { local $/; <$fh> };
+	close $fh;
+
+	like($src, qr/my \$relationship_tests_done = 0;\s*for \(1\.\.3\)/,
+		'the relationship guard is set before the iteration loop');
+	like($src, qr/if\(\@relationships && !\$relationship_tests_done\+\+\)/,
+		'the relationship block is guarded');
+	like($src, qr/type eq 'required_group'/, 'required_group cases are generated');
+	like($src, qr/type eq 'alternatives'/, 'alternatives cases are generated');
+
+	my ($stdout, $stderr) = ('', '');
+	local $ENV{PERL5LIB} = join($Config{path_sep}, $lib, $ENV{PERL5LIB} // '');
+	run3([$^X, $harness], \undef, \$stdout, \$stderr);
+	is($? >> 8, 0, 'the generated harness passes')
+		or diag("stdout:\n$stdout\nstderr:\n$stderr");
+	unlike($stdout, qr/^not ok/m, 'no relationship case failed');
+
+	for my $label (
+		'required_group: only alpha given',
+		'required_group: only beta given',
+		'alternatives: gamma given',
+		'alternatives: delta+epsilon given',
+	) {
+		my $count = () = $stdout =~ /\Q$label\E/g;
+		cmp_ok($count, '>=', 1, "$label was tested");
+		cmp_ok($count, '<=', 2, "$label is not repeated for every iteration and field");
+	}
+};
+
+# ==================================================================
+# skip in BEGIN
+#
+# plan skip_all must run at compile time in BEGIN, and a skip reason
+# with a quote or comma must still be a Perl string literal.
+# ==================================================================
+
+subtest 'a skip schema plans skip_all in a BEGIN block' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	my $harness = File::Spec->catfile($dir, 'skip.t');
+
+	my ($generated) = capture(sub {
+		App::Test::Generator->generate(
+			schema => {
+				module   => 'My::Fake',
+				function => 'run',
+				input    => {},
+				output   => { type => 'string' },
+				skip     => "it's not a file",
+				config   => {
+					test_empty     => 0,
+					test_nuls      => 0,
+					test_non_ascii => 0,
+					test_security  => 0,
+					test_undef     => 0,
+				},
+			},
+			output_file => $harness,
+			quiet       => 1,
+		);
+	});
+
+	open my $fh, '<', $harness or die "cannot read $harness: $!";
+	my $src = do { local $/; <$fh> };
+	close $fh;
+
+	like($src, qr/use Test::Most;\s*BEGIN \{\s*plan skip_all => .*it's not a file/,
+		'the skip plan runs in BEGIN before the test body');
+	unlike($src, qr/^plan skip_all =>/m,
+		'no bare plan skip_all outside BEGIN');
+
+	my ($stdout, $stderr) = ('', '');
+	run3([$^X, $harness], \undef, \$stdout, \$stderr);
+	is($? >> 8, 0, 'the skipped harness exits cleanly');
+	like($stdout, qr/1\.\.0 # SKIP .*it's not a file/, 'the harness reports the skip reason');
+};
+
+subtest 'a skip mapping gives its reason key, or else its keys' => sub {
+	my $dir = tempdir(CLEANUP => 1);
+	for my $case (
+		[ { reason => 'needs a live database' }, qr/needs a live database/, 'the reason key' ],
+		[ { 'needs a socket' => 1, 'needs root' => 1 }, qr/needs a socket, needs root/, 'the keys, sorted' ],
+		[ [ 'one', 'two' ], qr/one, two/, 'a list, joined' ],
+	) {
+		my ($skip, $expect, $label) = @{$case};
+		my $harness = File::Spec->catfile($dir, 'skip_map.t');
+		capture(sub {
+			App::Test::Generator->generate(
+				schema => {
+					module   => 'My::Fake',
+					function => 'run',
+					input    => {},
+					output   => { type => 'string' },
+					skip     => $skip,
+				},
+				output_file => $harness,
+				quiet       => 1,
+			);
+		});
+		open my $fh, '<', $harness or die "cannot read $harness: $!";
+		my $src = do { local $/; <$fh> };
+		close $fh;
+		like($src, qr/plan skip_all => .*$expect/, $label);
+		unlike($src, qr/plan skip_all => [^\n]*(?:HASH|ARRAY)\(0x[0-9a-f]/, "$label: no reference address");
+	}
+};
+
 done_testing();

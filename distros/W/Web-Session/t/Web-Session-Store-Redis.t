@@ -694,9 +694,10 @@ foreach my $bad ( [], ['OK'], [ ( [ 1, undef ] ) x 3, 'QUEUED' ], 'OK' ) {
 # read is tried again at once on a new connection
 {
     no warnings qw(redefine once);
+    my $ID1 = '{"_session_id":"id1"}';
     my @new;
     local *Web::Session::Store::Redis::_getRedis = sub {
-        my $r = MockRedis->new( get => '{}' );
+        my $r = MockRedis->new( get => $ID1 );
         push @new, $r;
         $Web::Session::Store::Redis::reused_connections{ $_[1]->{reuse} } = $r
           if ( $_[1]->{reuse} );
@@ -721,7 +722,7 @@ foreach my $bad ( [], ['OK'], [ ( [ 1, undef ] ) x 3, 'QUEUED' ], 'OK' ) {
 
     my ( $store, $s, $r ) =
       $broken->( 'Not connected to any server', reuse => 'k' );
-    is( $store->materialize($s), '{}', 'Broken connection: read again' );
+    is( $store->materialize($s), $ID1, 'Broken connection: read again' );
     is( scalar(@new), 1, 'Broken connection: one new connection' );
     is( $store->{cache}, $new[0], 'Broken connection: store uses it' );
     is( $Web::Session::Store::Redis::reused_connections{k},
@@ -763,6 +764,55 @@ foreach my $bad ( [], ['OK'], [ ( [ 1, undef ] ) x 3, 'QUEUED' ], 'OK' ) {
     ok( !eval { $store->materialize($s); 1 },
         'Not reused: error raised, no new connection' );
     is( scalar(@new), 0, 'Not reused: not read again' );
+
+    # The session read must be the one requested
+    my $read = sub {
+        my ( $raw, %args ) = @_;
+        my $r = MockRedis->new( get => $raw, eval => [ [ 'conflict', $raw ] ] );
+        $Web::Session::Store::Redis::reused_connections{k} = $r
+          if ( $args{reuse} );
+        @new = ();
+        return (
+            bless( { cache => $r }, 'Web::Session::Store::Redis' ),
+            {
+                data        => { _session_id => 'id1' },
+                args        => {%args},
+                serialize   => \&Web::Session::Serialize::JSON::serializeLatin1,
+                unserialize =>
+                  \&Web::Session::Serialize::JSON::unserializeLatin1,
+            },
+            $r
+        );
+    };
+    my $another = '{"_session_id":"id2","x":"\"_session_id\":\"id1\""}';
+    ( $store, $s ) = $read->( $another, reuse => 'k' );
+    $store->materialize($s);
+    is( $s->{serialized}, $ID1, 'Another session: read again' );
+    is( scalar(@new), 1, 'Another session: new connection' );
+    is( $Web::Session::Store::Redis::reused_connections{k},
+        $new[0], 'Another session: connection replaced' );
+    foreach ( [ 'Another session', $another ], [ 'No ID', '{"uid":"dwho"}' ],
+        [ 'Not a session', 'OK' ] )
+    {
+        my ( $msg, $raw ) = @$_;
+        ( $store, $s ) = $read->($raw);
+        ok( !eval { $store->materialize($s); 1 }, "$msg, not reused: dies" );
+        like( $@, qr/^Redis returned another session/, "$msg: error" );
+        ok( !defined $s->{serialized}, "$msg: nothing returned" );
+    }
+    ( $store, $s ) = $read->('{ "uid" : "dwho", "_session_id" : "id1" }');
+    ok( eval { $store->materialize($s); 1 }, 'Other JSON layout: accepted' );
+
+    ( $store, $s, $r ) = $read->( $another, reuse => 'k' );
+    $s->{ Web::Session::Store::Redis::READ() } = $ID1;
+    $s->{serialized} = '{"_session_id":"id1","uid":"dwho"}';
+    ok( !eval { $store->update($s); 1 }, 'Update, another session: dies' );
+    like( $@, qr/^Redis returned another session/,
+        'Update, another session: error' );
+    is_deeply( [ map { $_->[0] } @{ $r->{calls} } ],
+        ['eval'], 'Update, another session: not merged nor written' );
+    ok( !exists $Web::Session::Store::Redis::reused_connections{k},
+        'Update, another session: connection forgotten' );
 
     # The connection of another store is not forgotten
     ( $store, $s, $r ) = $broken->( 'Not connected to any server', reuse => 'k' );
@@ -908,6 +958,7 @@ foreach my $bad ( [], ['OK'], [ ( [ 1, undef ] ) x 3, 'QUEUED' ], 'OK' ) {
         ok( !eval { $get->( reuse => 'db', database => 2 ); 1 },
             'Broken and new connection fails: error raised' );
     }
+    $c = Web::Session::Store::Redis::Connection->new( FakeClient->new );
     @FakeClient::selects = ();
     $FakeClient::new     = 0;
     {
@@ -925,6 +976,72 @@ foreach my $bad ( [], ['OK'], [ ( [ 1, undef ] ) x 3, 'QUEUED' ], 'OK' ) {
         is( $Web::Session::Store::Redis::reused_connections{db},
             $d, 'Broken at SELECT: new one reused' );
     }
+}
+
+# A reused connection is refused until the reply is read, closed when in doubt
+{
+    package FakeReply;
+    our ( $open, $code ) = (0);
+    sub new { $open++; bless {}, shift }
+    sub DESTROY { $open-- }
+    sub select { 1 }
+    sub get { $code->(@_) }
+    sub exec { $code->(@_) }
+    sub sadd { 1 }
+    sub wait_all_responses { $code ? $code->(@_) : 1 }
+}
+{
+    no warnings 'once';
+    local $Web::Session::Store::Redis::redis = 'FakeReply';
+    local %Web::Session::Store::Redis::reused_connections;
+    local $FakeReply::code;
+    my $get = sub { Web::Session::Store::Redis->_getRedis( { reuse => 'r' } ) };
+    my $fails = sub {
+        my ( $msg, $cmd, $err, $kept ) = @_;
+        my $c = $get->();
+        $FakeReply::code = sub { die $err };
+        ok( !eval { $c->$cmd('a'); 1 }, "$msg: raised" );
+        is( $@, $err, "$msg: same error" );
+        is( $FakeReply::open, $kept, "$msg: " . ( $kept ? 'kept' : 'closed' ) );
+        ( $kept ? \&is : \&isnt )->( $get->(), $c, "$msg: next user" );
+    };
+    $fails->( 'Server error', 'get', "[get] WRONGTYPE Operation, \n", 1 );
+    $fails->( 'Interrupted',  'get', "TIMEOUT\n",                      0 );
+    $fails->( 'Unknown error', 'get', "unknown answer type: x\n",      0 );
+    $fails->( 'Error of another command', 'get', "[set] ERR x, \n",    0 );
+    $fails->( 'Lost connection', 'get', "[get] Not connected to any server\n",
+        0 );
+    $fails->( 'Error in EXEC', 'exec', "[exec] WRONGTYPE x, \n", 0 );
+    $fails->( 'Interrupted wait', 'wait_all_responses', "TIMEOUT\n", 0 );
+
+    # Used during a command (signal handler): refused, the command goes on
+    my $c = $get->();
+    my ( $err, $other );
+    $FakeReply::code = sub {
+        eval { $c->get('b') };
+        $err   = $@;
+        $other = $get->();
+        return 'reply of a';
+    };
+    is( $c->get('a'), 'reply of a', 'Used during a command: right reply' );
+    like( $err, qr/^Not connected.*reply pending/,
+        'Used during a command: refused' );
+    isnt( $other, $c, 'Tie during a command: other connection' );
+
+    # Queued commands
+    $c = $get->();
+    undef $FakeReply::code;
+    $c->sadd( 'x', 1, sub { } ) for 1 .. 2;
+    ok( !$c->idle, 'Queued: replies expected' );
+    $c->wait_all_responses;
+    is( $get->(), $c, 'Queued, replies read: reused' );
+    $c->sadd( 'x', 1, sub { } );
+    isnt( $get->(), $c, 'Queued, replies not read: not reused' );
+    my $called = 0;
+    $FakeReply::code = sub { $called++ };
+    ok( !eval { $c->get('a'); 1 }, 'Queued, then waiting command: refused' );
+    is( $called, 0, 'Queued, then waiting command: not sent' );
+    ok( !eval { $c->wait_all_responses; 1 }, 'Closed: stays closed' );
 }
 
 # HEXPIRE support is checked once per server

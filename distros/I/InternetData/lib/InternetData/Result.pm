@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '2.4.1';
+our $VERSION = '2.4.2';
 
 our @FLAGS = qw(
     is_vpn is_tor is_relay is_resproxy is_dcproxy is_mobproxy is_ispproxy is_pubproxy is_hosting is_cdn
@@ -182,10 +182,10 @@ bot uses the address (C<provider>, C<provider_name>), its bots as their user
 agents name them (C<agents>), what they do (C<categories>) and whether the
 operator vouches for the address (C<verified>, C<identity>, C<verified_by>).
 C<ispproxy> names the proxy network where one is known (C<provider>,
-C<provider_name>), the first and last day it was listed (C<first_seen>,
-C<last_seen>) and how sure we are (C<confidence>: C<high>, C<medium> or C<low>,
-and a value the API adds later as served); it carries no hit counts, and is
-empty when C<is_ispproxy> is false.
+C<provider_name>), the likely one below C<high> confidence, the first and last
+day it was listed (C<first_seen>, C<last_seen>) and how sure we are
+(C<confidence>: C<high>, C<medium> or C<low>, and a value the API adds later as
+served); it carries no hit counts, and is empty when C<is_ispproxy> is false.
 C<is_place> says the address's range serves a place, such as an airport, a hotel or
 a campus, on a paid plan that includes it, and C<place> names it (C<category>,
 C<name>, C<brand>, C<city>, C<country>, C<iata> and C<confidence>, and the
@@ -219,7 +219,7 @@ C<undef> when your plan omits them.
 
 =head2 hosted_domains
 
-Deprecated: use L</reverse_ip>, which answers the same object. Kept, served
+Deprecated: use L</"whois, rwhois, reverse_ip">, which answers the same object. Kept, served
 beside it, until the next major release.
 
 =head2 user_agent

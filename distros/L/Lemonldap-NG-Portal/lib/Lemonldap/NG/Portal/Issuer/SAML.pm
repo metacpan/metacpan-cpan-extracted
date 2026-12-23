@@ -23,7 +23,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_UNAUTHORIZEDPARTNER
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Portal::Main::Issuer',
   'Lemonldap::NG::Portal::Lib::SAML';
@@ -1275,6 +1275,7 @@ sub run {
                     : '?url=' . $cdc_idp
                 );
 
+                $cdc_writer_url = encode_entities( $cdc_writer_url, q{<>&"'} );
                 my $cdc_iframe =
                     qq'<iframe src="$cdc_writer_url"'
                   . ' alt="Common Dommain Cookie" marginwidth="0"'
@@ -2557,10 +2558,8 @@ sub attributeServer {
                     # In this case, only requested values can be returned
                     if (
                         $rvalue
-                        and !map( /^$local_value$/,
-                            split(
-                                $self->conf->{multiValuesSeparator}, $rvalue
-                            ) )
+                        and !grep { $_ eq $local_value }
+                        split( $self->conf->{multiValuesSeparator}, $rvalue )
                       )
                     {
                         $self->logger->warn( "$local_value value is not in"

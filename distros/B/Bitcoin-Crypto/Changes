@@ -1,5 +1,54 @@
 Revision history for Perl extension Bitcoin::Crypto.
 
+4.007 Tue Dec 22, 2026
+	[Public interface changes]
+	- Bitcoin::Crypto::Script::Runner:
+		- added clear_stack method
+		- added check_state method
+	- Bitcoin::Crypto::Transaction::Flags:
+		- added locktime_sequence flag
+		- added illegal_upgradeable_taproot flag
+		- added illegal_op_success flag
+		- added illegal_upgradeable_pubkey flag
+	- Bitcoin::Crypto::Network:
+		- added supports_p2sh method
+
+	[Improvements and behavior changes]
+	- script trees now remove intermediate structure arrays with length below 2
+	- script trees methods now always throw Exception::ScriptTree on error
+	- get_taproot_address now disallows the tree argument on keys which were tweaked already (marked taproot_output)
+	- improve error detection when deserializing data for transactions and blocks
+	- Runner's success method no longer checks clean_stack rule - use new check_state method
+	- improved validation of leaf versions in script trees
+	- improved validation of PSBT_OUT_TAP_TREE values
+	- combining PSBTs with conflicting values now picks the value arbitrarily
+
+	[Fixes]
+	- fix script tree leaves possibly accumulating paths from multiple trees
+	- fix regular scripts being recognized as TAPSCRIPT_MULTISIG type scripts
+	- fix P2MS script builder incorrectly pushing bytes instead of numbers, which failed for some edge cases
+	- fix PSBT finalizer rejecting empty signatures in taproot script spends when PSBT_IN_SIGHASH_TYPE is present
+	- fix UNKNOWN_SEGWIT addresses of version 0 throwing an exception on get_address call
+	- fix script trees with a single leaf having an incorrect depth (1 instead of 0)
+	- fix error on dumping script trees with prehashed leaves
+	- fix error on dumping taproot signer state after all sigops were exhausted
+	- fix error on dumping blocks without transaction data
+	- initial stack argument to Runner's start and execute methods is now shallow-cloned (as documented)
+	- clean_stack rule is now only checked once after each transaction input
+	- fix unexpected input witness not being ignored with no segwit flag
+	- fix OP_CODESEPARATOR not failing script execution under const_script when unexecuted or no signature-checking OP is present
+	- fix unpack_compactsize allowing non-canonical representation of integers
+	- malformed bytestrings that look like huge arrays fed to unpack_array now raise the correct exception
+	- empty PSBTs are no longer considered final by is_final method
+	- fix signing PSBTv2 with no modifiable field making the PSBT modifiable
+	- fix finalization of taproot script spends succeeding without enough required signatures
+	- fix PSBT finalizer failing to finalize P2MS with more partial signatures than required
+	- fix handling of height calculation from coinbase transaction in blocks
+	- fix incorrect handling of missing PSBT_GLOBAL_TX_MODIFIABLE during combining
+
+	[Breaking changes]
+	- tighten base64 inputs - now raises an exception on invalid base64 characters (whitespace still allowed)
+
 4.006 Thu Dec 3, 2026
 	[Public interface changes]
 	- Bitcoin::Crypto::Transaction::Input:
@@ -49,7 +98,7 @@ Revision history for Perl extension Bitcoin::Crypto.
 	- encode_bech32 and encode_segwit now check correctness of their results after encoding
 	- list_fields from PSBT will now return fields in a specific order regardless of how the PSBT was created
 	- get_raw_address from Script now returns public keys encoded in P2PK, P2MS and UNKNOWN_SEGWIT
-	- OP_CHECKMULTISIG script with more public keys than signatures is no longer recognized as P2MS standard script
+	- OP_CHECKMULTISIG script with more signatures than public keys is no longer recognized as P2MS standard script
 	- simple tapscript multisignature scripts are now recognized as TAPSCRIPT_MULTISIG script type
 
 	[Fixes]
@@ -625,7 +674,7 @@ Revision history for Perl extension Bitcoin::Crypto.
 0.02 Fri Nov 23 2018
 	- enable package on ealier Perl versions
 	- remove pack_hex from Bitcoin::Crypto::Util
-	- add pad_hex to Bitoin::Crypto::Helpers
+	- add pad_hex to Bitcoin::Crypto::Helpers
 
 0.01  Mon Nov 15 2018
 	- first version

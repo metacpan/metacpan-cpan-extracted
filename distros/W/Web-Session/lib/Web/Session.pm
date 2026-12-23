@@ -1,6 +1,6 @@
 package Web::Session;
 
-our $VERSION = '1.2.0';
+our $VERSION = '1.2.1';
 
 print STDERR "Use a sub module of Web::Session such as Web::Session::File";
 

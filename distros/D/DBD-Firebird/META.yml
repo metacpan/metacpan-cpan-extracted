@@ -33,5 +33,5 @@ requires:
 resources:
   bugtracker: https://github.com/mariuz/perl-dbd-firebird/issues
   repository: https://github.com/mariuz/perl-dbd-firebird.git
-version: '1.85'
+version: '1.86'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

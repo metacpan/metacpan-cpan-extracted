@@ -1,5 +1,5 @@
 package ExtUtils::Builder::Linker::Ar;
-$ExtUtils::Builder::Linker::Ar::VERSION = '0.038';
+$ExtUtils::Builder::Linker::Ar::VERSION = '0.039';
 use strict;
 use warnings;
 

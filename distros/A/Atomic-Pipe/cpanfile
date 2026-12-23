@@ -8,10 +8,12 @@ requires "IO::Handle" => "1.27";
 requires "List::Util" => "1.44";
 requires "POSIX" => "0";
 requires "Scalar::Util" => "0";
+requires "Socket" => "0";
+requires "Time::HiRes" => "0";
 requires "bytes" => "0";
 requires "constant" => "0";
-requires "perl" => "5.010000";
-recommends "Compress::Zstd" => "0";
+requires "perl" => "5.014000";
+recommends "Atomic::Pipe::XS" => "0";
 recommends "IO::Select" => "0";
 
 on 'test' => sub {

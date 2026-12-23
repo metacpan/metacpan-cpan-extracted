@@ -3,36 +3,51 @@
 use File::Find::Rule;
 use warnings;
 use strict;
-use Config::Tiny;
-use File::Slurp qw(append_file write_file read_file);
-use Time::Piece;
-use File::MimeInfo::Magic;
-use Net::Subnet qw(subnet_matcher);
-use LWP::UserAgent;
-use HTTP::Request::Common;
-use File::Temp qw/ tempdir  /;
-use File::Copy;
-use POSIX 'strftime';
-use Sys::Syslog;
-use JSON;
-use Sys::Hostname;
-use Proc::PID::File;
-use Pod::Usage;
-use Getopt::Long;
-use Web::ACL;
+use Config::Tiny          ();
+use File::Slurp           qw( append_file read_file write_file );
+use Time::Piece           qw( localtime );
+use File::MimeInfo::Magic qw( mimetype );
+use Net::Subnet           qw(subnet_matcher);
+use LWP::UserAgent        ();
+use HTTP::Request::Common qw( POST );
+use File::Temp            qw( tempdir  );
+use File::Copy            qw( copy move );
+use Sys::Syslog           qw( closelog openlog syslog );
+use JSON                  qw( decode_json encode_json );
+use Sys::Hostname         qw( hostname );
+use Proc::PID::File       ();
+use Pod::Usage            qw( pod2usage );
+use Getopt::Long          qw( GetOptions );
+use Web::ACL              ();
 
 =head1 NAME
 
-suricata_extract_submit - Submits files extracted by Suricata to mojo_cape_submit for detonation via CAPEv2
+suricata_extract_submit - Submits files extracted by Suricata to nergal for detonation via CAPEv2
 
 =head1 VERSION
 
-1.0.0
+1.1.0
 
 =cut
 
+# Prints the version, for -v/--version.
+#
+# The version is repeated here rather than read from anywhere, as this is a
+# script and not a module, so there is no $VERSION to go looking at. It wants
+# keeping in step with the VERSION section of the POD above.
+#
+# Args:
+#     - none
+#
+# Returns nothing, the point of it being what it prints. Unlike the version subs
+# in the extends, this does not exit, the caller doing that.
+#
+#     if ($version) {
+#         version;
+#         exit 255;
+#     }
 sub version {
-	print "suricata_extract_submit v. 1.0.0\n";
+	print "suricata_extract_submit v. 1.1.0\n";
 }
 
 =head1 SYNOPSIS
@@ -81,7 +96,7 @@ The config file used is '/usr/local/etc/suricata_extract_submit.ini'.
     # the API key to use if needed
     #apikey=
 
-    # URL to find mojo_cape_submit at
+    # URL to find nergal at
     url=http://192.168.14.15:8080/
 
     # the group/client/whathaveya slug
@@ -96,16 +111,13 @@ The config file used is '/usr/local/etc/suricata_extract_submit.ini'.
     # a file of regex to use for checking host names to ignore
     #ignoreHosts=
 
-    # a file of regex to use for checking host names to ignore
-    #ignoreHosts=
-
     # a file of regex to use for checking user agents to ignore
-    #ignoreUAs=
+    #ignoreUA=
 
     # a file of regex to use for checking path chunks of the URL to ignore
     #ignorePaths=
 
-    # a file of regex to use for checking path chunks of the URL to ignore
+    # the largest a extracted file may be, in bytes, before it is ignored
     ignoreMaxSize=52428800
 
     # a JSON file to use for using with Web::ACL for checking for ignores
@@ -170,7 +182,21 @@ if ($help) {
 my $t          = localtime;
 my $today_name = $t->strftime('%F');
 
-# sends stuff to syslog
+# Logs a message to syslog and prints it, this being ran from cron where the
+# printed copy becomes the mail cron sends and syslog is what is left when that
+# is redirected to /dev/null, as the suggested crontab line does.
+#
+# Args:
+#     - level :: The syslog level, that being one of the levels Sys::Syslog
+#       takes, such as 'info' or 'err'. Defaults to 'info' when undef.
+#
+#     - message :: What to log, as a string. Passed as an argument rather than as
+#       the format, so percent signs in it are not taken as format escapes.
+#
+# Returns nothing, the point of it being the side effects. Dies if syslog can not
+# be opened.
+#
+#     log_something( 'err', 'PID file check failed... ' . $@ );
 sub log_something {
 	my ( $level, $message ) = @_;
 
@@ -290,9 +316,11 @@ my $stats;
 
 # compute the deltas for these items
 my @to_delta = (
-	'sub',       'sub_fail', 'zero_sized',   'sub_2xx',      'sub_3xx',        'sub_4xx',
-	'sub_5xx',   'errors',   'ignored_host', 'ignored_ip',   'ignored_ip_src', 'ignored_ip_dest',
-	'truncated', 'sub_size', 'ignored_ua',   'ignored_path', 'ignored_webacl', 'ignored_size_max',
+	'sub',            'sub_fail',   'zero_sized',     'sub_2xx',
+	'sub_3xx',        'sub_4xx',    'sub_5xx',        'errors',
+	'ignored_host',   'ignored_ip', 'ignored_ip_src', 'ignored_ip_dest',
+	'truncated',      'sub_size',   'ignored_ua',     'ignored_path',
+	'ignored_webacl', 'ignored_size_max',
 );
 
 # handle the stats file if it exists and is readable
@@ -405,7 +433,7 @@ if ( defined($ignoreUAs_file) && -f $ignoreUAs_file ) {
 	log_something( 'info', $found_regex . ' regexs loaded to ignore for UAs' );
 } ## end if ( defined($ignoreUAs_file) && -f $ignoreUAs_file)
 
-# read in the file of UAs to ignore
+# read in the file of URL path chunks to ignore
 my $ignorePaths_file = $config->{_}->{ignorePaths};
 my @paths_to_ignore;
 if ( defined($ignorePaths_file) && -f $ignorePaths_file ) {
@@ -425,7 +453,7 @@ if ( defined($ignorePaths_file) && -f $ignorePaths_file ) {
 	log_something( 'info', $found_regex . ' regexs loaded to ignore for paths' );
 } ## end if ( defined($ignorePaths_file) && -f $ignorePaths_file)
 
-# read in the file of UAs to ignore
+# read in the Web::ACL to check ignores against
 my $ignoreWebACL_file = $config->{_}->{ignoreWebACL};
 my $webacl;
 my @acls;
@@ -528,7 +556,6 @@ foreach my $file (@files) {
 		$md5    =~ s/[\ \t].+//;
 		$sha1   =~ s/[\ \t].+//;
 		$sha256 =~ s/[\ \t].+//;
-		my $extUID = lc( substr( $md5, 0, 18 ) );
 
 		my $mime = mimetype($filename);
 		if ( !defined($mime) ) {
@@ -547,11 +574,10 @@ foreach my $file (@files) {
 		}
 
 		my $add_it = 1;
-		if ($data_size > $max_size) {
-			log_something( 'info',
-						   'Ignored Max Size: '.$data_size. ' > '.$max_size);
+		if ( $data_size > $max_size ) {
+			log_something( 'info', 'Ignored Max Size: ' . $data_size . ' > ' . $max_size );
 			$new_stats->{ignored_size_max}++;
-			$add_it=0;
+			$add_it = 0;
 		}
 		if ( $add_it && $ip_ignore->( $file_json->{src_ip} ) ) {
 			my $file_hostname = '';
@@ -568,7 +594,7 @@ foreach my $file (@files) {
 			$new_stats->{ignored_ip}++;
 			$new_stats->{ignored_ip_src}++;
 			$add_it = 0;
-		} ## end if ( $ip_ignore->( $file_json->{src_ip} ) )
+		} ## end if ( $add_it && $ip_ignore->( $file_json->...))
 		if ( $add_it && $ip_ignore->( $file_json->{dest_ip} ) ) {
 			my $file_hostname = '';
 			if ( defined( $file_json->{http} ) && defined( $file_json->{http}{hostname} ) ) {
@@ -701,7 +727,7 @@ foreach my $file (@files) {
 			. $file_json->{dest_ip} . '-'
 			. $file_json->{dest_port} . '-'
 			. $file_json->{proto} . '-'
-			. $extUID . '-'
+			. $sha1 . '-'
 			. $slug . '-'
 			. $t->epoch . '-'
 			. $mime;

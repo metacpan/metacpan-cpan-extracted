@@ -6,7 +6,7 @@ use Plack::Util;
 use URI;
 use URI::Escape;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 # Build Plack::Request (inspired from Plack::Handler::Apache2)
 sub new {

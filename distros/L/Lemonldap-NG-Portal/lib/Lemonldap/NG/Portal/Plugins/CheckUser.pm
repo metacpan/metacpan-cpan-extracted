@@ -10,7 +10,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_BADCREDENTIALS
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends qw(
   Lemonldap::NG::Portal::Main::Plugin
@@ -43,6 +43,11 @@ has prefix => (
         return $self->conf->{impersonationPrefix};
     }
 );
+
+# Credentials kept in SSO sessions: they are never displayed for another user,
+# even to users allowed to see hidden attributes (#3885)
+use constant credentialAttrs => qw(_httpSession _oidc_access_token
+  _oidc_id_token _oidc_refresh_token _password _session_id);
 
 sub persistentAttrs {
     $_[0]->{conf}->{persistentSessionAttributes}
@@ -134,7 +139,8 @@ sub check {
     my $savedUserData = $req->userData;
     my $unUser =
       $self->rules->{UnrestrictedUsersRule}->( $req, $savedUserData ) || 0;
-    my $history = [ [], [] ];
+    my $history   = [ [], [] ];
+    my $otherUser = 0;
 
     # Check token
     if ( $self->ottRule->( $req, {} ) ) {
@@ -204,6 +210,7 @@ sub check {
     }
     else {
         $self->userLogger->info("checkUser requested for $user");
+        $otherUser = 1;
 
         # Try to retrieve session from sessions DB
         $self->logger->debug('Try to retrieve session from DB...');
@@ -312,7 +319,7 @@ sub check {
         # Create an array of hashes and dispatch attributes for template loop
         # ARRAY_REF = [ A_REF GROUPS, A_REF MACROS, A_REF OTHERS ]
         $array_attrs = $self->_dispatchAttributes(
-            $self->_createArray( $req, $attrs, $savedUserData ) );
+            $self->_createArray( $req, $attrs, $savedUserData, $otherUser ) );
     }
 
     if ( $self->p->checkXSSAttack( 'CheckUser URL', $url ) ) {
@@ -540,11 +547,19 @@ sub _headers {
 }
 
 sub _createArray {
-    my ( $self, $req, $attrs, $userData ) = @_;
+    my ( $self, $req, $attrs, $userData, $otherUser ) = @_;
     my $array_attrs = [];
     my @hidden      = split /[,\s]+/, $self->conf->{checkUserHiddenAttributes};
+    my $prefix      = $self->prefix // '';
+    my $credentials = join '|', credentialAttrs;
 
     foreach ( sort keys %$attrs ) {
+
+        # Real attributes of an impersonated session are prefixed
+        if ( $otherUser and /^(?:\Q$prefix\E)?(?:$credentials)$/ ) {
+            $self->logger->debug("Credential $_ of another user not displayed");
+            next;
+        }
         push @$array_attrs,
           { key => $_, value => $attrs->{$_} }
           unless ( (

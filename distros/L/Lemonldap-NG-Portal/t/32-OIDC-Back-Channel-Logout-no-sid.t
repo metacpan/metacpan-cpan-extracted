@@ -86,8 +86,11 @@ count(3);
 ok( $rp = register( 'rp', sub { rp( $jwks, $metadata ) } ), 'RP portal' );
 count(1);
 
-# Query RP for auth
-ok( $res = $rp->_get( '/', accept => 'text/html' ), 'Unauth RP request' );
+# Query RP for auth: OpenIDConnect is one of the Choice modules of the RP, so
+# that the back-channel request must select it without cookie (#3964)
+ok( $res = $rp->_get( '/', query => 'lmAuth=oidc', accept => 'text/html' ),
+    'Unauth RP request' );
+my $rpPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
 count(1);
 my ( $url, $query ) =
   expectRedirection( $res, qr#http://auth.op.com(/oauth2/authorize)\?(.*)$# );
@@ -130,8 +133,15 @@ count(1);
 
 # Push OP response to RP
 
-ok( $res = $rp->_get( '/', query => $query, accept => 'text/html' ),
-    'Call openidconnectcallback on RP' );
+ok(
+    $res = $rp->_get(
+        '/',
+        query  => $query,
+        accept => 'text/html',
+        cookie => $rpPdata
+    ),
+    'Call openidconnectcallback on RP'
+);
 count(1);
 my $spId = expectCookie($res);
 
@@ -158,16 +168,10 @@ ok(
 count(1);
 expectReject($res);
 
-ok(
-    $res = $rp->_get(
-        '/',
-        cookie => "lemonldap=$spId",
-        accept => 'text/html'
-    ),
-    'Test if user is reject on RP'
-);
+ok( $res = $rp->_get( '/', cookie => "lemonldap=$spId" ),
+    'Test if user is reject on RP' );
 count(1);
-expectRedirection( $res, qr#http://auth.op.com(/oauth2/authorize)\?(.*)$# );
+expectReject($res);
 
 clean_sessions();
 done_testing( count() );
@@ -230,11 +234,14 @@ sub rp {
     my ( $jwks, $metadata ) = @_;
     return LLNG::Manager::Test->new( {
             ini => {
-                logLevel                   => $debug,
-                domain                     => 'rp.com',
-                portal                     => 'http://auth.rp.com/',
-                authentication             => 'OpenIDConnect',
-                userDB                     => 'Same',
+                logLevel          => $debug,
+                domain            => 'rp.com',
+                portal            => 'http://auth.rp.com/',
+                authentication    => 'Choice',
+                userDB            => 'Same',
+                passwordDB        => 'Null',
+                authChoiceModules =>
+                  { oidc => 'OpenIDConnect;OpenIDConnect;Null' },
                 restSessionServer          => 1,
                 oidcOPMetaDataExportedVars => {
                     op => {

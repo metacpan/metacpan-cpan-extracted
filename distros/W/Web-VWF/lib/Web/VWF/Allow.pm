@@ -11,7 +11,7 @@ use Web::VWF::Utils;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.005.0');
+use version; our $VERSION = version->declare('0.005.1');
 use Carp;
 use Error;
 use List::Util qw(first);
@@ -218,7 +218,7 @@ sub _check_referer {
 	my $referer = $ENV{'HTTP_REFERER'};
 	return unless($referer);
 
-	$referer =~ tr/ /+/;	# FIXME - this shouldn't be happening
+	$referer =~ tr/ /+/;	# Some clients send a space where a + was meant, which would fail the URL check
 
 	if($referer =~ m{^http://(?:keywords-monitoring-your-success\.com/try\.php|www\.tcsindustry\.com/|free-video-tool\.com/)}) {
 		_refuse(addr => $addr, logger => $logger, log => "$addr: Blocked trawler", error => "$addr: Blocked trawler");
@@ -342,7 +342,7 @@ Web::VWF::Allow - The last access check a request must pass
 
 =head1 VERSION
 
-Version 0.005.0
+Version 0.005.1
 
 =head1 SYNOPSIS
 

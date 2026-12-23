@@ -85,8 +85,11 @@
             "Cpanel::JSON::XS" : "4.09",
             "Email::Address::XS" : "0",
             "LWP::UserAgent" : "0",
+            "List::Util" : "0",
+            "Module::CoreList" : "0",
             "Module::Load" : "0",
             "Moo" : "1",
+            "PerlX::Maybe" : "0",
             "SBOM::CycloneDX" : "1.09",
             "Scalar::Util" : "0",
             "Types::Common" : "0",
@@ -95,7 +98,8 @@
             "URI::Template" : "0",
             "experimental" : "0",
             "namespace::clean" : "0",
-            "perl" : "v5.24.0"
+            "perl" : "v5.24.0",
+            "version" : "0.77"
          }
       },
       "test" : {
@@ -124,7 +128,7 @@
    "provides" : {
       "Dist::CycloneDX" : {
          "file" : "lib/Dist/CycloneDX.pm",
-         "version" : "v0.3.0"
+         "version" : "v0.4.2"
       }
    },
    "release_status" : "stable",
@@ -139,7 +143,7 @@
       },
       "x_security_contact" : "https://github.com/robrwo/perl-Dist-CycloneDX/security/advisories"
    },
-   "version" : "v0.3.0",
+   "version" : "v0.4.2",
    "x_authority" : "cpan:RRWO",
    "x_contributors" : [
       "Leon Timmermans <fawaka@gmail.com>"

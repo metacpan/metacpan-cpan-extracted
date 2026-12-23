@@ -1,4 +1,4 @@
-package Dist::Zilla::Plugin::Author::Plicease::Core 2.82 {
+package Dist::Zilla::Plugin::Author::Plicease::Core 2.83 {
 
   use 5.024;
   use Moose;
@@ -115,7 +115,7 @@ Dist::Zilla::Plugin::Author::Plicease::Core - Handle core prereqs
 
 =head1 VERSION
 
-version 2.82
+version 2.83
 
 =head1 AUTHOR
 

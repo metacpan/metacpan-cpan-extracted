@@ -62,8 +62,11 @@ do { my $x = {
                                       'Cpanel::JSON::XS' => '4.09',
                                       'Email::Address::XS' => '0',
                                       'LWP::UserAgent' => '0',
+                                      'List::Util' => '0',
+                                      'Module::CoreList' => '0',
                                       'Module::Load' => '0',
                                       'Moo' => '1',
+                                      'PerlX::Maybe' => '0',
                                       'SBOM::CycloneDX' => '1.09',
                                       'Scalar::Util' => '0',
                                       'Types::Common' => '0',
@@ -72,7 +75,8 @@ do { my $x = {
                                       'URI::Template' => '0',
                                       'experimental' => '0',
                                       'namespace::clean' => '0',
-                                      'perl' => 'v5.24.0'
+                                      'perl' => 'v5.24.0',
+                                      'version' => '0.77'
                                     }
                     },
        'test' => {

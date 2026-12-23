@@ -285,6 +285,50 @@ subtest 'an unwritable destination costs no request' => sub {
     is($origin->count, 0, 'so no quota was spent finding out');
 };
 
+# A disk that fills part way fails inside Mojo's read handler, whose die the
+# reactor only warned about: the transfer then ended, late, as a network error
+# that did not name the disk.
+subtest 'a write that fails part way fails the call with its reason' => sub {
+    plan skip_all => 'needs /dev/full' unless -c '/dev/full';
+    my $piece = 'x' x (1024 * 1024);
+    for my $framing ('sized', 'chunked') {
+        my $origin = origin_for(sub {
+            my ($c) = @_;
+            return $c->render(data => $piece x 4) if $framing eq 'sized';
+            my $left = 4;
+            my $write;
+            $write = sub {
+                my $writer = shift;
+                return $writer->finish unless $left--;
+                $writer->write_chunk($piece => sub { $write->(shift) });
+            };
+            $write->($c);
+        });
+        my ($dir, $path) = temp_path();
+        symlink '/dev/full', "$path.part" or die "could not link to /dev/full: $!";
+        my $db = VPNDetection->new(base_url => $origin->url)->database;
+
+        my @warnings;
+        local $SIG{__WARN__} = sub { push @warnings, @_ };
+        my ($outcome, $error) = ('still waiting after 5 seconds', '');
+        my $guard = Mojo::IOLoop->timer(5 => sub { Mojo::IOLoop->stop });
+        $db->download_p('cdn_ip_v1', 'csvgz', $path)->then(
+            sub { $outcome = 'succeeded' },
+            sub { ($outcome, $error) = ('failed', shift) },
+        )->finally(sub { Mojo::IOLoop->stop });
+        Mojo::IOLoop->start;
+        Mojo::IOLoop->remove($guard);
+
+        is($outcome, 'failed', "$framing: the call fails");
+        is(ref $error, 'VPNDetection::Error', "$framing: with the library's error");
+        is(ref $error && $error->kind, 'network', "$framing: of the kind a broken transfer is");
+        like("$error", qr/\Acould not write the dataset to \Q$path\E\.part: /, "$framing: saying why");
+        is($origin->count, 2, "$framing: nothing is asked again once a byte has arrived");
+        ok(!-l "$path.part" && !-e $path, "$framing: nothing is left behind");
+        is_deeply(\@warnings, [], "$framing: and nothing is only warned about");
+    }
+};
+
 subtest 'the promise forms transfer too' => sub {
     my $origin = origin_for(\&whole_dataset);
     my ($dir, $path) = temp_path();

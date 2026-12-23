@@ -50,11 +50,14 @@ sub RUNTIME_HOOKS {
 sub new {
     my ( $class, %args ) = @_;
 
-    my $lib_dir       = delete $args{lib_dir}       // lazy_confess('lib_dir is required');
-    my $given_lib_dir = delete $args{given_lib_dir} // lazy_confess('given_lib_dir is required');
-    my $package_count = delete $args{package_count} // lazy_confess('package_count is required');
-    my $hooks         = delete $args{hooks}         // lazy_confess('hooks is required');
-    my $plugins       = delete $args{plugins}       // lazy_confess('plugins is required');
+    my $lib_dir       = delete $args{lib_dir}       or lazy_confess('lib_dir is required');
+    my $given_lib_dir = delete $args{given_lib_dir} or lazy_confess('given_lib_dir is required');
+    my $hooks         = delete $args{hooks}         or lazy_confess('hooks is required');
+    my $plugins       = delete $args{plugins}       or lazy_confess('plugins is required');
+
+    # Can be 0
+    my $package_count = delete $args{package_count};
+    lazy_confess('package_count is required') if !defined $package_count;
 
     lazy_confess("Unrecognized parameters: @{[ keys %args ]}") if keys %args;
 
@@ -203,7 +206,7 @@ sub script_lines {
 
     my $script_file = $self->{script_file};
 
-    my $script_lines = $self->{script_lines} //= do {
+    my $script_lines = $self->{script_lines} ||= do {
         open my $fh, '<', $script_file
             or die "Can't read $script_file: $!";
 

@@ -88,6 +88,7 @@ count(1);
 
 # Query RP for auth
 ok( $res = $rp->_get( '/', accept => 'text/html' ), 'Unauth RP request' );
+my $rpPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
 count(1);
 my ( $url, $query ) =
   expectRedirection( $res, qr#http://auth.op.com(/oauth2/authorize)\?(.*)$# );
@@ -130,8 +131,15 @@ count(1);
 
 # Push OP response to RP
 
-ok( $res = $rp->_get( '/', query => $query, accept => 'text/html' ),
-    'Call openidconnectcallback on RP' );
+ok(
+    $res = $rp->_get(
+        '/',
+        query  => $query,
+        accept => 'text/html',
+        cookie => $rpPdata
+    ),
+    'Call openidconnectcallback on RP'
+);
 count(1);
 my $spId = expectCookie($res);
 
@@ -172,6 +180,45 @@ ok(
 );
 count(1);
 expectRedirection( $res, qr#http://auth.op.com(/oauth2/authorize)\?(.*)$# );
+
+# Logout tokens posted directly to the RP back-channel endpoint (#3964)
+my $issuer =
+  $op->p->loadedModules->{'Lemonldap::NG::Portal::Issuer::OpenIDConnect'};
+my $postLogoutToken = sub {
+    my ( $claims, $msg ) = @_;
+    my $token = $issuer->createJWT( {
+            iss    => 'http://auth.op.com/',
+            sub    => 'french',
+            aud    => 'rpid',
+            iat    => time,
+            exp    => time + 60,
+            jti    => 'jti' . int( rand(1000000) ),
+            events => { $issuer->BACKCHANNEL_EVENTSKEY => {} },
+            %$claims,
+        },
+        'HS512', 'rp'
+    );
+    ok( my $res = $rp->_post( '/oauth2/blogout', { logout_token => $token } ),
+        $msg );
+    is( getHeader( $res, 'Cache-Control' ), 'no-store', '  Not cached' );
+    count(2);
+    return $res;
+};
+
+# A single audience string is valid, even if the session is already deleted
+$res = $postLogoutToken->( {}, 'Logout token with aud as a string' );
+is( $res->[0], 200, '  Response is 200' );
+
+$res =
+  $postLogoutToken->( { aud => ['otherrp'] }, 'Logout token for another RP' );
+is( $res->[0], 400, '  Response is 400' );
+
+$res = $postLogoutToken->( { nonce => 'xxx' }, 'Logout token with a nonce' );
+is( $res->[0], 400, '  Response is 400' );
+
+$res = $postLogoutToken->( { events => {} }, 'Logout token without event' );
+is( $res->[0], 400, '  Response is 400' );
+count(4);
 
 clean_sessions();
 done_testing( count() );

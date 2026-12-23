@@ -14,7 +14,8 @@ use lib "$Bin/../lib", "$Bin/../../lib";
 
 use Capture::Tiny qw(capture);
 use File::Spec;
-use Path::Tiny qw(path);
+
+use App::perlc::Path qw(path);
 
 use Local::PerlcTest qw(temp_dir);
 
@@ -38,7 +39,7 @@ subtest 'lib/.perlcrc is not installed' => sub {
     }
 
     my ( $stdout, $stderr, $exit ) = capture {
-        my $cwd = Path::Tiny->cwd;
+        my $cwd = App::perlc::Path->cwd;
         chdir $dist or die "chdir $dist: $!";
         system $^X, 'Makefile.PL';
         chdir $cwd or die "chdir $cwd: $!";

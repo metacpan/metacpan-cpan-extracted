@@ -5,11 +5,13 @@ use warnings;
 
 use Data::Dumper;
 use English qw(-no_match_vars);
+use CLI::Simple ();
 use CLI::Simple::Constants qw(:booleans);
+use Log::Log4perl;
 
 our $VERSION = '@PACKAGE_VERSION@';
 
-use parent qw(CLI::Simple);
+use parent -norequire, qw(CLI::Simple);
 
 __PACKAGE__->use_log4perl( level => 'info' );
 

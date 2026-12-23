@@ -7,11 +7,12 @@ use Test2::V0;
 
 plan 2;
 
-use Carp qw(confess);
 use FindBin qw($Bin);
-use Path::Tiny qw(path);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
+use App::perlc::Path qw(path);
+
+use Local::NamedArgs;
 use Local::PerlcTest qw(
     make_lib_dir
     run_perlc
@@ -77,12 +78,13 @@ subtest 'build, from each build hook to the runtime' => sub {
     plan 6 * @cases;
 
     for my $case (@cases) {
-        my $test_name                = delete $case->{test_name}                // confess 'test_name is required';
-        my $options                  = delete $case->{options}                  // confess 'options is required';
-        my $expected_sort_setup_pkgs = delete $case->{expected_sort_setup_pkgs} // confess 'expected_sort_setup_pkgs is required';
-        my $expected_finish_pkgs     = delete $case->{expected_finish_pkgs}     // confess 'expected_finish_pkgs is required';
+        my $args                     = Local::NamedArgs->new(%$case);
+        my $test_name                = $args->get_r('test_name');
+        my $options                  = $args->get_r('options');
+        my $expected_sort_setup_pkgs = $args->get_r('expected_sort_setup_pkgs');
+        my $expected_finish_pkgs     = $args->get_r('expected_finish_pkgs');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $result = run_perlc( '--lib', $lib_dir, @$options );
 

@@ -333,7 +333,7 @@ ok( !defined $res->{FILE}, 'No file found' )
   or print STDERR Dumper($res);
 ok( $res->{MSG} eq 'PE104', 'PE104 found' )
   or print STDERR Dumper($res);
-ok( $res->{TOKEN} =~ /^\d{10}_\d+$/, 'Token found' )
+ok( $res->{TOKEN} =~ /^\d{10}_[0-9a-f]+$/, 'Token found' )
   or print STDERR Dumper($res);
 count(7);
 
@@ -352,7 +352,7 @@ ok( $res = eval { from_json( $res->[2]->[0] ) }, 'Response is JSON' )
   or print STDERR "$@\n" . Dumper($res);
 ok( $res->{ALERTE} eq 'alert-warning', 'alert-warning found' )
   or print STDERR Dumper($res);
-ok( $res->{TOKEN} =~ /^\d{10}_\d+$/, 'Token found' )
+ok( $res->{TOKEN} =~ /^\d{10}_[0-9a-f]+$/, 'Token found' )
   or print STDERR Dumper($res);
 ok( !defined $res->{FILE}, 'No file found' )
   or print STDERR Dumper($res);
@@ -375,11 +375,67 @@ ok( $res = eval { from_json( $res->[2]->[0] ) }, 'Response is JSON' )
   or print STDERR "$@\n" . Dumper($res);
 ok( $res->{ALERTE} eq 'alert-warning', 'alert-warning found' )
   or print STDERR Dumper($res);
-ok( $res->{TOKEN} =~ /^\d{10}_\d+$/, 'Token found' )
+ok( $res->{TOKEN} =~ /^\d{10}_[0-9a-f]+$/, 'Token found' )
   or print STDERR Dumper($res);
 ok( $res->{MSG} eq 'PE81', 'PE81 found' )
   or print STDERR Dumper($res);
 count(5);
+
+# Checked files must not change the handler tables (#3865)
+# --------------------------------------------------------
+my $handler = $client->p->HANDLER;
+my $forge   = $handler->tsv->{forgeHeaders}->{'test1.example.com'};
+my $maint   = exists $handler->tsv->{maintenance}->{'test1.example.com'};
+ok( $forge, 'test1.example.com headers are compiled' );
+count(1);
+my $forged_file = '{
+  "rules": { "default": "accept" },
+  "headers": { "Auth-User": "q#admin#" }
+}';
+
+foreach my $test ( [
+        $forged_file, 'checkDevOps',
+        [ { key => 'Auth-User', value => 'admin' } ]
+    ],
+    [ $bad_file2, 'PE104', [] ]
+  )
+{
+    my ( $f, $msg, $headers ) = @$test;
+    ok(
+        $res = $client->_get(
+            '/checkdevops',
+            cookie => "lemonldap=$id",
+            accept => 'text/html'
+        ),
+        'CheckDevOps form',
+    );
+    ( $host, $url, $query ) =
+      expectForm( $res, undef, '/checkdevops', 'checkDevOpsFile', 'token' );
+    $query .= "&checkDevOpsFile=$f";
+    ok(
+        $res = $client->_post(
+            '/checkdevops',
+            IO::String->new($query),
+            cookie => "lemonldap=$id",
+            host   => 'test1.example.com',
+            length => length($query),
+        ),
+        'POST checkdevops with test1.example.com as Host'
+    );
+    ok( $res = eval { from_json( $res->[2]->[0] ) }, 'Response is JSON' )
+      or print STDERR "$@\n" . Dumper($res);
+    is( $res->{MSG}, $msg, "Found $msg" );
+    is_deeply( $res->{HEADERS}, $headers, 'Checked headers are displayed' )
+      or print STDERR Dumper($res);
+    ok( $handler->tsv->{forgeHeaders}->{'test1.example.com'} == $forge,
+        'test1.example.com headers are unchanged' );
+    is( exists $handler->tsv->{maintenance}->{'test1.example.com'},
+        $maint, 'test1.example.com maintenance flag is unchanged' );
+    count(7);
+}
+my %h = $forge->( { env => {} }, { uid => 'dwho' } );
+is( $h{'Auth-User'}, 'dwho', 'test1.example.com still forwards its user' );
+count(1);
 
 $client->logout($id);
 clean_sessions();

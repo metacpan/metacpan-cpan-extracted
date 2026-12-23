@@ -9,7 +9,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_TOKENEXPIRED
 );
 
-our $VERSION = '2.22.0';
+our $VERSION = '2.24.0';
 
 extends qw(
   Lemonldap::NG::Portal::Main::Plugin
@@ -86,7 +86,7 @@ sub retreiveFindUserParams {
           split( $self->conf->{multiValuesSeparator},
             $self->conf->{findUserSearchingAttributes}->{$_} || '' );
         my $select  = scalar @values > 1 && not scalar @values % 2;
-        my %values  = @values if $select;
+        my %values  = $select ? @values : ();
         my $defined = length $param;
         my $regex   = '^(?:' . join( '|', keys %values ) . ')$';
         my $checked =
@@ -198,7 +198,7 @@ sub buildForm {
 sub _sendResult {
     my ( $self, $req, $error ) = @_;
 
-    eval { $self->p->_authentication->setSecurity($req) };
+    $self->p->setAuthSecurity($req);
     my $res =
       $error
       ? {

@@ -1,0 +1,315 @@
+#!perl
+
+use warnings;
+use strict;
+use File::Find::Rule ();
+use Time::Piece      qw( localtime );
+use File::Slurp      qw(read_file);
+use JSON             qw( decode_json encode_json );
+use Getopt::Long     qw( GetOptions );
+use Statistics::Lite qw( max mean median min mode stddev sum );
+use Gzip::Faster     qw( gzip );
+use MIME::Base64     qw( encode_base64 );
+use Pod::Usage       qw( pod2usage );
+
+=head1 NAME
+
+nergal_extend - Compute stats for nergal based on incoming JSONs
+
+=head1 VERSION
+
+0.1.2
+
+=cut
+
+# Prints the version and exits, for -v/--version.
+#
+# The version is repeated here rather than read from anywhere, as this is a
+# script and not a module, so there is no $VERSION to go looking at. It wants
+# keeping in step with the VERSION section of the POD above.
+#
+# Args:
+#     - none
+#
+# Never returns, exiting 255 once it has printed. That matches the exit used for
+# the help output, both being a request for information rather than a run of the
+# script proper, and keeps a bare -v from looking like a successful run to
+# whatever called it.
+#
+#     if ($version) {
+#         version;
+#     }
+sub version {
+	print "nergal_extend v. 0.1.2\n";
+	exit 255;
+}
+
+=head1 SYNOPSIS
+
+nergal_extend [B<-Z>] [B<-m> <incoming JSON dir>]
+
+=head1 DESCRIPTION
+
+Computes the stats for nergal based on the incoming JSON files.
+
+=head1 SWITCHES
+
+=head2 -m <dir>
+
+The incoming JSON dir. This is the 'json' subdirectory beneath the nergal
+'incoming' directory. The files in it are named after the incoming file and do not
+end in '.json'.
+
+Default: /malware/client-incoming/json/
+
+=head2 -Z
+
+Do not optionally GZip+Base64 compress the results.
+
+=head1 Generated JSON
+
+The generated JSON is a standard LibreNMS style return. For more
+information on that see L<https://docs.librenms.org/Developing/Application-Notes/>.
+
+    - .changed_hashes[] :: A array of IDs that has had the hashes changed from between
+        being checksumed prior to sending and after being received.
+
+All stats generated are gauges, just displaying the value for the current time slot.
+
+Totals hash...
+
+    - .totals.app_proto.$app_proto :: '.totals.app_proto' is a hash of totals for files
+        extracted using that app proto.
+
+    - .totals.hash_changed :: Total of hashes that changed.
+
+    - .totals.size_max :: Max submitted file size.
+
+    - .totals.size_mean :: Mean size of submitted files.
+
+    - .totals.size_median :: Median size of submitted files.
+
+    - .totals.size_min :: Min size of submitted files.
+
+    - .totals.size_mode :: Mode of the size of submitted files.
+
+    - .totals.size_stddev :: Standard deviation of the size of submitted files.
+
+    - .totals.size_sum :: Sum of the size of submitted files.
+
+    - .totals.slug_count :: Total number of submitted files.
+
+    - .totals.sub_count :: Total number of submitted files.
+
+Slugs hash...
+
+    - .slugs.$slug :: A per slug hash that is the same as the totals hash,
+        but only for the that specific slug. This only includes slug seen
+        during the current time slot.
+
+Submissions with no slug, meaning ones that neither sent one in the JSON body
+nor used the standard name format nergal recovers it from, are bucketed under
+the slug 'unknown'.
+
+=cut
+
+my $extend_version = 1;
+
+my $version;
+my $help;
+my $rewind_by         = 300;
+my $dont_compress     = 0;
+my $incoming_json_dir = '/malware/client-incoming/json/';
+GetOptions(
+	'h'       => \$help,
+	'help'    => \$help,
+	'v'       => \$version,
+	'version' => \$version,
+	'Z'       => \$dont_compress,
+	'm=s'     => \$incoming_json_dir,
+);
+
+if ($version) {
+	version;
+}
+
+if ($help) {
+	pod2usage( -exitval => 255, -verbose => 2, -output => \*STDOUT, );
+}
+
+my $t           = localtime;
+my $target_time = $t->epoch - $rewind_by;
+
+# the JSONs under the json dir are named after the incoming file and do not
+# end in '.json', so match every file rather than filtering on the name
+my @files = File::Find::Rule->file()->ctime( '>=' . $target_time )->in($incoming_json_dir);
+
+my $data = {
+	totals => {
+		hash_changed => 0,
+		size_min     => 0,
+		size_mean    => 0,
+		size_median  => 0,
+		size_mode    => 0,
+		size_max     => 0,
+		size_stddev  => 0,
+		size_sum     => 0,
+		sub_count    => 0,
+		app_proto    => {},
+		app_protos   => 0,
+	},
+	slugs          => {},
+	changed_hashes => [],
+};
+
+my @all_sizes;
+my $slug_sizes;
+
+my $errorString = '';
+my $error       = 0;
+foreach my $file (@files) {
+	my $slug;
+	my $hash_changed = 0;
+
+	$data->{totals}{sub_count}++;
+
+	my $short_file = $file;
+	$short_file =~ s/.*\///;
+
+	eval {
+		my $json = decode_json( read_file($file) );
+
+		push( @all_sizes, $json->{cape_submit}{size} );
+
+		# submissions that did not follow the standard name format and did not send
+		# a slug of their own, such as manual ones, get bucketed under 'unknown'
+		# rather than becoming an empty string key
+		$slug = $json->{suricata_extract_submit}{slug} // 'unknown';
+		if ( !defined( $data->{slugs}{$slug} ) ) {
+			$data->{slugs}{$slug} = {
+				hash_changed => 0,
+				size_min     => 0,
+				size_mean    => 0,
+				size_median  => 0,
+				size_mode    => 0,
+				size_max     => 0,
+				size_stddev  => 0,
+				size_sum     => 0,
+				sub_count    => 0,
+				app_proto    => {},
+				app_protos   => 0,
+			};
+			$slug_sizes->{$slug} = [];
+		} ## end if ( !defined( $data->{slugs}{$slug} ) )
+
+		push( @{ $slug_sizes->{$slug} }, $json->{cape_submit}{size} );
+
+		# compare what the submitter hashed prior to sending against what was hashed
+		# on receipt... the sha256 if the JSON body carried one, otherwise the digest
+		# recoverable from the standard name format. Submissions providing neither
+		# have nothing to compare against and are not counted as changed.
+		my $sent = $json->{suricata_extract_submit};
+
+		# nergal records the digest out of the name as the md5, but older JSONs have
+		# it in as the sha1, so both are looked at, md5 first
+		my $sent_digest = $sent->{md5};
+		if ( !defined($sent_digest) || $sent_digest eq '' ) {
+			$sent_digest = $sent->{sha1};
+		}
+
+		if ( defined( $sent->{sha256} ) && defined( $json->{cape_submit}{sha256} ) ) {
+			$hash_changed = ( $json->{cape_submit}{sha256} ne $sent->{sha256} ) ? 1 : 0;
+		} elsif ( defined($sent_digest) && $sent_digest ne '' ) {
+			# What the digest recovered from the name is varies, as older submitters
+			# put the first 18 characters of the md5 there while current ones put a
+			# full sha1, and nothing in the name marks which it is. So compare it as a
+			# prefix against both of the digests taken on receipt and only call it
+			# changed if it matches neither.
+			$sent_digest = lc($sent_digest);
+			my $digest_length = length($sent_digest);
+			$hash_changed = 1;
+			foreach my $received ( $json->{cape_submit}{sha1}, $json->{cape_submit}{md5} ) {
+				if ( defined($received) && lc( substr( $received, 0, $digest_length ) ) eq $sent_digest ) {
+					$hash_changed = 0;
+				}
+			}
+		} ## end elsif ( defined($sent_digest) && $sent_digest...)
+		if ($hash_changed) {
+			push( @{ $data->{changed_hashes} }, $short_file );
+		}
+		if ( defined( $data->{slugs}{$slug} ) ) {
+			$data->{slugs}{$slug}{hash_changed} += $hash_changed;
+		}
+		$data->{totals}{hash_changed} += $hash_changed;
+
+		$data->{slugs}{$slug}{sub_count}++;
+
+		if ( defined( $json->{app_proto} ) ) {
+			my $app_proto = $json->{app_proto};
+			if ( !defined( $data->{totals}{app_proto}{$app_proto} ) ) {
+				$data->{totals}{app_protos}++;
+				$data->{totals}{app_proto}{$app_proto} = 0;
+			}
+			$data->{totals}{app_proto}{$app_proto}++;
+
+			if ( !defined( $data->{slugs}{$slug}{app_proto}{$app_proto} ) ) {
+				$data->{slugs}{$slug}{app_protos}++;
+				$data->{slugs}{$slug}{app_proto}{$app_proto} = 0;
+			}
+			$data->{slugs}{$slug}{app_proto}{$app_proto}++;
+		} ## end if ( defined( $json->{app_proto} ) )
+	};
+	if ($@) {
+		$errorString = $errorString . $short_file . ': ' . $@;
+		$error       = 1;
+	}
+} ## end foreach my $file (@files)
+
+# only do this if we have values, otherwise they will end up as null
+# which will make the display very suboptimal for LibreNMS
+if ( defined( $all_sizes[0] ) ) {
+	$data->{totals}{size_min}    = min(@all_sizes);
+	$data->{totals}{size_max}    = max(@all_sizes);
+	$data->{totals}{size_mean}   = mean(@all_sizes);
+	$data->{totals}{size_median} = median(@all_sizes);
+	$data->{totals}{size_mode}   = mode(@all_sizes);
+	$data->{totals}{size_stddev} = stddev(@all_sizes);
+	$data->{totals}{size_sum}    = sum(@all_sizes);
+
+	my @slugs = keys( %{$slug_sizes} );
+	foreach my $item (@slugs) {
+		$data->{slugs}{$item}{size_min}    = min(@all_sizes);
+		$data->{slugs}{$item}{size_max}    = max(@all_sizes);
+		$data->{slugs}{$item}{size_mean}   = mean(@all_sizes);
+		$data->{slugs}{$item}{size_median} = median(@all_sizes);
+		$data->{slugs}{$item}{size_mode}   = mode(@all_sizes);
+		$data->{slugs}{$item}{size_stddev} = stddev(@all_sizes);
+		$data->{slugs}{$item}{size_sum}    = sum(@all_sizes);
+	}
+} ## end if ( defined( $all_sizes[0] ) )
+
+my $json_string = encode_json(
+	{
+		data        => $data,
+		version     => $extend_version,
+		error       => $error,
+		errorString => $errorString,
+	}
+);
+
+if ( !$dont_compress ) {
+	# gzip and print encode in base64
+	# base64 is needed as snmp does not like
+	my $compressed = encode_base64( gzip($json_string) );
+	$compressed =~ s/\n//g;
+	$compressed = $compressed . "\n";
+
+	# check which is smaller and prints it
+	if ( length($compressed) > length($json_string) ) {
+		print $json_string. "\n";
+	} else {
+		print $compressed;
+	}
+} else {
+	print $json_string. "\n";
+}

@@ -1,0 +1,12 @@
+{
+  "name": "dimsum",
+  "title": "The Dim Sum Clock",
+  "function": "sushitime",
+  "description": "A clock with dim sum where the numbers would be. Potsticker is one o'clock and Pork Bun is twelve. The function is called sushitime because the clock comes from sushiclock.com.",
+  "url": "https://www.sushiclock.com/dimsum.html",
+  "hours": [
+    "Potsticker", "Perl Ball", "Custard Tart", "Crab Craw",
+    "Stuffed Bell Pepper", "Spring Roll", "Shrimp Dumpling", "Fried Won Ton",
+    "Sui Mai", "Fortune Cookie", "Fried Taro", "Pork Bun"
+  ]
+}

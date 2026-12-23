@@ -9,8 +9,6 @@ use App::perlc::CLI;
 use App::perlc::UsageError;
 use App::perlc::Util qw(whole_word_regex);
 
-use namespace::autoclean;
-
 # Custom option saved in .perlcrc with perlc config add <name>; defaults
 # merged only when it is given.  Saved as one of the list of custom options:
 #
@@ -68,7 +66,7 @@ sub name_error {
         return 'may only contain letters, numbers, underscores, and dashes, and must not start with a dash or underscore';
     }
 
-    if ( my ($builtin) = grep { 0 == index lc $_, lc $name } App::perlc::CLI->meta->getopt_names ) {
+    if ( defined( my $builtin = App::perlc::CLI->meta->getopt_name_matching($name) ) ) {
         return "conflicts with the existing --$builtin";
     }
 
@@ -203,7 +201,7 @@ sub FROM_HASH {
         name        => $name,
         description => $description,
         value_token => $value_token,
-        default_cli => App::perlc::CLI->FROM_HASH( $hash->{default_cli} // {}, $path, "$field_with_name default_cli" ),
+        default_cli => App::perlc::CLI->FROM_HASH( $hash->{default_cli} || {}, $path, "$field_with_name default_cli" ),
     );
 }
 

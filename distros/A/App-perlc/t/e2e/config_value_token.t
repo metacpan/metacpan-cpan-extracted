@@ -9,10 +9,12 @@ use Test2::V0;
 
 plan 2;
 
-use Carp qw(confess);
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
+use App::perlc::Path qw(path);
+
+use Local::NamedArgs;
 use Local::PerlcTest qw(
     make_lib_dir
     run_perlc
@@ -116,7 +118,7 @@ subtest 'a custom option that takes a value' => sub {
     $result = run_perlc( '--lib', $lib_dir, '--id', "config_$$", '--script-only' );
     is( $result->{exit}, 0, 'a value fills in a scalar option' ) or diag $result->{stderr};
     chomp( my $script_path = $result->{stdout} );
-    my $script = Path::Tiny::path($script_path);
+    my $script = path($script_path);
     is( $script->basename, "perlc_config_$$.pl", 'replacing the value token in it' );
     $script->remove;
 };
@@ -146,11 +148,12 @@ subtest 'mistakes in a config subcommand are explained' => sub {
     my $lib_dir = make_lib_dir( \%files );
 
     for my $case (@cases) {
-        my $test_name        = delete $case->{test_name}        // confess 'test_name is required';
-        my $args             = delete $case->{args}             // confess 'args is required';
-        my $expected_message = delete $case->{expected_message} // confess 'expected_message is required';
+        my $named_args       = Local::NamedArgs->new(%$case);
+        my $test_name        = $named_args->get_r('test_name');
+        my $args             = $named_args->get_r('args');
+        my $expected_message = $named_args->get_r('expected_message');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $named_args->done;
 
         my $result = run_perlc( @$args, '--lib', $lib_dir );
 
@@ -172,7 +175,7 @@ sub run_script_only {
     chomp( my $script_path = $result->{stdout} );
 
     if ( length $script_path ) {
-        my $script = Path::Tiny::path($script_path);
+        my $script = path($script_path);
         $result->{used} = [ $script->slurp_utf8 =~ /^.* use (\S+) \(\);/mg ];
         $script->remove;
     }

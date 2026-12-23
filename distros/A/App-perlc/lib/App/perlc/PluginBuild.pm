@@ -14,7 +14,7 @@ use App::perlc::LibPath;
 sub new {
     my ( $class, %args ) = @_;
 
-    my $relative_files = delete $args{relative_files} // confess 'relative_files is required';
+    my $relative_files = delete $args{relative_files} or confess 'relative_files is required';
 
     confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
 

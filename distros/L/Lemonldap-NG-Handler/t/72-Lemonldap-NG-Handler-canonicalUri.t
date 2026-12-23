@@ -42,6 +42,13 @@ my @tests = (
     [ '/a/b/..',           '/a/' ],
     [ '/a/b/.',            '/a/b/' ],
 
+    # Only a real "/", "/." or "/.." at the end of the decoded path adds a
+    # trailing slash, not one followed by a decoded newline
+    [ '/%0A',     "/\n" ],
+    [ '/a/b/%0A', "/a/b/\n" ],
+    [ '/a%2F',    '/a/' ],
+    [ '/a/%2E',   '/a/' ],
+
     # Query string is not decoded (rules can contain GET parameters)
     [ '/index.php?logout=1',   '/index.php?logout=1' ],
     [ '/foo?url=%2Fbar%20baz', '/foo?url=%2Fbar%20baz' ],

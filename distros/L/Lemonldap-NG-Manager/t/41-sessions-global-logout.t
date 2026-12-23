@@ -62,6 +62,19 @@ $ids[3] = newSession( 'foo',  '127.3.0.3' );
 $ids[4] = newSession( 'dwho', '127.2.3.4', 'OIDCI', "$main::tmpdir/oidc" );
 $ids[4] = newSession( 'dwho', '127.2.3.4', 'OIDCI', "$main::tmpdir/oidc" );
 
+# CSRF (#3876): global logout requested by a page of another origin is refused
+foreach my $hdrs (
+    { 'Sec-Fetch-Site' => 'cross-site' },
+    { Origin           => 'https://evil.example.com' }
+  )
+{
+    my $res = browserRequest( 'POST', "/sessions/glogout/global/$ids[0]",
+        '', 'text/plain', '', %$hdrs );
+    is( $res->[0], 403, 'Cross-origin global logout refused' );
+    ok( -f "$main::tmpdir/sessions/$ids[0]", 'Session still exists' );
+    count(2);
+}
+
 # Delete sessions using globalLogout
 foreach ( $ids[0], $ids[2] ) {
     my $res;

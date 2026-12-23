@@ -16,7 +16,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_OID_SERVICE_NOT_ALLOWED
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Portal::Main::Issuer';
 
@@ -182,7 +182,7 @@ sub openIDServer {
                 $self->logger->debug('OpenID request already trusted');
                 return 1;
             }
-            elsif ( $req->param("confirm") and $req->param("confirm") == 1 ) {
+            elsif ( $self->p->userConfirmed($req) == 1 ) {
                 $self->p->updatePersistentSession( $req,
                     { "_openidTrust$trust_root" => 1 } );
                 return 1;

@@ -5,7 +5,7 @@ use Lemonldap::NG::Common::UserAgent;
 use Lemonldap::NG::Common::Apache::Session::Generate::SHA256;
 use JSON qw(from_json to_json);
 
-our $VERSION = '2.21.0';
+our $VERSION = '2.24.0';
 
 our @ISA = qw(Lemonldap::NG::Common::Apache::Session::Generate::SHA256);
 
@@ -227,7 +227,8 @@ sub save {
       HTTP::Request->new( PUT => $self->base . $self->{data}->{_session_id} );
     eval {
         $self->{data}->{__secret} =
-          Lemonldap::NG::Handler::Main->tsv->{cipher}->encrypt(time);
+          Lemonldap::NG::Handler::Main->tsv->{cipher}
+          ->encrypt( time . ' REST' );
     };
     print STDERR "$@\n" if ($@);
     my $content = to_json( $self->{data} );
@@ -307,7 +308,8 @@ sub _getAll {
     my $req = HTTP::Request->new( POST => $self->base . "?$query" );
     eval {
         $self->{data}->{__secret} =
-          Lemonldap::NG::Handler::Main->tsv->{cipher}->encrypt(time);
+          Lemonldap::NG::Handler::Main->tsv->{cipher}
+          ->encrypt( time . ' REST' );
     };
     print STDERR "$@\n" if ($@);
     my $content = to_json( $self->{data} );

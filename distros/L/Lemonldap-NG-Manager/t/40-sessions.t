@@ -30,7 +30,8 @@ sub newSession {
             _whatToTrace  => $uid,
             uid           => $uid,
             _utime        => time,
-            _session_kind => 'SSO'
+            _session_kind => 'SSO',
+            _password     => "secret-$uid",
         }
     );
     return $tmp->{id};
@@ -143,6 +144,83 @@ ok( $res->{values}->[3]->{session} eq $ids[0], '4th is id[0]' );
 count(5);
 
 #print STDERR Dumper($res);
+
+# Hidden attributes can't be used to filter, group or order sessions (#3896)
+foreach my $query (
+    'orderBy=_password',
+    'orderBy=uid,_password',
+    'groupBy=_password',
+    'groupBy=substr(_password,1)',
+    'groupBy=net(_password,16,1)',
+    '_password=secret-*',
+    'uid=d*&_password=s*&groupBy=substr(uid,1)'
+  )
+{
+    $res = &client->_get( '/sessions/global', $query );
+    is( $res->[0], 400, "$query is refused" );
+    unlike( $res->[2]->[0], qr/secret-/, "$query: password not disclosed" );
+    count(2);
+}
+$res = &client->jsonResponse("/sessions/global/$ids[0]");
+is( $res->{_password}, '******', 'Password is masked in session view' );
+count(1);
+
+# Field names are sent to the session backend: only plain names are
+# accepted (#4019)
+foreach my $query (
+    'z,pg_sleep(1)=x',             'orderBy=uid,pg_sleep(1)',
+    'orderBy=net4(ipAddr),z AS z', 'groupBy=z,pg_sleep(1)',
+    "uid=d*&z'=x"
+  )
+{
+    $res = &client->_get( '/sessions/global', $query );
+    is( $res->[0], 400, "$query is refused" );
+    count(1);
+}
+$res = &client->jsonResponse( '/sessions/global', 'orderBy=net4(ipAddr),uid' );
+is( $res->{count}, 4, 'Sessions can be ordered by several fields' );
+ok( ( $res->{values}->[0]->{uid} and $res->{values}->[0]->{ipAddr} ),
+    'All ordering fields are returned' );
+count(2);
+
+# Session ids are displayed by default (displaySessionId)
+$res = &client->jsonResponse( '/sessions/global', 'orderBy=_session_id' );
+is( $res->{count}, 4, 'Sessions can be ordered by id' );
+is_deeply(
+    [ sort map { $_->{_session_id} } @{ $res->{values} } ],
+    [ sort @ids ],
+    'Session ids are displayed'
+);
+$res = &client->jsonResponse("/sessions/global/$ids[0]");
+is( $res->{_session_id}, $ids[0], 'Session id is displayed in session view' );
+count(3);
+
+# ...but not when displaySessionId is off
+{
+    my $client = LLNG::Manager::Test->new( ini => { displaySessionId => 0 } );
+    foreach my $query (
+        'orderBy=_session_id', 'orderBy=uid,_session_id',
+        'groupBy=_session_id', "_session_id=$ids[0]"
+      )
+    {
+        $res = $client->_get( '/sessions/global', $query );
+        is( $res->[0], 400, "$query is refused when displaySessionId is off" );
+        unlike( $res->[2]->[0],
+            qr/$ids[0]/, "$query: session id not disclosed" );
+        count(2);
+    }
+    $res = $client->jsonResponse( '/sessions/global', 'orderBy=uid' );
+    is( $res->{count}, 4, 'Sessions can still be listed' );
+    my $sid = $res->{values}->[0]->{session};
+    ok(
+        ( $sid and !grep { $_ eq $sid } @ids ),
+        'Listed session id is encrypted'
+    );
+    $res = $client->jsonResponse("/sessions/global/$sid");
+    is( $res->{uid},         'dwho',   'Session found by its encrypted id' );
+    is( $res->{_session_id}, '******', 'Session id is masked in session view' );
+    count(4);
+}
 
 # Delete sessions
 foreach (@ids) {

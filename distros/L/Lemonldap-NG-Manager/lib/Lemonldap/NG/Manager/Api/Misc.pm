@@ -1,12 +1,13 @@
 # Miscenalleous endpoints
 package Lemonldap::NG::Manager::Api::Misc;
 
-our $VERSION = '2.0.10';
+our $VERSION = '2.24.0';
 
 package Lemonldap::NG::Manager::Api;
 
 use strict;
 use Mouse;
+use Plack::Util;
 extends 'Lemonldap::NG::Manager::Api::Common';
 
 # Health-check endpoint
@@ -111,7 +112,7 @@ sub _getSessionDBState {
 sub _getObjectSessionModule {
     my ( $self, $mod ) = @_;
     my $class = $mod->{module};
-    eval "require $class;";
+    Plack::Util::load_class($class);
 
     my $fakeSession = { args => $mod->{options}, };
     bless $fakeSession, $class;

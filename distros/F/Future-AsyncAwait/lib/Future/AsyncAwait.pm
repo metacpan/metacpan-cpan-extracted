@@ -3,7 +3,7 @@
 #
 #  (C) Paul Evans, 2016-2024 -- leonerd@leonerd.org.uk
 
-package Future::AsyncAwait 0.72;
+package Future::AsyncAwait 0.73;
 
 use v5.14;
 use warnings;
@@ -656,6 +656,18 @@ keep multiple items running concurrently:
    my @results = await fmap { func( shift ) }
       foreach    => [ ITEMS ],
       concurrent => 5;
+
+=item *
+
+C<await> cannot be used inside C<defer> or C<finally> blocks (available on
+Perl version 5.36 onwards). This is due to the way that Perl's C<defer>
+system currently works, by using a side-effect of unwinding the savestack to
+invoke the saved blocks. While it is doing that it would be unable to suspend
+the subroutine and make it return a future instance, to be resumed later on.
+
+It is possible this restriction could be lifted by some future version of
+Perl, but it would require a substantial rework of the internals of C<defer>,
+needing an entire new mechanism of operation.
 
 =item *
 

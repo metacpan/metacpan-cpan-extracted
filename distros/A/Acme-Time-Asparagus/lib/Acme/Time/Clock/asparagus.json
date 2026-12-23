@@ -1,0 +1,12 @@
+{
+  "name": "asparagus",
+  "title": "The Vegetable Clock",
+  "function": "veggietime",
+  "description": "The clock on my kitchen wall, with a vegetable where each number would be. Tomato is one o'clock and Cabbage is twelve.",
+  "url": "https://drbacchus.com/images/clock.jpg",
+  "hours": [
+    "Tomato", "Eggplant", "Carrot", "Garlic",
+    "Green Onion", "Pumpkin", "Asparagus", "Onion",
+    "Corn", "Brussels Sprout", "Red Pepper", "Cabbage"
+  ]
+}

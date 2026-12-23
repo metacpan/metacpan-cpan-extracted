@@ -16,7 +16,7 @@ use Lemonldap::NG::Common::Lib::DBI        qw(check_dbh);
 
 extends 'Lemonldap::NG::Common::Module';
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 # PROPERTIES
 
@@ -260,12 +260,7 @@ sub get_salt {
 # @return generated salt
 sub gen_salt {
     my $self = shift;
-    my $dbsalt;
-    my @set = ( '0' .. '9', 'A' .. 'F' );
-
-    $dbsalt = join '' => map $set[ rand @set ], 1 .. 16;
-
-    return $dbsalt;
+    return uc unpack( 'H*', Crypt::URandom::urandom(8) );
 }
 
 ## @method protected Lemonldap::NG::Portal::_DBI gen_salt_text()
@@ -320,7 +315,7 @@ sub get_dynamic_hash_password {
         $dbscheme = $1;
 
         #check if unix hash scheme is valid
-        if ( not grep( /^unixcrypt$dbscheme$/, @validSaltedSchemes ) ) {
+        if ( not grep { $_ eq "unixcrypt$dbscheme" } @validSaltedSchemes ) {
             $self->logger->error(
                 "No valid unix hash scheme: unixcrypt$dbscheme for user $user");
             $self->userLogger->warn("Unable to check password for $user");
@@ -342,7 +337,7 @@ sub get_dynamic_hash_password {
     }
 
     # salted hash scheme
-    if ( grep( /^$dbscheme$/, @validSaltedSchemes ) ) {
+    if ( grep { $_ eq $dbscheme } @validSaltedSchemes ) {
         $self->logger->info(
             "Valid salted hash scheme: $dbscheme found for user $user");
 
@@ -365,7 +360,7 @@ sub get_dynamic_hash_password {
     }
 
     # static hash scheme
-    elsif ( grep( /^$dbscheme$/, @validSchemes ) ) {
+    elsif ( grep { $_ eq $dbscheme } @validSchemes ) {
         $self->logger->info(
             "Valid hash scheme: $dbscheme found for user $user");
 
@@ -475,7 +470,7 @@ sub get_dynamic_hash_new_password {
     }
 
     # salted hash scheme
-    elsif ( grep( /^$dbscheme$/, @validSaltedSchemes ) ) {
+    elsif ( grep { $_ eq $dbscheme } @validSaltedSchemes ) {
         $self->logger->info("Selected salted hash scheme: $dbscheme");
 
         # extract non salted hash scheme
@@ -497,7 +492,7 @@ sub get_dynamic_hash_new_password {
     }
 
     # static hash scheme
-    elsif ( grep( /^$dbscheme$/, @validSchemes ) ) {
+    elsif ( grep { $_ eq $dbscheme } @validSchemes ) {
         $self->logger->info("Selected hash scheme: $dbscheme");
 
         # Hash given password with given hash scheme and no salt

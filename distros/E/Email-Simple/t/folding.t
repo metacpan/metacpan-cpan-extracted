@@ -1,7 +1,7 @@
 use v5.12.0;
 use warnings;
 
-use Test::More tests => 14;
+use Test::More tests => 17;
 
 # This time, with folding!
 
@@ -95,3 +95,22 @@ END
   }
 }
 
+
+# Set a header long enough to be folded, render the message, and parse it
+# again.  Folding must not change the value.
+sub folded_value_roundtrips {
+  my ($value, $desc) = @_;
+
+  my $email = Email::Simple->new("From: a\@example.com\n\nbody\n");
+  $email->header_set(Subject => $value);
+
+  my $reparsed = Email::Simple->new($email->as_string);
+  is($reparsed->header('Subject'), $value, $desc);
+}
+
+folded_value_roundtrips(join(q{ }, ('word') x 30), "folded at spaces");
+folded_value_roundtrips(("x" x 70) . "\t" . ("y" x 20), "a tab is not a fold point");
+folded_value_roundtrips(
+  ("x" x 70) . "\xC3\xA0" . ("y" x 20),
+  "a UTF-8 character with an 0xA0 byte is not a fold point",
+);

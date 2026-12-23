@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction::Signer::P2TR;
-$Bitcoin::Crypto::Transaction::Signer::P2TR::VERSION = '4.006';
+$Bitcoin::Crypto::Transaction::Signer::P2TR::VERSION = '4.007';
 use v5.14;
 use warnings;
 
@@ -96,9 +96,9 @@ sub _get_taproot_ext
 
 sub _find_next_sigop
 {
-	my ($self) = @_;
+	my ($self, $error) = @_;
 
-	my $runner = $self->SUPER::_find_next_sigop;
+	my $runner = $self->SUPER::_find_next_sigop($error);
 
 	# set some budget to avoid failure
 	$runner->transaction->set_sigop_budget(0);

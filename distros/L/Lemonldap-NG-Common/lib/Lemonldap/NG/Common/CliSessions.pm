@@ -12,7 +12,7 @@ use Lemonldap::NG::Common::Util qw/getPSessionID genId2F/;
 use constant BACKENDS       => qw(global persistent oidc saml cas);
 use constant ISREFRESHTOKEN => '_type=refresh_token';
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 has opts => ( is => 'rw' );
 
@@ -686,12 +686,8 @@ sub history_get {
     for my $key (qw(successLogin failedLogin)) {
         next unless my $events = $login_history->{$key};
         $result->{$key} = [
-            map {
-                {
-                    %$_,
-                      date => scalar( localtime( $_->{_utime} ) ),
-                }
-            } @$events
+            map { +{ %$_, date => scalar( localtime( $_->{_utime} ) ) } }
+              @$events
         ];
     }
 

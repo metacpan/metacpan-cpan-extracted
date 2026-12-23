@@ -15,6 +15,10 @@ BEGIN {
 
 my @badUrls = ( 'http://attacker_url.com/requesturi.jwt', );
 
+# Redirect URIs declared by an administrator or a plugin
+my $scriptUris = 'javascript:alert(1) JavaScript:alert(1) VBScript:msgbox(1) '
+  . 'DATA:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==';
+
 my $debug = 'error';
 my ( $op, $rp, $res );
 
@@ -141,8 +145,177 @@ foreach my $badUrl (@badUrls) {
     count(2);
 }
 
+# RFC 8252 section 7.3: with oidcRPMetaDataOptionsLoopbackAnyPort, a declared
+# loopback IP redirect URI accepts any port
+
+# Example from RFC 7636 appendix B
+my $code_verifier  = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+my $code_challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+
+sub authorize_code {
+    my ( $client_id, $redirect_uri, %extra ) = @_;
+    return authorize(
+        $op, $idpId,
+        {
+            response_type         => 'code',
+            scope                 => 'openid',
+            state                 => 'xyz',
+            client_id             => $client_id,
+            redirect_uri          => $redirect_uri,
+            code_challenge        => $code_challenge,
+            code_challenge_method => 'S256',
+            %extra,
+        }
+    );
+}
+
+# Returns the code when the OP redirected to $redirect_uri, undef otherwise
+sub code_for {
+    my ( $client_id, $redirect_uri ) = @_;
+    my $res      = authorize_code( $client_id, $redirect_uri );
+    my $location = getHeader( $res, 'Location' ) // '';
+    return undef unless $res->[0] == 302;
+    return undef unless index( $location, $redirect_uri ) == 0;
+    my ($code) = $location =~ /[?&]code=([^&]+)/;
+    return $code;
+}
+
+# True when the OP issued no code at all, whatever the redirection
+sub refused {
+    my ( $client_id, $redirect_uri ) = @_;
+    my $res      = authorize_code( $client_id, $redirect_uri );
+    my $location = getHeader( $res, 'Location' ) // '';
+    return !( $res->[0] == 302 and $location =~ /[?&]code=/ );
+}
+
+subtest 'Loopback: any port is accepted on a declared loopback IP URI' => sub {
+    for my $uri (
+        'http://127.0.0.1:56170/',  'http://127.0.0.1:1/',
+        'http://127.0.0.1:65535/',  'http://127.0.0.1/',
+        'http://[::1]:4000/cb?x=1', 'http://[::1]:4000/v6',
+        'http://127.0.0.1:4000/a%20b',
+      )
+    {
+        ok( code_for( native => $uri ), "accepted: $uri" );
+    }
+};
+
+subtest 'Loopback: only the port may differ' => sub {
+    for my $uri (
+        'http://127.0.0.1:56170/other',            # path
+        'http://127.0.0.1:56170/?x=1',             # query
+        'http://127.0.0.1:56170',                  # empty path
+        'http://[::1]:56170/',                     # host switch
+        'http://localhost:56170/',                 # host switch
+        'http://[::1]:4000/cb',                    # query dropped
+        'https://127.0.0.1:56170/',                # scheme
+        'http://127.0.0.1:0/',                     # invalid port
+        'http://127.0.0.1:70000/',                 # invalid port
+        'http://127.0.0.1:/',                      # empty port
+        'http://127.0.0.1:56170@evil.com/',        # userinfo trick
+        'http://127.0.0.1.evil.com:56170/',        # not a loopback host
+        'http://127.0.0.1:56170/#frag',            # fragment
+        'http://[::2]:56170/cb?x=1',               # not loopback
+        'http://[::ffff:127.0.0.1]:56170/',        # IPv4-mapped
+        'http://[0:0:0:0:0:0:0:1]:4000/cb?x=1',    # not the literal [::1]
+        'http://127.0.0.%31:56170/',               # percent-encoded host
+        'http://user@127.0.0.1:56170/',            # userinfo
+        'http://127.0.0.1:56170/a b',              # rewritten by URI
+      )
+    {
+        ok( refused( native => $uri ), "refused: $uri" );
+    }
+};
+
+subtest 'Loopback: option disabled or not applicable' => sub {
+    ok( code_for( exact => 'http://127.0.0.1/' ), 'exact match still works' );
+    ok(
+        refused( exact => 'http://127.0.0.1:56170/' ),
+        'other port refused when the option is off'
+    );
+    ok( code_for( localrp => 'http://localhost/' ), 'localhost exact match' );
+    ok( refused( localrp => 'http://localhost:56170/' ),
+        'localhost is not covered' );
+    ok( code_for( webapp => 'http://rp.com/' ), 'non-loopback exact match' );
+    ok(
+        refused( webapp => 'http://rp.com:8080/' ),
+        'non-loopback port is not covered'
+    );
+    ok( refused( webapp => 'http://127.0.0.1:8080/' ),
+        'undeclared loopback URI refused' );
+};
+
+# The portal never redirects nor posts to a script URL, whatever the case of
+# its scheme (#4004)
+subtest 'Script redirect URIs are blocked' => sub {
+    for my $uri ( split /\s+/, $scriptUris ) {
+
+        # URI cannot add a query string to a "data:" URI
+        ok( refused( scripts => $uri ), "no redirection to $uri" )
+          unless $uri =~ /^data:/i;
+        my $res =
+          authorize_code( scripts => $uri, response_mode => 'form_post' );
+        ok( $res->[2]->[0] !~ /name="code"/, "no form posted to $uri" );
+    }
+
+    # Whitespace cannot be declared in the redirect URI list, but browsers
+    # remove tab and newline and skip leading control characters
+    my @cases = (
+        [ "java\tscript:alert(1)"    => 1, 'tab in scheme' ],
+        [ "java\r\nscript:alert(1)"  => 1, 'newline in scheme' ],
+        [ "\x01 javascript:alert(1)" => 1, 'leading control character' ],
+        [ "da\nta:text/html,x"       => 1, 'newline in data scheme' ],
+        [ 'http://rp.com/javascript:alert(1)' => 0, 'http URL' ],
+        [ 'javascripts:alert(1)'              => 0, 'other scheme' ],
+        [ 'my.app://data:x'                   => 0, 'custom scheme' ],
+    );
+    foreach (@cases) {
+        my ( $uri, $isScript, $name ) = @$_;
+        is( $op->p->isScriptUrl($uri), $isScript, "isScriptUrl: $name" );
+    }
+};
+
+subtest 'Loopback: token exchange with a random port' => sub {
+    my $uri  = 'http://127.0.0.1:56170/';
+    my $code = code_for( native => $uri );
+    ok( $code, 'got a code' );
+    my $json = expectJSON(
+        codeGrantNoSecret(
+            $op, 'native', $code, $uri, code_verifier => $code_verifier
+        )
+    );
+    ok( $json->{access_token}, 'access token issued' );
+
+    # The token endpoint keeps comparing with the authorization request
+    $code = code_for( native => $uri );
+    expectReject(
+        codeGrantNoSecret(
+            $op, 'native', $code, 'http://127.0.0.1:56171/',
+            code_verifier => $code_verifier
+        ),
+        400,
+        'invalid_grant'
+    );
+};
+
 clean_sessions();
-done_testing( count() );
+done_testing();
+
+sub loopbackRp {
+    my ( $id, $uris, $anyPort ) = @_;
+    return {
+        oidcRPMetaDataOptionsDisplayName           => $id,
+        oidcRPMetaDataOptionsClientID              => $id,
+        oidcRPMetaDataOptionsIDTokenSignAlg        => "RS256",
+        oidcRPMetaDataOptionsIDTokenExpiration     => 3600,
+        oidcRPMetaDataOptionsAccessTokenExpiration => 3600,
+        oidcRPMetaDataOptionsBypassConsent         => 1,
+        oidcRPMetaDataOptionsPublic                => 1,
+        oidcRPMetaDataOptionsRequirePKCE           => 1,
+        oidcRPMetaDataOptionsRedirectUris          => $uris,
+        oidcRPMetaDataOptionsLoopbackAnyPort       => $anyPort,
+    };
+}
 
 sub op {
     return LLNG::Manager::Test->new( {
@@ -160,7 +333,12 @@ sub op {
                         email       => "mail",
                         family_name => "cn",
                         name        => "cn"
-                    }
+                    },
+                    native  => { email => "mail" },
+                    exact   => { email => "mail" },
+                    localrp => { email => "mail" },
+                    webapp  => { email => "mail" },
+                    scripts => { email => "mail" },
                 },
                 oidcServiceAllowHybridFlow            => 1,
                 oidcServiceAllowImplicitFlow          => 1,
@@ -179,7 +357,16 @@ sub op {
                         oidcRPMetaDataOptionsPostLogoutRedirectUris =>
                           "http://auth.rp.com/oauth2/rlogoutreturn",
                         oidcRPMetaDataOptionsRule => '$uid eq "french"',
-                    }
+                    },
+                    native => loopbackRp(
+                        native => 'http://127.0.0.1/ http://[::1]/cb?x=1 '
+                          . 'http://[::1]/v6 http://127.0.0.1/a%20b',
+                        1
+                    ),
+                    exact   => loopbackRp( exact   => 'http://127.0.0.1/', 0 ),
+                    localrp => loopbackRp( localrp => 'http://localhost/', 1 ),
+                    webapp  => loopbackRp( webapp  => 'http://rp.com/',    1 ),
+                    scripts => loopbackRp( scripts => $scriptUris,         0 ),
                 },
                 oidcOPMetaDataOptions           => {},
                 oidcOPMetaDataJSON              => {},

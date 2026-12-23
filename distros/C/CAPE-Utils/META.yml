@@ -8,7 +8,7 @@ build_requires:
 configure_requires:
   ExtUtils::MakeMaker: '0'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+generated_by: 'ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010'
 license: artistic_2
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -18,12 +18,21 @@ no_index:
   directory:
     - t
     - inc
+recommends:
+  Mojolicious::Plugin::AccessLog: '0'
 requires:
+  App::Cmd: '0'
   Config::Tiny: '2.28'
   DBI: '0'
+  DBIx::Class: '0'
+  Digest::MD5: '0'
+  Digest::SHA: '0'
+  File::Basename: '0'
   File::Copy: '0'
   File::Find::Rule: '0'
+  File::LibMagic: '0'
   File::MimeInfo::Magic: '0'
+  File::Path: '0'
   File::ReadBackwards: '0'
   File::Slurp: '0'
   File::Spec: '0'
@@ -38,6 +47,7 @@ requires:
   Net::Subnet: '0'
   POSIX: '0'
   Proc::PID::File: '1.29'
+  Socket: '0'
   Statistics::Lite: '0'
   Sys::Syslog: '0'
   Text::ANSITable: '0.608'
@@ -46,5 +56,5 @@ requires:
   perl: '5.006'
 resources:
   repository: https://github.com/LilithSec/CAPE-Utils
-version: v4.0.0
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+version: v5.0.0
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

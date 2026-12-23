@@ -5,9 +5,11 @@ use warnings;
 
 use Capture::Tiny qw(capture);
 use FindBin qw($Bin);
-use Path::Tiny qw(path);
 
 use Test2::V0;
+
+use lib "$Bin/../lib";
+use App::perlc::Path qw(path);
 
 # Every MANIFEST module and script compiles, each in its own perl, so one
 # missing a use can't pass because an earlier one loaded it.  Runs after the

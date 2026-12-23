@@ -303,11 +303,6 @@ subtest 'a bogon is answered locally in the widest shape' => sub {
     ok($result->has('reverse_ip'), 'reverse_ip is present');
     is_deeply($result->reverse_ip, $bogon->{answer}{reverse_ip}, 'reverse_ip is 0 with no domains');
     my %want = map { ($_ => reads_as($bogon->{answer}{$_})) } keys %{ $bogon->{answer} };
-    # The three lists name every flag and detail a bogon's answer carries, so a member that `answer` has not
-    # taken yet is still held to being false or empty.
-    $want{$_} //= 0 for @{ $bogon->{flagsFalse} };
-    $want{$_} //= {} for @{ $bogon->{emptyObjects} };
-    $want{$_} //= [] for @{ $bogon->{emptyLists} };
     my %got = %$result;
     delete $got{_raw};
     is_deeply(\%got, { %want, ip => '10.0.0.1' }, 'the whole answer is the corpus answer, the address filled in');
@@ -511,7 +506,7 @@ subtest 'an uncapped batch is chunked and answers every address once' => sub {
 };
 
 # A per-entry failure carries no headers, so its 429 can only be a spent
-# allowance, and a 500 is the server's; neither is retried per entry, because
+# quota, and a 500 is the server's; neither is retried per entry, because
 # retries belong to the call and the call succeeded.
 subtest 'an entry error is classified by its status' => sub {
     my $case = InternetDataTest::batch_case('an-entry-error-is-classified-by-its-status');

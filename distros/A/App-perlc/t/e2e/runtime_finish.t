@@ -7,10 +7,10 @@ use Test2::V0;
 
 plan 1;
 
-use Carp qw(confess);
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
+use Local::NamedArgs;
 use Local::PerlcTest qw(
     make_lib_dir
     run_perlc
@@ -53,12 +53,13 @@ subtest 'on_runtime_finish' => sub {
     plan 2 * @cases;
 
     for my $case (@cases) {
-        my $test_name      = delete $case->{test_name}      // confess 'test_name is required';
-        my $app_model_code = delete $case->{app_model_code} // confess 'app_model_code is required';
-        my $expected_exit  = delete $case->{expected_exit}  // confess 'expected_exit is required';
-        my $expected_lines = delete $case->{expected_lines} // confess 'expected_lines is required';
+        my $args           = Local::NamedArgs->new(%$case);
+        my $test_name      = $args->get_r('test_name');
+        my $app_model_code = $args->get_r('app_model_code');
+        my $expected_exit  = $args->get_r('expected_exit');
+        my $expected_lines = $args->get_r('expected_lines');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $lib_dir = make_lib_dir( { %files, 'App/Model.pm' => $app_model_code } );
         my $result  = run_perlc( '--lib', $lib_dir, '--plugin' => 'Finisher' );

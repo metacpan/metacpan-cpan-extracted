@@ -1,6 +1,7 @@
 use Test2::V0;
 
 use Bitcoin::Crypto qw(btc_script);
+use Bitcoin::Crypto::Util qw(to_format);
 use Bitcoin::Crypto::Constants qw(:script);
 
 use lib 't/lib';
@@ -40,9 +41,12 @@ subtest 'should not mistake P2WSH for P2TR' => sub {
 
 subtest 'should allow creating a P2MS standard script with exotic configuration' => sub {
 	ok lives {
-		btc_script->from_standard(
+		my $script = btc_script->from_standard(
 			P2MS => [0],
 		);
+
+		is to_format [hex => $script->to_serialized], '0000ae', 'script ok';
+		is $script->type, 'P2MS', 'script type ok';
 	}, 'empty P2MS';
 
 	ok lives {
@@ -88,12 +92,13 @@ subtest 'should check stack size after opcodes adding stack elements' => sub {
 	my @ops = qw(OP_2DUP OP_3DUP OP_2OVER OP_IFDUP OP_DEPTH OP_DUP OP_OVER OP_PICK OP_TUCK OP_SIZE);
 
 	foreach my $op (@ops) {
-		my $script = btc_script->new;
+		my $script = btc_script->new->add($op);
 
 		# NOTE: initial stack size is actually only checked in tapscript. Set
 		# this to max + 1, which allows us to test OP_PICK (which only adds an
 		# element after removing one)
-		ok dies { $script->run(("\x01") x (SCRIPT_MAX_STACK_ELEMENTS + 1)) }, "stack size checked ok for $op";
+		my $ex = dies { $script->run([("\x01") x (SCRIPT_MAX_STACK_ELEMENTS + 1)]) };
+		isa_ok $ex, ['Bitcoin::Crypto::Exception::ScriptRuntime'], "stack size checked ok for $op";
 	}
 };
 
@@ -127,6 +132,14 @@ subtest 'pushing short bytes should clear the object' => sub {
 
 	$script->push('abcdef');
 	is $script->type, undef, 'script type after modification ok';
+};
+
+subtest 'get_address on unknown v0 address returns the address' => sub {
+	my $script = btc_script->new
+		->add('OP_0')
+		->push([hex => '0102030405']);
+
+	is $script->get_address, undef, 'address ok';
 };
 
 done_testing;

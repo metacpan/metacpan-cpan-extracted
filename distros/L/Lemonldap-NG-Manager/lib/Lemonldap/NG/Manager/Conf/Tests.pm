@@ -7,8 +7,9 @@ use Lemonldap::NG::Common::Regexp;
 use Lemonldap::NG::Handler::Main;
 use Lemonldap::NG::Common::Util qw(getSameSite);
 use URI;
+use Plack::Util;
 
-our $VERSION = '2.23.3';
+our $VERSION = '2.24.0';
 
 use constant validPartnerName => qr/^[\w-]+$/;
 
@@ -313,7 +314,7 @@ sub tests {
               if ( ( $gc and $gc eq $conf->{globalStorage} )
                 or $conf->{globalStorage} =~
                 /^Lemonldap::NG::Common::Apache::Session::/ );
-            eval "use $conf->{globalStorage}";
+            eval { Plack::Util::load_class( $conf->{globalStorage} ) };
             return ( -1, "Unknown package $conf->{globalStorage}" ) if ($@);
             eval {
                 tie %h, 'Lemonldap::NG::Common::Apache::Session', undef,
@@ -326,7 +327,11 @@ sub tests {
               if ( $@ or not tied(%h) );
             eval {
                 $h{a} = 1;
-                $id = $h{_session_id} or return ( -1, 'No _session_id' );
+                $id = $h{_session_id};
+            };
+            return ( -1, "Unable to insert data ($@)" ) if ($@);
+            return ( -1, 'No _session_id' ) unless ($id);
+            eval {
                 untie(%h);
                 tie %h, 'Lemonldap::NG::Common::Apache::Session', $id,
                   {
@@ -1369,6 +1374,32 @@ sub tests {
                 }
             }
             return 1;
+        },
+
+        # Menu translation keys are used in HTML attributes and as keys of
+        # language files
+        menuTranslationKeys => sub {
+            my @pb;
+            my $walk;
+            $walk = sub {
+                my $node = shift;
+                foreach my $key ( keys %$node ) {
+                    next if $key =~ /^(?:catname|type|options|order)$/;
+                    my $child = $node->{$key};
+                    next unless ref $child eq 'HASH';
+                    my $tr =
+                      ref $child->{options}
+                      ? $child->{options}->{translation}
+                      : undef;
+                    push @pb, $tr
+                      if ( defined $tr and length $tr and $tr !~ /^\w+$/ );
+                    $walk->($child);
+                }
+            };
+            $walk->( $conf->{applicationList} || {} );
+            return 1 unless @pb;
+            return ( 0,
+                'Bad menu translation key(s): ' . join( ', ', sort @pb ) );
         },
 
 # Warn if both oidcRPMetaDataOptionsJwks and oidcRPMetaDataOptionsJwksUri is set

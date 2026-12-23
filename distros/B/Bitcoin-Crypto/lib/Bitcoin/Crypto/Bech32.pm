@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Bech32;
-$Bitcoin::Crypto::Bech32::VERSION = '4.006';
+$Bitcoin::Crypto::Bech32::VERSION = '4.007';
 use v5.14;
 use warnings;
 

@@ -25,7 +25,7 @@ my $build = Module::Build::WithXSpp->new(
   extra_compiler_flags => [qw(-Isrc -Ipublic -I. -iquote src/xsshim)],
   extra_linker_flags => [qw(-lcrypto)],
   extra_typemap_modules => {
-    'ExtUtils::Typemaps::Default' => '0.01',
+    'ExtUtils::Typemaps::Default' => '1.07',
   },
   early_includes => [qw(
     "myconfig.h"

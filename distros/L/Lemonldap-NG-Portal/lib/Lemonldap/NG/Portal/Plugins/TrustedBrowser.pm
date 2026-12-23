@@ -21,7 +21,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_SENDRESPONSE
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends qw(
   Lemonldap::NG::Portal::Main::Plugin
@@ -102,10 +102,15 @@ sub init {
         return 0 unless $self->rule;
     }
 
-    # Enable with an all-allowing rule if stayConnected is used,
+    # Without a specific rule, use the stayConnected activation rule
     # for backward-compatibility
     elsif ( $self->conf->{stayConnected} ) {
-        $self->rule( sub { 1 } );
+        $self->rule(
+            $self->p->buildRule(
+                $self->conf->{stayConnected}, 'stayConnected'
+            )
+        );
+        return 0 unless $self->rule;
     }
 
     return 1;
@@ -196,7 +201,11 @@ sub storeBrowser {
     if ( my $totpSecret = $self->_restoreRegisterState($req) ) {
         my $name       = $req->sessionInfo->{ $self->conf->{whatToTrace} };
         my $authnLevel = $req->sessionInfo->{authenticationLevel};
-        if ( my $fg = $req->param('fg') ) {
+        if ( !$self->rule->( $req, $req->sessionInfo ) ) {
+            $self->userLogger->warn( "User $name is not allowed to trust "
+                  . "his web browser, browser will not be remembered" );
+        }
+        elsif ( my $fg = $req->param('fg') ) {
             my $isTotp = ( $fg =~ s/^TOTP_// ) ? 1 : 0;
             if ( $isTotp
                 and !$self->verifyCode( 30, 1, 6, $totpSecret, $fg ) )

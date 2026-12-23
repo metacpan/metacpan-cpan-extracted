@@ -125,8 +125,8 @@ sub jwsAuth {
       . "&client_assertion=$jwt";
 }
 
-# A wrong client secret or JWS gives invalid_client (400, or 401 with an
-# Authorization header), a missing client authentication unauthorized_client
+# A wrong client secret, a JWS or a missing client authentication gives
+# invalid_client (400, or 401 with an Authorization header)
 sub expectRefused {
     my ( $res, $msg, $code, $error ) = @_;
     is( $res->[0], $code, "$msg: HTTP code is $code" );
@@ -156,7 +156,7 @@ $res =
   callIntrospection( "token=$token",
     "Basic " . encode_base64( "spa:anything", '' ) );
 expectRefused( $res, 'Public client, Basic with an arbitrary secret',
-    401, "unauthorized_client" );
+    401, "invalid_client" );
 
 # The response would give the identifier of the user for the calling RP
 if ( $res->[0] == 200 ) {
@@ -169,17 +169,16 @@ if ( $res->[0] == 200 ) {
 $res =
   callIntrospection( "token=$token", "Basic " . encode_base64( "spa:", '' ) );
 expectRefused( $res, 'Public client, Basic with an empty secret',
-    401, "unauthorized_client" );
+    401, "invalid_client" );
 
 # Public client, client_secret_post with an arbitrary secret
 $res = callIntrospection("token=$token&client_id=spa&client_secret=anything");
 expectRefused( $res, 'Public client, client_secret_post',
-    401, "unauthorized_client" );
+    400, "invalid_client" );
 
 # Public client, client_id only
 $res = callIntrospection("token=$token&client_id=spa");
-expectRefused( $res, 'Public client, client_id only',
-    401, "unauthorized_client" );
+expectRefused( $res, 'Public client, client_id only', 400, "invalid_client" );
 
 # Public client with a registered secret: authenticated only with this secret
 $json = expectJSON(
@@ -202,7 +201,7 @@ expectRefused( $res, "Public client with a secret, Basic with a wrong secret",
 $res = callIntrospection( "token=$token",
     "Basic " . encode_base64( "pubsecret:", "" ) );
 expectRefused( $res, "Public client with a secret, Basic with an empty secret",
-    401, "unauthorized_client" );
+    401, "invalid_client" );
 
 $res =
   callIntrospection("token=$token&client_id=pubsecret&client_secret=wrong");

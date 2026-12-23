@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Tapscript;
-$Bitcoin::Crypto::Tapscript::VERSION = '4.006';
+$Bitcoin::Crypto::Tapscript::VERSION = '4.007';
 use v5.14;
 use warnings;
 

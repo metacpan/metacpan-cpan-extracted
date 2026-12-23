@@ -3,7 +3,6 @@
 requires 'perl', '5.26.0';
 
 requires 'CGI::ACL', '0.06';   # For deny_cloud
-requires 'CGI::Alert';
 requires 'CGI::Carp';
 requires 'CGI::IDS';   # Intrusion detection, used by Allow.pm and Display.pm
 requires 'CGI::Info', '1.14';   # 1.14 for is_ai()
@@ -76,6 +75,7 @@ requires 'base';
 requires 'constant';
 requires 'parent';
 requires 'version', '0.77';
+recommends 'CGI::Alert';
 recommends 'Filesys::Df';
 recommends 'Mail::DKIM';
 
@@ -97,8 +97,12 @@ on 'test' => sub {
 	requires 'Test::Needs';   # t/pod.t, t/pod-coverage.t
 	requires 'Test::Returns';
 	requires 'Time::Local';
+	recommends 'App::Test::Generator', '0.46';
 	recommends 'Crypt::OpenSSL::RSA';
+	recommends 'IPC::Run3';
 	recommends 'Mail::DKIM';
+	recommends 'Test::Which';
+	recommends 'YAML::XS';
 };
 
 on 'develop' => sub {

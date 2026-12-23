@@ -616,5 +616,59 @@ ok( $res->[2]->[0] =~ m%<td scope="row">real_uid</td>%, 'Found real_uid' )
 count(4);
 
 $client->logout($id);
+
+# Displayed values are HTML-escaped (#3869)
+# -----------------------------------------
+reset_tmpdir();
+$client = LLNG::Manager::Test->new( {
+        ini => {
+            logLevel            => 'error',
+            authentication      => 'Demo',
+            userDB              => 'Same',
+            loginHistoryEnabled => 0,
+            brutForceProtection => 0,
+            requireToken        => 0,
+            checkUser           => 1,
+            macros              => { markupMacro => '"<b id=m>"' },
+            groups              => { '<b id=g>' => '1' },
+            exportedHeaders     =>
+              { 'test1.example.com' => { 'Auth-User' => '"<b id=h>"' } },
+        }
+    }
+);
+ok(
+    $res = $client->_post(
+        '/',
+        IO::String->new('user=dwho&password=dwho'),
+        length => 23,
+        accept => 'text/html',
+    ),
+    'Auth query'
+);
+count(1);
+$id = expectCookie($res);
+
+$query = 'url=http%3A%2F%2Ftest1.example.com%2F&user=dwho';
+ok(
+    $res = $client->_post(
+        '/checkuser',
+        IO::String->new($query),
+        cookie => "lemonldap=$id",
+        length => length($query),
+        accept => 'text/html',
+    ),
+    'POST checkuser with markup in values'
+);
+count(1);
+my $body = $res->[2]->[0];
+foreach my $tag (qw(m g h)) {
+    ok( $body !~ /<b id=$tag>/, "Value '<b id=$tag>' is not rendered as HTML" )
+      or explain( $body, "no <b id=$tag>" );
+    ok( $body =~ /&lt;b id=$tag&gt;/, "Value '<b id=$tag>' is escaped" )
+      or explain( $body, "&lt;b id=$tag&gt;" );
+}
+count(6);
+
+$client->logout($id);
 clean_sessions();
 done_testing( count() );

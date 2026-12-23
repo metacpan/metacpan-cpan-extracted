@@ -23,7 +23,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
 
 extends 'Lemonldap::NG::Portal::Main::Plugin';
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 # PROPERTIES
 
@@ -144,6 +144,9 @@ sub resumeProcess {
     $self->cleanPdata($req);
     if ($ir) {
         $self->restoreRequest( $req, $ir );
+
+        # Restored parameters did not go through controlUrl
+        $self->p->checkConfirm($req);
         return $self->run( $req, @path );
     }
     else {
@@ -267,7 +270,7 @@ sub restoreRequest {
         foreach ( keys %$env ) {
             $self->logger->debug(
                 "Restore $_" . ( ref $env->{$_} ? '' : "\t" . $env->{$_} ) );
-            $req->env->{$_} = $env->{$_} unless /^plack/;
+            $req->env->{$_} = $env->{$_} unless /^(?:plack|llng_confirm_)/;
         }
     }
     $req->{uri} = uri_unescape( $req->env->{REQUEST_URI} );

@@ -39,11 +39,11 @@ use App::perlc::Util qw(
     }
 
     sub given_lib_path {
-        return $given_lib_path // lazy_confess('App::perlc::LibPath given_lib_path is read before it is set');
+        return $given_lib_path || lazy_confess('App::perlc::LibPath given_lib_path is read before it is set');
     }
 
     sub lib_path {
-        return $lib_path // lazy_confess('App::perlc::LibPath lib_path is read before it is set');
+        return $lib_path || lazy_confess('App::perlc::LibPath lib_path is read before it is set');
     }
 }
 

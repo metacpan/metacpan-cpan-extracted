@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Role::PSBT::Signer;
-$Bitcoin::Crypto::Role::PSBT::Signer::VERSION = '4.006';
+$Bitcoin::Crypto::Role::PSBT::Signer::VERSION = '4.007';
 use v5.14;
 use warnings;
 
@@ -33,10 +33,7 @@ sub _update_modifiable_flags
 	$modifiable //= $self
 		->add_field(
 			type => 'PSBT_GLOBAL_TX_MODIFIABLE',
-			value => {
-				inputs_modifiable => !!1,
-				outputs_modifiable => !!1,
-			},
+			value => {},
 		)
 		->get_field('PSBT_GLOBAL_TX_MODIFIABLE');
 
@@ -152,7 +149,7 @@ sub _do_sign_P2SH
 	my $script = $redeem->value;
 	return 0 unless $script->get_hash eq $input->utxo->output->locking_script->get_raw_address;
 
-	my $type = $script->type;
+	my $type = $script->type // '';
 	if ($type eq 'P2WPKH' || $type eq 'P2WSH') {
 		my $method = "_do_sign_$type";
 		return $self->$method($key, $tx, $input, $input_index, $script);
@@ -226,7 +223,7 @@ sub _do_sign_P2WSH
 	my $compare_script = $compat_script // $input->utxo->output->locking_script;
 	return 0 unless $script->get_witness_hash eq $compare_script->get_raw_address;
 
-	my $type = $script->type;
+	my $type = $script->type // '';
 	if ($type eq 'P2MS') {
 		my $pubkeys = $script->get_raw_address;
 		my $this_pubkey = $key->get_public_key->to_serialized;
@@ -291,7 +288,7 @@ sub _do_sign_P2TR_scriptpath
 	foreach my $leaf (@leaves) {
 		my $leaf_obj = $leaf->value;
 		my $script = $leaf_obj->script;
-		next if $script->type ne 'TAPSCRIPT_MULTISIG';
+		next if ($script->type // '') ne 'TAPSCRIPT_MULTISIG';
 		next if $leaf_obj->leaf_version != TAPSCRIPT_LEAF_VERSION;
 
 		my $pubkeys = $script->get_raw_address;

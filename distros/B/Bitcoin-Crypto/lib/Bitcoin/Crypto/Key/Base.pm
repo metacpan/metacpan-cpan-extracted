@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Key::Base;
-$Bitcoin::Crypto::Key::Base::VERSION = '4.006';
+$Bitcoin::Crypto::Key::Base::VERSION = '4.007';
 use v5.14;
 use warnings;
 

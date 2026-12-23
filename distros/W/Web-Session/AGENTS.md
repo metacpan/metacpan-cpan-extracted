@@ -46,9 +46,10 @@ block merges, corrupt stored sessions or make the maintainers unhappy.
   indent, spacing inside parentheses, no new dependency without a
   reason).
 
-- Every module has `our $VERSION = '1.0.0';` and a package name that
-  matches its path. When adding a module, also add it to `MANIFEST`
-  and copy the standard copyright block.
+- Every module has an `our $VERSION` and a package name that matches
+  its path. When adding a module, give it the current `dist_version`,
+  add it to `MANIFEST` and copy the standard copyright block. Versions
+  change only at release time (see `RELEASE.md`).
 
 - Do not change the `@ISA` order of a store or backend: method
   resolution matters (`Web::Session::Store::DBI` must come before the
@@ -156,7 +157,8 @@ block merges, corrupt stored sessions or make the maintainers unhappy.
 ### Build.PL
 
 - `module_name`, `dist_version` and `autosplit` must stay in sync with
-  the modules. `dist_version` is repeated in every `our $VERSION`.
+  the modules. `dist_version` is the `$VERSION` of `Web::Session`; the
+  other modules keep the version of the last release that changed them.
 
 ### t/lib/SQLBackendTests.pm
 

@@ -3,6 +3,7 @@ use strict;
 
 use Test::More;
 use Time::Fake;
+use DBI;
 use t::TestLogger;
 BEGIN { use_ok('Lemonldap::NG::Common::Session') }
 
@@ -56,6 +57,25 @@ sub _storeSession {
             },
         }
 
+    );
+}
+
+# Helper method to create OIDC refresh token sessions
+sub _storeRtSession {
+    my ( $backend, $client_id, $last_update, $name ) = @_;
+
+    Lemonldap::NG::Common::Session->new( {
+            storageModule        => $conf->{"${backend}Storage"},
+            storageModuleOptions => $conf->{"${backend}StorageOptions"},
+            kind                 => 'OIDCI',
+            info                 => {
+                _type         => 'refresh_token',
+                _oidcRtUpdate => $last_update,
+                _utime        => 10000,
+                client_id     => $client_id,
+                name          => $name,
+            },
+        }
     );
 }
 
@@ -241,6 +261,141 @@ subtest "Broken deleteIfLowerThan still falls back to GKFAS" => sub {
 
     _test_purge(20000);
     is_deeply( _getSessionsNames("global"), [], "No sessions remaining" );
+};
+
+subtest "Forced removal of File sessions reports unlink failures" => sub {
+    _cleanSessions;
+    my $logger = t::TestLogger->new;
+    my $purge  = Lemonldap::NG::Common::Session::Purge->new(
+        conf   => $conf,
+        logger => $logger,
+        force  => 1,
+    );
+    my $options = { %{ $conf->{globalStorageOptions} },
+        backend => $conf->{globalStorage}, };
+
+    # A regular file is removed, a directory cannot be unlinked
+    my $dirOpts = $conf->{globalStorageOptions};
+    open my $fh, '>', "$dirOpts->{Directory}/removable" or die $!;
+    close $fh;
+    mkdir "$dirOpts->{Directory}/notremovable" or die $!;
+
+    my $stats = { nb_error => { SSO => 2 } };
+    $purge->_cleanup_errors( 'SSO', $options, $stats,
+        [ 'removable', 'notremovable' ] );
+
+    ok( !-e "$dirOpts->{Directory}/removable", 'Session file removed' );
+    is( $stats->{nb_error}->{SSO}, 1, 'Only the removed session is uncounted' );
+    ok( (
+            grep { /^Session removable removed with force$/ }
+              @{ $logger->{_logs}->{warn} || [] }
+        ),
+        'Removal logged'
+    );
+    ok( (
+            grep { /^Unable to remove session notremovable/ }
+              @{ $logger->{_logs}->{error} || [] }
+        ),
+        'Failure logged as an error'
+    );
+    ok( !( grep { /notremovable/ } @{ $logger->{_logs}->{warn} || [] } ),
+        'Failure not reported as removed' );
+    rmdir "$dirOpts->{Directory}/notremovable";
+};
+
+subtest "Purge falls back to searchLt wrapper without searchLt backend" => sub {
+    _cleanSessions;
+    _storeRtSession( "global", "rpid", 10000, "rt" );
+
+    my $dILT_called = 0;
+    no warnings 'once';
+    local *Apache::Session::File::deleteIfLowerThan = sub {
+        $dILT_called++;
+        return ( 1, 0 );
+    };
+
+    _test_purge(
+        16000,
+        {
+            oidcRPMetaDataOptions => {
+                rp => {
+                    oidcRPMetaDataOptionsClientID   => 'rpid',
+                    oidcRPMetaDataOptionsRtActivity => 1000,
+                },
+            },
+        }
+    );
+
+    cmp_ok( $dILT_called, '>', 0, "deleteIfLowerThan was called" );
+    is_deeply( _getSessionsNames("global"),
+        [], "Expired refresh token has been purged" );
+};
+
+subtest "Minimum refresh token activity timeout is used" => sub {
+    _cleanSessions;
+
+    # Several RPs with different timeouts: the result must not depend on the
+    # hash order
+    my %rpActivity = (
+        rpShort => {
+            oidcRPMetaDataOptionsClientID   => 'short',
+            oidcRPMetaDataOptionsRtActivity => 1000,
+        },
+        rpLong => {
+            oidcRPMetaDataOptionsClientID   => 'long',
+            oidcRPMetaDataOptionsRtActivity => 5000,
+        },
+        rpLast => {
+            oidcRPMetaDataOptionsClientID   => 'last',
+            oidcRPMetaDataOptionsRtActivity => 2000,
+        },
+    );
+
+    # At time 16000, 'short' and 'last' refresh tokens are expired
+    # while 'long' is still valid
+    _storeRtSession( "global", "short", 14500, "short" );
+    _storeRtSession( "global", "long",  14500, "long" );
+    _storeRtSession( "global", "last",  13500, "last" );
+
+    no warnings 'once';
+    local *Apache::Session::File::deleteIfLowerThan =
+      sub { return ( 1, 0 ) };
+
+    _test_purge( 16000, { oidcRPMetaDataOptions => \%rpActivity } );
+
+    is_deeply( _getSessionsNames("global"),
+        ["long"], "Only the unexpired refresh token remains" );
+};
+
+subtest "Force deletion handles MariaDBJSON, Patroni and SQLite" => sub {
+    my $purge = Lemonldap::NG::Common::Session::Purge->new(
+        conf   => {%$conf},
+        logger => t::TestLogger->new,
+        force  => 1,
+    );
+
+    no warnings 'once';
+    foreach my $backend (
+        qw(
+        Apache::Session::Browseable::MariaDBJSON
+        Apache::Session::Browseable::Patroni
+        Apache::Session::SQLite
+        Apache::Session::Browseable::SQLite
+        )
+      )
+    {
+        my $connected = 0;
+        local *DBI::connect_cached =
+          sub { $connected = 1; die "DBI connected\n"; };
+
+        eval {
+            $purge->_cleanup_errors( "global",
+                { backend => $backend, DataSource => "dbi:fake:" },
+                { nb_error => { global => 1 } }, ['id'] );
+        };
+
+        ok( $connected, "$backend is handled by force deletion" );
+    }
 };
 
 done_testing();

@@ -12,7 +12,9 @@ use App::perlc::Util qw(lazy_confess);
 sub new {
     my ( $class, %args ) = @_;
 
-    my $package_count = delete $args{package_count} // lazy_confess('package_count is required');
+    # Can be 0
+    my $package_count = delete $args{package_count};
+    lazy_confess('package_count is required') if !defined $package_count;
 
     lazy_confess("Unrecognized parameters: @{[ keys %args ]}") if keys %args;
 

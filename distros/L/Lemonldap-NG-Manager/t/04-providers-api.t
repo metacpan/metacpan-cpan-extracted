@@ -98,17 +98,24 @@ sub add {
 
 sub checkAdd {
     my ( $test, $type, $add ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check201( $test, add( $test, $type, $add ) );
+    checkConfStored( $test, $cfgNum,
+        "[API] POST /api/v1/providers/$type ($add->{confKey})" );
 }
 
 sub checkAddFailsIfExists {
     my ( $test, $type, $add ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check409( $test, add( $test, $type, $add ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub checkAddWithUnknownAttributes {
     my ( $test, $type, $add ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check400( $test, add( $test, $type, $add ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub get {
@@ -186,22 +193,31 @@ sub update {
 
 sub checkUpdate {
     my ( $test, $type, $confKey, $update ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check204( $test, update( $test, $type, $confKey, $update ) );
+    checkConfStored( $test, $cfgNum,
+        "[API] PATCH /api/v1/providers/$type/$confKey" );
 }
 
 sub checkUpdateNotFound {
     my ( $test, $type, $confKey, $update ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check404( $test, update( $test, $type, $confKey, $update ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub checkUpdateFailsIfExists {
     my ( $test, $type, $confKey, $update ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check409( $test, update( $test, $type, $confKey, $update ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub checkUpdateWithUnknownAttributes {
     my ( $test, $type, $confKey, $update ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check400( $test, update( $test, $type, $confKey, $update ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub replace {
@@ -222,22 +238,31 @@ sub replace {
 
 sub checkReplace {
     my ( $test, $type, $confKey, $replace ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check204( $test, replace( $test, $type, $confKey, $replace ) );
+    checkConfStored( $test, $cfgNum,
+        "[API] PUT /api/v1/providers/$type/$confKey" );
 }
 
 sub checkReplaceAlreadyThere {
     my ( $test, $type, $confKey, $replace ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check400( $test, replace( $test, $type, $confKey, $replace ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub checkReplaceNotFound {
     my ( $test, $type, $confKey, $update ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check404( $test, replace( $test, $type, $confKey, $update ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub checkReplaceWithInvalidAttribute {
     my ( $test, $type, $confKey, $replace ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check400( $test, replace( $test, $type, $confKey, $replace ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 sub findByConfKey {
@@ -336,12 +361,17 @@ sub deleteProvider {
 
 sub checkDelete {
     my ( $test, $type, $confKey ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check204( $test, deleteProvider( $test, $type, $confKey ) );
+    checkConfStored( $test, $cfgNum,
+        "[API] DELETE /api/v1/providers/$type/$confKey" );
 }
 
 sub checkDeleteNotFound {
     my ( $test, $type, $confKey ) = splice @_;
+    my $cfgNum = lastConf()->{cfgNum};
     check404( $test, deleteProvider( $test, $type, $confKey ) );
+    checkConfNotStored( $test, $cfgNum );
 }
 
 my $test;
@@ -696,11 +726,171 @@ checkGet( $test, 'saml/sp', 'myFedSamlSp1',
 checkFindByProviderId( $test, 'saml/sp', 'entityId',
     'http://fed.example.com/' );
 
+$test = "SamlSp -  Attribute format is compared literally (#3845)";
+my $badFormat = {
+    exportedAttributes => {
+        uid => {
+            name   => "uid",
+            format => "urn:oasis:names:tc:SAML:2.0:attrname-format:.*"
+        }
+    }
+};
+my $cfgNumFmt = lastConf()->{cfgNum};
+my $resFmt    = update( $test, 'saml/sp', 'mySamlSp1', $badFormat );
+is( $resFmt->[0], "400", "$test: regex-like format is rejected" )
+  or diag explain $resFmt;
+count(1);
+like( $resFmt->[2]->[0], qr/format does not exist/, "$test: error message" );
+count(1);
+checkConfNotStored( $test, $cfgNumFmt );
+
+$test = "SamlSp -  Attribute format with parenthesis does not die (#3845)";
+$badFormat->{exportedAttributes}->{uid}->{format} = "urn:x(";
+$resFmt = update( $test, 'saml/sp', 'mySamlSp1', $badFormat );
+is( $resFmt->[0], "400", "$test: format is rejected, no server error" )
+  or diag explain $resFmt;
+count(1);
+
+$test = "SamlSp -  Empty attribute format resets the format (#3845)";
+my $fmtUri = "urn:oasis:names:tc:SAML:2.0:attrname-format:uri";
+checkUpdate( $test, 'saml/sp', 'mySamlSp1',
+    { exportedAttributes => { uid => { name => "uid", format => $fmtUri } } } );
+checkGet( $test, 'saml/sp', 'mySamlSp1', 'exportedAttributes/uid/format',
+    $fmtUri );
+checkUpdate( $test, 'saml/sp', 'mySamlSp1',
+    { exportedAttributes => { uid => { name => "uid", format => "" } } } );
+checkGet( $test, 'saml/sp', 'mySamlSp1', 'exportedAttributes/uid/format',
+    '_missing' );
+
 $test = "SamlSp -  Clean up";
 checkDelete( $test, 'saml/sp', 'mySamlSp1' );
 checkDelete( $test, 'saml/sp', 'mySamlSp2' );
 $test = "SamlSp -  Entity should not be found after clean up";
 checkDeleteNotFound( $test, 'saml/sp', 'mySamlSp1' );
+
+my $casSrv = {
+    confKey      => 'myCasSrv1',
+    exportedVars => { uid => 'uid', mail => 'mail' },
+    options      => {
+        url     => 'https://cas1.example.com/cas',
+        renew   => JSON::true,
+        comment => 'Example',
+    },
+};
+
+$test = "CasSrv - Add should succeed";
+checkAdd( $test, 'cas/srv', $casSrv );
+checkGet( $test, 'cas/srv', 'myCasSrv1', 'options/url',
+    'https://cas1.example.com/cas' );
+checkGet( $test, 'cas/srv', 'myCasSrv1', 'options/renew',     1 );
+checkGet( $test, 'cas/srv', 'myCasSrv1', 'options/comment',   'Example' );
+checkGet( $test, 'cas/srv', 'myCasSrv1', 'exportedVars/mail', 'mail' );
+
+$test = "CasSrv - Check attribute default value was set after add";
+checkGet( $test, 'cas/srv', 'myCasSrv1', 'options/gateway', 0 );
+
+$test = "CasSrv - Add should fail on duplicate confKey";
+checkAddFailsIfExists( $test, 'cas/srv', $casSrv );
+
+$test = "CasSrv - Add should fail on invalid input";
+foreach my $add (
+    [],
+    { options => { url => 'https://cas2.example.com/cas' } },
+    { confKey => 'myCasSrv2' },
+    { confKey => 'myCasSrv2', options => 'x' },
+    { confKey => 'myCasSrv2', options => { url => 'not a url' } },
+    {
+        confKey => 'myCasSrv2',
+        options => { url => 'https://cas2.example.com/cas', bogus => 1 }
+    },
+    {
+        confKey      => 'myCasSrv2',
+        options      => { url => 'https://cas2.example.com/cas' },
+        exportedVars => { uid => [] }
+    },
+    {
+        confKey => 'my Srv',
+        options => { url => 'https://cas2.example.com/cas' }
+    },
+  )
+{
+    checkAddWithUnknownAttributes( $test, 'cas/srv', $add );
+}
+
+$test = "CasSrv - Update should succeed and keep existing values";
+checkUpdate(
+    $test,
+    'cas/srv',
+    'myCasSrv1',
+    {
+        options      => { gateway => JSON::true, comment => undef },
+        exportedVars => { mail    => undef },
+    }
+);
+checkGet( $test, 'cas/srv', 'myCasSrv1', 'options/gateway',   1 );
+checkGet( $test, 'cas/srv', 'myCasSrv1', 'options/renew',     1 );
+checkGet( $test, 'cas/srv', 'myCasSrv1', 'options/comment',   '_missing' );
+checkGet( $test, 'cas/srv', 'myCasSrv1', 'exportedVars/uid',  'uid' );
+checkGet( $test, 'cas/srv', 'myCasSrv1', 'exportedVars/mail', '_missing' );
+
+$test = "CasSrv - Update should fail on non existing options";
+checkUpdateWithUnknownAttributes( $test, 'cas/srv', 'myCasSrv1',
+    { options => { playingPossum => 'elephant' } } );
+
+$test = "CasSrv - Update should fail when removing url";
+checkUpdateWithUnknownAttributes( $test, 'cas/srv', 'myCasSrv1',
+    { options => { url => undef } } );
+
+$test = "CasSrv - Update should fail if confKey not found";
+checkUpdateNotFound( $test, 'cas/srv', 'myCasSrv3', { options => {} } );
+
+$test = "CasSrv - Replace should succeed and reset what is left out";
+checkReplace( $test, 'cas/srv', 'myCasSrv1',
+    { options => { url => 'https://cas1.example.org/cas' } } );
+checkGet( $test, 'cas/srv', 'myCasSrv1', 'options/url',
+    'https://cas1.example.org/cas' );
+checkGet( $test, 'cas/srv', 'myCasSrv1', 'options/renew',    0 );
+checkGet( $test, 'cas/srv', 'myCasSrv1', 'options/gateway',  0 );
+checkGet( $test, 'cas/srv', 'myCasSrv1', 'exportedVars/uid', '_missing' );
+
+$test = "CasSrv - Replace should fail without url";
+checkReplaceWithInvalidAttribute( $test, 'cas/srv', 'myCasSrv1',
+    { options => {} } );
+
+$test = "CasSrv - Replace should fail if confKey not found";
+checkReplaceNotFound( $test, 'cas/srv', 'myCasSrv3',
+    { options => { url => 'https://cas3.example.com/cas' } } );
+
+$test = "CasSrv - 2nd add should succeed";
+checkAdd(
+    $test,
+    'cas/srv',
+    {
+        confKey => 'myCasSrv2',
+        options => { url => 'https://cas2.example.com/cas' }
+    }
+);
+
+$test = "CasSrv - FindByConfKey should find 2 hits";
+checkFindByConfKey( $test, 'cas/srv', 'myCasSrv*', 2 );
+
+$test = "CasSrv - FindByConfKey should find 1 hit";
+checkFindByConfKey( $test, 'cas/srv', 'myCasSrv2', 1 );
+
+$test = "CasSrv - FindByConfKey should err on invalid patterns";
+checkFindByConfKeyError( $test, 'cas/srv', '' );
+
+$test = "CasSrv - Clean up";
+checkDelete( $test, 'cas/srv', 'myCasSrv1' );
+checkDelete( $test, 'cas/srv', 'myCasSrv2' );
+ok( !exists lastConf()->{casSrvMetaDataOptions}->{myCasSrv1},
+    "$test: options removed" );
+ok( !exists lastConf()->{casSrvMetaDataExportedVars}->{myCasSrv1},
+    "$test: exported variables removed" );
+count(2);
+$test = "CasSrv - Entity should not be found after clean up";
+checkDeleteNotFound( $test, 'cas/srv', 'myCasSrv1' );
+checkGetNotFound( $test, 'cas/srv', 'myCasSrv1' );
 
 my $casApp = {
     confKey      => 'myCasApp1',
@@ -821,11 +1011,71 @@ $test = "CasApp - FindByServiceUrl should find nothing";
 checkFindByProviderIdNotFound( $test, 'cas/app', 'serviceUrl',
     'http://mycasapp.corporation.com' );
 
+$test = "CasApp - Service URLs are compared literally (#3845)";
+my $casAppRe = {
+    confKey => 'myCasApp4',
+    options => { service => ['http://redup3845Xexample.com'] },
+};
+checkAdd( $test, 'cas/app', $casAppRe );
+checkAdd(
+    $test,
+    'cas/app',
+    {
+        confKey => 'myCasApp5',
+        options => { service => ['http://redup3845.example.com'] },
+    }
+);
+$casAppRe->{options}->{service} = ['http://redup3845.example.com'];
+checkUpdateFailsIfExists( $test, 'cas/app', 'myCasApp4', $casAppRe );
+checkGet( $test, 'cas/app', 'myCasApp4', 'options/service/0',
+    'http://redup3845Xexample.com' );
+
+$test = "CasApp - Service URL with unbalanced parenthesis does not die (#3845)";
+$casAppRe->{options}->{service} = ['http://paren3845(.example.com'];
+my $resParen = update( $test, 'cas/app', 'myCasApp4', $casAppRe );
+ok( $resParen->[0] < 500, "$test: no server error ($resParen->[0])" )
+  or diag explain $resParen;
+count(1);
+checkDelete( $test, 'cas/app', 'myCasApp4' );
+checkDelete( $test, 'cas/app', 'myCasApp5' );
+
 $test = "CasApp - Clean up";
 checkDelete( $test, 'cas/app', 'myCasApp1' );
 checkDelete( $test, 'cas/app', 'myCasApp2' );
 $test = "CasApp - Entity should not be found after clean up";
 checkDeleteNotFound( $test, 'cas/app', 'myCasApp1' );
+
+$test = "OidcRp - Author is the web server user (basic auth)";
+checkAdd(
+    $test,
+    'oidc/rp',
+    {
+        confKey      => 'myOidcRpBasic',
+        clientId     => 'myOidcClientBasic',
+        redirectUris => ['https://rp.example.com/cb'],
+    }
+);
+my $cfgNum = lastConf()->{cfgNum};
+my $res    = &client->app->(
+    {
+        'HTTP_ACCEPT'     => 'application/json, text/plain, */*',
+        'SCRIPT_NAME'     => '',
+        'SERVER_NAME'     => '127.0.0.1',
+        'QUERY_STRING'    => '',
+        'PATH_INFO'       => '/api/v1/providers/oidc/rp/myOidcRpBasic',
+        'REQUEST_METHOD'  => 'DELETE',
+        'REQUEST_URI'     => '/api/v1/providers/oidc/rp/myOidcRpBasic',
+        'SERVER_PORT'     => '8002',
+        'SERVER_PROTOCOL' => 'HTTP/1.1',
+        'REMOTE_ADDR'     => '10.1.2.3',
+        'REMOTE_USER'     => 'apiuser',
+        'HTTP_HOST'       => '127.0.0.1:8002',
+    }
+);
+check204( $test, $res );
+checkConfStored( $test, $cfgNum,
+    '[API] DELETE /api/v1/providers/oidc/rp/myOidcRpBasic',
+    'apiuser', '10.1.2.3' );
 
 # Clean up generated conf files, except for "lmConf-1.json"
 unlink grep { $_ ne "$main::tmpdir/conf/lmConf-1.json" }

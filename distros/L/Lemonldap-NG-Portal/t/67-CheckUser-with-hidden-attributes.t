@@ -94,6 +94,87 @@ ok( @hiddenAttributes == 0, 'No hidden attribute found' )
 count(3);
 $client->logout($id);
 
+# Credentials kept in another user's session are never displayed, even to a
+# user allowed to see hidden attributes (#3885)
+$client = LLNG::Manager::Test->new( {
+        ini => {
+            logLevel                         => 'error',
+            authentication                   => 'Demo',
+            userDB                           => 'Same',
+            requireToken                     => 0,
+            securedCookie                    => 2,
+            https                            => 1,
+            checkUser                        => 1,
+            checkUserDisplayHiddenAttributes => '$uid eq "dwho"',
+        }
+    }
+);
+my $rid   = $client->login('rtyler');
+my $rhttp = getSession($rid)->data->{_httpSession};
+ok( $rhttp, 'rtyler has a _httpSession' );
+count(1);
+
+# CheckUser displays the main or the HTTP session (same _utime)
+foreach ( $rid, $rhttp ) {
+    $client->p->getApacheSession(
+        $_,
+        info => {
+            _oidc_access_token  => 'rtylerAccessToken',
+            _oidc_refresh_token => 'rtylerRefreshToken',
+            _oidc_id_token      => 'rtylerIdToken',
+            _password           => 'rtylerPassword',
+        }
+    );
+}
+
+$id    = $client->login('dwho');
+$query = 'user=rtyler';
+ok(
+    $res = $client->_post(
+        '/checkuser',
+        IO::String->new($query),
+        cookie => "lemonldap=$id",
+        length => length($query),
+        accept => 'application/json',
+    ),
+    'POST checkuser for rtyler'
+);
+$data = expectJSON($res);
+my %attrs = map { $_->{key} => $_->{value} } @{ $data->{ATTRIBUTES} };
+is( $attrs{uid}, 'rtyler', 'rtyler session found' );
+count(2);
+foreach (
+    qw(_httpSession _oidc_access_token _oidc_refresh_token _oidc_id_token
+    _password _session_id)
+  )
+{
+    ok( !exists $attrs{$_}, "$_ of rtyler not displayed" );
+    count(1);
+}
+foreach ( $rid, $rhttp, 'rtylerRefreshToken', 'rtylerPassword' ) {
+    ok( $res->[2]->[0] !~ /\Q$_\E/, 'No rtyler credential in response' );
+    count(1);
+}
+
+# Own session is still fully displayed
+$query = 'user=dwho';
+ok(
+    $res = $client->_post(
+        '/checkuser',
+        IO::String->new($query),
+        cookie => "lemonldap=$id",
+        length => length($query),
+        accept => 'application/json',
+    ),
+    'POST checkuser for dwho'
+);
+$data  = expectJSON($res);
+%attrs = map { $_->{key} => $_->{value} } @{ $data->{ATTRIBUTES} };
+ok( $attrs{_httpSession}, 'Own _httpSession displayed' );
+count(2);
+$client->logout($id);
+$client->logout($rid);
+
 clean_sessions();
 
 done_testing( count() );

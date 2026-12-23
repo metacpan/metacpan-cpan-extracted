@@ -55,6 +55,7 @@ options:
 - resources|r=s
 - strict!
 - stub|s=s
+- syntax!
 - username|u=s
 - vars-file=s
 - severity=i
@@ -72,6 +73,7 @@ extra_options:
 default_options:
   color: 1
   strict: 1
+  syntax: 1
   help_sections:
       - SYNOPSIS
       - COMMANDS

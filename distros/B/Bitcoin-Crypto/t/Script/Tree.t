@@ -2,6 +2,7 @@ use Test2::V0;
 use Bitcoin::Crypto qw(btc_script_tree btc_tapscript);
 use Bitcoin::Crypto::Constants qw(:script);
 use Bitcoin::Crypto::Util qw(from_format to_format tagged_hash);
+use Bitcoin::Crypto::Script::Tree::Leaf;
 
 subtest 'should calculate tree root' => sub {
 
@@ -147,7 +148,7 @@ subtest 'should return tree paths' => sub {
 		],
 	);
 
-	my $paths = $tree->get_tree_paths;
+	my $paths = {map { $_->id => $_->path } @{$tree->get_leaves}};
 	is [sort map { to_format [hex => $_] } keys %$paths],
 		[
 			'337264',
@@ -220,13 +221,114 @@ subtest 'should correctly handle duplicated leaves with no ids' => sub {
 		),
 		'merkle root ok';
 
-	my $paths = $tree->get_tree_paths;
-	is scalar keys %$paths, 1, 'get_tree_paths keys count ok';
-	is _hex_arr($paths->{$hash}), _hex_arr([$branch_hash]), 'get_tree_paths path ok';
-
 	is _hex_arr($leaves->[0]->path), _hex_arr([$branch_hash]), 'path from leaf 1 ok';
 	is _hex_arr($leaves->[1]->path), _hex_arr([$hash, $hash]), 'path from leaf 2 ok';
 	is _hex_arr($leaves->[2]->path), _hex_arr([$hash, $hash]), 'path from leaf 3 ok';
+};
+
+subtest 'should not use tree leaves in multiple trees' => sub {
+	my $leaf = Bitcoin::Crypto::Script::Tree::Leaf->new(
+		leaf_version => TAPSCRIPT_LEAF_VERSION,
+		script => btc_tapscript->new->add('OP_1'),
+	);
+
+	btc_script_tree->new(tree => [$leaf, {hash => "\x01" x 32}])->get_merkle_root;
+	is $leaf->path, [], 'leaf path unaffected after new';
+
+	btc_script_tree->from_path($leaf, ["\x01" x 32])->get_merkle_root;
+	is $leaf->path, [], 'leaf path unaffected after from_path';
+};
+
+subtest 'should get rid of extra branches in tree structure' => sub {
+	my $tree = btc_script_tree->new(
+		tree => [
+			[
+				{
+					leaf_version => TAPSCRIPT_LEAF_VERSION,
+					script => btc_tapscript->new->add('OP_1'),
+				},
+			],
+			[
+				{
+					leaf_version => TAPSCRIPT_LEAF_VERSION,
+					script => btc_tapscript->new->add('OP_1'),
+				},
+				[
+					{
+						leaf_version => TAPSCRIPT_LEAF_VERSION,
+						script => btc_tapscript->new->add('OP_1'),
+					},
+				],
+			]
+		]
+	);
+
+	is [map { $_->depth } @{$tree->get_leaves}], [1, 2, 2], 'depths ok';
+};
+
+subtest 'should raise an exception when encountering an empty branch' => sub {
+	my $tree = btc_script_tree->new(
+		tree => [
+			{
+				leaf_version => TAPSCRIPT_LEAF_VERSION,
+				script => btc_tapscript->new->add('OP_1'),
+			},
+			[
+			]
+		]
+	);
+
+	my $ex = dies { $tree->get_merkle_root };
+	isa_ok $ex, 'Bitcoin::Crypto::Exception::ScriptTree';
+	like $ex, qr{unknown tree leaf}, 'error ok';
+};
+
+subtest 'should raise an exception when encountering branch with three leaves' => sub {
+	my $tree = btc_script_tree->new(
+		tree => [
+			{
+				leaf_version => TAPSCRIPT_LEAF_VERSION,
+				script => btc_tapscript->new->add('OP_1'),
+			},
+			[
+				{
+					leaf_version => TAPSCRIPT_LEAF_VERSION,
+					script => btc_tapscript->new->add('OP_1'),
+				},
+			],
+			{
+				leaf_version => TAPSCRIPT_LEAF_VERSION,
+				script => btc_tapscript->new->add('OP_1'),
+			},
+		]
+	);
+
+	my $ex = dies { $tree->get_merkle_root };
+	isa_ok $ex, 'Bitcoin::Crypto::Exception::ScriptTree';
+	like $ex, qr{not a binary tree}, 'error ok';
+};
+
+subtest 'should disallow invalid leaf version values' => sub {
+	ok dies {
+		Bitcoin::Crypto::Script::Tree::Leaf->new(
+			script => btc_tapscript->new,
+			leaf_version => 0x51,
+		);
+	}, 'odd version ok';
+
+	ok dies {
+		Bitcoin::Crypto::Script::Tree::Leaf->new(
+			script => btc_tapscript->new,
+			leaf_version => 0x50,
+		);
+	}, '0x50 version ok';
+
+	ok lives {
+		Bitcoin::Crypto::Script::Tree::Leaf->new(
+			script => btc_tapscript->new,
+			leaf_version => 0x52,
+		);
+	}, 'even version ok';
 };
 
 done_testing;

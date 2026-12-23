@@ -117,8 +117,10 @@ t/Key/derivation.t
 t/Network.t
 t/PSBT/basic.t
 t/PSBT/bip174-invalid.t
+t/PSBT/bip174-roles.t
 t/PSBT/bip174-valid.t
 t/PSBT/bip370-invalid.t
+t/PSBT/bip370-locktime.t
 t/PSBT/bip370-valid.t
 t/PSBT/bip371-invalid.t
 t/PSBT/bip371-valid.t

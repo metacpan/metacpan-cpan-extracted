@@ -202,6 +202,30 @@ subtest "Register and use mail based custom SF as dwho" => sub {
     is( envelope()->{to}->[0], 'test@test.com',
         'Sent to self registered mail' );
 
+    # The 2FA login token must not be accepted as a registration state token
+    # of the generic module (#3855)
+    my ($loginToken) = $query =~ /token=([^&]+)/;
+    my $regQuery = buildForm( {
+            generic     => 'attacker@test.com',
+            genericcode => $code,
+            token       => $loginToken
+        }
+    );
+    $res = $client->_post(
+        '/2fregisters/home/verify',
+        IO::String->new($regQuery),
+        length => length $regQuery,
+        cookie => "lemonldap=$id",
+        accept => 'application/json',
+        custom => {
+            HTTP_X_CSRF_CHECK => 1,
+        },
+    );
+    is( $res->[0], 400, 'Login token refused for generic registration' );
+    like( $res->[2]->[0], qr/PE82/, 'Error is PE82 (token expired)' );
+    unlike( getPSession('dwho')->{data}->{_2fDevices},
+        qr/attacker/, 'No device registered with the login token' );
+
     $query =~ s/code=/code=${code}/;
     ok(
         $res = $client->_post(
@@ -346,6 +370,140 @@ subtest "Register a 2F that is not always available on login" => sub {
         qr@href="/2fregisters/homeregrule"@,
         "Add button not displayed"
     );
+
+    # Renaming an existing device must not be blocked by the registration rule
+    my $_2fDevices = from_json( getPSession('dwho')->data->{'_2fDevices'} );
+    my $epoch      = $_2fDevices->[0]->{epoch};
+    ok( $epoch, "Found registered device epoch" );
+
+    my $rename_query = buildForm( { epoch => $epoch, label => "renamed" } );
+    $res = $client->_post(
+        '/2fregisters/homeregrule/modify',
+        IO::String->new($rename_query),
+        length => length($rename_query),
+        cookie => "lemonldap=$id",
+        accept => 'application/json',
+        custom => {
+            CANNOT_REGISTER   => 1,
+            HTTP_X_CSRF_CHECK => 1,
+        },
+    );
+    $res = expectJSON($res);
+    is( $res->{result}, 1, "Rename allowed even if registration is denied" );
+    $_2fDevices = from_json( getPSession('dwho')->data->{'_2fDevices'} );
+    is( $_2fDevices->[0]->{name}, "renamed", "Device was renamed" );
+
+    # The new name goes through the same checks as a new device name
+    $rename_query =
+      buildForm( { epoch => $epoch, label => '<b id="injected">x</b>' } );
+    $res = $client->_post(
+        '/2fregisters/homeregrule/modify',
+        IO::String->new($rename_query),
+        length => length($rename_query),
+        cookie => "lemonldap=$id",
+        accept => 'application/json',
+        custom => { HTTP_X_CSRF_CHECK => 1 },
+    );
+    $res = expectJSON($res);
+    is( $res->{error}, 'badName', "Rename with forbidden characters refused" );
+    $_2fDevices = from_json( getPSession('dwho')->data->{'_2fDevices'} );
+    is( $_2fDevices->[0]->{name}, "renamed", "Device name unchanged" );
+
+    # Too long names are truncated to max2FDevicesNameLength (20)
+    $rename_query = buildForm( { epoch => $epoch, label => 'a' x 30 } );
+    $res          = $client->_post(
+        '/2fregisters/homeregrule/modify',
+        IO::String->new($rename_query),
+        length => length($rename_query),
+        cookie => "lemonldap=$id",
+        accept => 'application/json',
+        custom => { HTTP_X_CSRF_CHECK => 1 },
+    );
+    $res = expectJSON($res);
+    is( $res->{result}, 1, "Rename with a long name allowed" );
+    $_2fDevices = from_json( getPSession('dwho')->data->{'_2fDevices'} );
+    is( $_2fDevices->[0]->{name}, 'a' x 20, "Long name truncated" );
+
+    # A name stored before these checks is escaped in the 2F manager
+    my $sso     = getSession($id);
+    my $saved   = $sso->data->{_2fDevices};
+    my $devices = from_json($saved);
+    $devices->[0]->{name} = q{"><b id="injected">x</b>'};
+    $sso->update( { _2fDevices => to_json($devices) } );
+    $res = $client->_get(
+        '/2fregisters',
+        cookie => "lemonldap=$id",
+        accept => 'text/html',
+    );
+    unlike(
+        $res->[2]->[0],
+        qr@<b id="injected">@,
+        "Stored name is not interpreted as HTML"
+    );
+    my $escaped = '&quot;&gt;&lt;b id=&quot;injected&quot;&gt;x&lt;/b&gt;&#39;';
+    like( $res->[2]->[0], qr@value="\Q$escaped\E"@, "Name escaped in input" );
+    like( $res->[2]->[0],
+        qr@oldlabel='\Q$escaped\E'@, "Name escaped in oldlabel" );
+    $sso->update( { _2fDevices => $saved } );
+
+    # Non-ASCII letters are allowed (#3836)
+    my $accented = "Cl\xc3\xa9 \xc3\xbcnicode \xd0\x96";    # UTF-8 bytes
+    $rename_query = buildForm( { epoch => $epoch, label => $accented } );
+    $res          = $client->_post(
+        '/2fregisters/homeregrule/modify',
+        IO::String->new($rename_query),
+        length => length($rename_query),
+        cookie => "lemonldap=$id",
+        accept => 'application/json',
+        custom => { HTTP_X_CSRF_CHECK => 1 },
+    );
+    $res = expectJSON($res);
+    is( $res->{result}, 1, "Rename with accented characters allowed" );
+    $_2fDevices = from_json( getPSession('dwho')->data->{'_2fDevices'} );
+    is( $_2fDevices->[0]->{name}, $accented, "Accented name stored as is" );
+    $res = $client->_get(
+        '/2fregisters',
+        cookie => "lemonldap=$id",
+        accept => 'text/html',
+    );
+    like( $res->[2]->[0],
+        qr@value="\Q$accented\E"@, "Accented name displayed in UTF-8" );
+
+    # Truncation counts characters, not bytes
+    $rename_query = buildForm( { epoch => $epoch, label => "\xc3\xa9" x 30 } );
+    $res          = $client->_post(
+        '/2fregisters/homeregrule/modify',
+        IO::String->new($rename_query),
+        length => length($rename_query),
+        cookie => "lemonldap=$id",
+        accept => 'application/json',
+        custom => { HTTP_X_CSRF_CHECK => 1 },
+    );
+    $res = expectJSON($res);
+    is( $res->{result}, 1, "Rename with a long accented name allowed" );
+    $_2fDevices = from_json( getPSession('dwho')->data->{'_2fDevices'} );
+    is(
+        $_2fDevices->[0]->{name},
+        "\xc3\xa9" x 20,
+        "Long accented name truncated on a character boundary"
+    );
+
+    # Invalid UTF-8 and non-letter symbols are still refused
+    for my $bad ( "Cl\xe9", "\xe2\x82\xac" ) {    # Latin-1 é, UTF-8 €
+        $rename_query = buildForm( { epoch => $epoch, label => $bad } );
+        $res          = $client->_post(
+            '/2fregisters/homeregrule/modify',
+            IO::String->new($rename_query),
+            length => length($rename_query),
+            cookie => "lemonldap=$id",
+            accept => 'application/json',
+            custom => { HTTP_X_CSRF_CHECK => 1 },
+        );
+        $res = expectJSON($res);
+        is( $res->{error}, 'badName', "Rename with bad name refused" );
+    }
+    $_2fDevices = from_json( getPSession('dwho')->data->{'_2fDevices'} );
+    is( $_2fDevices->[0]->{name}, "\xc3\xa9" x 20, "Device name unchanged" );
 
     # 2fa is asked if rule matches
     ok(

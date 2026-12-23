@@ -18,7 +18,7 @@ use Net::LDAP qw(LDAP_PP_PASSWORD_EXPIRED LDAP_PP_ACCOUNT_LOCKED
   LDAP_PP_PASSWORD_TOO_SHORT LDAP_PP_PASSWORD_TOO_YOUNG
   LDAP_PP_PASSWORD_IN_HISTORY );
 
-our $VERSION = '2.23.1';
+our $VERSION = '2.24.0';
 
 # INITIALIZATION
 
@@ -64,6 +64,7 @@ sub new {
         ( $conf->{ldapVersion} ? ( version => $conf->{ldapVersion} ) : () ),
         ( $conf->{ldapRaw}     ? ( raw     => $conf->{ldapRaw} )     : () ),
     );
+
     unless ($self) {
         $portal->logger->error( "LDAP initialization error: " . $@ );
         return 0;
@@ -160,7 +161,7 @@ sub bind {
             }
             else {
                 $self->{portal}->logger->error(
-                    "Error when binding to LDAP server: " . $mesg->error );
+                    "Error when binding to LDAP server as $dn: " . $mesg->error );
             }
         }
     }
@@ -169,7 +170,7 @@ sub bind {
         $self->{portal}->logger->debug('Call mTLS bind');
         my $sasl = Authen::SASL->new(
             mechanism => 'EXTERNAL',
-            callback => { user => '' }
+            callback  => { user => '' }
         );
         $mesg = $self->SUPER::bind( undef, sasl => $sasl );
     }
@@ -653,7 +654,7 @@ sub userModifyPassword {
             if ( defined $pp_error ) {
                 $self->{portal}
                   ->logger->error("Password policy error $pp_error");
-                return [
+                my $code = [
                     PE_PP_PASSWORD_EXPIRED,
                     PE_PP_ACCOUNT_LOCKED,
                     PE_PP_CHANGE_AFTER_RESET,
@@ -664,14 +665,24 @@ sub userModifyPassword {
                     PE_PP_PASSWORD_TOO_YOUNG,
                     PE_PP_PASSWORD_IN_HISTORY,
                 ]->[$pp_error];
+                return $code if defined $code;
             }
         }
         else {
             $self->{portal}->logger->error(
                 "Missing PPolicy control from server response. Code: "
                   . $mesg->code );
-            return PE_LDAPERROR;
         }
+
+        # The server refused the modification for a reason the password
+        # policy control does not describe (ACL, schema, constraint...).
+        # Without this, the modification error was silently reported as a
+        # success.
+        $self->{portal}
+          ->logger->error( "Password modification failed with LDAP error "
+              . $mesg->code . ": "
+              . $mesg->error );
+        return PE_LDAPERROR;
     }
 }
 
@@ -792,28 +803,15 @@ sub getLdapValue {
     );
 }
 
-# Convert seconds to hours, minutes, seconds
+# Convert seconds to days, hours, minutes, seconds
 sub convertSec {
     my ( $self, $sec ) = @_;
-    my ( $day, $hrs, $min ) = ( 0, 0, 0 );
+    $sec ||= 0;
 
-    # Calculate the minutes
-    if ( $sec > 60 ) {
-        $min = $sec / 60, $sec %= 60;
-        $min = int($min);
-    }
-
-    # Calculate the hours
-    if ( $min > 60 ) {
-        $hrs = $min / 60, $min %= 60;
-        $hrs = int($hrs);
-    }
-
-    # Calculate the days
-    if ( $hrs > 24 ) {
-        $day = $hrs / 24, $hrs %= 24;
-        $day = int($day);
-    }
+    my $day = int( $sec / 86400 );
+    my $hrs = int( $sec / 3600 ) % 24;
+    my $min = int( $sec / 60 ) % 60;
+    $sec %= 60;
 
     # Return the date
     return ( $day, $hrs, $min, $sec );

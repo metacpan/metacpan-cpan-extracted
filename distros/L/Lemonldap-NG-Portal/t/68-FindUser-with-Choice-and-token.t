@@ -39,7 +39,7 @@ ok( $res->[2]->[0] =~ /input type="checkbox" id="checkLogins1_demo"/,
   or explain( $res->[2]->[0], 'Token id' );
 ok(
     $res->[2]->[0] =~
-m%<input type="hidden" id="token1_demo" name="token" value="([\d_]+?)" />%,
+m%<input type="hidden" id="token1_demo" name="token" value="(\d+_[0-9a-f]+)" />%,
     'Token value found'
 ) or explain( $res->[2]->[0], 'Token value' );
 my ( $host, $url, $query ) =

@@ -5,7 +5,7 @@
 
 use v5.36;
 
-package App::perl::distrolint::Config 0.09;
+package App::perl::distrolint::Config 0.10;
 
 =head1 NAME
 

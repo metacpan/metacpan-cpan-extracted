@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Role::PSBT::Finalizer;
-$Bitcoin::Crypto::Role::PSBT::Finalizer::VERSION = '4.006';
+$Bitcoin::Crypto::Role::PSBT::Finalizer::VERSION = '4.007';
 use v5.14;
 use warnings;
 
@@ -13,6 +13,26 @@ requires qw(
 	get_all_fields
 	get_transaction
 );
+
+sub _find_multisig_signatures
+{
+	my ($self, $pubkeys, $partials, $required_sigs) = @_;
+
+	my @sigs;
+	foreach my $pubkey (@{$pubkeys}) {
+		foreach my $sig (@{$partials}) {
+			next unless $sig->key->to_serialized eq $pubkey;
+
+			push @sigs, $sig->value;
+			last;
+		}
+
+		last if @sigs == $required_sigs;
+	}
+
+	return () unless @sigs == $required_sigs;
+	return @sigs;
+}
 
 sub _should_finalize_P2PKH
 {
@@ -42,37 +62,23 @@ sub _should_finalize_P2SH
 	my $script = $redeem->value;
 	my @result = ({type => 'signature', more => [$script->to_serialized]});
 
-	my $type = $script->type;
+	my $type = $script->type // '';
 	if ($type eq 'P2WPKH' || $type eq 'P2WSH') {
 		my $method = "_should_finalize_$type";
 
 		push @result, $self->$method($input, $input_index, $script);
 	}
 	elsif ($type eq 'P2MS') {
-
-		# are there any partial signatures?
-		my @partials = $self->get_all_fields('PSBT_IN_PARTIAL_SIG', $input_index);
-		return () unless @partials;
-
-		my $required_sigs = $script->required_sigs;
-		my $pubkeys = $script->get_raw_address;
-		my @sigs;
-
-		foreach my $pubkey (@{$pubkeys}) {
-			foreach my $sig (@partials) {
-				next unless $sig->key->to_serialized eq $pubkey;
-
-				push @sigs, $sig->value;
-				last;
-			}
-		}
-
-		return () unless @sigs == $required_sigs;
+		my @sigs = $self->_find_multisig_signatures(
+			$script->get_raw_address,
+			[$self->get_all_fields('PSBT_IN_PARTIAL_SIG', $input_index)],
+			$script->required_sigs
+		);
 
 		unshift @result, (
 			{type => 'signature', more => ['']},
 			{type => 'signature', sigs => [@sigs]},
-		);
+		) if @sigs;
 	}
 
 	return () unless @result > 1;
@@ -107,31 +113,18 @@ sub _should_finalize_P2WSH
 	my $redeem = $self->get_all_fields('PSBT_IN_WITNESS_SCRIPT', $input_index);
 	return () unless $redeem;
 
-	# are there any partial signatures?
-	my @partials = $self->get_all_fields('PSBT_IN_PARTIAL_SIG', $input_index);
-	return () unless @partials;
-
 	my $script = $redeem->value;
-	if ($script->type eq 'P2MS') {
-		my $required_sigs = $script->required_sigs;
-		my $pubkeys = $script->get_raw_address;
-		my @sigs;
-
-		foreach my $pubkey (@{$pubkeys}) {
-			foreach my $sig (@partials) {
-				next unless $sig->key->to_serialized eq $pubkey;
-
-				push @sigs, $sig->value;
-				last;
-			}
-		}
-
-		return () unless @sigs == $required_sigs;
+	if (($script->type // '') eq 'P2MS') {
+		my @sigs = $self->_find_multisig_signatures(
+			$script->get_raw_address,
+			[$self->get_all_fields('PSBT_IN_PARTIAL_SIG', $input_index)],
+			$script->required_sigs
+		);
 
 		return (
 			{type => 'witness', more => ['']},
 			{type => 'witness', sigs => [@sigs], more => [$script->to_serialized]},
-		);
+		) if @sigs;
 	}
 
 	return ();
@@ -163,7 +156,7 @@ sub _should_finalize_P2TR_scriptpath
 	foreach my $leaf (@leaves) {
 		my $leaf_obj = $leaf->value;
 		my $script = $leaf_obj->script;
-		next if $script->type ne 'TAPSCRIPT_MULTISIG';
+		next if ($script->type // '') ne 'TAPSCRIPT_MULTISIG';
 
 		my $pubkeys = $script->get_raw_address;
 		my $required_sigs = $script->required_sigs;
@@ -186,6 +179,8 @@ sub _should_finalize_P2TR_scriptpath
 				$sig = '';
 			}
 		}
+
+		next if $required_sigs > 0;
 
 		return (
 			{
@@ -260,7 +255,7 @@ sub _finalize
 	}
 
 	# list all fields to remove, since according to BIP174, unknown fields
-	# should not be removed. Treat all propertiary fields as unknown.
+	# should not be removed. Treat all proprietary fields as unknown.
 	# this list is complete for BIPs 174. 370 and 371
 	state $to_remove = {
 		map { $_ => 1 }
@@ -326,6 +321,11 @@ sub finalize
 		}
 
 		# check sighashes in signatures
+		# NOTE: partial signatures are typed bytestrings of certain length (at
+		# PSBT::FieldType level), so empty strings here must come from the
+		# finalization process itself, not from PSBT fields. This makes it safe
+		# to skip checking if the script is taproot and simply filter out empty
+		# signatures
 		# NOTE: no checking for SIGHASH_DEFAULT (0x00) - may be a problem, but it
 		# is never present in the signature anyway
 		my $sighash = $self->get_all_fields('PSBT_IN_SIGHASH_TYPE', $input_index);
@@ -334,7 +334,7 @@ sub finalize
 			foreach my $item (@to_check) {
 				Bitcoin::Crypto::Exception::PSBT->raise(
 					"bad sighash in PSBT input $input_index"
-				) unless substr($item, -1) eq $sighash_byte;
+				) if length $item && substr($item, -1) ne $sighash_byte;
 			}
 		}
 
@@ -362,6 +362,9 @@ sub is_final
 
 		$final_map{$field_info->[1]} = 1;
 	}
+
+	# PSBT with no inputs to be finalized is not considered final
+	return !!0 unless %final_map;
 
 	# PSBT is considered final if all inputs have a final field
 	return all { $final_map{$_} } 0 .. $self->input_count - 1;

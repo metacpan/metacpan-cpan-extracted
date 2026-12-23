@@ -1,5 +1,5 @@
 package ExtUtils::Builder::Linker::COFF;
-$ExtUtils::Builder::Linker::COFF::VERSION = '0.038';
+$ExtUtils::Builder::Linker::COFF::VERSION = '0.039';
 use strict;
 use warnings;
 

@@ -23,7 +23,9 @@ my $DEFAULT_TERMINAL_WIDTH = 80;
     my $stderr_is_terminal;
 
     sub _stderr_is_terminal {
-        $stderr_is_terminal //= -t STDERR ? 1 : 0;    ## no critic (ProhibitInteractiveTest) STDERR a terminal, not an interactive session
+        if ( !defined $stderr_is_terminal ) {
+            $stderr_is_terminal = -t STDERR ? 1 : 0;    ## no critic (ProhibitInteractiveTest) STDERR a terminal, not an interactive session
+        }
 
         return $stderr_is_terminal;
     }

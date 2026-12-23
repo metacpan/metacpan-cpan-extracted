@@ -10,7 +10,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_OK
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends qw(
   Lemonldap::NG::Portal::Main::UserDB
@@ -53,13 +53,13 @@ sub getUser {
           unless ($userinfo_content);
     }
     elsif ( $source eq 'access_token' ) {
-        my $tmp = getJWTPayload($access_token);
+        my $jwt = $self->decryptJwt($access_token);
+        my $tmp = $jwt ? getJWTPayload($jwt) : undef;
         if ($tmp) {
             $userinfo_content = { %{ $userinfo_content || {} }, %$tmp };
         }
         else {
-            $self->logger->error(
-                "Unable to read ID token content: $access_token");
+            $self->logger->error("Unable to read access token content");
         }
     }
     unless ($userinfo_content) {

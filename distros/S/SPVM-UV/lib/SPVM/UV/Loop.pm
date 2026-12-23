@@ -175,6 +175,28 @@ $uv_tcp must be defined. Otherwise an exception is thrown.
 
 If C<uv_tcp_init> fails, an exception is thrown.
 
+=head2 udp_init
+
+C<method udp_init : void ($uv_udp : L<UV::Handle::UDP|SPVM::UV::Handle::UDP>);>
+
+Initializes a UDP handle $uv_udp associated with the event loop. See L<uv_udp_init|https://docs.libuv.org/en/v1.x/udp.html#c.uv_udp_init>.
+
+Exceptions:
+
+$uv_udp must be defined. Otherwise an exception is thrown.
+
+If C<uv_udp_init> fails, an exception is thrown.
+
+=head2 fork
+
+C<method fork : void ();>
+
+Reinitializes the event loop in the child process after a C<fork>. See L<uv_loop_fork|https://docs.libuv.org/en/v1.x/loop.html#c.uv_loop_fork>.
+
+Exceptions:
+
+If C<uv_loop_fork> fails, an exception is thrown.
+
 =head2 DESTROY
 
 C<method DESTROY : void ();>

@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction::Flags;
-$Bitcoin::Crypto::Transaction::Flags::VERSION = '4.006';
+$Bitcoin::Crypto::Transaction::Flags::VERSION = '4.007';
 use v5.14;
 use warnings;
 
@@ -21,6 +21,13 @@ has param 'checklocktimeverify' => (
 
 # BIP66
 has param 'der_signatures' => (
+	coerce => Bool,
+	default => !!1,
+	writer => 1,
+);
+
+# BIP68
+has param 'locktime_sequence' => (
 	coerce => Bool,
 	default => !!1,
 	writer => 1,
@@ -124,6 +131,24 @@ has param 'illegal_upgradeable_nops' => (
 	writer => 1,
 );
 
+has param 'illegal_upgradeable_taproot' => (
+	coerce => Bool,
+	default => !!0,
+	writer => 1,
+);
+
+has param 'illegal_op_success' => (
+	coerce => Bool,
+	default => !!0,
+	writer => 1,
+);
+
+has param 'illegal_upgradeable_pubkey' => (
+	coerce => Bool,
+	default => !!0,
+	writer => 1,
+);
+
 sub new_empty
 {
 	my ($self, %args) = @_;
@@ -132,6 +157,7 @@ sub new_empty
 		p2sh => !!0,
 		checklocktimeverify => !!0,
 		der_signatures => !!0,
+		locktime_sequence => !!0,
 		checksequenceverify => !!0,
 		segwit => !!0,
 		null_dummy => !!0,
@@ -156,6 +182,9 @@ sub new_full
 		const_script => !!1,
 		known_witness => !!1,
 		illegal_upgradeable_nops => !!1,
+		illegal_upgradeable_taproot => !!1,
+		illegal_op_success => !!1,
+		illegal_upgradeable_pubkey => !!1,
 		%args,
 	);
 }
@@ -238,6 +267,12 @@ Whether C<OP_CHECKLOCKTIMEVERIFY> opcode defined in
 L<BIP65|https://github.com/bitcoin/bips/blob/master/bip-0065.mediawiki> should
 be used.
 
+=head3 locktime_sequence
+
+Whether sequence field in transaction should be interpreted as relative
+locktime according to
+L<BIP68|https://github.com/bitcoin/bips/blob/master/bip-0068.mediawiki>.
+
 =head3 checksequenceverify
 
 Whether C<OP_CHECKSEQUENCEVERIFY> opcode defined in
@@ -301,7 +336,7 @@ failure, unless the signature is empty.
 =head3 clean_stack
 
 Requires script stack to have exactly one element at the end of execution to
-consider the execution successful.
+consider the transaction valid.
 
 =head3 const_script
 
@@ -316,6 +351,18 @@ Witness program is encountered.
 =head3 illegal_upgradeable_nops
 
 Disallows the use of C<OP_NOPX> opcodes (but not C<OP_NOP>).
+
+=head3 illegal_upgradeable_taproot
+
+Disallows the use of unknown taproot leaf versions.
+
+=head3 illegal_op_success
+
+Disallows the use of all C<OP_SUCCESSX> opcodes in tapscript.
+
+=head3 illegal_upgradeable_pubkey
+
+Disallows the use of public keys of unknown length in tapscripts.
 
 =head2 Methods
 

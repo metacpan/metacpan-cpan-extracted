@@ -67,6 +67,8 @@
 				<tr><td><code>edge_cases</code>, <code>type_edge_cases</code>, <code>edge_case_array</code></td><td>Extra values to inject, beyond the generated ones.</td></tr>
 				<tr><td><code>seed</code>, <code>iterations</code></td><td>Reproducibility and how many random cases to run.</td></tr>
 				<tr><td><code>accessor</code></td><td>Declares the routine an accessor, so getter/setter tests are generated.</td></tr>
+				<tr><td><code>relationships</code></td><td>Rules about which arguments go together &mdash; see <a href="#relationships">relationships</a>.</td></tr>
+				<tr><td><code>skip</code></td><td>A reason the routine cannot be tested (for example, it parses a file it is given). The harness plans <code>skip_all</code> with it. A mapping gives its <code>reason</code> key, or else its keys joined.</td></tr>
 			</tbody>
 		</table>
 	</div>
@@ -326,6 +328,7 @@ output:
 				<tr><td><code>_STATUS: WARNS</code></td><td>The routine must warn instead of dying.</td></tr>
 				<tr><td><code>type: array</code></td><td>The routine returns a list. The harness captures it in list context and validates the arrayref (needs <code>Return::Set</code> 0.03+).</td></tr>
 				<tr><td><code>optional: 1</code></td><td>The routine may also return <code>undef</code>.</td></tr>
+				<tr><td><code>isa</code></td><td>The class of an object result. Only used with <code>type: object</code>; <code>extract-schemas</code> drops it for any other type.</td></tr>
 				<tr><td>no <code>type</code></td><td>The return value is not checked. <code>extract-schemas</code> writes this for a routine documented to return one of several types, such as <code>{ type =&gt; [ 'hashref', 'string', 'undef' ] }</code>, and makes it optional.</td></tr>
 			</tbody>
 		</table>
@@ -369,6 +372,45 @@ output: undef
 		default probe assumes it rejects. A string-to-string function that happily
 		accepts <code>undef</code> should set <code>test_undef: no</code>, or the
 		generated test will assert a croak that never comes.
+	</p>
+
+	<h2 id="relationships">relationships</h2>
+<pre><code>relationships:
+  - type: required_group
+    params: [id, name]
+    logic: or
+  - type: alternatives
+    params: [[latlng], [lat, lon]]
+  - type: mutually_exclusive
+    params: [file, content]
+</code></pre>
+	<p>
+		Each entry is a rule about the named arguments, and adds cases that obey
+		and break it. <code>extract-schemas</code> finds them in <code>die</code>
+		and <code>croak</code> conditions, and finds <code>required_group</code>
+		and <code>alternatives</code> in the POD too (&ldquo;at least one of
+		<code>$id</code> or <code>$name</code> is required&rdquo;, &ldquo;latlng or
+		lat+lon required&rdquo;).
+	</p>
+	<div class="table-wrap">
+		<table>
+			<thead>
+				<tr><th>Type</th><th>Keys</th><th>Cases</th></tr>
+			</thead>
+			<tbody>
+				<tr><td><code>mutually_exclusive</code></td><td><code>params</code></td><td>Both given must die; each alone lives.</td></tr>
+				<tr><td><code>required_group</code></td><td><code>params</code>, <code>logic</code></td><td>None given must die; each alone lives. Every other case gets one of them.</td></tr>
+				<tr><td><code>alternatives</code></td><td><code>params</code>: a list of lists</td><td>None given must die; each set on its own lives. Every other case gets the first set.</td></tr>
+				<tr><td><code>conditional_requirement</code></td><td><code>if</code>, <code>then_required</code></td><td>The first without the second must die.</td></tr>
+				<tr><td><code>dependency</code></td><td><code>param</code>, <code>requires</code></td><td>The first without the second must die.</td></tr>
+				<tr><td><code>value_constraint</code></td><td><code>if</code>, <code>then</code>, <code>operator</code>, <code>value</code></td><td>The condition broken must die.</td></tr>
+				<tr><td><code>value_conditional</code></td><td><code>if</code>, <code>equals</code>, <code>then_required</code></td><td>The value set without the second argument must die.</td></tr>
+			</tbody>
+		</table>
+	</div>
+	<p>
+		An argument a case leaves out is left out of a named call, and passed as
+		<code>undef</code> in a positional one.
 	</p>
 
 	<h2 id="transforms">transforms</h2>
@@ -582,7 +624,7 @@ iterations: 200
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>App::Test::Generator 0.56 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
+		<p>App::Test::Generator 0.57 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
 		<p>
 			<a href="https://metacpan.org/dist/App-Test-Generator">MetaCPAN</a> ·
 			<a href="https://github.com/nigelhorne/App-Test-Generator">Source</a> ·

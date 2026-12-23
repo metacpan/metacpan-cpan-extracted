@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction::Digest::Config;
-$Bitcoin::Crypto::Transaction::Digest::Config::VERSION = '4.006';
+$Bitcoin::Crypto::Transaction::Digest::Config::VERSION = '4.007';
 use v5.14;
 use warnings;
 

@@ -4,7 +4,7 @@ use strict;
 use JSON;
 use Scalar::Util ();
 
-our $VERSION = '1.2.0';
+our $VERSION = '1.2.1';
 
 # Key of the session object holding the result of update(), see "DESCRIPTION"
 use constant STATUS => 'web_session_redis_update';
@@ -23,7 +23,8 @@ our %selected;    # reuse key => [ refaddr of the connection, database ]
 # failure) stays broken unless the client reconnects by itself (reconnect
 # option): Redis.pm and Redis::Fast then fail every command with "Not
 # connected to any server". After a read timeout, a late reply would be taken
-# for the one of the next command. After a Sentinel failover, it may be
+# for the one of the next command (for the other interruptions, see
+# Web::Session::Store::Redis::Connection). After a Sentinel failover, it may be
 # connected to a read-only replica. So when an operation fails with such an
 # error, the connection is forgotten and the next tie opens a new one
 # (Sentinel giving the new primary). A read is tried again at once on a new
@@ -40,6 +41,7 @@ our $CONNECTION_ERROR = qr/
   | EOF\ from\ server
   | Redis\ server\ closed\ connection
   | \bREADONLY\b
+  | Redis\ returned\ another\ session
 /x;
 
 BEGIN {
@@ -724,6 +726,11 @@ sub _merger {
     my ( $orig, $new );
     return sub {
         my ($cur) = @_;
+
+        # _merge() sets the ID: data of another session would go unnoticed
+        my $other = eval { _decode( $session, $cur )->{_session_id} };
+        die "Redis returned another session than the one updated\n"
+          if ( defined $other and $other ne $id );
         my $merged = eval {
             $orig //= _decode( $session, $session->{ +READ } );
             $new  //= $session->{data};
@@ -852,9 +859,27 @@ sub _compareAndSet {
 
 sub _read {
     my ( $self, $session ) = @_;
-    $session->{serialized} =
-      $self->{cache}->get( $session->{data}->{_session_id} )
+    my $id  = $session->{data}->{_session_id};
+    my $raw = $self->{cache}->get($id)
       or die 'Object does not exist in data store.';
+
+    # Checked here and not after unserialize: Lemonldap::NG copies the session
+    # into its local cache in between
+    die "Redis returned another session than the one requested\n"
+      unless ( _isSession( $session, $raw, $id ) );
+    $session->{serialized} = $raw;
+}
+
+# True if $raw is the session $id. The quotes of a value are escaped, so the
+# string searched can only be a key; the session is decoded only if it isn't
+# found (session written by another serializer)
+sub _isSession {
+    my ( $session, $raw, $id ) = @_;
+    return 1 if ( index( $raw, qq("_session_id":"$id") ) >= 0 );
+    my $data = eval { _decode( $session, $raw ) };
+    return (  ref($data)
+          and defined $data->{_session_id}
+          and $data->{_session_id} eq $id );
 }
 
 sub _removeSession {
@@ -958,6 +983,13 @@ sub _getRedis {
 
     my $key = $args->{reuse};
     my $db  = $args->{database};
+    if (    $key
+        and $reused_connections{$key}
+        and !$reused_connections{$key}->idle )
+    {
+        delete $reused_connections{$key};
+        delete $selected{$key};
+    }
     if ( $key and my $cached = $reused_connections{$key} ) {
 
         # A reused connection stays on the database it selected (Redis.pm and
@@ -981,6 +1013,8 @@ sub _getRedis {
         delete $reused_connections{$key};
     }
     $redisObj = $redis->new( %{$args} );
+    $redisObj = Web::Session::Store::Redis::Connection->new($redisObj)
+      if ($key);
     $redisObj->select($db) if ( defined $db );
     if ($key) {
         $reused_connections{$key} = $redisObj;
@@ -992,6 +1026,82 @@ sub _getRedis {
         }
     }
     return $redisObj;
+}
+
+# Client of a reused connection. Nothing in the Redis protocol links a reply
+# to its command, except their order. The caller may interrupt a command: the
+# alarm of Lemonldap::NG dies while Redis.pm waits for a reply. This reply
+# would then be read as the one of the next command, that is the session of
+# someone else, and so on for each later command. So:
+#  - once a command is sent, the connection is refused to any other one until
+#    the reply is read. Only commands with a callback can be queued, then
+#    wait_all_responses() must be called;
+#  - the connection is closed unless the reply was surely read.
+package    # Not indexed by CPAN
+  Web::Session::Store::Redis::Connection;
+
+our $AUTOLOAD;
+
+sub new {
+    my ( $class, $client ) = @_;
+    return bless { client => $client, busy => 0, queued => 0 }, $class;
+}
+
+# True if no reply is expected: the connection can be given to a new user
+sub idle {
+    my ($self) = @_;
+    return ( $self->{client} and !$self->{busy} and !$self->{queued} );
+}
+
+# Dropping the client closes its socket
+sub _close {
+    my ($self) = @_;
+    delete $self->{client};
+    return;
+}
+
+sub DESTROY { }
+
+sub AUTOLOAD {
+    my $self = shift;
+    my ($cmd) = ( $AUTOLOAD =~ /([^:]+)\z/ );
+    my $queue = ( @_ and ref( $_[-1] ) eq 'CODE' );
+    my $wait  = ( $cmd eq 'wait_all_responses' );
+
+    # The client isn't dropped if it is busy: this may be a signal handler
+    # called during a command
+    die "Not connected to any server (reply pending)\n" if ( $self->{busy} );
+    $self->_close if ( $self->{queued} and !$queue and !$wait );
+    my $client = $self->{client}
+      or die "Not connected to any server (connection closed)\n";
+
+    my $list = wantarray;
+    my @res;
+    $self->{busy} = 1;
+    $self->{queued}++ if ($queue);
+    unless (
+        eval {
+            @res = $list ? $client->$cmd(@_) : scalar( $client->$cmd(@_) );
+            1;
+        }
+      )
+    {
+        my $err = $@;
+
+        # An error returned by the server is a complete reply, except in
+        # EXEC: Redis.pm stops at the first error of the list
+        $self->_close
+          if ( $queue
+            or $wait
+            or lc($cmd) eq 'exec'
+            or $err !~ /^\[\Q$cmd\E\] /i
+            or $err =~ $Web::Session::Store::Redis::CONNECTION_ERROR );
+        $self->{busy} = 0;
+        die $err;
+    }
+    $self->{queued} = 0 if ($wait);
+    $self->{busy}   = 0;
+    return $list ? @res : $res[0];
 }
 
 1;

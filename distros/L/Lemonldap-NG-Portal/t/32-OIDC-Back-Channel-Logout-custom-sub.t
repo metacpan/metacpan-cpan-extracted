@@ -130,6 +130,7 @@ subtest "Back-Channel Logout from OP with custom sub" => sub {
 
     # Query RP for auth
     ok( $res = $rp->_get( '/', accept => 'text/html' ), 'Unauth RP request' );
+    my $rpPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
     my ( $url, $query ) =
       expectRedirection( $res,
         qr#http://auth.op.com(/oauth2/authorize)\?(.*)$# );
@@ -155,8 +156,15 @@ subtest "Back-Channel Logout from OP with custom sub" => sub {
     ($query) = expectRedirection( $res, qr#^http://auth.rp.com/?\?(.*)$# );
 
     # Push OP response to RP
-    ok( $res = $rp->_get( '/', query => $query, accept => 'text/html' ),
-        'Call openidconnectcallback on RP' );
+    ok(
+        $res = $rp->_get(
+            '/',
+            query  => $query,
+            accept => 'text/html',
+            cookie => $rpPdata
+        ),
+        'Call openidconnectcallback on RP'
+    );
     my $spId = expectCookie($res);
 
     # Verify the sub in id_token is the custom one (mail attribute)
@@ -210,6 +218,7 @@ subtest "Back-Channel Logout via token revocation with custom sub" => sub {
 
     # Query RP for auth
     ok( $res = $rp->_get( '/', accept => 'text/html' ), 'Unauth RP request' );
+    my $rpPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
     my ( $url, $query ) =
       expectRedirection( $res,
         qr#http://auth.op.com(/oauth2/authorize)\?(.*)$# );
@@ -236,8 +245,15 @@ subtest "Back-Channel Logout via token revocation with custom sub" => sub {
     ($query) = expectRedirection( $res, qr#^http://auth.rp.com/?\?(.*)$# );
 
     # Push OP response to RP
-    ok( $res = $rp->_get( '/', query => $query, accept => 'text/html' ),
-        'Call openidconnectcallback on RP' );
+    ok(
+        $res = $rp->_get(
+            '/',
+            query  => $query,
+            accept => 'text/html',
+            cookie => $rpPdata
+        ),
+        'Call openidconnectcallback on RP'
+    );
     my $spId = expectCookie($res);
 
     # Verify the sub in id_token is the custom one (mail attribute)

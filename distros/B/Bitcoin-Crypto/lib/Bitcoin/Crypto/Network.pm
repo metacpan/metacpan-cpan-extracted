@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Network;
-$Bitcoin::Crypto::Network::VERSION = '4.006';
+$Bitcoin::Crypto::Network::VERSION = '4.007';
 use v5.14;
 use warnings;
 
@@ -125,6 +125,13 @@ sub set_single
 	$single_network = 1;
 
 	return $self;
+}
+
+sub supports_p2sh
+{
+	my ($self) = @_;
+
+	return defined $self->p2sh_byte;
 }
 
 sub supports_segwit
@@ -359,12 +366,12 @@ Configuration fields marked with C<(*)> are required. The rest are optional,
 but some functions of the system will refuse to work without them.
 
 	my %config = (
-		id             => "(*) string identifier for the network, eg. 'bitcoin'",
-		name           => "(*) human-readable network name, eg. 'Bitcoin Mainnet'",
-		p2pkh_byte     => "(*) p2pkh address prefix byte, eg. \x00",
-		wif_byte       => "(*) WIF private key prefix byte, eg. "\x80",
-		p2sh_byte      => "p2sh address prefix byte, eg. "\x05",
-		segwit_hrp     => "segwit native address human readable part, eg. 'bc'",
+		id             => '(*) string identifier for the network, eg. "bitcoin"',
+		name           => '(*) human-readable network name, eg. "Bitcoin Mainnet"',
+		p2pkh_byte     => '(*) p2pkh address prefix byte, eg. "\x00"',
+		wif_byte       => '(*) WIF private key prefix byte, eg. "\x80"',
+		p2sh_byte      => 'p2sh address prefix byte, eg. "\x05"',
+		segwit_hrp     => 'segwit native address human readable part, eg. "bc"',
 
 		extprv_version        => "version prefix of serialized extended private keys, eg. 0x0488ade4",
 		extpub_version        => "version prefix of serialized extended public keys, eg. 0x0488b21e",
@@ -448,6 +455,13 @@ Returns the network instance.
 Same as L</set_default>, but makes the module go into single-network mode.
  To go back from this mode, call L</set_default> on any Network
 object.
+
+=head2 supports_p2sh
+
+	$bool = $object->supports_p2sh()
+
+Returns a boolean which can be used to determine whether a given network has
+P2SH configured.
 
 =head2 supports_segwit
 

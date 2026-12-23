@@ -17,7 +17,7 @@ use Lemonldap::NG::Common::EmailTransport;
 use MIME::Base64;
 use Encode;
 
-our $VERSION = '2.23.3';
+our $VERSION = '2.24.0';
 
 our $transport;
 
@@ -358,6 +358,7 @@ sub sendEmail {
                 subject       => $subject,
                 subject_trmsg => $subject_trmsg,
                 dest          => $dest,
+                user          => $self->p->auditUser($req),
             );
             return 1;
         }

@@ -38,7 +38,9 @@ ok(
     ),
     'Set auth route'
 );
-count(5);
+ok( $app->addAuthRouteWithRedirect( redir => sub { [ 200, [], ['Auth'] ] } ),
+    'Set auth route with redirect' );
+count(6);
 
 my $res;
 
@@ -80,6 +82,66 @@ count(3);
 ok( $res = $client->_get('/[]/test'), 'Try a bad path' );
 ok( $res->[0] == 400,                 'Response is 400' );
 count(2);
+
+# Responses of the handler returned by Try keep their redirection (#3950)
+subtest 'Redirections under Try' => sub {
+    my $redirect = [
+        302,
+        [
+            Location => 'http://auth.example.com/?url='
+              . 'aHR0cHM6Ly90ZXN0MS5leGFtcGxlLmNvbTo4MC9yZWRpcg%3D%3D'
+        ],
+        []
+    ];
+    no warnings 'redefine';
+    my $built  = 0;
+    my $encode = \&Lemonldap::NG::Handler::Main::encodeUrl;
+    local *Lemonldap::NG::Handler::Main::encodeUrl =
+      sub { $built++; $encode->(@_) };
+
+    ok( $res = $client->_get('/test'), 'Unauth request' );
+    is( $built, 0, 'Redirection dropped by Try not built' );
+
+    ok( $res = $client->_get('/redir'), 'Unauth route with redirect' );
+    is_deeply( $res, $redirect, 'Redirection to portal' ) or explain $res;
+    is( $built, 1, 'Redirection of the route built once' );
+
+    # noTry: the response of the handler is returned
+    {
+        my $run = \&Lemonldap::NG::Handler::Main::run;
+        local *Lemonldap::NG::Handler::Main::run = sub {
+            $_[1]->data->{noTry} = 1;
+            $run->(@_);
+        };
+        ok( $res = $client->_get('/redir'), 'Request with noTry' );
+        is_deeply( $res, $redirect, 'Redirection to portal' )
+          or explain $res;
+        is( $built, 2, 'Redirection of the handler built once' );
+    }
+
+    # Maintenance: the response of the handler is returned
+    {
+        my $tsv = Lemonldap::NG::Handler::Main->tsv;
+        local $tsv->{maintenance}->{'test1.example.com'} = 1;
+        ok( $res = $client->_get('/test'), 'Request in maintenance mode' );
+        is_deeply(
+            $res,
+            [
+                302,
+                [
+                    Location => 'http://auth.example.com//lmerror/503?url='
+                      . 'aHR0cHM6Ly90ZXN0MS5leGFtcGxlLmNvbTo4MC8%3D'
+                ],
+                []
+            ],
+            'Redirection to the maintenance page'
+        ) or explain $res;
+    }
+
+    ok( $res = $client->_get('/test'), 'Back to normal' );
+    is( $res->[2]->[0], 'Unauth', 'Get unauth result' );
+};
+count(1);
 
 clean();
 

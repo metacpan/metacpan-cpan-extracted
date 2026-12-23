@@ -34,6 +34,26 @@ is(
 );
 is($stderr, '', 'selected-path output has no diagnostics');
 
+my $suffix = 'meon-web/meon-web/skills/meon-web-website/';
+($status, $stdout, $stderr) = run_script("docdir/$suffix");
+is($status, 0, 'path expansion succeeds');
+is(
+    $stdout,
+    Sys::Path::SPc->docdir."/$suffix\n",
+    'a suffixed key prints only the expanded path, including the trailing slash',
+);
+is($stderr, '', 'path expansion has no diagnostics');
+
+($status, $stdout, $stderr) = run_script('srvdir', 'docdir//nested//file', 'docdir/');
+is($status, 0, 'mixed arguments succeed');
+is(
+    $stdout,
+    'srvdir'."\t".Sys::Path::SPc->srvdir."\n"
+        .Sys::Path::SPc->docdir."//nested//file\n"
+        .Sys::Path::SPc->docdir."/\n",
+    'mixed arguments preserve order, repeated slashes, and an empty suffix',
+);
+
 ($status, $stdout, $stderr) = run_script('--help');
 is($status, 0, '--help succeeds');
 like($stdout, qr/^Name:\n/m, 'help includes NAME');
@@ -52,6 +72,11 @@ like(
     qr/Unknown path key "not-a-path"/,
     'the usage error identifies the unknown key',
 );
+
+($status, $stdout, $stderr) = run_script('prefix', 'not-a-path/nested');
+is($status, 2, 'an unknown suffixed key fails with a usage error');
+is($stdout, '', 'an unknown suffixed key prevents partial output');
+like($stderr, qr/Unknown path key "not-a-path"/, 'the error identifies the key before the slash');
 
 done_testing();
 

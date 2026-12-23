@@ -103,10 +103,51 @@ sub test {
         ok( !$token_data, "Token id is no longer valid" );
     };
 
-    #    sub createToken {
-    #sub getToken {
-    #sub updateToken {
+    subtest "Token ids are unpredictable" => sub {
+        Time::Fake->offset(1000);
+        my $useCache = !$client_opts->{tokenUseGlobalStorage};
+        my ( %seen, %random );
+        my @ids = map { $ott->createToken( { x => $_ } ) } 1 .. 5;
+        for my $id (@ids) {
+            my $random;
+            if ($useCache) {
 
+                # _utime prefix (used to detect expired tokens) + random part
+                like( $id, qr/^-?\d+_[0-9a-f]{64}$/,
+                    "Token id has a 256-bit random part" );
+                ($random) = $id =~ /_([0-9a-f]+)$/;
+            }
+            else {
+                like( $id, qr/^[0-9a-f]{64}$/, "Token id is a session id" );
+                $random = $id;
+            }
+            $seen{$id}++;
+            $random{ $random // '' }++;
+        }
+        is( scalar( keys %seen ),   5, "All token ids differ" );
+        is( scalar( keys %random ), 5, "All random parts differ" );
+
+        my $id = $ids[0];
+        ( my $wrong = $id ) =~ s/([0-9a-f])$/$1 eq '0' ? '1' : '0'/e;
+        isnt( $wrong, $id, "Wrong id differs from the real one" );
+        ok( !$ott->getToken( $wrong, 1 ),
+            "Token with a wrong suffix is not found" );
+        ok(
+            !$ott->updateToken( $wrong, 'x', 2 ),
+            "Token with a wrong suffix cannot be updated"
+        );
+
+        if ($useCache) {
+            my ($prefix) = $id =~ /^(-?\d+)_/;
+            ok( !$ott->getToken( "${prefix}_$_", 1 ),
+                "Token with a 16-bit numeric suffix ($_) is not found" )
+              for ( 0, 1, 65535 );
+        }
+        for my $i ( 0 .. $#ids ) {
+            my $token_data = $ott->getToken( $ids[$i] );
+            is( $token_data->{x}, $i + 1, "Token " . ( $i + 1 ) . " is valid" );
+        }
+    };
 }
 
 subtest "Test cache implementation" => sub {

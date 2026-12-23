@@ -23,7 +23,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   portalConsts
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 has resend_interval => (
     is      => 'rw',
@@ -123,8 +123,11 @@ sub _resend {
 
     my $session;
 
-    # Do not invalidate the token while getting it
-    unless ( $session = $self->ott->getToken( $token, 1 ) ) {
+    # Do not invalidate the token while getting it. Accept only 2FA login
+    # tokens (#3855)
+    unless ( $session = $self->ott->getToken( $token, 1 )
+        and ( $session->{_type} // '' ) eq 'sfLogin' )
+    {
         $self->auditLog(
             $req,
             message =>
@@ -136,6 +139,14 @@ sub _resend {
         );
         $req->noLoginDisplay(1);
         return $self->p->doPE( $req, PE_TOKENEXPIRED );
+    }
+
+    # The token must have been issued for this module
+    unless ( $self->p->_sfEngine->is2fAllowed( $session, $self->prefix ) ) {
+        $self->userLogger->error( $self->prefix
+              . '2f resend requested with a token of another module' );
+        $req->noLoginDisplay(1);
+        return $self->p->doPE( $req, PE_ERROR );
     }
 
     my $code = $session->{ '__' . $self->prefix . '2fcode' };

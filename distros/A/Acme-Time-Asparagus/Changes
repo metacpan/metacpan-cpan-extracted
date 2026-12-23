@@ -75,3 +75,32 @@ Revision history for Perl extension Acme::Time::Asparagus.
 1.25  2026-12-17
     - veggietime -r reads an unquoted phrase as one phrase, so
       "veggietime -r Carrot past Onion" works without quotes.
+
+1.26  2026-12-22
+    - Tests, written first and marked TODO, for clocks as data files:
+      Acme::Time::Clock (issue #1), the modules reading their hours from
+      the files (#2), veggietime finding clocks from the files (#3), and
+      the sushi clock as a data file with no module (#4).
+
+1.27  2026-12-22
+    - New: Acme::Time::Clock. Every clock is now a JSON file in
+      Acme/Time/Clock/, found on @INC like a module. A new clock is just
+      a file. Acme::Time::Clock->new('donut')->time('8:13'), ->untime,
+      ->list, and "use Acme::Time::Clock 'donut'" to get donuttime().
+      A broken file is refused with a message that says what is wrong.
+      (issue #1)
+    - New: the original sushi clock, from sushiclock.com. It has no
+      module. It is only sushi.json. (issue #4)
+    - Acme::Time::FooClock works as before for modules written the old
+      way.
+    - JSON::PP (part of Perl since 5.14) is now required.
+
+1.28  2026-12-22
+    - Acme::Time::Asparagus, Aubergine, DimSum and Donut get their twelve
+      names from their data files. Their functions, exports, $times and
+      jokes are unchanged, and so are their tests. (issue #2)
+
+1.29  2026-12-22
+    - veggietime gets its clocks from the data files, so -c works with
+      any installed clock, including sushi and ones you add yourself.
+      New -l (--list) prints each clock and its title. (issue #3)

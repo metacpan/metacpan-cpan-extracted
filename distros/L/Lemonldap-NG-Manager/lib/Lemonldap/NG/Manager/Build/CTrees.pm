@@ -14,7 +14,7 @@
 
 package Lemonldap::NG::Manager::Build::CTrees;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 sub cTrees {
     return {
@@ -273,6 +273,8 @@ sub cTrees {
                         form  => 'simpleInputContainer',
                         nodes => [
                             'oidcRPMetaDataOptionsRequirePKCE',
+                            'oidcRPMetaDataOptionsPKCES256Only',
+                            'oidcRPMetaDataOptionsLoopbackAnyPort',
                             'oidcRPMetaDataOptionsRefreshTokenRotation',
                             'oidcRPMetaDataOptionsAllowOffline',
                             'oidcRPMetaDataOptionsAllowNativeSso',

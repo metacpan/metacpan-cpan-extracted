@@ -8,7 +8,7 @@ use JSON         qw(from_json to_json);
 use MIME::Base64 qw(encode_base64url decode_base64url);
 use Crypt::URandom;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Portal::2F::Register::Base';
 with 'Lemonldap::NG::Portal::Lib::WebAuthn';
@@ -156,6 +156,7 @@ sub _registrationchallenge {
 
     # Challenge is persisted on the server
     my $token = $self->ott->createToken( {
+            _type                => 'sfRegisterWebAuthn',
             registration_options => $request,
         }
     );
@@ -181,7 +182,9 @@ sub _registration {
         return $self->failResponse( $req, 'webAuthnRegisterFailed', 400 );
     }
     my $state_data;
-    unless ( $state_data = $self->ott->getToken($state_id) ) {
+    unless ( $state_data = $self->ott->getToken($state_id)
+        and ( $state_data->{_type} // '' ) eq 'sfRegisterWebAuthn' )
+    {
         $self->logger->error( $self->prefix
               . "2f: expired or invalid state ID in response: $state_id" );
         return $self->failResponse( $req, PE_TOKENEXPIRED, 400 );
@@ -292,6 +295,7 @@ sub _verificationchallenge {
 
     # Request is persisted on the server
     my $token = $self->ott->createToken( {
+            _type                  => 'sfVerifyWebAuthn',
             authentication_options => $request,
         }
     );
@@ -326,7 +330,9 @@ sub _verification {
 
     # Recover challenge
     my $state_data;
-    unless ( $state_data = $self->ott->getToken($state_id) ) {
+    unless ( $state_data = $self->ott->getToken($state_id)
+        and ( $state_data->{_type} // '' ) eq 'sfVerifyWebAuthn' )
+    {
         $self->logger->error( $self->prefix
               . "2f: expired or invalid state ID in response ($state_id)" );
         return $self->failResponse( $req, PE_TOKENEXPIRED, 400 );

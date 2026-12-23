@@ -1,6 +1,6 @@
 use v5.12.0;
 use warnings;
-package Email::Simple 2.219;
+package Email::Simple 2.220;
 # ABSTRACT: simple parsing of RFC2822 message format and headers
 
 use Carp ();
@@ -362,7 +362,7 @@ Email::Simple - simple parsing of RFC2822 message format and headers
 
 =head1 VERSION
 
-version 2.219
+version 2.220
 
 =head1 SYNOPSIS
 

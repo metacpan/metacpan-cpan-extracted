@@ -144,6 +144,24 @@ my $logoutRequest = qq(<samlp:LogoutRequest xmlns:samlp="urn:oasis:names:tc:SAML
     <saml:NameID xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">\@NOT_USED\@</saml:NameID>
     <samlp:SessionIndex>$ticket</samlp:SessionIndex>
 </samlp:LogoutRequest>);
+
+# Too big logout request must be ignored
+my $pad = '<!--' . ( 'a' x 262144 ) . '-->';
+( my $bigLogoutRequest = $logoutRequest ) =~ s#(</samlp:LogoutRequest>)#$pad$1#;
+ok(
+    $res = $sp->_post(
+        "/",
+        { logoutRequest => $bigLogoutRequest },
+    ), 'Too big backchannel CAS Logout'
+);
+count(1);
+expectOK($res);
+ok( $res = $sp->_get( '/', cookie => "lemonldap=$spId,llngcasserver=idp" ),
+    'Get / on SP' );
+count(1);
+expectOK($res);
+expectAuthenticatedAs( $res, 'french' );
+
 ok(
     $res = $sp->_post(
         "/",

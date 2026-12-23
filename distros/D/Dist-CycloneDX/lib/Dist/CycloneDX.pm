@@ -6,22 +6,28 @@ use Moo 1;
 use Carp qw( croak );
 use Cpanel::JSON::XS 4.09 qw( decode_json );
 use Email::Address::XS;
+use List::Util qw( first );
 use LWP::UserAgent;
+use Module::CoreList ();
 use Module::Load qw( load );
+use PerlX::Maybe qw( maybe );
 use SBOM::CycloneDX 1.09;
 use SBOM::CycloneDX::Component;
+use SBOM::CycloneDX::Enum::ComponentType;
 use SBOM::CycloneDX::License;
 use SBOM::CycloneDX::OrganizationalContact;
 use SBOM::CycloneDX::Util qw(cpan_meta_to_spdx_license);
 use Scalar::Util          qw( blessed );
-use Types::Common         qw( HashRef InstanceOf StrMatch );
+use Types::Common         qw( Enum HashRef InstanceOf StrMatch );
 use URI::PackageURL;
-use URI::Template;
+use URI::Template qw( template_process_to_string );
 use URI;
+
+use version 0.77;
 
 use experimental qw( lexical_subs signatures );
 
-our $VERSION = 'v0.3.0';
+our $VERSION = 'v0.4.2';
 
 use namespace::clean;
 
@@ -81,6 +87,13 @@ has author => (
 );
 
 
+has maturity => (
+    is      => 'ro',
+    isa     => Enum [qw/ released developer /],
+    default => 'released',
+);
+
+
 has repository_url => (
     is        => 'ro',
     isa       => InstanceOf ['URI'],
@@ -95,6 +108,13 @@ has repository_url => (
 );
 
 
+has type => (
+    is        => 'ro',
+    isa       => Enum [ SBOM::CycloneDX::Enum::ComponentType->values ],
+    predicate => 1,
+);
+
+
 has metadata => (
     is  => 'lazy',
     isa => HashRef,
@@ -106,9 +126,19 @@ sub _get_metadata_from_metacpan($self) {
     my $name = $self->name;
     my $ver  = $self->version;
 
-    my $tmpl = URI::Template->new( "https://fastapi.metacpan.org/release/_search?q=distribution:{dist}+AND+version:{version}" );
+    my $core = Module::CoreList->find_version($]);
+    my $module = $self->module;
 
-    my $uri = $tmpl->process( dist => $name, version => $ver );
+    if ($core->{$module} && version->parse( $core->{$module} ) == version->parse($ver) ) {
+        $name = "perl";
+        $ver  = $];
+    }
+
+    my $uri = template_process_to_string(
+        "https://fastapi.metacpan.org/release/_search?q=distribution:{dist}+AND+version:{version}",
+        dist    => $name,
+        version => $ver
+    );
 
     my @headers = ( Accept => 'application/json', 'User-Agent' => sprintf( 'Perl-%s-%s', __PACKAGE__, $VERSION ), );
 
@@ -127,10 +157,12 @@ sub _get_metadata_from_metacpan($self) {
             return $hit->{author} eq $self->author;
         }
 
-        return $hit->{authorized};
+        return $hit->{authorized} && $hit->{maturity} eq $self->maturity;
     }
 
     my @hits = grep { _filter($_) } grep { $_->{distribution} eq $name } map { $_->{_source} } $data->{hits}{hits}->@*;
+
+    croak "${name}-${ver} not found" unless @hits;
 
     croak "multiple ${name}-${ver} matched" if @hits > 1;
 
@@ -155,10 +187,11 @@ sub _build_component($self) {
         type    => 'cpan',
         name    => $meta->{distribution},
         version => $meta->{version},
-        qualifiers => {
-            $self->has_author ? ( author => $self->author ) : (),
-        },
     );
+
+    if ($self->has_author) {
+        $purl->namespace( $meta->{author} );
+    }
 
     my $download = $meta->{download_url};
     if ($download) {
@@ -188,7 +221,14 @@ sub _build_component($self) {
     }
 
     my $dist   = $purl->name;
-    my $module = $meta->{main_module};
+    my $module = $dist eq "perl" ? $self->module : $meta->{main_module};
+
+    if ($dist eq "perl") {
+        if ( my $dual = first { $_ eq "dist/" . $self->name } $meta->{metadata}{no_index}{directory}->@* ) {
+            $purl->subpath($dual);
+        }
+
+    }
 
 # Based on Dist::Zilla::Plugin::CycloneDX
 # SPDX-SnippetBegin
@@ -206,8 +246,15 @@ sub _build_component($self) {
 # SPDX-SnippetEnd
 
     my @externs = (
-        SBOM::CycloneDX::ExternalReference->new( type => 'distribution',        url => "https://metacpan.org/dist/${dist}" ),
-        SBOM::CycloneDX::ExternalReference->new( type => 'documentation',       url => "https://metacpan.org/pod/${module}" ),
+        SBOM::CycloneDX::ExternalReference->new(
+            type => 'distribution',
+            url  => template_process_to_string(
+                "https://metacpan.org/release/{author}/{release}",
+                author  => $meta->{author},
+                release => $meta->{name}
+            )
+          ),
+          SBOM::CycloneDX::ExternalReference->new( type => 'documentation', url => "https://metacpan.org/pod/${module}" ),
     );
 
     if ($download) {
@@ -244,14 +291,14 @@ sub _build_component($self) {
         name        => $purl->name,
         version     => $purl->version,
         description => $meta->{abstract},
-        type        => 'library',
-        bom_ref     => join( '@', $purl->name, $purl->version ),
+        type        => $self->has_type ? $self->type : ( $dist eq "perl" ? "platform" : "library" ),
+        bom_ref     => $purl =~ s| \A pkg:cpan/ ||arx,
         purl        => $purl,
         group       => 'CPAN',
         licenses    => [ map { SBOM::CycloneDX::License->new( cpan_meta_to_spdx_license($_) ) }
                          grep { $_ ne "unknown" } $meta->{license}->@* ],
         authors     => [
-            map { SBOM::CycloneDX::OrganizationalContact->new( name => $_->phrase, email => $_->address ) }
+            map { SBOM::CycloneDX::OrganizationalContact->new( maybe name => $_->phrase, email => $_->address ) }
             map { Email::Address::XS->parse($_) }
             grep { $_ ne "unknown" }
             $meta->{metadata}{author}->@*
@@ -280,18 +327,18 @@ Dist::CycloneDX - Generate CycloneDX components from module metadata
 
 =head1 VERSION
 
-version v0.3.0
+version v0.4.2
 
 =head1 SYNOPSIS
 
     my $bom = ... # SBOM::CycloneDX object
 
-    my $compoent = Dist::CycloneDX->new(
+    my $cdx = Dist::CycloneDX->new(
         name    => 'Moo',
         version => '2.000000',
     );
 
-    $bom->components->add($component);
+    $bom->components->add( $cdx->component );
 
 =head1 DESCRIPTION
 
@@ -330,7 +377,7 @@ When omitted, the currently installed module version will be used.
 An optional CPAN author id.
 
 If an author is specified, then that author will be used to identify the module.
-Unauthorised releases will be accepted.
+Unauthorised and developer releases will be accepted.
 
 This is useful for cases where another author uploaded a fix for an otherwise abandoned module, e.g.
 
@@ -346,15 +393,38 @@ This was added in v0.2.0.
 
 Returns true if an L</author> was specified.
 
+=head2 maturity
+
+This is the maturity level of the release.
+It defaults to C<released>.
+
+This is used to differentiate developer releases from the official release, when they have the same version.
+
+This was added in v0.4.0.
+
 =head2 repository_url
 
 The repository_url to use as the base for the download link in the SBOM and pURL.
 
 When unset, it uses whatever is returned by the MetaCPAN API.
 
+This was added in v0.3.0.
+
 =head2 has_repository_url
 
 Returns true when L</repository_url> was specified.
+
+=head2 type
+
+This is the L<component type|SBOM::CycloneDX::Enum::ComponentType>.
+
+When unset, the component type will usually default to C<library> or (for Perl itself) C<platform>.
+
+Set this to override it.
+
+=head2 has_type
+
+True when L</type> is set.
 
 =head2 metadata
 

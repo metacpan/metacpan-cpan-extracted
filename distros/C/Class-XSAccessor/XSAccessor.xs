@@ -68,6 +68,16 @@ STMT_START {                                                        \
         cxsa_croak_invalid_array(aTHX);                             \
 } STMT_END
 
+#if (PERL_BCDVERSION >= 0x5016001) && (PERL_BCDVERSION < 0x5018000)
+#  define CXSA_CHECK_NOT_LVALUE()                                   \
+STMT_START {                                                        \
+    if (UNLIKELY((PL_op->op_flags & OPf_MOD) || LVRET))             \
+        croak("Can't modify non-lvalue subroutine call");           \
+} STMT_END
+#else
+#  define CXSA_CHECK_NOT_LVALUE() NOOP
+#endif
+
 #ifdef hv_common_key_len
 #  define CXSA_HASH_FETCH(hv, key, len, hash) \
       hv_common_key_len((hv), (key), (len), HV_FETCH_JUST_SV, NULL, (hash))
@@ -175,7 +185,7 @@ cxsa_hash_exists_fast(pTHX_ HV *hv, const autoxs_hashkey *readfrom) {
   SV **cxsa_svp = cxsa_hash_fetch_lvalue_fast(aTHX_ (hv), (readfrom)); \
   if (UNLIKELY(cxsa_svp == NULL))                                \
     cxsa_croak_hash_store_failed(aTHX);                          \
-  SvSetMagicSV(*cxsa_svp, (newvalue));                           \
+  SvSetMagicSV_nosteal(*cxsa_svp, (newvalue));                   \
 } STMT_END
 
 PERL_STATIC_INLINE SV **
@@ -213,7 +223,7 @@ cxsa_array_fetch_lvalue_fast(pTHX_ AV *av, const I32 index) {
   SV **cxsa_svp = cxsa_array_fetch_lvalue_fast(aTHX_ (av), (index)); \
   if (UNLIKELY(cxsa_svp == NULL))                              \
     cxsa_croak_array_store_failed(aTHX);                       \
-  SvSetMagicSV(*cxsa_svp, (newvalue));                         \
+  SvSetMagicSV_nosteal(*cxsa_svp, (newvalue));                 \
 } STMT_END
 
 /*
@@ -404,6 +414,7 @@ STMT_START {                                                                    
 #define Class__XSAccessor__Array_chained_accessor Cs_XSAs_Ay_cid_acesor
 #define Class__XSAccessor__Array_predicate Clas_XSAcesor_Aray_predicate
 #define Class__XSAccessor__Array_constructor Cs_XSAs_Ay_constructor
+#define Class__XSAccessor__Array_positional_constructor Cs_XSAs_Ay_pos_ctor
 #endif
 
 #ifdef CXA_ENABLE_ENTERSUB_OPTIMIZATION
@@ -565,6 +576,7 @@ STMT_START {                                                                    
 #define CXA_Setup_Xsub_All(x)   CXA_Setup_Xsub_Hash(x); CXA_Setup_Xsub_Array(x);
 
 CXA_Setup_Xsub_All(constructor);
+CXA_Setup_Xsub_Array(positional_constructor);
 CXA_Setup_Xsub_Hash(array_accessor); /* for the Class::Accessor compatibility layer only! */
 CXA_Setup_Xsub_Hash(array_setter); /* for the Class::Accessor compatibility layer only! */
 
@@ -606,6 +618,7 @@ cxah_entersub_getter(pTHX) {
         if (UNLIKELY(items != 1))
             return cxsa_invoke_xsub(aTHX_ cv);
 
+        CXSA_CHECK_NOT_LVALUE();
         readfrom = (const autoxs_hashkey *)CvXSUBANY(cv).any_ptr;
         (void)POPMARK;
         CXSA_RPP_POP_CV();
@@ -664,6 +677,7 @@ cxah_entersub_setter(pTHX) {
         if (UNLIKELY(items != 2))
             return cxsa_invoke_xsub(aTHX_ cv);
 
+        CXSA_CHECK_NOT_LVALUE();
         readfrom = (const autoxs_hashkey *)CvXSUBANY(cv).any_ptr;
         (void)POPMARK;
         CXSA_RPP_POP_CV();
@@ -694,6 +708,7 @@ cxah_entersub_chained_setter(pTHX) {
         if (UNLIKELY(items != 2))
             return cxsa_invoke_xsub(aTHX_ cv);
 
+        CXSA_CHECK_NOT_LVALUE();
         readfrom = (const autoxs_hashkey *)CvXSUBANY(cv).any_ptr;
         (void)POPMARK;
         CXSA_RPP_POP_CV();
@@ -722,6 +737,7 @@ cxah_entersub_accessor(pTHX) {
         if (LIKELY(items == 1)) {
             SV *self;
             SV **svp;
+            CXSA_CHECK_NOT_LVALUE();
             (void)POPMARK;
             CXSA_RPP_POP_CV();
             self = *PL_stack_sp;
@@ -736,6 +752,7 @@ cxah_entersub_accessor(pTHX) {
         else if (LIKELY(items == 2)) {
             SV *newvalue;
             SV *self;
+            CXSA_CHECK_NOT_LVALUE();
             (void)POPMARK;
             CXSA_RPP_POP_CV();
             newvalue = *PL_stack_sp;
@@ -765,6 +782,7 @@ cxah_entersub_chained_accessor(pTHX) {
         if (LIKELY(items == 1)) {
             SV *self;
             SV **svp;
+            CXSA_CHECK_NOT_LVALUE();
             (void)POPMARK;
             CXSA_RPP_POP_CV();
             self = *PL_stack_sp;
@@ -779,6 +797,7 @@ cxah_entersub_chained_accessor(pTHX) {
         else if (LIKELY(items == 2)) {
             SV *newvalue;
             SV *self;
+            CXSA_CHECK_NOT_LVALUE();
             (void)POPMARK;
             CXSA_RPP_POP_CV();
             newvalue = *PL_stack_sp;
@@ -809,6 +828,7 @@ cxah_entersub_exists_predicate(pTHX) {
         if (UNLIKELY(items != 1))
             return cxsa_invoke_xsub(aTHX_ cv);
 
+        CXSA_CHECK_NOT_LVALUE();
         readfrom = (const autoxs_hashkey *)CvXSUBANY(cv).any_ptr;
         (void)POPMARK;
         CXSA_RPP_POP_CV();
@@ -838,6 +858,7 @@ cxah_entersub_defined_predicate(pTHX) {
         if (UNLIKELY(items != 1))
             return cxsa_invoke_xsub(aTHX_ cv);
 
+        CXSA_CHECK_NOT_LVALUE();
         readfrom = (const autoxs_hashkey *)CvXSUBANY(cv).any_ptr;
         (void)POPMARK;
         CXSA_RPP_POP_CV();
@@ -869,6 +890,7 @@ cxah_entersub_constant_true(pTHX) {
         if (UNLIKELY(items != 1))
             return cxsa_invoke_xsub(aTHX_ cv);
 
+        CXSA_CHECK_NOT_LVALUE();
         (void)POPMARK;
         CXSA_RPP_POP_CV();
         CXSA_RPP_REPLACE_1_IMM(&PL_sv_yes);
@@ -888,6 +910,7 @@ cxah_entersub_constant_false(pTHX) {
         if (UNLIKELY(items != 1))
             return cxsa_invoke_xsub(aTHX_ cv);
 
+        CXSA_CHECK_NOT_LVALUE();
         (void)POPMARK;
         CXSA_RPP_POP_CV();
         CXSA_RPP_REPLACE_1_IMM(&PL_sv_no);
@@ -910,6 +933,7 @@ cxaa_entersub_getter(pTHX) {
         if (UNLIKELY(items != 1))
             return cxsa_invoke_xsub(aTHX_ cv);
 
+        CXSA_CHECK_NOT_LVALUE();
         index = CvXSUBANY(cv).any_i32;
         (void)POPMARK;
         CXSA_RPP_POP_CV();
@@ -968,6 +992,7 @@ cxaa_entersub_setter(pTHX) {
         if (UNLIKELY(items != 2))
             return cxsa_invoke_xsub(aTHX_ cv);
 
+        CXSA_CHECK_NOT_LVALUE();
         index = CvXSUBANY(cv).any_i32;
         (void)POPMARK;
         CXSA_RPP_POP_CV();
@@ -998,6 +1023,7 @@ cxaa_entersub_chained_setter(pTHX) {
         if (UNLIKELY(items != 2))
             return cxsa_invoke_xsub(aTHX_ cv);
 
+        CXSA_CHECK_NOT_LVALUE();
         index = CvXSUBANY(cv).any_i32;
         (void)POPMARK;
         CXSA_RPP_POP_CV();
@@ -1026,6 +1052,7 @@ cxaa_entersub_accessor(pTHX) {
         if (LIKELY(items == 1)) {
             SV *self;
             SV **svp;
+            CXSA_CHECK_NOT_LVALUE();
             (void)POPMARK;
             CXSA_RPP_POP_CV();
             self = *PL_stack_sp;
@@ -1040,6 +1067,7 @@ cxaa_entersub_accessor(pTHX) {
         else if (LIKELY(items == 2)) {
             SV *newvalue;
             SV *self;
+            CXSA_CHECK_NOT_LVALUE();
             (void)POPMARK;
             CXSA_RPP_POP_CV();
             newvalue = *PL_stack_sp;
@@ -1069,6 +1097,7 @@ cxaa_entersub_chained_accessor(pTHX) {
         if (LIKELY(items == 1)) {
             SV *self;
             SV **svp;
+            CXSA_CHECK_NOT_LVALUE();
             (void)POPMARK;
             CXSA_RPP_POP_CV();
             self = *PL_stack_sp;
@@ -1083,6 +1112,7 @@ cxaa_entersub_chained_accessor(pTHX) {
         else if (LIKELY(items == 2)) {
             SV *newvalue;
             SV *self;
+            CXSA_CHECK_NOT_LVALUE();
             (void)POPMARK;
             CXSA_RPP_POP_CV();
             newvalue = *PL_stack_sp;
@@ -1114,6 +1144,7 @@ cxaa_entersub_predicate(pTHX) {
         if (UNLIKELY(items != 1))
             return cxsa_invoke_xsub(aTHX_ cv);
 
+        CXSA_CHECK_NOT_LVALUE();
         index = CvXSUBANY(cv).any_i32;
         (void)POPMARK;
         CXSA_RPP_POP_CV();

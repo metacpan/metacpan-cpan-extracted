@@ -9,7 +9,7 @@ extends qw(
   Lemonldap::NG::Portal::Lib::SMTP
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 has reader   => ( is => 'rw' );
 has locales  => ( is => 'rw' );
@@ -37,7 +37,7 @@ sub init {
         }
     );
 
-    my @languages = split( /,\s*/,
+    my @languages = grep { length } split( /[\s,]+/,
              $self->conf->{locationDetectGeoIpLanguages}
           || $self->conf->{languages} );
 
@@ -52,16 +52,37 @@ sub init {
     return 1;
 }
 
+sub _normalize_lang {
+    my $lang = lc( shift || '' );
+    $lang =~ tr/_/-/;
+    return 'zh-cn' if $lang eq 'zh';
+    return $lang;
+}
+
 sub _get_localized {
     my ( $self, $req, $names ) = @_;
     return unless $names;
-    my $lang = $self->p->getLanguage($req);
-    if ( $names->{$lang} ) {
-        return $names->{$lang};
+
+    # Index names by normalized language code so that portal-style codes
+    # (pt_BR, zh) also match MaxMind codes (pt-BR, zh-CN)
+    my %names_by_lang =
+      map { _normalize_lang($_) => $names->{$_} } keys %$names;
+
+    # Use the portal language only if it is allowed by
+    # locationDetectGeoIpLanguages
+    my $lang = _normalize_lang( $self->p->getLanguage($req) );
+    if ( $lang && grep { _normalize_lang($_) eq $lang } @{ $self->locales } ) {
+        return $names_by_lang{$lang} if $names_by_lang{$lang};
     }
-    else {
-        return $names->{en};
+
+    # Otherwise use the first configured language available in the database
+    for my $locale ( @{ $self->locales } ) {
+        my $normalized = _normalize_lang($locale);
+        return $names_by_lang{$normalized} if $names_by_lang{$normalized};
     }
+
+    # Last resort
+    return $names->{en};
 }
 
 sub getUaInfo {

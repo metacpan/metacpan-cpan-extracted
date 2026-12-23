@@ -139,3 +139,41 @@ get_hashkey(pTHX_ const char* key, const STRLEN keylen, bool is_utf8) {
   return hashkey;
 }
 
+#if (defined(__GNUC__) || defined(__clang__)) && !defined(PERL_IMPLICIT_SYS) && !defined(_WIN32)
+static void __attribute__((destructor))
+_cxsa_cleanup_shared(void) {
+  if (CXSAccessor_reverse_hashkeys != NULL) {
+    HashTable * const table = CXSAccessor_reverse_hashkeys;
+    CXSAccessor_reverse_hashkeys = NULL;
+    if (table->array != NULL) {
+      UV i;
+      for (i = 0; i < table->size; ++i) {
+        HashTableEntry *entry = table->array[i];
+        while (entry != NULL) {
+          HashTableEntry * const next = entry->next;
+          if (entry->key != NULL)
+            cxa_free((void *)entry->key);
+          cxa_free(entry);
+          entry = next;
+        }
+      }
+      cxa_free(table->array);
+    }
+    cxa_free(table);
+  }
+
+  {
+    autoxs_hashkey *hk = CXSAccessor_hashkeys;
+    CXSAccessor_hashkeys = NULL;
+    CXSAccessor_last_hashkey = NULL;
+    while (hk != NULL) {
+      autoxs_hashkey * const next = hk->next;
+      if (hk->key != NULL)
+        cxa_free(hk->key);
+      cxa_free(hk);
+      hk = next;
+    }
+  }
+}
+#endif
+

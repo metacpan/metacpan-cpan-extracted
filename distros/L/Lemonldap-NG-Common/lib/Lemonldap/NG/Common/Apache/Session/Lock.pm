@@ -2,8 +2,9 @@
 package Lemonldap::NG::Common::Apache::Session::Lock;
 
 use strict;
+use Lemonldap::NG::Common::Apache::Session::Store;
 
-our $VERSION = '2.0.0';
+our $VERSION = '2.24.0';
 
 sub new {
     my $class   = shift;
@@ -25,9 +26,10 @@ sub cache {
 
     return $self->{cache} if $self->{cache};
 
-    my $module = $self->{args}->{localStorage};
-    eval "use $module;";
-    $self->{cache} = $module->new( $self->{args}->{localStorageOptions} );
+    # the cache object of the store (one per process and options)
+    $self->{cache} = Lemonldap::NG::Common::Apache::Session::Store::cache_for(
+        $self->{args}->{localStorage},
+        $self->{args}->{localStorageOptions} );
 
     return $self->{cache};
 }
@@ -35,6 +37,13 @@ sub cache {
 sub acquire_read_lock {
     my $self    = shift;
     my $session = shift;
+
+    # A Null lock manager (Browseable PgJSON, Redis...) locks nothing: no
+    # read of the cache entry to decide whether to skip it, as the store
+    # reads that entry right after (Apache::Session::restore: the lock, then
+    # materialize)
+    return $self->module->acquire_read_lock($session)
+      if $self->module->isa('Apache::Session::Lock::Null');
 
     # Get session from cache
     my $id = $session->{data}->{_session_id};

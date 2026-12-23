@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction::UTXO;
-$Bitcoin::Crypto::Transaction::UTXO::VERSION = '4.006';
+$Bitcoin::Crypto::Transaction::UTXO::VERSION = '4.007';
 use v5.14;
 use warnings;
 

@@ -21,11 +21,16 @@ use constant REDIRECT          => Apache2::Const::REDIRECT;
 use constant DECLINED          => Apache2::Const::DECLINED;
 use constant SERVER_ERROR      => Apache2::Const::SERVER_ERROR;
 
-our $VERSION = '2.18.0';
+our $VERSION = '2.24.0';
 
 sub handler {
     my ( $class, $r ) = @_;
     $r ||= $class;
+
+    # httpd routes on $r->uri, already decoded and normalized: give it in
+    # X_ORIGINAL_URI, as Nginx does, so that the handler tests the rules
+    # against it without decoding it a second time. REQUEST_URI is the URI
+    # as sent by the client
     my ( $uri, $args ) = ( $r->uri, $r->args );
     my $uri_full = $uri . ( $args ? "?$args" : '' );
     my $env      = {
@@ -38,7 +43,8 @@ sub handler {
             : $r->connection->client_ip
         ),
         QUERY_STRING   => $args,
-        REQUEST_URI    => $uri_full,
+        REQUEST_URI    => $r->unparsed_uri,
+        X_ORIGINAL_URI => $uri_full,
         PATH_INFO      => '',
         SERVER_PORT    => $r->get_server_port,
         REQUEST_METHOD => $r->method,
@@ -96,15 +102,51 @@ sub handler {
     $r->subprocess_env( REMOTE_CUSTOM => $hdrs{'Lm-Remote-Custom'} )
       if $hdrs{'Lm-Remote-Custom'};
 
+    # Apply the whole answer, as Nginx and Traefik do: cookies without the SSO
+    # one, headers to delete (cleanHeaders() on skip/unprotect), then headers
+    # to set, even when empty, so that the application never receives values
+    # forged by the client
+    if ( exists $hdrs{Cookie} ) {
+        if ( length $hdrs{Cookie} ) {
+            $r->headers_in->set( Cookie => $hdrs{Cookie} );
+        }
+        else {
+            _unset_header_in( $r, 'Cookie' );
+        }
+    }
     my $i = 1;
-    while ( $hdrs{"Headername$i"} ) {
-        $r->headers_in->set( $hdrs{"Headername$i"} => $hdrs{"Headervalue$i"} )
-          if $hdrs{"Headervalue$i"};
+    while ( defined $hdrs{"Deleteheader$i"} ) {
+        _unset_header_in( $r, $hdrs{"Deleteheader$i"} );
+        $i++;
+    }
+    $i = 1;
+    while ( my $h = $hdrs{"Headername$i"} ) {
+        _unset_header_in( $r, $h );
+        $r->headers_in->set( $h => $hdrs{"Headervalue$i"} // '' );
         $i++;
     }
     $status = DECLINED if ( $status < 300 );
 
     return $status;
+}
+
+# Remove a request header. Like Lemonldap::NG::Handler::ApacheMP2::Main, also
+# remove its variants: 'Auth_User' is removed with 'Auth-User'
+sub _unset_header_in {
+    my ( $r, $header ) = @_;
+    my $h1 = lc $header;
+    $h1 =~ s/-/_/g;
+    my @found;
+    $r->headers_in->do(
+        sub {
+            my $h  = shift;
+            my $h2 = lc $h;
+            $h2 =~ s/-/_/g;
+            push @found, $h if ( $h1 eq $h2 );
+            return 1;
+        }
+    );
+    $r->headers_in->unset($_) foreach (@found);
 }
 
 1;

@@ -15,7 +15,7 @@ extends qw(
   Lemonldap::NG::Portal::Lib::REST
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 # INITIALIZATION
 
@@ -56,12 +56,12 @@ sub getUser {
     };
     if ($@) {
         $self->logger->error("UserDB REST error: $@");
-        eval { $self->p->_authentication->setSecurity($req) };
+        $self->p->setAuthSecurity($req);
         return PE_ERROR;
     }
     unless ( $res->{result} ) {
         $self->userLogger->warn( 'User ' . $req->user . ' not found' );
-        eval { $self->p->_authentication->setSecurity($req) };
+        $self->p->setAuthSecurity($req);
         return PE_BADCREDENTIALS;
     }
     $req->data->{restUserDBInfo} = $res->{info} || {};
@@ -74,7 +74,7 @@ sub findUser {
     my $plugin =
       $self->p->loadedModules->{"Lemonldap::NG::Portal::Plugins::FindUser"};
     my ( $searching, $excluding ) = $plugin->retreiveFindUserParams($req);
-    eval { $self->p->_authentication->setSecurity($req) };
+    $self->p->setAuthSecurity($req);
     return PE_OK unless scalar @$searching;
 
     my $res;

@@ -8,7 +8,7 @@ use JSON qw(from_json to_json);
 use Lemonldap::NG::Common::Crypto;
 use Lemonldap::NG::Portal::Main::Constants ':all';
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Portal::2F::Register::Base';
 with 'Lemonldap::NG::Portal::Lib::2fDevices';
@@ -74,6 +74,7 @@ sub sendcode {
 
     # Inject candidate value
     $sessionInfo->{destination} = $generic;
+    $sessionInfo->{_type}       = 'sfRegisterGeneric';
     my $token = $self->ott->createToken($sessionInfo);
     my $result =
       $self->verificationModule->challenge( $req, $sessionInfo, $token );
@@ -100,9 +101,12 @@ sub verify {
       $self->checkNameSfa( $req, $self->prefix, $req->param('genericname') );
     return $self->failResponse( $req, 'badName', 200 ) unless $genericname;
 
-    # Verify code
-    my $token = $self->ott->getToken( $tokenid, 1 );
-    my $res   = $self->verificationModule->verify_supplied_code( $req, $token,
+    # Verify code. Accept only tokens issued by sendcode (#3855)
+    my $token = $tokenid ? $self->ott->getToken( $tokenid, 1 ) : undef;
+    unless ( $token and ( $token->{_type} // '' ) eq 'sfRegisterGeneric' ) {
+        return $self->failResponse( $req, PE_TOKENEXPIRED, 400 );
+    }
+    my $res = $self->verificationModule->verify_supplied_code( $req, $token,
         $genericcode );
     return $self->failResponse( $req, $res, 400 )
       unless ( $res == PE_OK );

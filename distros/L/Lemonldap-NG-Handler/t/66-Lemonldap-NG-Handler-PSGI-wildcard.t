@@ -68,6 +68,38 @@ unlink(
 );
 count(2);
 
+# The vhost is resolved once per request, again if HTTP_HOST changes (#3949)
+subtest 'Vhost resolved once per request' => sub {
+    my $h   = 'Lemonldap::NG::Handler::Main';
+    my $req = Lemonldap::NG::Common::PSGI::Request->new( {
+            HTTP_HOST   => 'zzz.example.org:8080',
+            PATH_INFO   => '/',
+            REQUEST_URI => '/',
+        }
+    );
+    my $calls = 0;
+    no warnings 'redefine';
+    my $orig = \&Lemonldap::NG::Handler::Main::_resolveAlias;
+    local *Lemonldap::NG::Handler::Main::_resolveAlias =
+      sub { $calls++; $orig->(@_) };
+    is( $h->resolveAlias($req), '*.example.org', 'Wildcard vhost' );
+    is( $h->resolveAlias($req), '*.example.org', 'Same vhost' );
+    is( $calls,                 1,               'Resolved once' );
+    $req->{env}->{HTTP_HOST} = 'test1.example.com';
+    is( $h->resolveAlias($req), 'test1.example.com', 'New HTTP_HOST' );
+    is( $calls,                 2,                   'Resolved again' );
+    is( $h->resolveAlias('zzz.example.org:80'),
+        '*.example.org', 'Host given as a string' );
+    is( $h->resolveAlias($req), 'test1.example.com', 'Request kept' );
+    is( $calls,                 3, 'Strings are not memoized' );
+    my $cfgNum = $h->cfgNum;
+    $h->cfgNum( $cfgNum + 1 );
+    is( $h->resolveAlias($req), 'test1.example.com', 'New configuration' );
+    is( $calls,                 4,                   'Resolved again' );
+    $h->cfgNum($cfgNum);
+};
+count(1);
+
 done_testing( count() );
 clean();
 

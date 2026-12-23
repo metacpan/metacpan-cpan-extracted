@@ -4,16 +4,12 @@ use strict;
 use warnings;
 
 use Carp qw(confess);
-use List::Util qw(
-    any
-    first
-);
+use List::Util qw(first);
 use Moose;
 
 use App::perlc::Perlcrc::CustomOption;
 use App::perlc::UsageError;
-
-use namespace::autoclean;
+use App::perlc::Util qw(any);
 
 # Custom options saved in .perlcrc with perlc config add <name>: a list of
 # App::perlc::Perlcrc::CustomOption, each name once, saved sorted by name:
@@ -56,7 +52,8 @@ sub sorted {
 sub get {
     my ( $self, $name ) = @_;
 
-    my $custom_option = ( first { $_->name eq $name } @{ $self->_custom_options } ) // confess("No custom option $name is saved");
+    my $custom_option = ( first { $_->name eq $name } @{ $self->_custom_options } )
+        or confess("No custom option $name is saved");
 
     return $custom_option;
 }

@@ -1,5 +1,5 @@
 package ExtUtils::Builder::BuildTools::FromPerl;
-$ExtUtils::Builder::BuildTools::FromPerl::VERSION = '0.038';
+$ExtUtils::Builder::BuildTools::FromPerl::VERSION = '0.039';
 use strict;
 use warnings;
 
@@ -136,7 +136,7 @@ ExtUtils::Builder::BuildTools::FromPerl - compiler configuration, derived from p
 
 =head1 VERSION
 
-version 0.038
+version 0.039
 
 =head1 SYNOPSIS
 

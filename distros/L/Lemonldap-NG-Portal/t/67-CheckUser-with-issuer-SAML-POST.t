@@ -234,8 +234,8 @@ SKIP: {
       or explain( $res->[2]->[0], 'Attribute _lassoSessionDump' );
     ok(
         $res->[2]->[0] =~
-          m%ProviderID="http://auth.idp.com/saml/metadata" AssertionID=%,
-        'Found  ProviderID & AssertionID values'
+m%&lt;NidAndSessionIndex ProviderID=&quot;http://auth.idp.com/saml/metadata&quot; AssertionID=%,
+        'Found escaped ProviderID & AssertionID values'
     ) or explain( $res->[2]->[0], 'Provider & Assertion Ids' );
     count(6);
 

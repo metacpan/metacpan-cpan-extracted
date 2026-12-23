@@ -5,7 +5,7 @@ use Lemonldap::NG::Common::UserAgent;
 use Lemonldap::NG::Common::Util qw(isHiddenAttr);
 use JSON                        qw(from_json);
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 our $_ua;
 
 sub ua {
@@ -32,13 +32,35 @@ sub checkMaintenanceMode {
     $class->tsv->{lastVhostUpdate} //= {};
     $class->_loadVhostConfig( $req, $vhost )
       unless (
-        $class->tsv->{defaultCondition}->{$vhost}
+           $class->_isConfiguredVhost($vhost)
+        or $class->tsv->{defaultCondition}->{$vhost}
         and (
             time() - $class->tsv->{lastVhostUpdate}->{$vhost} <
             $class->checkTime )
       );
 
     return $class->Lemonldap::NG::Handler::Main::checkMaintenanceMode($req);
+}
+
+# A virtual host defined by the configuration (or matched by one of its
+# wildcards or aliases) keeps its configured rules and headers, unless its
+# configured type is DevOps. The Host header is chosen by the client and
+# the rules are shared by every handler type of the process.
+sub _isConfiguredVhost {
+    my ( $class, $vhost ) = @_;
+    return 0 unless $class->tsv->{confVhosts}->{$vhost};
+    return 0 if ( $class->tsv->{type}->{$vhost} // '' ) =~ /^DevOps/;
+
+    # Log once per process: the Host header is chosen by the client
+    my $msg = "DevOps request for $vhost, which is defined in the "
+      . 'configuration: its rules.json is ignored';
+    if ( $class->tsv->{devOpsRefused}->{$vhost}++ ) {
+        $class->logger->debug($msg);
+    }
+    else {
+        $class->logger->warn($msg);
+    }
+    return 1;
 }
 
 sub _loadVhostConfig {

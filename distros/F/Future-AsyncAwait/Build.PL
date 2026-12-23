@@ -27,7 +27,7 @@ my $build = Module::Build->new(
    requires => {
       'Future' => '0.50',
       'perl' => '5.016', # PL_keyword_plugin, pad_new(), CvDYNFILE, many tests fail on 5.14
-      'XS::Parse::Keyword' => '0.13',
+      'XS::Parse::Keyword' => '0.52',
       'XS::Parse::Sublike' => '0.31',
    },
    test_requires => {
@@ -36,7 +36,7 @@ my $build = Module::Build->new(
    },
    configure_requires => {
       'Module::Build' => '0.4004', # test_requires
-      'XS::Parse::Keyword::Builder' => '0.13',
+      'XS::Parse::Keyword::Builder' => '0.52',
       'XS::Parse::Sublike::Builder' => '0.31',
    },
    share_dir => {

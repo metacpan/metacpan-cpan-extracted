@@ -85,6 +85,13 @@ $builder->create_build_script();
 Files under `sysconfdir` are conffiles automatically. To protect a file that
 lives under another type, add `conffiles => [qw(share/acme-notes/x.conf)]`.
 
+To inspect this layout, use `./Build install --destdir=/tmp/acme-stage` and
+check `/tmp/acme-stage/etc/acme-notes/notes.ini`. The staged `SPc.pm` still
+uses `/etc` at runtime. Both build commands reject a conflicting
+`--install_path sysconfdir=/tmp/acme-stage/etc`. A real install of this
+example requires the system Sys::Path checksum directory to exist and be
+writable and searchable. Staging skips the registry.
+
 If `notes.ini` held a password, require 0.20 in `configure_requires` and
 `build_requires` (older versions ignore the option silently), and
 restrict it after install with

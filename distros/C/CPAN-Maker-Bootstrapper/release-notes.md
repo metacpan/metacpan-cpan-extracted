@@ -1,224 +1,260 @@
-# CPAN::Maker::Bootstrapper 2.6.4 Release Notes
+# CPAN::Maker::Bootstrapper 2.6.6 Release Notes
 
 ## Overview
 
-This release establishes a clearer testing architecture, improves the
-isolation of containerized builds, makes source tidying selective and
-idempotent, and simplifies README generation using Markdown::Render
-2.1.2. It also introduces a migration utility and substantially expands
-the project documentation.
-
-The central change is a separation of responsibilities: distribution
-testing, author dependency installation, author testing, smoke testing,
-and release qualification are independently controlled operations.
+This release delivers improvements across four areas: author test
+dependency management, plugin manifest validation and help, release
+artifact generation via `Git::ReleaseDiffs`, and bash completion
+invalidation. Five new test files cover all of these areas. The
+minimum required `CLI::Simple` version advances to 2.8.0, and
+`Git::Raw` becomes a hard runtime dependency.
 
 ---
 
-## Testing Architecture
+## Author Test Dependency Management
 
-### Distribution tests
+The `author-test-requires` and `author-local` targets have been
+substantially reworked.
 
-`make test` continues to build the source files as necessary, provision
-required distribution dependencies, invoke `test-local`, and execute the
-tests beneath `t/` in the development tree. Normal distribution construction
-continues to exercise distribution tests through the distribution's own
-build process.
+**Dependency discovery is now independent of test selection.**
+`AUTHOR_TEST_SOURCES` recursively scans all Perl source files (`.t`,
+`.pm`, `.pl`) under `xt/author/`, regardless of the value of
+`AUTHOR_TESTS`. Previously, `AUTHOR_TESTS` controlled both which
+tests were executed and which files were scanned for dependencies,
+making it impossible to install dependencies for all author tests
+while running only a subset.
 
-The framework no longer uses `AUTHOR_TESTING`, `RELEASE_TESTING`, or
-`AUTOMATED_TESTING` to dispatch additional test suites from `make test`.
-The `test-all` target has been removed. Individual test scripts may still
-use these environment variables for their own purposes.
+**The `author-test-requires` file now supports explicit directives.**
+Lines prefixed with `+` pin a manually specified dependency and
+version across rescans. Lines prefixed with `-` exclude a module from
+the generated cpanfile and are also preserved across rescans.
+Exclusion takes precedence when both directives exist for the same
+module. Automatically discovered entries are regenerated on each
+successful scan; explicitly marked entries survive. When no Perl
+source files exist under `xt/author/`, any existing dependency list
+is retained unchanged.
 
-`test-local::` remains available for project-specific development testing.
-Packaged distribution tests should not depend on preparation that takes
-place exclusively in this extension target.
+**`author-local` installs dependencies regardless of `AUTHOR_TESTS`.**
+An empty `AUTHOR_TESTS` no longer suppresses installation.
 
-### Author tests and their dependencies
+**`test-author` now lists `$(SOURCE_FILES)` as a prerequisite,**
+so generated source files are rebuilt before author tests execute.
+Previously this was not guaranteed.
 
-Author testing now has two explicit targets:
+**`author-local` skips installation when the effective dependency
+list is empty,** avoiding spurious installer invocations.
 
-```shell
-make author-local
-make test-author
-```
+The `README-TESTING.md` documentation has been updated to reflect
+these behavioral changes.
 
-`author-local` discovers and installs the dependencies required by the
-selected author tests into the project-local dependency library. It does
-not add those dependencies to the distribution's runtime or test
-requirements.
+---
 
-The new `author-test-requires` target scans the selected test files,
-filters core modules and modules provided by the project, and passes the
-results through the bootstrapper's dependency filter. The corresponding
-`author-test-requires.cpanfile` is regenerated only when its contents
-change. Dependency installation supports the configured `cpm` or `carton`
-installer and the applicable mirror configuration.
+## Plugin Manifest Validation and Help
 
-`test-author` executes the selected tests without building source files
-or installing dependencies. Run `make check` first if generated sources
-need to be refreshed, and run `make author-local` to provision dependencies.
+`add-plugin` (`CPAN::Maker::Bootstrapper::Role::AddPlugin`) now
+performs a more thorough validation of `role.yml` before registering
+a plugin.
 
-Both targets use `AUTHOR_TESTS`, which defaults to the `.t` files directly
-beneath `xt/author/`. Subdirectories are no longer searched recursively
-by default. Projects may override the selection in `project.mk` or on the
-command line:
+**Merged manifest validation.** `_check_roles` constructs the same
+merged manifest that `cmb` will load on its next invocation—combining
+the primary `cpan-maker-bootstrapper.yml`, all already-registered
+plugin manifests, and the candidate manifest—and validates it via
+`CLI::Simple->_load_manifest`. This catches duplicate command names,
+unknown option references, and malformed declarations before the
+plugin is accepted.
 
-```shell
-make author-local AUTHOR_TESTS=xt/author/optional.t
-make test-author AUTHOR_TESTS=xt/author/optional.t
-```
+**Core option scoping is enforced.** Core Bootstrapper options must
+remain globally available because the common initialization role
+depends on their accessors. `_check_roles` now rejects any plugin
+that attempts to scope a core option to its own commands.
 
-To restore recursive selection, a project can define:
+**Rich role declarations are supported.** Plugin `role.yml` manifests
+may now use the extended mapping form for role declarations, including
+`description`, `options`, `required`, and nested `commands` groups,
+in addition to the original scalar class-name form. The `add-plugin`
+command verifies all roles contributed by the new plugin without
+loading roles from other registered plugins.
 
-```makefile
-AUTHOR_TESTS := $(shell find xt/author -type f -name '*.t' -print)
-```
+**Command help is now available.** `cmb -h` lists registered commands
+with their descriptions. `cmb COMMAND -h` (or `cmb help COMMAND`)
+displays the command description, its available options, and which
+options are required. Help does not load the command's role.
 
-Both targets perform no default operation when the selection is empty.
-This design allows projects to exercise optional features deliberately
-without making those features mandatory distribution dependencies or
-silently skipping their author tests.
+The bundled LLM and PAUSEUpload role manifests have been updated to
+the extended format, adding `description` fields to each command and
+structured `options` entries with `spec` and `description` keys. The
+`release-notes` and `change-log` commands now declare `from-tag` and
+`to-tag` as command-specific options in `role.yml`.
 
-### Smoke testing
+---
 
-`test-smoke::` is now an on-demand test runner controlled by `SMOKE_TESTS`,
-rather than a recursive runner for `xt/smoke/`:
+## Release Artifact Generation (`Git::ReleaseDiffs`)
 
-```shell
-make test-smoke SMOKE_TESTS=t/01-basic.t
-```
+`Git::ReleaseDiffs` has been substantially rewritten.
 
-The default recipe does not build sources or install dependencies and
-runs no tests if `SMOKE_TESTS` is empty. Projects can define a default
-selection or extend the target in `project.mk`.
+**`from_tag` and `to_tag` constructor parameters.** The comparison
+range can now be specified explicitly. Without `to_tag`, the target
+is a snapshot of the staged index captured at construction time.
+With `to_tag`, the target is the tree of that tag; the repository
+does not need to be checked out at that commit.
 
-### Release qualification
+**Immutable snapshot.** The index or tagged tree is captured once
+during `new`. Subsequent changes to the working tree or index cannot
+affect the release artifacts produced by that object.
 
-`test-release::` is now an extension point with no default testing
-procedure. Projects define their own release qualification workflow in
-`project.mk`, including any tests, external services, or preparation
-steps that their release process requires.
+**Automatic baseline selection uses reachability.** When `from_tag`
+is not specified, `_last_tag` now uses `Git::Raw::Graph` ancestry
+checks to select the highest reachable numeric release tag that
+precedes the target. Tags on unrelated branches and tags that do not
+refer to commits are ignored.
 
-The framework no longer automatically runs the tests beneath
-`xt/release/`. Their directory placement alone does not select them for
-execution.
+**Tag validation is strict and early.** Both `from_tag` and `to_tag`
+are validated before any release artifacts are written. A missing tag
+or a tag that does not refer to a commit produces a clear error and
+leaves any existing artifacts untouched.
+
+**All four artifacts derive from the same diff object.** Status,
+patch, file listing, and tarball are all computed from the same pair
+of trees, ensuring consistency.
+
+**Status output includes deletions and rename similarity scores.**
+Deleted files appear in the status artifact with a `D` prefix. Renames
+are reported with their similarity percentage (`R100`, etc.).
+
+**`write_tarball` reads blobs and file modes directly from tree
+entries.** File mode bits are preserved in the archive. Symlinks are
+stored as `Archive::Tar` symlink entries rather than regular files.
+Binary content is preserved exactly. Git submodules, which have no
+file blob, are skipped with a warning.
+
+**`snapshot_file($path)`** is a new public method that reads a blob
+from the captured target tree, or returns `undef` when no such blob
+exists.
+
+**`Git::Raw` is now a hard runtime dependency** (0.90), listed in
+both `cpanfile` and `requires`. It was previously a recommended
+dependency loaded lazily.
+
+The module now includes POD documentation.
+
+---
+
+## Bash Completion Invalidation
+
+The `bash-completion` Make target now tracks additional prerequisites.
+The completion script is regenerated when:
+
+- the project's primary YAML manifest (e.g. `my-project.yml`) changes;
+- any registered `.roles/*/role.yml` manifest changes;
+- the `.roles/` directory timestamp changes (detecting plugin
+  registration and removal).
+
+Previously, only the modulino binary itself was tracked as a
+prerequisite. The manifest name follows the distribution name
+(`PROJECT_NAME`), not the modulino alias.
 
 ---
 
 ## Build System Changes
 
-### Cleaner containerized builds
+**`make install`** is now defined in the main `Makefile` rather than
+`project.mk`. It installs the built tarball to `$(HOME)/lib/perl5`
+using `cpm` (preferred) or `carton`/`cpanm`.
 
-`make build-ci` now removes the copied `local/` directory from the
-container's `/build` tree before invoking the builder. Dependencies
-installed during development are therefore not carried into the
-containerized build through that directory.
+**`make archive`** is a new target that creates a git archive of the
+currently staged and tracked files as
+`$(PROJECT_NAME)-$(VERSION)-archive.tar.gz`.
 
-This improves the ability of the CI build to expose missing dependencies
-and avoids reusing a local Perl library built for a different environment.
-The source checkout mounted at `/src` remains read-only; its local library
-is not deleted.
+**`make clean`** now removes all `.pm` files under `lib/` that are
+not associated with a `.pm.in` source, in addition to the files
+previously listed in `CLEANFILES`.
 
-### Selective tidying with `TIDY_LIST`
+**First-build scanning.** `PERL_MODULES`, `SOURCE_FILES`, and `TESTS`
+are now seeded with the primary module path and unit test name before
+the `find-files` macro runs. This allows dependency scanning to
+include newly scaffolded files on the very first build.
 
-`make tidy` now uses the overridable `TIDY_LIST` variable to determine
-which source files to format. The default selection remains the `.pm.in`
-and `.pl.in` files beneath `lib/` and `bin/`.
+**`cpan-maker-bootstrapper.yml`** gains a `--syntax`/`--no-syntax`
+option and sets `syntax: 1` as a default. The `Installer` role now
+respects the `--no-syntax` flag when preparing the import build
+environment, rather than always reading `SYNTAX_CHECKING` from the
+environment.
 
-To format a single source file:
+**`CPANM`** is now discovered and exposed as a build configuration
+variable by `create-build-config`.
 
-```shell
-make tidy TIDY_LIST=lib/My/Module.pm.in
-```
+**`share/cli-module.pm.tmpl`** explicitly declares `CLI::Simple`
+and `Log::Log4perl`, and uses `use parent -norequire` to avoid a
+dependency on `CLI::Simple` being available at stub-generation time.
 
-The existing syntax-checking prerequisite step remains in place.
-Additionally, the recipe compares the tidied output with the original
-source and replaces the source only when the contents differ. Unchanged
-sources retain their timestamps, avoiding unnecessary downstream builds.
-
----
-
-## README Generation
-
-When a project does not supply `README.md.in`, the managed Makefile now
-uses `markdown-render --pod` to convert the primary module's POD to
-Markdown, then generates the table of contents and interpolates directives.
-The separate `pod2markdown` executable is no longer invoked.
-
-The POD-based recipe checks for Markdown::Render **2.1.2 or later** and
-`Pod::Markdown` before attempting the conversion. If either is unavailable,
-the recipe issues a warning. Conversion errors are no longer deliberately
-suppressed, and pipeline failure detection is enabled.
-
-Markdown::Render 2.1.2 uses a common anchor normalization mechanism for
-POD cross-references, generated TOC links, backlinks, and generated HTML
-anchors. This corrects inconsistencies involving headings such as
-`project.mk` and names containing underscores.
-
-The `MD_UTILS` configuration variable remains supported, including
-project overrides. `create-build-config` no longer discovers or emits
-`POD2MARKDOWN`; old configuration entries for that tool are harmless.
-
-The `README.md.in` processing path is unchanged and does not impose the
-new minimum version check.
+**`git.mk`** fixes a typo: the initial `BigBang` commit now correctly
+invokes `git commit` rather than a bare `commit`.
 
 ---
 
-## Migration Utility
+## Dependency Changes
 
-The new `cmb-migration` utility assists with migrating existing projects
-whose editable Perl sources already use `.in` templates into the managed
-bootstrapper framework.
+| Dependency | Change |
+|---|---|
+| `CLI::Simple` | Minimum version raised to 2.8.0 |
+| `Git::Raw` | Moved from `recommends`/`suggests` to hard `requires` (≥ 0.90) |
 
-The utility stages the source templates, imports them into a temporary
-project, preserves Git history and tracked files where applicable, retains
-version and ChangeLog information, and saves the original Makefile as
-`project.mk`. It preserves the original `buildspec.yml` separately and
-produces a comparison for manual reconciliation. The result is a migration
-tarball rather than an in-place replacement of the original project.
-
-The tracked working tree and index must be clean before migration. The
-result must be reviewed before adoption: reconcile distribution metadata,
-remove obsolete build recipes from `project.mk`, retain project-specific
-logic, and run a clean build and the full applicable test suite. This is
-an assisted migration, not an automatic guarantee of build equivalence.
+Test dependencies `CLI::Simple 2.8.0` and `Git::Raw 0.90` are added
+to `test-requires`.
 
 ---
 
-## Documentation
+## New Test Files
 
-The new `README-TESTING.md` provides a dedicated guide to distribution,
-author, smoke, and release testing, including dependency provisioning,
-explicit test selection, and project-specific testing workflows.
+Five test files are added in this release, all under `t/`:
 
-The main README and module POD have been extensively revised to describe
-the current testing architecture, managed build files, dependency
-classification, extension registration, PAUSE publishing, CI operation,
-and common development and troubleshooting workflows. Internal Markdown
-cross-references benefit from the new README generation path.
+- **`t/author-testing.t`** — exercises `author-test-requires`,
+  `author-local`, `test-author`, and `test-smoke` make targets,
+  including directive preservation and scan failure handling.
+- **`t/bash-completion.t`** — verifies that bash completion is
+  regenerated when manifests, plugin registrations, or the `.roles/`
+  directory change.
+- **`t/cli-scaffolding.t`** — verifies that the primary module stub
+  and unit test are generated and scanned correctly on the first build
+  of a new project.
+- **`t/plugin-help.t`** — tests `_check_roles` validation, the
+  extended role declaration format, core option scoping enforcement,
+  failed-replacement rollback, and `cmb -h` / `cmb COMMAND -h`
+  output.
+- **`t/release-diffs.t`** — tests `Git::ReleaseDiffs` including
+  staged releases, historical tag comparisons, automatic baseline
+  selection, invalid tag rejection, artifact preservation, symlink
+  handling, binary content, and file mode preservation.
 
 ---
 
-## Changes Requiring User Action
+## ChangeLog Notes
 
-- **`test-all` and environment-driven test dispatch have been removed.**
-  Update local scripts and CI jobs to invoke the desired testing targets
-  explicitly.
-- **Author tests are no longer recursive by default.** Set `AUTHOR_TESTS`
-  if your project organizes author tests in subdirectories. Use the same
-  selection when installing dependencies and executing tests.
-- **Author dependency installation is explicit.** Run `make author-local`
-  before `make test-author` when provisioning a new environment or when
-  author test dependencies change. Build generated sources separately
-  when necessary.
-- **Smoke and release tests are explicitly selected or project-defined.**
-  Configure `SMOKE_TESTS` and extend `test-release::` in `project.mk` as
-  appropriate. Merely placing files in `xt/smoke/` or `xt/release/` is no
-  longer sufficient to run them through the corresponding targets.
-- **POD-based README generation requires Markdown::Render 2.1.2 or later
-  and Pod::Markdown.** Upgrade the documentation tools if you use this
-  feature. Review any custom internal links that depended on previous
-  anchor normalization behavior.
-- **Refresh managed build files.** After upgrading the installed
-  bootstrapper, run `make update` in existing projects and review any
-  project-specific testing or documentation overrides.
+The following observations concern the ChangeLog rather than the
+release notes above.
+
+- The entry for 2.6.6-5 refers to `cpanfileL generated` (a typo for
+  `cpanfile: generated`) and to `tests-requires: Git::Raw` (should be
+  `test-requires`).
+- The entry for 2.6.6-5 lists `_git`, `_snapshot_files`, and `_diff`
+  as removed methods. The diff shows `_status` was also removed but
+  it is not mentioned in that entry (it appears only in the 2.6.5
+  entry as newly added, with no removal noted).
+- The entry for 2.6.6-4 lists `_git`, `_tag_commit`, `_snapshot_files`,
+  and `snapshot_file` as new, but several of these names were revised
+  or consolidated in 2.6.6-5. The intermediate state is partially
+  inconsistent with the final implementation.
+- The 2.6.5 entry notes `(install): new` and `(archive): new` for
+  `Makefile`, but both targets appear in this release (2.6.6) rather
+  than 2.6.5 based on the diff and final tarball.
+- The `--syntax`/`--no-syntax` option added to
+  `cpan-maker-bootstrapper.yml` is listed only in the 2.6.5 entry and
+  is not mentioned in any 2.6.6 sub-entry, though the `syntax!`
+  option and `syntax: 1` default are present in the final tarball.
+
+---
+
+**Commit message:** Overhaul author test dependency management,
+plugin manifest validation, `Git::ReleaseDiffs` release artifact
+generation, and bash completion invalidation, adding five new test
+files and promoting `Git::Raw` to a hard dependency.

@@ -1,5 +1,31 @@
 Revision history for Perl module Module::Generic
 
+v1.9.3 2026-12-21T19:21:30+0900
+    [Security]
+    - Removed string evaluation of colour tag parameters in colour_parse().
+      Hash-like parameters are now parsed as literal data, preventing the execution of
+      arbitrary Perl expressions.
+
+    [Bug fixes]
+    - Fixed a memory leak caused by a self-referential recursive closure in colour_parse().
+    - Corrected nested formatting, restoration of parent styles, nesting depth enforcement
+      and non-TTY output.
+    - Preserved line breaks and stray closing tags, and prevented unclosed formatting from
+      affecting subsequent terminal output.
+    - Corrected indexed ANSI colour mapping, RGB channel validation, opacity handling,
+      light colour variants and multiple style handling.
+
+    [Improvements]
+    - Replaced the recursive colour parser with a more efficient iterative implementation.
+    - Unified colour and style processing across colour_parse(), colour_format() and coloured().
+    - Added support for style-only tags and the faint text attribute.
+    - Preserved the caller's options hash in colour_format().
+
+    [Tests]
+    - Extended regression tests for nested formatting, custom delimiters, malformed input,
+      memory leaks and colour conversion.
+    - Updated POD documentation to reflect the corrected behaviour.
+
 v1.9.2 2026-12-16T18:24:18+0900
     [Bug fixes]
     - Preserve live DBI handles by reference in both deep cloning engines rather than

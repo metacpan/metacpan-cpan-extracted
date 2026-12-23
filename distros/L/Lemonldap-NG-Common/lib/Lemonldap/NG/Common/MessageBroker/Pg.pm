@@ -5,7 +5,7 @@ use JSON;
 use POSIX                           qw(:signal_h);
 use Lemonldap::NG::Common::Lib::DBI qw(check_dbh);
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 sub new {
     my ( $class, $conf, $logger ) = @_;
@@ -65,6 +65,9 @@ sub waitForNextMessage {
     }
 }
 
+# True once after a reconnection: messages may have been lost
+sub lostMessages { delete $_[0]->{lost} }
+
 sub _dbh {
     my ($self) = @_;
     my $dbh = check_dbh( $self->{_dbh} );
@@ -77,12 +80,19 @@ sub _dbh {
       POSIX::SigAction->new( sub { die "connect timeout\n" }, $mask );
     my $oldaction = POSIX::SigAction->new();
     sigaction( SIGALRM, $action, $oldaction );
+
+    # Not the first attempt of this process (not after a fork: the child
+    # connects for the first time): the notifications sent meanwhile are lost
+    my $again = ( $self->{triedPid} // 0 ) == $$;
+    $self->{triedPid} = $$;
     eval {
         eval {
             alarm(10);
             $self->{_dbh} =
               DBI->connect( $self->{dbiChain}, $self->{dbiUser},
                 $self->{dbiPassword}, { RaiseError => 1, AutoCommit => 1, } );
+
+            $self->{lost} = 1 if $again;
 
             # Re subscribe to all channels when reconnecting
             $self->subscribe($_) foreach ( keys %{ $self->{messages} || {} } );

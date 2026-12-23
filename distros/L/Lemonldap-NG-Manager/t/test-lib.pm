@@ -79,6 +79,70 @@ sub count {
     return $count;
 }
 
+# Returns the last stored configuration
+sub lastConf {
+    my ($last) = sort { $b <=> $a }
+      map { /lmConf-(\d+)\.json$/ ? $1 : () }
+      glob "$main::tmpdir/conf/lmConf-*.json";
+    open my $fh, '<', "$main::tmpdir/conf/lmConf-$last.json" or die $!;
+    my $conf = from_json( do { local $/; <$fh> } );
+    close $fh;
+    return $conf;
+}
+
+# Checks that an API request stored a new configuration with its metadata
+sub checkConfStored {
+    my ( $test, $cfgNum, $log, $author, $ip ) = @_;
+    my $conf = lastConf();
+    is( $conf->{cfgNum},      $cfgNum + 1, "$test: New configuration stored" );
+    is( $conf->{cfgAuthor},   $author // 'anonymous', "$test: Author is set" );
+    is( $conf->{cfgAuthorIP}, $ip // '127.0.0.1', "$test: Author IP is set" );
+    ok( $conf->{cfgDate} >= time - 60, "$test: Date is updated" );
+    is(
+        $conf->{cfgVersion},
+        $Lemonldap::NG::Manager::VERSION,
+        "$test: Version is set"
+    );
+    is( $conf->{cfgLog}, $log, "$test: Log describes the API request" );
+    count(6);
+}
+
+# Sends a request with additional headers, as a browser would do
+# (Origin, Sec-Fetch-Site,...).
+# Usage: browserRequest( $method, $path, $query, $type, $body, %headers )
+sub browserRequest {
+    my ( $method, $path, $query, $type, $body, %headers ) = @_;
+    $query //= '';
+    $body  //= '';
+    return &client->app->( {
+            'HTTP_ACCEPT'          => 'application/json, text/plain, */*',
+            'SCRIPT_NAME'          => '',
+            'SERVER_NAME'          => '127.0.0.1',
+            'QUERY_STRING'         => $query,
+            'PATH_INFO'            => $path,
+            'REQUEST_METHOD'       => $method,
+            'REQUEST_URI'          => $path . ( $query ? "?$query" : '' ),
+            'SERVER_PORT'          => '8002',
+            'SERVER_PROTOCOL'      => 'HTTP/1.1',
+            'REMOTE_ADDR'          => '127.0.0.1',
+            'HTTP_HOST'            => '127.0.0.1:8002',
+            'psgix.input.buffered' => 1,
+            'psgi.input'           => IO::String->new($body),
+            'CONTENT_LENGTH'       => length($body),
+            ( $type ? ( 'CONTENT_TYPE' => $type ) : () ),
+            map { ( 'HTTP_' . uc(s/-/_/gr) => $headers{$_} ) }
+              keys %headers
+        }
+    );
+}
+
+# Checks that a failed API request did not store a configuration
+sub checkConfNotStored {
+    my ( $test, $cfgNum ) = @_;
+    is( lastConf()->{cfgNum}, $cfgNum, "$test: No configuration stored" );
+    count(1);
+}
+
 1;
 
 package LLNG::Manager::Test;

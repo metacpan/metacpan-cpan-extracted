@@ -86,6 +86,7 @@ count(1);
 
 # Query RP for auth
 ok( $res = $rp->_get( '/', accept => 'text/html' ), 'Unauth SP request' );
+my $rpPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
 count(1);
 my ( $url, $query ) =
   expectRedirection( $res, qr#http://auth.op.com(/oauth2/authorize)\?(.*)$# );
@@ -128,8 +129,15 @@ count(1);
 
 # Push OP response to RP
 
-ok( $res = $rp->_get( '/', query => $query, accept => 'text/html' ),
-    'Call openidconnectcallback on RP' );
+ok(
+    $res = $rp->_get(
+        '/',
+        query  => $query,
+        accept => 'text/html',
+        cookie => $rpPdata
+    ),
+    'Call openidconnectcallback on RP'
+);
 count(1);
 my $spId = expectCookie($res);
 
@@ -149,6 +157,24 @@ count(1);
 ok( getSession($spId)->data->{cn} eq 'Frédéric Accents', 'UTF-8 values' )
   or explain( $res, 'cn => Frédéric Accents' );
 count(1);
+
+# Connect two more RPs whose front-channel logout host contains a CSP
+# delimiter (#3861)
+foreach my $client (qw(rp2 rp3)) {
+    my $code = codeAuthorize(
+        $op, $idpId,
+        {
+            response_type => 'code',
+            scope         => 'openid',
+            client_id     => $client,
+            state         => 'af0ifjsldkj',
+            redirect_uri  => "http://auth.$client.com/cb",
+        }
+    );
+    ok( $code, "Got code for $client" );
+    count(1);
+    expectOK( codeGrant( $op, $client, $code, "http://auth.$client.com/cb" ) );
+}
 
 # Logout initiated by RP
 $url   = '/';
@@ -190,9 +216,33 @@ count(1);
 # confirmation form is bypassed
 
 expectOK($res);
-ok( $res->[2]->[0] =~ m#<iframe.*?src="http://auth.rp.com/oidc/logout"#,
-    'Found RP logout iframe' );
-count(1);
+
+# The RP logout URL contains HTML special characters: they must be escaped
+ok(
+    $res->[2]->[0] =~
+m#<iframe.*?src="http://auth.rp.com/oidc/logout\?a=1&amp;b=&quot;&gt;&lt;span id=&quot;injected&quot;&gt;"#,
+    'Found RP logout iframe, with an HTML-escaped URL'
+) or explain( $res->[2]->[0], 'Escaped logout URL' );
+ok(
+    $res->[2]->[0] !~ m#<span id="injected">#,
+    'RP logout URL is not interpreted as HTML'
+);
+count(2);
+
+# Only valid iframe hosts go into the CSP child-src (#3861)
+my @iframes = ( $res->[2]->[0] =~ /<iframe/g );
+is( scalar @iframes, 3, 'Found 3 RP logout iframes' );
+my $csp = getHeader( $res, 'Content-Security-Policy' );
+my ($childSrc) = ( $csp =~ /child-src ([^;]*);/ );
+like(
+    $childSrc,
+    qr#(?:^| )http://auth\.rp\.com(?: |$)#,
+    'Valid RP logout host in CSP child-src'
+);
+like( $childSrc, qr/'self'/, "CSP child-src contains 'self'" );
+unlike( $csp, qr/rp[23]|report-uri/, 'Bad RP logout hosts not in CSP' )
+  or explain( $csp, 'No rp2 nor rp3' );
+count(4);
 
 # Test if logout is done
 ok(
@@ -237,7 +287,7 @@ sub op {
                         oidcRPMetaDataOptionsUserIDAttr        => "",
                         oidcRPMetaDataOptionsAccessTokenExpiration => 3600,
                         oidcRPMetaDataOptionsLogoutUrl             =>
-                          'http://auth.rp.com/oidc/logout',
+'http://auth.rp.com/oidc/logout?a=1&b="><span id="injected">',
                         oidcRPMetaDataOptionsLogoutType             => 'front',
                         oidcRPMetaDataOptionsLogoutSessionRequired  => 0,
                         oidcRPMetaDataOptionsLogoutBypassConfirm    => 1,
@@ -245,7 +295,28 @@ sub op {
                           "http://auth.rp.com/oauth2/rlogoutreturn",
                         oidcRPMetaDataOptionsRedirectUris =>
                           'http://auth.rp.com/?openidconnectcallback=1',
-                    }
+                    },
+
+                    # Logout hosts which would end the CSP directive or policy
+                    map {
+                        my ( $client, $sep ) = @$_;
+                        (
+                            $client => {
+                                oidcRPMetaDataOptionsDisplayName    => $client,
+                                oidcRPMetaDataOptionsClientID       => $client,
+                                oidcRPMetaDataOptionsClientSecret   => $client,
+                                oidcRPMetaDataOptionsIDTokenSignAlg => 'RS256',
+                                oidcRPMetaDataOptionsBypassConsent  => 1,
+                                oidcRPMetaDataOptionsUserIDAttr     => '',
+                                oidcRPMetaDataOptionsLogoutUrl      =>
+                                  "http://auth.$client.com${sep}report-uri/l",
+                                oidcRPMetaDataOptionsLogoutType => 'front',
+                                oidcRPMetaDataOptionsLogoutSessionRequired => 0,
+                                oidcRPMetaDataOptionsRedirectUris          =>
+                                  "http://auth.$client.com/cb",
+                            }
+                        )
+                    } ( [ rp2 => ';' ], [ rp3 => ',' ] )
                 },
                 oidcOPMetaDataOptions           => {},
                 oidcOPMetaDataJSON              => {},

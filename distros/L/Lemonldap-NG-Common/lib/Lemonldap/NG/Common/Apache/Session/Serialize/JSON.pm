@@ -3,7 +3,7 @@ package Lemonldap::NG::Common::Apache::Session::Serialize::JSON;
 use strict;
 use JSON qw(to_json from_json);
 
-our $VERSION = '2.19.0';
+our $VERSION = '2.24.0';
 
 sub serialize {
     my $session = shift;
@@ -38,16 +38,14 @@ sub _unserialize {
     my $tmp;
     eval { $tmp = from_json( $serialized, { allow_nonref => 1 } ) };
     if ($@) {
-        eval {
+        $tmp = eval {
             require Storable;
             $next ||= \&Storable::thaw;
-            return &$next($serialized);
+            $next->($serialized);
         };
-        if ($@) {
 
-            # Error is catched in unserialize
-            return undef;
-        }
+        # Error is catched in unserialize
+        return undef if $@;
     }
     return $tmp;
 }

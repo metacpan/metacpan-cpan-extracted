@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Script::Tree::Leaf;
-$Bitcoin::Crypto::Script::Tree::Leaf::VERSION = '4.006';
+$Bitcoin::Crypto::Script::Tree::Leaf::VERSION = '4.007';
 use v5.14;
 use warnings;
 
@@ -10,12 +10,13 @@ use Bitcoin::Crypto::Types -types;
 use Bitcoin::Crypto::Util::Internal qw(tagged_hash pack_compactsize to_format);
 
 has option 'depth' => (
-	isa => PositiveInt,
+	isa => PositiveOrZeroInt,
 	writer => 1,
 );
 
+# validation according to https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki#cite_note-7
 has option 'leaf_version' => (
-	isa => IntMaxBits [8],
+	isa => (IntMaxBits [8])->where(q{ $_ % 2 == 0 && $_ != 0x50 }),
 );
 
 has option 'script' => (
@@ -28,13 +29,18 @@ has param 'id' => (
 );
 
 has param 'hash' => (
-	coerce => ByteStr,
+	coerce => ByteStrLen [32],
 	lazy => 1,
 );
 
 has field 'path' => (
 	isa => ArrayRef [ByteStr],
-	default => sub { [] },
+	lazy => sub { [] },
+	clearer => -hidden,
+);
+
+with qw(
+	Bitcoin::Crypto::Role::ShallowClone
 );
 
 sub BUILD
@@ -42,6 +48,13 @@ sub BUILD
 	my ($self) = @_;
 
 	$self->hash;    # forces integrity check and fills ->{hash} slot
+}
+
+sub _cloned
+{
+	my ($self) = @_;
+
+	$self->_clear_path;
 }
 
 sub _build_hash
@@ -71,9 +84,18 @@ sub dump
 	push @result, 'Tree leaf ' . to_format [hex => $self->id];
 	push @result, 'hash ' . to_format [hex => $self->hash]
 		unless $self->hash eq $self->id;
-	push @result, 'depth ' . $self->depth;
-	push @result, 'leaf version ' . $self->leaf_version;
-	push @result, 'script: ' . $self->script->dump;
+
+	if ($self->has_depth) {
+		push @result, 'depth ' . $self->depth;
+	}
+
+	if ($self->has_script) {
+		push @result, 'leaf version ' . $self->leaf_version;
+		push @result, 'script: ' . $self->script->dump;
+	}
+	else {
+		push @result, 'leaf is prehashed';
+	}
 
 	return join "\n", @result;
 }
@@ -115,8 +137,9 @@ See L<Bitcoin::Crypto::Script::Tree> for tree usage details.
 
 I<Available in the constructor.>
 
-Optional integer tree depth for this leaf. Minimum depth is 1. If a leaf was
-created by a tree (during tree cache building), its depth is always present.
+Optional integer tree depth for this leaf. Depth must not be negative. If a
+leaf was created by a tree (during tree cache building), its depth is always
+present.
 
 I<predicate:> C<has_depth>
 

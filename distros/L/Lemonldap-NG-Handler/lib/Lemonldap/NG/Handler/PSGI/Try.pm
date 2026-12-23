@@ -3,7 +3,7 @@ package Lemonldap::NG::Handler::PSGI::Try;
 use strict;
 use Mouse;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Handler::PSGI::Router';
 
@@ -100,7 +100,13 @@ sub _run {
     return $self->psgiAdapter(
         sub {
             my $req = $_[0];
-            my $res = $self->_authAndTrace( $req, 1 );
+
+            # goToPortal keeps its arguments instead of building the URL
+            my $res = do {
+                local $req->data->{_tryLazyRedirect} = 1;
+                $self->_authAndTrace( $req, 1 );
+            };
+            my $redirect = delete $req->data->{_tryRedirect};
             if ( $res->[0] < 300 ) {
                 $self->routes( $self->authRoutes );
                 $req->userData( $self->api->data );
@@ -128,6 +134,15 @@ sub _run {
                     $self->routes( $self->unAuthRoutes );
                 }
                 else {
+
+                    # The handler's response is returned: build its
+                    # redirection now
+                    if ($redirect) {
+                        my ( $class, @args ) = @$redirect;
+                        $class->Lemonldap::NG::Handler::Main::goToPortal( $req,
+                            @args );
+                        push @{ $res->[1] }, $req->spliceHdrs;
+                    }
                     return $res;
                 }
             }

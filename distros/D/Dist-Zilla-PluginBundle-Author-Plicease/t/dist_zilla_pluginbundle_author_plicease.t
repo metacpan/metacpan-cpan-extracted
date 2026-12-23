@@ -7,6 +7,10 @@ use Path::Tiny qw( tempdir );
 use File::chdir;
 use experimental qw( signatures );
 
+# the bundle changes behavior under GitHub Actions, so make sure
+# the tests behave the same locally and in CI
+local $ENV{GITHUB_ACTIONS};
+
 # the bundle inspects the current directory, so each call runs
 # configure from inside a fresh dist directory named My-Dist.
 sub bundle ($payload = {}, $files = { Changes => "Revision history for {{\$dist->name}}\n" })
@@ -358,6 +362,18 @@ subtest 'allow_dirty' => sub {
   my($plugins) = bundle({ allow_dirty => [ 'foo.txt' ] });
   is args($plugins, 'Git::Check')->{allow_dirty},  [qw( dist.ini Changes README.md foo.txt )], 'Git::Check';
   is args($plugins, 'Git::Commit')->{allow_dirty}, [qw( dist.ini Changes README.md foo.txt )], 'Git::Commit';
+
+};
+
+subtest 'github actions' => sub {
+
+  skip_all 'test requires git and Dist::Zilla::Plugin::Git' unless $git;
+
+  local $ENV{GITHUB_ACTIONS} = 'true';
+  my($plugins) = bundle();
+  my @names = names($plugins)->@*;
+  ok( (grep { $_ eq 'Git::Check' } @names), 'Git::Check kept' );
+  ok( !(grep { /^Git::(Commit|Tag|Push)$/ } @names), 'Git::Commit, Git::Tag and Git::Push dropped' );
 
 };
 

@@ -1,6 +1,6 @@
 package Lemonldap::NG::Manager::Api::Providers::CasApp;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 package Lemonldap::NG::Manager::Api;
 
@@ -20,7 +20,7 @@ sub getCasAppByConfKey {
     $self->logger->debug("[API] CAS App $confKey configuration requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     my $casApp = $self->_getCasAppByConfKey( $conf, $confKey );
 
@@ -52,7 +52,7 @@ sub findCasAppByConfKey {
         "[API] Find CAS Apps by confKey regexp $pattern requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     my @casApps =
       map { $_ =~ $pattern ? $self->_getCasAppByConfKey( $conf, $_ ) : () }
@@ -79,7 +79,7 @@ sub findCasAppsByServiceUrl {
         "[API] Find CAS Apps by service URL $serviceUrl requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     my $casApp = $self->_getCasAppByServiceUrl( $conf, $serviceUrl );
     return $self->sendError( $req,
@@ -117,7 +117,7 @@ sub addCasApp {
         "[API] Add CAS App with confKey $add->{confKey} requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     return $self->sendError(
         $req,
@@ -136,7 +136,7 @@ sub addCasApp {
         }
     }
 
-    my $res = $self->_pushCasApp( $conf, $add->{confKey}, $add, 1 );
+    my $res = $self->_pushCasApp( $req, $conf, $add->{confKey}, $add, 1 );
 
     return $self->sendError( $req, $res->{msg}, 400 )
       unless ( $res->{res} eq 'ok' );
@@ -162,7 +162,7 @@ sub updateCasApp {
         "[API] CAS App $confKey configuration update requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     my $current = $self->_getCasAppByConfKey( $conf, $confKey );
 
@@ -177,7 +177,7 @@ sub updateCasApp {
     return $self->sendError( $req, $res->{msg}, 409 )
       unless ( $res->{res} eq 'ok' );
 
-    $res = $self->_pushCasApp( $conf, $confKey, $update, 0 );
+    $res = $self->_pushCasApp( $req, $conf, $confKey, $update, 0 );
 
     return $self->sendError( $req, $res->{msg}, 400 )
       unless ( $res->{res} eq 'ok' );
@@ -199,7 +199,7 @@ sub replaceCasApp {
         "[API] CAS App $confKey configuration replace requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     # Return 404 if not found
 
@@ -211,7 +211,7 @@ sub replaceCasApp {
     return $self->sendError( $req, $res->{msg}, 409 )
       unless ( $res->{res} eq 'ok' );
 
-    $res = $self->_pushCasApp( $conf, $confKey, $replace, 1 );
+    $res = $self->_pushCasApp( $req, $conf, $confKey, $replace, 1 );
     return $self->sendError( $req, $res->{msg}, 400 )
       unless ( $res->{res} eq 'ok' );
 
@@ -227,7 +227,7 @@ sub deleteCasApp {
         "[API] CAS App $confKey configuration delete requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     my $delete = $self->_getCasAppByConfKey( $conf, $confKey );
 
@@ -241,7 +241,7 @@ sub deleteCasApp {
     delete $conf->{casAppMetaDataMacros}->{$confKey};
 
     # Save configuration
-    $self->_saveApplyConf($conf);
+    $self->_saveApplyConf( $req, $conf );
 
     return $self->sendJSONresponse( $req, undef, code => 204 );
 }
@@ -320,7 +320,7 @@ sub _isNewCasAppServiceUrlUnique {
     my $newService = $casApp->{options}->{service} || [];
     for my $newServiceUrl (@$newService) {
         if ( $newServiceUrl ne ''
-            && !grep( /^$newServiceUrl$/, @$curServiceUrl ) )
+            && !grep { $_ eq $newServiceUrl } @$curServiceUrl )
         {
             return {
                 res => 'ko',
@@ -337,14 +337,14 @@ sub _isNewCasAppServiceUrlUnique {
 }
 
 sub _pushCasApp {
-    my ( $self, $conf, $confKey, $push, $replace ) = @_;
+    my ( $self, $req, $conf, $confKey, $push, $replace ) = @_;
 
     my $translatedOptions = {};
     if ($replace) {
         $conf->{casAppMetaDataOptions}->{$confKey}      = {};
         $conf->{casAppMetaDataExportedVars}->{$confKey} = {};
         $conf->{casAppMetaDataMacros}->{$confKey}       = {};
-        $translatedOptions = $self->_getDefaultValues('casAppMetaDataNodes');
+        $translatedOptions = $self->_getDefaultValues('casAppMetaDataNode');
     }
 
     if ( defined $push->{options} ) {
@@ -398,7 +398,7 @@ sub _pushCasApp {
 
     # Test new configuration
     my $parser = Lemonldap::NG::Manager::Conf::Parser->new( {
-            refConf => $self->_confAcc->getConf( { noCache => 1 } ),
+            refConf => $self->_getConf,
             newConf => $conf,
             req     => {},
         }
@@ -413,7 +413,7 @@ sub _pushCasApp {
     }
 
     # Save configuration
-    $self->_saveApplyConf($conf);
+    $self->_saveApplyConf( $req, $conf, $confKey );
 
     return { res => 'ok' };
 }

@@ -9,10 +9,10 @@ use Test2::V0;
 
 plan 6;
 
-use Carp qw(confess);
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
+use Local::NamedArgs;
 use Local::PerlcTest qw(
     make_lib_dir
     run_perlc
@@ -99,14 +99,15 @@ subtest 'a require of an isolated namespace by code outside it fails, at the req
     plan 3 * @cases;
 
     for my $case (@cases) {
-        my $test_name           = delete $case->{test_name}           // confess 'test_name is required';
-        my $files               = delete $case->{files}               // confess 'files is required';
-        my $isolated            = delete $case->{isolated}            // confess 'isolated is required';
-        my $options             = delete $case->{options}             // [];
-        my $expected_error      = delete $case->{expected_error}      // confess 'expected_error is required';
-        my $expected_using_file = delete $case->{expected_using_file} // confess 'expected_using_file is required';
+        my $args                = Local::NamedArgs->new(%$case);
+        my $test_name           = $args->get_r('test_name');
+        my $files               = $args->get_r('files');
+        my $isolated            = $args->get_r('isolated');
+        my $options             = $args->get_o( 'options', [] );
+        my $expected_error      = $args->get_r('expected_error');
+        my $expected_using_file = $args->get_r('expected_using_file');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $lib_dir = make_lib_dir($files);
 
@@ -167,11 +168,12 @@ subtest 'a bare require is checked like any other' => sub {
     plan 2 * @cases;
 
     for my $case (@cases) {
-        my $test_name      = delete $case->{test_name}     // confess 'test_name is required';
-        my $required_file  = delete $case->{required_file} // confess 'required_file is required';
-        my $expected_error = delete $case->{expected_error};
+        my $args           = Local::NamedArgs->new(%$case);
+        my $test_name      = $args->get_r('test_name');
+        my $required_file  = $args->get_r('required_file');
+        my $expected_error = $args->get_o('expected_error');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $lib_dir = make_lib_dir(
             {   'App.pm'       => module_source( 'App', "BEGIN { local \$_ = '$required_file'; require; }" ),
@@ -216,17 +218,18 @@ subtest 'require is overridden only with --isolated-namespace-require' => sub {
     );
 
     for my $case (@cases) {
-        my $test_name           = delete $case->{test_name}           // confess 'test_name is required';
-        my $options             = delete $case->{options}             // confess 'options is required';
-        my $expected_overridden = delete $case->{expected_overridden} // confess 'expected_overridden is required';
+        my $args                = Local::NamedArgs->new(%$case);
+        my $test_name           = $args->get_r('test_name');
+        my $options             = $args->get_r('options');
+        my $expected_overridden = $args->get_r('expected_overridden');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $result = run_perlc( '--lib', $lib_dir, '--isolated-namespace', 'QA::', @$options );
 
         is( $result->{exit} ? 0 : 1, $expected_overridden ? 0 : 1, "$test_name: passes only when not overridden" )
             or diag $result->{stderr};
-        is( $result->{stderr} =~ /^CORE::GLOBAL::require is overridden$/m ? 1 : 0,
+        is( $result->{stderr} =~ /^CORE::GLOBAL::require is overridden\n/m ? 1 : 0,
             $expected_overridden, "$test_name: overridden only with it" );
     }
 };
@@ -248,13 +251,13 @@ subtest 'saved in the .perlcrc, and switched off on the command line' => sub {
 
     $result = run_perlc( '--lib', $lib_dir );
     isnt( $result->{exit}, 0, 'the saved one overrides require' );
-    like( $result->{stderr}, qr/^CORE::GLOBAL::require is overridden$/m, 'as the module sees' );
+    like( $result->{stderr}, qr/^CORE::GLOBAL::require is overridden\n/m, 'as the module sees' );
 
     $result = run_perlc( '--lib', $lib_dir, '--no-isolated-namespace-require' );
     is( $result->{exit}, 0, '--no-isolated-namespace-require switches it off' ) or diag $result->{stderr};
 
     $result = run_perlc( qw(config delete), '--lib', $lib_dir, '--no-isolated-namespace-require' );
-    like( $result->{stderr}, qr/^--no-isolated-namespace-require is not saved$/m, 'deleting the opposite is not saved' );
+    like( $result->{stderr}, qr/^--no-isolated-namespace-require is not saved\n/m, 'deleting the opposite is not saved' );
 
     $result = run_perlc( qw(config delete), '--lib', $lib_dir, '--isolated-namespace-require' );
     is( $result->{exit},   0,                             'perlc config delete exits 0' );

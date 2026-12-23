@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Key::Public;
-$Bitcoin::Crypto::Key::Public::VERSION = '4.006';
+$Bitcoin::Crypto::Key::Public::VERSION = '4.007';
 use v5.14;
 use warnings;
 
@@ -58,6 +58,10 @@ sub witness_program
 		},
 		(TAPROOT_WITNESS_VERSION) => sub {
 			my ($self, $params) = @_;
+
+			Bitcoin::Crypto::Exception::AddressGenerate->raise(
+				"trying to get a taproot address with a tweak on already tweaked key"
+			) if defined $params->{tweak_suffix} && $self->taproot_output;
 
 			$self = $self->get_taproot_output_key($params->{tweak_suffix});
 			return $self->get_xonly_key;

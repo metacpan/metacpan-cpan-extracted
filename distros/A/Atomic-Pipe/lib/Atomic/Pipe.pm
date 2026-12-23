@@ -2,12 +2,10 @@ package Atomic::Pipe;
 use strict;
 use warnings;
 
-our $VERSION = '0.033';
+our $VERSION = '0.034';
 
-use IO();
 use IO::Handle();
 use Fcntl();
-use bytes();
 
 BEGIN {
     if (eval { require IO::Select; 1 }) {
@@ -21,9 +19,9 @@ BEGIN {
 use Carp qw/croak confess/;
 use Config qw/%Config/;
 use List::Util qw/min/;
-use Scalar::Util qw/blessed/;
+use Scalar::Util();
 
-use Errno qw/EINTR EAGAIN EPIPE/;
+use Errno qw/EINTR EAGAIN EPIPE ENOTSOCK/;
 my (%RETRY_ERRNO, %NONBLOCK_ERRNO);
 BEGIN {
     %RETRY_ERRNO = (EINTR() => 1);
@@ -60,15 +58,7 @@ BEGIN {
         *DEFAULT_READ_SIZE = sub() { $read_size };
     }
 
-    my $can_thread = 1;
-    $can_thread &&= $] >= 5.008001;
-    $can_thread &&= $Config{'useithreads'};
-
-    # Threads are broken on perl 5.10.0 built with gcc 4.8+
-    if ($can_thread && $] == 5.010000 && $Config{'ccname'} eq 'gcc' && $Config{'gccversion'}) {
-        my @parts = split /\./, $Config{'gccversion'};
-        $can_thread = 0 if $parts[0] > 4 || ($parts[0] == 4 && $parts[1] >= 8);
-    }
+    my $can_thread = $Config{'useithreads'};
 
     $can_thread &&= !$INC{'Devel/Cover.pm'};
 
@@ -84,12 +74,25 @@ BEGIN {
 
     if ($^O eq 'MSWin32') {
         local $@;
-        eval { require Win32::API;     1 } or die "non-blocking on windows requires Win32::API please install it.\n$@";
-        eval { require Win32API::File; 1 } or die "non-blocking on windows requires Win32API::File please install it.\n$@";
+        eval { require Win32::API;     1 } or die "Atomic::Pipe on Windows requires Win32::API, please install it.\n$@";
+        eval { require Win32API::File; 1 } or die "Atomic::Pipe on Windows requires Win32API::File, please install it.\n$@";
         *IS_WIN32 = sub() { 1 };
     }
     else {
         *IS_WIN32 = sub() { 0 };
+    }
+
+    # GNU/Hurd's blocking pipe writes are not atomic once the pipe is nearly
+    # full, but a non-blocking send() is. See _write_burst().
+    if ($^O eq 'gnu') {
+        require Socket;
+        my $flag = Socket::MSG_DONTWAIT();
+        *IS_HURD      = sub() { 1 };
+        *MSG_DONTWAIT = sub() { $flag };
+    }
+    else {
+        *IS_HURD      = sub() { 0 };
+        *MSG_DONTWAIT = sub() { 0 };
     }
 }
 
@@ -99,32 +102,42 @@ use constant WH             => 'wh';
 use constant EOF            => 'eof';
 use constant STATE          => 'state';
 use constant OUT_BUFFER     => 'out_buffer';
+use constant OUT_OWNER      => 'out_owner';
 use constant IN_BUFFER      => 'in_buffer';
 use constant IN_BUFFER_SIZE => 'in_buffer_size';
 use constant READ_BLOCKING  => 'read_blocking';
 use constant WRITE_BLOCKING => 'write_blocking';
-use constant BURST_PREFIX   => 'burst_prefix';
-use constant BURST_POSTFIX  => 'burst_postfix';
-use constant ADJUSTED_DSIZE => 'adjusted_dsize';
-use constant MESSAGE_KEY    => 'message_key';
+use constant MIXED_DATA_MODE => 'mixed_data_mode';
 use constant MIXED_BUFFER   => 'mixed_buffer';
-use constant DELIMITER_SIZE => 'delimiter_size';
 use constant INVALID_STATE  => 'invalid_state';
 use constant HIT_EPIPE      => 'hit_epipe';
 use constant USE_IO_SELECT  => 'use_io_select';
-use constant COMPRESSION                 => 'compression';
-use constant COMPRESSION_LEVEL           => 'compression_level';
-use constant COMPRESSION_DICTIONARY      => 'compression_dictionary';
-use constant COMPRESSION_DICTIONARY_FILE => 'compression_dictionary_file';
-use constant KEEP_COMPRESSED             => 'keep_compressed';
-use constant COMPRESS_LARGE_ONLY         => 'compress_large_only';
-use constant COMPRESSION_THRESHOLD       => 'compression_threshold';
+use constant PARTIAL_TIMEOUT => 'partial_timeout';
+# Bit 30 of the 32-bit part size in a message header marks a message whose
+# string was stored as UTF-8, so the reader can mark it again. Bit 29 marks
+# every part of a message but the first, so the reader can tell a writer that
+# stopped partway through one message and started another. Part sizes never
+# exceed PIPE_BUF, so the high bits are free.
+use constant SIZE_UTF8_FLAG => 0x40000000;
+use constant SIZE_CONT_FLAG => 0x20000000;
+use constant SIZE_MASK      => 0x1FFFFFFF;
 
-# High bit of the 32-bit part size in a message header. Part sizes never exceed
-# PIPE_BUF, so the bit is free; it marks the parts of a compressed message when
-# compress_large_only is in use.
-use constant SIZE_COMPRESSED_FLAG => 0x80000000;
-use constant SIZE_MASK            => 0x7FFFFFFF;
+# Mixed data mode frames. Each burst and message part starts with
+# FRAME_START and a type byte. A burst follows that with a 2-byte length,
+# so it holds at most MAX_BURST bytes. A message part follows it with its
+# 16-byte header. Both then carry a 4-byte check of that length or header, so
+# printed binary that happens to hold FRAME_START and a type byte is not
+# taken for a frame. Neither has an end marker.
+use constant FRAME_START   => "\x0E";    # Shift out
+use constant FRAME_MESSAGE => "\x10";    # Data link escape
+use constant FRAME_BURST   => "\x11";    # Device control 1
+use constant MAX_BURST     => 0xFFFF;
+use constant FRAME_CHECK   => 0xA55A3CC3;
+use constant BURST_HEAD    => 8;     # FRAME_START, type, length, check
+use constant MESSAGE_HEAD  => 22;    # FRAME_START, type, header, check
+
+my $psize = 16;    # pack('l2L2'): pid, tid, part id, size
+my $dsize = PIPE_BUF - $psize;
 
 sub wh  { shift->{+WH} }
 sub rh  { shift->{+RH} }
@@ -145,6 +158,8 @@ sub use_io_select {
     my $self = shift;
     if (@_) {
         croak "IO::Select is not installed, cannot enable use_io_select" if $_[0] && !HAVE_IO_SELECT;
+        croak "Cannot turn off use_io_select while partial_timeout is set"
+            if !$_[0] && $self->{+PARTIAL_TIMEOUT} && $self->{+RH};
         $self->{+USE_IO_SELECT} = $_[0] ? 1 : 0;
         delete $self->{_select} unless $_[0];
     }
@@ -153,22 +168,91 @@ sub use_io_select {
     return defined($val) ? ($val ? 1 : 0) : IS_WIN32 ? 0 : 1;
 }
 
-sub compression                 { $_[0]->{+COMPRESSION} }
-sub compression_level           { $_[0]->{+COMPRESSION_LEVEL} }
-sub compression_dictionary      { $_[0]->{+COMPRESSION_DICTIONARY} }
-sub compression_dictionary_file { $_[0]->{+COMPRESSION_DICTIONARY_FILE} }
-sub keep_compressed             { $_[0]->{+KEEP_COMPRESSED} ? 1 : 0 }
-# The threshold in effect (default included) while compress_large_only is on.
-sub compression_threshold {
+sub partial_timeout {
     my $self = shift;
-    return undef unless $self->compress_large_only;
-    return $self->_large_threshold;
+
+    croak "Not a reader" unless $self->{+RH};
+
+    if (@_) {
+        my ($seconds) = @_;
+        if (defined $seconds) {
+            croak "partial_timeout must be a positive number of seconds"
+                unless Scalar::Util::looks_like_number($seconds) && $seconds > 0;
+            croak "partial_timeout is not supported on Windows" if IS_WIN32;
+            croak "partial_timeout requires use_io_select" unless $self->use_io_select;
+        }
+        $self->{+PARTIAL_TIMEOUT} = $seconds;
+        delete $self->{+STATE}->{watch} if $self->{+STATE};    # clocks restart
+    }
+
+    return $self->{+PARTIAL_TIMEOUT};
 }
 
-sub compress_large_only {
-    my $self = shift;
-    return 1 if $self->{+COMPRESS_LARGE_ONLY} || defined $self->{+COMPRESSION_THRESHOLD};
-    return 0;
+# Seconds for partial_timeout, from the monotonic clock where the system has
+# one. The first call loads Time::HiRes, picks the clock and replaces _now()
+# with it, so later calls skip the choice and a sub call.
+sub _now {
+    require Time::HiRes;
+    my $mono = eval { Time::HiRes::CLOCK_MONOTONIC() };
+    my $clock = (defined($mono) && eval { Time::HiRes::clock_gettime($mono); 1 })
+        ? sub { Time::HiRes::clock_gettime($mono) }
+        : \&Time::HiRes::time;
+
+    no warnings 'redefine';
+    *_now = $clock;
+    return $clock->();
+}
+
+# With partial_timeout, give up on messages whose writer had room to send the
+# rest and did not within the timeout. The clock for a message starts once
+# its writer had room: the reader found the pipe empty ($drained), or read a
+# pipe's worth since the message's last part. Returns how many messages were
+# given up on, and the seconds until the next deadline (undef with none
+# pending).
+sub _check_partials {
+    my ($self, $drained) = @_;
+
+    my $state   = $self->{+STATE};
+    my $buffers = $state && $state->{buffers};
+    unless ($buffers && %$buffers) {
+        delete $state->{watch} if $state;
+        return (0, undef);
+    }
+
+    my $timeout = $self->{+PARTIAL_TIMEOUT};
+    my $read    = $self->{_bytes_read} // 0;
+    my $cycle   = $self->size || DEFAULT_READ_SIZE();
+    my $now     = _now();
+    my $watch   = $state->{watch} //= {};
+
+    delete $watch->{$_} for grep { !exists $buffers->{$_} } keys %$watch;
+
+    my ($expired, $wait) = (0, undef);
+    for my $tag (sort keys %$buffers) {
+        my $parts = @{$state->{parts}->{$tag}};
+        my $rec   = $watch->{$tag};
+        $rec = $watch->{$tag} = {parts => $parts, read => $read} unless $rec && $rec->{parts} == $parts;
+        $rec->{start} //= $now if $drained || $read - $rec->{read} >= $cycle;
+
+        my $left = defined($rec->{start}) ? $rec->{start} + $timeout - $now : $timeout;
+        if ($left <= 0) {
+            # The deadline passed, but the rest of the message may already be
+            # in the pipe. Give up only once the pipe is empty, or after
+            # another pipe's worth has been read.
+            $rec->{due} //= $read;
+            if ($drained || $read - $rec->{due} >= $cycle) {
+                delete $watch->{$tag};
+                $self->_lose_partial($tag, 'timed out waiting for the rest of the message');
+                $expired++;
+                next;
+            }
+            $left = 0;
+        }
+
+        $wait = $left if !defined($wait) || $left < $wait;
+    }
+
+    return ($expired, $wait);
 }
 
 sub fill_buffer {
@@ -187,10 +271,40 @@ sub fill_buffer {
     my $use_select = $self->use_io_select;
 
     if ($use_select) {
-        my $sel = $self->{_select} //= IO::Select->new($rh);
+        my $sel      = $self->{_select} //= IO::Select->new($rh);
         my $blocking = $self->{+READ_BLOCKING} // 1;
-        my @ready = $sel->can_read($blocking ? undef : 0);
-        return 0 unless @ready;
+        my $timeout  = $self->{+PARTIAL_TIMEOUT};
+
+        while (1) {
+            my ($expired, $wait) = $timeout ? $self->_check_partials(0) : (0, undef);
+            return 0 if $expired;
+
+            # Look without waiting first, so an empty pipe is seen as empty
+            # even when other writers keep a blocking wait short.
+            if ($timeout || !$blocking) {
+                local $! = 0;
+                last if $sel->can_read(0);
+
+                # A select error is left for the sysread below to report.
+                last if $! && !$RETRY_ERRNO{0 + $!};
+
+                # Nothing to read: the pipe is empty, so every writer had room.
+                if ($timeout && !$RETRY_ERRNO{0 + $!}) {
+                    ($expired, $wait) = $self->_check_partials(1);
+                    return 0 if $expired;
+                }
+                return 0 unless $blocking;
+            }
+
+            # A blocking reader waits no longer than the next deadline.
+            local $! = 0;
+            last if $sel->can_read($wait);
+
+            # A signal or the deadline ended the wait, so wait again. A
+            # select error is left for the sysread below to report.
+            next if !$! || $RETRY_ERRNO{0 + $!};
+            last;
+        }
     }
     elsif (IS_WIN32 && defined($self->{+READ_BLOCKING}) && !$self->{+READ_BLOCKING}) {
         $to_read = min($self->_win32_pipe_ready(), $to_read);
@@ -202,17 +316,15 @@ sub fill_buffer {
         my $rbuff = '';
         my $got = sysread($rh, $rbuff, $to_read);
         unless(defined $got) {
-            return 0 if $NONBLOCK_ERRNO{0 + $!}; # NON-BLOCKING
-            if ($RETRY_ERRNO{0 + $!}) {
-                next unless $use_select; # retry on EINTR in fallback mode
-                return 0;               # IO::Select handles EINTR
-            }
-            $self->throw_invalid("$!");
+            return 0 if $NONBLOCK_ERRNO{0 + $!};    # Non-blocking, nothing to read
+            next if $RETRY_ERRNO{0 + $!};           # A signal interrupted the read
+            croak "Could not read from the pipe: $!";
         }
 
         if ($got) {
             $self->{+IN_BUFFER} .= $rbuff;
             $self->{+IN_BUFFER_SIZE} += $got;
+            $self->{_bytes_read} += $got if $self->{+PARTIAL_TIMEOUT};
             return $got;
         }
         else {
@@ -220,101 +332,6 @@ sub fill_buffer {
             return 0;
         }
     }
-
-    return 0;
-}
-
-# Must forward %params: callers rely on eof_invalid to turn a truncated
-# message at EOF into an exception instead of a clean-looking EOF.
-sub _get_from_buffer  { my $self = shift; $self->_from_buffer(@_, remove => 1) }
-sub _peek_from_buffer { shift->_from_buffer(@_) }
-
-sub _from_buffer {
-    my $self = shift;
-    my ($size, %params) = @_;
-
-    unless ($self->{+IN_BUFFER_SIZE} && $self->{+IN_BUFFER_SIZE} >= $size) {
-        # Keep reading while reads return data: with a read_size smaller than
-        # what is needed, one read is not enough, and a blocking caller would
-        # otherwise get undef (which looks like EOF) in the middle of a
-        # message. fill_buffer returns 0 at EOF and when a non-blocking read
-        # finds nothing, which ends the loop.
-        1 while ($self->{+IN_BUFFER_SIZE} // 0) < $size && $self->fill_buffer;
-        unless($self->{+IN_BUFFER_SIZE} >= $size) {
-            return unless $params{eof_invalid} && $self->{+EOF};
-            $self->throw_invalid($params{eof_invalid});
-        }
-    }
-
-    my $out;
-
-    if ($params{remove}) {
-        $self->{+IN_BUFFER_SIZE} -= $size;
-        $out = substr($self->{+IN_BUFFER}, 0, $size, '');
-    }
-    else {
-        $out = substr($self->{+IN_BUFFER}, 0, $size);
-    }
-
-    return $out;
-}
-
-sub _has_dict {
-    return defined($_[0]->{+COMPRESSION_DICTIONARY})
-        || defined($_[0]->{+COMPRESSION_DICTIONARY_FILE});
-}
-
-# NOTE: raw zstd dictionaries do not embed a dict-ID, so a mismatched peer
-# dict will silently decode to garbage rather than fail. Both ends must agree
-# on byte-identical dictionary content.
-sub _build_cdict {
-    my $self = shift;
-    my $level = $self->{+COMPRESSION_LEVEL} // 3;
-    require Compress::Zstd::CompressionDictionary;
-    if (defined(my $path = $self->{+COMPRESSION_DICTIONARY_FILE})) {
-        return Compress::Zstd::CompressionDictionary->new_from_file($path, $level);
-    }
-    return Compress::Zstd::CompressionDictionary->new($self->{+COMPRESSION_DICTIONARY}, $level);
-}
-
-sub _build_ddict {
-    my $self = shift;
-    require Compress::Zstd::DecompressionDictionary;
-    if (defined(my $path = $self->{+COMPRESSION_DICTIONARY_FILE})) {
-        return Compress::Zstd::DecompressionDictionary->new_from_file($path);
-    }
-    return Compress::Zstd::DecompressionDictionary->new($self->{+COMPRESSION_DICTIONARY});
-}
-
-sub _compress {
-    my ($self, $data) = @_;
-    if ($self->_has_dict) {
-        require Compress::Zstd::CompressionContext;
-        my $ctx   = $self->{_compression_ctx}   //= Compress::Zstd::CompressionContext->new;
-        my $cdict = $self->{_compression_cdict} //= $self->_build_cdict;
-        return $ctx->compress_using_dict($data, $cdict);
-    }
-    return Compress::Zstd::compress($data, $self->{+COMPRESSION_LEVEL} // 3);
-}
-
-sub _decompress {
-    my ($self, $data) = @_;
-    my $out;
-    if ($self->_has_dict) {
-        require Compress::Zstd::DecompressionContext;
-        my $ctx   = $self->{_decompression_ctx}   //= Compress::Zstd::DecompressionContext->new;
-        my $ddict = $self->{_decompression_ddict} //= $self->_build_ddict;
-        $out = $ctx->decompress_using_dict($data, $ddict);
-    }
-    else {
-        # A reader without compression configured can still receive messages
-        # flagged as compressed by a compress_large_only writer.
-        $self->throw_invalid("Received a compressed message but Compress::Zstd is not installed")
-            unless eval { require Compress::Zstd; 1 };
-        $out = Compress::Zstd::decompress($data);
-    }
-    $self->throw_invalid("zstd decompression failed") unless defined $out;
-    return $out;
 }
 
 sub eof {
@@ -322,25 +339,29 @@ sub eof {
 
     $self->throw_invalid() if $self->{+INVALID_STATE};
 
+    # Anything buffered means not EOF, and reading first would make a blocking
+    # reader wait for more data while it already has some.
+    return 0 if $self->_buffered;
     return 0 if $self->fill_buffer;
-    return $self->_drained;
+    return $self->{+EOF} ? 1 : 0;
 }
 
-# Same answer as eof() but without reading more data. Internal loops must use
-# this: eof() pulls another read into in_buffer on every call, so calling it
-# per pass drains the whole pipe into memory.
-sub _drained {
+# True when data, a message being assembled, or an unreported error is
+# waiting in the buffers.
+sub _buffered {
     my $self = shift;
 
-    return 0 unless $self->{+EOF};
-    return 0 if $self->{+IN_BUFFER_SIZE};
+    return 1 if $self->{+IN_BUFFER_SIZE};
 
-    if (my $buffer = $self->{+MIXED_BUFFER}) {
-        return 0 if defined($buffer->{lines}) && length($buffer->{lines});
-        return 0 if defined($buffer->{burst}) && length($buffer->{burst});
+    if (my $state = $self->{+STATE}) {
+        return 1 if $state->{errors};
+        return 1 if $state->{buffers} && %{$state->{buffers}};
     }
 
-    return 1;
+    my $buffer = $self->{+MIXED_BUFFER};
+    return 1 if $buffer && length($buffer->{lines});
+
+    return 0;
 }
 
 sub _fh_mode {
@@ -348,6 +369,9 @@ sub _fh_mode {
     my ($fh) = @_;
 
     my $mode = fcntl($fh, Fcntl::F_GETFL(), 0) // return undef;
+
+    # Only the access mode counts. Other flags, such as O_NONBLOCK, may be set.
+    $mode &= eval { Fcntl::O_ACCMODE() } // 3;
     return '<&' if $mode == Fcntl::O_RDONLY();
     return '>&' if $mode == Fcntl::O_WRONLY();
     return undef;
@@ -359,50 +383,26 @@ my %MODE_TO_DIR = (
     '>&'  => WH(),
     '>&=' => WH(),
 );
-sub _mode_to_dir {
-    my $self = shift;
-    my ($mode) = @_;
-    return $MODE_TO_DIR{$mode};
-}
 
-# compress_large_only (or a compression_threshold) turns compression on when
-# no algorithm was given.
-sub _implied_compression {
-    my ($class, $params) = @_;
-    return $params->{+COMPRESSION} if defined $params->{+COMPRESSION};
-    return 'zstd' if $params->{+COMPRESS_LARGE_ONLY} || defined $params->{+COMPRESSION_THRESHOLD};
-    return undef;
-}
+# Options the constructors accept.
+my %PARAMS = map { $_ => 1 } qw/mixed_data_mode partial_timeout read_blocking read_size use_io_select write_blocking/;
 
 sub _check_params {
-    my ($class, %params) = @_;
-    croak "IO::Select is not installed, cannot enable use_io_select"
-        if $params{+USE_IO_SELECT} && !HAVE_IO_SELECT;
+    my ($class, $params) = @_;
 
-    $params{+COMPRESSION} = $class->_implied_compression(\%params);
-
-    if (defined(my $algo = $params{+COMPRESSION})) {
-        croak "Unknown compression algorithm '$algo'" unless $algo eq 'zstd';
-        croak "compression => 'zstd' requires Compress::Zstd"
-            unless eval { require Compress::Zstd; 1 };
+    for my $key (sort keys %$params) {
+        croak "Unknown option '$key'. Valid options: " . join(', ', sort keys %PARAMS) unless $PARAMS{$key};
     }
 
-    croak "compression_dictionary and compression_dictionary_file are mutually exclusive"
-        if defined($params{+COMPRESSION_DICTIONARY}) && defined($params{+COMPRESSION_DICTIONARY_FILE});
-
-    croak "compression_dictionary requires compression to be enabled"
-        if (defined($params{+COMPRESSION_DICTIONARY}) || defined($params{+COMPRESSION_DICTIONARY_FILE}))
-            && !defined($params{+COMPRESSION});
-
-    croak "compression_threshold must be a non-negative integer"
-        if defined($params{+COMPRESSION_THRESHOLD}) && $params{+COMPRESSION_THRESHOLD} !~ m/^\d+$/;
+    croak "IO::Select is not installed, cannot enable use_io_select"
+        if $params->{+USE_IO_SELECT} && !HAVE_IO_SELECT;
 }
 
 sub read_fifo {
     my $class = shift;
     my ($fifo, %params) = @_;
 
-    $class->_check_params(%params);
+    $class->_check_params(\%params);
     croak "File '$fifo' is not a pipe (-p check)" unless -p $fifo;
 
     open(my $fh, '+<', $fifo) or die "Could not open fifo ($fifo) for reading: $!";
@@ -415,7 +415,7 @@ sub write_fifo {
     my $class = shift;
     my ($fifo, %params) = @_;
 
-    $class->_check_params(%params);
+    $class->_check_params(\%params);
     croak "File '$fifo' is not a pipe (-p check)" unless -p $fifo;
 
     open(my $fh, '>', $fifo) or die "Could not open fifo ($fifo) for writing: $!";
@@ -429,16 +429,16 @@ sub from_fh {
 
     # Mode is optional: from_fh($fh, %params) or from_fh($mode, $fh, %params).
     my $mode;
-    $mode = shift if @_ && !ref($_[0]) && $MODE_TO_DIR{$_[0]};
+    $mode = shift if @_ && !ref($_[0]) && $_[0] =~ /^[<>+]/;
     my $ifh = shift;
     my %params = @_;
 
-    $class->_check_params(%params);
+    $class->_check_params(\%params);
 
     croak "Filehandle is not a pipe (-p check)" unless -p $ifh;
 
     $mode //= $class->_fh_mode($ifh) // croak "Could not determine filehandle mode, please specify '>&' or '<&'";
-    my $dir = $class->_mode_to_dir($mode) // croak "Invalid mode: $mode";
+    my $dir = $MODE_TO_DIR{$mode} // croak "Invalid mode: $mode";
 
     open(my $fh, $mode, $ifh) or croak "Could not clone ($mode) filehandle: $!";
     binmode($fh);
@@ -450,9 +450,9 @@ sub from_fd {
     my $class = shift;
     my ($mode, $fd, %params) = @_;
 
-    $class->_check_params(%params);
+    $class->_check_params(\%params);
 
-    my $dir = $class->_mode_to_dir($mode) // croak "Invalid mode: $mode";
+    my $dir = $MODE_TO_DIR{$mode} // croak "Invalid mode: $mode";
     open(my $fh, $mode, $fd) or croak "Could not open ($mode) fd$fd: $!";
 
     croak "Filehandle is not a pipe (-p check)" unless -p $fh;
@@ -465,16 +465,18 @@ sub _new_from_params {
     my ($class, $params, @handles) = @_;
 
     my $mixed = delete $params->{mixed_data_mode};
-
-    # Remember when compression was switched on only because of
-    # compress_large_only, so turning that off can switch it back off.
-    unless (defined $params->{+COMPRESSION}) {
-        my $algo = $class->_implied_compression($params);
-        @{$params}{+COMPRESSION, '_compression_implied'} = ($algo, 1) if defined $algo;
-    }
+    my $rb    = delete $params->{+READ_BLOCKING};
+    my $wb    = delete $params->{+WRITE_BLOCKING};
+    my $pt    = delete $params->{+PARTIAL_TIMEOUT};
 
     my $self = bless({%$params, @handles}, $class);
     $self->set_mixed_data_mode() if $mixed;
+
+    # Each end takes its own option and ignores the other, so pair() can pass
+    # both to both. After mixed mode, which makes a reader non-blocking.
+    $self->read_blocking($rb)  if defined($rb) && $self->{+RH};
+    $self->write_blocking($wb) if defined($wb) && $self->{+WH};
+    $self->partial_timeout($pt) if defined($pt) && $self->{+RH};
 
     return $self;
 }
@@ -483,7 +485,7 @@ sub new {
     my $class = shift;
     my (%params) = @_;
 
-    $class->_check_params(%params);
+    $class->_check_params(\%params);
 
     my ($rh, $wh);
     pipe($rh, $wh) or die "Could not create pipe: $!";
@@ -498,7 +500,7 @@ sub pair {
     my $class = shift;
     my (%params) = @_;
 
-    $class->_check_params(%params);
+    $class->_check_params(\%params);
 
     my ($rh, $wh);
     pipe($rh, $wh) or die "Could not create pipe: $!";
@@ -519,333 +521,160 @@ sub set_mixed_data_mode {
 
     $self->read_blocking(0) if $self->{+RH};
 
-    $self->{+BURST_PREFIX}  //= "\x0E";    # Shift out
-    $self->{+BURST_POSTFIX} //= "\x0F";    # Shift in
-    $self->{+MESSAGE_KEY}   //= "\x10";    # Data link escape
+    $self->{+MIXED_DATA_MODE} = 1;
 }
 
-sub set_compression {
-    my $self = shift;
-    my ($algo, $level) = @_;
-
-    # An explicit call makes the compression setting the caller's own.
-    delete $self->{_compression_implied};
-
-    if (!defined $algo) {
-        delete $self->{+COMPRESSION};
-        delete $self->{+COMPRESSION_LEVEL};
-        delete $self->{_compression_ctx};
-        delete $self->{_compression_cdict};
-        delete $self->{_decompression_ctx};
-        delete $self->{_decompression_ddict};
-        delete $self->{_compress_cache};
-        return;
-    }
-
-    croak "Unknown compression algorithm '$algo'" unless $algo eq 'zstd';
-    croak "compression => 'zstd' requires Compress::Zstd"
-        unless eval { require Compress::Zstd; 1 };
-
-    $self->{+COMPRESSION}       = $algo;
-    # Omitted $level preserves the previously set level; pass undef to
-    # set_compression(undef) first if a full reset back to the default is desired.
-    $self->{+COMPRESSION_LEVEL} = $level if defined $level;
-
-    # Cached objects depend on level / dict; force rebuild.
-    delete $self->{_compression_ctx};
-    delete $self->{_compression_cdict};
-    delete $self->{_decompression_ctx};
-    delete $self->{_decompression_ddict};
-    delete $self->{_compress_cache};
-
+# Turn the bytes of a message sent with SIZE_UTF8_FLAG back into the string the
+# writer had, stored as UTF-8 just as it was sent. Modifies the argument.
+sub _mark_utf8 {
+    utf8::decode($_[1]);
+    utf8::upgrade($_[1]);
     return;
-}
-
-sub set_compression_dictionary {
-    my ($self, $bytes) = @_;
-    if (defined $bytes) {
-        croak "compression_dictionary requires compression to be enabled"
-            unless defined $self->{+COMPRESSION};
-        $self->{+COMPRESSION_DICTIONARY} = $bytes;
-        delete $self->{+COMPRESSION_DICTIONARY_FILE};
-    }
-    else {
-        delete $self->{+COMPRESSION_DICTIONARY};
-    }
-    delete $self->{_compression_cdict};
-    delete $self->{_decompression_ddict};
-    delete $self->{_compress_cache};
-    return;
-}
-
-sub set_compression_dictionary_file {
-    my ($self, $path) = @_;
-    if (defined $path) {
-        croak "compression_dictionary requires compression to be enabled"
-            unless defined $self->{+COMPRESSION};
-        $self->{+COMPRESSION_DICTIONARY_FILE} = $path;
-        delete $self->{+COMPRESSION_DICTIONARY};
-    }
-    else {
-        delete $self->{+COMPRESSION_DICTIONARY_FILE};
-    }
-    delete $self->{_compression_cdict};
-    delete $self->{_decompression_ddict};
-    delete $self->{_compress_cache};
-    return;
-}
-
-sub set_keep_compressed {
-    my ($self, $val) = @_;
-    $self->{+KEEP_COMPRESSED} = $val ? 1 : 0;
-    return;
-}
-
-sub set_compress_large_only {
-    my ($self, $val, $threshold) = @_;
-
-    unless ($val) {
-        delete $self->{+COMPRESS_LARGE_ONLY};
-        delete $self->{+COMPRESSION_THRESHOLD};
-
-        # Undo what turning it on did: if compression was only on because of
-        # compress_large_only, switch it off; an explicit setting stays.
-        $self->set_compression(undef) if $self->{_compression_implied};
-        return;
-    }
-
-    croak "compression_threshold must be a non-negative integer"
-        if defined($threshold) && $threshold !~ m/^\d+$/;
-
-    # Turn compression on if it is not already (croaks without Compress::Zstd).
-    unless (defined $self->{+COMPRESSION}) {
-        $self->set_compression('zstd');
-        $self->{_compression_implied} = 1;
-    }
-
-    $self->{+COMPRESS_LARGE_ONLY} = 1;
-    if (defined $threshold) { $self->{+COMPRESSION_THRESHOLD} = $threshold }
-    else                    { delete $self->{+COMPRESSION_THRESHOLD} }
-
-    return;
-}
-
-# Messages longer than this are compressed under compress_large_only. The
-# default is the largest payload that fits in one atomic part, so only messages
-# that would otherwise be split are compressed.
-sub _large_threshold {
-    my $self = shift;
-    return $self->{+COMPRESSION_THRESHOLD} // ($self->{+ADJUSTED_DSIZE} // $self->_adjusted_dsize);
-}
-
-# Bursts and legacy (unflagged) messages are compressed iff compression is on
-# and compress_large_only is not.
-sub _compress_all {
-    my $self = shift;
-    return 0 unless $self->{+COMPRESSION};
-    return 0 if $self->{+COMPRESS_LARGE_ONLY} || defined $self->{+COMPRESSION_THRESHOLD};
-    return 1;
-}
-
-# Length of the longest suffix of $buf that is a proper prefix of $delim: the
-# bytes that may be the start of a delimiter split across reads. Anything else
-# can be handed on right away.
-sub _partial_suffix {
-    my ($buf, $delim) = @_;
-    for my $k (reverse 1 .. min(length($delim) - 1, length($buf))) {
-        return $k if substr($buf, -$k) eq substr($delim, 0, $k);
-    }
-    return 0;
-}
-
-sub _mixed_message_result {
-    my ($self, $message, $flagged) = @_;
-
-    return (message => $message) unless $flagged || $self->_compress_all;
-
-    my $decompressed = $self->_decompress($message);
-    return (message => $decompressed, compressed => $message) if $self->{+KEEP_COMPRESSED};
-    return (message => $decompressed);
 }
 
 sub get_line_burst_or_data {
     my $self = shift;
     my %params = @_;
 
-    my $rh = $self->{+RH} // croak "Not a read handle";
+    $self->{+RH} // croak "Not a read handle";
+    croak "Not in mixed_data_mode" unless $self->{+MIXED_DATA_MODE};
 
-    my $prefix  = $self->{+BURST_PREFIX}  // croak "missing 'burst_prefix', not in mixed_data_mode";
-    my $postfix = $self->{+BURST_POSTFIX} // croak "missing 'burst_postfix', not in mixed_data_mode";
-    my $key     = $self->{+MESSAGE_KEY}   // croak "missing 'message_key', not in mixed_data_mode";
-
-    my $buffer = $self->{+MIXED_BUFFER} //= {
-        lines      => '',
-        burst      => '',
-        in_burst   => 0,
-        in_message => 0,
-        strip_term => 0,
-    };
-
-    my $peek;
+    my $buffer = $self->{+MIXED_BUFFER} //= {lines => ''};
 
     while (1) {
-        $self->throw_invalid('Incomplete message received before EOF')
-            if $self->_drained && (keys(%{$self->{+STATE}->{buffers}}) || keys (%{$self->{+STATE}->{parts}}));
-
-        if($buffer->{lines} || length($buffer->{lines})) {
-            # Look for a complete line
-            my ($line, $term);
-            ($line, $term, $buffer->{lines}) = split /(\r?\n|\r\n?)/, $buffer->{lines}, 2;
-
-            return (line => "${line}${term}") if $term;
-            return (line => $line) if $self->{+EOF} && !$self->{+IN_BUFFER_SIZE} && defined($line) && length($line);
-
-            $buffer->{lines} = $line;
-            $peek = $line if $params{peek_line} && defined($line) && length($line);
+        # An error is queued as soon as its frame is taken, so it is next in
+        # the stream. The one exception is unfinished line text before a
+        # frame cut off at EOF, which came first.
+        if ($self->{+STATE} && $self->{+STATE}->{errors}) {
+            return (line => substr($buffer->{lines}, 0, length($buffer->{lines}), ''))
+                if $self->{+EOF} && !$self->{+IN_BUFFER_SIZE} && length($buffer->{lines});
+            return (error => $self->_next_error);
         }
 
-        if ($buffer->{in_message}) {
-            my ($id, $message, $flagged) = $self->_extract_message(one_part_only => 1);
-
-            unless(defined $id) {
-                $self->throw_invalid('Incomplete burst data received before end of pipe')
-                    if $self->{+EOF} && !$self->{+IN_BUFFER_SIZE};
-
-                my $before = $self->{+IN_BUFFER_SIZE};
-                $self->fill_buffer;
-                next if $self->{+EOF} || $self->{+IN_BUFFER_SIZE} > $before;
-
-                # Not EOF and no new bytes arrived: another pass cannot make
-                # progress. Return empty so a non-blocking caller can wait and
-                # retry instead of spinning inside this call.
-                return;
+        # Everything before the next frame is line data.
+        if ($self->{+IN_BUFFER_SIZE}) {
+            my $at = index($self->{+IN_BUFFER}, FRAME_START);
+            $at = $self->{+IN_BUFFER_SIZE} if $at < 0;
+            if ($at) {
+                $buffer->{lines} .= substr($self->{+IN_BUFFER}, 0, $at, '');
+                $self->{+IN_BUFFER_SIZE} -= $at;
             }
-
-            $buffer->{strip_term}++;
-            $buffer->{in_message} = 0;
-            return $self->_mixed_message_result($message, $flagged) if defined $message;
         }
 
-        if ($buffer->{strip_term}) {
-            my $term = $self->_get_from_buffer(length($postfix), eof_invalid => 'EOF before message terminator') // return;
+        if (length($buffer->{lines})) {
+            # A line ends at \n, \r\n, or a lone \r. index and 4-arg substr
+            # keep this linear: split or a regex match would copy the rest of
+            # the buffer for every line.
+            my $nl  = index($buffer->{lines}, "\n");
+            my $cr  = index($nl < 0 ? $buffer->{lines} : substr($buffer->{lines}, 0, $nl), "\r");
+            my $end = ($cr >= 0 && $cr != $nl - 1) ? $cr + 1 : $nl + 1;
 
-            $self->throw_invalid("No message terminator") unless $term eq $postfix;
-            $buffer->{strip_term}--;
+            # A lone \r at the very end may be the first half of a \r\n split
+            # across reads, so wait for the next byte. Do not wait when a frame
+            # already follows it or no more data is coming.
+            $end = 0
+                if $cr + 1 == $end && $end == length($buffer->{lines})
+                && !$self->{+IN_BUFFER_SIZE} && !$self->{+EOF};
+
+            return (line => substr($buffer->{lines}, 0, $end, '')) if $end;
+
+            return (line => substr($buffer->{lines}, 0, length($buffer->{lines}), ''))
+                if $self->{+EOF} && !$self->{+IN_BUFFER_SIZE};
         }
 
-        if ($buffer->{in_burst}) {
-            # undef here means a non-blocking read found nothing (EOF throws);
-            # looping again cannot make progress.
-            my $first = $self->_peek_from_buffer(1, eof_invalid => 'Incomplete burst data received before end of pipe');
-            unless (defined $first) {
-                return (peek => $peek) if $peek;
-                return;
-            }
-
-            # Only the first byte of a burst can be the message key; later
-            # reads continuing a burst are data.
-            if ($first eq $key && !length($buffer->{burst} // '')) {
-                # Fast path: the whole part (key, header, payload, postfix) is
-                # already buffered, so take it in one step.
-                if (my @part = $self->_take_part(length($key), $postfix)) {
-                    $buffer->{in_burst} = 0;
-                    my ($message, $flagged) = $self->_assemble(@part);
-                    next unless defined $message;
-                    return $self->_mixed_message_result($message, $flagged);
-                }
-
-                $self->_get_from_buffer(1); # Strip the key
-                $buffer->{in_message} = 1;
-                $buffer->{in_burst} = 0;
-                next;
-            }
-
-            # Consume with index + 4-arg substr: chopping the front of a
-            # string is O(1) in perl, while split would copy the remainder of
-            # the buffer every time, making a large buffer quadratic.
-            $buffer->{burst} //= '';
-            my $term;
-            my $at = index($self->{+IN_BUFFER}, $postfix);
-            if ($at < 0) {
-                # Keep a possible partial postfix at the end of the buffer so
-                # a multi-byte postfix split across reads is still found.
-                my $keep = _partial_suffix($self->{+IN_BUFFER}, $postfix);
-                my $take = length($self->{+IN_BUFFER}) - $keep;
-                $buffer->{burst} .= substr($self->{+IN_BUFFER}, 0, $take, '') if $take;
-            }
-            else {
-                $buffer->{burst} .= substr($self->{+IN_BUFFER}, 0, $at, '') if $at;
-                $term = substr($self->{+IN_BUFFER}, 0, length($postfix), '');
-            }
-
-            if (defined $term) {
-                $self->{+IN_BUFFER_SIZE} = length($self->{+IN_BUFFER});
-                $buffer->{in_burst} = 0;
-                my $compressed = delete $buffer->{burst};
-                if ($self->_compress_all) {
-                    my $decompressed = $self->_decompress($compressed);
-                    return (burst => $decompressed, compressed => $compressed)
-                        if $self->{+KEEP_COMPRESSED};
-                    return (burst => $decompressed);
-                }
-                return (burst => $compressed);
-            }
-
-            # The rest of the burst is not here yet. Read more and stay in the
-            # burst; falling through would treat the next read as line data.
-            $self->{+IN_BUFFER_SIZE} = length($self->{+IN_BUFFER});
-            $self->throw_invalid('Incomplete burst data received before end of pipe') if $self->{+EOF};
-            next if $self->fill_buffer;
-            $self->throw_invalid('Incomplete burst data received before end of pipe') if $self->{+EOF};
-            return (peek => $peek) if $peek;
-            return;
+        if ($self->{+IN_BUFFER_SIZE}) {
+            my $got = $self->_take_frame($buffer);
+            return @$got if ref $got;
+            next if $got;
         }
 
-        # A held partial prefix (see below) counts as an empty buffer: it
-        # cannot be classified until more data arrives.
-        my $held = $buffer->{held_prefix} && $self->{+IN_BUFFER_SIZE};
-        unless (($self->{+IN_BUFFER_SIZE} && !$held) || $self->fill_buffer()) {
-            return (peek => $peek) if $peek && !$self->{+EOF};
+        next if $self->fill_buffer;
+        next if $self->{+STATE} && $self->{+STATE}->{errors};    # a timeout
 
-            return unless $self->{+EOF};
+        # At EOF, _take_frame and the line code above always make progress.
+        next if $self->{+EOF} && ($self->{+IN_BUFFER_SIZE} || length($buffer->{lines}));
+        next if $self->{+EOF} && $self->_report_eof;
 
-            if ($held) {
-                # No more data is coming, so the held bytes are line data.
-                $buffer->{lines} .= $self->{+IN_BUFFER};
-                $self->{+IN_BUFFER}      = '';
-                $self->{+IN_BUFFER_SIZE} = 0;
-                $buffer->{held_prefix}   = 0;
-                next;
-            }
-
-            # Do at least one more iteration after EOF
-            return if $buffer->{+EOF}++;
-
-            # But do not try to split the empty buffer
-            next;
-        }
-        $buffer->{held_prefix} = 0;
-
-        # Look for the start of a burst, anything before a burst is line data
-        my $at = index($self->{+IN_BUFFER}, $prefix);
-        if ($at < 0) {
-            # Hold back a possible partial prefix at the end of the buffer so
-            # a multi-byte prefix split across reads is still found.
-            my $keep = _partial_suffix($self->{+IN_BUFFER}, $prefix);
-            my $take = length($self->{+IN_BUFFER}) - $keep;
-            $buffer->{lines} .= substr($self->{+IN_BUFFER}, 0, $take, '') if $take;
-            $self->{+IN_BUFFER_SIZE} = length($self->{+IN_BUFFER});
-            $buffer->{held_prefix}   = $self->{+IN_BUFFER_SIZE} ? 1 : 0;
-        }
-        else {
-            $buffer->{lines} .= substr($self->{+IN_BUFFER}, 0, $at, '') if $at;
-            $buffer->{in_burst} = substr($self->{+IN_BUFFER}, 0, length($prefix), '');
-            $self->{+IN_BUFFER_SIZE} = length($self->{+IN_BUFFER});
-        }
+        return (peek => $buffer->{lines}) if $params{peek_line} && length($buffer->{lines});
+        return;
     }
 }
 
-# This is a heavily modified version of a pattern suggested on stack-overflow
+# Take the frame at the front of the input buffer, which starts with
+# FRAME_START. Returns [burst => $data] or [message => $data] for a burst or
+# a finished message, 1 for other progress, and 0 when the rest of the frame
+# has not arrived. At EOF it never returns 0: a frame cut short is reported
+# as an error. A FRAME_START that starts no frame, or whose header fails
+# _frame_ok(), is line data.
+sub _take_frame {
+    my ($self, $buffer) = @_;
+
+    my $have = $self->{+IN_BUFFER_SIZE};
+    my $type = $have > 1 ? substr($self->{+IN_BUFFER}, 1, 1) : '';
+    my $head = $type eq FRAME_BURST ? BURST_HEAD : $type eq FRAME_MESSAGE ? MESSAGE_HEAD : 0;
+
+    if ($head) {
+        # A real frame is one atomic write, so a header cut short at EOF was
+        # printed text.
+        return 0 if $have < $head && !$self->{+EOF};
+        $type = 'not a frame' unless $have >= $head && _frame_ok($self->{+IN_BUFFER}, $type);
+    }
+
+    if ($type eq FRAME_BURST) {
+        my $size = unpack('x2 n', $self->{+IN_BUFFER});
+        if ($have >= BURST_HEAD + $size) {
+            substr($self->{+IN_BUFFER}, 0, BURST_HEAD, '');
+            $self->{+IN_BUFFER_SIZE} -= BURST_HEAD + $size;
+            return [burst => substr($self->{+IN_BUFFER}, 0, $size, '')];
+        }
+        return 0 unless $self->{+EOF};
+        my $bytes = $self->_take_rest;
+        $self->_queue_error(reason => 'the pipe closed partway through a burst', partial => substr($bytes, BURST_HEAD));
+        return 1;
+    }
+
+    if ($type eq FRAME_MESSAGE) {
+        my @part = $self->_take_part(2, MESSAGE_HEAD);
+        unless (@part) {
+            return 0 unless $self->{+EOF};
+            $self->_truncated(2, MESSAGE_HEAD);
+            return 1;
+        }
+        my ($message, $flags) = $self->_assemble(@part);
+        return 1 unless defined $message;
+        $self->_mark_utf8($message) if $flags & SIZE_UTF8_FLAG;
+        return [message => $message];
+    }
+
+    # Not a frame, or the type byte has not arrived yet.
+    return 0 unless length($type) || $self->{+EOF};
+    $buffer->{lines} .= substr($self->{+IN_BUFFER}, 0, 1, '');
+    $self->{+IN_BUFFER_SIZE}--;
+    return 1;
+}
+
+# True when the $type frame header at the start of the buffer could have come
+# from a writer: its length fits in one atomic write, and its check matches.
+sub _frame_ok {
+    my $type = $_[1];
+
+    if ($type eq FRAME_BURST) {
+        my ($size, $check) = unpack('x2 n N', $_[0]);
+        return $size + BURST_HEAD <= PIPE_BUF && $check == ($size ^ FRAME_CHECK);
+    }
+
+    my ($sum, $size, $check) = unpack('x2 %32N4 X4 L N', $_[0]);
+    return ($size & SIZE_MASK) <= PIPE_BUF - MESSAGE_HEAD && $check == ($sum ^ FRAME_CHECK);
+}
+
+# The start of a mixed data mode message part: FRAME_START, the type, the
+# 16-byte $header, and the check of that header.
+sub _message_head {
+    my ($header) = @_;
+    return FRAME_START . FRAME_MESSAGE . $header . pack('N', unpack('%32N4', $header) ^ FRAME_CHECK);
+}
+
+# This is a heavily modified version of a pattern suggested on Stack Overflow
 # and also used in Win32::PowerShell::IPC.
 my $peek_named_pipe;
 sub _win32_pipe_ready {
@@ -878,7 +707,7 @@ sub _win32_set_pipe_state {
     $set_named_pipe_handle_state //= Win32::API->new("kernel32", 'SetNamedPipeHandleState', 'NPPP', 'N')
         || die "Can't load SetNamedPipeHandleState from kernel32.dll";
 
-    # Block or non-block?
+    # PIPE_WAIT is 0, PIPE_NOWAIT is 1.
     my $lpmode = $state ? pack('L', 0x00000000) : pack('L', 0x00000001);
 
     my $ret = $set_named_pipe_handle_state->Call($wh, $lpmode, +0, +0);
@@ -890,32 +719,34 @@ sub read_blocking {
     my $self = shift;
     my $rh   = $self->{+RH} or croak "Not a reader";
 
-    ($self->{+READ_BLOCKING}) = @_ if @_;
+    return $self->{+READ_BLOCKING} // 1 unless @_;
 
-    unless (IS_WIN32) {
-        $rh->blocking(@_);
-    }
+    # Store what the handle is set to, so a false value such as undef cannot
+    # make a non-blocking handle report itself as blocking.
+    my $val = $_[0] ? 1 : 0;
+    $self->{+READ_BLOCKING} = $val;
+    $rh->blocking($val) unless IS_WIN32;
 
-    return $self->{+READ_BLOCKING};
+    return $val;
 }
 
 sub write_blocking {
     my $self = shift;
     my $wh   = $self->{+WH} or croak "Not a writer";
 
-    return $self->{+WRITE_BLOCKING} unless @_;
+    return $self->{+WRITE_BLOCKING} // 1 unless @_;
 
-    my ($val) = @_;
+    my $val = $_[0] ? 1 : 0;
     $self->{+WRITE_BLOCKING} = $val;
 
     if (IS_WIN32) {
-        $self->_win32_set_pipe_state(@_) if @_;
+        $self->_win32_set_pipe_state($val);
     }
     else {
-        my $flags = fcntl($wh, &Fcntl::F_GETFL, 0);    # Get the current flags
+        my $flags = fcntl($wh, &Fcntl::F_GETFL, 0);
         die $! unless defined $flags;
-        if   ($val) { $flags &= ~&Fcntl::O_NONBLOCK }  # Clear O_NONBLOCK
-        else        { $flags |= &Fcntl::O_NONBLOCK }   # Set O_NONBLOCK
+        if   ($val) { $flags &= ~&Fcntl::O_NONBLOCK }
+        else        { $flags |= &Fcntl::O_NONBLOCK }
         fcntl($wh, &Fcntl::F_SETFL, $flags) || die $!;
     }
 
@@ -951,11 +782,16 @@ sub resize {
     my $self = shift;
     my ($size) = @_;
 
+    # The kernel takes an int, so a larger value would wrap and shrink the
+    # pipe while reporting success.
+    croak "Invalid pipe size: " . ($size // 'undef')
+        unless defined($size) && $size =~ m/\A[0-9]+\z/ && $size > 0 && $size <= 2**31 - 1;
+
     return unless defined &Fcntl::F_SETPIPE_SZ;
     my $fh = $self->{+WH} // $self->{+RH};
 
-    # Force numeric: fcntl(F_SETPIPE_SZ, $string) is interpreted as
-    # buffer-mode and silently fails with EINVAL.
+    # Force numeric. fcntl(F_SETPIPE_SZ) takes a string as a buffer and fails
+    # with EINVAL.
     fcntl($fh, Fcntl::F_SETPIPE_SZ(), $size + 0);
 }
 
@@ -967,10 +803,8 @@ sub max_size {
     open(my $max, '<', '/proc/sys/fs/pipe-max-size') or return $ONE_MB;
     chomp(my $val = <$max>);
     close($max);
-    # Force numeric. <$max> returns a string; passing it to
-    # fcntl(F_SETPIPE_SZ) directly triggers the same EINVAL bug
-    # resize() guards against. Numify here so any caller of
-    # max_size() that hands the result to fcntl gets an int.
+    # Force numeric. Callers may pass this to fcntl(F_SETPIPE_SZ), which takes
+    # a string as a buffer and fails with EINVAL.
     return ($val + 0) || $ONE_MB;
 }
 
@@ -995,16 +829,23 @@ sub is_writer {
 
 sub clone_writer {
     my $self = shift;
-    my $class = blessed($self);
     open(my $fh, '>&:raw', $self->{+WH}) or die "Could not clone filehandle: $!";
-    return bless({WH() => $fh}, $class);
+    return $self->_clone(WH() => $fh);
 }
 
 sub clone_reader {
     my $self = shift;
-    my $class = blessed($self);
     open(my $fh, '<&:raw', $self->{+RH}) or die "Could not clone filehandle: $!";
-    return bless({RH() => $fh}, $class);
+    return $self->_clone(RH() => $fh);
+}
+
+# A new object on the cloned handle, with this object's settings. The handles
+# share their blocking flag, so the clone copies the blocking setting rather
+# than changing it.
+sub _clone {
+    my $self = shift;
+    my @keys = (READ_SIZE(), USE_IO_SELECT(), MIXED_DATA_MODE(), READ_BLOCKING(), WRITE_BLOCKING(), PARTIAL_TIMEOUT());
+    return bless({@_, map { exists($self->{$_}) ? ($_ => $self->{$_}) : () } @keys}, ref($self));
 }
 
 sub writer {
@@ -1041,57 +882,50 @@ sub _flush_before_close {
 
 sub close {
     my $self = shift;
+
+    # Close both handles even if the final flush croaks, then rethrow.
+    my $err;
     if ($self->{+WH}) {
-        $self->_flush_before_close;
+        eval { $self->_flush_before_close; 1 } or $err = $@;
         close(delete $self->{+WH});
     }
     close(delete $self->{+RH}) if $self->{+RH};
+    die $err if defined $err;
     return;
 }
 
-my $psize = 16; # 32bit pid, 32bit tid, 32 bit size, 32 bit int part id;
-my $dsize = PIPE_BUF - $psize;
-
-sub delimiter_size {
-    return $_[0]->{+DELIMITER_SIZE} if defined $_[0]->{+DELIMITER_SIZE};
-    return $_[0]->{+DELIMITER_SIZE} //= bytes::length($_[0]->{+BURST_PREFIX} // '') + bytes::length($_[0]->{+BURST_POSTFIX} // '');
-}
-
-# The typical fits_in_burst() then write_burst() sequence would compress the
-# same payload twice; remember the last result.
-sub _compress_cached {
+# The bytes write_burst() sends for $data, or undef when they do not fit in
+# one atomic write.
+sub _burst_frame {
     my ($self, $data) = @_;
 
-    my $cache = $self->{_compress_cache};
-    return $cache->[1] if $cache && $cache->[0] eq $data;
+    # Send the bytes the string is stored as. There is no header to mark a
+    # UTF-8 string, so the reader gets the bytes.
+    $data = "$data" if ref $data;
+    utf8::encode($data) if utf8::is_utf8($data);
 
-    my $out = $self->_compress($data);
-    $self->{_compress_cache} = [$data, $out];
-    return $out;
+    my $size = length($data);
+    return $size <= PIPE_BUF ? $data : undef unless $self->{+MIXED_DATA_MODE};
+
+    return undef if $size > MAX_BURST || $size + BURST_HEAD > PIPE_BUF;
+    return FRAME_START . FRAME_BURST . pack('nN', $size, $size ^ FRAME_CHECK) . $data;
 }
 
 sub fits_in_burst {
     my $self = shift;
-    my ($data) = @_;
-
-    $data = $self->_compress_cached($data) if $self->_compress_all;
-
-    my $size = bytes::length($data) + ($self->{+DELIMITER_SIZE} // $self->delimiter_size);
-    return undef unless $size <= PIPE_BUF;
-
-    return $size;
+    my $frame = $self->_burst_frame(@_) // return undef;
+    return length($frame);
 }
 
 sub write_burst {
     my $self = shift;
-    my ($data) = @_;
+    croak "write_burst requires defined data" unless defined $_[0];
+    my $frame = $self->_burst_frame(@_) // return undef;
 
-    $data = $self->_compress_cached($data) if $self->_compress_all;
+    $self->_check_writable;
+    return 1 unless length($frame);    # an empty plain burst sends nothing
 
-    my $size = bytes::length($data) + ($self->{+DELIMITER_SIZE} // $self->delimiter_size);
-    return undef unless $size <= PIPE_BUF;
-
-    push @{$self->{+OUT_BUFFER} //= []} => [$data, $size];
+    push @{$self->_out_queue(_get_tid())} => $frame;
     $self->flush();
 
     return 1;
@@ -1107,8 +941,7 @@ sub DESTROY {
 sub pending_output {
     my $self = shift;
     my $buffer = $self->{+OUT_BUFFER} or return 0;
-    return 0 unless @$buffer;
-    return 1;
+    return @$buffer ? 1 : 0;
 }
 
 sub flush {
@@ -1117,36 +950,61 @@ sub flush {
     my $blocking = $params{blocking} // $self->{+WRITE_BLOCKING} // 1;
 
     my $buffer = $self->{+OUT_BUFFER} // return;
+    $buffer = $self->_out_queue(_get_tid()) if @$buffer;
+
+    # A signal handler that writes to this pipe while a flush is blocked would
+    # otherwise send the head entry a second time and drop the next one. Its
+    # parts stay queued, and this loop sends them in order.
+    return if $self->{_flushing};
+    local $self->{_flushing} = 1;
 
     while (@$buffer) {
-        my $set = $buffer->[0];
-        my $got = $self->_write_burst(@$set);
+        # A frame that went out has already left the queue, see _write_burst().
+        next if defined $self->_write_burst($buffer);
+        return unless $blocking;
 
-        return unless $blocking || defined $got;
-        next unless defined $got;
-
-        shift @$buffer;
+        # The pipe is full, and this writer is set to block but its handle is
+        # non-blocking (always the case on Hurd, where every part goes out
+        # with a non-blocking send()), so wait for the reader to make room
+        # instead of spinning.
+        require Time::HiRes;
+        Time::HiRes::sleep(0.001);
     }
 
     return;
 }
 
+# Write the frame at the head of $queue, and remove it from $queue once it is
+# sent. Returns the bytes written, or undef when the pipe is full and the
+# handle does not block.
 sub _write_burst {
     my $self = shift;
-    my ($data, $size) = @_;
+    my ($queue) = @_;
+    my $data = $queue->[0];
+    my $size = length($data);
 
     my $wh = $self->{+WH} or croak "Cannot call write on a pipe reader";
 
     croak "Disconnected pipe" if $self->{+HIT_EPIPE};
 
-    my $prefix  = $self->{+BURST_PREFIX}  // '';
-    my $postfix = $self->{+BURST_POSTFIX} // '';
-
-    $data = "${prefix}${data}${postfix}" if length($prefix) || length($postfix);
-
+    # Remove the frame in the same statement as the write that sent it, with no
+    # logical operator in between. Perl runs a deferred signal handler only between
+    # statements and at logical operators, so a handler that dies cannot leave
+    # a sent frame queued for flush() to send again. A frame that was only
+    # partly sent is removed too, since sending it again would only add bytes
+    # the reader cannot use. A failed write returns undef, which compares as 0
+    # here.
+    no warnings 'uninitialized';
     my $wrote;
     SWRITE: {
-        $wrote = syswrite($wh, $data, $size);
+        if (IS_HURD) {
+            # A named FIFO is not a socket, so it gets a plain write.
+            splice(@$queue, 0, ($wrote = send($wh, $data, MSG_DONTWAIT)) > 0);
+            splice(@$queue, 0, ($wrote = syswrite($wh, $data, $size)) > 0) if !defined($wrote) && $! == ENOTSOCK;
+        }
+        else {
+            splice(@$queue, 0, ($wrote = syswrite($wh, $data, $size)) > 0);
+        }
 
         # $! is only meaningful when syswrite fails.
         unless (defined $wrote) {
@@ -1155,233 +1013,353 @@ sub _write_burst {
                 delete $self->{+OUT_BUFFER};
                 croak "Disconnected pipe";
             }
-            return undef if $NONBLOCK_ERRNO{0 + $!} || (IS_WIN32 && $! == 28);    # NON-BLOCKING
+            return undef if $NONBLOCK_ERRNO{0 + $!} || (IS_WIN32 && $! == 28);    # Non-blocking, pipe full
             redo SWRITE if $RETRY_ERRNO{0 + $!};
             $self->throw_invalid("syswrite failed: $!");
         }
 
-        redo SWRITE unless $wrote;
+        # If nothing was written, the pipe has no room yet. If only part of the
+        # frame was written, the reader is misaligned for good.
+        return undef unless $wrote;
         last SWRITE if $wrote == $size;
-        die "partial write: $wrote vs $size: $!";
+        $self->throw_invalid("partial write: $wrote of $size bytes");
     }
 
     return $wrote;
 }
 
-sub _adjusted_dsize {
+# Croak before anything is queued, so a write that cannot happen leaves no
+# output behind.
+sub _check_writable {
     my $self = shift;
+    my $wh = $self->{+WH} or croak "Cannot call write on a pipe reader";
+    croak "Cannot call write on a closed pipe" unless defined fileno($wh);
+    croak "Disconnected pipe" if $self->{+HIT_EPIPE};
+}
 
-    return $self->{+ADJUSTED_DSIZE} if defined $self->{+ADJUSTED_DSIZE};
+# The output queue, for the caller to add to. Queued output belongs to the
+# process and thread that queued it: a forked child or a cloned thread drops
+# what it inherited, because the original still holds those frames and sends
+# them itself.
+sub _out_queue {
+    my ($self, $tid) = @_;
+    my $owner = "$$:$tid";
+    my $queue = $self->{+OUT_BUFFER} //= [];
 
-    my $message_key = $self->{+MESSAGE_KEY}   // '';
-    my $prefix      = $self->{+BURST_PREFIX}  // '';
-    my $postfix     = $self->{+BURST_POSTFIX} // '';
+    @$queue = () if @$queue && ($self->{+OUT_OWNER} // $owner) ne $owner;
+    $self->{+OUT_OWNER} = $owner unless @$queue;
 
-    my $fix_size = bytes::length($prefix) + bytes::length($postfix) + bytes::length($message_key);
-    return $self->{+ADJUSTED_DSIZE} = $dsize - $fix_size;
+    return $queue;
 }
 
 sub write_message {
     my $self = shift;
     my ($data) = @_;
 
-    my $adjusted_dsize = $self->{+ADJUSTED_DSIZE} // $self->_adjusted_dsize;
+    croak "write_message requires a defined message" unless defined $data;
+    $self->_check_writable;
 
+    # Stringify an object first, because the UTF-8 check must look at its
+    # string, not the reference.
+    $data = "$data" if ref $data;
+
+    # Send the bytes the string is stored as, and flag a UTF-8 string so the
+    # reader can hand back the same string.
     my $flag = 0;
-    if ($self->{+COMPRESSION}) {
-        if ($self->_compress_all) {
-            $data = $self->_compress($data);
-        }
-        elsif (bytes::length($data) > $self->_large_threshold) {
-            # Only keep the compressed form when it actually saves space.
-            my $compressed = $self->_compress($data);
-            if (bytes::length($compressed) < bytes::length($data)) {
-                $data = $compressed;
-                $flag = SIZE_COMPRESSED_FLAG;
-            }
-        }
+    if (utf8::is_utf8($data)) {
+        utf8::encode($data);
+        $flag = SIZE_UTF8_FLAG;
     }
 
-    my $tid         = _get_tid();
-    my $message_key = $self->{+MESSAGE_KEY} // '';
-    my $dtotal      = bytes::length($data);
+    # $data is a byte string from here on (encoded above if it was UTF-8), so
+    # core length and substr count bytes.
+    my $tid    = _get_tid();
+    my $mixed  = $self->{+MIXED_DATA_MODE};
+    my $chunk  = $mixed ? PIPE_BUF - MESSAGE_HEAD : $dsize;
+    my $queue  = $self->_out_queue($tid);
+    my $dtotal = length($data);
 
-    my $parts = int($dtotal / $adjusted_dsize);
-    $parts++ if $dtotal % $adjusted_dsize;
+    # An empty message still needs one part, or it would never be sent.
+    my $parts = int($dtotal / $chunk);
+    $parts++ if $dtotal % $chunk || !$parts;
 
-    my $id = $parts - 1;
-
-    # Unwinding the loop for a 1-part message for micro-optimization
+    # Most messages are one part, so skip the loop for them. The frame head is
+    # written out here, not built by _message_head(), to save a sub call.
     if ($parts == 1) {
-        my $bytes = $data;
-        my $size  = $dtotal;
-        my $out   = $message_key . pack("l2L2", $$, $tid, $id--, $size | $flag) . $bytes;
-
-        my $out_size = $dtotal + ($self->{+DELIMITER_SIZE} // $self->delimiter_size) + $psize + ($message_key ? 1 : 0);
-
-        push @{$self->{+OUT_BUFFER} //= []} => [$out, $out_size];
+        my $header = pack("l2L2", $$, $tid, 0, $dtotal | $flag);
+        push @$queue => $mixed
+            ? FRAME_START . FRAME_MESSAGE . $header . pack('N', unpack('%32N4', $header) ^ FRAME_CHECK) . $data
+            : $header . $data;
     }
     else {
+        # Queue all the parts at once, so a signal handler cannot queue a
+        # message between them, or die with only some of this message's parts
+        # queued.
+        my @frames;
+        my $id = $parts - 1;
         for (my $part = 0; $part < $parts; $part++) {
-            my $bytes = bytes::substr($data, $part * $adjusted_dsize, $adjusted_dsize);
-            my $size  = bytes::length($bytes);
-
-            my $out = $message_key . pack("l2L2", $$, $tid, $id--, $size | $flag) . $bytes;
-
-            my $out_size = bytes::length($out) + ($self->{+DELIMITER_SIZE} // $self->delimiter_size);
-            push @{$self->{+OUT_BUFFER} //= []} => [$out, $out_size];
+            my $bytes = substr($data, $part * $chunk, $chunk);
+            my $cont  = $part ? SIZE_CONT_FLAG : 0;
+            my $header = pack("l2L2", $$, $tid, $id--, length($bytes) | $flag | $cont);
+            push @frames => ($mixed ? _message_head($header) : $header) . $bytes;
         }
+        push @$queue => @frames;
     }
 
     $self->flush();
     return $parts;
 }
 
-# Fast path: take one whole message part off the front of the buffer in a
-# single step, but only if all of it is already there:
-#   $lead bytes (the message key in mixed mode), the 16 byte header, the
-#   payload, then $trail (the burst postfix in mixed mode).
-# Returns ($pid, $tid, $id, $flagged, $data), or nothing (buffer untouched)
-# when the part is incomplete or malformed; the slower step-by-step path then
-# handles it, including partial reads and EOF errors.
+# Take one whole message part off the front of the buffer, but only if all of
+# it is already there: $lead bytes (the frame start and type in mixed mode),
+# the 16 byte header, the check in mixed mode, then the payload. $skip is the
+# number of bytes before the payload. Returns ($pid, $tid, $id, $flags,
+# $data), or nothing (buffer untouched) when the part is incomplete.
 sub _take_part {
-    my ($self, $lead, $trail) = @_;
+    my ($self, $lead, $skip) = @_;
 
     my $have = $self->{+IN_BUFFER_SIZE} or return;
-    return if $have < $lead + $psize;
+    return if $have < $skip;
 
     my ($pid, $tid, $id, $size) = $lead
         ? unpack("x$lead l2L2", $self->{+IN_BUFFER})
         : unpack('l2L2', $self->{+IN_BUFFER});
-    my $flagged = $size & SIZE_COMPRESSED_FLAG ? 1 : 0;
+    my $flags = $size & (SIZE_UTF8_FLAG | SIZE_CONT_FLAG);
     $size &= SIZE_MASK;
 
-    my $tlen  = defined($trail) ? length($trail) : 0;
-    my $total = $lead + $psize + $size + $tlen;
-    return if $have < $total;
-    return if $tlen && substr($self->{+IN_BUFFER}, $total - $tlen, $tlen) ne $trail;
+    # Plain mode has no frame marker to find the next part by, so a size no
+    # writer could have sent means the stream is misaligned for good.
+    $self->throw_invalid("Impossible message part size $size, the stream is misaligned")
+        if $size > PIPE_BUF - $skip;
 
-    substr($self->{+IN_BUFFER}, 0, $lead + $psize, '');
+    my $total = $skip + $size;
+    return if $have < $total;
+
+    substr($self->{+IN_BUFFER}, 0, $skip, '');
     my $data = substr($self->{+IN_BUFFER}, 0, $size, '');
-    substr($self->{+IN_BUFFER}, 0, $tlen, '') if $tlen;
     $self->{+IN_BUFFER_SIZE} = $have - $total;
 
-    return ($pid, $tid, $id, $flagged, $data);
+    return ($pid, $tid, $id, $flags, $data);
 }
 
-# Add one part to the reassembly state. Returns ($message, $flagged) once the
-# final part (id 0) arrives, nothing before that. A single-part message with no
-# earlier parts pending skips the bookkeeping entirely.
+# Add one part to the reassembly state. Returns ($message, $flags, $parts)
+# once the final part (id 0) arrives, nothing before that. $parts lists the
+# part ids received, and is undef for a single-part message with no earlier
+# parts pending, which skips the bookkeeping entirely. A message that cannot
+# be completed is queued as an error instead.
 sub _assemble {
-    my ($self, $pid, $tid, $id, $flagged, $data) = @_;
+    my ($self, $pid, $tid, $id, $flags, $data) = @_;
 
-    my $state = $self->{+STATE} //= {};
-    my $tag   = "$pid:$tid";
+    my $state   = $self->{+STATE} //= {};
+    my $buffers = $state->{buffers};
+    return ($data, $flags) if $id == 0 && !($flags & SIZE_CONT_FLAG) && !($buffers && %$buffers);
 
-    return ($data, $flagged) if $id == 0 && !($state->{buffers} && exists $state->{buffers}->{$tag});
+    my $tag     = "$pid:$tid";
+    my $pending = $buffers && exists $buffers->{$tag};
+
+    if ($flags & SIZE_CONT_FLAG) {
+        # Part ids count down by one. Any other id means a part is missing or
+        # came twice, so the message so far is lost, and its later parts are
+        # reported as "the first part never arrived".
+        if ($pending && $id != $state->{parts}->{$tag}->[-1] - 1) {
+            $self->_lose_partial($tag, 'a part of the message is missing or repeated');
+            $pending = 0;
+        }
+        $state->{orphans}->{$tag} = 1 unless $pending;
+    }
+    elsif ($pending) {
+        $self->_lose_partial($tag, 'the writer started another message before finishing this one');
+    }
 
     push @{$state->{parts}->{$tag} //= []} => $id;
+    # Append in place. Rebuilding the string per part is quadratic in message
+    # size.
     $state->{buffers}->{$tag} .= $data;
     return unless $id == 0;
 
-    delete $state->{parts}->{$tag};
-    return (delete($state->{buffers}->{$tag}), $flagged);
+    if ($state->{orphans} && $state->{orphans}->{$tag}) {
+        $self->_lose_partial($tag, 'the first part never arrived');
+        return;
+    }
+
+    my $parts = delete $state->{parts}->{$tag};
+    return (delete($state->{buffers}->{$tag}), $flags, $parts);
+}
+
+# Queue an error for get_line_burst_or_data() to return or read_message() to
+# throw. Fields not given are unknown.
+sub _queue_error {
+    my ($self, %info) = @_;
+    push @{($self->{+STATE} //= {})->{errors}} => {
+        pid            => undef,
+        tid            => undef,
+        parts_expected => undef,
+        parts_received => 0,
+        bytes_received => length($info{partial}),
+        %info,
+    };
+    return;
+}
+
+# Give up on the message being assembled for $tag and queue it as an error.
+sub _lose_partial {
+    my ($self, $tag, $reason) = @_;
+
+    my $state  = $self->{+STATE};
+    my $parts  = delete $state->{parts}->{$tag};
+    my $data   = delete $state->{buffers}->{$tag};
+    my $orphan = $state->{orphans} && delete $state->{orphans}->{$tag};
+    my ($pid, $tid) = split /:/, $tag;
+
+    $self->_queue_error(
+        pid            => $pid,
+        tid            => $tid,
+        reason         => $reason,
+        parts_expected => $orphan ? undef : $parts->[0] + 1,
+        parts_received => scalar(@$parts),
+        partial        => $data,
+    );
+}
+
+# Remove and return everything in the input buffer.
+sub _take_rest {
+    my $self  = shift;
+    my $bytes = substr($self->{+IN_BUFFER}, 0, $self->{+IN_BUFFER_SIZE}, '');
+    $self->{+IN_BUFFER_SIZE} = 0;
+    return $bytes;
+}
+
+# At EOF the rest of the buffer is a message part that was cut short. $lead
+# is the number of frame bytes before its header, and $skip the number before
+# its payload.
+sub _truncated {
+    my ($self, $lead, $skip) = @_;
+
+    my $bytes  = $self->_take_rest;
+    my $reason = 'the pipe closed partway through a message part';
+
+    return $self->_queue_error(reason => $reason, partial => substr($bytes, $lead))
+        if length($bytes) < $lead + $psize;
+
+    my ($pid, $tid, undef, $size) = unpack("x$lead l2L2", $bytes);
+
+    # If the cut-off part continues a message already being assembled, report
+    # that message once, with this part's bytes added.
+    my $state = $self->{+STATE};
+    my $tag   = "$pid:$tid";
+    if (($size & SIZE_CONT_FLAG) && $state && $state->{buffers} && exists $state->{buffers}->{$tag}) {
+        $state->{buffers}->{$tag} .= substr($bytes, $skip);
+        return $self->_lose_partial($tag, $reason);
+    }
+
+    $self->_queue_error(pid => $pid, tid => $tid, reason => $reason, partial => substr($bytes, $skip));
+}
+
+# At EOF, every message still being assembled will never finish. Queues an
+# error for each and returns how many errors are waiting.
+sub _report_eof {
+    my $self  = shift;
+    my $state = $self->{+STATE} or return 0;
+
+    $self->_lose_partial($_, 'the pipe closed before the message finished') for sort keys %{$state->{buffers} // {}};
+
+    return $state->{errors} ? scalar(@{$state->{errors}}) : 0;
+}
+
+# Remove and return the oldest queued error.
+sub _next_error {
+    my $self   = shift;
+    my $state  = $self->{+STATE} or return;
+    my $errors = $state->{errors} or return;
+
+    my $info = shift @$errors;
+    delete $state->{errors} unless @$errors;
+    return $info;
+}
+
+sub _error_string {
+    my ($self, $info) = @_;
+
+    my $from = defined($info->{pid}) ? "pid $info->{pid} tid $info->{tid}" : "an unknown writer";
+    my $got  = defined($info->{parts_expected})
+        ? "got $info->{parts_received} of $info->{parts_expected} parts"
+        : "got $info->{bytes_received} bytes";
+
+    return "Lost a message from $from: $info->{reason} ($got)";
 }
 
 sub read_message {
     my $self = shift;
     my %params = @_;
 
-    my ($id, $out, $flagged) = $self->_extract_message(%params);
+    # Frames would be parsed as plain message headers.
+    croak "read_message cannot be used in mixed_data_mode" if $self->{+MIXED_DATA_MODE};
+
+    my ($id, $out, $flags) = $self->_extract_message(%params);
 
     return unless defined $id;
 
-    return $out unless $flagged || $self->_compress_all;
-
-    if ($params{debug}) {
-        my $compressed = $out->{message};
-        $out->{message} = $self->_decompress($compressed);
-        $out->{compressed} = $compressed if $self->{+KEEP_COMPRESSED};
-        return $out;
+    if ($flags && $flags & SIZE_UTF8_FLAG) {
+        if ($params{debug}) { $self->_mark_utf8($out->{message}) }
+        else                 { $self->_mark_utf8($out) }
     }
 
-    my $compressed   = $out;
-    my $decompressed = $self->_decompress($compressed);
-
-    return ($decompressed, $compressed) if $self->{+KEEP_COMPRESSED} && wantarray;
-    return $decompressed;
+    return $out;
 }
 
 sub _extract_message {
     my $self   = shift;
     my %params = @_;
 
-    my $state = $self->{+STATE} //= {};
-
     while (1) {
-        # Whole part already buffered: take it in one step. (debug wants the
-        # per-message part list, so it always uses the step-by-step path.)
-        if (!$state->{key} && !$params{debug} && (my @part = $self->_take_part(0))) {
-            my $id = $part[2];
-            my ($message, $flagged) = $self->_assemble(@part);
-            return ($id, $message, $flagged) if $id == 0;
-            return ($id, undef) if $params{one_part_only};
-            next;
+        croak $self->_error_string($self->_next_error) if $self->{+STATE} && $self->{+STATE}->{errors};
+
+        # Take a part only once all of it is buffered. Until then its header
+        # stays in the buffer, so nothing is held in state between calls.
+        # When the part is incomplete, one read usually brings the rest.
+        my @part = $self->_take_part(0, $psize);
+        unless (@part) {
+            next if $self->fill_buffer;
+            next if $self->{+STATE} && $self->{+STATE}->{errors};    # a timeout
+
+            # Nothing more came: EOF, or a non-blocking read found nothing. At
+            # EOF, leftover bytes are a part that was cut short, and messages
+            # still being assembled will never finish. Report them rather than
+            # look like a clean EOF.
+            return unless $self->{+EOF};
+            $self->_truncated(0, $psize) if $self->{+IN_BUFFER_SIZE};
+            next if $self->_report_eof;
+            return;
         }
 
-        unless ($state->{key}) {
-            my $key_bytes = $self->_get_from_buffer($psize);
-            unless (defined($key_bytes) && length($key_bytes)) {
-                # Leftover bytes smaller than a header at EOF mean a writer
-                # died mid-message; a plain return here would look like a
-                # clean EOF and silently drop data.
-                $self->throw_invalid("EOF inside message header (truncated message)")
-                    if $self->{+EOF} && $self->{+IN_BUFFER_SIZE};
-                return;
-            }
+        my ($pid, $tid, $id) = @part;
+        my ($message, $flags, $parts) = $self->_assemble(@part);
 
-            my %key;
-            @key{qw/pid tid id size/} = unpack('l2L2', $key_bytes);
-            $key{compressed} = $key{size} & SIZE_COMPRESSED_FLAG ? 1 : 0;
-            $key{size} &= SIZE_MASK;
-            $state->{key} = \%key;
-        }
+        next unless defined $message;
 
-        my $key = $state->{key};
-
-        my $data = $self->_get_from_buffer($key->{size}, eof_invalid => "EOF before end of message") // return;
-
-        my $id   = $key->{id};
-        my $tag  = join ':' => @{$key}{qw/pid tid/};
-        push @{$state->{parts}->{$tag} //= []} => $id;
-        # Append in place; rebuilding the string per part is quadratic in
-        # message size.
-        $state->{buffers}->{$tag} .= $data;
-
-        delete $state->{key};
-
-        unless ($id == 0) {
-            return ($id, undef) if $params{one_part_only};
-            next;
-        }
-
-        my $message = delete $state->{buffers}->{$tag};
-        my $parts   = delete $state->{parts}->{$tag};
-
-        return ($id, $message, $key->{compressed}) unless $params{debug};
-
-        return (
-            $id,
-            {
-                message => $message,
-                parts   => $parts,
-                pid     => $key->{pid},
-                tid     => $key->{tid},
-            },
-            $key->{compressed},
-        );
+        return ($id, $message, $flags) unless $params{debug};
+        return ($id, {message => $message, parts => $parts // [$id], pid => $pid, tid => $tid}, $flags);
     }
 }
+
+# Use the optional XS backend when it is installed. This runs after every
+# sub above is compiled, so the pure-Perl versions stay reachable as
+# _pp_<name> for the XS code to call on debug reads.
+my $BACKEND = 'PP';
+unless (IS_WIN32 || $ENV{ATOMIC_PIPE_NO_XS}) {
+    local $@;
+    if (eval { require Atomic::Pipe::XS; 1 } && ($Atomic::Pipe::XS::ABI_VERSION // 0) == 1) {
+        no strict 'refs';
+        no warnings 'redefine';
+        for my $name (qw/write_message write_burst flush read_message get_line_burst_or_data/) {
+            *{"_pp_$name"} = \&{$name};
+            *{$name} = \&{"Atomic::Pipe::XS::$name"};
+        }
+        $BACKEND = 'XS';
+    }
+}
+
+sub BACKEND { $BACKEND }
 
 1;
 
@@ -1397,16 +1375,16 @@ Atomic::Pipe - Send atomic messages from multiple writers across a POSIX pipe.
 
 =head1 DESCRIPTION
 
-Normally if you write to a pipe from multiple processes/threads, the messages
-will come mixed together unpredictably. Some messages may be interrupted by
-parts of messages from other writers. This module takes advantage of some POSIX
-specifications to allow multiple writers to send arbitrary data down a pipe in
-atomic chunks to avoid the issue.
+If several processes or threads write to one pipe, their writes can arrive
+mixed together, with one message cut into pieces by another. Atomic::Pipe
+lets many writers send messages of any size down one pipe, and the reader
+gets each message whole.
 
-B<NOTE:> This only works for POSIX compliant pipes on POSIX compliant systems.
-Also some features may not be available on older systems, or some platforms.
-
-Also: L<https://man7.org/linux/man-pages/man7/pipe.7.html>
+POSIX makes a write to a pipe atomic when it is no larger than C<PIPE_BUF>
+bytes. Atomic::Pipe splits each message into parts that fit, sends each part
+in one write, and reassembles the parts on the reader. L</"WIRE FORMAT">
+shows the bytes it sends. From
+L<https://man7.org/linux/man-pages/man7/pipe.7.html>:
 
     POSIX.1 says that write(2)s of less than PIPE_BUF bytes must be
     atomic: the output data is written to the pipe as a contiguous
@@ -1415,50 +1393,99 @@ Also: L<https://man7.org/linux/man-pages/man7/pipe.7.html>
     POSIX.1 requires PIPE_BUF to be at least 512 bytes.  (On Linux,
     PIPE_BUF is 4096 bytes.) [...]
 
-Under the hood this module will split your message into small sections of
-slightly smaller than the PIPE_BUF limit. Each section is sent as 1 atomic
-chunk with a 16 byte header consisting of four 32-bit fields: the process id it
-came from, the thread id it came from, a chunk ID (in descending order, so if
-there are 3 chunks the first will have id 2, the second 1, and the final chunk
-is always 0 allowing a flush as it knows it is done) and the length of the data
-section to follow.
+Messages from one process or thread arrive in the order they were sent.
+Messages from different writers can arrive in any order.
 
-B<NOTE:> Payloads are byte strings. If you have a wide-character (unicode)
-string, encode it (e.g. with L<Encode/encode>) before passing it to
-C<write_message()> or C<write_burst()>; decode on the read side.
+B<NOTES:>
 
-On the receiving end this module will read chunks and re-assemble them based on
-the header data. So the reader will always get complete messages. Note that
-message order is not guaranteed when messages are sent from multiple processes
-or threads. Though all messages from any given thread/process should be in
-order.
+=over 4
+
+=item 1.
+
+Atomic::Pipe relies on POSIX pipe semantics, and some features are missing on
+older systems and some platforms.
+
+=item 2.
+
+On Windows, Atomic::Pipe needs L<Win32::API> and L<Win32API::File>.
+
+=item 3.
+
+Atomic::Pipe sends the bytes Perl stores for a string, so wide characters
+need no encoding first.
+
+=item 4.
+
+If a message's string is stored as UTF-8, the reader returns an equal string,
+also stored as UTF-8.
+
+=item 5.
+
+Encoding layers such as C<:utf8> work for plain prints and line reads, but
+not for messages or bursts.
+
+=item 6.
+
+Both ends of a pipe must run the same version of Atomic::Pipe. Mixing
+versions is not supported and can lose messages.
+
+=item 7.
+
+On GNU/Hurd, messages and bursts from several writers to one named FIFO can
+arrive mixed together when the FIFO is nearly full. Unnamed pipes keep them
+whole. Each time an unnamed pipe fills, a blocking writer waits about 20 ms
+before it tries again. A writer that outpaces its reader is therefore slower
+on Hurd than on other systems.
+
+=back
+
+=head1 XS ENHANCEMENTS
+
+If you need more speed, install L<Atomic::Pipe::XS>. When it is installed,
+Atomic::Pipe uses it automatically, with the same API and the same bytes on
+the pipe. It is not used on Windows, or when the C<ATOMIC_PIPE_NO_XS>
+environment variable is true. C<< Atomic::Pipe->BACKEND >> returns C<'XS'> or
+C<'PP'> to say which one is in use.
+
+These numbers come from one writer process and one reader on Linux, perl
+5.44, with a 64 KB pipe. Each number is the median of three runs.
+
+    Operation             Pure Perl         XS                Speedup
+    message, 100 bytes    444,000/s         3,410,000/s       7.7x
+    message, 16 KB        141,000/s         384,000/s         2.7x
+    message, 1.6 MB       1,210/s           4,480/s           3.7x
+    mixed, 100 B message  441,000/s         3,380,000/s       7.7x
+    mixed, 100 B burst    480,000/s         4,400,000/s       9.2x
+    mixed, 80 B line      2,100,000/s       5,780,000/s       2.7x
 
 =head1 SYNOPSIS
+
+=for highlighter language=perl
 
     use Atomic::Pipe;
 
     my ($r, $w) = Atomic::Pipe->pair;
 
-    # Chunks will be set to the number of atomic chunks the message was split
-    # into. It is fine to ignore the value returned, it will always be an
-    # integer 1 or larger.
-    my $chunks = $w->write_message("Hello");
+    # $parts is the number of atomic parts the message was split into,
+    # always 1 or more. You can ignore it.
+    my $parts = $w->write_message("Hello");
 
-    # $msg now contains "Hello";
+    # $msg is "Hello"
     my $msg = $r->read_message;
 
-    # Note, you can set the reader to be non-blocking:
+    # Make the reader non-blocking:
     $r->blocking(0);
 
-    # Writer too (but buffers unwritten items until your next write_burst(),
-    # write_message(), or flush(), or will do a writing block when the pipe
-    # instance is destroyed.
+    # A non-blocking writer uses a queue. Later writes and flush() send what
+    # is queued. Destroying the writer blocks until the queue is sent.
     $w->blocking(0);
 
-    # $msg2 will be undef as no messages were sent, and blocking is turned off.
+    # Nothing was sent and the reader does not block, so $msg2 is undef.
     my $msg2 = $r->read_message;
 
-Fork example from tests:
+Several writers in forked processes:
+
+=for highlighter language=perl
 
     use Test2::V0;
     use Test2::Require::RealFork;
@@ -1467,408 +1494,235 @@ Fork example from tests:
 
     my ($r, $w) = Atomic::Pipe->pair;
 
-    # For simplicity
-    $SIG{CHLD} = 'IGNORE';
-
     # Forks and runs your coderef, then exits.
-    sub worker(&) { ... }
+    sub worker(&) {
+        my ($code) = @_;
+        my $pid = fork // die "Could not fork: $!";
+        return $pid if $pid;
+        $code->();
+        exit 0;
+    }
 
-    worker { is($w->write_message("aa" x $w->PIPE_BUF), 3, "$$ Wrote 3 chunks") };
-    worker { is($w->write_message("bb" x $w->PIPE_BUF), 3, "$$ Wrote 3 chunks") };
-    worker { is($w->write_message("cc" x $w->PIPE_BUF), 3, "$$ Wrote 3 chunks") };
+    my $size = Atomic::Pipe->PIPE_BUF;
+
+    my @pids;
+    push @pids => worker { is($w->write_message("aa" x $size), 3, "$$ Wrote 3 chunks") };
+    push @pids => worker { is($w->write_message("bb" x $size), 3, "$$ Wrote 3 chunks") };
+    push @pids => worker { is($w->write_message("cc" x $size), 3, "$$ Wrote 3 chunks") };
 
     my @messages = ();
     push @messages => $r->read_message for 1 .. 3;
 
     is(
         [sort @messages],
-        [sort(('aa' x PIPE_BUF), ('bb' x PIPE_BUF), ('cc' x PIPE_BUF))],
+        [sort(('aa' x $size), ('bb' x $size), ('cc' x $size))],
         "Got all 3 long messages, not mangled or mixed, order not guaranteed"
     );
 
+    waitpid($_, 0) for @pids;
+
     done_testing;
-
-Optional Zstd compression, only for messages too big for one atomic write
-(the recommended way to use compression):
-
-    my ($r, $w) = Atomic::Pipe->pair(compress_large_only => 1);
-
-    # Fits in one atomic part: sent as-is, no compression cost.
-    $w->write_message($small_payload);
-
-    # Larger than one atomic part (4080 bytes on Linux by default): compressed
-    # first, then split only if it is still too big.
-    $w->write_message($big_payload);
-
-    my $msg = $r->read_message;    # decompressed transparently when needed
-
-Pass C<< compression_threshold => $bytes >> to use a different cut-off.
-
-Or compress every burst and message (both ends must agree):
-
-    my ($r, $w) = Atomic::Pipe->pair(compression => 'zstd');
-
-See L</COMPRESSION> for details and options.
 
 =head1 MIXED DATA MODE
 
-Mixed data mode is a special use-case for Atomic::Pipe. In this mode the
-assumption is that the writer end of the pipe uses the pipe as STDOUT or
-STDERR, and as such a lot of random non-atomic prints can happen on the writer
-end of the pipe. The special case is when you want to send atomic-chunks of
-data inline with the random prints, and in the end extract the data from the
-noise. The atomic nature of messages and bursts makes this possible.
+In mixed data mode the writer's pipe also serves as STDOUT or STDERR, so
+ordinary prints share the pipe with messages and bursts.
+C<get_line_burst_or_data()> on the reader separates them, returning each
+printed line, burst, and message in turn. This works because each burst and
+message part is one atomic write, framed as described in L</"WIRE FORMAT">.
 
-Please note that mixed data mode makes use of 3 ASCII control characters:
+=for highlighter language=perl
 
-=over 4
+    my $data = "some message data";
 
-=item SHIFT OUT (^N or \x0E)
-
-Used to start a burst
-
-=item SHIFT IN (^O or \x0F)
-
-Used to terminate a burst
-
-=item DATA LINK ESCAPE (^P or \x10)
-
-If this directly follows a SHIFT-OUT it marks the burst as being part of a
-data-message.
-
-=back
-
-If the random prints include SHIFT OUT then they will confuse the read-side
-parser and it will not be possible to extract data, in fact reading from the
-pipe will become quite unpredictable. In practice this is unlikely to cause
-issues, but printing a binary file or random noise could do it.
-
-A burst may not include SHIFT IN as the SHIFT IN control+character marks the
-end of a burst. A burst may also not start with the DATA LINK ESCAPE control
-character as that is used to mark the start of a data-message.
-
-data-messages may contain any data/characters/bytes as they messages include a
-length so an embedded SHIFT IN will not terminate things early.
-
-    # Create a pair in mixed-data mode
+    # Create a pair in mixed data mode
     my ($r, $w) = Atomic::Pipe->pair(mixed_data_mode => 1);
 
-    # Open STDOUT to the write handle
-    open(STDOUT, '>&', $w->{wh}) or die "Could not clone write handle: $!";
+    # Send STDOUT to the write handle
+    open(STDOUT, '>&', $w->wh) or die "Could not clone write handle: $!";
 
-    # For sanity
-    $wh->autoflush(1);
+    # Send each print at once, so it stays in order with the messages
+    STDOUT->autoflush(1);
 
     print "A line!\n";
 
     print "Start a line ..."; # Note no "\n"
 
-    # Any number of newlines is fine the message will send/receive as a whole.
+    # A burst may hold any bytes, including newlines. The reader gets it whole.
     $w->write_burst("This is a burst message\n\n\n");
 
-    # Data will be broken into atomic chunks and sent
+    # Sent in atomic parts
     $w->write_message($data);
 
     print "... Finish the line we started earlier\n";
 
-    my ($type, $data) = $r->get_line_burst_or_data;
+    my ($type, $got) = $r->get_line_burst_or_data;
     # Type: 'line'
-    # Data: "A line!\n"
+    # Got:  "A line!\n"
 
-    ($type, $data) = $r->get_line_burst_or_data;
+    ($type, $got) = $r->get_line_burst_or_data;
     # Type: 'burst'
-    # Data: "This is a burst message\n\n\n"
+    # Got:  "This is a burst message\n\n\n"
 
-    ($type, $data) = $r->get_line_burst_or_data;
+    ($type, $got) = $r->get_line_burst_or_data;
     # Type: 'message'
-    # Data: $data
+    # Got:  "some message data"
 
-    ($type, $data) = $r->get_line_burst_or_data;
+    ($type, $got) = $r->get_line_burst_or_data;
     # Type: 'line'
-    # Data: "Start a line ...... Finish the line we started earlier\n"
+    # Got:  "Start a line ...... Finish the line we started earlier\n"
 
-    # mixed-data mode is always non-blocking
-    ($type, $data) = $r->get_line_burst_or_data;
+    # The reader is non-blocking, so this returns an empty list.
+    ($type, $got) = $r->get_line_burst_or_data;
     # Type: undef
-    # Data: undef
+    # Got:  undef
 
-You can also turn mixed-data mode after construction, but you must do so on both ends:
+To turn on mixed data mode after construction, call C<set_mixed_data_mode()>
+on both ends:
 
     $r->set_mixed_data_mode();
     $w->set_mixed_data_mode();
 
-Doing so will make the pipe non-blocking, and will make all bursts/messages
-include the necessary control characters.
+C<set_mixed_data_mode()> makes the reader non-blocking. The writer keeps its
+blocking mode and sends every burst and message as a frame.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A C<\x0E> in printed text is read as line text. The reader takes it for a
+frame only if a type byte and a frame header with a matching 4-byte check
+follow it (see L</"WIRE FORMAT">), and printed binary data is very unlikely to
+contain that.
+
+=back
+
+=head1 LOST MESSAGES
+
+If a writer stops partway through a message, only that message is lost. What
+the reader sees depends on how it reads:
+
+=over 4
+
+=item * If you use C<read_message()>, it croaks once for the lost message. Catch it with C<eval> to keep reading the other writers.
+
+=item * If you use C<get_line_burst_or_data()>, it returns C<('error', \%info)> instead of croaking.
+
+=back
+
+C<eof()> stays false until every lost message has been reported.
+
+C<%info> holds:
+
+=over 4
+
+=item * pid, tid - The writer's process and thread ids, from the part headers. They are undef if no header arrived.
+
+=item * reason - One of the reasons below.
+
+=item * parts_expected - How many parts the message has. It is undef if the first part never arrived.
+
+=item * parts_received - How many parts arrived.
+
+=item * bytes_received - How many data bytes arrived.
+
+=item * partial - The data bytes that arrived, as bytes.
+
+=back
+
+The reasons:
+
+=over 4
+
+=item * C<"the pipe closed before the message finished"> - Every writer closed while the message was incomplete.
+
+=item * C<"the writer started another message before finishing this one"> - The same process and thread sent the first part of a new message.
+
+=item * C<"the first part never arrived"> - Later parts arrived without the first.
+
+=item * C<"a part of the message is missing or repeated"> - A part of the message was skipped or sent twice. Later parts of that message are then reported with C<"the first part never arrived">.
+
+=item * C<"the pipe closed partway through a message part"> - The pipe reached EOF in the middle of a part. Only a broken writer causes this.
+
+=item * C<"the pipe closed partway through a burst"> - The pipe reached EOF after a burst's header arrived but before all of its data, in mixed data mode.
+
+=item * C<"timed out waiting for the rest of the message"> - The timeout set with C<partial_timeout()> passed.
+
+=back
+
+If a writer dies while other writers keep the pipe open, the reader notices
+when that writer writes again or when the pipe closes. If
+C<partial_timeout()> is set, the reader also notices once the timeout passes.
 
 =head1 COMPRESSION
 
-C<Atomic::Pipe> can transparently compress B<bursts> and B<messages> (including
-in mixed-data mode) with Zstandard. Plain C<print $wh ...> traffic is B<not>
-compressed. Both ends of the pipe must be configured the same way; mismatch
-produces protocol errors (or, in the case of mismatched dictionaries, silent
-corruption -- see L</"Custom dictionary"> below).
+Atomic::Pipe does not compress data. The constructors croak if given the zstd
+options of versions before 0.034. To shrink large payloads, compress them
+yourself and send the result with C<write_message()>:
 
-Requires L<Compress::Zstd> (a soft / recommended dependency, loaded only when
-compression is enabled).
+=for highlighter language=perl
 
-=head2 Constructor options
+    use Compress::Zstd qw/compress decompress/;
 
-All constructors (C<new>, C<pair>, C<from_fh>, C<from_fd>, C<read_fifo>,
-C<write_fifo>) accept:
+    $w->write_message(compress($data));
+    my $data = decompress($r->read_message);
 
-=over 4
+On a local pipe compression does not make a stream faster. It helps only when
+writers must not wait for a slow reader, because compressed messages take less
+room in the pipe buffer.
 
-=item compression => 'zstd'
+=head1 WIRE FORMAT
 
-Enable Zstd compression. Currently C<'zstd'> is the only supported algorithm;
-any other value croaks at construction.
+The format may change between versions, so both ends must run the same
+version.
 
-=item compression_level => $level
+A message is split into parts. Each part goes out in one write(2) of at most
+C<PIPE_BUF> bytes, so it arrives whole. A part is a 16-byte header and then
+the data:
 
-Zstd compression level, defaults to 3. Only meaningful when C<compression> is
-enabled.
-
-=item compression_dictionary => $bytes
-
-Optional shared Zstd dictionary, supplied as raw bytes. Both ends must use the
-same dictionary content. Mutually exclusive with C<compression_dictionary_file>.
-
-=item compression_dictionary_file => $path
-
-Same as C<compression_dictionary> but loaded from a file via
-L<Compress::Zstd::CompressionDictionary/new_from_file>. The file is read on
-demand.
-
-=item keep_compressed => $bool
-
-When set together with C<compression>, reads expose the on-wire compressed
-bytes alongside the decompressed payload. See L<< read_message|/"$msg = $p->read_message" >> and
-L<< get_line_burst_or_data|/"($type, $data) = $r->get_line_burst_or_data()" >> for the exact return-shape changes. Has no effect
-without C<compression>.
-
-Under L</compress_large_only> only messages that were actually compressed
-report a compressed form; messages sent plain return just the payload.
-
-=item compress_large_only => $bool
-
-Compress only messages too big for one atomic part, and send the rest plain.
-Turns on C<< compression => 'zstd' >> when no C<compression> is given, so this
-one option is all most users need. See L</"Compressing only large messages">.
-
-=item compression_threshold => $bytes
-
-B<Optional.> Messages longer than C<$bytes> are compressed.
-
-B<Default:> the largest payload that fits in one atomic part, C<PIPE_BUF>
-minus framing. That is B<4080 bytes> on Linux (4077 in mixed-data mode), so
-exactly the messages that would otherwise be split get compressed.
-
-C<0> compresses every message that compression makes smaller. Unlike plain
-C<compression>, this still uses the flagged format, so incompressible
-messages go out as-is.
-
-Setting this also turns on C<compress_large_only> (and compression). The
-L</compression_threshold> accessor reports the threshold in use.
-
-=back
-
-=head2 Compressing only large messages
-
-With plain C<compression> every burst and message is compressed. For small
-messages that is pure CPU cost: they already fit in one atomic write, and
-decompressing on a single reader is slower than reading them as-is.
-C<compress_large_only> compresses a message only when it is longer than
-L</compression_threshold>, and only keeps the compressed form when it is
-actually smaller (already-compressed or random payloads go out plain).
-
-    my ($r, $w) = Atomic::Pipe->pair(compress_large_only => 1);
-
-That is the whole setup. It turns on zstd and uses the default threshold:
+    pack('l2L2', $pid, $tid, $part_id, $size) . $data
 
 =over 4
 
-=item *
+=item * $pid - The writer's process id (signed 32-bit).
 
-A message that fits in one atomic part (up to 4080 bytes on Linux, 4077 in
-mixed-data mode) is sent as-is.
+=item * $tid - The writer's thread id, or 0 if threads are not loaded (signed 32-bit).
 
-=item *
+=item * $part_id - Counts down to 0, so a message in 3 parts sends ids 2, 1, and 0. Part 0 is always last, so the reader knows the message is complete.
 
-A larger message is compressed first, then split into parts only if it is
-still too big for one.
-
-=item *
-
-If compressing does not make it smaller, it is sent as-is (and split as
-usual).
+=item * $size - The low 29 bits are the length of C<$data>. Bit 30 (C<0x40000000>) is set on every part of a message whose string was stored as UTF-8, and the reader then returns the message as a UTF-8 string. Bit 29 (C<0x20000000>) is set on every part except the first, so the reader can tell when a writer stopped partway through a message.
 
 =back
 
-To use a different cut-off:
+The fields use the machine's native byte order. A part holds at most
+C<PIPE_BUF - 16> bytes of data (C<PIPE_BUF - 22> in mixed data mode). An empty
+message is one part with no data. Parts from different writers can arrive
+interleaved. The reader puts them back together by process and thread id.
 
-    my ($r, $w) = Atomic::Pipe->pair(compression_threshold => 16_384);
+When you use a plain pipe instead of mixed data mode, a burst is sent as raw
+bytes with no header, and it may not be longer than C<PIPE_BUF>.
 
-Each compressed message is marked by the high bit of the part-size field in
-its headers, so the reader knows which messages to decompress. Consequences:
+In mixed data mode every burst and message part is a frame. A frame starts
+with the shift-out byte (C<\x0E>) and a type byte, and a 4-byte check follows
+the burst's length or the part's header:
 
-=over 4
+    burst:        "\x0E\x11" . pack('nN', $size, $size ^ 0xA55A3CC3) . $data
+    message part: "\x0E\x10" . $header . pack('N', unpack('%32N4', $header) ^ 0xA55A3CC3) . $data
 
-=item *
+C<$size> is the length of C<$data>. The check is always big-endian, and the
+sum is taken over the header's four 32-bit words read as big-endian. Frames
+carry their length and have no end marker, so bursts and messages may hold any
+bytes. A burst frame must fit in C<PIPE_BUF>, and its data is at most 65535
+bytes.
 
-B<Mixing versions is not supported.> Both ends must run this version or
-later. An older reader takes the flagged size field as a ~2 GB part: on a
-plain pipe it stalls until EOF and then throws C<EOF before end of message>,
-and on a FIFO that stays open it hangs forever with no error. Atomic::Pipe is
-almost always used between forked processes running the same code, so this
-should not come up; just don't enable C<compress_large_only> on a writer that
-older readers consume.
+The reader takes bytes for a frame only when the check matches and the length
+fits in one atomic write, so printed binary data is very unlikely to be
+mistaken for a frame. Bytes outside a frame are line text, and so is a
+C<\x0E> that does not start a frame.
 
-=item *
-
-Configure C<compress_large_only> on the reader too (or leave compression off
-there, see the next point). A reader with plain C<compression> and no
-C<compress_large_only> still tries to decompress every unflagged message.
-
-=item *
-
-A reader without C<compression> configured still decompresses flagged
-messages, as long as L<Compress::Zstd> is installed. A custom dictionary must
-still be configured on both ends.
-
-=item *
-
-Bursts (L<< write_burst|/"$undef_or_true = $p->write_burst($data)" >>) are never compressed in this mode, and the reader
-does not try to decompress them.
-
-=item *
-
-With C<keep_compressed>, only messages that were sent compressed report a
-compressed form.
-
-=back
-
-Plain C<compression> without C<compress_large_only> keeps the original wire
-format, so it stays compatible with older versions.
-
-=head2 Custom dictionary
-
-Custom Zstd dictionaries can dramatically reduce frame size for small,
-repetitive payloads. Either form (bytes or file) may be supplied at
-construction or via L<< set_compression_dictionary|/"$p->set_compression_dictionary($bytes)" >> /
-L<< set_compression_dictionary_file|/"$p->set_compression_dictionary_file($path)" >>.
-
-B<Caveat:> raw zstd dictionaries do not embed a dict-ID. As a result a
-B<mismatched> peer dictionary will silently decode to garbage rather than
-fail. (Hard frame corruption -- truncated or invalid frames -- still raises
-fatally.) Both ends must agree on byte-identical dictionary content.
-
-=head2 Performance
-
-Compression trades CPU for wire size. Whether it is also faster depends on
-where the bottleneck is:
-
-=over 4
-
-=item *
-
-B<Small messages> (that already fit in one atomic part) are always faster
-plain. Compressing them only adds work on both ends.
-
-=item *
-
-B<Large messages with one writer> are also faster plain: the reader does the
-same work either way, and decompression is extra.
-
-=item *
-
-B<Large messages from many writers into one reader> can be faster compressed
-in mixed-data mode, where each part costs the reader more. Compression runs in
-parallel in the writers, decompression is cheap, and the reader handles fewer
-parts. This is the case L</compress_large_only> is for. With plain
-C<read_message> the reader is fast enough that plain still wins.
-
-=back
-
-Versions before 0.033 had a reader bug that made reading large streams
-quadratic, especially in mixed-data mode. Compression shrank the stream and so
-hid most of it, which is why older versions of this documentation reported
-compression as up to ~1000x faster. That advice no longer applies.
-
-The kernel pipe buffer size (see L<< resize|/"$p->resize($bytes)" >>) has little effect on throughput.
-
-=head3 Benchmark: streaming JSON objects
-
-From C<bench/zstd_compression.pl> in the distribution: one writer, one reader,
-mixed-data mode, 100 MB of synthetic JSON objects of 187 .. 10000 bytes
-(average ~5.1 KB, so most are larger than C<PIPE_BUF>), 1 MB pipe:
-
-  mode        raw MB/s   wire MB    ratio
-  plain         530.70    100.00       -
-  L-3           276.39     35.61    2.81x
-  L1            240.18     30.56    3.27x
-  L3 (def)      208.35     30.25    3.31x
-  large-only    244.90     40.67    2.46x
-
-("large-only" is C<compress_large_only> at the default threshold and level.)
-
-A separate run with 1 and 8 writers into one reader, MB/s. Large messages are
-~1.6 MB:
-
-  large messages        plain    zstd   large-only
-  1 writer, mixed         883     482          503
-  1 writer, read_msg     1337     530          520
-  8 writers, mixed        878    1143         1112
-  8 writers, read_msg    1339    1148         1171
-
-Small messages are ~1.2 KB, so large-only sends them all plain:
-
-  small messages        plain    zstd   large-only
-  1 writer, mixed         359     121          335
-  1 writer, read_msg      555     129          477
-  8 writers, mixed        344     119          334
-  8 writers, read_msg     649     140          587
-
-=head3 Practical guidance
-
-=over 4
-
-=item *
-
-Leave compression off unless wire size matters, or many writers feed one
-reader with large messages in mixed-data mode. With one writer, compression
-of any kind is slower: about half the speed for large messages.
-
-=item *
-
-A reader that is slowed down by other work (for example, it writes every
-message to a database) gains nothing from compression either; the pipe is not
-its bottleneck.
-
-=item *
-
-If you do enable it, prefer L</compress_large_only> over plain
-C<compression>: small messages go out plain, so they keep their speed, and
-large ones are compressed. With many writers it stays within about 15% of the
-faster of plain and full compression in the runs above.
-
-=item *
-
-For JSON-like payloads, B<level 1> or the default B<level 3> are good
-starting points. Levels above ~7 buy single-digit-percent ratio gains for
-multi-x CPU cost; in an IPC path they are rarely worth it.
-
-=item *
-
-A custom dictionary (L</"Custom dictionary">) helps most when payloads are
-small and share structure -- e.g. identical JSON keys across every message.
-
-=back
-
-These results depend heavily on payload entropy, CPU and topology. Re-run
-C<bench/zstd_compression.pl> against a representative slice of your own data
-before deciding.
-
-=head1 METHODS
+=head1 ATTRIBUTES AND METHODS
 
 =head2 CLASS METHODS
 
@@ -1876,59 +1730,123 @@ before deciding.
 
 =item $bytes = Atomic::Pipe->PIPE_BUF
 
-Get the maximum number of bytes for an atomic write to a pipe.
+Returns the most bytes one write to a pipe can send atomically, or 512 if
+POSIX does not report it.
+
+=item $name = Atomic::Pipe->BACKEND
+
+Returns C<'XS'> when the L<Atomic::Pipe::XS> backend is in use, and C<'PP'>
+otherwise.
+
+L</"XS ENHANCEMENTS"> says when the XS backend is used. Set
+C<ATOMIC_PIPE_NO_XS> before loading Atomic::Pipe, because the backend is
+chosen at load time.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The XS backend replaces C<write_message()>, C<write_burst()>, C<flush()>,
+C<read_message()>, and C<get_line_burst_or_data()>.
+
+=item 2.
+
+While XS is in use, overriding private helpers such as C<_write_burst()> or
+C<_extract_message()> in a subclass has no effect, except on
+C<< read_message(debug => 1) >>.
+
+=back
 
 =item $bool = Atomic::Pipe->HAVE_IO_SELECT
 
-True if L<IO::Select> is available on this system. When available, it is used by
-default in C<fill_buffer()> to efficiently wait for pipe readability instead of
-relying on blocking C<sysread()> with an EINTR retry loop.
+Returns 1 if L<IO::Select> is installed, and 0 otherwise. When IO::Select
+is installed, C<fill_buffer()> uses it by default to wait for the pipe to
+become readable, except on Windows.
 
 =item ($r, $w) = Atomic::Pipe->pair
 
 =item ($r, $w) = Atomic::Pipe->pair(%params)
 
-Create a pipe, returns a list consisting of a reader and a writer.
+Creates a pipe and returns a reader and a writer for it.
 
-All constructors accept the same optional C<%params>: the compression options
-documented in L</COMPRESSION>, and C<< mixed_data_mode => 1 >> (see
-L</"MIXED DATA MODE">).
+B<Arguments:>
+
+=over 4
+
+=item * mixed_data_mode => $bool - Optional: Turns on mixed data mode, see L</"MIXED DATA MODE">.
+
+=item * partial_timeout => $seconds - Optional: Sets C<partial_timeout()> on a reader. A writer ignores it.
+
+=item * read_blocking => $bool - Optional: Sets C<read_blocking()> on a reader. A writer ignores it.
+
+=item * read_size => $bytes - Optional: Sets C<read_size()>.
+
+=item * use_io_select => $bool - Optional: Sets C<use_io_select()>. Croaks if true and IO::Select is not installed.
+
+=item * write_blocking => $bool - Optional: Sets C<write_blocking()> on a writer. A reader ignores it.
+
+=back
+
+Every constructor takes these options and croaks on any other, naming the
+valid ones. To change the blocking mode later, call C<blocking()>.
 
 =item $p = Atomic::Pipe->new
 
 =item $p = Atomic::Pipe->new(%params)
 
-If you really must have a C<new()> method it is here for you to abuse. The
-returned pipe has both handles, it is your job to then turn it into 2 clones
-one with the reader and one with the writer. It is also your job to make sure
-you do not have too many handles floating around preventing an EOF.
+Returns one object that holds both ends of a new pipe. Most code wants
+C<pair()> instead. To split the object into a reader and a writer, see
+L</"SPLITTING THE PIPE INTO READER AND WRITER">.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Close every handle you do not need, or the reader never sees EOF.
+
+=back
 
 =item $r = Atomic::Pipe->read_fifo($FIFO_PATH, %params)
 
 =item $w = Atomic::Pipe->write_fifo($FIFO_PATH, %params)
 
-These 2 constructors let you connect to a FIFO by filesystem path.
+Open the FIFO at C<$FIFO_PATH> and return a reader or a writer.
 
-The interface difference (read_fifo and write_fifo vs specifying a mode) is
-because the modes to use for fifo's are not obvious (C<< '+<' >> for reading).
+These are separate constructors because the mode a FIFO reader needs is not
+obvious. C<read_fifo()> opens the FIFO with C<< '+<' >>, for reading and
+writing.
 
-B<NOTE:> THERE IS NO EOF for the read-end in the process that created the fifo.
-You need to figure out when the last message is received on your own somehow.
-If you use blocking reads in a loop with no loop exit condition then the loop
-will never end even after all writers are gone.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A reader from C<read_fifo()> never sees EOF, because it holds a write end
+itself.
+
+=item 2.
+
+Blocking reads wait forever once all writers are gone. Send your own "done"
+message, or use a non-blocking reader with your own exit condition.
+
+=item 3.
+
+C<write_fifo()> blocks until some process has the FIFO open for reading.
+
+=back
 
 =item $p = Atomic::Pipe->from_fh($fh, %params)
 
 =item $p = Atomic::Pipe->from_fh($mode, $fh, %params)
 
-Create an instance around an existing filehandle (A clone of the handle will be
-made and kept internally).
-
-This will fail if the handle is not a pipe.
-
-If no mode is provided this constructor will determine the mode (reader or
-writer) for you from the given handle. B<Note:> This works on linux, but not
-BSD or Solaris, on most platforms your must provide a mode.
+Returns a reader or a writer for C<$fh>. Croaks if C<$fh> is not a pipe.
+Without C<$mode>, it works out from C<$fh> whether to make a reader or a
+writer, and duplicates the handle.
 
 Valid modes:
 
@@ -1936,49 +1854,43 @@ Valid modes:
 
 =item '>&'
 
-Write-only.
+Write-only. Duplicates the handle.
 
 =item '>&='
 
-Write-only and reuse fileno.
+Write-only. Reuses the same file descriptor instead of duplicating it.
 
 =item '<&'
 
-Read-only.
+Read-only. Duplicates the handle.
 
 =item '<&='
 
-Read-only and reuse fileno.
+Read-only. Reuses the same file descriptor instead of duplicating it.
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Working out the mode from the handle works on Linux but not on BSD or
+Solaris. Pass C<$mode> on other platforms.
+
+=item 2.
+
+Working out the mode also fails if the handle has extra flags set, such as
+C<O_NONBLOCK>.
 
 =back
 
 =item $p = Atomic::Pipe->from_fd($mode, $fd, %params)
 
-C<$fd> must be a file descriptor number.
-
-This will fail if the fd is not a pipe.
-
-You must specify one of these modes (as a string):
-
-=over 4
-
-=item '>&'
-
-Write-only.
-
-=item '>&='
-
-Write-only and reuse fileno.
-
-=item '<&'
-
-Read-only.
-
-=item '<&='
-
-Read-only and reuse fileno.
-
-=back
+Returns a reader or a writer for file descriptor number C<$fd>. Croaks if
+C<$fd> is not a pipe. C<$mode> is required and takes the same values as for
+C<from_fh()>.
 
 =back
 
@@ -1988,195 +1900,426 @@ Read-only and reuse fileno.
 
 =over 4
 
-=item $p->write_message($msg)
+=item $parts = $w->write_message($msg)
 
-Send a message in atomic chunks.
+Sends C<$msg> as one or more atomic parts and returns the number of parts. An
+empty string is sent as one part. It croaks before queueing anything if
+C<$msg> is undefined, if this object has no write handle, if the handle was
+closed, or if the pipe is disconnected.
 
-=item $msg = $p->read_message
+On a non-blocking writer some parts may still be queued when this returns.
+Call C<flush()> to send them, or call C<pending_output()> to see whether any
+are left.
 
-Get the next message. This will block until a message is received unless you
-set C<< $p->blocking(0) >>. If blocking is turned off, and no message is ready,
-this will return undef. This will also return undef when the pipe is closed
-(EOF).
+B<NOTES:>
 
-When C<compression> and C<keep_compressed> are both enabled, list-context calls
-additionally return the raw on-wire compressed bytes:
+=over 4
 
-    my ($message, $compressed) = $p->read_message;
+=item 1.
 
-In C<< debug => 1 >> mode the returned hashref gains a C<compressed> key
-holding the raw compressed bytes. Scalar-context calls always return just the
-decompressed message, regardless of C<keep_compressed>.
+If the reader is gone, the write raises C<SIGPIPE>, which kills the process
+by default.
 
-Under L</compress_large_only> only messages that were sent compressed carry
-the extra value; plain messages return just the message.
+=item 2.
 
-=item $p->blocking($bool)
+If C<SIGPIPE> is ignored (C<< $SIG{PIPE} = 'IGNORE' >>), the write croaks
+with C<"Disconnected pipe">. Every later C<write_message()> and non-empty
+C<write_burst()> on this object croaks the same way.
+
+=back
+
+=item $msg = $r->read_message
+
+=item $info = $r->read_message(debug => 1)
+
+Returns the next message. A blocking reader waits for one. A non-blocking
+reader returns undef when no whole message is ready. At EOF it returns undef.
+
+B<Arguments:>
+
+=over 4
+
+=item * debug => $bool - Optional: Return a hashref instead: C<< {message => $msg, parts => [...], pid => $pid, tid => $tid} >>. C<parts> lists the part ids received, in order, such as C<[2, 1, 0]>. C<pid> and C<tid> are the writer's process and thread ids (C<tid> is 0 if threads are not loaded).
+
+=back
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+In mixed data mode this croaks with C<"read_message cannot be used in
+mixed_data_mode">. Use C<get_line_burst_or_data()> instead.
+
+=item 2.
+
+If a message cannot be completed, this croaks once. The next call carries on
+with the other writers' messages. To keep reading, wrap the call in C<eval>:
+
+    while (1) {
+        my $msg = eval { $r->read_message } // do { last unless $@; warn $@; next };
+        ...
+    }
+
+The error reads C<"Lost a message from pid PID tid TID: REASON (got N of M
+parts)">. If the number of parts is unknown, it ends with C<"(got N bytes)">
+instead. If no header arrived, it names C<"an unknown writer"> in place of the
+pid and tid. The reasons are listed under L</"LOST MESSAGES">.
+
+=item 3.
+
+If a part has a size no writer could have sent, the stream is out of step,
+and plain mode cannot find the next part. The read throws
+C<"Pipe is in an invalid state '...'">. After that, every read throws the same
+error, and so do C<eof()> and C<fill_buffer()>.
+
+=item 4.
+
+If reading fails with an error such as C<"Bad file descriptor">, this croaks
+with C<"Could not read from the pipe: ...">.
+
+=back
 
 =item $bool = $p->blocking
 
-Get/Set blocking status. This works on read and write handles. On writers this
-will write as many chunks/bursts as it can, then buffer any remaining until
-your next write_message(), write_burst(), or flush(), at which point it will
-write as much as it can again. If the instance is garbage collected with
-chunks/bursts in the buffer it will block until all can be written.
+=item $p->blocking($bool)
+
+Returns the blocking value last set, or 1 if it was never set. When given a
+value, it sets the blocking mode first. It works on readers and writers. A
+pipe blocks until you turn blocking off.
+
+A non-blocking writer sends what the pipe takes and queues the rest. Later
+writes and C<flush()> send what is queued. Destroying the writer blocks until
+the queue is sent.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+On an object with both handles, setting the blocking mode changes both
+ends. If the read and write ends differ, the getter returns undef.
+
+=item 2.
+
+Queued output belongs to the process and thread that queued it. A forked
+child or a new thread inherits the queue but never sends it. The child drops
+the queue on its first write or C<flush()>, or when the object is destroyed.
+The original process or thread sends it.
+
+=back
+
+=item $bool = $r->read_blocking
+
+=item $r->read_blocking($bool)
+
+Returns 1 if the reader blocks and 0 if it does not. Blocking is the default.
+When given a value, it sets the mode first, treating any true value as 1. Croaks with C<"Not a reader"> if the object is only a
+writer.
+
+=item $bool = $w->write_blocking
+
+=item $w->write_blocking($bool)
+
+Returns 1 if the writer blocks and 0 if it does not. Blocking is the default.
+When given a value, it sets the mode first, treating any true value as 1. Croaks with C<"Not a writer"> if the object is only a
+reader.
 
 =item $bool = $p->pending_output
 
-True if the pipe is a non-blocking writer and there is pending output waiting
-for a flush (and for the pipe to have room for the new data).
+Returns 1 if output is queued and not yet written, and 0 otherwise. In a
+forked child or new thread this counts the inherited queue until the child's
+first write or C<flush()> drops it.
 
 =item $w->flush()
 
-Write any buffered items. This is only useful on writers that are in
-non-blocking mode, it is a no-op everywhere else.
+=item $w->flush(blocking => 1)
+
+Sends queued output. A non-blocking writer sends what fits and leaves the
+rest queued. If nothing is queued, it does nothing.
+
+B<Arguments:>
+
+=over 4
+
+=item * blocking => $bool - Optional: If true, wait until everything is sent. The writer's blocking mode does not change.
+
+=back
 
 =item $bool = $r->eof()
 
-True if all writers are closed, and the buffers do not contain any usable data.
+Returns 1 once every writer has closed and the buffers hold nothing left to
+read, and 0 otherwise. Data left to read includes bytes not yet processed and
+whole messages or bursts that C<read_message()> or C<get_line_burst_or_data()>
+can still return.
 
-Usable data means raw data that has yet to be processed, complete messages, or
-complete data bursts. Any of these can still be retrieved using
-C<read_message()>, or C<get_line_burst_or_data()>.
+If anything is buffered, it returns 0 at once. Otherwise it tries to read
+more data, and a blocking reader waits until data arrives or every writer
+closes. A lost message that has not been reported counts as data, so
+C<eof()> returns 0 until it is reported. It throws if the pipe is in an
+invalid state.
 
-=item $p->close
+=item $p->close()
 
-Close this end of the pipe (or both ends if this is not yet split into
-reader/writer pairs).
-
-If the writer has output buffered by non-blocking writes, it is flushed
-(blocking) before the write handle is closed so the data is not lost. The
-flush is skipped if the pipe already hit C<EPIPE> or is in an invalid state.
+Closes this end of the pipe, or both ends if the object has not been split.
+Before closing the write handle, it sends any output queued by non-blocking
+writes and blocks until that is sent. It skips that step if the pipe already
+hit C<EPIPE> or is in an invalid state.
 
 =item $undef_or_bytes = $p->fits_in_burst($data)
 
-This will return C<undef> if the data DOES NOT fit in a burst. This will return
-the size of the data in bytes if it will fit in a burst.
+Returns undef if C<$data> does not fit in one burst. Otherwise it returns the
+number of bytes the burst would write. In mixed data mode, that number
+includes the 8 bytes of framing. On a plain pipe, an empty string returns 0,
+so test the result with C<defined()>.
 
-=item $undef_or_true = $p->write_burst($data)
+=item $undef_or_true = $w->write_burst($data)
 
-Attempt to write C<$data> in a single atomic burst. If the data is too big to
-write atomically this method will not write any data and will return C<undef>.
-If the data does fit in an atomic write then a true value will be returned.
+Sends C<$data> in one atomic write and returns 1, even if a non-blocking
+writer only queued it. If C<$data> does not fit (see C<fits_in_burst()>), it
+sends nothing and returns undef.
 
-B<Note:> YOU MUST NOT USE C<read_message()> when writing bursts. This method
-sends the data as-is with no data-header or modification. This method should be
-used when the other side is reading the pipe directly without an Atomic::Pipe
-on the receiving end.
+Use bursts when several writers send short messages, each small enough for
+one atomic write, and the reader is not Atomic::Pipe. Mixed data mode uses
+bursts too.
 
-The primary use case of this is if you have multiple writers sending short
-plain-text messages that will not exceed the atomic pipe buffer limit (minimum
-of 512 bytes on systems that support atomic pipes according to POSIX).
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+On a plain pipe the bytes are sent as they are, with no header. Do not call
+C<read_message()> on a plain pipe that carries bursts.
+
+=item 2.
+
+On a plain pipe, writing an empty string sends nothing.
+
+=item 3.
+
+In mixed data mode a burst is sent as a frame. On the reader,
+C<get_line_burst_or_data()> returns it with the type C<'burst'>.
+
+=item 4.
+
+A plain burst holds at most C<PIPE_BUF> bytes. A mixed data mode burst holds
+at most C<PIPE_BUF - 8> bytes, and never more than 65535.
+
+=item 5.
+
+Bursts carry no UTF-8 flag. The reader gets the stored bytes, which are UTF-8
+if the string was stored as UTF-8 and one byte per character otherwise.
+
+=item 6.
+
+Decode bursts on the reading side. If the reader expects UTF-8, call
+C<utf8::upgrade()> on the string before C<write_burst()>.
+
+=back
 
 =item $fh = $p->rh
 
+Returns the read handle, or undef if this object is only a writer.
+
 =item $fh = $p->wh
 
-Get the read or write handles.
+Returns the write handle, or undef if this object is only a reader.
 
-=item $read_size = $p->read_size()
+=item $bytes = $p->read_size()
 
-=item $p->read_size($read_size)
+=item $p->read_size($bytes)
 
-Get/set the read size. This is how much data to ATTEMPT to read each time
-C<fill_buffer()> is called. The default is 65,536 which is the default pipe
-size on linux, though the value is hardcoded currently.
+Returns how many bytes C<fill_buffer()> tries to read at a time. When given
+a value, it sets the size first. The default is 65536, the default pipe size
+on Linux, or C<SSIZE_MAX> if that is smaller. Setting 0 or undef restores the
+default.
 
 =item $bool = $p->use_io_select
 
 =item $p->use_io_select($bool)
 
-Get/Set whether this pipe instance uses L<IO::Select> for readability checks in
-C<fill_buffer()>. When true (and IO::Select is available), C<fill_buffer()> uses
-C<< IO::Select->can_read() >> to wait for data. When false, it falls back to a
-blocking C<sysread()> with an EINTR retry loop.
+Returns 1 if C<fill_buffer()> waits for data with L<IO::Select>, and 0 if it
+uses a plain C<sysread()>. Either way, a blocking read keeps waiting when a
+signal handler returns. When given a value, it sets the value first. It
+croaks if asked to turn it on when IO::Select is not installed, or to turn it
+off while C<partial_timeout()> is set.
 
-Defaults to true if IO::Select is installed (false on Windows, where
-C<PeekNamedPipe> is used instead). Can also be passed as a constructor
-parameter, e.g. C<< Atomic::Pipe->pair(use_io_select => 0) >>.
+The default is 1 when IO::Select is installed, except on Windows. A
+non-blocking reader on Windows checks the pipe with C<PeekNamedPipe()>
+instead. A constructor can set it too:
+C<< Atomic::Pipe->pair(use_io_select => 0) >>.
+
+=item $seconds = $r->partial_timeout
+
+=item $r->partial_timeout($seconds)
+
+Returns the timeout, or undef when none is set, which is the default. When
+given a value, it sets the timeout. When given undef, it turns the timeout
+off.
+
+A timeout lets the reader detect an incomplete message earlier than EOF (see
+L</"LOST MESSAGES">). The timeout only applies when the writer has had plenty
+of time and buffer room to send the rest of the message. The clock for a
+message starts once the reader has found the pipe empty, or has read a pipe's
+worth of data, since the message's last part. Once the timeout has passed, the
+reader still reads what is already in the pipe, and reports the message lost
+only when the pipe is empty or another pipe's worth has been read without the
+rest of it. Blocking readers stop waiting when the timeout passes.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A timeout needs C<use_io_select()>. Setting a timeout croaks if
+C<use_io_select()> is off, and C<use_io_select(0)> croaks while a timeout is
+set. Timeouts are not available on Windows.
+
+=item 2.
+
+A non-blocking writer leaves parts queued until it next writes or calls
+C<flush()>. If that can take longer than the timeout, the reader reports the
+message as lost, and its remaining parts as lost when they arrive.
+
+=back
 
 =item $bytes = $p->fill_buffer
 
-Read a chunk of data from the pipe and store it in the internal buffer. Bytes
-read are returned. This is only useful if you want to pull data out of the pipe
-(maybe to unblock the writer?) but do not want to process any of the data yet.
+Reads once from the pipe into the internal buffer and returns the number of
+bytes read, or 0 if it read nothing. Use it to drain the pipe, so writers do
+not block, without processing the data yet. Other methods call it as needed,
+so most code never calls it.
 
-This is automatically called as needed by other methods, usually you do not
-need to use it directly.
+On a blocking reader it waits for data. It returns 0 only at EOF, or when the
+timeout set with C<partial_timeout()> passes for a pending message.
 
 =back
 
 =head3 RESIZING THE PIPE BUFFER
 
-On some newer linux systems it is possible to get/set the pipe size. On
-supported systems these allow you to do that, on other systems they are no-ops,
-and any that return a value will return undef.
+On Linux these get and set the size of the pipe buffer. Where that is not
+supported, C<size()>, C<resize()> and C<resize_or_max()> do nothing and
+return undef (an empty list in list context). C<max_size()> still returns a
+number there.
 
-B<Note:> This has nothing to do with the similarly named C<PIPE_BUF> which
-cannot be changed. This simply effects how much data can sit in a pipe before
-the writers block, it does not effect the max size of atomic writes.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+The pipe buffer size is not C<PIPE_BUF>, which cannot change. It limits how
+much data can wait in the pipe before writers block, not the size of an
+atomic write.
+
+=back
 
 =over 4
 
 =item $bytes = $p->size
 
-Current size of the pipe buffer.
+Returns the size of the pipe buffer in bytes.
 
 =item $bytes = $p->max_size
 
-Maximum size the pipe buffer can be resized to. On Linux this is read from
-C</proc/sys/fs/pipe-max-size>; on systems where it cannot be determined this
-falls back to a conservative 1MB.
+Returns the largest size the pipe buffer can be set to. On Linux it reads
+C</proc/sys/fs/pipe-max-size>. Where that cannot be read, it returns 1MB.
 
-=item $p->resize($bytes)
+=item $bytes = $p->resize($bytes)
 
-Attempt to set the pipe size in bytes. It may not work, so check
-C<< $p->size >>.
+Asks to set the pipe buffer to C<$bytes>. Returns the new size, which the
+kernel may round up, or undef if the kernel refuses. Call C<size()> afterward
+to check. Croaks unless C<$bytes> is a whole number from 1 to 2**31-1.
 
-=item $p->resize_or_max($bytes)
+=item $bytes = $p->resize_or_max($bytes)
 
-Attempt to set the pipe to the specified size, but if the size is larger than
-the maximum fall back to the maximum size instead.
+Like C<resize()>, but uses C<max_size()> instead when C<$bytes> is larger.
 
 =back
 
 =head3 SPLITTING THE PIPE INTO READER AND WRITER
 
-If you used C<< Atomic::Pipe->new() >> you need to now split the one object
-into readers and writers. These help you do that.
+An object from C<new()> holds both ends of the pipe. These methods split it
+into a reader and a writer.
 
 =over 4
 
 =item $bool = $p->is_reader
 
-This returns true if this instance is ONLY a reader.
+Returns 1 if this object has only the read handle, and undef otherwise.
 
-=item $p->is_writer
+=item $bool = $p->is_writer
 
-This returns true if this instance is ONLY a writer.
+Returns 1 if this object has only the write handle, and undef otherwise.
 
-=item $p->clone_reader
+=item $r = $p->clone_reader
 
-This copies the object into a reader-only copy.
+Returns a new reader on a copy of the read handle. The clone keeps mixed data
+mode, C<read_size()>, C<use_io_select()>, C<partial_timeout()>, and the
+blocking setting. The two handles share one O_NONBLOCK flag, so setting the
+blocking mode on one object changes the other's handle too. Each
+object still keeps its own setting, which decides whether it waits for data,
+so set the mode on both.
 
-=item $p->clone_writer
+=item $w = $p->clone_writer
 
-This copies the object into a writer-only copy.
+Returns a new writer on a copy of the write handle. The clone keeps mixed data
+mode, C<read_size()>, C<use_io_select()>, and the blocking setting. The two
+handles share one O_NONBLOCK flag, so setting the blocking mode on one object
+changes the other's handle too. Each object still keeps its own
+setting, which decides whether it waits for room, so set the mode on both.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+Messages from the clone and the original carry the same process and thread
+id, so the reader cannot tell them apart. If one object still has queued
+output (see C<pending_output()>) and you write a message with the other in
+the same thread, the reader reports the unfinished message as lost. Call
+C<flush()> on the first object before writing with the second. This applies
+to any two objects that write to one pipe from one thread.
+
+=back
 
 =item $p->reader
 
-This turns the object into a reader-only. Note that if you have no
-writer-copies then effectively makes it impossible to write to the pipe as you
-cannot get a writer anymore.
+Closes the write handle, leaving this object a reader only. It first sends any
+output queued by non-blocking writes, blocking until that is sent. Croaks if
+this object is already only a writer.
 
-Any output buffered by non-blocking writes is flushed (blocking) before the
-write handle is closed.
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If no other object holds the write handle, nothing can write to the pipe
+after this.
+
+=back
 
 =item $p->writer
 
-This turns the object into a writer-only. Note that if you have no
-reader-copies then effectively makes it impossible to read from the pipe as you
-cannot get a reader anymore.
+Closes the read handle, leaving this object a writer only. Croaks if this
+object is already only a reader.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+If no other object holds the read handle, nothing can read from the pipe
+after this.
+
+=back
 
 =back
 
@@ -2186,127 +2329,60 @@ cannot get a reader anymore.
 
 =item $p->set_mixed_data_mode
 
-Enable mixed-data mode. Also makes read-side non-blocking.
+Turns on mixed data mode. On a reader it also turns off blocking. A writer
+keeps its blocking mode.
 
 =item ($type, $data) = $r->get_line_burst_or_data()
 
 =item ($type, $data) = $r->get_line_burst_or_data(peek_line => 1)
 
-Get a line, a burst, or a message from the pipe. Always non-blocking, will
-return C<< (undef, undef) >> if no complete line/burst/message is ready.
+Returns the next printed line, burst, or message from the pipe. The reader is
+non-blocking in mixed data mode, so this returns an empty list when nothing
+whole is ready. If you set the reader back to blocking, it waits instead.
 
-$type will be one of: C<undef>, C<'line'>, C<'burst'>, C<'message'>, or C<'peek'>.
+C<$type> is C<'line'>, C<'burst'>, C<'message'>, C<'peek'>, or C<'error'>.
+C<$data> is the line, burst, or message. For C<'error'>, it is a hashref
+that describes a message that cannot be completed (see L</"LOST MESSAGES">).
 
-$data will either be C<undef>, or a complete line, burst, message, or a buffered line that has no newline termination.
+A line ends at C<\n>, C<\r\n>, or a lone C<\r>. If the buffer ends with
+C<\r>, the reader waits for the next byte, in case it is C<\n>. At EOF, any
+unfinished line is returned as a line.
 
-The C<peek_line> option, when true, will cause this to return C<'peek'> and a
-buffered line not terminated by a newline, if such a line has been read and is
-pending in the buffer. Calling this multiple times will return the same peek
-line (and anything added to the buffer since the last read) until the buffer
-reads a newline or hits EOF.
-
-When C<compression> and C<keep_compressed> are both enabled, the C<burst> and
-C<message> return paths additionally yield a C<< compressed => $raw_bytes >>
-pair:
-
-    (burst   => $decompressed, compressed => $raw)
-    (message => $decompressed, compressed => $raw)
-
-Under L</compress_large_only> bursts and plain messages never include a
-C<compressed> key; only messages that were sent compressed do.
-
-The C<line> and C<peek> paths never include a C<compressed> key. The 2-tuple
-idiom
-
-    my ($type, $data) = $p->get_line_burst_or_data;
-
-remains valid; the extra elements are simply discarded.
-
-=back
-
-=head3 COMPRESSION METHODS
+B<Arguments:>
 
 =over 4
 
-=item $algo_or_undef = $p->compression
+=item * peek_line => $bool - Optional: When nothing whole is ready but part of a line is buffered, return C<'peek'> and that partial line. Later calls return the same line plus anything added since, until the line ends or the pipe reaches EOF.
 
-=item $level_or_undef = $p->compression_level
+=back
 
-=item $bytes_or_undef = $p->compression_dictionary
+B<NOTES:>
 
-=item $path_or_undef = $p->compression_dictionary_file
+=over 4
 
-=item $bool = $p->keep_compressed
+=item 1.
 
-=item $bool = $p->compress_large_only
+Croaks with C<"Not in mixed_data_mode"> on a plain pipe.
 
-=item $bytes_or_undef = $p->compression_threshold
+=item 2.
 
-Read-only accessors for the corresponding compression settings. See
-L</COMPRESSION>. C<compression_threshold> returns the threshold in use while
-C<compress_large_only> is on, including the default (4080 bytes on Linux,
-4077 in mixed-data mode), and undef when it is off.
+C<get_line_burst_or_data()> never dies for a lost message or a frame cut off
+at EOF. It returns C<'error'> once for each, and the next call carries on.
 
-=item $p->set_compression('zstd', $level)
-
-=item $p->set_compression(undef)
-
-Enable, change, or disable compression on an existing pipe. C<$level> is
-optional; calling C<< $p->set_compression('zstd') >> with no level preserves
-whatever level was previously set. To reset the level to its default, call
-C<< $p->set_compression(undef) >> first (which clears compression, level,
-and any cached compressors), then re-enable.
-
-C<set_compression(undef)> does B<not> clear C<compression_dictionary> or
-C<compression_dictionary_file>; the dictionary is preserved across
-disable/re-enable. Use the dictionary setters to clear those slots.
-
-=item $p->set_compression_dictionary($bytes)
-
-=item $p->set_compression_dictionary(undef)
-
-Set, replace, or clear the raw-bytes dictionary. Setting clears any
-file-path dictionary (mutually exclusive). Cached preprocessed dictionaries
-are rebuilt on next compress/decompress.
-
-=item $p->set_compression_dictionary_file($path)
-
-=item $p->set_compression_dictionary_file(undef)
-
-Set, replace, or clear the file-path dictionary. Setting clears any
-raw-bytes dictionary.
-
-=item $p->set_keep_compressed($bool)
-
-Toggle whether reads expose the raw compressed bytes alongside the
-decompressed payload.
-
-=item $p->set_compress_large_only($bool)
-
-=item $p->set_compress_large_only(1, $threshold)
-
-Turn L</"Compressing only large messages"> on or off. C<$threshold> is
-optional; without it the default is used (one atomic part, 4080 bytes on
-Linux). Turning it on enables C<zstd> compression if it is not already
-enabled.
-
-Turning it off undoes that: it clears the threshold, and if compression was
-only on because of C<compress_large_only>, compression goes off too. If you
-set C<compression> yourself, it stays on and the pipe goes back to
-compressing every burst and message.
+=back
 
 =back
 
 =head1 SOURCE
 
 The source code repository for Atomic-Pipe can be found at
-L<http://github.com/exodist/Atomic-Pipe>.
+L<https://github.com/exodist/Atomic-Pipe>.
 
 =head1 MAINTAINERS
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
@@ -2314,17 +2390,17 @@ L<http://github.com/exodist/Atomic-Pipe>.
 
 =over 4
 
-=item Chad Granum E<lt>exodist@cpan.orgE<gt>
+=item Chad Granum E<lt>exodist7@gmail.comE<gt>
 
 =back
 
 =head1 COPYRIGHT
 
-Copyright 2020 Chad Granum E<lt>exodist7@gmail.comE<gt>.
+Copyright Chad Granum E<lt>exodist7@gmail.comE<gt>.
 
 This program is free software; you can redistribute it and/or
 modify it under the same terms as Perl itself.
 
-See L<http://dev.perl.org/licenses/>
+See L<https://dev.perl.org/licenses/>
 
 =cut

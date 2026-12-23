@@ -90,6 +90,7 @@ sub test {
 
     # Query RP for auth
     ok( $res = $rp->_get( '/', accept => 'text/html' ), 'Unauth SP request' );
+    my $rpPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
     my ( $url, $query ) =
       expectRedirection( $res,
         qr#http://auth.sp.com(/oauth2/authorize)\?(.*)$# );
@@ -223,8 +224,15 @@ sub test {
     ($query) = expectRedirection( $res, qr#http://auth.rp.com/*\?(.*)$# );
 
     # Follow redirection to RP
-    ok( $res = $rp->_get( '/', query => $query, accept => 'text/html' ),
-        'Follow redirection to RP' );
+    ok(
+        $res = $rp->_get(
+            '/',
+            query  => $query,
+            accept => 'text/html',
+            cookie => $rpPdata
+        ),
+        'Follow redirection to RP'
+    );
     my $rpId = expectCookie($res);
 
     # Logout initiated by RP

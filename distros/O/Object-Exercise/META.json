@@ -1,16 +1,16 @@
 {
-   "abstract" : "Generic execution & benchmark harness for method calls.",
+   "abstract" : "Run a list of method calls as tests, data-driven.",
    "author" : [
-      "unknown"
+      "Steven Lembark <lembark@wrkhors.com>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.0401, CPAN::Meta::Converter version 2.150005",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015",
    "license" : [
-      "unknown"
+      "perl_5"
    ],
    "meta-spec" : {
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
-      "version" : "2"
+      "version" : 2
    },
    "name" : "Object-Exercise",
    "no_index" : {
@@ -32,21 +32,18 @@
       },
       "runtime" : {
          "requires" : {
-            "File::Basename" : "0",
-            "IO::Handle" : "0",
+            "Carp" : "0",
             "List::Util" : "0",
-            "Pod::Usage" : "0",
-            "Scalar::Util" : "0",
             "Symbol" : "0",
-            "Test::Deep" : "0",
+            "Test2::Tools::Compare" : "0",
             "Test::More" : "0",
             "Time::HiRes" : "0",
             "YAML::XS" : "0",
-            "strict" : "0"
+            "perl" : "5.040000"
          }
       }
    },
    "release_status" : "stable",
-   "version" : "3.02",
-   "x_serialization_backend" : "JSON::PP version 2.27300"
+   "version" : "v4.1.0",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

@@ -277,6 +277,7 @@ import:
     test_security: 0
     test_undef: 0
   function: import
+  invocant: class
   module: Database::Abstraction
   output:
     optional: 1

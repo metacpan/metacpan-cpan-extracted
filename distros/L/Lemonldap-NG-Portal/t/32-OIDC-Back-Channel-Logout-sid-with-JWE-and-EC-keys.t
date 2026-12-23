@@ -5,6 +5,8 @@ use IO::String;
 use LWP::UserAgent;
 use LWP::Protocol::PSGI;
 use MIME::Base64;
+use URI::Escape;
+use Crypt::PK::ECC;
 
 BEGIN {
     require 't/test-lib.pm';
@@ -13,6 +15,9 @@ BEGIN {
 
 my $debug = 'error';
 my ( $op, $rp, $res );
+
+# Tokens sent by the OP to the RP
+my %sent;
 
 LWP::Protocol::PSGI->register(
     sub {
@@ -37,6 +42,9 @@ LWP::Protocol::PSGI->register(
         count(1);
         if ( $req->method =~ /^post$/i ) {
             my $s = $req->content;
+            if ( $url =~ /blogout/ and $s =~ /(?:^|&)logout_token=([^&]+)/ ) {
+                $sent{logout} = uri_unescape($1);
+            }
             ok(
                 $res = $client->_post(
                     $url, IO::String->new($s),
@@ -66,6 +74,9 @@ LWP::Protocol::PSGI->register(
         }
         ok( $res->[0] == 200, '  Response is 200' );
         count(2);
+        if ( $url =~ m#^/oauth2/token# ) {
+            $sent{id_token} = from_json( $res->[2]->[0] )->{id_token};
+        }
         if ( $url !~ /blogout/ ) {
             ok(
                 getHeader( $res, 'Content-Type' ) =~
@@ -93,15 +104,85 @@ expectOK($res);
 my $metadata = $res->[2]->[0];
 count(3);
 
+# EC keys published by a RP without "alg"
+{
+    my $issuer =
+      $op->p->loadedModules->{'Lemonldap::NG::Portal::Issuer::OpenIDConnect'};
+    my $ecJwk = Crypt::PK::ECC->new( \( oidc_key_op_public_ec_sig() ) )
+      ->export_key_jwk( 'public', 1 );
+    ok(
+        $issuer->load_rp(
+            confKey => 'ecnoalg',
+            options => {
+                oidcRPMetaDataOptionsClientID => 'ecnoalg',
+                oidcRPMetaDataOptionsJwks     => {
+                    keys =>
+                      [ { %$ecJwk, use => 'sig' }, { %$ecJwk, use => 'enc' }, ]
+                },
+            },
+        ),
+        'Load a RP publishing EC keys without "alg"'
+    );
+    is_deeply( [ keys %{ $issuer->rpEncKey->{ecnoalg}->{keys} || {} } ],
+        ['ECDH-ES'], 'EC encryption key without "alg" is used with ECDH-ES' );
+    is( $issuer->rpSigKey->{ecnoalg}->{keys}->[0]->{alg},
+        'ES256', 'EC signature key without "alg" is used with ES256' );
+    count(3);
+}
+
 &Lemonldap::NG::Handler::Main::cfgNum( 0, 0 );
 ok( $rp = register( 'rp', sub { rp( $jwks, $metadata ) } ), 'RP portal' );
 count(1);
+
+# The RP publishes its EC encryption key with an algorithm usable with it,
+# although oidcServiceEncAlgorithmAlg is left to its default (RSA-OAEP)
+ok( $res = $rp->_get('/oauth2/jwks'), 'Get RP JWKS' );
+my ($rpEncKey) = grep { $_->{use} eq 'enc' } @{ expectJSON($res)->{keys} };
+is( $rpEncKey->{alg}, 'ECDH-ES',
+    'RP EC encryption key is published for ECDH-ES' );
+count(2);
+{
+    my $rpOidc = $rp->p->_authentication;
+    my @logs;
+    {
+
+        package t::CaptureLogger;
+        sub new { bless {}, shift }
+        foreach my $level (qw(error warn notice info debug)) {
+            no strict 'refs';
+            *$level = sub { push @logs, [ $level, $_[1] ] };
+        }
+    }
+    my $origLogger = $rpOidc->logger;
+    $rpOidc->logger( t::CaptureLogger->new );
+    local $rpOidc->conf->{oidcServiceEncAlgorithmAlg} = 'ECDH-ES+A128KW';
+    is( $rpOidc->_encKeyAlg('EC'),
+        'ECDH-ES+A128KW', 'ECDH-ES+A128KW is kept for an EC key' );
+    is( $rpOidc->_encKeyAlg('RSA'),
+        'RSA-OAEP', 'ECDH-ES+A128KW is replaced by RSA-OAEP for a RSA key' );
+    ok( (
+            grep {
+                      $_->[0] eq 'warn'
+                  and $_->[1] =~ /ECDH-ES\+A128KW can't be used with the RSA/
+            } @logs
+        ),
+        '  a warning is logged'
+    ) or explain( \@logs );
+    $rpOidc->conf->{oidcServiceEncAlgorithmAlg} = 'RSA-OAEP-256';
+    is( $rpOidc->_encKeyAlg('RSA'),
+        'RSA-OAEP-256', 'RSA-OAEP-256 is kept for a RSA key' );
+    is( $rpOidc->_encKeyAlg('EC'),
+        'ECDH-ES', 'RSA-OAEP-256 is replaced by ECDH-ES for an EC key' );
+    $rpOidc->logger($origLogger);
+    count(5);
+}
 
 # Reload OP so it can fetch RP's JWKS
 withHandler( 'op', sub { $op->p->HANDLER->checkConf(1) } );
 
 # Query RP for auth
 ok( $res = $rp->_get( '/', accept => 'text/html' ), 'Unauth RP request' );
+my $rpPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
 count(1);
 my ( $url, $query ) =
   expectRedirection( $res, qr#http://auth.op.com(/oauth2/authorize)\?(.*)$# );
@@ -144,10 +225,18 @@ count(1);
 
 # Push OP response to RP
 
-ok( $res = $rp->_get( '/', query => $query, accept => 'text/html' ),
-    'Call openidconnectcallback on RP' );
+ok(
+    $res = $rp->_get(
+        '/',
+        query  => $query,
+        accept => 'text/html',
+        cookie => $rpPdata
+    ),
+    'Call openidconnectcallback on RP'
+);
 count(1);
 my $spId = expectCookie($res);
+checkJwe( $sent{id_token}, 'ID token' );
 
 # Logout initiated by OP
 
@@ -186,9 +275,23 @@ ok(
 );
 count(1);
 expectRedirection( $res, qr#http://auth.op.com(/oauth2/authorize)\?(.*)$# );
+checkJwe( $sent{logout}, 'Logout token' );
 
 clean_sessions();
 done_testing( count() );
+
+sub checkJwe {
+    my ( $token, $name ) = @_;
+    my @parts = split /\./, ( $token // '' ), -1;
+    is( scalar(@parts), 5, "$name is encrypted" );
+    is(
+        ( Lemonldap::NG::Common::JWT::getJWTHeader( $token // '' ) || {} )
+          ->{alg},
+        'ECDH-ES',
+        "$name is encrypted with ECDH-ES"
+    );
+    count(2);
+}
 
 sub op {
     return LLNG::Manager::Test->new( {

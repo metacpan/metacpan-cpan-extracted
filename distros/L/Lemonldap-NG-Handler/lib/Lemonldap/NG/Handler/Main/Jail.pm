@@ -26,8 +26,23 @@ has multiValuesSeparator => ( is => 'rw', isa => 'Maybe[Str]' );
 has jail                 => ( is => 'rw' );
 has error                => ( is => 'rw' );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 our @builtCustomFunctions;
+
+## @cmethod Safe validationJail()
+# Build a Safe compartment used only to validate expressions (Manager,
+# CheckDevOps). It shares the same functions as the real jail, but doesn't
+# need any handler configuration.
+# @return Safe object
+sub validationJail {
+    my $cpt = Safe->new;
+    $cpt->share_from( 'MIME::Base64', ['&encode_base64'] );
+    $cpt->share_from( __PACKAGE__,
+        [ '&encrypt', '&token', @builtCustomFunctions ] );
+    $cpt->share_from( 'Lemonldap::NG::Common::Safelib',
+        $Lemonldap::NG::Common::Safelib::functions );
+    return $cpt;
+}
 
 ## @imethod protected build_jail()
 # Build and return the security jail used to compile rules and headers.

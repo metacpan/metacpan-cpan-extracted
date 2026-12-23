@@ -5,7 +5,7 @@ use Lemonldap::NG::Common::OpenIDConnect::Constants;
 use JSON;
 use Mouse::Role;
 
-our $VERSION = '2.22.0';
+our $VERSION = '2.24.0';
 
 sub metadataDoc {
     my ( $self, $issuer, $conf, $path ) = @_;
@@ -128,6 +128,10 @@ sub metadataDoc {
         request_uri_parameter_supported  => JSON::true,
         require_request_uri_registration => JSON::true,
 
+        # RFC 9207 section 3: the issuer identification is added to every
+        # authorization response, including error responses
+        authorization_response_iss_parameter_supported => JSON::true,
+
         # Algorithms
         id_token_signing_alg_values_supported => \@supportedSigAlg,
 
@@ -144,7 +148,9 @@ sub metadataDoc {
         introspection_encryption_enc_values_supported => ENC_SUPPORTED,
 
         # PKCE
-        code_challenge_methods_supported => [qw/plain S256/],
+        code_challenge_methods_supported => $conf->{oidcServicePKCES256Only}
+        ? [qw/S256/]
+        : [qw/plain S256/],
 
         # Logout supported methods
         frontchannel_logout_supported         => JSON::true,

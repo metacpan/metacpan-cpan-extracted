@@ -6,7 +6,7 @@
 # change 'tests => 1' to 'tests => last_test_to_print';
 
 use strict;
-use Test::More tests => 26;
+use Test::More tests => 35;
 require 't/test.pm';
 BEGIN { use_ok('Lemonldap::NG::Handler::Main::Jail') }
 
@@ -24,6 +24,11 @@ ok(
     ),
     'new jail object'
 );
+
+# Fresh cipher, as in a new handler process (#4027)
+require Lemonldap::NG::Common::Crypto;
+Lemonldap::NG::Handler::Main->tsv->{cipher} =
+  Lemonldap::NG::Common::Crypto->new('lemonldap-ng-key');
 $jail->build_jail('Lemonldap::NG::Handler::Test');
 
 my $sub   = "sub { return( basic('login','password') ) }";
@@ -105,6 +110,14 @@ is(
     "Function works"
 );
 
+# Regression #3793: an invalid _2fDevices must not leave a stale $@ that
+# Safe::wrap_code_ref() re-throws after the rule returns
+for my $devices ( 'not json', '["not an object"]' ) {
+    my $res = eval { $code->( { _2fDevices => $devices }, "TOTP" ) };
+    is( $@, '', "has2f does not die on _2fDevices = $devices" ) or diag $@;
+    is( $res, 0, "has2f is false on _2fDevices = $devices" );
+}
+
 $sub  = "sub { return()";
 $code = $jail->jail_reval($sub);
 ok( ( not defined($code) ), 'Syntax error yields undef result' );
@@ -137,3 +150,22 @@ is(
     "xj4bnp4pahh6uqkbidpf3lrceoyagyndsylxvhfucd7wd4qacwwq",
     "subjectid works as expected"
 );
+
+# validationJail helper (shared by Manager and CheckDevOps)
+my $vjail = Lemonldap::NG::Handler::Main::Jail->validationJail;
+isa_ok( $vjail, 'Safe', 'validationJail returns a Safe object' );
+is( $vjail->reval("encode_base64('a','')"), 'YQ==', 'encode_base64 shared' );
+is( $vjail->reval("ipInSubnet('10.0.0.1','10.0.0.0/8')"),
+    1, 'Safelib function shared' );
+
+# decrypt() in the jail reads legacy values and new ones (#4027)
+$code = $jail->jail_reval("sub { return decrypt(\$_[0]) }");
+is(
+    $code->(
+'fxrrXpFMrXpOy8mOYig9TtDG6Vr+C22Xok0lydrTwr3Mb30Tv4O3J7J2BMXxjLJ95rGtHK+xv4GUPySBOB6UjQ=='
+    ),
+    'legacy secret',
+    'Legacy value is decrypted in the jail'
+);
+$code = $jail->jail_reval("sub { return decrypt(encrypt('abc')) }");
+is( $code->(), 'abc', 'New value is decrypted in the jail' );

@@ -3,7 +3,7 @@ package Web::VWF::Display::table;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.005.0');
+use version; our $VERSION = version->declare('0.005.1');
 
 use CGI::Info;
 use Config::Auto;
@@ -144,7 +144,8 @@ sub load_data {
 
 	$self->{_data_as_hash} = xsv_slurp(
 		shape => 'hoh',
-		# FIXME: RT79478
+		# The rows are keyed on a column called key, not on the first column
+		# (RT79478).
 		# key => $column_names[0],
 		key => 'key',
 		text_csv => {
@@ -195,7 +196,7 @@ Web::VWF::Display::table - Read a small flat file for a page or its template
 
 =head1 VERSION
 
-Version 0.005.0
+Version 0.005.1
 
 =head1 SYNOPSIS
 

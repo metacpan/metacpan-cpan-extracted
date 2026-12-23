@@ -15,7 +15,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
 
 extends 'Lemonldap::NG::Portal::Main::UserDB';
 
-our $VERSION = '2.19.0';
+our $VERSION = '2.24.0';
 
 # Sample accounts from Doctor Who characters
 our %demoAccounts = (
@@ -69,7 +69,7 @@ sub getUser {
           if ( defined $demoAccounts{ $req->user } );
     }
 
-    eval { $self->p->_authentication->setSecurity($req) };
+    $self->p->setAuthSecurity($req);
 
     return PE_BADCREDENTIALS;
 }
@@ -82,7 +82,7 @@ sub findUser {
     my $plugin =
       $self->p->loadedModules->{"Lemonldap::NG::Portal::Plugins::FindUser"};
     my ( $searching, $excluding ) = $plugin->retreiveFindUserParams($req);
-    eval { $self->p->_authentication->setSecurity($req) };
+    $self->p->setAuthSecurity($req);
     return PE_OK unless scalar @$searching;
 
     my $iswc;

@@ -15,8 +15,8 @@ sub on_runtime_setup {
     my $self = shift;
 
     for my $cmd ( @{ $self->config } ) {
-        my $code = eval { cmd_output( cmd => $cmd, working_dir => $self->runtime->lib_path ) }    #
-            // die "--setup-eval-cmd $@";
+        my $code = eval { cmd_output( cmd => $cmd, working_dir => $self->runtime->lib_path ) };
+        die "--setup-eval-cmd $@" if !defined $code;
 
         _eval_in_package_main($code)
             or die "--setup-eval-cmd $cmd printed code that failed: $@";

@@ -54,8 +54,8 @@ use v5.36;
 sub notok { ... }
 my $code = sub { ... };
 EOPERL
-   [ "lib/FILE.pm line 2 declares a sub without signature",
-     "lib/FILE.pm line 3 declares a sub without signature" ],
+   [ "lib/FILE.pm line 2 declares 'sub notok' without signature",
+     "lib/FILE.pm line 3 declares anonymous 'sub' without signature" ],
    'diag from nonsig sub in v5.36 scope' );
 
 is( [ diags_from_treesitter( $check, <<'EOPERL' ) ],
@@ -63,8 +63,8 @@ use feature 'signatures';
 sub notok { ... }
 my $code = sub { ... };
 EOPERL
-   [ "lib/FILE.pm line 2 declares a sub without signature",
-     "lib/FILE.pm line 3 declares a sub without signature" ],
+   [ "lib/FILE.pm line 2 declares 'sub notok' without signature",
+     "lib/FILE.pm line 3 declares anonymous 'sub' without signature" ],
    'diag from nonsig sub in use-feature-signatures scope' );
 
 is( [ diags_from_treesitter( $check, <<'EOPERL' ) ],
@@ -78,7 +78,7 @@ sub outer {
    sub inner2 {}
 }
 EOPERL
-   [ "lib/FILE.pm line 6 declares a sub without signature" ],
+   [ "lib/FILE.pm line 6 declares 'sub outer' without signature" ],
    'SubSignatures understands nested scopes' );
 
 done_testing;

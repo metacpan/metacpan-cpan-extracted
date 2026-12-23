@@ -9,10 +9,12 @@ use URI::URL;
 
 extends 'Lemonldap::NG::Manager::Conf';
 
-has diffRule => ( is => 'rw', default => sub { 0 } );
-has brwRule  => ( is => 'rw', default => sub { 0 } );
+has diffRule   => ( is => 'rw', default => sub { 0 } );
+has brwRule    => ( is => 'rw', default => sub { 0 } );
+has hiddenKeys => ( is => 'rw', default => sub { [] } );
+has secretKeys => ( is => 'rw', default => sub { {} } );
 
-our $VERSION = '2.22.0';
+our $VERSION = '2.24.0';
 
 #############################
 # I. INITIALIZATION METHODS #
@@ -52,7 +54,19 @@ sub init {
     }
     $self->brwRule($rule);
 
-    my $hiddenKeys  = $conf->{viewerHiddenKeys} || '';
+    my $hiddenKeys = $conf->{viewerHiddenKeys} || '';
+    $self->hiddenKeys( [ grep { length } split /[,\s]+/, $hiddenKeys ] );
+
+    # Collect the attributes declared as passwords, to mask their value in the
+    # viewer whatever viewerHiddenKeys contains (#3867)
+    require Lemonldap::NG::Manager::Attributes;
+    my $attrs = Lemonldap::NG::Manager::Attributes::attributes();
+    $self->secretKeys( {
+            map  { $_ => 1 }
+            grep { ( $attrs->{$_}->{type} // '' ) eq 'password' } keys %$attrs
+        }
+    );
+
     my @enabledKeys = ();
     my @keys        = qw(virtualHosts samlIDPMetaDataNodes samlSPMetaDataNodes
       applicationList oidcOPMetaDataNodes oidcRPMetaDataNodes
@@ -68,7 +82,7 @@ sub init {
     }
 
     # Forbid hidden keys
-    foreach ( split /[,\s]+/, $hiddenKeys ) {
+    foreach ( @{ $self->hiddenKeys } ) {
         $self->addRoute(
             view => { ':cfgNum' => { $_ => 'rejectKey' } },
             ['GET']
@@ -100,6 +114,42 @@ sub init {
 sub getConfByNum {
     my ( $self, $cfgNum, @args ) = @_;
     $self->SUPER::getConfByNum( $cfgNum, @args );
+}
+
+# getConfKey() feeds the single-key viewer route (viewKey). Mask the value of
+# every password attribute, at any depth, so a viewer user never reads a secret
+# even when it is nested in a metadata node (#3867). The Manager editor and the
+# full export keep their own getConfKey/currentConf and are not affected.
+sub getConfKey {
+    my ( $self, $req, $key, @args ) = @_;
+    my $value = $self->SUPER::getConfKey( $req, $key, @args );
+    return $value if $req->error;
+    return $self->_maskSecrets( $key, $value );
+}
+
+# Return a copy of $value where the value of any password attribute is replaced
+# by '_Hidden_'. $key is the attribute name $value was read under (undef inside
+# an array).
+sub _maskSecrets {
+    my ( $self, $key, $value ) = @_;
+    return '_Hidden_' if defined $key and $self->secretKeys->{$key};
+    if ( ref($value) eq 'HASH' ) {
+        return { map { $_ => $self->_maskSecrets( $_, $value->{$_} ) }
+              keys %$value };
+    }
+    if ( ref($value) eq 'ARRAY' ) {
+        return [ map { $self->_maskSecrets( undef, $_ ) } @$value ];
+    }
+    return $value;
+}
+
+# Remove viewerHiddenKeys from the full configuration export (#3621)
+sub fullConf {
+    my ( $self, $req ) = @_;
+    my $conf = $self->currentConf;
+    return $conf unless $conf;
+    my %hidden = map { $_ => 1 } @{ $self->hiddenKeys };
+    return _filterHiddenKeys( $conf, \%hidden );
 }
 
 sub viewDiff {
@@ -144,14 +194,32 @@ sub viewDiff {
     require Lemonldap::NG::Manager::Conf::Diff;
     my @res =
       $self->Lemonldap::NG::Manager::Conf::Diff::diff( $conf[0], $conf[1] );
-    my $hiddenKeys = $self->{viewerHiddenKeys} || '';
+
+    # Remove hidden keys, at any level: the diff is nested
     $self->logger->debug("Deleting hidden Conf keys...");
-    foreach ( split /\s+/, $hiddenKeys ) {
-        $self->logger->debug("-> Delete $_");
-        delete $res[0]->{$_};
-        delete $res[1]->{$_};
-    }
+    my %hidden = map { $_ => 1 } @{ $self->hiddenKeys };
+    @res = map { _filterHiddenKeys( $_, \%hidden ) } @res;
+
+    # Mask password attributes too, at any depth (#3867)
+    @res = map { $self->_maskSecrets( undef, $_ ) } @res;
     return $self->sendJSONresponse( $req, [@res] );
+}
+
+# Return a copy of $data without the hidden keys. The diff shares its
+# sub-structures with the configurations (possibly the current one), so
+# they must not be modified in place
+sub _filterHiddenKeys {
+    my ( $data, $hidden ) = @_;
+    if ( ref($data) eq 'HASH' ) {
+        return {
+            map  { $_ => _filterHiddenKeys( $data->{$_}, $hidden ) }
+            grep { !$hidden->{$_} } keys %$data
+        };
+    }
+    if ( ref($data) eq 'ARRAY' ) {
+        return [ map { _filterHiddenKeys( $_, $hidden ) } @$data ];
+    }
+    return $data;
 }
 
 sub rejectKey {

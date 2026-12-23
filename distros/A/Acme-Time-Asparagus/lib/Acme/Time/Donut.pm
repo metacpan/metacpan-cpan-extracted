@@ -2,22 +2,20 @@ package Acme::Time::Donut;
 use strict;
 use warnings;
 
-our $VERSION = '1.23';
+our $VERSION = '1.28';
 
 BEGIN {
     use Exporter();
     our (@ISA, @EXPORT, $times);
     use Acme::Time::FooClock;
+    use Acme::Time::Clock ();
 
     @ISA     = qw( Exporter );
     @EXPORT = qw ( donuttime );
     our @EXPORT_OK = qw ( realtime );
 
-    $times = [
-        'Glazed Donut', 'Chocolate Bar', 'Cinnamon Roll', 'Cheese & Strawberry Danish',
-        'Glazed Twist', 'Powdered Sugar Donut', 'Bear Claw', 'Blueberry Muffin',
-        'Maple Donut', 'Chocolate Donut w/Peanuts', 'Plain Old Fashioned', 'Apple Turnover'
-    ];
+    # The twelve names live in Acme/Time/Clock/donut.json.
+    $times = Acme::Time::Clock->new('donut')->hours;
 }
 
 =head1 NAME
@@ -66,7 +64,7 @@ See L<Acme::Time::Asparagus/ERRORS>.
 
 =head1 SEE ALSO
 
-L<Acme::Time::Asparagus>, L<Acme::Time::FooClock>
+L<Acme::Time::Asparagus>, L<Acme::Time::FooClock>, L<Acme::Time::Clock>
 
 =head1 AUTHOR
 

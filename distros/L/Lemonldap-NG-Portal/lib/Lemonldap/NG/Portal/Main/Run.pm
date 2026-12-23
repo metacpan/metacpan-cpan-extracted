@@ -9,14 +9,17 @@
 #
 package Lemonldap::NG::Portal::Main::Run;
 
-our $VERSION = '2.23.4';
+our $VERSION = '2.24.0';
 
 package Lemonldap::NG::Portal::Main;
 
 use strict;
+use Digest::SHA;
 use URI::Escape;
 use URI;
 use JSON;
+use HTML::Entities              ();
+use Lemonldap::NG::Common::IPv6 qw(isIPv6);
 use Lemonldap::NG::Common::Util qw(getPSessionID getSameSite);
 
 has trOverCache => ( is => 'rw', default => sub { {} } );
@@ -454,6 +457,28 @@ sub doPE {
     return $self->do( $req, [ [ returnPE => $res ] ] );
 }
 
+# User to record in an audit log, when one is known: the traced attribute of
+# the session being built, then of the current session, then the submitted
+# login. Undef for an anonymous request.
+sub auditUser {
+    my ( $self, $req ) = @_;
+    my $wtt = $self->conf->{whatToTrace};
+    return $req->sessionInfo->{$wtt} || $req->userData->{$wtt} || $req->user;
+}
+
+# Regenerate login form security (token or captcha) after a failure.
+# $module defaults to the current authentication module, which may not
+# implement setSecurity() (SAML, OIDC, CAS...): it is then silently skipped.
+# Errors are logged instead of being discarded (#3828).
+sub setAuthSecurity {
+    my ( $self, $req, $module ) = @_;
+    $module //= $self->_authentication;
+    return unless $module and $module->can('setSecurity');
+    eval { $module->setSecurity($req) };
+    $self->logger->error("Unable to set login form security: $@") if $@;
+    return;
+}
+
 sub getModule {
     my ( $self, $req, $type ) = @_;
 
@@ -501,7 +526,7 @@ sub autoRedirect {
 
     # Redirection should be made if urldc defined
     if ( $req->{urldc} ) {
-        if ( $req->{urldc} =~ /^\s*((?:java|vb)script|data):/ ) {
+        if ( $self->isScriptUrl( $req->{urldc} ) ) {
             $self->auditLog(
                 $req,
                 message => "Redirection to $req->{urldc} blocked",
@@ -623,7 +648,10 @@ sub getPersistentSession {
     # Compute persistent identifier
     my $pid = getPSessionID($uid);
 
-    $info->{_session_uid} = $uid;
+    # Only when it is written: a read (no $info) leaves the persistent session
+    # as it is, instead of writing it back unchanged; a new one still gets its
+    # _session_uid below
+    $info->{_session_uid} = $uid if $info;
 
     my $ps = Lemonldap::NG::Common::Session->new( {
             storageModule        => $self->conf->{persistentStorage},
@@ -736,8 +764,14 @@ sub updateSession {
             }
         }
 
-        # remove the corresponding session from handler cache
-        HANDLER->publishEvent( $req, { action => 'unlog', id => $id } );
+        # remove the corresponding session from handler cache, unless this
+        # request created it (see store): no other node can hold it, and the
+        # local cache holds what was just stored. Else the login history,
+        # written right after the login, would drop the new session from the
+        # local cache, and the next request would read it again (#3947)
+        HANDLER->publishEvent( $req, { action => 'unlog', id => $id } )
+          unless $req->data->{_createdSessionId}
+          and $req->data->{_createdSessionId} eq $id;
     }
 }
 
@@ -816,17 +850,58 @@ sub _deleteSession {
 # trusted domain
 sub isTrustedUrl {
     my ( $self, $url ) = @_;
-    return $url =~ $self->trustedDomainsRe ? 1 : 0;
+    my $u = eval { URI->new($url) };
+    return 0 unless $u and $u->can('host');
+    return 0 unless ( $u->scheme // '' ) =~ /^https?$/i;
+
+    # URI and browsers disagree on "https://evil.tld\@example.org/": URI
+    # sees "evil.tld\" as userinfo and example.org as host, while browsers
+    # treat "\" as "/" and redirect to evil.tld. Redirects never need
+    # userinfo (#3806)
+    return 0 if defined $u->userinfo;
+
+    my $host = $u->host;
+    return 0 unless defined $host and length $host;
+    my $re = $self->trustedDomainsRe or return 0;
+    return 1 if $host =~ $re;
+
+    # URI->host strips the brackets of an IPv6 literal
+    return 1 if $host =~ /:/ and "[$host]" =~ $re;
+    return 0;
 }
 
+# True when a browser would run $url as a script ("javascript:", "vbscript:"
+# or "data:" scheme). Like browsers (WHATWG URL parser), ignore the case of the
+# scheme, ASCII tab and newline anywhere and leading C0 controls and spaces
+# (#4004)
+sub isScriptUrl {
+    my ( $self, $url ) = @_;
+    return 0 unless defined $url;
+    $url =~ s/[\t\n\r]//g;
+    return $url =~ /\A[\x00-\x20]*(?:(?:java|vb)script|data):/i ? 1 : 0;
+}
+
+# Build the value of the "confirm" parameter, checked by checkConfirm()
 sub stamp {
-    my $self = shift;
+    my ( $self, $req ) = @_;
+
+    # The cipher is built from the "key" parameter: without it, confirmation
+    # pages cannot work
+    unless ( $self->conf->{cipher} ) {
+        $self->logger->error('No cipher available, unable to build a stamp');
+        return '';
+    }
     my $res =
-        $self->conf->{cipher}
-      ? $self->conf->{cipher}->encrypt( time() )
-      : 1;
+      $self->conf->{cipher}->encrypt( time() . ':' . $self->_confirmSid($req) );
     $res =~ s/\+/%2B/g;
     return $res;
+}
+
+# Bind confirmation stamps to the current session, if any
+sub _confirmSid {
+    my ( $self, $req ) = @_;
+    my $id = $req && ( $req->id || $req->userData->{_session_id} );
+    return $id ? Digest::SHA::sha256_hex($id) : '';
 }
 
 # Transfer POST data with auto submit
@@ -836,7 +911,7 @@ sub autoPost {
 
     # Get URL and Form fields
     $req->{urldc} = $req->postUrl;
-    if ( $req->{urldc} =~ /^\s*((?:java|vb)script|data):/ ) {
+    if ( $self->isScriptUrl( $req->{urldc} ) ) {
         $self->auditLog(
             $req,
             message => "Redirection to $req->{urldc} blocked",
@@ -1169,7 +1244,11 @@ sub sendHtml {
     # created in the code, and remove this
     my @url;
     if ( $req->info ) {
-        @url = map { s#https?://([^/]+).*#$1#r }
+
+        # src is HTML-encoded and may come from an RP registration: keep
+        # only a valid CSP source (#3861)
+        @url =
+          map { $self->cspGetHost( HTML::Entities::decode_entities($_) ) }
           ( $req->info =~ /<iframe.*?src="(.*?)"/sg );
     }
 
@@ -1558,6 +1637,16 @@ sub loadTemplate {
     return $tpl->output;
 }
 
+# Plain host name as returned by URI->host, which is percent-decoded (#3861):
+# DNS name or IPv4 address (URI converts IDN to punycode), or IPv6 literal
+# (returned without brackets)
+sub isValidHost {
+    my ( $self, $host ) = @_;
+    return 0 unless defined $host and length $host;
+    return 1 if $host =~ /\A[a-zA-Z0-9_.-]+\z/;
+    return isIPv6($host);
+}
+
 # This method extracts the scheme://host:port part of a URL for use in
 # Content-Security-Polity header
 sub cspGetHost {
@@ -1568,20 +1657,29 @@ sub cspGetHost {
         $uri = URI->new($uri);
     }
     my $scheme = $uri->scheme || "";
-    if ( $scheme =~ /^https?/ ) {
-        return (
-            $scheme . "://"
-              . (
-                ( $uri->port == $uri->default_port )
-                ? $uri->host
-                : $uri->host_port
-              )
-        );
+    my $res;
+    if ( $scheme =~ /^https?$/ ) {
+        my $host = $uri->host;
+        return unless $self->isValidHost($host);
+
+        # URI->host returns IPv6 literals without brackets
+        $host = "[$host]" if $host =~ /:/;
+        $host .= ':' . $uri->port unless $uri->port == $uri->default_port;
+        $res = "$scheme://$host";
     }
-    elsif ($scheme) {
-        return ( $scheme . ":" );
+
+    # Custom schemes are used by native applications, but sources such as
+    # "javascript:" or "data:" would allow running scripts
+    elsif ( $scheme =~ /\A[a-zA-Z][a-zA-Z0-9+.-]*\z/
+        and $scheme !~
+        /\A(?:javascript|vbscript|data|blob|filesystem|file)\z/i )
+    {
+        $res = $scheme . ":";
     }
-    return;
+
+    # Never return something that could end the CSP source list or header
+    return unless defined $res and $res =~ /\A[^\s;,]+\z/;
+    return $res;
 }
 
 # Method that triggers back-channel logout notifications to federated

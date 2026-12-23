@@ -27,6 +27,7 @@ use App::perlc::Util qw(
     whole_word_regex
 );
 
+use Local::NamedArgs;
 use Local::PerlcTest qw(
     skip_reason_for_symlinks
     temp_dir
@@ -94,11 +95,12 @@ subtest perl_file_to_pkg => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $test_name    = delete $case->{test_name}    // confess 'test_name is required';
-        my $file         = delete $case->{file}         // confess 'file is required';
-        my $expected_pkg = delete $case->{expected_pkg} // confess 'expected_pkg is required';
+        my $args         = Local::NamedArgs->new(%$case);
+        my $test_name    = $args->get_r('test_name');
+        my $file         = $args->get_r('file');
+        my $expected_pkg = $args->get_r('expected_pkg');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         is( perl_file_to_pkg($file), $expected_pkg, "$test_name: $file" );
     }
@@ -127,11 +129,12 @@ subtest perl_pkg_to_file => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $test_name     = delete $case->{test_name}     // confess 'test_name is required';
-        my $pkg           = delete $case->{pkg}           // confess 'pkg is required';
-        my $expected_file = delete $case->{expected_file} // confess 'expected_file is required';
+        my $args          = Local::NamedArgs->new(%$case);
+        my $test_name     = $args->get_r('test_name');
+        my $pkg           = $args->get_r('pkg');
+        my $expected_file = $args->get_r('expected_file');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         is( perl_pkg_to_file($pkg), $expected_file, "$test_name: $pkg" );
     }
@@ -219,14 +222,15 @@ subtest lib_root_for_module => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $test_name = delete $case->{test_name} // confess 'test_name is required';
-        my $file      = delete $case->{file}      // confess 'file is required';
-        my $content   = delete $case->{content}   // confess 'content is required';
+        my $args      = Local::NamedArgs->new(%$case);
+        my $test_name = $args->get_r('test_name');
+        my $file      = $args->get_r('file');
+        my $content   = $args->get_r('content');
 
         confess 'expected_root is required' if !exists $case->{expected_root};    # undef: no root
-        my $expected_root = delete $case->{expected_root};
+        my $expected_root = $args->get_o('expected_root');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         is( lib_root_for_module( $file, $content ), $expected_root, "$test_name: $file" );
     }
@@ -263,14 +267,16 @@ subtest perl_quote => sub {
     plan 2 * @cases;
 
     for my $case (@cases) {
-        my $test_name = delete $case->{test_name} // confess 'test_name is required';
-        my $string    = delete $case->{string}    // confess 'string is required';
-        my $expected  = delete $case->{expected}  // confess 'expected is required';
+        my $args      = Local::NamedArgs->new(%$case);
+        my $test_name = $args->get_r('test_name');
+        my $string    = $args->get_r('string');
+        my $expected  = $args->get_r('expected');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $quoted_string    = perl_quote($string);
-        my $evaluated_string = eval($quoted_string) // confess "Unable to eval $quoted_string: $@";    ## no critic (ProhibitStringyEval)
+        my $evaluated_string = eval($quoted_string);    ## no critic (ProhibitStringyEval)
+        confess "Unable to eval $quoted_string: $@" unless defined $evaluated_string;
 
         is( $quoted_string,    $expected, "$test_name: quoted" );
         is( $evaluated_string, $string,   "$test_name: evaluates back to the string" );
@@ -318,12 +324,13 @@ subtest whole_word_regex => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $test_name = delete $case->{test_name} // confess 'test_name is required';
-        my $word      = delete $case->{word}      // confess 'word is required';
-        my $string    = delete $case->{string}    // confess 'string is required';
-        my $expected  = delete $case->{expected}  // confess 'expected is required';
+        my $args      = Local::NamedArgs->new(%$case);
+        my $test_name = $args->get_r('test_name');
+        my $word      = $args->get_r('word');
+        my $string    = $args->get_r('string');
+        my $expected  = $args->get_r('expected');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         is( $string =~ whole_word_regex($word) ? 1 : 0, $expected, $test_name );
     }
@@ -372,14 +379,19 @@ subtest lazy_realpath => sub {
     is( lazy_realpath( $dir->child('link')->stringify ), $dir->child('real')->realpath->stringify, 'resolves a symlink' );
 };
 
-# Loads in checked process, so nothing but Exporter and pragmas
+# Loads in checked process, so nothing but Exporter and pragmas.  The pragmas
+# load more on some Perls: warnings.pm loads Carp and Exporter on 5.8.
 subtest 'loads only Exporter' => sub {
     plan 1;
 
+    my $print_loaded_files = 'binmode STDOUT; print map {"$_\n"} sort keys %INC';
+    my $pragma_files       = capture_stdout {
+        system args_for_spawn( $^X, '-Mstrict', '-Mwarnings', '-e', $print_loaded_files );
+    };
     my $loaded_files = capture_stdout {
-        system args_for_spawn( $^X, "-I$Bin/../../lib", '-MApp::perlc::Util', '-e',
-            'binmode STDOUT; print map {"$_\n"} sort keys %INC' );
+        system args_for_spawn( $^X, "-I$Bin/../../lib", '-MApp::perlc::Util', '-e', $print_loaded_files );
     };
 
-    is( [ split /\n/, $loaded_files ], [qw(App/perlc/Util.pm Exporter.pm strict.pm warnings.pm)], 'loads nothing else' );
+    my %expected_files = map { $_ => 1 } split( /\n/, $pragma_files ), 'App/perlc/Util.pm', 'Exporter.pm';
+    is( [ split /\n/, $loaded_files ], [ sort keys %expected_files ], 'loads nothing else' );
 };

@@ -129,6 +129,12 @@ subtest "OpenID Connect metadata", sub {
 
     my $jwks_uri = $res->{jwks_uri};
     is( $jwks_uri, 'http://auth.op.com/oauth2/jwks', 'Correct JWKS URI' );
+
+    # RFC 9207 section 3
+    ok(
+        $res->{authorization_response_iss_parameter_supported},
+        'The iss authorization response parameter is advertised'
+    );
 };
 
 subtest "JWKS test (certificate)", sub {

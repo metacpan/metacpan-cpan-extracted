@@ -183,7 +183,9 @@ sub op {
                         oidcRPMetaDataOptionsClientSecret      => "rpsecret",
                         oidcRPMetaDataOptionsUserIDAttr        => "",
                         oidcRPMetaDataOptionsAccessTokenExpiration => 3600,
-                        oidcRPMetaDataOptionsRule => '$uid eq "dwho"',
+                        oidcRPMetaDataOptionsRule         => '$uid eq "dwho"',
+                        oidcRPMetaDataOptionsRedirectUris =>
+                          "http://auth.rp.com/?openidconnectcallback=1",
                     },
                     broken => {
                         oidcRPMetaDataOptionsDisplayName       => "RP",

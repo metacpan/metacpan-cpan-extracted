@@ -1,6 +1,6 @@
 package Lemonldap::NG::Manager::Api::Providers::SamlSp;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 package Lemonldap::NG::Manager::Api;
 
@@ -19,7 +19,7 @@ sub getSamlSpByConfKey {
     $self->logger->debug("[API] SAML SP $confKey configuration requested");
 
     # Get latest configuration
-    my $conf   = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf   = $self->_getConf;
     my $samlSp = $self->_getSamlSpByConfKey( $conf, $confKey );
 
     # Check if confKey is defined
@@ -50,7 +50,7 @@ sub findSamlSpByConfKey {
         "[API] Find SAML SPs by confKey regexp $pattern requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
     my @samlSps =
       map { $_ =~ $pattern ? $self->_getSamlSpByConfKey( $conf, $_ ) : () }
       keys %{ $conf->{samlSPMetaDataXML} };
@@ -74,7 +74,7 @@ sub findSamlSpByEntityId {
     $self->logger->debug("[API] Find SAML SPs by entityId $entityId requested");
 
     # Get latest configuration
-    my $conf   = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf   = $self->_getConf;
     my $samlSp = $self->_getSamlSpByEntityId( $conf, $entityId );
 
     return $self->sendError( $req,
@@ -113,7 +113,7 @@ sub addSamlSp {
     );
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     return $self->sendError(
         $req,
@@ -125,7 +125,7 @@ sub addSamlSp {
         "Invalid input: A SAML SP with entityID $entityId already exists", 409 )
       if ( defined $self->_getSamlSpByEntityId( $conf, $entityId ) );
 
-    my $res = $self->_pushSamlSp( $conf, $add->{confKey}, $add, 1 );
+    my $res = $self->_pushSamlSp( $req, $conf, $add->{confKey}, $add, 1 );
 
     return $self->sendError( $req, $res->{msg}, 400 )
       unless ( $res->{res} eq 'ok' );
@@ -155,7 +155,7 @@ sub replaceSamlSp {
         "[API] SAML SP $confKey configuration replace requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     # Return 404 if not found
 
@@ -169,7 +169,7 @@ sub replaceSamlSp {
     return $self->sendError( $req, $res->{msg}, 409 )
       unless ( $res->{res} eq 'ok' );
 
-    $res = $self->_pushSamlSp( $conf, $confKey, $replace, 1 );
+    $res = $self->_pushSamlSp( $req, $conf, $confKey, $replace, 1 );
 
     return $self->sendError( $req, $res->{msg}, 400 )
       unless ( $res->{res} eq 'ok' );
@@ -192,7 +192,7 @@ sub updateSamlSp {
         "[API] SAML SP $confKey configuration update requested");
 
     # Get latest configuration
-    my $conf    = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf    = $self->_getConf;
     my $current = $self->_getSamlSpByConfKey( $conf, $confKey );
 
     # Return 404 if not found
@@ -210,7 +210,7 @@ sub updateSamlSp {
 
     }
 
-    $res = $self->_pushSamlSp( $conf, $confKey, $update, 0 );
+    $res = $self->_pushSamlSp( $req, $conf, $confKey, $update, 0 );
     return $self->sendError( $req, $res->{msg}, 400 )
       unless ( $res->{res} eq 'ok' );
 
@@ -224,7 +224,7 @@ sub deleteSamlSp {
       or return $self->sendError( $req, 'confKey is missing', 400 );
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     my $delete = $self->_getSamlSpByConfKey( $conf, $confKey );
 
@@ -240,7 +240,7 @@ sub deleteSamlSp {
     delete $conf->{samlSPMetaDataMacros}->{$confKey};
 
     # Save configuration
-    $self->_saveApplyConf($conf);
+    $self->_saveApplyConf( $req, $conf );
 
     return $self->sendJSONresponse( $req, undef, code => 204 );
 }
@@ -363,7 +363,8 @@ sub _readSamlSpExportedAttributes {
                     res => "ko",
                     msg => "Exported attribute $_ format does not exist."
                   }
-                  unless ( length( grep { /^$format$/ } @{$allowedFormats} ) );
+                  unless ( $format eq ''
+                    or grep { $_ eq $format } @{$allowedFormats} );
             }
 
             $friendlyName = $attrs->{$_}->{friendlyName}
@@ -379,7 +380,7 @@ sub _readSamlSpExportedAttributes {
 }
 
 sub _pushSamlSp {
-    my ( $self, $conf, $confKey, $push, $replace ) = @_;
+    my ( $self, $req, $conf, $confKey, $push, $replace ) = @_;
 
     my $translatedOptions = {};
     if ($replace) {
@@ -438,7 +439,7 @@ sub _pushSamlSp {
 
     # Test new configuration
     my $parser = Lemonldap::NG::Manager::Conf::Parser->new( {
-            refConf => $self->_confAcc->getConf( { noCache => 1 } ),
+            refConf => $self->_getConf,
             newConf => $conf,
             req     => {},
         }
@@ -453,7 +454,7 @@ sub _pushSamlSp {
     }
 
     # Save configuration
-    $self->_saveApplyConf($conf);
+    $self->_saveApplyConf( $req, $conf, $confKey );
 
     return { res => 'ok' };
 }

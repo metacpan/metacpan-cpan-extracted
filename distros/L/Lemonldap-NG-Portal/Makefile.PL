@@ -104,7 +104,7 @@ WriteMakefile(
     },
     PREREQ_PM => {
         'Clone'                  => 0,
-        'Lemonldap::NG::Handler' => '2.23.4',
+        'Lemonldap::NG::Handler' => '2.24.0',
         'Regexp::Assemble'       => 0,
     },
     (

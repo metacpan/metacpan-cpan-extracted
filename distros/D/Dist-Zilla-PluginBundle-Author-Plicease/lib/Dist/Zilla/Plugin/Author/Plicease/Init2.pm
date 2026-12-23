@@ -3,7 +3,7 @@ use stable qw( postderef );
 use experimental qw( signatures );
 use true;
 
-package Dist::Zilla::Plugin::Author::Plicease::Init2 2.82 {
+package Dist::Zilla::Plugin::Author::Plicease::Init2 2.83 {
 
   use Moose;
   use Dist::Zilla::File::InMemory;
@@ -469,7 +469,7 @@ Dist::Zilla::Plugin::Author::Plicease::Init2 - Dist::Zilla initialization tasks 
 
 =head1 VERSION
 
-version 2.82
+version 2.83
 
 =head1 DESCRIPTION
 

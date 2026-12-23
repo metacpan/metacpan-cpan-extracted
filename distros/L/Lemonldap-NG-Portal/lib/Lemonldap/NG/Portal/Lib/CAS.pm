@@ -10,8 +10,9 @@ use XML::LibXML;
 use Lemonldap::NG::Common::UserAgent;
 use URI;
 use Crypt::URandom;
+use HTML::Entities qw(encode_entities);
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 # PROPERTIES
 
@@ -44,6 +45,20 @@ has parser => (
 );
 
 # RUNNING METHODS
+
+# Basic line of defense: refuse XML messages bigger than casMaxMessageSize
+# before parsing them. Responses of CAS servers are checked once received
+sub checkMessageSize {
+    my ( $self, $message ) = @_;
+    my $max = $self->conf->{casMaxMessageSize};
+    return 1 unless $max and defined $message;
+    if ( length($message) > $max ) {
+        $self->logger->error(
+            "CAS message too big (more than $max bytes), rejected");
+        return 0;
+    }
+    return 1;
+}
 
 # Load CAS server list
 sub loadSrv {
@@ -161,8 +176,12 @@ sub sendSoapResponse {
 
 # Try to recover the CAS session corresponding to id and return session data
 # If id is set to undef, return a new session
+# Options (only used when $id is set):
+#  - type: expected value of the "type" field of the session (ST, PT and PGT
+#    are stored in the same kind of session); the session must also not have
+#    expired (_utime + timeout)
 sub getCasSession {
-    my ( $self, $id, $info, $hs ) = @_;
+    my ( $self, $id, $info, $hs, %opts ) = @_;
 
     my %storage = (
         storageModule        => $self->conf->{casStorage},
@@ -195,6 +214,23 @@ sub getCasSession {
             $self->logger->error( $casSession->error );
         }
         return undef;
+    }
+
+    if ( $id and $opts{type} ) {
+        my $storedType = $casSession->data->{type} // '';
+        unless ( $storedType eq $opts{type} ) {
+            $self->userLogger->warn( "CAS session $id has type "
+                  . "'$storedType', expected '$opts{type}'" );
+            return undef;
+        }
+
+        # Make sure the ticket is still valid, we already compensated for
+        # different TTLs when storing _utime
+        my $utime = $casSession->data->{_utime};
+        if ( $utime and time > ( $utime + $self->conf->{timeout} ) ) {
+            $self->logger->info("CAS session $id has expired");
+            return undef;
+        }
     }
 
     return $casSession;
@@ -237,12 +273,18 @@ sub returnCasValidateSuccess {
     return $self->sendSoapResponse( $req, "yes\n$username\n" );
 }
 
+# Escape a value inserted in a CAS XML response
+sub _xmlEscape {
+    my ($value) = @_;
+    return encode_entities( $value // '', q{<>&"'} );
+}
+
 # Return an error for CAS SERVICE VALIDATE request
 sub returnCasServiceValidateError {
     my ( $self, $req, $code, $text ) = @_;
 
-    $code ||= 'INTERNAL_ERROR';
-    $text ||= 'No description provided';
+    $code = _xmlEscape( $code || 'INTERNAL_ERROR' );
+    $text = _xmlEscape( $text || 'No description provided' );
 
     return $self->sendSoapResponse(
         $req, "<cas:serviceResponse xmlns:cas='http://www.yale.edu/tp/cas'>
@@ -259,10 +301,17 @@ sub returnCasServiceValidateSuccess {
 
     my $s = "<cas:serviceResponse xmlns:cas='http://www.yale.edu/tp/cas'>
 \t<cas:authenticationSuccess>
-\t\t<cas:user>$username</cas:user>\n";
+\t\t<cas:user>" . _xmlEscape($username) . "</cas:user>\n";
     if ( defined $attributes ) {
         $s .= "\t\t<cas:attributes>\n";
         foreach my $attribute ( keys %$attributes ) {
+
+            # Attribute name is used as element name: it must be a valid NCName
+            unless ( $attribute =~ /^[^\W\d][\w.-]*$/ ) {
+                $self->logger->warn(
+                    "Skipping attribute \"$attribute\": not a valid XML name");
+                next;
+            }
             foreach my $value (
                 split(
                     $self->conf->{multiValuesSeparator},
@@ -270,7 +319,10 @@ sub returnCasServiceValidateSuccess {
                 )
               )
             {
-                $s .= "\t\t\t<cas:$attribute>$value</cas:$attribute>\n";
+                $s .=
+                    "\t\t\t<cas:$attribute>"
+                  . _xmlEscape($value)
+                  . "</cas:$attribute>\n";
             }
         }
         $s .= "\t\t</cas:attributes>\n";
@@ -278,12 +330,14 @@ sub returnCasServiceValidateSuccess {
     if ( defined $pgtIou ) {
         $self->logger->debug("Add proxy granting ticket $pgtIou in response");
         $s .=
-          "\t\t<cas:proxyGrantingTicket>$pgtIou</cas:proxyGrantingTicket>\n";
+            "\t\t<cas:proxyGrantingTicket>"
+          . _xmlEscape($pgtIou)
+          . "</cas:proxyGrantingTicket>\n";
     }
     if ($proxies) {
         $self->logger->debug("Add proxies $proxies in response");
         $s .= "\t\t<cas:proxies>\n";
-        $s .= "\t\t\t<cas:proxy>$_</cas:proxy>\n"
+        $s .= "\t\t\t<cas:proxy>" . _xmlEscape($_) . "</cas:proxy>\n"
           foreach (
             reverse( split( $self->conf->{multiValuesSeparator}, $proxies ) ) );
         $s .= "\t\t</cas:proxies>\n";
@@ -301,6 +355,8 @@ sub returnCasProxyError {
     $text ||= 'No description provided';
 
     $self->logger->debug("Return CAS proxy error $code ($text)");
+    $code = _xmlEscape($code);
+    $text = _xmlEscape($text);
 
     return $self->sendSoapResponse(
         $req, "<cas:serviceResponse xmlns:cas='http://www.yale.edu/tp/cas'>
@@ -320,7 +376,7 @@ sub returnCasProxySuccess {
     return $self->sendSoapResponse(
         $req, "<cas:serviceResponse xmlns:cas='http://www.yale.edu/tp/cas'>
 \t<cas:proxySuccess>
-\t\t<cas:proxyTicket>$ticket</cas:proxyTicket>
+\t\t<cas:proxyTicket>" . _xmlEscape($ticket) . "</cas:proxyTicket>
 \t</cas:proxySuccess>
 </cas:serviceResponse>\n"
     );
@@ -602,7 +658,9 @@ sub retrievePT {
 
     $self->logger->debug( "Get CAS proxy response: " . $response->as_string );
 
-    return 0 if $response->is_error;
+    return 0
+      if $response->is_error
+      or !$self->checkMessageSize( $response->decoded_content );
 
     my $casResponse = $self->parser->parse_string( $response->decoded_content )
       ->documentElement;
@@ -752,6 +810,7 @@ sub buildSamlValidateRequest {
 
 sub getServiceTicketFromSamlRequest {
     my ( $self, $soap_message ) = @_;
+    return unless $self->checkMessageSize($soap_message);
     my $artifact = eval {
         my $dom = $self->parser->parse_string($soap_message);
         my $xpc = XML::LibXML::XPathContext->new($dom);
@@ -771,6 +830,9 @@ sub getServiceTicketFromSamlRequest {
 
 sub getAttributesFromServiceValidateResponse {
     my ( $self, $xml ) = @_;
+
+    return { success => 0, message => "serviceValidate response too big" }
+      unless $self->checkMessageSize($xml);
 
     my $casResponse = $self->parser->parse_string($xml)->documentElement;
 
@@ -859,6 +921,8 @@ sub getAttributesFromServiceValidateResponse {
 
 sub getAttributesFromSamlValidateResponse {
     my ( $self, $soap_message ) = @_;
+    return { success => 0, message => "samlValidate response too big" }
+      unless $self->checkMessageSize($soap_message);
     my $result = eval {
         my $dom = $self->parser->parse_string($soap_message);
         my $xpc = XML::LibXML::XPathContext->new($dom);
@@ -1148,6 +1212,9 @@ This module contains common methods for CAS
 
 Try to recover the CAS session corresponding to id and return session data
 If id is set to undef, return a new session
+
+With the C<type> option, the session is returned only if its type matches
+and it has not expired.
 
 =head2 returnCasValidateError
 

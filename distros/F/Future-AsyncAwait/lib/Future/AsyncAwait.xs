@@ -40,6 +40,10 @@
 #  define HAVE_OP_ARGCHECK
 #endif
 
+#if HAVE_PERL_VERSION(5, 36, 0)
+#  define HAVE_OP_PUSHDEFER
+#endif
+
 #if HAVE_PERL_VERSION(5, 43, 3)
 #  define HAVE_OP_MULTIPARAM
 #endif
@@ -2241,6 +2245,7 @@ enum {
   FORBID_MAP,
   FORBID_GREP,
   FORBID_SORT,
+  FORBID_DEFER_FINALLY,
 };
 
 static void check_optree(pTHX_ OP *op, int forbid, COP **last_cop);
@@ -2293,6 +2298,18 @@ static void check_optree(pTHX_ OP *op, int forbid, COP **last_cop)
       kid = OpSIBLING(kid);
       break;
 
+#ifdef HAVE_OP_PUSHDEFER
+    case OP_PUSHDEFER: /* also used for finally {} */
+      /* child is: NULL[BODY] */
+      if((op_first = cUNOPx(op)->op_first)->op_type != OP_NULL)
+        break;
+
+      kid = (op_first->op_flags & OPf_KIDS) ? cUNOPx(op_first)->op_first : NULL;
+      if(kid)
+        check_optree(aTHX_ kid, FORBID_DEFER_FINALLY, last_cop);
+      break;
+#endif
+
     case OP_CUSTOM:
       if(op->op_ppaddr != &pp_await)
         break;
@@ -2313,6 +2330,9 @@ static void check_optree(pTHX_ OP *op, int forbid, COP **last_cop)
           break;
         case FORBID_SORT:
           reason = "sort";
+          break;
+        case FORBID_DEFER_FINALLY:
+          reason = "defer or finally";
           break;
       }
 

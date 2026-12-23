@@ -12,7 +12,7 @@ use overload
     'bool' => sub { 1 },
     fallback => 1;
 
-our $VERSION = '2.4.1';
+our $VERSION = '2.4.2';
 
 my %RETRYABLE = (rate_limited => 1, server_error => 1, network => 1);
 
@@ -215,9 +215,11 @@ C<quota_exceeded>, C<server_error> or C<network>.
 
 C<rate_limited> and C<quota_exceeded> both arrive as HTTP 429 and are not the
 same thing. A rate limit is the API protecting itself, carries C<Retry-After>,
-and retrying works. A spent quota carries no such header, and retrying will not
-help until the quota resets or a paid plan's overage cap is raised. The header is
-the only thing that separates them.
+and retrying works. A spent quota carries no such header: the organization's, or
+with no key the address's own. Retrying an organization's will not help until it
+resets or the organization turns on overage or raises the cap. An address's own
+is used until it resets, and a free key answers meanwhile. The header is the only
+thing that separates the two kinds.
 
 A lookup, batch entry, AS or domain answer carrying C<cap_reached> true (none
 does today) raises a C<quota_exceeded> too, never retried: its status is C<200>,

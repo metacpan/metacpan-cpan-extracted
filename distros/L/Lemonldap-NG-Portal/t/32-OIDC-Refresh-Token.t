@@ -142,7 +142,7 @@ sub runTest {
         ok( $refresh_token = $json->{refresh_token},
             "Refresh token was updated" );
         expectReject( refreshGrant( $op, "rpid", $old_refresh_token ),
-            400, "invalid_request" );
+            400, "invalid_grant" );
     }
     else {
         ok( !defined $json->{refresh_token}, "Refresh token not present" );
@@ -178,7 +178,7 @@ sub runTest {
         ok( $refresh_token = $json->{refresh_token},
             "Refresh token was updated" );
         expectReject( refreshGrant( $op, "rpid", $old_refresh_token ),
-            400, "invalid_request" );
+            400, "invalid_grant" );
     }
     else {
         ok( !defined $json->{refresh_token}, "Refresh token not present" );
@@ -206,7 +206,7 @@ sub runTest {
         ok( $refresh_token = $json->{refresh_token},
             "Refresh token was updated" );
         expectReject( refreshGrant( $op, "rpid", $old_refresh_token ),
-            400, "invalid_request" );
+            400, "invalid_grant" );
     }
     else {
         ok( !defined $json->{refresh_token}, "Refresh token not present" );
@@ -240,6 +240,9 @@ my $baseConfig = {
                 email       => "mail",
                 family_name => "cn",
                 name        => "cn"
+            },
+            rp2 => {
+                email => "mail",
             }
         },
         oidcRPMetaDataOptions => {
@@ -258,6 +261,15 @@ my $baseConfig = {
                 oidcRPMetaDataOptionsAdditionalAudiences =>
                   "http://my.extra.audience/test urn:extra2",
                 oidcRPMetaDataOptionsRedirectUris => 'http://test/',
+            },
+            rp2 => {
+                oidcRPMetaDataOptionsDisplayName  => "RP2",
+                oidcRPMetaDataOptionsClientID     => "rpid2",
+                oidcRPMetaDataOptionsClientSecret => "rpid2",
+                oidcRPMetaDataOptionsUserIDAttr   => "",
+                oidcRPMetaDataOptionsBypassConsent => 1,
+                oidcRPMetaDataOptionsRefreshToken  => 1,
+                oidcRPMetaDataOptionsRedirectUris  => 'http://test2/',
             }
         },
         oidcServicePrivateKeySig => oidc_key_op_private_sig,
@@ -269,6 +281,38 @@ my $op = LLNG::Manager::Test->new($baseConfig);
 
 subtest "Run test with basic configuration" => sub {
     runTest($op);
+};
+
+# RFC 6749 section 5.2: an expired refresh token must be rejected with
+# "invalid_grant"
+subtest "Run test with an expired refresh token" => sub {
+    Time::Fake->reset;
+    $baseConfig->{ini}->{oidcServiceOfflineSessionExpiration} = 60;
+    my $expOp = LLNG::Manager::Test->new($baseConfig);
+
+    my $idpId = login( $expOp, "french" );
+    my $code  = codeAuthorize(
+        $expOp, $idpId,
+        {
+            response_type => "code",
+            scope         => "openid profile offline_access",
+            client_id     => "rpid",
+            state         => "af0ifjsldkj",
+            redirect_uri  => "http://test/"
+        }
+    );
+
+    my $json = expectJSON( codeGrant( $expOp, "rpid", $code, "http://test/" ) );
+    my $refresh_token = $json->{refresh_token};
+    ok( $refresh_token, "Got refresh token" );
+
+    # Skip ahead in time: refresh token is now expired
+    Time::Fake->offset("+2m");
+    expectReject( refreshGrant( $expOp, "rpid", $refresh_token ),
+        400, "invalid_grant" );
+
+    Time::Fake->reset;
+    delete $baseConfig->{ini}->{oidcServiceOfflineSessionExpiration};
 };
 
 subtest "Run test with JWT access tokens" => sub {
@@ -290,6 +334,42 @@ subtest "Run test with refresh token rotation" => sub {
       ->{oidcRPMetaDataOptionsRefreshTokenRotation} = 1;
     $op = LLNG::Manager::Test->new($baseConfig);
     runTest( $op, 1, 1 );
+};
+
+# RFC 6749 section 10.4: a refresh token presented by another client must be
+# rejected, and the rejection must not destroy the token of the legitimate
+# client, even when rotation is enabled
+subtest "Run test with refresh token rotation and a wrong client" => sub {
+    Time::Fake->reset;
+    foreach my $rp (qw(rp rp2)) {
+        $baseConfig->{ini}->{oidcRPMetaDataOptions}->{$rp}
+          ->{oidcRPMetaDataOptionsRefreshTokenRotation} = 1;
+    }
+    $op = LLNG::Manager::Test->new($baseConfig);
+
+    my $idpId = login( $op, "french" );
+    my $code  = codeAuthorize(
+        $op, $idpId,
+        {
+            response_type => "code",
+            scope         => "openid",
+            client_id     => "rpid",
+            state         => "af0ifjsldkj",
+            redirect_uri  => "http://test/"
+        }
+    );
+
+    my $json = expectJSON( codeGrant( $op, "rpid", $code, "http://test/" ) );
+    my $refresh_token = $json->{refresh_token};
+    ok( $refresh_token, "Got refresh token" );
+
+    # Another client tries to use it
+    expectReject( refreshGrant( $op, "rpid2", $refresh_token ),
+        400, "invalid_grant" );
+
+    # The token must still be usable by its owner
+    $json = expectJSON( refreshGrant( $op, "rpid", $refresh_token ) );
+    ok( $json->{access_token}, "Refresh token still usable by its owner" );
 };
 
 clean_sessions();

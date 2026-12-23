@@ -6,7 +6,7 @@
 
     <div class="card">
       <div class="card-body">
-      <form action="<TMPL_VAR NAME="PORTAL_BASE">2fregisters/yubikey/register" method="post">
+      <form id="yubikey2fregister">
 
       <div class="row">
 
@@ -44,5 +44,11 @@
     <span trspan="goToPortal">Go to portal</span>
   </a>
 </div>
+
+<!-- //if:jsminified
+  <script type="text/javascript" src="<TMPL_VAR NAME="STATIC_PREFIX">common/js/yubikey2fregistration.min.js?v=<TMPL_VAR CACHE_TAG>"></script>
+//else -->
+  <script type="text/javascript" src="<TMPL_VAR NAME="STATIC_PREFIX">common/js/yubikey2fregistration.js?v=<TMPL_VAR CACHE_TAG>"></script>
+<!-- //endif -->
 
 <TMPL_INCLUDE NAME="footer.tpl">

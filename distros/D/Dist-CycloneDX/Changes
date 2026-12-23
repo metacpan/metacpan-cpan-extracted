@@ -1,5 +1,42 @@
 Revision history for Dist-CycloneDX:
 
+v0.4.2    2026-12-23 00:04:16+00:00 Europe/London
+  [Tests]
+  - Fixed a test that used a hardcoded Perl version.
+
+v0.4.1    2026-12-22 23:59:29+00:00 Europe/London
+  [Documentation]
+  - Fixed an error in the SYNOPSIS.
+
+v0.4.0    2026-12-22 17:25:33+00:00 Europe/London
+  [Enhancements]
+  - Added the maturity attribute for filtering releases.
+
+  - Added the type attribute for overriding the component type.
+
+  - Changed the bom_ref to user the pURL.
+
+  - Use the pURL namespace for the author, instead of the qualifier.
+
+  [Bug Fixes]
+  - Changed the code to die when no filtered results matched.
+
+  - Changed the code to handlle missing author names.
+
+  - Handle core modules by returning an SBOM component for Perl.
+
+  - Changed the distribution link to refer to the specific version.
+
+  [Documentation]
+  - Note when repository_url was added.
+
+  [Tests]
+  - Added more tests.
+
+v0.3.1    2026-12-22 11:41:16+00:00 Europe/London
+  [Tests]
+  - Fixed tests for Perl 5.44.
+
 v0.3.0    2026-12-22 10:48:54+00:00 Europe/London
   [Enhancements]
   - Added a repository_url attribute to coerce the download_url.

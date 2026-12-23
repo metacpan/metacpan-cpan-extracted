@@ -7,11 +7,12 @@ use Test2::V0;
 
 plan 4;
 
-use Carp qw(confess);
 use FindBin qw($Bin);
-use Path::Tiny qw(path);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
+use App::perlc::Path qw(path);
+
+use Local::NamedArgs;
 use Local::PerlcTest qw(
     make_lib_dir
     run_perlc
@@ -37,11 +38,12 @@ subtest 'prints the full path of the lib directory first, then checks it' => sub
     plan 2 * @cases;
 
     for my $case (@cases) {
-        my $test_name = delete $case->{test_name} // confess 'test_name is required';
-        my $run_in    = delete $case->{run_in}    // confess 'run_in is required';
-        my $args      = delete $case->{args}      // confess 'args is required';
+        my $named_args = Local::NamedArgs->new(%$case);
+        my $test_name  = $named_args->get_r('test_name');
+        my $run_in     = $named_args->get_r('run_in');
+        my $args       = $named_args->get_r('args');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $named_args->done;
 
         my $result = run_perlc_in( $run_in, @$args, '--lib-print', '--verbose' );
 
@@ -73,7 +75,7 @@ subtest 'with --script-only' => sub {
     my $result = run_perlc( '--lib', $lib_dir, '--lib-print', '--script-only' );
 
     my @stdout_lines = split /\n/x, $result->{stdout};
-    my $script_name  = $stdout_lines[1] // '';
+    my $script_name  = $stdout_lines[1] || '';
 
     is( $result->{exit},      0,             'passes' ) or diag $result->{stderr};
     is( scalar @stdout_lines, 2,             'prints two lines' );

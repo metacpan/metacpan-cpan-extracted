@@ -1,15 +1,15 @@
 #!perl
 
-use File::Slurp;
 use warnings;
 use strict;
-use MIME::Base64;
-use Gzip::Faster;
-use Getopt::Long;
-use JSON;
-use File::ReadBackwards;
-use Time::Piece;
-use Pod::Usage;
+use File::Slurp         qw( read_file );
+use MIME::Base64        qw( encode_base64 );
+use Gzip::Faster        qw( gzip );
+use Getopt::Long        qw( GetOptions );
+use JSON                qw( decode_json encode_json );
+use File::ReadBackwards ();
+use Time::Piece         qw( localtime );
+use Pod::Usage          qw( pod2usage );
 
 =head1 NAME
 
@@ -17,12 +17,29 @@ suricata_extract_submit_extend - Provides a LibreNMS style SNMP extend for suric
 
 =head1 VERSION
 
-1.0.0
+1.0.1
 
 =cut
 
+# Prints the version and exits, for -v/--version.
+#
+# The version is repeated here rather than read from anywhere, as this is a
+# script and not a module, so there is no $VERSION to go looking at. It wants
+# keeping in step with the VERSION section of the POD above.
+#
+# Args:
+#     - none
+#
+# Never returns, exiting 255 once it has printed. That matches the exit used for
+# the help output, both being a request for information rather than a run of the
+# script proper, and keeps a bare -v from looking like a successful run to
+# whatever called it.
+#
+#     if ($version) {
+#         version;
+#     }
 sub version {
-	print "suricata_extract_submit_extend v. 1.0.0\n";
+	print "suricata_extract_submit_extend v. 1.0.1\n";
 	exit 255;
 }
 
@@ -50,7 +67,7 @@ Default :: /var/cache/suricata_extract_submit_stats
 
 =head2 -r <seconds>
 
-The number of seconds to look back buy for generating stats.
+The number of seconds to look back by for generating stats.
 
 Default :: 300
 
@@ -130,9 +147,9 @@ GetOptions(
 	'help'    => \$help,
 	'v'       => \$version,
 	'version' => \$version,
-	'c'       => \$cache,
-	'd'       => \$cache_dir,
-	'r'       => \$rewind_by,
+	'c=s'     => \$cache,
+	'd=s'     => \$cache_dir,
+	'r=i'     => \$rewind_by,
 	'Z'       => \$dont_compress,
 );
 
@@ -157,9 +174,11 @@ my $to_return = {
 
 # compute the deltas for these items
 my @to_delta = (
-	'sub',       'sub_fail', 'zero_sized',   'sub_2xx',      'sub_3xx',        'sub_4xx',
-	'sub_5xx',   'errors',   'ignored_host', 'ignored_ip',   'ignored_ip_src', 'ignored_ip_dest',
-	'truncated', 'sub_size', 'ignored_ua',   'ignored_path', 'ignored_webacl', 'ignored_size_max'
+	'sub',            'sub_fail',   'zero_sized',     'sub_2xx',
+	'sub_3xx',        'sub_4xx',    'sub_5xx',        'errors',
+	'ignored_host',   'ignored_ip', 'ignored_ip_src', 'ignored_ip_dest',
+	'truncated',      'sub_size',   'ignored_ua',     'ignored_path',
+	'ignored_webacl', 'ignored_size_max'
 );
 
 # if todays file exists or not

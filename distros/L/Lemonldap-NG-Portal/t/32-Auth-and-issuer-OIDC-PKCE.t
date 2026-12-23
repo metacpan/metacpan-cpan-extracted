@@ -116,6 +116,38 @@ subtest "PKCE required/PKCE flow/invalid verifier fails" => sub {
     expectReject( $res, 400, "invalid_grant" );
 };
 
+# A missing code_verifier must not shift the arguments of
+# validatePKCEChallenge() (#3823)
+subtest "not required/PKCE flow/missing verifier fails" => sub {
+    my $code = codeAuthorize(
+        $op, $id,
+        {
+            %test_authorize_params,
+            client_id             => "rp",
+            code_challenge        => $code_challenge,
+            code_challenge_method => $code_challenge_method,
+        }
+    );
+
+    my $res = codeGrant( $op, "rp", $code, "http://rp.com/" );
+    expectReject( $res, 400, "invalid_grant" );
+};
+
+subtest "not required/challenge equal to method/missing verifier fails" => sub {
+    my $code = codeAuthorize(
+        $op, $id,
+        {
+            %test_authorize_params,
+            client_id             => "rp",
+            code_challenge        => "plain",
+            code_challenge_method => "plain",
+        }
+    );
+
+    my $res = codeGrant( $op, "rp", $code, "http://rp.com/" );
+    expectReject( $res, 400, "invalid_grant" );
+};
+
 # RFC 9700 section 2.1.1: PKCE downgrade attack protection
 subtest
   "not required/no PKCE flow/code_verifier rejected (downgrade attack)" => sub {
@@ -243,7 +275,8 @@ subtest "Public PKCE-or-secret mode/with wrong secret (no PKCE) fails" => sub {
     );
 
     # A wrong secret must not replace PKCE
-    my $query = buildForm( {
+    my $query = buildForm(
+        {
             grant_type   => "authorization_code",
             code         => $code,
             redirect_uri => "http://rp.com/",
@@ -281,12 +314,128 @@ subtest "Public PKCE-or-secret mode/without PKCE or secret fails" => sub {
     expectReject( $res, 400, "invalid_client" );
 };
 
+subtest "S256 not enforced/plain method/valid verifier succeeds" => sub {
+    my $code = codeAuthorize(
+        $op, $id,
+        {
+            %test_authorize_params,
+            client_id             => "rp",
+            code_challenge        => $code_verifier,
+            code_challenge_method => "plain",
+        }
+    );
+    my $res = expectJSON(
+        codeGrant(
+            $op, "rp", $code, "http://rp.com/", code_verifier => $code_verifier
+        )
+    );
+    ok( $res->{access_token}, "Access token was provided" );
+};
+
+subtest "S256 not enforced/metadata advertises plain and S256" => sub {
+    my $res = expectJSON( $op->_get('/.well-known/openid-configuration') );
+    is_deeply( $res->{code_challenge_methods_supported},
+        [qw/plain S256/], "plain and S256 advertised" );
+};
+
+# Only S256 accepted for this RP (#4017)
+subtest "S256 only on RP/S256 method succeeds" => sub {
+    my $code = codeAuthorize(
+        $op, $id,
+        {
+            %test_authorize_params,
+            client_id             => "rp_pkce_s256",
+            code_challenge        => $code_challenge,
+            code_challenge_method => $code_challenge_method,
+        }
+    );
+    my $res = expectJSON(
+        codeGrant(
+            $op, "rp_pkce_s256", $code, "http://rp.com/",
+            code_verifier => $code_verifier
+        )
+    );
+    ok( $res->{access_token}, "Access token was provided" );
+};
+
+for my $method ( "plain", undef ) {
+    my $label = $method // "missing";
+    subtest "S256 only on RP/$label method fails at authorize step" => sub {
+        my $res = authorize(
+            $op, $id,
+            {
+                %test_authorize_params,
+                client_id      => "rp_pkce_s256",
+                code_challenge => $code_verifier,
+                ( $method ? ( code_challenge_method => $method ) : () ),
+            }
+        );
+        my ($error) = expectRedirection( $res, qr#http://.*error=([^\&]*)# );
+        is( $error, "invalid_request",
+            "Authorize request failed with invalid_request" );
+    };
+}
+
+# Only S256 accepted for all RPs (#4017)
+ok( $op = register( 'op', sub { op( oidcServicePKCES256Only => 1 ) } ),
+    'OP portal with oidcServicePKCES256Only' );
+$id = login( $op, "french" );
+
+subtest "S256 only globally/metadata advertises only S256" => sub {
+    my $res = expectJSON( $op->_get('/.well-known/openid-configuration') );
+    is_deeply( $res->{code_challenge_methods_supported},
+        ['S256'], "Only S256 advertised" );
+};
+
+subtest "S256 only globally/plain method fails at authorize step" => sub {
+    my $res = authorize(
+        $op, $id,
+        {
+            %test_authorize_params,
+            client_id             => "rp",
+            code_challenge        => $code_verifier,
+            code_challenge_method => "plain",
+        }
+    );
+    my ($error) = expectRedirection( $res, qr#http://.*error=([^\&]*)# );
+    is( $error, "invalid_request",
+        "Authorize request failed with invalid_request" );
+};
+
+subtest "S256 only globally/S256 method succeeds" => sub {
+    my $code = codeAuthorize(
+        $op, $id,
+        {
+            %test_authorize_params,
+            client_id             => "rp",
+            code_challenge        => $code_challenge,
+            code_challenge_method => $code_challenge_method,
+        }
+    );
+    my $res = expectJSON(
+        codeGrant(
+            $op, "rp", $code, "http://rp.com/", code_verifier => $code_verifier
+        )
+    );
+    ok( $res->{access_token}, "Access token was provided" );
+};
+
+subtest "S256 only globally/no PKCE still allowed when not required" => sub {
+    my $code =
+      codeAuthorize( $op, $id, { %test_authorize_params, client_id => "rp", } );
+    my $res = expectJSON( codeGrant( $op, "rp", $code, "http://rp.com/" ) );
+    ok( $res->{access_token}, "Access token was provided" );
+};
+
 clean_sessions();
 done_testing();
 
 sub op {
-    return LLNG::Manager::Test->new( {
+    my (%extra) = @_;
+    return LLNG::Manager::Test->new(
+        {
             ini => {
+                %extra,
                 domain                          => 'idp.com',
                 portal                          => 'http://auth.op.com/',
                 authentication                  => 'Demo',
@@ -311,6 +460,11 @@ sub op {
                         groups => "groups",
                     },
                     rp_public_pkce_or_secret => {
+                        email  => "mail",
+                        name   => "cn",
+                        groups => "groups",
+                    },
+                    rp_pkce_s256 => {
                         email  => "mail",
                         name   => "cn",
                         groups => "groups",
@@ -366,6 +520,18 @@ sub op {
                         oidcRPMetaDataOptionsRedirectUris => 'http://rp.com/',
                         oidcRPMetaDataOptionsPublic       => 1,
                         oidcRPMetaDataOptionsRequirePKCE  => 2, # PKCE or secret
+                    },
+                    rp_pkce_s256 => {
+                        oidcRPMetaDataOptionsDisplayName       => "RP",
+                        oidcRPMetaDataOptionsIDTokenExpiration => 3600,
+                        oidcRPMetaDataOptionsClientID       => "rp_pkce_s256",
+                        oidcRPMetaDataOptionsIDTokenSignAlg => "RS256",
+                        oidcRPMetaDataOptionsBypassConsent  => 1,
+                        oidcRPMetaDataOptionsClientSecret   => "rp_pkce_s256",
+                        oidcRPMetaDataOptionsAccessTokenExpiration => 3600,
+                        oidcRPMetaDataOptionsRedirectUris => 'http://rp.com/',
+                        oidcRPMetaDataOptionsRequirePKCE  => 1,
+                        oidcRPMetaDataOptionsPKCES256Only => 1,
                     }
                 },
                 oidcServicePrivateKeySig => oidc_key_op_private_sig,

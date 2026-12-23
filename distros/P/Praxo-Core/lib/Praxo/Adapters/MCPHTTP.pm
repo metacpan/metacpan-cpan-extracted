@@ -27,7 +27,11 @@ sub new {
         session_id => '',
         next_id => 0,
         closed => 0,
-        http => HTTP::Tiny->new(timeout => $timeout),
+        http => HTTP::Tiny->new(
+            timeout => $timeout,
+            max_redirect => 0,
+            max_size => 64 * 1024 * 1024,
+        ),
     }, $class;
 }
 
@@ -48,10 +52,14 @@ sub request {
         $self->_headers,
     );
     $self->_capture_session($headers);
-    return {} if $status == 202 || $status == 204 || $raw =~ /\A\s*\z/;
+    return {} if $status == 202 || $status == 204;
+    if ($status == 599 && $raw =~ /time(?:d\s*out|out)/i) {
+        praxo_error('MCP_TIMEOUT', "mcp: HTTP timeout: " . substr($raw, 0, 512));
+    }
     if ($status < 200 || $status >= 300) {
         praxo_error('MCP_TRANSPORT', "mcp: HTTP $status: " . substr($raw, 0, 512));
     }
+    return {} if $raw =~ /\A\s*\z/;
     my $decoded = $self->_parse(
         $headers->{'content-type'} // '',
         $raw,

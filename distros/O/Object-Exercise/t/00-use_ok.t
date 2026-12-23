@@ -1,13 +1,20 @@
-use v5.20;
+use v5.40;
 use Test::More;
 
-use_ok $_
-for
-qw
-( 
-    Object::Exercise
-    Object::Exercise::Execute
-);
+for my $madness
+(
+    qw
+    (
+        Object::Exercise::Execute
+        Object::Exercise
+    )
+)
+{
+    use_ok $madness;
+
+    ok $madness->can( 'VERSION' ),  "$madness can 'VERSION'.";
+    ok $madness->VERSION,           "$madness has a version.";
+}
 
 done_testing;
 

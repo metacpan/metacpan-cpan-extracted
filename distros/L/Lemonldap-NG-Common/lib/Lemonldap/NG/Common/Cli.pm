@@ -8,7 +8,7 @@ use Lemonldap::NG::Common::EmailTransport;
 
 use constant booleanOptions => qr/^(?:json)$/;
 
-our $VERSION = '2.22.0';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Common::PSGI::Cli::Lib';
 

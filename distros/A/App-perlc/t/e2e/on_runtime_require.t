@@ -9,10 +9,10 @@ use Test2::V0;
 
 plan 3;
 
-use Carp qw(confess);
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
+use Local::NamedArgs;
 use Local::PerlcTest qw(
     make_lib_dir
     run_perlc
@@ -123,22 +123,25 @@ END_OF_PM
     );
 
     for my $case (@cases) {
-        my $test_name           = delete $case->{test_name}           // confess 'test_name is required';
-        my $options             = delete $case->{options}             // confess 'options is required';
-        my $expected_overridden = delete $case->{expected_overridden} // confess 'expected_overridden is required';
+        my $args                = Local::NamedArgs->new(%$case);
+        my $test_name           = $args->get_r('test_name');
+        my $options             = $args->get_r('options');
+        my $expected_overridden = $args->get_r('expected_overridden');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $result = run_perlc( '--lib', $lib_dir, @$options );
 
         is( $result->{exit} ? 0 : 1, $expected_overridden ? 0 : 1, "$test_name: passes only when not overridden" )
             or diag $result->{stderr};
-        is( $result->{stderr} =~ /^CORE::GLOBAL::require is overridden$/m ? 1 : 0,
+        is( $result->{stderr} =~ /^CORE::GLOBAL::require is overridden\n/m ? 1 : 0,
             $expected_overridden, "$test_name: overridden only for a plugin listing on_runtime_require" );
     }
 };
 
 subtest 'something else already overriding require is an error' => sub {
+    skip_all 'a require override breaks loading Moose before 5.8.9, so perlc dies before the check' if $] < 5.008009;
+
     plan 2;
 
     my $lib_dir = make_lib_dir( \%plugins );

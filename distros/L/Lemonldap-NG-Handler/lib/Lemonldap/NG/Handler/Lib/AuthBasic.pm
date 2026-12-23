@@ -9,7 +9,7 @@ use Lemonldap::NG::Common::UserAgent;
 use Lemonldap::NG::Common::FormEncode;
 use Lemonldap::NG::Common::Session;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 our @ISA     = ('Exporter');
 our @EXPORT  = qw(fetchId retrieveSession createSession hideCookie goToPortal);
 our @EXPORT_OK = @EXPORT;
@@ -95,7 +95,7 @@ sub createSession {
         build_urlencoded(
             user     => $user,
             password => $pwd,
-            secret   => $class->tsv->{cipher}->encrypt(time),
+            secret   => $class->tsv->{cipher}->encrypt( time . ' REST' ),
             (
                 $class->tsv->{authChoiceAuthBasic}
                 ? ( $class->tsv->{authChoiceParam} =>

@@ -8,8 +8,9 @@ package Lemonldap::NG::Portal::Lib::Slave;
 use strict;
 use Mouse;
 use Net::CIDR;
+use Digest::SHA qw(sha256);
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 # RUNNING METHODS
 
@@ -64,8 +65,13 @@ sub checkHeader {
         $self->logger->debug(
                 "Required Slave header: $self->{conf}->{slaveHeaderName}"
               . "\nReceived Slave header content: $headerContent" );
+
+        # Literal comparison: the received value must never be used as a
+        # pattern. Comparing digests avoids leaking the secret through
+        # the comparison time.
         return 1
-          if ( $self->conf->{slaveHeaderContent} =~ /\b$headerContent\b/ );
+          if ( _digest($headerContent) eq
+            _digest( $self->conf->{slaveHeaderContent} ) );
     }
     else {
         $self->logger->notice("No Slave header content received");
@@ -73,6 +79,12 @@ sub checkHeader {
 
     $self->userLogger->warn('Matching header not found for Slave module');
     return 0;
+}
+
+sub _digest {
+    my ($value) = @_;
+    utf8::encode($value) if utf8::is_utf8($value);
+    return sha256($value);
 }
 
 ## @method Lemonldap::NG::Portal::_Slave checkCertificate()

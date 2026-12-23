@@ -107,6 +107,27 @@ subtest "Valid request" => sub {
     );
 };
 
+subtest "Too big request" => sub {
+    my $ticket = casGetTicket( $issuer, $idpId, "http://auth.sp.com/" );
+    my $pad    = '<!--' . ( 'a' x 262144 ) . '-->';
+    my $body   = getSoapRequest($ticket);
+    $body =~ s#(</SOAP-ENV:Envelope>)#$pad$1#;
+
+    ok(
+        $res = $issuer->_post(
+            '/cas/samlValidate',
+            $body,
+            query  => { TARGET => "http://auth.sp.com", },
+            accept => 'text/html',
+        ),
+        'Post too big request'
+    );
+
+    # Message is rejected before the ticket is read
+    expectCasFail( $res, "Requester",
+        "Missing mandatory parameters (service, ticket)" );
+};
+
 clean_sessions();
 done_testing();
 

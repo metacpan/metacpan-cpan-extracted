@@ -14,7 +14,7 @@ extends qw(
   Lemonldap::NG::Portal::Password::Base
 );
 
-our $VERSION = '2.0.16';
+our $VERSION = '2.24.0';
 
 sub init {
     my ($self) = @_;
@@ -46,6 +46,7 @@ sub modifyPassword {
         ? $self->requireOldPwdRule->( $req, $req->userData )
         : $self->requireOldPwdRule->( $req, $req->sessionInfo )
     );
+    $requireOldPassword = 1 if $args{requireOldPassword};
     $requireOldPassword = 0 if $args{passwordReset};
 
     # Ensure connection is valid

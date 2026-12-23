@@ -6,7 +6,7 @@ use Lemonldap::NG::Portal::Main::Constants ':all';
 use Mouse;
 use JSON qw(from_json to_json);
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends qw(
   Lemonldap::NG::Portal::2F::Register::Base
@@ -54,8 +54,11 @@ sub verify {
     }
 
     # Verify that token exists in DB (note that "keep" flag is set to
-    # permit more than 1 try during token life
-    unless ( $token = $self->ott->getToken( $token, 1 ) ) {
+    # permit more than 1 try during token life) and that it was issued by
+    # getkey (#3855)
+    unless ( $token = $self->ott->getToken( $token, 1 )
+        and ( $token->{_type} // '' ) eq 'sfRegisterTOTP' )
+    {
         return $self->failResponse( $req, PE_TOKENEXPIRED, 400 );
     }
 
@@ -138,6 +141,7 @@ sub getkey {
     # Secret is stored in a token: we choose to not accept secret returned
     # by Ajax request to avoid some attacks
     my $token = $self->ott->createToken( {
+            _type         => 'sfRegisterTOTP',
             _totp2fSecret => $secret,
         }
     );

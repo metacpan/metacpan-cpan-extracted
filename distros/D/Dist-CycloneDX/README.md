@@ -7,12 +7,12 @@ Dist::CycloneDX - Generate CycloneDX components from module metadata
 ```perl
 my $bom = ... # SBOM::CycloneDX object
 
-my $compoent = Dist::CycloneDX->new(
+my $cdx = Dist::CycloneDX->new(
     name    => 'Moo',
     version => '2.000000',
 );
 
-$bom->components->add($component);
+$bom->components->add( $cdx->component );
 ```
 
 # DESCRIPTION
@@ -21,16 +21,10 @@ This module generates a [SBOM::CycloneDX::Component](https://metacpan.org/pod/SB
 
 # RECENT CHANGES
 
-Changes for version v0.3.0 (2026-12-22)
+Changes for version v0.4.2 (2026-12-23)
 
-- Enhancements
-    - Added a repository\_url attribute to coerce the download\_url. Otherwise it sets the pURL reposistory\_url qualifier (GH#1).
-    - Add the ext for alternative extensions to the pURL (GH#1).
-- Bug Fixes
-    - Changed the code to die with an explicit error about network requests failing, instead of returning undef.
-    - Changed to ignore "unknown" author addresses and licenses.
 - Tests
-    - Added more tests.
+    - Fixed a test that used a hardcoded Perl version.
 
 See the `Changes` file for more details.
 
@@ -42,8 +36,11 @@ This module lists the following modules as runtime dependencies:
 - [Cpanel::JSON::XS](https://metacpan.org/pod/Cpanel%3A%3AJSON%3A%3AXS) version 4.09 or later
 - [Email::Address::XS](https://metacpan.org/pod/Email%3A%3AAddress%3A%3AXS)
 - [LWP::UserAgent](https://metacpan.org/pod/LWP%3A%3AUserAgent)
+- [List::Util](https://metacpan.org/pod/List%3A%3AUtil)
+- [Module::CoreList](https://metacpan.org/pod/Module%3A%3ACoreList)
 - [Module::Load](https://metacpan.org/pod/Module%3A%3ALoad)
 - [Moo](https://metacpan.org/pod/Moo) version 1 or later
+- [PerlX::Maybe](https://metacpan.org/pod/PerlX%3A%3AMaybe)
 - [SBOM::CycloneDX](https://metacpan.org/pod/SBOM%3A%3ACycloneDX) version 1.09 or later
 - [Scalar::Util](https://metacpan.org/pod/Scalar%3A%3AUtil)
 - [Types::Common](https://metacpan.org/pod/Types%3A%3ACommon)
@@ -53,6 +50,7 @@ This module lists the following modules as runtime dependencies:
 - [experimental](https://metacpan.org/pod/experimental)
 - [namespace::clean](https://metacpan.org/pod/namespace%3A%3Aclean)
 - [perl](https://metacpan.org/pod/perl) version v5.24.0 or later
+- [version](https://metacpan.org/pod/version) version 0.77 or later
 
 See the `cpanfile` file for the full list of prerequisites.
 

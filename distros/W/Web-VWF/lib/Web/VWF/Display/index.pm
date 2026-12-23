@@ -7,7 +7,7 @@ package Web::VWF::Display::index;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.005.0');
+use version; our $VERSION = version->declare('0.005.1');
 
 use Carp;
 use Web::VWF::Display;
@@ -140,7 +140,7 @@ Web::VWF::Display::index - The home page, with its contact form
 
 =head1 VERSION
 
-Version 0.005.0
+Version 0.005.1
 
 =head1 SYNOPSIS
 

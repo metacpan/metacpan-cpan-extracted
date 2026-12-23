@@ -5,15 +5,15 @@ use warnings;
 
 use Test::Tester tests => 8;
 
-use Carp qw(confess);
 use Config;
 use FindBin qw($Bin);
-use Path::Tiny qw(path);
 use Test::More;
 
+use App::perlc::Path qw(path);
 use Test::perlc;
 
 use lib "$Bin/../lib";
+use Local::NamedArgs;
 use Local::PerlcTest qw(
     make_lib_dir
     temp_dir
@@ -48,12 +48,13 @@ subtest 'perlc_ok([invalid args])' => sub {
     plan tests => 2 * @cases;
 
     for my $case (@cases) {
-        my $test_name        = delete $case->{test_name}        // confess 'test_name is required';
-        my $args             = delete $case->{args}             // confess 'args is required';
-        my $path             = delete $case->{path}             // confess 'path is required';
-        my $expected_message = delete $case->{expected_message} // confess 'expected_message is required';
+        my $named_args       = Local::NamedArgs->new(%$case);
+        my $test_name        = $named_args->get_r('test_name');
+        my $args             = $named_args->get_r('args');
+        my $path             = $named_args->get_r('path');
+        my $expected_message = $named_args->get_r('expected_message');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $named_args->done;
 
         local $ENV{PATH} = $path;
 
@@ -89,12 +90,13 @@ subtest 'perlc_ok(perlc => ?)' => sub {
     plan tests => scalar @cases;
 
     for my $case (@cases) {
-        my $test_name     = delete $case->{test_name}     // confess 'test_name is required';
-        my $args          = delete $case->{args}          // confess 'args is required';
-        my $path          = delete $case->{path}          // confess 'path is required';
-        my $expected_name = delete $case->{expected_name} // confess 'expected_name is required';
+        my $named_args    = Local::NamedArgs->new(%$case);
+        my $test_name     = $named_args->get_r('test_name');
+        my $args          = $named_args->get_r('args');
+        my $path          = $named_args->get_r('path');
+        my $expected_name = $named_args->get_r('expected_name');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $named_args->done;
 
         local $ENV{PATH} = $path;
 
@@ -123,11 +125,12 @@ subtest 'perlc_ok(options => ?)' => sub {
     plan tests => scalar @cases;
 
     for my $case (@cases) {
-        my $test_name     = delete $case->{test_name}     // confess 'test_name is required';
-        my $args          = delete $case->{args}          // confess 'args is required';
-        my $expected_argv = delete $case->{expected_argv} // confess 'expected_argv is required';
+        my $named_args    = Local::NamedArgs->new(%$case);
+        my $test_name     = $named_args->get_r('test_name');
+        my $args          = $named_args->get_r('args');
+        my $expected_argv = $named_args->get_r('expected_argv');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $named_args->done;
 
         my $stub = stub_perlc();
 
@@ -168,13 +171,14 @@ subtest 'perlc_ok(name => ?)' => sub {
     plan tests => scalar @cases;
 
     for my $case (@cases) {
-        my $test_name     = delete $case->{test_name}     // confess 'test_name is required';
-        my $args          = delete $case->{args}          // confess 'args is required';
-        my $stdout        = delete $case->{stdout}        // confess 'stdout is required';
-        my $exit          = delete $case->{exit}          // confess 'exit is required';
-        my $expected_name = delete $case->{expected_name} // confess 'expected_name is required';
+        my $named_args    = Local::NamedArgs->new(%$case);
+        my $test_name     = $named_args->get_r('test_name');
+        my $args          = $named_args->get_r('args');
+        my $stdout        = $named_args->get_r('stdout');
+        my $exit          = $named_args->get_r('exit');
+        my $expected_name = $named_args->get_r('expected_name');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $named_args->done;
 
         my $stub = stub_perlc( stdout => $stdout, exit => $exit );
 
@@ -255,20 +259,18 @@ subtest 'perlc_ok(allow_warnings => ?): what perlc printed and how it exited' =>
     plan tests => 4 * @cases;
 
     for my $case (@cases) {
-        my $test_name     = delete $case->{test_name} // confess 'test_name is required';
-        my $stdout        = delete $case->{stdout}    // confess 'stdout is required';
-        my $stderr        = delete $case->{stderr}    // confess 'stderr is required';
-        my $exit          = delete $case->{exit}      // 0;
-        my $signal        = delete $case->{signal}    // 0;
-        my $expected_diag = delete $case->{expected_diag};
+        my $args          = Local::NamedArgs->new(%$case);
+        my $test_name     = $args->get_r('test_name');
+        my $stdout        = $args->get_r('stdout');
+        my $stderr        = $args->get_r('stderr');
+        my $exit          = $args->get_o( 'exit',   0 );
+        my $signal        = $args->get_o( 'signal', 0 );
+        my $expected_diag = $args->get_o('expected_diag');
 
         # A failure with warnings allowed fails the strict check the same way
-        my $expected_strict_diag
-            = exists $case->{expected_strict_diag}
-            ? delete $case->{expected_strict_diag}
-            : $expected_diag;
+        my $expected_strict_diag = $args->get_o( 'expected_strict_diag', $expected_diag );
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $stub = stub_perlc( stdout => $stdout, stderr => $stderr, exit => $exit, signal => $signal );
 
@@ -292,7 +294,7 @@ subtest 'perlc_ok(allow_warnings => ?): what perlc printed and how it exited' =>
             my ( undef, $result ) = run_tests( sub { $returned = perlc_ok( perlc => "$stub", @$check_args ) } );
 
             is( $returned ? 1 : 0, defined $check_expected_diag ? 0 : 1, "$check_name, $test_name: passes only with no diag" );
-            is( $result->{diag}, $check_expected_diag // '', "$check_name, $test_name: shows perlc's output only on a failure" );
+            is( $result->{diag}, $check_expected_diag || '', "$check_name, $test_name: shows perlc's output only on a failure" );
         }
     }
 };
@@ -337,14 +339,14 @@ subtest 'perlc_ok: the real perlc' => sub {
     plan tests => 3 * @cases;
 
     for my $case (@cases) {
-        my $test_name                  = delete $case->{test_name}          // confess 'test_name is required';
-        my $files                      = delete $case->{files}              // confess 'files is required';
-        my $options                    = delete $case->{options}            // [];
-        my $expected_strict_ok         = delete $case->{expected_strict_ok} // confess 'expected_strict_ok is required';
-        my $expected_allow_warnings_ok = delete $case->{expected_allow_warnings_ok}
-            // confess 'expected_allow_warnings_ok is required';
+        my $args                       = Local::NamedArgs->new(%$case);
+        my $test_name                  = $args->get_r('test_name');
+        my $files                      = $args->get_r('files');
+        my $options                    = $args->get_o( 'options', [] );
+        my $expected_strict_ok         = $args->get_r('expected_strict_ok');
+        my $expected_allow_warnings_ok = $args->get_r('expected_allow_warnings_ok');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         # Namespaces saved, so perlc writes no notice to STDERR
         my @namespaces = sort keys %$files;
@@ -381,15 +383,15 @@ subtest 'perlc_ok: the SYNOPSIS on this repository' => sub {
 
 # Stub perlc in a new temp_dir: records its arguments, one per line, then prints
 # stdout and stderr, and exits with exit, or is killed by signal
-sub stub_perlc {
-    my %args = @_;
+sub stub_perlc {    ## no critic (RequireArgUnpacking) unpacked by Local::NamedArgs
+    my $args = Local::NamedArgs->new(@_);
 
-    my $stdout = delete $args{stdout} // '';
-    my $stderr = delete $args{stderr} // '';
-    my $exit   = delete $args{exit}   // 0;
-    my $signal = delete $args{signal} // 0;
+    my $stdout = $args->get_o( 'stdout', '' );
+    my $stderr = $args->get_o( 'stderr', '' );
+    my $exit   = $args->get_o( 'exit',   0 );
+    my $signal = $args->get_o( 'signal', 0 );
 
-    confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
+    $args->done;
 
     my $stub_dir = temp_dir('stub');
 

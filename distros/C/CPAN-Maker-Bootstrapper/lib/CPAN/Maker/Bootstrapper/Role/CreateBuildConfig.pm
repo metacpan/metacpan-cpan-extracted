@@ -71,6 +71,7 @@ sub _build_config {
     PERLCRITIC     => [ perlcritic      => 'perlcritic' ],
     PODCHECKER     => [ podchecker      => 'podchecker' ],
     CPM            => [ cpm             => 'cpm' ],
+    CPANM          => [ cpanm           => 'cpanm' ],
     CARTON         => [ carton          => 'carton' ],
     BOOTSTRAPPER   => [ cmb             => 'cmb' ],
     DOCKER         => [ docker          => 'docker' ],

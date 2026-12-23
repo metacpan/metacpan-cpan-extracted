@@ -72,6 +72,8 @@ subtest 'defaults' => sub {
   isa_ok $plugin, 'Dist::Zilla::Plugin::UploadToCPAN';
   is $plugin->cpan, 1, 'cpan defaults to on';
   is $plugin->url, 'http://dist.wdlabs.com/', 'default url';
+  is $plugin->github, 0, 'github defaults to off';
+  is $plugin->github_tag_format, '%v', 'default github tag format';
 
 };
 
@@ -220,6 +222,108 @@ subtest 'cpan = 0, no local release directory' => sub {
   note $_ for @$log;
   ok( (grep /no release process available, upload tarball manually/, @$log), 'logged no release process' );
   ok( !(grep /^%|don't forget|download URL/, @$log), 'no copy attempted' );
+
+};
+
+subtest 'github and cpan are mutually exclusive' => sub {
+
+  my($plugin) = grep { $_->isa('Dist::Zilla::Plugin::Author::Plicease::Upload') } tzil( github => 1 )->plugins->@*;
+  is $plugin->cpan, 0, 'cpan defaults to off when github is on';
+
+  ($plugin) = grep { $_->isa('Dist::Zilla::Plugin::Author::Plicease::Upload') } tzil( github => 1, cpan => 0 )->plugins->@*;
+  is $plugin->cpan, 0, 'explicit cpan = 0 with github is fine';
+
+  like(
+    dies { tzil( github => 1, cpan => 1 ) },
+    qr/only one of github or cpan/,
+    'github = 1 and cpan = 1 is an error',
+  );
+
+};
+
+subtest 'github = 1' => sub {
+
+  @uploaded = ();
+
+  # a fake gh that records its arguments instead of talking to GitHub
+  my $bin = tempdir( CLEANUP => 1 );
+  my $record = $bin->child('record');
+  my $gh = $bin->child('gh');
+  $gh->spew_utf8(qq{#!/bin/sh\nprintf '%s\\n' "\$@" >> '$record'\nexit \${FAKE_GH_EXIT:-0}\n});
+  chmod 0755, $gh;
+  local $ENV{PATH} = "$bin:$ENV{PATH}";
+  local $ENV{GITHUB_ACTIONS} = 'true';
+
+  my $www = $home->child('www/dist.wdlabs.com/docs');
+  $www->mkpath;
+
+  subtest 'success' => sub {
+
+    $record->remove;
+    my $tzil = tzil( github => 1 );
+
+    # must not ask about CPAN
+    $tzil->chrome->set_response_for('upload to CPAN?' => 'y');
+
+    $tzil->release;
+
+    is \@uploaded, [], 'nothing uploaded to CPAN';
+    ok !-e $www->child('DZT-Sample-0.001.tar.gz'), 'not copied to local release dir';
+    is(
+      [ $record->lines_utf8({ chomp => 1 }) ],
+      [ 'release', 'upload', '0.001', match(qr/DZT-Sample-0\.001\.tar\.gz$/), '--clobber' ],
+      'gh release upload called',
+    );
+
+    my $log = log_messages($tzil);
+    note $_ for @$log;
+    ok( (grep /attached .*DZT-Sample-0\.001\.tar\.gz to GitHub release 0\.001/, @$log), 'logged success' );
+
+  };
+
+  subtest 'not in github actions' => sub {
+
+    $record->remove;
+    local $ENV{GITHUB_ACTIONS};
+    my $tzil = tzil( github => 1 );
+
+    my $error = dies { $tzil->release };
+    ok $error, 'release dies';
+    like $error // '', qr/GitHub Actions/, 'error mentions GitHub Actions';
+    ok !-e $record, 'gh not called';
+
+  };
+
+  subtest 'tag format and repo' => sub {
+
+    $record->remove;
+    my $tzil = tzil( github => 1, github_tag_format => 'v%v', github_repo => 'foo/bar' );
+    $tzil->release;
+
+    is(
+      [ $record->lines_utf8({ chomp => 1 }) ],
+      [ 'release', 'upload', 'v0.001', match(qr/\.tar\.gz$/), '--clobber', '--repo', 'foo/bar' ],
+      'tag format and --repo honored',
+    );
+
+  };
+
+  subtest 'gh fails' => sub {
+
+    $record->remove;
+    local $ENV{FAKE_GH_EXIT} = 3;
+    my $tzil = tzil( github => 1 );
+
+    ok lives { $tzil->release }, 'release does not die' or note $@;
+
+    my $log = log_messages($tzil);
+    note $_ for @$log;
+    ok( (grep /error attaching to GitHub release 0\.001: exited with status 3/, @$log), 'logged failure' );
+    ok( (grep /manually attach the dist/, @$log), 'logged manual step' );
+
+  };
+
+  $home->child('www')->remove_tree;
 
 };
 

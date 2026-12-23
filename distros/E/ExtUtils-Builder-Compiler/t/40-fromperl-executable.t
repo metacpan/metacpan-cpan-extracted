@@ -11,7 +11,7 @@ use ExtUtils::Builder::Planner;
 use File::Temp 'tempdir';
 use IPC::Open2 qw/open2/;
 use File::Basename qw/basename dirname/;
-use File::Spec::Functions qw/catfile/;
+use File::Spec::Functions qw/catfile curdir/;
 
 sub capturex {
 	local @ENV{qw/PATH IFS CDPATH ENV BASH_ENV/};
@@ -64,7 +64,7 @@ ok eval { $plan->run($exe_file, logger => \&note); 1 } or diag "Got exception: $
 ok(-e $object_file, "object file $object_file has been created");
 ok(-e $exe_file, "exe file $exe_file has been created");
 
-my $output = eval { capturex($exe_file) };
+my $output = eval { capturex(catfile(curdir, $exe_file)) };
 is ($output, "Dubrovnik\n", 'Output is "Dubrovnik"') or diag("Error: $@");
 
 chdir $olddir;

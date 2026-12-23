@@ -14,7 +14,7 @@ extends qw(
   Lemonldap::NG::Portal::Lib::DBI
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 # PROPERTIES
 
@@ -43,12 +43,12 @@ sub getUser {
 
         # If connection isn't available, error is displayed by dbh()
         $self->logger->error("DBI error: $@") if ( $self->_dbh );
-        eval { $self->p->_authentication->setSecurity($req) };
+        $self->p->setAuthSecurity($req);
         return PE_ERROR;
     }
     unless ( $req->data->{dbientry} = $sth->fetchrow_hashref() ) {
         $self->userLogger->warn("User $user not found");
-        eval { $self->p->_authentication->setSecurity($req) };
+        $self->p->setAuthSecurity($req);
         return PE_BADCREDENTIALS;
     }
 
@@ -60,7 +60,7 @@ sub findUser {
     my $plugin =
       $self->p->loadedModules->{"Lemonldap::NG::Portal::Plugins::FindUser"};
     my ( $searching, $excluding ) = $plugin->retreiveFindUserParams($req);
-    eval { $self->p->_authentication->setSecurity($req) };
+    $self->p->setAuthSecurity($req);
     return PE_OK unless scalar @$searching;
 
     my $table = $self->table;

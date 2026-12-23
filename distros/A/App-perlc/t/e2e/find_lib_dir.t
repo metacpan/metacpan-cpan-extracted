@@ -35,7 +35,7 @@ subtest 'the lib directory is found from the modules' => sub {
     like( $result->{stdout}, qr/Foo::Bar/, 'the lib directory is compile checked' );
     like(
         $result->{stderr},
-        qr/^Using the lib directory lib, $FOUND_FROM_GIT_RE \S+\.$/m,
+        qr/^Using the lib directory lib, $FOUND_FROM_GIT_RE \S+\.\n/m,
         'says how it was found, naming the lib directory within the repository'
     );
     like( $result->{stderr}, qr/^To save it, run:\n {4}perlc config add\n/m, 'and the command to save it, on its own line' );
@@ -59,7 +59,7 @@ subtest 'the lib directory is the root of the git repository' => sub {
 
     my $result = run_perlc_in($repo);
     is( $result->{exit}, 0, 'the compile check passes' ) or diag $result->{stderr};
-    like( $result->{stderr}, qr/^Using the lib directory (\S+), $FOUND_FROM_GIT_RE \1\.$/m, 'names the root in full' );
+    like( $result->{stderr}, qr/^Using the lib directory (\S+), $FOUND_FROM_GIT_RE \1\.\n/m, 'names the root in full' );
 };
 
 # Source of a strict module declaring package $pkg

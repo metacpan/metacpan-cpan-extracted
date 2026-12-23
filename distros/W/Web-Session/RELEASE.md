@@ -10,19 +10,28 @@ release therefore means: a release pull request, then a tag on `master`.
 From an up-to-date `master`, create a branch (for example `release-X.Y.Z`)
 and:
 
-- set the new version in `dist_version` of `Build.PL`, the `$VERSION` of
-  every module and `real_version` of `rpm/perl-Web-Session.spec`:
+- set the new version in `dist_version` of `Build.PL`, `real_version` of
+  `rpm/perl-Web-Session.spec` and the `$VERSION` of `lib/Web/Session.pm` and
+  of the modules new or changed since the previous release. The other modules
+  keep their version:
 
   ```
   OLD=1.0.0 NEW=1.0.1
-  perl -pi -e "s/'\Q$OLD\E'/'$NEW'/ if /\\\$VERSION|dist_version/" \
-      Build.PL $(git ls-files 'lib/*.pm')
+  perl -pi -e "s/(dist_version\s*=>\s*)'[^']*'/\${1}'$NEW'/" Build.PL
+  perl -pi -e "s/^(our \\\$VERSION\s*=\s*)'[^']*'/\${1}'$NEW'/" \
+      lib/Web/Session.pm $(git diff --name-only --diff-filter=d v$OLD -- lib)
   perl -pi -e "s/^(%define real_version ).*/\${1}$NEW/" rpm/perl-Web-Session.spec
   ```
 
 - add the new version as the first entry of `Changes`: the user-visible
   changes since the previous release, for administrators. This entry is also
   the text of the GitHub release;
+
+- regenerate `META.json` and `META.yml`:
+
+  ```
+  perl Build.PL && ./Build && ./Build distmeta
+  ```
 
 - check the versions:
 

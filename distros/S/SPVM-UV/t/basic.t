@@ -23,6 +23,10 @@ ok(SPVM::TestCase::UV->init_exception);
 
 ok(SPVM::TestCase::UV->translate_sys_error);
 
+if ($^O eq 'linux') {
+  ok(SPVM::TestCase::UV->loop_fork);
+}
+
 # Version check
 is($SPVM::UV::VERSION, $api->get_version_string("UV"));
 

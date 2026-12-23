@@ -11,7 +11,11 @@ WriteMakefile(
     PREREQ_PM        => {
         'Carp'       => 0,
         'Exporter'   => 0,
+        'File::Spec' => 0,
+        'JSON::PP'   => 0,
         'Test::More' => 0,
+        'File::Temp' => 0,
+        'File::Path' => 0,
     },
     LICENSE          => 'apache_2_0',
     EXE_FILES  => [qw(bin/veggietime)],

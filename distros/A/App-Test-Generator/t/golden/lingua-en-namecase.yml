@@ -41,4 +41,5 @@ nc:
       type: string
   module: Lingua::EN::NameCase
   output:
+    optional: 1
     type: string

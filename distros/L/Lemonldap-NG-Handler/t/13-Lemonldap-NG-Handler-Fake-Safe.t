@@ -5,7 +5,7 @@
 
 # change 'tests => 1' to 'tests => last_test_to_print';
 
-use Test::More tests => 20;
+use Test::More tests => 24;
 require 't/test.pm';
 BEGIN { use_ok('Lemonldap::NG::Handler::Main::Jail') }
 
@@ -97,6 +97,14 @@ is(
     0,
     "Function works"
 );
+
+# Regression #3793: has2f() must behave the same with the simulated Safe
+# jail, including when _2fDevices cannot be decoded
+for my $devices ( 'not json', '["not an object"]' ) {
+    my $res = eval { $has2f->( { _2fDevices => $devices }, "TOTP" ) };
+    is( $@, '', "has2f does not die on _2fDevices = $devices" ) or diag $@;
+    is( $res, 0, "has2f is false on _2fDevices = $devices" );
+}
 
 $sub  = "sub { return()";
 $code = $jail->jail_reval($sub);

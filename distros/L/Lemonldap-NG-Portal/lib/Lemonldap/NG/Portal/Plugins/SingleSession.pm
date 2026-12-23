@@ -12,7 +12,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_TOKENEXPIRED
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends qw(
   Lemonldap::NG::Portal::Main::Plugin
@@ -177,7 +177,7 @@ sub removeOther {
     my ( $self, $req ) = @_;
     my $res   = PE_OK;
     my $count = 0;
-    $req->{urldc} = decode_base64( $req->param('url') );
+    $self->p->controlUrl($req);
 
     if ( my $token = $req->param('token') ) {
         if ( $token = $self->ott->getToken($token) ) {

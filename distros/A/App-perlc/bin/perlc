@@ -255,7 +255,7 @@ Print the full documentation.
 
 Save options to the lib directory's .perlcrc, as defaults, which apply to every compile check, or behind a custom option of your own, which applies only when given.  A config subcommand doesn't run the compile check.
 
-The subcommand comes first, then a custom option's name, if any, without its leading dashes.  Everything else, such as --lib and the options to save, may follow in any order.
+The subcommand comes first, then a custom option's name, if any, whose leading dashes are optional.  Everything else, such as --lib and the options to save, may follow in any order.
 
 =over 4
 

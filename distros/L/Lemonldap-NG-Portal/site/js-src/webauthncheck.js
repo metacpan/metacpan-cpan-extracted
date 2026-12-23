@@ -39,6 +39,8 @@ check = function() {
         return $('#credential').closest('form').submit();
       }
     }).catch(function(error) {
+      // The browser gives the reason only here (NotAllowedError, etc.)
+      console.error('WebAuthn request failed:', error);
       e = jQuery.Event("webauthnFailure");
       $(document).trigger(e, [error]);
       if (!e.isDefaultPrevented()) {
@@ -82,6 +84,12 @@ setupConditional = function() {
     }
   }).catch(function(error) {
     var e;
+    // AbortError is expected when check() takes over
+    if (error && error.name === 'AbortError') {
+      console.debug('Conditional mediation aborted');
+    } else {
+      console.error('WebAuthn conditional mediation failed:', error);
+    }
     e = jQuery.Event("webauthnFailure");
     $(document).trigger(e, [error]);
     if (!e.isDefaultPrevented()) {

@@ -38,9 +38,9 @@ with 'CPAN::Maker::Role::ModuleUtils';
 with 'CPAN::Maker::Role::FileUtils';
 with 'CPAN::Maker::Role::Provides';
 
-our $VERSION   = '2.0.13';
-our $GIT_SHA   = '0371d076b863b3b1daec21ae56bb943399371645';
-our $GIT_DIRTY = '0371d076b863b3b1daec21ae56bb943399371645-dirty';
+our $VERSION   = '2.0.14';
+our $GIT_SHA   = '61c0d2db28c170bd8aa99a842b57cd291a7875f7';
+our $GIT_DIRTY = '61c0d2db28c170bd8aa99a842b57cd291a7875f7';
 
 __PACKAGE__->use_log4perl( level => 'info', color => $FALSE );
 
@@ -492,7 +492,7 @@ sub write_pl_files {
   return
     if !$pl_files;
 
-  my ( $fh, $filename ) = tempfile( 'make-cpan-dist-XXXXX', TMPDIR => $TRUE );
+  my ( $fh, $filename ) = tempfile( 'make-cpan-dist-XXXXX', TMPDIR => $FALSE );
 
   print {$fh} join $SPACE, %{$pl_files};
 
@@ -1121,7 +1121,7 @@ sub parse_buildspec {
   if ( my $links = $buildspec->{'man-links'} ) {
     my $man_links_content = $self->_generate_man_links($links);
 
-    my ( $fh, $filename ) = tempfile( 'make-cpan-dist-XXXXX', TMPDIR => $TRUE );
+    my ( $fh, $filename ) = tempfile( 'make-cpan-dist-XXXXX', TMPDIR => $TRUE, UNLINK => $TRUE );
 
     # preserve existing postamble if one was specified
     if ( my $postamble = $self->get_postamble ) {
@@ -1393,7 +1393,7 @@ sub stage_distribution {
       $pm_path,
     );
 
-    my ( $fh, $provides_file ) = tempfile( 'cpan-maker-provides-XXXXXX', TMPDIR => $TRUE );
+    my ( $fh, $provides_file ) = tempfile( 'cpan-maker-provides-XXXXXX', TMPDIR => $TRUE, UNLINK => $TRUE );
 
     close $fh;
 
@@ -1426,7 +1426,11 @@ sub stage_distribution {
     if ( -d $exe_path ) {
       make_path("$builddir/bin");
 
-      my ( $list_fh, $list_file ) = tempfile( 'cpan-maker-exe-XXXXXX', TMPDIR => $TRUE );
+      my ( $list_fh, $list_file ) = tempfile(
+        'cpan-maker-exe-XXXXXX',
+        TMPDIR => $TRUE,
+        UNLINK => $TRUE
+      );
 
       find(
         { follow => $TRUE,
@@ -2182,7 +2186,7 @@ format.
 
 =head1 VERSION
 
-This documentation refers to version 2.0.13
+This documentation refers to version 2.0.14
 
 =head1 AUTHOR
 

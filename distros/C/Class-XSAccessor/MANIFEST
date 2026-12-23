@@ -33,12 +33,15 @@ t/16contexts.t
 t/17entersub_reentrancy.t
 t/18constructor_compat.t
 t/19taint.t
+t/20setter_padtmp.t
+t/21completeness.t
 t/31array_basic.t
 t/32array_accessor.t
 t/33array_predicate.t
 t/34array_chained.t
 t/35array_replace.t
 t/36array_constructor.t
+t/36array_positional_constructor.t
 t/37array_boolean.t
 t/38array_use_hash.t
 t/39array_lvalue.t
@@ -59,5 +62,6 @@ XS/Array.xs
 XS/Hash.xs
 XS/HashCACompat.xs
 XSAccessor.xs
+xt/valgrind.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

@@ -416,6 +416,9 @@ site/htdocs/static/common/js/webauthncheck.min.js.map
 site/htdocs/static/common/js/webauthnregistration.js
 site/htdocs/static/common/js/webauthnregistration.min.js
 site/htdocs/static/common/js/webauthnregistration.min.js.map
+site/htdocs/static/common/js/yubikey2fregistration.js
+site/htdocs/static/common/js/yubikey2fregistration.min.js
+site/htdocs/static/common/js/yubikey2fregistration.min.js.map
 site/htdocs/static/common/logos/logo_llng_400px.png
 site/htdocs/static/common/logos/logo_llng_old.png
 site/htdocs/static/common/mfe.png
@@ -492,6 +495,7 @@ site/js-src/sslChoice.js
 site/js-src/totpregistration.js
 site/js-src/webauthncheck.js
 site/js-src/webauthnregistration.js
+site/js-src/yubikey2fregistration.js
 site/templates/bootstrap/2fchoice.tpl
 site/templates/bootstrap/2fregisters.tpl
 site/templates/bootstrap/2fwait.tpl
@@ -619,11 +623,14 @@ t/01-OneTimeToken.t
 t/01-pdata.t
 t/01-PluginEntrypoints.t
 t/01-Reject-Hashes-in-URL.t
+t/01-trustedDomains-open-redirect.t
 t/01-Unauth-Logout.t
 t/01-WebAuthn-Registration.t
 t/01-WebAuthn.t
 t/02-Custom-Template-Parameters.t
+t/02-Menu-AuthnLevel.t
 t/02-Menu-Homonymous-Apps.t
+t/02-Menu-Translation.t
 t/02-Password-Demo-checkEntropy.t
 t/02-Password-Demo-checkHIBP.t
 t/02-Password-Demo-Hook.t
@@ -708,6 +715,7 @@ t/30-CDC.t
 t/30-Lazy-Loading.t
 t/30-SAML-Federation-Config.t
 t/30-SAML-Head-to-Tail-POST.t
+t/30-SAML-IdP-initiated-RelayState-URL.t
 t/30-SAML-Key-Override-IDP.t
 t/30-SAML-Key-Override-SP.t
 t/30-SAML-Macros.t
@@ -785,6 +793,7 @@ t/32-OIDC-Code-Flow-with-2F-UpgradeOnly.t
 t/32-OIDC-Code-Flow-with-2F.t
 t/32-OIDC-Double-Keys-without-kid.t
 t/32-OIDC-Double-Keys.t
+t/32-OIDC-Fetch-No-Redirect.t
 t/32-OIDC-gateway-custom-sub.t
 t/32-OIDC-Grant-Type-OAuth2-Handler-Rules.t
 t/32-OIDC-Grant-Type-Rules.t
@@ -1142,4 +1151,5 @@ t/TestMail.pm
 t/testslapd/slapd.ldif
 t/testslapd/users.ldif
 t/TestStdLogger.pm
+t/TokenExchangeHookPlugin.pm
 t/vrfyOTP.pl

@@ -5,7 +5,7 @@ NAME
 
 VERSION
 
-    version 2.82
+    version 2.83
 
 SYNOPSIS
 
@@ -120,7 +120,7 @@ DESCRIPTION
      type = gfm
      
      [Author::Plicease::NoUnsafeInc]
-     [Libarchive]
+     [ArchiveTar]
      [Author::Plicease::Cleaner]
 
 OPTIONS

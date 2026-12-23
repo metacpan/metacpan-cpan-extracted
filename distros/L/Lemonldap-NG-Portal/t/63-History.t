@@ -164,6 +164,47 @@ is(
 count(2);
 
 $client->logout($id1);
+
+## The login history doesn't drop the new session from the cache (#3947)
+{
+    my @unlogs;
+    no warnings 'redefine';
+    my $publish = \&Lemonldap::NG::Handler::Main::publishEvent;
+    local *Lemonldap::NG::Handler::Main::publishEvent = sub {
+        push @unlogs, $_[2]->{id} if $_[2]->{action} eq 'unlog';
+        $publish->(@_);
+    };
+    ok(
+        $res = $client->_post(
+            '/', IO::String->new('user=dwho&password=dwho'),
+            length => 23,
+            accept => 'text/html',
+        ),
+        'Auth query'
+    );
+    my $id = expectCookie($res);
+    is_deeply( \@unlogs, [], 'No unlog for the session created by the login' );
+    my $handler = 'Lemonldap::NG::Handler::PSGI::Main';
+    my $cache   = Lemonldap::NG::Common::Apache::Session::Store::cache_for(
+        $handler->tsv->{sessionCacheModule},
+        $handler->tsv->{sessionCacheOptions}
+    );
+    my $key = $ENV{LLNG_HASHED_SESSION_STORE} ? id2storage($id) : $id;
+    like( $cache->get($key) // '',
+        qr/_loginHistory/, 'Session in the local cache, with its history' );
+
+    # Another request updating this session tells the other nodes
+    $client->p->updateSession(
+        Lemonldap::NG::Portal::Main::Request->new(
+            { PATH_INFO => '/', REQUEST_URI => '/' }
+        ),
+        { test => 1 },
+        $id
+    );
+    is_deeply( \@unlogs, [$id], 'Update by another request: unlog' );
+    count(4);
+    $client->logout($id);
+}
 clean_sessions();
 
 done_testing( count() );

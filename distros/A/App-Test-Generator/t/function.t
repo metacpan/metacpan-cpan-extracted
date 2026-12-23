@@ -5622,6 +5622,23 @@ subtest 'harness populate_positions, _fuzz_args - how the arguments are passed' 
 	done_testing();
 };
 
+subtest 'harness _without_args - a relationship case leaves arguments out' => sub {
+	no warnings 'once';
+	my $args = { a => 1, b => 2, c => 3 };
+	{
+		local $ATG::HarnessHelpers::positions;
+		my $out = _harness('_without_args', $args, 'b', 'c');
+		cmp_deeply($out, { a => 1 }, 'a named call does not pass the arguments at all');
+		ok(!exists($out->{b}), 'so exists() sees b as missing');
+	}
+	{
+		local $ATG::HarnessHelpers::positions = { a => 0, b => 1, c => 2 };
+		cmp_deeply(_harness('_without_args', $args, 'b'), { a => 1, b => undef, c => 3 }, 'a positional call keeps the slot as undef');
+	}
+	cmp_deeply($args, { a => 1, b => 2, c => 3 }, 'the shared arguments are not changed');
+	done_testing();
+};
+
 subtest 'harness _dedup_cases - drops repeats, never a distinct case' => sub {
 	cmp_deeply(_harness('_dedup_cases', [ { a => 1, b => 2 }, { b => 2, a => 1 }, { a => 1 } ]), [ { a => 1, b => 2 }, { a => 1 } ], 'the order of the keys does not matter');
 	cmp_deeply(_harness('_dedup_cases', [ { a => undef }, { a => '' }, {} ]), [ { a => undef }, { a => '' }, {} ], 'undef, empty and absent differ');
@@ -6132,6 +6149,7 @@ subtest 'SchemaExtractor - reading arguments out of prose' => sub {
 
 	cmp_deeply($se->_prose_memberof($_->[0]), $_->[1], $_->[0]) for (
 		[ 'One of: red, green or blue.', [ qw(red green blue) ] ], [ q{'json' or 'xml'}, [ qw(json xml) ] ], [ 'Either C<get> or C<post>. Default is 5.', [ qw(get post) ] ],
+		[ 'exactly C<foo> or C<bar>', [ qw(foo bar) ] ], [ q{exactly 'json' or 'xml'}, [ qw(json xml) ] ], [ 'C<string> or C<integer>', [ qw(string integer) ] ],
 	);
 	is($se->_prose_memberof($_), undef, 'no list in: ' . ($_ // 'undef')) for (
 		undef, '', 'string or undef', 'hashref or arrayref', 'One of: red', 'One of: the things described above, or other things', 'red, green and blue things', 'one of: ' . join(', ', 1 .. 21),

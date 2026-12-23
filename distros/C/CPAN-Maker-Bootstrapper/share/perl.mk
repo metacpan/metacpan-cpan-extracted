@@ -209,8 +209,11 @@ test-resolver: render-files
 
 TIDY_LIST ?= $(shell find lib bin -name '*.p[lm].in' -print)
 
-.PHONY: tidy critic lint
+.PHONY: tidy-changed
+tidy-changed: ## tidy modified Perl source files
+	$(NO_ECHO)$(MAKE) tidy TIDY_LIST="$$(git status --short | awk '/\.pm\.in$$/ {print $$2}' | paste -sd ' ' -)"
 
+.PHONY: tidy critic lint
 tidy: ## run perltidy on all source files
 	$(NO_ECHO)if [[ -z "$(PERLTIDY)" ]]; then \
 	  echo "ERROR: perltidy not found - install with: cpanm Perl::Tidy"; \

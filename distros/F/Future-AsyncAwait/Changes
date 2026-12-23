@@ -1,5 +1,12 @@
 Revision history for Future-AsyncAwait
 
+0.73    2026-12-22
+        [BUGFIXES]
+         * Forbid `await` inside `defer` and `finally` blocks
+         * Fix unit test for compiletime error messages now that
+           `XS::Parse::Keyword` 0.52 can reliably report the messages again
+           (RT184335)
+
 0.72    2026-12-11
         [BUGFIXES]
          * Handle the new `SAVEt_PADSV` and `SAVEt_PADSV_NULL` savestack types

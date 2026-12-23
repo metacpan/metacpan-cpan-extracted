@@ -26,6 +26,14 @@ is( veggietime('8:45'),  'Corn before Corn',      '8:45 is Corn before Corn' );
     is( scalar @warnings, 1, 'and warns once' );
 }
 
+# Acme::Time::Clock SYNOPSIS.
+use Acme::Time::Clock 'sushi';
+my $clock = Acme::Time::Clock->new('sushi');
+is( $clock->time('5:38'), 'Tekka before Tamago', 'Clock SYNOPSIS time' );
+is( $clock->untime('Tekka before Tamago'), '5:40', 'Clock SYNOPSIS untime' );
+is( join( ', ', Acme::Time::Clock->list ), 'asparagus, aubergine, dimsum, donut, sushi', 'Clock SYNOPSIS list' );
+is( sushitime('12:00'), 'California Roll', 'Clock SYNOPSIS sushitime' );
+
 my %module = (
     'Acme::Time::Aubergine' => [ \&Acme::Time::Aubergine::veggietime, \&Acme::Time::Aubergine::realtime,
         'Onion before Pumpkin' ],

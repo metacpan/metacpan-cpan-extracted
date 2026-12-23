@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction::Signer::CompatSegwit;
-$Bitcoin::Crypto::Transaction::Signer::CompatSegwit::VERSION = '4.006';
+$Bitcoin::Crypto::Transaction::Signer::CompatSegwit::VERSION = '4.007';
 use v5.14;
 use warnings;
 

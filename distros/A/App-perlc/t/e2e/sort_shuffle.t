@@ -7,10 +7,10 @@ use Test2::V0;
 
 plan 2;
 
-use Carp qw(confess);
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
+use Local::NamedArgs;
 use Local::PerlcTest qw(
     make_lib_dir
     run_perlc
@@ -27,7 +27,7 @@ subtest 'the printed seed repeats the order' => sub {
     my $picked = run_perlc( '--lib', $lib_dir, '--verbose', '--plugin', $SORT_SHUFFLE );
 
     my ($picked_seed) = $picked->{stdout} =~ /\A SortShuffle [ ] seed [ ] (\d+) [.] /x;
-    $picked_seed //= 0;
+    $picked_seed ||= 0;
 
     my $expected_seed_line = "SortShuffle seed $picked_seed.  Repeat this order with --plugin $SORT_SHUFFLE=$picked_seed";
 
@@ -63,10 +63,11 @@ subtest 'a seed perlc can not use' => sub {
     plan 2 * @cases;
 
     for my $case (@cases) {
-        my $test_name = delete $case->{test_name} // confess 'test_name is required';
-        my $seed      = delete $case->{seed}      // confess 'seed is required';
+        my $args      = Local::NamedArgs->new(%$case);
+        my $test_name = $args->get_r('test_name');
+        my $seed      = $args->get_r('seed');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $result = run_perlc( '--lib', $lib_dir, '--plugin', "$SORT_SHUFFLE=$seed" );
 

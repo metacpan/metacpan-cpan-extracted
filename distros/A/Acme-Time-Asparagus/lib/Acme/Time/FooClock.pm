@@ -2,7 +2,7 @@ package Acme::Time::FooClock;
 use strict;
 use warnings;
 
-our $VERSION = '1.23';
+our $VERSION = '1.27';
 
 BEGIN {
 }
@@ -90,10 +90,11 @@ I suppose one could consider the very existence of this module to be a
 bug. Also, I have never been quite sure if that thing was a brussel
 sprout or a cauliflower.
 
-Make it easier to extend for use with other varieties of clocks. I am
-considering having a more generic Acme::Time::Food, of which this would
-be a subclass. Subclasses would just pass in a listref of foods. This
-would make the module more useful to the sushi crowd, for example.
+For years this section said I should make it easier to add other
+clocks, to make the module more useful to the sushi crowd. That is done:
+a new clock is now just a data file. See L<Acme::Time::Clock>. You can
+still write a module the way the SYNOPSIS shows, and it will keep
+working.
 
 =head1 SUPPORT
 
@@ -101,7 +102,7 @@ You're kidding, right? Stop being so silly!
 
 =head1 SEE ALSO
 
-L<Acme::Time::Asparagus>
+L<Acme::Time::Asparagus>, L<Acme::Time::Clock>
 
 =head1 AUTHOR
 
@@ -140,6 +141,7 @@ use Carp ();
 our @CARP_NOT = qw(
     Acme::Time::Asparagus Acme::Time::Aubergine
     Acme::Time::DimSum Acme::Time::Donut
+    Acme::Time::Clock
 );
 
 # Find the list of twelve things for the module that called us.
@@ -170,7 +172,13 @@ sub _parse {
 
 sub time {
     my $time  = shift;
-    my $times = _times_for( scalar caller() );
+    return _phrase( _times_for( scalar caller() ), $time );
+}
+
+# The phrase for a time, given the twelve names. Acme::Time::Clock calls
+# this with the hours from a data file.
+sub _phrase {
+    my ( $times, $time ) = @_;
 
     my ( $h, $m );
 
@@ -213,7 +221,12 @@ sub time {
 # is on a twelve-hour face, so there is no telling morning from evening.
 sub untime {
     my $phrase = shift;
-    my $times  = _times_for( scalar caller() );
+    return _time_of( _times_for( scalar caller() ), $phrase );
+}
+
+# The time for a phrase, given the twelve names.
+sub _time_of {
+    my ( $times, $phrase ) = @_;
 
     Carp::croak('A vegetable phrase is required')
         unless defined $phrase && !ref $phrase;

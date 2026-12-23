@@ -2,8 +2,10 @@ package Lemonldap::NG::Portal::Lib::Okta;
 
 use strict;
 use HTTP::Request;
+use JSON ();
 use Mouse::Role;
 use URI;
+use URI::Escape ();
 
 has ua => (
     is      => 'rw',
@@ -43,7 +45,7 @@ sub searchFactors {
     my $factor_response =
       $self->ua->get( $self->conf->{okta2fAdminURL}
           . '/api/v1/users/'
-          . $okta_userid
+          . URI::Escape::uri_escape_utf8($okta_userid)
           . '/factors' );
 
     if ( $factor_response->is_error ) {
@@ -62,9 +64,9 @@ sub issueFactor {
         'POST',
         $self->conf->{okta2fAdminURL}
           . '/api/v1/users/'
-          . $okta_userid
+          . URI::Escape::uri_escape_utf8($okta_userid)
           . '/factors/'
-          . $okta_factorid
+          . URI::Escape::uri_escape_utf8($okta_factorid)
           . '/verify',
         []
     );
@@ -98,15 +100,15 @@ sub pollFactor {
 sub verifyFactor {
     my ( $self, $okta_userid, $okta_factorid, $code ) = @_;
 
-    my $verify_content = '{"passCode":"' . $code . '"}';
+    my $verify_content = JSON::to_json( { passCode => "$code" } );
 
     my $verify_request = HTTP::Request->new(
         'POST',
         $self->conf->{okta2fAdminURL}
           . '/api/v1/users/'
-          . $okta_userid
+          . URI::Escape::uri_escape_utf8($okta_userid)
           . '/factors/'
-          . $okta_factorid
+          . URI::Escape::uri_escape_utf8($okta_factorid)
           . '/verify',
         [],
         $verify_content

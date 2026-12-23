@@ -59,12 +59,13 @@ requires:
   Crypt::URandom: '0'
   Digest::MD5: '0'
   Digest::SHA: '0'
+  HTML::Entities: '0'
   HTML::Template: '0'
   JSON: '0'
   JSON::XS: '0'
   LWP::UserAgent: '0'
   Mouse: '0'
-  Net::CIDR: '0'
+  Net::CIDR: '0.20'
   Net::SSLeay: '0'
   Plack: '0'
   URI: '0'
@@ -75,5 +76,5 @@ resources:
   bugtracker: https://gitlab.ow2.org/lemonldap-ng/lemonldap-ng/issues
   homepage: https://lemonldap-ng.org/
   license: http://opensource.org/licenses/GPL-2.0
-version: v2.23.4
+version: v2.24.0
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

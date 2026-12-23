@@ -3,16 +3,15 @@ package Lemonldap::NG::Portal::Plugins::OIDC::NativeSso;
 use strict;
 use Digest::SHA qw(sha256_hex);
 use Mouse;
-use Lemonldap::NG::Common::JWT             qw(getJWTPayload);
+use Lemonldap::NG::Common::JWT             qw(getJWTHeader getJWTPayload);
 use Lemonldap::NG::Portal::Main::Constants qw(
   PE_BADCREDENTIALS
-  PE_ERROR
   PE_OK
   PE_SENDRESPONSE
 );
 use String::Random qw/random_string/;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Portal::Lib::OIDCPlugin';
 
@@ -86,6 +85,12 @@ sub tokenResponse {
         {
             $userInfo{$userKey} = $sessionInfo->{$userKey};
         }
+
+        # Native SSO 1.0 section 4.3: the SSO session must still be valid when
+        # the device_secret is redeemed. Like an offline refresh token, a
+        # device_secret issued with offline access is not tied to it
+        my $userSessionId =
+          $oidcSession->{offline} ? undef : $oidcSession->{user_session_id};
         my $deviceSecret = $self->oidc->getOpenIDConnectSession(
             undef,
             'device_secret',
@@ -106,6 +111,7 @@ sub tokenResponse {
                 auth_time    => $sessionInfo->{_lastAuthnUTime},
                 grant_type   => "authorizationcode",
                 id_token_h   => sha256_hex( $tokenResponse->{id_token} ),
+                ( $userSessionId ? ( user_session_id => $userSessionId ) : () ),
             },
         );
         $tokenResponse->{device_secret} = $deviceSecret->id;
@@ -114,6 +120,17 @@ sub tokenResponse {
 }
 
 use constant T_LOG_PREFIX => 'Native SSO token exchange: ';
+
+# RFC 8693 section 2.2.2: this plugin supports the token exchange grant type,
+# so a rejected request must be answered with the matching error code instead
+# of letting the token endpoint reply "unsupported_grant_type"
+sub _rejectTokenExchange {
+    my ( $self, $req, $error, $description, $code ) = @_;
+    $req->response(
+        $self->oidc->sendOIDCError( $req, $error, $code || 400,
+            $description ) );
+    return PE_SENDRESPONSE;
+}
 
 # STEP 3: give new access_token when device_secret is valid
 sub tokenExchangeHook {
@@ -136,7 +153,8 @@ sub tokenExchangeHook {
         {
             unless ( $req->param($_) ) {
                 $self->userLogger->error( T_LOG_PREFIX . "missing $_" );
-                return PE_ERROR;
+                return $self->_rejectTokenExchange( $req, 'invalid_request',
+                    "missing $_" );
             }
         }
 
@@ -146,17 +164,23 @@ sub tokenExchangeHook {
         {
             $self->userLogger->error(
                 T_LOG_PREFIX . 'Bad subject_token_type or actor_token_type' );
-            return PE_ERROR;
+            return $self->_rejectTokenExchange(
+                $req, 'invalid_request',
+                'unsupported subject_token_type'
+            );
         }
 
         # Check for audience that should be the issuer
-        # (given by "iss" field of id_token)
-
-        unless ( $req->param('audience') eq $self->oidc->iss ) {
+        # (given by "iss" field of id_token). "audience" may be repeated
+        # (RFC 8693 section 2.1) and Plack keeps only the last value in scalar
+        # context: every value must be the issuer
+        my @audiences = $req->param('audience');
+        if ( grep { $_ ne $self->oidc->iss } @audiences ) {
             $self->userLogger->error( T_LOG_PREFIX
                   . 'missing or bad audience '
-                  . $req->param('audience') );
-            return PE_ERROR;
+                  . join( ', ', @audiences ) );
+            return $self->_rejectTokenExchange( $req, 'invalid_target',
+                'audience must be the issuer' );
         }
 
         # Check for device_secret
@@ -167,7 +191,8 @@ sub tokenExchangeHook {
         unless ($session) {
             $self->userLogger->error(
                 T_LOG_PREFIX . "bad device_secret $deviceSecret" );
-            return PE_ERROR;
+            return $self->_rejectTokenExchange( $req, 'invalid_grant',
+                'unknown actor_token' );
         }
 
         # Check for id_token
@@ -175,20 +200,85 @@ sub tokenExchangeHook {
         unless ( sha256_hex($idTokenHint) eq $session->data->{id_token_h} ) {
             $self->userLogger->error(
                 T_LOG_PREFIX . 'subject_token does not match actor_token' );
-            return PE_ERROR;
+            return $self->_rejectTokenExchange( $req, 'invalid_grant',
+                'subject_token does not match actor_token' );
         }
 
-        # Check also for ds_hash
-        my $dsHash = getJWTPayload($idTokenHint)->{ds_hash};
-        unless ( $dsHash eq $session->data->{ds_hash} ) {
+        # Check also for ds_hash. The OP can't decrypt an encrypted ID token:
+        # ds_hash is then replicated in the JWE header
+        my $idTokenData =
+          ( ( $idTokenHint =~ tr/.// ) == 4 )
+          ? getJWTHeader($idTokenHint)
+          : getJWTPayload($idTokenHint);
+        my $dsHash = $idTokenData ? $idTokenData->{ds_hash} : undef;
+        unless ( defined $dsHash and $dsHash eq $session->data->{ds_hash} ) {
             $self->userLogger->error( T_LOG_PREFIX . 'ds_hash mismatch' );
-            return PE_ERROR;
+            return $self->_rejectTokenExchange( $req, 'invalid_grant',
+                'ds_hash of the subject_token does not match actor_token' );
         }
 
-        # STEP 3.2: generate new refresh_token and access_token
-        my ( $access_token, $refresh_token );
+        # Native SSO 1.0 section 4.3: the SSO session (sid of the
+        # subject_token) must still be valid. Only a device_secret issued
+        # without offline access is tied to it
+        my $userSessionId = $session->data->{user_session_id};
+        if ($userSessionId) {
+            unless (
+                $self->p->HANDLER->retrieveSession( $req, $userSessionId ) )
+            {
+                $self->userLogger->error(
+                    T_LOG_PREFIX
+                      . 'SSO session tied to the device_secret (actor_token) expired'
+                    );
+                return $self->_rejectTokenExchange( $req, 'invalid_grant',
+                    'the SSO session is no longer valid' );
+            }
+        }
 
-        $self->oidc->getAttributesForUser( $req, $session ) or return PE_ERROR;
+        $self->oidc->getAttributesForUser( $req, $session )
+          or return $self->_rejectTokenExchange( $req, 'server_error',
+            'unable to get user attributes', 500 );
+        my $userData = $req->sessionInfo;
+        my $user     = $userData->{ $self->conf->{whatToTrace} };
+
+        # STEP 3.2: the user must be allowed to use the requesting RP
+        # Rules and loggers may rely on $req->user
+        $req->user($user);
+        if ( my $rule = $self->oidc->rpRules->{$rp} ) {
+            unless (
+                $rule->(
+                    $req, { %$userData, _oidc_grant_type => 'nativesso' }
+                )
+              )
+            {
+                $self->userLogger->warn( T_LOG_PREFIX
+                      . "user $user is not authorized to access $rp" );
+                return $self->_rejectTokenExchange( $req, 'invalid_grant',
+                    'user is not authorized to access this client' );
+            }
+        }
+
+        # STEP 3.3: compute the scope for the requesting RP. It starts from the
+        # requested scope (or the one of the device_secret) and never exceeds
+        # what was granted with the device_secret
+        my %granted = map { $_ => 1 } split /\s+/,
+          ( $session->data->{scope} // '' );
+        my $reqScope = $req->param('scope');
+        my @scope    = grep { $granted{$_} } split /\s+/,
+          ( length($reqScope) ? $reqScope : $session->data->{scope} // '' );
+
+        # Apply the scope rules of the requesting RP
+        $req->userData($userData);
+        my $scope = join ' ', grep { $granted{$_} } split /\s+/,
+          $self->oidc->getScope( $req, $rp, join( ' ', @scope ) );
+        unless ($scope) {
+            $self->userLogger->warn( T_LOG_PREFIX
+                  . "user $user was not granted any requested scope for $rp" );
+            return $self->_rejectTokenExchange( $req, 'invalid_scope',
+                'no requested scope can be granted' );
+        }
+
+        # STEP 3.4: generate new refresh_token and access_token
+        my ( $access_token, $refresh_token );
 
         if (
             $self->oidc->rpOptions->{$rp}->{oidcRPMetaDataOptionsAllowOffline} )
@@ -205,8 +295,9 @@ sub tokenExchangeHook {
                 {
                     %refreshInfo,
 
-                    # TODO: adapt scope if asked
-                    #scope =>
+                    # A device_secret tied to the SSO session gives a refresh
+                    # token tied to it ("user_session_id" is kept)
+                    scope     => $scope,
                     client_id => $self->oidc->rpOptions->{$rp}
                       ->{oidcRPMetaDataOptionsClientID},
                     _session_uid => $session->data->{_session_uid},
@@ -217,19 +308,20 @@ sub tokenExchangeHook {
         }
 
         $access_token = $self->oidc->newAccessToken(
-            $req, $rp,
-            $session->data->{scope},
+            $req, $rp, $scope,
             $session->data,
             {
                 # TODO: offline_session_id must point to refresh_token
                 offline_session_id => $refresh_token,
-                grant_type         => $session->data->{grant_type},
+                ( $userSessionId ? ( user_session_id => $userSessionId ) : () ),
+                grant_type => $session->data->{grant_type},
             }
         );
 
         unless ($access_token) {
             $self->userLogger->error("Unable to create Access Token");
-            return PE_ERROR;
+            return $self->_rejectTokenExchange( $req, 'server_error',
+                'unable to create access token', 500 );
         }
 
         # Send response
@@ -240,6 +332,8 @@ sub tokenExchangeHook {
             token_type   => 'Bearer',
             access_token => $access_token,
             expires_in   => 'TODO',
+            # RFC 8693 section 2.2.1: scope may always be returned (deliberate)
+            scope        => $scope,
             ( $refresh_token ? ( refresh_token => $refresh_token ) : () ),
         };
 
@@ -249,7 +343,8 @@ sub tokenExchangeHook {
     else {
         $self->userLogger->error(
             "$rp isn't allowed to request for a device_secret");
-        return PE_ERROR;
+        return $self->_rejectTokenExchange( $req, 'unauthorized_client',
+            'this client is not allowed to use the native SSO token exchange' );
     }
 
     # Else ignore this request

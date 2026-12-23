@@ -1,5 +1,17 @@
 Revision history for Perl extension Web::Session (formerly Apache::Session::Browseable).
 
+1.2.1
+    - Security: Redis, with reuse and Redis.pm: when a command was interrupted
+      while waiting for Redis (the 5 seconds alarm of LemonLDAP::NG, during a
+      network failure for example), the connection was kept with a reply
+      pending. Each later command of the process then got the reply of the
+      previous one: users got the session of someone else, and updates could
+      be written into it. A connection is now refused to any other command
+      until the reply is read, and closed when in doubt, and the ID of the
+      session read is compared to the one requested. Without reuse
+      (default), sessions were not affected (see "PERSISTENT CONNECTION" in
+      Web::Session::Redis)
+
 1.2.0
     - Security: Web::Session::Generate::SHA256 no longer falls back to a
       predictable session ID (derived from time, rand() and the PID) when the

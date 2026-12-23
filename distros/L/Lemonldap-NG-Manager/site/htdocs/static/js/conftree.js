@@ -883,6 +883,20 @@ function templates(tpl,key) {
                },
                {
                   "default" : 0,
+                  "get" : tpl+"s/"+key+"/"+"oidcRPMetaDataOptionsPKCES256Only",
+                  "id" : tpl+"s/"+key+"/"+"oidcRPMetaDataOptionsPKCES256Only",
+                  "title" : "oidcRPMetaDataOptionsPKCES256Only",
+                  "type" : "bool"
+               },
+               {
+                  "default" : 0,
+                  "get" : tpl+"s/"+key+"/"+"oidcRPMetaDataOptionsLoopbackAnyPort",
+                  "id" : tpl+"s/"+key+"/"+"oidcRPMetaDataOptionsLoopbackAnyPort",
+                  "title" : "oidcRPMetaDataOptionsLoopbackAnyPort",
+                  "type" : "bool"
+               },
+               {
+                  "default" : 0,
                   "get" : tpl+"s/"+key+"/"+"oidcRPMetaDataOptionsRefreshTokenRotation",
                   "id" : tpl+"s/"+key+"/"+"oidcRPMetaDataOptionsRefreshTokenRotation",
                   "title" : "oidcRPMetaDataOptionsRefreshTokenRotation",

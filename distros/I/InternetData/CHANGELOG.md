@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 1.6.1 are described by their release commits.
 
+## 2.4.2 - 2026-12-23
+
+### Fixes
+
+- Cache: one entry for every spelling of an IPv6 address ([`c97c554`](https://github.com/internetdata/sdk-perl/commit/c97c55484b5c5345e6f12fb12eb45eea0173da99))
+- Judge a zoned IPv6 address without its zone ([`a49c528`](https://github.com/internetdata/sdk-perl/commit/a49c528300abc582e979366cd8e0322b5bf65155))
+- Spec 2026.12.22.2: a spent quota, and is_tor as any Tor node ([`c44369c`](https://github.com/internetdata/sdk-perl/commit/c44369cb52d356ee14fc8eead268b7dc6399e299))
+- Spec 2026.12.22: the 429 for keyless lookups, and how sure a confidence is ([`e789ee9`](https://github.com/internetdata/sdk-perl/commit/e789ee97a9ff3c74055d426c1dcb5d9680022b98))
+- Re-pin the spec to 2026.12.19: other_origins items are int64 ([`2493b79`](https://github.com/internetdata/sdk-perl/commit/2493b79f8bf341f3356dbe85d7ae3ed64966251f))
+
 ## 2.4.1 - 2026-12-16
 
 ### Fixes

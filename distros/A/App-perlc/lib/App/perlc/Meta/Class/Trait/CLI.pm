@@ -5,8 +5,6 @@ use warnings;
 
 use Moose::Role;
 
-use namespace::autoclean;
-
 # Metaclass role for App::perlc::CLI: queries about its options as a class, not
 # one command line, beside Moose's own get_all_attributes.  App::perlc::CLI
 # applies it with Moose::Util::MetaRole; called as App::perlc::CLI->meta->savable_options.
@@ -58,6 +56,16 @@ sub getopt_names {
     }
 
     return @names;
+}
+
+# First name Getopt::Long recognizes for a built-in option that $name is, or
+# abbreviates, in any case; undef when none
+sub getopt_name_matching {
+    my ( $meta, $name ) = @_;
+
+    my ($getopt_name) = grep { 0 == index lc $_, lc $name } $meta->getopt_names;
+
+    return $getopt_name;
 }
 
 1;

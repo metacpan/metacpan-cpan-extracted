@@ -2,59 +2,59 @@ package Lemonldap::NG::Common::IPv6;
 
 use strict;
 use base 'Exporter';
+use Socket qw(AF_INET6 inet_ntop inet_pton);
 
-our $VERSION = '2.0.10';
+our $VERSION = '2.24.0';
 our @EXPORT  = qw(&isIPv6 &net6 &expand6);
 
 sub isIPv6 {
     my ($ip) = @_;
-    return $ip =~ /^[a-z0-9:]+$/i;
+    return 0 unless defined $ip;
+    return defined inet_pton( AF_INET6, $ip ) ? 1 : 0;
 }
 
 sub net6 {
     my ( $ip, $bits ) = @_;
 
-    # Convert to binary
-    my $b = join '',
-      map { unpack( 'B*', pack( 'H*', $_ ) ) } split( ':', expand6($ip) );
-    my $net = substr $b, 0, $bits;
-    $net .= '0' x ( 128 - length($net) );
-    $net = unpack( 'H*', pack( 'B*', $net ) );
-    $net = join( ':', ( unpack "a4" x 8, $net ) );
-    $net = compact6($net);
-    return $net;
+    $bits = 128 unless defined $bits;
+    return undef if $bits < 0 or $bits > 128;
+
+    # inet_pton() validates the address and handles IPv4 tails
+    # (::ffff:192.0.2.1,...)
+    my $packed = inet_pton( AF_INET6, $ip );
+    return undef unless defined $packed;
+
+    my $bytes = int( $bits / 8 );
+    my $rest  = $bits % 8;
+
+    my $net = substr( $packed, 0, $bytes );
+    if ($rest) {
+        my $mask = ( 0xff << ( 8 - $rest ) ) & 0xff;
+        $net .= chr( ord( substr( $packed, $bytes, 1 ) ) & $mask );
+    }
+    $net .= "\0" x ( 16 - length($net) );
+
+    return compact6(
+        join( ':', map { sprintf '%04x', $_ } unpack( 'n8', $net ) ) );
 }
 
 sub expand6 {
-    my @arr;
-    my @_parts = ( $_[0] =~ /([0-9A-Fa-f]+)/g );
-    my $nparts = scalar @_parts;
-    if ( $nparts != 8 ) {
-        for ( my $i = 1 ; $i <= ( 8 - $nparts ) ; $i++ ) {
-            push @arr, hex "0000";
-        }
-    }
+    my ($ip) = @_;
 
-    my @parts = map { ( $_ eq '::' ) ? @arr : hex $_ }
-      ( $_[0] =~ /((?:[0-9A-Fa-f]+)|(?:::))/g );
+    my $packed = inet_pton( AF_INET6, $ip );
+    return undef unless defined $packed;
 
-    return join( ":", map { sprintf "%04x", $_ } @parts );
-
+    return join( ':', map { sprintf '%04x', $_ } unpack( 'n8', $packed ) );
 }
 
 sub compact6 {
-    $_[0] =~ s/(^|:)0+([\w])/$1$2/g;
-    if ( $_[0] =~ ':0:' ) {
-        my @t   = ( $_[0] =~ /\:(?:0\:)+/g );
-        my $ind = -1;
-        my $len = 0;
-        for ( my $i = 0 ; $i < @t ; $i++ ) {
-            $ind = $i if ( length( $t[$i] ) > $len );
-        }
-        $_[0] =~ s/$t[$ind]/::/;
-        $_[0] =~ s/^0//;
-    }
-    return $_[0];
+    my ($ip) = @_;
+
+    my $packed = inet_pton( AF_INET6, $ip );
+    return undef unless defined $packed;
+
+    # inet_ntop() returns the canonical compressed form (RFC 5952)
+    return inet_ntop( AF_INET6, $packed );
 }
 
 1;

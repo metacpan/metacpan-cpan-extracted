@@ -370,7 +370,7 @@ sub _purge_for_backend {
         # Store the mapping ClientID -> RT timeout
         $rpActivity->{ $conf->{oidcRPMetaDataOptions}->{$rp}
               ->{oidcRPMetaDataOptionsClientID} } = $v;
-        $rtMinTimeout = $v if !$rpActivity or $v < $rpActivity;
+        $rtMinTimeout = $v if !$rtMinTimeout or $v < $rtMinTimeout;
     }
 
     my $checkRtExpiration = sub {
@@ -407,8 +407,9 @@ sub _purge_for_backend {
                 $internal_stats->{nb_purged}->{$type} += $rows;
             }
             if ($rtMinTimeout) {
-                my $rtSessions = $options->{backend}
-                  ->searchLt( $options, '_oidcRtUpdate', time - $rtMinTimeout );
+                my $rtSessions =
+                  Lemonldap::NG::Common::Apache::Session->searchLt(
+                    $options, '_oidcRtUpdate', time - $rtMinTimeout );
                 if ($rtSessions) {
                     foreach my $id ( keys %$rtSessions ) {
                         $checkRtExpiration->( $id, $rtSessions->{$id} );
@@ -537,20 +538,21 @@ sub _cleanup_errors {
     {
         foreach (@errors) {
             my $id = $_;
-            eval { unlink $options->{Directory} . "/$id"; };
-            if ($@) {
-                $self->logger->error("Unable to remove session $id");
-            }
-            else {
+
+            # unlink() returns false on failure, it never dies
+            if ( unlink $options->{Directory} . "/$id" ) {
                 $self->logger->warn("Session $id removed with force");
                 $internal_stats->{nb_error}->{$type}--;
+            }
+            else {
+                $self->logger->error("Unable to remove session $id: $!");
             }
         }
     }
 
     # Force deletion of corrupted sessions for DBI backend
     if ( $options->{backend} =~
-/^Apache::Session::(?:Browseable::)?(MySQL|Postgres|DBI|Oracle|Informix|MySQLJSON|PgHstore|PgJSON|SQLLite|Sybase)$/i
+/^Apache::Session::(?:Browseable::)?(MySQL|Postgres|DBI|Oracle|Informix|MySQLJSON|MariaDBJSON|PgHstore|PgJSON|Patroni|SQLite|Sybase)$/i
         and $self->force )
     {
         my $dbi = DBI->connect_cached( $options->{DataSource},

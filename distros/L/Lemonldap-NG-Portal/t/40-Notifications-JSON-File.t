@@ -304,10 +304,49 @@ my $client = LLNG::Manager::Test->new( {
 );
 
 # Accept personal notification
+# (#3843: another user whose uid starts with "dwho" must not be affected)
 clean_notifications;
-store_notification( "2016-05-30", "dwho", "testref" );
+store_notification( "2016-05-30", "dwho",  "testref" );
+store_notification( "2016-05-30", "dwho2", "testref" );
 test( $client, "testref" );
-check_deleted( "2016-05-30", "dwho", "testref", 1 );
+check_deleted( "2016-05-30", "dwho",  "testref", 1 );
+check_deleted( "2016-05-30", "dwho2", "testref", 0 );
+ok( -e getfilename( "2016-05-30", "dwho2", "testref" ),
+    'dwho2 notification is still pending' );
+count(1);
+
+# Direct backend checks (#3843): uid must be matched exactly
+{
+    require Lemonldap::NG::Common::Notifications::File;
+    Lemonldap::NG::Common::Notifications::File->import('JSON');
+    require Lemonldap::NG::Common::Logger::Null;
+    my $n = Lemonldap::NG::Common::Notifications::File->new(
+        conf    => {},
+        logger  => Lemonldap::NG::Common::Logger::Null->new,
+        dirName => "$main::tmpDir/notifications",
+    );
+    my $name = sub { [ sort keys %{ $_[0] || {} } ] };
+    is_deeply( $name->( $n->get('dwho') ),
+        [], 'get(dwho) does not return dwho2 notifications' );
+    my $done = getfilename( "2016-05-30", "dwho", "testref" ) =~ s/json$/done/r;
+    is_deeply(
+        $name->( $n->getAccepted( 'dwho', 'testref' ) ),
+        [ $done =~ m#([^/]+)$# ],
+        'getAccepted(dwho) does not return dwho2 notifications'
+    );
+    is_deeply(
+        $name->( $n->get('dwho2') ),
+        [ ( getfilename( "2016-05-30", "dwho2", "testref" ) =~ m#([^/]+)$# ) ],
+        'get(dwho2) returns its own notification'
+    );
+    is_deeply( $name->( $n->get('d.ho') ),  [], 'Dot is not a wildcard' );
+    is_deeply( $name->( $n->get('d.ho2') ), [], 'Dot is not a wildcard (2)' );
+    my $r;
+    ok( eval { $r = $n->get('dw(ho'); 1 }, 'uid with "(" does not die' );
+    ok( eval { $r = $n->getAccepted( 'dw(ho', 'testref' ); 1 },
+        'getAccepted: uid with "(" does not die' );
+    count(7);
+}
 
 # Accept global notification
 store_notification( "2016-06-30", "allusers", "testrefall" );

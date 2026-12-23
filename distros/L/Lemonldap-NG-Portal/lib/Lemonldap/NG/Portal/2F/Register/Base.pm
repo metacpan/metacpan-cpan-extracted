@@ -6,7 +6,7 @@ use Lemonldap::NG::Portal::Main::Constants ':all';
 use Scalar::Util 'looks_like_number';
 use Mouse;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Portal::Main::Plugin';
 
@@ -80,15 +80,24 @@ sub canUpdateSfa {
 }
 
 # Check characters and truncate SFA name if too long
+# $name must be UTF-8 bytes, as returned by $req->param(), not a decoded
+# character string. The returned name is UTF-8 bytes too.
 sub checkNameSfa {
     my ( $self, $req, $type, $name ) = @_;
 
     $name ||= "My$type";
-    unless ( $name =~ /^[\w\s-]+$/ ) {
+
+    # Request parameters are UTF-8 bytes: check and truncate characters, not
+    # bytes, so that non-ASCII letters are accepted and the name is never cut
+    # in the middle of a character (#3836)
+    unless ( utf8::decode($name) and $name =~ /^[\w\s-]+$/ ) {
         $self->userLogger->error("$type name with bad character(s)");
         return;
     }
     $name = substr( $name, 0, $self->conf->{max2FDevicesNameLength} );
+
+    # Back to UTF-8 bytes, like the other data stored in sessions
+    utf8::encode($name);
     $self->logger->debug("Return $type name: $name");
 
     return $name;
@@ -184,6 +193,10 @@ sub modify {
             $self->prefix . '2f: "label" parameter is missing', 400 );
         return $self->errorResponse($req);
     }
+
+    # Same checks as for a new device: allowed characters and maximum length
+    $label = $self->checkNameSfa( $req, $self->type, $label )
+      or return $self->errorResponse( $req, label => 'badName', code => 200 );
     $self->logger->debug( "Modifying 2FA device with the label " . $label );
     if (
         $self->update2fDevice(

@@ -50,7 +50,7 @@ git: ## initializes a git repository and commits artifacts (NO_COMMIT=1 to stop 
 	sort $$changelog_files >>ChangeLog; \
 	git add ChangeLog; \
 	if [[ -z "$$NO_COMMIT" ]]; then \
-	  commit -m 'BigBang'; \
+	  git commit -m 'BigBang'; \
 	fi
 
 repo: ## creates a new GitHub repository - make repo REPO=repo-name [PUBLIC= 1 REPO_DESCRIPTION="description..."]

@@ -40,7 +40,7 @@
             </TMPL_IF>
             </td>
             <td class="align-middle">
-              <input id='input-<TMPL_VAR NAME="epoch">' type="text" class="form-control" value="<TMPL_VAR NAME="name">" />
+              <input id='input-<TMPL_VAR NAME="epoch">' type="text" class="form-control" value="<TMPL_VAR NAME="name" ESCAPE=HTML>" />
             </td>
             <td class="data-epoch"><TMPL_VAR NAME="epoch"></td>
             <td>
@@ -48,7 +48,7 @@
                     device='<TMPL_VAR NAME="type">'
                     epoch='<TMPL_VAR NAME="epoch">'
                     prefix='<TMPL_VAR NAME="prefix">'
-                    oldlabel='<TMPL_VAR NAME="name">'
+                    oldlabel='<TMPL_VAR NAME="name" ESCAPE=HTML>'
                     class="btn btn-success update2f"
                     type="button">
                   <span class="fa fa-pencil"></span>

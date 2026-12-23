@@ -73,6 +73,7 @@ t/Web-Session-quoteIdentifier.t
 t/Web-Session-Redis-batches.t
 t/Web-Session-Redis-deleted.t
 t/Web-Session-Redis-hashIndex.t
+t/Web-Session-Redis-interrupted.t
 t/Web-Session-Redis-keysRe.t
 t/Web-Session-Redis-merge.t
 t/Web-Session-Redis-orphans.t

@@ -113,6 +113,10 @@ sub validateSuccessParam {
     is( $uri->host,       "rp.com",      "Correct host" );
     is( $uri->path,       "/",           "Correct path" );
     is( $params->{state}, 'af0ifjsldkj', "Correct state" );
+
+    # RFC 9207: issuer sent in response
+    is( $params->{iss}, 'http://auth.op.com/',
+        "Issuer identifier present in the response" );
     for (@$asserted_params) {
         ok( $params->{$_}, "Found $_" );
     }
@@ -125,6 +129,10 @@ sub validateErrorParam {
     is( $uri->path, "/",      "Correct path" );
     ok( $params->{error}, "Found error" );
     is( $params->{state}, 'af0ifjsldkj', "Correct state" );
+
+    # RFC 9207: the issuer is also sent in error responses
+    is( $params->{iss}, 'http://auth.op.com/',
+        "Issuer identifier present in the error response" );
 }
 
 sub queryResponseMode {
@@ -251,7 +259,14 @@ subtest "Query response mode for Implicit grant" => sub {
             redirect_uri  => 'http://rp.com/',
         }
     );
-    expectPortalError( $res, 24 );
+
+    # RFC 6749 section 4.1.2.1: the client and its redirection URI are valid,
+    # so the error is sent back to the RP. "query" is not allowed for this
+    # flow, which is the reason of the error: the default mode of the flow
+    # (fragment) is used
+    my ( $uri, $params ) = fragmentGetParam($res);
+    validateErrorParam( $uri, $params );
+    is( $params->{error}, 'invalid_request', "Error is invalid_request" );
 };
 
 subtest "Form POST response mode for Implicit grant" => sub {
@@ -298,7 +313,14 @@ subtest "Query response mode for Hybrid grant" => sub {
             redirect_uri  => 'http://rp.com/',
         }
     );
-    expectPortalError( $res, 24 );
+
+    # RFC 6749 section 4.1.2.1: the client and its redirection URI are valid,
+    # so the error is sent back to the RP. "query" is not allowed for this
+    # flow, which is the reason of the error: the default mode of the flow
+    # (fragment) is used
+    my ( $uri, $params ) = fragmentGetParam($res);
+    validateErrorParam( $uri, $params );
+    is( $params->{error}, 'invalid_request', "Error is invalid_request" );
 };
 
 subtest "Form POST response mode for Hybrid grant" => sub {
@@ -358,6 +380,78 @@ subtest "Valueless redirect URI parameter for Implicit grant" => sub {
     $tmp->query( $uri->fragment );
     validateSuccessParam( $uri, $tmp->query_form_hash,
         [ "id_token", "access_token" ] );
+};
+
+# RFC 6749 section 4.1.2.1: an error must be sent with the same response mode
+# as a successful response
+subtest "Default response mode for an authorization error" => sub {
+    my $res = authorize(
+        $op, $idpId,
+        {
+            response_type => 'code',
+            scope         => 'profile email',    # openid is missing
+            client_id     => 'rpid',
+            state         => 'af0ifjsldkj',
+            redirect_uri  => 'http://rp.com/',
+        }
+    );
+    queryResponseModeError($res);
+};
+
+subtest "Fragment response mode for an authorization error" => sub {
+    my $res = authorize(
+        $op, $idpId,
+        {
+            response_type => 'code',
+            response_mode => 'fragment',
+            scope         => 'profile email',    # openid is missing
+            client_id     => 'rpid',
+            state         => 'af0ifjsldkj',
+            redirect_uri  => 'http://rp.com/',
+        }
+    );
+    fragmentResponseModeError($res);
+};
+
+subtest "Form POST response mode for an authorization error" => sub {
+    my $res = authorize(
+        $op, $idpId,
+        {
+            response_type => 'code',
+            response_mode => 'form_post',
+            scope         => 'profile email',    # openid is missing
+            client_id     => 'rpid',
+            state         => 'af0ifjsldkj',
+            redirect_uri  => 'http://rp.com/',
+        }
+    );
+    my ( $uri, $params ) = postGetParam($res);
+    validateErrorParam( $uri, $params );
+};
+
+# An unsupported response_mode must not prevent the error from reaching the RP,
+# and nothing must be issued
+subtest "Unknown response mode" => sub {
+    my $codes = count_sessions( 'OIDCI', "$main::tmpDir/saml" );
+    my $res   = authorize(
+        $op, $idpId,
+        {
+            response_type => 'code',
+            response_mode => 'foo',
+            scope         => 'openid',
+            client_id     => 'rpid',
+            state         => 'af0ifjsldkj',
+            redirect_uri  => 'http://rp.com/',
+        }
+    );
+
+    # The requested mode is unknown, so the default mode of the flow is used
+    my ($error) =
+      expectRedirection( $res, qr#http://rp\.com/\?.*error=([^\&]*)# );
+    is( $error, 'invalid_request',
+        "Unknown response_mode gives invalid_request" );
+    is( count_sessions( 'OIDCI', "$main::tmpDir/saml" ),
+        $codes, "No authorization code issued" );
 };
 
 clean_sessions();

@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Script::Tree;
-$Bitcoin::Crypto::Script::Tree::VERSION = '4.006';
+$Bitcoin::Crypto::Script::Tree::VERSION = '4.007';
 use v5.14;
 use warnings;
 
@@ -31,42 +31,46 @@ sub _traverse
 {
 	my ($self) = @_;
 
-	my @stack = ({nodes => [@{$self->tree}], results => []});
+	my @stack = ({nodes => [[@{$self->tree}]], results => []});
 	my $result;
 
-	while ('avoiding recursion by using stack') {
+	while ('avoiding recursion by using a stack') {
 		while (@{$stack[-1]{nodes}} > 0) {
 			my $item = shift @{$stack[-1]{nodes}};
-			if (ref $item eq 'ARRAY') {
 
-				# this value is the next level of the tree
-				push @stack, {nodes => [@$item], results => []};
+			if (ref $item eq 'ARRAY') {
+				if (@{$item} >= 2) {
+					push @stack, {nodes => [@$item], results => []};
+				}
+				else {
+					unshift @{$stack[-1]{nodes}}, $item->[0];
+				}
+
+				next;
+			}
+
+			my $value;
+			if (ref $item eq 'HASH') {
+				$value = Bitcoin::Crypto::Script::Tree::Leaf->new(
+					%{$item},
+					depth => @stack - 1,
+				);
+			}
+			elsif (blessed $item && $item->isa('Bitcoin::Crypto::Script::Tree::Leaf')) {
+				$value = $item->clone;
+				$value->set_depth(@stack - 1);
 			}
 			else {
-				my $value;
-
-				if (ref $item eq 'HASH') {
-					$value = Bitcoin::Crypto::Script::Tree::Leaf->new(
-						%{$item},
-						depth => scalar @stack,
-					);
-				}
-				elsif (blessed $item && $item->isa('Bitcoin::Crypto::Script::Tree::Leaf')) {
-					$value = $item;
-					$value->set_depth(scalar @stack);
-				}
-
-				Bitcoin::Crypto::Exception->raise(
+				Bitcoin::Crypto::Exception::ScriptTree->raise(
 					'unknown tree leaf: not a hash, or a Bitcoin::Crypto::Script::Tree::Leaf instance'
-				) unless defined $value;
-
-				push @{$stack[-1]{results}}, $value;
+				);
 			}
+
+			push @{$stack[-1]{results}}, $value;
 		}
 
 		my @results = @{$stack[-1]{results}};
 		if (@results == 2) {
-
 			my @all_leaves;
 			foreach my $key (keys @results) {
 				my ($this_one, $other_one) = @results[$key, ($key + 1) % 2];
@@ -93,7 +97,7 @@ sub _traverse
 			$result = $results[0];
 		}
 		else {
-			Bitcoin::Crypto::Exception->raise(
+			Bitcoin::Crypto::Exception::ScriptTree->raise(
 				'invalid taproot script tree, not a binary tree'
 			);
 		}
@@ -176,6 +180,8 @@ sub get_tree_paths
 {
 	my ($self) = @_;
 
+	carp 'get_tree_paths is deprecated - use get_leaves and their path attributes instead';
+
 	my $leaves = $self->get_leaves;
 	my %paths;
 	foreach my $leaf (@{$leaves}) {
@@ -207,6 +213,7 @@ sub from_path
 {
 	my ($class, $leaf, $path) = @_;
 
+	$leaf = $leaf->clone;
 	my @path = @$path;
 	while (@path) {
 		my $this_level = [$leaf, {hash => shift @path}];
@@ -354,7 +361,9 @@ Each leaf must be a hash with either a prehashed value under C<hash> key
 (bytestring or something which can be coerced into a bytestring) or a script to
 be hashed represented by keys C<leaf_version> (integer up to 255) and C<script>
 (an instance of L<Bitcoin::Crypto::Script> or something which can be coerced
-into it).
+into it). Optionally, leaves can be passed as constructed instances of
+L<Bitcoin::Crypto::Script::Tree::Leaf>, in which case they will be cloned
+during tree traversal.
 
 Example structure:
 

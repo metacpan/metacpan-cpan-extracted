@@ -4,30 +4,36 @@ use warnings;
 use Getopt::Long qw(GetOptions);
 use Pod::Usage qw(pod2usage);
 
-our $VERSION = '1.25';
+our $VERSION = '1.29';
 
-my %clock = (
-    asparagus => [ 'Acme::Time::Asparagus', 'veggietime' ],
-    aubergine => [ 'Acme::Time::Aubergine', 'veggietime' ],
-    dimsum    => [ 'Acme::Time::DimSum',    'sushitime' ],
-    donut     => [ 'Acme::Time::Donut',     'donuttime' ],
-);
+use Acme::Time::Clock ();
 
-my ( $name, $reverse, $help ) = ( 'asparagus', 0, 0 );
+# Clocks may have names that are not ASCII.
+binmode STDOUT, ':encoding(UTF-8)';
+binmode STDERR, ':encoding(UTF-8)';
+utf8::decode($_) for @ARGV;
+
+my ( $name, $reverse, $list, $help ) = ( 'asparagus', 0, 0, 0 );
 GetOptions(
     'clock|c=s' => \$name,
     'reverse|r' => \$reverse,
+    'list|l'    => \$list,
     'help|h'    => \$help,
 ) or pod2usage(2);
 pod2usage(1) if $help;
 
-my $entry = $clock{ lc $name }
-    or pod2usage( -message => "Unknown clock '$name'. Choose one of: "
-        . join( ', ', sort keys %clock ),
-    -exitval => 2 );
-my ( $class, $forward ) = @$entry;
+my @names = Acme::Time::Clock->list;
 
-eval "require $class; 1" or die $@;
+if ($list) {
+    my ($width) = sort { $b <=> $a } map {length} @names;
+    printf "%-*s  %s\n", $width, $_, Acme::Time::Clock->new($_)->title for @names;
+    exit 0;
+}
+
+pod2usage( -message => "Unknown clock '$name'. Choose one of: " . join( ', ', @names ),
+    -exitval => 2 )
+    unless grep { $_ eq lc $name } @names;
+my $clock = Acme::Time::Clock->new($name);
 
 my @args = @ARGV ? @ARGV : (undef);
 
@@ -36,12 +42,7 @@ my @args = @ARGV ? @ARGV : (undef);
     if $reverse && @ARGV > 1 && !grep {/\s/} @ARGV;
 my $status = 0;
 for my $arg (@args) {
-    my $answer = eval {
-        no strict 'refs';
-        $reverse
-            ? &{"${class}::realtime"}($arg)
-            : &{"${class}::$forward"}($arg);
-    };
+    my $answer = eval { $reverse ? $clock->untime($arg) : $clock->time($arg) };
     if ( defined $answer ) {
         print "$answer\n";
     }
@@ -57,7 +58,7 @@ __END__
 
 =head1 NAME
 
-veggietime - tell the time with vegetables (or dim sum, or donuts)
+veggietime - tell the time with vegetables (or dim sum, or donuts, or sushi)
 
 =head1 SYNOPSIS
 
@@ -65,6 +66,8 @@ veggietime - tell the time with vegetables (or dim sum, or donuts)
   veggietime 7:45 14:29            # Corn before Onion
                                    # Pumpkin past Eggplant
   veggietime -c donut 8:13         # Cinnamon Roll past Blueberry Muffin
+  veggietime -c sushi 5:38         # Tekka before Tamago
+  veggietime -l                    # list the clocks
   veggietime -r "Carrot past Onion"   # 8:15
 
 =head1 OPTIONS
@@ -73,8 +76,9 @@ veggietime - tell the time with vegetables (or dim sum, or donuts)
 
 =item B<-c>, B<--clock> NAME
 
-Which clock to read: C<asparagus> (the default), C<aubergine>, C<dimsum>
-or C<donut>.
+Which clock to read: C<asparagus> (the default), C<aubergine>, C<dimsum>,
+C<donut> or C<sushi>, or any other clock that has a data file. Capital
+letters do not matter. See L<Acme::Time::Clock> to add a clock.
 
 =item B<-r>, B<--reverse>
 
@@ -83,6 +87,10 @@ it cannot say morning from evening.
 
 The quotes are optional for one phrase: C<veggietime -r Carrot past Onion>
 works too. To read several phrases at once, quote each one.
+
+=item B<-l>, B<--list>
+
+List the clocks that are installed, with their titles.
 
 =item B<-h>, B<--help>
 
@@ -96,7 +104,7 @@ and the exit status is 1.
 
 =head1 SEE ALSO
 
-L<Acme::Time::Asparagus>
+L<Acme::Time::Asparagus>, L<Acme::Time::Clock>
 
 =head1 LICENSE
 

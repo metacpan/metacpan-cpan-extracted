@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Block;
-$Bitcoin::Crypto::Block::VERSION = '4.006';
+$Bitcoin::Crypto::Block::VERSION = '4.007';
 use v5.14;
 use warnings;
 
@@ -22,7 +22,7 @@ has param 'version' => (
 );
 
 has option 'prev_block_hash' => (
-	coerce => ByteStr,
+	coerce => ByteStrLen [32],
 	writer => 1,
 );
 
@@ -96,16 +96,29 @@ sub _build_height
 		'first transaction is not coinbase'
 	) unless $tx->is_coinbase;
 
-	# TODO: check if height is minimally encoded?
+	state $op_1 = Bitcoin::Crypto::Script::Opcode->get_opcode_by_name("OP_1")->code;
+	state $op_16 = Bitcoin::Crypto::Script::Opcode->get_opcode_by_name("OP_16")->code;
+
+	# NOTE: BIP34 should not apply to coinbase, but we have prev block hash optional
 	my $full_script = $tx->inputs->[0]->signature_script->to_serialized;
 	my $size = unpack 'C', substr $full_script, 0, 1;
-	Bitcoin::Crypto::Exception::Block->raise(
-		'invalid height in coinbase transaction'
-	) unless $size && ($size == 3 || $size == 5) && length $full_script > $size;
+	if ($size >= $op_1 && $size <= $op_16) {
+		return $size - $op_1 + 1;
+	}
+	else {
+		return undef unless length $full_script > $size;
+	}
 
 	try {
+		my $bytes = substr $full_script, 1, $size;
 		my $result = Bitcoin::Crypto::Script::Runner
-			->to_int(substr $full_script, 1, $size);
+			->to_int($bytes);
+
+		die 'not minimal encoding of height'
+			unless $bytes eq Bitcoin::Crypto::Script::Runner->from_int($result);
+
+		die 'negative height'
+			unless $result > 0;
 
 		# numify if bigint
 		return "$result";
@@ -193,7 +206,7 @@ sub from_serialized
 
 	Bitcoin::Crypto::Exception::Block->raise(
 		'serialized block data too short for header'
-	) if length($serialized) < 80;
+	) if $pos + 80 > length $serialized;
 
 	# Parse block header (80 bytes)
 	my ($version, $prev_block_hash, $merkle_root, $timestamp, $bits, $nonce)
@@ -374,22 +387,29 @@ sub dump
 {
 	my ($self) = @_;
 
+	my $transactions = $self->transactions;
+	my $full_block = @{$transactions} > 0;
+
+	my $hash_str = $full_block ? to_format [hex => $self->get_hash] : 'unknown';
 	my $height_str = $self->has_height ? $self->height : 'unknown';
+	my $prev_str = $self->has_prev_block_hash ? to_format [hex => $self->prev_block_hash] : 'unknown';
+	my $merkle_root_str = $full_block ? to_format [hex => $self->merkle_root] : 'unknown';
+	my $size_str = $full_block ? $self->size . ' bytes, ' . $self->weight . ' WU' : 'unknown';
 
 	my @result;
-	push @result, 'Block ' . to_format [hex => $self->get_hash];
+	push @result, 'Block ' . $hash_str;
 	push @result, 'height: ' . $height_str;
 	push @result, 'version: ' . $self->version;
-	push @result, 'previous: ' . to_format [hex => $self->prev_block_hash];
-	push @result, 'merkle root: ' . to_format [hex => $self->merkle_root];
+	push @result, 'previous: ' . $prev_str;
+	push @result, 'merkle root: ' . $merkle_root_str;
 	push @result, 'timestamp: ' . $self->timestamp . ' (' . scalar(localtime($self->timestamp)) . ')';
 	push @result, 'bits: 0x' . sprintf('%08x', $self->bits);
 	push @result, 'nonce: ' . $self->nonce;
-	push @result, 'size: ' . $self->size . ' bytes, ' . $self->weight . ' WU';
+	push @result, 'size: ' . $size_str;
 	push @result, '';
 
-	push @result, @{$self->transactions} . ' transactions:';
-	foreach my $tx (@{$self->transactions}) {
+	push @result, @{$transactions} . ' transactions:';
+	foreach my $tx (@{$transactions}) {
 		push @result, $tx->dump;
 		push @result, '';
 	}

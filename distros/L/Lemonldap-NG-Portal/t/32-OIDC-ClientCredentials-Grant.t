@@ -153,13 +153,15 @@ $res = $op->_post(
 expectBadRequest($res);
 
 ## Test failing rule
+## RFC 6749 section 5.2: no authorization grant is involved in the client
+## credentials grant, the client is just not authorized to use it
 $res = $op->_post(
     "/oauth2/token",
     IO::String->new($badquery2),
     accept => 'application/json',
     length => length($badquery2),
 );
-expectBadRequest($res);
+expectReject( $res, 400, "unauthorized_client" );
 
 ## Test empty scope
 $res = $op->_post(

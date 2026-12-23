@@ -9,7 +9,7 @@ package Lemonldap::NG::Portal::Lib::OpenID::SREG;
 use strict;
 use Lemonldap::NG::Common::Regexp;
 
-our $VERSION = '2.0.0';
+our $VERSION = '2.24.0';
 
 ## @method protected hash sregHook(hash prm)
 # Hook called to add SREG parameters to the OpenID response
@@ -110,10 +110,11 @@ sub sregHook {
     my ( %r, %msg, %ag, %toStore );
 
     # Requested parameters: check if already agreed or confirm is set
+    my $confirmed = $self->p->userConfirmed($req) == 1;
     foreach my $k (@req) {
         my $agree = $req->{sessionInfo}->{"_openidTrust$trust_root\_$k"};
         if ($accepted) {
-            unless ( $req->param('confirm') or $agree ) {
+            unless ( $confirmed or $agree ) {
                 $accepted = 0;
             }
             elsif ( !$agree ) {
@@ -134,14 +135,14 @@ sub sregHook {
         if ($accepted) {
 
             # First, check if already accepted
-            unless ( $req->param('confirm') or defined($agree) ) {
+            unless ( $confirmed or defined($agree) ) {
                 $accepted = 0;
                 $r{$k} = $req->{sessionInfo}->{$tmp}
                   || '';
             }
 
             # If confirmation is returned, check the value for this field
-            elsif ( $req->param('confirm') == 1 ) {
+            elsif ($confirmed) {
                 my $ck = 0;
                 if ( defined( $req->param("sreg_$k") ) ) {
                     $ck = ( $req->param("sreg_$k") eq 'OK' ) || 0;

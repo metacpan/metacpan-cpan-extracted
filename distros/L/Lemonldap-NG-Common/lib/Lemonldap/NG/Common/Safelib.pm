@@ -8,13 +8,13 @@ package Lemonldap::NG::Common::Safelib;
 use strict;
 use Encode;
 use MIME::Base64;
-use Lemonldap::NG::Common::IPv6;
 use JSON::XS;
 use Net::CIDR;
 use Digest::SHA;
 use Date::Parse;
+use Lemonldap::NG::Common::IP qw(isPublicIP);
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 # Set here all the names of functions that must be available in Safe objects.
 # Note that only functions, not methods, can be written here
@@ -26,12 +26,31 @@ our $functions =
 ## @function boolean ipInSubnet(string ip, string network, ... )
 # Function to check if an IP is part of a network
 # @param $ip IP address to test
-# @param $network Network in CIDR notation
+# @param $network Network in CIDR notation, or "public": every address outside
+# the special-purpose ranges (see Lemonldap::NG::Common::IP)
 # You can call the function with multiple networks
 # @return 1 true, 0 else
 sub ipInSubnet {
     my ( $ip, @networks ) = @_;
-    return Net::CIDR::cidrlookup( $ip, @networks );
+    return 0 unless defined $ip;
+
+    my @nets = grep { !( defined $_ and lc($_) eq 'public' ) } @networks;
+    if ( @nets < @networks ) {
+
+        # An IPv4 client of a dual-stack socket has an IPv4-mapped address
+        ( my $addr = $ip ) =~ s/^::ffff:(?=\d+(?:\.\d+){3}\z)//ai;
+        return 1 if isPublicIP($addr);
+        @networks = @nets;
+    }
+
+    # cidrlookup() requires a prefix length or a start-end range. Keep the
+    # historical isInNet6() behaviour where a bare address is a host route.
+    @networks =
+      map { defined $_ && !m{[/-]} ? ( m{:} ? "$_/128" : "$_/32" ) : $_ }
+      @networks;
+
+    my $res = eval { Net::CIDR::cidrlookup( $ip, @networks ) };
+    return $@ ? 0 : ( $res ? 1 : 0 );
 }
 
 ## @function boolean subjectid(string alg, string value, string scope, string salt)
@@ -316,23 +335,51 @@ sub groupMatch {
     return $match;
 }
 
-sub isInNet6 {
-    my ( $ip, $net ) = @_;
-    my ($bits) = $net =~ s#/(\d+)##;
-    return net6( $ip, $bits ) eq net6( $net, $bits ) ? 1 : 0;
-}
+*isInNet6 = \&ipInSubnet;
 
+## @function boolean varIsInUri(string uri, string wanteduri, string attribute, boolean restricted)
+# Check if the path of an URI is "$wanteduri$attribute" (restricted mode) or
+# is in this path (default)
+# @param uri URI to check, usually $ENV{REQUEST_URI}
+# @param wanteduri Path prefix
+# @param attribute Value expected after the prefix (usually a user attribute)
+# @param restricted If true, the path must be exactly "$wanteduri$attribute"
+# @return 1 true, 0 else
 sub varIsInUri {
     my ( $uri, $wanteduri, $attribute, $restricted ) = @_;
-    return $restricted
-      ? $uri =~ /$wanteduri$attribute$/
-      : $uri =~ /$wanteduri$attribute/;
+    return 0
+      unless defined $uri
+      and defined $wanteduri
+      and defined $attribute
+      and length $attribute;
+
+    # Only the path is checked: the query string is ignored
+    $uri =~ s/\?.*$//s;
+
+    # Refuse paths that the backend could resolve to another path: dot
+    # segments, encoded dots, slashes, backslashes or percent signs
+    return 0
+      if $uri =~ m{(?:^|[/\\])\.\.?(?:[/\\;]|$)|%(?:2e|2f|5c|25)}i;
+
+    # Values are compared as strings, not as regular expressions. Without
+    # "restricted", the value must be a whole path segment
+    my $path = $wanteduri . $attribute;
+    my $re =
+        $restricted    ? qr{^\Q$path\E\z}
+      : $path =~ m{/$} ? qr{^\Q$path\E}
+      :                  qr{^\Q$path\E(?:/|\z)};
+    return $uri =~ $re ? 1 : 0;
 }
 
 my $json = JSON::XS->new;
 
 sub has2f_internal {
     my ( $session, $type ) = @_;
+
+    # The JSON decoder below may set $@: localize it so that Safe's
+    # wrap_code_ref() does not re-throw a stale error after the rule returns
+    local $@;
+
     return 0 unless $session->{_2fDevices};
 
     my $_2fDevices = eval { $json->decode( $session->{_2fDevices} ); };
@@ -343,7 +390,9 @@ sub has2f_internal {
 
     # Array has one value and we did not specify a type, succeed
     if ($type) {
-        my @found = grep { lc( $_->{type} ) eq lc($type) } @{$_2fDevices};
+        my @found =
+          grep { ref($_) eq 'HASH' and lc( $_->{type} // '' ) eq lc($type) }
+          @{$_2fDevices};
         return @found ? 1 : 0;
     }
 

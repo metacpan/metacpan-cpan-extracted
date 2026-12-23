@@ -10,6 +10,7 @@
 use strict;
 
 use Lemonldap::NG::Common::Conf;
+use Lemonldap::NG::Common::Util 'dropPrivileges';
 use Lemonldap::NG::Common::Util::Crypto;
 use URI;
 
@@ -31,13 +32,7 @@ GetOptions(
 
 pod2usage(2) if $help;
 
-eval {
-    no warnings;
-    POSIX::setgid( scalar( getgrnam($opt_group) ) );
-    POSIX::setuid( scalar( getpwnam($opt_user) ) );
-    my (undef, undef, undef, undef, undef, undef, undef, $homedir, undef) = getpwnam($opt_user);
-    $ENV{HOME} = $homedir if $homedir;
-};
+dropPrivileges( $opt_user, $opt_group );
 
 my $debug = $opts->{debug};
 

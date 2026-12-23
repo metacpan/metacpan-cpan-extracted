@@ -1,10 +1,10 @@
 {
-   "abstract" : "formulas evaluation and calculation",
+   "abstract" : "evaluate arithmetic formulas with variables",
    "author" : [
       "Jozef Kutej <jkutej@cpan.org>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "Module::Build version 0.4231",
+   "generated_by" : "Module::Build version 0.4234",
    "keywords" : [
       "formula",
       "calculation",
@@ -33,15 +33,18 @@
          "requires" : {
             "Carp" : "0",
             "List::MoreUtils" : "0",
+            "Math::BigInt" : "1.88",
             "Moose" : "0",
-            "MooseX::StrictConstructor" : "0"
+            "MooseX::StrictConstructor" : "0",
+            "Scalar::Util" : "0",
+            "perl" : "5.010"
          }
       }
    },
    "provides" : {
       "Data::Formula" : {
          "file" : "lib/Data/Formula.pm",
-         "version" : "0.02"
+         "version" : "0.03"
       }
    },
    "release_status" : "stable",
@@ -56,6 +59,6 @@
          "url" : "http://github.com/meon/Data-Formula"
       }
    },
-   "version" : "0.02",
-   "x_serialization_backend" : "JSON::PP version 4.04"
+   "version" : "0.03",
+   "x_serialization_backend" : "JSON::PP version 4.16"
 }

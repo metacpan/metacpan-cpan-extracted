@@ -4,24 +4,25 @@ use strict;
 use warnings;
 
 use Mojo::JSON ();
-use Socket qw(AF_INET AF_INET6 inet_pton);
+use Socket qw(AF_INET AF_INET6 inet_ntop inet_pton);
 
 use InternetData::Bogons;
 use InternetData::Result;
 
-our $VERSION = '2.4.1';
+our $VERSION = '2.4.2';
 
 # Whether an address is private, loopback, link-local, documentation, multicast
 # or otherwise not routable on the public internet, including the IPv6
 # equivalents and the 6to4 and Teredo ranges that wrap them.
 #
 # No database says anything about these, so the client answers them itself and
-# they never cost a request.
+# they never cost a request. A zone on an IPv6 address (fe80::1%eth0) is left out
+# of the judgment.
 sub is_bogon {
     my ($ip) = @_;
     return 0 unless defined $ip && length $ip;
 
-    $ip = unmapped($ip);
+    $ip = unmapped(_unzoned($ip));
     my $v6 = index($ip, ':') >= 0;
     my $addr = _pton($v6 ? AF_INET6 : AF_INET, $ip);
     return 0 unless defined $addr;
@@ -32,10 +33,12 @@ sub is_bogon {
     return 0;
 }
 
-# Whether a string is an IPv4 or IPv6 address, as inet_pton reads one.
+# Whether a string is an IPv4 or IPv6 address, as inet_pton reads one, an IPv6
+# zone aside.
 sub is_ip {
     my ($ip) = @_;
     return 0 unless defined $ip && length $ip;
+    $ip = _unzoned($ip);
     return defined _pton(index($ip, ':') >= 0 ? AF_INET6 : AF_INET, $ip) ? 1 : 0;
 }
 
@@ -50,6 +53,31 @@ sub unmapped {
     my $addr = _pton(AF_INET6, $ip);
     return $ip unless defined $addr && substr($addr, 0, 12) eq ("\0" x 10) . "\xff\xff";
     return join '.', unpack 'C4', substr($addr, 12);
+}
+
+# The address as it is judged, sent and cached: the IPv4 address an IPv4-mapped
+# one carries, any other valid IPv6 address in its canonical text (RFC 5952, as
+# the API writes `ip`), so every spelling of one is one cache entry and one
+# request. A bogon keeps the text it came as, which its local answer carries as
+# `ip`; an IPv4 address and a string that is no address are left as given.
+sub wire {
+    my ($ip) = @_;
+    $ip = unmapped($ip);
+    return $ip unless defined $ip && index($ip, ':') >= 0;
+    my $addr = _pton(AF_INET6, $ip);
+    return $ip if !defined $addr || is_bogon($ip);
+    return inet_ntop(AF_INET6, $addr);
+}
+
+# The address without the zone an IPv6 one can carry, which names an interface
+# and is no part of the address. Cut as text: a parser that reads zones may look
+# the interface up. Any other string is returned as given, an IPv4 address with a
+# `%` included, which is no address.
+sub _unzoned {
+    my ($ip) = @_;
+    my $at = index $ip, '%';
+    return $ip if $at < 0 || $at == length($ip) - 1 || index(substr($ip, 0, $at), ':') < 0;
+    return substr $ip, 0, $at;
 }
 
 # The answer a bogon gets, in the full shape the API serves on a paid plan: every

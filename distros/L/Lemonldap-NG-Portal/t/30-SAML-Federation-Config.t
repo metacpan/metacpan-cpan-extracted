@@ -12,7 +12,7 @@ BEGIN {
 }
 
 my $debug = $ENV{DEBUG} ? 'debug' : 'error';
-my ( $issuer, $sp, $res );
+my ( $issuer, $sp, $notemplate, $res );
 
 # Redefine LWP methods for tests
 LWP::Protocol::PSGI->register( denyLwpRequests() );
@@ -30,8 +30,9 @@ SKIP: {
     }
 
     # Initialization
-    $issuer = register( 'issuer', \&issuer );
-    $sp     = register( 'sp',     \&sp );
+    $issuer     = register( 'issuer',     \&issuer );
+    $sp         = register( 'sp',         \&sp );
+    $notemplate = register( 'notemplate', \&notemplate );
 
     my $saml =
       $issuer->p->loadedModules->{'Lemonldap::NG::Portal::Issuer::SAML'};
@@ -106,10 +107,28 @@ SKIP: {
 '0;urn:oasis:names:tc:SAML:attribute:subject-id;urn:oasis:names:tc:SAML:2.0:attrname-format:uri;subject-id'
     );
 
+    ok(
+        $saml->spMacros->{
+'fed:https://monitor.eduroam.org/sp/module.php/saml/sp/metadata.php/default-sp'
+        }->{'schacHomeOrganization'},
+        "Found per-federation macro"
+    );
+    is(
+        $saml->spAttributes->{
+'https://monitor.eduroam.org/sp/module.php/saml/sp/metadata.php/default-sp'
+        }->{'subjectId'},
+'0;urn:oasis:names:tc:SAML:attribute:subject-id;urn:oasis:names:tc:SAML:2.0:attrname-format:uri;subject-id'
+    );
+
     is(
         $saml->spOptions->{'https://www.numistral.fr/shibboleth'}
           ->{samlSPMetaDataOptionsNameIDFormat},
         'persistent', 'eduPersonTargetedID sets required persistent NameID'
+    );
+    is(
+        $issuer->p->conf->{samlSPMetaDataOptions}->{fed}
+          ->{samlSPMetaDataOptionsNameIDFormat},
+        undef, 'Federation template is not modified'
     );
 
     $saml     = $sp->p->loadedModules->{'Lemonldap::NG::Portal::Auth::SAML'};
@@ -149,6 +168,69 @@ SKIP: {
         },
         "IDP attributes from configuration override"
     );
+
+    # A federation without Name must not match a provider without
+    # FederationEntityID (#3872)
+    my $fed =
+      $sp->p->loadedModules->{'Lemonldap::NG::Portal::Plugins::SamlFederation'};
+    is( $fed->lookup_llng_config( undef, 'IDP' ),
+        undef, 'No template for an undefined federation name' );
+    is( $fed->lookup_llng_config( '', 'IDP' ),
+        undef, 'No template for an empty federation name' );
+
+    # Providers loaded without template get secure defaults (#3872)
+    $saml =
+      $notemplate->p->loadedModules->{'Lemonldap::NG::Portal::Auth::SAML'};
+    $saml->load_config("https://idp4.crous-lorraine.fr/idp/shibboleth");
+    $saml->load_config("https://auth.centrale-marseille.fr/idp/shibboleth");
+    my $opts =
+      $saml->idpOptions->{'https://idp4.crous-lorraine.fr/idp/shibboleth'};
+    is( $opts->{"samlIDPMetaDataOptions$_"}, 1, "IDP default option $_" )
+      foreach (
+        qw(CheckSSOMessageSignature CheckSLOMessageSignature
+        CheckTime CheckAudience)
+      );
+
+    # Options explicitly set on a specific provider are kept
+    $opts =
+      $saml->idpOptions->{'https://auth.centrale-marseille.fr/idp/shibboleth'};
+    is( $opts->{samlIDPMetaDataOptionsCheckSSOMessageSignature},
+        0, 'Explicit IDP option is kept' );
+    is( $opts->{samlIDPMetaDataOptionsCheckTime},
+        0, 'Explicit IDP option is kept' );
+    is( $opts->{samlIDPMetaDataOptionsCheckSLOMessageSignature},
+        1, 'Missing IDP option gets its default' );
+
+    $saml =
+      $notemplate->p->loadedModules->{'Lemonldap::NG::Portal::Issuer::SAML'};
+    $saml->load_config("https://www.numistral.fr/shibboleth");
+    $saml->load_config("https://podcast.mines-nantes.fr/shibboleth");
+    $opts = $saml->spOptions->{'https://www.numistral.fr/shibboleth'};
+    is( $opts->{"samlSPMetaDataOptions$_"}, 1, "SP default option $_" )
+      foreach (qw(CheckSSOMessageSignature CheckSLOMessageSignature));
+    $opts = $saml->spOptions->{'https://podcast.mines-nantes.fr/shibboleth'};
+    is( $opts->{samlSPMetaDataOptionsCheckSSOMessageSignature},
+        0, 'Explicit SP option is kept' );
+    is( $opts->{samlSPMetaDataOptionsCheckSLOMessageSignature},
+        1, 'Missing SP option gets its default' );
+
+    # Providers declared in the configuration without these options get the
+    # same secure defaults (#4022)
+    $saml =
+      $notemplate->p->loadedModules->{'Lemonldap::NG::Portal::Auth::SAML'};
+    $opts = $saml->idpOptions->{'http://auth.idp.com/saml/metadata'};
+    is( $opts->{"samlIDPMetaDataOptions$_"},
+        1, "Configuration IDP default option $_" )
+      foreach (
+        qw(CheckSSOMessageSignature CheckSLOMessageSignature
+        CheckTime CheckAudience)
+      );
+    $saml =
+      $notemplate->p->loadedModules->{'Lemonldap::NG::Portal::Issuer::SAML'};
+    $opts = $saml->spOptions->{'http://auth.sp.com/saml/metadata'};
+    is( $opts->{"samlSPMetaDataOptions$_"},
+        1, "Configuration SP default option $_" )
+      foreach (qw(CheckSSOMessageSignature CheckSLOMessageSignature));
 
     # Tests for getIssuer
     # Redirect binding
@@ -224,6 +306,11 @@ sub issuer {
                         additionalcn =>
 '1;cn;urn:oasis:names:tc:SAML:2.0:attrname-format:basic',
                     }
+                },
+                samlSPMetaDataMacros => {
+                    fed => {
+                        "schacHomeOrganization" => "'Tardis Inc'",
+                    },
                 },
                 samlOrganizationDisplayName => "IDP",
                 samlOrganizationName        => "IDP",
@@ -319,6 +406,59 @@ sub sp {
                 samlServicePrivateKeySig    => saml_key_sp_private_sig,
                 samlServicePublicKeyEnc     => saml_key_sp_public_enc,
                 samlSPSSODescriptorAuthnRequestsSigned => 1,
+            },
+        }
+    );
+}
+
+# IDP and SP using federation metadata without any federation template
+sub notemplate {
+    return LLNG::Manager::Test->new( {
+            ini => {
+                samlFederationFiles =>
+"t/main-idps-renater-metadata.xml t/main-sps-renater-metadata.xml",
+                logLevel               => $debug,
+                domain                 => 'proxy.com',
+                portal                 => 'http://auth.proxy.com/',
+                authentication         => 'SAML',
+                userDB                 => 'Same',
+                issuerDBSAMLActivation => 1,
+                samlIDPMetaDataOptions => {
+                    myidp => {
+                        samlIDPMetaDataOptionsCheckSSOMessageSignature => 0,
+                        samlIDPMetaDataOptionsCheckTime                => 0,
+                        samlIDPMetaDataOptionsFederationEntityID       =>
+                          'https://auth.centrale-marseille.fr/idp/shibboleth',
+                    },
+                },
+                samlSPMetaDataOptions => {
+                    mysp => {
+                        samlSPMetaDataOptionsCheckSSOMessageSignature => 0,
+                        samlSPMetaDataOptionsFederationEntityID       =>
+                          'https://podcast.mines-nantes.fr/shibboleth',
+                    },
+                },
+
+                # Providers declared without options (#4022)
+                samlIDPMetaDataXML => {
+                    staticidp => {
+                        samlIDPMetaDataXML =>
+                          samlIDPMetaDataXML( 'idp', 'HTTP-POST' )
+                    },
+                },
+                samlSPMetaDataXML => {
+                    staticsp => {
+                        samlSPMetaDataXML =>
+                          samlSPMetaDataXML( 'sp', 'HTTP-POST' )
+                    },
+                },
+                samlOrganizationDisplayName => "Proxy",
+                samlOrganizationName        => "Proxy",
+                samlOrganizationURL         => "http://www.proxy.com",
+                samlServicePrivateKeyEnc    => saml_key_proxy_private_enc,
+                samlServicePrivateKeySig    => saml_key_proxy_private_sig,
+                samlServicePublicKeyEnc     => saml_key_proxy_public_enc,
+                samlServicePublicKeySig     => saml_key_proxy_public_sig,
             },
         }
     );

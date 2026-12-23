@@ -7,10 +7,13 @@ use Test2::V0;
 
 plan 3;
 
-use Carp qw(confess);
-use Path::Tiny qw(path);
+use FindBin qw($Bin);
+use lib "$Bin/../lib", "$Bin/../../lib";
 
 use App::perlc::LibPath;
+use App::perlc::Path qw(path);
+
+use Local::NamedArgs;
 
 subtest 'lib_path and given_lib_path before set_lib_path' => sub {
     my @cases = (
@@ -25,13 +28,14 @@ subtest 'lib_path and given_lib_path before set_lib_path' => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $accessor         = delete $case->{accessor}         // confess 'accessor is required';
-        my $expected_message = delete $case->{expected_message} // confess 'expected_message is required';
+        my $args             = Local::NamedArgs->new(%$case);
+        my $accessor         = $args->get_r('accessor');
+        my $expected_message = $args->get_r('expected_message');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $error     = dies { App::perlc::LibPath->can($accessor)->() };
-        my ($message) = split /\n/, $error // '';
+        my ($message) = split /\n/, $error || '';
 
         like( $message, qr/\A\Q$expected_message\E[ ]at[ ]/x, "$accessor: confesses" );
     }

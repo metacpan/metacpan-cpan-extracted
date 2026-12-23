@@ -7,7 +7,7 @@ use Carp ();
 
 use VPNDetection::Error;
 
-our $VERSION = '4.1.2';
+our $VERSION = '4.1.3';
 
 # The formats a dataset is published in. Anything else is refused before it
 # reaches the API, whose 400 would cost a round trip and name nothing to act on.
@@ -144,9 +144,9 @@ sub download_p {
     binmode $handle;
 
     return $self->_transfer_p('download', $id, $format, \%options, sub {
-        # A failure writing is the caller's to read rather than ours to retry: a
-        # full disk and a reset socket are different problems.
-        print {$handle} $_[0] or die "could not write the dataset to $partial: $!";
+        # Never retried, since bytes have arrived: it reaches the caller as the
+        # VPNDetection::Error a broken transfer is, saying what failed.
+        print {$handle} $_[0] or die "could not write the dataset to $partial: $!\n";
     })->then(sub {
         my $written = shift;
         close $handle or die "could not write the dataset to $partial: $!";

@@ -11,6 +11,66 @@ my $struct = 't/jsonfiles/12-modified.json';
 my $confFiles =
   [ "$main::tmpdir/conf/lmConf-1.json", "$main::tmpdir/conf/lmConf-2.json" ];
 
+# CSRF (#3876): a request sent by a page of another origin, or with a non-JSON
+# media type that a browser sends cross-site without preflight, is refused
+# and saves nothing
+{
+    my ( undef, $fh ) = substitute_io_handle($struct);
+    my $json = do { local $/; <$fh> };
+    ( undef, $fh ) = get_conf_body_from_fixture("t/conf/lmConf-1.json");
+    my $raw = do { local $/; <$fh> };
+    foreach my $t (
+        [ 'Non-JSON media type', 'text/plain; a=application/json', {}, 400 ],
+        [
+            'Cross-site request',                 'application/json',
+            { 'Sec-Fetch-Site' => 'cross-site' }, 403
+        ],
+        [
+            'Same-site request',                 'application/json',
+            { 'Sec-Fetch-Site' => 'same-site' }, 403
+        ],
+        [
+            'Foreign Origin',                         'application/json',
+            { Origin => 'https://evil.example.com' }, 403
+        ],
+        [ 'Opaque Origin', 'application/json', { Origin => 'null' }, 403 ],
+      )
+    {
+        my ( $name, $type, $hdrs, $code ) = @$t;
+        my $res =
+          browserRequest( 'POST', '/confs/', 'cfgNum=1&force=1', $type, $json,
+            %$hdrs );
+        is( $res->[0], $code, "$name: refused with $code" );
+        ok( !-f $confFiles->[1], "$name: no configuration saved" );
+        $res = browserRequest( 'POST', '/confs/raw', '', $type, $raw, %$hdrs );
+        is( $res->[0], $code, "$name: raw configuration refused with $code" );
+        ok( !-f $confFiles->[1], "$name: no raw configuration saved" );
+        count(4);
+    }
+
+    # Requests sent by the Manager pages are accepted
+    foreach my $t (
+        [ 'Same-origin request', { 'Sec-Fetch-Site' => 'same-origin' } ],
+        [
+            'Same-origin request with Origin',
+            {
+                'Sec-Fetch-Site' => 'same-origin',
+                Origin           => 'http://127.0.0.1:8002'
+            }
+        ],
+        [ 'Own Origin', { Origin => 'http://127.0.0.1:8002' } ],
+      )
+    {
+        my ( $name, $hdrs ) = @$t;
+        my $res =
+          browserRequest( 'POST', '/confs/newEcKeys', '',
+            'application/json;charset=utf-8',
+            '{}', %$hdrs );
+        is( $res->[0], 200, "$name: accepted" );
+        count(1);
+    }
+}
+
 my ( $len, $body ) = substitute_io_handle($struct);
 
 my ( $res, $resBody );
@@ -108,13 +168,37 @@ ok( $res = &client->jsonResponse('/confs/latest'), 'Get last config metadata' );
 ok( $res->{prev}->{cfgNum} == 1, ' Get previous configuration' );
 count(2);
 
+# Raw save (used by the new manager) must also reload other servers
+subtest 'Raw save applies configuration' => sub {
+    my $conf = &client->jsonResponse( '/confs/latest', 'full=1' );
+    $conf->{reloadUrls} =
+      { '127.0.0.1:1' => 'http://reload.example.com/reload' };
+    $conf->{reloadTimeout} = 1;
+    my $json = to_json($conf);
+    my $res  = &client->_post( '/confs/raw', '', IO::String->new($json),
+        'application/json', length($json) );
+    is( $res->[0], 200, 'Result code is 200' );
+    my $body = from_json( $res->[2]->[0] );
+    is( $body->{result}, 1, 'Raw configuration saved' )
+      or diag explain $body;
+    like(
+        $body->{details}->{__applyResult__}->[0]->{message},
+        qr/^127\.0\.0\.1:1: /,
+        'Reload request sent'
+    ) or diag explain $body;
+    unlink "$main::tmpdir/conf/lmConf-$body->{cfgNum}.json"
+      if $body->{cfgNum};
+};
+count(1);
+
 unlink $confFiles->[1];
 
 #eval { rmdir$main::tmpdir; };
 done_testing( count() );
 
 sub changes {
-    return [ {
+    return [
+        {
             'key' => 'portal',
             'new' => 'http://auth2.example.com/',
             'old' => 'http://auth.example.com/'

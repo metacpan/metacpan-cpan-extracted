@@ -7,7 +7,6 @@ use Test2::V0;
 
 plan 10;
 
-use Carp qw(confess);
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
@@ -15,6 +14,7 @@ use App::perlc::CLI;
 use App::perlc::Perlcrc;
 use App::perlc::UsageError;
 
+use Local::NamedArgs;
 use Local::PerlcTest qw(make_lib_dir);
 
 # Lib dir's .perlcrc, for the strict parse: custom options no-soap and db=DATABASE
@@ -119,8 +119,12 @@ subtest 'with the .perlcrc, every argument is parsed' => sub {
             argv           => [qw(config add --ignore A:: no-soap)],
             expected_error => 'Unknown argument: no-soap',
         },
-        {   test_name      => 'a custom option given to perlc config',
-            argv           => [qw(config add --no-soap)],
+        {   test_name               => 'a custom option given to perlc config, its name to act on',
+            argv                    => [qw(config add --no-soap)],
+            expected_custom_options => [],
+        },
+        {   test_name      => 'a custom option after the options of perlc config',
+            argv           => [qw(config add --ignore A:: --no-soap)],
             expected_error => 'Unknown option: no-soap',
         },
         {   test_name      => 'an option holding one value, given twice',
@@ -140,12 +144,13 @@ subtest 'with the .perlcrc, every argument is parsed' => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $test_name               = delete $case->{test_name} // confess 'test_name is required';
-        my $argv                    = delete $case->{argv}      // confess 'argv is required';
-        my $expected_custom_options = delete $case->{expected_custom_options};
-        my $expected_error          = delete $case->{expected_error};
+        my $args                    = Local::NamedArgs->new(%$case);
+        my $test_name               = $args->get_r('test_name');
+        my $argv                    = $args->get_r('argv');
+        my $expected_custom_options = $args->get_o('expected_custom_options');
+        my $expected_error          = $args->get_o('expected_error');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         if ( defined $expected_error ) {
             my $error = dies { strict_cli(@$argv) };
@@ -248,17 +253,18 @@ subtest 'the help flag is read without the .perlcrc, without exiting' => sub {
     plan scalar @cases;
 
     for my $case (@cases) {
-        my $name = delete $case->{name} // confess 'name is required';
-        my $argv = delete $case->{argv} // confess 'argv is required';
-        my $help = delete $case->{help} // confess 'help is required';
+        my $args = Local::NamedArgs->new(%$case);
+        my $name = $args->get_r('name');
+        my $argv = $args->get_r('argv');
+        my $help = $args->get_r('help');
 
         # Optional: attributes expected besides the help flag
         my %expected_attributes;
-        $expected_attributes{ignore}      = delete $case->{ignore}      if exists $case->{ignore};
-        $expected_attributes{lib_dir}     = delete $case->{lib_dir}     if exists $case->{lib_dir};
-        $expected_attributes{description} = delete $case->{description} if exists $case->{description};
+        $expected_attributes{ignore}      = $args->get_r('ignore')      if exists $case->{ignore};
+        $expected_attributes{lib_dir}     = $args->get_r('lib_dir')     if exists $case->{lib_dir};
+        $expected_attributes{description} = $args->get_r('description') if exists $case->{description};
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         subtest $name => sub {
             plan 1 + keys %expected_attributes;
@@ -321,12 +327,13 @@ subtest 'the config subcommand takes its words before the options' => sub {
     plan 2 * @cases;
 
     for my $case (@cases) {
-        my $test_name              = delete $case->{test_name} // confess 'test_name is required';
-        my $argv                   = delete $case->{argv}      // confess 'argv is required';
-        my $expected_config_action = delete $case->{expected_config_action};
-        my $expected_custom_option = delete $case->{expected_custom_option};
+        my $args                   = Local::NamedArgs->new(%$case);
+        my $test_name              = $args->get_r('test_name');
+        my $argv                   = $args->get_r('argv');
+        my $expected_config_action = $args->get_o('expected_config_action');
+        my $expected_custom_option = $args->get_o('expected_custom_option');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $cli = cli(@$argv);
 

@@ -19,10 +19,11 @@ checkout and from an installed system without any configuration.
 - maintaining a distribution that already has a `*::SPc` module
 - finding out why a file was not installed, why the installed `SPc.pm` is
   wrong, or why the install prompted about a configuration file
+- moving an application from Dist::Zilla to Module::Build::SysPath
 
-It does not cover Dist::Zilla or ExtUtils::MakeMaker builds. It also does
-not cover read-only data in reusable CPAN libraries, where `File::ShareDir`
-is the usual tool.
+It does not cover distributions that stay on Dist::Zilla or ExtUtils::MakeMaker.
+It also does not cover read-only data in reusable CPAN libraries, where
+`File::ShareDir` is the usual tool.
 
 ## Contents
 
@@ -36,6 +37,9 @@ is the usual tool.
 - `Module::Build::SysPath` 0.20 (`lib/Module/Build/SysPath.pm` in this
   repository): the install rules come from its `new` and `ACTION_install`
   code, not only from the POD.
+- Trial migration of a small Dist::Zilla distribution (`exams/` in the
+  repository, not shipped): the points on metadata links and `disttest` come
+  from what went wrong there.
 - `Sys::Path` (`lib/Sys/Path.pm`, `lib/Sys/Path/SPc.pm`): the path types and
   their defaults.
 - The `Build.PL` and `SPc.pm` files of the meon-Web application and of a

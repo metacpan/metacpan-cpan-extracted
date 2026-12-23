@@ -44,8 +44,10 @@ sub waitForPubSub {
 }
 
 sub startPubsub {
+    my @args = @_;
     $pubsub = start [
         '../lemonldap-ng-common/eg/llng-pubsub-server',
+        @args,
         '--token' => $pubsubToken,
         '--port'  => $pubsubPort,
         (

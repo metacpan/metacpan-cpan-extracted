@@ -26,7 +26,6 @@ WriteMakefile(
 		'Carp' => 0,
 		'Carp::Always' => 0,
 		'CGI::ACL' => 0.06,		# For deny_cloud
-		'CGI::Alert' => 0,
 		'CGI::Carp' => 0,
 		'CGI::IDS' => 0,		# Intrusion detection, used by Allow.pm and Display.pm
 		'CGI::Info' => 1.14,		# 1.14 for is_ai()
@@ -131,6 +130,11 @@ WriteMakefile(
 					# and skips that part when they are not.
 					'Crypt::OpenSSL::RSA' => 0,
 					'Mail::DKIM' => 0,
+					# t/all-fuzz.t skips itself unless these are installed.
+					'App::Test::Generator' => 0.46,
+					'IPC::Run3' => 0,
+					'Test::Which' => 0,
+					'YAML::XS' => 0,
 				},
 			},
 			develop => {
@@ -146,6 +150,13 @@ WriteMakefile(
 					# and sends unsigned without Mail::DKIM, so a site that does
 					# not sign does not have to install it.
 					'Mail::DKIM' => 0,
+					# CGI::Alert mails the administrator when a request dies or warns.  It
+					# refuses to install on Windows ("OS unsupported" from its Build.PL and
+					# Makefile.PL), so it cannot be a prerequisite: cpanm --installdeps would
+					# fail there.  Web::VWF leaves it out on Windows and loads it elsewhere
+					# when it is installed.  It is a recommendation on every platform, and
+					# not a conditional prerequisite, for the reason given for Filesys::Df.
+					'CGI::Alert' => 0,
 					# Filesys::Df refuses to configure for MSWin32 - its own Makefile.PL
 					# says "This module does not support Windows" - so it cannot be a
 					# prerequisite: it would make `cpanm --installdeps` fail there.  It is

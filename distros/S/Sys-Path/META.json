@@ -52,7 +52,7 @@
    "provides" : {
       "Sys::Path" : {
          "file" : "lib/Sys/Path.pm",
-         "version" : "0.17"
+         "version" : "0.18"
       },
       "Sys::Path::SPc" : {
          "file" : "lib/Sys/Path/SPc.pm",
@@ -71,6 +71,6 @@
          "url" : "git://github.com/jozef/Sys-Path.git"
       }
    },
-   "version" : "0.17",
+   "version" : "0.18",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

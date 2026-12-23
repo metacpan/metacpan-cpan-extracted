@@ -15,7 +15,7 @@ use Scalar::Util qw(reftype);
 
 use Role::Tiny;
 
-our $VERSION = '2.0.13';
+our $VERSION = '2.0.14';
 
 ########################################################################
 sub fetch_file_list {
@@ -255,7 +255,11 @@ sub create_temp_filelist {
   my ( $self, $project_root, $filelist ) = @_;
 
   if ( ref $filelist && reftype($filelist) eq 'ARRAY' ) {
-    my ( $fh, $filename ) = tempfile( 'make-cpan-dist-XXXXX', TMPDIR => $TRUE );
+    my ( $fh, $filename ) = tempfile(
+      'make-cpan-dist-XXXXX',
+      TMPDIR => $TRUE,
+      UNLINK => $TRUE
+    );
 
     foreach my $file ( @{$filelist} ) {
       my $path = $file =~ /^\//xsm ? $file : "$project_root/$file";

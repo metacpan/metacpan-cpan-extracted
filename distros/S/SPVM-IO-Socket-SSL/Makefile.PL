@@ -50,11 +50,11 @@ WriteMakefile(
   },
   PREREQ_PM         => {
     %configure_and_runtime_requires,
-    'SPVM::IO' => '0.265',
+    'SPVM::IO' => '0.268',
     'SPVM::Net::SSLeay' => '0.047',
     'SPVM::Sys' => '0.584',
     'SPVM::Regex' => '0.262',
-    'SPVM::Go' => '0.080',
+    'SPVM::Go' => '0.087',
   },
   TEST_REQUIRES => {
     'SPVM::Mozilla::CA' => '0.002',

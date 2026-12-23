@@ -24,6 +24,8 @@ Options:
  -d, --debug:   enable debug mode
  -y, --yaml:    output in YAML mode
  -f, --field:   field to use (default: uid)
+ -c, --choice:  with Choice authentication, choice to use
+                (default: authChoiceAuthBasic)
  --loglevel:    fix logLevel (default: error)
 ";
 }
@@ -46,7 +48,7 @@ sub userSearch {
 unless (
     GetOptions(
         \%opts,    'h|help',    'v|version', 'y|yaml',
-        'd|debug', 'f|field=s', 'loglevel=s'
+        'd|debug', 'f|field=s', 'c|choice=s', 'loglevel=s'
     )
   )
 {
@@ -86,7 +88,8 @@ else {
         }
     );
     $req->init( {} );
-    $req->data->{_pwdcheck} = 1;
+    $req->data->{_pwdCheck} = 1;
+    $req->data->{_choice}   = $opts{c} if $opts{c};
     my $res = $p->_userDB->findUser($req);
 
     my $resp = [];
@@ -98,10 +101,6 @@ else {
         }
     }
     else {
-        if ( $res eq PE_FIRSTACCESS ) {
-            print STDERR
-'findUser returned PE_FIRSTACCESS, did you forgot to set authChoiceAuthBasic?';
-        }
         $p->logger->info('FindUser failed, trying direct login');
         $resp = [ userSearch($uid) ];
     }
@@ -121,7 +120,7 @@ else {
     print $encoder->($resp);
 }
 if ( $exitCode eq PE_FIRSTACCESS ) {
-    print STDERR
-'findUser returned PE_FIRSTACCESS, did you forgot to set authChoiceAuthBasic?';
+    print STDERR "No choice selected: with Choice authentication, "
+      . "use --choice or set authChoiceAuthBasic\n";
 }
 exit $exitCode;

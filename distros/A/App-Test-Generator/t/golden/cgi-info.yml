@@ -18,6 +18,7 @@ as_string:
   module: CGI::Info
   new: {}
   output:
+    optional: 1
     type: string
 browser_type:
   config:
@@ -85,6 +86,7 @@ cookie:
   input:
     cookie_name:
       _constraint_source:
+        matches: input_spec
         min: input_spec
       _source: validator
       matches: ^[!#-'*+\-.\^_`|~0-9A-Za-z]+$
@@ -94,6 +96,7 @@ cookie:
   module: CGI::Info
   new: {}
   output:
+    optional: 1
     type: string
 documentroot:
   config:
@@ -122,6 +125,7 @@ domain_name:
   module: CGI::Info
   new: {}
   output:
+    optional: 1
     type: string
 get_cookie:
   config:
@@ -136,6 +140,7 @@ get_cookie:
   input:
     cookie_name:
       _constraint_source:
+        matches: input_spec
         min: input_spec
       _source: validator
       matches: ^[!#-'*+\-.\^_`|~0-9A-Za-z]+$
@@ -145,6 +150,7 @@ get_cookie:
   module: CGI::Info
   new: {}
   output:
+    optional: 1
     type: string
 host_name:
   accessor:
@@ -289,6 +295,7 @@ messages:
   module: CGI::Info
   new: {}
   output:
+    optional: 1
     type: arrayref
 messages_as_string:
   config:
@@ -428,6 +435,7 @@ param:
   new: {}
   output:
     _list_return: 2
+    optional: 1
 params:
   config:
     close_stdin: 1
@@ -533,6 +541,7 @@ protocol:
   module: CGI::Info
   new: {}
   output:
+    optional: 1
     type: string
 reset:
   config:
@@ -544,6 +553,7 @@ reset:
     test_security: 0
     test_undef: 0
   function: reset
+  invocant: class
   module: CGI::Info
   output:
     _void_context: 1

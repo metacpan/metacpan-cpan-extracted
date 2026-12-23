@@ -14,7 +14,7 @@ use MIME::Base64;
 use Digest::SHA;
 use bytes;
 
-our $VERSION = '2.0.0';
+our $VERSION = '2.24.0';
 my ( $newIv, $randG, $hash );
 $hash = \&Digest::SHA::sha256;
 
@@ -72,15 +72,48 @@ sub _getCipher {
     return $self->{ciphers}->{$key};
 }
 
+## @method private list _v2Keys()
+# Returns the Crypt::Rijndael object and the MAC key used by encrypt() and
+# decrypt() (encrypt-then-MAC format, see #4027).
+# Both keys are derived from the LL::NG key with HMAC-SHA256 and labels that
+# are not used elsewhere. They differ from the legacy key (sha256(key . ''),
+# see _getCipher), so a new value can never be read as a legacy one and a
+# legacy value can never pass the MAC check.
+# @return (Crypt::Rijndael object, MAC key)
+sub _v2Keys {
+    my ($self) = @_;
+    my $key = $self->{key} // '';
+    unless ( $self->{v2Cipher} ) {
+        $self->{v2Cipher} =
+          Crypt::Rijndael->new(
+            Digest::SHA::hmac_sha256( 'LLNG encrypt v2', $key ),
+            $self->{mode} );
+
+        # Crypt::Rijndael->new cannot be resolved when first called from a
+        # Safe compartment: Handler::Main::Jail calls encrypt() once outside
+        # to build the cipher. Build the legacy one too, to read old values
+        $self->_getCipher;
+    }
+    $self->{v2MacKey} //= Digest::SHA::hmac_sha256( 'LLNG mac v2', $key );
+    return ( $self->{v2Cipher}, $self->{v2MacKey} );
+}
+
 ## @method string encrypt(string data)
 # Encrypt $data and return it in Base64 format
+# Format: base64( IV(16) | CBC(zero padded data) | HMAC-SHA256(IV | CBC)(32) )
+# (encrypt-then-MAC, with keys derived from the LL::NG key).
+# A character string is encrypted as UTF-8: decrypt() returns its UTF-8
+# bytes. Trailing NUL bytes of $data are not preserved (NUL padding)
 # @param data data to encrypt
 # @return encrypted data in Base64 format
 sub encrypt {
     my ( $self, $data, $low ) = @_;
 
-    # pad $data so that its length be multiple of 16 bytes
+    # The cipher works on bytes
     $data //= '';
+    utf8::encode($data) if utf8::is_utf8($data);
+
+    # pad $data so that its length be multiple of 16 bytes
     my $l = bytes::length($data) % 16;
     $data .= "\0" x ( 16 - $l ) unless ( $l == 0 );
 
@@ -88,11 +121,11 @@ sub encrypt {
       $low
       ? bytes::substr( Digest::SHA::sha1( rand() . time . {} ), 0, IV_LENGTH )
       : $newIv->();
-    my $hmac = $hash->($data);
     eval {
+        my ( $cipher, $macKey ) = $self->_v2Keys;
+        my $body = $iv . $cipher->set_iv($iv)->encrypt($data);
         $data =
-          encode_base64(
-            $iv . $self->_getCipher->set_iv($iv)->encrypt( $hmac . $data ),
+          encode_base64( $body . Digest::SHA::hmac_sha256( $body, $macKey ),
             '' );
     };
 
@@ -109,15 +142,66 @@ sub encrypt {
 
 ## @method string decrypt(string data)
 # Decrypt $data and return it
+# Values in the encrypt-then-MAC format are checked before being decrypted.
+# Values produced by older versions (IV | CBC(sha256(data) | data)) are still
+# accepted.
 # @param data data to decrypt in Base64 format
-# @return decrypted data
+# @return decrypted data, or undef (see $msg)
 sub decrypt {
     my ( $self, $data ) = @_;
+    $data //= '';
     $data =~ s/%2B/\+/ig;
     $data =~ s/%2F/\//ig;
     $data =~ s/%3D/=/ig;
     $data =~ s/%0A/\n/ig;
-    $data = decode_base64($data);
+    my $raw = decode_base64($data);
+
+    if (   bytes::length($raw) < IV_LENGTH + HMAC_LENGTH
+        or bytes::length($raw) % 16 )
+    {
+        $msg = "Bad MAC";
+        return undef;
+    }
+
+    my ( $cipher, $macKey ) = eval { $self->_v2Keys };
+    if ($@) {
+        $msg = "Crypt::Rijndael error : $@";
+        return undef;
+    }
+    my $body = bytes::substr( $raw, 0, bytes::length($raw) - HMAC_LENGTH );
+    my $tag  = bytes::substr( $raw, -HMAC_LENGTH );
+
+    # Constant time comparison: compare HMACs of both tags
+    if (
+        Digest::SHA::hmac_sha256( $tag, $macKey ) eq Digest::SHA::hmac_sha256(
+            Digest::SHA::hmac_sha256( $body, $macKey ), $macKey
+        )
+      )
+    {
+        my $iv = bytes::substr( $body, 0, IV_LENGTH );
+        my $out;
+        eval {
+            $out =
+              $cipher->set_iv($iv)
+              ->decrypt( bytes::substr( $body, IV_LENGTH ) );
+        };
+        if ($@) {
+            $msg = "Crypt::Rijndael error : $@";
+            return undef;
+        }
+        $msg = '';
+        return _stripNul($out);
+    }
+    return $self->_decryptLegacy($raw);
+}
+
+## @method private string _decryptLegacy(string raw)
+# Decrypt a value produced by versions older than 2.24:
+# IV | CBC(sha256(data) | data)
+# @param raw binary data (Base64 already decoded)
+# @return decrypted data, or undef (see $msg)
+sub _decryptLegacy {
+    my ( $self, $data ) = @_;
     my $iv;
     $iv   = bytes::substr( $data, 0, IV_LENGTH );
     $data = bytes::substr( $data, IV_LENGTH );
@@ -133,14 +217,18 @@ sub decrypt {
         $msg = "Bad MAC";
         return undef;
     }
-    else {
-        $msg = '';
+    $msg = '';
+    return _stripNul($data);
+}
 
-        # Obscure Perl re bug...
-        $data .= "\0";
-        $data =~ s/\0*$//;
-        return $data;
-    }
+# Remove the NUL padding
+sub _stripNul {
+    my ($data) = @_;
+
+    # Obscure Perl re bug...
+    $data .= "\0";
+    $data =~ s/\0*$//;
+    return $data;
 }
 
 ## @method string encryptHex(string data, string key)

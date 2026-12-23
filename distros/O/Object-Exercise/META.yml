@@ -1,14 +1,14 @@
 ---
-abstract: 'Generic execution & benchmark harness for method calls.'
+abstract: 'Run a list of method calls as tests, data-driven.'
 author:
-  - unknown
+  - 'Steven Lembark <lembark@wrkhors.com>'
 build_requires:
   ExtUtils::MakeMaker: '0'
 configure_requires:
   ExtUtils::MakeMaker: '0'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.0401, CPAN::Meta::Converter version 2.150005'
-license: unknown
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015'
+license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
   version: '1.4'
@@ -18,16 +18,13 @@ no_index:
     - t
     - inc
 requires:
-  File::Basename: '0'
-  IO::Handle: '0'
+  Carp: '0'
   List::Util: '0'
-  Pod::Usage: '0'
-  Scalar::Util: '0'
   Symbol: '0'
-  Test::Deep: '0'
+  Test2::Tools::Compare: '0'
   Test::More: '0'
   Time::HiRes: '0'
   YAML::XS: '0'
-  strict: '0'
-version: '3.02'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.016'
+  perl: '5.040000'
+version: v4.1.0
+x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

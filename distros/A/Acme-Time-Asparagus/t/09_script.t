@@ -69,6 +69,32 @@ is( $r->{stdout}, "8:15\n12:00\n", '--reverse with two quoted phrases' );
 $r = run( '-r', 'Carrot', 'Cabbage' );
 like( $r->{stderr}, qr/veggietime:/, '--reverse unquoted words that are not one phrase is an error' );
 
+{
+
+    $r = run( '-c', 'sushi', '5:38' );
+    is( $r->{stdout}, "Tekka before Tamago\n", '--clock sushi, a clock with no module' );
+
+    $r = run( '-c', 'sushi', '-r', 'Tekka before Tamago' );
+    is( $r->{stdout}, "5:40\n", '--clock sushi --reverse' );
+
+    $r = run( '-c', 'SUSHI', '12:00' );
+    is( $r->{stdout}, "California Roll\n", 'clock names ignore case' );
+
+    $r = run('-l');
+    is( $r->{stdout}, join( '', map {"$_\n"}
+            "asparagus  The Vegetable Clock",
+            "aubergine  The Vegetable Clock, in British English",
+            "dimsum     The Dim Sum Clock",
+            "donut      The Donut Clock",
+            "sushi      The Original Sushi Clock" ),
+        '--list names each clock and its title' );
+    is( $r->{status}, 0, '--list: exit 0' );
+
+    $r = run( '-c', 'turnip', '1:00' );
+    like( $r->{stderr}, qr/Choose one of: asparagus, aubergine, dimsum, donut, sushi/,
+        'an unknown clock lists the clocks from the data files' );
+}
+
 $r = run('-h');
 like( $r->{stdout} . $r->{stderr}, qr/veggietime/, '--help prints usage' );
 

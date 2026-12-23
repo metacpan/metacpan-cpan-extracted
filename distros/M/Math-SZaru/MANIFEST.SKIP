@@ -45,3 +45,8 @@
 
 ^MYMETA.yml$
 ^MYMETA\.json$
+^src/myconfig\.h$
+^src/myinit\.h$
+^src/myxshead\.h$
+^src/ppport\.h$
+^src/xsshim/

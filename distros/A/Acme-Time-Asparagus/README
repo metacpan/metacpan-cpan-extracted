@@ -73,3 +73,16 @@ returns "8:15". The veggietime command (bin/veggietime) tells the time
 from the shell; -c picks the clock (asparagus, aubergine, dimsum,
 donut). Acme::Time::Donut is the donut clock. The license is now the
 Apache License, Version 2.0.
+
+---------------------
+
+Version 1.29: a clock is now just a data file. Each clock is a JSON file
+in lib/Acme/Time/Clock/ with its name, its title and its twelve things,
+and Acme::Time::Clock reads it. The first clock with no module at all is
+the original sushi clock, which is where this whole thing was headed
+back in 2002:
+
+  veggietime -c sushi 5:38
+
+Displays "Tekka before Tamago". Make your own clock by writing a file.
+See Acme::Time::Clock for what goes in it.

@@ -1,8 +1,8 @@
-use v5.20;
+use v5.40;
 
 use Test::More;
 
-use Object::Exercise    qw( plan );
+use Object::Exercise;
 
 SKIP:
 {
@@ -53,7 +53,6 @@ unless $ENV{ RUN_LARGE_TEST };
 
 package t::Frobnicate;
 
-use strict;
 
 sub new
 {

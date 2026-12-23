@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::PSBT;
-$Bitcoin::Crypto::PSBT::VERSION = '4.006';
+$Bitcoin::Crypto::PSBT::VERSION = '4.007';
 use v5.14;
 use warnings;
 
@@ -93,19 +93,10 @@ sub input_count
 	my $version = $self->version;
 
 	if ($version == 0) {
-		my $tx = $self->get_field('PSBT_GLOBAL_UNSIGNED_TX');
-		Bitcoin::Crypto::Exception::PSBT->raise(
-			'cannot calculate input_count: no PSBT_GLOBAL_UNSIGNED_TX field'
-		) unless $tx;
-
-		return scalar @{$tx->value->inputs};
+		return scalar @{$self->get_field('PSBT_GLOBAL_UNSIGNED_TX')->value->inputs};
 	}
 	elsif ($version == 2) {
-		my $count = $self->get_field('PSBT_GLOBAL_INPUT_COUNT');
-		Bitcoin::Crypto::Exception::PSBT->raise(
-			'cannot calculate input_count: no PSBT_GLOBAL_INPUT_COUNT field'
-		) unless $count;
-		return $count->value;
+		return $self->get_field('PSBT_GLOBAL_INPUT_COUNT')->value;
 	}
 }
 
@@ -115,19 +106,10 @@ sub output_count
 	my $version = $self->version;
 
 	if ($version == 0) {
-		my $tx = $self->get_field('PSBT_GLOBAL_UNSIGNED_TX');
-		Bitcoin::Crypto::Exception::PSBT->raise(
-			'cannot calculate output_count: no PSBT_GLOBAL_UNSIGNED_TX field'
-		) unless $tx;
-
-		return scalar @{$tx->value->outputs};
+		return scalar @{$self->get_field('PSBT_GLOBAL_UNSIGNED_TX')->value->outputs};
 	}
 	elsif ($version == 2) {
-		my $count = $self->get_field('PSBT_GLOBAL_OUTPUT_COUNT');
-		Bitcoin::Crypto::Exception::PSBT->raise(
-			'cannot calculate output_count: no PSBT_GLOBAL_OUTPUT_COUNT field'
-		) unless $count;
-		return $count->value;
+		return $self->get_field('PSBT_GLOBAL_OUTPUT_COUNT')->value;
 	}
 }
 
@@ -741,6 +723,10 @@ Removes all fields that match the given criteria from the PSBT. The fields
 removed are the ones L</get_all_fields> would return when called with the same
 arguments.
 
+Note that C<$map_index> is required for input / output map fields. Not
+specifying it will remove nothing. This method cannot remove fields from more
+than one map at once.
+
 =head3 add_field
 
 	$object = $object->add_field(%field_data)
@@ -826,13 +812,10 @@ Signs the PSBT using C<$private_key>, which should be an instance of
 L<Bitcoin::Crypto::Key::Private>. Signing is done by searching all inputs of
 the PSBT and finding the ones which match the given key. For each input
 successfully signed, C<$signed_count> will be increased by 1. If the method
-returns 0, either no input matches the given private key, or all matching
-inputs were already signed.
+returns 0, either no input matches the given private key, some fields required
+for signing are missing, or all matching inputs were already signed.
 
-Bad state of the PSBT will result in an exception. This includes trying to sign
-a PSBT which was finalized previously or lacking fields required for signing.
-
-Automatic signing can currently sign P2PKH, P2SH(P2WKPH), P2WPKH and P2TR (key
+Automatic signing can currently sign P2PKH, P2SH(P2WPKH), P2WPKH and P2TR (key
 path) inputs. P2SH, P2SH(P2WSH) and P2WSH will only be signed if they contain a
 P2MS script inside them. P2TR (script path) will be signed if it contains a
 C<TAPSCRIPT_MULTISIG> script. Any other script will require manual signing.
@@ -875,14 +858,8 @@ contain all fields of the combined PSBTs, except the ones which were
 duplicated. Can be called in object or class context and requires at least two
 PSBTs.
 
-In case of a conflict in field contents an exception will be raised, except
-the following field types, which will resolve the conflict:
-
-=over
-
-=item * C<PSBT_GLOBAL_TX_MODIFIABLE>
-
-=back
+In case of a conflict in field contents one of the values will be picked
+arbitrarily.
 
 =head3 dump
 

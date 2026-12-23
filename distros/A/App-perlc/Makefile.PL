@@ -1,7 +1,7 @@
 use strict;
 use warnings;
 
-use 5.010;
+use 5.008003;
 
 use ExtUtils::MakeMaker;
 
@@ -27,30 +27,31 @@ my %resources_for_meta_spec = (
 my $meta_spec = eval { ExtUtils::MakeMaker->VERSION('6.68') } ? 2 : 1.4;
 
 WriteMakefile(
-    NAME             => 'App::perlc',
-    VERSION_FROM     => 'lib/App/perlc.pm',
-    ABSTRACT_FROM    => 'lib/App/perlc.pm',
-    AUTHOR           => 'Miller Hall <tmhall@cpan.org>',
-    LICENSE          => 'perl_5',
-    MIN_PERL_VERSION => '5.010',
+    NAME          => 'App::perlc',
+    VERSION_FROM  => 'lib/App/perlc.pm',
+    ABSTRACT_FROM => 'lib/App/perlc.pm',
+    AUTHOR        => 'Miller Hall <tmhall@cpan.org>',
+    LICENSE       => 'perl_5',
+    # Moose's minimum
+    MIN_PERL_VERSION => '5.008003',
     EXE_FILES        => ['bin/perlc'],
 
     CONFIGURE_REQUIRES => { 'ExtUtils::MakeMaker' => '6.64', },
-    # Minimum versions: the oldest that pass the tests on Perl 5.10, 5.12 and
-    # 5.14 (#407, #506, #510)
+    # Minimum versions: the oldest that pass the tests on Perl 5.8.3, 5.8.9,
+    # 5.10, 5.12 and 5.14 (#407, #506, #510, #518, #544)
     PREREQ_PM => {
-        'Data::Dump'           => 0,
-        'Getopt::Long'         => '2.39',
-        'JSON::PP'             => 0,
-        'List::Util'           => '1.33',
-        'Moose'                => '2.0600',
-        'MooseX::Singleton'    => '0.23',
-        'namespace::autoclean' => 0,
-        'Path::Tiny'           => '0.125',
-        'Pod::Usage'           => 0,
+        # With 5.8.9's 2.07_02, File::Temp warns on loading
+        'File::Path'   => '2.08',
+        'Getopt::Long' => '2.36',
+        'JSON::PP'     => 0,
+        'List::Util'   => 0,
+        'Moose'        => '2.0600',
+        # Not core before 5.10.1; newer File::Temp releases need 0.221
+        'parent'     => '0.221',
+        'Pod::Usage' => 0,
         # The oldest that writes the .perlcrc as CPAN::Meta::YAML did; 1.48 and
         # older write Legacy:: unquoted, which reads back as a hash key
-        'YAML::Tiny'           => '1.57',
+        'YAML::Tiny' => '1.57',
     },
     TEST_REQUIRES => {
         'Capture::Tiny'       => '0.12',

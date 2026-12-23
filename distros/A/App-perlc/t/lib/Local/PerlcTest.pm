@@ -25,13 +25,15 @@ use Carp qw(confess);
 use Config qw(%Config);
 use Exporter qw(import);
 use FindBin qw($Bin);
-use Path::Tiny qw(path);
 use Test2::API qw(test2_add_callback_exit);
 use Test::TempDir::Tiny qw(tempdir);    ## no code_audit (temp_dirs) temp_dir wraps it
 
 use App::perlc;
+use App::perlc::Path qw(path);
 use App::perlc::Perlcrc;
 use App::perlc::Util qw(args_for_spawn);
+
+use Local::NamedArgs;
 
 # Shared helpers for tests under t/.  Load with:
 #
@@ -143,12 +145,12 @@ sub has_git {
 #     my $repo     = make_git_repo( { 'lib/Foo.pm' => "package Foo;\n1;\n" } );
 #     my $worktree = make_git_repo( files => { ... }, separate_git_dir => 1 );
 sub make_git_repo {    ## no critic (RequireArgUnpacking) one argument: the files
-    my %args = @_ == 1 ? ( files => @_ ) : @_;
+    my $args = Local::NamedArgs->new( @_ == 1 ? ( files => @_ ) : @_ );
 
-    my $files            = delete $args{files} // {};
-    my $separate_git_dir = delete $args{separate_git_dir};
+    my $files            = $args->get_o( 'files', {} );
+    my $separate_git_dir = $args->get_o('separate_git_dir');
 
-    confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
+    $args->done;
 
     my $repo = temp_dir('git_repo');
 
@@ -212,7 +214,7 @@ sub run_perlc {
 sub run_perlc_in {
     my ( $dir, @args ) = @_;
 
-    my $cwd = Path::Tiny->cwd;
+    my $cwd = App::perlc::Path->cwd;
 
     chdir $dir or die "chdir $dir: $!";
     my $result = eval { run_perlc(@args) };
@@ -276,7 +278,7 @@ sub skip_reason_for_making_symlinks {
 #     }
 sub skip_reason_for_symlinks {
     my $skip_reason = skip_reason_for_making_symlinks();
-    $skip_reason //= "realpath doesn't resolve symlinks on Windows (#470)" if $Config{osname} eq 'MSWin32';
+    $skip_reason ||= "realpath doesn't resolve symlinks on Windows (#470)" if $Config{osname} eq 'MSWin32';
 
     return $skip_reason;
 }
@@ -284,7 +286,7 @@ sub skip_reason_for_symlinks {
 # Clear App::perlc (holding its Perlcrc) and every plugin singleton, so nothing
 # carries over between tests in one process
 sub reset_singletons {
-    App::perlc->_clear_instance;    ## no critic (ProtectPrivateSubs) MooseX::Singleton gives no public reset
+    App::perlc->clear_instance;
 
     for my $plugin_class ( grep {/\AApp::perlc::Plugin::\w+\z/x} loaded_classes() ) {
         $plugin_class->clear_instance;

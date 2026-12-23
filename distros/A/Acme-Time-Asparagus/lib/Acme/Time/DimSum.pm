@@ -2,24 +2,19 @@ package Acme::Time::DimSum;
 use strict;
 use warnings;
 
-our $VERSION = '1.23';
+our $VERSION = '1.28';
 
 BEGIN {
     use Exporter();
     our (@ISA, @EXPORT, $times);
     use Acme::Time::FooClock;
+    use Acme::Time::Clock ();
     @ISA       = qw (Exporter);
     @EXPORT = qw ( sushitime );
     our @EXPORT_OK = qw ( realtime );
 
-    $times = [
-        'Potsticker',          'Perl Ball',
-        'Custard Tart',        'Crab Craw',
-        'Stuffed Bell Pepper', 'Spring Roll',
-        'Shrimp Dumpling',     'Fried Won Ton',
-        'Sui Mai',             'Fortune Cookie',
-        'Fried Taro',          'Pork Bun'
-    ];
+    # The twelve names live in Acme/Time/Clock/dimsum.json.
+    $times = Acme::Time::Clock->new('dimsum')->hours;
 }
 
 =head1 NAME
@@ -68,7 +63,7 @@ See L<Acme::Time::Asparagus/ERRORS>.
 
 =head1 SEE ALSO
 
-L<Acme::Time::Asparagus>, L<Acme::Time::FooClock>
+L<Acme::Time::Asparagus>, L<Acme::Time::FooClock>, L<Acme::Time::Clock>
 
 =head1 AUTHOR
 

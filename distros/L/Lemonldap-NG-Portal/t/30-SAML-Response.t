@@ -15,6 +15,7 @@ BEGIN {
 }
 
 my ( $issuer, $res );
+my $max = 262144;
 
 # Redefine LWP methods for tests
 LWP::Protocol::PSGI->register( denyLwpRequests() );
@@ -87,6 +88,87 @@ SKIP: {
 
             Time::Fake->offset("+1h");
         };
+
+        # Record checkMessageSize results
+        my @checks;
+        {
+            no warnings 'redefine';
+            my $orig = \&Lemonldap::NG::Portal::Lib::SAML::checkMessageSize;
+            *Lemonldap::NG::Portal::Lib::SAML::checkMessageSize = sub {
+                my $r = $orig->(@_);
+                push @checks, $r;
+                return $r;
+            };
+        }
+
+        subtest 'Message size check' => sub {
+            ok( $saml->checkMessageSize( bigXml(1000) ),
+                'Small message accepted' );
+            ok( !$saml->checkMessageSize( bigXml( $max + 1 ) ),
+                'Big message rejected' );
+            my $login = getAuthnRequest('HTTP-Redirect');
+            ok( $saml->checkMessageSize( URI->new( $login->msg_url )->query ),
+                'Genuine HTTP-Redirect message accepted' );
+            local $saml->conf->{samlMaxMessageSize} = 0;
+            ok( $saml->checkMessageSize( bigXml( $max + 1 ) ),
+                'No limit when set to 0' );
+        };
+
+        subtest 'Too big HTTP-POST AuthnRequest' => sub {
+            my $login = getAuthnRequest('HTTP-POST');
+            my $xml   = decode_base64( $login->msg_body );
+            my $pad   = '<!--' . ( 'a' x $max ) . '-->';
+            $xml =~ s#(</samlp:AuthnRequest>)#$pad$1#;
+            my $body = URI->new;
+            $body->query_form( { SAMLRequest => encode_base64( $xml, '' ) } );
+            @checks = ();
+            ok(
+                $res = $issuer->_post(
+                    URI->new( $login->msg_url )->path,
+                    $body->query,
+                    cookie => "lemonldap=$id",
+                    accept => 'text/html',
+                ),
+                'Post too big SAMLRequest'
+            );
+            ok( @checks && !$checks[-1], 'Message size rejected' );
+
+            # No message: back to the portal, without SAMLResponse
+            expectRedirection( $res, 'http://auth.idp.com/' );
+        };
+
+        subtest 'Too big HTTP-Redirect AuthnRequest' => sub {
+            @checks = ();
+            ok(
+                $res = $issuer->_get(
+                    '/saml/singleSignOn',
+                    query  => 'SAMLRequest=' . ( 'A' x ( $max + 1 ) ),
+                    cookie => "lemonldap=$id",
+                    accept => 'text/html',
+                ),
+                'Send HTTP-Redirect request'
+            );
+            ok( @checks && !$checks[-1], 'Message size rejected' );
+        };
+
+        # SOAP endpoints that do not use checkMessage()
+        subtest 'Too big SOAP requests' => sub {
+            @checks = ();
+            ok(
+                !$saml->processArtRequestMsg(
+                    $saml->createLogin( $saml->lassoServer ),
+                    bigXml( $max + 1 )
+                ),
+                'Too big artifact request rejected'
+            );
+            ok(
+                !$saml->processAttributeRequest(
+                    $saml->lassoServer, bigXml( $max + 1 )
+                ),
+                'Too big attribute request rejected'
+            );
+            is_deeply( \@checks, [ 0, 0 ], 'Rejected by the size check' );
+        };
     }
 
     sub getSAMLResponse {
@@ -148,6 +230,16 @@ SKIP: {
 
 clean_sessions();
 done_testing();
+
+# Build an AuthnRequest-like XML message of the given size
+sub bigXml {
+    my ($size) = @_;
+    my $xml =
+        '<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol"'
+      . ' ID="_1" Version="2.0" IssueInstant="2026-01-01T00:00:00Z"><!--';
+    my $end = '--></samlp:AuthnRequest>';
+    return $xml . ( 'a' x ( $size - length($xml) - length($end) ) ) . $end;
+}
 
 sub issuer {
     return LLNG::Manager::Test->new( {

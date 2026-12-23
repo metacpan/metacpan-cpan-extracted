@@ -12,7 +12,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_OK
 );
 
-our $VERSION = '2.0.12';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Portal::Auth::_WebForm';
 
@@ -43,10 +43,6 @@ sub init {
 sub extractFormInfo {
     my ( $self, $req ) = @_;
 
-    unless ( $self->ottRule->( $req, {} ) ) {
-        $self->error("OTT isn't set, unable to use GPG");
-    }
-
     # Keep token data for later use
     my ( $token, $gpgToken );
     if ( $token = $req->param('token') ) {
@@ -55,6 +51,14 @@ sub extractFormInfo {
     }
     my $res = $self->SUPER::extractFormInfo($req);
     return $res if ($res);
+
+    # The token is the challenge signed by the user: it must be a valid one,
+    # even when the form is protected by a captcha instead of a token
+    unless ($gpgToken) {
+        $self->userLogger->error("GPG authentication without a valid token");
+        $self->setSecurity($req);
+        return PE_NOTOKEN;
+    }
     my $signed = $req->data->{password};
     unless ( $signed =~ /SIGNATURE/s ) {
         $self->userLogger->error("Bad signature content");
@@ -62,21 +66,39 @@ sub extractFormInfo {
         $self->setSecurity($req);
         return PE_BADCREDENTIALS;
     }
-    unless ( $signed =~ /\b\Q$token\E\b/ ) {
-        $self->userLogger->error("User replayed a bad token in GPG !");
+    my ( $out, $err );
+    $self->logger->debug(
+"Launching:\ngpgv --homedir /dev/null --keyring $self->{db} --output - <<EOF\n$signed\nEOF"
+    );
+
+    # Force C locale to parse gpg output. Use local so that the previous
+    # values are restored on every return path and on exceptions
+    local $ENV{LANG}     = 'C';
+    local $ENV{LANGUAGE} = 'C';
+
+    # gpgv writes the signed data on stdout: text outside of the signed
+    # block is not part of it
+    IPC::Run::run( [
+            'gpgv',    '--homedir', '/dev/null', '--keyring',
+            $self->db, '--output',  '-'
+        ],
+        \$signed,
+        \$out,
+        \$err,
+        IPC::Run::timeout(10)
+    );
+    if ( $? >> 8 != 0 ) {
+        $self->userLogger->error("GPG verification fails:\n$out\n# # #\n$err");
         $self->setSecurity($req);
         return PE_BADCREDENTIALS;
     }
-    my ( $out, $err );
-    $self->logger->debug(
-"Launching:\ngpgv --homedir /dev/null --keyring $self->{db} <<EOF\n$signed\nEOF"
-    );
-    my ( $lang, $language ) = ( $ENV{LANG}, $ENV{LANGUAGE} );
-    $ENV{LANG} = $ENV{LANGUAGE} = 'C';
-    IPC::Run::run( [ 'gpgv', '--homedir', '/dev/null', '--keyring', $self->db ],
-        \$signed, \$out, \$err, IPC::Run::timeout(10) );
-    if ( $? >> 8 != 0 ) {
-        $self->userLogger->error("GPG verification fails:\n$out\n# # #\n$err");
+
+    # The signed data must be the token, not only contain it
+    my $signedData = $out // '';
+    $signedData =~ s/^\s+//;
+    $signedData =~ s/\s+$//;
+    unless ( $signedData eq $token ) {
+        $self->userLogger->error("User replayed a bad token in GPG !");
         $self->setSecurity($req);
         return PE_BADCREDENTIALS;
     }
@@ -103,7 +125,6 @@ sub extractFormInfo {
         \$err,
         IPC::Run::timeout(10)
     );
-    ( $ENV{LANG}, $ENV{LANGUAGE} ) = ( $lang, $language );
     if ( $? >> 8 != 0 ) {
         $self->logger->error("gpg --list-key return an error:\n$err");
         return PE_ERROR;
@@ -144,6 +165,15 @@ sub extractFormInfo {
 
 sub authenticate {
     return PE_OK;
+}
+
+# The GPG challenge is the form token: always provide one, even when the
+# form uses a captcha or when requireToken is off
+sub setSecurity {
+    my ( $self, $req ) = @_;
+    $self->SUPER::setSecurity($req);
+    $self->ott->setToken($req)
+      unless ( $req->data->{skipToken} or $req->token );
 }
 
 sub setAuthSessionInfo {

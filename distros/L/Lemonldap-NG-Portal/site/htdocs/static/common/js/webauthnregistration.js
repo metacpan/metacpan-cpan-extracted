@@ -90,6 +90,8 @@
               });
             }
           }, function (error) {
+            // The browser gives the reason only here (NotAllowedError, etc.)
+            console.error('WebAuthn registration failed:', error);
             e = jQuery.Event("webauthnRegistrationFailure");
             $(document).trigger(e, [error]);
             if (!e.isDefaultPrevented()) {
@@ -146,6 +148,7 @@
             error: displayError
           });
         }).catch(function (error) {
+          console.error('WebAuthn verification failed:', error);
           return setMsg('webAuthnBrowserFailed', 'danger');
         });
       }

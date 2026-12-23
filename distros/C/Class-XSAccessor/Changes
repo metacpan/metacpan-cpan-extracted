@@ -1,5 +1,25 @@
 Revision history for Perl extension Class-XSAccessor.
 
+1.22 - 2026-12-22
+
+  - Add positional_constructor / positional_constructors to
+    Class::XSAccessor::Array (equivalent to bless [ @_ ], ref($class)||$class)
+    while keeping constructor / constructors argument-discarding.
+  - Guard non-lvalue accessors against lvalue assignment on Perl
+    5.16.1-5.17.11 (Perl RT #117947) with a zero-overhead #ifdef macro.
+  - Free the process-global hashkey registry in a DSO destructor on
+    GCC/Clang non-Win32 builds so Valgrind / Test::Valgrind reports zero
+    still-reachable blocks from XSAccessor.so without reintroducing
+    END-time or ithreads teardown crashes.
+  - Expand test suite completeness in t/21completeness.t and add author test
+    xt/valgrind.t using Test::Valgrind.
+
+1.21 - 2026-12-22
+
+  - Fix RT #184305: use SvSetMagicSV_nosteal in CXSA_HASH_STORE and
+    CXSA_ARRAY_STORE so setters and write accessors do not steal the PV
+    buffer from PADTMP/TEMP arguments and return undef.
+
 1.20 - 2026-12-19
 
   - Promotes 1.19_03 to a stable release (see 1.19_01..1.19_03 for full

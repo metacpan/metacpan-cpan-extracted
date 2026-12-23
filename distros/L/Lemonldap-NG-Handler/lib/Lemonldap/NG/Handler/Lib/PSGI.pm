@@ -5,7 +5,7 @@ use Mouse;
 
 #use Lemonldap::NG::Handler::Main qw(:jailSharedVars);
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 has protection => ( is => 'rw', isa => 'Str' );
 has rule       => ( is => 'rw', isa => 'Str' );
@@ -116,6 +116,10 @@ sub _authAndTrace {
     my $tmp = $self->api;
     $tmp =~ s/::\w+$/::/;
     $type = $tmp . $type;
+
+    # buildAndLoadType() reports its error in $@: drop the one left by
+    # checkType() (a message broker that failed to connect for example)
+    $@ = '';
     Lemonldap::NG::Handler::Main->buildAndLoadType($type);
     die $@ if ($@);
     my ( $res, $session ) = $type->run( $req, $self->{rule} );

@@ -2,7 +2,7 @@
 # MIT License
 
 class IO::Socket::SSL extends IO::Socket::IP {
-  version "0.032";
+  version "0.033";
   
   use IO::Socket::SSL::Callback::BeforeConnectSSL;
   use IO::Socket::SSL::Callback::BeforeAcceptSSL;
@@ -26,6 +26,7 @@ class IO::Socket::SSL extends IO::Socket::IP {
   use Fn;
   use StringBuffer;
   use Go;
+  use Go::Socket;
   use List;
   use Re;
   
@@ -369,6 +370,7 @@ class IO::Socket::SSL extends IO::Socket::IP {
   method connect_SSL : void ($context : Go::Context) {
     
     my $fd = $self->{fd};
+    my $go_socket = $self->{go_socket};
     my $ssl_ctx = $self->{ssl_ctx};
     my $ssl = Net::SSLeay->new($ssl_ctx);
     $ssl->set_fd($fd);
@@ -386,11 +388,11 @@ class IO::Socket::SSL extends IO::Socket::IP {
         my $again_write = $@ isa Net::SSLeay::Error::SSL_ERROR_WANT_WRITE;
         
         if ($again_read) {
-          $self->{go_poll}->read($context);
+          $go_socket->poll_read($context);
           next;
         }
         elsif ($again_write) {
-          $self->{go_poll}->write($context);
+          $go_socket->poll_write($context);
           next;
         }
         else {
@@ -406,6 +408,7 @@ class IO::Socket::SSL extends IO::Socket::IP {
   
   method accept_SSL : void ($context : Go::Context) {
     my $fd = $self->{fd};
+    my $go_socket = $self->{go_socket};
     my $ssl_ctx = $self->{ssl_ctx};
     my $ssl = Net::SSLeay->new($ssl_ctx);
     $ssl->set_fd($fd);
@@ -423,11 +426,11 @@ class IO::Socket::SSL extends IO::Socket::IP {
         my $again_write = $@ isa Net::SSLeay::Error::SSL_ERROR_WANT_WRITE;
         
         if ($again_read) {
-          $self->{go_poll}->read($context);
+          $go_socket->poll_read($context);
           next;
         }
         elsif ($again_write) {
-          $self->{go_poll}->write($context);
+          $go_socket->poll_write($context);
           next;
         }
         else {
@@ -458,7 +461,7 @@ class IO::Socket::SSL extends IO::Socket::IP {
   
   method sysread : int ($context : Go::Context, $buffer : mutable string, $length : int = -1, $offset : int = 0) {
     my $ssl = $self->{ssl};
-    my $fd = $self->{fd};
+    my $go_socket = $self->{go_socket};
     my $read_length = -1;
     
     while (1) {
@@ -469,11 +472,11 @@ class IO::Socket::SSL extends IO::Socket::IP {
         my $again_write = $@ isa Net::SSLeay::Error::SSL_ERROR_WANT_WRITE;
         
         if ($again_read) {
-          $self->{go_poll}->read($context);
+          $go_socket->poll_read($context);
           next;
         }
         elsif ($again_write) {
-          $self->{go_poll}->write($context);
+          $go_socket->poll_write($context);
           next;
         }
         else {
@@ -489,7 +492,7 @@ class IO::Socket::SSL extends IO::Socket::IP {
   
   method syswrite : int ($context : Go::Context, $buffer : string, $length : int = -1, $offset : int = 0) {
     my $ssl = $self->{ssl};
-    my $fd = $self->{fd};
+    my $go_socket = $self->{go_socket};
     my $write_length = -1;
     
     while (1) {
@@ -500,11 +503,11 @@ class IO::Socket::SSL extends IO::Socket::IP {
         my $again_write = $@ isa Net::SSLeay::Error::SSL_ERROR_WANT_WRITE;
         
         if ($again_read) {
-          $self->{go_poll}->read($context);
+          $go_socket->poll_read($context);
           next;
         }
         elsif ($again_write) {
-          $self->{go_poll}->write($context);
+          $go_socket->poll_write($context);
           next;
         }
         else {
@@ -521,7 +524,7 @@ class IO::Socket::SSL extends IO::Socket::IP {
   method shutdown_SSL : int ($context : Go::Context) {
     
     my $ssl = $self->{ssl};
-    my $fd = $self->{fd};
+    my $go_socket = $self->{go_socket};
     
     my $status = -1;
     while (1) {
@@ -532,11 +535,11 @@ class IO::Socket::SSL extends IO::Socket::IP {
         my $again_write = $@ isa Net::SSLeay::Error::SSL_ERROR_WANT_WRITE;
         
         if ($again_read) {
-          $self->{go_poll}->read($context);
+          $go_socket->poll_read($context);
           next;
         }
         elsif ($again_write) {
-          $self->{go_poll}->write($context);
+          $go_socket->poll_write($context);
           next;
         }
         else {
@@ -659,23 +662,15 @@ class IO::Socket::SSL extends IO::Socket::IP {
   }
   
   method stat : Sys::IO::Stat () {
-    die "This method is not allowed in IO::Scoekt::SSL.";
+    die "This method is not allowed in IO::Socket::SSL.";
   }
   
-  method send : int ($context : Go::Context, $buffer : string, $flags : int = 0, $length : int = -1, $offset : int = 0) {
-    die "This method is not allowed in IO::Scoekt::SSL.";
+  method send : int ($context : Go::Context, $buffer : string, $flags : int = 0, $to : Sys::Socket::Sockaddr = undef, $length : int = -1, $offset : int = 0) {
+    die "This method is not allowed in IO::Socket::SSL.";
   }
   
-  method sendto : int ($context : Go::Context, $buffer : string, $flags : int, $to : Sys::Socket::Sockaddr, $length : int = -1, $offset : int = 0) {
-    die "This method is not allowed in IO::Scoekt::SSL.";
-  }
-  
-  method recv : int ($context : Go::Context, $buffer : mutable string, $length : int = -1, $flags : int = 0, $offset : int = 0) {
-    die "This method is not allowed in IO::Scoekt::SSL.";
-  }
-  
-  method recvfrom : int ($context : Go::Context, $buffer : mutable string, $length : int, $flags : int, $from_ref : Sys::Socket::Sockaddr[], $offset : int = 0) {
-    die "This method is not allowed in IO::Scoekt::SSL.";
+  method recv : Sys::Socket::Sockaddr ($context : Go::Context, $buffer : mutable string, $length : int = -1, $flags : int = 0, $offset : int = 0) {
+    die "This method is not allowed in IO::Socket::SSL.";
   }
   
   method DESTROY : void () {

@@ -1,11 +1,11 @@
 ## -*- perl -*-
 ##----------------------------------------------------------------------------
 ## Module Generic - ~/lib/Module/Generic.pm
-## Version v1.9.2
+## Version v1.9.3
 ## Copyright(c) 2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2019/08/24
-## Modified 2026/12/16
+## Modified 2026/12/21
 ## All rights reserved
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -117,7 +117,7 @@ BEGIN
     # shared state on the way out.
     *_in_end_phase = sub{ ${^GLOBAL_PHASE} eq 'END' };
 
-    our $VERSION   = 'v1.9.2';
+    our $VERSION   = 'v1.9.3';
 };
 
 # Load the XS shared library (Generic.so) which provides faster implementations of
@@ -235,6 +235,8 @@ sub will;
 sub _autoload_subs;
 sub _can;
 sub _can_overload;
+sub _colour_params;
+sub _colour_sgr;
 sub _deep_clone;
 sub _dump_options;
 sub _error_callbacks;
@@ -261,6 +263,7 @@ sub _is_number;
 sub _is_object;
 sub _is_overloaded;
 sub _is_scalar;
+sub _is_text;
 sub _is_tty;
 sub _is_uuid;
 sub _is_version;
@@ -8374,6 +8377,184 @@ sub _can_overload
     }
 }
 PERL
+        # NOTE: _colour_params()
+        _colour_params => <<'PERL',
+sub _colour_params
+{
+    my( $self, $params ) = @_;
+    return if( !defined( $params ) || ref( $params ) || !CORE::length( $params ) );
+    my $def = {};
+    if( $params =~ /=>/ )
+    {
+        # Parse literal key-value pairs rather than evaluating Perl expressions.
+        pos( $params ) = 0;
+        while( $params =~ /\G[[:blank:]]*([a-zA-Z_][a-zA-Z0-9_]*)[[:blank:]]*=>[[:blank:]]*(?:'([^'\r\n]*)'|"([^"\r\n]*)"|([a-zA-Z0-9_.-]+))[[:blank:]]*(,|\z)/gc )
+        {
+            my( $key, $value, $comma ) = ( $1, $2 // $3 // $4, $5 );
+            $def->{lc($key)} = $value;
+            last if( !CORE::length( $comma ) );
+        }
+        return if( !CORE::keys( %$def ) || CORE::substr( $params, pos( $params ) // 0 ) !~ /\A[[:blank:]]*\z/ );
+        return( $def );
+    }
+
+    # Example: bold green underline on black
+    my $style_re = qr/(?:b|bold|strong|faint|i|italic|u|underline|underlined|blink|r|reverse|reversed|c|conceal|concealed|strike|striked|striken)/i;
+    my $colour_re = qr/(?:[a-zA-Z][a-zA-Z0-9_-]*(?:[[:blank:]]+[a-zA-Z0-9_-]+)*|(?:[a-fA-F0-9]{6}|[0-9]{9})|(?:(?:bright|light)[[:blank:]_-]+)?rgba?\([[:blank:]0-9,.+-]+\))/i;
+    $params =~ s/[[:blank:]]+\z//;
+    my( $fg, $bg ) = CORE::split( /[[:blank:]]+on[[:blank:]]+/i, $params, 2 );
+    my @styles;
+    while( $fg =~ s/\A($style_re)(?:[[:blank:]]+|\z)// )
+    {
+        CORE::push( @styles, $1 );
+    }
+    my @trailing;
+    while( $fg =~ s/[[:blank:]]+($style_re)\z// )
+    {
+        CORE::unshift( @trailing, $1 );
+    }
+    CORE::push( @styles, @trailing );
+    return if( CORE::length( $fg ) && $fg !~ /\A$colour_re\z/ );
+    return if( defined( $bg ) && $bg !~ /\A$colour_re\z/ );
+    return if( !CORE::length( $fg ) && !@styles );
+    $def->{style} = CORE::join( '|', @styles ) if(@styles);
+    $def->{colour} = $fg if( CORE::length( $fg ) );
+    $def->{bgcolour} = $bg if( defined( $bg ) );
+    return( $def );
+}
+PERL
+        # NOTE: _colour_sgr()
+        _colour_sgr => <<'PERL',
+sub _colour_sgr
+{
+    my( $self, $opts ) = @_;
+    my $fg = $opts->{colour} || $opts->{color} || $opts->{fg_colour} || $opts->{fg_color} || $opts->{fgcolour} || $opts->{fgcolor};
+    my $bg = $opts->{bgcolour} || $opts->{bgcolor} || $opts->{bg_colour} || $opts->{bg_color};
+    my $styles =
+    {
+        # Bold and faint
+        b => 1, bold => 1, strong => 1, faint => 2,
+        # Italic
+        i => 3, italic => 3,
+        # Underline
+        u => 4, underline => 4, underlined => 4,
+        blink => 5,
+        # Reverse
+        r => 7, reverse => 7, reversed => 7,
+        # Concealed
+        c => 8, conceal => 8, concealed => 8,
+        # Strikethrough
+        strike => 9, striked => 9, striken => 9,
+    };
+
+    my $check_colour = sub
+    {
+        my( $col, $background ) = @_;
+        return if( !defined( $col ) || ref( $col ) || !CORE::length( $col ) );
+        $col =~ s/\A[[:blank:]]+|[[:blank:]]+\z//g;
+        $col =~ s/[[:blank:]_-]+/ /g unless( $col =~ /\(/ );
+        my $light = $col =~ s/\A(?:light|bright)[[:blank:]_-]+//i;
+        my( @rgb, $opacity );
+        my $named = 0;
+        if( $col =~ /\Argb[a]?\([[:blank:]]*([0-9]{1,3})[[:blank:]]*,[[:blank:]]*([0-9]{1,3})[[:blank:]]*,[[:blank:]]*([0-9]{1,3})(?:[[:blank:]]*,[[:blank:]]*([0-9]+(?:\.[0-9]+)?|\.[0-9]+))?[[:blank:]]*\)\z/i ||
+            $col =~ /\Argb[a]?\([[:blank:]]*([0-9]{3})([0-9]{3})([0-9]{3})(?:[[:blank:]]*,[[:blank:]]*([0-9]+(?:\.[0-9]+)?|\.[0-9]+))?[[:blank:]]*\)\z/i )
+        {
+            @rgb = ( $1, $2, $3 );
+            $opacity = $4;
+        }
+        elsif( $col =~ /\A[0-9]{9}\z/ )
+        {
+            @rgb = $col =~ /([0-9]{3})/g;
+        }
+        elsif( $col =~ /\A[a-zA-Z][a-zA-Z0-9]*(?: [a-zA-Z0-9]+)*\z/ || $col =~ /\A[0-9a-fA-F]{6}\z/ )
+        {
+            # Prefer an actual named light colour, where available.
+            my $name = $col;
+            $name =~ s/ //g if( $name =~ / .* / );
+            my $light_name = "light $col";
+            $light_name =~ s/ //g if( $light_name =~ / .* / );
+            my $ref = $light ? $self->colour_to_rgb( $light_name ) : undef;
+            $light = 0 if( ref( $ref ) eq 'HASH' );
+            $ref ||= $self->colour_to_rgb( $name );
+            if( ref( $ref ) eq 'HASH' )
+            {
+                @rgb = @$ref{qw( red green blue )};
+                $named = 1;
+            }
+            elsif( $col =~ /\A[0-9a-fA-F]{6}\z/ )
+            {
+                @rgb = map{ CORE::hex( $_ ) } $col =~ /(..)/g;
+            }
+        }
+        return if( @rgb != 3 || CORE::grep( !defined( $_ ) || $_ !~ /\A[0-9]{1,3}\z/ || $_ > 255, @rgb ) );
+        $opacity //= $light ? 0.5 : 1;
+        return if( $opacity < 0 || $opacity > 1 );
+
+        # opacity * original + (1-opacity)*background = resulting pixel
+        # https://stackoverflow.com/a/746934/4814971
+        # The default is a white background.
+        # A light named colour is lightened towards white if no named variant exists.
+        $background = [255, 255, 255] if( !$background || ( $named && $light ) );
+        for( my $i = 0; $i < 3; $i++ )
+        {
+            $rgb[$i] = CORE::int( $opacity * $rgb[$i] + ( 1 - $opacity ) * $background->[$i] + 0.5 );
+        }
+        return( \@rgb );
+    };
+
+    # Resolve the background before blending the foreground.
+    my $bg_rgb = defined( $bg ) && CORE::length( $bg ) ? $check_colour->( $bg ) : undef;
+    my $fg_rgb = defined( $fg ) && CORE::length( $fg ) ? $check_colour->( $fg, $bg_rgb ) : undef;
+    return( '' ) if( ( defined( $bg ) && CORE::length( $bg ) && !$bg_rgb ) || ( defined( $fg ) && CORE::length( $fg ) && !$fg_rgb ) );
+
+    my( @params, @params8 );
+    foreach my $entry ( [38, $fg_rgb], [48, $bg_rgb] )
+    {
+        my( $prefix, $rgb ) = @$entry;
+        next if( !$rgb );
+        # The indexed ANSI palette uses a 6 by 6 by 6 colour cube and a grey ramp,
+        # rather than RGB332 bit packing.
+        my @levels = (0, 95, 135, 175, 215, 255);
+        my( @indices, $distance );
+        $distance = 0;
+        foreach my $channel (@$rgb)
+        {
+            my $index = 0;
+            for( my $i = 1; $i < 6; $i++ )
+            {
+                $index = $i if( CORE::abs( $channel - $levels[$i] ) < CORE::abs( $channel - $levels[$index] ) );
+            }
+            CORE::push( @indices, $index );
+            $distance += ( $channel - $levels[$index] ) ** 2;
+        }
+        my $index = 16 + 36 * $indices[0] + 6 * $indices[1] + $indices[2];
+        if($distance)
+        {
+            # The closest point on the grey ramp is determined by the mean channel value.
+            my $i = CORE::int( ( ( $rgb->[0] + $rgb->[1] + $rgb->[2] ) / 3 - 8 ) / 10 + 0.5 );
+            $i = 0 if( $i < 0 );
+            $i = 23 if( $i > 23 );
+            my $grey = 8 + 10 * $i;
+            my $d = ( $rgb->[0] - $grey ) ** 2 + ( $rgb->[1] - $grey ) ** 2 + ( $rgb->[2] - $grey ) ** 2;
+            $index = 232 + $i if( $d < $distance );
+        }
+        CORE::push( @params8, CORE::sprintf( '%d;5;%d', $prefix, $index ) );
+        CORE::push( @params, CORE::sprintf( '%d;2;%d;%d;%d', $prefix, @$rgb ) );
+    }
+    if( defined( $opts->{style} ) && !ref( $opts->{style} ) )
+    {
+        foreach my $s ( CORE::split( /\|/, $opts->{style} ) )
+        {
+            $s =~ s/\A[[:blank:]]+|[[:blank:]]+\z//g;
+            next unless( CORE::exists( $styles->{lc($s)} ) );
+            CORE::push( @params, $styles->{lc($s)} );
+            # Add styles to the indexed sequence only when a colour was provided.
+            CORE::push( @params8, $styles->{lc($s)} ) if(@params8);
+        }
+    }
+    return( ( @params8 ? "\e[" . CORE::join( ';', @params8 ) . 'm' : '' ) . ( @params ? "\e[" . CORE::join( ';', @params ) . 'm' : '' ) );
+}
+PERL
         # NOTE: _deep_clone()
         _deep_clone => <<'PERL',
 # sub _deep_clone() is a XS method. This fallback is only reached when the XS component could not be loaded.
@@ -9311,6 +9492,18 @@ sub _is_scalar
     return(0) if( scalar( @_ ) < 2 );
     return(0) if( !defined( $_[1] ) );
     return( ( Scalar::Util::reftype( $_[1] ) // '' ) eq 'SCALAR' ? 1 : 0 );
+}
+PERL
+        # NOTE: _is_text()
+        _is_text => <<'PERL',
+sub _is_text
+{
+    return(0) if( scalar( @_ ) < 2 );
+    require overload;
+    return(0) if( !defined( $_[1] ) || ( ref( $_[1] ) && !overload::Method( $_[1], '""' ) ) );
+    my $text = "$_[1]";
+    return(0) if( $text =~ /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/ );
+    return( ( $_[2] || $text =~ /\S/u ) ? 1 : 0 );
 }
 PERL
         # NOTE: _is_tty()
@@ -11604,273 +11797,15 @@ PERL
         colour_format => <<'PERL',
 sub colour_format
 {
-    my $self = shift( @_ );
-    # style, colour or color and text
-    my $opts = shift( @_ );
+    my( $self, $opts ) = @_;
     return( $self->error( "Parameter hash provided is not an hash reference." ) ) if( !$self->_is_hash( $opts ) );
-    my $this = $self->_obj2h;
-    # To make it possible to use either text or message property
-    $opts->{text} = CORE::delete( $opts->{message} ) if( CORE::length( $opts->{message} ) && !CORE::length( $opts->{text} ) );
-    return( $self->error( "No text was provided to format." ) ) if( !CORE::length( $opts->{text} ) );
-
-    $opts->{colour} //= CORE::delete( $opts->{color} ) || CORE::delete( $opts->{fg_colour} ) || CORE::delete( $opts->{fg_color} ) || CORE::delete( $opts->{fgcolour} ) || CORE::delete( $opts->{fgcolor} );
-    $opts->{bgcolour} //= CORE::delete( $opts->{bgcolor} ) || CORE::delete( $opts->{bg_colour} ) || CORE::delete( $opts->{bg_color} );
-
-    my $bold      = "\e[1m";
-    my $underline = "\e[4m";
-    my $reverse   = "\e[7m";
-    my $normal    = "\e[m";
-    my $cls       = "\e[H\e[2J";
-    my $styles =
-    {
-        # Bold
-        b       => 1,
-        bold    => 1,
-        strong  => 1,
-        # Italic
-        i       => 3,
-        italic  => 3,
-        # Underline
-        u       => 4,
-        underline => 4,
-        underlined => 4,
-        blink   => 5,
-        # Reverse
-        r       => 7,
-        reverse => 7,
-        reversed => 7,
-        # Concealed
-        c       => 8,
-        conceal => 8,
-        concealed => 8,
-        strike  => 9,
-        striked  => 9,
-        striken  => 9,
-    };
-
-    my $round = sub
-    {
-        my( $num ) = @_;
-        my $res;
-        if( $num >= 0 )
-        {
-            $res = CORE::int( $num + 0.5 );
-        }
-        else
-        {
-            $res = -CORE::int( -$num + 0.5 );
-        }
-        return( $res );
-    };
-
-    my $convert_24_To_8bits = sub
-    {
-        my( $r, $g, $b ) = @_;
-        return( ( POSIX::floor( $r * 7 / 255 ) << 5 ) +
-                ( POSIX::floor( $g * 7 / 255 ) << 2 ) +
-                ( POSIX::floor( $b * 3 / 255 ) ) 
-              );
-    };
-
-    # opacity * original + (1-opacity)*background = resulting pixel
-    # https://stackoverflow.com/a/746934/4814971
-    my $colour_with_alpha = sub
-    {
-        my( $r, $g, $b, $a, $bg ) = @_;
-        ## Assuming a white background (255)
-        my( $bg_r, $bg_g, $bg_b ) = ( 255, 255, 255 );
-        if( ref( $bg ) eq 'HASH' )
-        {
-            ( $bg_r, $bg_g, $bg_b ) = @$bg{qw( red green blue )};
-        }
-        $r = $round->( ( $a * $r ) + ( ( 1 - $a ) * $bg_r ) );
-        $g = $round->( ( $a * $g ) + ( ( 1 - $a ) * $bg_g ) );
-        $b = $round->( ( $a * $b ) + ( ( 1 - $a ) * $bg_b ) );
-        return( [$r, $g, $b] );
-    };
-
-    my $check_colour = sub
-    {
-        my $col = shift( @_ );
-        # $colours or $bg_colours
-        my $map = shift( @_ );
-        my $code;
-        my $light;
-        # Example: 'light red' or 'light_red'
-        if( $col =~ /^(?:(?<light>bright|light)[[:blank:]\_]+)?
-        (?<colour>
-            (?:[a-zA-Z]+)(?:[[:blank:]]+\w+)?
-            |
-            (?<rgb_type>rgb[a]?)\([[:blank:]]*(?<red>\d{1,3})[[:blank:]]*\,[[:blank:]]*(?<green>\d{1,3})[[:blank:]]*\,[[:blank:]]*(?<blue>\d{1,3})
-            (?:[[:blank:]]*\,[[:blank:]]*(?<opacity>\d(?:\.\d+)?))?[[:blank:]]*
-            \)
-        )$/xi )
-        {
-            my %regexp = %+;
-            ( $light, $col ) = ( $+{light}, $+{colour} );
-            if( CORE::length( $+{rgb_type} ) &&
-                CORE::length( $+{red} ) &&
-                CORE::length( $+{green} ) &&
-                CORE::length( $+{blue} ) )
-            {
-                if( $+{opacity} || $light )
-                {
-                    my $opacity = CORE::length( $+{opacity} )
-                        ? $+{opacity}
-                        : $light
-                            ? 0.5
-                            : 1;
-                    $col = CORE::sprintf( 'rgba(%03d%03d%03d,%.1f)', $+{red}, $+{green}, $+{blue}, $opacity );
-                }
-                else
-                {
-                    $col = CORE::sprintf( 'rgb(%03d%03d%03d)', $+{red}, $+{green}, $+{blue} );
-                }
-            }
-            else
-            {
-            }
-        }
-        elsif( $col =~ /^(?<rgb_type>rgb[a]?)\([[:blank:]]*(?<red>\d{1,3})[[:blank:]]*\,[[:blank:]]*(?<green>\d{1,3})[[:blank:]]*\,[[:blank:]]*(?<blue>\d{1,3})[[:blank:]]*(?:\,[[:blank:]]*(?<opacity>\d(?:\.\d+)?))?[[:blank:]]*\)$/i )
-        {
-            if( $+{opacity} )
-            {
-                $col = CORE::sprintf( 'rgba(%03d%03d%03d,%.1f)', $+{red}, $+{green}, $+{blue}, $+{opacity} );
-            }
-            else
-            {
-                $col = CORE::sprintf( '%03d%03d%03d', $+{red}, $+{green}, $+{blue} );
-            }
-        }
-        else
-        {
-        }
-
-        my $col_ref;
-        if( $col =~ /^rgb[a]?\((?<red>\d{3})(?<green>\d{3})(?<blue>\d{3})\)$/i )
-        {
-            $col_ref = {};
-            %$col_ref = %+;
-            return({
-                _24bits => [@$col_ref{qw( red green blue )}],
-                _8bits => $convert_24_To_8bits->( @$col_ref{qw( red green blue )} )
-            });
-        }
-        # Treating opacity to make things lighter; not ideal, but standard scheme
-        elsif( $col =~ /^rgba\((?<red>\d{3})(?<green>\d{3})(?<blue>\d{3})[[:blank:]]*\,[[:blank:]]*(?<opacity>\d(?:\.\d)?)\)$/i )
-        {
-            $col_ref = {};
-            %$col_ref = %+;
-            if( $+{opacity} )
-            {
-                my $opacity = $+{opacity};
-                my $bg;
-                if( $opts->{bgcolour} )
-                {
-                    $bg = $self->colour_to_rgb( $opts->{bgcolour} );
-                }
-                my $new_col = $colour_with_alpha->( @$col_ref{qw( red green blue )}, $opacity, $bg );
-                @$col_ref{qw( red green blue )} = @$new_col;
-            }
-            return({
-                _24bits => [@$col_ref{qw( red green blue )}],
-                _8bits => $convert_24_To_8bits->( @$col_ref{qw( red green blue )} )
-            });
-        }
-        elsif( $self->__message( 109, "Checking if rgb value exists for colour '$col'" ) &&
-               ( $col_ref = $self->colour_to_rgb( $col ) ) )
-        {
-            # $code = $map->{ $col };
-            return({
-                _24bits => [@$col_ref{qw( red green blue )}],
-                _8bits => $convert_24_To_8bits->( @$col_ref{qw( red green blue )} )
-            });
-        }
-        else
-        {
-            return( {} );
-        }
-#         my $is_bg = ( CORE::substr( $code, 0, 1 ) == 4 );
-#         if( CORE::length( $code ) && $light )
-#         {
-#             ## If the colour is a background colour, replace 4 by 10 (e.g.: 42 becomes 103)
-#             ## and if foreground colour, replace 3 by 9
-#             CORE::substr( $code, 0, 1 ) = ( $is_bg ? 10 : 9 );
-#         }
-#         return( $code );
-    };
-    my $data = [];
-    my $data8 = [];
-    my $params = [];
-    # 8 bits parameters compatible
-    my $params8 = [];
-    if( $opts->{colour} || $opts->{color} || $opts->{fgcolour} || $opts->{fgcolor} || $opts->{fg_colour} || $opts->{fg_color} )
-    {
-        $opts->{colour} ||= CORE::delete( $opts->{color} ) || CORE::delete( $opts->{fg_colour} ) || CORE::delete( $opts->{fg_color} ) || CORE::delete( $opts->{fgcolour} ) || CORE::delete( $opts->{fgcolor} );
-        # my $col_ref = $check_colour->( $opts->{colour}, $colours );
-        my $col_ref = $check_colour->( $opts->{colour} );
-        # CORE::push( @$params, $col ) if( CORE::length( $col ) );
-        if( scalar( keys( %$col_ref ) ) )
-        {
-            CORE::push( @$params8, sprintf( '38;5;%d', $col_ref->{_8bits} ) );
-            CORE::push( @$params, sprintf( '38;2;%d;%d;%d', @{$col_ref->{_24bits}} ) );
-        }
-        else
-        {
-        }
-    }
-    if( $opts->{bgcolour} || $opts->{bgcolor} || $opts->{bg_colour} || $opts->{bg_color} )
-    {
-        $opts->{bgcolour} ||= CORE::delete( $opts->{bgcolor} ) || CORE::delete( $opts->{bg_colour} ) || CORE::delete( $opts->{bg_color} );
-        # my $col_ref = $check_colour->( $opts->{bgcolour}, $bg_colours );
-        my $col_ref = $check_colour->( $opts->{bgcolour} );
-        ## CORE::push( @$params, $col ) if( CORE::length( $col ) );
-        if( scalar( keys( %$col_ref ) ) )
-        {
-            CORE::push( @$params8, sprintf( '48;5;%d', $col_ref->{_8bits} ) );
-            CORE::push( @$params, sprintf( '48;2;%d;%d;%d', @{$col_ref->{_24bits}} ) );
-        }
-        else
-        {
-        }
-    }
-    if( $opts->{style} )
-    {
-        my $those_styles = [CORE::split( /\|/, $opts->{style} )];
-        foreach my $s ( @$those_styles )
-        {
-            if( CORE::exists( $styles->{lc($s)} ) )
-            {
-                CORE::push( @$params, $styles->{lc($s)} );
-                # We add the 8 bits compliant version only if any colour was provided, i.e.
-                # This is not just a style definition
-                CORE::push( @$params8, $styles->{lc($s)} ) if( scalar( @$params8 ) );
-            }
-        }
-    }
-    CORE::push( @$data, "\e[" . CORE::join( ';', @$params8 ) . "m" ) if( scalar( @$params8 ) );
-    CORE::push( @$data, "\e[" . CORE::join( ';', @$params ) . "m" ) if( scalar( @$params ) );
-    # If the text contains libe breaks, we must stop the formatting before, or else there would be an ugly formatting on the entire screen following the line break
-    if( scalar( @$params ) && $opts->{text} =~ /\n+/ )
-    {
-        my $text_parts = [CORE::split( /\n/, $opts->{text} )];
-        my $fmt = CORE::join( '', @$data );
-        my $fmt8 = CORE::join( '', @$data8 );
-        for( my $i = 0; $i < scalar( @$text_parts ); $i++ )
-        {
-            # Empty due to \n repeated
-            next if( !CORE::length( $text_parts->[$i] ) );
-            $text_parts->[$i] = $fmt . $text_parts->[$i] . $normal;
-        }
-        $opts->{text} = CORE::join( "\n", @$text_parts );
-        CORE::push( @$data, $opts->{text} );
-    }
-    else
-    {
-        CORE::push( @$data, $opts->{text} );
-        CORE::push( @$data, $normal ) if( scalar( @$params ) );
-    }
-    return( CORE::join( '', @$data ) );
+    # To make it possible to use either text or message property.
+    my $text = CORE::length( $opts->{text} ) ? $opts->{text} : $opts->{message};
+    return( $self->error( "No text was provided to format." ) ) if( !CORE::length( $text ) );
+    my $fmt = $self->_colour_sgr( $opts );
+    return( $text ) if( !CORE::length( $fmt ) );
+    # Stop formatting before line breaks and preserve empty lines, including trailing ones.
+    return( $text =~ s/([^\n]+)(?=\n|\z)/$fmt$1\e[m/gr );
 }
 PERL
         # NOTE: colour_max_depth()
@@ -11883,26 +11818,18 @@ sub colour_open { return( shift->_set_get( 'colour_open', @_ ) ); }
 PERL
         # NOTE: colour_parse()
         colour_parse => <<'PERL',
-# Term definition:
-# - delimiter is one or more characters used to delimit the start and end of a formatting tag
-# - tag: is a container of colour formatting parameters whose perimeter is marked by 'delimiter'. It is also a closing tag, such as </>, or {/} or custom ones specified.
+# A delimiter consists of one or more characters marking a tag boundary.
+# A tag contains formatting parameters, or closes a scope, as in {/} or </>.
 sub colour_parse
 {
     my $self = shift( @_ );
-    my $txt  = join( '', @_ );
-    my $this  = $self->_obj2h;
-    my @opens = ( '{', '<' );
-    my @closes = ( '}', '>' );
+    my $txt = CORE::join( '', @_ );
+    my %pairs = ( '{' => '}', '<' => '>' );
     my $cust_open = $self->colour_open;
     my $cust_close = $self->colour_close;
-    # If we have custom open / close delimiters, we must make sure we have even pairs
-    # Custom or explicit open and close delimiters replace our prospective set of delimiters, i.e. instead of guessing, we are given explicit delimiters to use.
-    if( defined( $cust_open ) &&
-        length( $cust_open ) &&
-        defined( $cust_close ) &&
-        length( $cust_close ) && 
-        !ref( $cust_open ) &&
-        !ref( $cust_close ) )
+    # Custom or explicit delimiters replace the prospective set.
+    if( defined( $cust_open ) && !ref( $cust_open ) && CORE::length( $cust_open ) &&
+        defined( $cust_close ) && !ref( $cust_close ) && CORE::length( $cust_close ) )
     {
         if( $cust_open eq $cust_close )
         {
@@ -11910,655 +11837,150 @@ sub colour_parse
         }
         else
         {
-            @opens  = ( $cust_open );
-            @closes = ( $cust_close );
+            %pairs = ( $cust_open => $cust_close );
         }
     }
-    # This will prevent an opening delimiter such as '{' to be inadvertently caught as a perl string declaration if a dollar sign '$' is prepended, such as '${blue}Hello world{/}'
-    my $open  = join( '|', map( quotemeta( $_ ), @opens ) );
-    my $close = join( '|', map( quotemeta( $_ ), @closes ) );
-    # Create a quick map of open delimiter to its corresponding closing one
-    my $map = {}; @$map{ @opens } = @closes;
+    # A dollar sign before an opening curly brace or square bracket prevents
+    # a Perl variable from being interpreted as a formatting tag.
+    my $open_re = CORE::join( '|', map{ ( /\A[\{\[]/ ? '(?<!\$)' : '' ) . quotemeta( $_ ) } sort keys %pairs );
+    my $token_re = qr/($open_re)(?=[a-zA-Z\/])/;
+    return( $txt ) if( $txt !~ /$token_re/ );
     my $force_tty = $self->force_tty;
     my $is_tty = defined( $force_tty ) ? $force_tty : $self->_is_tty;
     $self->__message( 120, "Is tty enabled ? ", ( $is_tty ? 'yes' : 'no' ) );
     my $max_depth = $self->colour_max_depth // 10;
     my $normal = "\e[m";
+    my $out = '';
+    my @stack;
+    my $overflow = 0;
+    my $applied = '';
+    my $desired = '';
+    my $chosen;
+    my %no_close;
+    my %formats;
 
-    my $colour_re = qr{
-        (?:
-            (?:bright|light)
-            [[:blank:]]+
-        )?
-        (?:
-            (?:
-                [a-zA-Z]+
-                (?:[[:blank:]]+[\w\-]+)?
-            )
-            |
-            (?:
-                rgb[a]?\(
-                    [[:blank:]]*\d{1,3}[[:blank:]]*\,
-                    [[:blank:]]*\d{1,3}[[:blank:]]*\,
-                    [[:blank:]]*\d{1,3}[[:blank:]]*
-                    (?:\,[[:blank:]]*\d(?:\.\d)?)?
-                    [[:blank:]]*
-                \)
-            )
-            |
-            (?:
-                rgb[a]?\(
-                    (?<red>\d{3})
-                    (?<green>\d{3})
-                    (?<blue>\d{3})
-                    (?:
-                        [[:blank:]]*\,[[:blank:]]*
-                        (?<opacity>
-                            \d(?:\.\d)?
-                        )
-                    )?
-                \)
-            )
-        )
-    }x;
-    my $style_re = qr/(?:bold|faint|italic|underline|blink|reverse|conceal|strike)/;
-
-    # NOTE: colour_format()
-    my $colour_format = sub
+    my $append_text = sub
     {
-        # style, colour or color and text
-        my $opts = shift( @_ );
-        # To make it possible to use either text or message property
-        # $opts->{text} = CORE::delete( $opts->{message} ) if( CORE::length( $opts->{message} ) && !CORE::length( $opts->{text} ) );
-
-        $opts->{colour} //= CORE::delete( $opts->{color} ) || CORE::delete( $opts->{fg_colour} ) || CORE::delete( $opts->{fg_color} ) || CORE::delete( $opts->{fgcolour} ) || CORE::delete( $opts->{fgcolor} );
-        $opts->{bgcolour} //= CORE::delete( $opts->{bgcolor} ) || CORE::delete( $opts->{bg_colour} ) || CORE::delete( $opts->{bg_color} );
-
-        my $bold      = "\e[1m";
-        my $underline = "\e[4m";
-        my $reverse   = "\e[7m";
-        my $normal    = "\e[m";
-        my $cls       = "\e[H\e[2J";
-        my $styles =
+        my( $text ) = @_;
+        return if( !CORE::length( $text ) );
+        if( !$is_tty )
         {
-            # Bold
-            b       => 1,
-            bold    => 1,
-            strong  => 1,
-            # Italic
-            i       => 3,
-            italic  => 3,
-            # Underline
-            u       => 4,
-            underline => 4,
-            underlined => 4,
-            blink   => 5,
-            # Reverse
-            r       => 7,
-            reverse => 7,
-            reversed => 7,
-            # Concealed
-            c       => 8,
-            conceal => 8,
-            concealed => 8,
-            strike  => 9,
-            striked  => 9,
-            striken  => 9,
-        };
-
-        my $round = sub
+            $out .= $text;
+            return;
+        }
+        foreach my $part ( CORE::split( /(\n)/, $text, -1 ) )
         {
-            my( $num ) = @_;
-            my $res;
-            if( $num >= 0 )
+            next if( !CORE::length( $part ) );
+            if( $part eq "\n" )
             {
-                $res = CORE::int( $num + 0.5 );
+                $out .= $normal if( CORE::length( $applied ) );
+                $applied = '';
             }
-            else
+            elsif( $applied ne $desired )
             {
-                $res = -CORE::int( -$num + 0.5 );
-            }
-            return( $res );
-        };
-
-        # NOTE: convert_24_To_8bits()
-        my $convert_24_To_8bits = sub
-        {
-            my( $r, $g, $b ) = @_;
-            return( ( POSIX::floor( $r * 7 / 255 ) << 5 ) +
-                    ( POSIX::floor( $g * 7 / 255 ) << 2 ) +
-                    ( POSIX::floor( $b * 3 / 255 ) ) 
-                  );
-        };
-
-        # NOTE: colour_with_alpha()
-        # opacity * original + (1-opacity)*background = resulting pixel
-        # https://stackoverflow.com/a/746934/4814971
-        my $colour_with_alpha = sub
-        {
-            my( $r, $g, $b, $a, $bg ) = @_;
-            ## Assuming a white background (255)
-            my( $bg_r, $bg_g, $bg_b ) = ( 255, 255, 255 );
-            if( ref( $bg ) eq 'HASH' )
-            {
-                ( $bg_r, $bg_g, $bg_b ) = @$bg{qw( red green blue )};
-            }
-            $r = $round->( ( $a * $r ) + ( ( 1 - $a ) * $bg_r ) );
-            $g = $round->( ( $a * $g ) + ( ( 1 - $a ) * $bg_g ) );
-            $b = $round->( ( $a * $b ) + ( ( 1 - $a ) * $bg_b ) );
-            return( [$r, $g, $b] );
-        };
-
-        # NOTE: check_colour()
-        my $check_colour = sub
-        {
-            my $col = shift( @_ );
-            # $colours or $bg_colours
-            my $map = shift( @_ );
-            my $code;
-            my $light;
-            # Example: 'light red' or 'light_red'
-            if( $col =~ m{
-                ^(?:
-                    (?<light>bright|light)
-                    [[:blank:]\_\-]+
-                )?
-                (?<colour>
-                    (?:
-                        (?:[a-zA-Z]+)(?:[[:blank:]]+\w+)?
-                    )
-                    |
-                    (?:
-                        (?<rgb_type>
-                            rgb[a]?
-                        )
-                        \(
-                            [[:blank:]]*(?<red>\d{1,3})[[:blank:]]*\,
-                            [[:blank:]]*(?<green>\d{1,3})[[:blank:]]*\,
-                            [[:blank:]]*(?<blue>\d{1,3})[[:blank:]]*
-                            (?:
-                                \,[[:blank:]]*
-                                (?<opacity>\d(?:\.\d+)?)
-                            )?
-                            [[:blank:]]*
-                        \)
-                    )
-                )$
-            }xi )
-            {
-                my %regexp = %+;
-                ( $light, $col ) = ( $+{light}, $+{colour} );
-                if( CORE::length( $+{rgb_type} ) &&
-                    CORE::length( $+{red} ) &&
-                    CORE::length( $+{green} ) &&
-                    CORE::length( $+{blue} ) )
+                # Additional nested formatting can be applied without a reset.
+                # When a scope ends, restore the full parent formatting before further text.
+                if( CORE::index( $desired, $applied ) == 0 )
                 {
-                    if( $+{opacity} || $light )
-                    {
-                        my $opacity = CORE::length( $+{opacity} )
-                            ? $+{opacity}
-                            : $light
-                                ? 0.5
-                                : 1;
-                        $col = CORE::sprintf( 'rgba(%03d%03d%03d,%.1f)', $+{red}, $+{green}, $+{blue}, $opacity );
-                    }
-                    else
-                    {
-                        $col = CORE::sprintf( 'rgb(%03d%03d%03d)', $+{red}, $+{green}, $+{blue} );
-                    }
-                }
-            }
-            elsif( $col =~ m{
-                ^
-                (?<rgb_type>rgb[a]?)
-                \(
-                    [[:blank:]]*(?<red>\d{1,3})[[:blank:]]*\,
-                    [[:blank:]]*(?<green>\d{1,3})[[:blank:]]*\,
-                    [[:blank:]]*(?<blue>\d{1,3})[[:blank:]]*
-                    (?:
-                        \,[[:blank:]]*
-                        (?<opacity>
-                            \d(?:\.\d+)?
-                        )
-                    )?
-                    [[:blank:]]*
-                \)$
-            }xi )
-            {
-                if( $+{opacity} )
-                {
-                    $col = CORE::sprintf( 'rgba(%03d%03d%03d,%.1f)', $+{red}, $+{green}, $+{blue}, $+{opacity} );
+                    $out .= CORE::substr( $desired, CORE::length( $applied ) );
                 }
                 else
                 {
-                    $col = CORE::sprintf( '%03d%03d%03d', $+{red}, $+{green}, $+{blue} );
+                    $out .= $normal . $desired;
                 }
+                $applied = $desired;
             }
+            $out .= $part;
+        }
+    };
 
-            my $col_ref;
-            if( $col =~ /^rgb[a]?\((?<red>\d{3})(?<green>\d{3})(?<blue>\d{3})\)$/i )
+    # Walk the original string once, keeping the actual nesting depth on a stack.
+    # Once an opening and closing delimiter are confirmed, they never change.
+    my $cursor = 0;
+    while( $txt =~ /$token_re/g )
+    {
+        my $open = $1;
+        my $start = $-[0];
+        my $after = $+[0];
+        my $close = $pairs{$open};
+        my $closing = '/' . $close;
+        if( CORE::substr( $txt, $after, CORE::length( $closing ) ) eq $closing )
+        {
+            next if( !@stack && !$overflow );
+            $append_text->( CORE::substr( $txt, $cursor, $start - $cursor ) );
+            $cursor = $after + CORE::length( $closing );
+            pos( $txt ) = $cursor;
+            if($overflow)
             {
-                $col_ref = {};
-                %$col_ref = %+;
-                return({
-                    _24bits => [@$col_ref{qw( red green blue )}],
-                    _8bits => $convert_24_To_8bits->( @$col_ref{qw( red green blue )} )
-                });
-            }
-            # Treating opacity to make things lighter; not ideal, but standard scheme
-            elsif( $col =~ m{
-                ^rgba
-                \(
-                    (?<red>\d{3})
-                    (?<green>\d{3})
-                    (?<blue>\d{3})
-                    (?:
-                        [[:blank:]]*\,[[:blank:]]*
-                        (?<opacity>
-                            \d(?:\.\d)?
-                        )
-                    )?
-                \)$
-                }xi )
-            {
-                $col_ref = {};
-                %$col_ref = %+;
-                if( $+{opacity} )
-                {
-                    my $opacity = $+{opacity};
-                    my $bg;
-                    if( $opts->{bgcolour} )
-                    {
-                        $bg = $self->colour_to_rgb( $opts->{bgcolour} );
-                    }
-                    my $new_col = $colour_with_alpha->( @$col_ref{qw( red green blue )}, $opacity, $bg );
-                    @$col_ref{qw( red green blue )} = @$new_col;
-                }
-                return({
-                    _24bits => [@$col_ref{qw( red green blue )}],
-                    _8bits => $convert_24_To_8bits->( @$col_ref{qw( red green blue )} )
-                });
-            }
-            elsif( $self->__message( 109, "Checking if rgb value exists for colour '$col'" ) &&
-                   ( $col_ref = $self->colour_to_rgb( $col ) ) )
-            {
-                # $code = $map->{ $col };
-                return({
-                    _24bits => [@$col_ref{qw( red green blue )}],
-                    _8bits => $convert_24_To_8bits->( @$col_ref{qw( red green blue )} )
-                });
+                $overflow--;
+                $append_text->( CORE::substr( $txt, $start, $cursor - $start ) );
             }
             else
             {
-                return({});
+                my $frame = CORE::pop( @stack );
+                $append_text->( CORE::substr( $txt, $start, $cursor - $start ) ) if( $frame->{literal} );
+                CORE::substr( $desired, $frame->{parent_length} ) = '';
             }
-        };
-
-        my $data    = [];
-        my $data8   = [];
-        my $params  = [];
-        # 8 bits parameters compatible
-        my $params8 = [];
-        if( $opts->{colour} ||
-            $opts->{color} ||
-            $opts->{fgcolour} ||
-            $opts->{fgcolor} ||
-            $opts->{fg_colour} ||
-            $opts->{fg_color} )
-        {
-            $opts->{colour} ||= CORE::delete( $opts->{color} ) || CORE::delete( $opts->{fg_colour} ) || CORE::delete( $opts->{fg_color} ) || CORE::delete( $opts->{fgcolour} ) || CORE::delete( $opts->{fgcolor} );
-            # my $col_ref = $check_colour->( $opts->{colour}, $colours );
-            my $col_ref = $check_colour->( $opts->{colour} );
-            # CORE::push( @$params, $col ) if( CORE::length( $col ) );
-            if( scalar( keys( %$col_ref ) ) )
-            {
-                CORE::push( @$params8, sprintf( '38;5;%d', $col_ref->{_8bits} ) );
-                CORE::push( @$params, sprintf( '38;2;%d;%d;%d', @{$col_ref->{_24bits}} ) );
-            }
+            next;
         }
-        if( $opts->{bgcolour} ||
-        $opts->{bgcolor} ||
-        $opts->{bg_colour} ||
-        $opts->{bg_color} )
+        next if( CORE::substr( $txt, $after, 1 ) eq '/' || $no_close{$open} );
+        my $end = CORE::index( $txt, $close, $after );
+        # The angle-bracket delimiter must not terminate a hash-like fat comma.
+        while( $close eq '>' && $end > $after && CORE::substr( $txt, $end - 1, 1 ) eq '=' )
         {
-            $opts->{bgcolour} ||= CORE::delete( $opts->{bgcolor} ) || CORE::delete( $opts->{bg_colour} ) || CORE::delete( $opts->{bg_color} );
-            # my $col_ref = $check_colour->( $opts->{bgcolour}, $bg_colours );
-            my $col_ref = $check_colour->( $opts->{bgcolour} );
-            ## CORE::push( @$params, $col ) if( CORE::length( $col ) );
-            if( scalar( keys( %$col_ref ) ) )
-            {
-                CORE::push( @$params8, sprintf( '48;5;%d', $col_ref->{_8bits} ) );
-                CORE::push( @$params, sprintf( '48;2;%d;%d;%d', @{$col_ref->{_24bits}} ) );
-            }
+            $end = CORE::index( $txt, $close, $end + 1 );
         }
-        if( $opts->{style} )
+        if( $end < 0 )
         {
-            my $those_styles = [CORE::split( /\|/, $opts->{style} )];
-            foreach my $s ( @$those_styles )
-            {
-                if( CORE::exists( $styles->{lc($s)} ) )
-                {
-                    CORE::push( @$params, $styles->{lc($s)} );
-                    # We add the 8 bits compliant version only if any colour was provided, i.e.
-                    # This is not just a style definition
-                    CORE::push( @$params8, $styles->{lc($s)} ) if( scalar( @$params8 ) );
-                }
-            }
+            $no_close{$open} = 1;
+            next;
         }
-        CORE::push( @$data, "\e[" . CORE::join( ';', @$params8 ) . "m" ) if( scalar( @$params8 ) );
-        CORE::push( @$data, "\e[" . CORE::join( ';', @$params ) . "m" ) if( scalar( @$params ) );
-        return( $data );
-    };
-
-    # NOTE: process_params()
-    my $process_params = sub
-    {
-        my( $params ) = @_;
-        return if( !defined( $params ) || !length( $params // '' ) );
-        my $def = {};
-        # Example: bold green underline on black
-        if( $params =~ m{
-            ^[[:blank:]]*
-            (?:
-                (?<style1>$style_re)
-                [[:blank:]]+
-            )?
-            (?<fg_colour>$colour_re)
-            (?:
-                [[:blank:]]+
-                (?<style2>$style_re)
-            )?
-            (?:
-                [[:blank:]]+on[[:blank:]]+
-                (?<bg_colour>$colour_re)
-            )?
-            [[:blank:]]*$
-            }xi )
+        my $params = CORE::substr( $txt, $after, $end - $after );
+        my $tag_end = $end + CORE::length( $close );
+        # A tag header cannot cross a line break or contain another opening delimiter.
+        # Leave incomplete or malformed headers as literal text.
+        my $malformed = $params =~ /[\r\n]/ || CORE::index( $params, $open ) >= 0;
+        if( !defined( $chosen ) )
         {
-            my $style = $+{style1} || $+{style2};
-            my $fg = $+{fg_colour};
-            my $bg = $+{bg_colour};
-            $def = 
-            {
-                style     => $style,
-                colour    => $fg,
-                bg_colour => $bg,
-            };
-            $self->__message( 120, "\$process_params->(): Params regular expression matched -> ", sub{ $self->Module::Generic::dump( $def ) } );
+            $chosen = $open;
+            $token_re = qr/(\Q$open\E)(?=[a-zA-Z\/])/;
+            $token_re = qr/(?<!\$)(\Q$open\E)(?=[a-zA-Z\/])/ if( $open =~ /\A[\{\[]/ );
+        }
+        $append_text->( CORE::substr( $txt, $cursor, $start - $cursor ) );
+        $cursor = $tag_end;
+        pos( $txt ) = $cursor;
+        if( $overflow || @stack >= $max_depth )
+        {
+            $overflow++;
+            $append_text->( CORE::substr( $txt, $start, $cursor - $start ) );
+            next;
+        }
+        my $fmt;
+        if( CORE::exists( $formats{$params} ) )
+        {
+            $fmt = $formats{$params};
         }
         else
         {
-            $self->__message( 120, "\$process_params->(): Params regular expression failed to match. Trying to eval '$params' instead." );
-            # Only allow characters that make sense for hash-like parameters.
-            # This forbids variables, code blocks, Perl ops, backticks, etc.
-            if( $params =~ /[^a-zA-Z0-9_,\=>\s\h[:blank:]'"\|\(\)\.\-]/ )
-            {
-                $self->__message( 120, "\$process_params->(): Illegal characters found inside eval." );
-                return;
-            }
-            # illegal functions that have no business being here, and could pass through the previous check
-            elsif( $params =~ /\b(?:
-                    qx|system|open|exec|fork|require|use|eval|do|
-                    package|sub|BEGIN|UNITCHECK|CHECK|INIT|END|
-                    readpipe|sysopen|unlink|rename|chmod|chown|utime|truncate|mkdir|rmdir|opendir|readdir|closedir|glob
-                )\b/i )
-            {
-                $self->__message( 120, "\$process_params->(): Illegal functions used inside eval." );
-                return;
-            }
-
-            local $SIG{__WARN__} = sub{};
-            local $SIG{__DIE__} = sub{};
-            local $@;
-            my @res = eval( $params );
-            $self->__message( 120, "\$process_params->(): evaluating '$params' produced -> ", sub{ $self->Module::Generic::dump( \@res ) } );
-            $def = { @res } if( scalar( @res ) && !( scalar( @res ) % 2 ) );
-            if( $@ || ref( $def ) ne 'HASH' )
-            {
-                my $err = $@ || "Invalid styling \"${params}\"";
-                $self->__message( 120, "\$process_params->(): Error evaluating '$params' -> $@" );
-                $def = {};
-            }
+            my $def = $malformed ? undef : $self->_colour_params( $params );
+            $fmt = $def ? ( $is_tty ? $self->_colour_sgr( $def ) : '' ) : undef;
+            # Bound the per-call cache; sequential tags often use the same formatting.
+            $formats{$params} = $fmt if( CORE::keys( %formats ) < 256 );
         }
-
-        if( scalar( keys( %$def ) ) )
+        CORE::push( @stack, { parent_length => CORE::length( $desired ), literal => !defined( $fmt ) } );
+        if( defined( $fmt ) )
         {
-            $self->__message( 120, "\$process_params->(): colour definition is: ", sub{ $self->Module::Generic::dump( $def ) } );
-            my $ref = $colour_format->( $def );
-            $self->__message( 120, "\$process_params->(): Returning -> ", sub{ $self->Module::Generic::dump( $ref ) } );
-            return if( !$ref || !scalar( @$ref ) );
-            return( $ref );
+            $desired .= $fmt;
         }
-        $self->__message( 120, "\$process_params->(): Returning nothing." );
-        return;
-    };
-
-    # NOTE: parse()
-    my $parse;
-    $parse = sub
-    {
-        # $chunk is the text from position $pos until the end of the string, as provided by parent
-        my $chunk   = shift( @_ );
-        my $args    = shift( @_ ) || {};
-        my $copy    = $chunk;
-        my $out     = '';
-        my $level   = $args->{level} // 1;
-        my $counter = $args->{counter} // 0;
-        return( $chunk ) if( $level > $max_depth );
-        my( $open_d, $close_d );
-        # If we are given specific open and close delimiter use them, otherwise, use our list of candidates.
-        # This only happens the first time we hist the text to parse and search for those delimiters.
-        # Afterward, as a rule, we always stick to the same delimiters used. The user cannot mix delimiters in the same string.
-        # We create Regexp object on purpose, so we can differentiate from plain string later in our code.
-        # The initial '$open' and '$close' are simple strings, not Regexp object, so we can differentiate them:
-        # Regexp -> confirmed open and close delimiters
-        # Non-Regexp -> prospective open and close delimiters
-        # Once the open and close delimiters are confirmed they never change.
-#         $open_d  = $args->{open}  ? ( ref( $args->{open} )  ? $args->{open}  : qr{(?<open_d>\Q$args->{open}\E)} ) : $open;
-#         $close_d = $args->{close} ? ( ref( $args->{close} ) ? $args->{close} : qr{?<close_d>\Q$args->{close})} )  : $close;
-        $open_d  = $args->{open}  ? $args->{open}  : $open;
-        $close_d = $args->{close} ? $args->{close} : $close;
-        $self->__message( 120, "\$parse->() [LEVEL ${level}]: Using \$open_d '$open_d', and \$close_d '$close_d' with closing counter '$counter'" );
-        $self->__message( 120, "\$parse->() [LEVEL ${level}]: Processing string '", ( $chunk // 'undef' ), "'" );
-        $self->__message( 120, "\$parse->() [LEVEL ${level}]: Have we inherited some formatting ? ", ( $args->{format} ? sub{ ' yes -> ' . $self->Module::Generic::dump( $args->{format} ) } : 'no' ) );
-        # We found our closing mark
-        if( defined( $args->{open} ) &&
-            defined( $args->{close} ) &&
-            $chunk =~ s/^(?<content>.*?)(${open_d}\/${close_d})// )
+        else
         {
-            my $content = $+{content};
-            $self->__message( 120, "\$parse->() [LEVEL ${level}]: Text '", ( $copy // 'undef' ), "' is now '", ( $chunk // 'undef' ), "' and \$content is '", ( $content // 'undef' ), "' after removing a closing tag '$2'" );
-            $self->__message( 120, "\$parse->() [LEVEL ${level}]: Found some text content followed by a close tag '$2'. Checking if captured content contains an open one within data -> '", ( $content // 'undef' ), "'." );
-            # Whether the parameters are in the form of 'bold underline red' or "style => 'bold', colour => 'red'", either way, the parameters must start with an alphabetic character. No space is allowed.
-            # Also, since the opening delimiter may have more than 1 character, we check if the first character is '{' or '['.
-            my $open_re = ( substr( $open_d, 0, 2 ) eq quotemeta('{') || substr( $open_d, 0, 2 ) eq quotemeta('[') )
-                ? "(?<!\\\$)${open_d}"
-                : $open_d;
-            if( $content =~ /${open_re}(?=[a-zA-Z]+)/ )
-            {
-                # Found an opening delimiter before our closing tag, returning the text untouched.
-                $self->__message( 120, "\$parse->() [LEVEL ${level}]: Found an opening delimiter before our closing tag in text content captured (", ( $content // 'undef' ), "), most likely embedded formatting, continuing." );
-                $chunk = $copy;
-            }
-            elsif( !$is_tty )
-            {
-                $out = $content;
-            }
-            else
-            {
-                $self->__message( 120, "\$parse->() [LEVEL ${level}]: No undesired open delimiter found. Do we have formatting ? ", ( $args->{format} ? 'yes' : 'no' ) );
-                if( my $fmt_ref = $args->{format} )
-                {
-                    # We cannot make the assumption that there are any formatting parameters found, and returned by $process_params
-                    # If there is nothing, then there is nothing to format, and we return the text as is.
-                    if( !scalar( @$fmt_ref ) )
-                    {
-                        # We do not format the $content
-                    }
-                    else
-                    {
-                        $self->__message( 120, "\$parse->() [LEVEL ${level}]: Formatting was passed down to us, using it -> ", sub{ $self->Module::Generic::dump( $fmt_ref ) } );
-                        my $fmt = CORE::join( '', @$fmt_ref );
-                        # We differentiate text with and without new lines, because if there are multiple lines, we skip the empty ones.
-                        # However, if there are no multiple line, we surround that (possibly empty) line with the formatting and the normaliser.
-                        if( index( $content, "\n" ) != -1 )
-                        {
-                            my $text_parts = [CORE::split( /\n/, $content )];
-                            for( my $i = 0; $i < scalar( @$text_parts ); $i++ )
-                            {
-                                # Empty due to \n repeated
-                                next if( !CORE::length( $text_parts->[$i] ) );
-                                $text_parts->[$i] = $fmt . $text_parts->[$i] . $normal;
-                            }
-                            $content = CORE::join( "\n", @$text_parts );
-                        }
-                        else
-                        {
-                            $content = $fmt . $content . $normal;
-                        }
-                    }
-                }
-                else
-                {
-                    # Only add a normaliser matching the closing tag we found IF there were valid colouring parameters, otherwise we would be adding normaliser where it is not needed.
-                    $content = $content . ( $counter ? $normal : '' );
-                }
-                # We reduce the closing tag counter since we found one.
-                $counter-- if( $counter > 0 );
-                $self->__message( 120, "\$parse->() [LEVEL ${level}]: \$content is now '", quotemeta( $content // 'undef' ), "'." );
-                $out = $content;
-                # We can only use this once, and if we do not remove it now, it would be used again later in our code...
-                delete( $args->{format} );
-                # Continue, since we got a closing tag
-            }
+            $append_text->( CORE::substr( $txt, $start, $cursor - $start ) );
         }
-        $copy = $chunk;
-        # Capture the opening delimiter, and everything after, then check that what came after contains a closing delimiter.
-        # We have to do this in two steps, because we cannot use an hash reference in the first part of the regular expression, such as:
-        # s{^(?<before>.*?)(?<open>$open)(?<params>[a-zA-Z]+)(?:<more_params>.*?)(?<close>$map->{ \1 })}
-        # So, we need to do this in two steps
-        $self->__message( 120, "\$parse->() [LEVEL ${level}]: Checking for some text followed by an opening delimiter, and possibly the begining of some parameters from the string '", ( $chunk // 'undef' ), "'" );
-        # Special case for '{' or '['
-        # Since the opening delimiter may have more than 1 character, we check if the first character is '{' or '['.
-        my $open_re = ( substr( $open_d, 0, 2 ) eq quotemeta('{') || substr( $open_d, 0, 2 ) eq quotemeta('[') )
-            ? "(?<!\\\$)${open_d}"
-            : $open_d;
-        $chunk =~ s{^(?<before>.*?)(?<open>$open_re)(?<params>[a-zA-Z]+)(?<remaining>.*?)$}
-        {
-            my $re = { %+ };
-            $self->__message( 120, "\$parse->() [LEVEL ${level}]: Found -> ", sub{ $self->Module::Generic::dump( $re ) } );
-            # Unless the open and close delimiters have already been set and confirmed, i.e. they have been passed as arguments, we set them as Regexp now.
-            unless( $args->{open_d} )
-            {
-                $open_d  = quotemeta( $re->{open} );
-                $close_d = quotemeta( $map->{ $re->{open} } );
-            }
-            my $before    = $re->{before};
-            my $params    = $re->{params};
-            my $remaining = $re->{remaining};
-            # We have been provided with an open and close delimiter, which means we are in a $level > 1, and we have some colour formatting, and we found a closing tag in the leading text chunk, so we need to wrap that leading text in the given colour formatting.
-            if( exists( $args->{open} ) &&
-                exists( $args->{close} ) &&
-                defined( $args->{open} ) &&
-                defined( $args->{close} ) &&
-                $before =~ /${open_d}\/${close_d}/ )
-            {
-                $self->__message( 120, "The leading text has a closing tag, so we append the normaliser \$normal" );
-                my( $before_close, $after_close ) = split( /${open_d}\/${close_d}/, $before, 2 );
-                if( !$is_tty )
-                {
-                    $out .= $before_close . $after_close;
-                }
-                elsif( $args->{format} )
-                {
-                    my $fmt = CORE::join( '', @{$args->{format}} );
-                    my $text_parts = [CORE::split( /\n/, $before_close )];
-                    for( my $i = 0; $i < scalar( @$text_parts ); $i++ )
-                    {
-                        # Empty due to \n repeated
-                        next if( !CORE::length( $text_parts->[$i] ) );
-                        $text_parts->[$i] = $fmt . $text_parts->[$i] . $normal;
-                    }
-                    $before_close = CORE::join( "\n", @$text_parts );
-                    $out .= $before_close . ( $after_close // '' );
-                }
-                else
-                {
-                    $out .= ( $before_close // '' ) . $normal . ( $after_close // '' );
-                }
-                # We reduce the closing tag counter, since we just found one.
-                $counter-- if( $counter > 0 );
-            }
-            else
-            {
-                $out .= $before;
-            }
-
-            $self->__message( 120, "\$parse->() [LEVEL ${level}]: Checking remaining text '", ( $remaining // 'undef' ), "'" );
-            # Closing delimiter for the open tag
-            if( $remaining =~ s/^(?<more_params>.*?)${close_d}// )
-            {
-                my $params2 = $+{more_params};
-                $self->__message( 120, "\$parse->() [LEVEL ${level}]: Found more formatting parameters '", ( $params2 // 'undef' ), "' followed by a closing delimiter." );
-                # We search for another opening delimiter, which would be an error, since we are not closed yet, but could happen.
-                if( $params2 =~ /(?:$open_d)(?=[a-zA-Z]+)/ )
-                {
-                    $self->__message( 120, "\$parse->() [LEVEL ${level}]: The 'remaining' part contains some opening delimiter, so it seems there is a user-error. Returning the backed up string '", ( $copy // 'undef' ), "'" );
-                    $copy;
-                }
-                else
-                {
-                    # Ok, found parameters + close delimiter
-                    $params .= $params2;
-                    $self->__message( 120, "\$parse->() [LEVEL ${level}]: Ok, we found some more parameters in the 'remaining' capture. \$params is now '", ( $params // 'undef' ), "'. Calling \$process_params->()" );
-                    # Get back an array reference of formatting.
-                    my $fmt = $process_params->( $params );
-                    $self->__message( 120, "\$parse->() [LEVEL ${level}]: \$process_params->() returned -> ", sub{ $self->Module::Generic::dump( $fmt ) } );
-                    $self->__message( 120, "\$parse->() [LEVEL ${level}]: Calling ourself recursively to parse the rest of the string caught in 'remaining' -> '", ( $remaining // 'undef' ), "'" );
-                    my $rv = $parse->( $remaining => {
-                        open    => $open_d,
-                        close   => $close_d,
-                        # We pass the colour formatting that will be applied on the text our next round of parsing will extract
-                        format  => $fmt,
-                        level   => ( $level + 1 ),
-                        # We keep track of the number of valid open tags we got, so we can decide to remove any usless one (if its corresponding open tag was improper), or to replace them with a normaliser
-                        counter => ( $fmt ? ( $counter + 1 ) : $counter ),
-                    });
-                    $self->__message( 120, "\$parse->() [LEVEL ${level}]: Our recursive run returned '", quotemeta( $rv // 'undef' ), "'" );
-                    $rv;
-                }
-            }
-            # We could not find a close delimiter; we call the whole thing off
-            else
-            {
-                $self->__message( 120, "\$parse->() [LEVEL ${level}]: Failed to find a closing delimier in the 'remaining' capture. This is a user-error. Stopping here, and returning the text unaltered -> '", ( $copy // 'undef' ), "'" );
-                $copy;
-            }
-            # Or, we search for a closing delimiter
-            # Once we have the closing delimiter, we get the colour formatting the the parmeters in between.
-        }gexs;
-        $out .= $chunk;
-        $self->__message( 120, "\$parse->() [LEVEL ${level}]: Resulting output is so far '", quotemeta( $out // 'undef' ), "'" );
-
-        if( $is_tty && exists( $args->{format} ) && defined( $args->{format} ) )
-        {
-            $self->__message( 120, "\$parse->() [LEVEL ${level}]: Some colour formatting was passed down to us. Applying it now." );
-            $out = CORE::join( '', @{$args->{format}} ) . $out;
-        }
-        # Also ensure that any closing tag leftovers are replaced by the special formatter $normal. $normal closes formatting, so using it is safe.
-        # We do this only if we inherited a previously identified opening and closing delimiter; OR
-        # if we have not inherited any, but identified it earlier
-        if( ( $args->{open} && $args->{close} ) ||
-            ( $open_d && $close_d && $open_d ne $open ) )
-        {
-            $self->__message( 120, "\$parse->() [LEVEL ${level}]: Removing possible closing tags from string '", quotemeta( $out // 'undef' ), "'" );
-            $out =~ s/(?:${open_d}\/${close_d})/$normal/;
-        }
-
-        $self->__message( 120, "\$parse->() [LEVEL ${level}]: Done. Returning the final resulting formatted string '", quotemeta( $out // 'undef' ), "'" );
-        return( $out );
-    };
-    return( $parse->( $txt ) );
+    }
+    $append_text->( CORE::substr( $txt, $cursor ) );
+    # Unclosed formatting must never leak into subsequent terminal output.
+    $out .= $normal if( CORE::length( $applied ) );
+    return( $out );
 }
 PERL
         # NOTE: colour_to_rgb()
@@ -12621,22 +12043,9 @@ sub coloured
     my $self = shift( @_ );
     my $pref = shift( @_ );
     my $text = CORE::join( '', @_ );
-    my $this  = $self->_obj2h;
-    my( $style, $fg, $bg );
-    ## my $colour_re = qr/(?:(?:bright|light)[[:blank:]])?[a-zA-Z]+/;
-    my $colour_re = qr/(?:(?:bright|light)[[:blank:]])?(?:[a-zA-Z]+(?:[[:blank:]]+[\w\-]+)?|rgb[a]?\([[:blank:]]*\d{1,3}[[:blank:]]*\,[[:blank:]]*\d{1,3}[[:blank:]]*\,[[:blank:]]*\d{1,3}[[:blank:]]*(?:\,[[:blank:]]*\d(?:\.\d)?)?[[:blank:]]*\))/;
-    my $style_re = qr/(?:bold|faint|italic|underline|blink|reverse|conceal|strike)/;
-    if( $pref =~ /^(?:(?<style1>$style_re)[[:blank:]]+)?(?<fg_colour>$colour_re)(?:[[:blank:]]+(?<style2>$style_re))?(?:[[:blank:]]+on[[:blank:]]+(?<bg_colour>$colour_re))?$/i )
-    {
-        $style = $+{style1} || $+{style2};
-        $fg = $+{fg_colour};
-        $bg = $+{bg_colour};
-        return( $self->colour_format({ text => $text, style => $style, colour => $fg, bg_colour => $bg }) );
-    }
-    else
-    {
-        return( '' );
-    }
+    my $def = $self->_colour_params( $pref );
+    return( '' ) if( !$def );
+    return( $self->colour_format({ %$def, text => $text }) );
 }
 PERL
         # NOTE: dump_hex()
@@ -13798,7 +13207,7 @@ Quick way to create a class with feature-rich methods
 
 =head1 VERSION
 
-    v1.9.2
+    v1.9.3
 
 =head1 DESCRIPTION
 
@@ -13897,7 +13306,7 @@ This reduces memory footprint when the method is not used.
 
 The marker to be used to set the closing of a command line colour sequence.
 
-Defaults to ">"
+When unset, C<}> and C<< > >> are prospective closing delimiters; see L</colour_parse>.
 
 =head2 colour_closest
 
@@ -13935,15 +13344,15 @@ The value for the foreground colour.
 
 Valid value can be a colour name, an rgb value like C<255255255>, a rgb annotation like C<rgb(255, 255, 255)> or a rgba annotation like C<rgba(255,255,255,0.5)>
 
-A colour can be preceded by the words C<light> or C<bright> to provide slightly lighter colour where supported.
+A colour can be preceded by C<light> or C<bright>. A named light variant is used where available; otherwise a named colour is blended halfway towards white.
 
-Similarly, if an rgba value is provided, and the opacity is less than 1, this is equivalent to using the keyword C<light>
+For RGB values, C<light> and C<bright> imply 50% opacity unless opacity is explicitly supplied. RGB channels must be between 0 and 255, and opacity between 0 and 1 inclusive. Foreground opacity is blended against the background supplied in the same formatting definition, or white by default.
 
-It returns the text properly formatted to be outputted in a terminal.
+It returns the text properly formatted to be outputted in a terminal. The supplied hash reference is not modified. Invalid colour values result in unformatted text, and line breaks, including trailing ones, are preserved.
 
 =item * C<style>
 
-The possible values are: I<bold>, I<italic>, I<underline>, I<blink>, I<reverse>, I<conceal>, I<strike>
+The possible values are: I<bold>, I<faint>, I<italic>, I<underline>, I<blink>, I<reverse>, I<conceal>, I<strike>
 
 =back
 
@@ -13953,7 +13362,7 @@ This is an on-demand private method, which means it only exist as a string, and 
 
 This reduces memory footprint when the method is not used.
 
-Set or get the maximum level of recursion when processing colourised debugging message with L</message_colour>
+Set or get the maximum nesting depth of colour formatting scopes when processing messages with L</colour_parse>. The default is 10. Sequential scopes do not count towards this limit. A value of zero disables parsing.
 
 =head2 colour_open
 
@@ -13963,7 +13372,7 @@ This reduces memory footprint when the method is not used.
 
 The marker to be used to set the opening of a command line colour sequence.
 
-Defaults to "<"
+When unset, C<{> and C<< < >> are prospective opening delimiters; see L</colour_parse>.
 
 =head2 colour_parse
 
@@ -13998,7 +13407,7 @@ would return a string with the words C<everyone! This is> in bold red characters
 
 The default prospective delimiters are C<{>, C<}>, C<< < >>, and C<< > >>. Those default delimiters can be overriden by setting alternate ones using the methods L</colour_open>, and L</colour_close>.
 
-Delimiters must be non-empty scalar strings and should not be identical to avoid ambiguity (a warning is issued if they are). Once a delimiter pair is chosen for a string, it is used consistently throughout parsing, and all other delimiter candidates are ignored for that parse run; mixed delimiters, such as C<{> and C<<>, are treated as literal content unless they match the current delimiter pair.
+Delimiters must be non-empty scalar strings and should not be identical to avoid ambiguity (a warning is issued if they are). Once a delimiter pair is chosen for a string, it is used consistently throughout parsing, and all other delimiter candidates are ignored for that parse run; mixed delimiters, such as C<{> and C<< < >>, are treated as literal content unless they match the current delimiter pair.
 
 Tags, that are made up of an opening and closing delimiters are used to specify a colouring style, such as C<bold>, C<underline>, and colours, such as C<red>, C<rgb(255,255,255)>. As shown above, C<colour_parse> supports two syntaxes for colour parameters.
 
@@ -14016,7 +13425,7 @@ Uses Perl-like key-value pairs to specify styles and colours.
 
     {style => 'bold', color => 'red'}
 
-Only a subset of plain scalar values is allowed. Attempting to use Perl expressions is not supported. Invalid or unsafe input is treated as literal.
+Only literal key-value pairs are accepted. Keys are identifiers and values are single- or double-quoted strings (without interpolation or escape processing), or unquoted tokens made up of letters, digits, underscores, full stops and hyphens. A trailing comma is allowed. Delimiters and line breaks cannot occur inside a parameter header; the fat comma C<< => >> is recognised when using angle brackets. Perl expressions and function calls are never evaluated. Malformed headers are preserved as literal text.
 
 =back
 
@@ -14025,7 +13434,7 @@ Tags must start with an alphabetic character (style or colour name) immediately 
     { bold red}   # INVALID, literal
     {bold red}    # VALID
 
-The method supports nested tags up to a maximum default depth of 10, but can be changed using the method L</colour_max_depth>, and handles malformed tags gracefully by either ignoring them or treating them as literal text. In non-TTY environments (influenced by L</force_tty> or terminal detection with L</_is_tty>), formatting tags are stripped, and only the content is returned.
+The method supports nested tags up to a default depth of 10, configurable with L</colour_max_depth>. The parent formatting is restored when a nested scope ends. Formatting is suspended across line breaks and always reset at the end of the returned text. Empty scopes emit no ANSI codes, and adjacent equivalent scopes can be coalesced. In non-TTY environments (influenced by L</force_tty> or terminal detection with L</_is_tty>), recognised tags within the depth limit are stripped without emitting ANSI codes. Existing escape sequences in the input are not sanitised.
 
 Perl variables like C<${variable}> are preserved as literal text, as the method ensures that C<{> or C<[> preceded by a C<$> is not treated as a formatting tag.
 
@@ -14036,6 +13445,8 @@ The following styles are supported:
 =over 4
 
 =item * C<bold> (or C<b>, C<strong>): Bold text (ANSI: C<\e[1m>).
+
+=item * C<faint>: Faint text (ANSI: C<\e[2m>).
 
 =item * C<italic> (or C<i>): Italic text (ANSI: C<\e[3m>).
 
@@ -14051,7 +13462,7 @@ The following styles are supported:
 
 =back
 
-Multiple styles can be combined in key-value syntax using C<|>, such as C<< style => 'bold|italic' >>.
+Multiple styles can be combined in key-value syntax using C<|>, such as C<< style => 'bold|italic' >>. Natural syntax also accepts multiple leading and trailing styles, or a style without a colour.
 
 =head3 Supported colours
 
@@ -14067,7 +13478,7 @@ Colours can be specified as:
 
 =back
 
-Both 8-bit (C<38;5;NNN> or C<48;5;NNN>) and 24-bit (C<38;2;R;G;B> or C<48;2;R;G;B>) ANSI codes are generated for compatibility.
+Both 8-bit (C<38;5;NNN> or C<48;5;NNN>) and 24-bit (C<38;2;R;G;B> or C<48;2;R;G;B>) ANSI codes are generated for compatibility. The indexed colour is selected from the standard 216-colour cube and 24 greys, using the nearest squared RGB distance.
 
 =head3 Delimiter Rules
 
@@ -14089,73 +13500,75 @@ Both 8-bit (C<38;5;NNN> or C<48;5;NNN>) and 24-bit (C<38;2;R;G;B> or C<48;2;R;G;
 
 =over 4
 
-=item * Invalid tags (e.g., C<{in valid}>) are ignored, and their content is returned without formatting.
+=item * Syntactically valid tags with unknown or invalid colour values (e.g., C<{in valid}>) are transparent scopes. Their delimiters are removed, but their content retains any existing parent formatting.
+
+=item * Malformed parameter syntax and incomplete tag headers are preserved as literal text.
 
 =item * Stray closing tags (e.g., C<{/}>) are treated as literal text.
 
-=item * Unclosed tags (e.g., C<{bold red}text>) apply formatting to the remaining text.
+=item * Unclosed tags (e.g., C<{bold red}text>) apply formatting to the remaining text, with a final ANSI reset.
 
-=item * Excessive nesting (beyond 10 levels) results in partial formatting up to the limit, with remaining tags treated as literal.
+=item * Excessive nesting results in partial formatting up to the configured limit, with the deeper subtree treated as literal content until its closing tag. Subsequent scopes are processed normally.
 
-=item * Out-of-range RGB values (e.g., C<rgb(300,-1,260)>) are ignored, and the tag is treated as literal.
+=item * Out-of-range RGB or opacity values invalidate the colour definition; no additional ANSI formatting is generated.
 
 =back
 
 =head3 Examples
 
-    my $m = Module::Generic->new;
+    my $m = Module::Generic->new( force_tty => 1 );
 
 =over 4
 
 =item * Basic formatting with key-value syntax:
 
     $m->colour_parse( "Hello {style => 'bold', color => 'red'}world{/}" );
-    # Returns: "Hello \e[38;5;224;1m\e[38;2;255;0;0;1mworld\e[m"
+    # Returns: "Hello \e[38;5;196;1m\e[38;2;255;0;0;1mworld\e[m"
 
 =item * Compact syntax with background colour:
 
     $m->colour_parse( "Text {bold light red on white}coloured{/} here" );
-    # Returns: "Text \e[38;5;224;48;5;255;1m\e[38;2;255;0;0;48;2;255;255;255;1mcoloured\e[m here"
+    # Returns: "Text \e[38;5;210;48;5;231;1m\e[38;2;255;128;128;48;2;255;255;255;1mcoloured\e[m here"
 
 =item * Nested formatting:
 
     $m->colour_parse( "Outer {bold red}inner {underline green}green{/} text{/}" );
-    # Returns: "Outer \e[38;5;224;1m\e[38;2;255;0;0;1minner \e[38;5;28;4m\e[38;2;0;255;0;4mgreen\e[m text\e[m"
+    # Returns: "Outer \e[38;5;196;1m\e[38;2;255;0;0;1minner \e[38;5;46;4m\e[38;2;0;255;0;4mgreen\e[m\e[38;5;196;1m\e[38;2;255;0;0;1m text\e[m"
 
 =item * RGB and RGBA colours:
 
     $m->colour_parse( "Blue {underline rgb(0,0,255)}text{/}" );
-    # Returns: "Blue \e[38;5;3;4m\e[38;2;0;0;255;4mtext\e[m"
+    # Returns: "Blue \e[38;5;21;4m\e[38;2;0;0;255;4mtext\e[m"
     $m->colour_parse( "Red {bold rgba(255,0,0,0.5)}text{/}" );
-    # Returns: "Red \e[38;5;237;1m\e[38;2;255;128;128;1mtext\e[m" (blended with white background)
+    # Returns: "Red \e[38;5;210;1m\e[38;2;255;128;128;1mtext\e[m" (blended with white background)
 
 =item * Preserving Perl variables and literal braces:
 
     $m->colour_parse( 'Code ${variable} here' );
     # Returns: "Code ${variable} here"
     $m->colour_parse( "{bold red}code { x: 1 } here{/}" );
-    # Returns: "\e[38;5;224;1m\e[38;2;255;0;0;1mcode { x: 1 } here\e[m"
+    # Returns: "\e[38;5;196;1m\e[38;2;255;0;0;1mcode { x: 1 } here\e[m"
 
 =item * Malformed tags:
 
     $m->colour_parse( "{in valid}text{/}" );
     # Returns: "text"
     $m->colour_parse( "{bold red}missing close" );
-    # Returns: "\e[38;5;224;1m\e[38;2;255;0;0;1mmissing close"
+    # Returns: "\e[38;5;196;1m\e[38;2;255;0;0;1mmissing close\e[m"
 
-Be careful that in this last example, if the colour formatting is not closed, the active colour formatting will affect any subsequent output lines.
+In this last example, the final reset prevents the active colour formatting from affecting subsequent output.
 
 =item * Deep nesting:
 
     $m->colour_parse( "{bold red}{underline green}{underline green}deep{/}{/}{/}" );
-    # Returns: "\e[38;5;224;1m\e[38;2;255;0;0;1m\e[38;5;28;4m\e[38;2;0;255;0;4m\e[38;5;28;4m\e[38;2;0;255;0;4mdeep\e[m\e[m\e[m"
+    # Returns: "\e[38;5;196;1m\e[38;2;255;0;0;1m\e[38;5;46;4m\e[38;2;0;255;0;4m\e[38;5;46;4m\e[38;2;0;255;0;4mdeep\e[m"
 
 =item * Custom delimiters:
 
     $m->colour_open( '[[');
     $m->colour_close(']]' );
     $m->colour_parse( "Text [[bold red]]coloured[[/]]" );
-    # Returns: "Text \e[38;5;224;1m\e[38;2;255;0;0;1mcoloured\e[m"
+    # Returns: "Text \e[38;5;196;1m\e[38;2;255;0;0;1mcoloured\e[m"
 
 =item * Non-TTY environment (formatting stripped):
 
@@ -14167,7 +13580,7 @@ Be careful that in this last example, if the colour formatting is not closed, th
 
 Note that this method uses ANSI escape codes for formatting, which may not be supported by all terminals.
 
-And, in non-TTY environments, all formatting is stripped, and only the content within tags is returned. This is particularly necessary if, instead of displaying those messages in a terminal, you redirect the output to a file.
+In non-TTY environments, recognised formatting tags are stripped, while literal and malformed tags are preserved. This is particularly necessary if, instead of displaying those messages in a terminal, you redirect the output to a file.
 
 This method returns a string with ANSI escape codes applied for valid formatting tags, or the content with tags stripped in non-TTY environments. Malformed or unrecognised tags are either ignored or treated as literal text.
 
@@ -15371,6 +14784,14 @@ than to write:
 Provided with some value and a string representing an operator, or an array reference of operators, and this will return true if the value is an object that has the specified operator, or operators in case of an array reference of operators provided, overloaded.
 
 It returns false otherwise.
+
+=head2 _colour_params
+
+Parses natural colour preferences or literal hash-like parameter lists and returns a hash reference, or C<undef> for malformed syntax. Shared by L</colour_parse> and L</coloured>. No parameter text is evaluated as Perl code.
+
+=head2 _colour_sgr
+
+Returns the ANSI SGR prefix for a colour and style definition, or an empty string for an invalid or empty definition. Shared by L</colour_parse> and L</colour_format>.
 
 =head2 _deep_clone
 

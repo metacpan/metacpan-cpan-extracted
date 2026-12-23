@@ -36,14 +36,14 @@ my $PERL = do {
         ? grep {-f} map { File::Spec->catfile( $_, $^X ) } File::Spec->path
         : ();
 
-    $perl_on_path // File::Spec->rel2abs($^X);
+    $perl_on_path || File::Spec->rel2abs($^X);
 };
 
 sub perlc_ok {
     my %args = @_;
 
     my $name           = delete $args{name};
-    my $options        = delete $args{options} // [];
+    my $options        = delete $args{options} || [];
     my $allow_warnings = delete $args{allow_warnings};
     my $perlc          = delete $args{perlc};
 
@@ -73,7 +73,7 @@ sub perlc_ok {
     my ($printed_lib) = $perlc_run->{stdout} =~ /\A ([^\n]+) \n/x;
     my $default_name = defined $printed_lib ? "perlc_ok $printed_lib" : 'perlc_ok';
 
-    $TEST_BUILDER->ok( $is_passing, $name // $default_name );
+    $TEST_BUILDER->ok( $is_passing, $name || $default_name );
 
     if ( !$is_passing ) {
         my $summary
@@ -92,8 +92,8 @@ sub perlc_ok {
 sub _run_perlc {
     my %args = @_;
 
-    my $options = delete $args{options} // confess 'options is required';
-    my $perlc   = delete $args{perlc}   // confess 'perlc is required';
+    my $options = delete $args{options} or confess 'options is required';
+    my $perlc   = delete $args{perlc}   or confess 'perlc is required';
 
     confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
 
@@ -146,8 +146,8 @@ sub _format_wait_status {
 sub _format_failure {
     my %args = @_;
 
-    my $summary   = delete $args{summary}   // confess 'summary is required';
-    my $perlc_run = delete $args{perlc_run} // confess 'perlc_run is required';
+    my $summary   = delete $args{summary}   or confess 'summary is required';
+    my $perlc_run = delete $args{perlc_run} or confess 'perlc_run is required';
 
     confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
 

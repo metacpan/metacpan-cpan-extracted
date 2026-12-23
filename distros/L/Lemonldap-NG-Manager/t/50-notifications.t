@@ -10,6 +10,35 @@ eval { mkdir 't/notifications' };
 `rm -rf t/notifications/*`;
 require 't/test-lib.pm';
 
+# CSRF (#3876): a notification posted by a page of another origin, or with a
+# non-JSON media type, is refused
+{
+    my $notif =
+'{"date":"2099-12-31","uid":"dwho","reference":"CSRF","xml":"{\"title\":\"CSRF\"}"}';
+    my $res = browserRequest( 'POST', '/notifications/actives', '',
+        'text/plain; a=application/json', $notif );
+    is(
+        from_json( $res->[2]->[0] )->{error},
+        'Data is not JSON',
+        'Notification with non-JSON media type refused'
+    );
+    count(1);
+    foreach my $hdrs (
+        { 'Sec-Fetch-Site' => 'cross-site' },
+        { Origin           => 'https://evil.example.com' },
+      )
+    {
+        $res = browserRequest( 'POST', '/notifications/actives', '',
+            'application/json', $notif, %$hdrs );
+        is( $res->[0], 403, 'Cross-origin notification refused' );
+        count(1);
+    }
+    my @files = grep { !/^\./ } map { s#.*/##r } glob('t/notifications/*');
+    ok( !@files, 'No notification stored' )
+      or diag explain \@files;
+    count(1);
+}
+
 # Try to create a notification
 my $notif =
 '{"date":"2099-02-30","uid":"dwho","reference":"Test","xml":"{\"title\":\"Test\"}"}';

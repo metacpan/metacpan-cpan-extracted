@@ -17,7 +17,7 @@
         <div class="input-group-prepend">
           <span class="input-group-text"><label for="urlfield" class="mb-0"><i class="fa fa-link"></i></label></span>
         </div>
-        <input id="urlfield" name="url" type="text" class="form-control" value="<TMPL_VAR NAME="URL">" trplaceholder="URL / DNS" aria-required="true" autocomplete="url" />
+        <input id="urlfield" name="url" type="text" class="form-control" value="<TMPL_VAR NAME="URL" ESCAPE=HTML>" trplaceholder="URL / DNS" aria-required="true" autocomplete="url" />
       </div>
       <button type="submit" class="btn btn-success">
         <span class="fa fa-search"></span>
@@ -37,7 +37,7 @@
           <div class="card-title text-center bg-light text-dark"><b><span trspan="headers">HEADERS</span></b></div>
           <div class="card-text font-weight-bold m-2">
             <TMPL_LOOP NAME="HEADERS">
-              <TMPL_VAR NAME="key">: <TMPL_VAR NAME="value"><br/>
+              <TMPL_VAR NAME="key" ESCAPE=HTML>: <TMPL_VAR NAME="value" ESCAPE=HTML><br/>
             </TMPL_LOOP>
           </div>
         </div>
@@ -53,7 +53,7 @@
           <TMPL_IF NAME="GROUPS">
             <div class="card-title text-center bg-light text-dark"><b><span trspan="groups_sso">SSO GROUPS</span></b></div>
             <TMPL_LOOP NAME="GROUPS">
-            <div class="card-text text-left ml-2"><TMPL_VAR NAME="value"></div>
+            <div class="card-text text-left ml-2"><TMPL_VAR NAME="value" ESCAPE=HTML></div>
             </TMPL_LOOP>
           </TMPL_IF>
         </div>
@@ -74,8 +74,8 @@
             <tbody>
               <TMPL_LOOP NAME="MACROS">
                 <tr>
-                  <td scope="row"><TMPL_VAR NAME="key"></td>
-                  <td scope="row"><TMPL_VAR NAME="value"></td>
+                  <td scope="row"><TMPL_VAR NAME="key" ESCAPE=HTML></td>
+                  <td scope="row"><TMPL_VAR NAME="value" ESCAPE=HTML></td>
                 </tr>
               </TMPL_LOOP>
             </tbody>
@@ -101,8 +101,8 @@
               <tbody>
                 <TMPL_LOOP NAME="SUCCESS">
                 <tr>
-                  <td class="localeDate" scope="row" val="<TMPL_VAR NAME="utime">"></td>
-                  <td scope="row"><TMPL_VAR NAME="values"></td>
+                  <td class="localeDate" scope="row" val="<TMPL_VAR NAME="utime" ESCAPE=HTML>"></td>
+                  <td scope="row"><TMPL_VAR NAME="values" ESCAPE=HTML></td>
                 </tr>
                 </TMPL_LOOP>
               </tbody>
@@ -120,8 +120,8 @@
               <tbody>
                 <TMPL_LOOP NAME="FAILED">
                 <tr>
-                  <td class="localeDate" scope="row" val="<TMPL_VAR NAME="utime">"></td>
-                  <td scope="row"><TMPL_VAR NAME="values"></td>
+                  <td class="localeDate" scope="row" val="<TMPL_VAR NAME="utime" ESCAPE=HTML>"></td>
+                  <td scope="row"><TMPL_VAR NAME="values" ESCAPE=HTML></td>
                 </tr>
                 </TMPL_LOOP>
               </tbody>
@@ -146,8 +146,8 @@
               <tbody>
                 <TMPL_LOOP NAME="ATTRIBUTES">
                 <tr>
-                  <td scope="row"><TMPL_VAR NAME="key"></td>
-                  <td scope="row"><TMPL_VAR NAME="value"></td>
+                  <td scope="row"><TMPL_VAR NAME="key" ESCAPE=HTML></td>
+                  <td scope="row"><TMPL_VAR NAME="value" ESCAPE=HTML></td>
                 </tr>
                 </TMPL_LOOP>
               </tbody>

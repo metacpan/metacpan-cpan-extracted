@@ -4,7 +4,7 @@ package Lemonldap::NG::Handler::Lib::StatusConstants;
 use strict;
 use Exporter 'import';
 
-our $VERSION = '2.23.3';
+our $VERSION = '2.24.0';
 
 sub portalConsts {
     return {

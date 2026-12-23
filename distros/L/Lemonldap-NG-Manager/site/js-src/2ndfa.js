@@ -203,7 +203,7 @@ llapp.controller('SessionsExplorerCtrl', [
               session[key] = value.split('; ');
             }
             if (typeof session[key] !== 'object') {
-              if (hiddenAttributes.match(new RegExp('\b' + key + '\b'))) {
+              if (hiddenAttributes.split(/\s+/).indexOf(key) >= 0) {
                 session[key] = '********';
               } else if (key.match(/^(_utime|_lastAuthnUTime|_lastSeen|notification)$/)) {
                 session[key] = $scope.localeDate(value);

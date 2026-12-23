@@ -138,6 +138,32 @@ ok( !%h, "No remaining attributes" )
   or print STDERR Dumper( { 'Remaining attributes' => [ keys %h ] } );
 $count++;
 
+# Validation of oidcServiceDynamicRegistrationAllowedNetworks
+{
+    require Lemonldap::NG::Manager::Attributes;
+    my $test = Lemonldap::NG::Manager::Attributes::attributes()
+      ->{oidcServiceDynamicRegistrationAllowedNetworks}->{test};
+    foreach (
+        '',                                         'public',
+        'PUBLIC 10.1.0.0/16 192.168.1.10 fd00::/8', '0.0.0.0/0 ::/0'
+      )
+    {
+        ok( ( $test->($_) )[0], "Allowed networks '$_' accepted" );
+        $count++;
+    }
+    foreach (
+        'public 10.1.0.0/33',
+        'public internal',
+        '10.1.0.0/16 2001:db8::/129'
+      )
+    {
+        my ( $res, $msg ) = $test->($_);
+        ok( ( !$res and $msg =~ /^__malformedValue__/ ),
+            "Allowed networks '$_' refused" );
+        $count++;
+    }
+}
+
 done_testing($count);
 exit;
 

@@ -24,6 +24,29 @@ my $root = File::Spec->catdir($Bin, File::Spec->updir());
 my $site = File::Spec->catdir(tempdir(CLEANUP => 1), 'example');
 File::Copy::Recursive::dircopy(File::Spec->catdir($root, 'example'), $site) or plan skip_all => "Cannot copy the example: $!";
 
+# The example's configuration, as XML text, without its comments.
+#
+# A test that edits the configuration reads the file, changes it and writes it
+# back, and every such edit moves the comments that come after it.
+# Config::Abstraction hands the XML to XML::Simple, and when XML::SAX has only
+# its pure-Perl parser (XML::SAX::PurePerl, as on the CPAN Testers OpenBSD
+# smoker that reported 0.005.0) that parser fails with "End of data seen while
+# looking for close comment marker" for some offsets of a comment, though the
+# file is valid XML and XML::LibXML and xmllint accept it.  Whether a test hit
+# it then depended on the length of a temporary directory name.  Leaving the
+# comments out stops the tests depending on that, and they are not what the
+# tests look at.  This is a bug in XML::SAX::PurePerl, not in the configuration.
+sub conf_without_comments
+{
+	my $conf = shift;
+
+	open(my $in, '<', $conf) or die "$conf: $!";
+	my $xml = do { local $/; <$in> };
+	close($in);
+	$xml =~ s/<!--.*?-->//gs;
+	return $xml;
+}
+
 sub render
 {
 	my @args = @_;
@@ -73,10 +96,7 @@ like(render('page=table'), qr/^Status: 404 Not Found/m, 'the table helper is not
 	like(render('page=states'), qr/^Status: 404 Not Found/m, 'states is 404 when its module is not where it is looked for');
 
 	my $conf = File::Spec->catfile($site, 'conf', 'default');
-	open(my $in, '<', $conf) or die "$conf: $!";
-	local $/;
-	my $xml = <$in>;
-	close($in);
+	my $xml = conf_without_comments($conf);
 	$xml =~ s{(<name>states</name>)}{$1<directory>$moved</directory>} or die 'no states page in the configuration';
 	open(my $out, '>', $conf) or die "$conf: $!";
 	print $out $xml;
@@ -101,9 +121,7 @@ like(render('page=table'), qr/^Status: 404 Not Found/m, 'the table helper is not
 	unlike(render('page=states'), qr/<td>NY<\/td>/, 'states has no data when its module is not where it is looked for');
 
 	my $conf = File::Spec->catfile($site, 'conf', 'default');
-	open(my $in, '<', $conf) or die "$conf: $!";
-	my $xml = do { local $/; <$in> };
-	close($in);
+	my $xml = conf_without_comments($conf);
 	$xml =~ s{(<name>states</name>)(\s*<description>List)}{$1<directory>$moved</directory>$2} or die 'no states driver in the configuration';
 	open(my $out, '>', $conf) or die "$conf: $!";
 	print $out $xml;
@@ -120,9 +138,7 @@ like(render('page=table'), qr/^Status: 404 Not Found/m, 'the table helper is not
 	$site = $site3;
 
 	my $conf = File::Spec->catfile($site, 'conf', 'default');
-	open(my $in, '<', $conf) or die "$conf: $!";
-	my $xml = do { local $/; <$in> };
-	close($in);
+	my $xml = conf_without_comments($conf);
 	$xml =~ s{(</databases>)}{<database><name>states</name></database>$1} or die 'no <databases> in the configuration';
 	open(my $out, '>', $conf) or die "$conf: $!";
 	print $out $xml;

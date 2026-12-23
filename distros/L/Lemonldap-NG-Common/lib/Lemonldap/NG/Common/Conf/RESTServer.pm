@@ -6,7 +6,7 @@ use Mouse;
 use Lemonldap::NG::Common::Conf::Constants;
 use Lemonldap::NG::Common::Conf::ReConstants;
 
-our $VERSION = '2.23.1';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Common::Conf::AccessLib';
 
@@ -724,13 +724,17 @@ sub _scanCatsAndApps {
             ( $apps->{$a}->{order} || 0 ) <=> ( $apps->{$b}->{order} || 0 )
               or $a cmp $b
         }
-        grep { not /^(?:catname|type|order)$/ } keys %$apps
+        grep { not /^(?:catname|type|options|order)$/ } keys %$apps
       )
     {
         my $item = { id => "$baseId/$cat" };
         if ( $apps->{$cat}->{type} eq 'category' ) {
             $item->{title} = $apps->{$cat}->{catname};
             $item->{type}  = 'menuCat';
+            $item->{data} =
+              { translation => $apps->{$cat}->{options}->{translation} }
+              if ( ref $apps->{$cat}->{options}
+                and defined $apps->{$cat}->{options}->{translation} );
             $item->{nodes} =
               $self->_scanCatsAndApps( $apps->{$cat}, "$baseId/$cat" );
         }
@@ -829,6 +833,17 @@ sub keyNodes {
 # 33 - Root queries
 #      -----------
 
+## @method hashref fullConf($req)
+# Return the configuration sent by a `full=1` request. Subclasses can filter
+# it (Manager::Viewer removes the hidden keys).
+#
+#@param $req Lemonldap::NG::Common::PSGI::Request
+#@return configuration hashref
+sub fullConf {
+    my ( $self, $req ) = @_;
+    return $self->currentConf;
+}
+
 ## @method PSGI-JSON-response metadata($req)
 # Respond to `/conf/:cfgNum` requests by sending configuration metadata
 #
@@ -863,7 +878,7 @@ sub metadata {
         }
         return $self->sendJSONresponse(
             $req,
-            $self->currentConf,
+            $self->fullConf($req),
             pretty  => 1,
             headers => [
                 'Content-Disposition' => "Attachment; filename=lmConf-$c.json"

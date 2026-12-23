@@ -4,7 +4,7 @@ use strict;
 use Mouse;
 use Lemonldap::NG::Handler::Server::Main;
 
-our $VERSION = '2.19.0';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Handler::PSGI';
 

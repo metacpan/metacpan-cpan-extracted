@@ -4,10 +4,10 @@ use strict;
 use Mouse;
 use Lemonldap::NG::Common::Util qw(isHiddenAttr);
 use Lemonldap::NG::Common::Conf::Constants;
-use Lemonldap::NG::Common::Util qw/display2F getPSessionID/;
+use Lemonldap::NG::Common::Util qw/display2F filterKey2F getPSessionID/;
 use JSON                        qw(from_json to_json);
 
-our $VERSION = '2.21.0';
+our $VERSION = '2.24.0';
 
 has sessionTypes => ( is => 'rw' );
 
@@ -37,6 +37,52 @@ sub setTypes {
       $self->{sessionTypes}->{$offlinebackend}->{options};
     $self->{sessionTypes}->{offline}->{kind} = "OIDCI";
     $self->hashedSessionStore( $conf->{hashedSessionStore} );
+}
+
+# Tell if a session attribute must not be disclosed: global hiddenAttributes
+# plus the module's own list (Manager modules add _session_id there unless
+# displaySessionId is set)
+sub isHiddenField {
+    my ( $self, $field ) = @_;
+    return isHiddenAttr(
+        $self->conf, $field,
+        grep { length } split /[,\s]+/,
+        ( $self->{hiddenAttributes} // '' )
+    );
+}
+
+# Build the hidden attributes list of a session explorer from the global
+# hiddenAttributes. The Manager keeps no reference to the configuration
+# (Module::conf is weak), so the list has to be copied at init time.
+# _2fDevices stays hidden (it can't be used in queries) but the single
+# session view displays it without key material
+sub explorerHiddenAttributes {
+    my ( $self, $conf ) = @_;
+    $self->{display2fDevices} = 1;
+    my %seen;
+    return join ' ', grep { length and !$seen{$_}++ } '_password',
+      '_2fDevices', split /[,\s]+/, ( $conf->{hiddenAttributes} // '' );
+}
+
+# Return the _2fDevices value of a session without the private (_*) keys of
+# each device (TOTP secret, WebAuthn credential, ...)
+sub _public2fDevices {
+    my ( $self, $value ) = @_;
+    my $devices = eval { from_json( $value, { allow_nonref => 1 } ) };
+    return to_json(
+        ref($devices) eq 'ARRAY'
+        ? [ map { ref($_) eq 'HASH' ? filterKey2F($_) : () } @$devices ]
+        : []
+    );
+}
+
+# Return the first caller-named field that is hidden, if any
+sub hiddenField {
+    my ( $self, @fields ) = @_;
+    foreach (@fields) {
+        return $_ if $self->isHiddenField($_);
+    }
+    return;
 }
 
 ### SEE LEMONLDAP::NG::COMMON::SESSION FOR AVAILABLE FUNCTIONS
@@ -162,6 +208,22 @@ sub get2F {
     }
 }
 
+# Decode the _2fDevices value of a session for search2F(). A value that is
+# not valid JSON or not a list is reported and returned as an empty list
+sub _decode2fDevices {
+    my ( $self, $id, $value ) = @_;
+    my $devices = eval { from_json( $value, { allow_nonref => 1 } ) };
+    if ($@) {
+        $self->logger->warn("Unable to decode 2F devices of session $id: $@");
+        return [];
+    }
+    unless ( ref($devices) eq 'ARRAY' ) {
+        $self->logger->warn("2F devices of session $id are not a list");
+        return [];
+    }
+    return $devices;
+}
+
 sub search2F {
     my ( $self, $req, $mod, $type, $params, $return_devices ) = @_;
 
@@ -169,10 +231,12 @@ sub search2F {
 
     # 2.1 Get fields to require
     my @fields = ( '_httpSessionType', $whatToTrace, '_2fDevices' );
+    my @requested;
     if ( my $groupBy = $params->{groupBy} ) {
         $groupBy =~ s/^substr\((\w+)(?:,\d+(?:,\d+)?)?\)$/$1/;
         $groupBy =~ s/^_whatToTrace$/$whatToTrace/o
           or push @fields, $groupBy;
+        push @requested, $groupBy;
     }
     else {
         push @fields, '_utime';
@@ -193,12 +257,33 @@ sub search2F {
           ? ()
           : ( $s => $params->{$_} );
     } keys %$params;
+    push @requested, keys %filters;
     $filters{_session_kind} = $type;
+
+    # Hidden attributes can't be used to group or filter sessions: their
+    # values would be disclosed
+    if ( my $hidden = $self->hiddenField(@requested) ) {
+        return {
+            result => 0,
+            msg    => qq{Hidden attribute "$hidden" can't be used},
+            code   => 400,
+        };
+    }
 
     push @fields, keys(%filters);
     {
         my %seen;
         @fields = grep { !$seen{$_}++ } @fields;
+    }
+
+    # Field names go into the backend query (SQL with Browseable *JSON
+    # backends): only plain attribute names are allowed (#4019)
+    if ( grep { !/^[\w:]+$/a } @fields ) {
+        return {
+            result => 0,
+            msg    => 'Bad field name',
+            code   => 400,
+        };
     }
 
     # For now, only one argument can be passed to
@@ -342,12 +427,9 @@ qq{Use of an uninitialized attribute "$group" to group sessions},
                     (
                         $return_devices
                         ? (
-                            _2fDevices => eval {
-                                from_json(
-                                    $res->{$_}->{_2fDevices},
-                                    { allow_nonref => 1 }
-                                );
-                            }
+                            _2fDevices => $self->_decode2fDevices(
+                                $_, $res->{$_}->{_2fDevices}
+                            )
                           )
                         : ()
                     )
@@ -467,7 +549,15 @@ sub _session {
     my %session = %{ $apacheSession->data };
     unless ($raw) {
         foreach ( keys %session ) {
-            $session{$_} = '******' if isHiddenAttr( $self->conf, $_ );
+            if ( $_ eq '_2fDevices'
+                and ( $self->{display2fDevices} or !$self->isHiddenField($_) ) )
+            {
+                $session{$_} = $self->_public2fDevices( $session{$_} )
+                  if defined $session{$_};
+            }
+            elsif ( $self->isHiddenField($_) ) {
+                $session{$_} = '******';
+            }
         }
     }
 
@@ -530,7 +620,7 @@ sub getPersistentSession {
     # Compute persistent identifier
     my $pid = getPSessionID($uid);
 
-    $info->{_session_uid} = $uid;
+    $info->{_session_uid} = $uid if $info;
 
     my $ps = Lemonldap::NG::Common::Session->new( {
             storageModule        => $mod->{module},

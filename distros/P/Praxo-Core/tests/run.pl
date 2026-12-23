@@ -398,6 +398,7 @@ require Praxo::Adapters::HttpBudget;
 my $bounded_client = Praxo::Adapters::HttpBudget->client(
     5, Praxo::Adapters::HttpBudget::RESPONSE_LIMIT);
 ok($bounded_client->max_size == 16 * 1024 * 1024, 'http response budget configured');
+ok($bounded_client->max_redirect == 0, 'http redirects disabled');
 my $stream_client = Praxo::Adapters::HttpBudget->client(
     5, Praxo::Adapters::HttpBudget::STREAM_LIMIT);
 ok($stream_client->max_size == 64 * 1024 * 1024, 'http stream budget configured');
@@ -805,6 +806,8 @@ $mcp->close;
 }
 
 my $http = TestHTTPMCP->new(endpoint => 'http://127.0.0.1/mcp');
+ok($http->{http}->max_redirect == 0, 'http mcp redirects disabled');
+ok($http->{http}->max_size == 64 * 1024 * 1024, 'http mcp response bounded');
 my $http_client = Praxo::Adapters::MCP->new(
     transport => $http,
     protocol_version => '2025-03-26',
@@ -836,6 +839,27 @@ is(
     Praxo::Errors::error_code($http_rejected),
     'MCP_TRANSPORT',
     'http mcp https required'
+);
+
+{
+    package TestHTTPMCPEmptyError;
+    our @ISA = ('Praxo::Adapters::MCPHTTP');
+
+    sub _post {
+        return (500, {}, '');
+    }
+}
+
+my $http_empty_error;
+eval {
+    my $empty = TestHTTPMCPEmptyError->new(endpoint => 'http://127.0.0.1/mcp');
+    $empty->request('initialize', {});
+};
+$http_empty_error = $@;
+is(
+    Praxo::Errors::error_code($http_empty_error),
+    'MCP_TRANSPORT',
+    'http mcp empty non-2xx rejected'
 );
 
 my $otel_captured;

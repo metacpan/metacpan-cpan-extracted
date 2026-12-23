@@ -1,6 +1,6 @@
 package Lemonldap::NG::Common;
 
-our $VERSION = '2.23.4';
+our $VERSION = '2.24.0';
 
 1;
 __END__

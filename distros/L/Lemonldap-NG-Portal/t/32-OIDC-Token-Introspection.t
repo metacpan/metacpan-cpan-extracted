@@ -124,7 +124,7 @@ ok(
     "Post introspection"
 );
 expectReject( $res, 401, 'invalid_client' );
-is( getHeader( $res, "WWW-Authenticate" ), "Basic" );
+is( getHeader( $res, "WWW-Authenticate" ), q{Basic realm="LemonLDAP::NG"} );
 
 ok(
     $res = $op->_post(

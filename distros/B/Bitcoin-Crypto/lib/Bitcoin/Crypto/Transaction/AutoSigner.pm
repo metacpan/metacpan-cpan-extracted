@@ -1,5 +1,5 @@
 package Bitcoin::Crypto::Transaction::AutoSigner;
-$Bitcoin::Crypto::Transaction::AutoSigner::VERSION = '4.006';
+$Bitcoin::Crypto::Transaction::AutoSigner::VERSION = '4.007';
 use v5.14;
 use warnings;
 

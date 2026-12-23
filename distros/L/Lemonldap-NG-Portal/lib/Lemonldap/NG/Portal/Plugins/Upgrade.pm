@@ -9,7 +9,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_SENDRESPONSE
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Portal::Main::Plugin';
 
@@ -99,7 +99,7 @@ sub ask {
             PORTALBUTTON => 1,
             MSG          => $message,
             BUTTON       => $buttonlabel,
-            CONFIRMKEY   => $self->p->stamp,
+            CONFIRMKEY   => $self->p->stamp($req),
             FORCEUPGRADE => $forceUpgrade,
             URL          => $url,
             (

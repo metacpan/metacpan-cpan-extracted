@@ -44,7 +44,7 @@
    "provides" : {
       "Web::Session" : {
          "file" : "lib/Web/Session.pm",
-         "version" : "v1.2.0"
+         "version" : "v1.2.1"
       },
       "Web::Session::Cassandra" : {
          "file" : "lib/Web/Session/Cassandra.pm",
@@ -96,7 +96,7 @@
       },
       "Web::Session::Redis" : {
          "file" : "lib/Web/Session/Redis.pm",
-         "version" : "v1.2.0"
+         "version" : "v1.2.1"
       },
       "Web::Session::SQLite" : {
          "file" : "lib/Web/Session/SQLite.pm",
@@ -143,7 +143,7 @@
       },
       "Web::Session::Store::Redis" : {
          "file" : "lib/Web/Session/Store/Redis.pm",
-         "version" : "v1.2.0"
+         "version" : "v1.2.1"
       },
       "Web::Session::Store::SQLite" : {
          "file" : "lib/Web/Session/Store/SQLite.pm",
@@ -159,6 +159,6 @@
          "url" : "https://github.com/linagora/perl-Web-Session"
       }
    },
-   "version" : "v1.2.0",
+   "version" : "v1.2.1",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

@@ -3,6 +3,7 @@ package Lemonldap::NG::Portal::Lib::LDAP;
 use strict;
 use Mouse;
 use Lemonldap::NG::Portal::Lib::Net::LDAP;
+use Net::LDAP::Util                        qw(escape_filter_value);
 use Lemonldap::NG::Portal::Main::Constants qw(
   PE_OK
   PE_LDAPERROR
@@ -13,7 +14,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
 
 extends 'Lemonldap::NG::Common::Module';
 
-our $VERSION = '2.19.0';
+our $VERSION = '2.24.0';
 
 # PROPERTIES
 
@@ -97,7 +98,11 @@ sub _buildFilter {
     my $conf = $self->{conf};
     $self->{p}->logger->debug("LDAP Search base: $_[0]->{conf}->{ldapBase}");
     $filter =~ s/"/\\"/g;
-    $filter =~ s/\$(\w+)/".\$req->{sessionInfo}->{$1}."/g;
+
+    # Values may come from a federated provider and skip userControl: escape
+    # them so that they only match literally
+    $filter =~
+      s/\$(\w+)/".escape_filter_value(\$req->{sessionInfo}->{$1}\/\/'')."/g;
     $filter =~ s/\$req->\{sessionInfo\}->\{user\}/\$req->{user}/g;
     $filter =~
       s/\$req->\{sessionInfo\}->\{(_?password|mail)\}/\$req->{data}->{$1}/g;
@@ -126,11 +131,11 @@ sub getUser {
 
     $self->validateLdap;
     unless ( $self->ldap ) {
-        eval { $self->p->_authentication->setSecurity($req) };
+        $self->p->setAuthSecurity($req);
         return PE_LDAPCONNECTFAILED;
     }
     unless ( $self->bind() ) {
-        eval { $self->p->_authentication->setSecurity($req) };
+        $self->p->setAuthSecurity($req);
         return PE_LDAPERROR;
     }
 
@@ -148,12 +153,12 @@ sub getUser {
     if ( $mesg->code() != 0 ) {
         $self->logger->error(
             'LDAP Search error ' . $mesg->code . ': ' . $mesg->error );
-        eval { $self->p->_authentication->setSecurity($req) };
+        $self->p->setAuthSecurity($req);
         return PE_LDAPERROR;
     }
     if ( $mesg->count() > 1 ) {
         $self->logger->error('More than one entry returned by LDAP directory');
-        eval { $self->p->_authentication->setSecurity($req) };
+        $self->p->setAuthSecurity($req);
         return PE_BADCREDENTIALS;
     }
     unless ( $req->data->{ldapentry} = $mesg->entry(0) ) {
@@ -161,7 +166,7 @@ sub getUser {
                 "$req->{user} was not found in LDAP directory ("
               . $req->address
               . ')' );
-        eval { $self->p->_authentication->setSecurity($req) };
+        $self->p->setAuthSecurity($req);
         return PE_BADCREDENTIALS;
     }
     $req->data->{dn} = $req->data->{ldapentry}->dn();
@@ -174,7 +179,7 @@ sub findUser {
     my $plugin =
       $self->p->loadedModules->{"Lemonldap::NG::Portal::Plugins::FindUser"};
     my ( $searching, $excluding ) = $plugin->retreiveFindUserParams($req);
-    eval { $self->p->_authentication->setSecurity($req) };
+    $self->p->setAuthSecurity($req);
     return PE_OK unless scalar @$searching;
 
     $self->validateLdap;

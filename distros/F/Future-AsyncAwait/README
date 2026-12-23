@@ -581,6 +581,17 @@ KNOWN BUGS
             foreach    => [ ITEMS ],
             concurrent => 5;
 
+      * await cannot be used inside defer or finally blocks (available on
+      Perl version 5.36 onwards). This is due to the way that Perl's defer
+      system currently works, by using a side-effect of unwinding the
+      savestack to invoke the saved blocks. While it is doing that it would
+      be unable to suspend the subroutine and make it return a future
+      instance, to be resumed later on.
+
+      It is possible this restriction could be lifted by some future
+      version of Perl, but it would require a substantial rework of the
+      internals of defer, needing an entire new mechanism of operation.
+
       * The default arguments array (@_) is not saved and restored by an
       await call on perl versions before v5.24. On such older perls, the
       value seen in the @_ array after an await will not be the same as it

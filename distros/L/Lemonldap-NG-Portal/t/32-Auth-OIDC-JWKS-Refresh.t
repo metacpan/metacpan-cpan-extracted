@@ -51,6 +51,7 @@ LWP::Protocol::PSGI->register(
                         iss     => "https://op.example.com/",
                         aud     => "rpid",
                         exp     => time + 1000,
+                        iat     => time,
                         sub     => "dwho",
                         at_hash => "ungWv48Bz-pBQUDeXa4iIw",
                     },
@@ -84,6 +85,7 @@ sub tryauth {
     my ($rp) = @_;
     ok( my $res = $rp->_get( '/', accept => 'text/html' ),
         'Unauth SP request' );
+    my $rpPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
     my ($url) =
       expectRedirection( $res,
         qr#(https://op.example.com/oauth2/authorize\?.*)# );
@@ -108,7 +110,8 @@ sub tryauth {
                 code                  => "aaa",
                 state                 => $state,
             },
-            accept => 'text/html'
+            accept => 'text/html',
+            cookie => $rpPdata,
         ),
         'Authorization code'
     );

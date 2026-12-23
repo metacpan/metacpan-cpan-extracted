@@ -147,6 +147,8 @@ class UV::Loop : pointer {
   
   native method udp_init : void ($uv_udp : UV::Handle::UDP);
   
+  native method fork : void ();
+  
   native method DESTROY : void ();
   
 }

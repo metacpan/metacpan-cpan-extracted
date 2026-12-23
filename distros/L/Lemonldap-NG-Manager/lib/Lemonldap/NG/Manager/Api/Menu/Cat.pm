@@ -1,6 +1,6 @@
 package Lemonldap::NG::Manager::Api::Menu::Cat;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 package Lemonldap::NG::Manager::Api;
 
@@ -21,7 +21,7 @@ sub getMenuCatByConfKey {
         "[API] Menu Category $confKey configuration requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     my $menuCat = $self->_getMenuCatByConfKey( $conf, $confKey );
 
@@ -53,7 +53,7 @@ sub findMenuCatByConfKey {
         "[API] Find Menu Categories by confKey regexp $pattern requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     my @menuCats =
       map { $_ =~ $pattern ? $self->_getMenuCatByConfKey( $conf, $_ ) : () }
@@ -91,7 +91,7 @@ sub addMenuCat {
         "[API] Add Menu Category with confKey $add->{confKey} requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     return $self->sendError(
         $req,
@@ -99,7 +99,7 @@ sub addMenuCat {
         409
     ) if ( defined $self->_getMenuCatByConfKey( $conf, $add->{confKey} ) );
 
-    my $res = $self->_pushMenuCat( $conf, $add->{confKey}, $add, 1 );
+    my $res = $self->_pushMenuCat( $req, $conf, $add->{confKey}, $add, 1 );
 
     return $self->sendError( $req, $res->{msg}, 400 )
       unless ( $res->{res} eq 'ok' );
@@ -125,7 +125,7 @@ sub updateMenuCat {
         "[API] Menu Category $confKey configuration update requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     my $current = $self->_getMenuCatByConfKey( $conf, $confKey );
 
@@ -134,7 +134,7 @@ sub updateMenuCat {
     return $self->sendError( $req, "Menu category '$confKey' not found", 404 )
       unless ( defined $current );
 
-    my $res = $self->_pushMenuCat( $conf, $confKey, $update, 0 );
+    my $res = $self->_pushMenuCat( $req, $conf, $confKey, $update, 0 );
 
     return $self->sendError( $req, $res->{msg}, 400 )
       unless ( $res->{res} eq 'ok' );
@@ -174,14 +174,14 @@ sub replaceMenuCat {
         "[API] Menu Category $confKey configuration replace requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     # Return 404 if not found
 
     return $self->sendError( $req, "Menu category '$confKey' not found", 404 )
       unless ( defined $self->_getMenuCatByConfKey( $conf, $confKey ) );
 
-    my $res = $self->_pushMenuCat( $conf, $confKey, $replace, 1 );
+    my $res = $self->_pushMenuCat( $req, $conf, $confKey, $replace, 1 );
     return $self->sendError( $req, $res->{msg}, 400 )
       unless ( $res->{res} eq 'ok' );
 
@@ -197,7 +197,7 @@ sub deleteMenuCat {
         "[API] Menu Category $confKey configuration delete requested");
 
     # Get latest configuration
-    my $conf = $self->_confAcc->getConf( { noCache => 1 } );
+    my $conf = $self->_getConf;
 
     my $delete = $self->_getMenuCatByConfKey( $conf, $confKey );
 
@@ -209,7 +209,7 @@ sub deleteMenuCat {
     delete $conf->{applicationList}->{$confKey};
 
     # Save configuration
-    $self->_saveApplyConf($conf);
+    $self->_saveApplyConf( $req, $conf );
 
     return $self->sendJSONresponse( $req, undef, code => 204 );
 }
@@ -228,11 +228,15 @@ sub _getMenuCatByConfKey {
     $menuCat->{order} = $conf->{applicationList}->{$confKey}->{order}
       if ( defined $conf->{applicationList}->{$confKey}->{order} );
 
+    my $options = $conf->{applicationList}->{$confKey}->{options};
+    $menuCat->{translation} = $options->{translation}
+      if ( ref $options and defined $options->{translation} );
+
     return $menuCat;
 }
 
 sub _pushMenuCat {
-    my ( $self, $conf, $confKey, $push, $replace ) = @_;
+    my ( $self, $req, $conf, $confKey, $push, $replace ) = @_;
 
     if ($replace) {
         $conf->{applicationList}->{$confKey} = {};
@@ -245,9 +249,20 @@ sub _pushMenuCat {
     $conf->{applicationList}->{$confKey}->{catname} = $push->{catname}
       if ( defined $push->{catname} );
 
+    if ( exists $push->{translation} ) {
+        if ( defined $push->{translation} and length $push->{translation} ) {
+            $conf->{applicationList}->{$confKey}->{options}->{translation} =
+              $push->{translation};
+        }
+        elsif ( ref $conf->{applicationList}->{$confKey}->{options} ) {
+            delete $conf->{applicationList}->{$confKey}->{options}
+              ->{translation};
+        }
+    }
+
     # Test new configuration
     my $parser = Lemonldap::NG::Manager::Conf::Parser->new( {
-            refConf => $self->_confAcc->getConf( { noCache => 1 } ),
+            refConf => $self->_getConf,
             newConf => $conf,
             req     => {},
         }
@@ -262,7 +277,7 @@ sub _pushMenuCat {
     }
 
     # Save configuration
-    $self->_saveApplyConf($conf);
+    $self->_saveApplyConf( $req, $conf, $confKey );
 
     return { res => 'ok' };
 }

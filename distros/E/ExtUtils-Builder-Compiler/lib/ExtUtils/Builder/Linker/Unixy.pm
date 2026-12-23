@@ -1,5 +1,5 @@
 package ExtUtils::Builder::Linker::Unixy;
-$ExtUtils::Builder::Linker::Unixy::VERSION = '0.038';
+$ExtUtils::Builder::Linker::Unixy::VERSION = '0.039';
 use strict;
 use warnings;
 

@@ -27,7 +27,7 @@ my %WriteMakefileArgs = (
     "File::Spec" => 0,
     "Test::More" => "0.96"
   },
-  "VERSION" => "2.219",
+  "VERSION" => "2.220",
   "test" => {
     "TESTS" => "t/*.t"
   }

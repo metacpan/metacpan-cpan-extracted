@@ -81,8 +81,8 @@ ok( $rp = register( 'rp', sub { rp( $jwks, $metadata ) } ),
     'RP portal with iss required' );
 
 subtest 'Normal flow - OP sends iss, RP verifies (iss required)', sub {
-    my ( $idpId, $url, $res )   = &_getCookie;
-    my ( $host,  $tmp, $query ) = expectForm( $res, '#', undef, 'confirm' );
+    my ( $idpId, $url, $res, $rpPdata ) = &_getCookie;
+    my ( $host, $tmp, $query ) = expectForm( $res, '#', undef, 'confirm' );
 
     ok(
         $res = $op->_post(
@@ -106,8 +106,12 @@ subtest 'Normal flow - OP sends iss, RP verifies (iss required)', sub {
 
     # Push OP response to RP - should succeed
     ok(
-        $res =
-          $rp->_get( '/', query => $callback_query, accept => 'text/html' ),
+        $res = $rp->_get(
+            '/',
+            query  => $callback_query,
+            accept => 'text/html',
+            cookie => $rpPdata
+        ),
         'Call openidconnectcallback on RP'
     );
     my $spId = expectCookie($res);
@@ -126,7 +130,7 @@ subtest 'Normal flow - OP sends iss, RP verifies (iss required)', sub {
 };
 
 subtest 'iss parameter mismatch', sub {
-    my ( $idpId, $url, $res ) = &_getCookie;
+    my ( $idpId, $url, $res, $rpPdata ) = &_getCookie;
 
     # Since consent was already given, we get a direct redirect
     my ($callback_query) =
@@ -138,8 +142,12 @@ subtest 'iss parameter mismatch', sub {
     my $modified_query = $callback_uri->query;
 
     ok(
-        $res =
-          $rp->_get( '/', query => $modified_query, accept => 'text/html' ),
+        $res = $rp->_get(
+            '/',
+            query  => $modified_query,
+            accept => 'text/html',
+            cookie => $rpPdata
+        ),
         'Call openidconnectcallback on RP with wrong iss'
     );
 
@@ -147,7 +155,7 @@ subtest 'iss parameter mismatch', sub {
 };
 
 subtest 'iss required but missing', sub {
-    my ( $idpId, $url, $res ) = &_getCookie;
+    my ( $idpId, $url, $res, $rpPdata ) = &_getCookie;
 
     my ($callback_query) =
       expectRedirection( $res, qr#^http://auth.rp.com/?\?(.*)$# );
@@ -158,8 +166,12 @@ subtest 'iss required but missing', sub {
     my $modified_query = $callback_uri->query;
 
     ok(
-        $res =
-          $rp->_get( '/', query => $modified_query, accept => 'text/html' ),
+        $res = $rp->_get(
+            '/',
+            query  => $modified_query,
+            accept => 'text/html',
+            cookie => $rpPdata
+        ),
         'Call openidconnectcallback on RP without iss'
     );
 
@@ -258,6 +270,7 @@ sub _getCookie {
 
     # Query RP for auth
     ok( $res = $rp->_get( '/', accept => 'text/html' ), 'Unauth RP request' );
+    my $rpPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
     my ( $url, $query ) =
       expectRedirection( $res,
         qr#http://auth.op.com(/oauth2/authorize)\?(.*)$# );
@@ -278,5 +291,5 @@ sub _getCookie {
         ),
         "Post authentication"
     );
-    return ( expectCookie($res), $url, $res );
+    return ( expectCookie($res), $url, $res, $rpPdata );
 }

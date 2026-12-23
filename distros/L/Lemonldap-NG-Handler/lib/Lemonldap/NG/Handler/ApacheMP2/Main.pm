@@ -30,7 +30,7 @@ use constant AUTH_REQUIRED     => Apache2::Const::AUTH_REQUIRED;
 use constant MAINTENANCE       => Apache2::Const::HTTP_SERVICE_UNAVAILABLE;
 use constant BUFF_LEN          => 8192;
 
-our $VERSION = '2.19.0';
+our $VERSION = '2.24.0';
 
 # Set default logger
 use constant defaultLogger => 'Lemonldap::NG::Common::Logger::Apache2';
@@ -208,7 +208,7 @@ sub logout_app_sso {
             my ($req)  = @_;
             my $portal = $class->tsv->{portal}->($req);
             my $dest   = $u || $portal;
-            $class->localUnlog( $req, @_ );
+            $class->localUnlog($req);
             $req->{env}->{'psgi.r'}->add_output_filter(
                 sub {
                     my $r = $_[0]->r;

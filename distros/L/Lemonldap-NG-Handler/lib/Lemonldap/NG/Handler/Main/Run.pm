@@ -1,7 +1,7 @@
 # Main running methods file
 package Lemonldap::NG::Handler::Main::Run;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 package Lemonldap::NG::Handler::Main;
 
@@ -11,9 +11,12 @@ use strict;
 use MIME::Base64;
 use URI;
 use URI::Escape;
+use JSON;
 use Lemonldap::NG::Common::Session;
+use Lemonldap::NG::Common::Apache::Session::Store;
 use Lemonldap::NG::Handler::Main::MsgActions;
-use Time::HiRes 'usleep';
+use Sys::Hostname;
+use Time::HiRes;
 
 # Methods that must be overloaded
 
@@ -51,6 +54,9 @@ sub checkType {
       : 'Main';
 }
 
+# Compares the events (see checkEvent)
+my $eventJson = JSON->new->canonical;
+
 # Method to check for event in events queue
 sub checkEvent {
     my ( $class, $req, $delay ) = @_;
@@ -60,27 +66,96 @@ sub checkEvent {
         return;
     }
     my $ret = '';
+
+    # A process that received no request for a while finds every event
+    # published meanwhile. Read them all first, then drop what is useless:
+    # expired events (see publishEvent) and repeated ones (identical but for
+    # their origin and expiration: one run does what the others would do)
+    my ( @events, %seen );
+    my $now = time;
+    my ( $expired, $repeated ) = ( 0, 0 );
     while ( my $msg =
         $class->tsv->{msgBrokerReader}
         ->getNextMessage( $class->tsv->{eventQueueName}, $delay ) )
     {
-        if ( $msg->{action} ) {
-            $class->logger->debug("Processing event $msg->{action}");
-            if ( my $sub = msgActions->{ $msg->{action} } ) {
-                $sub->( $class, $msg, $req );
-                $ret = $msg->{action};
-            }
-            else {
-                $class->logger->debug("Unknown action $msg->{action}");
-            }
+        # publishEvent already ran the messages of this process
+        next
+          if defined $msg->{origin}
+          and $msg->{origin} eq $class->eventOrigin;
+        if (    defined $msg->{expires}
+            and $msg->{expires} =~ /^\d+(?:\.\d+)?$/
+            and $msg->{expires} < $now )
+        {
+            $expired++;
+            next;
         }
-        else {
+        my %content = %$msg;
+        delete @content{qw(origin expires)};
+        my $key = eval { $eventJson->encode( \%content ) };
+        if ( defined $key and $seen{$key}++ ) {
+            $repeated++;
+            next;
+        }
+        push @events, $msg;
+    }
+    $class->logger->debug(
+        "Events: $expired expired and $repeated repeated ones skipped")
+      if $expired or $repeated;
+    foreach my $msg (@events) {
+
+        # The queue is already read: an event that dies must not lose the
+        # following ones
+        my $action = eval { $class->runEvent( $req, $msg ) };
+        if ($@) {
             $class->logger->error(
-                'Malformed message: ' . JSON::to_json($msg) );
+                'Event ' . ( $msg->{action} // '' ) . " failed: $@" );
+            next;
         }
+        $ret = $action if $action;
     }
     $class->lastCheckMsg(time);
+    $class->_recoverLostMessages($req)
+      if $class->tsv->{msgBrokerReader}->can('lostMessages')
+      and $class->tsv->{msgBrokerReader}->lostMessages;
     return $ret;
+}
+
+# Run the action of an event, return its name if it was run
+sub runEvent {
+    my ( $class, $req, $msg ) = @_;
+    unless ( $msg->{action} ) {
+        $class->logger->error( 'Malformed message: ' . JSON::to_json($msg) );
+        return;
+    }
+    $class->logger->debug("Processing event $msg->{action}");
+    if ( my $sub = msgActions->{ $msg->{action} } ) {
+        $sub->( $class, $msg, $req );
+        return $msg->{action};
+    }
+    $class->logger->debug("Unknown action $msg->{action}");
+    return;
+}
+
+# Identifies the events published by this process (a new value after a fork;
+# threads share the queue, so they share it too)
+our ( $_eventOrigin, $_eventOriginPid );
+
+sub eventOrigin {
+    unless ( $_eventOriginPid and $_eventOriginPid == $$ ) {
+        $_eventOriginPid = $$;
+        $_eventOrigin    = join ':', hostname(), $$, Time::HiRes::time();
+    }
+    return $_eventOrigin;
+}
+
+# The broker reconnected: the messages published meanwhile are lost. A lost
+# newConf would keep the old configuration until the process restarts: check
+# it (a lost unlog only anticipates the expiration of the local cache)
+sub _recoverLostMessages {
+    my ( $class, $req ) = @_;
+    $class->logger->warn(
+        'Message broker reconnected, checking the configuration');
+    msgActions->{newConf}->( $class, {}, $req );
 }
 
 # Method to push an event into message queue.
@@ -92,18 +167,21 @@ sub publishEvent {
         $class->logger->error('Not initialized');
         return;
     }
+
+    # Run the event in this process at once, then publish it for the other
+    # ones: checkEvent skips it when the broker brings it back, and once it
+    # has expired, if its action has a lifetime (see MsgActions; a caller may
+    # give its own "expires", undef for an event that never expires)
+    my $lifetime =
+      Lemonldap::NG::Handler::Main::MsgActions::msgLifetime( $class,
+        $msg->{action} );
+    $msg = {
+        ( defined $lifetime ? ( expires => time + $lifetime ) : () ),
+        %$msg, origin => $class->eventOrigin
+    };
+    $class->runEvent( $req, $msg );
     $class->tsv->{msgBrokerWriter}
       ->publish( $class->tsv->{eventQueueName}, $msg );
-    my $ret;
-    my $start = time;
-
-    # After pushing message, let's pop message queue for this node and
-    # then launch the concerning method
-    $ret = $class->checkEvent( $req, 0.1 );
-    if ( !$ret or $ret ne $msg->{action} ) {
-        usleep 100000;
-        $class->checkEvent( $req, 0.1 );
-    }
 }
 
 sub publishStatus {
@@ -170,7 +248,12 @@ sub run {
         my $kc = keys %{$session};    # in order to detect new local macro
 
         # ACCOUNTING (1. Inform web server)
-        $class->set_user( $req, $session->{ $class->tsv->{whatToTrace} } );
+        $class->set_user(
+            $req,
+            $class->cleanHeaderValue(
+                'Lm-Remote-User', $session->{ $class->tsv->{whatToTrace} }
+            )
+        );
 
         my $custom;
         $custom = $session->{ $class->tsv->{customToTrace} }
@@ -205,7 +288,9 @@ sub run {
                     "accessToTrace: Bad custom function name");
             }
         }
-        $class->set_custom( $req, $custom ) if $custom;
+        $class->set_custom( $req,
+            $class->cleanHeaderValue( 'Lm-Remote-Custom', $custom ) )
+          if $custom;
         $req->userData($session);
 
         # AUTHORIZATION
@@ -275,7 +360,7 @@ sub run {
 # @return Constant value returned by goToPortal()
 sub unlog {
     my ( $class, $req ) = @_;
-    $class->localUnlog( $req, @_ );
+    $class->localUnlog($req);
     $class->updateStatus( $req, 'LOGOUT' );
     return $class->goToPortal( $req, '/', 'logout=1' );
 }
@@ -366,7 +451,7 @@ sub canonicalUri {
         $path = uri_unescape($path);
 
         # A path ending with "/", "/." or "/.." keeps its trailing slash
-        my $trailingSlash = ( $path =~ m{(?:/|/\.\.?)$} );
+        my $trailingSlash = ( $path =~ m{(?:/|/\.\.?)\z} );
         my @segments;
         foreach my $segment ( split m{/+}, $path ) {
             next if ( $segment eq '' or $segment eq '.' );
@@ -395,15 +480,15 @@ sub getLevel {
     $vhost ||= $class->resolveAlias($req);
 
     # Using URL authentification level if exists
-    for (
-        my $i = 0 ;
-        $i < ( $class->tsv->{locationCount}->{$vhost} || 0 ) ;
-        $i++
-      )
-    {
-        if ( $uri && $uri =~ $class->tsv->{locationRegexp}->{$vhost}->[$i] ) {
-            $level = $class->tsv->{locationAuthnLevel}->{$vhost}->[$i];
-            last;
+    my $tsv   = $class->tsv;
+    my $count = $tsv->{locationCount}->{$vhost} || 0;
+    if ( $uri and $count ) {
+        my $re = $tsv->{locationRegexp}->{$vhost};
+        for ( my $i = 0 ; $i < $count ; $i++ ) {
+            if ( $uri =~ $re->[$i] ) {
+                $level = $tsv->{locationAuthnLevel}->{$vhost}->[$i];
+                last;
+            }
         }
     }
     if ($level) {
@@ -444,17 +529,15 @@ sub grant {
             return 0;
         }
     }
-    for (
-        my $i = 0 ;
-        $i < ( $class->tsv->{locationCount}->{$vhost} || 0 ) ;
-        $i++
-      )
-    {
-        if ( $uri =~ $class->tsv->{locationRegexp}->{$vhost}->[$i] ) {
+    my $tsv   = $class->tsv;
+    my $count = $tsv->{locationCount}->{$vhost} || 0;
+    my $re    = $tsv->{locationRegexp}->{$vhost};
+    for ( my $i = 0 ; $i < $count ; $i++ ) {
+        if ( $uri =~ $re->[$i] ) {
             $class->logger->debug( 'Regexp "'
-                  . $class->tsv->{locationConditionText}->{$vhost}->[$i]
+                  . $tsv->{locationConditionText}->{$vhost}->[$i]
                   . '" match' );
-            return $class->tsv->{locationCondition}->{$vhost}->[$i]
+            return $tsv->{locationCondition}->{$vhost}->[$i]
               ->( $req, $session );
         }
     }
@@ -559,11 +642,19 @@ sub encodeUrl {
 sub goToPortal {
     my ( $class, $req, $url, $arg, $path ) = @_;
 
-    my $portal = $class->tsv->{portal}->($req);
     if ( !$class->tsv->{useRedirectAjaxOnUnauthorized} and $req->wantJSON ) {
+        my $portal = $class->tsv->{portal}->($req);
         $class->set_header_out( $req, 'WWW-Authenticate' => "SSO $portal" );
         return $class->AUTH_REQUIRED;
     }
+
+    # Under PSGI::Try, the redirection is usually dropped: build it only if
+    # Try returns it (see Lemonldap::NG::Handler::PSGI::Try::_run)
+    if ( $req->data->{_tryLazyRedirect} ) {
+        $req->data->{_tryRedirect} = [ $class, $url, $arg, $path ];
+        return $class->REDIRECT;
+    }
+    my $portal = $class->tsv->{portal}->($req);
     $path ||= '';
     my ( $ret, $msg );
     my $urlc_init = $class->encodeUrl( $req, $url );
@@ -803,16 +894,14 @@ sub _buildUrl {
 sub isUnprotected {
     my ( $class, $req, $uri ) = @_;
     my $vhost = $class->resolveAlias($req);
-    for (
-        my $i = 0 ;
-        $i < ( $class->tsv->{locationCount}->{$vhost} || 0 ) ;
-        $i++
-      )
-    {
-        return $class->tsv->{locationProtection}->{$vhost}->[$i]
-          if ( $uri =~ $class->tsv->{locationRegexp}->{$vhost}->[$i] );
+    my $tsv   = $class->tsv;
+    my $count = $tsv->{locationCount}->{$vhost} || 0;
+    my $re    = $tsv->{locationRegexp}->{$vhost};
+    for ( my $i = 0 ; $i < $count ; $i++ ) {
+        return $tsv->{locationProtection}->{$vhost}->[$i]
+          if ( $uri =~ $re->[$i] );
     }
-    return $class->tsv->{defaultProtection}->{$vhost};
+    return $tsv->{defaultProtection}->{$vhost};
 }
 
 ## @rmethod void sendHeaders()
@@ -827,6 +916,7 @@ sub sendHeaders {
           $class->tsv->{forgeHeaders}->{$vhost}->( $req, $session );
         foreach my $h ( sort keys %headers ) {
             if ( defined( my $v = $headers{$h} ) ) {
+                $v = $headers{$h} = $class->cleanHeaderValue( $h, $v );
                 $class->logger->debug("Send header '$h' with value '$v'");
             }
             else {
@@ -835,6 +925,22 @@ sub sendHeaders {
         }
         $class->set_header_in( $req, %headers );
     }
+}
+
+## @rmethod string cleanHeaderValue(string name, string value)
+# Replace control characters (CR, LF, NUL...) of a header value computed from
+# session data by a space: Nginx, Traefik and SSOaaS clients read the handler
+# answer line by line, so a new line would inject headers (#3888)
+# @param name header name, for logs
+# @param value header value
+# @return cleaned value
+sub cleanHeaderValue {
+    my ( $class, $name, $value ) = @_;
+    if ( defined $value and $value =~ s/[\x00-\x08\x0A-\x1F\x7F]+/ /g ) {
+        $class->logger->warn(
+            "Control characters replaced by a space in header '$name'");
+    }
+    return $value;
 }
 
 ## @rfunction array ref checkHeaders()
@@ -871,10 +977,30 @@ sub cleanHeaders {
 }
 
 ## @rmethod string resolveAlias
-# returns vhost whose current hostname is an alias
+# returns vhost whose current hostname is an alias. Called with a request, the
+# result is kept in the request for its HTTP_HOST and the configuration number
+# (cfgNum); called with a host name, it is computed each time
 sub resolveAlias {
     my ( $class, $req ) = @_;
-    my $vhost = ref $req ? $req->{env}->{HTTP_HOST} : $req;
+    return $class->_resolveAlias($req) unless ref $req;
+
+    # Resolved once per request: kept with the host and the configuration it
+    # was computed from (CheckUser rewrites HTTP_HOST)
+    my $host = $req->{env}->{HTTP_HOST};
+    return $class->_resolveAlias($host) unless defined $host;
+    my $cfgNum = $class->cfgNum;
+    my $cache  = $req->{_llngVhost};
+    return $cache->[2]
+      if $cache
+      and $cache->[0] eq $host
+      and $cache->[1] eq $cfgNum;
+    my $vhost = $class->_resolveAlias($host);
+    $req->{_llngVhost} = [ $host, $cfgNum, $vhost ];
+    return $vhost;
+}
+
+sub _resolveAlias {
+    my ( $class, $vhost ) = @_;
 
     $vhost =~ s/:\d+//;
     return $class->tsv->{vhostAlias}->{$vhost}
@@ -925,22 +1051,20 @@ sub localUnlog {
     $class->data( {} );
     if ( $id //= $class->fetchId($req) ) {
 
-        # Delete local cache
+        # Delete local cache: the cache object of this process (see
+        # Common::Apache::Session::Store::cache_for), and no read first
+        # (removing a missing entry does nothing)
         if ( $class->tsv->{sessionCacheModule} ) {
-            my $module  = $class->tsv->{sessionCacheModule};
-            my $options = $class->tsv->{sessionCacheOptions};
-            eval "use $module;";
-            my $cache = $module->new($options);
-            if ( $cache->get($id) ) {
-                $cache->remove($id);
-            }
+            my $cache =
+              Lemonldap::NG::Common::Apache::Session::Store::cache_for(
+                $class->tsv->{sessionCacheModule},
+                $class->tsv->{sessionCacheOptions}
+              );
+            $cache->remove($id);
 
             # Modules like Apache::Session::REST stores hashed id in cache
             if ( $class->tsv->{hashedSessionStore} ) {
-                $id = id2storage($id);
-                if ( $cache->get($id) ) {
-                    $cache->remove($id);
-                }
+                $cache->remove( id2storage($id) );
             }
         }
     }

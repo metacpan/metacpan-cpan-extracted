@@ -5,8 +5,6 @@ use warnings;
 
 use Moose::Role;
 
-use namespace::autoclean;
-
 # CLI option implemented by a plugin: traits => ['ImplementedByPlugin'], module
 # named by plugin_module.  True value adds the plugin; each element of an ArrayRef
 # adds it with that config.  Or plugin_setting names the plugin's setting the

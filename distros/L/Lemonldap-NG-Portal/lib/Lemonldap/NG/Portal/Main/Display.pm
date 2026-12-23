@@ -2,7 +2,7 @@
 # Display functions for LemonLDAP::NG Portal
 package Lemonldap::NG::Portal::Main::Display;
 
-our $VERSION = '2.23.4';
+our $VERSION = '2.24.0';
 
 package Lemonldap::NG::Portal::Main;
 use strict;
@@ -170,7 +170,7 @@ sub display {
               || 0,
             ASK_STAYCONNECTED => scalar $req->param('stayconnected')
               || 0,
-            CONFIRMKEY => $self->stamp(),
+            CONFIRMKEY => $self->stamp($req),
             (
                 $req->data->{customScript}
                 ? ( CUSTOM_SCRIPT => $req->data->{customScript} )
@@ -197,7 +197,7 @@ sub display {
               && $req->data->{login},
             ASK_LOGINS        => scalar $req->param('checkLogins')   || 0,
             ASK_STAYCONNECTED => scalar $req->param('stayconnected') || 0,
-            CONFIRMKEY        => $self->stamp(),
+            CONFIRMKEY        => $self->stamp($req),
             LIST              => $req->data->{list} || [],
             LOGIN_HINT        => $req->data->{suggestedLogin},
             (
@@ -304,12 +304,17 @@ sub display {
     elsif ( $req->error == PE_OK || $req->error == PE_ISSUERTIMEOUT ) {
         $skinfile = 'menu';
 
+        # User-writable key: keep it only if it is a list of application ids,
+        # as written by portal.js (#3880)
+        my $appsListOrder = $req->{sessionInfo}->{_appsListOrder} // '';
+        $appsListOrder = '' unless $appsListOrder =~ /^[\w.,-]*$/a;
+
         #utf8::decode($auth_user);
         %templateParams = (
             AUTH_USER => $req->{sessionInfo}->{ $self->conf->{portalUserAttr} },
             NEWWINDOW => $self->conf->{portalOpenLinkInNewWindow},
             LOGOUT_URL     => $self->buildUrl( $req->portal, { logout => 1 } ),
-            APPSLIST_ORDER => $req->{sessionInfo}->{'_appsListOrder'},
+            APPSLIST_ORDER => $appsListOrder,
             PING           => $self->conf->{portalPingInterval},
             DONT_STORE_PASSWORD     => $self->conf->{browsersDontStorePassword},
             HIDE_OLDPASSWORD        => 0,
@@ -339,7 +344,7 @@ sub display {
             MSG          => 'askToUpgrade',
             PORTALBUTTON => 1,
             BUTTON       => 'upgradeSession',
-            CONFIRMKEY   => $self->stamp,
+            CONFIRMKEY   => $self->stamp($req),
             PORTAL       => $req->portal,
             URL          => $req->data->{_url},
             (
@@ -356,7 +361,7 @@ sub display {
         %templateParams = (
             FORMACTION   => '/renewsession',
             MSG          => 'askToRenew',
-            CONFIRMKEY   => $self->stamp,
+            CONFIRMKEY   => $self->stamp($req),
             PORTAL       => $req->portal,
             PORTALBUTTON => 1,
             BUTTON       => 'renewSession',
@@ -375,7 +380,7 @@ sub display {
         %templateParams = (
             FORMACTION => '/renewsession',
             MSG        => 'PE87',
-            CONFIRMKEY => $self->stamp,
+            CONFIRMKEY => $self->stamp($req),
             BUTTON     => 'renewSession',
             PORTAL     => $req->portal,
             URL        => $req->data->{_url},

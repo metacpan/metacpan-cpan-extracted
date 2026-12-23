@@ -1,5 +1,8 @@
 Revision history for Sys-Path
 
+0.18    21 December 2026
+        - Expand key/suffix arguments in syspath.pl and print the resulting path
+
 0.17    12 September 2026
         - Serialized checksum-registry access and published updates atomically
         - Preserved quotes and backslashes in generated path constants

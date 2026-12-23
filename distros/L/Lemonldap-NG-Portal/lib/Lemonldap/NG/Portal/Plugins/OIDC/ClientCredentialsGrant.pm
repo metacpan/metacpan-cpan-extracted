@@ -7,7 +7,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_SENDRESPONSE
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends 'Lemonldap::NG::Portal::Lib::OIDCPlugin';
 
@@ -79,7 +79,11 @@ sub _run {
             $self->userLogger->warn(
                     "Relying party $rp did not validate the provided "
                   . "Access Rule during Client Credentials Grant" );
-            return $oidc->sendOIDCError( $req, 'invalid_grant', 400 );
+
+            # RFC 6749 section 5.2: there is no authorization grant to be
+            # invalid here, the client is just not allowed to use this grant
+            # type
+            return $oidc->sendOIDCError( $req, 'unauthorized_client', 400 );
         }
     }
 
@@ -102,8 +106,8 @@ sub _run {
     );
     unless ($access_token) {
         $self->userLogger->error("Unable to create Access Token");
-        return $oidc->sendOIDCError( $req, 'Unable to create Access Token',
-            500 );
+        return $oidc->sendOIDCError( $req, 'server_error', 500,
+            'Unable to create Access Token' );
     }
 
     my $expires_in =

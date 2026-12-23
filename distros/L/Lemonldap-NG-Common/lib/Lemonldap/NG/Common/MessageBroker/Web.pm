@@ -9,9 +9,14 @@ use Lemonldap::NG::Common::UserAgent;
 use JSON;
 use Protocol::WebSocket::Client;
 
-our $VERSION = '2.22.0';
+our $VERSION = '2.24.0';
 
 use constant DEFAULTWS => 'localhost:8080';
+
+# Seconds before a new connection attempt when the server is unreachable:
+# RETRY, then twice longer after each failure, up to RETRYMAX
+use constant RETRY    => 10;
+use constant RETRYMAX => 300;
 our $pr = '::MessageBroker::Web:';
 
 sub new {
@@ -31,13 +36,38 @@ sub new {
         $args->{server} = DEFAULTWS;
     }
     $logger->debug("$pr using server $args->{server}");
+
+    # TLS options used to publish and to subscribe: lwpSslOpts, overridden by
+    # the SSL_* keys of messageBrokerOptions (SSL_verify_mode, SSL_ca_file...).
+    # The server certificate is verified unless SSL_verify_mode is 0
+    my %tlsOpts = (
+        %{ $conf->{lwpSslOpts} || {} },
+        map { $_ => $args->{$_} } grep { /^SSL_/ } keys %$args
+    );
+    $tlsOpts{verify_hostname} = 0
+      if defined $tlsOpts{SSL_verify_mode} and !$tlsOpts{SSL_verify_mode};
+
+    # LWP::UserAgent modifies the given options: use copies
+    my $ua = $args->{ua} || Lemonldap::NG::Common::UserAgent->new( {
+            %$conf,
+            lwpOpts    => { %{ $conf->{lwpOpts} || {} } },
+            lwpSslOpts => {%tlsOpts},
+        }
+    );
+
+    # Same options for the subscribe connection
+    my %sockOpts = map { $_ => $tlsOpts{$_} } grep { /^SSL_/ } keys %tlsOpts;
+    $sockOpts{SSL_verifycn_scheme} = 'none'
+      if defined $tlsOpts{verify_hostname} and !$tlsOpts{verify_hostname};
+
     my $self = bless {
         logger   => $logger,
         server   => $args->{server},
         messages => {},
         ssl      => $ssl,
+        sslOpts  => \%sockOpts,
         token    => $args->{token},
-        ua       => $args->{ua} || Lemonldap::NG::Common::UserAgent->new($conf),
+        ua       => $ua,
     }, $class;
     $self->{ua}->env_proxy();
     return $self;
@@ -84,10 +114,14 @@ sub subscribe {
 
 sub getNextMessage {
     my ( $self, $channel ) = @_;
-    return undef
-      unless $self->{ws} and defined $self->{messages}{$channel};
+    return undef unless defined $self->{messages}{$channel};
     return shift( @{ $self->{messages}{$channel} } )
       if @{ $self->{messages}{$channel} };
+
+    # The last connection attempt failed: try again later
+    $self->_connect
+      if !$self->{connected} and time >= ( $self->{nextTry} // 0 );
+    return undef unless $self->{connected};
     $self->_read_socket;
     return shift( @{ $self->{messages}{$channel} } )
       if @{ $self->{messages}{$channel} };
@@ -107,6 +141,22 @@ sub waitForNextMessage {
 
 sub _connect {
     my ($self) = @_;
+
+    # Not the first attempt of this process (not after a fork: the child
+    # connects for the first time): the messages sent meanwhile are lost
+    my $again = ( $self->{triedPid} // 0 ) == $$;
+    $self->{triedPid} = $$;
+
+    # Delay before the next attempt if this one fails
+    $self->{retryDelay} =
+      $self->{retryDelay}
+      ? (
+        $self->{retryDelay} * 2 > RETRYMAX
+        ? RETRYMAX
+        : $self->{retryDelay} * 2
+      )
+      : RETRY;
+    $self->{nextTry} = time + $self->{retryDelay};
     my ( $host, $port ) = split /:/, $self->{server}, 2;
 
     # If port is not defined, use 80 or 443
@@ -127,9 +177,17 @@ sub _connect {
     $self->logger->debug("$pr connected");
 
     if ( $self->{ssl} ) {
-        $sock = IO::Socket::SSL->start_SSL( $sock, SSL_verify_mode => 0 )
+        $sock = IO::Socket::SSL->start_SSL(
+            $sock,
+            SSL_verify_mode     => IO::Socket::SSL::SSL_VERIFY_PEER(),
+            SSL_hostname        => $host,
+            SSL_verifycn_name   => $host,
+            SSL_verifycn_scheme => 'http',
+            %{ $self->{sslOpts} },
+          )
           or do {
-            $self->logger->error("$pr SSL error: $!");
+            $self->logger->error(
+                "$pr SSL error: " . IO::Socket::SSL::errstr() );
             $self->{connected} = 0;
             return;
           };
@@ -193,7 +251,12 @@ sub _connect {
     $self->{selector}  = IO::Select->new($sock);
     $self->{ws}        = $client;
     $self->{connected} = 1;
+    delete $self->{retryDelay};
+    $self->{lost} = 1 if $again;
 }
+
+# True once after a reconnection: messages may have been lost
+sub lostMessages { delete $_[0]->{lost} }
 
 sub _read_socket {
     my ($self) = @_;

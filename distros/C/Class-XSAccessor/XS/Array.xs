@@ -13,6 +13,7 @@ getter(self)
     const I32 index = ix;
     SV** svp;
   PPCODE:
+    CXSA_CHECK_NOT_LVALUE();
     CXA_CHECK_ARRAY(self);
     CXAA_OPTIMIZE_ENTERSUB(getter);
     if (LIKELY((svp = cxsa_array_fetch_fast(aTHX_ (AV *)SvRV(self), index)) != NULL)) {
@@ -47,6 +48,7 @@ setter(self, newvalue)
   INIT:
     const I32 index = ix;
   PPCODE:
+    CXSA_CHECK_NOT_LVALUE();
     CXA_CHECK_ARRAY(self);
     CXAA_OPTIMIZE_ENTERSUB(setter);
     CXSA_ARRAY_STORE((AV *)SvRV(self), index, newvalue);
@@ -63,6 +65,7 @@ chained_setter(self, newvalue)
   INIT:
     const I32 index = ix;
   PPCODE:
+    CXSA_CHECK_NOT_LVALUE();
     CXA_CHECK_ARRAY(self);
     CXAA_OPTIMIZE_ENTERSUB(chained_setter);
     CXSA_ARRAY_STORE((AV *)SvRV(self), index, newvalue);
@@ -79,6 +82,7 @@ accessor(self, ...)
     const I32 index = ix;
     SV** svp;
   PPCODE:
+    CXSA_CHECK_NOT_LVALUE();
     CXA_CHECK_ARRAY(self);
     CXAA_OPTIMIZE_ENTERSUB(accessor);
     if (items > 1) {
@@ -106,6 +110,7 @@ chained_accessor(self, ...)
     const I32 index = ix;
     SV** svp;
   PPCODE:
+    CXSA_CHECK_NOT_LVALUE();
     CXA_CHECK_ARRAY(self);
     CXAA_OPTIMIZE_ENTERSUB(chained_accessor);
     if (items > 1) {
@@ -133,6 +138,7 @@ predicate(self)
     const I32 index = ix;
     SV** svp;
   PPCODE:
+    CXSA_CHECK_NOT_LVALUE();
     CXA_CHECK_ARRAY(self);
     CXAA_OPTIMIZE_ENTERSUB(predicate);
     if ((svp = cxsa_array_fetch_fast(aTHX_ (AV *)SvRV(self), index))) {
@@ -178,6 +184,51 @@ constructor(class, ...)
      * how we'd use them in case of bless {@_} => $class.
      */
     ST(0) = sv_2mortal(obj);
+    XSRETURN(1);
+
+void
+positional_constructor(class, ...)
+    SV* class;
+  PREINIT:
+    AV* array;
+    SV* obj;
+    HV* stash;
+  PPCODE:
+    CXAA_OPTIMIZE_ENTERSUB(positional_constructor);
+
+    if (UNLIKELY(!SvOK(class))) {
+      croak("Can't call constructor on an undefined value");
+    }
+
+    if (SvROK(class)) {
+      SV* const referent = SvRV(class);
+      if (UNLIKELY(!SvOBJECT(referent))) {
+        croak("Can't call constructor on an unblessed reference");
+      }
+      stash = SvSTASH(referent);
+    }
+    else {
+      stash = gv_stashsv(class, GV_ADD);
+    }
+
+    if (UNLIKELY(!stash)) {
+      croak("Can't bless into an invalid package");
+    }
+
+    array = newAV();
+    obj = sv_2mortal(sv_bless(newRV_noinc((SV *)array), stash));
+    if (items > 1) {
+      I32 i;
+      av_extend(array, items - 2);
+      for (i = 1; i < items; ++i) {
+        SV *val = newSVsv(ST(i));
+        if (UNLIKELY(!av_store(array, i - 1, val))) {
+          SvREFCNT_dec(val);
+          croak("Failure to store value in array");
+        }
+      }
+    }
+    ST(0) = obj;
     XSRETURN(1);
 
 void
@@ -239,9 +290,16 @@ newxs_setter(namesv, index, chained)
 void
 newxs_constructor(namesv)
     SV *namesv;
+  ALIAS:
+    Class::XSAccessor::Array::newxs_positional_constructor = 1
   PREINIT:
     char *name;
     STRLEN namelen;
   PPCODE:
     name = SvPV(namesv, namelen);
-    INSTALL_NEW_CV(name, CXAA(constructor));
+    if (ix == 1) {
+      INSTALL_NEW_CV(name, CXAA(positional_constructor));
+    }
+    else {
+      INSTALL_NEW_CV(name, CXAA(constructor));
+    }

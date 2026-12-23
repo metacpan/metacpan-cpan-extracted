@@ -9,9 +9,9 @@ subtest 'should generate mnemonic from fixed entropy' => sub {
 
 	# those addresses take password into account
 	is $hash->{addresses}[0], '3QUyruDJ9oce8KNJELPWAxfcvcvESuGrds', 'compat address ok';
-	is $hash->{addresses}[1], 'bc1pje8edfynd2n8rs0y2sex9kqne6ehsj45lye0zle0ku0wejae2vjs0v3djk', 'taproot address 1 ok';
-	is $hash->{addresses}[2], 'bc1pwxk5alqt64dzc6dgw3llc6scny6mnax2glpac2h2wltpcstuxafqeq729s', 'taproot address 2 ok';
-	is $hash->{addresses}[3], 'bc1px8rnyf54uvxk7y84mzx4f6unmvz2090tqyduel3qrvurwn37t4js4j44yg', 'taproot address 3 ok';
+	is $hash->{addresses}[1], 'bc1qm2s2u6rp8u40kwht7fm8nnfgew0vt4t7hftmf9', 'native address 1 ok';
+	is $hash->{addresses}[2], 'bc1qngdesm3ljdfyxsskvsxz4034vlyk9cjm7r6k5p', 'native address 2 ok';
+	is $hash->{addresses}[3], 'bc1qp67k9ztxp5gycvt3pc8cxm0ssha226sqe338q8', 'native address 3 ok';
 
 	is scalar @{$hash->{addresses}}, 4, 'address count ok';
 
@@ -22,6 +22,8 @@ subtest 'should generate shorter mnemonic from fixed entropy and no compat addre
 	my $hash = App::Bitcoin::PaperWallet->generate('silly entropy that should never be used in a real wallet', 'sillypass', {
 		compat_addresses => 0,
 		entropy_length => 160,
+		segwit_addresses => 0,
+		taproot_addresses => 3,
 	});
 
 	# seed should be 76f30b114cb9165116a9b0a9e214e3ea4cfa9923
@@ -40,8 +42,6 @@ subtest 'should generate shorter mnemonic from fixed entropy and no compat addre
 subtest 'should generate shorter mnemonic from fixed entropy and only segwit addresses' => sub {
 	my $hash = App::Bitcoin::PaperWallet->generate('silly entropy that should never be used in a real wallet', 'sillypass', {
 		compat_addresses => 0,
-		segwit_addresses => 3,
-		taproot_addresses => 0,
 		entropy_length => 160,
 	});
 

@@ -8,10 +8,10 @@ This is a language-specific discovery entry, not a guarantee of indexing or adop
 
 - package: `Praxo::Core`
 - registry: [CPAN (MetaCPAN index)](https://metacpan.org/dist/Praxo-Core)
-- version: `0.18.0`
+- version: `0.19.0`
 - install: `cpanm Praxo::Core`
 - install_source: `cpanm ./language/perl`
-- source_tag: `perl/v0.18.0`
+- source_tag: `perl/v0.19.0`
 - tier: Core
 - contract: `SPEC_VERSION` `0.3.0`
 - documentation: https://axisvela.github.io/praxo-core/languages/perl/

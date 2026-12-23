@@ -16,7 +16,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_WAIT
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 our @ALERTS = (
     PE_USERNOTFOUND,         PE_BADCREDENTIALS,
@@ -104,7 +104,8 @@ sub sendIpAlerts {
         $req,
         code    => 200,
         message => "Alert sent to Crowdsec: $msg",
-        ip      => $req->address
+        ip      => $req->address,
+        user    => $login,
       )
       : $self->logger->error(
         "Unable to send alert to Crowdsec (was '$msg' for " . $req->address );
@@ -145,6 +146,7 @@ sub controlUrl {
         ip       => $req->address,
         uri      => $uri,
         scenario => $scenario,
+        user     => $self->p->auditUser($req),
       )
       : $self->logger->error(
         "Unable to send alert to Crowdsec (was '$msg' for " . $req->address );

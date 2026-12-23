@@ -6,23 +6,14 @@
 
 package Lemonldap::NG::Manager::Build::Attributes;
 
-our $VERSION = '2.23.3';
+our $VERSION = '2.24.0';
 use strict;
 use Regexp::Common qw/URI/;
 
 sub perlExpr {
+    require Lemonldap::NG::Handler::Main::Jail;
     my ( $val, $conf ) = @_;
-    my $cpt = new Safe;
-    $cpt->share_from( 'MIME::Base64', ['&encode_base64'] );
-    $cpt->share_from(
-        'Lemonldap::NG::Handler::Main::Jail',
-        [
-            '&encrypt', '&token',
-            @Lemonldap::NG::Handler::Main::Jail::builtCustomFunctions
-        ]
-    );
-    $cpt->share_from( 'Lemonldap::NG::Common::Safelib',
-        $Lemonldap::NG::Common::Safelib::functions );
+    my $cpt = Lemonldap::NG::Handler::Main::Jail->validationJail;
     $cpt->reval("local *_;$val");
     my $err = join( '',
         grep { $_ =~ /(?:Undefined subroutine|Devel::StackTrace)/ ? () : $_ }
@@ -493,13 +484,6 @@ sub attributes {
             default       => '_user',
             documentation =>
               'Session parameter to display connected user in portal',
-        },
-        redirectFormMethod => {
-            type   => "select",
-            select =>
-              [ { k => 'get', v => 'GET' }, { k => 'post', v => 'POST' }, ],
-            default       => 'get',
-            documentation => 'HTTP method for redirect page form',
         },
         reloadTimeout => {
             type          => 'int',
@@ -2946,7 +2930,7 @@ sub attributes {
             documentation => 'Path to GeoIP database',
         },
         locationDetectGeoIpLanguages => {
-            default       => 'en, fr',
+            default       => 'en, fr, es, ru, de, ja, pt-BR, zh-CN',
             type          => 'text',
             documentation => 'Languages for GeoIP database',
         },
@@ -3155,6 +3139,11 @@ sub attributes {
             default       => 0,
             type          => 'int',
             documentation => 'Expiration time of Service and Proxy tickets',
+        },
+        casMaxMessageSize => {
+            default       => 262144,
+            type          => 'int',
+            documentation => 'Maximum size of CAS XML messages (bytes)',
         },
         casBackChannelSingleLogout => {
             default       => 0,
@@ -3486,6 +3475,11 @@ sub attributes {
             type          => 'int',
             default       => 600,
             documentation => 'SAML timeout of relay state',
+        },
+        samlMaxMessageSize => {
+            type          => 'int',
+            default       => 262144,
+            documentation => 'Maximum size of SAML messages (bytes)',
         },
         samlOverrideIDPEntityID => {
             type          => 'text',
@@ -4009,7 +4003,8 @@ sub attributes {
             type          => 'bool',
             default       => 0,
             help          => 'secondfactor.html',
-            documentation => 'Only trigger second factor on session upgrade',
+            documentation =>
+              'Skip second factor if the authentication level is sufficient',
         },
         sfManagerRule => {
             type          => 'boolOrExpr',
@@ -5057,7 +5052,7 @@ m{^(?:ldapi://[^/]*/?|\w[\w\-\.]*(?::\d{1,5})?|ldap(?:s|\+tls)?://\w[\w\-\.]*(?:
                 'pwd' => '$authenticationLevel == 2',
                 'mfa' => '$_2f',
                 'pop' => '$_auth eq "WebAuthn" or $_auth eq "SSL"',
-                'otp' => '$_2f eq "TOTP"',
+                'otp' => '$_2f eq "totp"',
             },
             documentation => 'OpenID Connect AMR rules',
             help          => 'openidconnectservice.html#amrrules',
@@ -5205,6 +5200,22 @@ m{^(?:ldapi://[^/]*/?|\w[\w\-\.]*(?::\d{1,5})?|ldap(?:s|\+tls)?://\w[\w\-\.]*(?:
             documentation =>
               'OpenID Connect exported variables for dynamic registration',
         },
+        oidcServiceDynamicRegistrationAllowedNetworks => {
+            type    => 'text',
+            default => 'public',
+            test    => sub {
+                require Net::CIDR;
+                foreach my $net ( split /\s+/, $_[0] // '' ) {
+                    next unless length($net) and lc($net) ne 'public';
+                    return ( 0, "__malformedValue__: $net" )
+                      unless Net::CIDR::cidrvalidate($net);
+                }
+                return 1;
+            },
+            documentation =>
+              'Networks allowed in URIs requested for dynamically '
+              . 'registered clients',
+        },
         oidcServiceDynamicRegistrationExtraClaims => {
             type          => 'keyTextContainer',
             keyTest       => qr/^[\x21\x23-\x5B\x5D-\x7E]+$/,
@@ -5236,6 +5247,11 @@ m{^(?:ldapi://[^/]*/?|\w[\w\-\.]*(?::\d{1,5})?|ldap(?:s|\+tls)?://\w[\w\-\.]*(?:
         oidcServiceMetadataTtl => {
             type          => 'int',
             documentation => 'OIDC Metadata TTL',
+        },
+        oidcServicePKCES256Only => {
+            type          => 'bool',
+            default       => 0,
+            documentation => 'Accept only S256 as PKCE method',
         },
         oidcServiceMetaDataDisallowNoneAlg => {
             type        => 'bool',
@@ -5465,9 +5481,14 @@ m{^(?:ldapi://[^/]*/?|\w[\w\-\.]*(?::\d{1,5})?|ldap(?:s|\+tls)?://\w[\w\-\.]*(?:
         oidcRPMetaDataOptionsComment                  => { type => 'longtext' },
         oidcRPMetaDataOptionsOfflineSessionExpiration =>
           { type => 'intOrNull' },
-        oidcRPMetaDataOptionsRedirectUris => { type => 'text', },
-        oidcRPMetaDataOptionsRequestUris  => { type => 'text', },
-        oidcRPMetaDataOptionsExtraClaims  => {
+        oidcRPMetaDataOptionsRedirectUris    => { type => 'text', },
+        oidcRPMetaDataOptionsLoopbackAnyPort => {
+            type          => 'bool',
+            default       => 0,
+            documentation => 'Accept any port on loopback redirect URIs',
+        },
+        oidcRPMetaDataOptionsRequestUris => { type => 'text', },
+        oidcRPMetaDataOptionsExtraClaims => {
             type    => 'keyTextContainer',
             keyTest => qr/^[\x21\x23-\x5B\x5D-\x7E]+$/,
             default => {},
@@ -5515,6 +5536,11 @@ m{^(?:ldapi://[^/]*/?|\w[\w\-\.]*(?::\d{1,5})?|ldap(?:s|\+tls)?://\w[\w\-\.]*(?:
             ],
             default       => 0,
             documentation => 'Require PKCE',
+        },
+        oidcRPMetaDataOptionsPKCES256Only => {
+            type          => 'bool',
+            default       => 0,
+            documentation => 'Accept only S256 as PKCE method',
         },
         oidcRPMetaDataOptionsAllowOffline => {
             type          => 'bool',

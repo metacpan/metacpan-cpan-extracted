@@ -97,6 +97,7 @@ ok( $rp = register( 'rp', sub { rp( $jwks, $metadata ) } ), 'RP portal' );
 
 # Query RP for auth - this triggers oidcGenerateAuthenticationRequest hook
 ok( $res = $rp->_get( '/', accept => 'text/html' ), 'Unauth SP request' );
+my $rpPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
 my ($uri) =
   expectRedirection( $res, qr#(http://auth.op.com/oauth2/authorize\?.*)$# );
 
@@ -169,8 +170,15 @@ ok(
 
 # Push OP response to RP - this triggers oidcGotAuthenticationResponse hook
 # and then oidcGenerateTokenRequest, oidcGotIDToken, oidcGotUserInfo hooks
-ok( $res = $rp->_get( '/', query => $query, accept => 'text/html' ),
-    'Call openidconnectcallback on RP' );
+ok(
+    $res = $rp->_get(
+        '/',
+        query  => $query,
+        accept => 'text/html',
+        cookie => $rpPdata
+    ),
+    'Call openidconnectcallback on RP'
+);
 my $spId = expectCookie($res);
 
 # --------------------------------------------------------------------------

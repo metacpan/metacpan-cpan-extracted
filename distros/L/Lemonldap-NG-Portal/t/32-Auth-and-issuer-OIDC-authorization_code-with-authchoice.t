@@ -98,6 +98,7 @@ SKIP: {
 
     # Query RP for auth
     ok( $res = $rp->_get( '/', accept => 'text/html' ), 'Unauth SP request' );
+    my $rpPdata = 'lemonldappdata=' . expectCookie( $res, 'lemonldappdata' );
     my ( $url, $query ) =
       expectRedirection( $res,
         qr#http://auth.op.com(/oauth2/authorize)\?(.*)$# );
@@ -140,8 +141,15 @@ SKIP: {
 
     # Push OP response to RP
 
-    ok( $res = $rp->_get( '/', query => $query, accept => 'text/html' ),
-        'Call openidconnectcallback on RP' );
+    ok(
+        $res = $rp->_get(
+            '/',
+            query  => $query,
+            accept => 'text/html',
+            cookie => $rpPdata
+        ),
+        'Call openidconnectcallback on RP'
+    );
     my $spId = expectCookie($res);
 
     ok(

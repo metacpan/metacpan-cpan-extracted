@@ -14,10 +14,11 @@ use strict;
 use utf8;
 use Mouse;
 use JSON;
+use Plack::Util;
 use Lemonldap::NG::Common::Conf::Constants;
 use Lemonldap::NG::Common::PSGI::Constants;
 
-our $VERSION = '2.23.4';
+our $VERSION = '2.24.0';
 
 extends qw(
   Lemonldap::NG::Handler::PSGI::Router
@@ -25,8 +26,13 @@ extends qw(
 );
 
 has csp            => ( is => 'rw' );
+has betaCsp        => ( is => 'rw' );
+has cacheTag       => ( is => 'rw' );
 has loadedPlugins  => ( is => 'rw', default => sub { [] } );
 has hLoadedPlugins => ( is => 'rw', default => sub { {} } );
+
+# Name of the cookie used to opt-in the new (beta) manager interface
+use constant BETAUICOOKIE => 'llngmanagerbeta';
 
 ## @method boolean init($args)
 # Launch initialization method
@@ -59,7 +65,7 @@ sub init {
     my $conf = $self->confAcc->getConf;
     $conf->{$_} = $args->{$_} foreach ( keys %$args );
 
-    $self->{enabledModules} ||= "conf, sessions, notifications, 2ndFA, api";
+    $self->{enabledModules} ||= "conf, sessions, notifications, 2ndFA";
     my @links;
     my @enabledModules =
       map {
@@ -109,6 +115,33 @@ sub init {
         "default-src 'self' $portal;frame-ancestors 'none';form-action 'self';"
     );
 
+    # The new interface stylesheets are extracted to real files (covered by
+    # 'self'), but MUI/Emotion also inserts <style> elements at runtime.
+    # 'unsafe-inline' on style-src allows them without a fragile hash that a
+    # future Emotion version could invalidate. Inline "style=" ATTRIBUTES stay
+    # forbidden through style-src-attr 'none', so the "no inline style" rule the
+    # code follows is still enforced. img-src also trusts the portal, which
+    # serves the application logos shown in the menu editor.
+    $self->betaCsp( "default-src 'self' $portal;"
+          . "style-src 'self' 'unsafe-inline';style-src-attr 'none';"
+          . "img-src 'self' data: $portal;font-src 'self' data:;"
+          . "frame-ancestors 'none';form-action 'self';" );
+
+    # Set asset tag from version and optional salt, like the portal does
+    require MIME::Base64;
+    require Digest::SHA;
+    $self->cacheTag(
+        substr(
+            MIME::Base64::encode_base64url(
+                Digest::SHA::hmac_sha256(
+                    $VERSION . ( $conf->{cacheTagSalt} // '' ),
+                    $conf->{key} // ''
+                )
+            ),
+            0, 8
+        )
+    );
+
     # Avoid restricted users to access configuration by default route
     my $defaultMod = $self->{defaultModule} =
       $self->{defaultModule} || $enabledModules[0];
@@ -118,6 +151,12 @@ sub init {
     $index //= 0;
     $self->logger->debug("Default index -> $index");
     $self->defaultRoute( $self->loadedPlugins->[$index]->defaultRoute );
+
+    # The new interface opens on a home page summarizing the enabled modules.
+    # The historical one has none: it keeps the default module page.
+    $self->{defaultTpl} = $self->defaultRoute =~ s/\.html$//r;
+    $self->addRoute( 'home.html' => 'home', ['GET'] );
+    $self->defaultRoute('home.html');
 
     $self->links( [] );
     for ( my $i = 0 ; $i < @links ; $i++ ) {
@@ -163,6 +202,8 @@ sub tplParams {
         VERSION      => $VERSION,
         ALLOWBROWSER => $res,
         DOC_PREFIX   => ( $self->{docPrefix} || '/doc' ),
+        CACHE_TAG    => $self->cacheTag,
+        BETA_UI      => $self->betaUi($req),
     );
 }
 
@@ -176,12 +217,22 @@ sub javascript {
     print STDERR $@ if $@;
     my $impPrefix = $self->{impersonationPrefix} || 'real_';
     my $ttl       = $self->{timeout}             || 72000;
+    my $docPrefix = $self->{docPrefix}           || '/doc';
+
+    # Notification format (JSON or XML, see oldNotifFormat), used by the new
+    # interface to propose the right syntax when creating a notification
+    my $notifFormat =
+      eval { $self->hLoadedPlugins->{notifications}->notifFormat } || '';
+    $notifFormat = 'JSON' unless $notifFormat eq 'XML';
 
     return
 'var formPrefix=staticPrefix+"forms/";var confPrefix=scriptname+"confs/";var viewPrefix=scriptname+"view/";'
       . "var allowDiff=$res;"
       . "var sessionTTL=$ttl;"
+      . "var version='$VERSION';"
       . "var impPrefix='$impPrefix';"
+      . "var notifFormat='$notifFormat';"
+      . "var docPrefix='$docPrefix';"
       . ( $self->links ? 'var links=' . to_json( $self->links ) . ';' : '' )
       . (
         $self->menuLinks
@@ -190,11 +241,104 @@ sub javascript {
       );
 }
 
+## @method boolean betaUi($req)
+# Return true if the user opted in the new (beta) manager interface.
+# The cookie value is only tested against "1": it must never be used to
+# build a path.
+#
+# @param $req Lemonldap::NG::Common::PSGI::Request
+# @return true if new interface is requested
+sub betaUi {
+    my ( $self, $req ) = @_;
+    my $c = $req->cookies->{ +BETAUICOOKIE };
+    return ( defined $c and $c eq '1' ) ? 1 : 0;
+}
+
+## @method PSGI-Response handler($req)
+# Refuse state-changing requests sent by a browser from another origin
+# (CSRF, #3876), then dispatch the request.
+#
+# Browsers add "Origin" to every non-GET request, and "Sec-Fetch-Site" to
+# every HTTPS request; a page of another origin, even a sibling sub-domain,
+# cannot hide or forge them. Both front ends call the Manager from its own
+# pages, so they pass this check. Non-browser clients (scripts using the REST
+# API, tests) send none of these headers and are not concerned.
+#
+# @param $req Lemonldap::NG::Common::PSGI::Request
+# @return PSGI response
+sub handler {
+    my ( $self, $req ) = @_;
+    if ( $req->method !~ /^(?:GET|HEAD|OPTIONS)$/
+        and not $self->isSameOriginRequest($req) )
+    {
+        $self->logger->error( 'Cross-origin '
+              . $req->method
+              . ' request refused (Origin: '
+              . ( $req->origin // '-' )
+              . ', Sec-Fetch-Site: '
+              . ( $req->env->{HTTP_SEC_FETCH_SITE} // '-' )
+              . ')' );
+        return $self->sendError( $req, 'Cross-origin request refused', 403 );
+    }
+    return $self->SUPER::handler($req);
+}
+
+## @method boolean isSameOriginRequest($req)
+# Return true unless the request headers show that it was sent by a page of
+# another origin.
+#
+# @param $req Lemonldap::NG::Common::PSGI::Request
+# @return boolean
+sub isSameOriginRequest {
+    my ( $self, $req ) = @_;
+
+    # Set by the browser itself: trust it when present
+    if ( defined( my $site = $req->env->{HTTP_SEC_FETCH_SITE} ) ) {
+        return ( $site eq 'same-origin' or $site eq 'none' ) ? 1 : 0;
+    }
+
+    # Not sent over plain HTTP nor by older browsers: compare the host name
+    # of Origin with the requested one. Ports are ignored since a reverse
+    # proxy often drops the port from the Host header.
+    my $origin = $req->origin;
+    return 1 unless defined $origin;
+    my ($host) = $origin =~ m#^https?://([^/\s]+)$#i or return 0;
+    my $norm = sub { lc( $_[0] ) =~ s/^\s+|\s+$//gr =~ s/:\d+$//r };
+    $host = $norm->($host);
+    foreach ( $req->env->{HTTP_HOST},
+        split( /,/, $req->env->{HTTP_X_FORWARDED_HOST} // '' ) )
+    {
+        return 1 if ( defined $_ and $norm->($_) eq $host );
+    }
+    return 0;
+}
+
+sub home {
+    my ( $self, $req ) = @_;
+    return $self->sendHtml( $req,
+        $self->betaUi($req) ? 'home' : $self->{defaultTpl} );
+}
+
 sub sendHtml {
     my ( $self, $req, $template, %args ) = @_;
+    my $beta = $self->betaUi($req);
+
+    # When the user opted in the new interface, look for templates in the
+    # "new" subdirectory first. Templates missing there are silently served
+    # from the standard directory by HTML::Template, which searches each
+    # entry of "path" in order.
+    # NB: the cookie is used as a boolean only, never interpolated in a path
+    if ( !$args{templateDir} and $beta ) {
+        my @dirs =
+          ref $self->templateDir eq 'ARRAY'
+          ? @{ $self->templateDir }
+          : ( $self->templateDir );
+        s#/+$## for @dirs;
+        $args{templateDir} = [ ( map { "$_/new" } @dirs ), @dirs ];
+    }
     my $res = $self->SUPER::sendHtml( $req, $template, %args );
     push @{ $res->[1] },
-      'Content-Security-Policy' => $self->csp,
+      'Content-Security-Policy' => ( $beta ? $self->betaCsp : $self->csp ),
       'X-Content-Type-Options'  => 'nosniff',
       'X-Frame-Options'         => 'DENY',
       'X-XSS-Protection'        => '1; mode=block';
@@ -210,7 +354,7 @@ sub loadPlugin {
     my $obj;
     $plugin = "Lemonldap::NG::Manager$plugin" if ( $plugin =~ /^::/ );
 
-    eval "require $plugin";
+    eval { Plack::Util::load_class($plugin) };
     if ($@) {
         $self->logger->error("$plugin load error: $@");
         return 0;

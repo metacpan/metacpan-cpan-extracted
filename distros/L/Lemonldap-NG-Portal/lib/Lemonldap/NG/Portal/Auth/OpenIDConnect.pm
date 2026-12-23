@@ -13,7 +13,7 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_REDIRECT
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends qw(
   Lemonldap::NG::Portal::Main::Auth
@@ -29,6 +29,7 @@ with qw(
 has opList      => ( is => 'rw', isa     => 'ArrayRef', default => sub { [] } );
 has path        => ( is => 'rw', default => 'oauth2' );
 has endpointsRe => ( is => 'rw' );
+has catch       => ( is => 'rw' );
 
 use constant sessionKind => 'OIDC';
 
@@ -87,6 +88,10 @@ sub init {
     ) . ')(?:[\?/].*)?$';
 
     $self->endpointsRe(qr/$re/);
+
+    # Let Choice select this module for the logout endpoints: back-channel
+    # requests carry no cookie and no choice parameter
+    $self->catch( $self->endpointsRe );
 
     $self->addRouteFromConf(
         'Auth',
@@ -677,6 +682,9 @@ sub backLogout {
     my ( $self, $req ) = @_;
     my $logName = 'OIDC BC Logout';
 
+    # Back-Channel Logout 1.0, 2.8: responses must not be cached
+    push @{ $req->respHeaders }, 'Cache-Control' => 'no-store';
+
     # REQUIRED CHECKS
 
     # Back channel requires POST
@@ -718,28 +726,30 @@ sub backLogout {
     return $self->p->sendError( $req, 'Bad signature', 400 )
       unless $self->decodeJWT( $logoutToken, $op );
 
-    # Verify audience
-    return $self->p->error( $req, 'Bad aud', 400 )
-      unless ref $payload->{aud} eq 'ARRAY';
-    return $self->p->error( $req, 'Client ID not found in audience array', 400 )
+    # Verify audience: a single string or an array (RFC 7519, 4.1.3)
+    my @audience =
+      ref $payload->{aud} eq 'ARRAY'
+      ? @{ $payload->{aud} }
+      : ( $payload->{aud} );
+    return $self->p->sendError( $req, 'Client ID not found in audience', 400 )
       unless
       grep { $_ eq $self->opOptions->{$op}->{oidcOPMetaDataOptionsClientID} }
-      @{ $payload->{aud} };
+      @audience;
 
     # Verify iat
-    return $self->p->error( $req, 'Token too old', 400 )
+    return $self->p->sendError( $req, 'Token too old', 400 )
       unless $payload->{iat} +
       ( $self->opOptions->{$op}->{oidcOPMetaDataOptionsIDTokenMaxAge} // 30 ) >
       time;
 
     # Verify events
-    return $self->p->error( $req, 'Bad events', 400 )
+    return $self->p->sendError( $req, 'Bad events', 400 )
       unless ref $payload->{events} eq 'HASH'
       and $payload->{events}->{ $self->BACKCHANNEL_EVENTSKEY() }
       and ref $payload->{events}->{ $self->BACKCHANNEL_EVENTSKEY() } eq 'HASH';
 
     # Verify nonce
-    return $self->p->error( $req, 'Bad request', 400 ) if $payload->{nonce};
+    return $self->p->sendError( $req, 'Bad request', 400 ) if $payload->{nonce};
 
     # Now request is valid, even if session isn't found, response will be 200
 

@@ -1,5 +1,12 @@
 Change history for Perl extension Math::SZaru:
 
+0.04  2026-12-22
+  - Require ExtUtils::Typemaps::Default 1.07 (fixes std::bad_alloc with
+    1.05 on std::string INPUT typemap, RT #181951).
+  - Fix SecTest::isolated() on MSWin32 where POSIX::_exit(0) in an
+    ithread-emulated child terminated the test process (RT #181951).
+  - Add cross-platform GitHub Actions CI workflow.
+
 0.03  Fri Oct 09 22:00:00 2026
   - Security and correctness fixes:
     - SZARU-01: Fix use-after-free / double-free in TopEstimator::estimate by

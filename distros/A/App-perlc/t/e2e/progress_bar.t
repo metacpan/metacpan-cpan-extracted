@@ -8,7 +8,6 @@ use Test2::V0;
 plan 4;
 
 use Capture::Tiny qw(capture_stdout);
-use Carp qw(confess);
 use FindBin qw($Bin);
 use IO::Select;
 use POSIX qw(
@@ -17,6 +16,7 @@ use POSIX qw(
 );
 use lib "$Bin/../lib", "$Bin/../../lib";
 
+use Local::NamedArgs;
 use Local::PerlcTest qw(
     make_lib_dir
     run_perlc
@@ -75,11 +75,12 @@ subtest 'STDERR a terminal' => sub {
     plan 2 * @cases;
 
     for my $case (@cases) {
-        my $test_name      = delete $case->{test_name}      // confess 'test_name is required';
-        my $files          = delete $case->{files}          // confess 'files is required';
-        my $expected_draws = delete $case->{expected_draws} // confess 'expected_draws is required';
+        my $args           = Local::NamedArgs->new(%$case);
+        my $test_name      = $args->get_r('test_name');
+        my $files          = $args->get_r('files');
+        my $expected_draws = $args->get_r('expected_draws');
 
-        confess "Unrecognized keys: @{[ keys %$case ]}" if keys %$case;
+        $args->done;
 
         my $lib_dir = make_lib_dir( { '.perlcrc' => $SAVES_APP, %$files } );
 
@@ -157,13 +158,13 @@ sub strip_syntax_ok {
 # As run_perlc, with STDERR a pseudo-terminal terminal_width columns wide, in
 # raw mode so output is as written.  Read while perlc runs: a full terminal
 # buffer would block it.
-sub run_perlc_with_stderr_on_terminal {
-    my %args = @_;
+sub run_perlc_with_stderr_on_terminal {    ## no critic (RequireArgUnpacking) unpacked by Local::NamedArgs
+    my $args = Local::NamedArgs->new(@_);
 
-    my $perlc_args     = delete $args{perlc_args}     // confess 'perlc_args is required';
-    my $terminal_width = delete $args{terminal_width} // 80;
+    my $perlc_args     = $args->get_r('perlc_args');
+    my $terminal_width = $args->get_o( 'terminal_width', 80 );
 
-    confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
+    $args->done;
 
     my $pty = IO::Pty->new;
     $pty->slave->set_raw;
@@ -174,7 +175,8 @@ sub run_perlc_with_stderr_on_terminal {
     my $status;
 
     my $stdout = capture_stdout {
-        my $pid = fork // die "Cannot fork: $!";
+        my $pid = fork;
+        die "Cannot fork: $!" unless defined $pid;
 
         if ( $pid == 0 ) {
             open STDERR, '>&', $pty->slave or _exit(126);

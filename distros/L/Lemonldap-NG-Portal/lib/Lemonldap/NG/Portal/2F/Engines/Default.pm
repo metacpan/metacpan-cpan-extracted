@@ -28,7 +28,13 @@ use Lemonldap::NG::Portal::Main::Constants qw(
 
 use Lemonldap::NG::Common::Util qw/display2F filterKey2F/;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
+
+# Types of the tokens which hold the session state during second factor
+# processing. They share the same storage, so each consumer must check that
+# the token it receives has been issued for its own purpose (#3855)
+use constant SF_LOGIN_TOKEN    => 'sfLogin';
+use constant SF_REGISTER_TOKEN => 'sfRegister';
 
 extends 'Lemonldap::NG::Portal::Main::Plugin';
 with qw(
@@ -405,6 +411,10 @@ sub run {
     # Search for authorized modules for this user
     my @am = $self->searchForAuthorized2Fmodules($req);
 
+    # Remember them in the 2FA tokens: /2fchoice and /<prefix>2fcheck
+    # must not accept a module that the activation rules did not allow
+    $req->data->{_2fAllowed} = [ map { $_->prefix } @am ];
+
     # If no 2F module is authorized, skipping 2F
     # Note that a rule may forbid access after (GrantSession plugin)
     unless (@am) {
@@ -417,8 +427,8 @@ sub run {
         if ( $self->sfReq->( $req, $modifiedSession ) ) {
             $self->logger->debug("2F is required...");
             $self->logger->debug(" -> Register 2F");
-            $req->pdata->{sfRegToken} =
-              $self->regOtt->createToken( $self->save2faSessionInfo($req) );
+            $req->pdata->{sfRegToken} = $self->regOtt->createToken(
+                $self->save2faSessionInfo( $req, SF_REGISTER_TOKEN ) );
             $self->logger->debug("Just one 2F is enabled");
             $self->logger->debug(" -> Redirect to 2fregisters/");
             $req->response(
@@ -505,11 +515,14 @@ sub run {
     return PE_SENDRESPONSE;
 }
 
+# Build the content of a 2FA state token. $type defaults to a 2FA login
+# token, registration tokens must use SF_REGISTER_TOKEN
 sub save2faSessionInfo {
-    my ( $self, $req ) = @_;
+    my ( $self, $req, $type ) = @_;
     my $spoofId = $req->param('spoofId') || '';
 
     my $info = { %{ $req->sessionInfo } };
+    $info->{_type} = $type || SF_LOGIN_TOKEN;
 
     # Store user data in a token
     $info->{_2fRetries}     = $req->data->{_2fRetries};
@@ -517,6 +530,8 @@ sub save2faSessionInfo {
     $info->{_2fUrldc}       = $req->urldc;
     $info->{_2fInfo}        = $req->info;
     $info->{_2fUtime}       = $req->sessionInfo->{_utime};
+    $info->{_2fAllowed}     = $req->data->{_2fAllowed}
+      if $req->data->{_2fAllowed};
     if ( $self->conf->{impersonationRule} ) {
         $info->{_impSpoofId} = $spoofId;
         $info->{_impUser}    = $req->user;
@@ -532,6 +547,7 @@ sub restore2faSessionInfo {
     delete $info->{$_}
       foreach (qw(tokenSessionStartTimestamp tokenTimeoutTimestamp _type));
     $req->data->{_2fRetries} = delete $info->{_2fRetries};
+    $req->data->{_2fAllowed} = delete $info->{_2fAllowed};
     $req->sessionInfo($info);
     $req->id( delete $req->sessionInfo->{_2fRealSession} );
     $req->urldc( delete $req->sessionInfo->{_2fUrldc} );
@@ -567,9 +583,30 @@ sub _choice {
         return $self->p->doPE( $req, $tokres );
     }
 
-    $req->sessionInfo($session);
-
     my $ch = $req->param('sf');
+
+    # The chosen module must be one of those proposed to the user
+    unless ( $self->is2fAllowed( $session, $ch ) ) {
+        $self->userLogger->error( '2F module '
+              . ( $ch // '' )
+              . ' is not allowed for '
+              . ( $session->{ $self->conf->{whatToTrace} } // '' ) );
+        $self->auditLog(
+            $req,
+            message      => ('Bad 2F choice'),
+            code         => "2FA_SELECTION_FAILED",
+            reason       => "Not allowed",
+            user         => $session->{ $self->conf->{whatToTrace} },
+            portal_error => portalConsts->{PE_ERROR},
+            type         => $ch,
+        );
+        $req->noLoginDisplay(1);
+        return $self->p->doPE( $req, PE_ERROR );
+    }
+
+    # Next token is valid for the chosen module only
+    $session->{_2fAllowed} = [$ch];
+    $req->sessionInfo($session);
     foreach my $m ( @{ $self->sfModules } ) {
         if ( $m->{m}->prefix eq $ch ) {
             $self->auditLog(
@@ -586,6 +623,7 @@ sub _choice {
             );
 
             # New token
+            $req->sessionInfo->{_type} = SF_LOGIN_TOKEN;
             my $token = $m->{m}->ott->createToken( $req->sessionInfo );
             my $res   = $m->{m}->run( $req, $token );
             $req->authResult($res);
@@ -783,7 +821,15 @@ sub register {
           grep { $_->{m}->prefix eq $prefix } @{ $self->sfRModules };
         return $self->p->sendError( $req, 'Unknown register module', 400 )
           unless $m;
-        unless ( $m->{r}->( $req, $req->userData ) ) {
+
+        # The self-registration rule only applies to registration actions.
+        # Renaming an existing device is a management action, so it must
+        # remain possible even if the user is not allowed to register a new
+        # device (#3819).
+        my $action = $args[0];
+        unless ( ( defined $action && $action eq 'modify' )
+            || $m->{r}->( $req, $req->userData ) )
+        {
             $self->userLogger->error("${prefix}2F registration not allowed");
             return $self->p->sendError( $req, "notAuthorized", 403 );
         }
@@ -827,9 +873,33 @@ sub _registration_with_token {
     if ( my $token = $req->pdata->{sfRegToken} ) {
         if ( my $sessionData = $self->regOtt->getToken( $token, 1 ) ) {
 
+            # Refuse tokens which were not issued for a 2FA registration,
+            # especially 2FA login tokens (#3855)
+            unless ( ( $sessionData->{_type} // '' ) eq SF_REGISTER_TOKEN ) {
+                $self->logger->error(
+                    'Token was not issued for a 2FA registration');
+                return;
+            }
+
             unless ( $sessionData->{_2fRealSession} ) {
                 $self->logger->error("Invalid 2FA registration token");
                 return $self->p->sendRedirection( $req, $req->portal );
+            }
+
+            # Until a device is registered, check again the conditions under
+            # which run() issues this token: the user must have no usable
+            # second factor and 2FA must be required (#3855)
+            unless ( $sessionData->{_2f} ) {
+                if ( my $error =
+                    $self->_mandatoryRegistrationError( $req, $sessionData ) )
+                {
+                    $self->userLogger->error(
+                        'Mandatory 2FA registration refused for '
+                          . ( $sessionData->{ $self->conf->{whatToTrace} }
+                              // '' )
+                          . ": $error" );
+                    return;
+                }
             }
             $self->restore2faSessionInfo( $req, $sessionData );
 
@@ -855,6 +925,26 @@ sub _registration_with_token {
             return $res;
         }
     }
+    return;
+}
+
+# Return why a mandatory 2FA registration can't be done with the session
+# stored in a registration token, or nothing if it can. Same conditions as
+# in run(): no authorized 2F module and sfRequired true
+sub _mandatoryRegistrationError {
+    my ( $self, $req, $sessionData ) = @_;
+
+    if ( $self->searchForAuthorized2Fmodules( $req, $sessionData ) ) {
+        return 'user already has a usable second factor';
+    }
+
+    my $modifiedSession = {%$sessionData};
+    $modifiedSession->{targetAuthnLevel} = $req->pdata->{targetAuthnLevel}
+      if $req->pdata->{targetAuthnLevel};
+    unless ( $self->sfReq and $self->sfReq->( $req, $modifiedSession ) ) {
+        return '2FA is not required for this user';
+    }
+
     return;
 }
 
@@ -997,6 +1087,26 @@ sub _verify {
 
     my $user = $session->{ $self->conf->{whatToTrace} };
 
+    # The token must have been issued for this module
+    unless ( $self->is2fAllowed( $session, $prefix ) ) {
+        $self->userLogger->error(
+            "2F module $prefix is not allowed for " . ( $user // '' ) );
+        $self->auditLog(
+            $req,
+            message => (
+                "Second factor ${prefix}2f is not allowed for "
+                  . ( $user // '' )
+            ),
+            code         => "2FA_FAILED",
+            reason       => "Not allowed",
+            user         => $user,
+            type         => $prefix,
+            portal_error => portalConsts->{PE_ERROR},
+        );
+        $req->noLoginDisplay(1);
+        return $self->p->doPE( $req, PE_ERROR );
+    }
+
     # Evaluate hook
     {
         my $h =
@@ -1111,6 +1221,17 @@ sub _verify {
     );
 
     return $self->_continueLogin( $req, $prefix, $authnLevel, );
+}
+
+# bool is2fAllowed($session, $prefix)
+#
+# Return true if $prefix is one of the second factors that the activation
+# rules allowed when the 2FA token was issued (see run())
+sub is2fAllowed {
+    my ( $self, $session, $prefix ) = @_;
+    my $allowed = $session->{_2fAllowed};
+    return 0 unless defined $prefix and ref $allowed eq 'ARRAY';
+    return scalar grep { $_ eq $prefix } @$allowed;
 }
 
 sub searchForAuthorized2Fmodules {
@@ -1317,9 +1438,25 @@ sub _check_token {
         return PE_NOTOKEN;
     }
 
+    # Read the token without consuming it: a token of another type must not
+    # be destroyed by this check
     my $session;
-    unless ( $session = $ott->getToken($token) ) {
+    unless ( $session = $ott->getToken( $token, 1 ) ) {
         $self->logger->error('Invalid 2F choice form token');
+        $req->noLoginDisplay(1);
+        return PE_TOKENEXPIRED;
+    }
+
+    # Refuse tokens which were not issued for a 2FA login (#3855)
+    unless ( ( $session->{_type} // '' ) eq SF_LOGIN_TOKEN ) {
+        $self->logger->error('Token was not issued for a 2FA login');
+        $req->noLoginDisplay(1);
+        return PE_TOKENEXPIRED;
+    }
+
+    # Then consume it: a 2FA login token is a one-time token
+    unless ( $session = $ott->getToken($token) ) {
+        $self->logger->error('2F choice form token already used');
         $req->noLoginDisplay(1);
         return PE_TOKENEXPIRED;
     }

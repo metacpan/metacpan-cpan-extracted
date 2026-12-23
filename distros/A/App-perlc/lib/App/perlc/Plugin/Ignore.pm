@@ -3,9 +3,8 @@ package App::perlc::Plugin::Ignore;
 use strict;
 use warnings;
 
-use List::Util qw(any);
-
 use App::perlc::RelativeFile;
+use App::perlc::Util qw(any);
 
 use parent 'App::perlc::Plugin';
 
@@ -16,7 +15,7 @@ use parent 'App::perlc::Plugin';
 sub ignored {
     my $self = shift;
 
-    return $self->{ignored} //= [];
+    return $self->{ignored} ||= [];
 }
 
 # Validated as each added (a RelativeFile must exist), so a bad option fails

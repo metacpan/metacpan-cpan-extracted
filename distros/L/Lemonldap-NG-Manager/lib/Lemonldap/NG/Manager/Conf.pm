@@ -20,7 +20,7 @@ extends qw(
   Lemonldap::NG::Common::Conf::RESTServer
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 #############################
 # I. INITIALIZATION METHODS #
@@ -482,6 +482,14 @@ sub newRawConf {
             );
             $res->{result} = 1;
             $res->{cfgNum} = $s;
+
+            # The new manager saves through this route: reload other
+            # servers like newConf does
+            if ( my $status = $self->applyConf($new) ) {
+                push @{ $res->{details}->{__applyResult__} },
+                  { message => "$_: $status->{$_}" }
+                  foreach ( keys %$status );
+            }
         }
         else {
             $self->auditLog(

@@ -1,5 +1,5 @@
 package Testify;
-use v5.20;
+use v5.40;
 
 use Test::More;
 

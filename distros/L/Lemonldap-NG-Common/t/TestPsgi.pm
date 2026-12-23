@@ -31,6 +31,11 @@ sub handler {
     $self->auditLog( $req, message => "audit" );
     $self->auditLog( $req, field1 => "one", field2 => "two" );
 
+    # Error page with a caller-supplied message
+    if ( $req->path_info eq '/error' ) {
+        return $self->sendError( $req, scalar $req->param('msg'), 400 );
+    }
+
     return [ 200, [ 'Content-Type' => 'text/plain' ], ['Body lines'] ];
 }
 

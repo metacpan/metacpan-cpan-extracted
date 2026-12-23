@@ -36,6 +36,13 @@ my @fields = (
 		index => 0,
 		value => [address => $priv->get_public_key->get_taproot_address],
 	},
+	{
+		type => 'PSBT_GLOBAL_TX_MODIFIABLE',
+		value => {
+			inputs_modifiable => !!1,
+			outputs_modifiable => !!1,
+		}
+	},
 );
 
 subtest 'should sign and set final signatures when finalizing P2PKH input' => sub {
@@ -72,7 +79,7 @@ subtest 'should sign and set final signatures when finalizing P2PKH input' => su
 subtest 'should sign and set final signatures when finalizing P2SH(P2MS) input' => sub {
 	my $script = btc_script->from_standard(
 		P2MS => [
-			2,
+			1,
 			$priv->get_public_key->to_serialized,
 			$priv2->get_public_key->to_serialized,
 		]
@@ -106,6 +113,8 @@ subtest 'should sign and set final signatures when finalizing P2SH(P2MS) input' 
 		},
 	);
 
+	# NOTE: this is 1-of-2, but signed by both parties - should arbitrarily
+	# choose one
 	is $psbt->sign($priv2), 1, 'an input was signed with second priv';
 	is $psbt->sign($priv), 1, 'an input was signed with first priv';
 	check_modifiable($psbt);
@@ -324,6 +333,7 @@ subtest 'should sign and set final signatures when finalizing P2TR script input'
 	);
 
 	is $psbt->sign($priv2), 1, 'input signed ok';
+	ok dies { $psbt->finalize }, 'finalization dies with one signature ok';
 	is $psbt->sign($priv->get_taproot_output_key), 1, 'input signed ok';
 	check_modifiable($psbt);
 	$psbt->finalize;
@@ -356,6 +366,57 @@ subtest 'should detect wrong sighash in the signatures' => sub {
 	my $ex = dies { $psbt->finalize };
 	isa_ok $ex, 'Bitcoin::Crypto::Exception::PSBT';
 	like $ex, qr{bad sighash}, 'exception ok';
+};
+
+subtest 'should skip checking sighash in empty taproot signatures' => sub {
+	my $tree = btc_script_tree->new(
+		tree => [
+			{
+				id => 'test',
+				script => btc_tapscript->new
+					->push($priv->get_taproot_output_key->get_public_key->get_xonly_key)
+					->add('OP_CHECKSIG')
+					->push($priv2->get_taproot_output_key->get_public_key->get_xonly_key)
+					->add('OP_CHECKSIGADD')
+					->add('OP_1')
+					->add('OP_NUMEQUAL'),
+				leaf_version => TAPSCRIPT_LEAF_VERSION,
+			},
+			{
+				script => btc_tapscript->new->add('OP_1'),
+				leaf_version => TAPSCRIPT_LEAF_VERSION,
+			}
+		]
+	);
+
+	my $psbt = build_psbt(
+		[[$fake_txid, 0]],
+		@fields,
+		{
+			type => 'PSBT_IN_WITNESS_UTXO',
+			index => 0,
+			value => Bitcoin::Crypto::Transaction::Output->new(
+				value => 10000,
+				locking_script => [address => $priv3->get_public_key->get_taproot_address($tree)],
+			),
+		},
+		{
+			type => 'PSBT_IN_TAP_LEAF_SCRIPT',
+			index => 0,
+			key => $tree->get_control_block('test', $priv3->get_public_key),
+			value => $tree->get_leaf('test'),
+		},
+		{
+			type => 'PSBT_IN_SIGHASH_TYPE',
+			index => 0,
+			value => SIGHASH_ALL | SIGHASH_ANYONECANPAY,
+		},
+	);
+
+	is $psbt->sign($priv), 1, 'input signed ok';
+	$psbt->finalize;
+
+	ok lives { $psbt->get_transaction->verify }, 'verification passed';
 };
 
 subtest 'should detect finalization state and remove unneeded fields after successful finalization' => sub {
@@ -526,6 +587,7 @@ subtest 'should combine two PSBTs' => sub {
 			['PSBT_GLOBAL_VERSION', undef],
 			['PSBT_GLOBAL_TX_VERSION', undef],
 			['PSBT_GLOBAL_OUTPUT_COUNT', undef],
+			['PSBT_GLOBAL_TX_MODIFIABLE', undef],
 			['PSBT_IN_PREVIOUS_TXID', 0],
 			['PSBT_IN_OUTPUT_INDEX', 0],
 			['PSBT_IN_WITNESS_UTXO', 0],
@@ -546,7 +608,7 @@ subtest 'should combine two PSBTs' => sub {
 subtest 'should resolve conflicts in PSBT_GLOBAL_TX_MODIFIABLE' => sub {
 	my $psbt1 = build_psbt(
 		[[$fake_txid, 0]],
-		@fields,
+		@fields[0 .. $#fields - 1],
 		{
 			type => 'PSBT_GLOBAL_TX_MODIFIABLE',
 			value => {
@@ -559,7 +621,7 @@ subtest 'should resolve conflicts in PSBT_GLOBAL_TX_MODIFIABLE' => sub {
 
 	my $psbt2 = build_psbt(
 		[[$fake_txid, 0]],
-		@fields,
+		@fields[0 .. $#fields - 1],
 		{
 			type => 'PSBT_GLOBAL_TX_MODIFIABLE',
 			value => {
@@ -571,7 +633,7 @@ subtest 'should resolve conflicts in PSBT_GLOBAL_TX_MODIFIABLE' => sub {
 	);
 
 	my $combined = $psbt1->combine($psbt2);
-	my $modifiable = $combined->get_field('PSBT_GLOBAL_TX_MODIFIABLE', 0)->value;
+	my $modifiable = $combined->get_field('PSBT_GLOBAL_TX_MODIFIABLE')->value;
 	is $modifiable, {
 		raw_value => 4,
 		inputs_modifiable => !!0,
@@ -579,6 +641,91 @@ subtest 'should resolve conflicts in PSBT_GLOBAL_TX_MODIFIABLE' => sub {
 		has_sighash_single => !!1,
 		},
 		'modifiable value ok';
+};
+
+subtest 'should correctly handle non-existing PSBT_GLOBAL_TX_MODIFIABLE' => sub {
+	my $psbt1 = build_psbt(
+		[[$fake_txid, 0]],
+		@fields[0 .. $#fields - 1],
+	);
+
+	my $psbt2 = build_psbt(
+		[[$fake_txid, 0]],
+		@fields[0 .. $#fields - 1],
+		{
+			type => 'PSBT_GLOBAL_TX_MODIFIABLE',
+			value => {
+				inputs_modifiable => !!1,
+				outputs_modifiable => !!1,
+				has_sighash_single => !!1,
+			},
+		},
+	);
+
+	my $combined = $psbt1->combine($psbt2);
+	my $modifiable = $combined->get_field('PSBT_GLOBAL_TX_MODIFIABLE')->value;
+	is $modifiable, {
+		raw_value => 4,
+		inputs_modifiable => !!0,
+		outputs_modifiable => !!0,
+		has_sighash_single => !!1,
+		},
+		'modifiable value ok';
+};
+
+subtest 'should make a pick when encountering a conflict' => sub {
+	my $psbt1 = build_psbt(
+		[[$fake_txid, 0]],
+		@fields[0 .. $#fields - 1],
+		{
+			type => 'PSBT_IN_PARTIAL_SIG',
+			index => 0,
+			key => $priv->get_public_key,
+			value => $priv->sign_message('aoeu'),
+		},
+	);
+
+	my $psbt2 = build_psbt(
+		[[$fake_txid, 0]],
+		@fields[0 .. $#fields - 1],
+		{
+			type => 'PSBT_IN_PARTIAL_SIG',
+			index => 0,
+			key => $priv->get_public_key,
+			value => $priv->sign_message('asdf'),
+		},
+	);
+
+	my $combined = $psbt1->combine($psbt2);
+	my $partial_sig = $combined->get_field('PSBT_IN_PARTIAL_SIG', 0)->value;
+	is $partial_sig, $priv->sign_message('aoeu'), 'picked first value ok';
+};
+
+subtest 'should not make the PSBT modifiable with lacking modifiable flag on sign' => sub {
+	my $psbt = build_psbt(
+		[[$fake_txid, 0]],
+		@fields[0 .. $#fields - 1],
+		{
+			type => 'PSBT_IN_WITNESS_UTXO',
+			index => 0,
+			value => Bitcoin::Crypto::Transaction::Output->new(
+				value => 10_000,
+				locking_script => [address => $priv->get_public_key->get_segwit_address],
+			),
+		},
+		{
+			type => 'PSBT_IN_SIGHASH_TYPE',
+			index => 0,
+			value => SIGHASH_NONE | SIGHASH_ANYONECANPAY,
+		},
+	);
+
+	is $psbt->sign($priv), 1, 'an input was signed';
+
+	# even though the sighash is NONE | ANYONECANPAY, we check for SIGHASH_ALL,
+	# because the PSBT has no modifiable flags, so it should be treated as not
+	# modifiable and no sighash_single
+	check_modifiable($psbt, SIGHASH_ALL);
 };
 
 subtest 'should allow combining PSBTs via static method call' => sub {

@@ -9,9 +9,9 @@ use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
 use Capture::Tiny qw(capture_stderr);
-use Path::Tiny qw(path);
 
 use App::perlc::Git;
+use App::perlc::Path qw(path);
 
 use Local::PerlcTest qw(git_in has_git make_git_repo temp_dir);
 

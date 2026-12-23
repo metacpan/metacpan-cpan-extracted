@@ -1,5 +1,10 @@
 Revision history for Crypt-Argon2
 
+0.033     2026-12-22 20:04:23+01:00 Europe/Brussels
+          - Move argon2_implementation into XS file
+          - Only try optimized versions and pthread flags on gcc-like compilers
+          - Skip trying optimized versions on non-x86
+
 0.032     2026-07-22 16:35:05+02:00 Europe/Brussels
           - Fix unicode bug in argon2*_pass functions
 

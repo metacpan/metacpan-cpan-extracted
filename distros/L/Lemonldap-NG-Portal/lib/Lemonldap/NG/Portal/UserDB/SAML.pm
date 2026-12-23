@@ -10,12 +10,15 @@ use Lemonldap::NG::Portal::Main::Constants qw(
   PE_SAML_LOAD_SERVICE_ERROR
 );
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 extends qw(
   Lemonldap::NG::Portal::Main::UserDB
   Lemonldap::NG::Portal::Lib::SAML
 );
+
+# Needed by loadService() to build the attribute request service
+with 'Lemonldap::NG::Portal::Lib::Key';
 
 # INITIALIZATION
 
@@ -23,8 +26,13 @@ sub init {
     my ($self) = @_;
 
     my $module = $self->p->loadedModules->{'Lemonldap::NG::Portal::Auth::SAML'};
-    if ($module and $module->lassoServer ) {
+    if ( $module and $module->lassoServer ) {
         $self->lassoServer( $module->lassoServer );
+
+        # Share IdP attributes and options with Auth::SAML, which loads them
+        # (including IdPs loaded later from a federation or a hook)
+        $self->idpAttributes( $module->idpAttributes );
+        $self->idpOptions( $module->idpOptions );
         return 1;
     }
     return 0;
@@ -52,8 +60,7 @@ sub setSessionInfo {
 
     # Force UTF-8
     my $force_utf8 =
-      $self->idpOptions->{$idpConfKey}->{samlIDPMetaDataOptionsForceUTF8}
-      if $idpConfKey;
+      $idp ? $self->idpOptions->{$idp}->{samlIDPMetaDataOptionsForceUTF8} : 0;
 
     # Get all required attributes, not already set
     # in setAuthSessionInfo()
@@ -80,10 +87,8 @@ sub setSessionInfo {
         return PE_OK;
     }
 
-    # Save current Lasso::Server object, and get a new one
-    my $current_server = $self->lassoServer;
-    $self->loadService(1);
-    my $server = $self->lassoServer;
+    # Use a dedicated Lasso::Server to declare the IdP as Attribute Authority
+    my $server = $self->loadService;
 
     unless ($server) {
         $self->logger->error('Unable to create service for attribute request');
@@ -171,9 +176,6 @@ sub setSessionInfo {
         # Store value in sessionInfo
         $req->{sessionInfo}->{$_} = $value;
     }
-
-    # Restore current Lasso::Server
-    $self->lassoServer = $current_server;
 
     return PE_OK;
 }

@@ -3,7 +3,7 @@ package Module::Build::SysPath;
 use warnings;
 use strict;
 
-our $VERSION = '0.22';
+our $VERSION = '0.23';
 
 use base 'Module::Build';
 use Sys::Path 0.11;
@@ -168,6 +168,17 @@ sub _skipped_unless_wanted {
     return substr($basename, 0, 1) eq '.' && $basename ne '.exists';
 }
 
+sub _check_install_path {
+    my ($type, $requested, $configured) = @_;
+    $requested //= '';
+    if (length $requested) {
+        my $candidate = path($requested);
+        return if $candidate->absolute eq $configured
+            or $candidate eq path(File::Spec->abs2rel($configured));
+    }
+    die "install_path for '$type' is '$requested'; configured destination is '$configured'\n";
+}
+
 sub new {
 	my $class = shift;
 	my $builder = $class->SUPER::new(@_);
@@ -202,6 +213,7 @@ sub new {
     my %payload_destinations;
     my @writefiles_in_system;
     my @create_folders_in_system;
+    my $install_paths = $builder->install_path;
     foreach my $path_type ($module->_path_types) {
         my $sys_path     = path($module->$path_type)->absolute;
         my $install_path = path(Sys::Path->$path_type)->absolute;
@@ -214,6 +226,9 @@ sub new {
         # skip prefix and localstatedir those are not really destination paths
         next
             if any { $_ eq $path_type } ('prefix' ,'localstatedir');
+
+        _check_install_path($path_type, $install_paths->{$path_type}, $install_path)
+            if exists $install_paths->{$path_type};
 
         # prepare a list of files to install
         my $non_persistant = (any { $_ eq $path_type} qw(cachedir logdir spooldir rundir lockdir sharedstatedir));
@@ -280,7 +295,7 @@ sub new {
         }
                 
         # set installation paths
-        $builder->{'properties'}->{'install_path'}->{$path_type} = $install_path;
+        $install_paths->{$path_type} = $install_path;
         
         # add build elements of the path types
         $builder->add_build_element($path_type);
@@ -334,6 +349,18 @@ sub ACTION_install {
     my $builder = shift;
     my $destdir = $builder->{'properties'}->{'destdir'};
 
+    # Keep Module::Build's copy destinations aligned with the saved SPc paths
+    # and notes, including when a matching override is relative.
+    my $spc = $builder->{'properties'}->{'spc'};
+    my $install_paths = $builder->install_path;
+    foreach my $type (@{$spc->{'path_types'}}) {
+        next if $type eq 'prefix' or $type eq 'localstatedir';
+        my $configured = $spc->{'path'}->{$type};
+        _check_install_path($type, $install_paths->{$type}, $configured)
+            if exists $install_paths->{$type};
+        $install_paths->{$type} = $configured;
+    }
+
     # Build before deciding so comparisons and checksums use the installed bytes.
     $builder->depends_on('build');
     my %conffiles_in_system;
@@ -368,6 +395,12 @@ sub ACTION_install {
     my @writefiles_in_system = @{$builder->notes('writefiles_in_system')};
     if (not $destdir) {
         my %configuration_files = %{$builder->notes('configuration_files')};
+        if (%configuration_files) {
+            # Use Sys::Path's registry location, independent of the app's SPc.
+            my $registry_dir = File::Spec->catdir(Sys::Path::SPc->sharedstatedir, 'syspath');
+            die "configuration checksum directory '$registry_dir' must exist and be writable and searchable\n"
+                unless -d $registry_dir and -w $registry_dir and -x $registry_dir;
+        }
         while (my ($dest_file, $blib_file) = each %configuration_files) {
             my $file = File::Spec->catfile($builder->blib, $blib_file);
             $conffiles_in_system{$dest_file} = md5_hex(IO::Any->slurp([$file]));
@@ -478,7 +511,7 @@ sub ACTION_install {
 
     # record md5sum of new distribution conffiles (only when really installing to system)
     Sys::Path->install_checksums(%conffiles_in_system)
-        if (not $destdir);
+        if not $destdir and %conffiles_in_system;
     
     return;
 }
@@ -600,6 +633,14 @@ To install files located in:
 	webdir
 	srvdir
 
+Sys::Path sets the install destination for each path type managed by this
+builder. For a managed path type, both C<perl Build.PL> and
+C<./Build install> accept an C<--install_path> value that matches the
+configured directory. An empty or conflicting value is an error.
+Standard Module::Build destinations, such as C<lib>, can still be set with
+C<--install_path>. Use C<--destdir> to stage an install. The staged
+F<SPc.pm> contains the final runtime paths without the staging root.
+
 Folders in:
 
     cachedir
@@ -660,8 +701,12 @@ install> runs.
 
 Configuration files get a special (Debian like) treatment. All files in
 C<sysconfdir> and all files specified as C<< $builder->{'properties'}->{'conffiles'} >>
-are configuration files. Using L<Sys::Path/install_checksums> the c<conffile>s
-checksums are tracked. Here are the model situations:
+are configuration files. L<Sys::Path/install_checksums> tracks their
+checksums. A real install with selected conffiles requires the
+F<syspath> directory under the system Sys::Path C<sharedstatedir> to exist
+and be writable and searchable before files are copied. Installs without
+selected conffiles and staged installs using C<--destdir> skip the checksum
+registry. Here are the model situations:
 
 =over 4
 

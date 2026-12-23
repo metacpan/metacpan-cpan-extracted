@@ -6,9 +6,7 @@ use strict;
 use warnings;
 # use diagnostics;
 
-use version; our $VERSION = version->declare('0.005.0');
-
-# TODO: Try Log::Any::Adapter::Abstraction instead of Log::Any
+use version; our $VERSION = version->declare('0.005.1');
 
 BEGIN {
 	# Sanitize environment variables
@@ -36,7 +34,22 @@ use File::Basename;
 # The address is always defined: CGI::Alert warns about an undefined one, which
 # fails the B::Lint/warnings::unused check in CI and, in a FastCGI worker where
 # SERVER_ADMIN is not set, fills the log on every start.
-use CGI::Alert $ENV{'SERVER_ADMIN'} || 'webmaster@localhost';
+#
+# CGI::Alert cannot be installed on Windows: its Build.PL and Makefile.PL die with
+# "OS unsupported", which made every Windows install of this distribution fail.  So
+# it is a recommendation, not a prerequisite (see Makefile.PL), and is loaded here
+# instead of with "use".  It has to be loaded in a BEGIN block, as "use" would, and
+# not at run time: it has an INIT block, which perl runs only for code compiled
+# before the run phase starts ("Too late to run INIT block" otherwise).
+BEGIN {
+	unless($^O eq 'MSWin32') {
+		my $address = $ENV{'SERVER_ADMIN'} || 'webmaster@localhost';
+		# Say so when it is missing, because errors are then not mailed to the administrator
+		unless(eval { require CGI::Alert; CGI::Alert->import($address); 1 }) {
+			warn "CGI::Alert is not installed: errors will not be mailed to $address\n";
+		}
+	}
+}
 use FCGI;
 use FCGI::Buffer;
 use HTTP::Status;
@@ -52,8 +65,8 @@ use Module::Runtime qw(require_module);	# Safe dynamic module loading; avoids st
 use Timer::Simple;
 use Time::HiRes;
 
-# FIXME: Sometimes gives Insecure dependency in require while running with -T switch in Module/Runtime.pm
-# use Taint::Runtime qw($TAINT taint_env);
+# Running with -T has given "Insecure dependency in require" from
+# Module::Runtime, so taint mode is not used.
 use autodie qw(:all);
 
 # Where to find the site's own page modules and configuration.  The framework
@@ -178,7 +191,7 @@ Web::VWF - Versatile Web Framework - easily build a website to support different
 
 =head1 VERSION
 
-Version 0.005.0
+Version 0.005.1
 
 =head1 SYNOPSIS
 
@@ -889,47 +902,6 @@ as for an unknown page, where the status line is sent elsewhere.
 
 	{ type => 'undef' }
 
-=head2 send_error
-
-Internal: a plain function.  Sends a short plain-text error response, and
-records the status in the request's L<CGI::Info>.  Takes a hash or a hashref:
-
-=over 4
-
-=item C<status>
-
-The HTTP status code.  Required.
-
-=item C<body>
-
-The text to send.  It is not sent for C<HEAD>.
-
-=item C<headers>
-
-Extra header lines, each ending in a newline, such as C<Retry-After>.
-
-=item C<buffered>
-
-True once L<FCGI::Buffer> is capturing the output: it sends the C<Status> line
-itself, so this does not.
-
-=back
-
-=head3 API SPECIFICATION
-
-=head4 INPUT
-
-	{
-		status => { type => 'integer', min => 100, max => 599 },
-		body => { type => 'string', optional => 1 },
-		headers => { type => 'string', optional => 1 },
-		buffered => { type => 'boolean', optional => 1 },
-	}
-
-=head4 OUTPUT
-
-	{ type => 'integer', value => 1 }
-
 =head2 duration_seconds
 
 Internal: a plain function.  Converts a duration such as C<60s>, C<2 minutes> or
@@ -992,6 +964,7 @@ C<S_IFFIFO> message from Fcntl) and true for all the rest.
 sub sig_handler {
 	$exit_requested = 1;
 	$logger->trace('In sig_handler') if($logger);
+
 	if(!$handling_request) {
 		local $SIG{TERM} = local $SIG{USR1} = 'IGNORE';
 		$logger->info('Shutting down') if($logger);
@@ -1006,7 +979,6 @@ sub sig_handler {
 		exit(0);
 	}
 }
-
 
 # Purpose: copy a warning or fatal error to the script's .stderr file.
 # Entry: the message.  Nothing is written before _init() has found $tmpdir.
@@ -1803,7 +1775,8 @@ sub _enforce_rate_limit
 # Called when the ?page= parameter is absent or the requested page is unknown.
 sub choose
 {
-	$logger->info('Called with no page to display');
+	$logger->info('Called with no page to display') if($logger);
+	return unless($info);
 
 	my $status = $info->status();
 
@@ -1840,27 +1813,64 @@ sub choose
 	}
 }
 
-# Send a short plain-text error response, and record its status in $info.
-#	status - the HTTP status code
-#	body - the text to send (not sent for HEAD)
-#	headers - optional extra header lines, each ending in "\n", e.g. Retry-After
-#	buffered - true once FCGI::Buffer is capturing the output.  It sends the
-#		Status line from $info->status(), so it mustn't be printed here too.
+=head1 send_error
+
+Internal: a plain function.  Sends a short plain-text error response, and
+records the status in the request's L<CGI::Info>.  Takes a hash or a hashref:
+
+=over 4
+
+=item C<status>
+
+The HTTP status code.  Required.
+
+=item C<body>
+
+The text to send.  It is not sent for C<HEAD>.
+
+=item C<headers>
+
+Extra header lines, each ending in a newline, such as C<Retry-After>.
+
+=item C<buffered>
+
+True once L<FCGI::Buffer> is capturing the output: it sends the C<Status> line
+itself, so this does not.
+
+=back
+
+=head2 API SPECIFICATION
+
+=head3 INPUT
+
+	{
+		status => { type => 'integer', min => 100, max => 599 },
+		body => { type => 'string', optional => 1 },
+		headers => { type => 'string', optional => 1 },
+		buffered => { type => 'boolean', optional => 1 },
+	}
+
+=head3 OUTPUT
+
+	{ type => 'integer', value => 1 }
+
+=cut
+
 sub send_error
 {
-	my %args = (ref($_[0]) eq 'HASH') ? %{$_[0]} : @_;
-	my $status = $args{'status'};
+	my $args = Params::Get::get_params('status', @_);
+	my $status = $args->{'status'};
 
 	$info->status($status);
 
-	print 'Status: ', $status, ' ', HTTP::Status::status_message($status), "\n" unless($args{'buffered'});
-	print $args{'headers'} // '',
+	print 'Status: ', $status, ' ', HTTP::Status::status_message($status), "\n" unless($args->{'buffered'});
+	print $args->{'headers'} // '',
 		"Content-type: text/plain\n",
 		"Pragma: no-cache\n\n";
 
 	# RFC 9110 section 9.3.2: a HEAD response must not include a body.
 	my $is_head = $ENV{'REQUEST_METHOD'} && ($ENV{'REQUEST_METHOD'} eq 'HEAD');
-	print $args{'body'} if(defined($args{'body'}) && !$is_head);
+	print $args->{'body'} if(defined($args->{'body'}) && !$is_head);
 
 	return 1;
 }
@@ -1980,7 +1990,8 @@ sub _valid_pages
 	# Only the default has the framework's own hard-coded layout.
 	my $dir = $self->_pages_directory($config);
 	unless(defined($dir)) {
-		# FIXME: Remove the hard coding
+		# The default layout, used when the site has no display setting.  It is the
+		# one place the framework assumes where its pages are.
 		$dir = File::Spec->catdir($script_dir, File::Spec->updir(), 'lib', 'Web', 'VWF', 'Display');
 	}
 	# The list is built first rather than returned from inside sort(): a sort
@@ -2283,7 +2294,7 @@ sub duration_seconds
 
 	my $seconds = eval { Time::Duration::Parse::parse_duration($duration) };
 	if(!defined($seconds)) {
-		$logger->warn("Can't parse duration '$duration', using 60 seconds");
+		$logger->warn("Can't parse duration '$duration', using 60 seconds") if($logger);
 		return 60;
 	}
 	return int($seconds);
@@ -2574,6 +2585,219 @@ sub DESTROY
 	Log::WarnDie->dispatcher(undef);
 }
 
+=head1 HOW TO VIEW DATA ON THE WEB TRAFFIC
+
+Every request a site handles is one line in its access log (the C<vwflog>
+setting; see L</Other settings>): the site's name, the time, the client's
+address and country, the kind of client (C<web>, C<mobile>, C<search>,
+C<robot>), the language, the HTTP status, the template used, the arguments, any
+messages or error, and how long the request took in milliseconds.  The
+C<meta_data> page shows a few counts.  To see more - who the visitors are, when
+they come, which pages they read, where in the world they are, and which of them
+look like people - read the log with L<Database::BI> (0.028.0 or later), a web
+application that turns data files into charts, tables and maps.
+
+The log needs no preparation.  It is an ordinary CSV file; it holds every site
+on the server, one after another, so the recipe below keeps only one site's rows.
+
+=over 4
+
+=item 1. Install Database::BI on your own computer, not on the web server.
+
+  cpanm Database::BI
+
+It reads the log over SSH, so it needs a login on the server that works without
+asking for a password (a key in C<ssh-agent>, say).  It never writes to the
+server.
+
+=item 2. For the map, fetch two free files of address ranges.
+
+The log says where a client is only as a country code.  To put a visitor on a
+map, DB-IP's free I<IP to City Lite> and I<IP to ASN Lite> downloads
+(L<https://db-ip.com/db/lite.php>, CC BY 4.0, so credit DB-IP) turn an address
+into a place.  Save them in a folder called F<dbip> in your home directory.  Leave
+this step, and the C<addresses> and C<lookup> lines of the recipe, out if the map
+is not wanted.
+
+=item 3. Save the recipe below as F<bandsman.recipe>.
+
+Change C<bandsman.com> to your site's name (the first column of the log), and
+C<LOG> to the login and the place of the log on the server.  The rotated copies
+that C<logrotate> makes (C<vwf.log.1.gz>, C<vwf.log.2.gz>, and so on) are read
+too; Database::BI unzips each as it is read.  Delete the C<stack> lines for any the
+server does not keep.
+
+=item 4. Run it.
+
+  database-bi
+  # open http://127.0.0.1:3000/recipes, paste the recipe, click Check, then Run
+
+or, for a cron job that keeps the page up to date,
+
+  bi-recipe bandsman.recipe
+
+Running it again reads the log again and brings the same page up to date, in
+place.
+
+=back
+
+=head2 The recipe
+
+    # What the Web::VWF access log says about bandsman.com.
+    #
+    # The log is read where it is, over SFTP, as the user named in LOG, and so are
+    # the rotated copies (vwf.log.1.gz to vwf.log.5.gz), which are gzipped: they are
+    # unzipped here as they are read.  It holds every site on the server, so each
+    # card keeps only this site's rows.  If the server keeps fewer rotated logs, delete
+    # the stack lines for the ones it does not.
+
+    recipe "bandsman.com traffic"
+
+    set SITE "bandsman.com"
+    set LOG "me@bandsman.com:/var/log/bandsman.com/vwf.log"
+
+    data file "$LOG"
+    stack file "$LOG.1.gz"
+    stack file "$LOG.2.gz"
+    stack file "$LOG.3.gz"
+    stack file "$LOG.4.gz"
+    stack file "$LOG.5.gz"
+
+    # Where each address is, from DB-IP's free city and network files (CC BY 4.0,
+    # https://db-ip.com/db/lite.php), which are in ~/dbip.  The first run reads the
+    # city file once (about 15 seconds); after that only new addresses are looked up.
+    addresses "$TMPDIR/vwf-places.csv" from IP
+        ranges "~/dbip/dbip-city-lite*.csv.gz"
+            columns -, geo_country, region, city, latitude, longitude
+        ranges "~/dbip/dbip-asn-lite-*.csv.gz"
+            columns asn, owner
+    lookup places file "$TMPDIR/vwf-places.csv" key ip column IP
+
+    field day = substr(time, 0, 10)
+    field hour_of_day = hour(time)
+    # A request refused before a page was drawn (a 403) has no template, so its
+    # page is read from the request's arguments (page=people) instead; "(none)"
+    # is left for a request that named no page.
+    field page = coalesce(rx(template, '([^/]+)\.tmpl$'), rx(args, 'page=([^;]+)'), "(none)")
+    field outcome = if(http_code >= 400, "refused", "served")
+
+    # Who is asking, for the map: a person (web or mobile, and let in), a search
+    # engine (type search), or a robot or a refused request.
+    field visitor = if(http_code >= 400, "robot or refused", if(type = "robot", "robot or refused", if(type = "search", "search engine", "person")))
+
+    canvas "bandsman.com: what the log shows"
+        text "bandsman.com traffic, from the Web::VWF log"
+            size 20
+            bold
+        bar "Requests a day"
+            category day
+            value rows
+            where domain_name is "$SITE"
+            width half
+        bar "Requests by hour of the day"
+            category hour_of_day
+            value rows
+            where domain_name is "$SITE"
+            width half
+        pie "Who is asking (web, mobile, search engine, robot)"
+            category type
+            where domain_name is "$SITE"
+            width third
+        pie "Served or refused"
+            category outcome
+            where domain_name is "$SITE"
+            width third
+        pie "Language"
+            category language
+            where domain_name is "$SITE"
+            width third
+        bar "Busiest pages"
+            category page
+            value rows
+            top 10
+            horizontal
+            where domain_name is "$SITE"
+            where page is not "(none)"
+            width half
+        bar "Slowest pages (average milliseconds)"
+            category page
+            value avg of duration_ms
+            top 10
+            horizontal
+            where domain_name is "$SITE"
+            where page is not "(none)"
+            width half
+        map "Where the visitors are"
+            latitude latitude
+            longitude longitude
+            colour visitor
+            colour rule "person" #2e7d32
+            colour rule "search engine" #1565c0
+            colour rule "robot or refused" #c62828
+            colour default #757575
+            popup city, geo_country, visitor, type, http_code
+            where domain_name is "$SITE"
+            width full
+            height 4
+        bar "Visitors by country"
+            category country
+            value rows
+            top 10
+            where domain_name is "$SITE"
+            width half
+        bar "Visitors by address (the heaviest users)"
+            category IP
+            value rows
+            top 10
+            where domain_name is "$SITE"
+            width half
+        table "Refused or failed requests"
+            columns time, IP, country, type, http_code, args, messages, error
+            where domain_name is "$SITE"
+            where http_code >= 400
+        table "Requests that logged a message or error"
+            columns time, IP, page, args, messages, error
+            where domain_name is "$SITE"
+            where error is not empty
+
+=head2 What you see
+
+One page of charts and tables:
+
+=over 4
+
+=item * Requests a day, and by hour of the day.
+
+=item * Who is asking: people on a computer (C<web>) or a phone (C<mobile>),
+search engines and robots; and which requests were served and which refused.
+
+=item * The language of each request.
+
+=item * The busiest pages, and the slowest, by average milliseconds.
+
+=item * A map of the visitors, coloured by who they look like: green for a person
+(a C<web> or C<mobile> client that was let in), blue for a search engine, red for
+a robot or for any request that was refused.  Click a marker for the city, the
+country and the kind of client behind it.  Many visitors in one place share a
+marker.
+
+=item * The countries and the addresses with the most requests.
+
+=item * Two tables: the requests that were refused (status 400 or more), with the
+address, country and arguments of each, and the requests that logged an error.
+
+=back
+
+A request counts as I<legitimate> here when its client is a C<web> or C<mobile>
+one and it was let in.  The server decides the kind of client and refuses
+(C<403>) what its access rules deny, so a robot that pretends to be a browser is
+shown as a person.  To read it differently, change the C<visitor> line of the
+recipe, which is the whole rule.  Use the I<Recipes> page's I<Check> button to
+test a change without running it.
+
+Every card is an ordinary Database::BI card, so click one to filter, sort or
+export its rows.
+
 =head1 LIMITATIONS
 
 =over 4
@@ -2596,6 +2820,10 @@ L<Carp::Always> and L<CGI::Carp>'s C<fatalsToBrowser>, which can show internal
 details to a client.
 
 =item * The C<lint_content> CGI parameter lets any client turn on HTML checking.
+
+=item * L<CGI::Alert>, which mails the administrator when a request dies or warns,
+is recommended and not required, because it cannot be installed on Windows.  It
+is loaded when it is installed, except on Windows.  Without it, nothing is mailed.
 
 =back
 

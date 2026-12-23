@@ -1,3 +1,155 @@
+Tue Dec 22 07:59:27 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.6.6-7]:
+	* .includes/perl.mk
+	(tidy-changed): new
+	* Makefile
+	(README.md): substitue version README.md.in files
+	* cmb_md5sums.txt: generated
+	* t/author-testing.t: eat STDERR output
+
+Sat Dec 19 16:00:00 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.6.6-6]:
+	* README.md: generated
+	* release-notes.md: updated
+	* release-notes/release-notes-2.6.6.md: new
+	* cmb_md5sums.txt: likewise
+	* .includes/bash-completion.mk
+	- regenerate completion when manifests or plugin registrations change
+
+	[code]:
+	* cpanfile: generated
+	* lib/CPAN/Maker/Bootstrapper.pm.in: document completion prerequisites
+
+	[tests]:
+	* t/bash-completion.t: new
+	* test-requires: -Git::Raw
+	* xt/author/00-integrtion.t: new
+	* xt/author/release-diffs.t: moved
+
+Sat Dec 19 09:20:00 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.6.6-5]:
+
+	[code]:
+	* cpanfileL generated
+	* lib/Git/ReleaseDiffs.pm.in
+	(_git, _snapshot_files, _diff, _status): removed
+	(_tag_commit)
+	- validate release tags
+	(_last_tag)
+	- use Git::Raw ancestry checks
+	(new)
+	- restore lazy Git::Raw loading
+	- capture index or tagged tree
+	(snapshot_file, write_tarball)
+	- read blobs and file modes directly from tree entries
+	(_diffs)
+	- derive all comparisons from a single diff object
+	* t/release-diffs.t
+	- test invalid tags, nested paths and artifact preservation
+	* tests-requires: Git::Raw
+
+Sat Dec 19 08:35:00 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.6.6-4]:
+	* README.md: generated
+
+	[code:]:
+	* cpanfile: generated
+	* lib/Git/ReleaseDiffs.pm.in
+	(new)
+	- accept from_tag and to_tag
+	- capture immutable index or tagged tree
+	(_last_tag)
+	- restrict automatic baseline to reachable release tags
+	(_git, _tag_commit, _snapshot_files, snapshot_file): new
+	(_diffs, _status)
+	- use the same release range
+	(_write_artifact): new
+	(write_tarball)
+	- archive changed files from the selected tree
+	- preserve symlinks and file modes
+
+	[tests]:
+	* t/release-diffs.t: new
+	* test-requires: CLI-Simple 2.8.0
+
+Sat Dec 19 07:43:00 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.6.6-3]:
+
+	* lib/CPAN/Maker/Bootstrapper.pm.in
+	- require CLI::Simple 2.8.0
+	- document plugin command metadata and help
+	* lib/CPAN/Maker/Bootstrapper/Role/AddPlugin.pm.in
+	(cmd_add_plugin)
+	- advertise command help
+	(_check_roles)
+	- validate merged manifest using CLI::Simple
+	- support metadata and nested role declarations
+	- keep core options global
+	* .roles/CPAN-Maker-Bootstrapper-Role-LLM/role.yml
+	* .roles/CPAN-Maker-Bootstrapper-Role-PAUSEUpload/role.yml
+	- add help descriptions
+	* t/plugin-help.t: new
+
+Sat Dec 19 07:25:00 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.6.6-2]:
+	* cmb_md5sums.txt: generated
+	* README.md: generated
+	* Makefile
+	(PERL_MODULES, SOURCE_FILES, TESTS)
+	- include generated primary module and unit test in first build scan
+	* share/cli-module.pm.tmpl
+	- explicitly declare CLI::Simple dependency
+	* t/cli-scaffolding.t: new
+
+Sat Dec 19 06:54:00 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.6.6-1]:
+
+	* VERSION: bump
+	* .includes/test.mk
+	(AUTHOR_TEST_SOURCES): new
+	(author-test-requires)
+	- scan all author tests and helpers recursively
+	- preserve explicit dependency directives
+	- retain existing list if no sources or scan fails
+	(author-test-requires.cpanfile)
+	- omit excluded modules
+	(author-local)
+	- install dependencies independently of test selection
+	* README-TESTING.md.in
+	- clarify dependency discovery and test execution
+	* t/author-testing.t: new
+
+Wed Dec 16 07:34:08 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.6.5]:
+	* VERSION: bump
+	* README.md: generated
+	* cmb_md5sums.txt: likewise
+	* .includes/git.mk: modified
+	* .includes/bash-completion.mk
+	- modulinos must depend on the .in file
+	* .includes/test.mk: organize with comments
+	* Makefile
+	(clean)
+	- remove .pm files unassociated with .in files
+	(install): new
+	(archive): new
+	* cpan-maker-bootstrapper.yml: + --no-syntax
+	* lib/CPAN/Maker/Bootstrapper/Role/CreateBuildConfig.pm.in
+	(_build_config): + CPANM
+	* lib/CPAN/Maker/Bootstrapper/Role/Installer.pm.in
+	- respect --syntax setting
+	* project.mk:
+	(install): removed
+	* share/cli-module.pm.tmpl: force include of Log::Log4perl to requires
+
 Wed Dec  2 05:52:04 2026  Rob Lauer  <rclauer@gmail.com>
 
 	[2.6.4]:

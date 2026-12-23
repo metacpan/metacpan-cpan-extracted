@@ -3548,11 +3548,11 @@
     },
     {
       "name": "keyless-day-spent-is-not-retryable",
-      "why": "No Retry-After. A lookup with no key past its address's lookups for the day: a spent allowance, which a free API key answers past, so it is sent once and reaches the caller as quota_exceeded with the API's message.",
+      "why": "No Retry-After. A lookup with no key past its address's quota, which a free API key answers past, so it is sent once and reaches the caller as quota_exceeded with the API's message.",
       "status": 429,
       "headers": {},
       "body": {
-        "error": "lookups without an API key are used up for today; a free key answers on: https://app.vpndetection.io/auth/signup"
+        "error": "this address's quota without an API key is used until it resets; a free key answers on: https://app.vpndetection.io/auth/signup?utm_source=api&utm_medium=referral&utm_campaign=keyless-limit"
       },
       "expect": {
         "kind": "quota_exceeded",
@@ -7154,7 +7154,7 @@
     },
     {
       "name": "an-entry-error-is-classified-by-its-status",
-      "why": "A per-entry failure arrives as {status, error} with no headers, so a 429 there is always a spent allowance (never a throttle, which refuses the whole call with Retry-After) and a 500 is a server error. Neither is retried per entry; the whole call's retry rule is unchanged.",
+      "why": "A per-entry failure arrives as {status, error} with no headers, so a 429 there is always a spent quota (never a throttle, which refuses the whole call with Retry-After) and a 500 is a server error. Neither is retried per entry; the whole call's retry rule is unchanged.",
       "input": [
         "1.1.1.1",
         "8.8.8.8",
@@ -11772,6 +11772,7 @@
       "adyen",
       "ahrefssiteaudit",
       "alertsite",
+      "amazon-kendra",
       "amzn-user",
       "anthropic-ai",
       "apis-google",
@@ -11859,12 +11860,25 @@
       "mistralai-user",
       "montoniowebhooks",
       "mrfcompass",
+      "netumo",
+      "newsblur content fetcher",
+      "newsblur favicon fetcher",
+      "newsblur feed fetcher",
+      "newsblur og image fetcher",
+      "newsblur page fetcher",
+      "newsnow/",
+      "nitro-optimizer-agent",
+      "nitro-warmup-agent",
+      "nitro-webhook-agent",
       "nmap",
+      "noibu js beautifier",
       "notabis seo auditor",
       "notebooklm",
       "nuclei",
       "nyt_scraping",
       "ohdear.app",
+      "omnisend/",
+      "onetrust;",
       "oscarseo-productimport/",
       "pagefreezer",
       "paloaltonetworks.com",

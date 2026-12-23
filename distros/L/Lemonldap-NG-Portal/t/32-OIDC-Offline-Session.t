@@ -122,7 +122,7 @@ sub runTest {
         ok( $refresh_token = $json->{refresh_token},
             "Refresh token was updated" );
         expectReject( refreshGrant( $op, "rpid", $old_refresh_token ),
-            400, "invalid_request" );
+            400, "invalid_grant" );
     }
     else {
         ok( !defined $json->{refresh_token}, "Refresh token not present" );
@@ -173,6 +173,19 @@ sub runTest {
     $Lemonldap::NG::Portal::UserDB::Demo::demoAccounts{french}->{cn} =
       'Frédéric Freedom';
 
+    if ($refresh_rotation) {
+
+        # A refused refresh must not consume the refresh token (#4005)
+        my $rpOptions =
+          $op->p->loadedModules->{
+            'Lemonldap::NG::Portal::Issuer::OpenIDConnect'}->rpOptions->{rp};
+        $rpOptions->{oidcRPMetaDataOptionsAllowOffline} = 0;
+        expectReject( refreshGrant( $op, 'rpid', $refresh_token ),
+            400, "invalid_grant" );
+        $rpOptions->{oidcRPMetaDataOptionsAllowOffline} = 1;
+    }
+
+    # With rotation, the token still works after the refused refresh
     $json = expectJSON( refreshGrant( $op, 'rpid', $refresh_token ) );
 
     if ($refresh_rotation) {
@@ -180,7 +193,7 @@ sub runTest {
         ok( $refresh_token = $json->{refresh_token},
             "Refresh token was updated" );
         expectReject( refreshGrant( $op, "rpid", $old_refresh_token ),
-            400, "invalid_request" );
+            400, "invalid_grant" );
     }
     else {
         ok( !defined $json->{refresh_token}, "Refresh token not present" );
@@ -256,7 +269,8 @@ sub runTest {
     }
     elsif ($inactive) {
         Time::Fake->offset('+24d');
-        expectReject( refreshGrant( $op, 'rpid', $refresh_token ) );
+        expectReject( refreshGrant( $op, 'rpid', $refresh_token ),
+            400, 'invalid_grant' );
     }
     else {
         $query = "token=$refresh_token&token_hint=refresh_token";
@@ -273,7 +287,7 @@ sub runTest {
     }
     Time::Fake->offset('+6s');
     $json = expectReject( refreshGrant( $op, 'rpid', $refresh_token ),
-        400, "invalid_request" );
+        400, "invalid_grant" );
     Time::Fake->reset;
 }
 
@@ -319,7 +333,7 @@ sub runTestRemoveUser {
         ok( $refresh_token = $json->{refresh_token},
             "Refresh token was updated" );
         expectReject( refreshGrant( $op, "rpid", $old_refresh_token ),
-            400, "invalid_request" );
+            400, "invalid_grant" );
     }
     else {
         ok( !defined $json->{refresh_token}, "Refresh token not present" );

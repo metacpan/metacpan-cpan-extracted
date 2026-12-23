@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Changes — App::Test::Generator</title>
-<meta name="description" content="Release history for App::Test::Generator 0.56: union output types, symmetric bounds, directory fixtures and routines skipped with a reason; and 0.55: named-argument routines fuzzed with their real keys, much more of the POD read, and corpus files that survive a full disk and concurrent use.">
+<meta name="description" content="Release history for App::Test::Generator 0.57: bullet-list parameters, required groups and alternatives read from the POD, and class methods inferred from the code; and 0.56: union output types, symmetric bounds, directory fixtures and routines skipped with a reason.">
 <link rel="canonical" href="changelog.html">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12161b" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="App::Test::Generator">
 <meta property="og:title" content="Changes — App::Test::Generator">
-<meta property="og:description" content="What changed in 0.56 and 0.55, and where to find the rest.">
+<meta property="og:description" content="What changed in 0.57 and 0.56, and where to find the rest.">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="../css/site.css">
 </head>
@@ -46,6 +46,51 @@
 		The two most recent releases in full, then the version history. The
 		distribution's <code>Changes</code> file is the authoritative record.
 	</p>
+
+	<h2 id="v0-57">0.57 — 22 December 2026</h2>
+	<p>
+		The extractor reads more of the ways POD describes arguments, including
+		which ones must be given together, and generated harnesses test those
+		rules with values the routine accepts.
+	</p>
+
+	<h3>Enhancements</h3>
+	<ul>
+		<li><strong>Bullet lists of parameters.</strong> A
+		<code>Parameters:</code> line followed by <code>- name: ...</code>
+		bullets gives each argument's type, optionality, file or directory
+		semantics and value list; <code>- count (integer, optional): ...</code>
+		and <code>- C&lt;$file&gt;: ...</code> are read as you would expect.</li>
+		<li><strong>Relationships from the POD.</strong> "At least one of X or
+		Y is required" gives a <code>required_group</code>, and "X or Y+Z
+		required" a new <code>alternatives</code> relationship. Harnesses fill
+		the rule into every case, check that a call with none of the arguments
+		dies, and try each alternative on its own.</li>
+		<li><strong>Formal specs keep more.</strong> <code>memberof</code>,
+		<code>matches</code> (with its <code>qr//</code> modifiers), output
+		<code>optional</code> and <code>isa</code> are kept, and a formal
+		Input spec decides which arguments exist.</li>
+		<li><strong>Class methods from the code.</strong> A routine that
+		unpacks <code>$class</code>, <code>$pkg</code>, <code>$proto</code> or
+		<code>$klass</code> first is called as a class method, unless a
+		positional Input table says otherwise. <code>on_error</code> is a
+		string policy, not a callback.</li>
+	</ul>
+
+	<h3>Bug fixes</h3>
+	<ul>
+		<li><strong>Output <code>isa</code>.</strong> A documented class is
+		dropped when the result is an arrayref, hashref or string, which
+		Return::Set rejected.</li>
+		<li><strong>Skipped harnesses.</strong> <code>plan skip_all</code>
+		runs in a <code>BEGIN</code> block, and the reason is quoted properly,
+		whether it is a string, a mapping or a list.</li>
+		<li><strong>Relationship tests.</strong> They run once per pass instead
+		of once per iteration and field, use documented values, and leave an
+		argument out of a named call instead of passing <code>undef</code>.</li>
+		<li><strong>Context-aware results.</strong> A routine called in scalar
+		context is checked against its scalar-context output.</li>
+	</ul>
 
 	<h2 id="v0-56">0.56 — 21 December 2026</h2>
 	<p>
@@ -104,77 +149,6 @@
 		installed.</li>
 	</ul>
 
-	<h2 id="v0-55">0.55 — 18 December 2026</h2>
-	<p>
-		Routines that take named arguments are fuzzed with their real keys,
-		much more of a module's POD is read, and corpus files survive a full
-		disk, a crash part-way through a write, and two processes using them
-		at once.
-	</p>
-
-	<h3>Enhancements</h3>
-	<ul>
-		<li><strong>Named arguments.</strong> A routine that unpacks
-		<code>my (%args) = @_</code> or <code>my $args = { @_ }</code> is
-		fuzzed with the keys it reads, their defaults
-		(<code>$args{timeout} // 15</code>), its guards and its ref checks.
-		Before, it was given no arguments, or one named after the hash.</li>
-		<li><strong>More of the POD is read.</strong>
-		<code>=item C&lt;$name&gt; (scalar, required)</code> entries, grouped
-		rows with nested shapes, type unions in formal specs, exact sizes
-		(<code>16 bytes</code>), negative, decimal and "N to M" ranges,
-		"One of:" lists, row shapes such as <code>[ Str, Num ]</code>, and
-		validator schemas with <code>minimum</code>/<code>maximum</code> or a
-		pattern held in a constant.</li>
-		<li><strong>Fuzzing sends no requests.</strong> A routine that always
-		calls a user agent or reads STDIN is reported as skipped, and methods
-		of a class with a boolean <code>online</code> option are tested with
-		it off.</li>
-	</ul>
-
-	<h3>Bug fixes</h3>
-	<ul>
-		<li><strong>Corpus files are safe.</strong>
-		<code>save_corpus</code> takes an exclusive lock before emptying the
-		file and puts the old corpus back if the write fails, so a full disk
-		no longer leaves a truncated file; <code>load_corpus</code> takes a
-		shared lock. Readers check that the handle they opened is a plain
-		file, so a FIFO swapped in no longer blocks them, and a full disk is
-		reported instead of ignored.</li>
-		<li><strong>The caller's state is left alone.</strong> Public entry
-		points no longer clear <code>$@</code>, call the caller's
-		<code>$SIG{__DIE__}</code> for a missing optional module, or lose an
-		<code>alarm</code> the caller had set.</li>
-		<li><strong>Reproducible fuzzing.</strong> The same seed gives the same
-		inputs for a hashref schema with properties; values used to be drawn in
-		Perl's per-process hash order.</li>
-		<li><strong>The right perl.</strong>
-		<code>test-generator-mutate</code> runs <code>prove</code> with the
-		perl that runs it, and <code>t/all-fuzz.t</code> uses this
-		distribution's own tools, not whatever is first on
-		<code>PATH</code>.</li>
-		<li><strong>Classes under a newer PPI.</strong> A file with a
-		<code>package</code> and a <code>class</code> block keeps its methods
-		and fields when PPI parses the class feature
-		(<a href="https://github.com/nigelhorne/App-Test-Generator/issues/14">issue #14</a>).</li>
-		<li><strong>Generated code.</strong> Text holding control characters,
-		<code>Inf</code>, <code>NaN</code> or a leading zero is quoted, and a
-		read-only source file makes <code>apply_mutant</code> croak instead of
-		giving an unmutated copy that looked like a survivor.</li>
-	</ul>
-
-	<h3>Tests and documentation</h3>
-	<ul>
-		<li>New suites test every public routine against its POD (with a
-		ledger of documented messages), every internal helper, whole workflows
-		with optional modules missing, hostile inputs and full disks, truth
-		tables, execution paths, state diagrams and concurrent use. They found
-		most of the bugs above.</li>
-		<li>The POD of <code>SchemaExtractor</code> is rewritten in plain
-		English, and <code>CoverageGuidedFuzzer</code>'s state diagram is
-		corrected.</li>
-	</ul>
-
 	<h2 id="earlier">Earlier releases</h2>
 	<div class="table-wrap">
 		<table>
@@ -182,6 +156,7 @@
 				<tr><th>Version</th><th>Date</th><th>Highlights</th></tr>
 			</thead>
 			<tbody>
+				<tr><td>0.55</td><td>18 December 2026</td><td>Named-argument routines fuzzed with their real keys, much more of the POD read, and corpus files that survive a full disk, a failed write and concurrent use.</td></tr>
 				<tr><td>0.54</td><td>9 December 2026</td><td>A per-mutant timeout for <code>test-generator-mutate</code>, a fix for the perl 5.44.0 abort, and <code>IPC::System::Simple</code> as a runtime prerequisite.</td></tr>
 				<tr><td>0.53</td><td>7 December 2026</td><td>Bounds and patterns are taken from a routine&#39;s body only when it enforces them, &quot;at least one&quot; is read as a required non-empty list, and the file-descriptor check works on Solaris.</td></tr>
 				<tr><td>0.52</td><td>22 November 2026</td><td>A <code>sample_max</code> key for expensive bounds, positional-plus-named call shapes, class-method invocants, much fuller POD reading, and harnesses that expect only what a routine promises.</td></tr>
@@ -213,7 +188,7 @@
 <pre><code>cpanm App::Test::Generator
 </code></pre>
 	<p>
-		Schemas are compatible across releases: a schema that works with 0.56 has
+		Schemas are compatible across releases: a schema that works with 0.57 has
 		worked since the transform syntax settled. Generated harnesses are
 		regenerated by tooling, so a stale one is replaced rather than migrated.
 		If you keep generated <code>.t</code> files in version control, regenerate
@@ -230,7 +205,7 @@
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>App::Test::Generator 0.56 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
+		<p>App::Test::Generator 0.57 — Copyright 2025&ndash;2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
 		<p>
 			<a href="https://metacpan.org/dist/App-Test-Generator">MetaCPAN</a> ·
 			<a href="https://github.com/nigelhorne/App-Test-Generator">Source</a> ·

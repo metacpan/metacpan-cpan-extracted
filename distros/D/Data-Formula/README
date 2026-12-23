@@ -1,5 +1,5 @@
 NAME
-    Data::Formula - formulas evaluation and calculation
+    Data::Formula - evaluate arithmetic formulas with variables
 
 SYNOPSIS
         my $df = Data::Formula->new(
@@ -32,70 +32,142 @@ SYNOPSIS
         # 5-10+2*(3+9)-10
 
 DESCRIPTION
-    evaluate and calulate formulas with variables of the type var212 -
-    var213 + var314 * (var354 + var394) - 10
+    Evaluate arithmetic formulas with variables, such as "var212 - var213 +
+    var314 * (var354 + var394) - 10". Formulas support the binary operators
+    "+", "-", "*", and "/", with parentheses for grouping. Unary "-" binds
+    more tightly than multiplication and division and can be repeated, as in
+    "--a". The sign is an operator, so "a * -1" multiplies "a" by the
+    negation of the literal 1. Operands can be variable names or unsigned
+    integer and decimal literals. Whitespace can separate tokens.
+
+  Choosing arithmetic
+    The default uses Perl's native arithmetic. Perl can retain exact signed
+    or unsigned integers within its native integer range and use floating
+    point when an operation needs it. Those limits depend on the Perl build.
+    See perlnumber.
+
+    Set "max_abs" to use checked IEEE 754 binary64. This mode handles
+    fractional division and checks every operand and result against an
+    inclusive bound. Use "max_abs => 9007199254740991" for the portable
+    safe-integer range. Operations on integers give exact results when their
+    mathematical result is an integer within that range. For example, "12 /
+    3" gives 4 and "1 / 2" gives 0.5.
+
+    Use "arithmetic => 'bigint'" when every operand must be an integer and
+    you need exact digits beyond the native integer range. A large
+    intermediate can lose digits in native arithmetic even if the final
+    result is small. On a common 64-bit Perl build, "(a + 1) - a" can give 0
+    once "a + 1" exceeds the native unsigned range. BigInt gives 1. Pass
+    large integers as decimal strings to preserve their input digits.
+
+        my $exact = Data::Formula->new(
+            formula    => '(a + 1) - a',
+            arithmetic => 'bigint',
+        );
+        my $result = $exact->calculate(a => '18446744073709551615');
+        print $result->bstr, "\n";  # 1
+
+  Binary64 runtime requirements
+    Checked binary64 requires Perl 5.22 or later with an IEEE binary64
+    "double" as its native floating-point type, gradual underflow, and POSIX
+    floating-point support. Set the runtime to round to nearest with ties to
+    even and keep floating-point exceptions masked. An enabled
+    floating-point trap can terminate the process before "on_error" runs.
+    The constructor checks the format, rounding, division and gradual
+    underflow before converting the bound. Evaluation checks the runtime
+    again before arithmetic and after a missing-variable callback. A failed
+    runtime check during evaluation follows "on_error" handling.
 
 ACCESSORS
   formula
-    Formula for calculation. Required.
+    The formula to evaluate. Required.
+
+  arithmetic
+    Use 'binary64' with "max_abs" or 'bigint' for exact integer arithmetic.
+    When omitted, a supplied limit selects binary64 and a formula without a
+    limit uses native arithmetic.
+
+    BigInt mode accepts integer literals, signed or unsigned decimal digit
+    strings, and finite Math::BigInt values. It returns a Math::BigInt
+    object. Use bstr() for decimal text. Division requires a zero remainder,
+    so "12 / 3" succeeds and "3 / 2" follows "on_error" handling. Use
+    binary64 when the formula requires fractional results.
+
+  max_abs
+    Sets the inclusive magnitude limit for each operand and result. In
+    binary64 mode, the limit must be positive and finite. The check compares
+    binary64 values after conversion or arithmetic. In BigInt mode, an
+    optional limit must be a positive decimal integer or finite BigInt. Omit
+    it to use arbitrary-precision integer arithmetic without a magnitude
+    limit.
+
+    Invalid constructor options and unsupported binary64 construction
+    conditions raise exceptions.
 
   on_error
-    Sets what should "calculate()" return in case of an error. When division
-    by zero happens or unknown tokens are found.
+    Sets the result of "calculate()" when it encounters a syntax,
+    arithmetic, or missing-variable error.
 
-    Can be a scalar value, like for example 0 or "undef", or a code ref that
-    will be executed with error message as argument.
+    Supply a scalar value, such as 0 or "undef", or a code reference that
+    receives the error message. "calculate()" stops at the first error and
+    returns the configured value or the callback's result.
 
-    Optional, if not set "calculate()" will throw an exception in case of an
-    error.
+    When this option is omitted, "calculate()" throws an exception.
 
   on_missing_token
-    Sets what should happen when there is a missing/unknown token found in
-    formula.
+    Specifies a replacement for a variable whose value was omitted from
+    "calculate()". Supply a scalar value or a code reference that receives
+    the variable name and returns the replacement value.
 
-    Can be a scalar value, like fixed number, or a code ref that will be
-    executed with token name as argument.
-
-    Optional, if not set "calculate()" will throw an exception with unknown
-    tokens.
+    When the option is omitted, missing variables follow "on_error"
+    handling.
 
 METHODS
   new()
-    Object constructor.
+    Creates a formula object.
 
-         my $df = Data::Formula->new(
+        my $df = Data::Formula->new(
             formula   => 'var212 - var213 * var314 + var354',
-         );
+        );
 
   used_variables()
-    return array with variables used in formula
+    Returns an array reference of variable tokens in formula order,
+    including repeated occurrences. It scans the tokens even when the
+    formula has a syntax error.
+
+  syntax_error()
+    Returns "undef" for valid syntax or the same syntax error message that
+    "calculate()" passes to its error handler. It parses the formula without
+    evaluating it, looking up variables, or calling the error handler.
 
   calculate()
-    Evaluate formula with values for variables, returns calculated value.
-
-    Will throw expetion on division by zero of unknown variables, unless
-    changes by "on_error" or "on_missing_token"
+    Evaluates the formula using the supplied variable values and returns the
+    result. Numeric literals take precedence over variable names. An
+    explicitly supplied "undef" variable value counts as zero. See
+    "on_error" and "on_missing_token" for error handling and missing
+    variables.
 
 AUTHOR
     Jozef Kutej, "<jkutej at cpan.org>"
 
 CONTRIBUTORS
-    The following people have contributed to the File::is by committing
-    their code, sending patches, reporting bugs, asking questions,
-    suggesting useful advises, nitpicking, chatting on IRC or commenting on
-    my blog (in no particular order):
+    The following people have contributed to Data::Formula by committing
+    code, sending patches, reporting bugs, asking questions, offering
+    advice, nitpicking, chatting on IRC, or commenting on my blog (in no
+    particular order).
 
         Andrea Pavlovic
         Thomas Klausner
 
 THANKS
     Thanks to VÖV - Verband Österreichischer Volkshochschulen
-    <http://www.vhs.or.at/> for sponsoring development of this module.
+    <http://www.vhs.or.at/> for sponsoring the development of this module.
 
 LICENSE AND COPYRIGHT
-    This program is free software; you can redistribute it and/or modify it
-    under the terms of either: the GNU General Public License as published
-    by the Free Software Foundation; or the Artistic License.
+    This program is free software. You can redistribute it, modify it, or
+    both under either the terms of the GNU General Public License as
+    published by the Free Software Foundation or the terms of the Artistic
+    License.
 
     See http://dev.perl.org/licenses/ for more information.
 

@@ -1,10 +1,11 @@
 package Lemonldap::NG::Handler::Main::Reload;
 
-our $VERSION = '2.23.0';
+our $VERSION = '2.24.0';
 
 package Lemonldap::NG::Handler::Main;
 
 use strict;
+use List::Util  ();
 use Digest::SHA qw(sha256_hex);
 use Lemonldap::NG::Common::Conf::Constants;    #inherits
 use Lemonldap::NG::Common::Crypto;
@@ -83,14 +84,17 @@ sub checkConf {
             return 0;
         }
         $class->configReload($conf);
-        foreach (@_onReload) {
-            unless ( ref($_) eq 'ARRAY' ) {
+
+        # Don't use $_ here: it would be an alias to the entry, and any
+        # callback that modifies $_ would corrupt @_onReload
+        foreach my $entry (@_onReload) {
+            unless ( ref($entry) eq 'ARRAY' ) {
                 $class->logger->error(
                     "Corrupted entry in _onReload: expected ARRAY ref, got "
-                      . ( defined $_ ? "'$_'" : 'undef' ) );
+                      . ( defined $entry ? "'$entry'" : 'undef' ) );
                 next;
             }
-            my ( $obj, $sub ) = @$_;
+            my ( $obj, $sub ) = @$entry;
             if ($obj) {
                 $class->logger->debug(
                     'Launching ' . ref($obj) . "->$sub(conf)" );
@@ -172,6 +176,7 @@ sub reload {
 #      - sessionStorageOptions
 #      - sessionCacheModule
 #      - sessionCacheOptions
+#      - unlogLifetime
 # - headersInit():
 #      - headerList
 #      - forgeHeaders
@@ -319,10 +324,45 @@ sub portalInit {
 # @param $args reference to the configuration hash
 sub locationRulesInit {
     my ( $class, $conf, $orules ) = @_;
-
-    $orules ||= $conf->{locationRules};
-    $class->tsv->{vhostReg} = [];
     my @lastReg;
+
+    if ($orules) {
+
+        # Partial reload (DevOps handler): replace only the patterns of the
+        # reloaded virtual hosts, keep the ones of the other virtual hosts
+        my @kept = grep { !exists $orules->{ $_->[1] } }
+          @{ $class->tsv->{vhostReg} || [] };
+        push @lastReg, grep { $_->[2] } @kept;
+        $class->tsv->{vhostReg} = [ grep { !$_->[2] } @kept ];
+    }
+    else {
+        $orules = $conf->{locationRules};
+        $class->tsv->{vhostReg} = [];
+
+        # Virtual hosts defined by the configuration: the DevOps handler
+        # must never replace their rules or headers
+        $class->tsv->{confVhosts} = {
+            map { $_ => 1 } keys %{ $conf->{locationRules} || {} },
+            keys %{ $conf->{exportedHeaders} || {} }
+        };
+
+        # Forget the virtual hosts loaded by the DevOps handler: they are
+        # loaded again on their next request, and a stale entry must not
+        # hide a virtual host or a wildcard added to the configuration
+        foreach my $vhost ( keys %{ $class->tsv->{lastVhostUpdate} || {} } ) {
+            delete $class->tsv->{lastVhostUpdate}->{$vhost};
+            next if $class->tsv->{confVhosts}->{$vhost};
+            foreach my $key (
+                qw(defaultCondition defaultProtection locationCount
+                locationCondition locationProtection locationRegexp
+                locationConditionText locationAuthnLevel forgeHeaders
+                headerList)
+              )
+            {
+                delete $class->tsv->{$key}->{$vhost};
+            }
+        }
+    }
 
     foreach my $vhost ( keys %$orules ) {
         my $rules = $orules->{$vhost};
@@ -335,7 +375,7 @@ sub locationRulesInit {
                 push @{ $class->tsv->{vhostReg} }, [ qr/^$expr$/, $vhost ];
             }
             else {
-                push @lastReg, [ qr/.+/, $vhost ];
+                push @lastReg, [ qr/.+/, $vhost, 1 ];
             }
         }
         $class->tsv->{locationCount}->{$vhost}         = 0;
@@ -458,6 +498,32 @@ sub sessionStorageInit {
             }
         }
     }
+
+    # Lifetime of the unlog events (see MsgActions), undef if they never
+    # expire. They clean the local session cache and the internal cache of
+    # the processes: an entry read before the event expires anyway after
+    # default_expires_in or handlerInternalCache seconds, and one read after
+    # it is up to date. 60 s more cover the clock differences between nodes.
+    # The publisher computes the expiration: the nodes are expected to share
+    # their local cache settings
+    my $lifetime = $conf->{handlerInternalCache} || 0;
+    if ( $class->tsv->{sessionCacheModule} ) {
+        my $expires = $class->tsv->{sessionCacheOptions}->{default_expires_in};
+
+        # "600", or the Cache::Cache syntax: "10 minutes", "1 h"...
+        $expires = eval {
+            require Cache::BaseCache;
+            Cache::BaseCache::Canonicalize_Expiration_Time($expires);
+        } unless $expires =~ /^\d+$/;
+
+        # Entries that never expire ("never" dies above): events neither
+        $lifetime =
+          ( defined $expires and $expires =~ /^\d+$/ )
+          ? List::Util::max( $lifetime, $expires )
+          : undef;
+    }
+    $class->tsv->{unlogLifetime} =
+      ( defined $lifetime and $lifetime =~ /^\d+$/ ) ? $lifetime + 60 : undef;
     return 1;
 }
 
@@ -699,6 +765,14 @@ sub substitute {
 
 sub buildSub {
     my ( $class, $val ) = @_;
+
+    # A plain number does not need the jail, and each call of a jailed sub
+    # makes Safe walk the whole compartment
+    if ( defined $val and $val =~ /^\s*(0|[1-9][0-9]{0,8})\s*$/ ) {
+        my $c = 0 + $1;
+        return sub { $c };
+    }
+
     my $res =
       $class->tsv->{jail}
       ->jail_reval("sub{my (\$r,\$s)=\@_; local *_;return($val)}");

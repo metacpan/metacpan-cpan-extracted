@@ -12,9 +12,9 @@ my %WriteMakefileArgs = (
 	MIN_PERL_VERSION => '5.006',
 	INST_SCRIPT      => 'bin',
 	EXE_FILES        => [
-		'src_bin/cape_utils',              'src_bin/mojo_cape_submit',
+		'src_bin/cape_utils',              'src_bin/nergal',
 		'src_bin/suricata_extract_submit', 'src_bin/suricata_extract_submit_extend',
-		'src_bin/mojo_cape_submit_extend'
+		'src_bin/nergal_extend',           'src_bin/mojo_cape_submit'
 	],
 	CONFIGURE_REQUIRES => {
 		'ExtUtils::MakeMaker' => '0',
@@ -34,10 +34,16 @@ my %WriteMakefileArgs = (
 		'Mojolicious::Lite'     => '0',
 		'LWP::UserAgent'        => '0',
 		'File::MimeInfo::Magic' => '0',
+		'File::LibMagic'        => '0',
 		'File::Temp'            => '0',
 		'File::Copy'            => '0',
+		'File::Basename'        => '0',
+		'File::Path'            => '0',
 		'POSIX'                 => '0',
+		'Socket'                => '0',
 		'Sys::Syslog'           => '0',
+		'Digest::SHA'           => '0',
+		'Digest::MD5'           => '0',
 		'HTTP::Request::Common' => '0',
 		'Time::Piece'           => '0',
 		'File::Find::Rule'      => '0',
@@ -48,12 +54,21 @@ my %WriteMakefileArgs = (
 		'Proc::PID::File'       => '1.29',
 		'Statistics::Lite'      => '0',
 		'Web::ACL'              => '0.1.0',
+		'DBIx::Class'           => '0',
+		'App::Cmd'              => '0',
 	},
 	dist       => { COMPRESS => 'gzip -9f', SUFFIX => 'gz', },
 	clean      => { FILES    => 'CAPE-Utils-*' },
 	META_MERGE => {
 		"meta-spec" => { version => 2 },
-		resources   => {
+		prereqs     => {
+			runtime => {
+				recommends => {
+					'Mojolicious::Plugin::AccessLog' => '0',
+				},
+			},
+		},
+		resources => {
 			repository => {
 				type => 'git',
 				url  => 'git@github.com:LilithSec/CAPE-Utils.git',

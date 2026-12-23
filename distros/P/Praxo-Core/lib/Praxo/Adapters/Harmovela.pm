@@ -82,7 +82,11 @@ sub _rfc3339_nano {
 
 sub _post {
     my ($self, $path, $body, $headers) = @_;
-    my $http = HTTP::Tiny->new(timeout => $self->{timeout});
+    my $http = HTTP::Tiny->new(
+        timeout => $self->{timeout},
+        max_redirect => 0,
+        max_size => 64 * 1024,
+    );
     my $response = $http->post(
         $self->{base_url} . $path,
         { headers => $headers, content => $body },
