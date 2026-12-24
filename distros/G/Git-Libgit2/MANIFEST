@@ -9,7 +9,6 @@
 .github/workflows/linux.yml
 .github/workflows/macos.yml
 .gitignore
-.worktreeinclude
 CLAUDE.md
 Changes
 LICENSE
@@ -21,6 +20,8 @@ README
 TODO.md
 cpanfile
 dist.ini
+docs/bound-surface.md
+docs/oid-buffers-and-structs.md
 lib/Git/Libgit2.pm
 lib/Git/Libgit2/Error.pm
 lib/Git/Libgit2/FFI.pm
@@ -84,6 +85,7 @@ t/33-rebase.t
 t/34-cherrypick-revert.t
 t/35-odb.t
 t/36-graph-clone.t
+t/37-ssl-cert-locations.t
 t/40-pod-source.t
 t/author-pod-syntax.t
 t/release-changes_has_content.t

@@ -202,9 +202,8 @@ subtest 'absent and false are different values, natively' => sub {
     like($@, qr/unknown field/, 'has croaks on a name that is not a field');
 };
 
-# The basics carry none of the eight flags, nor company or abuse, that a paid plan or a
-# free key's full answers add, so an answer without them reads, and each reads as absent
-# where it was never served.
+# The basics carry none of the eight flags, nor company or abuse, that a paid plan adds, so
+# an answer without them reads, and each reads as absent where it was never served.
 subtest 'the paid flags, company and abuse are absent from an answer of the basics and present on a paid one' => sub {
     my @paid = @InternetDataTest::PAID_FLAGS;
     my %objects = %InternetDataTest::PAID_OBJECTS;
@@ -275,7 +274,7 @@ subtest 'the paid flags, company and abuse are absent from an answer of the basi
     is($answers->{'9.9.9.2'}->is_web, 1, 'and one with them reads them');
     is_deeply($answers->{'9.9.9.2'}->abuse, $objects{abuse}, 'and its abuse');
 
-    $body = lookup_body(asn => { map { $_ => $basics->{asn}{$_} } qw(asn name domain prefix country) });
+    $body = lookup_body(asn => { map { $_ => $basics->{asn}{$_} } qw(asn name domain prefix country rpki_status) });
     my $untyped = eval { $client->lookup('9.9.9.9') };
     ok($untyped, 'an ASN without its network type is read') or diag("$@");
     ok(!exists $untyped->asn->{type}, 'and has no type');
@@ -848,6 +847,11 @@ subtest 'a member of the wrong type or a null is a retried server_error' => sub 
         ['lookup, an ASN type of null', 'lookup', { %$lookup, asn => { %{ $lookup->{asn} }, type => undef } }],
         ['lookup, an ASN type of 1', 'lookup', { %$lookup, asn => { %{ $lookup->{asn} }, type => 1 } }],
         ['lookup, an ASN without its prefix', 'lookup', { %$lookup, asn => { map { $_ => $lookup->{asn}{$_} } qw(asn name domain type) } }],
+        (map { my $gone = $_; (
+            ["lookup, an ASN without its $gone", 'lookup',
+                { %$lookup, asn => { map { $_ => $lookup->{asn}{$_} } grep { $_ ne $gone } keys %{ $lookup->{asn} } } }],
+            ["lookup, an ASN $gone of null", 'lookup', { %$lookup, asn => { %{ $lookup->{asn} }, $gone => undef } }],
+        ) } qw(country rpki_status)),
         ['lookup, a bot of "x"', 'lookup', { %$lookup, bot => 'x' }],
         ['lookup, a bot whose agents is a string', 'lookup', { %$lookup, bot => { agents => 'Googlebot' } }],
         ['lookup, a bot verified of "true"', 'lookup', { %$lookup, bot => { verified => 'true' } }],
@@ -1108,15 +1112,19 @@ subtest 'a batch entry of the wrong type is that address error alone' => sub {
         '9.9.9.2' => lookup_body(ip => '9.9.9.2', hosted_domains => { total => '3' }),
         '9.9.9.6' => lookup_body(ip => '9.9.9.6', reverse_ip => { total => '3' }),
         '9.9.9.3' => lookup_body(ip => '9.9.9.3', is_bogon => undef),
+        '9.9.9.7' => undef,
         '1.1.1.1' => lookup_body(ip => '1.1.1.1', pubproxy => {}),
     );
-    my %errors = ('9.9.9.4' => { status => '400', error => 'bad' }, '9.9.9.5' => { status => 400, error => undef });
+    my %errors = (
+        '9.9.9.4' => { status => '400', error => 'bad' }, '9.9.9.5' => { status => 400, error => undef },
+        '9.9.9.8' => undef,
+    );
     my $origin = InternetDataTest::Origin->new(sub { $_[0]->render(json => { results => \%results, errors => \%errors }) });
     my $client = InternetData->new(base_url => $origin->url, retries => 1, cache_size => 0);
     my $answers = $client->lookup_batch([sort(keys %results, keys %errors)]);
 
-    is($answers->{'1.1.1.1'}->ip, '1.1.1.1', 'the readable entry is the answer');
-    for my $ip (qw(9.9.9.1 9.9.9.2 9.9.9.3 9.9.9.4 9.9.9.5 9.9.9.6)) {
+    is(eval { $answers->{'1.1.1.1'}->ip }, '1.1.1.1', 'the readable entry is the answer');
+    for my $ip (qw(9.9.9.1 9.9.9.2 9.9.9.3 9.9.9.4 9.9.9.5 9.9.9.6 9.9.9.7 9.9.9.8)) {
         isa_ok($answers->{$ip}, 'InternetData::Error', $ip);
         is($answers->{$ip}->kind, 'server_error', "$ip: a server_error");
         is($answers->{$ip}->status, 200, "$ip: carrying the status");

@@ -1,0 +1,56 @@
+HTTP-Request-Multi
+
+HTTP::Request::Multi packs several HTTP requests into a single
+multipart/parallel request, and unpacks the multipart/parallel response
+that comes back, so that a client can make several REST API calls in one
+round trip.
+
+  use HTTP::Request;
+  use HTTP::Request::Multi;
+  use LWP::UserAgent;
+
+  my $req = HTTP::Request::Multi->create_request("http://example.com/multi", {
+      1 => HTTP::Request->new(GET  => "http://example.com/1.html"),
+      2 => HTTP::Request->new(POST => "http://example.com/upload.cgi", [], "Testing"),
+  });
+  my $res = LWP::UserAgent->new->request($req);
+  my %responses = HTTP::Request::Multi->parse_response($res) if $res->is_success;
+
+The server, or a proxy in front of it, has to understand the format: it
+splits the request with parse_request, makes each sub-request, and
+returns create_response. The format is described in the module's
+documentation, and examples/proxy.psgi is a small proxy that does this.
+
+INSTALLATION
+
+Needs Perl 5.22 or later.
+
+To install this module, run the following commands:
+
+	perl Makefile.PL
+	make
+	make test
+	make install
+
+SUPPORT AND DOCUMENTATION
+
+After installing, you can find documentation for this module with the
+perldoc command.
+
+    perldoc HTTP::Request::Multi
+
+You can also look for information at:
+
+    MetaCPAN
+        https://metacpan.org/release/HTTP-Request-Multi
+
+    GitHub (source code and bug reports)
+        https://github.com/simonwistow/http-request-multi
+        https://github.com/simonwistow/http-request-multi/issues
+
+LICENSE AND COPYRIGHT
+
+Copyright 2009 Simon Wistow.
+
+This is free software; you can redistribute it and/or modify it under
+the same terms as Perl itself.

@@ -1,0 +1,12 @@
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y perl cpanminus make pdl \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src/PDL-ML-MCP
+COPY PDL/PDL-ML-MCP/ .
+RUN cpanm --installdeps . \
+ && perl Makefile.PL \
+ && make \
+ && make test \
+ && make install
+RUN perl -MPDL::ML::MCP::Server -e 'my $s = PDL::ML::MCP::Server->new; die unless $s'

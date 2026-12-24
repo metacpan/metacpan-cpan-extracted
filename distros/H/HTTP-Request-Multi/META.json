@@ -1,0 +1,64 @@
+{
+   "abstract" : "send several HTTP requests as one",
+   "author" : [
+      "Simon Wistow <simon@thegestalt.org>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "HTTP-Request-Multi",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Carp" : "0",
+            "HTTP::Request" : "0",
+            "HTTP::Response" : "0",
+            "MIME::Entity" : "0",
+            "MIME::Parser" : "0",
+            "URI" : "0",
+            "perl" : "5.022"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "File::Temp" : "0",
+            "Test::More" : "0.88"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/simonwistow/http-request-multi/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/simonwistow/http-request-multi.git",
+         "web" : "https://github.com/simonwistow/http-request-multi"
+      }
+   },
+   "version" : "0.6",
+   "x_serialization_backend" : "JSON::PP version 4.18"
+}

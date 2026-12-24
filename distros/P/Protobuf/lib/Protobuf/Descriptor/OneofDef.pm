@@ -6,7 +6,7 @@ Protobuf::Descriptor::OneofDef - Descriptor for a Protocol Buffer oneof
 
 =head1 VERSION
 
-version 0.147
+version 0.148
 
 =head1 SYNOPSIS
 
@@ -79,7 +79,7 @@ use strict;
 require Protobuf;
 use warnings;
 
-our $VERSION = '0.147';
+our $VERSION = '0.148';
 
 
 sub full_name {

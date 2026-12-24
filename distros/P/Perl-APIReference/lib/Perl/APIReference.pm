@@ -7,7 +7,7 @@ use Carp qw/croak/;
 use version;
 use Sereal::Decoder;
 
-our $VERSION = '0.26';
+our $VERSION = '0.27';
 
 use Class::XSAccessor
   getters => {

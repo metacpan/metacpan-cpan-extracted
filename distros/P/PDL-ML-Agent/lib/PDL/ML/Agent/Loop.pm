@@ -9,7 +9,7 @@ use JSON::PP qw(encode_json);
 use PDL::ML::Agent::Context;
 use PDL::ML::Agent::ToolRegistry;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 sub new {
     my ($class, %args) = @_;

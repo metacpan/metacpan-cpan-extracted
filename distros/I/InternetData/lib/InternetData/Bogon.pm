@@ -9,7 +9,7 @@ use Socket qw(AF_INET AF_INET6 inet_ntop inet_pton);
 use InternetData::Bogons;
 use InternetData::Result;
 
-our $VERSION = '2.4.2';
+our $VERSION = '2.4.3';
 
 # Whether an address is private, loopback, link-local, documentation, multicast
 # or otherwise not routable on the public internet, including the IPv6

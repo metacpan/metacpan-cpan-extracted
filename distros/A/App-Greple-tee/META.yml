@@ -10,7 +10,7 @@ build_requires:
 configure_requires:
   Module::Build::Tiny: '0.035'
 dynamic_config: 0
-generated_by: 'Minilla/v3.1.29, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -23,24 +23,25 @@ no_index:
 provides:
   App::Greple::tee:
     file: lib/App/Greple/tee.pm
-    version: '1.0401'
+    version: '2.01'
   App::Greple::tee::Autoload:
     file: lib/App/Greple/tee/Autoload.pm
 requires:
-  App::Greple: '10.02'
+  App::Greple: '10.06'
   App::Greple::L: '1.01'
-  Command::Run: '0.9902'
-  Getopt::EX: '3.03'
-  Getopt::EX::Config: '0'
+  App::ansifold: '1.43'
+  Command::Run: '1.06'
+  Getopt::EX: '4.00'
+  Getopt::EX::Config: '1.03'
   Unicode::EastAsianWidth: '0'
-  perl: v5.24.0
+  perl: v5.26.0
 resources:
   bugtracker: https://github.com/kaz-utashiro/App-Greple-tee/issues
   homepage: https://github.com/kaz-utashiro/App-Greple-tee
   repository: https://github.com/kaz-utashiro/App-Greple-tee.git
-version: '1.0401'
+version: '2.01'
 x_authority: cpan:UTASHIRO
 x_contributors:
   - 'Kazumasa Utashiro <kaz@utashiro.com>'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 1

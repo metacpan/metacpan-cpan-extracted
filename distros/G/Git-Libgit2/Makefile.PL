@@ -17,16 +17,21 @@ my %WriteMakefileArgs = (
   "MIN_PERL_VERSION" => "5.020",
   "NAME" => "Git::Libgit2",
   "PREREQ_PM" => {
-    "Alien::Libgit2" => "0.003",
+    "Alien::Libgit2" => "0.004",
     "Carp" => 0,
     "Exporter" => 0,
     "FFI::Platypus" => "2.00"
   },
   "TEST_REQUIRES" => {
+    "File::Temp" => 0,
+    "IO::Socket::INET" => 0,
+    "POSIX" => 0,
     "Path::Tiny" => 0,
-    "Test2::V0" => 0
+    "Pod::Checker" => 0,
+    "Test2::V0" => 0,
+    "Time::HiRes" => 0
   },
-  "VERSION" => "0.008",
+  "VERSION" => "0.009",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -34,12 +39,17 @@ my %WriteMakefileArgs = (
 
 
 my %FallbackPrereqs = (
-  "Alien::Libgit2" => "0.003",
+  "Alien::Libgit2" => "0.004",
   "Carp" => 0,
   "Exporter" => 0,
   "FFI::Platypus" => "2.00",
+  "File::Temp" => 0,
+  "IO::Socket::INET" => 0,
+  "POSIX" => 0,
   "Path::Tiny" => 0,
-  "Test2::V0" => 0
+  "Pod::Checker" => 0,
+  "Test2::V0" => 0,
+  "Time::HiRes" => 0
 );
 
 

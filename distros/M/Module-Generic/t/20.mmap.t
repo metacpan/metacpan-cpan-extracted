@@ -190,7 +190,8 @@ SKIP:
     }
 };
 
-subtest 'serialisation with cbor' => sub
+# NOTE: Serialisation with cbor
+subtest 'Serialisation with cbor' => sub
 {
     SKIP:
     {
@@ -247,7 +248,8 @@ subtest 'serialisation with cbor' => sub
     };
 };
 
-subtest 'serialisation with sereal' => sub
+# NOTE: Serialisation with sereal
+subtest 'Serialisation with sereal' => sub
 {
     SKIP:
     {
@@ -305,7 +307,8 @@ subtest 'serialisation with sereal' => sub
     };
 };
 
-subtest 'serialisation with storable' => sub
+# NOTE: Serialisation with storable
+subtest 'Serialisation with storable' => sub
 {
     SKIP:
     {
@@ -373,4 +376,3 @@ END
 done_testing();
 
 __END__
-

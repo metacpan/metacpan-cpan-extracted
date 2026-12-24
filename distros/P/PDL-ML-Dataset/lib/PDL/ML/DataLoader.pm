@@ -8,7 +8,7 @@ use Scalar::Util qw(blessed looks_like_number);
 use PDL::LiteF;
 use PDL::ML::Dataset;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 sub new {
     my ($class, %args) = @_;

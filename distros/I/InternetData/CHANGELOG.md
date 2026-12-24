@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 1.6.1 are described by their release commits.
 
+## 2.4.3 - 2026-12-24
+
+### Fixes
+
+- Lookup: require the country and RPKI status of an answer's AS ([`7e5e98d`](https://github.com/internetdata/sdk-perl/commit/7e5e98dd368841609269aeced1552638fcf5e0fb))
+- Refuse a cache size or lifetime that is not a number from 0 ([`f1e9c60`](https://github.com/internetdata/sdk-perl/commit/f1e9c60488155e6a81f2f3ea595a1546398cbb75))
+- Download: a write that fails part way fails the call with its reason ([`f504a57`](https://github.com/internetdata/sdk-perl/commit/f504a574f8e82ecd2c01110f42e0999f09023ff4))
+- Batch: a null entry is that address's error alone ([`2c27619`](https://github.com/internetdata/sdk-perl/commit/2c27619f095b45287b62b6a40e2ec804bd06224b))
+- Lookup: send an address as its UTF-8, and refuse a reference ([`3696a8b`](https://github.com/internetdata/sdk-perl/commit/3696a8b35e38c169661ecc8bca2b58d8ef036199))
+
 ## 2.4.2 - 2026-12-23
 
 ### Fixes

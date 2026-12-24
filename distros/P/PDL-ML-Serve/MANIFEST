@@ -5,7 +5,6 @@ Makefile.PL
 MANIFEST
 MANIFEST.SKIP
 README.md
-t/00-load.t
 t/01-serve.t
 lib/PDL/ML/Serve/MemoryGuard.pm
 lib/PDL/ML/Serve/Adapter/Gemini.pm

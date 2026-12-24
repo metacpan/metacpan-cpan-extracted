@@ -130,13 +130,15 @@ subtest 'absolute, relative and realpath' => sub {
             skip_all $skip_reason;
         }
 
-        plan 3;
+        plan 5;
 
         my $target = $dir->child( 'target', 'inner' )->mkdir;
+        $dir->child( 'other', 'dir' )->mkdir;
 
         my %target_for_link = (
             absolute => "$target",
             up       => '..',
+            other    => '../../other',
             one      => 'two',
             two      => 'one',
         );
@@ -147,6 +149,18 @@ subtest 'absolute, relative and realpath' => sub {
 
         is( $target->child('absolute')->realpath->stringify, $target->realpath->stringify,         'to a dir' );
         is( $target->child('up')->realpath->stringify,       $target->parent->realpath->stringify, 'to the dir above' );
+
+        is( $target->child( 'up', 'inner' )->realpath->stringify,
+            $target->realpath->stringify,
+            'to a dir reached through a link'
+          );
+
+        # From the link's own path, it would be target/inner/target, which isn't there
+        symlink '../target', $dir->child( 'other', 'back' ) or die "Unable to link back: $!";
+        is( $target->child( 'other', 'back' )->realpath->stringify,
+            $target->parent->realpath->stringify,
+            'a relative link reached through a link, from its real dir'
+          );
 
         my $loop = $target->child('one');
         is( dies { $loop->realpath }, "Could not find the real path of $loop: its symlinks loop\n", 'dies on a loop' );

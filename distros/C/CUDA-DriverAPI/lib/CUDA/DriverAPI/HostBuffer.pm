@@ -3,7 +3,7 @@ use v5.40;
 use Carp ();
 use parent -norequire, 'CUDA::DriverAPI::Memory';
 
-our $VERSION = "v0.0.1";
+our $VERSION = "v0.0.2";
 
 # Created by CUDA::DriverAPI::Device->host_buffer: page-locked host memory,
 # which the device copies to and from asynchronously.
@@ -17,8 +17,7 @@ sub device ($self) {
 
 sub free ($self) {
     my $device = delete $self->{device} or return false;
-    $device->_release_resource($self->{key}, $self->{token});
-    return true;
+    return $device->_release_resource($self->{key}, $self->{token});
 }
 
 sub DESTROY ($self) {
@@ -106,7 +105,8 @@ sub _check_stream ($self, $stream) {
 
 sub _put ($self, $data, $offset, $stream) {
     $self->_ready('write');
-    CUDA::DriverAPI::_host_write($self->{ptr} + $offset, $data);
+    my $room = $offset < $self->{size} ? $self->{size} - $offset : 0;    # never wraps around as a UV
+    CUDA::DriverAPI::_host_write($self->{ptr} + $offset, $data, $room);
     return;
 }
 
@@ -151,7 +151,7 @@ CUDA::DriverAPI::HostBuffer - Page-locked host memory for asynchronous copies
 
     $host->write_array(\@values, type => 'f32');
     $buffer->copy_from($host, stream => $stream);    # returns at once
-    $kernel->launch(%config, args => [ $buffer, $n ], stream => $stream);
+    $kernel->launch(grid => ($n + 255) >> 8, block => 256, args => [ $buffer, $n ], stream => $stream);
     $buffer->copy_to($host, stream => $stream);
     my $result = $host->read_array(type => 'f32', dims => [$n]);
 
@@ -191,8 +191,8 @@ The L<CUDA::DriverAPI::Device> it was allocated through.
 
 =item C<< $host->free >>
 
-Waits for the device and frees the memory now. Returns false if already
-freed.
+Waits for the device and frees the memory now. Returns false if it was
+already freed, including by L<CUDA::DriverAPI::Device/destroy>.
 
 =back
 

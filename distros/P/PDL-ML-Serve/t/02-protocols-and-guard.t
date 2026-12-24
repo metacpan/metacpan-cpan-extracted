@@ -1,14 +1,11 @@
-#!/usr/bin/env perl
 
 use strict;
 use warnings;
 use Test::More;
 use File::Temp qw(tempfile);
-
-use_ok('PDL::ML::Serve::MemoryGuard');
-use_ok('PDL::ML::Serve::Adapter::Gemini');
-use_ok('PDL::ML::Serve::Adapter::OpenAI');
-
+use PDL::ML::Serve::MemoryGuard;
+use PDL::ML::Serve::Adapter::Gemini;
+use PDL::ML::Serve::Adapter::OpenAI;
 subtest 'MemoryGuard read_meminfo and pressure checks' => sub {
     my ($fh, $tmp) = tempfile(UNLINK => 1);
     print {$fh} "MemTotal:       16384000 kB\nMemAvailable:    2048 kB\nSwapTotal:       1000 kB\nSwapFree:         500 kB\n";

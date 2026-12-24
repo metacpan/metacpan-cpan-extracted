@@ -92,16 +92,14 @@ MAIN: {
 
         $addr =~ s/_/#/g;
 
-        diag "$addr $mask $base $newmask $bits $max $proto $shortnet $todo";
-
         $mask    = undef if $mask eq 'u';
         $newmask = undef if $newmask eq 'u';
 
         my $test = sub {
-            my $x = Net::Netmask->new( $addr, $mask, shortnet => $shortnet );
+            my $x = Net::Netmask->new2( $addr, $mask, shortnet => $shortnet );
 
             local($Net::Netmask::SHORTNET_DEFAULT) = 1;
-            my $y = Net::Netmask->new( $addr, $mask );
+            my $y = Net::Netmask->new2( $addr, $mask );
 
             ok( $x, "parsed $addr " );
             is( $x cmp $y, 0, "Same with SHORTNET_DEFAULT enabled" );
@@ -124,7 +122,7 @@ MAIN: {
 
     my @y;
 
-    $x = Net::Netmask->new('209.157.64.0/19');
+    $x = Net::Netmask->new2('209.157.64.0/19');
     is( $x->size(),     8192,         "size of 209.157.64.0/19" );
     is( $x->hostmask(), '0.0.31.255', "hostmask of 209.157.64.0/19" );
 
@@ -134,19 +132,19 @@ MAIN: {
     is( $y[ 31 * 3 ], '95.157.209.in-addr.arpa' );
     ok( !defined( $y[ 32 * 3 ] ), '!defined $y[32*3]' );
 
-    $x = Net::Netmask->new('140.174.82.4/32');
+    $x = Net::Netmask->new2('140.174.82.4/32');
     is( $x->size(), 1, "size of 140.174.82.4/32" );
 
     is( ( $x->inaddr() )[0], '82.174.140.in-addr.arpa' );
 
-    $x = Net::Netmask->new('140.174.82.64/27');
+    $x = Net::Netmask->new2('140.174.82.64/27');
     is( ( $x->inaddr() )[1], 64 );
     is( ( $x->inaddr() )[2], 95 );
 
-    $x = Net::Netmask->new('any');
+    $x = Net::Netmask->new2('any');
     ok( $x->size() == 4294967296, 'size of any netblock' );
 
-    $x = Net::Netmask->new('::/0');
+    $x = Net::Netmask->new2('::/0');
     is( $x->size(),     '340282366920938463463374607431768211456', "size of ::/0" );
     is( $x->hostmask(), 'ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff', "hostmask of ::/0" );
     @y = $x->inaddr();
@@ -154,7 +152,7 @@ MAIN: {
     is( $y[0], 'ip6.arpa' );
     ok( !defined( $y[1] ), '!defined $y[1]' );
 
-    $x = Net::Netmask->new('2001:db8:100::3');
+    $x = Net::Netmask->new2('2001:db8:100::3');
     is( $x->size(),     '1',  "size of 2001:db8:100::3" );
     is( $x->hostmask(), '::', "hostmask of 2001:db8:100::3" );
     @y = $x->inaddr();
@@ -162,7 +160,7 @@ MAIN: {
     is( $y[0], '3.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1.0.8.b.d.0.1.0.0.2.ip6.arpa' );
     ok( !defined( $y[1] ), '!defined $y[1]' );
 
-    $x = Net::Netmask->new('2001:db8:100::/48');
+    $x = Net::Netmask->new2('2001:db8:100::/48');
     is( $x->size(),     '1208925819614629174706176',  "size of 2001:db8:100::/48" );
     is( $x->hostmask(), '::ffff:ffff:ffff:ffff:ffff', "hostmask of 2001:db8:100::/48" );
     @y = $x->inaddr();
@@ -170,7 +168,7 @@ MAIN: {
     is( $y[0], '0.0.1.0.8.b.d.0.1.0.0.2.ip6.arpa' );
     ok( !defined( $y[1] ), '!defined $y[1]' );
 
-    $x = Net::Netmask->new('2001:db8:100::/49');
+    $x = Net::Netmask->new2('2001:db8:100::/49');
     is( $x->size(), '604462909807314587353088', "size of 2001:db8:100::/48" );
     @y = $x->inaddr();
     print "# REVERSE: @y\n";
@@ -179,7 +177,7 @@ MAIN: {
     is( $y[7], '7.0.0.1.0.8.b.d.0.1.0.0.2.ip6.arpa' );
     ok( !defined( $y[8] ), '!defined $y[8]' );
 
-    $x = Net::Netmask->new('209.157.64.0/27');
+    $x = Net::Netmask->new2('209.157.64.0/27');
     @y = $x->enumerate();
     is( $y[0],  '209.157.64.0' );
     is( $y[31], '209.157.64.31' );
@@ -189,20 +187,20 @@ MAIN: {
     is( $y[15], '209.157.64.30' );
     ok( !defined( $y[16] ), '!defined($y[16]' );
 
-    $x = Net::Netmask->new('10.2.0.16/19');
+    $x = Net::Netmask->new2('10.2.0.16/19');
     @y = $x->enumerate();
     is( $y[0],    '10.2.0.0' );
     is( $y[8191], '10.2.31.255' );
     ok( !defined( $y[8192] ), '!defined($y[8192])' );
 
-    $x = Net::Netmask->new('2001:db8:100::/56');
+    $x = Net::Netmask->new2('2001:db8:100::/56');
     @y = $x->enumerate(64);
     is( $y[0],   '2001:db8:100::' );
     is( $y[1],   '2001:db8:100:1::' );
     is( $y[255], '2001:db8:100:ff::' );
     ok( !defined( $y[256] ), '!defined($y[256])' );
 
-    $x = Net::Netmask->new('::/0');
+    $x = Net::Netmask->new2('::/0');
     ok( dies( sub { @y = $x->enumerate() } ), "Dies on large enumeration" );
 
     my $table  = {};
@@ -210,14 +208,14 @@ MAIN: {
 
     {
         for my $b (@store) {
-            $x = Net::Netmask->new($b);
+            $x = Net::Netmask->new2($b);
             $x->storeNetblock();
         }
     }
 
     {
         for my $b (@store2) {
-            $x = Net::Netmask->new($b);
+            $x = Net::Netmask->new2($b);
             $x->storeNetblock($table);
             $x->storeNetblock($table9);
         }
@@ -236,7 +234,7 @@ MAIN: {
         # is( $nb->desc(), $result, "$addr / $result" );
     }
 
-    $newmask = Net::Netmask->new("192.168.1.0/24");
+    $newmask = Net::Netmask->new2("192.168.1.0/24");
     is( $newmask->broadcast(), "192.168.1.255" );
     is( $newmask->next(),      "192.168.2.0" );
     ok( $newmask->match("192.168.1.0"),   'match 192.168.1.0' );
@@ -265,10 +263,10 @@ MAIN: {
     ok( ( ( 0 + $newmask->match('192.168.1.0') ) == 0 ), '0 + match 192.168.1.0' );
     ok( ( $newmask->match('192.168.1.0') ), 'match 192.168.1.0' );
 
-    $newmask = Net::Netmask->new("1:2:3:4::/64");
+    $newmask = Net::Netmask->new2("1:2:3:4::/64");
     is( $newmask->next(), "1:2:3:5::", "next of 1:2:3:4::/64" );
 
-    $newmask = Net::Netmask->new("2001:db8:100::/48");
+    $newmask = Net::Netmask->new2("2001:db8:100::/48");
     is( $newmask->broadcast(), "2001:db8:100:ffff:ffff:ffff:ffff:ffff", "Broadcast for IPv6" );
     is( $newmask->next(), "2001:db8:101::", "next of 2001:db8:100::/48" );
     ok( $newmask->match('2001:db8:100::'), 'match 2001:db8:100::' );
@@ -300,13 +298,13 @@ MAIN: {
     is( $newmask->nth(1), '2001:db8:100::1', 'IPv6 nth 1' );
     is( $newmask->nth(-1), '2001:db8:100:ffff:ffff:ffff:ffff:ffff', 'IPv6 nth -1' );
 
-    $newmask = Net::Netmask->new('::/128');
+    $newmask = Net::Netmask->new2('::/128');
     is( $newmask->nth(1),  undef, 'IPv6 nth 1 (2)' );
     is( $newmask->nth(-1), '::',  'IPv6 nth -1 (2)' );
     is( $newmask->nth(-2), undef, 'IPv6 nth -2 (2)' );
 
     my $bks;
-    my $block = Net::Netmask->new('209.157.64.1/32');
+    my $block = Net::Netmask->new2('209.157.64.1/32');
     $block->storeNetblock($bks);
     ok( findNetblock( '209.157.64.1', $bks ), 'findNetBlock 209.157.64.1 / 209.157.64.1/32' );
 
@@ -322,7 +320,7 @@ MAIN: {
     my $table7 = {};
     my $table6 = {};
     for my $b (@store3) {
-        $x = Net::Netmask->new($b);
+        $x = Net::Netmask->new2($b);
         $x->storeNetblock($table3);
         $x->storeNetblock($table8);
         $x->storeNetblock($table7);
@@ -388,7 +386,7 @@ MAIN: {
 
     my (@sorted1) = sort_by_ip_address(@iplist);
 
-    my (@blist)   = map { Net::Netmask->new($_) } @iplist;
+    my (@blist)   = map { Net::Netmask->new2($_) } @iplist;
     my (@clist)   = sort @blist;
     my (@sorted2) = map { $_->base() } @clist;
     my (@dlist)   = sort @blist;
@@ -408,15 +406,15 @@ MAIN: {
     (@got) = map { $_->desc } @c;
     $result = [
         qw (
-          2001:db8:1:1:1::ffff/128  2001:db8:1:1:1::1:0/112
-          2001:db8:1:1:1::2:0/111   2001:db8:1:1:1::4:0/110
-          2001:db8:1:1:1::8:0/109   2001:db8:1:1:1::10:0/108
-          2001:db8:1:1:1::20:0/107  2001:db8:1:1:1::40:0/106
-          2001:db8:1:1:1::80:0/105  2001:db8:1:1:1::100:0/104
-          2001:db8:1:1:1::200:0/103 2001:db8:1:1:1::400:0/102
-          2001:db8:1:1:1::800:0/101 2001:db8:1:1:1::1000:0/100
-          2001:db8:1:1:1::2000:0/99 2001:db8:1:1:1::4000:0/98
-          2001:db8:1:1:1::8000:0/97 2001:db8:1:1:1:1::/96
+          2001:db8:1:1:1::ffff/128  2001:db8:1:1:1:0:1:0/112
+          2001:db8:1:1:1:0:2:0/111   2001:db8:1:1:1:0:4:0/110
+          2001:db8:1:1:1:0:8:0/109   2001:db8:1:1:1:0:10:0/108
+          2001:db8:1:1:1:0:20:0/107  2001:db8:1:1:1:0:40:0/106
+          2001:db8:1:1:1:0:80:0/105  2001:db8:1:1:1:0:100:0/104
+          2001:db8:1:1:1:0:200:0/103 2001:db8:1:1:1:0:400:0/102
+          2001:db8:1:1:1:0:800:0/101 2001:db8:1:1:1:0:1000:0/100
+          2001:db8:1:1:1:0:2000:0/99 2001:db8:1:1:1:0:4000:0/98
+          2001:db8:1:1:1:0:8000:0/97 2001:db8:1:1:1:1::/96
           2001:db8:1:1:1:2::/95     2001:db8:1:1:1:4::/94
           2001:db8:1:1:1:8::/93     2001:db8:1:1:1:10::/92
           2001:db8:1:1:1:20::/91    2001:db8:1:1:1:40::/90
@@ -445,10 +443,10 @@ MAIN: {
     ];
     is( \@got, $result, 'match ipv6 cidrlist 2' );
 
-    my $q144 = Net::Netmask->new('216.240.32.0/25');
+    my $q144 = Net::Netmask->new2('216.240.32.0/25');
 
     for my $i (qw(216.240.32.0/24 216.240.32.0/26 216.240.33.0/25)) {
-        my $q144p = Net::Netmask->new($i);
+        my $q144p = Net::Netmask->new2($i);
 
         print "# working on $i\n";
         ok( !( $q144 eq $q144p ) );
@@ -459,7 +457,7 @@ MAIN: {
         ok( $q144->cmpblocks($i) );
     }
 
-    my $q144pp = Net::Netmask->new('216.240.32.0/25');
+    my $q144pp = Net::Netmask->new2('216.240.32.0/25');
     ok( ( $q144 == $q144pp ) );
     ok( ( $q144 eq $q144pp ) );
     ok( ( $q144->desc eq "$q144" ) );
@@ -469,10 +467,10 @@ MAIN: {
     ok( !( cmpblocks( $q144, '216.240.32.0/25' ) ) );
     ok( !( $q144->cmpblocks('216.240.32.0/25') ) );
 
-    $q144 = Net::Netmask->new('2001:db8::/46');
+    $q144 = Net::Netmask->new2('2001:db8::/46');
 
     for my $i (qw(2001:db8::/44 2001:db8::/48 2001:db8:1000::/46)) {
-        my $q144p = Net::Netmask->new($i);
+        my $q144p = Net::Netmask->new2($i);
 
         print "# working on $i\n";
         ok( !( $q144 eq $q144p ) );
@@ -483,7 +481,7 @@ MAIN: {
         ok( $q144->cmpblocks($i) );
     }
 
-    $q144pp = Net::Netmask->new('2001:db8::/46');
+    $q144pp = Net::Netmask->new2('2001:db8::/46');
     ok( ( $q144 == $q144pp ) );
     ok( ( $q144 eq $q144pp ) );
     ok( ( $q144->desc eq "$q144" ) );
@@ -623,7 +621,7 @@ MAIN: {
     (@c) = cidrs2cidrs( multinew(qw(2001:db8:ffcc::/128 2001:db8:ffcc::/48 2001:db8:ffcc::5/128)) );
     is( \@c, [qw(2001:db8:ffcc::/48)], "IPv6 cidrs2cidrs 2" );
 
-    $block = Net::Netmask->new( '172.2.4.0', '255.255.255.0' );
+    $block = Net::Netmask->new2( '172.2.4.0', '255.255.255.0' );
     $table = {};
     $block->storeNetblock($table);
     my (@b1) = findAllNetblock( '172.2.4.1', $table );
@@ -643,12 +641,22 @@ MAIN: {
     is( $block->tag('a'), 'b' );
 
     $table = {};
-    $block = Net::Netmask->new('2001:db8::/32');
+    $block = Net::Netmask->new2('2001:db8::/32');
     $block->storeNetblock($table);
-    $block = Net::Netmask->new('2001:db8:1:/48');
+    $block = Net::Netmask->new2('2001:db8:1::/48');
     $block->storeNetblock($table);
     @b1 = findAllNetblock( '2001:db8:1::1', $table );
     is( \@b1, [qw(2001:db8:1::/48 2001:db8::/32)], 'IPv6 findAllNetblock' );
+    ok( Net::Netmask->new2('2001:db8::/32')->checkNetblock($table),   'IPv6 checkNetblock finds a stored block' );
+    ok( Net::Netmask->new2('2001:db8:1::/48')->checkNetblock($table), 'IPv6 checkNetblock finds a second stored block' );
+    ok( !Net::Netmask->new2('2001:db8:2::/48')->checkNetblock($table), 'IPv6 checkNetblock does not find an unstored block' );
+    ok( !Net::Netmask->new2('0.0.0.0/0')->checkNetblock($table), 'IPv4 checkNetblock does not find an IPv6 block' );
+    {
+        my @before = sort keys %$table;
+        Net::Netmask->new2('10.0.0.0/8')->checkNetblock($table);
+        Net::Netmask->new2('2001:db8:3::/48')->checkNetblock($table);
+        is( [ sort keys %$table ], \@before, 'checkNetblock does not add entries to the table' );
+    }
 
     (@c) = cidrs2inverse(
         '216.240.32.0/22',
@@ -726,7 +734,7 @@ MAIN: {
     is( findNetblock( "2001:db8:cccc:2222::", $table77 ), undef );
 
     {
-        my $bl = Net::Netmask->new("192.168.0.0/23");
+        my $bl = Net::Netmask->new2("192.168.0.0/23");
         my @t  = (
             undef, '192.168.2.0/23',    # => would turn undef into "undef"
             10 => '192.168.20.0/23',
@@ -741,7 +749,7 @@ MAIN: {
     }
 
     {
-        my $bl = Net::Netmask->new("2001:db8:cccc:1111::/64");
+        my $bl = Net::Netmask->new2("2001:db8:cccc:1111::/64");
         my @t  = (
             undef, '2001:db8:cccc:1112::/64',    # => would turn undef into "undef"
             10 => '2001:db8:cccc:111b::/64',
@@ -905,8 +913,8 @@ sub lookouterO {
 }
 
 sub ctest {
-    my $a = Net::Netmask->new(shift);
-    my $b = Net::Netmask->new(shift);
+    my $a = Net::Netmask->new2(shift);
+    my $b = Net::Netmask->new2(shift);
 
     print "# ctest($a, $b)\n";
     ok( $a->contains($a) );
@@ -917,8 +925,8 @@ sub ctest {
 }
 
 sub ctestno {
-    my $a = Net::Netmask->new(shift);
-    my $b = Net::Netmask->new(shift);
+    my $a = Net::Netmask->new2(shift);
+    my $b = Net::Netmask->new2(shift);
 
     print "# ctestno($a, $b)\n";
     ok( !$a->contains($b) );
@@ -927,6 +935,6 @@ sub ctestno {
 }
 
 sub multinew {
-    return map { Net::Netmask->new($_) } @_;
+    return map { Net::Netmask->new2($_) } @_;
 }
 

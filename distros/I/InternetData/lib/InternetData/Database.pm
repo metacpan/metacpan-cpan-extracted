@@ -7,7 +7,7 @@ use Carp ();
 
 use InternetData::Error;
 
-our $VERSION = '2.4.2';
+our $VERSION = '2.4.3';
 
 # The formats a database is published in. Anything else is refused before it
 # reaches the API, whose 400 would cost a round trip and name nothing to act on.
@@ -156,9 +156,9 @@ sub download_p {
     binmode $handle;
 
     return $self->_transfer_p('download', $id, $format, \%options, sub {
-        # A failure writing is the caller's to read rather than ours to retry: a
-        # full disk and a reset socket are different problems.
-        print {$handle} $_[0] or die "could not write the database to $partial: $!";
+        # Never retried, since bytes have arrived: it reaches the caller as the
+        # InternetData::Error a broken transfer is, saying what failed.
+        print {$handle} $_[0] or die "could not write the database to $partial: $!\n";
     })->then(sub {
         my $written = shift;
         close $handle or die "could not write the database to $partial: $!";
@@ -315,8 +315,9 @@ InternetData::Database - the licensed database downloads
 =head1 DESCRIPTION
 
 Every call this API has, reached through L<InternetData/database>. Access is
-granted by contract rather than self-serve, and needs a key carrying the
-C<db.download> scope.
+granted by contract rather than self-serve, though every organization holds the
+Open databases from the start, and needs a key carrying the C<db.download>
+scope.
 
 The downloads are the whole of this API today, so this namespace covers one
 domain rather than several. It is here because the sibling L<VPNDetection>

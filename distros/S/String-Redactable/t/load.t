@@ -1,5 +1,6 @@
 my @classes = qw(
 	String::Redactable
+	Tie::String::Redactable
 	);
 
 use Test::More;

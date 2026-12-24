@@ -1,6 +1,8 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test2::V0;
+use Config;
 use FindBin;
 use lib "$FindBin::Bin/lib";
 use TestRepo;
@@ -92,7 +94,7 @@ sub run_capturing {
   return ( $out, one_line($err), one_line($log) );
 }
 
-my @cflags = split ' ', Alien::Libgit2->cflags;
+my @cflags = split ' ', Alien::Libgit2->cflags // '';
 
 my ( $obj, $compile_err, $compile_log ) = run_capturing(sub {
   $builder->compile(
@@ -106,16 +108,17 @@ skip_all 'cannot compile the offsetof probe - no C compiler on this machine, '
        . join( ' ', grep { length } $compile_err, $compile_log )
   unless $obj;
 
-my $exe = $tmp->child('cert_hostkey_probe')->stringify;
+my $exe = $tmp->child('cert_hostkey_probe' . $Config{_exe})->stringify;
 my ( $linked, $link_err, $link_log ) = run_capturing(sub {
   $builder->link_executable( objects => [$obj], exe_file => $exe );
 });
 skip_all 'cannot link the offsetof probe: '
-       . join( ' ', grep { length } $link_err, $link_log )
+       . join( ' ', grep { length } $link_err, $link_log, "no compiler message; looking for $exe (linker returned " . ( $linked // 'nothing' ) . ")" )
   unless $linked && -x $linked;
 
 open my $probe_fh, '-|', $linked
   or skip_all 'cannot run the offsetof probe: '.$!;
+binmode $probe_fh, ':crlf';    # the probe prints text, the pipe is binary on Windows
 my %probe = map { chomp; split ' ', $_, 2 } <$probe_fh>;
 close $probe_fh;
 skip_all 'the offsetof probe produced no usable output'

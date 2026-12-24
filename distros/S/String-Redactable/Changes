@@ -1,5 +1,22 @@
 # Changes for String::Redactable
 
+1.089 2026-12-23T19:12:38Z
+	* SECURITY: mask the entire string. Previously, anything after the
+	first 512 bytes was stored, and could be dumped, as plaintext.
+	* SECURITY: the warning about interpolation no longer shows a
+	backtrace, which could include the secret as a subroutine argument.
+	* new() warns and returns the empty list if the key option is shorter
+	than the encoded string
+	* the internal string no longer shows the length of the secret
+	* all comparisons are false and warn. Previously, numeric comparisons
+	such as == were true for any number.
+	* the object is now true in boolean context
+	* to_str_unsafe() keeps trailing NULs, and warns if the object has no
+	key, such as for a cloned object
+	* tied strings respect "no warnings", and tying an empty string no
+	longer dies later
+	* no more "signatures is experimental" warnings before v5.36
+
 1.088 2026-04-03T19:18:43Z
 	* fix multiple objects interfering with each other
 

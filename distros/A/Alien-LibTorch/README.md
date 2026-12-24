@@ -28,10 +28,18 @@ Install Xcode Command Line Tools (`xcode-select --install`), then:
 brew install perl cpanm pytorch pkg-config libalien-build-perl
 ```
 
-#### Windows (`choco`)
+#### Windows (Strawberry Perl)
+Download an official Windows LibTorch archive (`libtorch-win-shared-with-deps-*.zip`,
+CPU or CUDA) and unpack it to `C:\opt\libtorch`, then set `LIBTORCH_DIR`:
 ```cmd
-choco install strawberryperl
+set LIBTORCH_DIR=C:\opt\libtorch
+perl Makefile.PL
+gmake
+gmake test
+gmake install
 ```
+`alienfile` automatically detects `CUDA UMD Version:` from `nvidia-smi` on
+`MSWin32` when downloading via `share` install.
 
 ## Installation
 

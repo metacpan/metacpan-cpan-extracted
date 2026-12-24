@@ -51,7 +51,8 @@ order:
 
 Each distribution's `Makefile.PL` probes `pkg-config` and system headers first
 and falls back to its `Alien::*` `share` build when no system library is
-present (set `PDL_USE_SYSTEM_LIBS=1` for distro packaging).
+present (control system vs. share installation via `Alien::Build`'s
+`ALIEN_INSTALL_TYPE`).
 
 ## Quick Start
 

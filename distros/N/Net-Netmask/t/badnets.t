@@ -275,7 +275,107 @@ my @tests = (
         error => qr/^illegal number of bits/,
         type  => 'bad mask',
     },
+    {
+        input => [ '1:2:3/128' ],
+        error => qr/^could not parse /,
+        type  => 'bad net',
+    },
+    {
+        input => [ '2001:db8:1:2/128' ],
+        error => qr/^could not parse /,
+        type  => 'bad net',
+    },
+    {
+        input => [ 'a:b:c:d:e:f/128' ],
+        error => qr/^could not parse /,
+        type  => 'bad net',
+    },
+    {
+        input => [ '1:2:3:4:5' ],
+        error => qr/^could not parse /,
+        type  => 'bad net',
+    },
+    {
+        input => [ '1:2:3:4:5/120' ],
+        error => qr/^could not parse /,
+        type  => 'bad net',
+    },
+    {
+        input => [ '1:2:3:4:5:6:7:8:9' ],
+        error => qr/^could not parse /,
+        type  => 'bad net',
+    },
+    {
+        input => [ '1:2:3:4:5:6:7::8' ],
+        error => qr/^could not parse /,
+        type  => 'bad net',
+    },
+    {
+        input => [ '1::2::3' ],
+        error => qr/^could not parse /,
+        type  => 'bad net',
+    },
+    {
+        input => [ ':::1' ],
+        error => qr/^could not parse /,
+        type  => 'bad net',
+    },
+    {
+        input => [ '12345::' ],
+        error => qr/^could not parse /,
+        type  => 'bad net',
+    },
+    {
+        input => [ ':1:2:3:4:5:6:7' ],
+        error => qr/^could not parse /,
+        type  => 'bad net',
+    },
+    {
+        input => [ '1:2:3:4:5:6:7:' ],
+        error => qr/^could not parse /,
+        type  => 'bad net',
+    },
+    {
+        input => [ '2001:db8:1:/48' ],
+        error => qr/^could not parse /,
+        type  => 'bad net',
+    },
+    {
+        input => [ '2001:db8:1::1.2.3.260/128' ],
+        error => qr/^could not parse /,
+        type  => 'bad net',
+    },
 );
+
+{
+    use warnings 'deprecated';
+    my $block;
+    my $messages = warnings { $block = Net::Netmask->new('192.0.2.0/24') };
+    is( scalar @$messages, 1, 'new warns once per call even with debug disabled' );
+    like( $messages->[0], qr/Net::Netmask->new\(\) is deprecated.*new2\(\).* at \Q${\ __FILE__ }\E line /,
+        'deprecation warning identifies the replacement and caller' );
+    is( $block->desc, '192.0.2.0/24', 'new still returns valid blocks' );
+
+    ok( no_warnings {
+        Net::Netmask->new2('garbage');
+        Net::Netmask->safe_new('garbage');
+        my $valid = Net::Netmask->new2('192.0.2.0/24');
+        $valid->contains('192.0.2.1');
+        $valid->cmpblocks('192.0.2.0/24');
+        my @parts = $valid->split(2);
+        my @inverse = cidrs2inverse('192.0.2.0/24', $parts[0]);
+    }, 'replacement constructors and internal operations avoid deprecated new' );
+    {
+        no warnings 'deprecated';
+        ok( no_warnings { Net::Netmask->new('192.0.2.1') }, 'caller can disable deprecation warnings' );
+        local $Net::Netmask::debug = 1;
+        like( warning { Net::Netmask->new('garbage') }, qr/could not parse garbage/,
+            'debug still controls the separate parse warning' );
+    }
+}
+
+# These tests deliberately construct error objects with new().
+no warnings 'deprecated';
 
 foreach my $test (@tests) {
     my $input = $test->{input};
@@ -288,12 +388,24 @@ foreach my $test (@tests) {
     like( Net::Netmask->errstr, $err, "$name errstr mismatch" );
 
     my $ignore = warns { $result = Net::Netmask->new(@$input) };
-    if ($result->{PROTOCOL} eq 'IPv4') {
-        is( "$result", "0.0.0.0/0", "result is 0.0.0.0/0" );
-    } else {
-        is( "$result", "::/0", "result is 0.0.0.0/0" );
-    }
+    like( dies { my $text = "$result" }, qr/\Acannot stringify: invalid block:/,
+        "$name cannot stringify an invalid block" );
 }
+
+# new() with an undefined network keeps its own error message and does
+# not emit "uninitialized" warnings.
+{
+    my $result;
+    ok( no_warnings { $result = Net::Netmask->safe_new(undef) }, 'safe_new(undef) does not warn' );
+    is( $result, U(), 'safe_new(undef) returns undef' );
+    like( Net::Netmask->errstr, qr/\Anet cannot be undef/, 'safe_new(undef) errstr' );
+    like( Net::Netmask->new(undef)->{ERROR}, qr/\Anet cannot be undef/, 'new(undef) sets ERROR' );
+}
+
+# Error messages show the input as given, not lowercased.
+is( Net::Netmask->new('GARBAGE')->{ERROR}, 'could not parse GARBAGE', 'error keeps the case of the input' );
+is( Net::Netmask->new('2001:DB8::1::2')->{ERROR},
+    'could not parse 2001:DB8::1::2', 'IPv6 error keeps the case of the input' );
 
 # test whois numbers with space between dash (valid!)
 ok( Net::Netmask->safe_new('209.157.64.0 - 209.157.95.255'), "whois with single space around dash" );

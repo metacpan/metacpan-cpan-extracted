@@ -85,6 +85,46 @@ DESCRIPTION
 
         @bind = (['Mercury', 'Venus', 'Earth', 'Mars']);
 
+  Inserting and Updating Hashes
+    A hashref as a column value in "insert" or "update" is one bind value,
+    for instance for a JSON column (your database layer has to know how to
+    serialize it):
+
+        my($stmt, @bind) = $sql->update('people', {
+            prefs => { theme => 'dark' },
+        });
+
+        $stmt = "UPDATE people SET prefs = ?"
+        @bind = ({ theme => 'dark' })
+
+    Its keys are not read as operators. The only exception is "{ -value =>
+    $x }", which binds $x; use it to bind a hashref that itself has the
+    single key "-value". Where a column value used to be an expression,
+    write literal SQL instead, or set "hashref_expressions":
+
+        { name => \'other_col' }              # not { -ident => 'other_col' }
+        { name => \[ 'LOWER(?)', $name ] }    # not { -lower => $name }
+
+    In the statement forms (update(\%statement) and "{ -update => ... }")
+    the statement hash is code: a "set" that is already a list expression,
+    "{ -op => [ ',', ... ] }", is used as it is. Do not take the whole "set"
+    from untrusted data there, use "update($table, \%fieldvals, \%where)".
+    Likewise the "from" of an insert statement is code; in the rows of a "{
+    -values => [ ... ] }" there, the elements of a plain arrayref row are
+    column values, and a row that is a hashref is an expression.
+
+    Do not pass decoded JSON as those rows or as the whole "from": a row
+    that is a hashref becomes SQL, and so does an operator hashref as
+    "from":
+
+        # from JSON: [ { "-literal": [ "(SELECT ...)" ] } ]
+        $sql->insert({ into => 't', from => { -values => $rows } });
+        # INSERT INTO t VALUES (SELECT ...)
+
+    Check that every row is an arrayref, or use "rowvalues" of
+    SQL::Abstract::Plugin::ExtraClauses, which dies on a hashref row (unless
+    "hashref_expressions" is set).
+
   Inserting and Updating SQL
     In order to apply SQL functions to elements of your %data you may
     specify a reference to an arrayref for the given hash value. For
@@ -411,6 +451,32 @@ METHODS
         can come from outside - a JSON array or a repeated form field turns
         into an arrayref, and its first element ends up in the SQL as-is.
 
+    hashref_expressions
+        Off by default: a hashref as a column value in INSERT or UPDATE (and
+        in "values") is one bind value, whatever its keys are, for instance
+        a JSON column value handed to the DBI layer. "{ -value => $x }" is
+        the one exception and binds $x.
+
+        "hashref_expressions => 1" restores the behaviour from before
+        2.000004: such a hashref is an expression like "{ -ident => 'col'
+        }". (In "insert" only a hashref whose keys all start with "-" is an
+        expression there, in "update" every hashref is.) It also restores
+        these:
+
+        *   in "update($table, \%fieldvals)", a key "-op" holding a list, "{
+            -op => [ ',', ... ] }", is used as the whole "SET" list
+
+        *   in "insert($table, \%fieldvals)", keys starting with "-" can be
+            read as operators instead of column names
+
+        *   "rowvalues" of SQL::Abstract::Plugin::ExtraClauses takes a row
+            that is a hashref, as an expression
+
+        Do not use it with data that can come from outside - a decoded JSON
+        object turns into a hashref, and "{ "-literal": [ ... ] }" puts its
+        content into the SQL as-is. "array_datatypes => 0" does not switch
+        this on.
+
     special_ops
         Takes a reference to a list of "special operators" to extend the
         syntax understood by SQL::Abstract. See section "SPECIAL OPERATORS"
@@ -423,10 +489,11 @@ METHODS
 
   insert($table, \@values || \%fieldvals, \%options)
     This is the simplest function. You simply give it a table name and
-    either an arrayref of values or hashref of field/value pairs. It returns
-    an SQL INSERT statement and a list of bind values. See the sections on
-    "Inserting and Updating Arrays" and "Inserting and Updating SQL" for
-    information on how to insert with those data types.
+    either an arrayref of values or hashref of field/value pairs. The hash
+    is a column map whatever its keys are. It returns an SQL INSERT
+    statement and a list of bind values. See the sections on "Inserting and
+    Updating Arrays", "Inserting and Updating Hashes" and "Inserting and
+    Updating SQL" for information on how to insert with those data types.
 
     The optional "\%options" hash reference may contain additional options
     to generate the insert SQL. Currently supported options are:
@@ -442,9 +509,11 @@ METHODS
   update($table, \%fieldvals, \%where, \%options)
     This takes a table, hashref of field/value pairs, and an optional
     hashref WHERE clause. It returns an SQL UPDATE function and a list of
-    bind values. See the sections on "Inserting and Updating Arrays" and
-    "Inserting and Updating SQL" for information on how to insert with those
-    data types.
+    bind values. A plain scalar, an arrayref or a hashref in "\%fieldvals"
+    is a value and ends up in the bind values, and the hash is a column map
+    whatever its keys are. See the sections on "Inserting and Updating
+    Arrays", "Inserting and Updating Hashes" and "Inserting and Updating
+    SQL" for information on how to update with those data types.
 
     The optional "\%options" hash reference may contain additional options
     to generate the update SQL. Currently supported options are:
@@ -510,9 +579,10 @@ METHODS
 
   values(\%data)
     This just returns the values from the hash %data, in the same order that
-    would be returned from any of the other above queries. Using this allows
-    you to markedly speed up your queries if you are affecting lots of rows.
-    See below under the "PERFORMANCE" section.
+    would be returned from any of the other above queries. A hashref gives
+    the bind values "insert" would give for it. Using this allows you to
+    markedly speed up your queries if you are affecting lots of rows. See
+    below under the "PERFORMANCE" section.
 
   generate($any, 'number', $of, \@data, $struct, \%types)
     Warning: This is an experimental method and subject to change.
@@ -625,6 +695,17 @@ WHERE CLAUSES
     This module uses a variation on the idea from DBIx::Abstract. It is NOT,
     repeat *not* 100% compatible. The main logic of this module is that
     things in arrays are OR'ed, and things in hashes are AND'ed.
+
+    Do not use decoded JSON (or any other untrusted data structure) as a
+    hashref in a WHERE clause. A hashref there is the operator syntax: a
+    value from outside like "{ "=": { "-literal": [ ... ] } }" or "{
+    "-ident": "password" }" becomes SQL. Check that the value is a plain
+    scalar, or say "{ -value => $x }":
+
+        my %where = ( name => { -value => $input->{name} } );
+
+    (In "insert" and "update" column values are bind values, see "Inserting
+    and Updating Hashes".)
 
     The easiest way to explain is to show lots of examples. After each
     %where hash shown, it is assumed you used:

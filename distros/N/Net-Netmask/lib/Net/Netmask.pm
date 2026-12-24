@@ -1,9 +1,9 @@
 # Copyright (C) 1998-2006 David Muir Sharnoff <muir@idiom.org>
 # Copyright (C) 2011-2013 Google, Inc.
-# Copyright (C) 2018-2021 Joelle Maslak <jmaslak@antelope.net>
+# Copyright (C) 2018-2026 Joelle Maslak <jmaslak@antelope.net>
 
 package Net::Netmask;
-$Net::Netmask::VERSION = '2.0003';
+$Net::Netmask::VERSION = '3.000';
 use 5.006_001;
 
 # ABSTRACT: Understand and manipulate IP netmasks
@@ -12,7 +12,7 @@ use 5.006_001;
 ## no critic (ClassHierarchies::ProhibitOneArgBless)
 
 require Exporter;
-@ISA    = qw(Exporter);
+@ISA    = qw(Exporter);  ## no critic
 @EXPORT = qw(findNetblock findOuterNetblock findAllNetblock
   cidrs2contiglists range2cidrlist sort_by_ip_address
   dumpNetworkTable sort_network_blocks cidrs2cidrs
@@ -38,22 +38,30 @@ use warnings;
 use Carp;
 use Math::BigInt;
 use POSIX qw(floor);
+use Scalar::Util qw(blessed);
 use overload
+  'bool'     => sub { !defined $_[0]->{ERROR} },
   '""'       => \&desc,
-  '<=>'      => \&cmp_net_netmask_block,
-  'cmp'      => \&cmp_net_netmask_block,
+  '<=>'      => \&_cmp_overload,
+  'cmp'      => \&_cmp_overload,
   'fallback' => 1;
 
 sub new {
-    my ( $package, $net, @params) = @_;
+    warnings::warnif( 'deprecated', 'Net::Netmask->new() is deprecated. Use new2() or safe_new()' );
+    goto &_new;
+}
+
+sub _new {
+    my ( $package, $net, @params ) = @_;
 
     my $mask = '';
-    if (@params % 2) {
+    my $mask_used = 0;
+    if ( @params % 2 ) {
         $mask = shift(@params);
         $mask = '' if !defined($mask);
     }
     my (%options) = @params;
-    my $shortnet = ( ( exists($options{shortnet}) && $options{shortnet} ) || $SHORTNET_DEFAULT );
+    my $shortnet = ( ( exists( $options{shortnet} ) && $options{shortnet} ) || $SHORTNET_DEFAULT );
 
     my $base;
     my $bits;
@@ -61,9 +69,19 @@ sub new {
     my $proto = 'IPv4';
     undef $error;
 
-    if ( $net =~ m,^([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/([0-9]+)$, ) {
+    my $input = $net;    # as given, for error messages
+    if (defined $net) {
+        $net = lc $net;
+    } else {
+        $error = "net cannot be undef";
+    }
+
+    if ( defined $error ) {
+        # $net was undef: keep that error instead of "could not parse"
+    } elsif ( $net =~ m,\A([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/(0|[1-9][0-9]*)\z, ) {
         ( $base, $bits ) = ( $1, $2 );
-    } elsif ( $net =~ m,^([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)[:/]([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)$, ) {
+    } elsif ( $net =~ m,\A([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)[:/]([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\z, )
+    {
         $base = $1;
         my $quadmask = $2;
         if ( exists $quadmask2bits{$quadmask} ) {
@@ -71,7 +89,7 @@ sub new {
         } else {
             $error = "illegal netmask: $quadmask";
         }
-    } elsif ( $net =~ m,^([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)[#]([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)$, ) {
+    } elsif ( $net =~ m,\A([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)[#]([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\z, ) {
         $base = $1;
         my $hostmask = $2;
         if ( exists $quadhostmask2bits{$hostmask} ) {
@@ -79,18 +97,20 @@ sub new {
         } else {
             $error = "illegal hostmask: $hostmask";
         }
-    } elsif ( ( $net =~ m,^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$, )
-        && ( $mask =~ m,[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$, ) )
+    } elsif ( ( $net =~ m,\A[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\z, )
+        && ( $mask =~ m,\A[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\z, ) )
     {
+        $mask_used = 1;
         $base = $net;
         if ( exists $quadmask2bits{$mask} ) {
             $bits = $quadmask2bits{$mask};
         } else {
             $error = "illegal netmask: $mask";
         }
-    } elsif ( ( $net =~ m,^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$, )
-        && ( $mask =~ m,0x[a-f0-9]+,i ) )
+    } elsif ( ( $net =~ m,\A[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\z, )
+        && ( $mask =~ m,\A0x[a-f0-9]+\z,i ) )
     {
+        $mask_used = 1;
         $base = $net;
         my $imask = hex($mask);
         if ( exists $imask2bits{$imask} ) {
@@ -98,49 +118,51 @@ sub new {
         } else {
             $error = "illegal netmask: $mask ($imask)";
         }
-    } elsif ( $net =~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ && !$mask ) {
+    } elsif ( $net =~ /\A[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\z/ && $mask eq '' ) {
         ( $base, $bits ) = ( $net, 32 );
-    } elsif ( $net =~ /^[0-9]+\.[0-9]+\.[0-9]+$/ && !$mask && $shortnet ) {
+    } elsif ( $net =~ /\A[0-9]+\.[0-9]+\.[0-9]+\z/ && $mask eq '' && $shortnet ) {
         ( $base, $bits ) = ( "$net.0", 24 );
-    } elsif ( $net =~ /^[0-9]+\.[0-9]+$/ && !$mask && $shortnet ) {
+    } elsif ( $net =~ /\A[0-9]+\.[0-9]+\z/ && $mask eq '' && $shortnet ) {
         ( $base, $bits ) = ( "$net.0.0", 16 );
-    } elsif ( $net =~ /^[0-9]+$/ && !$mask && $shortnet ) {
+    } elsif ( $net =~ /\A[0-9]+\z/ && $mask eq '' && $shortnet ) {
         ( $base, $bits ) = ( "$net.0.0.0", 8 );
-    } elsif ( $net =~ m,^([0-9]+\.[0-9]+\.[0-9]+)/([0-9]+)$, && $shortnet ) {
+    } elsif ( $net =~ m,\A([0-9]+\.[0-9]+\.[0-9]+)/(0|[1-9][0-9]*)\z, && $shortnet ) {
         ( $base, $bits ) = ( "$1.0", $2 );
-    } elsif ( $net =~ m,^([0-9]+\.[0-9]+)/([0-9]+)$, && $shortnet ) {
+    } elsif ( $net =~ m,\A([0-9]+\.[0-9]+)/(0|[1-9][0-9]*)\z, && $shortnet ) {
         ( $base, $bits ) = ( "$1.0.0", $2 );
-    } elsif ( $net =~ m,^([0-9]+)/([0-9]+)$, && $shortnet ) {
+    } elsif ( $net =~ m,\A([0-9]+)/(0|[1-9][0-9]*)\z, && $shortnet ) {
         ( $base, $bits ) = ( "$1.0.0.0", $2 );
     } elsif ( $net eq 'default' || $net eq 'any' ) {
         ( $base, $bits ) = ( "0.0.0.0", 0 );
-    } elsif ( $net =~ m,^([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\s*-\s*([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)$, )
+    } elsif ( $net =~
+        m,\A([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)[ \t]*-[ \t]*([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)\z, )
     {
         # whois format
         $ibase = quad2int($1);
         my $end = quad2int($2);
-        $error = "illegal dotted quad: $net"
+        $error = "illegal dotted quad: $input"
           unless defined($ibase) && defined($end);
         my $diff = ( $end || 0 ) - ( $ibase || 0 ) + 1;
         $bits  = $size2bits{$diff};
-        $error = "could not find exact fit for $net"
+        $error = "could not find exact fit for $input"
           if !defined $error
           && ( !defined $bits
             || ( $ibase & ~$imask[$bits] ) );
-    } elsif ( $net =~ m,^([0-9a-f]*:[0-9a-f]*:[0-9a-f:]*)/([0-9]+)$, ) {
+    } elsif ( $net =~ m,\A([0-9a-f]*:[0-9a-f]*:[0-9a-f:.]*)/(0|[1-9][0-9]*)\z,i && _is_valid_ipv6($1) ) {
         # IPv6 with netmask - ex: 2001:db8::/32
-        if ( $mask ne '' ) { $error = "mask ignored for IPv6 address" }
-        ( $base, $bits, $proto ) = ( $1, $2, 'IPv6' );
-    } elsif ( $net =~ m,^([0-9a-f]*:[0-9a-f]*:[0-9a-f:]*)$, ) {
+        ( $base, $bits, $proto ) = ( lc($1), $2, 'IPv6' );
+    } elsif ( $net =~ m,\A([0-9a-f]*:[0-9a-f]*:[0-9a-f:.]*)\z,i && _is_valid_ipv6($1) ) {
         # IPv6 without netmask - ex: 2001:db8::1234
-        if ( $mask ne '' ) { $error = "mask ignored for IPv6 address" }
-        ( $base, $bits, $proto ) = ( $1, 128, 'IPv6' );
+        ( $base, $bits, $proto ) = ( lc($1), 128, 'IPv6' );
     } elsif ( $net eq 'default6' || $net eq 'any6' ) {
-        if ( $mask ne '' ) { $error = "mask ignored for IPv6 address" }
         ( $base, $bits, $proto ) = ( "::", 0, 'IPv6' );
     } else {
-        $error = "could not parse $net";
-        $error .= " $mask" if $mask;
+        $error = "could not parse $input";
+        $error .= " $mask" if $mask ne '';
+    }
+
+    if ( !defined $error && $mask ne '' && !$mask_used ) {
+        $error = "mask ignored for $proto address";
     }
 
     carp $error if $error && $debug;
@@ -156,16 +178,14 @@ sub new {
         $bits = 128;
     }
 
-    $ibase = ascii2int( ( $base || '::' ), $proto ) unless (defined $ibase or $error);
+    $ibase = ascii2int( ( $base || '::' ), $proto ) unless ( defined $ibase or $error );
     unless ( defined($ibase) || defined($error) ) {
-        $error = "could not parse $net";
-        $error .= " $mask" if $mask;
+        $error = "could not parse $input";
+        $error .= " $mask" if $mask ne '';
     }
 
-    if ($error) {
-        $ibase = 0;
-        $bits  = 0;
-    }
+    # An invalid block has no network attributes, even internally.
+    return bless { ERROR => $error } if defined $error;
 
     $ibase = i_getnet_addr( $ibase, $bits, $proto );
 
@@ -173,7 +193,6 @@ sub new {
         'IBASE'    => $ibase,
         'BITS'     => $bits,
         'PROTOCOL' => $proto,
-        ( $error ? ( 'ERROR' => $error ) : () ),
     };
 }
 
@@ -189,26 +208,47 @@ sub i_getnet_addr {
     }
 }
 
-sub new2 {
-    goto &safe_new;
+sub safe_new {
+    goto &new2;
 }
 
-sub safe_new {
+sub new2 {
     local ($debug) = 0;
-    my $net = new(@_);
+    my $net = _new(@_);
     return if $error;
     return $net;
 }
 
 sub errstr { return $error; }
-sub debug { my $this = shift; return ( @_ ? $debug = shift : $debug ) }
+sub debug  { my $this = shift; return ( @_ ? $debug = shift : $debug ) }
 
-sub base { my ($this) = @_; return int2ascii( $this->{IBASE}, $this->{PROTOCOL} ); }
-sub bits { my ($this) = @_; return $this->{'BITS'}; }
-sub protocol { my ($this) = @_; return $this->{'PROTOCOL'}; }
+sub _check_block {
+    croak("cannot read network attributes: invalid block: $_[0]->{ERROR}")
+      if defined $_[0]->{ERROR};
+    return;
+}
+
+sub base {
+    my ($this) = @_;
+    _check_block($this);
+    return int2ascii( $this->{IBASE}, $this->{PROTOCOL} );
+}
+
+sub bits {
+    my ($this) = @_;
+    _check_block($this);
+    return $this->{BITS};
+}
+
+sub protocol {
+    my ($this) = @_;
+    _check_block($this);
+    return $this->{PROTOCOL};
+}
 
 sub size {
     my ($this) = @_;
+    _check_block($this);
 
     if ( $this->{PROTOCOL} eq 'IPv4' ) {
         return 2**( 32 - $this->{'BITS'} );
@@ -219,11 +259,11 @@ sub size {
 
 sub next {    ## no critic: (Subroutines::ProhibitBuiltinHomonyms)
     my ($this) = @_;
-    # TODO: CONSOLIDATE
+    my $size = $this->size();
     if ( $this->{PROTOCOL} eq 'IPv4' ) {
-        return int2quad( $this->{'IBASE'} + $this->size() );
+        return int2quad( $this->{'IBASE'} + $size );
     } else {
-        return $this->_ipv6next( $this->size );
+        return $this->_ipv6next($size);
     }
 }
 
@@ -237,6 +277,7 @@ sub broadcast {
 *last  = \&broadcast;
 
 sub desc {
+    croak("cannot stringify: invalid block: $_[0]->{ERROR}") if defined $_[0]->{ERROR};
     return int2ascii( $_[0]->{IBASE}, $_[0]->{PROTOCOL} ) . '/' . $_[0]->{BITS};
 }
 
@@ -251,6 +292,7 @@ sub i6mask {
 
 sub mask {
     my ($this) = @_;
+    _check_block($this);
 
     if ( $this->{PROTOCOL} eq 'IPv4' ) {
         return int2quad( $imask[ $this->{'BITS'} ] );
@@ -261,6 +303,7 @@ sub mask {
 
 sub hostmask {
     my ($this) = @_;
+    _check_block($this);
 
     if ( $this->{PROTOCOL} eq 'IPv4' ) {
         return int2quad( ~$imask[ $this->{BITS} ] );
@@ -272,12 +315,18 @@ sub hostmask {
 sub nth {
     my ( $this, $index, $bitstep ) = @_;
 
+    croak('cannot find nth of invalid address') if defined( $this->{ERROR} );
     my $maxbits = $this->{PROTOCOL} eq 'IPv4' ? 32 : 128;
 
     my $size  = $this->size();
     my $ibase = $this->{'IBASE'};
     $bitstep = $maxbits unless $bitstep;
-    my $increment = 2**( $maxbits - $bitstep );
+
+    # A native 2**N loses precision when mixed with Math::BigInt.
+    my $increment =
+        $this->{PROTOCOL} eq 'IPv4'
+      ? 2**( $maxbits - $bitstep )
+      : Math::BigInt->new(2)->bpow( $maxbits - $bitstep );
     $index *= $increment;
     $index += $size if $index < 0;
     return if $index < 0;
@@ -289,6 +338,7 @@ sub nth {
 
 sub enumerate {
     my ( $this, $bitstep ) = @_;
+    croak('cannot enumerate invalid address') if defined( $this->{ERROR} );
     my $proto = $this->{PROTOCOL};
 
     # Set default step size by protocol
@@ -335,7 +385,7 @@ sub _ipv6next {
 sub inaddr {
     my ($this) = @_;
 
-    if ( $this->{PROTOCOL} eq 'IPv4' ) {
+    if ( $this->protocol eq 'IPv4' ) {
         return $this->inaddr4();
     } else {
         return $this->inaddr6();
@@ -362,19 +412,17 @@ sub inaddr4 {
 
 sub inaddr6 {
     my ($this) = @_;
+    _check_block($this);
 
-    my (@digits) = split //, $this->{IBASE}->to_hex;
+    # to_hex omits leading zeros, but each one is a label in the zone name.
+    my $hex = $this->{IBASE}->to_hex;
+    my (@digits) = split //, ( '0' x ( 32 - length($hex) ) ) . $hex;
 
     my $static    = floor( $this->{BITS} / 4 );
-    my $len       = floor( ( $static + 3 ) / 4 );
     my $remainder = $this->{BITS} % 4;
     my $blocks    = $remainder ? ( 2**( 4 - $remainder ) ) : 1;
 
     my @tail;
-    if ( !$len ) {
-        # Specal case: 0 len
-        return ('ip6.arpa');
-    }
     push @tail, reverse( @digits[ 0 .. ( $static - 1 ) ] ), 'ip6.arpa';
 
     if ( !$remainder ) {
@@ -401,10 +449,10 @@ sub tag {
 }
 
 sub quad2int {
-    my @bytes = split( /\./, $_[0] );
+    my @bytes = split( /\./, $_[0], -1 );
 
     return unless @bytes == 4;
-    return unless !grep { !( /^(([0-9])|([1-9][0-9]*))$/ && $_ < 256 ) } @bytes;
+    return unless !grep { !( /\A(([0-9])|([1-9][0-9]*))\z/ && $_ < 256 ) } @bytes;
 
     return unpack( "N", pack( "C4", @bytes ) );
 }
@@ -440,12 +488,56 @@ sub ascii2int {
     }
 }
 
+# Validates the structure of a colon-separated IPv6 address: every group
+# is 1-4 hex digits, at most one "::", exactly 8 groups without "::", at
+# most 7 groups with it.  A trailing dotted quad (RFC 4291 section 2.2,
+# form 3, ex: ::ffff:192.0.2.1) is allowed and counts as two groups; each
+# octet must be 0-255 written without leading zeros (as in quad2int).
+sub _is_valid_ipv6 {
+    my $addr = shift;
+
+    if ( $addr =~ m/\A(.*:)([0-9]+)\.([0-9]+)\.([0-9]+)\.([0-9]+)\z/ ) {
+        my ( $prefix, @octets ) = ( $1, $2, $3, $4, $5 );
+        foreach my $octet (@octets) {
+            return unless $octet =~ m/\A(?:0|[1-9][0-9]{0,2})\z/ && $octet <= 255;
+        }
+        $addr = $prefix . '0:0';
+    }
+
+    my @halves = split /::/, $addr, -1;
+    return if @halves > 2;
+
+    my @groups;
+    foreach my $half (@halves) {
+        next if $half eq '';
+        my @parts = split /:/, $half, -1;
+        foreach my $part (@parts) {
+            return unless $part =~ m/\A[0-9a-f]{1,4}\z/i;
+        }
+        push @groups, @parts;
+    }
+
+    if ( @halves == 2 ) {
+        return @groups <= 7;
+    } else {
+        return @groups == 8;
+    }
+}
+
 # Take an IPv6 ASCII address and produce a raw value
 sub ipv6ascii2int {
     my $addr = shift;
 
     $addr = ipv6NonCompacted($addr);
-    $addr = join '', map { sprintf( "%04x", hex($_) ) } split( /:/, $addr );
+    if ( !defined $addr ) { return }
+
+    # Defense in depth: a group longer than four hex digits would shift
+    # the whole address (see CVE-2026-157856), so never convert one.
+    my @groups = split( /:/, $addr );
+    return unless @groups == 8;
+    return if grep { !/\A[0-9a-f]{1,4}\z/ } @groups;
+
+    $addr = join '', map { sprintf( "%04x", hex($_) ) } @groups;
 
     return Math::BigInt->from_hex($addr);
 }
@@ -454,30 +546,40 @@ sub ipv6ascii2int {
 # colons (without compacting)
 sub ipv6NonCompacted {
     my $addr = shift;
+    return if !defined($addr) || $addr eq '';
+    $addr = lc($addr);
 
     if ( $addr !~ /:/ ) {
         if ( length($addr) < 32 ) {
             $addr = ( "0" x ( 32 - length($addr) ) ) . $addr;
         }
-        $addr =~ s/(....)(?=....)/$1:/gsx;
+        $addr =~ s/(....)(?=....)/$1:/g;
     }
+    return unless _is_valid_ipv6($addr);
 
-    # Handle address format with trailing IPv6
+    # Handle address format with trailing IPv4
     # Ex: 0:0:0:0:1.2.3.4
-    if ( $addr =~ m/^[0-9a-f:]+[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/i ) {
+    #
+    # The prefix must end at the last colon: a character class such as
+    # [0-9a-f:]+ also matches digits and would take all but the last
+    # digit of the first octet (CVE-2026-157856).
+    if ( $addr =~ m/\A[0-9a-f:]+[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\z/ ) {
         my ( $l, $r1, $r2, $r3, $r4 ) =
-          $addr =~ m/^([0-9a-f:]+)([0-9]+)\.([0-9]+)\.([0-9]+)\.([0-9]+)$/i;
+          $addr =~ m/\A(.*:)([0-9]+)\.([0-9]+)\.([0-9]+)\.([0-9]+)\z/;
         $addr = sprintf( "%s%02x%02x:%02x%02x", $l, $r1, $r2, $r3, $r4 );
     }
 
-    my ( $left, $right ) = split /::/, $addr;
-    if ( !defined($right) ) { $right = '' }
-    my (@lparts) = split /:/, $left;
-    my (@rparts) = split /:/, $right;
+    # $addr has passed _is_valid_ipv6, so there is at most one "::" and
+    # the group count is right.
+    my ( $left, $right ) = split /::/, $addr, -1;
+    $right = '' unless defined $right;
 
-    # Strip leading 0's & lowercase
-    @lparts = map { $_ =~ s/^0+([0-9a-f]+)/$1/; lc($_) } @lparts;
-    @rparts = map { $_ =~ s/^0+([0-9a-f]+)/$1/; lc($_) } @rparts;
+    my @lparts = split /:/, $left,  -1;
+    my @rparts = split /:/, $right, -1;
+
+    # Strip leading 0's
+    @lparts = map { $_ =~ s/\A0+([0-9a-f]+)/$1/; $_ } @lparts;
+    @rparts = map { $_ =~ s/\A0+([0-9a-f]+)/$1/; $_ } @rparts;
 
     # Expand ::
     my $missing = 8 - ( @lparts + @rparts );
@@ -493,25 +595,27 @@ sub ipv6NonCompacted {
 # Compacts an IPv6 address (reduces successive :0: runs)
 sub ipv6AsciiCompact {
     my $addr = shift;
+    return if !defined($addr);
 
     # Compress, per RFC5952
-    if ( $addr =~ s/^0:0:0:0:0:0:0:0$/::/ ) {
+    if ( $addr =~ s/\A0:0:0:0:0:0:0:0\z/::/ ) {
         return $addr;
-    } elsif ( $addr =~ s/(:?^|:)0:0:0:0:0:0:0(:?:|$)/::/ ) {
+    } elsif ( $addr =~ s/(?:\A|:)0:0:0:0:0:0:0(?:\z|:)/::/ ) {
         return $addr;
-    } elsif ( $addr =~ s/(:?^|:)0:0:0:0:0:0(:?:|$)/::/ ) {
+    } elsif ( $addr =~ s/(?:\A|:)0:0:0:0:0:0(?:\z|:)/::/ ) {
         return $addr;
-    } elsif ( $addr =~ s/(:?^|:)0:0:0:0:0(:?:|$)/::/ ) {
+    } elsif ( $addr =~ s/(?:\A|:)0:0:0:0:0(?:\z|:)/::/ ) {
         return $addr;
-    } elsif ( $addr =~ s/(:?^|:)0:0:0:0(:?:|$)/::/ ) {
+    } elsif ( $addr =~ s/(?:\A|:)0:0:0:0(?:\z|:)/::/ ) {
         return $addr;
-    } elsif ( $addr =~ s/(:?^|:)0:0:0(:?:|$)/::/ ) {
+    } elsif ( $addr =~ s/(?:\A|:)0:0:0(?:\z|:)/::/ ) {
         return $addr;
-    } elsif ( $addr =~ s/(:?^|:)0:0(:?:|$)/::/ ) {
-        return $addr;
-    } elsif ( $addr =~ s/(:?^|:)0(:?:|$)/::/ ) {
+    } elsif ( $addr =~ s/(?:\A|:)0:0(?:\z|:)/::/ ) {
         return $addr;
     }
+
+    # RFC 5952 section 4.2.2: a single 16-bit 0 field must not be
+    # shortened to "::".
     return $addr;
 }
 # Cannonicalize IPv6 addresses in ascii format
@@ -528,6 +632,8 @@ sub ipv6Cannonical {
 sub storeNetblock {
     my ( $this, $t ) = @_;
     $t = $remembered unless $t;
+
+    croak("Cannot store a Netmask object with errors") if defined $this->{ERROR};
 
     my $base = $this->{'IBASE'};
     if ( $this->{PROTOCOL} eq 'IPv6' ) {
@@ -546,6 +652,8 @@ sub storeNetblock {
 sub deleteNetblock {
     my ( $this, $t ) = @_;
     $t = $remembered unless $t;
+
+    croak("Cannot delete a Netmask object with errors") if defined $this->{ERROR};
 
     my $base = $this->{'IBASE'};
     if ( $this->{PROTOCOL} eq 'IPv6' ) {
@@ -605,6 +713,7 @@ sub findOuterNetblock {
     my $ip;
     my $len;
     if ( ref($ipstr) ) {
+        croak("Cannot call findOuterNetblock with an invalid block") if defined $ipstr->{ERROR};
         $proto   = $ipstr->{PROTOCOL};
         $maxbits = $proto eq 'IPv4' ? 32 : 128;
         $ip      = $ipstr->{IBASE};
@@ -612,7 +721,8 @@ sub findOuterNetblock {
     } else {
         $proto   = ( $ipstr =~ m/:/ ) ? 'IPv6' : 'IPv4';
         $maxbits = $proto eq 'IPv4'   ? 32     : 128;
-        $ip = ascii2int( $ipstr, $proto );
+        $ip      = ascii2int( $ipstr, $proto );
+        return if !defined $ip;
         $len = $maxbits;
     }
 
@@ -623,7 +733,7 @@ sub findOuterNetblock {
         }
         next unless exists $t->{$nb};
         my $mb = imaxblock( $nb, $len, $proto );
-        my $i = $bits - $mb;
+        my $i  = $bits - $mb;
         confess "$mb, $bits, $ipstr, $nb" if $i < 0;
         confess "$mb, $bits, $ipstr, $nb" if $i > $maxbits;
         while ( $i >= 0 ) {
@@ -643,6 +753,7 @@ sub findAllNetblock {
     my $maxbits = $proto eq 'IPv4'   ? 32     : 128;
 
     my $ip = ascii2int( $ipstr, $proto );
+    return if !defined $ip;
 
     my %done;
     my @ary;
@@ -672,7 +783,6 @@ sub dumpNetworkTable {
 
     my @ary;
     foreach my $base ( keys %$t ) {
-        push @ary, grep { defined($_) } @{ $t->{base} };
         for my $x ( @{ $t->{$base} } ) {
             push( @ary, $x )
               if defined $x;
@@ -686,27 +796,33 @@ sub checkNetblock {
     my ( $this, $t ) = @_;
     $t = $remembered unless $t;
 
+    croak("Cannot check a Netmask object with errors") if defined $this->{ERROR};
+
     my $base = $this->{'IBASE'};
+    if ( $this->{PROTOCOL} eq 'IPv6' ) {
+        $base = "0$base";
+    }
 
     my $mb   = maxblock($this);
     my $bits = $this->{'BITS'};
     my $i    = $bits - $mb;
 
-    return defined $t->{$base}->[$i];
+    # Check exists() first so that looking up an absent block does not
+    # autovivify an empty entry in the table.
+    return exists $t->{$base} && defined $t->{$base}->[$i];
 }
 
 sub match {
     my ( $this, $ip ) = @_;
     my $proto = $this->{PROTOCOL};
 
-    # Two different protocols: return undef
-    if ( $ip =~ /:/ ) {
-        if ( $proto ne 'IPv6' ) { return }
-    } else {
-        if ( $proto ne 'IPv4' ) { return }
-    }
+    croak("cannot match on non-IP addresses") if defined $this->{ERROR} || !defined $ip;
 
-    my $i = ascii2int( $ip, $this->{PROTOCOL} );
+    my $ip_proto = ( $ip =~ /:/ ) ? 'IPv6' : 'IPv4';
+    my $i = ascii2int( $ip, $ip_proto );
+    croak("cannot match on non-IP addresses") unless defined($i);
+    return if $ip_proto ne $proto;
+
     my $ia = i_getnet_addr( $i, $this->{BITS}, $proto );
 
     if ( $proto eq 'IPv4' ) {
@@ -726,13 +842,13 @@ sub match {
 
 sub maxblock {
     my ($this) = @_;
-    return ( !defined $this->{ERROR} )
-      ? imaxblock( $this->{IBASE}, $this->{BITS}, $this->{PROTOCOL} )
-      : undef;
+    _check_block($this);
+    return imaxblock( $this->{IBASE}, $this->{BITS}, $this->{PROTOCOL} );
 }
 
 sub nextblock {
     my ( $this, $index ) = @_;
+    _check_block($this);
     $index = 1 unless defined $index;
     my $ibase = $this->{IBASE};
     if ( $this->{PROTOCOL} eq 'IPv4' ) {
@@ -785,6 +901,8 @@ sub range2cidrlist {
     my $start = ascii2int( $startip, $proto );
     my $end   = ascii2int( $endip,   $proto );
 
+    croak("Cannot build range from non-IP objects") unless defined($start) && defined($end);
+
     ( $start, $end ) = ( $end, $start )
       if $start > $end;
     return irange2cidrlist( $start, $end, $proto );
@@ -824,12 +942,13 @@ sub irange2cidrlist {
 }
 
 sub cidrs2contiglists {
-    my (@cidrs) = sort_network_blocks(@_);
+    my (@cidrs) = _sort_network_blocks( 'cidrs2contiglists', \@_ );
     my @result;
     while (@cidrs) {
-        my (@r) = shift(@cidrs);
-        my $max = $r[0]->{IBASE} + $r[0]->size;
-        while ( $cidrs[0] && $cidrs[0]->{IBASE} <= $max ) {
+        my (@r)   = shift(@cidrs);
+        my $max   = $r[0]->{IBASE} + $r[0]->size;
+        my $proto = $r[0]->{PROTOCOL};
+        while ( $cidrs[0] && $cidrs[0]->{PROTOCOL} eq $proto && $cidrs[0]->{IBASE} <= $max ) {
             my $nm = $cidrs[0]->{IBASE} + $cidrs[0]->size;
             $max = $nm if $nm > $max;
             push( @r, shift(@cidrs) );
@@ -840,14 +959,14 @@ sub cidrs2contiglists {
 }
 
 sub cidrs2cidrs {
-    my (@cidrs) = sort_network_blocks(@_);
+    my (@cidrs) = _sort_network_blocks( 'cidrs2cidrs', \@_ );
     my @result;
 
     my $proto;
     if ( scalar(@cidrs) ) {
         $proto = $cidrs[0]->{PROTOCOL};
         if ( grep { $proto ne $_->{PROTOCOL} } @cidrs ) {
-            confess("Cannot call cidrs2cidrs with mixed protocol arguments");
+            croak("Cannot call cidrs2cidrs with mixed protocol arguments");
         }
     }
 
@@ -871,12 +990,13 @@ sub cidrs2inverse {
     my $outer = shift;
     $outer = __PACKAGE__->new2($outer) || croak($error) unless ref($outer);
 
-    # cidrs2cidrs validates that everything is in the same address
-    # family
+    croak("Cannot call cidrs2inverse on invalid range") if defined( $outer->{ERROR} );
+
+    # cidrs2cidrs checks that all exclusions share one address family.
     my (@cidrs) = cidrs2cidrs(@_);
-    my $proto;
-    if ( scalar(@cidrs) ) {
-        $proto = $cidrs[0]->{PROTOCOL};
+    my $proto = $outer->{PROTOCOL};
+    if ( @cidrs && $cidrs[0]->{PROTOCOL} ne $proto ) {
+        croak("Cannot call cidrs2inverse with mixed protocol arguments");
     }
 
     my $first = $outer->{IBASE};
@@ -913,42 +1033,95 @@ sub sameblock {
 sub cmpblocks {
     my $this  = shift;
     my $class = ref $this;
-    my $other = ( ref $_[0] ) ? shift : $class->new(@_);
+    my $other =
+      ( blessed( $_[0] ) && $_[0]->isa('Net::Netmask') )
+      ? shift
+      : ( $class->new2(@_) or croak("cannot compare: invalid argument: $error") );
+
     return cmp_net_netmask_block( $this, $other );
 }
 
 sub contains {
     my $this  = shift;
+    croak("contains() must be called on a Net::Netmask object")
+      unless blessed($this) && $this->isa('Net::Netmask');
     my $class = ref $this;
-    my $other = ( ref $_[0] ) ? shift : $class->new(@_);
+    my $other =
+      ( blessed( $_[0] ) && $_[0]->isa('Net::Netmask') )
+      ? shift
+      : ( $class->new2(@_) or croak("cannot compare: invalid argument: $error") );
+
+    if ( defined( $this->{ERROR} ) ) {
+        croak("cannot compare: invalid block: $this->{ERROR}");
+    }
+    if ( defined( $other->{ERROR} ) ) {
+        croak("cannot compare: invalid argument: $other->{ERROR}");
+    }
+
+    return 0 if $this->{PROTOCOL} ne $other->{PROTOCOL};
     return 0 if $this->{IBASE} > $other->{IBASE};
     return 0 if $this->{BITS} > $other->{BITS};
     return 0 if $other->{IBASE} > $this->{IBASE} + $this->size - 1;
     return 1;
 }
 
-sub cmp_net_netmask_block {
-    if ( ( $_[0]->{PROTOCOL} eq 'IPv4' ) && ( $_[1]->{PROTOCOL} eq 'IPv4' ) ) {
-        # IPv4
-        return ( $_[0]->{IBASE} <=> $_[1]->{IBASE} || $_[0]->{BITS} <=> $_[1]->{BITS} );
-    } elsif ( ( $_[0]->{PROTOCOL} eq 'IPv6' ) && ( $_[1]->{PROTOCOL} eq 'IPv6' ) ) {
-        # IPv6
-        return ( $_[0]->{IBASE} <=> $_[1]->{IBASE} || $_[0]->{BITS} <=> $_[1]->{BITS} );
-    } else {
-        # IPv4 to IPv6, order by protocol
-        return ( $_[0]->{PROTOCOL} cmp $_[1]->{PROTOCOL} );
+# Handles <=> and cmp (and so ==, eq, and so on).  The other operand may be
+# a string, and $swapped is true if it was on the left.
+sub _cmp_overload {
+    my ( $this, $other, $swapped ) = @_;
+
+    if ( !( blessed($other) && $other->isa('Net::Netmask') ) ) {
+        croak("cannot compare: invalid block: $this->{ERROR}") if defined $this->{ERROR};
+
+        # An operator should not change what errstr() returns.
+        local $error;
+        $other = ( ref $this )->new2($other)
+          or croak("cannot compare: invalid argument: $error");
     }
+
+    my $result = cmp_net_netmask_block( $this, $other );
+    return $swapped ? -$result : $result;
+}
+
+sub cmp_net_netmask_block {
+    my ( $this, $other ) = @_;
+
+    if ( defined( $this->{ERROR} ) ) {
+        croak("cannot compare: invalid block: $this->{ERROR}");
+    }
+    if ( defined( $other->{ERROR} ) ) {
+        croak("cannot compare: invalid argument: $other->{ERROR}");
+    }
+
+    return $this->{PROTOCOL} cmp $other->{PROTOCOL}
+      || $this->{IBASE} <=> $other->{IBASE}
+      || $this->{BITS} <=> $other->{BITS};
 }
 
 sub sort_network_blocks {
-    return map { $_->[0] }
-      sort { $a->[3] cmp $b->[3] || $a->[1] <=> $b->[1] || $a->[2] <=> $b->[2] }
-      map { [ $_, $_->{IBASE}, $_->{BITS}, $_->{PROTOCOL} ] } @_;
+    return _sort_network_blocks( 'sort_network_blocks', \@_ );
+}
+
+sub _sort_network_blocks {
+    my ( $name, $blocks ) = @_;
+    my ( @v4, @v6 );
+
+    # Validate once and avoid comparing protocols during the sort.
+    for my $block (@$blocks) {
+        croak("Cannot call $name with invalid ranges") if defined $block->{ERROR};
+        if ( $block->{PROTOCOL} eq 'IPv4' ) {
+            push @v4, $block;
+        } else {
+            push @v6, $block;
+        }
+    }
+    return scalar @$blocks unless wantarray;
+    return ( (sort by_net_netmask_block @v4), (sort by_net_netmask_block @v6) );
 }
 
 sub sort_by_ip_address {
     return map { $_->[0] }
-      sort     { $a->[1] cmp $b->[1] }
+      sort { $a->[1] cmp $b->[1] }
       map { [ $_, pack( "C4", split( /\./, $_ ) ) ] } @_;
 
 }
@@ -972,7 +1145,7 @@ sub split    ## no critic: (Subroutines::ProhibitBuiltinHomonyms)
 
     my $new_mask = $self->bits + $log2;
 
-    return map { Net::Netmask->new( $_ . "/" . $new_mask ) }
+    return map { Net::Netmask->new2( $_ . "/" . $new_mask ) or croak($error) }
       map { $self->nth( ( $num_ips / $parts ) * $_ ) } ( 0 .. ( $parts - 1 ) );
 }
 

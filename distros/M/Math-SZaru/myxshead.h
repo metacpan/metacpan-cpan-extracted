@@ -20,9 +20,6 @@ public:
     delete t;
   }
 
-  PTopEstimator(const PTopEstimator&) = delete;
-  PTopEstimator& operator=(const PTopEstimator&) = delete;
-
   PTopEstimator(uint32_t numTops)
   {
     t = SZaru::TopEstimator<double>::Create(numTops);
@@ -55,6 +52,8 @@ public:
   }
 
 private:
+  PTopEstimator(const PTopEstimator&);
+  PTopEstimator& operator=(const PTopEstimator&);
   SZaru::TopEstimator<double> *t;
 };
 
@@ -64,9 +63,6 @@ public:
   {
     delete q;
   }
-
-  PQuantileEstimator(const PQuantileEstimator&) = delete;
-  PQuantileEstimator& operator=(const PQuantileEstimator&) = delete;
 
   PQuantileEstimator(uint32_t numQuantiles)
   {
@@ -94,5 +90,7 @@ public:
   }
 
 private:
+  PQuantileEstimator(const PQuantileEstimator&);
+  PQuantileEstimator& operator=(const PQuantileEstimator&);
   SZaru::QuantileEstimator<double> *q;
 };

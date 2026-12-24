@@ -1,7 +1,7 @@
 # ABSTRACT: A libgit2 annotated tag
 
 package Git::Native::Tag;
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo;
 use Git::Libgit2::FFI ();
 use Git::Native::Error qw( check_rc );
@@ -38,7 +38,7 @@ Git::Native::Tag - A libgit2 annotated tag
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -90,7 +90,7 @@ L<Git::Native::Repository>, L<Git::Native::Reference>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-git-native/issues>.
 
 =head1 CONTRIBUTING

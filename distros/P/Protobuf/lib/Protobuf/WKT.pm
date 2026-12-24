@@ -6,7 +6,7 @@ Protobuf::WKT - Well-Known Type Registry
 
 =head1 VERSION
 
-version 0.147
+version 0.148
 
 =head1 SYNOPSIS
 

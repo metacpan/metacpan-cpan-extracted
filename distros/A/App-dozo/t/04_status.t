@@ -100,6 +100,7 @@ docker_stub($dir);
 $ENV{PATH} = "$dir:$ENV{PATH}";
 $ENV{STUB_LOG} = $log;
 $ENV{HOME} = $dir;
+delete @ENV{qw(DOZO_NORC GETOPTEX_NO_USER_SETTINGS)};
 $ENV{XDG_CONFIG_HOME} = "$dir/xdg";
 $ENV{STUB_IMAGES} = "$dir/images";
 my $home = $dir;

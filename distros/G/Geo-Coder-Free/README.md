@@ -4,7 +4,7 @@ Geo::Coder::Free - Geocoding using free, locally-hosted databases
 
 ## Version
 
-Version 0.52
+Version 0.53
 
 ## Synopsis
 
@@ -51,8 +51,9 @@ The `cgi-bin` directory contains a simple DIY geo-coding website:
 cgi-bin/page.fcgi page=query q=1600+Pennsylvania+Avenue+NW+Washington+DC+USA
 ```
 
-The sample website is currently down while a new host is sought.
-When it returns, you will be able to test it with:
+The sample website runs on [Web::VWF](https://metacpan.org/pod/Web%3A%3AVWF) (install it for the `website` feature);
+the pages are in `display/`.
+You can test it with:
 
 ```
 curl 'https://geocode.nigelhorne.com/cgi-bin/page.fcgi?page=query&q=1600+Pennsylvania+Avenue+NW+Washington+DC+USA'
@@ -285,11 +286,11 @@ scantext is a usage error rather than an input error - the same croak as calling
 
 ```perl
 # Input schema (Params::Validate::Strict) - at least one of location or scantext is required
-location     => { type => 'scalar',   optional => 1 }  # address string
-scantext     => { type => 'scalar',   optional => 1 }  # free text to scan for place names
+location     => { type => 'scalar',   optional => 1, matches => qr/\A(?=.*\D).+\z/s }  # address string
+scantext     => { type => 'scalar',   optional => 1, matches => qr/\A(?=.*\D).+\z/s }  # free text to scan for place names
 region       => { type => 'scalar',   optional => 1 }  # ISO 3166-1 alpha-2 country code hint
 ignore_words => { type => 'arrayref', optional => 1 }  # words to suppress during scantext scan
-on_error     => { type => 'scalar',   optional => 1 }  # 'croak' (default) or 'undef'
+on_error     => { type => 'scalar',   optional => 1, memberof => ['croak', 'undef'] }  # 'croak' (default) or 'undef'
 ```
 
 The domain of each parameter:
@@ -297,12 +298,17 @@ The domain of each parameter:
 - `location` - a string with a non-digit in it, from one character up; no
 maximum length applies.  It reaches the backends unchanged, whatever its
 characters.  `''` finds nothing and is not an error; `undef` counts as absent.
+A location made only of separators, such as `,,,`, is a miss, not an error.
 A string only of digits, or a reference, croaks `invalid location to geocode()`.
 - `scantext` - the same partitions as `location`, with the message
 `invalid scantext to geocode()`.  Without OpenAddresses it is not looked at and
 finds nothing.
 - `location` and `scantext` together - both are checked.  With
 OpenAddresses the scantext is searched, and without it the location is.
+
+    In scalar context a scantext lookup returns the first point found, or `undef`,
+    never a count.  In list context it returns every point found.
+
 - `region` - any string; nothing is refused.  `CA`, `AU` and `IE` are
 appended to a scantext candidate by name, in either case.  Any other two letters
 are appended in upper case, and any other value as written.  `''` and `'0'`
@@ -464,7 +470,7 @@ the same handful of places thousands of times costs the handful of lookups.
 # Input schema (Params::Validate::Strict) - values required, options optional
 values   => { type => 'arrayref' }                  # location strings, one per row
 region   => { type => 'scalar', optional => 1 }     # ISO 3166-1 alpha-2 country code hint
-on_error => { type => 'scalar', optional => 1 }     # 'croak' (the default) or 'undef'
+on_error => { type => 'scalar', optional => 1, memberof => ['croak', 'undef'] }  # 'croak' (the default) or 'undef'
 ```
 
 The domain of each parameter:
@@ -658,7 +664,7 @@ OpenAddresses is attempted first when available.
 
 ```perl
 # Input schema (Params::Validate::Strict) - latlng required
-latlng => { type => 'scalar' }  # "$lat,$long" comma-separated decimal degrees
+latlng => { type => 'scalar', matches => qr/\A-?[0-9]+\.?[0-9]*,-?[0-9]+\.?[0-9]*\z/ }  # "$lat,$long" comma-separated decimal degrees
 # NOTE: separate lat/lon/long keys are NOT supported at the Geo::Coder::Free
 # (facade) level.  When no OpenAddresses backend is configured, passing
 # lat/lon/long instead of latlng will croak "not yet supported".
@@ -676,7 +682,7 @@ or an odd list longer than one, croaks `Usage:`.
 
 ```perl
 # Output schema (Return::Set)
-{ type => 'object', isa => 'Geo::Location::Point', optional => 1 }
+{ type => 'string', optional => 1 }   # place name, or undef when not found
 ```
 
 ### Ua
@@ -789,6 +795,13 @@ I have written several Perl genealogy programs including
 One of the things these do is check the validity of a family tree, including verifying place-names.
 Of course places do change names and spelling becomes more consistent over the years, but the vast
 majority remain the same - enough to make computerised verification worthwhile.
+
+## Changes From Earlier Releases
+
+Release 0.53 removed `Geo::Coder::Free::Display` (and its `index`,
+`meta_data` and `query` pages), `Geo::Coder::Free::Allow` and
+`Geo::Coder::Free::Config`.  The website now runs on [Web::VWF](https://metacpan.org/pod/Web%3A%3AVWF); see
+`cgi-bin/page.fcgi` and `display/`.
 
 ## Bugs
 
@@ -921,7 +934,11 @@ Provenance : Point? → (DISTRIBUTION?, BACKEND?, CONFIDENCE?, ACCURACY?)
 
 ## License and Copyright
 
-Copyright 2017-2026 Nigel Horne.  Licensed under GPL2 for personal use.
+Copyright 2017-2026 Nigel Horne.
+
+Usage is subject to the GPL2 licence terms.
+If you use it,
+please let me know.
 
 This product uses GeoLite2 data created by MaxMind,
 available from [https://www.maxmind.com/](https://www.maxmind.com/).

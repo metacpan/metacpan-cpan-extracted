@@ -1,6 +1,10 @@
 #ifndef PERLUPB_TEST_H
 #define PERLUPB_TEST_H
 
+#include "EXTERN.h"
+#include "perl.h"  // NOLINT(build/include)
+#include "XSUB.h"
+
 #include <inttypes.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -16,9 +20,6 @@
 #endif
 #endif
 
-#include "EXTERN.h"
-#include "XSUB.h"
-#include "perl.h"  // NOLINT(build/include)
 #include "upb/mem/arena.h"
 
 // #include "ppport.h"

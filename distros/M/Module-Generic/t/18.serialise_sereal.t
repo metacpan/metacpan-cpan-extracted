@@ -186,4 +186,3 @@ is( $sm2->size => $sm->size, 'Module::Generic::SharedMem test value for size' );
 done_testing();
 
 __END__
-

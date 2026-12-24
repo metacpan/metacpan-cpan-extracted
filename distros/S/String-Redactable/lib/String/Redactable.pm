@@ -8,7 +8,7 @@ use warnings::register;
 use Carp qw(carp);
 use Encode ();
 
-our $VERSION = '1.088';
+our $VERSION = '1.089';
 
 =encoding utf8
 
@@ -22,7 +22,7 @@ String::Redactable - A string that automatically redacts itself
 
 	my $string = String::Redactable->new( $sensitive_text );
 
-	say $string;                 # '<redacted string>'
+	say $string;                 # '<redacted data>'
 	say $string->to_str_unsafe;  # unredacted text
 
 =head1 DESCRIPTION
@@ -32,7 +32,7 @@ a sensitive string, such as a password, in a larger string, such as a
 log message or data dump.
 
 When you carelessly use this as a simple string, you get back the
-literal string C<*redacted data*>. To get the actual string, you call
+literal string C<< <redacted data> >>. To get the actual string, you call
 C<to_str_unsafe>:
 
 	$password->to_str_unsafe;
@@ -58,33 +58,70 @@ serialized and re-inflated. But, that's what you want.
 
 =over 4
 
-=item * L<Data::Dumper> - cannot use C<$Data::Dump::Freezer> because that
-requires the
+=item * L<Data::Dumper> - shows the XOR-ed string. This module can't use
+C<$Data::Dumper::Freezer> because that's a global setting that belongs to
+the program.
 
-=item * L<Storable> -
+=item * L<Storable> - C<freeze> stores the placeholder. C<thaw> and
+C<dclone> die because there is nothing to restore.
 
-=item * JSON modules - this supports C<TO_JSON>
+=item * JSON modules - this supports C<TO_JSON>, so you get the
+placeholder if you enable C<convert_blessed>. Otherwise, most of them die
+when they see an object.
 
-=item * YAML -
-
+=item * L<YAML::XS> - shows the XOR-ed string.
 
 =back
+
+Copies from something like L<Clone>, and objects that you use in another
+thread, don't have the key. For those, C<to_str_unsafe> warns and returns
+nothing.
+
+=head2 Operators
+
+Call C<to_str_unsafe> before you compare anything. The object itself does
+not know how to compare its string:
+
+=over 4
+
+=item * Boolean - always true, even if the string is C<0>.
+
+=item * Comparisons - always false, with a warning. This includes C<ne> and
+C<!=>, so this never dies, even for the wrong password:
+
+	die if $password ne $input;  # WRONG
+
+The sorting operators, C<cmp> and C<< <=> >>, return C<undef> and warn.
+
+=item * Numbers - the numeric value is 0, but arithmetic such as
+C<$string + 5> dies.
+
+=item * File tests - always false.
+
+=back
+
+=head2 Warnings
+
+When warnings are enabled, using the object as a string or comparing it
+warns you about it. To turn that off:
+
+	no warnings qw(String::Redactable);
 
 =head2 Methods
 
 =over 4
-
-=item new
 
 =cut
 
 use overload
 	q("") => sub { $_[0]->placeholder },
 	'0+'  => sub { 0 },
+	'bool' => sub { 1 },
 	'-X'  => sub { () },
 
-	map { $_ => sub { () } } qw(
+	map { $_ => sub { _no_comparison() } } qw(
 		<=> cmp
+		== != < <= > >=
 		lt le gt ge eq ne
 		~~
 		)
@@ -92,20 +129,21 @@ use overload
 
 my %keys = ();
 
-my $new_key = sub ($class, $length = 512) {
-	state $rc = require List::Util;
-	substr(
-		join( '',
-			List::Util::shuffle(
-				map { List::Util::shuffle( 'A' .. 'Z', 'a' .. 'z', qw(= ! : ;) ) } 1 .. 25
-				)
-			),
-		0, $length
-		)
-	;
+my $new_key = sub ($length) {
+	# The key must be longer than the encoded string. Use whole blocks
+	# of 512 and any byte, so neither the size nor the content of the
+	# stored string gives away the length of the secret.
+	my $size = 512 * ( 1 + int( $length / 512 ) );
+	join '', map { chr int rand 256 } 1 .. $size;
 	};
 
-=item new( STRING )
+sub _no_comparison () {
+	carp "Comparing a redactable string is always false. Use to_str_unsafe"
+		if warnings::enabled();
+	return;
+	}
+
+=item new( STRING [, HASHREF] )
 
 Creates an object that hides that string by XOR-ing it with another string that
 is not stored in the object, and is not a package variable.
@@ -113,6 +151,14 @@ is not stored in the object, and is not a package variable.
 This does not mean that the original string can't be recovered in other ways if
 someone wanted to try hard enough, but it keeps you from unintentionally dumping
 it into output where it shouldn't be.
+
+If STRING is undefined or has zero length, this warns and returns the empty
+list.
+
+The optional HASHREF can have a C<key> to use instead of a random one. It
+must be at least as long as the UTF-8 encoded STRING. If it's shorter, this
+warns and returns the empty list. A longer key may show up at the end of the
+object's internal string, so don't use a key that is itself a secret.
 
 =cut
 
@@ -122,12 +168,17 @@ sub new ($class, $string, $opts={}) {
 		return;
 		}
 
-	my $key = $opts->{'key'} // $new_key->( 5 * length $string );
-
 	my $encoded = Encode::encode( 'UTF-8', $string );
+	my $key = $opts->{'key'} // $new_key->( length $encoded );
+
+	if( length $key < length $encoded ) {
+		carp sprintf "Key for %s::new is shorter than the encoded string", __PACKAGE__;
+		return;
+		}
+
 	my $hidden = ($encoded ^ $key);
 	my $self = bless \$hidden, $class;
-	{ local $SIG{__WARN__} = sub {}; $keys{overload::StrVal($self)} = $key };
+	{ local $SIG{__WARN__} = sub {}; $keys{overload::StrVal($self)} = [ $key, length $encoded ] };
 	$self;
 	}
 
@@ -144,7 +195,7 @@ The value that is substituted for the actual string.
 
 sub placeholder ( $class ) {
 	state $rc = require Carp;
-	Carp::cluck(
+	Carp::carp(
 		"Possible unintended interpolation of a redactable string",
 		) if warnings::enabled();
 	'<redacted data>'
@@ -172,29 +223,34 @@ sub TO_JSON {
 
 =item to_str_unsafe
 
-Returns the string that you are trying to hide.
+Returns the string that you are trying to hide. If the object has no key,
+this warns and returns nothing. See L</Notes on serializers>.
 
 =cut
 
 sub to_str_unsafe ($self) {
+	unless( exists $keys{overload::StrVal($self)} ) {
+		carp "No key for this redactable string. Was it cloned or used in another thread?";
+		return;
+		}
+
 	local $SIG{__WARN__} = sub {};
-	my $encoded = ($$self ^ $keys{overload::StrVal($self)}) =~ s/\000+\z//r;
+	my( $key, $length ) = @{ $keys{overload::StrVal($self)} };
+	my $encoded = substr( $$self ^ $key, 0, $length );
 	Encode::decode( 'UTF-8', $encoded );
 	}
 
 =back
 
-=head1 TO DO
-
-
 =head1 SEE ALSO
 
+L<Tie::String::Redactable>
 
 =head1 SOURCE AVAILABILITY
 
-This source is on Github:
+This source is on GitHub:
 
-	http://github.com/briandfoy/string-redactable
+	https://github.com/briandfoy/string-redactable
 
 =head1 AUTHOR
 

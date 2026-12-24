@@ -2,17 +2,17 @@
 # t/02.num.t - check for number object
 BEGIN
 {
-    use Test::More qw( no_plan );
     use strict;
     use warnings;
     use utf8;
+    use open ':std' => ':utf8';
     use Cwd qw( abs_path );
     use lib abs_path( './lib' );
     use vars qw( $DEBUG );
+    use Test::More qw( no_plan );
     use Config;
     use File::Which;
     use POSIX ();
-    use open ':std' => ':utf8';
 
     my %old = %ENV;
     my @rem = qw( LANG LANGUAGE LC_ADDRESS LC_ALL LC_COLLATE LC_CTYPE LC_IDENTIFICATION LC_MEASUREMENT LC_MESSAGES LC_MONETARY LC_NAME LC_NUMERIC LC_PAPER LC_TELEPHONE LC_TIME );
@@ -38,6 +38,7 @@ BEGIN
     use_ok( 'Module::Generic::Number' ) || BAIL_OUT( "Unable to load Module::Generic::Number" );
     use_ok( 'Module::Generic::Number::Format' ) || BAIL_OUT( "Unable to load Module::Generic::Number::Format" );
 };
+
 POSIX::setlocale( &POSIX::LC_ALL, 'C.UTF-8' ) if( $DEBUG );
 my $curr_locale = POSIX::setlocale( &POSIX::LC_ALL );
 diag( "Current locale is '$curr_locale'" ) if( $DEBUG );
@@ -620,6 +621,8 @@ subtest 'Thread-safe operations' => sub
 # mon_grouping) independently from the numeric trio used by format(). These cases are
 # built with explicit values so they remain deterministic regardless of the system
 # locale installed on the smoker.
+
+# NOTE: Monetary trio independent from numeric trio
 subtest 'Monetary trio independent from numeric trio' => sub
 {
     my $saved_locale = POSIX::setlocale( &POSIX::LC_ALL );
@@ -693,6 +696,8 @@ subtest 'Monetary trio independent from numeric trio' => sub
 # NOTE: Resolution path under a real mixed locale (numeric C, monetary en_US). This is
 # environment-dependent, so it is skipped when the required locales are not installed or
 # when localeconv does not actually expose a monetary grouping on this system.
+
+# NOTE: Mixed locale resolution (LC_NUMERIC=C, LC_MONETARY=en_US)
 subtest 'Mixed locale resolution (LC_NUMERIC=C, LC_MONETARY=en_US)' => sub
 {
     my $saved_locale = POSIX::setlocale( &POSIX::LC_ALL );
@@ -717,6 +722,7 @@ subtest 'Mixed locale resolution (LC_NUMERIC=C, LC_MONETARY=en_US)' => sub
     POSIX::setlocale( &POSIX::LC_ALL, $saved_locale ) if( defined( $saved_locale ) );
 };
 
+# NOTE: Formatter propagation through clone()
 subtest 'Formatter propagation through clone()' => sub
 {
     my $src = Module::Generic::Number->new( 42, precision => 3, decimal => ',', debug => $DEBUG );
@@ -727,6 +733,7 @@ subtest 'Formatter propagation through clone()' => sub
     isa_ok( $c, 'Module::Generic::Number', 'clone is a Number' );
 };
 
+# NOTE: Rounding methods propagate formatter
 subtest 'Rounding methods propagate formatter' => sub
 {
     my $num = Module::Generic::Number->new( 3.14159, precision => 4, debug => $DEBUG );
@@ -760,12 +767,14 @@ subtest 'Rounding methods propagate formatter' => sub
     };
 };
 
+# NOTE: format_bytes
 subtest 'format_bytes' => sub
 {
     my $nb = Module::Generic::Number->new( 1000000, precision => 2, debug => $DEBUG );
     is( $nb->format_bytes( base => 1000 ), "1${dec_sep}00M", 'format_bytes() with base 1000' );
 };
 
+# NOTE: locale propagated to formatter
 subtest 'locale propagated to formatter' => sub
 {
     SKIP:
@@ -800,6 +809,7 @@ subtest 'locale propagated to formatter' => sub
     };
 };
 
+# NOTE: unformat
 subtest 'unformat' => sub
 {
     my $num = Module::Generic::Number->new( 0,
@@ -816,7 +826,8 @@ subtest 'unformat' => sub
     is( $unf->decimal,   '.',        'unformat() preserves formatter decimal'   );
 };
 
-subtest 'formatter survives numeric clone' => sub
+# NOTE: Formatter survives numeric clone
+subtest 'Formatter survives numeric clone' => sub
 {
     my $n = Module::Generic::Number->new( 1281284, precision => 2, decimal => '.', debug => $DEBUG );
     my $n2 = $n->clone( 1.22192764282227 );
@@ -825,7 +836,8 @@ subtest 'formatter survives numeric clone' => sub
     is( $n2->format, '1.22', 'cloned number formats with preserved precision' );
 };
 
-subtest 'formatter state survives numeric operation' => sub
+# NOTE: Formatter state survives numeric operation
+subtest 'Formatter state survives numeric operation' => sub
 {
     my $n = Module::Generic::Number->new( 1281284, precision => 2, decimal => '.', debug => $DEBUG );
     my $n2 = $n->abs;
@@ -834,6 +846,8 @@ subtest 'formatter state survives numeric operation' => sub
     is( $n2->format_bytes, '1.22M', 'format_bytes uses preserved formatter precision' );
 };
 
+
+# NOTE: clone as class method
 subtest 'clone as class method' => sub
 {
     my $n = Module::Generic::Number->clone(42);

@@ -48,6 +48,7 @@ isa_ok( $first->parent, 'Module::Generic::Iterator', 'Element parent object clas
 is( $first->pos, 0, "First element position" );
 is( $last->pos, 4, "Last element position" );
 
+# NOTE: Additional methods and edge cases
 subtest 'Additional methods and edge cases' => sub
 {
     my $iter = Module::Generic::Iterator->new( [qw( John Jack Paul )], debug => $DEBUG );
@@ -86,6 +87,7 @@ subtest 'Additional methods and edge cases' => sub
     ok( $iter->pos == 0, 'invalid pos assignment' );
 };
 
+# NOTE: Thread-safe iterator operations
 subtest 'Thread-safe iterator operations' => sub
 {
     SKIP:

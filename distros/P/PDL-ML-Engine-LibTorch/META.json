@@ -1,5 +1,5 @@
 {
-   "abstract" : "PyTorch / LibTorch C++ tensor and inference engine for PDL ndarrays",
+   "abstract" : "PyTorch / LibTorch C++ ndarray and inference engine for PDL ndarrays",
    "author" : [
       "C.J. Collier <cjac@google.com>"
    ],
@@ -50,6 +50,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-Engine-LibTorch"
       }
    },
-   "version" : "0.016",
+   "version" : "0.017",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

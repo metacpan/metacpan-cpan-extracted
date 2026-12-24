@@ -1,5 +1,10 @@
 Revision history for Alien-libonnxruntime
 
+0.016  2026-12-24
+    - fix(alienfile): auto-probe MacPorts /opt/local on macOS (#5)
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+    - Support ONNXRUNTIME_ROOT and fix macOS share install (issue #5)
+
 0.015  2026-12-11
         - Replace directory-grovelling probe with PkgConfig (libonnxruntime) and multi-arch NuGet share fallback with ALIEN_ONNXRUNTIME_VERSION override.
         - Run gather sub before Gather::IsolateDynamic and set download_detail protocol for Windows compatibility.

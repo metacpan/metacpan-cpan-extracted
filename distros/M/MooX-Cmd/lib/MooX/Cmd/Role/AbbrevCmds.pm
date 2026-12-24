@@ -2,7 +2,7 @@ package MooX::Cmd::Role::AbbrevCmds;
 # ABSTRACT: Text::Abbrev support role for MooX::Cmd
 use strict;
 use warnings;
-our $VERSION = '1.001';
+our $VERSION = '1.002';
 
 use Moo::Role;
 
@@ -40,15 +40,16 @@ MooX::Cmd::Role::AbbrevCmds - Text::Abbrev support role for MooX::Cmd
 
 =head1 VERSION
 
-version 1.001
+version 1.002
 
 =head1 DESCRIPTION
 
-When this role is applied, commands can be called by any unambiguous prefix.
-For example, if your app has commands C<frobnicate> and C<format>, typing
-C<frob> will match C<frobnicate>. Uses L<Text::Abbrev> internally.
+When this role is applied, the subcommands of a class can be called by any
+unambiguous prefix. For example, if your app has the commands C<frobnicate>
+and C<format>, typing C<fro> will run C<frobnicate>. It needs L<Text::Abbrev>.
 
-Compose into your top-level command class alongside L<MooX::Cmd>:
+Enable it through L<MooX::Cmd> in every class whose subcommands should be
+abbreviated:
 
   package MyApp;
   use Moo;

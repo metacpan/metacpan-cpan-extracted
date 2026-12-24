@@ -140,8 +140,6 @@ END_OF_PM
 };
 
 subtest 'something else already overriding require is an error' => sub {
-    skip_all 'a require override breaks loading Moose before 5.8.9, so perlc dies before the check' if $] < 5.008009;
-
     plan 2;
 
     my $lib_dir = make_lib_dir( \%plugins );

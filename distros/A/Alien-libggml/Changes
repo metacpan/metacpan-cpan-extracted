@@ -1,5 +1,8 @@
 Revision history for Alien-libggml
 
+0.005  2026-12-24
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+
 0.004  2026-12-11
         - Declare IO::Socket::SSL, Net::SSLeay, and URI in share {}.
         - Standardize alienfile probe/share layout.

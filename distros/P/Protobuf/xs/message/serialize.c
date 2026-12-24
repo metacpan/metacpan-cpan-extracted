@@ -1,4 +1,5 @@
 #define PERL_NO_GET_CONTEXT
+#include <inttypes.h>
 #include <sys/types.h>
 #include <setjmp.h>
 #include <stdlib.h>

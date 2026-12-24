@@ -1,0 +1,12 @@
+FROM debian:sid
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y perl cpanminus make pdl \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src/PDL-ML-Transformers
+COPY PDL/PDL-ML-Transformers/ .
+RUN cpanm --installdeps . \
+ && perl Makefile.PL \
+ && make \
+ && make test \
+ && make install
+RUN perl -MPDL::ML::Transformers=apply_chat_template -e 'my $p = apply_chat_template([{role=>"user",content=>"hi"}], style=>"gemma", add_generation_prompt=>1); die unless $p =~ /hi/'

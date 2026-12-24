@@ -159,26 +159,51 @@ sub relative {
     return ref($self)->_new( File::Spec->abs2rel( $self->{path}, @base ) );
 }
 
-# Absolute, with symlinks followed
+# Absolute, with symlinks followed.  Part by part, each link's target found from
+# its resolved dir, as Cwd doesn't follow a link to a dir on Windows (#470)
 sub realpath {
     my $self = shift;
 
-    # A link itself followed first, as Cwd doesn't follow one to a dir on Windows
-    # (#470), where a loop of dirs would go unseen
-    my $target = $self;
-    my %is_seen;
+    my $max_links  = 100;    # More is a loop
+    my $link_count = 0;
 
-    while ( -l $target->{path} ) {
-        die "Could not find the real path of $self: its symlinks loop\n" if $is_seen{$target}++;
+    my $absolute = $self->absolute;
+    my ( $resolved, @parts ) = $absolute->_root_and_parts;
 
-        my $link = readlink $target->{path};
-        $target = File::Spec->file_name_is_absolute($link) ? ref($self)->_new($link) : $target->sibling($link);
+    while (@parts) {
+        my $next = $resolved->child( shift @parts );
+
+        if ( -l $next->{path} ) {
+            if ( ++$link_count > $max_links ) {
+                die "Could not find the real path of $self: its symlinks loop\n";
+            }
+
+            my $target = ref($self)->_new( File::Spec->rel2abs( readlink( $next->{path} ), $resolved->{path} ) );
+
+            ( $resolved, my @target_parts ) = $target->_root_and_parts;
+            unshift @parts, @target_parts;
+        } else {
+            $resolved = $next;
+        }
     }
 
-    my $realpath = Cwd::realpath( $target->{path} );
+    # Any .. left, and whether it exists
+    my $realpath = Cwd::realpath( $resolved->{path} );
     die "Could not find the real path of $self: $!\n" if !defined $realpath;
 
     return ref($self)->_new($realpath);
+}
+
+# Of an absolute path: its root dir, with any Windows drive, and each name below it
+sub _root_and_parts {
+    my $self = shift;
+
+    my ( $volume, $dirs ) = File::Spec->splitpath( $self->{path}, 1 );
+
+    my $root  = ref($self)->_new("$volume/");
+    my @parts = grep {length} split m{/}, $dirs;
+
+    return ( $root, @parts );
 }
 
 # ------------------------------------------------------------------------------

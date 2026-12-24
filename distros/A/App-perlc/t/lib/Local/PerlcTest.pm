@@ -15,14 +15,12 @@ BEGIN {
         run_perlc_in
         skip_reason_for_making_symlinks
         skip_reason_for_perlcrc_in_inc
-        skip_reason_for_symlinks
         temp_dir
     );
 }
 
 use Capture::Tiny qw(capture);
 use Carp qw(confess);
-use Config qw(%Config);
 use Exporter qw(import);
 use FindBin qw($Bin);
 use Test2::API qw(test2_add_callback_exit);
@@ -265,20 +263,6 @@ sub skip_reason_for_making_symlinks {
         = symlink( 'missing', $link )
         ? undef
         : "can't make symlinks: $!";
-
-    return $skip_reason;
-}
-
-# Reason to skip a test of following symlinks: this perl can't make them, or
-# it's Windows, where realpath doesn't resolve a linked dir (#470).  undef if
-# neither.
-#
-#     if ( my $skip_reason = skip_reason_for_symlinks() ) {
-#         skip_all $skip_reason;
-#     }
-sub skip_reason_for_symlinks {
-    my $skip_reason = skip_reason_for_making_symlinks();
-    $skip_reason ||= "realpath doesn't resolve symlinks on Windows (#470)" if $Config{osname} eq 'MSWin32';
 
     return $skip_reason;
 }

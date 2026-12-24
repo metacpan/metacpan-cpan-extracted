@@ -50,20 +50,16 @@ Or from a checkout:
 perl Makefile.PL && make && make test && make install
 ```
 
-On Perl 5.8 and 5.10, first install the last releases of two of Moose's
-prerequisites that run there, one at a time:
+## Dependencies
 
-```bash
-cpanm Data::OptList@0.113
-cpanm Sub::Exporter@0.990
-```
+- perl 5.8.3 or later.
+- YAML::Tiny. The other modules perlc uses come with perl 5.14 and later.
+- git, to find the lib directory. Without it, name one with `--lib`.
+- No C compiler: every module is pure Perl or comes with perl.
 
-On 5.8 with GCC 14 or later, Package::Stash::XS, which Moose needs, fails to
-compile. Install it with that error made a warning:
-
-```bash
-PERL_MM_OPT=OPTIMIZE=-Wno-error=incompatible-pointer-types cpanm Package::Stash::XS
-```
+[perl 5.6](https://github.com/tmhall/perlc/blob/main/docs/perl-5.6/README.md) is
+possible, but not done until someone
+[needs it](https://github.com/tmhall/perlc/issues/new).
 
 ## Usage
 

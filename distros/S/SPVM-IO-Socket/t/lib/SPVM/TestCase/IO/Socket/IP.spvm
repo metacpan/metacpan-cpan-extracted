@@ -1,0 +1,1643 @@
+class TestCase::IO::Socket::IP {
+  use IO::Socket;
+  use IO::Socket::IP;
+  use IO::Socket::UNIX;
+  use Go::WaitGroup;
+  use Go;
+  use Fn;
+  use Sys::Socket::Constant as SOCKET_C;
+  use Sys::OS;
+  use Sys::Signal;
+  use Sys::Signal::Constant as SIGNAL;
+  use Test::Server::Echo;
+  use Go::Timer;
+  
+  our $LOCALHOST : string;
+  our $LOCALHOST_V6 : string;
+  INIT {
+    unless (Sys::OS->is_windows) {
+      Sys::Signal->signal(SIGNAL->SIGPIPE, Sys::Signal->SIG_IGN);
+    }
+    
+    $LOCALHOST = "127.0.0.1";
+    $LOCALHOST_V6 = "::1";
+  }
+  
+  static method ipv4_new : int () {
+    
+    return Go->start(method : int () {
+      my $ok = 1;
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $stop_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel, $stop_server_ch : Go::Channel] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          LocalAddr => $LOCALHOST,
+          Listen    => 5,
+          ReuseAddr => 1,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        Go->go([$stop_server_ch : Go::Channel, $server_socket : IO::Socket::IP] method : void () {
+          $stop_server_ch->read;
+          $server_socket->close;
+        });
+        
+        while (1) {
+          eval { $server_socket->accept(Go->bg); }
+          if ($@) {
+            last;
+          }
+        }
+      });
+      
+      $wait_server_start_ch->read;
+      my $port = $port_ref->[0];
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST, PeerPort => $port});
+        
+        unless ($socket is_type IO::Socket::IP) {
+          diag;
+          $ok = 0;
+        }
+        
+        unless ($socket->connected) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST, PeerPort => $port, Context => Go->bg});
+        
+        unless ($socket is_type IO::Socket::IP) {
+          diag;
+          $ok = 0;
+        }
+        
+        unless ($socket->connected) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      # Proto
+      {
+        # IPPROTO_UDP
+        {
+          my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST, PeerPort => $port, Type => SOCKET_C->SOCK_DGRAM, Proto => SOCKET_C->IPPROTO_UDP});
+          
+          unless ($socket->protocol == SOCKET_C->IPPROTO_UDP) {
+            diag;
+            $ok = 0;
+          }
+          
+          unless ($socket->socktype == SOCKET_C->SOCK_DGRAM) {
+            diag;
+            $ok = 0;
+          }
+        }
+      }
+      
+      # Options
+      {
+        # ReuseAddr
+        {
+          my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST, PeerPort => $port, ReuseAddr => 1});
+          
+          my $ret = Sys->getsockopt($socket->fileno, SOCKET_C->SOL_SOCKET, SOCKET_C->SO_REUSEADDR);
+          
+          unless ($ret) {
+            diag;
+            $ok = 0;
+          }
+        }
+        
+        # ReusePort
+        if (Sys::OS->is_windows) {
+          diag "[Skip Test]Windows do not support SO_REUSEPORT.";
+        }
+        else {
+          my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST, PeerPort => $port, ReusePort => 1});
+          
+          my $ret = Sys->getsockopt($socket->fileno, SOCKET_C->SOL_SOCKET, SOCKET_C->SO_REUSEPORT);
+          
+          unless ($ret) {
+            diag;
+            $ok = 0;
+          }
+        }
+        
+        # Broadcast
+        {
+          my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST, PeerPort => $port, Type => SOCKET_C->SOCK_DGRAM, Broadcast => 1});
+          
+          my $ret = Sys->getsockopt($socket->fileno, SOCKET_C->SOL_SOCKET, SOCKET_C->SO_BROADCAST);
+          
+          unless ($ret) {
+            diag;
+            $ok = 0;
+          }
+        }
+      }
+      
+      # Exceptions
+      {
+        eval { my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST, Listen => 1}); }
+        
+        unless ($@) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      $stop_server_ch->write(1);
+      $wg->wait;
+      
+      return $ok;
+    });
+  }
+  
+  static method ipv4_peerhost : int () {
+    
+    return Go->start(method : int () {
+      my $ok = 1;
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $stop_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel, $stop_server_ch : Go::Channel] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          LocalAddr => $LOCALHOST,
+          Listen    => 5,
+          ReuseAddr => 1,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        Go->go([$stop_server_ch : Go::Channel, $server_socket : IO::Socket::IP] method : void () {
+          $stop_server_ch->read;
+          $server_socket->close;
+        });
+        
+        eval { $server_socket->accept(Go->bg); }
+      });
+      
+      $wait_server_start_ch->read;
+      my $port = $port_ref->[0];
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST, PeerPort => $port});
+        
+        my $peerhost = $socket->peerhost;
+        
+        unless ($peerhost eq $LOCALHOST) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      $stop_server_ch->write(1);
+      $wg->wait;
+      
+      return $ok;
+    });
+  }
+  
+  static method ipv4_peerport : int () {
+    
+    return Go->start(method : int () {
+      my $ok = 1;
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $stop_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel, $stop_server_ch : Go::Channel] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          LocalAddr => $LOCALHOST,
+          Listen    => 5,
+          ReuseAddr => 1,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        Go->go([$stop_server_ch : Go::Channel, $server_socket : IO::Socket::IP] method : void () {
+          $stop_server_ch->read;
+          $server_socket->close;
+        });
+        
+        eval { $server_socket->accept(Go->bg); }
+      });
+      
+      $wait_server_start_ch->read;
+      my $port = $port_ref->[0];
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST, PeerPort => $port});
+        
+        my $peerport = $socket->peerport;
+        
+        unless ($peerport == $port) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      $stop_server_ch->write(1);
+      $wg->wait;
+      
+      return $ok;
+    });
+  }
+  
+  static method ipv4_sockhost : int () {
+    
+    return Go->start(method : int () {
+      my $ok = 1;
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $stop_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel, $stop_server_ch : Go::Channel] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          LocalAddr => $LOCALHOST,
+          Listen    => 5,
+          ReuseAddr => 1,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        Go->go([$stop_server_ch : Go::Channel, $server_socket : IO::Socket::IP] method : void () {
+          $stop_server_ch->read;
+          $server_socket->close;
+        });
+        
+        eval { $server_socket->accept(Go->bg); }
+      });
+      
+      $wait_server_start_ch->read;
+      my $port = $port_ref->[0];
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST, PeerPort => $port});
+        
+        my $sockhost = $socket->sockhost;
+        
+        unless ($sockhost eq $LOCALHOST) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      $stop_server_ch->write(1);
+      $wg->wait;
+      
+      return $ok;
+    });
+  }
+  
+  static method ipv4_sockport : int () {
+    
+    return Go->start(method : int () {
+      my $ok = 1;
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $stop_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel, $stop_server_ch : Go::Channel] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          LocalAddr => $LOCALHOST,
+          Listen    => 5,
+          ReuseAddr => 1,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        Go->go([$stop_server_ch : Go::Channel, $server_socket : IO::Socket::IP] method : void () {
+          $stop_server_ch->read;
+          $server_socket->close;
+        });
+        
+        eval { $server_socket->accept(Go->bg); }
+      });
+      
+      $wait_server_start_ch->read;
+      my $port = $port_ref->[0];
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST, PeerPort => $port});
+        
+        my $sockport = $socket->sockport;
+        
+        unless ($sockport > 0) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      $stop_server_ch->write(1);
+      $wg->wait;
+      
+      return $ok;
+    });
+  }
+  
+  static method ipv4_sockaddr : int () {
+    
+    return Go->start(method : int () {
+      my $ok = 1;
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $stop_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel, $stop_server_ch : Go::Channel] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          LocalAddr => $LOCALHOST,
+          Listen    => 5,
+          ReuseAddr => 1,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        Go->go([$stop_server_ch : Go::Channel, $server_socket : IO::Socket::IP] method : void () {
+          $stop_server_ch->read;
+          $server_socket->close;
+        });
+        
+        eval { $server_socket->accept(Go->bg); }
+      });
+      
+      $wait_server_start_ch->read;
+      my $port = $port_ref->[0];
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST, PeerPort => $port});
+        
+        my $sockaddr = $socket->sockaddr;
+        
+        unless ($sockaddr is_type Sys::Socket::In_addr) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      $stop_server_ch->write(1);
+      $wg->wait;
+      
+      return $ok;
+    });
+  }
+  
+  static method ipv4_peeraddr : int () {
+    
+    return Go->start(method : int () {
+      my $ok = 1;
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $stop_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel, $stop_server_ch : Go::Channel] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          LocalAddr => $LOCALHOST,
+          Listen    => 5,
+          ReuseAddr => 1,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        Go->go([$stop_server_ch : Go::Channel, $server_socket : IO::Socket::IP] method : void () {
+          $stop_server_ch->read;
+          $server_socket->close;
+        });
+        
+        eval { $server_socket->accept(Go->bg); }
+      });
+      
+      $wait_server_start_ch->read;
+      my $port = $port_ref->[0];
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST, PeerPort => $port});
+        
+        my $peeraddr = $socket->peeraddr;
+        
+        unless ($peeraddr is_type Sys::Socket::In_addr) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      $stop_server_ch->write(1);
+      $wg->wait;
+      
+      return $ok;
+    });
+  }
+  
+  static method ipv6_new : int () {
+    
+    return Go->start(method : int () {
+      my $ok = 1;
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $stop_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel, $stop_server_ch : Go::Channel] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          Domain => SOCKET_C->AF_INET6,
+          LocalAddr => $LOCALHOST_V6,
+          Listen    => 5,
+          ReuseAddr => 1,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        Go->go([$stop_server_ch : Go::Channel, $server_socket : IO::Socket::IP] method : void () {
+          $stop_server_ch->read;
+          $server_socket->close;
+        });
+        
+        eval { $server_socket->accept(Go->bg); }
+      });
+      
+      $wait_server_start_ch->read;
+      my $port = $port_ref->[0];
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST_V6, PeerPort => $port, Domain => SOCKET_C->AF_INET6});
+        
+        unless ($socket is_type IO::Socket::IP) {
+          diag;
+          $ok = 0;
+        }
+        
+        unless ($socket->connected) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST_V6, PeerPort => $port, Domain => SOCKET_C->AF_INET6, V6Only => 1});
+        
+        my $ret = Sys->getsockopt($socket->fileno, SOCKET_C->IPPROTO_IPV6, SOCKET_C->IPV6_V6ONLY);
+        
+        unless ($ret) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      $stop_server_ch->write(1);
+      $wg->wait;
+      
+      return $ok;
+    });
+  }
+  
+  static method ipv6_peerhost : int () {
+    
+    return Go->start(method : int () {
+      my $ok = 1;
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $stop_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel, $stop_server_ch : Go::Channel] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          Domain => SOCKET_C->AF_INET6,
+          LocalAddr => $LOCALHOST_V6,
+          Listen    => 5,
+          ReuseAddr => 1,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        Go->go([$stop_server_ch : Go::Channel, $server_socket : IO::Socket::IP] method : void () {
+          $stop_server_ch->read;
+          $server_socket->close;
+        });
+        
+        eval { $server_socket->accept(Go->bg); }
+      });
+      
+      $wait_server_start_ch->read;
+      my $port = $port_ref->[0];
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST_V6, PeerPort => $port, Domain => SOCKET_C->AF_INET6});
+        
+        unless ($socket is_type IO::Socket::IP) {
+          diag;
+          $ok = 0;
+        }
+        
+        unless ($socket->connected) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST_V6, PeerPort => $port, Domain => SOCKET_C->AF_INET6});
+        
+        my $peerhost = $socket->peerhost;
+        
+        unless ($peerhost eq $LOCALHOST_V6) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      $stop_server_ch->write(1);
+      $wg->wait;
+      
+      return $ok;
+    });
+  }
+  
+  static method ipv6_peerport : int () {
+    
+    return Go->start(method : int () {
+      my $ok = 1;
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $stop_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel, $stop_server_ch : Go::Channel] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          Domain => SOCKET_C->AF_INET6,
+          LocalAddr => $LOCALHOST_V6,
+          Listen    => 5,
+          ReuseAddr => 1,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        Go->go([$stop_server_ch : Go::Channel, $server_socket : IO::Socket::IP] method : void () {
+          $stop_server_ch->read;
+          $server_socket->close;
+        });
+        
+        eval { $server_socket->accept(Go->bg); }
+      });
+      
+      $wait_server_start_ch->read;
+      my $port = $port_ref->[0];
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST_V6, PeerPort => $port, Domain => SOCKET_C->AF_INET6});
+        
+        my $peerport = $socket->peerport;
+        
+        unless ($peerport == $port) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      $stop_server_ch->write(1);
+      $wg->wait;
+      
+      return $ok;
+    });
+  }
+  
+  static method ipv6_sockhost : int () {
+    
+    return Go->start(method : int () {
+      my $ok = 1;
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $stop_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel, $stop_server_ch : Go::Channel] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          Domain => SOCKET_C->AF_INET6,
+          LocalAddr => $LOCALHOST_V6,
+          Listen    => 5,
+          ReuseAddr => 1,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        Go->go([$stop_server_ch : Go::Channel, $server_socket : IO::Socket::IP] method : void () {
+          $stop_server_ch->read;
+          $server_socket->close;
+        });
+        
+        eval { $server_socket->accept(Go->bg); }
+      });
+      
+      $wait_server_start_ch->read;
+      my $port = $port_ref->[0];
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST_V6, PeerPort => $port, Domain => SOCKET_C->AF_INET6});
+        
+        my $sockhost = $socket->sockhost;
+        
+        unless ($sockhost eq $LOCALHOST_V6) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      $stop_server_ch->write(1);
+      $wg->wait;
+      
+      return $ok;
+    });
+  }
+  
+  static method ipv6_sockport : int () {
+    
+    return Go->start(method : int () {
+      my $ok = 1;
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $stop_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel, $stop_server_ch : Go::Channel] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          Domain => SOCKET_C->AF_INET6,
+          LocalAddr => $LOCALHOST_V6,
+          Listen    => 5,
+          ReuseAddr => 1,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        Go->go([$stop_server_ch : Go::Channel, $server_socket : IO::Socket::IP] method : void () {
+          $stop_server_ch->read;
+          $server_socket->close;
+        });
+        
+        eval { $server_socket->accept(Go->bg); }
+      });
+      
+      $wait_server_start_ch->read;
+      my $port = $port_ref->[0];
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST_V6, PeerPort => $port, Domain => SOCKET_C->AF_INET6});
+        
+        my $sockport = $socket->sockport;
+        
+        unless ($sockport > 0) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      $stop_server_ch->write(1);
+      $wg->wait;
+      
+      return $ok;
+    });
+  }
+  
+  static method ipv6_peeraddr : int () {
+    
+    return Go->start(method : int () {
+      my $ok = 1;
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $stop_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel, $stop_server_ch : Go::Channel] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          Domain => SOCKET_C->AF_INET6,
+          LocalAddr => $LOCALHOST_V6,
+          Listen    => 5,
+          ReuseAddr => 1,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        Go->go([$stop_server_ch : Go::Channel, $server_socket : IO::Socket::IP] method : void () {
+          $stop_server_ch->read;
+          $server_socket->close;
+        });
+        
+        eval { $server_socket->accept(Go->bg); }
+      });
+      
+      $wait_server_start_ch->read;
+      my $port = $port_ref->[0];
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST_V6, PeerPort => $port, Domain => SOCKET_C->AF_INET6});
+        
+        my $peeraddr = $socket->peeraddr;
+        
+        unless ($peeraddr is_type Sys::Socket::In6_addr) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      $stop_server_ch->write(1);
+      $wg->wait;
+      
+      return $ok;
+    });
+  }
+  
+  static method ipv6_sockaddr : int () {
+    
+    return Go->start(method : int () {
+      my $ok = 1;
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $stop_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel, $stop_server_ch : Go::Channel] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          Domain => SOCKET_C->AF_INET6,
+          LocalAddr => $LOCALHOST_V6,
+          Listen    => 5,
+          ReuseAddr => 1,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        Go->go([$stop_server_ch : Go::Channel, $server_socket : IO::Socket::IP] method : void () {
+          $stop_server_ch->read;
+          $server_socket->close;
+        });
+        
+        eval { $server_socket->accept(Go->bg); }
+      });
+      
+      $wait_server_start_ch->read;
+      my $port = $port_ref->[0];
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST_V6, PeerPort => $port, Domain => SOCKET_C->AF_INET6});
+        
+        my $sockaddr = $socket->sockaddr;
+        
+        unless ($sockaddr is_type Sys::Socket::In6_addr) {
+          diag;
+          $ok = 0;
+        }
+      }
+      
+      $stop_server_ch->write(1);
+      $wg->wait;
+      
+      return $ok;
+    });
+  }
+  
+  static method accept : int () {
+    
+    return Go->start(method : int () {
+      my $ok = 1;
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          LocalAddr => $LOCALHOST,
+          Listen    => 5,
+          ReuseAddr => 1,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        my $client_socket = $server_socket->accept(Go->bg);
+        
+        while (1) {
+          my $data = (mutable string)new_string_len 1;
+          my $read_length = $client_socket->sysread(Go->bg, $data, length $data);
+          
+          if ($read_length > 0) {
+            $client_socket->syswrite(Go->bg, $data);
+          }
+          else {
+            last;
+          }
+        }
+      });
+      
+      $wait_server_start_ch->read;
+      
+      {
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $LOCALHOST, PeerPort => $port_ref->[0]});
+        
+        my $write_data = "abc\n";
+        $socket->syswrite(Go->bg, $write_data);
+        
+        my $string_buffer = StringBuffer->new;
+        my $read_data = (mutable string)new_string_len 1;
+        
+        while (1) {
+          my $read_length = $socket->sysread(Go->bg, $read_data);
+          
+          if ($read_length > 0) {
+            $string_buffer->push($read_data);
+          }
+          
+          if ($read_data eq "\n") {
+            last;
+          }
+        }
+        
+        unless ($string_buffer->to_string eq "abc\n") {
+          $ok = 0;
+        }
+      }
+      
+      $wg->wait;
+      
+      return $ok;
+    });
+  }
+  
+  static method ipv6_extra : int () {
+    
+    return Go->start(method : int () {
+      my $server = Test::Server::Echo->new({
+        Context => Go->bg,
+        LocalAddr => "::1",
+      });
+      
+      Fn->defer([$server : Test::Server::Echo] method : void () {
+        $server->stop;
+      });
+      
+      Go->go([$server : Test::Server::Echo] method : void () {
+        $server->start;
+      });
+      
+      $server->wait_start;
+      my $port = $server->port;
+      
+      # Basic test
+      {
+        my $host = "::1";
+        my $socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          PeerAddr => $host,
+          PeerPort => $port,
+        });
+        
+        unless ($socket is_type IO::Socket::IP) {
+          diag "socket type check failed";
+          return 0;
+        }
+        
+        my $write_data = "Hello IPv6 Echo 1";
+        $socket->syswrite(Go->bg, $write_data);
+        
+        $socket->shutdown(SOCKET_C->SHUT_WR);
+        
+        my $read_data = (mutable string)new_string_len 1000;
+        my $read_length = $socket->sysread(Go->bg, $read_data);
+        
+        unless ($read_length > 0 && $read_length < 1000) {
+          diag $read_length;
+          return 0;
+        }
+        
+        Fn->shorten_null_char($read_data);
+        
+        my $content = $read_data;
+        
+        unless ($content eq $write_data) {
+          diag dump $content;
+          return 0;
+        }
+        
+        $socket->close;
+      }
+      
+      # Auto socket close test
+      {
+        my $host = "::1";
+        my $socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          PeerAddr => $host,
+          PeerPort => $port,
+        });
+        
+        my $write_data = "Hello IPv6 Echo 2";
+        $socket->syswrite(Go->bg, $write_data);
+        
+        $socket->shutdown(SOCKET_C->SHUT_WR);
+        
+        my $read_data = (mutable string)new_string_len 1000;
+        my $read_length = $socket->sysread(Go->bg, $read_data);
+        
+        unless ($read_length > 0 && $read_length < 1000) {
+          diag $read_length;
+          return 0;
+        }
+        
+        Fn->shorten_null_char($read_data);
+        
+        my $content = $read_data;
+        
+        unless ($content eq $write_data) {
+          diag dump $content;
+          return 0;
+        }
+      }
+      
+      return 1;
+    });
+  }
+  
+  static method udp : int () {
+    
+    return Go->start(method : int () {
+      my $ok = 1;
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $stop_server_ch = Go->make;
+      my $port_ref = [-1];
+      my $ok_ref = [$ok];
+      
+      # Server goroutine
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel, $stop_server_ch : Go::Channel, $ok_ref : int[]] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          LocalAddr => $LOCALHOST,
+          Type      => SOCKET_C->SOCK_DGRAM,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        Go->go([$stop_server_ch : Go::Channel, $server_socket : IO::Socket::IP] method : void () {
+          $stop_server_ch->read;
+          $server_socket->close;
+        });
+        
+        # Handle 2 packet exchanges
+        my $i = 0;
+        while ($i < 2) {
+          my $buffer = (mutable string)new_string_len 1024;
+          my $peer : Sys::Socket::Sockaddr;
+          
+          while (1) {
+            eval {
+              $peer = $server_socket->recv(Go->bg, $buffer, length $buffer);
+            };
+            if ($@) {
+              my $errno = Sys::Socket::Errno->errno;
+              if ($errno == Sys::Socket::Errno->ECONNRESET) {
+                next;
+              }
+              $ok_ref->[0] = 0;
+              last;
+            }
+            last;
+          }
+          
+          unless ($ok_ref->[0]) {
+            last;
+          }
+          
+          my $read_length = length $buffer;
+          if ($read_length > 0) {
+            my $message = Fn->substr($buffer, 0, $read_length);
+            my $sent_length = -1;
+            
+            while (1) {
+              eval {
+                $sent_length = $server_socket->send(Go->bg, $message, 0, $peer);
+              };
+              if ($@) {
+                my $errno = Sys::Socket::Errno->errno;
+                if ($errno == Sys::Socket::Errno->ECONNRESET) {
+                  next;
+                }
+                $ok_ref->[0] = 0;
+                last;
+              }
+              last;
+            }
+            
+            unless ($ok_ref->[0]) {
+              last;
+            }
+          }
+          
+          $i++;
+        }
+      });
+      
+      $wait_server_start_ch->read;
+      my $port = $port_ref->[0];
+      
+      {
+        my $socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          PeerAddr => $LOCALHOST,
+          PeerPort => $port,
+          Type     => SOCKET_C->SOCK_DGRAM,
+        });
+        
+        # Perform 2 packet read/write exchanges
+        my $i = 0;
+        while ($i < 2) {
+          my $write_data = "packet " . ($i + 1) . "\n";
+          my $sent_length = -1;
+          
+          while (1) {
+            eval {
+              $sent_length = $socket->send(Go->bg, $write_data);
+            };
+            if ($@) {
+              my $errno = Sys::Socket::Errno->errno;
+              if ($errno == Sys::Socket::Errno->ECONNRESET) {
+                next;
+              }
+              $ok_ref->[0] = 0;
+              last;
+            }
+            last;
+          }
+          
+          unless ($ok_ref->[0]) {
+            last;
+          }
+          
+          my $read_data = (mutable string)new_string_len 1024;
+          
+          while (1) {
+            eval {
+              $socket->recv(Go->bg, $read_data, length $read_data);
+            };
+            if ($@) {
+              my $errno = Sys::Socket::Errno->errno;
+              if ($errno == Sys::Socket::Errno->ECONNRESET) {
+                next;
+              }
+              $ok_ref->[0] = 0;
+              last;
+            }
+            last;
+          }
+          
+          unless ($ok_ref->[0]) {
+            last;
+          }
+          
+          my $read_length = length $read_data;
+          if ($read_length > 0) {
+            my $response = Fn->substr($read_data, 0, $read_length);
+            unless ($response eq $write_data) {
+              $ok_ref->[0] = 0;
+            }
+          }
+          
+          $i++;
+        }
+      }
+      
+      $stop_server_ch->write(1);
+      $wg->wait;
+      
+      return $ok_ref->[0];
+    });
+  }
+  
+  static method udp_send : int () {
+    
+    return Go->start(method : int () {
+      my $wg = Go->new_wait_group(1);
+      my $wait_server_start_ch = Go->make;
+      my $stop_server_ch = Go->make;
+      my $port_ref = [-1];
+      my $ok_ref = [1];
+      
+      # Server goroutine
+      Go->go([$wg : Go::WaitGroup, $port_ref : int[], $wait_server_start_ch : Go::Channel, $stop_server_ch : Go::Channel, $ok_ref : int[]] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $server_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          LocalAddr => $LOCALHOST,
+          Type      => SOCKET_C->SOCK_DGRAM,
+        });
+        
+        $port_ref->[0] = $server_socket->sockport;
+        $wait_server_start_ch->write(1);
+        
+        Go->go([$stop_server_ch : Go::Channel, $server_socket : IO::Socket::IP] method : void () {
+          $stop_server_ch->read;
+          $server_socket->close;
+        });
+        
+        # Handle 2 packet exchanges
+        for (my $i = 0; $i < 2; $i++) {
+          my $buffer = (mutable string)new_string_len 1024;
+          my $peer = $server_socket->recv(Go->bg, $buffer, length $buffer);
+          
+          my $read_length = length $buffer;
+          if ($read_length > 0) {
+            my $message = Fn->substr($buffer, 0, $read_length);
+            $server_socket->send(Go->bg, $message, 0, $peer);
+          }
+          else {
+            $ok_ref->[0] = 0;
+            last;
+          }
+        }
+      });
+      
+      $wait_server_start_ch->read;
+      my $port = $port_ref->[0];
+      
+      {
+        my $socket = IO::Socket::IP->new({
+          Context  => Go->bg,
+          PeerAddr => $LOCALHOST,
+          PeerPort => $port,
+          Type     => SOCKET_C->SOCK_DGRAM,
+        });
+        
+        # Perform 2 packet read/write exchanges using send
+        for (my $i = 0; $i < 2; $i++) {
+          my $write_data = "packet " . ($i + 1) . "\n";
+          $socket->send(Go->bg, $write_data);
+          
+          my $read_data = (mutable string)new_string_len 1024;
+          $socket->recv(Go->bg, $read_data, length $read_data);
+          
+          my $read_length = length $read_data;
+          if ($read_length > 0) {
+            my $response = Fn->substr($read_data, 0, $read_length);
+            unless ($response eq $write_data) {
+              $ok_ref->[0] = 0;
+            }
+          }
+          else {
+            $ok_ref->[0] = 0;
+          }
+        }
+      }
+      
+      $stop_server_ch->write(1);
+      $wg->wait;
+      
+      return $ok_ref->[0];
+    });
+  }
+  
+  static method connect_deadline : int () {
+    
+    return Go->start(method : int () {
+      my $start_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$port_ref : int[], $start_server_ch : Go::Channel] method : void () {
+        eval {
+          my $listen_socket = IO::Socket::IP->new({
+            Context => Go->bg,
+            LocalAddr => $LOCALHOST,
+            Listen => 5,
+            ReuseAddr => 1,
+          });
+          
+          $port_ref->[0] = $listen_socket->sockport;
+          $start_server_ch->write(1);
+          
+          eval {
+            my $client_socket = $listen_socket->accept(Go->bg);
+            if ($client_socket) { $client_socket->close; }
+          };
+          
+          $listen_socket->close;
+        }
+        if ($@) { diag "Server error: " . $@; }
+      });
+      
+      $start_server_ch->read;
+      my $port = $port_ref->[0];
+      
+      # Create a context with a negative timeout to ensure an immediate connection timeout
+      my $ctx_derived = Go->bg->with_timeout_sec(-1.0);
+      my $ctx = $ctx_derived->context;
+      
+      my $socket = (IO::Socket::IP)undef;
+      eval {
+        $socket = IO::Socket::IP->new({
+          Context => $ctx,
+          PeerAddr => $LOCALHOST,
+          PeerPort => $port,
+        });
+      }
+      
+      if ($@) {
+        # Check if the error is Go::Context::Error::DeadlineExceeded
+        unless ($@ isa Go::Context::Error::DeadlineExceeded) {
+          diag "Unexpected error: " . $@;
+          return 0;
+        }
+      }
+      else {
+        diag "Connection unexpectedly succeeded despite an expired context.";
+        if ($socket) { $socket->close; }
+        return 0;
+      }
+      
+      return 1;
+    });
+  }
+  
+  static method read_deadline : int () {
+    
+    return Go->start(method : int () {
+      my $start_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$port_ref : int[], $start_server_ch : Go::Channel] method : void () {
+        eval {
+          my $listen_socket = IO::Socket::IP->new({
+            Context => Go->bg,
+            LocalAddr => $LOCALHOST,
+            Listen => 5,
+            ReuseAddr => 1,
+          });
+          
+          $port_ref->[0] = $listen_socket->sockport;
+          $start_server_ch->write(1);
+          
+          my $client_socket = $listen_socket->accept(Go->bg);
+          
+          Go::Timer->sleep(Go::Duration_1l->new_from_sec(1.0));
+          
+          $client_socket->close;
+          $listen_socket->close;
+        }
+        if ($@) { diag "Server error: " . $@; }
+      });
+      
+      $start_server_ch->read;
+      my $port = $port_ref->[0];
+      
+      eval {
+        # Connect to the server
+        my $socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          PeerAddr => $LOCALHOST,
+          PeerPort => $port,
+        });
+        
+        # Create a context with a short timeout for sysread
+        my $ctx_derived = Go->bg->with_timeout_sec(0.5);
+        my $ctx = $ctx_derived->context;
+        
+        my $buffer = (mutable string)new_string_len 1024;
+        $socket->sysread($ctx, $buffer);
+        
+        diag "sysread unexpectedly succeeded or returned 0 before timeout.";
+        $socket->close;
+        return 0;
+      }
+      if ($@) {
+        # Check if the error is Go::Context::Error::DeadlineExceeded
+        unless ($@ isa Go::Context::Error::DeadlineExceeded) {
+          diag "Unexpected error type: " . $@;
+          return 0;
+        }
+      }
+      
+      return 1;
+    });
+  }
+  
+  static method write_deadline : int () {
+    
+    return Go->start(method : int () {
+      my $start_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$port_ref : int[], $start_server_ch : Go::Channel] method : void () {
+        eval {
+          my $listen_socket = IO::Socket::IP->new({
+            Context => Go->bg,
+            LocalAddr => $LOCALHOST,
+            Listen => 5,
+            ReuseAddr => 1,
+          });
+          
+          $port_ref->[0] = $listen_socket->sockport;
+          $start_server_ch->write(1);
+          
+          my $client_socket = $listen_socket->accept(Go->bg);
+          
+          # Keep connection alive longer than client timeout
+          Go::Timer->sleep(Go::Duration_1l->new_from_sec(2.0));
+          
+          $client_socket->close;
+          $listen_socket->close;
+        }
+        if ($@) { diag "Server error: " . $@; }
+      });
+      
+      $start_server_ch->read;
+      my $port = $port_ref->[0];
+      
+      eval {
+        my $socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          PeerAddr => $LOCALHOST,
+          PeerPort => $port,
+        });
+        
+        # Create a context with a short timeout
+        my $ctx_derived = Go->bg->with_timeout_sec(0.5);
+        my $ctx = $ctx_derived->context;
+        
+        # Repeatedly send payload
+        my $payload = Fn->repeat("a", 8192);
+        
+        while (1) {
+          $socket->syswrite($ctx, $payload);
+        }
+      }
+      if ($@) {
+        unless ($@ isa Go::Context::Error::DeadlineExceeded) {
+          diag "Unexpected error: " . $@;
+          return 0;
+        }
+      } else {
+        diag "Exited loop without exception";
+        return 0;
+      }
+      
+      return 1;
+    });
+  }
+  
+  static method accept_deadline : int () {
+    
+    return Go->start(method : int () {
+      eval {
+        my $listen_socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          LocalAddr => $LOCALHOST,
+          Listen => 5,
+          ReuseAddr => 1,
+        });
+        
+        # Create a context with a short timeout for accept
+        my $ctx_derived = Go->bg->with_timeout_sec(0.5);
+        my $ctx = $ctx_derived->context;
+        
+        my $client_socket = $listen_socket->accept($ctx);
+        
+        diag "accept unexpectedly succeeded before timeout.";
+        if ($client_socket) { $client_socket->close; }
+        $listen_socket->close;
+        return 0;
+      }
+      if ($@) {
+        unless ($@ isa Go::Context::Error::DeadlineExceeded) {
+          diag "Unexpected error type in accept: " . $@;
+          return 0;
+        }
+      }
+      
+      return 1;
+    });
+  }
+  
+  static method read_deadline_specific : int () {
+    
+    return Go->start(method : int () {
+      my $start_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$port_ref : int[], $start_server_ch : Go::Channel] method : void () {
+        eval {
+          my $listen_socket = IO::Socket::IP->new({
+            Context => Go->bg,
+            LocalAddr => $LOCALHOST,
+            Listen => 5,
+            ReuseAddr => 1,
+          });
+          
+          $port_ref->[0] = $listen_socket->sockport;
+          $start_server_ch->write(1);
+          
+          my $client_socket = $listen_socket->accept(Go->bg);
+          
+          Go::Timer->sleep(Go::Duration_1l->new_from_sec(1.0));
+          
+          $client_socket->close;
+          $listen_socket->close;
+        }
+        if ($@) { diag "Server error: " . $@; }
+      });
+      
+      $start_server_ch->read;
+      my $port = $port_ref->[0];
+      
+      eval {
+        my $socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          PeerAddr => $LOCALHOST,
+          PeerPort => $port,
+        });
+        
+        my $ctx_derived = Go->bg->with_timeout_sec(0.3);
+        my $ctx = $ctx_derived->context;
+        
+        my $buffer = (mutable string)new_string_len 1024;
+        $socket->sysread($ctx, $buffer);
+        
+        diag "sysread unexpectedly succeeded before timeout.";
+        return 0;
+      }
+      if ($@) {
+        unless ($@ isa Go::Context::Error::DeadlineExceeded) {
+          diag "Unexpected error type in sysread: " . $@;
+          return 0;
+        }
+      }
+      
+      return 1;
+    });
+  }
+  
+  static method write_deadline_specific : int () {
+    
+    return Go->start(method : int () {
+      my $start_server_ch = Go->make;
+      my $port_ref = [-1];
+      
+      Go->go([$port_ref : int[], $start_server_ch : Go::Channel] method : void () {
+        eval {
+          my $listen_socket = IO::Socket::IP->new({
+            Context => Go->bg,
+            LocalAddr => $LOCALHOST,
+            Listen => 5,
+            ReuseAddr => 1,
+          });
+          
+          $port_ref->[0] = $listen_socket->sockport;
+          $start_server_ch->write(1);
+          
+          my $client_socket = $listen_socket->accept(Go->bg);
+          
+          Go::Timer->sleep(Go::Duration_1l->new_from_sec(1.5));
+          
+          $client_socket->close;
+          $listen_socket->close;
+        }
+        if ($@) { diag "Server error: " . $@; }
+      });
+      
+      $start_server_ch->read;
+      my $port = $port_ref->[0];
+      
+      eval {
+        my $socket = IO::Socket::IP->new({
+          Context => Go->bg,
+          PeerAddr => $LOCALHOST,
+          PeerPort => $port,
+        });
+        
+        my $ctx_derived = Go->bg->with_timeout_sec(0.3);
+        my $ctx = $ctx_derived->context;
+        
+        my $payload = Fn->repeat("a", 8192);
+        while (1) {
+          $socket->syswrite($ctx, $payload);
+        }
+      }
+      if ($@) {
+        unless ($@ isa Go::Context::Error::DeadlineExceeded) {
+          diag "Unexpected error type in syswrite: " . $@;
+          return 0;
+        }
+      } else {
+        return 0;
+      }
+      
+      return 1;
+    });
+  }
+  
+}

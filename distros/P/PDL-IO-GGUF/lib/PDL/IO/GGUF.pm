@@ -9,7 +9,7 @@ use PDL::Core ();
 use PDL::Lite ();
 use PDL::Types ();
 
-our $VERSION   = '0.015';
+our $VERSION   = '0.016';
 our @EXPORT_OK = qw(rgguf wgguf gguf_header);
 
 # GGUF v3 constants
@@ -127,7 +127,7 @@ sub _parse_header_fh {
     for (1 .. $tensor_count) {
         my $name   = _read_str($fh, $file_size);
         my $n_dims = unpack('L<', _read_exact($fh, 4));
-        croak "GGUF tensor '$name' n_dims $n_dims exceeds limit"
+        croak "GGUF ndarray '$name' n_dims $n_dims exceeds limit"
             if $n_dims > MAX_NDIMS;
         my @dims;
         for (1 .. $n_dims) {
@@ -177,24 +177,24 @@ sub rgguf {
     my %out;
     for my $t (@{ $hdr->{tensors} }) {
         my $spec = $GGML_TO_PDL{ $t->{type} }
-            // croak "Unsupported GGML tensor type $t->{type} for '$t->{name}'";
+            // croak "Unsupported GGML ndarray type $t->{type} for '$t->{name}'";
         my ($pdl_type, $elem_bytes) = @{$spec};
         my $nelem = 1;
         for my $d (@{ $t->{dims} }) {
-            croak "Invalid dimension $d for tensor '$t->{name}'" if $d < 0;
-            croak "Element count overflow for tensor '$t->{name}'"
+            croak "Invalid dimension $d for ndarray '$t->{name}'" if $d < 0;
+            croak "Element count overflow for ndarray '$t->{name}'"
                 if $d > 0 && $nelem > int(MAX_SAFE_INT / $d);
             $nelem *= $d;
         }
-        croak "Byte size overflow for tensor '$t->{name}'"
+        croak "Byte size overflow for ndarray '$t->{name}'"
             if $nelem > int(MAX_SAFE_INT / $elem_bytes);
         my $byte_len = $nelem * $elem_bytes;
 
         my $offset = $t->{offset};
-        croak "Invalid tensor offset for '$t->{name}'"
+        croak "Invalid ndarray offset for '$t->{name}'"
             if $offset < 0 || $offset > $file_size;
         my $abs_offset = $hdr->{data_offset} + $offset;
-        croak "Tensor '$t->{name}' exceeds file size ($abs_offset + $byte_len > $file_size)"
+        croak "Ndarray '$t->{name}' exceeds file size ($abs_offset + $byte_len > $file_size)"
             if $abs_offset > $file_size || $byte_len > $file_size - $abs_offset;
 
         seek($fh, $abs_offset, 0) or croak "seek failed: $!";
@@ -220,7 +220,7 @@ sub rgguf {
 
 sub wgguf {
     my ($file, $tensors, $metadata) = @_;
-    croak 'Filename and tensor hashref required'
+    croak 'Filename and ndarray hashref required'
         unless defined $file && ref($tensors) eq 'HASH';
 
     my %explicit_meta = (ref($metadata) eq 'HASH') ? %{$metadata} : ();
@@ -365,23 +365,23 @@ metadata hashref to C<wgguf>:
 
 =head2 2. Inspect Header Metadata Without Loading Payloads
 
-Use C<gguf_header> to inspect the GGUF version, key-value metadata, and tensor
+Use C<gguf_header> to inspect the GGUF version, key-value metadata, and ndarray
 directory (names, dimensions, GGML types, and byte offsets) without reading
-tensor data into memory:
+ndarray data into memory:
 
     my $hdr = gguf_header($path);
     print 'GGUF version: ', $hdr->{version}, "\n";
     print 'Architecture: ', $hdr->{metadata}{'general.architecture'}, "\n";
 
     for my $t (@{ $hdr->{tensors} }) {
-        printf "Tensor %-24s dims=[%s] offset=%d\n",
+        printf "Ndarray %-24s dims=[%s] offset=%d\n",
             $t->{name}, join('x', @{ $t->{dims} }), $t->{offset};
     }
 
 =head2 3. Load Tensors and Run PDL Diagnostics
 
-Call C<rgguf> in list context to retrieve both the tensor hashref and metadata
-hashref (or in scalar context for just the tensor hashref):
+Call C<rgguf> in list context to retrieve both the ndarray hashref and metadata
+hashref (or in scalar context for just the ndarray hashref):
 
     my ($loaded, $loaded_meta) = rgguf($path);
     my $w = $loaded->{'blk.0.attn_q.weight'};
@@ -395,7 +395,7 @@ script.
 
 =head1 TYPES
 
-Supports real numeric tensor types defined by the GGUF v3 specification
+Supports real numeric ndarray types defined by the GGUF v3 specification
 (C<float>, C<double>, C<sbyte>, C<short>, C<long>, C<longlong>, C<byte>,
 C<ushort>, C<ulong>, C<ulonglong>). Complex PDL types (C<cfloat>, C<cdouble>)
 are not supported because GGUF stores real-valued model weights.

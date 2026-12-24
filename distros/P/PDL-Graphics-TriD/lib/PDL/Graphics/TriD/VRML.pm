@@ -75,7 +75,7 @@ sub PDL::Graphics::TriD::Logo::tovrml {
               'scale'    => vrml3v([map {$this->{Size}} (0..2)]));
 }
 
-sub PDL::Graphics::TriD::Description::tovrml {
+sub PDL::Graphics::TriD::Labels::tovrml {
 	my($this) = @_;
 #	print "DESCRTIPTION : TOVRML\n";
 	return vrn('Transform',
@@ -129,30 +129,9 @@ sub PDL::Graphics::TriD::Material::tovrml {
 		     );
 }
 
-sub PDL::Graphics::TriD::Scale::tovrml {my ($this) = @_;
-	print "Scale ",(join ',',@{$this->{Args}}),"\n";
-	PDL::Graphics::VRMLNode->new('Transform',
-		   'scale',vrml3v(@{$this->{Args}}));
-    }
-
-
-sub PDL::Graphics::TriD::Translation::tovrml {
-  my ($this) = @_;
-  PDL::Graphics::VRMLNode->new('Transform',
-		   'translation',vrml3v(@{$this->{Args}}));
-}
-
-# XXXXX this has to be fixed -> wrap in one transform + children
-sub PDL::Graphics::TriD::Transformation::tovrml {
-	my($this) = @_;
-	my @nodes = map {$_->tovrml()} @{$this->{Transforms}};
-	push @nodes,$this->SUPER::tovrml();
-}
-
-
 sub PDL::Graphics::TriD::Quaternion::tovrml {my($this) = @_;
-	if(abs($this->[0]) == 1) { return ; }
-	if(abs($this->[0]) >= 1) {
+	if (abs($this->[0]) == 1) { return ; }
+	if (abs($this->[0]) >= 1) {
 		# die "Unnormalised Quaternion!\n";
 		$this->normalise;
 	}
@@ -176,11 +155,7 @@ sub PDL::Graphics::TriD::ViewPort::togif_vp {
 }
 
 sub PDL::Graphics::TriD::GObject::tovrml {
-	return $_[0]->vdraw($_[0]->{Points});
-}
-
-sub PDL::Graphics::TriD::GObject::tovrml_graph {
-	return $_[0]->vdraw($_[2]);
+	return $_[0]->vdraw($_[1] // $_[0]->{Points});
 }
 
 sub PDL::Graphics::TriD::Points::vdraw {
@@ -271,17 +246,12 @@ sub PDL::Graphics::TriD::Image::tovrml {
 	$_[0]->vdraw();
 }
 
-sub PDL::Graphics::TriD::Image::tovrml_graph {
-	&PDL::Graphics::TriD::Image::tovrml;
-}
-
-
 # The quick method is to use texturing for the good effect.
 # XXXXXXXXXXXX wpic currently rescales $im 0..255, that's not correct (in $url->save)! fix
 sub PDL::Graphics::TriD::Image::vdraw {
   my ($this,$vert) = @_;
   my $p = $this->flatten(0); # no binary alignment
-  if(!defined $vert) {$vert = $this->{Points}}
+  if (!defined $vert) {$vert = $this->{Points}}
   my $url = PDL::Graphics::TriD::VRML::URL->new('image/JPG');
   $url->save($p);
   vrn('Shape',
@@ -302,19 +272,18 @@ sub PDL::Graphics::TriD::Image::vdraw {
 sub PDL::Graphics::TriD::Graph::tovrml {
 	my($this) = @_;
 	my @children = ();
-	for(sort keys %{$this->{Axis}}) {
-		if($_ eq "Default") {next}
-		push @children, @{$this->{Axis}{$_}->tovrml_axis($this)};
+	for (sort keys %{$this->{Axis}}) {
+		push @children, @{$this->{Axis}{$_}->tovrml($this)};
 	}
-	for(sort keys %{$this->{Data}}) {
+	for (sort keys %{$this->{Data}}) {
 	    push @children,
-	     $this->{Data}{$_}->tovrml_graph($this,$this->get_points($_));
+	     $this->{Data}{$_}->tovrml($this->get_points($_));
 	}
 	return vrn('Group', 'children' => [@children]);
 }
 
 
-sub PDL::Graphics::TriD::EuclidAxes::tovrml_axis {
+sub PDL::Graphics::TriD::EuclidAxes::tovrml {
   my($this,$graph) = @_;
   my $vrml = $PDL::Graphics::VRML::current_window;
   my $lset = vrn('Shape',
@@ -333,15 +302,15 @@ sub PDL::Graphics::TriD::EuclidAxes::tovrml_axis {
   for my $dim (0..2) {
     my @coords = (0,0,0);
     my @coords0 = (0,0,0);
-    for(0..2) {
-      if($dim != $_) { $coords[$_] -= 0.1 }
+    for (0..2) {
+      if ($dim != $_) { $coords[$_] -= 0.1 }
     }
     my $s = $this->{Scale}[$dim];
     my $ndiv = 3;
     my $radd = 1.0/$ndiv;
     my $nadd = ($s->[1]-$s->[0])/$ndiv;
     my $nc = $s->[0];
-    for(0..$ndiv) {
+    for (0..$ndiv) {
       push @children, $vrml->vrmltext(sprintf("%.3f",$nc),[@coords]);
       push @$vert,(vrml3v([@coords0]),vrml3v([@coords]));
       push @$indx,$j++.", ".$j++.", -1";
@@ -381,6 +350,15 @@ sub PDL::Graphics::TriD::SimpleController::tovrml {
 	     'description' => "\"Home\"");
 }
 
+$PDL::Graphics::VRML::current_window = undef;
+
+# set up the default parameters for VRML
+my $tmpdir = File::Temp::tempdir(CLEANUP=>1);
+my $tmpname = "$tmpdir/tridvrml_$$.wrl";
+my $para = $PDL::Graphics::TriD::Settings =
+  PDL::Graphics::TriD::VRML::Parameter->new() ;
+$para->file($tmpname);
+$para->browser_com($^O =~ /win32/i ? 'netscape/win32' : 'none');
 
 package #split this line so the
         # CPAN indexer doesn't complain
@@ -424,7 +402,8 @@ sub geturl {
   barf "can't disconnect" unless $client->Disconnect;
 }
 
-package PDL::Graphics::TriD::VRML::Parameter;
+package # hide from PAUSE
+  PDL::Graphics::TriD::VRML::Parameter;
 use PDL::Core '';  # barf
 
 sub new {
@@ -515,7 +494,8 @@ sub send_to_browser {my $this=$_[0]; &{$this->{'Browser'}}(@_)
 		       if defined $this->{'Browser'}}
 
 
-package PDL::Graphics::TriD::VRML::URL;
+package # hide from PAUSE
+  PDL::Graphics::TriD::VRML::URL;
 use PDL::Core '';  # barf
 require File::Temp;
 
@@ -557,19 +537,8 @@ sub totext {
 
 sub save { &{$_[0]->{Type}->{save}}(@_) }
 
-package PDL::Graphics::TriD::VRML;
-$PDL::Graphics::VRML::current_window = undef;
-
-# set up the default parameters for VRML
-my $tmpdir = File::Temp::tempdir(CLEANUP=>1);
-my $tmpname = "$tmpdir/tridvrml_$$.wrl";
-my $para = $PDL::Graphics::TriD::Settings =
-  PDL::Graphics::TriD::VRML::Parameter->new() ;
-$para->file($tmpname);
-$para->browser_com($^O =~ /win32/i ? 'netscape/win32' : 'none');
-
-
-package PDL::Graphics::TriD::VRMLObject;
+package # hide from PAUSE
+  PDL::Graphics::TriD::VRMLObject;
 use base qw/PDL::Graphics::TriD::Object/;
 use fields qw/Node/;
 
@@ -585,17 +554,15 @@ sub tovrml {
   return $_[0]->{Node};
 }
 
-#package PDL::Graphics::TriD::VRML::Window;
-package PDL::Graphics::TriD::Window;
+package # hide from PAUSE
+  PDL::Graphics::TriD::Window;
 
 use PDL::Graphics::TriD::SimpleController;
 PDL::Graphics::VRMLNode->import();
 PDL::Graphics::VRMLProto->import();
 use PDL::Core '';  # barf
 
-use base qw/PDL::Graphics::TriD::Object/;
-use fields qw/Width Height Interactive _ViewPorts _CurrentViewPort
-              VRMLTop DefMaterial/;
+use fields qw/DefMaterial/;
 use strict;
 
 $PDL::Graphics::TriD::VRML::fontstyle = $PDL::Graphics::TriD::VRML::fontstyle;
@@ -604,7 +571,7 @@ sub gdriver {
 
   require PDL if not defined $PDL::VERSION;
   $this->{Width} = 300; $this->{Height} = 300;
-  $this->{VRMLTop} = PDL::Graphics::VRML->new("\"PDL::Graphics::TriD::VRML Scene\"",
+  $this->{Impl} = PDL::Graphics::VRML->new("\"PDL::Graphics::TriD::VRML Scene\"",
 				  ["\"generated by the PDL::Graphics::TriD module\"",
 				   "\"version $PDL::VERSION\""]);
   my $fontstyle = PDL::Graphics::VRMLNode->new('FontStyle',
@@ -612,9 +579,9 @@ sub gdriver {
 				    'family' => "\"SANS\"",
 				    'justify' => "\"MIDDLE\"");
   $PDL::Graphics::TriD::VRML::fontstyle = $fontstyle;
-  $this->{VRMLTop}->add_proto(PDL::Graphics::TriD::SimpleController->new->tovrml);
-  $PDL::Graphics::VRML::current_window = $this->{VRMLTop};
-  $this->{VRMLTop}->register_proto(
+  $this->{Impl}->add_proto(PDL::Graphics::TriD::SimpleController->new->tovrml);
+  $PDL::Graphics::VRML::current_window = $this->{Impl};
+  $this->{Impl}->register_proto(
 	    vrp('TriDGraphText',
 		[fv3f('position',"0 0 0"),
 		 fmstr('text')],
@@ -659,13 +626,12 @@ sub display {
   my $this = shift;
   my $vrmlparam =  $PDL::Graphics::TriD::Settings;
 
-#  if (@{$this->{_ViewPorts}}) {
   if (0) {
     # show the image
     $vrmlparam->gifmode();
     # print STDERR "writing a GIF image\n";
     # print STDERR "Filename: ",$vrmlparam->wfile,"\n";
-    for(@{$this->{_ViewPorts}}) {
+    for (@{$this->{_ViewPorts}}) {
       $_->togif_vp($this,$_,$vrmlparam->wfile);
     }
     my ($hfile,$gfile) = ($vrmlparam->file,$vrmlparam->wfile);
@@ -695,23 +661,20 @@ EOH
     my $vp = $this->current_viewport;
     $vp->tovrml;
     if ($vp->{Transformer}) {
-      $this->{VRMLTop}->addview($vp->{Transformer}->tovrml)
+      $this->{Impl}->addview($vp->{Transformer}->tovrml)
     }
 
-    $this->{VRMLTop}->ensure_protos();
+    $this->{Impl}->ensure_protos();
 
 #    use Data::Dumper;
 #    my $out = Dumper($this->{VRML});
 #    print $out;
 
-
-
-
-    $this->{VRMLTop}->set_vrml($vp->{VRML});
+    $this->{Impl}->set_vrml($vp->{VRML});
     $vrmlparam->vrmlmode();
     local $| = 1;
     print "*********starting output\n";
-    $this->{VRMLTop}->print($vrmlparam->wfile);
+    $this->{Impl}->print($vrmlparam->wfile);
     print "*********finished output\n";
     $vrmlparam->send_to_browser('Home'); #XXX make target selectable
   }
@@ -728,13 +691,46 @@ sub twiddle {
   # should probably wait for input of character 'q' ?
 }
 
-package PDL::Graphics::TriD::ViewPort;
+package # hide from PAUSE
+  PDL::Graphics::TriD::ViewPort;
 use base qw/PDL::Graphics::TriD::Object/;
 use fields qw/X0 Y0 W H Transformer EHandler Active ResizeCommands 
               DefMaterial AspectRatio Graphs/;
 
+sub PDL::Graphics::TriD::Object::vrml_update {
+  my ($this) = @_;
+  require PDL::Graphics::VRML;
+  $this->{VRML} = PDL::Graphics::VRMLNode->new('Transform',
+                                   'translation' => "-1 -1 -1",
+                                   'scale' => "2 2 2");
+  $this->{IsValid} = 1;
+}
 
+sub PDL::Graphics::TriD::Object::tovrml {
+  my($this) = @_;
+  print ref($this)," valid=",$this->{IsValid}," tovrml\n";
+  if (!$this->{IsValid}) {
+    $this->vrml_update();
+  }
+  $this->{VRML}->add('children',
+    [map {$_->tovrml()} @{$this->{Objects}}]);
+}
 
+sub PDL::Graphics::TriD::Quaternion::new_vrmlrot {
+  my($type,$x,$y,$z,$c) = @_;
+  my $l = sqrt($x**2+$y**2+$z**2);
+  my $this = bless [cos($c/2),map {sin($c/2)*$_/$l} $x,$y,$z],$type;
+  $this->normalise;
+}
+
+sub PDL::Graphics::TriD::Quaternion::to_vrmlrot {
+  my($this) = @_;
+  my $d = POSIX::acos($this->[0]);
+  if (abs($d) < 0.0000001) {
+    return [0,0,1,0];
+  }
+  return [(map {$_/sin($d)} @{$this}[1..3]),2*$d];
+}
 
 1;
 

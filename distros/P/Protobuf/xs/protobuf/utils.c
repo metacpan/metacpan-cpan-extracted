@@ -16,6 +16,7 @@
 
 #define AVX2_INSTRUMENT(path_name) \
     do { \
+        dTHX; \
         if (getenv("PROTOBUF_PERL_INSTRUMENT_AVX2")) { \
             fprintf(stderr, "[AVX2] Hitting path: %s\n", path_name); \
         } \
@@ -583,6 +584,7 @@ uint32_t PerlUpb_GetCpuFeatures(void) {
 }
 
 void PerlUpb_DetectCpuFeatures(void) {
+    dTHX;
     PerlUpb_InitCpuFeatures();
     if (getenv("PROTOBUF_PERL_DUMP_CPU_FEATURES")) {
       fprintf(stderr, "[CPUID] Detected features: 0x%x\n", cpu_features);

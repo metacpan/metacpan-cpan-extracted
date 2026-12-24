@@ -107,7 +107,7 @@ Protobuf::Engine::XS - High-performance C/XS upb execution engine for Protobuf
 
 =head1 VERSION
 
-version 0.147
+version 0.148
 
 =head1 SYNOPSIS
 

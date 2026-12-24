@@ -19,7 +19,7 @@ sub throws_ok(&$$) {
 
 sub make_nm {
     my ($cidr_str) = @_;
-    return Net::Netmask->new($cidr_str);
+    return Net::Netmask->new2($cidr_str);
 }
 
 my $cidr128 = make_nm('2001:db8::/128');

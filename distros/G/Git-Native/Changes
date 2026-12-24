@@ -1,5 +1,39 @@
 Revision history for Git-Native
 
+0.007     2026-12-23 18:04:50Z
+  - Requires Git::Libgit2 0.009 and perl 5.020; the tests require
+    Alien::Libgit2 0.004. Prerequisites match what lib/ and t/ load.
+  - Config: `delete($key)` removes a key from the repository's own config
+    file and returns 1 even if unset; `delete_all($key)` removes every value
+    of a multivar. A valueless entry does not crash the process: a lone one
+    is deleted, one next to other values throws a Git::Native::Error.
+  - Error: `http_status` returns the HTTP status code of a refused
+    smart-HTTP request, undef for any other error. A libgit2 failure without
+    a message of its own reports `<unknown libgit2 error>` instead of an
+    earlier call's message.
+  - Repository: `reference_delete` throws a Git::Native::Error
+    (`is_invalid_spec`) for an invalid reference name; `blob_create_frombuffer`
+    no longer truncates a string with Perl's UTF-8 flag set (a character
+    above 0xFF croaks).
+  - Oid: `from_buffer($bytes, $type)` hashes bytes as a blob, tree, commit or
+    tag like `git hash-object -t TYPE`, with no repository (GH #2).
+  - Remote: `push` takes `negotiation => $coderef`, called with each ref's
+    old and new oid before anything is sent; a false return or an exception
+    aborts. A failing credential callback is named in the thrown error.
+    known_hosts lookups follow OpenSSH (`[host]:port`, `!host`, `@revoked`).
+  - Works on perls with 32-bit pointers and integers (i686).
+  - Windows: known_hosts is also found under %USERPROFILE% and
+    %PROGRAMDATA%, the test suite passes, and Git::Native/WINDOWS documents
+    the missing HOME, file:// URLs for drive paths and the HTTPS CA bundle.
+  - The test suite passes on hosts with a git older than 2.2.
+  - On Strawberry Perl 5.30 to 5.34 on a CPU without BMI1 the libffi shipped
+    with perl crashes on FFI closures, so push, fetch, list_refs and status do
+    not work there; their tests are skipped.
+  - The tarball ships .claude/ and CLAUDE.md and a snapshot of the agent
+    context under misc/agent-context/; nothing from either is installed.
+  - SEE ALSO sections for Git::Native::Error, Git::Native::Repository and
+    Git::Native::Remote::Result.
+
 0.006     2026-08-30 14:35:09Z
   - Remote: read the git_cert_hostkey field offsets from
     Git::Libgit2::cert_hostkey_offsets (new in 0.007) instead of

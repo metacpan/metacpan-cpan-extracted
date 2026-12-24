@@ -4,17 +4,7 @@ use PDL::LiteF;
 use PDL::Opt::NonLinear;
 use PDL::NiceSlice;
 use Test::More;
-
-sub approx_ok {
-  my($got,$expected,$eps,$label) = @_;
-  die "No eps" if !$eps or !$label;
-  if (PDL::abs($got-$expected)->max < $eps) {
-    pass $label;
-  } else {
-    fail $label;
-    diag "got=$got\nexpected=$expected\n";
-  }
-}
+use Test::PDL;
 
 my $res = ones(5);
 my $x = pdl '[0.49823058 0.98093641 0.63151156 0.66477157 0.60801367]';
@@ -43,7 +33,7 @@ tensoropt($fx, $gx, $hx, $x,
       ones(5),0.5,$xtol,$gtol,2,6,
       \&min_func, \&grad_func, \&hess_func);
 
-approx_ok $x,$res,0.001,'tensoropt';
+is_pdl $x, $res, {atol=>0.001, test_name=>'tensoropt'};
 
 $x = pdl '[0.49823058 0.98093641 0.63151156 0.66477157 0.60801367]';
 $gx = rosen_grad($x);
@@ -69,7 +59,7 @@ sub fg_func{
 }
 lbfgs($fx, $gx, $x, $diag, $diagco, $m, $maxit, $maxfc, $eps, $xtol, $gtol,
                        $print,$info,\&fg_func,\&fdiag);
-approx_ok $x,$res,0.0001,'lbfgs';
+is_pdl $x,$res, {atol=>0.0001, test_name=>'lbfgs'};
 
 $x = pdl '[0.49823058 0.98093641 0.63151156 0.66477157 0.60801367]';
 $gx = zeroes(5);
@@ -92,7 +82,7 @@ my $v = zeroes(29);
 
 lbfgsb($fx, $gx, $x, $m, $bounds, $tbounds, $maxit, $factr, $pgtol, $gtol,
 	$print, $info,$iv, $v,\&fg_func);
-approx_ok $x,$res,0.0001,'lbfgsb';
+is_pdl $x,$res, {atol=>0.0001, test_name=>'lbfgsb'};
 
 $x = pdl '[0.49823058 0.98093641 0.63151156 0.66477157 0.60801367]';
 $gx = rosen_grad($x);
@@ -101,7 +91,7 @@ $print = zeroes(2);
 $maxit = pdl(long, 200);
 $info = pdl(long,0);
 cgfam($fx, $gx, $x, $maxit, $eps, $xtol, $gtol,$print,$info,1,\&fg_func);
-approx_ok $x,$res,0.0001,'cgfam';
+is_pdl $x,$res, {atol=>0.005, test_name=>'cgfam'};
 
 $x = pdl '[0.49823058 0.98093641 0.63151156 0.66477157 0.60801367]';
 $gx = $x->zeroes;

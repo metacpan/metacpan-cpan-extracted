@@ -13,11 +13,18 @@ use Digest::SHA qw(sha256_hex);
 use File::Path  qw(make_path);
 use File::Spec;
 use File::Temp;
-use Time::HiRes qw(time);
+use Time::HiRes  qw(time);
+use Scalar::Util ();
 use CUDA::DriverAPI;
 
-my $n         = shift // 1024;
-my $cache_dir = shift // File::Spec->catdir($ENV{XDG_CACHE_HOME} // "$ENV{HOME}/.cache", 'cuda-driverapi');
+my $n = (shift // 1024) =~ tr/_//dr;    # 1e6 and 1_000_000 work too
+
+# The kernel indexes with int: n * n must fit.
+die "usage: $0 [n] [cache-dir], with n an integer from 1 to 46340\n"
+    unless Scalar::Util::looks_like_number($n) && $n >= 1 && $n <= 46340 && $n == int $n;
+$n = int $n;
+my $cache_base = length($ENV{XDG_CACHE_HOME} // '') ? $ENV{XDG_CACHE_HOME} : "$ENV{HOME}/.cache";
+my $cache_dir  = shift // File::Spec->catdir($cache_base, 'cuda-driverapi');
 
 my $SOURCE = <<'CUDA';
 extern "C" __global__ void matmul(const float *a, const float *b, float *c, int n)

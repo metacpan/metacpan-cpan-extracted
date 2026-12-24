@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 3.3.2 are described by their release commits.
 
+## 4.1.4 - 2026-12-24
+
+### Fixes
+
+- Download: a failed close or rename is a VPNDetection::Error ([`8d5fefd`](https://github.com/vpndetection-io/sdk-perl/commit/8d5fefd39d275bcf940f6cb13994986be84eaaa4))
+- Download: a 204 from object storage is a retried server_error ([`4c358f0`](https://github.com/vpndetection-io/sdk-perl/commit/4c358f01a5c127fe87c3252b244e9b12d4f10308))
+- Download: a redirect to no URL fails with the library's own message ([`08b6ea8`](https://github.com/vpndetection-io/sdk-perl/commit/08b6ea8a99b5be387825c9dd9d458edfaab4a2d4), [`b3a0380`](https://github.com/vpndetection-io/sdk-perl/commit/b3a0380450e6593a970b98a828c614fc85cc43e3))
+- Refuse a base_url that is no http or https URL ([`721ce73`](https://github.com/vpndetection-io/sdk-perl/commit/721ce73decafdf80fb822a53e9f7be6a9f84be26), [`a6e142b`](https://github.com/vpndetection-io/sdk-perl/commit/a6e142b3782bb343df1f71c0c5974135d4af4b62))
+- is_bogon: take an object that prints as an address, as lookup does ([`23ee986`](https://github.com/vpndetection-io/sdk-perl/commit/23ee9864beff2fe0ef25983a7846b33fca4bb2f8))
+
 ## 4.1.3 - 2026-12-23
 
 ### Fixes

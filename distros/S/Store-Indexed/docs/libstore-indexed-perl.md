@@ -1,7 +1,3 @@
-Here are the updated documentation sections for **Store::Indexed**, reflecting the functional design of the XS and PP backends provided.
-
----
-
 # Store::Indexed(3)
 
 ## NAME
@@ -56,12 +52,24 @@ For every key defined in `new()`, the following methods are injected into the cl
 
 ## DESCRIPTION
 
-The `XS` backend provides a memory-efficient implementation. It uses a blessed scalar reference to point to a C-allocated buffer or a managed array structure, minimizing the memory overhead associated with Perl hashes. It is intended for production environments where performance and memory footprint are critical.
+The `XS` backend keeps all data in C memory. Each cell is 4 bytes, allocated in pages of 1024 rows. Integers from -2^29 to 2^29-1 and strings up to 3 bytes live in the cell itself. Strings up to 254 bytes go into a shared arena (length header plus data, rounded up to 4 bytes); longer strings are allocated individually. Freed space is reused.
+
+* IDs: 0 to 2147483647. `set_*` dies outside this range.
+* Values are binary safe and keep the UTF-8 flag. Storing `undef` empties the cell.
+* Floats and large integers are kept as numbers (8 bytes plus the cell).
+* References and other special scalars are kept as Perl values.
+* Both backends share the same accessors, `fields` and ID range.
+* Stores are not shared between ithreads; access from a new thread dies.
+
+## METHODS (XS only)
+
+* `compact()`: defragments the arena and frees empty pages.
+* `memory_bytes()`: bytes requested by this store (without malloc overhead).
 
 ## REQUIREMENTS
 
 * A C compiler (e.g., `gcc`, `clang`)
-* Perl 5.10+
+* Perl (tested with 5.38)
 
 ---
 
@@ -73,7 +81,7 @@ The `PP` (Pure-Perl) backend provides a fallback implementation for environments
 
 ## IMPLEMENTATION
 
-The `PP` version maintains data in a single, flat Perl array. It calculates indices using the formula `index = row * total_columns + column_offset`. This avoids the overhead of complex data structures while remaining entirely portable.
+The `PP` version maintains data in a single, flat Perl array. It calculates indices using the formula `index = row * total_columns + column_offset`. IDs are expected to be assigned sequentially. This avoids the overhead of complex data structures while remaining entirely portable.
 
 ---
 
@@ -88,4 +96,5 @@ The `PP` version maintains data in a single, flat Perl array. It calculates indi
 `XSLoader`, `perlxs`, `perlobject`
 
 ---
+
 

@@ -9,8 +9,7 @@
 #include "perl.h"
 #include "XSUB.h"
 
-#define HAVE_PERL_VERSION(R, V, S) \
-    (PERL_REVISION > (R) || (PERL_REVISION == (R) && (PERL_VERSION > (V) || (PERL_VERSION == (V) && (PERL_SUBVERSION >= (S))))))
+#include "perl-backcompat.c.inc"
 
 #if !HAVE_PERL_VERSION(5,16,0)
 #  define true  TRUE
@@ -31,30 +30,12 @@
                             gv_init(gv, stash, pv, len, flags)
 #endif
 
-#if !HAVE_PERL_VERSION(5, 22, 0)
-/* copypaste from perl-v5.22.0/perl.h */
-#  ifndef DEBUGGING
-#    if __has_builtin(__builtin_unreachable) \
-       || (__GNUC__ == 4 && __GNUC_MINOR__ >= 5 || __GNUC__ > 4) /* 4.5 -> */
-#      define ASSUME(x) ((x) ? (void) 0 : __builtin_unreachable())
-#    elif defined(_MSC_VER)
-#      define ASSUME(x) __assume(x)
-#    elif defined(__ARMCC_VERSION) /* untested */
-#      define ASSUME(x) __promise(x)
-#    else
-/* a random compiler might define assert to its own special optimization token
-   so pass it through to C lib as a last resort */
-#      define ASSUME(x) assert(x)
-#    endif
-#  else
-#    define ASSUME(x) assert(x)
-#  endif
-
-#  define NOT_REACHED ASSUME(0)
-#endif
-
 #if HAVE_PERL_VERSION(5, 26, 0)
 #  define HAVE_SUB_SIGNATURES
+#endif
+
+#if HAVE_PERL_VERSION(5, 38, 0)
+#  define HAVE_FEATURE_CLASS
 #endif
 
 #if HAVE_PERL_VERSION(5, 43, 3)
@@ -63,18 +44,6 @@
 
 #if HAVE_PERL_VERSION(5, 43, 5)
 #  define HAVE_OP_MULTIPARAM_NAMED
-#endif
-
-#ifndef av_count
-#  define av_count(av)  (AvFILL(av)+1)
-#endif
-
-#ifndef G_LIST
-#  define G_LIST  G_ARRAY
-#endif
-
-#ifndef CvREFCNT_inc
-#  define CvREFCNT_inc(cv)  ((CV *)SvREFCNT_inc((SV *)(cv)))
 #endif
 
 #if defined (DEBUGGING) && defined(PERL_USE_GCC_BRACE_GROUPS)
@@ -92,6 +61,9 @@
 #define SV_FROM_REFSV(sv)  \
   ((SV *)(SvUV(SvRV(sv))))
 
+#define PADNAME_FROM_REFSV(sv)  \
+  ((PADNAME *)(SvUV(SvRV(sv))))
+
 #define wrap_sv_refsv(sv)  S_wrap_sv_refsv(aTHX_ sv)
 SV *S_wrap_sv_refsv(pTHX_ SV *sv)
 {
@@ -107,9 +79,22 @@ SV *S_wrap_sv_refsv(pTHX_ SV *sv)
 #define wrap_stash(stash)  S_wrap_stash(aTHX_ stash)
 static SV *S_wrap_stash(pTHX_ HV *stash)
 {
+  const char *metaclass = "meta::package";
+#ifdef HAVE_FEATURE_CLASS
+  if(HvSTASH_IS_CLASS(stash))
+    metaclass = "meta::class";
+#endif
   // TODO: Do we need to refcnt_inc stash?
-  return sv_setref_uv(newSV(0), "meta::package", PTR2UV(stash));
+  return sv_setref_uv(newSV(0), metaclass, PTR2UV(stash));
 }
+
+#ifdef HAVE_FEATURE_CLASS
+#  define wrap_field(pn)  S_wrap_field(aTHX_ pn)
+static SV *S_wrap_field(pTHX_ PADNAME *pn)
+{
+  return sv_setref_uv(newSV(0), "meta::field", PTR2UV(PadnameREFCNT_inc(pn)));
+}
+#endif
 
 struct CVwithOP {
   CV *cv;
@@ -244,28 +229,12 @@ static void S_warn_experimental(pTHX_ const char *fname)
     sv_2mortal(newSVpvf("%s is experimental and may be changed or removed without notice", fname)));
 }
 
-#define warn_sub_deprecated(cv)  S_warn_sub_deprecated(aTHX_ cv)
-static void S_warn_sub_deprecated(pTHX_ CV *cv)
-{
-  GV *gv = CvGV(cv);
-
-  Perl_ck_warner(aTHX_ packWARN(WARN_DEPRECATED),
-    "%s::%s() is deprecated and may be removed without notice",
-      GvNAME(GvSTASH(gv)), GvNAME(gv));
-}
-
-#if HAVE_PERL_VERSION(5, 38, 0)
-#  define HAVE_FEATURE_CLASS
-#endif
-
 // Flags for get-alike methods
 enum {
   GET_OR_UNDEF,
   GET_OR_THROW,
   GET_OR_ADD,
   ADD_OR_THROW,
-
-  GET_OR_UNDEF_WITH_WARNING,
 };
 
 static SV *S_get_metaglob_slot(pTHX_ SV *metaglob, U8 svt, const char *slotname, U8 ix)
@@ -285,7 +254,6 @@ static SV *S_get_metaglob_slot(pTHX_ SV *metaglob, U8 svt, const char *slotname,
   switch(ix) {
     case GET_OR_THROW:
       croak("Glob does not have a %s slot", slotname);
-    case GET_OR_UNDEF_WITH_WARNING:
     case GET_OR_UNDEF:
       return &PL_sv_undef;
 
@@ -392,13 +360,10 @@ name(SV *metapkg)
 SV *
 get_glob(SV *metapkg, SV *name)
   ALIAS:
-    can_glob = GET_OR_UNDEF_WITH_WARNING
     get_glob = GET_OR_THROW
     try_get_glob = GET_OR_UNDEF
   CODE:
   {
-    if(ix == GET_OR_UNDEF_WITH_WARNING)
-      warn_sub_deprecated(cv);
     HV *stash = MUST_STASH_FROM_REFSV(metapkg);
     HE *he = hv_fetch_ent(stash, name, 0, 0);
     if(he) {
@@ -410,7 +375,6 @@ get_glob(SV *metapkg, SV *name)
       case GET_OR_THROW:
         croak("Package " templatePVf_QUOTEDPREFIX " does not contain a glob called " templateSVf_QUOTEDPREFIX,
           HvNAME(stash), SVfARG(name));
-      case GET_OR_UNDEF_WITH_WARNING:
       case GET_OR_UNDEF:
         RETVAL = &PL_sv_undef;
         break;
@@ -425,16 +389,12 @@ get_glob(SV *metapkg, SV *name)
 SV *
 get_symbol(SV *metapkg, SV *name, SV *value = NULL)
   ALIAS:
-    can_symbol = GET_OR_UNDEF_WITH_WARNING
     get_symbol = GET_OR_THROW
     try_get_symbol = GET_OR_UNDEF
     get_or_add_symbol = GET_OR_ADD
     add_symbol = ADD_OR_THROW
   CODE:
   {
-    if(ix == GET_OR_UNDEF_WITH_WARNING)
-      warn_sub_deprecated(cv);
-
     bool create = ix >= GET_OR_ADD;
 
     if(create) {
@@ -556,7 +516,6 @@ get_symbol(SV *metapkg, SV *name, SV *value = NULL)
       case GET_OR_THROW:
         croak("Package " templatePVf_QUOTEDPREFIX " has no symbol named " templateSVf_QUOTEDPREFIX,
           HvNAME(stash), SVfARG(name));
-      case GET_OR_UNDEF_WITH_WARNING:
       case GET_OR_UNDEF:
         RETVAL = &PL_sv_undef;
         break;
@@ -700,7 +659,11 @@ list_globs(SV *metapkg)
   }
 
 void
-_list_symbols(SV *metapkg, SV *sigils)
+_list_symbols(SV *metapkg, SV *sigils = NULL)
+  ALIAS:
+    _list_symbols    = 0
+    list_subroutines = 1
+    _list_methods    = 2
   PPCODE:
   {
     HV *stash = MUST_STASH_FROM_REFSV(metapkg);
@@ -731,20 +694,44 @@ _list_symbols(SV *metapkg, SV *sigils)
       if(SvTYPE(sv) == SVt_PVGV) {
         GV *gv = (GV *)sv;
 
-        PUSH_SVREF_IF(GvSV (gv), '$');
-        PUSH_SVREF_IF(GvAV (gv), '@');
-        PUSH_SVREF_IF(GvHV (gv), '%');
-        PUSH_SVREF_IF(GvCVu(gv), '&');
+        switch(ix) {
+          case 0: /* _list_symbols */
+            PUSH_SVREF_IF(GvSV (gv), '$');
+            PUSH_SVREF_IF(GvAV (gv), '@');
+            PUSH_SVREF_IF(GvHV (gv), '%');
+            /* FALLTHROUGH */
+          case 1: /* list_subroutines */
+            PUSH_SVREF_IF(GvCVu(gv), '&');
+            break;
+          case 2: /* _list_methods */
+#ifdef HAVE_FEATURE_CLASS
+            if(GvCVu(gv) && CvIsMETHOD(GvCVu(gv)))
+              PUSH_SVREF_IF(GvCVu(gv), '&');
+#endif
+            break;
+        }
       }
       else if(SvROK(sv)) {
         // GV-less optimisation; this is an RV to one kind of element
         SV *rv = SvRV(sv);
         U8 type = SvTYPE(rv);
 
-        PUSH_SVREF_IF(type <= SVt_PVMG ? rv : NULL, '$');
-        PUSH_SVREF_IF(type == SVt_PVAV ? rv : NULL, '@');
-        PUSH_SVREF_IF(type == SVt_PVHV ? rv : NULL, '%');
-        PUSH_SVREF_IF(type == SVt_PVCV ? rv : NULL, '&');
+        switch(ix) {
+          case 0: /* _list_symbols */
+            PUSH_SVREF_IF(type <= SVt_PVMG ? rv : NULL, '$');
+            PUSH_SVREF_IF(type == SVt_PVAV ? rv : NULL, '@');
+            PUSH_SVREF_IF(type == SVt_PVHV ? rv : NULL, '%');
+            /* FALLTHROUGH */
+          case 1: /* list_subroutines */
+            PUSH_SVREF_IF(type == SVt_PVCV ? rv : NULL, '&');
+            break;
+          case 2: /* _list_methods */
+#ifdef HAVE_FEATURE_CLASS
+            if(type == SVt_PVCV && CvIsMETHOD((CV *)rv))
+              PUSH_SVREF_IF(rv, '&');
+#endif
+            break;
+        }
       }
       else
         croak("TODO: Not sure what to do with SvTYPE(sv)=%d\n", SvTYPE(sv));
@@ -782,6 +769,50 @@ list_subpackages(SV *metapkg)
 
       retcount += 2;
     }
+    XSRETURN(retcount);
+  }
+
+void *
+_removed(SV *metapkg, ...)
+  ALIAS:
+    can_glob   = 0
+    can_symbol = 1
+  CODE:
+    const char *shortname = "";
+    switch(ix) {
+      case 0: shortname = "glob";   break;
+      case 1: shortname = "symbol"; break;
+    }
+    croak("->can_%s has now been removed; use ->try_get_%s instead",
+      shortname, shortname);
+
+MODULE = meta    PACKAGE = meta::class
+
+void
+list_fields(SV *metaclass)
+  PPCODE:
+  {
+    UV retcount = 0;
+#ifdef HAVE_FEATURE_CLASS
+    HV *stash = MUST_STASH_FROM_REFSV(metaclass);
+    assert(HvSTASH_IS_CLASS(stash));
+
+    struct xpvhv_aux *aux = HvAUX(stash);
+    PADNAMELIST *fields = aux->xhv_class_fields;
+    if(fields) {
+      SSize_t pnmax = PadnamelistMAX(fields);
+      PADNAME **pns = PadnamelistARRAY(fields);
+      for(SSize_t i = 0; i <= pnmax; i++) {
+        PADNAME *pn = pns[i];
+        if(!pn || !PadnameIsFIELD(pn))
+          continue;
+
+        EXTEND(SP, 1);
+        mPUSHs(wrap_field(pn));
+        retcount++;
+      }
+    }
+#endif
     XSRETURN(retcount);
   }
 
@@ -878,51 +909,57 @@ basename(SV *metaglob)
 
 SV *get_scalar(SV *metaglob)
   ALIAS:
-    can_scalar = GET_OR_UNDEF_WITH_WARNING
     get_scalar = GET_OR_THROW
     try_get_scalar = GET_OR_UNDEF
   CODE:
-    if(ix == GET_OR_UNDEF_WITH_WARNING)
-      warn_sub_deprecated(cv);
     RETVAL = S_get_metaglob_slot(aTHX_ metaglob, SVt_PVMG, "scalar", ix);
   OUTPUT:
     RETVAL
 
 SV *get_array(SV *metaglob)
   ALIAS:
-    can_array = GET_OR_UNDEF_WITH_WARNING
     get_array = GET_OR_THROW
     try_get_array = GET_OR_UNDEF
   CODE:
-    if(ix == GET_OR_UNDEF_WITH_WARNING)
-      warn_sub_deprecated(cv);
     RETVAL = S_get_metaglob_slot(aTHX_ metaglob, SVt_PVAV, "array", ix);
   OUTPUT:
     RETVAL
 
 SV *get_hash(SV *metaglob)
   ALIAS:
-    can_hash = GET_OR_UNDEF_WITH_WARNING
     get_hash = GET_OR_THROW
     try_get_hash = GET_OR_UNDEF
   CODE:
-    if(ix == GET_OR_UNDEF_WITH_WARNING)
-      warn_sub_deprecated(cv);
     RETVAL = S_get_metaglob_slot(aTHX_ metaglob, SVt_PVHV, "hash", ix);
   OUTPUT:
     RETVAL
 
 SV *get_code(SV *metaglob)
   ALIAS:
-    can_code = GET_OR_UNDEF_WITH_WARNING
     get_code = GET_OR_THROW
     try_get_code = GET_OR_UNDEF
   CODE:
-    if(ix == GET_OR_UNDEF_WITH_WARNING)
-      warn_sub_deprecated(cv);
     RETVAL = S_get_metaglob_slot(aTHX_ metaglob, SVt_PVCV, "code", ix);
   OUTPUT:
     RETVAL
+
+void *
+_removed(SV *metaglob, ...)
+  ALIAS:
+    can_scalar = 2
+    can_array  = 3
+    can_hash   = 4
+    can_code   = 5
+  CODE:
+    const char *shortname = "";
+    switch(ix) {
+      case 2: shortname = "scalar"; break;
+      case 3: shortname = "array";  break;
+      case 4: shortname = "hash";   break;
+      case 5: shortname = "code";   break;
+    }
+    croak("->can_%s has now been removed; use ->try_get_%s instead",
+      shortname, shortname);
 
 MODULE = meta    PACKAGE = meta::variable
 
@@ -1310,6 +1347,106 @@ bool is_required(SV *metaparam)
   }
   OUTPUT:
     RETVAL
+
+MODULE = meta    PACKAGE = meta::field
+
+# Some of these methods probably really belong to a "meta::lexical"
+# superclass, but currently outside of the special case of fields on classes
+# we don't want to expose the concept of general lexicals, as there are lots
+# of interesting API design questions still unaddressed.
+
+void
+DESTROY(SV *metafield)
+  CODE:
+    PADNAME *pn = PADNAME_FROM_REFSV(metafield);
+    PadnameREFCNT_dec(pn);
+
+SV *
+name(SV *metafield)
+  CODE:
+    PADNAME *pn = PADNAME_FROM_REFSV(metafield);
+    RETVAL = newSVsv(PadnameSV(pn));
+  OUTPUT:
+    RETVAL
+
+SV *
+param_name(SV *metafield)
+  CODE:
+#ifdef HAVE_FEATURE_CLASS
+    PADNAME *pn = PADNAME_FROM_REFSV(metafield);
+    RETVAL = newSVsv(PadnameFIELDINFO(pn)->paramname);
+#else
+    RETVAL = &PL_sv_undef;
+#endif
+  OUTPUT:
+    RETVAL
+
+void
+instance_value(SV *metafield, SV *obj)
+  PPCODE:
+#ifdef HAVE_FEATURE_CLASS
+    PADNAME *pn = PADNAME_FROM_REFSV(metafield);
+    if(!sv_derived_from_hv(obj, PadnameFIELDINFO(pn)->fieldstash))
+      croak("Cannot call ->instance_value on a non-related instance");
+
+    if(GIMME_V == G_VOID)
+      XSRETURN(0);
+
+    UV fieldix = PadnameFIELDINFO(pn)->fieldix;
+    assert(fieldix <= ObjectMAXFIELD(SvRV(obj)));
+    SV *fieldsv = ObjectFIELDS(SvRV(obj))[fieldix];
+
+    switch(PadnamePV(pn)[0]) {
+      case '$':
+        EXTEND(SP, 1);
+        mPUSHs(newSVsv(fieldsv));
+        XSRETURN(1);
+
+      case '@': {
+        assert(SvTYPE(fieldsv) == SVt_PVAV);
+        AV *fieldav = (AV *)fieldsv;
+        UV count = av_count(fieldav);
+
+        if(GIMME_V < G_LIST) {
+          mXPUSHi(count);
+          XSRETURN(1);
+        }
+
+        EXTEND(SP, count);
+        for(UV i = 0; i < count; i++) {
+          SV **svp = av_fetch(fieldav, i, 0);
+          PUSHs(sv_mortalcopy(svp ? *svp : &PL_sv_undef));
+        }
+        XSRETURN(count);
+      }
+
+      case '%': {
+        assert(SvTYPE(fieldsv) == SVt_PVHV);
+        HV *fieldhv = (HV *)fieldsv;
+
+        IV keycount = 0;
+        HE *he;
+        hv_iterinit(fieldhv);
+        while((he = hv_iternext(fieldhv))) {
+          if(GIMME_V == G_LIST) {
+            EXTEND(SP, 2);
+            PUSHs(newSVpvn_flags(HeKEY(he), HeKLEN(he), HeKFLAGS(he) | SVs_TEMP));
+            PUSHs(sv_mortalcopy(HeVAL(he)));
+          }
+          keycount++;
+        }
+
+        if(GIMME_V == G_LIST)
+          XSRETURN(keycount * 2);
+
+        mPUSHi(keycount);
+        XSRETURN(1);
+      }
+    }
+    NOT_REACHED;
+#else
+    XSRETURN(0);
+#endif
 
 BOOT:
   warnings_register_category(META_WARNING_CATEGORY);

@@ -3,9 +3,12 @@ use Test2::V0;
 use FindBin;
 use File::Spec;
 
+use lib "$FindBin::Bin/lib";
+use DriverAPITest qw(no_device_reason);
 use CUDA::DriverAPI;
 
-skip_all "CUDA device is not available: $@" unless eval { CUDA::DriverAPI->device };
+my $no_device = no_device_reason();
+skip_all $no_device if defined $no_device;
 
 my $path = File::Spec->catfile($FindBin::Bin, qw/ ptx 03_scalar.ptx /);
 my $dev  = CUDA::DriverAPI->device;
@@ -96,10 +99,35 @@ subtest 'slices share the memory' => sub {
     my $child  = $parent->slice(0);
     $parent->free;
     like dies { $child->read }, qr/The buffer has already been freed/, 'but not past an explicit free';
+    ok !$child->free, 'freeing a slice of freed memory returns false';
 
     ok $view->free,  'freeing a slice only detaches it';
     ok !$view->free, 'second free is a no-op';
     like dies { $view->read }, qr/The buffer has already been freed/;
+};
+
+subtest 'zero-length transfers at the end' => sub {
+    my $buffer = $dev->buffer(data => 'abcdefgh');
+    my $tail   = $buffer->slice(4);
+    my $end    = $buffer->slice(8);
+    for my $target ($buffer, $tail, $end) {
+        my $size = $target->size;
+        ok lives { $target->write('', offset => $size) }, 'write of nothing at the end';
+        ok lives { $target->write('') },                  'write of nothing at the start';
+        is $target->read(offset => $size, size => 0), '', 'read of 0 bytes at the end';
+        is $target->read(offset => $size),            '', 'read from the end';
+        is $target->read(size   => 0),                '', 'read of 0 bytes at the start';
+        like dies { $target->write('', offset => $size + 1) }, qr/is outside the buffer of $size bytes/,
+            'one past the end';
+        like dies { $target->read(offset => $size + 1, size => 0) }, qr/is outside the buffer of $size bytes/,
+            'read one past the end';
+    }
+    is $buffer->read, 'abcdefgh', 'nothing changed';
+
+    my $empty = $dev->buffer(size => 0);
+    ok lives { $empty->write('', offset => 0) }, 'write of nothing to an empty buffer';
+    is $empty->read(offset => 0, size => 0), '', 'read of 0 bytes from an empty buffer';
+    like dies { $empty->read(offset => 1, size => 0) }, qr/is outside the buffer of 0 bytes/, 'past an empty buffer';
 };
 
 subtest 'slices as kernel arguments' => sub {
@@ -170,8 +198,13 @@ subtest 'destroy releases buffers that are still alive' => sub {
     my $scoped = CUDA::DriverAPI->device;
     my $buffer = $scoped->buffer(size => 16);
 
+    my $view    = $buffer->slice(0, 8);
+    my $wrapped = $scoped->wrap_buffer(ptr => $buffer->ptr, size => 16);
+
     ok $scoped->destroy;
-    ok lives { $buffer->free }, 'freeing afterwards is a no-op';
+    ok !$buffer->free,  'freeing afterwards is a no-op that returns false';
+    ok !$view->free,    'for slices too';
+    ok !$wrapped->free, 'and wrapped buffers';
 };
 
 subtest 'released buffers are refused as kernel arguments' => sub {

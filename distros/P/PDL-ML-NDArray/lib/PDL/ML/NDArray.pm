@@ -6,6 +6,8 @@ use warnings;
 use Carp qw(croak);
 use Scalar::Util qw(blessed refaddr);
 use PDL::Lite;
+use PDL::Types;
+use XSLoader;
 use PDL::ML::NDArray::Backend::CPU;
 
 use overload
@@ -21,7 +23,135 @@ use overload
     },
     fallback => 1;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
+
+XSLoader::load('PDL::ML::NDArray', $VERSION);
+
+# Canonical PDL-ordered dtype enum: all ints below all floats.
+my %DTYPE_INFO = (
+    bool     => { id => 0, code => 6,  bits => 8,  pdl_type => 'byte' },
+    u8       => { id => 1, code => 1,  bits => 8,  pdl_type => 'byte' },
+    i8       => { id => 2, code => 0,  bits => 8,  pdl_type => 'sbyte' },
+    i32      => { id => 3, code => 0,  bits => 32, pdl_type => 'long' },
+    i64      => { id => 4, code => 0,  bits => 64, pdl_type => 'longlong' },
+    fp8_e4m3 => { id => 5, code => 10, bits => 8,  pdl_type => 'byte' },
+    f16      => { id => 6, code => 2,  bits => 16, pdl_type => 'ushort' },
+    bf16     => { id => 7, code => 4,  bits => 16, pdl_type => 'ushort' },
+    f32      => { id => 8, code => 2,  bits => 32, pdl_type => 'float' },
+    f64      => { id => 9, code => 2,  bits => 64, pdl_type => 'double' },
+);
+
+my %PDL_NAME_TO_DTYPE = (
+    byte     => 'u8',
+    sbyte    => 'i8',
+    long     => 'i32',
+    longlong => 'i64',
+    float    => 'f32',
+    double   => 'f64',
+);
+
+sub _reject_pdl_ind {
+    my ($pdl) = @_;
+    if ($pdl->type == PDL::indx()) {
+        croak 'PDL_IND is not supported for interchange/serialization; cast explicitly to long or longlong';
+    }
+    return;
+}
+
+sub has_dlpack {
+    my ($class) = @_;
+    croak 'PDL::ML::NDArray->has_dlpack requires class invocant'
+        unless defined $class && !ref($class);
+    return _has_dlpack_xs() ? 1 : 0;
+}
+
+sub to_dlpack {
+    my ($self, %opts) = @_;
+    croak 'to_dlpack requires a PDL::ML::NDArray instance'
+        unless blessed($self) && $self->isa('PDL::ML::NDArray');
+    my $pdl = (blessed($self->{_handle}) && $self->{_handle}->isa('PDL'))
+        ? $self->{_handle}
+        : $self->to_pdl;
+    _reject_pdl_ind($pdl);
+    if (!$opts{allow_bad} && $pdl->badflag && $pdl->ngood < $pdl->nelem) {
+        croak 'ndarray contains BAD values; pass allow_bad => 1 to export via DLPack';
+    }
+    my $dtype_name = $PDL_NAME_TO_DTYPE{ $pdl->type->ioname }
+        // croak 'Unsupported PDL dtype for DLPack export: ' . $pdl->type->ioname;
+    my $info = $DTYPE_INFO{$dtype_name};
+    my $copy_on_readonly = exists $opts{copy_on_readonly} ? $opts{copy_on_readonly} : 1;
+    if ($copy_on_readonly) {
+        $pdl = $pdl->copy;
+    }
+    # Reverse axes between PDL column-major (dim 0 fastest, e.g. (3, 2))
+    # and C row-major ([2, 3]) with zero copy.
+    my @pdl_dims = $pdl->dims;
+    my @c_shape  = reverse @pdl_dims;
+    my @c_strides;
+    my $acc = 1;
+    for my $s (reverse @c_shape) {
+        unshift @c_strides, $acc;
+        $acc *= ($s > 0 ? $s : 1);
+    }
+    my $dev_type = $self->{_device} =~ /^cuda/ ? 2
+                 : $self->{_device} =~ /^mps/  ? 8
+                 : $self->{_device} =~ /^rocm/ ? 10
+                 : 1; # kDLCPU
+    my $dev_id = 0;
+    if ($self->{_device} =~ /:(\d+)$/) {
+        $dev_id = $1 + 0;
+    }
+    my $ptr = $self->data_ptr;
+    return _dlpack_capsule_create(
+        $ptr, $dev_type, $dev_id,
+        $info->{code}, $info->{bits},
+        \@c_shape, \@c_strides, 0, $pdl,
+    );
+}
+
+sub from_dlpack {
+    my ($class, $capsule, %opts) = @_;
+    croak 'PDL::ML::NDArray->from_dlpack requires class invocant'
+        unless defined $class && !ref($class);
+    croak 'DLPackCapsule required'
+        unless blessed($capsule) && $capsule->isa('PDL::ML::NDArray::DLPackCapsule');
+    my $info = _dlpack_capsule_inspect($capsule);
+    my $device = $info->{device_type} == 2  ? 'cuda:' . $info->{device_id}
+               : $info->{device_type} == 8  ? 'mps'
+               : $info->{device_type} == 10 ? 'rocm:' . $info->{device_id}
+               : 'cpu';
+    my $pdl_type;
+    if ($info->{dtype_code} == 2 && $info->{dtype_bits} == 32) {
+        $pdl_type = PDL::float();
+    } elsif ($info->{dtype_code} == 2 && $info->{dtype_bits} == 64) {
+        $pdl_type = PDL::double();
+    } elsif ($info->{dtype_code} == 0 && $info->{dtype_bits} == 32) {
+        $pdl_type = PDL::long();
+    } elsif ($info->{dtype_code} == 0 && $info->{dtype_bits} == 64) {
+        $pdl_type = PDL::longlong();
+    } elsif ($info->{dtype_code} == 1 && $info->{dtype_bits} == 8) {
+        $pdl_type = PDL::byte();
+    } elsif ($info->{dtype_code} == 0 && $info->{dtype_bits} == 8) {
+        $pdl_type = PDL::sbyte();
+    } else {
+        croak sprintf('Unsupported DLPack dtype (code=%d, bits=%d)',
+            $info->{dtype_code}, $info->{dtype_bits});
+    }
+    # Reverse C row-major [2, 3] back to PDL column-major (3, 2).
+    my @pdl_dims = reverse @{ $info->{shape} };
+    my $pdl = PDL->zeroes($pdl_type, @pdl_dims);
+    if ($info->{data_ptr} && $pdl->nelem > 0) {
+        my $nbytes = $pdl->nelem * int($info->{dtype_bits} / 8);
+        my $src_str = unpack('P' . $nbytes, pack('Q', $info->{data_ptr} + $info->{byte_offset}));
+        ${ $pdl->get_dataref } = $src_str;
+        $pdl->upd_data;
+    }
+    return $class->from_pdl(
+        $pdl,
+        device => $device,
+        (defined $opts{backend} ? (backend => $opts{backend}) : ()),
+    );
+}
 
 my %BACKENDS = (
     cpu      => 'PDL::ML::NDArray::Backend::CPU',
@@ -61,10 +191,10 @@ sub backends {
 sub backend {
     my ($class, $name) = @_;
     if (defined $name && length $name) {
-        my $pkg = $BACKENDS{$name} // croak "Unknown tensor backend '$name'";
-        _try_require($pkg) or croak "Tensor backend '$name' ($pkg) is not installed";
+        my $pkg = $BACKENDS{$name} // croak "Unknown ndarray backend '$name'";
+        _try_require($pkg) or croak "Ndarray backend '$name' ($pkg) is not installed";
         if ($pkg->can('is_available') && !$pkg->is_available) {
-            croak "Tensor backend '$name' ($pkg) native runtime is not available";
+            croak "Ndarray backend '$name' ($pkg) native runtime is not available";
         }
         return $pkg;
     }
@@ -83,7 +213,7 @@ sub _resolve_backend_for_device {
             next if $pkg->can('is_available') && !$pkg->is_available;
             return $pkg if !$pkg->can('supports_device') || $pkg->supports_device($device);
         }
-        croak "No installed GPU tensor backend supports device '$device' (install Alien::LibTorch or register a GPU backend)";
+        croak "No installed GPU ndarray backend supports device '$device' (install Alien::LibTorch or register a GPU backend)";
     }
     croak "Unsupported device '$device'";
 }
@@ -96,6 +226,7 @@ sub _wrap {
 sub from_pdl {
     my ($class, $pdl, %opts) = @_;
     croak 'PDL ndarray required' unless defined $pdl && blessed($pdl) && $pdl->isa('PDL');
+    _reject_pdl_ind($pdl);
     my $device  = $opts{device} // 'cpu';
     my $backend = $class->_resolve_backend_for_device($device, $opts{backend});
     my $handle  = $backend->from_pdl($pdl, device => $device);
@@ -308,7 +439,7 @@ sub layer_norm {
 
 sub backward {
     my ($self, $grad_out) = @_;
-    croak 'Cannot call backward() on a tensor with requires_grad == 0'
+    croak 'Cannot call backward() on an ndarray with requires_grad == 0'
         unless $self->{_req_grad};
 
     my $seed = defined $grad_out
@@ -378,9 +509,11 @@ sub backward {
 
 __END__
 
+=encoding utf8
+
 =head1 NAME
 
-PDL::ML::NDArray - Device-resident tensor with PDL interop, autograd, and pluggable GPU backends
+PDL::ML::NDArray - Device-resident ndarray with PDL interop, autograd, and pluggable GPU backends
 
 =head1 SYNOPSIS
 
@@ -395,7 +528,7 @@ PDL::ML::NDArray - Device-resident tensor with PDL interop, autograd, and plugga
 
 =head1 DESCRIPTION
 
-C<PDL::ML::NDArray> provides a PyTorch/CuPy/MLX-style device tensor that converts
+C<PDL::ML::NDArray> provides a device-resident ndarray that converts
 to and from L<PDL> ndarrays (C<from_pdl>, C<to_pdl>, C<to($device)>, C<data_ptr>)
 with pluggable backends:
 

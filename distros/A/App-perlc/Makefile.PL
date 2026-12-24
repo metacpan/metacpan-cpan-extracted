@@ -32,7 +32,7 @@ WriteMakefile(
     ABSTRACT_FROM => 'lib/App/perlc.pm',
     AUTHOR        => 'Miller Hall <tmhall@cpan.org>',
     LICENSE       => 'perl_5',
-    # Moose's minimum
+    # The oldest Perl CI tests
     MIN_PERL_VERSION => '5.008003',
     EXE_FILES        => ['bin/perlc'],
 
@@ -45,7 +45,6 @@ WriteMakefile(
         'Getopt::Long' => '2.36',
         'JSON::PP'     => 0,
         'List::Util'   => 0,
-        'Moose'        => '2.0600',
         # Not core before 5.10.1; newer File::Temp releases need 0.221
         'parent'     => '0.221',
         'Pod::Usage' => 0,

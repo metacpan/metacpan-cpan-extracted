@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test2::V0;
@@ -36,98 +37,104 @@ use Git::Native::Remote::Result;
 # The other contract this file pins is that both callbacks produce the SAME
 # entry shape — { ref, from, to, reason } — see section 3b (karr #16).
 
-# ---- 1. fetch update_tips: a brand-new ref appears in ->updated ----
-
+# The bare repository of sections 1 to 3b and 6.
 my $tmp_bare = Path::Tiny->tempdir;
 my $bare     = Git::Native->init( "$tmp_bare", bare => 1 );
 
-# Seed the bare with a commit at refs/karr/test/data.
-my $tmp_seed = Path::Tiny->tempdir;
-my $seed = Git::Native->init("$tmp_seed");
-my $seed_blob = $seed->blob_create_frombuffer("A\n");
-my $seed_tb   = $seed->tree_builder;
-$seed_tb->insert( name => 'f', oid => $seed_blob, mode => 0100644 );
-my $seed_tree = $seed_tb->write;
-my $commit_a  = $seed->commit_create(
-  tree => $seed_tree, parents => [], message => 'upstream tip A',
-);
-$seed->reference_create( 'refs/karr/test/data', $commit_a, force => 1 );
-my $seed_remote = $seed->remote_create( 'origin', 'file://' . $tmp_bare );
-$seed_remote->push( refspecs => ['+refs/karr/*:refs/karr/*'] );
+# Sections 1 to 3b fetch and push, which hand libgit2 callbacks.
+SKIP: {
+  skip $TestRepo::NO_CLOSURES, 1 if TestRepo::closures_kill_perl();
 
-# Fresh client fetches it for the first time. update_tips must fire.
-my $tmp_client = Path::Tiny->tempdir;
-my $client     = Git::Native->init("$tmp_client");
-my $client_remote = $client->remote_create( 'origin', 'file://' . $tmp_bare );
+  # ---- 1. fetch update_tips: a brand-new ref appears in ->updated ----
 
-my $fetch_result = $client_remote->fetch(
-  refspecs => ['+refs/karr/*:refs/karr/*'],
-);
+  # Seed the bare with a commit at refs/karr/test/data.
+  my $tmp_seed = Path::Tiny->tempdir;
+  my $seed = Git::Native->init("$tmp_seed");
+  my $seed_blob = $seed->blob_create_frombuffer("A\n");
+  my $seed_tb   = $seed->tree_builder;
+  $seed_tb->insert( name => 'f', oid => $seed_blob, mode => 0100644 );
+  my $seed_tree = $seed_tb->write;
+  my $commit_a  = $seed->commit_create(
+    tree => $seed_tree, parents => [], message => 'upstream tip A',
+  );
+  $seed->reference_create( 'refs/karr/test/data', $commit_a, force => 1 );
+  my $seed_remote = $seed->remote_create( 'origin', TestRepo::file_url($tmp_bare) );
+  $seed_remote->push( refspecs => ['+refs/karr/*:refs/karr/*'] );
 
-isa_ok $fetch_result, ['Git::Native::Remote::Result'], 'fetch returns a Result';
-is scalar @{ $fetch_result->updated }, 1, 'fetch recorded exactly one update';
+  # Fresh client fetches it for the first time. update_tips must fire.
+  my $tmp_client = Path::Tiny->tempdir;
+  my $client     = Git::Native->init("$tmp_client");
+  my $client_remote = $client->remote_create( 'origin', TestRepo::file_url($tmp_bare) );
 
-my $u = $fetch_result->updated->[0];
-is $u->{ref},  'refs/karr/test/data', 'updated refname';
-is $u->{from}, undef,                  'from oid is undef for a brand-new ref';
-is $u->{to},   $commit_a->hex,         'to oid matches the upstream tip';
-is $u->{reason}, '',
-  'reason is "" on a fetch update — there is no server verdict on a fetch, '
-  . 'the key exists so fetch and push entries have the same shape';
+  my $fetch_result = $client_remote->fetch(
+    refspecs => ['+refs/karr/*:refs/karr/*'],
+  );
 
-# ---- 2. fetch update_tips: a re-fetch (no-op) records nothing -----
+  isa_ok $fetch_result, ['Git::Native::Remote::Result'], 'fetch returns a Result';
+  is scalar @{ $fetch_result->updated }, 1, 'fetch recorded exactly one update';
 
-# A second fetch on the same client should not report any update (the
-# local tip is already up to date). Pins the negative case for the
-# callback: the callback is ONLY called for refs that actually moved.
-my $r_noop = $client_remote->fetch( refspecs => ['+refs/karr/*:refs/karr/*'] );
-is scalar @{ $r_noop->updated }, 0,
-  're-fetching the same tip produces no update events';
+  my $u = $fetch_result->updated->[0];
+  is $u->{ref},  'refs/karr/test/data', 'updated refname';
+  is $u->{from}, undef,                  'from oid is undef for a brand-new ref';
+  is $u->{to},   $commit_a->hex,         'to oid matches the upstream tip';
+  is $u->{reason}, '',
+    'reason is "" on a fetch update — there is no server verdict on a fetch, '
+    . 'the key exists so fetch and push entries have the same shape';
 
-# ---- 3. push push_update_reference: success path -------------------
+  # ---- 2. fetch update_tips: a re-fetch (no-op) records nothing -----
 
-# A no-op (no-op same-oid) push still goes through report-status on a
-# "real" transport. On local file://, the success side of the callback
-# fires: the ref lands in $updated with reason "".
-my $tmp_pp = Path::Tiny->tempdir;
-my $pp = Git::Native->init("$tmp_pp");
-my $pp_rmt = $pp->remote_create( 'origin', 'file://' . $tmp_bare );
-$pp_rmt->fetch( refspecs => ['+refs/karr/*:refs/karr/*'] );
-# Push the same tip back. Fast-forward, accepted.
-my $push_result = $pp_rmt->push(
-  refspecs => ['refs/karr/test/data:refs/karr/test/data'],
-);
-is scalar @{ $push_result->rejected }, 0, 'fast-forward push: nothing rejected';
-is scalar @{ $push_result->updated }, 1, 'fast-forward push: one ref updated';
+  # A second fetch on the same client should not report any update (the
+  # local tip is already up to date). Pins the negative case for the
+  # callback: the callback is ONLY called for refs that actually moved.
+  my $r_noop = $client_remote->fetch( refspecs => ['+refs/karr/*:refs/karr/*'] );
+  is scalar @{ $r_noop->updated }, 0,
+    're-fetching the same tip produces no update events';
 
-my $pu = $push_result->updated->[0];
-is $pu->{ref}, 'refs/karr/test/data',
-  'updated refname — the name on the REMOTE side, which is what the '
-  . 'server reports back through push_update_reference';
-is $pu->{reason}, '',
-  'reason is "" on a successful push_update_reference';
-is $pu->{to}, $commit_a->hex,
-  'to oid is filled from the local source ref of the refspec — the server '
-  . 'only sends a verdict, but we know what we asked it to write';
-is $pu->{from}, undef,
-  'from oid is undef on a push: the previous remote-side oid would cost an '
-  . 'extra git_remote_ls round trip, so push reports an honest undef';
+  # ---- 3. push push_update_reference: success path -------------------
 
-# ---- 3b. the unification: push and fetch entries have ONE shape ----
-#
-# The regression this pins (karr #16): updated entries used to be
-# { ref, from, to } on fetch and { ref, reason } on push, so
-# $result->updated->[0]{to} silently returned undef on a push — a key that
-# was not there at all rather than a value that was unknown. Anything
-# reading a Result generically broke on whichever operation it was not
-# written against. The key set is now the contract; if a callback ever
-# grows or drops a field again, this is the assertion that fails.
-my @fetch_keys = sort keys %{ $fetch_result->updated->[0] };
-my @push_keys  = sort keys %{ $push_result->updated->[0] };
-is \@fetch_keys, [qw( from reason ref to )],
-  'a fetch update entry has exactly ref/from/to/reason';
-is \@push_keys, \@fetch_keys,
-  'a push update entry has exactly the same keys as a fetch update entry';
+  # A no-op (no-op same-oid) push still goes through report-status on a
+  # "real" transport. On local file://, the success side of the callback
+  # fires: the ref lands in $updated with reason "".
+  my $tmp_pp = Path::Tiny->tempdir;
+  my $pp = Git::Native->init("$tmp_pp");
+  my $pp_rmt = $pp->remote_create( 'origin', TestRepo::file_url($tmp_bare) );
+  $pp_rmt->fetch( refspecs => ['+refs/karr/*:refs/karr/*'] );
+  # Push the same tip back. Fast-forward, accepted.
+  my $push_result = $pp_rmt->push(
+    refspecs => ['refs/karr/test/data:refs/karr/test/data'],
+  );
+  is scalar @{ $push_result->rejected }, 0, 'fast-forward push: nothing rejected';
+  is scalar @{ $push_result->updated }, 1, 'fast-forward push: one ref updated';
+
+  my $pu = $push_result->updated->[0];
+  is $pu->{ref}, 'refs/karr/test/data',
+    'updated refname — the name on the REMOTE side, which is what the '
+    . 'server reports back through push_update_reference';
+  is $pu->{reason}, '',
+    'reason is "" on a successful push_update_reference';
+  is $pu->{to}, $commit_a->hex,
+    'to oid is filled from the local source ref of the refspec — the server '
+    . 'only sends a verdict, but we know what we asked it to write';
+  is $pu->{from}, undef,
+    'from oid is undef on a push: the previous remote-side oid would cost an '
+    . 'extra git_remote_ls round trip, so push reports an honest undef';
+
+  # ---- 3b. the unification: push and fetch entries have ONE shape ----
+  #
+  # The regression this pins (karr #16): updated entries used to be
+  # { ref, from, to } on fetch and { ref, reason } on push, so
+  # $result->updated->[0]{to} silently returned undef on a push — a key that
+  # was not there at all rather than a value that was unknown. Anything
+  # reading a Result generically broke on whichever operation it was not
+  # written against. The key set is now the contract; if a callback ever
+  # grows or drops a field again, this is the assertion that fails.
+  my @fetch_keys = sort keys %{ $fetch_result->updated->[0] };
+  my @push_keys  = sort keys %{ $push_result->updated->[0] };
+  is \@fetch_keys, [qw( from reason ref to )],
+    'a fetch update entry has exactly ref/from/to/reason';
+  is \@push_keys, \@fetch_keys,
+    'a push update entry has exactly the same keys as a fetch update entry';
+}
 
 # ---- 4. push push_update_reference: the rejection path --------------
 #
@@ -252,9 +259,11 @@ subtest '_push_update_targets maps destination refnames to local oids' => sub {
 # gone. Without that, a caller cannot tell "now points at X" from "no longer
 # exists" except by a magic 40-zero string on one operation only.
 subtest 'a deleted ref is reported with to => undef on push and on fetch' => sub {
+  skip_all $TestRepo::NO_CLOSURES if TestRepo::closures_kill_perl();
+
   my $tmp_db  = Path::Tiny->tempdir;
   my $db_bare = Git::Native->init( "$tmp_db", bare => 1 );
-  my $url     = 'file://' . $tmp_db;
+  my $url     = TestRepo::file_url($tmp_db);
 
   my $tmp_src = Path::Tiny->tempdir;
   my $src     = Git::Native->init("$tmp_src");
@@ -338,9 +347,13 @@ sub fetch_in_nested_scope {
   };
   return $kept;
 }
-my $nested = fetch_in_nested_scope( 'file://' . $tmp_bare );
-ok $nested, 'fetch in nested scope completes without segfault';
-ok scalar @{ $nested->updated } >= 1,
-  'nested-scope fetch still recorded updates';
+SKIP: {
+  skip $TestRepo::NO_CLOSURES, 1 if TestRepo::closures_kill_perl();
+
+  my $nested = fetch_in_nested_scope( TestRepo::file_url($tmp_bare) );
+  ok $nested, 'fetch in nested scope completes without segfault';
+  ok scalar @{ $nested->updated } >= 1,
+    'nested-scope fetch still recorded updates';
+}
 
 done_testing;

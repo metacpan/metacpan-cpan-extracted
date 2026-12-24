@@ -6,6 +6,11 @@
 #include "pdl.h"
 #include "pdlcore.h"
 
+#if defined(_WIN32) && defined(__MINGW32__)
+#  ifndef _Frees_ptr_opt_
+#    define _Frees_ptr_opt_
+#  endif
+#endif
 #include <onnxruntime_c_api.h>
 #if defined(__has_include)
 #  if __has_include(<coreml_provider_factory.h>)
@@ -170,7 +175,7 @@ PPCODE:
 MODULE = PDL::ML::Engine::ONNX    PACKAGE = PDL::ML::Engine::ONNX::Session
 
 SV*
-_xs_create(const char* model_path, int threads = 0, int use_coreml = 0)
+_xs_create(const char* model_path, int threads = 0, int use_coreml = 0, SV* coreml_opts_sv = &PL_sv_undef)
 CODE:
     OrtSessionOptions* opts = NULL;
     check_ort(g_ort->CreateSessionOptions(&opts), "CreateSessionOptions");
@@ -182,19 +187,95 @@ CODE:
         }
     }
     if (use_coreml) {
-#ifdef PDL_ORT_HAS_COREML
-        OrtStatus* cst = OrtSessionOptionsAppendExecutionProvider_CoreML(opts, 0);
+        /* The string provider options for CoreML ("ModelFormat",
+           "MLComputeUnits", ...) and creating the CoreML EP through
+           SessionOptionsAppendExecutionProvider exist from ONNX Runtime 1.21
+           (ORT_API_VERSION 21); 1.20's coreml_provider_factory.h has only
+           the COREMLFlags API. Older versions use the flags path below. */
+#if defined(ORT_API_VERSION) && ORT_API_VERSION >= 21
+        const char* default_keys[1] = { "ModelFormat" };
+        const char* default_vals[1] = { "MLProgram" };
+        const char** keys = default_keys;
+        const char** vals = default_vals;
+        size_t n_keys = 1;
+        int allocated = 0;
+
+        if (SvOK(coreml_opts_sv)) {
+            if (!SvROK(coreml_opts_sv) || SvTYPE(SvRV(coreml_opts_sv)) != SVt_PVHV) {
+                g_ort->ReleaseSessionOptions(opts);
+                croak("PDL::ML::Engine::ONNX: coreml options must be a hashref");
+            }
+            HV* hv = (HV*)SvRV(coreml_opts_sv);
+            I32 count = hv_iterinit(hv);
+            if (count > 0) {
+                Newx(keys, (size_t)count, const char*);
+                Newx(vals, (size_t)count, const char*);
+                allocated = 1;
+                n_keys = 0;
+                HE* entry;
+                while ((entry = hv_iternext(hv)) != NULL) {
+                    STRLEN klen = 0;
+                    const char* kstr = HePV(entry, klen);
+                    SV* val_sv = HeVAL(entry);
+                    if (!val_sv || !SvOK(val_sv)) {
+                        Safefree(keys);
+                        Safefree(vals);
+                        g_ort->ReleaseSessionOptions(opts);
+                        croak("PDL::ML::Engine::ONNX: coreml option '%s' value must be defined", kstr);
+                    }
+                    keys[n_keys] = kstr;
+                    vals[n_keys] = SvPV_nolen(val_sv);
+                    n_keys++;
+                }
+            }
+        }
+        OrtStatus* cst = g_ort->SessionOptionsAppendExecutionProvider(
+            opts, "CoreML", keys, vals, n_keys);
+        if (allocated) {
+            Safefree(keys);
+            Safefree(vals);
+        }
+        if (cst != NULL) {
+            g_ort->ReleaseSessionOptions(opts);
+            check_ort(cst, "SessionOptionsAppendExecutionProvider(CoreML)");
+        }
+#elif defined(PDL_ORT_HAS_COREML)
+        /* Request the ML Program model format. With flags 0 (the legacy
+           NeuralNetwork format) the CoreML EP rejects, for example, a MatMul
+           whose B input is not a constant initializer, and those nodes
+           silently run on the CPU EP instead. The flag exists from ONNX
+           Runtime 1.18 (ORT_API_VERSION 18). */
+#  if defined(ORT_API_VERSION) && ORT_API_VERSION >= 18
+        uint32_t coreml_flags = COREML_FLAG_CREATE_MLPROGRAM;
+#  else
+        uint32_t coreml_flags = 0;
+#  endif
+        OrtStatus* cst = OrtSessionOptionsAppendExecutionProvider_CoreML(opts, coreml_flags);
         if (cst != NULL) {
             g_ort->ReleaseSessionOptions(opts);
             check_ort(cst, "AppendExecutionProvider_CoreML");
         }
 #else
+        (void)coreml_opts_sv;
         g_ort->ReleaseSessionOptions(opts);
         croak("PDL::ML::Engine::ONNX: CoreML Execution Provider is not available in this build");
 #endif
     }
     OrtSession* sess = NULL;
+#ifdef _WIN32
+    int wlen = MultiByteToWideChar(CP_UTF8, 0, model_path, -1, NULL, 0);
+    if (wlen <= 0) {
+        g_ort->ReleaseSessionOptions(opts);
+        croak("PDL::ML::Engine::ONNX: invalid UTF-8 model path");
+    }
+    wchar_t* wpath = NULL;
+    Newx(wpath, (size_t)wlen, wchar_t);
+    MultiByteToWideChar(CP_UTF8, 0, model_path, -1, wpath, wlen);
+    OrtStatus* st = g_ort->CreateSession(g_env, wpath, opts, &sess);
+    Safefree(wpath);
+#else
     OrtStatus* st = g_ort->CreateSession(g_env, model_path, opts, &sess);
+#endif
     g_ort->ReleaseSessionOptions(opts);
     check_ort(st, "CreateSession");
 

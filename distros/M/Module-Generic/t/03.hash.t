@@ -1,16 +1,20 @@
 #!/usr/bin/perl
 BEGIN
 {
-    use Test::More qw( no_plan );
     use strict;
     use warnings;
     use utf8;
     use Cwd qw( abs_path );
     use lib abs_path( './lib' );
+    use vars qw( $DEBUG );
+    use Test::More qw( no_plan );
     use Config;
     use JSON;
     our $DEBUG = exists( $ENV{AUTHOR_TESTING} ) ? $ENV{AUTHOR_TESTING} : 0;
 };
+
+use strict;
+use warnings;
 
 BEGIN { use_ok( 'Module::Generic::Hash' ) || BAIL_OUT( "Unable to load Module::Generic::Hash" ); }
 
@@ -136,6 +140,7 @@ if( $@ )
     fail( 'TO_JSON' );
 }
 
+# NOTE: Thread-safe hash operations
 subtest 'Thread-safe hash operations' => sub
 {
     SKIP:

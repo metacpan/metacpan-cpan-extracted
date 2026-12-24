@@ -9,7 +9,7 @@ header {
 
 #img img {
   border-radius: 50%;
-  width: 7%;
+  width: 20%;
 }
 
 #social {
@@ -23,9 +23,28 @@ header {
 
 #links {
   border: none;
-  width: 50%;
-  margin-left: auto;
-  margin-right: auto;
+  width: 100%;
+  margin-inline: auto;
+}
+
+@media (min-width: 768px) {
+  #img img {
+    width: 12%;
+  }
+
+  #links {
+    width: 75%;
+  }
+}
+
+@media (min-width: 992px) {
+  #img img {
+    width: 7%;
+  }
+
+  #links {
+    width: 50%;
+  }
 }
 
 footer {

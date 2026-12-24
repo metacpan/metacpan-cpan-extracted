@@ -2,21 +2,24 @@
 use strict;
 use warnings;
 
-
+use 5.012;
 
 use ExtUtils::MakeMaker;
 
 my %WriteMakefileArgs = (
-  "ABSTRACT" => "Giving an easy Moo style way to make command organized CLI apps",
+  "ABSTRACT" => "Easy Moo way to build command organized CLI apps",
   "AUTHOR" => "Torsten Raudssus <getty\@cpan.org>",
   "CONFIGURE_REQUIRES" => {
     "ExtUtils::MakeMaker" => 0
   },
   "DISTNAME" => "MooX-Cmd",
   "LICENSE" => "perl",
+  "MIN_PERL_VERSION" => "5.012",
   "NAME" => "MooX::Cmd",
   "PREREQ_PM" => {
+    "Capture::Tiny" => 0,
     "Carp" => 0,
+    "Exporter" => 0,
     "List::MoreUtils" => "0.406",
     "Module::Pluggable" => "4.8",
     "Module::Runtime" => 0,
@@ -25,15 +28,16 @@ my %WriteMakefileArgs = (
     "Params::Util" => "0.37",
     "Regexp::Common" => "2011121001",
     "Scalar::Util" => 0,
-    "Text::ParseWords" => 0
+    "Test::More" => "0.98",
+    "parent" => 0
   },
   "TEST_REQUIRES" => {
-    "Capture::Tiny" => 0,
+    "FindBin" => 0,
     "MooX::ConfigFromFile" => "0.008",
     "Test::More" => "0.98",
     "Text::Abbrev" => 0
   },
-  "VERSION" => "1.001",
+  "VERSION" => "1.002",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -43,6 +47,8 @@ my %WriteMakefileArgs = (
 my %FallbackPrereqs = (
   "Capture::Tiny" => 0,
   "Carp" => 0,
+  "Exporter" => 0,
+  "FindBin" => 0,
   "List::MoreUtils" => "0.406",
   "Module::Pluggable" => "4.8",
   "Module::Runtime" => 0,
@@ -54,7 +60,7 @@ my %FallbackPrereqs = (
   "Scalar::Util" => 0,
   "Test::More" => "0.98",
   "Text::Abbrev" => 0,
-  "Text::ParseWords" => 0
+  "parent" => 0
 );
 
 

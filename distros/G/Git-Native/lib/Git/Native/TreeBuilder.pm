@@ -1,7 +1,7 @@
 # ABSTRACT: Build a libgit2 tree object entry by entry
 
 package Git::Native::TreeBuilder;
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo;
 use Git::Libgit2::FFI ();
 use Git::Native::Error qw( check_rc );
@@ -59,7 +59,7 @@ Git::Native::TreeBuilder - Build a libgit2 tree object entry by entry
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -111,7 +111,7 @@ L<Git::Native::Tree>, L<Git::Native::Repository>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-git-native/issues>.
 
 =head1 CONTRIBUTING

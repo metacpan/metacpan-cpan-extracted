@@ -27,11 +27,13 @@
       },
       "configure" : {
          "requires" : {
-            "ExtUtils::MakeMaker" : "0"
+            "ExtUtils::MakeMaker" : "6.52",
+            "PDL" : "2.093"
          }
       },
       "runtime" : {
          "requires" : {
+            "HTTP::Tiny" : "0",
             "JSON::PP" : "0",
             "Mojolicious" : "9.0",
             "perl" : "5.016"
@@ -54,6 +56,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-Gateway"
       }
    },
-   "version" : "0.014",
+   "version" : "0.015",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

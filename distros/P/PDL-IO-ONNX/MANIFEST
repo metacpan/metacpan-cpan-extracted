@@ -5,7 +5,6 @@ Makefile.PL
 MANIFEST
 MANIFEST.SKIP
 README.md
-t/00-load.t
 t/01-onnx.t
 t/hdr-metadata.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)

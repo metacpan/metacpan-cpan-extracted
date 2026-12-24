@@ -14,7 +14,7 @@ to read one again for any Perl module.
 
 To read about L<String::Redactable>, look at the embedded documentation
 in the module itself. Inside the distribution, you can format it
-with L<perldoc|http://perldoc.perl.org/perldoc.html>:
+with L<perldoc|https://perldoc.perl.org/perldoc.html>:
 
 	% perldoc lib/String/Redactable.pm
 
@@ -24,7 +24,7 @@ name instead of the file location:
 	% perldoc String::Redactable
 
 You can read the documentation and inspect the meta data on
-L<MetaCPAN|http://www.metacpan.org/pod/String::Redactable>.
+L<MetaCPAN|https://metacpan.org/pod/String::Redactable>.
 
 The standard module documentation has example uses in the SYNOPSIS
 section, but you can also look in the I<examples/> directory (if it's
@@ -69,7 +69,7 @@ reflect the state of the main repo and exist only for redundancy:
 
 =over 4
 
-=item * L<https://bitbucket.com/briandfoy/string-redactable>
+=item * L<https://bitbucket.org/briandfoy/string-redactable>
 
 =item * L<https://codeberg.org/briandfoy/string-redactable>
 
@@ -84,12 +84,12 @@ L<GitHub Attestations|https://github.blog/2024-05-02-introducing-artifact-attest
 which allow you to verify that the archive file you have was made from
 the official repo.
 
-You need a GitHub account and the L<gh tool|https://github.com/larsks/ghcli>.
+You need a GitHub account and the L<gh tool|https://github.com/cli/cli>.
 
 	# download the distro file from GitHub, MetaCPAN, or a CPAN mirror
 	$ gh auth login
 	...follow instructions...
-	$ gh attestation verify String::Redactable-1.23.tar.gz --owner briandfoy
+	$ gh attestation verify String-Redactable-1.23.tar.gz --owner briandfoy
 
 =head2 Getting help
 
@@ -97,8 +97,8 @@ Although I'm happy to hear from module users in private email,
 that's the best way for me to forget to do something.
 
 Besides the issue trackers, you can find help at
-L<Perlmonks|http://www.perlmonks.org> or
-L<Stackoverflow|http://www.stackoverflow.com>, both of which have many
+L<Perlmonks|https://www.perlmonks.org> or
+L<Stackoverflow|https://stackoverflow.com>, both of which have many
 competent Perlers who can answer your question, almost in real time.
 They might not know the particulars of this module, but they can help
 you diagnose your problem.

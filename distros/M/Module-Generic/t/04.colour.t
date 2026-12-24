@@ -1,19 +1,25 @@
-#!/usr/bin/perl
+#!perl
+BEGIN
+{
+    use strict;
+    use warnings;
+    use open ':std' => 'utf8';
+    use Cwd qw( abs_path );
+    use lib abs_path( './lib' );
+    use vars qw( $DEBUG );
+    use Test::More;
+    use Scalar::Util qw( weaken );
+    our $DEBUG = exists( $ENV{AUTHOR_TESTING} ) ? $ENV{AUTHOR_TESTING} : 0;
+};
 
-# t/04.colour.t - terminal coloured message
-
-use open ':std' => 'utf8';
-use Test::More qw( no_plan );
 use strict;
 use warnings;
 use utf8;
-use vars qw( $DEBUG );
-use Cwd qw( abs_path );
-use Scalar::Util qw( weaken );
-use lib abs_path( './lib' );
-$DEBUG = exists( $ENV{AUTHOR_TESTING} ) ? $ENV{AUTHOR_TESTING} : 0;
 
-BEGIN { use_ok( 'Module::Generic' ) || BAIL_OUT( "Unable to load Module::Generic" ); }
+BEGIN
+{
+    use_ok( 'Module::Generic' ) or BAIL_OUT( "Cannot load Module::Generic" );
+};
 
 my $m = Module::Generic->new(
     debug => $DEBUG,
@@ -74,8 +80,8 @@ is(
     'Unknown style parameter -> no change',
 );
 
-# NOTE: literal braces/angles
-subtest 'literal braces/angles' => sub
+# NOTE: Literal braces/angles
+subtest 'Literal braces/angles' => sub
 {
     my $m = Module::Generic->new( debug => $DEBUG, colour_open => '{', colour_close => '}' );
     is( $m->colour_parse('1 + { 2 } = 3'), '1 + { 2 } = 3', 'curly braces literal' );
@@ -83,8 +89,8 @@ subtest 'literal braces/angles' => sub
     is( $m->colour_parse('just {/} slashes'), 'just {/} slashes', 'looks like close but no open' );
 };
 
-# NOTE: mixed delimiters remain literal
-subtest 'mixed delimiters remain literal' => sub
+# NOTE: Mixed delimiters remain literal
+subtest 'Mixed delimiters remain literal' => sub
 {
     my $m = Module::Generic->new( debug => $DEBUG, colour_open => '{', colour_close => '}', force_tty => 1 );
     my $out = $m->colour_parse('{bold red}A <underline green>B</> C{/}');
@@ -95,8 +101,8 @@ subtest 'mixed delimiters remain literal' => sub
     is( $out, "\e[38;5;46;4m\e[38;2;0;255;0;4mA {bold red}B{/} C\e[m", 'brace tags remain literal inside angles' );
 };
 
-# NOTE: non-TTY strips formatting
-subtest 'non-TTY strips formatting' => sub
+# NOTE: Non-TTY strips formatting
+subtest 'Non-TTY strips formatting' => sub
 {
     {
         package Local::NoTTY;
@@ -112,8 +118,8 @@ subtest 'non-TTY strips formatting' => sub
     is( $m->colour_parse('{bold red}plain{/} text'), 'plain text', 'no tty → keep only content' );
 };
 
-# NOTE: whitespace and case variants
-subtest 'whitespace and case variants' => sub
+# NOTE: Whitespace and case variants
+subtest 'Whitespace and case variants' => sub
 {
     my $m = Module::Generic->new( debug => 0, colour_open => '{', colour_close => '}', force_tty => 1 );
     is(
@@ -155,15 +161,15 @@ subtest 'rgb/rgba bounds' => sub
     );
 };
 
-# NOTE: custom delimiters only
-subtest 'custom delimiters only' => sub
+# NOTE: Custom delimiters only
+subtest 'Custom delimiters only' => sub
 {
     my $m = Module::Generic->new( debug => $DEBUG, colour_open => '[[', colour_close => ']]', force_tty => 1 );
     like( $m->colour_parse('[[bold red]]X[[/]]'), qr/\e\[.*?mX\e\[m/s, 'custom delimiters work' );
 };
 
-# NOTE: unicode content
-subtest 'unicode content' => sub
+# NOTE: Unicode content
+subtest 'Unicode content' => sub
 {
     my $m = Module::Generic->new( debug => 0, colour_open => '{', colour_close => '}', force_tty => 1 );
     like(
@@ -173,8 +179,8 @@ subtest 'unicode content' => sub
     );
 };
 
-# NOTE: unbalanced nested tags
-subtest 'unbalanced nested tags' => sub
+# NOTE: Unbalanced nested tags
+subtest 'Unbalanced nested tags' => sub
 {
     my $m = Module::Generic->new( debug => $DEBUG, colour_open => '{', colour_close => '}', force_tty => 1 );
     is(
@@ -190,16 +196,16 @@ subtest 'unbalanced nested tags' => sub
     );
 };
 
-# NOTE: empty parameters
-subtest 'empty parameters' => sub
+# NOTE: Empty parameters
+subtest 'Empty parameters' => sub
 {
     my $m = Module::Generic->new( debug => $DEBUG, colour_open => '{', colour_close => '}' );
     is( $m->colour_parse('{}empty params{/}'), '{}empty params{/}', 'empty parameters treated as literal' );
     is( $m->colour_parse('{  }spaces only{/}'), '{  }spaces only{/}', 'spaces in parameters treated as literal' );
 };
 
-# NOTE: adjacent tags
-subtest 'adjacent tags' => sub
+# NOTE: Adjacent tags
+subtest 'Adjacent tags' => sub
 {
     my $m = Module::Generic->new( debug => $DEBUG, colour_open => '{', colour_close => '}', force_tty => 1 );
     like(
@@ -209,8 +215,8 @@ subtest 'adjacent tags' => sub
     );
 };
 
-# NOTE: malformed tags
-subtest 'malformed tags' => sub
+# NOTE: Malformed tags
+subtest 'Malformed tags' => sub
 {
     my $m = Module::Generic->new( debug => $DEBUG, colour_open => '{', colour_close => '}', force_tty => 1 );
     is(
@@ -231,8 +237,8 @@ subtest 'malformed tags' => sub
     is( $m->colour_parse('{in valid}text{/}'), 'text', 'invalid params are ignored' );
 };
 
-# NOTE: deep recursion
-subtest 'deep recursion' => sub
+# NOTE: Deep recursion
+subtest 'Deep recursion' => sub
 {
     my $m = Module::Generic->new( debug => $DEBUG, colour_open => '{', colour_close => '}', force_tty => 1 );
     my $deep = '{bold red}' . ( '{underline green}' x 5 ) . 'deep' . ( '{/}' x 5 ) . '{/}';
@@ -249,8 +255,8 @@ subtest 'deep recursion' => sub
     );
 };
 
-# NOTE: custom delimiter edge cases
-subtest 'custom delimiter edge cases' => sub
+# NOTE: Custom delimiter edge cases
+subtest 'Custom delimiter edge cases' => sub
 {
     my $m = Module::Generic->new( debug => $DEBUG, colour_open => '[[', colour_close => ']]', force_tty => 1 );
     is(
@@ -265,8 +271,8 @@ subtest 'custom delimiter edge cases' => sub
     );
 };
 
-# NOTE: curly braces in content
-subtest 'curly braces in content' => sub
+# NOTE: Curly braces in content
+subtest 'Curly braces in content' => sub
 {
     my $m = Module::Generic->new( debug => $DEBUG, colour_open => '{', colour_close => '}', force_tty => 1 );
     is(
@@ -286,8 +292,8 @@ subtest 'curly braces in content' => sub
     );
 };
 
-# NOTE: complex mixed content
-subtest 'complex mixed content' => sub
+# NOTE: Complex mixed content
+subtest 'Complex mixed content' => sub
 {
     my $m = Module::Generic->new( debug => $DEBUG, colour_open => '{', colour_close => '}', force_tty => 1 );
     is(
@@ -311,8 +317,8 @@ $m = Module::Generic->new(
   force_tty    => 1,
 );
 
-# NOTE: benign hash-like values pass
-subtest 'benign hash-like values pass' => sub
+# NOTE: Benign hash-like values pass
+subtest 'Benign hash-like values pass' => sub
 {
     has_ansi(
         $m->colour_parse( "{style => 'bold', color => 'red'}X{/}" ),
@@ -340,8 +346,8 @@ subtest 'benign hash-like values pass' => sub
     );
 };
 
-# NOTE: rejection of non-literal parameter syntax
-subtest 'rejection of non-literal parameter syntax' => sub
+# NOTE: Rejection of non-literal parameter syntax
+subtest 'Rejection of non-literal parameter syntax' => sub
 {
     # Semicolons are not part of the key-value grammar.
     no_ansi(
@@ -386,8 +392,8 @@ subtest 'rejection of non-literal parameter syntax' => sub
     );
 };
 
-# NOTE: dangerous function-like values (only letters + parens) MUST be rejected
-subtest 'dangerous function-like values (only letters + parens) MUST be rejected' => sub
+# NOTE: Dangerous function-like values (only letters + parens) MUST be rejected
+subtest 'Dangerous function-like values (only letters + parens) MUST be rejected' => sub
 {
     # Function calls are not literal values. These tests must produce no ANSI.
 
@@ -427,8 +433,8 @@ subtest 'dangerous function-like values (only letters + parens) MUST be rejected
     );
 };
 
-# NOTE: malformed or odd but harmless things
-subtest 'malformed or odd but harmless things' => sub
+# NOTE: Malformed or odd but harmless things
+subtest 'Malformed or odd but harmless things' => sub
 {
     no_ansi(
         $m->colour_parse( "{style => 'bold}X{/}" ),
@@ -446,8 +452,8 @@ subtest 'malformed or odd but harmless things' => sub
     );
 };
 
-# NOTE: literal values and style lists
-subtest 'literal values and style lists' => sub
+# NOTE: Literal values and style lists
+subtest 'Literal values and style lists' => sub
 {
     no_ansi(
         $m->colour_parse( "{style => 'b-old'}X{/}" ),
@@ -465,8 +471,8 @@ subtest 'literal values and style lists' => sub
     );
 };
 
-# NOTE: very long but benign values
-subtest 'very long but benign values' => sub
+# NOTE: Very long but benign values
+subtest 'Very long but benign values' => sub
 {
     my $long = "{style => '" . ( "bold|" x 50 ) . "italic'}X{/}";
     has_ansi(
@@ -475,8 +481,8 @@ subtest 'very long but benign values' => sub
     );
 };
 
-# NOTE: edge cases
-subtest 'edge cases' => sub
+# NOTE: Edge cases
+subtest 'Edge cases' => sub
 {
     is(
         $m->colour_parse( '{bold red}valid{in valid}text{/}' ),
@@ -512,8 +518,8 @@ subtest 'edge cases' => sub
     );
 };
 
-# NOTE: scope restoration, depth and multiline output
-subtest 'scope restoration, depth and multiline output' => sub
+# NOTE: Scope restoration, depth and multiline output
+subtest 'Scope restoration, depth and multiline output' => sub
 {
     my $m = Module::Generic->new( force_tty => 1, colour_open => '{', colour_close => '}' );
     my $red = "\e[38;5;196;1m\e[38;2;255;0;0;1m";
@@ -537,8 +543,8 @@ subtest 'scope restoration, depth and multiline output' => sub
     is( $m->colour_parse('{bold red}A'), 'A', 'unclosed non-TTY scope has no ANSI' );
 };
 
-# NOTE: delimiter selection and literal syntax
-subtest 'delimiter selection and literal syntax' => sub
+# NOTE: Delimiter selection and literal syntax
+subtest 'Delimiter selection and literal syntax' => sub
 {
     my $m = Module::Generic->new( force_tty => 1 );
     my $red = "\e[38;5;196m\e[38;2;255;0;0m";
@@ -558,8 +564,8 @@ subtest 'delimiter selection and literal syntax' => sub
     is( $m->colour_parse('(*red*)X(*/ *) (*/' . '*)'), $red . 'X(*/ *) ' . $normal, 'custom metacharacter closing tag' );
 };
 
-# NOTE: literal parameters never execute Perl
-subtest 'literal parameters never execute Perl' => sub
+# NOTE: Literal parameters never execute Perl
+subtest 'Literal parameters never execute Perl' => sub
 {
     my $m = Module::Generic->new( force_tty => 1, colour_open => '{', colour_close => '}' );
     my $called = 0;
@@ -576,8 +582,8 @@ subtest 'literal parameters never execute Perl' => sub
     is( $m->colour_parse("{style => 'bold', color => 'red', }X{/}"), "\e[38;5;196;1m\e[38;2;255;0;0;1mX\e[m", 'optional trailing comma accepted' );
 };
 
-# NOTE: shared colour and style formatting
-subtest 'shared colour and style formatting' => sub
+# NOTE: Shared colour and style formatting
+subtest 'Shared colour and style formatting' => sub
 {
     my $m = Module::Generic->new( force_tty => 1 );
     my $reset = "\e[m";
@@ -599,8 +605,8 @@ subtest 'shared colour and style formatting' => sub
     is_deeply( $opts, { text => $text, style => 'bold', color => 'red' }, 'direct formatting leaves caller options unchanged' );
 };
 
-# NOTE: parser does not retain its invocant
-subtest 'parser does not retain its invocant' => sub
+# NOTE: Parser does not retain its invocant
+subtest 'Parser does not retain its invocant' => sub
 {
     my $m = Module::Generic->new( force_tty => 1 );
     my $weak = $m;

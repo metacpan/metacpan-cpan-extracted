@@ -81,9 +81,10 @@
 #  define BROKEN_GCC_OPT
 #endif
 
-/* mingw with USE_LONG_DOUBLE (and implied USE_MINGW_ANSI_STDIO) do use the
-   non-msvcrt inf/nan stringification in sprintf(). */
-#if defined(WIN32) && !defined(__USE_MINGW_ANSI_STDIO) && !defined(USE_LONG_DOUBLE)
+/* All Windows runtimes: the old msvcrt.dll, the UCRT, and mingw with
+   USE_LONG_DOUBLE or __USE_MINGW_ANSI_STDIO. The UCRT prints -nan(ind) even
+   with __USE_MINGW_ANSI_STDIO for perl NVs, so match all variants. */
+#if defined(WIN32)
 /* new ucrtd.dll runtime? We do not probe the runtime or variants in the Makefile.PL yet. */
 #define STR_INF "inf"
 #define STR_INF2 "inf.0"
@@ -1769,6 +1770,7 @@ encode_hv (pTHX_ enc_t *enc, HV *hv, SV *typesv)
       HE *hes_stack [STACK_HES];
       HE **hes = hes_stack;
       int is_tied = 0;
+      int copy_he; /* private copies of the HEs */
 
       if (SvMAGICAL (hv))
         {
@@ -1786,6 +1788,12 @@ encode_hv (pTHX_ enc_t *enc, HV *hv, SV *typesv)
 
           (void)hv_iterinit (hv);
         }
+      copy_he = is_tied;
+#ifdef PERL_HASH_SWISS_INLINE
+      /* hv_iternext returns the same HE view of the inline slots */
+      if (HvINLINE (hv))
+        copy_he = 1;
+#endif
 
       /* one key does not need to be sorted */
       if (count > 0)
@@ -1802,7 +1810,7 @@ encode_hv (pTHX_ enc_t *enc, HV *hv, SV *typesv)
 
           /* one zeroed mortal buffer for the copies of all tied entries.
              i < count is enforced below, so it cannot overflow. */
-          if (UNLIKELY (is_tied))
+          if (UNLIKELY (copy_he))
             {
               SV *copies_sv = sv_2mortal (NEWSV (0, count * sizeof (struct tied_entry_copy)));
               tied_entries = (struct tied_entry_copy *)SvPVX (copies_sv);
@@ -1816,8 +1824,8 @@ encode_hv (pTHX_ enc_t *enc, HV *hv, SV *typesv)
               if (UNLIKELY(i >= count))
                 croak ("Unstable %shash key counts %d vs %d in subsequent runs",
                        is_tied ? "tied " : "", (int)count, (int)i + 1);
-              if (UNLIKELY(is_tied))
-                { /* tied entries are completely freed by perl on each scan iteration,
+              if (UNLIKELY(copy_he))
+                { /* tied entries, or the HE views of inline hashes, are completely freed by perl on each scan iteration,
                      so we will make a private copy here. It lives in the mortal buffer
                      allocated above, so perl frees it later (at the next FREETMPS),
                      no matter how this function is left, by a normal return()
@@ -1855,7 +1863,7 @@ encode_hv (pTHX_ enc_t *enc, HV *hv, SV *typesv)
               if (!has_utf8)
                 {
                   /* TODO With threads::shared check for qsort_r */
-                  qsort (hes, count, sizeof (HE *), is_tied ? he_cmp_tied : he_cmp_fast);
+                  qsort (hes, count, sizeof (HE *), copy_he ? he_cmp_tied : he_cmp_fast);
                 }
               else
                 {
@@ -1874,7 +1882,7 @@ encode_hv (pTHX_ enc_t *enc, HV *hv, SV *typesv)
                   PL_curcop = &cop;
 
                   /* TODO With threads::shared check for qsort_r */
-                  qsort (hes, count, sizeof (HE *), is_tied ? he_cmp_tied : he_cmp_slow);
+                  qsort (hes, count, sizeof (HE *), copy_he ? he_cmp_tied : he_cmp_slow);
 
                   FREETMPS;
                   LEAVE;
@@ -1931,7 +1939,7 @@ encode_hv (pTHX_ enc_t *enc, HV *hv, SV *typesv)
                 }
 
               encode_sv(aTHX_ enc,
-                        (is_tied || !SvMAGICAL(hv)) ? HeVAL(he)
+                        (copy_he || !SvMAGICAL(hv)) ? HeVAL(he)
                         : hv_iterval(hv, he),
                         typesv);
 

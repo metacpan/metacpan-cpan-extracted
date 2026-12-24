@@ -1,10 +1,10 @@
 {
    "abstract" : "Perl client for the PayPal REST API",
    "author" : [
-      "Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>"
+      "Torsten Raudssus <getty@cpan.org>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150010",
    "license" : [
       "perl_5"
    ],
@@ -36,83 +36,92 @@
             "Log::Any" : "0",
             "Moo" : "2.000000",
             "URI" : "0",
-            "namespace::clean" : "0"
+            "namespace::clean" : "0",
+            "perl" : "5.010"
          }
       },
       "test" : {
          "requires" : {
-            "Test::More" : "1.302015"
+            "Test::More" : "0.88"
          }
       }
    },
    "provides" : {
       "WWW::PayPal" : {
          "file" : "lib/WWW/PayPal.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       },
       "WWW::PayPal::API::Orders" : {
          "file" : "lib/WWW/PayPal/API/Orders.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       },
       "WWW::PayPal::API::Payments" : {
          "file" : "lib/WWW/PayPal/API/Payments.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       },
       "WWW::PayPal::API::Plans" : {
          "file" : "lib/WWW/PayPal/API/Plans.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       },
       "WWW::PayPal::API::Products" : {
          "file" : "lib/WWW/PayPal/API/Products.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       },
       "WWW::PayPal::API::Subscriptions" : {
          "file" : "lib/WWW/PayPal/API/Subscriptions.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       },
       "WWW::PayPal::API::Webhooks" : {
          "file" : "lib/WWW/PayPal/API/Webhooks.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       },
       "WWW::PayPal::Capture" : {
          "file" : "lib/WWW/PayPal/Capture.pm",
-         "version" : "0.003"
+         "version" : "0.004"
+      },
+      "WWW::PayPal::Error" : {
+         "file" : "lib/WWW/PayPal/Error.pm",
+         "version" : "0.004"
       },
       "WWW::PayPal::Order" : {
          "file" : "lib/WWW/PayPal/Order.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       },
       "WWW::PayPal::Plan" : {
          "file" : "lib/WWW/PayPal/Plan.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       },
       "WWW::PayPal::Product" : {
          "file" : "lib/WWW/PayPal/Product.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       },
       "WWW::PayPal::Refund" : {
          "file" : "lib/WWW/PayPal/Refund.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       },
       "WWW::PayPal::Role::HTTP" : {
          "file" : "lib/WWW/PayPal/Role/HTTP.pm",
-         "version" : "0.003"
+         "version" : "0.004"
+      },
+      "WWW::PayPal::Role::Money" : {
+         "file" : "lib/WWW/PayPal/Role/Money.pm",
+         "version" : "0.004"
       },
       "WWW::PayPal::Role::OpenAPI" : {
          "file" : "lib/WWW/PayPal/Role/OpenAPI.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       },
       "WWW::PayPal::Subscription" : {
          "file" : "lib/WWW/PayPal/Subscription.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       },
       "WWW::PayPal::Webhook" : {
          "file" : "lib/WWW/PayPal/Webhook.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       },
       "WWW::PayPal::WebhookEvents" : {
          "file" : "lib/WWW/PayPal/WebhookEvents.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       }
    },
    "release_status" : "stable",
@@ -127,7 +136,7 @@
          "web" : "https://github.com/Getty/p5-www-paypal"
       }
    },
-   "version" : "0.003",
+   "version" : "0.004",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.040001"
@@ -138,10 +147,14 @@
             "config" : {
                "Dist::Zilla::Plugin::GatherDir" : {
                   "exclude_filename" : [
+                     ".ack.md",
                      ".karr",
+                     ".worktreeinclude",
                      "README.md"
                   ],
-                  "exclude_match" : [],
+                  "exclude_match" : [
+                     "^docs/superpowers/"
+                  ],
                   "include_dotfiles" : 1,
                   "prefix" : "",
                   "prune_directory" : [],
@@ -155,34 +168,39 @@
             "version" : "2.052"
          },
          {
+            "class" : "Dist::Zilla::Plugin::GatherAgentContext",
+            "name" : "@Author::GETTY/GatherAgentContext",
+            "version" : "0.003"
+         },
+         {
             "class" : "Dist::Zilla::Plugin::ManifestSkip",
             "name" : "@Author::GETTY/@Filter/ManifestSkip",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::MetaYAML",
             "name" : "@Author::GETTY/@Filter/MetaYAML",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::Readme",
             "name" : "@Author::GETTY/@Filter/Readme",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::ExtraTests",
             "name" : "@Author::GETTY/@Filter/ExtraTests",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::ExecDir",
             "name" : "@Author::GETTY/@Filter/ExecDir",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::ShareDir",
             "name" : "@Author::GETTY/@Filter/ShareDir",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::MakeMaker",
@@ -192,47 +210,52 @@
                }
             },
             "name" : "@Author::GETTY/@Filter/MakeMaker",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::Manifest",
             "name" : "@Author::GETTY/@Filter/Manifest",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::TestRelease",
             "name" : "@Author::GETTY/@Filter/TestRelease",
-            "version" : "6.037"
-         },
-         {
-            "class" : "Dist::Zilla::Plugin::ConfirmRelease",
-            "name" : "@Author::GETTY/@Filter/ConfirmRelease",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::UploadToCPAN",
             "name" : "@Author::GETTY/@Filter/UploadToCPAN",
-            "version" : "6.037"
+            "version" : "6.040"
+         },
+         {
+            "class" : "Dist::Zilla::Plugin::Author::GETTY::InstallCheck",
+            "name" : "@Author::GETTY/Author::GETTY::InstallCheck",
+            "version" : "0.331"
+         },
+         {
+            "class" : "Dist::Zilla::Plugin::ConfirmRelease",
+            "name" : "@Author::GETTY/ConfirmRelease",
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::LicenseFile",
             "name" : "@Author::GETTY/LicenseFile",
-            "version" : "0.002"
+            "version" : "0.003"
          },
          {
             "class" : "Dist::Zilla::Plugin::MetaConfig",
             "name" : "@Author::GETTY/MetaConfig",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::MetaJSON",
             "name" : "@Author::GETTY/MetaJSON",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::PodSyntaxTests",
             "name" : "@Author::GETTY/PodSyntaxTests",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::Test::ChangesHasContent",
@@ -247,7 +270,7 @@
                      {
                         "class" : "Dist::Zilla::Plugin::FinderCode",
                         "name" : "@Author::GETTY/MetaProvides::Package/AUTOVIV/:InstallModulesPM",
-                        "version" : "6.037"
+                        "version" : "6.040"
                      }
                   ],
                   "include_underscores" : 0
@@ -312,92 +335,92 @@
                      {
                         "class" : "Pod::Weaver::Plugin::EnsurePod5",
                         "name" : "@CorePrep/EnsurePod5",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Plugin::H1Nester",
                         "name" : "@CorePrep/H1Nester",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Plugin::SingleEncoding",
                         "name" : "@GETTY/SingleEncoding",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Name",
                         "name" : "@GETTY/Name",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Version",
                         "name" : "@GETTY/Version",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Region",
                         "name" : "@GETTY/Prelude",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Generic",
                         "name" : "@GETTY/Synopsis",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Generic",
                         "name" : "@GETTY/Description",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Generic",
                         "name" : "@GETTY/Overview",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Generic",
                         "name" : "@GETTY/Stability",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Leftovers",
                         "name" : "@GETTY/Leftovers",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Region",
                         "name" : "@GETTY/postlude",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
-                        "class" : "Pod::Weaver::Section::GenerateSection",
+                        "class" : "Pod::Weaver::Section::Author::GETTY::Support",
                         "name" : "@GETTY/Support",
-                        "version" : "4.020"
+                        "version" : "0.331"
                      },
                      {
                         "class" : "Pod::Weaver::Section::GenerateSection",
                         "name" : "@GETTY/Contributing",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Authors",
                         "name" : "@GETTY/Authors",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
-                        "class" : "Pod::Weaver::Section::Legal",
+                        "class" : "Pod::Weaver::Section::Author::GETTY::Legal",
                         "name" : "@GETTY/Legal",
-                        "version" : "4.020"
+                        "version" : "0.331"
                      },
                      {
                         "class" : "Pod::Weaver::Plugin::Transformer",
                         "name" : "@GETTY/List",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Plugin::Transformer",
                         "name" : "@GETTY/GETTY",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      }
                   ]
                }
@@ -414,7 +437,7 @@
                }
             },
             "name" : "@Author::GETTY/@Git::VersionManager/pluginbundle version",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::RewriteVersion::Transitional",
@@ -422,8 +445,8 @@
                "Dist::Zilla::Plugin::RewriteVersion" : {
                   "add_tarball_name" : 0,
                   "finders" : [
-                     ":ExecFiles",
-                     ":InstallModules"
+                     ":InstallModules",
+                     ":PerlExecFiles"
                   ],
                   "global" : 0,
                   "skip_version_provider" : 0
@@ -484,7 +507,7 @@
                   "branch" : null,
                   "changelog" : "Changes",
                   "signed" : 0,
-                  "tag" : "0.003",
+                  "tag" : "0.004",
                   "tag_format" : "%v",
                   "tag_message" : "v%V"
                },
@@ -504,8 +527,8 @@
             "config" : {
                "Dist::Zilla::Plugin::BumpVersionAfterRelease" : {
                   "finders" : [
-                     ":ExecFiles",
-                     ":InstallModules"
+                     ":InstallModules",
+                     ":PerlExecFiles"
                   ],
                   "global" : 0,
                   "munge_makefile_pl" : 1
@@ -518,7 +541,7 @@
          {
             "class" : "Dist::Zilla::Plugin::NextRelease",
             "name" : "@Author::GETTY/@Git::VersionManager/NextRelease",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::Git::Commit",
@@ -536,7 +559,8 @@
                   ],
                   "allow_dirty_match" : [
                      "(?^:^bin/)",
-                     "(?^:^lib/.*\\.pm$)"
+                     "(?^:^lib/.*\\.pm$)",
+                     "(?^:^script/)"
                   ],
                   "changelog" : "Changes"
                },
@@ -569,64 +593,64 @@
             "version" : "2.052"
          },
          {
-            "class" : "Dist::Zilla::Plugin::GitHub::CreateRelease",
-            "name" : "@Author::GETTY/GitHub::CreateRelease",
-            "version" : "0.0012"
+            "class" : "Dist::Zilla::Plugin::Author::GETTY::GitHubRelease",
+            "name" : "@Author::GETTY/Author::GETTY::GitHubRelease",
+            "version" : "0.331"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":InstallModules",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":IncModules",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":TestFiles",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":ExtraTestFiles",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":ExecFiles",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":PerlExecFiles",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":ShareFiles",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":MainModule",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":AllFiles",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":NoFiles",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : "@Author::GETTY/MetaProvides::Package/AUTOVIV/:InstallModulesPM",
-            "version" : "6.037"
+            "version" : "6.040"
          }
       ],
       "zilla" : {
@@ -634,12 +658,12 @@
          "config" : {
             "is_trial" : 0
          },
-         "version" : "6.037"
+         "version" : "6.040"
       }
    },
    "x_authority" : "cpan:GETTY",
    "x_generated_by_perl" : "v5.40.1",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.52",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.53",
    "x_spdx_expression" : "Artistic-1.0-Perl OR GPL-1.0-or-later"
 }
 

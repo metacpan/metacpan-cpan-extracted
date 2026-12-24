@@ -1,0 +1,36 @@
+---
+abstract: 'Index based trees with an XS and a Pure-Perl backend'
+author:
+  - 'Milan Chrobok <mc@radiopiloten.de>'
+build_requires:
+  Data::Dumper: '0'
+  File::Find: '0'
+  Test::Exception: '0'
+  Test::More: '0'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 0
+generated_by: 'Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150010'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Tree-Indexed
+no_index:
+  directory:
+    - t
+    - xt
+requires:
+  Carp: '0'
+  Scalar::Util: '0'
+  Store::Indexed: '0.2'
+  XSLoader: '0'
+  constant: '0'
+  overload: '0'
+  perl: '5.014'
+  strict: '0'
+  warnings: '0'
+version: '1.00'
+x_generated_by_perl: v5.40.1
+x_serialization_backend: 'YAML::Tiny version 1.76'
+x_spdx_expression: 'Artistic-1.0-Perl OR GPL-1.0-or-later'

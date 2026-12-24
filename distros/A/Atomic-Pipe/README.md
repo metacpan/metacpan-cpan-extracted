@@ -48,9 +48,11 @@ on Hurd than on other systems.
 
 If you need more speed, install [Atomic::Pipe::XS](https://metacpan.org/pod/Atomic%3A%3APipe%3A%3AXS). When it is installed,
 Atomic::Pipe uses it automatically, with the same API and the same bytes on
-the pipe. It is not used on Windows, or when the `ATOMIC_PIPE_NO_XS`
-environment variable is true. `Atomic::Pipe->BACKEND` returns `'XS'` or
-`'PP'` to say which one is in use.
+the pipe. Windows always uses the pure-Perl code. Other platforms use it when
+the installed Atomic::Pipe::XS is older than 0.002, or when the
+`ATOMIC_PIPE_NO_XS` environment variable is true.
+`Atomic::Pipe->BACKEND` returns `'XS'` or `'PP'` to say which one is in
+use.
 
 These numbers come from one writer process and one reader on Linux, perl
 5.44, with a 64 KB pipe. Each number is the median of three runs.
@@ -321,6 +323,7 @@ mistaken for a frame. Bytes outside a frame are line text, and so is a
 
     **Arguments:**
 
+    - max\_read => $bytes - Optional: Sets `max_read()`.
     - mixed\_data\_mode => $bool - Optional: Turns on mixed data mode, see ["MIXED DATA MODE"](#mixed-data-mode).
     - partial\_timeout => $seconds - Optional: Sets `partial_timeout()` on a reader. A writer ignores it.
     - read\_blocking => $bool - Optional: Sets `read_blocking()` on a reader. A writer ignores it.
@@ -571,6 +574,19 @@ mistaken for a frame. Bytes outside a frame are line text, and so is a
     on Linux, or `SSIZE_MAX` if that is smaller. Setting 0 or undef restores the
     default.
 
+- $bytes = $p->max\_read
+- $p->max\_read($bytes)
+
+    Limits how much one `get_line_burst_or_data()` call reads, so a fast writer
+    cannot keep a non-blocking reader in the call. When given a value, it sets the
+    limit first. The default is 131072. Setting undef restores the default, and
+    setting 0 removes the limit.
+
+    **NOTES:**
+
+    1. A blocking reader ignores the limit.
+    2. A call can go over the limit by up to `read_size()` bytes.
+
 - $bool = $p->use\_io\_select
 - $p->use\_io\_select($bool)
 
@@ -668,19 +684,19 @@ into a reader and a writer.
 - $r = $p->clone\_reader
 
     Returns a new reader on a copy of the read handle. The clone keeps mixed data
-    mode, `read_size()`, `use_io_select()`, `partial_timeout()`, and the
-    blocking setting. The two handles share one O\_NONBLOCK flag, so setting the
-    blocking mode on one object changes the other's handle too. Each
-    object still keeps its own setting, which decides whether it waits for data,
-    so set the mode on both.
+    mode, `read_size()`, `max_read()`, `use_io_select()`,
+    `partial_timeout()`, and the blocking setting. The two handles share one
+    O\_NONBLOCK flag, so setting the blocking mode on one object changes the
+    other's handle too. Each object still keeps its own setting, which decides
+    whether it waits for data, so set the mode on both.
 
 - $w = $p->clone\_writer
 
     Returns a new writer on a copy of the write handle. The clone keeps mixed data
-    mode, `read_size()`, `use_io_select()`, and the blocking setting. The two
-    handles share one O\_NONBLOCK flag, so setting the blocking mode on one object
-    changes the other's handle too. Each object still keeps its own
-    setting, which decides whether it waits for room, so set the mode on both.
+    mode, `read_size()`, `max_read()`, `use_io_select()`, and the blocking
+    setting. The two handles share one O\_NONBLOCK flag, so setting the blocking
+    mode on one object changes the other's handle too. Each object still keeps its
+    own setting, which decides whether it waits for room, so set the mode on both.
 
     **NOTES:**
 
@@ -725,6 +741,12 @@ into a reader and a writer.
     Returns the next printed line, burst, or message from the pipe. The reader is
     non-blocking in mixed data mode, so this returns an empty list when nothing
     whole is ready. If you set the reader back to blocking, it waits instead.
+
+    A non-blocking reader also returns an empty list, or `'peek'` if you asked
+    for it, once it has read `max_read()` bytes and still has nothing whole. The
+    data read so far stays buffered, and the next call continues from there. The
+    pipe may still hold data, so call again or wait with `select()` instead of
+    sleeping.
 
     `$type` is `'line'`, `'burst'`, `'message'`, `'peek'`, or `'error'`.
     `$data` is the line, burst, or message. For `'error'`, it is a hashref

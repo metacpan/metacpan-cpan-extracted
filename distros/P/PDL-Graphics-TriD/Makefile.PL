@@ -3,16 +3,6 @@ use warnings;
 use ExtUtils::MakeMaker;
 use PDL::Core::Dev;
 
-use OpenGL::Config;
-my ($def, $inc, $libs) = ('', '', '');
-$libs = $OpenGL::Config->{LIBS} if $OpenGL::Config->{LIBS};
-$def .= ' '.$OpenGL::Config->{DEFINE} if $OpenGL::Config->{DEFINE};
-$inc .= ' '.$OpenGL::Config->{INC} if $OpenGL::Config->{INC};
-if($^O eq 'MSWin32') {
-  $def .= ' -DGLUT_DISABLE_ATEXIT_HACK'; # else get errors about PerlProc_exit on at least Strawberry Perl 5.32
-}
-$libs .= ' -lm';
-
 my $package_name = "PDL::Graphics::TriD";
 (my $repo = $package_name) =~ s#::#-#g;
 $repo = "PDLPorters/$repo";
@@ -22,21 +12,18 @@ WriteMakefile (
   LICENSE=> "perl",
   VERSION_FROM => 'lib/PDL/Graphics/TriD.pm',
   CONFIGURE_REQUIRES => {
-    'ExtUtils::MakeMaker' => 0,
-    'PDL' => '2.096',
-    'OpenGL' => '0.7004',
+    'ExtUtils::MakeMaker' => '7.72',
+    'PDL' => '2.105',
   },
   PREREQ_PM => {
-    'PDL' => '2.096',
-    'OpenGL' => '0.7004',
+    'PDL' => '2.105', # pdldoc_add
+    'OpenGL::Modern' => '0.0403',
     'OpenGL::GLFW' => '0.0402',
   },
   TEST_REQUIRES => {
     'Test::More' => '0.88',
   },
-  !$def ? () : (DEFINE => $def),
-  !$inc ? () : (INC => $inc),
-  LIBS => [$libs],
+  LIBS => ['-lm'],
   META_MERGE => {
     "meta-spec" => { version => 2 },
     resources => {
@@ -60,5 +47,5 @@ sub init_PM {
   $self->SUPER::init_PM;
   @pd_srcs = ::pdlpp_eumm_update_deep($self);
 }
-sub postamble { ::pdlpp_postamble(@pd_srcs) }
+sub postamble { ::pdlpp_postamble(@pd_srcs) . ::pdldoc_add() }
 }

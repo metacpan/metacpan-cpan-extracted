@@ -17,7 +17,8 @@
       "directory" : [
          "t",
          "xt",
-         "examples"
+         "examples",
+         "maint"
       ],
       "package" : [
          "DBIx::Class::Storage::Debug::PrettyPrint",
@@ -83,6 +84,6 @@
       },
       "x_IRC" : "irc://irc.perl.org/#dbio"
    },
-   "version" : "2.000003",
+   "version" : "2.000004",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

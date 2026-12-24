@@ -3,9 +3,7 @@
 [![CPAN](https://img.shields.io/cpan/v/VPNDetection.svg)](https://metacpan.org/dist/VPNDetection)
 [![license](https://img.shields.io/cpan/l/VPNDetection.svg)](LICENSE)
 
-The official Perl client library for the [VPNDetection](https://vpndetection.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-perl) API.
-
-It tells you whether an IP address is a VPN, residential proxy, Tor node, relay or hosting server.
+Look IP addresses up from Perl, in a script over last night's log or a mail filter: a VPN, a proxy, Tor, a relay or a server. It is the official module of [VPNDetection](https://vpndetection.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-perl), an API that says what an address hides, and it needs little more than Mojolicious.
 
 ## Getting Started
 
@@ -13,319 +11,300 @@ It tells you whether an IP address is a VPN, residential proxy, Tor node, relay 
 cpanm VPNDetection
 ```
 
-Requires Perl 5.22 or newer. [Mojolicious](https://metacpan.org/dist/Mojolicious) is the only runtime dependency, plus `IO::Socket::SSL` for TLS.
+It runs on Perl 5.22 and newer. TLS comes from `IO::Socket::SSL`, which wants a C compiler unless you take it from your system first (`apt-get install libio-socket-ssl-perl`). The scripts here read an API key from `VPNDETECTION_API_KEY`, and [you can have one](https://app.vpndetection.io/auth/signup?utm_source=readme&utm_medium=referral&utm_campaign=sdk-perl) for nothing, with no card.
 
-## Usage
-
-**Start with a free API key**, no card needed: create one in the [console](https://app.vpndetection.io/?utm_source=readme&utm_medium=referral&utm_campaign=sdk-perl) and pass it in. A free key returns the core fields on its organization's quota: `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname` (the reverse DNS name), country-level `location` and `asn` with the AS's country and RPKI status. Past the quota, each lookup raises `quota_exceeded` until the quota resets (see [Errors](#errors)). A paid plan answers more fields, at the volume you need ([pricing](https://vpndetection.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=sdk-perl)).
+Postfix can ask a script about every message before it takes it. It writes `name=value` lines and an empty one, and the script prints what to do. This one refuses mail that arrives over Tor, and marks mail from a VPN for the spam filter to look at twice:
 
 ```perl
+#!/usr/bin/env perl
+use strict;
+use warnings;
+use Sys::Syslog;
 use VPNDetection;
 
-my $client = VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY});
+my $client = VPNDetection->new(
+    api_key => $ENV{VPNDETECTION_API_KEY}, timeout => 3, retries => 0,
+);
+my %reply = (
+    allow => 'DUNNO',
+    record => 'DUNNO',
+    ask => 'PREPEND X-Sent-Through: VPN',
+    refuse => 'REJECT We take no mail from Tor',
+);
 
-my $result = $client->lookup('45.83.91.1');
-print $result->is_vpn;               # 1 for VPN infrastructure, 0 for none
-print $result->location->{country};  # the ISO 3166 country code
-print $result->asn->{name};          # who runs the announcing network
-```
+sub decide {
+    my ($address) = @_;
+    my $answer = eval { $client->lookup($address) };
+    if (!$answer) {
+        syslog('err', '%s not checked: %s', $address, $@);
+        return 'record';
+    }
+    return 'allow' if $answer->is_relay;
+    return 'refuse' if $answer->is_tor;
+    return $answer->is_vpn ? 'ask' : 'allow';
+}
 
-### On a paid plan
-
-A paid plan answers more fields, each plan its own set ([pricing](https://vpndetection.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=sdk-perl)): `is_hosting`, `is_cdn`, `is_bot` (whether an automated client such as a crawler or a monitor uses the address) and the five proxy flags as well (`is_ispproxy` is ISP proxies, proxy servers in datacenters on address space an internet service provider registers or announces, and its `ispproxy` detail carries the provider, `first_seen`, `last_seen` and `confidence`), the AS's `type` (the kind of network it runs), the carrier and satellite flags, the five service flags (SSH, SMTP, web, DNS resolver and BitTorrent), the `bot` detail (whose bot uses the address, the agents it serves, what they do and whether its operator vouches for it), city-level `location`, the `company` and the `abuse` contact, the provider (its ID and its name), confidence and last-seen detail behind each flag, and `user_agent`, the verdict on a user agent you send with a lookup. A lookup raises `quota_exceeded` once a paid key's organization has spent its quota with overage off, or reached its overage cap ([Errors](#errors)). A field your plan does not answer is absent from the answer.
-
-```perl
-my $result = $client->lookup('45.83.91.1');
-print $result->is_vpn;               # 1
-print $result->is_hosting;           # 1, on a plan that answers it
-print $result->vpn->{provider};      # nordvpn, on a plan that answers it
-```
-
-### Is that crawler who it says it is?
-
-Pass the `User-Agent` of the request you are deciding on, and on a plan that answers it, the answer says whose agent it names and whether this address bears that out:
-
-```perl
-my $result = $client->lookup('66.249.66.1', user_agent => $request_user_agent);
-print $result->user_agent->{verdict};   # verified
-print $result->user_agent->{agent};     # Googlebot
-
-my $answers = $client->lookup_batch(\@ips, user_agents => { '66.249.66.1' => $request_user_agent });
-```
-
-`user_agent` is a hashref of `agent`, `kind` and `verdict`. `verdict` is `verified` where the agent's operator vouches for the address, `spoofed` where it does not, `unverifiable` for a bot nothing published can confirm, and `not_bot` for a browser, an app or a script. `my_ip` takes `user_agent` too. A batch's `user_agents` is keyed by each address as you list it, and an address with no agent, or an empty one, is looked up plainly. An answer with an agent is cached apart from the address's plain answer and from another agent's. A free key's answer, a private address's and a lookup that sent none carry no `user_agent` (`undef`, and `has('user_agent')` is 0).
-
-### Your own address
-
-```perl
-my $result = $client->my_ip;
-print $result->ip;   # the address we saw this call come from
-```
-
-Same answer `lookup` would give for that address, and the same cost against your organization's quota, so it raises `quota_exceeded` past the quota as `lookup` does. It is deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
-
-### Your plan and usage
-
-```perl
-my $acct = $client->my_entitlement;
-print $acct->{plan}{name};         # Free, what to show
-print $acct->{plan}{key};          # free, what to compare against
-print $acct->{usage}{requests};    # 580
-print $acct->{usage}{window_end};  # when the quota resets
-```
-
-Usage counts against your organization's quota, from `window_start` to `window_end`: the same number a lookup is gated on. `hard_limit` is where answers stop (on the free plan, the quota); `undef` means never, the normal state of a paid plan with no overage cap, which is not the same as zero.
-
-Show `plan.name` and compare against `plan.key`: a plan's name can change, and its key never does. A value the API adds later to a plan's `tier`, a database's `standing` or `license_type`, a format or a download's `outcome` comes back as the string it served, so check for the values you know rather than assuming the list is complete.
-
-`my_ip` returns a `VPNDetection::Result` like `lookup` does; `my_entitlement` returns the decoded hashref. `my_ip_p` and `my_entitlement_p` are the non-blocking forms.
-
-### Batch lookup
-
-Look up many addresses at once. Bogons and cached answers are handled locally, and everything else goes to the batch endpoint in chunks of up to 1000 addresses, in parallel. The batch endpoint needs a paid plan:
-
-```perl
-my $answers = $client->lookup_batch(['45.83.91.1', '8.8.8.8', '1.1.1.1']);
-
-for my $ip (keys %$answers) {
-    my $answer = $answers->{$ip};
-    if ($answer->isa('VPNDetection::Error')) {
-        warn "$ip: $answer";
+openlog('vpn-policy', 'pid', 'mail');
+$| = 1;
+my %mail;
+while (my $line = <STDIN>) {
+    chomp $line;
+    if ($line =~ /^(\w+)=(.*)/) {
+        $mail{$1} = $2;
         next;
     }
-    print "$ip: ", $answer->is_vpn, "\n";
+    print "action=$reply{ decide($mail{client_address}) }\n\n";
+    %mail = ();
 }
 ```
 
-Results are keyed by address, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address the API refuses with a `429` carries its own `quota_exceeded` the same way, and a `429` for a whole request marks every address in it. An entry whose answer carries `cap_reached` true is that error too, with `$answer->result` the answer. Perl hashes carry no insertion order, so iterate your own list when order matters.
+Save it as `/usr/local/bin/vpn-policy`, make it executable, and be Postfix for a moment. The address is a Mullvad server in Amsterdam:
 
-Pass as many addresses as you have. How many chunks are in flight at once, how many times a failed chunk is retried, and how long each attempt may take are configurable per call:
-
-```perl
-my $answers = $client->lookup_batch(\@many_ips, concurrency => 4, retries => 4, timeout => 10);
+```bash
+printf 'client_address=185.65.134.1\n\n' | vpn-policy
 ```
 
-### Caching
+```text
+action=PREPEND X-Sent-Through: VPN
+```
 
-Answers are cached by default, so repeat lookups of the same address are free:
+`DUNNO` is Postfix's word for "no objection, ask the next rule". If no answer comes, the message goes on and the mail log says why. The script leaves `is_hosting` alone on purpose, since nearly every real mail server runs on a hosting network.
+
+## Give it to Postfix
+
+```text
+# /etc/postfix/master.cf
+vpn-policy unix - n n - 0 spawn user=nobody argv=/usr/local/bin/vpn-policy
+```
+
+```text
+# /etc/postfix/main.cf
+export_environment = TZ MAIL_CONFIG LANG VPNDETECTION_API_KEY=YOUR_API_KEY
+smtpd_policy_service_default_action = DUNNO
+smtpd_recipient_restrictions = permit_mynetworks, permit_sasl_authenticated,
+    reject_unauth_destination, check_policy_service unix:private/vpn-policy
+```
+
+Postfix gives the programs it starts almost none of its environment, so `export_environment` has to name the key. The default action is for the day the script can't start, after a Perl upgrade for instance. **Without it, Postfix then puts off all incoming mail** with a `451`. Put whatever else you refuse mail for in front of `check_policy_service`. Postfix stops at the first refusal, so that mail costs no lookup.
+
+Anyone with an account on the machine can read `main.cf`. So make a key for this script alone, with only the **IP lookup** permission, and list your server under **Allowed source addresses**. `perl -MVPNDetection -E 'say VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY})->my_ip->ip'` prints the address to put there. And log with `syslog`, as above. Postfix connects standard error to the same socket as the reply, so a `warn` in this script is never seen again.
+
+## `undef` is not a no
+
+With a free key you learn whether an address is a VPN, Tor or a relay, and in which country and network it is. Proxies and servers take [a paid plan](https://vpndetection.io/pricing?utm_source=readme&utm_medium=referral&utm_campaign=sdk-perl). A field that your plan leaves out is `undef`, which every `if` takes for a no, under `use warnings` as well:
 
 ```perl
+$answer->is_resproxy;                      # undef on a free key: nobody checked
+$answer->has('is_resproxy');               # 0 there, and 1 on a plan with the field
+($answer->vpn // {})->{provider_name};     # undef there, "Mullvad" on a paid plan
+```
+
+Ask `has` once, when the script starts, if a rule depends on the field ([which plan has what](https://docs.vpndetection.io/get-started/plans-and-fields?utm_source=readme&utm_medium=referral&utm_campaign=sdk-perl#a-missing-field-is-not-false)). Without the `// {}`, the last line dies on a free key with `Can't use an undefined value as a HASH reference`. Call the methods and leave the hash inside alone, because `$answer->is_vpnn` dies and names the typo where `$answer->{is_vpnn}` is a silent `undef`.
+
+## Read last night's sign-ins
+
+A stolen mailbox password is often tried from an address that hides somebody. This script goes through Postfix's log and prints who signed in from one:
+
+```perl
+#!/usr/bin/env perl
+use strict;
+use warnings;
+use VPNDetection;
+
+my %mailboxes;
+while (<>) {
+    $mailboxes{$1}{$2}++ if /client=\S+\[([\da-f.:]+)\].* sasl_username=(\S+)/;
+}
+
 my $client = VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY});
+my $answers = $client->lookup_batch([keys %mailboxes]);
 
-my $result = $client->lookup('45.83.91.1');
-print $result->is_vpn;    # 1, API request
-
-my $again = $client->lookup('45.83.91.1');
-print $again->is_vpn;     # 1, no API request, result was cached
-```
-
-An answer that carries `cap_reached` true is held for a minute at most, and every lookup of it from the cache raises `quota_exceeded` again, so a busy address costs one request a minute rather than one per call.
-
-You can change the default cache variables (max size, TTL in seconds) on initialization, or even disable it:
-
-```perl
-my $client = VPNDetection->new(
-    api_key => $ENV{VPNDETECTION_API_KEY}, cache_size => 50_000, cache_ttl => 6 * 60 * 60,
-);
-my $uncached = VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY}, cache_size => 0);
-```
-
-The cache belongs to the client, never to the process. Two clients holding different keys are on different plans and entitled to different fields, so a shared cache would serve one of them the other's shape.
-
-### Private and reserved addresses
-
-Private, loopback, link-local, documentation and multicast addresses (and their IPv6 equivalents, including the 6to4 and Teredo ranges) can never be VPN or proxy infrastructure. The library answers them locally, so they cost no request and no quota:
-
-```perl
-my $result = $client->lookup('192.168.1.1');
-$result->is_bogon;    # 1, this answer was computed rather than served
-$result->is_vpn;      # 0
-```
-
-An IPv6 address with a zone, such as `fe80::1%eth0`, is judged without it, and the answer's `ip` is the text you passed.
-
-The check is available on the client, which is handy when your inputs are addresses anyway:
-
-```perl
-$client->is_bogon('10.0.0.1');    # 1
-$client->is_bogon('8.8.8.8');     # 0
-```
-
-It is also importable on its own, if you want it without a client:
-
-```perl
-use VPNDetection 'is_bogon';
-
-is_bogon('10.0.0.1');    # 1
-```
-
-### Errors
-
-Failures die with a `VPNDetection::Error` carrying a `kind` and a `retryable` flag. It stringifies to its message, so it reads like an ordinary string exception where you do not care which it is:
-
-```perl
-my $result = eval { $client->lookup('1.1.1.1') };
-if (my $err = $@) {
-    die $err unless ref $err && $err->isa('VPNDetection::Error');
-    warn $err->kind, ' ', $err->retryable;
+for my $address (sort keys %$answers) {
+    my $answer = $answers->{$address};
+    my $behind = $answer->isa('VPNDetection::Error') ? 'no answer, ' . $answer->kind
+        : $answer->is_relay ? ''
+        : $answer->is_tor ? 'Tor'
+        : $answer->is_vpn ? ($answer->vpn // {})->{provider_name} || 'a VPN'
+        : '';
+    print join("\t", $address, $behind, sort keys %{ $mailboxes{$address} }), "\n" if $behind;
 }
 ```
 
-`kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`. A JSON answer over 16 MiB, counting its inflated size, is never read: it is a `server_error` carrying the status it came with, retried like any answer the client cannot read.
-
-A key whose organization has spent its quota, or a paid key past its overage cap, is refused with a `429` and no `Retry-After`, which raises `quota_exceeded` and is never retried: it lasts until the quota resets. An answer that carries `cap_reached` true raises `quota_exceeded` too, so an integration never runs on without the fields it was built on. That error has `status` 200, is never retried, says "the organization's quota is used up; this answer has the basics", and carries the answer as `result`, a `VPNDetection::Result`, so catching it is the way to carry on: no option turns it off. Its `is_vpn` and the AS's `type` are absent, not false. A private address, answered locally, never raises either, and a `429` carries no `result`.
-
-```perl
-my $result = eval { $client->lookup('1.1.1.1') };
-if (my $error = $@) {
-    die $error unless ref $error && $error->isa('VPNDetection::Error');
-    if ($error->kind eq 'quota_exceeded') {
-        warn 'quota spent: ' . $error->message;
-        $result = $error->result;     # undef for a 429, the answer for a capped one
-    }
-}
+```bash
+perl sign-ins.pl /var/log/mail.log.1
 ```
 
-Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a spent quota needs the quota to reset, or on a paid plan overage turned on or its cap raised. The library retries rate limits for you, but not if your quota is exceeded.
-
-### Timeouts and retries
-
-Each attempt gives up after 30 seconds, and a transient failure is retried twice. Both can be changed for the client, and for a single call:
-
-```perl
-my $client = VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY}, timeout => 10, retries => 4);
-
-my $result = $client->lookup('45.83.91.1', timeout => 2.5, retries => 0);
+```text
+109.70.100.1	Tor	ann@example.org	cleo@example.org
+185.65.134.1	Mullvad	ann@example.org
 ```
 
-The timeout is in seconds and applies to each attempt, so a retried call can take longer in total. An attempt that runs out of time fails as a retryable `network` error. A database download isn't bound by it, since a large file takes as long as it takes, so `download` and `download_bytes` refuse a per-call `timeout` rather than quietly ignoring it.
+Two mailboxes from one Tor node in one night is worth a phone call. Ann's VPN by itself may be how she always reads her mail.
 
-### Non-blocking use
-
-Every call has a `_p` twin returning a [Mojo::Promise](https://metacpan.org/pod/Mojo::Promise), so the library drops into a Mojolicious application without a worker or a thread:
+`lookup_batch` sends 1,000 addresses in a request, several requests side by side, and returns a hash reference from each address to its answer. **An address that failed has a `VPNDetection::Error` there**, so ask `isa` before you read a flag. Batches need a paid plan, and without one two addresses or more are a `bad_request`. This line does the same with a free key, one address after another:
 
 ```perl
-$client->lookup_p('45.83.91.1')
-    ->then(sub { print shift->is_vpn })
-    ->catch(sub { warn shift })
-    ->wait;
+my $answers = { map { $_ => eval { $client->lookup($_) } || $@ } keys %mailboxes };
 ```
 
-The blocking calls are those same promises plus a `wait`, so both paths retry, cache and short-circuit identically. Inside an already running event loop the blocking calls cannot block, and say so rather than returning nothing.
+## In Mojolicious, use the promises
 
-In a Mojolicious app, check the visitor in an `under`:
+Every call that goes over the network has a twin ending in `_p`, which returns a [Mojo::Promise](https://metacpan.org/pod/Mojo::Promise). Inside a running event loop you have to use it, because `lookup` would stop every other visitor, and dies there with a message that says so. A webmail that asks for a code when the visitor hides:
 
 ```perl
 use Mojolicious::Lite -signatures;
 use VPNDetection;
 
-my $vpn = VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY}, timeout => 2, retries => 0);
+my $vpn = VPNDetection->new(
+    api_key => $ENV{VPNDETECTION_API_KEY}, timeout => 2, retries => 0,
+);
 
-under sub ($c) {
-    $vpn->lookup_p($c->tx->remote_address)->then(sub ($result) {
-        return $c->render(text => 'VPN not allowed', status => 403) if $result->is_vpn;
-        $c->continue;
+under '/webmail' => sub ($c) {
+    $vpn->lookup_p($c->tx->remote_address)->then(sub ($visitor) {
+        my $hides = !$visitor->is_relay && ($visitor->is_tor || $visitor->is_vpn);
+        $c->stash(outcome => $hides ? 'ask' : 'allow');
     })->catch(sub ($err) {
-        $c->app->log->warn("vpndetection: $err");
-        $c->continue;
-    });
+        $c->app->log->error("sign-in not checked: $err");
+        $c->stash(outcome => 'record');
+    })->finally(sub { $c->continue });
     return undef;
 };
+
+post '/sign-in' => sub ($c) {
+    # Once the password is right:
+    return $c->render(text => 'Enter the code we sent you') if $c->stash('outcome') eq 'ask';
+    $c->render(text => 'Welcome back');
+};
+
+app->start;
 ```
 
-- **Bound the lookup.** The defaults (30 seconds an attempt, two retries) outlast Mojolicious's own 30-second inactivity timeout, so with the API unreachable the visitor gets an empty reply, or a 502 through a proxy, before the `catch` runs.
-- **Return `undef` and call `$c->continue`.** A promise returned from an `under` does not hold the route: it carries on at once, and the 403 then dies with "A response has already been rendered".
+- **Return `undef`, and call `$c->continue` when the answer is in.** An `under` that returns the promise lets the request through at once.
+- **Set a short `timeout`.** With the module's own 30 seconds and two retries, Mojolicious closes an idle connection before your `catch` runs, and the visitor sees an empty page.
+- **Behind nginx, start the app with `MOJO_REVERSE_PROXY=1`**, or `remote_address` is nginx's and nobody ever hides. Leave it off where visitors connect directly, since it makes the app believe their `X-Forwarded-For` ([the visitor's address](https://docs.vpndetection.io/get-started/visitor-address?utm_source=readme&utm_medium=referral&utm_campaign=sdk-perl)).
 
-### Database downloads
+## What `$@` can hold
 
-If your key carries the `db.download` scope, the licensed databases are available through `$client->database`. A license covers a database *family*, and the ID you download is the one hanging off its `versions`:
+A failed lookup dies with a `VPNDetection::Error`, which prints as its message, so `"$@"` reads well in a log. Ask it for its `kind` when what you do next depends on it:
+
+| `$err->kind` | Why | In a mail filter |
+| --- | --- | --- |
+| `network`, `server_error` | nothing came back in time, or we failed | let the message pass |
+| `rate_limited` | too many requests at once | the same; a script waits `$err->retry_after` seconds |
+| `quota_exceeded` | your organization has used its quota, or a paid plan its overage cap | the same, until [the reset](https://docs.vpndetection.io/get-started/sdks?utm_source=readme&utm_medium=referral&utm_campaign=sdk-perl#when-your-quota-is-used) |
+| `unauthorized`, `forbidden` | the key was mistyped or revoked, or isn't allowed to do this from here | the same, and tell a person |
+| `bad_request` | it isn't an IP address, or a free key sent a batch | look at what you pass in |
+
+`$err->retryable` is true in the first two rows. Unless you set `retries`, the client has then tried three times in all. `$err->status` is the HTTP status. An answer marked `cap_reached`, should one ever come, dies as `quota_exceeded` with the answer in `$err->result`. An unknown option is an ordinary `die` with a string, so test with `ref $@` before you call a method on it.
+
+The usual cause of a `bad_request` in a script is a line that wasn't chomped: `"185.65.134.1\n"` isn't an IP address, and neither is `[185.65.134.1]` as mail servers write it.
+
+## Is that Googlebot in your access log?
+
+Any script can sign its requests as Googlebot. Send the agent along with the address, and the answer says whether Google vouches for the two together:
 
 ```perl
-my $databases = $client->database->list;
-my $id = $databases->[0]{versions}[0]{id};    # e.g. vpn_ip_v1
+my $agent = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+my $answer = $client->lookup('66.249.66.1', user_agent => $agent);
+print $answer->user_agent->{verdict}, "\n" if $answer->has('user_agent'); # verified
 ```
 
-There are three ways to fetch one: as a link you transfer yourself, as bytes, or straight to a file.
+From `185.65.134.1` the same agent is `spoofed`. The other verdicts are `not_bot`, and `unverifiable` where the bot's owner gives nobody a way to check. A plan that doesn't answer it sends no `user_agent` at all. A batch takes `user_agents`, a hash reference from address to agent. There is [a guide to acting on it](https://docs.vpndetection.io/guides/verify-crawlers?utm_source=readme&utm_medium=referral&utm_campaign=sdk-perl).
+
+## What `new` takes
+
+| Option | Default | |
+| --- | --- | --- |
+| `cache_size` | 10,000 | addresses remembered; `0` remembers none |
+| `cache_ttl` | 3,600 | seconds that an answer is kept |
+| `timeout` | 30 | seconds for one try |
+| `retries` | 2 | tries after the first |
+| `concurrency` | 8 | requests of a batch on their way together |
+| `ua` | its own | a `Mojo::UserAgent` of yours |
+
+`timeout` and `retries` can also follow the address in a call. The cache lives as long as the object, so a program that runs once per message has none, and Postfix starts `vpn-policy` afresh after 1,000 seconds at the latest. A private address such as `10.0.0.1` is answered without a request or any quota, and `use VPNDetection 'is_bogon'` gives you that test alone.
+
+Mojolicious doesn't look at `HTTPS_PROXY` by itself, so neither does this module. If your mail server only gets out through a proxy, call `$ua->proxy->detect` on a `Mojo::UserAgent` and pass it in as `ua`.
+
+## Before a long log, see what is left
+
+A year of sign-ins may be more addresses than your quota has room for. In `sign-ins.pl`, this goes before the batch:
 
 ```perl
-my $db = $client->database;
-
-my $url = $db->download_url($id, 'mmdb');                  # a time-limited link
-my $bytes = $db->download_bytes('cdn_ip_v1', 'csvgz');     # in memory
-my $written = $db->download($id, 'mmdb', "./$id.mmdb");    # streamed to disk
+my $mine = $client->my_entitlement;
+my $limit = $mine->{usage}{hard_limit}; # undef: answers don't stop
+die "Not enough left before $mine->{usage}{window_end}\n"
+    if defined $limit && $limit - $mine->{usage}{requests} < keys %mailboxes;
 ```
 
-`download` holds nothing beyond one chunk however large the database is, writes through a neighboring `.part` file so a transfer that dies half way leaves nothing that reads as a whole database, and raises rather than accepts a body that stops early. `download_bytes` holds the **whole file in memory**, and the catalog runs from `cdn_ip_v1` at 10 KB to `resproxy_ip_90d_v1` at 1.79 GB, so use `download` for anything you have not measured.
+The count runs a few seconds behind. `$mine->{plan}{name}` is for showing and `$mine->{plan}{key}` for comparing.
 
-From 3.11.0, each of the three takes `build`, the build a `database.updated` webhook names, so the file is the one whose `sha256` the webhook carries rather than whatever is live by the time you ask. Without it you get the live build. A build is kept 7 days, and one pruned since is a `bad_request` with status 410:
+## Keep Tor's addresses on the mail server
+
+A file needs no network and uses no quota, which suits a busy mail server. Every organization may have Tor IP, so a cron job can fetch it with any key that has the **Download databases** permission:
 
 ```perl
-my $data = $event->{data};    # a database.updated webhook's
-$db->download($data->{dataset}, 'mmdb', "./$data->{dataset}.mmdb", build => $data->{build});
+use Digest::SHA;
+
+my $path = '/var/lib/vpn-policy/tor_ip_v1.mmdb';
+my $newest = $client->database->checksums('tor_ip_v1', 'mmdb')->{sha256};
+my $have = -e $path ? Digest::SHA->new(256)->addfile($path, 'b')->hexdigest : '';
+$client->database->download('tor_ip_v1', 'mmdb', $path) if $have ne $newest;
 ```
 
-A format is `csvgz` or `mmdb`, and `VPNDetection::Database::FORMATS` lists them. Anything else is refused before a request is made.
+The file gets its name only once all of it has arrived, so a filter never opens half of one. `IP::Geolocation::MMDB` reads it: `->new(file => $path)->record_for_address($address)` finds nothing for an address that isn't part of Tor.
+
+`database->list` names every database with its IDs under `versions`, and `metadata` describes one. `download_url` returns a link that expires soon, `download_bytes` the contents, and `downloads` your organization's recent fetches. A webhook names a build, which `download` takes as `build` and which we keep for 7 days. [Fetching files by API](https://docs.vpndetection.io/integrations/database-api?utm_source=readme&utm_medium=referral&utm_campaign=sdk-perl) has the details. If you have no license for the one you need, [write to us](https://vpndetection.io/contact?purpose=evaluation&subject=Evaluation+license&utm_source=readme&utm_medium=referral&utm_campaign=sdk-perl) about an evaluation.
+
+## For apps that sign people in
+
+A web app of yours can work on its users' own VPNDetection accounts. They approve it in the browser and choose an API key for it, and you never see that key. What you get is a token for our [MCP server](https://docs.vpndetection.io/integrations/mcp?utm_source=readme&utm_medium=referral&utm_campaign=sdk-perl), which spends their quota; `lookup` accepts a key and nothing else. The scopes you can ask for are under [Keys and sign-in](https://docs.vpndetection.io/api/auth?utm_source=readme&utm_medium=referral&utm_campaign=sdk-perl#oauth-tokens). None of these calls sends an API key.
 
 ### Sign in with OAuth (device flow)
 
-A program running on the person's own machine can let them sign in with a browser and pick one of their API keys, instead of asking them to paste it:
+On a server there is no browser, so the program prints a code and the person types it in on their phone:
 
 ```perl
-my $client = VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY});
-
-my $device = $client->oauth->device_authorization('your-client-id',
+my $signin = VPNDetection->new;
+my $device = $signin->oauth->device_authorization('your-client-id',
     scope => 'account.read apikeys.read apikeys.reveal');
 print "Open $device->{verification_uri} and enter $device->{user_code}\n";
 
-my $token = $client->oauth->poll_device_token('your-client-id', $device);
-die "no API key came back: none was picked, or it can't be shown again\n"
-    unless defined $token->{apikey};
-my $keyed = VPNDetection->new(api_key => $token->{apikey});
+my $token = $signin->oauth->poll_device_token('your-client-id', $device);
+die "No API key was picked\n" unless defined $token->{apikey};
+my $client = VPNDetection->new(api_key => $token->{apikey});
 ```
 
-A denied sign-in dies with `VPNDetection::OauthAccessDeniedError` and a code that ran out with `VPNDetection::OauthExpiredTokenError`. `$client->oauth->revoke('your-client-id', $token->{refresh_token})` signs the machine out again. Only a client we registered, such as our CLI, can use the device flow: an app of your own signs people in with the authorization code flow below.
+Only our own registered clients can do this, the CLI among them, and only they receive the key. The poll dies with a `VPNDetection::OauthAccessDeniedError` when the person says no, and with a `VPNDetection::OauthExpiredTokenError` when they take too long. `$signin->oauth->revoke('your-client-id', $token->{refresh_token})` ends it.
 
 ### Sign in with OAuth (authorization code)
 
-An app that can take a browser redirect signs the person in there instead, with a PKCE pair made for that one sign-in:
+Your own app sends the browser to us and gets it back with a code. Until then the PKCE pair and the `state` belong in the session:
 
 ```perl
-my $client = VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY});
+my $signin = VPNDetection->new;
 my $redirect_uri = 'http://127.0.0.1:8765/callback';
-my $pkce = $client->oauth->create_pkce;
-
-my $url = $client->oauth->authorization_url('your-client-id', $redirect_uri, $pkce->{challenge},
+my $pkce = $signin->oauth->create_pkce;
+my $url = $signin->oauth->authorization_url('your-client-id', $redirect_uri, $pkce->{challenge},
     scope => 'apikeys.use', state => 'your-state');
-# Open $url in the browser. Its redirect to $redirect_uri carries code and state.
-my $token = $client->oauth->exchange_authorization_code('your-client-id', $code,
+
+# Back at $redirect_uri, with $code, and a state that is the one you sent:
+my $token = $signin->oauth->exchange_authorization_code('your-client-id', $code,
     $pkce->{verifier}, $redirect_uri);
 ```
 
-Check that `state` came back as you sent it before you exchange `code`, which works once. The client ID can also be the https URL of a client metadata document your app serves, and such an app is never handed a key, so `$token->{apikey}` stays absent.
+The code works once. Of the token, `access_token` and `refresh_token` are yours to keep, and there is no `apikey`. Before the first runs out, `exchange_refresh_token('your-client-id', $token->{refresh_token})` gives you two new ones, and the old refresh token is spent. An app that publishes a client metadata document can use the https address of the document as its client ID.
 
 ### Register a client
 
-An app with no client ID, and no client metadata document to use as one, registers itself, then signs in with the `client_id` it gets back as the client ID for `authorization_url` and `exchange_authorization_code`:
+Otherwise the app asks for an ID the first time it runs:
 
 ```perl
-my $client = VPNDetection->new(api_key => $ENV{VPNDETECTION_API_KEY});
-my $registration = $client->oauth->register(
-    ['http://127.0.0.1:8765/callback'], client_name => 'Your App');
+my $registration = $signin->oauth->register(['http://127.0.0.1:8765/callback'], client_name => 'Your App');
+print $registration->{client_id}, "\n";
 ```
 
-Each redirect URI must be https on a public host name, or http on a loopback address, which then matches any port. Nothing is kept until a person approves the client, so an app with no client ID saved can simply register again.
-
-### Absent is not false
-
-The free plan leaves out `is_hosting`, `is_cdn`, `is_bot`, the five proxy flags (`is_ispproxy` among them), the carrier, satellite and service flags, the AS's `type`, `company` and `abuse`, and of the detail behind each flag it answers only Tor's and relay's. A field your plan does not include is absent, which never means "we checked and found nothing". Perl makes that easy to miss, since `undef` and `0` are both false.
-
-An answer that carries `cap_reached` true reaches you as the error's `result`, and leaves out `is_vpn` and the AS's `type`: `is_vpn` reads `undef` then, and `has('is_vpn')` is `0`, and `$result->asn->{type}` is `undef`. An `undef` means "not in this answer", never "not a VPN".
-
-```perl
-if ($result->is_hosting // 0) { ... }     # absent counts as false
-if ($result->has('is_hosting')) { ... }   # is this field in my plan? Not on the free plan
-if ($result->cap_reached) { ... }         # true only on the answer a capped error carries as its result
-```
+For the callback we take https with a public host name, or plain http to the person's own machine, on whatever port is free. Until somebody approves the app we keep nothing about it, so an app that has lost its ID can register again.
 
 ## Other Libraries
 

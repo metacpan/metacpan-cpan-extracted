@@ -18,7 +18,7 @@ Low-level FFI::Platypus bindings to libgit2, via Alien::Libgit2.
 | Read-only research, audit, gap analysis | `libgit2-worker` ("read-only, change nothing") |
 
 Behavior-relevant = anything under `lib/`, the tests under `t/`, the set of bound functions and
-the README bound-surface list that names them. `TODO.md`, the wording of `README.md` and
+the `docs/bound-surface.md` list that names them. `TODO.md`, the wording of `README.md` and
 `Changes` are not.
 
 ## Deviations from the house rules
@@ -32,4 +32,4 @@ the README bound-surface list that names them. `TODO.md`, the wording of `README
 ## Perl specifics — reference, don't restate
 
 Skill content is never restated here: the skills are the source, the agents get them
-force-loaded via `briefing.skills` (`libgit2-core` and the shared Perl skills).
+force-loaded via `skills:` (`libgit2-core` and the shared Perl skills).

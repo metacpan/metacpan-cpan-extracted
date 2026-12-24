@@ -80,10 +80,10 @@ sub authorization_tests {
         my $denied = $mode !~ /^(unchanged|equal|event)$/;
         if ($denied) {
             ok(!$ok, "$mode denied");
-            is(Praxo::Errors::error_code($error), $mode =~ /rename/ ? 'AGENT_INVALID_OPTIONS' : 'POLICY_ERROR',
+            is(Praxo::Errors::error_code($error), 'AGENT_APPROVAL_DENIED',
                 "$mode denial code");
             is($effects, 0, "$mode zero effects");
-            is($authorizations, $mode =~ /rename/ ? 1 : 2, "$mode authorization count");
+            is($authorizations, 1, "$mode authorization count");
         } else {
             ok($ok, "$mode succeeds: $error");
             is($effects, 1, "$mode effect count");

@@ -1,0 +1,12 @@
+FROM debian:sid
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y perl cpanminus make pdl \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src/PDL-ML-A2A
+COPY PDL/PDL-ML-A2A/ .
+RUN cpanm --installdeps . \
+ && perl Makefile.PL \
+ && make \
+ && make test \
+ && make install
+RUN perl -MPDL::ML::A2A -MPDL::ML::A2A::AgentCard -e 'my $c = PDL::ML::A2A::AgentCard->new(name => "demo", url => "http://localhost"); die unless $c'

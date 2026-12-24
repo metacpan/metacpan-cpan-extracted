@@ -1,9 +1,21 @@
+#!/usr/bin/env perl
 use Test2::V0;
 use lib 't/lib';
 use TestRepo;
 use Git::Native;
 use Git::Native::Remote ();
 use Git::Libgit2::FFI ();
+use Git::Native::Layout ();
+use Config;
+
+# ( strings pointer, count ) of the git_strarray at $ptr: two pointer-sized
+# fields, so 2 * ptrsize bytes - not a fixed 16.
+sub strarray_fields {
+  my ($ptr) = @_;
+  my $w = $Config{ptrsize};
+  my $b = Git::Native::Remote::_peek_bytes( $ptr, 2 * $w );
+  return map { Git::Native::Layout::unpack_ptr( substr( $b, $_ * $w, $w ), $w ) } 0, 1;
+}
 
 # Network-free unit test for Remote::_build_strarray - the function that hands
 # a Perl arrayref of refspecs to libgit2 as a git_strarray. Every fetch and
@@ -51,10 +63,9 @@ subtest 'the packed git_strarray describes exactly the refspecs given' => sub {
   ok $ptr, 'a non-empty list gets a real strarray pointer';
   ok scalar(@$keep), 'and a keepalive holding the Perl-owned buffers';
 
-  # {char **strings; size_t count} - 8 bytes each on the LP64 platforms this
-  # distribution targets, which is the same assumption tag_names makes.
-  my ( $strings_ptr, $count ) =
-    unpack 'JJ', Git::Native::Remote::_peek_bytes( $ptr, 16 );
+  # {char **strings; size_t count} - pointer-sized fields, read at the
+  # platform's pointer width.
+  my ( $strings_ptr, $count ) = strarray_fields($ptr);
   is $count, scalar(@specs), 'count matches the number of refspecs';
   ok $strings_ptr, 'the strings pointer is not NULL';
 
@@ -75,8 +86,7 @@ subtest 'the strings are copies, not aliases of the caller list' => sub {
   my ( $ptr, $keep ) = Git::Native::Remote::_build_strarray( \@specs );
   $specs[0] = 'refs/heads/CLOBBERED:refs/heads/CLOBBERED';
 
-  my ( $strings_ptr, $count ) =
-    unpack 'JJ', Git::Native::Remote::_peek_bytes( $ptr, 16 );
+  my ( $strings_ptr, $count ) = strarray_fields($ptr);
   my $ffi = Git::Libgit2::FFI::ffi();
   my $sp  = $ffi->cast( 'opaque', 'opaque[1]', $strings_ptr )->[0];
   is $ffi->cast( 'opaque', 'string', $sp ),

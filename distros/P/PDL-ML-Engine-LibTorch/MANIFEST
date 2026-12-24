@@ -1,18 +1,24 @@
 Changes
 LICENSE
 LibTorch.xs
-Makefile.PL
 MANIFEST
 MANIFEST.SKIP
+Makefile.PL
 README.md
 lib/PDL/ML/Engine/LibTorch.pm
 lib/PDL/ML/Engine/LibTorch/AdamW.pm
 lib/PDL/ML/Engine/LibTorch/LoRA.pm
 lib/PDL/ML/Engine/LibTorch/Tensor.pm
+lib/PDL/ML/NDArray/Backend/LibTorch.pm
 libtorch_bridge.cc
 libtorch_bridge.h
-t/00-load.t
 t/01-tensor-autograd-lora.t
 t/02-compliance.t
+t/03-load-run.t
+t/data/affine.pt
+t/data/half.pt
+t/data/identity.pt
+t/data/make_models.py
+t/data/positive.pt
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

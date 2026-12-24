@@ -1,5 +1,32 @@
 Revision history for Geo-Coder-Free
 
+0.53	Wed Dec 23 08:10:33 AM EST 2026
+	[ Incompatible changes ]
+	- The website now runs on Web::VWF (an optional prerequisite, in the website feature):
+	  cgi-bin/page.fcgi is a stub, the pages are in display/ and the templates under
+	  templates/*/Web/VWF/Display/ (French ones in templates/fr/web/)
+	- Removed Geo::Coder::Free::Display, ::Display::index, ::Display::meta_data,
+	  ::Display::query, ::Allow and ::Config; use Web::VWF instead
+	[ Bug Fixes ]
+	- address_lookup -d no longer dies when Test::Log::Abstraction isn't installed
+	- bin/testcgibin and t/bin.t drive the Web::VWF pages as CGI requests (the old
+	  ones tested the removed Display/Allow/Config code)
+	- Several patterns in OpenAddresses and Local took quadratic time on long runs
+	  of spaces or commas, over 10 seconds for a 32KB location
+	- A location with nothing between its commas, such as ",,,", croaked from
+	  OpenAddresses (a usage error) and Local (from Geo::Address::Parser); these
+	  are now misses
+	- scantext in scalar context could return a count rather than a point, from
+	  Geo::Coder::Free when the text was found directly or by a region's pattern,
+	  and from OpenAddresses always
+	- The first new() lost the hand-curated data if the caller had changed $/
+	- geocode() could overwrite the caller's $@ while loading an optional parser
+	- MaxMind died if the admin1 table gave no answer for a US or Canadian state
+	- A failing cache, or an entry that can't be thawed, no longer costs the caller
+	  an answer the database has
+	- MissCache now forgets a scope at 100,000 misses: its POD said it couldn't
+	  grow without bound, but it could for as long as they took to expire
+
 0.52	Fri Oct 30 09:53:33 AM EDT 2026
 	[ Bug Fixes ]
 	- OpenAddresses found no address containing a non-ASCII character whose key

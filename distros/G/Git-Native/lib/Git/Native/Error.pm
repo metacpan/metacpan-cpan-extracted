@@ -1,7 +1,7 @@
 # ABSTRACT: Exception class for Git::Native
 
 package Git::Native::Error;
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo;
 use Exporter qw( import );
 use Git::Libgit2::Error ();
@@ -16,6 +16,15 @@ our @EXPORT_OK = qw( check_rc );
 
 has code    => ( is => 'ro', required => 1 );
 has klass   => ( is => 'ro', default  => 0 );
+
+# http_status: the status code of a refused smart-HTTP request, parsed from
+# the message libgit2 gives it ("unexpected http status code: 403"), else
+# undef. libgit2 exposes nothing but that message (k39).
+has http_status => ( is => 'lazy', init_arg => undef );
+sub _build_http_status {
+  my ($self) = @_;
+  return $self->message =~ /\bunexpected http status code: (\d+)/ ? $1 + 0 : undef;
+}
 
 # Predicates over the libgit2 error `code`, for callers that branch on the
 # kind of failure (`if ($err->is_not_found) {...}`). Curated to the codes
@@ -47,14 +56,24 @@ around BUILDARGS => sub {
 # re-throw it as a Throwable Git::Native::Error so no raw libgit2 error
 # object leaks above this layer. Every FFI int-return goes through here, so
 # callers in Git::Native import check_rc from THIS module, not Git::Libgit2.
+#
+# The thread-local error carries no rc: a successful call does not clear it,
+# and a few functions return a negative rc without setting one, so what
+# git_error_last holds may belong to an EARLIER call (k37). check_rc cannot
+# tell; a call site that libgit2 is known to fail silently clears the state
+# right before the call (git_error_clear - see Config->delete). An empty state
+# is klass 0, GIT_ERROR_NONE (1.9.3 answers a static "no error"; a NULL from
+# git_error_last decodes as klass 0 too): leave the message out so BUILDARGS
+# supplies '<unknown libgit2 error>' instead of passing "no error" off as the
+# reason. The code is unaffected.
 sub check_rc {
   my ($rc) = @_;
   return $rc if !defined $rc || $rc >= 0;
   my $low = Git::Libgit2::Error->last($rc);
   __PACKAGE__->throw(
-    code    => $low->code,
-    klass   => $low->klass,
-    message => $low->message,
+    code  => $low->code,
+    klass => $low->klass,
+    $low->klass ? ( message => $low->message ) : (),
   );
 }
 
@@ -72,7 +91,7 @@ Git::Native::Error - Exception class for Git::Native
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -113,10 +132,31 @@ The C<git_error_t> category the failure came from (the C<klass> field of
 libgit2's C<git_error>), defaulting to 0. A secondary signal: it says
 which subsystem complained, not what went wrong. Branch on C<code>.
 
+=head2 http_status
+
+The HTTP status code of a refused smart-HTTP request, as a number, or
+C<undef> for every other error. A fetch, push, clone or C<list_refs> over
+HTTP(S) that the server answers with an unexpected status fails in libgit2
+with the message
+C<unexpected http status code: 403>; this attribute is that number, parsed
+from the message. Nothing else is read: an error whose message does not carry
+that text has no C<http_status>.
+
+What it cannot do: the response body is B<not> reachable through the public
+API of libgit2 1.9. The HTTP transport reports the status and returns before it
+reads the body, and the body bytes are discarded; the error carries no body, no
+headers and no C<remote:> text the git command line would print. A rate limit
+(for example GitHub's secondary rate limit, a 403) therefore cannot be told
+from a write denial (also a 403): both give the same code, class and message.
+Treat a bare C<403> as ambiguous.
+
 =head2 message
 
 The error text libgit2 produced, e.g. C<"cannot set OID on symbolic
-reference">. Inherited from L<Throwable::Error>.
+reference">. Inherited from L<Throwable::Error>. When libgit2 returned the
+code without setting an error of its own, it is C<< <unknown libgit2 error> >>
+rather than libgit2's C<"no error">. Being free text, it is not something to
+branch on; C<code> is.
 
 =head2 check_rc
 
@@ -128,6 +168,13 @@ libgit2's thread-local error (a low-level L<Git::Libgit2::Error>) and
 re-throws it as a C<Git::Native::Error>. Every wrapper in the distribution
 routes its FFI int-returns through this so no raw libgit2 error object
 escapes the API.
+
+libgit2's thread-local error says nothing about which call set it: it is not
+cleared on success, and a few functions fail without setting one. So the
+message is only as fresh as the error state was before the call. Where libgit2
+is known to fail silently, the wrapper clears that state first
+(C<git_error_clear>), and C<check_rc> then reports the empty state as
+C<< <unknown libgit2 error> >>. The code is libgit2's return value either way.
 
 =head2 is_not_found / is_exists / is_auth / is_certificate / is_conflict / is_not_fast_forward / is_unborn_branch / is_invalid_spec / is_not_matched / is_locked / is_bare_repo / is_ambiguous / is_owner_mismatch
 
@@ -179,11 +226,15 @@ arrives. The second quirk: C<safe.directory = *>, the blanket escape hatch git
 honours, is B<not> honoured by libgit2 1.5.1 — the path has to be listed
 literally.
 
+=head1 SEE ALSO
+
+L<Git::Native>, L<Git::Libgit2::Error>, L<Throwable::Error>
+
 =head1 SUPPORT
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-git-native/issues>.
 
 =head1 CONTRIBUTING

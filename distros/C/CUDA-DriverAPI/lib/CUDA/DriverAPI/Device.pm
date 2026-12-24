@@ -1,15 +1,19 @@
 package CUDA::DriverAPI::Device;
 use v5.40;
 use Carp                    ();
+use Scalar::Util            ();
 use CUDA::DriverAPI::Memory ();
 
-our $VERSION = "v0.0.1";
+our $VERSION = "v0.0.2";
 
 # Created by CUDA::DriverAPI->device. Retains the device's primary context
 # and tracks what was allocated or loaded through it, so that destroy can
 # release everything.
 sub _new ($class, $ordinal) {
-    Carp::croak("Invalid device ordinal: $ordinal") unless defined $ordinal && $ordinal =~ /\A[0-9]+\z/;
+    Carp::croak("Invalid device ordinal: " . ($ordinal // 'undef'))
+        unless defined $ordinal
+        && $ordinal =~ /\A[0-9]+\z/
+        && CUDA::DriverAPI::Memory::_digits_at_most($ordinal, $CUDA::DriverAPI::Memory::INT_MAX);
 
     my $self = bless {
         ordinal     => 0 + $ordinal,
@@ -19,7 +23,7 @@ sub _new ($class, $ordinal) {
         resources   => {},    # resource key => [ destructor, handle ] (streams, events, host memory)
         owners      => {},    # device pointer, library or resource key => token of its object
     }, $class;
-    $self->{context} = CUDA::DriverAPI::_init($self->{ordinal});
+    $self->{context} = CUDA::DriverAPI::Memory::_at_caller(sub { CUDA::DriverAPI::_init($self->{ordinal}) });
     $self->{pid}     = $$;
     return $self;
 }
@@ -76,8 +80,7 @@ sub buffer ($self, %args) {
     Carp::croak("Specify exactly one of data or size") unless defined($data) xor defined($size);
     _check_keys(\%args, qw(data size));
 
-    $size //= CUDA::DriverAPI::_byte_length($data);
-    $size = _size($size, 'buffer size');
+    $size = _size($size // _byte_length($data), 'buffer size');
 
     # The driver allocates nothing for 0 bytes. An empty buffer gets one byte
     # behind its pointer, but every size-checked method sees 0 bytes.
@@ -104,7 +107,7 @@ sub managed_buffer ($self, %args) {
     _check_keys(\%args, qw(data size));
     Carp::croak("The device does not support managed memory") unless $self->attribute('managed_memory');
 
-    $size = _size($size // CUDA::DriverAPI::_byte_length($data), 'buffer size');
+    $size = _size($size // _byte_length($data), 'buffer size');
     my $ptr = CUDA::DriverAPI::_managed_alloc($self->_context, $size == 0 ? 1 : $size);
     $self->{allocations}{$ptr} = $size;    # freed with cuMemFree like other buffers
     my $buffer = CUDA::DriverAPI::Buffer->_new($self, $ptr, $size, token => $self->_own($ptr));
@@ -115,6 +118,8 @@ sub managed_buffer ($self, %args) {
 # cuLink input types (CUjitInputType) and the file extensions that select them.
 my %LINK_INPUT     = (cubin => 0,       ptx => 1,     fatbin => 2,        object => 3,        library => 4);
 my %LINK_EXTENSION = (cubin => 'cubin', ptx => 'ptx', fatbin => 'fatbin', o      => 'object', a       => 'library');
+my %LINK_MAGIC =
+    (object => [ qr/\A\x7fELF/, q{an ELF object file} ], library => [ qr/\A!<arch>\n/, q{an ar archive} ]);
 
 sub link_code ($self, $inputs, %args) {
     _check_keys(\%args);
@@ -146,17 +151,35 @@ sub link_code ($self, $inputs, %args) {
             my ($ext) = $input->{file} =~ /\.(\w+)\z/;
             my $type = $LINK_EXTENSION{ lc($ext // '') }
                 // Carp::croak("Cannot tell the type of $input->{file} (expected .ptx, .cubin, .fatbin, .o or .a)");
+            if (my $magic = $LINK_MAGIC{$type}) {
+                open my $fh, '<:raw', $input->{file} or Carp::croak("Cannot read $input->{file}: $!");
+                read $fh, my $head, 8;
+                close $fh;
+
+                # A thin archive names its members by path, which only works
+                # for a file.
+                Carp::croak("$input->{file} is not $magic->[1]")
+                    unless ($head // q{}) =~ $magic->[0] || ($type eq 'library' && ($head // q{}) eq "!<thin>\n");
+            }
             push @entries, [ $LINK_INPUT{$type}, $input->{file}, $input->{file}, 1 ];
         }
         else {
             Carp::croak("Link input $i is empty") unless length $input->{ $kinds[0] };
+            _check_c_string($input->{name}, 'The name');
+
+            # The driver silently links nothing from data that is not an
+            # object file or archive.
+            my $magic = $LINK_MAGIC{ $kinds[0] };
+            Carp::croak("Link input $i is not $magic->[1]")
+                if $magic && $input->{ $kinds[0] } !~ $magic->[0];
             push @entries, [ $LINK_INPUT{ $kinds[0] }, $input->{ $kinds[0] }, $input->{name} // "input$i", 0 ];
         }
     }
 
-    my ($image, $log) = CUDA::DriverAPI::_link($self->_context, \@entries);
+    my $ctx = $self->_context;
+    my ($image, $log) = @{ CUDA::DriverAPI::Memory::_at_caller(sub { [ CUDA::DriverAPI::_link($ctx, \@entries) ] }) };
     push @logs, $log if length $log;
-    return $self->_program(CUDA::DriverAPI::_load_library_data($self->_context, $image), $image, join("\n", @logs), {});
+    return $self->_program(CUDA::DriverAPI::_load_library_data($ctx, $image), $image, join("\n", @logs), {});
 }
 
 # Source for link: relocatable device code (-rdc), as PTX for the device's
@@ -167,6 +190,9 @@ sub _compile_relocatable ($self, $input) {
     Carp::croak("Unknown link input key: @unknown") if @unknown;
     my $options = $input->{options} // [];
     Carp::croak("options must be an array reference") unless ref $options eq 'ARRAY';
+    _check_c_string($input->{source}, 'The source');
+    _check_c_string($input->{name},   'The name');
+    _check_c_string($_,               'An option') for @$options;
 
     my @options = (@$options, '--relocatable-device-code=true');
     push @options, $self->_default_arch =~ s/=sm_/=compute_/r
@@ -182,7 +208,7 @@ sub host_buffer ($self, %args) {
     Carp::croak("Specify exactly one of data or size") unless defined($data) xor defined($size);
     _check_keys(\%args, qw(data size));
 
-    $size = _size($size // CUDA::DriverAPI::_byte_length($data), 'buffer size');
+    $size = _size($size // _byte_length($data), 'buffer size');
     my $ptr = CUDA::DriverAPI::_host_alloc($self->_context, $size);
     my $key = "host:$ptr";
     my $buffer =
@@ -199,7 +225,9 @@ my $CU_EVENT_DISABLE_TIMING = 0x2;
 sub stream ($self, %args) {
     _check_keys(\%args, qw(priority non_blocking));
     my $priority = $args{priority} // 0;
-    Carp::croak("Invalid priority: $priority") unless $priority =~ /\A-?[0-9]+\z/;
+    Carp::croak("Invalid priority: $priority")
+        unless $priority =~ /\A(-?)([0-9]+)\z/
+        && CUDA::DriverAPI::Memory::_digits_at_most($2, $1 ? '2147483648' : $CUDA::DriverAPI::Memory::INT_MAX);
 
     my $non_blocking = $args{non_blocking} ? true : false;
     my $handle =
@@ -236,6 +264,7 @@ sub with_stream ($self, $stream, $code) {
     Carp::croak("Expected a CUDA::DriverAPI::Stream")
         unless blessed $stream && $stream->isa('CUDA::DriverAPI::Stream');
     Carp::croak("Expected a code reference") unless ref $code eq 'CODE';
+    $self->_context;    # croaks once destroyed or in a forked child
     $stream->_handle_for($self);
 
     local $CURRENT_STREAM{ $self->{ordinal} } = $stream;
@@ -247,6 +276,7 @@ sub current_stream ($self) {
 }
 
 sub compile ($self, $source, %args) {
+    Carp::croak("The source is required") unless defined $source;
     _check_keys(\%args, qw(name options name_expressions));
     my $options = $args{options} // [];
     Carp::croak("options must be an array reference") unless ref $options eq 'ARRAY';
@@ -255,7 +285,12 @@ sub compile ($self, $source, %args) {
     for my $expression (@$expressions) {
         Carp::croak("Invalid name expression: " . ($expression // 'undef'))
             unless defined $expression && !ref $expression && length $expression;
+        _check_c_string($expression, 'A name expression');
     }
+    _check_c_string($source,     'The source');
+    _check_c_string($args{name}, 'The name');
+    _check_c_string($_,          'An option') for @$options;
+    my $ctx = $self->_context;    # before the compile, which takes a while
 
     my @options = @$options;
     push @options, $self->_default_arch
@@ -267,14 +302,17 @@ sub compile ($self, $source, %args) {
     my ($image, $log, $lowered) =
         CUDA::DriverAPI::_compile($source, $args{name} // 'kernel.cu', \@options, $expressions);
     my %lowered = map { $expressions->[$_] => $lowered->[$_] } 0 .. $#$expressions;
-    return $self->_program(CUDA::DriverAPI::_load_library_data($self->_context, $image), $image, $log, \%lowered);
+    my $library = CUDA::DriverAPI::Memory::_at_caller(sub { CUDA::DriverAPI::_load_library_data($ctx, $image) });
+    return $self->_program($library, $image, $log, \%lowered);
 }
 
 sub load ($self, $image, %args) {
     _check_keys(\%args, qw(lowered_names));
     Carp::croak("The image is empty") unless defined $image && length $image;
     my $lowered = _lowered_names($args{lowered_names});
-    return $self->_program(CUDA::DriverAPI::_load_library_data($self->_context, $image), $image, '', $lowered);
+    my $ctx     = $self->_context;
+    my $library = CUDA::DriverAPI::Memory::_at_caller(sub { CUDA::DriverAPI::_load_library_data($ctx, $image) });
+    return $self->_program($library, $image, '', $lowered);
 }
 
 sub load_file ($self, $path, %args) {
@@ -287,18 +325,24 @@ sub load_file ($self, $path, %args) {
 sub _lowered_names ($names) {
     $names //= {};
     Carp::croak("lowered_names must be a hash reference") unless ref $names eq 'HASH';
+    _check_c_string($names->{$_}, "The lowered name of $_") for sort keys %$names;
     return {%$names};
 }
 
 sub destroy ($self) {
-    my $ctx = delete $self->{context} or return false;
+    return false unless $self->{context};
 
     # A forked child inherits the objects but not a usable CUDA context:
     # drop them without calling the driver, which belongs to the parent.
     unless ($self->_in_owner_process) {
+        delete $self->{context};
         $self->@{qw(allocations libraries resources owners)} = ({}, {}, {}, {});
         return true;
     }
+
+    # The capturing stream and the context must outlive the capture.
+    CUDA::DriverAPI::Graph::_refuse('Destroying the device');
+    my $ctx = delete $self->{context};
 
     # Release everything even if a step fails (e.g. a sticky kernel error),
     # then report the first failure.
@@ -324,6 +368,17 @@ sub destroy ($self) {
 }
 
 sub DESTROY ($self) {
+
+    # A device object going out of scope during a capture (another object for
+    # the same device: the capturing stream keeps its own alive) is destroyed
+    # once the capture has ended, like the frees. The handles move to a copy,
+    # so that this object is not resurrected.
+    if ($CUDA::DriverAPI::Graph::DEFERRED && $self->{context} && $self->_in_owner_process) {
+        my $copy = bless {%$self}, ref $self;
+        %$self = ();
+        push @$CUDA::DriverAPI::Graph::DEFERRED, sub { $copy->destroy };
+        return;
+    }
     $self->destroy;
     return;
 }
@@ -332,9 +387,15 @@ sub DESTROY ($self) {
 # otherwise each clone would free them again in DESTROY.
 sub CLONE_SKIP { return 1 }
 
+# A thread started inside with_stream gets no streams (they are not cloned).
+sub CLONE ($class) {
+    %CURRENT_STREAM = ();
+    return;
+}
+
 sub _context ($self) {
     my $ctx = $self->{context} // Carp::croak("The device has already been destroyed");
-    Carp::croak("CUDA objects cannot be used in a forked child process; call CUDA::DriverAPI->device there")
+    Carp::croak("CUDA objects cannot be used in a forked child process; exec a new program to use the GPU there")
         unless $self->_in_owner_process;
     return $ctx;
 }
@@ -347,7 +408,11 @@ sub _in_owner_process ($self) {
 # number given directly for a name newer than the module.
 sub _constant ($table, $what, $name) {
     Carp::croak("A $what name is required") unless defined $name;
-    return 0 + $name if $name =~ /\A[0-9]+\z/;
+    if ($name =~ /\A[0-9]+\z/) {
+        Carp::croak("Unknown $what: $name")
+            unless CUDA::DriverAPI::Memory::_digits_at_most($name, $CUDA::DriverAPI::Memory::INT_MAX);
+        return 0 + $name;
+    }
     return $table->{$name} // Carp::croak("Unknown $what: $name");
 }
 
@@ -361,6 +426,18 @@ sub _initialize ($buffer, $data) {
     die $error;
 }
 
+# A string that reaches the driver or NVRTC as a C string would be cut at a
+# NUL byte.
+sub _check_c_string ($value, $what) {
+    Carp::croak("$what cannot contain a NUL byte") if defined $value && !ref $value && $value =~ /\0/;
+    return;
+}
+
+# The length of byte data; wide characters croak at the caller's line.
+sub _byte_length ($data) {
+    return CUDA::DriverAPI::Memory::_at_caller(sub { CUDA::DriverAPI::_byte_length($data) });
+}
+
 # One helper for unknown named arguments, shared with the buffers.
 sub _check_keys ($args, @known) {
     return CUDA::DriverAPI::Memory::_check_keys($args, @known);
@@ -369,7 +446,10 @@ sub _check_keys ($args, @known) {
 # A non-negative integer without leading zeros. Large values stay strings, so
 # sizes beyond 2**53 keep every digit.
 sub _size ($value, $what) {
-    Carp::croak("Invalid $what: " . ($value // 'undef')) unless defined $value && $value =~ /\A[0-9]+\z/;
+    Carp::croak("Invalid $what: " . ($value // 'undef'))
+        unless defined $value
+        && $value =~ /\A[0-9]+\z/
+        && CUDA::DriverAPI::Memory::_digits_at_most($value, $CUDA::DriverAPI::Memory::U64_MAX);
     return $value =~ s/\A0+(?=[0-9])//r;
 }
 
@@ -386,6 +466,12 @@ sub _owns ($self, $handle, $token) {
     return defined $token && ($self->{owners}{$handle} // 0) == $token;
 }
 
+# Why the context is gone, or undef while it is retained (like _context, but
+# without the forked-child check).
+sub _gone ($self) {
+    return defined $self->{context} ? undef : "The device has already been destroyed";
+}
+
 # Called by Buffer and Program when they go away. A no-op once the context or
 # the resource has already been released (e.g. by destroy).
 # Releasing happens in two steps. The owner token goes at once, so the
@@ -394,7 +480,7 @@ sub _owns ($self, $handle, $token) {
 # instead of leaking it. During a capture, where the driver refuses frees, the
 # driver call waits until the capture has ended.
 sub _release_allocation ($self, $ptr, $token) {
-    return unless $self->_owns($ptr, $token);
+    return false unless $self->_owns($ptr, $token);
     delete $self->{owners}{$ptr};
     $self->_release_now_or_later(
         sub {
@@ -403,11 +489,11 @@ sub _release_allocation ($self, $ptr, $token) {
             delete $self->{allocations}{$ptr};
         }
     );
-    return;
+    return true;
 }
 
 sub _release_library ($self, $key, $token) {
-    return unless $self->_owns($key, $token);
+    return false unless $self->_owns($key, $token);
     delete $self->{owners}{$key};
     $self->_release_now_or_later(
         sub {
@@ -417,7 +503,7 @@ sub _release_library ($self, $key, $token) {
             delete $self->{libraries}{$key};
         }
     );
-    return;
+    return true;
 }
 
 sub _own_resource ($self, $key, $destructor, $handle) {
@@ -426,16 +512,26 @@ sub _own_resource ($self, $key, $destructor, $handle) {
 }
 
 sub _release_resource ($self, $key, $token) {
-    return unless $self->_owns($key, $token);
+    return false unless $self->_owns($key, $token);
     delete $self->{owners}{$key};
     $self->_release_now_or_later(
         sub {
             my $resource = $self->{resources}{$key} // return;
-            $resource->[0]->($self->{context}, $resource->[1]) if $self->{context} && $self->_in_owner_process;
+            try {
+                $resource->[0]->($self->{context}, $resource->[1]) if $self->{context} && $self->_in_owner_process;
+            }
+            catch ($e) {
+
+                # _host_free frees the memory even when waiting for queued
+                # work before it fails: keep no record that would free it twice.
+                delete $self->{resources}{$key}
+                    if Scalar::Util::blessed($e) && $e->isa('CUDA::DriverAPI::Error') && $e->call eq 'CtxSynchronize';
+                die $e;
+            }
             delete $self->{resources}{$key};
         }
     );
-    return;
+    return true;
 }
 
 sub _release_now_or_later ($self, $release) {
@@ -533,9 +629,9 @@ Returned by L<CUDA::DriverAPI/device>. It retains the device's primary
 context (shared with the CUDA Runtime API and with every other object for the
 same device) and allocates memory and loads code on it.
 
-Buffers and programs keep their device object alive. The context is released
-when the device object and everything created from it have gone out of scope,
-or by C<destroy>.
+Every object created from it (buffers, programs, streams, events) keeps its
+device object alive. The context is released when the device object and
+everything created from it have gone out of scope, or by C<destroy>.
 
 =head1 METHODS
 
@@ -553,7 +649,9 @@ The product name, e.g. C<NVIDIA GeForce RTX 4070 SUPER>.
 
 =item C<< $dev->compute_capability >>
 
-C<($major, $minor)>, e.g. C<(8, 9)>.
+C<($major, $minor)>, e.g. C<(8, 9)>. Call this and the other methods
+returning a pair (C<memory_info>, C<stream_priority_range>) in list context:
+in scalar context they return the last number only.
 
 =item C<< $dev->total_memory >>
 
@@ -678,8 +776,8 @@ L<CUDA::DriverAPI::Program>.
 
 C<name> is the file name shown in compiler messages (default: C<kernel.cu>).
 C<options> is an array reference of NVRTC options such as C<-std=c++20>.
-Unless it contains C<--gpu-architecture>, the code is compiled for the
-device's own architecture (a cubin), or for the newest older virtual
+Unless it contains C<--gpu-architecture> (or C<-arch>), the code is compiled
+for the device's own architecture (a cubin), or for the newest older virtual
 architecture NVRTC knows (PTX, compiled by the driver). The headers of the
 CUDA Toolkit the module was built with (e.g. C<cuda_fp16.h>,
 C<< cuda/std/... >>) are found without options; directories given with C<-I>
@@ -704,6 +802,9 @@ cache compiled code across processes, keyed by C<compute_capability>; save
 C<< $program->lowered_names >> with it and pass them back as C<lowered_names>
 if it was compiled with C<name_expressions>. The driver loads code lazily, so
 an invalid image is reported when a kernel is first looked up in it.
+Load only images you trust: the driver takes no length and reads the sizes
+recorded in the image, so a truncated or crafted one can make it read past
+the end of the string.
 
 =item C<< $dev->load_file($path, lowered_names => \%names) >>
 
@@ -724,7 +825,11 @@ A C<source> is compiled with C<--relocatable-device-code=true>, to PTX for
 the device's architecture unless C<options> choose one. A C<file> is typed by
 its extension (C<.ptx>, C<.cubin>, C<.fatbin>, C<.o>, C<.a>), so
 F<libcudadevrt.a> of the toolkit can be added for dynamic parallelism.
-C<name> is used in messages. A link error dies with a
+C<cubin>, C<object> and C<library> inputs must hold relocatable device code
+(compiled with C<--relocatable-device-code=true> or C<nvcc -dc>): the
+C<image> of an ordinary C<compile> or of another link cannot be linked again.
+C<name> (not for a C<file>) is used in messages; C<options> apply to a
+C<source> only. A link error dies with a
 L<CUDA::DriverAPI::Error> whose C<log> holds the linker output.
 
 =back
@@ -743,7 +848,9 @@ raised by a kernel.
 Waits for pending work, frees all memory, streams, events and code of this
 object, and releases the primary context. Objects created from it can no
 longer be used. Called automatically when the object and everything created
-from it have gone out of scope. Returns false if already destroyed.
+from it have gone out of scope. Returns false if already destroyed. Croaks
+during a L<CUDA::DriverAPI::Stream/capture>; a device object going out of
+scope during one is destroyed once the capture has ended.
 
 =back
 

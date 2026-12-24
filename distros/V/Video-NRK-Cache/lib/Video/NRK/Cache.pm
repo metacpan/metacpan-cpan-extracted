@@ -2,8 +2,7 @@ use v5.37.9;
 use feature 'class';
 no warnings 'experimental::class';
 
-package Video::NRK::Cache 3.02;  # Dist::Zilla doesn't know about class yet
-
+package Video::NRK::Cache 3.03;
 class Video::NRK::Cache;
 # ABSTRACT: Cache NRK Video on Demand broadcasts for offline viewing
 
@@ -98,7 +97,7 @@ Video::NRK::Cache - Cache NRK Video on Demand broadcasts for offline viewing
 
 =head1 VERSION
 
-version 3.02
+version 3.03
 
 =head1 SYNOPSIS
 

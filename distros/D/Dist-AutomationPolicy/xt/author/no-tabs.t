@@ -11,7 +11,8 @@ my @files = (
     't/00-report-prereqs.dd',
     't/00-report-prereqs.t',
     't/01-common.t',
-    't/02-synopsis.t'
+    't/02-synopsis.t',
+    't/03-from-json-keys.t'
 );
 
 notabs_ok($_) foreach @files;

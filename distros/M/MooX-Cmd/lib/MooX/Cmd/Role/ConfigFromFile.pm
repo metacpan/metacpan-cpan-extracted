@@ -2,7 +2,7 @@ package MooX::Cmd::Role::ConfigFromFile;
 # ABSTRACT: MooX::ConfigFromFile support role for MooX::Cmd
 use strict;
 use warnings;
-our $VERSION = '1.001';
+our $VERSION = '1.002';
 
 use Moo::Role;
 
@@ -36,13 +36,13 @@ MooX::Cmd::Role::ConfigFromFile - MooX::ConfigFromFile support role for MooX::Cm
 
 =head1 VERSION
 
-version 1.001
+version 1.002
 
 =head1 DESCRIPTION
 
-Extends L<MooX::ConfigFromFile::Role> config prefix support to include the
-current command chain. Each command name in the chain is appended to the
-config prefixes, allowing per-command configuration file sections.
+Extends the config prefixes of L<MooX::ConfigFromFile::Role> with the
+command names of the chain, so that each command can have its own
+configuration file.
 
 Enable via L<MooX::Cmd>:
 
@@ -50,8 +50,11 @@ Enable via L<MooX::Cmd>:
   use Moo;
   use MooX::Cmd with_config_from_file => 1;
 
-This will automatically compose both L<MooX::ConfigFromFile::Role> and this
-role into your command classes.
+This composes both L<MooX::ConfigFromFile::Role> and this role into that
+class; say it in every class that reads a config file. For a script called
+C<myapp>, the class C<MyApp> reads files like F<myapp.json>, and the command
+C<greet> reads F<myapp.json> and F<myapp-greet.json>, for example from the
+F<etc> directory next to the directory of the script.
 
 =head1 SEE ALSO
 

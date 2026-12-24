@@ -3,12 +3,16 @@ package main;
 use strict;
 use warnings;
 
+use Astro::App::Satpass2;
 use Test::More 0.88;
 
 note 'Things needed for authortest';
 
 require_ok 'Astro::SIMBAD::Client';
 require_ok 'Astro::SpaceTrack';
+cmp_ok( Astro::SpaceTrack->VERSION(), '>=',
+    Astro::App::Satpass2->ASTRO_SPACETRACK_VERSION(),
+    'Have required version of Astro::SpaceTrack' );
 require_ok 'Date::Manip';
 ok eval {
     Date::Manip->VERSION( 6 );

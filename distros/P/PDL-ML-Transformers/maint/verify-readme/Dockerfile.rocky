@@ -1,0 +1,13 @@
+FROM rockylinux:9
+RUN dnf install -y dnf-plugins-core epel-release \
+ && dnf config-manager --set-enabled crb \
+ && dnf install --enablerepo=epel -y perl perl-core perl-App-cpanminus perl-LWP-Protocol-https make gcc perl-PDL \
+ && dnf clean all
+WORKDIR /src/PDL-ML-Transformers
+COPY PDL/PDL-ML-Transformers/ .
+RUN cpanm --installdeps . \
+ && perl Makefile.PL \
+ && make \
+ && make test \
+ && make install
+RUN perl -MPDL::ML::Transformers=apply_chat_template -e 'my $p = apply_chat_template([{role=>"user",content=>"hi"}], style=>"gemma", add_generation_prompt=>1); die unless $p =~ /hi/'

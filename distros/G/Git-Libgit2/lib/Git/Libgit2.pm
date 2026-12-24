@@ -1,7 +1,7 @@
 # ABSTRACT: Low-level FFI bindings to libgit2
 
 package Git::Libgit2;
-our $VERSION = '0.008';
+our $VERSION = '0.009';
 use strict;
 use warnings;
 use Carp ();
@@ -34,6 +34,7 @@ our @EXPORT_OK = qw(
   GIT_OID_MINPREFIXLEN
 
   GIT_OPT_SET_SEARCH_PATH
+  GIT_OPT_SET_SSL_CERT_LOCATIONS
   GIT_OPT_SET_SERVER_CONNECT_TIMEOUT
   GIT_OPT_SET_SERVER_TIMEOUT
   GIT_CONFIG_LEVEL_PROGRAMDATA
@@ -127,9 +128,13 @@ use constant {
   GIT_OID_MINPREFIXLEN => 4,
 
   # git_libgit2_opt_t (include/git2/common.h). Unnumbered enum, so every value
-  # is positional — only options whose vararg shape one of the two
+  # is positional — only options whose vararg shape one of the three
   # git_libgit2_opts bindings can express are exported. Add siblings on demand.
   GIT_OPT_SET_SEARCH_PATH => 5,
+
+  # opts(GIT_OPT_SET_SSL_CERT_LOCATIONS, const char *file, const char *path):
+  # the CA certificates the OpenSSL and mbedTLS backends verify servers with.
+  GIT_OPT_SET_SSL_CERT_LOCATIONS => 12,
 
   # opts(GIT_OPT_SET_SERVER_CONNECT_TIMEOUT, int timeout_in_milliseconds) and
   # opts(GIT_OPT_SET_SERVER_TIMEOUT, int timeout_in_milliseconds): how long
@@ -364,7 +369,7 @@ Git::Libgit2 - Low-level FFI bindings to libgit2
 
 =head1 VERSION
 
-version 0.008
+version 0.009
 
 =head1 SYNOPSIS
 
@@ -475,8 +480,8 @@ Constants, by group: object type (C<GIT_OBJECT_*>), repository init
 (C<GIT_OK>, C<GIT_ERROR>, the
 C<GIT_E*> family plus C<GIT_PASSTHROUGH>, C<GIT_ITEROVER>, C<GIT_RETRY>,
 C<GIT_TIMEOUT>), the C<git_libgit2_opts> options and config levels
-(C<GIT_OPT_SET_SEARCH_PATH>, C<GIT_OPT_SET_SERVER_CONNECT_TIMEOUT>,
-C<GIT_OPT_SET_SERVER_TIMEOUT>, C<GIT_CONFIG_LEVEL_*>,
+(C<GIT_OPT_SET_SEARCH_PATH>, C<GIT_OPT_SET_SSL_CERT_LOCATIONS>,
+C<GIT_OPT_SET_SERVER_CONNECT_TIMEOUT>, C<GIT_OPT_SET_SERVER_TIMEOUT>, C<GIT_CONFIG_LEVEL_*>,
 C<GIT_CONFIG_HIGHEST_LEVEL>), revwalk sort (C<GIT_SORT_*>), remote
 direction (C<GIT_DIRECTION_*>), branch type (C<GIT_BRANCH_*>), tree entry
 filemode (C<GIT_FILEMODE_*>) and status flags (C<GIT_STATUS_*>).

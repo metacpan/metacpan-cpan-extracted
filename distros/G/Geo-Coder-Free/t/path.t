@@ -173,7 +173,8 @@ subtest 'new() — new_6: explicit openaddr param creates OA backend' => sub {
 };
 
 subtest 'new() — new_7: cache param stored on object' => sub {
-	my $fake = bless {}, 'FakeCache';
+	{ package FakeCache; sub get { undef } sub set { 1 } }
+	my $fake = bless {}, q{FakeCache};
 	my $geo  = Geo::Coder::Free->new(cache => $fake);
 	is($geo->{'cache'}, $fake, 'cache param stored on GCF object');
 };

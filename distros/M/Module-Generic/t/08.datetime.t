@@ -1,13 +1,21 @@
 #!/usr/bin/perl
-use Test::More qw( no_plan );
+BEGIN
+{
+    use Test::More qw( no_plan );
+    use strict;
+    use warnings;
+    use Cwd qw( abs_path );
+    use lib abs_path( './lib' );
+    use vars qw( $DEBUG );
+    use Config;
+    use DateTime::Lite;
+    use DateTime::Lite::Duration;
+    use DateTime::Format::Lite;
+    our $DEBUG = exists( $ENV{AUTHOR_TESTING} ) ? $ENV{AUTHOR_TESTING} : 0;
+};
+
 use strict;
 use warnings;
-use Config;
-use Cwd qw( abs_path );
-use lib abs_path( './lib' );
-use DateTime::Lite;
-use DateTime::Lite::Duration;
-use DateTime::Format::Lite;
 
 BEGIN
 {
@@ -100,7 +108,8 @@ is( $now2->month, $dt_now2->month, 'default month' );
 is( $now2->day, $dt_now2->day, 'default day' );
 is( $now2->time_zone->name, $dt_now2->time_zone->name, 'default time zone' );
 
-subtest 'threaded usage' => sub
+# NOTE: Threaded usage
+subtest 'Threaded usage' => sub
 {
     SKIP:
     {
@@ -123,3 +132,5 @@ subtest 'threaded usage' => sub
 };
 
 done_testing;
+
+__END__

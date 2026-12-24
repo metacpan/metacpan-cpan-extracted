@@ -1,5 +1,33 @@
 Revision history for Perl module Module::Generic
 
+v1.10.0 2026-12-24T09:29:24+0900
+    [Improvements]
+    - Made copy() and move() in Module::Generic::File atomic for regular files.
+      Data is written to a temporary file in the same directory as the target and renamed
+      into place only once complete. Other processes therefore see either the previous
+      content or the entire new content, and any failure leaves the target untouched.
+    - Added careful handling of edge cases: symbolic links, file handles, special files
+      (devices, named pipes), cross-filesystem moves, and directory moves on the same file
+      system.
+    - Improved preservation of permissions, ownership and modification time where
+      privileges and the file system allow it, while avoiding the grant of broader access
+      than previously existed.
+    - Added the 'sync' option to control whether the method waits for the data to reach
+      stable storage before returning (enabled by default).
+
+    [Bug fixes]
+    - Fixed an incorrect variable in the file-handle branch of the internal atomic copy
+      path.
+
+    [Tests]
+    - Added a comprehensive regression test suite covering atomicity, overwrite behaviour,
+      relative paths, directories, permissions, symbolic and hard links, file handles,
+      special files, cross-filesystem moves, interruption handling and concurrent access.
+
+    [Documentation]
+    - Updated the POD for copy() and move() to describe the new atomic behaviour,
+      limitations and options.
+
 v1.9.3 2026-12-21T19:21:30+0900
     [Security]
     - Removed string evaluation of colour tag parameters in colour_parse().

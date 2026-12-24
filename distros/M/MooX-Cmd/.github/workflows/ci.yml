@@ -17,15 +17,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        perl: ['5.30', '5.38', '5.40']
+        perl: ['5.12', '5.30', '5.38', '5.40']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shogo82148/actions-setup-perl@v1
         with:
           perl-version: ${{ matrix.perl }}
       - name: Install dependencies
-        run: cpanm --quiet --notest --installdeps --with-recommends --with-develop .
+        # The author test modules do not install on the oldest perl.
+        run: cpanm --quiet --notest --installdeps --with-recommends ${{ matrix.perl != '5.12' && '--with-develop' || '' }} .
       - name: Test suite
         run: prove -lr t/
       - name: Author tests
+        if: matrix.perl != '5.12'
         run: prove -lr xt/

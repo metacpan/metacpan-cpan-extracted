@@ -3,8 +3,7 @@ use feature 'class';
 no warnings 'experimental::class';
 use utf8;
 
-package Video::NRK::Cache::ProgramId 3.02;  # Dist::Zilla doesn't know about class yet
-
+package Video::NRK::Cache::ProgramId 3.03;
 class Video::NRK::Cache::ProgramId;
 # ABSTRACT: NRK on-demand "PRF" program ID
 
@@ -116,7 +115,7 @@ Video::NRK::Cache::ProgramId - NRK on-demand "PRF" program ID
 
 =head1 VERSION
 
-version 3.02
+version 3.03
 
 =head1 SYNOPSIS
 

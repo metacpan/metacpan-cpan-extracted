@@ -13,9 +13,6 @@ BEGIN
     use vars qw( $DEBUG );
     use Scalar::Util qw( refaddr isweak weaken blessed );
     use Test::More;
-    local $@;
-    eval{ require Module::Generic };
-    BAIL_OUT( "Unable to load Module::Generic: $@" ) if( $@ );
     our $DEBUG = exists( $ENV{AUTHOR_TESTING} ) ? $ENV{AUTHOR_TESTING} : 0;
 };
 
@@ -24,7 +21,8 @@ use warnings;
 
 BEGIN
 {
-    require_ok( 'Module::Generic::Clone' ) || BAIL_OUT( "Unable to load Module::Generic::Clone" );
+    require_ok( 'Module::Generic' )        or BAIL_OUT( "Cannot load Module::Generic" );
+    require_ok( 'Module::Generic::Clone' ) or BAIL_OUT( "Unable to load Module::Generic::Clone" );
     use_ok( 'Tie::Hash' )  || BAIL_OUT( 'Unable to load Tie::Hash' );
     use_ok( 'Tie::Array' ) || BAIL_OUT( 'Unable to load Tie::Array' );
 };

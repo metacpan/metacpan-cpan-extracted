@@ -10,17 +10,28 @@ use PDL::Core ();
 use PDL::Lite ();
 use PDL::Types ();
 
-our $VERSION   = '0.016';
+our $VERSION   = '0.018';
 our @EXPORT_OK = qw(rsafetensors wsafetensors safetensors_header);
 
 my %DTYPE_TO_PDL = (
-    F64 => PDL::double(),
-    F32 => PDL::float(),
-    I64 => PDL::longlong(),
-    I32 => PDL::long(),
-    I16 => PDL::short(),
-    U8  => PDL::byte(),
-    I8  => PDL::sbyte(),
+    F64     => PDL::double(),
+    F32     => PDL::float(),
+    F16     => PDL::ushort(),
+    BF16    => PDL::ushort(),
+    F8_E4M3 => PDL::byte(),
+    BOOL    => PDL::byte(),
+    I64     => PDL::longlong(),
+    I32     => PDL::long(),
+    I16     => PDL::short(),
+    U8      => PDL::byte(),
+    I8      => PDL::sbyte(),
+);
+
+my %LOGICAL_DTYPE_MAP = (
+    F16     => 'f16',
+    BF16    => 'bf16',
+    F8_E4M3 => 'fp8_e4m3',
+    BOOL    => 'bool',
 );
 
 my %PDL_TO_DTYPE = (
@@ -69,8 +80,9 @@ sub safetensors_header {
 }
 
 sub rsafetensors {
-    my ($file) = @_;
+    my ($file, %opts) = @_;
     croak 'Filename required' unless defined $file;
+    my $upcast_float = exists $opts{upcast_float} ? $opts{upcast_float} : 0;
     open my $fh, '<:raw', $file or croak "Cannot open '$file': $!";
     my ($header, $header_len, $file_size) = _read_header_fh($fh);
 
@@ -83,7 +95,7 @@ sub rsafetensors {
     for my $name (sort keys %{$header}) {
         next if $name eq '__metadata__';
         my $info = $header->{$name};
-        croak "Invalid tensor metadata for '$name'" unless ref($info) eq 'HASH';
+        croak "Invalid ndarray metadata for '$name'" unless ref($info) eq 'HASH';
         my $dtype = $info->{dtype} // croak "Missing dtype for '$name'";
         my $pdl_type = $DTYPE_TO_PDL{$dtype}
             // croak "Unsupported safetensors dtype '$dtype' for '$name'";
@@ -95,7 +107,7 @@ sub rsafetensors {
             unless defined $start && defined $end
                 && $start =~ /\A\d+\z/ && $end =~ /\A\d+\z/
                 && $start <= $end;
-        croak "Tensor '$name' data_offsets exceed file size"
+        croak "Ndarray '$name' data_offsets exceed file size"
             if $end > $file_size - $data_start;
         my $byte_len = $end - $start;
 
@@ -113,14 +125,14 @@ sub rsafetensors {
         croak "Byte size overflow for '$name'"
             if $nelem > int($MAX_SAFE_INT / $elem_bytes);
         my $expected_bytes = $nelem * $elem_bytes;
-        croak "Tensor '$name' data_offsets length ($byte_len) != expected ($expected_bytes)"
+        croak "Ndarray '$name' data_offsets length ($byte_len) != expected ($expected_bytes)"
             unless $byte_len == $expected_bytes;
 
         seek($fh, $data_start + $start, 0) or croak "seek failed: $!";
         my $raw = '';
         if ($byte_len > 0) {
             my $got = read($fh, $raw, $byte_len);
-            croak "Truncated tensor data for '$name'" unless defined $got && $got == $byte_len;
+            croak "Truncated ndarray data for '$name'" unless defined $got && $got == $byte_len;
         }
         croak "Payload length mismatch for '$name'" unless length($raw) == $expected_bytes;
 
@@ -128,11 +140,15 @@ sub rsafetensors {
         my $pdl = PDL->zeroes($pdl_type, @shape);
         ${ $pdl->get_dataref } = $raw;
         $pdl->upd_data;
-        $pdl->sethdr({
+        my $hdr_hash = {
             name   => $name,
             format => 'safetensors',
             meta   => { %{$file_meta} },
-        });
+        };
+        if (exists $LOGICAL_DTYPE_MAP{$dtype}) {
+            $hdr_hash->{logical_dtype} = $LOGICAL_DTYPE_MAP{$dtype};
+        }
+        $pdl->sethdr($hdr_hash);
         $tensors{$name} = $pdl;
     }
 
@@ -141,9 +157,11 @@ sub rsafetensors {
 }
 
 sub wsafetensors {
-    my ($file, $tensors, $metadata) = @_;
-    croak 'Filename and tensor hashref required'
+    my ($file, $tensors, $metadata, %opts) = @_;
+    croak 'Filename and ndarray hashref required'
         unless defined $file && ref($tensors) eq 'HASH';
+    my $dtypes_map = ref($opts{dtypes}) eq 'HASH' ? $opts{dtypes} : {};
+    my %logical_to_sf = reverse %LOGICAL_DTYPE_MAP;
 
     my %header;
     my %explicit_meta = (ref($metadata) eq 'HASH') ? %{$metadata} : ();
@@ -163,7 +181,7 @@ sub wsafetensors {
             for my $k (sort keys %{ $hdr->{meta} }) {
                 next if exists $explicit_meta{$k};
                 my $v = $hdr->{meta}{$k};
-                croak "Metadata key '$k' on tensor '$name' must be a scalar"
+                croak "Metadata key '$k' on ndarray '$name' must be a scalar"
                     if ref($v);
                 my $str = defined($v) ? "$v" : '';
                 if (exists $harvested_meta{$k} && $harvested_meta{$k} ne $str) {
@@ -175,8 +193,15 @@ sub wsafetensors {
         }
 
         my $type_name = $pdl->type->ioname;
-        my $dtype = $PDL_TO_DTYPE{$type_name}
-            // croak "Unsupported PDL type '$type_name' for '$name'";
+        if ($type_name eq 'indx' || $pdl->type == PDL::indx()) {
+            croak "PDL_IND is not supported for safetensors serialization ('$name'); cast explicitly to long or longlong";
+        }
+        my $logical = $dtypes_map->{$name}
+            // (ref($hdr) eq 'HASH' ? $hdr->{logical_dtype} : undef);
+        my $dtype = (defined $logical && exists $logical_to_sf{$logical})
+            ? $logical_to_sf{$logical}
+            : ($PDL_TO_DTYPE{$type_name}
+                // croak "Unsupported PDL type '$type_name' for '$name'");
 
         my $contig = $pdl->is_inplace ? $pdl : $pdl->make_physical;
         my $raw    = ${ $contig->get_dataref };
@@ -252,7 +277,7 @@ conflicting values for the same C<meta> key without an explicit override.
 
 =head2 rsafetensors($file)
 
-Reads all tensors from C<$file> and returns a hashref mapping tensor names to
+Reads all ndarrays from C<$file> and returns a hashref mapping ndarray names to
 L<PDL> ndarrays. Each returned ndarray has its C<hdr> populated as:
 
     {
@@ -290,16 +315,16 @@ C<__metadata__> hashref to C<wsafetensors>:
 
     wsafetensors($path, $tensors, { format => 'pt', framework => 'pdl' });
 
-=head2 2. Inspect the JSON Header Without Loading Tensor Data
+=head2 2. Inspect the JSON Header Without Loading Ndarray Data
 
 Use C<safetensors_header> to inspect metadata, dtypes, row-major shapes, and
-byte offsets without reading tensor payloads:
+byte offsets without reading ndarray payloads:
 
     my $hdr = safetensors_header($path);
     print 'Format: ', $hdr->{__metadata__}{format}, "\n";
     for my $name (sort grep { $_ ne '__metadata__' } keys %{$hdr}) {
         my $info = $hdr->{$name};
-        printf "Tensor %-15s dtype=%-3s shape=[%s] bytes=%d\n",
+        printf "Ndarray %-15s dtype=%-3s shape=[%s] bytes=%d\n",
             $name,
             $info->{dtype},
             join(',', @{ $info->{shape} }),
@@ -323,7 +348,7 @@ script.
 
 =head1 TYPES
 
-Supports real numeric tensor dtypes defined by the Safetensors specification
+Supports real numeric ndarray dtypes defined by the Safetensors specification
 (C<F32>/C<float>, C<F64>/C<double>, C<I8>/C<sbyte>, C<U8>/C<byte>,
 C<I16>/C<short>, C<U16>/C<ushort>, C<I32>/C<long>, C<U32>/C<ulong>,
 C<I64>/C<longlong>, C<U64>/C<ulonglong>). Complex types are not part of the

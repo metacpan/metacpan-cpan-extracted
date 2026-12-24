@@ -1,7 +1,7 @@
 # ABSTRACT: Internal FFI::Platypus instance for Git::Libgit2
 
 package Git::Libgit2::FFI;
-our $VERSION = '0.008';
+our $VERSION = '0.009';
 use strict;
 use warnings;
 use FFI::Platypus 2.00;
@@ -80,8 +80,9 @@ sub _attach_all {
 
   # git_libgit2_opts is variadic (int option, ...). FFI::Platypus requires the
   # variable-argument types to be fixed at attach time, so one function object
-  # serves exactly one vararg shape. Two are bound here, under two Perl names:
-  # the (int, string) form — i.e. only GIT_OPT_SET_SEARCH_PATH — and the
+  # serves exactly one vararg shape. Three are bound here, under three Perl names:
+  # the (int, string) form — i.e. only GIT_OPT_SET_SEARCH_PATH — the
+  # (string, string) form for GIT_OPT_SET_SSL_CERT_LOCATIONS, and the
   # (int, int) form, which covers the millisecond timeouts
   # GIT_OPT_SET_SERVER_CONNECT_TIMEOUT and GIT_OPT_SET_SERVER_TIMEOUT (and the
   # int-valued switches such as GIT_OPT_ENABLE_CACHING). Every option whose
@@ -99,6 +100,8 @@ sub _attach_all {
   $ffi->attach( 'git_libgit2_opts' => [ 'int' ] => [ 'int', 'string' ] => 'int' );
   $ffi->attach( [ 'git_libgit2_opts' => 'git_libgit2_opts_int' ]
       => [ 'int' ] => [ 'int', 'int' ] => 'int' );
+  $ffi->attach( [ 'git_libgit2_opts' => 'git_libgit2_opts_str_str' ]
+      => [ 'int' ] => [ 'string', 'string' ] => 'int' );
 
   # ========================
   # Error
@@ -260,6 +263,7 @@ sub _attach_all {
   _attach git_remote_create_anonymous => [ 'opaque*', 'git_repository', 'string' ]                                  => 'int';
   _attach git_remote_url             => [ 'git_remote' ]                                                           => 'string';
   _attach git_remote_name            => [ 'git_remote' ]                                                           => 'string';
+  _attach git_remote_pushurl          => [ 'git_remote' ]                                                           => 'string';
   _attach git_remote_init_callbacks   => [ 'opaque', 'uint' ]                                                       => 'int';
   _attach git_fetch_options_init     => [ 'opaque', 'uint' ]                                                       => 'int';
   _attach git_push_options_init       => [ 'opaque', 'uint' ]                                                       => 'int';
@@ -511,7 +515,7 @@ Git::Libgit2::FFI - Internal FFI::Platypus instance for Git::Libgit2
 
 =head1 VERSION
 
-version 0.008
+version 0.009
 
 =head1 SYNOPSIS
 
@@ -582,7 +586,8 @@ as much as the obviously different ones like C<SET_MWINDOW_SIZE> (a
 C<size_t>). A mismatched argument list is B<not> reported back as an error
 code: libgit2 C<va_arg>s whatever sits on the stack, so a surplus leading
 C<int> would be consumed as the C<const char *> and dereferenced. The
-C<(int, int)> shape has its own binding, C<git_libgit2_opts_int>.
+C<(int, int)> shape has its own binding, C<git_libgit2_opts_int>, the
+C<(string, string)> shape C<git_libgit2_opts_str_str>.
 
 =head2 git_libgit2_opts_int
 
@@ -605,6 +610,29 @@ blocks the calling thread indefinitely, with no callback in between.
 The matching C<GIT_OPT_GET_*> options are not reachable from Perl at all:
 their vararg is an out pointer, and FFI::Platypus 2.11 segfaults when a
 pointer type appears in a variadic argument list.
+
+=head2 git_libgit2_opts_str_str
+
+    init_lib();
+    check_rc Git::Libgit2::FFI::git_libgit2_opts_str_str(
+      GIT_OPT_SET_SSL_CERT_LOCATIONS, '/path/to/cacert.pem', undef );
+
+C<git_libgit2_opts> attached for the C<(const char *, const char *)> vararg
+shape, which C<GIT_OPT_SET_SSL_CERT_LOCATIONS> takes: a file with
+concatenated PEM certificates, and a directory of certificates with OpenSSL's
+hashed file names. Either may be C<undef> (C<NULL>), not both. The
+certificates are added to the ones the TLS backend already trusts; this is how
+a program that ships its own CA bundle points libgit2 at it, for example on
+Windows, where an OpenSSL build often has no usable default store.
+
+Call it after L<Git::Libgit2/init_lib> and before the first HTTPS connection.
+It is process-wide and lasts until the last C<shutdown_lib>.
+
+Returns C<0> on success and C<-1> with the libgit2 error set otherwise: when
+the file cannot be read or holds no certificate, and when the TLS backend of
+the loaded libgit2 takes no certificate locations (SecureTransport on macOS,
+WinHTTP on Windows, a build without HTTPS). A directory is not checked when it
+is set.
 
 =head1 ERROR
 
@@ -1253,6 +1281,15 @@ Return the URL of the remote.
     my $name = Git::Libgit2::FFI::git_remote_name($remote);
 
 Return the name of the remote.
+
+=head2 git_remote_pushurl
+
+    my $pushurl = Git::Libgit2::FFI::git_remote_pushurl($remote);
+
+Return the push URL of the remote, or C<undef> when none is configured
+(C<remote.E<lt>nameE<gt>.pushurl> unset). It returns no return code, so there is
+nothing for C<check_rc>. Use C<git_remote_url> for the fetch URL; libgit2 itself
+falls back to that one when pushing without a push URL.
 
 =head2 git_remote_init_callbacks
 

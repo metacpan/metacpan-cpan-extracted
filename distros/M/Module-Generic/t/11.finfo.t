@@ -156,6 +156,7 @@ else
 
 ok( $f->can_execute, 'can_execute' );
 
+# NOTE: Additional methods
 subtest 'Additional methods' => sub
 {
     my $file = $IS_WINDOWS_OS ? '.\t\test_finfo.bat' : './t/test_finfo.pl';
@@ -185,6 +186,7 @@ subtest 'Additional methods' => sub
     is( $finfo->csize, $stat[ FINFO_SIZE ], 'csize' );
 };
 
+# NOTE: Thread-safe datetime access
 subtest 'Thread-safe datetime access' => sub
 {
     SKIP:
@@ -254,4 +256,3 @@ subtest 'Thread-safe datetime access' => sub
 done_testing();
 
 __END__
-

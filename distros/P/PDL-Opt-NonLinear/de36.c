@@ -167,7 +167,7 @@ double rnd_uni(long *idum)
 
 double de_optimize(int D, double *best, int genmax, int seed, int  NP,
    		int  strategy, double F, double CR, double *cvar, 
-		double inibound_l, double inibound_h, int   refresh, double (*evaluate)())
+		double inibound_l, double inibound_h, int   refresh, hooke_func evaluate)
 
 /**C*F****************************************************************
 **                                                                  **

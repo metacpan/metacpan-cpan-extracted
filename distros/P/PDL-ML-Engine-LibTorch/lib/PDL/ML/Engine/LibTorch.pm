@@ -8,7 +8,46 @@ use Scalar::Util qw(blessed);
 use PDL::LiteF;
 use XSLoader;
 
-our $VERSION = '0.016';
+our $VERSION = '0.017';
+
+BEGIN {
+  if ($^O eq 'MSWin32') {
+    # Preload LibTorch's MSVC runtime DLLs and our extern "C" MSVC bridge DLL
+    # before XSLoader loads the MinGW-built LibTorch.xs.dll.
+    if (eval { require DynaLoader; require File::Spec; 1 }) {
+      my @torch_dirs;
+      if (eval { require Alien::LibTorch; 1 }) {
+        my $libs = Alien::LibTorch->libs // '';
+        for my $d ($libs =~ /-L(\S+)/g) {
+          $d =~ s/\A"(.*)"\z/$1/;
+          push @torch_dirs, $d if -d $d;
+        }
+      }
+      push @torch_dirs, File::Spec->catdir($ENV{LIBTORCH_DIR}, 'lib')
+        if $ENV{LIBTORCH_DIR} && -d File::Spec->catdir($ENV{LIBTORCH_DIR}, 'lib');
+      for my $td (@torch_dirs) {
+        if (CORE::index(lc($ENV{PATH} // ''), lc($td)) < 0) {
+          $ENV{PATH} = $td . ';' . ($ENV{PATH} // '');
+        }
+        for my $dll (qw(c10.dll torch_cpu.dll c10_cuda.dll torch_cuda.dll torch.dll)) {
+          my $p = File::Spec->catfile($td, $dll);
+          DynaLoader::dl_load_file($p) if -f $p;
+        }
+      }
+      for my $inc (@INC) {
+        next if ref $inc;
+        my $bridge = File::Spec->catfile(
+          $inc, 'auto', 'PDL', 'ML', 'Engine', 'LibTorch', 'pdl_libtorch_bridge.dll',
+        );
+        if (-f $bridge) {
+          DynaLoader::dl_load_file($bridge);
+          last;
+        }
+      }
+    }
+  }
+}
+
 XSLoader::load('PDL::ML::Engine::LibTorch', $VERSION);
 
 sub engine_name     { return 'libtorch'; }
@@ -29,51 +68,54 @@ sub load {
     unless defined $path && length $path;
 
   my $req = $opts{device} // 'auto';
-  my ($device, $use_cuda) = ('cpu', 0);
+  my $device = 'cpu';
   if ($req eq 'auto') {
-    if (has_cuda()) {
-      $device   = 'cuda:0';
-      $use_cuda = 1;
-    }
+    $device = 'cuda:0' if has_cuda();
   } elsif ($req eq 'cpu') {
     $device = 'cpu';
   } elsif ($req =~ /\Acuda(?::([0-9]+))?\z/) {
     my $ord = $1 // 0;
     croak "Device '$req' is not available (CUDA not enabled in this LibTorch build)"
       unless has_cuda() && $ord == 0;
-    $device   = "cuda:$ord";
-    $use_cuda = 1;
+    $device = "cuda:$ord";
+  } elsif ($req =~ /\Amps(?::0)?\z/) {
+    croak "Device '$req' is not available (MPS not enabled in this LibTorch build)"
+      unless has_mps();
+    $device = 'mps:0';
   } else {
     croak "Device '$req' is not supported by PDL::ML::Engine::LibTorch";
   }
 
-  my $self = $class->new(model => $path, cuda => $use_cuda);
-  $self->{device} = $device;
-  return $self;
+  return $class->new(model => $path, device => $device);
 }
 
 sub new {
   my ($class, %args) = @_;
   croak 'model => $path is required' unless defined $args{model};
-  my $ptr = _xs_load($args{model}, $args{cuda} ? 1 : 0);
+  my $device = $args{device} // ($args{cuda} && has_cuda() ? 'cuda:0' : 'cpu');
+  my $ptr = _xs_load($args{model}, $device);
   return bless {
     _ptr   => $ptr,
     model  => $args{model},
-    device => ($args{cuda} ? 'cuda:0' : 'cpu'),
+    device => $device,
   }, $class;
 }
 
+# dtype codes as in libtorch_bridge.h
 my %PDL_TO_CODE = (
-  float    => 0,
-  double   => 1,
-  long     => 2,
-  longlong => 3,
+  long     => 3,
+  longlong => 4,
+  float    => 8,
+  double   => 9,
 );
 my %CODE_TO_PDL = (
-  0 => sub { PDL::float() },
-  1 => sub { PDL::double() },
-  2 => sub { PDL::long() },
-  3 => sub { PDL::longlong() },
+  0 => sub { PDL::byte() },
+  1 => sub { PDL::byte() },
+  2 => sub { PDL::sbyte() },
+  3 => sub { PDL::long() },
+  4 => sub { PDL::longlong() },
+  8 => sub { PDL::float() },
+  9 => sub { PDL::double() },
 );
 
 sub device { return $_[0]->{device} // 'cpu'; }
@@ -97,18 +139,21 @@ sub run {
   croak "Input 'input_0' must be a PDL ndarray"
     unless blessed($p) && $p->isa('PDL');
 
+  # MPS has no float64
+  $p = float($p) if $p->type == double && $self->device =~ /\Amps/;
   my $tname = $p->type->ioname;
   my $code  = $PDL_TO_CODE{$tname};
   if (!defined $code) {
     $p    = float($p);
-    $code = 0;
+    $code = $PDL_TO_CODE{float};
   }
   my $phys = $p->make_physical;
   my @torch_dims = reverse $phys->dims;
   my ($raw, $ocode, $odims) = _xs_forward_typed(
     $self->{_ptr}, ${ $phys->get_dataref }, $code, \@torch_dims
   );
-  my $otype = ($CODE_TO_PDL{$ocode} || $CODE_TO_PDL{0})->();
+  my $otype = ($CODE_TO_PDL{$ocode}
+    || croak "Unexpected output dtype code $ocode from LibTorch")->();
   my @pdl_dims = reverse @$odims;
   my $out = zeroes($otype, @pdl_dims);
   ${ $out->get_dataref } = $raw;
@@ -141,7 +186,18 @@ __END__
 
 =head1 NAME
 
-PDL::ML::Engine::LibTorch - PyTorch / LibTorch C++ tensor and inference engine for PDL ndarrays
+PDL::ML::Engine::LibTorch - PyTorch / LibTorch C++ ndarray and inference engine for PDL ndarrays
+
+=head1 DEVICES
+
+  my $model = PDL::ML::Engine::LibTorch->load('model.pt', device => 'mps');
+
+C<load> takes C<< device => >> C<'cpu'>, C<'cuda'> (or C<'cuda:0'>), C<'mps'>
+(or C<'mps:0'>, the GPU on Apple Silicon), or C<'auto'> (the default: CUDA if
+available, otherwise the CPU). MPS is used only when asked for by name.
+
+MPS has no float64. C<double> input is converted to C<float> before it is sent
+to an MPS model, and a model with float64 parameters cannot be loaded there.
 
 =head1 COPYRIGHT AND LICENSE
 

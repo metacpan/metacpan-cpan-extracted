@@ -30,4 +30,3 @@ is_deeply( $array2 => $array, 'deserialised array match original' );
 done_testing();
 
 __END__
-

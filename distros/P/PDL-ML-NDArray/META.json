@@ -1,5 +1,5 @@
 {
-   "abstract" : "Device-resident tensor with PDL interop, autograd, and pluggable GPU backends",
+   "abstract" : "Device-resident ndarray with PDL interop, autograd, and pluggable GPU backends",
    "author" : [
       "C.J. Collier <cjac@google.com>"
    ],
@@ -34,6 +34,7 @@
       "runtime" : {
          "requires" : {
             "PDL" : "2.093",
+            "XSLoader" : "0",
             "perl" : "5.016"
          }
       }
@@ -49,6 +50,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-NDArray"
       }
    },
-   "version" : "0.001",
+   "version" : "0.002",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

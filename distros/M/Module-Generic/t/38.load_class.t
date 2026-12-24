@@ -13,10 +13,15 @@ BEGIN
     use vars qw( $DEBUG );
     use Test::More;
     use File::Spec ();
-    local $@;
-    eval{ require Module::Generic };
-    BAIL_OUT( "Unable to load Module::Generic: $@" ) if( $@ );
     our $DEBUG = exists( $ENV{AUTHOR_TESTING} ) ? $ENV{AUTHOR_TESTING} : 0;
+};
+
+use strict;
+use warnings;
+
+BEGIN
+{
+    require_ok( 'Module::Generic' ) or BAIL_OUT( "Cannot load Module::Generic" );
 };
 
 my $o = Module::Generic->new( debug => $DEBUG );

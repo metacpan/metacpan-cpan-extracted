@@ -18,6 +18,30 @@ my @lib_dirs = (
   '/usr/local/cuda/targets/sbsa-linux/lib',
 );
 
+if ($^O eq 'MSWin32') {
+  my @win_roots = grep { defined && length && -d $_ } (
+    $ENV{TENSORRT_ROOT},
+    'C:/opt/tensorrt',
+    $ENV{CUDA_PATH},
+    'C:/opt/cuda12',
+    'C:/opt/cuda',
+    glob('C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v*'),
+  );
+  my (@w_inc, @w_lib);
+  my %seen_i;
+  my %seen_l;
+  for my $r (@win_roots) {
+    my $inc = File::Spec->catdir($r, 'include');
+    push @w_inc, $inc if -d $inc && !$seen_i{lc $inc}++;
+    for my $sub (qw(lib/x64 lib)) {
+      my $lib = File::Spec->catdir($r, $sub);
+      push @w_lib, $lib if -d $lib && !$seen_l{lc $lib}++;
+    }
+  }
+  unshift @inc_dirs, @w_inc;
+  unshift @lib_dirs, @w_lib;
+}
+
 probe sub {
   for my $d (@inc_dirs) {
     return 'system' if -f File::Spec->catfile($d, 'NvInfer.h');
@@ -29,9 +53,84 @@ sys {
   gather sub {
     my ($build) = @_;
     my $inc = join(' ', map { "-I$_" } grep { -d $_ } @inc_dirs);
-    my $lib = join(' ', map { "-L$_" } grep { -d $_ } @lib_dirs) . ' -lnvinfer -lnvonnxparser -lcudart';
+    my @exist_libs = grep { -d $_ } @lib_dirs;
+    my $nvinfer = '-lnvinfer';
+    my $nvonnx  = '-lnvonnxparser';
+    if ($^O eq 'MSWin32') {
+      for my $d (@exist_libs) {
+        if (-f File::Spec->catfile($d, 'nvinfer_10.lib')) {
+          $nvinfer = '-lnvinfer_10';
+          $nvonnx  = '-lnvonnxparser_10' if -f File::Spec->catfile($d, 'nvonnxparser_10.lib');
+          last;
+        }
+      }
+    }
+    my $lib = join(' ', map { "-L$_" } @exist_libs) . " $nvinfer $nvonnx -lcudart";
     $build->runtime_prop->{cflags}  = $inc;
     $build->runtime_prop->{libs}    = $lib;
     $build->runtime_prop->{version} = 'system';
+  };
+};
+
+share {
+  my $trt_ver  = $ENV{TENSORRT_VERSION} || '10.9.0.34';
+  my $trt_mm   = ($trt_ver =~ /^(\d+\.\d+\.\d+)/) ? $1 : '10.9.0';
+  my $cuda_mm  = $ENV{TENSORRT_CUDA} || '12.8';
+  my ($url, $fmt);
+  if ($ENV{TENSORRT_ARCHIVE_URL}) {
+    $url = $ENV{TENSORRT_ARCHIVE_URL};
+    $fmt = ($url =~ /\.zip\z/i) ? 'zip' : 'tar.gz';
+  } elsif ($^O eq 'MSWin32') {
+    $url = "https://developer.nvidia.com/downloads/compute/machine-learning/tensorrt/$trt_mm/zip/TensorRT-$trt_ver.Windows.win10.cuda-$cuda_mm.zip";
+    $fmt = 'zip';
+  } elsif ($^O eq 'linux') {
+    require POSIX;
+    my $arch = (POSIX::uname())[4] || 'x86_64';
+    my $nv_arch = ($arch =~ /aarch64|arm64/i) ? 'aarch64-gnu' : 'x86_64-gnu';
+    $url = "https://developer.nvidia.com/downloads/compute/machine-learning/tensorrt/$trt_mm/tars/TensorRT-$trt_ver.Linux.$nv_arch.cuda-$cuda_mm.tar.gz";
+    $fmt = 'tar.gz';
+  } else {
+    die "TensorRT is only supported on Linux and Windows (not $^O)\n";
+  }
+
+  start_url $url;
+  plugin Download => ();
+  plugin Extract  => $fmt;
+
+  build [
+    sub {
+      my ($build) = @_;
+      require File::Path;
+      require File::Find;
+      require File::Copy;
+      my $dest = $build->install_prop->{stage};
+      my $extract = $build->install_prop->{extract};
+      my $inc_dst = File::Spec->catdir($dest, 'include');
+      my $lib_dst = File::Spec->catdir($dest, 'lib');
+      File::Path::make_path($inc_dst, $lib_dst);
+      for my $sub (['include', $inc_dst], ['lib', $lib_dst]) {
+        my ($name, $dst) = @$sub;
+        my $src = File::Spec->catdir($extract, $name);
+        next unless -d $src;
+        File::Find::find(sub {
+          return unless -f $_;
+          my $rel = File::Spec->abs2rel($File::Find::name, $src);
+          my $out = File::Spec->catfile($dst, $rel);
+          File::Path::make_path((File::Spec->splitpath($out))[1]);
+          File::Copy::copy($File::Find::name, $out) or die "copy($File::Find::name -> $out): $!";
+        }, $src);
+      }
+    },
+  ];
+
+  gather sub {
+    my ($build) = @_;
+    my $prefix  = $build->runtime_prop->{prefix};
+    my $nvinfer = ($^O eq 'MSWin32') ? '-lnvinfer_10' : '-lnvinfer';
+    my $nvonnx  = ($^O eq 'MSWin32') ? '-lnvonnxparser_10' : '-lnvonnxparser';
+    my $rpath   = ($^O eq 'MSWin32') ? '' : "-Wl,-rpath,$prefix/lib ";
+    $build->runtime_prop->{cflags}  = "-I$prefix/include";
+    $build->runtime_prop->{libs}    = "-L$prefix/lib ${rpath}$nvinfer $nvonnx";
+    $build->runtime_prop->{version} = $trt_ver;
   };
 };

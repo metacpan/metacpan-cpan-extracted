@@ -1,5 +1,5 @@
 {
-   "abstract" : "Find or build the ggml tensor library",
+   "abstract" : "Find or build the ggml ndarray computation library",
    "author" : [
       "C.J. Collier <cjac@google.com>"
    ],
@@ -58,7 +58,7 @@
          "web" : "https://github.com/PDLPorters/Alien-libggml"
       }
    },
-   "version" : "0.004",
+   "version" : "0.005",
    "x_alienfile" : {
       "generated_by" : "Alien::Build::MM version 2.88",
       "requires" : {

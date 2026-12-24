@@ -1,5 +1,5 @@
 NAME
-     Net::Netmask - parse, manipulate and lookup IP network blocks
+    Net::Netmask - parse, manipulate and lookup IP network blocks
 
 SYNOPSIS
      use Net::Netmask;
@@ -8,8 +8,6 @@ SYNOPSIS
      $block = Net::Netmask->safe_new(network block, netmask)
      $block = Net::Netmask->new2(network block)
      $block = Net::Netmask->new2(network block, netmask)
-     $block = Net::Netmask->new(network block)   # Don't use in new code!
-     $block = Net::Netmask->new(network block, netmask)   # Don't use in new code!
 
      print $block;                      # a.b.c.d/bits or 1:2:3::4/bits
      print $block->base()
@@ -41,7 +39,7 @@ SYNOPSIS
      $block = findNetblock(ip, [$table])
      $block = findOuterNetblock(ip, [$table])
      @blocks = findAllNetblock(ip, [$table])
-     if ($block->checkNetblock([$table]) ...
+     if ($block->checkNetblock([$table])) ...
      $block2 = $block1->findOuterNetblock([$table])
      @blocks = dumpNetworkTable([$table])
 
@@ -67,14 +65,19 @@ DESCRIPTION
 
     There are also functions to insert a network block into a table and then
     later lookup network blocks by IP address using that table. There are
-    functions to turn a IP address range into a list of CIDR blocks. There
+    functions to turn an IP address range into a list of CIDR blocks. There
     are functions to turn a list of CIDR blocks into a list of IP addresses.
 
     There is a function for sorting by text IP address.
 
-    All functions understand both IPv4 and IPv6. Matches, finds, etc, will
-    always return false when an IPv4 address is matched against an IPv6
-    address.
+    All functions except sort_by_ip_address understand both IPv4 and IPv6.
+    Matches, finds and contains() return false when an IPv4 address or block
+    is compared with an IPv6 one.
+
+    IPv6 addresses are returned in the form recommended by RFC 5952:
+    lowercase, without leading zeros, and with the longest run of two or
+    more zero groups shortened to "::". A single zero group is not
+    shortened.
 
     IPv6 support was added in 1.9104.
 
@@ -85,7 +88,7 @@ CONSTRUCTING
     '216.240.32.0/24'               The preferred IPv4 form.
 
     '216.240.32.0:255.255.255.0'
-    '216.240.32.0-255.255.255.0'
+    '216.240.32.0/255.255.255.0'
     '216.240.32.0', '255.255.255.0'
     '216.240.32.0', '0xffffff00'
     '216.240.32.0 - 216.240.32.255'
@@ -103,19 +106,48 @@ CONSTRUCTING
 
     'default6' or 'any6'            ::/0 (the default route)
 
-    There are two constructor methods: "new" and "safe_new" (also known as
-    "new2").
+    '::ffff:192.0.2.1'              An IPv6 address ending in a dotted-quad
+                                    IPv4 address (a /128 block). A prefix
+                                    length may be added, as in
+                                    '::ffff:192.0.2.0/120'. This is an IPv6
+                                    block; see "IPv4-mapped IPv6 addresses".
 
-    "safe_new" differs from "new" in that it will return undef for invalid
-    netmasks, while "new" will return a netmask object even if the
-    constructor could not figure out what the network block should be.
+    IPv6 addresses must be valid: eight groups of one to four hexadecimal
+    digits, or fewer groups with a single "::" standing for one or more
+    groups of zeros. A trailing dotted-quad IPv4 address counts as two
+    groups; each of its octets must be 0 to 255, written without leading
+    zeros. Hexadecimal digits, and the names 'default', 'any', 'default6'
+    and 'any6', are accepted in any case.
 
-    With "new", the error string can be found as $block->{'ERROR'}. With
-    "safe_new" the error can be found as Net::Netmask::errstr or
-    $Net::Netmask::error.
+    A prefix length must not have leading zeros: '10.0.0.0/8' is valid, but
+    '10.0.0.0/08' is not.
 
-    IMPORTANT: You want to use "safe_new" or "new2" ("new2" is a synonym for
-    "safe_new") in new code!
+    A separate netmask is accepted only with a bare dotted-quad IPv4
+    address. Use a dotted-quad or hexadecimal mask. For a /0 mask, use
+    0.0.0.0 or 0x0. A bare 0 is invalid. A second mask is rejected even if
+    it agrees with the prefix already given. An empty string or "undef" is
+    treated as an omitted mask.
+
+    No form may have leading or trailing whitespace, including a trailing
+    newline.
+
+    Use "new2" or its synonym "safe_new". On a parse error both return undef
+    in scalar context or an empty list in list context, without a parse
+    warning. Check the result before using the block.
+
+      my $block = Net::Netmask->new2($input)
+          or die Net::Netmask->errstr;
+
+    Deprecated constructor
+
+    "new" is deprecated. Each call warns if the caller has Perl's
+    "deprecated" warnings enabled. "Net::Netmask->debug(0)" only disables
+    the separate warning for invalid input.
+
+    Unlike "new2", "new" returns an object even on a parse error. Test "if
+    ($block)" for success. On failure, "$block->{ERROR}" contains the error
+    message. An invalid block has no network attributes. The methods and
+    functions listed under "ERRORS" croak when given one.
 
     As of version 2.000, the following abbreviated IPv4 netblocks are not
     accepted by default, but can be accepted with options.
@@ -148,18 +180,54 @@ CONSTRUCTING
 
     For instance:
 
-      perl -MNet::Netmask -E "say Net::Netmask->safe_new("10.20", shortnet => 1)"
+      perl -MNet::Netmask -E 'say Net::Netmask->safe_new("10.20", shortnet => 1)'
 
-    Will print "10.2.0.0/16". However:
+    Will print "10.20.0.0/16". However:
 
       perl -MSocket -E "say inet_ntoa(inet_aton('10.20'))"
 
     Will often print "10.0.0.20" which is obviously very different, and if
-    the Net::Netmask module was used to check an IP aggainst an ACL, and
-    then another program was executed (that uses inet_aton(), for instance),
-    the ACL processing might not match the connection.
+    the Net::Netmask module was used to check an IP against an ACL, and then
+    another program was executed (that uses inet_aton(), for instance), the
+    ACL processing might not match the connection.
 
     Thus, it is advised to use this with caution.
+
+ERRORS
+    These methods and functions croak (die) instead of returning a wrong
+    answer when given an address that cannot be parsed, or a block that
+    "new" created from invalid input:
+
+    "desc", "base", "first", "bits", "protocol", "size", "mask", "hostmask",
+    "broadcast", "last", "next", "maxblock", "inaddr", "nextblock", "split",
+    "match", "contains", "cmpblocks", "sameblock", "nth", "enumerate",
+    "storeNetblock", "deleteNetblock", "checkNetblock", "findOuterNetblock"
+    (when given a block), "range2cidrlist", "sort_network_blocks",
+    "cidrs2cidrs", "cidrs2contiglists" and "cidrs2inverse".
+
+    "findNetblock", "findOuterNetblock" and "findAllNetblock" return undef,
+    or an empty list, when given an address string that cannot be parsed.
+
+    To accept untrusted input, create blocks with "safe_new" and check for
+    undef, and catch exceptions from the methods above with "eval".
+
+IPv4-mapped IPv6 addresses
+    Warning: an IPv4-mapped IPv6 address, such as '::ffff:10.0.0.1', is
+    treated as IPv6. It never matches an IPv4 block, even though it refers
+    to the same host as '10.0.0.1':
+
+      my $block = Net::Netmask->safe_new('10.0.0.0/8');
+      $block->contains('10.0.0.1');           # true
+      $block->contains('::ffff:10.0.0.1');    # false
+
+    This applies to "match", "contains", "findNetblock",
+    "findOuterNetblock", "findAllNetblock" and "checkNetblock".
+
+    A dual-stack socket (an IPv6 socket that also accepts IPv4 connections)
+    reports IPv4 clients in this form. If such an address is checked against
+    a list of denied IPv4 blocks, the client will not be denied. Convert
+    IPv4-mapped addresses to IPv4 before checking them, or also list the
+    equivalent IPv6 block ('::ffff:10.0.0.0/104' for '10.0.0.0/8').
 
 METHODS
     ->desc()                 Returns a description of the network block. Eg:
@@ -169,7 +237,7 @@ METHODS
 
     ->base()                 Returns base address of the network block as a
                              string. Eg: "216.240.32.0". or
-                             "2001:db8:1234::/48". Base does not give an
+                             "2001:db8:1234::". Base does not give an
                              indication of the size of the network block.
 
     ->mask()                 Returns the netmask as a string. Eg:
@@ -187,7 +255,7 @@ METHODS
                              Eg: 256. For IPv6 addresses, this will be a
                              Math::BigInt object.
 
-    ->broadcast()            The blocks broadcast address. (The last IP
+    ->broadcast()            Returns the broadcast address. (The last IP
                              address inside the block.) Eg: 192.168.1.0/24
                              => 192.168.1.255 or 2001:db8::/64 =>
                              2001:db8::ffff:ffff:ffff:ffff
@@ -195,7 +263,7 @@ METHODS
     ->next()                 The first IP address following the block. (The
                              IP address following the broadcast address.)
                              Eg: 192.168.1.0/24 => 192.168.2.0 or
-                             2001:db8:0:1::/64 => 2001:db8:0:2::/64
+                             2001:db8:0:1::/64 => 2001:db8:0:2::
 
     ->first() & ->last()     Synonyms for ->base() and ->broadcast()
 
@@ -220,11 +288,16 @@ METHODS
                              "192.168.66.3") or an IPv6 address in standard
                              notation (eg: "2001:db8::1").
 
+                             Returns false if $ip and the block are
+                             different address families. Croaks if $ip
+                             cannot be parsed, or if the block was created
+                             from invalid input.
+
                              It just happens that the return value is the
                              position within the block. Since zero is a
                              legal position, the true string "0 " is
-                             returned in it's place. "0 " is numerically
-                             zero though. When wanting to know the position
+                             returned in its place. "0 " is numerically zero
+                             though. When wanting to know the position
                              inside the block, a good idiom is:
 
                                $pos = $block->match($ip) or die;
@@ -232,19 +305,19 @@ METHODS
 
     ->maxblock()             Much of the time, it is not possible to
                              determine the size of a network block just from
-                             it's base address. For example, with the
-                             network block '216.240.32.0/27', if you only
-                             had the '216.240.32.0' portion you wouldn't be
-                             able to tell for certain the size of the block.
-                             '216.240.32.0' could be anything from a '/23'
+                             its base address. For example, with the network
+                             block '216.240.32.0/27', if you only had the
+                             '216.240.32.0' portion you wouldn't be able to
+                             tell for certain the size of the block.
+                             '216.240.32.0' could be anything from a '/19'
                              to a '/32'. The maxblock() method gives the
                              size of the largest block that the current
                              block's address would allow it to be. The size
-                             is given in bits. Eg: 23.
+                             is given in bits. Eg: 19.
 
-    ->enumerate([$bitstep)   Returns a list of all the IP addresses in the
+    ->enumerate([$bitstep])  Returns a list of all the IP addresses in the
                              block. Be very careful not to use this function
-                             of large blocks. The IP addresses are returned
+                             on large blocks. The IP addresses are returned
                              as strings. Eg: '216.240.32.0', '216.240.32.1',
                              ... '216.240.32.255'.
 
@@ -253,7 +326,7 @@ METHODS
                              size. To step by 4, use a bitstep of 30 (as in
                              a /30 network).
 
-                             Note that for IPv6, this will return failure if
+                             Note that for IPv6, this will croak (die) if
                              more than 1,000,000,000 addresses would be
                              returned.
 
@@ -295,10 +368,10 @@ METHODS
 
                              Examples: the list returned for the block
                              '2002::/16' would be a one element list,
-                             containing just 2.0.0.2.ip6.arpa'. The list for
-                             '2002::/17' would return a two element list
-                             containing '0.2.0.0.2.ip6.arpa' and
-                             '1.2.0.0.2.ip6.arpa'.
+                             containing just '2.0.0.2.ip6.arpa'. The list
+                             for '2002::/17' would return an eight element
+                             list containing '0.2.0.0.2.ip6.arpa' through
+                             '7.2.0.0.2.ip6.arpa'.
 
     ->nextblock([$count])    Without a $count, return the next block of the
                              same size after the current one. With a count,
@@ -311,6 +384,10 @@ METHODS
                              already a Net::Netmask object. Returns 1 if
                              they are identical.
 
+                             Croaks if the second block is a string that
+                             cannot be parsed, or if either block was
+                             created from invalid input.
+
     ->cmpblocks($block)      Compares two blocks. The second block will be
                              auto-converted from a string if it isn't
                              already a Net::Netmask object. Returns -1, 0,
@@ -318,13 +395,22 @@ METHODS
                              address or which one is larger if they have the
                              same base address.
 
+                             Croaks if the second block is a string that
+                             cannot be parsed, or if either block was
+                             created from invalid input.
+
     ->contains($block)       Compares two blocks. The second block will be
                              auto-converted from a string if it isn't
                              already a Net::Netmask object. Returns 1 if the
                              second block fits inside the first block.
-                             Returns 0 otherwise.
+                             Returns 0 otherwise, including when the two
+                             blocks are different address families.
 
-    ->storeNetblock([$t])    Adds the current block to an table of network
+                             Croaks if the second block is a string that
+                             cannot be parsed, or if either block was
+                             created from invalid input.
+
+    ->storeNetblock([$t])    Adds the current block to a table of network
                              blocks. The table can be used to query which
                              network block a given IP address is in.
 
@@ -343,7 +429,7 @@ METHODS
                              supply a reference to a HASH to store the data
                              in.
 
-    ->checkNetblock([$t])    Returns true of the netblock is already in the
+    ->checkNetblock([$t])    Returns true if the netblock is already in the
                              network table.
 
     ->tag($name [, $value])  Tag network blocks with your own data. The
@@ -362,12 +448,28 @@ METHODS
 
                              is equivalent to
 
-                               ( Net::Netmask( '10.0.0.0/25'), Net::Netmask( '10.0.0.128/25' ) )
+                               ( Net::Netmask->safe_new('10.0.0.0/25'), Net::Netmask->safe_new('10.0.0.128/25') )
+
+    Net::Netmask->errstr()   Returns the error from the last call to "new2",
+                             "safe_new" or "new", or undef if it succeeded.
+
+    Net::Netmask->debug([$value])
+                             With an argument, sets whether "new" warns
+                             about invalid input. Returns the current
+                             setting. The default is on.
+
+                             Not all invalid input causes a warning. There
+                             is none for a prefix length that is too long
+                             (such as '10.0.0.0/33') or for most invalid
+                             IPv4 octets (such as '300.0.0.0/8'). Test the
+                             returned object to detect errors; do not rely
+                             on the warning. "new2" and "safe_new" never
+                             give this warning.
 
 METHOD/FUNCTION COMBOS
     findOuterNetblock(ip, [$t])
                              Search the table of network blocks (created
-                             with storeNetBlock) to find if any of them
+                             with storeNetblock) to find if any of them
                              contain the given IP address. The IP address
                              can either be a string or a Net::Netmask object
                              (method invocation). If more than one block in
@@ -387,18 +489,31 @@ METHOD/FUNCTION COMBOS
                              The block will be auto-converted from a string
                              if it isn't already a Net::Netmask object. The
                              list of blocks should be Net::Netmask objects.
+                             cidrs2inverse() croaks if any block in the list
+                             has a different address family from the outer
+                             block. An empty list of exclusions returns the
+                             entire outer block.
 
                              The return value is a list of Net::Netmask
                              objects.
 
 OVERLOADING
-    ""                       Strinification is overloaded to be the ->desc()
-                             method.
+    ""                       Stringification is overloaded to be the
+                             ->desc() method. Stringifying a block created
+                             from invalid input croaks.
 
-    cmp                      Numerical and string comparisons have been
-                             overloaded to the ->cmpblocks() method. This
-                             allows blocks to be sorted without specifying a
-                             sort function.
+    bool                     A block is false in boolean context when
+                             "$block->{ERROR}" is defined. Valid blocks are
+                             true, including "0.0.0.0/0" and "::/0".
+
+    cmp                      Numerical and string comparisons use the same
+                             ordering as ->cmpblocks(). If one side is not a
+                             Net::Netmask object, it is converted to one, so
+                             "$block eq '10.0.0.0/8'" works. Comparisons
+                             croak if either block was created from invalid
+                             input, or if the other side cannot be parsed
+                             (including "undef"). Valid blocks can be sorted
+                             without specifying a sort function.
 
 FUNCTIONS
     sort_by_ip_address       This function is included in "Net::Netmask"
@@ -411,16 +526,20 @@ FUNCTIONS
                              theory anyway. Someone sent a faster version
                              ...
 
-                             This method also will sort IPv6 addresses, but
-                             is not performance optimized. It is correct,
-                             however.
+                             This function only sorts IPv4 dotted-quad
+                             addresses correctly. It does not sort IPv6
+                             addresses correctly.
 
-    sort_network_blocks      This function is a function to sort
-                             Net::Netmask objects. It's faster than the
-                             simpler "sort @blocks" that also works.
+    sort_network_blocks      Sorts Net::Netmask objects with IPv4 before
+                             IPv6, then by increasing base address and
+                             prefix length. Equal blocks retain their input
+                             order. In scalar context it returns the number
+                             of blocks. It croaks if any block was created
+                             from invalid input, even in a single-element
+                             list.
 
     findNetblock(ip, [$t])   Search the table of network blocks (created
-                             with storeNetBlock) to find if any of them
+                             with storeNetblock) to find if any of them
                              contain the given IP address. The IP address is
                              expected to be a string. If more than one block
                              in the table contains the IP address, the
@@ -432,7 +551,7 @@ FUNCTIONS
 
     findAllNetblock(ip, [$t])
                              Search the table of network blocks (created
-                             with storeNetBlock) to find if any of them
+                             with storeNetblock) to find if any of them
                              contain the given IP address. The IP address is
                              expected to be a string. All network blocks in
                              the table that contain the IP address will be
@@ -478,7 +597,8 @@ FUNCTIONS
                                  216.240.36.0/25
 
                              Overlapping blocks will be placed in the same
-                             sublist.
+                             sublist. IPv4 and IPv6 blocks are never placed
+                             in the same sublist.
 
     cidrs2cidrs(@listOfBlocks)
                              "cidrs2cidrs" will collapse a list of
@@ -497,7 +617,7 @@ LICENSE
 
     Copyright (C) 2011-2013 Google, Inc.
 
-    Copyright (C) 2018-2021 Joelle Maslak
+    Copyright (C) 2018-2026 Joelle Maslak
 
     This module may be used, modified and redistributed under the same terms
     as Perl itself.

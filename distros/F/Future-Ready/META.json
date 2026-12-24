@@ -1,0 +1,62 @@
+{
+   "abstract" : "Wait for shared Futures without cancelling their work",
+   "author" : [
+      "John Napiorkowski <jjn1056@gmail.com>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "artistic_2"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Future-Ready",
+   "prereqs" : {
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "develop" : {
+         "requires" : {
+            "Dist::Zilla" : "6.030",
+            "Dist::Zilla::Plugin::MetaJSON" : "0",
+            "Dist::Zilla::Plugin::MetaProvides::Package" : "0",
+            "Dist::Zilla::Plugin::Prereqs::FromCPANfile" : "0",
+            "Dist::Zilla::Plugin::ReadmeAnyFromPod" : "0",
+            "Future::AsyncAwait" : "0",
+            "Future::IO" : "0",
+            "IO::Async::Loop" : "0"
+         },
+         "suggests" : {
+            "Future::XS" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Future" : "0.54",
+            "perl" : "5.024"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test2::V0" : "0.000159",
+            "Test::Pod" : "1.41"
+         }
+      }
+   },
+   "provides" : {
+      "Future::Ready" : {
+         "file" : "lib/Future/Ready.pm",
+         "version" : "0.001000"
+      }
+   },
+   "release_status" : "stable",
+   "version" : "0.001000",
+   "x_generated_by_perl" : "v5.42.2",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.42",
+   "x_spdx_expression" : "Artistic-2.0"
+}
+

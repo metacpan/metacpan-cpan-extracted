@@ -28,15 +28,9 @@ for my $alias (qw(ansicolumn ansifold cat-v)) {
         "alias '$alias' is recognized (may fail on module load)";
 }
 
-# Test actual function resolution if modules are installed
-SKIP: {
-    eval { require App::ansifold };
-    skip "App::ansifold not installed", 2 if $@;
-    skip "App::ansifold::ansifold not defined", 2
-        unless defined &App::ansifold::ansifold;
-
-    my $code = eval { resolve('ansifold') };
-    skip "resolve('ansifold') failed: $@", 2 if $@;
+# Test actual function resolution
+{
+    my $code = resolve("ansifold");
     is ref($code), 'CODE', 'resolve ansifold returns CODE ref';
     is $code, \&App::ansifold::ansifold, 'ansifold resolves to correct function';
 }
@@ -62,16 +56,9 @@ SKIP: {
 }
 
 # Test function execution via Command::Run (as tee does)
-SKIP: {
-    eval { require Command::Run };
-    skip "Command::Run not installed", 3 if $@;
-    eval { require App::ansifold };
-    skip "App::ansifold not installed", 3 if $@;
-    skip "App::ansifold::ansifold not defined", 3
-        unless defined &App::ansifold::ansifold;
-
-    my $code = eval { resolve('ansifold') };
-    skip "resolve('ansifold') failed: $@", 3 if $@;
+{
+    require Command::Run;
+    my $code = resolve("ansifold");
     my $input = "foo bar\n";
     my $run = Command::Run->new;
     my $out = $run->command($code, '-w', '4')->with(stdin => $input)->update->data;

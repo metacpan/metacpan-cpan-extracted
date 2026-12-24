@@ -1,5 +1,15 @@
 Change history for Perl extension Math::SZaru:
 
+0.05  2026-12-23
+  - Support C++11 <unordered_map>/<unordered_set> in std and run Build.PL
+    configure probes before create_build_script (fixes FreeBSD/Clang
+    'myconfig.h' file not found).
+  - Use #include "../myconfig.h" in src/xsshim/config.h.
+  - Detect OpenSSL MD5 library (-lcrypto or -leay32) in Build.PL (fixes
+    Strawberry Perl 5.24 cannot find -lcrypto).
+  - Use C++98-compatible private copy declarations in myxshead.h.
+  - Generate MANIFEST before distcheck/disttest in GitHub Actions CI.
+
 0.04  2026-12-22
   - Require ExtUtils::Typemaps::Default 1.07 (fixes std::bad_alloc with
     1.05 on std::string INPUT typemap, RT #181951).

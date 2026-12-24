@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use JSON::PP qw(encode_json);
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 sub new {
     my ($class, %args) = @_;

@@ -7,7 +7,7 @@ use Carp qw(croak);
 use File::Spec;
 use JSON::PP qw(decode_json);
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 sub from_pretrained {
     my ($class, $dir_or_file) = @_;

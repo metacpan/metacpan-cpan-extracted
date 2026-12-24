@@ -1,6 +1,9 @@
+#!/usr/bin/env perl
 use Test2::V0;
 use Git::Libgit2 qw( init_lib GIT_PASSTHROUGH );
 use Git::Native::Remote ();
+use Git::Native::Layout ();
+use Config;
 use Git::Native::Credential ();
 use Git::Libgit2::FFI ();
 use FFI::Platypus::Buffer qw( scalar_to_buffer );
@@ -30,11 +33,11 @@ my $URL          = 'https://example.invalid/repo.git';
 my $USER_FROM_URL = 'git';
 my $ALLOWED       = 3;   # USERPASS_PLAINTEXT | SSH_KEY bitmask
 
-# Allocate a writable 8-byte cell for the `git_credential **out` out-param and
+# Allocate a writable pointer-sized cell for the `git_credential **out` out-param and
 # return ( $address, \$scalar ) - the scalar must stay alive while the address
 # is in use. Same scalar_to_buffer trick Remote.pm uses to write into C memory.
 sub out_cell {
-  my $buf = "\0" x 8;
+  my $buf = "\0" x $Config{ptrsize};
   my ($addr) = scalar_to_buffer($buf);
   return ( $addr, \$buf );
 }
@@ -52,7 +55,7 @@ subtest 'user coderef returning undef maps to GIT_PASSTHROUGH' => sub {
     'undef from the user callback returns GIT_PASSTHROUGH so libgit2 tries the next auth type';
   is $rc, -30, 'GIT_PASSTHROUGH is -30 (the value libgit2 checks for)';
 
-  is unpack( 'J', $$cell ), 0,
+  is Git::Native::Layout::unpack_ptr( $$cell ), 0,
     'the out-param is left NULL on PASSTHROUGH - libgit2 must not read a stale pointer';
 
   is scalar(@calls), 1, 'the user callback was invoked exactly once';
@@ -80,7 +83,7 @@ subtest 'a Git::Native::Credential is handed to libgit2 through the out-param' =
   my $rc = $closure->( $out, $URL, $USER_FROM_URL, $ALLOWED, 0 );
 
   is $rc, 0, 'returning a credential returns 0 (libgit2 takes it from here)';
-  is unpack( 'J', $$cell ), $handle,
+  is Git::Native::Layout::unpack_ptr( $$cell ), $handle,
     'the git_credential* was memcpy-ed into the out-param';
   is $cred->_handle, undef,
     'the wrapper was disowned, so DEMOLISH cannot double-free what libgit2 now owns';
@@ -105,7 +108,7 @@ subtest 'a dying user coderef is contained inside the closure' => sub {
 
   is $rc, -1,
     'a die in the user callback becomes rc -1, not a Perl exception unwinding through C';
-  is unpack( 'J', $$cell ), 0, 'the out-param stays NULL when the callback died';
+  is Git::Native::Layout::unpack_ptr( $$cell ), 0, 'the out-param stays NULL when the callback died';
   is scalar(@warnings), 1, 'the failure is reported once, not swallowed';
   like $warnings[0], qr/credential callback died: no credentials for you/,
     'the warning carries the original error';
@@ -158,7 +161,7 @@ subtest 'a user coderef returning a non-credential is contained inside the closu
     is $rc, -1, "$what: reported as rc -1";
     isnt $rc, GIT_PASSTHROUGH,
       "$what: NOT passthrough - a broken callback must not silently fall through to the next auth type";
-    is unpack( 'J', $$cell ), 0,
+    is Git::Native::Layout::unpack_ptr( $$cell ), 0,
       "$what: the out-param stays NULL, so libgit2 never dereferences a credential we did not produce";
     is scalar(@warnings), 1, "$what: diagnosed exactly once";
     like $warnings[0], qr/must return a Git::Native::Credential/,

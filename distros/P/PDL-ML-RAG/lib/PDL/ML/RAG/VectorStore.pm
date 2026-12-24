@@ -10,7 +10,7 @@ use Scalar::Util qw(blessed);
 use PDL::LiteF;
 use PDL::ML::RAG qw(normalize_vec);
 
-our $VERSION = '0.016';
+our $VERSION = '0.017';
 
 sub new {
     my ($class, %args) = @_;

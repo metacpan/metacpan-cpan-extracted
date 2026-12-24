@@ -1,3 +1,16 @@
+2.103 2026-12-24
+- build improvements
+- drop use of GLU functions
+- rationalise/unify ::Objects classes
+- trigrid3d $colours is now per-vertex
+- coordinate inputs now converted to float, so pass right type if want flow
+- add labels3d, arrows3d
+- compatibility break: requires OpenGL 3.3 (from 2010)
+- now uses OpenGL::Modern
+- `demo 3dgal` Mandelbrot entries now native complex
+- text font now 18-point Helvetica
+- now adds TriD functions like line3d to PDL doc database
+
 2.102 2025-04-11
 - fix scrolling out with mousewheel/double-touch-scroll in GLUT
 - add support for POGL_WINDOW_TYPE of glfw, which is now default
@@ -16,7 +29,7 @@
 2.099 2025-01-06
 - add licence information
 
-2.098 2024-01-04
+2.098 2025-01-04
 - Graphics::TriD::Rout::{combcoords,attract,repulse} moved to ImageND
 
 2.097 2024-12-09

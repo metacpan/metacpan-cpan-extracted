@@ -1,0 +1,11 @@
+Revision history for PDL-ML-MCP
+
+0.002  2026-12-24
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+
+0.002  2026-12-21
+        - Add top-level PDL::ML::MCP package required for PAUSE indexing.
+
+0.001   2026-12-10
+        - Initial release: pure-Perl Model Context Protocol (MCP)
+          JSON-RPC 2.0 stdio server using core JSON::PP.

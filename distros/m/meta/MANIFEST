@@ -1,6 +1,7 @@
 .editorconfig
 Build.PL
 Changes
+hax/perl-backcompat.c.inc
 lib/meta.pm
 lib/meta.xs
 LICENSE
@@ -19,6 +20,7 @@ t/20add.t
 t/21remove.t
 t/60class.t
 t/61method-signature.t
+t/62class-fields.t
 t/80subname+Sub-Util.t
 t/94warnings.t
 t/99pod.t

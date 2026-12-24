@@ -1,7 +1,7 @@
 # ABSTRACT: A libgit2 tree object
 
 package Git::Native::Tree;
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo;
 use Git::Libgit2::FFI ();
 use Git::Native::Oid ();
@@ -69,7 +69,7 @@ Git::Native::Tree - A libgit2 tree object
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -132,7 +132,7 @@ L<Git::Native::TreeBuilder>, L<Git::Native::Commit>, L<Git::Native::Blob>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-git-native/issues>.
 
 =head1 CONTRIBUTING

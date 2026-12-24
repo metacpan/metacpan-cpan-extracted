@@ -10,7 +10,7 @@ class Mojo::UserAgent extends Mojo::EventEmitter {
   use Mojo::Transaction::HTTP;
   use Mojo::UserAgent::Transactor;
   use Sys;
-  use IO::Socket::INET;
+  use IO::Socket::IP;
   use IO::Socket::UNIX;
   use IO::Socket::SSL;
   use Go::Context;

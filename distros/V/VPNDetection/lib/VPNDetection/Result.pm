@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '4.1.3';
+our $VERSION = '4.1.4';
 
 our @FLAGS = qw(
     is_vpn is_hosting is_relay is_tor is_cdn is_bot is_resproxy is_dcproxy is_mobproxy
@@ -114,13 +114,13 @@ VPNDetection::Result - what a lookup answers
 
     $result->ip;                    # '45.83.91.1'
     $result->is_vpn;                # 1
-    $result->vpn->{provider};       # 'mullvad'
+    $result->vpn && $result->vpn->{provider};  # 'nordvpn', undef where your plan omits it
     $result->location->{country};   # the ISO 3166 country code
     $result->asn->{name};           # who runs the announcing network
     $result->hostname;              # the reverse DNS name, '' where it has none
 
     $result->is_bot;                # 1 when an automated client uses the address, on a plan that answers it
-    $result->bot->{provider_name};  # whose bot, on a plan that answers it
+    $result->bot && $result->bot->{provider_name};  # whose bot, on a plan that answers it
     $result->is_hosting;            # 1, 0, or undef when your plan omits it
     $result->is_hosting // 0;       # read an absent field as false
     $result->has('is_hosting');     # 1 if your plan carries it at all
@@ -164,11 +164,11 @@ is C<0>. An C<undef> means "not in this answer", never "not a VPN".
 
 The tier-gated flags: C<1>, C<0>, or C<undef> when your plan omits the field.
 On the free plan, C<is_tor> and C<is_relay> come back beside C<is_vpn>; a paid
-plan answers more flags. C<is_ispproxy> is whether the address is one an ISP
-proxy service sells or runs on: a proxy server in a datacenter, on address space
-an internet service provider registers or announces. C<is_pubproxy> is whether a
-public proxy, one anyone can connect through, was seen listening on the address
-or sending its traffic out from it in the last 90 days.
+plan answers more flags. C<is_ispproxy> is whether an ISP proxy service sold the
+address, or ran on it, in the last 90 days: a server in a datacenter, on address
+space an internet service provider registers or announces. C<is_pubproxy> is
+whether a public proxy, one anyone can connect through, was seen listening on the
+address or sending its traffic out from it in the last 90 days.
 
 =head2 is_bot
 

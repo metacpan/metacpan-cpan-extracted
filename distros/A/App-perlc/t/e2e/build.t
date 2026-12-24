@@ -16,7 +16,7 @@ use Local::NamedArgs;
 use Local::PerlcTest qw(
     make_lib_dir
     run_perlc
-    skip_reason_for_symlinks
+    skip_reason_for_making_symlinks
     temp_dir
 );
 
@@ -101,7 +101,7 @@ subtest 'build, from each build hook to the runtime' => sub {
 };
 
 subtest 'build lib_path, from a --lib through a symlink' => sub {
-    if ( my $skip_reason = skip_reason_for_symlinks() ) {
+    if ( my $skip_reason = skip_reason_for_making_symlinks() ) {
         plan skip_all => $skip_reason;
     }
     plan 2;

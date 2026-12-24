@@ -4,9 +4,6 @@ author:
   - 'Yuki Kimoto<kimoto.yuki@gmail.com>'
 build_requires:
   ExtUtils::MakeMaker: '0'
-  SPVM::File::Temp: '0.022'
-  SPVM::FindBin: '0.031'
-  SPVM::Mozilla::CA: '0.002'
 configure_requires:
   SPVM: '0.990102'
 dynamic_config: 1
@@ -22,12 +19,16 @@ no_index:
     - inc
 requires:
   SPVM: '0.990102'
+  SPVM::File::Temp: '0.022'
+  SPVM::FindBin: '0.031'
   SPVM::Go: '0.087'
   SPVM::IO: '0.268'
+  SPVM::IO::Socket: '0.270'
+  SPVM::Mozilla::CA: '0.002'
   SPVM::Net::SSLeay: '0.047'
   SPVM::Regex: '0.262'
   SPVM::Sys: '0.584'
 resources:
   repository: https://github.com/yuki-kimoto/SPVM-IO-Socket-SSL.git
-version: '0.033'
+version: '0.034'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

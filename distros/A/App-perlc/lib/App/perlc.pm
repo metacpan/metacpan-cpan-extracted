@@ -3,10 +3,9 @@ package App::perlc;
 use strict;
 use warnings;
 
-our $VERSION = '0.057';
+our $VERSION = '0.059';
 
 use Carp qw(confess);
-use Moose;
 
 use App::perlc::CLI;
 use App::perlc::Git;
@@ -27,60 +26,43 @@ use App::perlc::Util qw(
     perl_pkg_to_file
 );
 
-has 'argv' => (
-    is      => 'ro',
-    default => undef,
-);
+use parent 'App::perlc::OO::Object';
+
+__PACKAGE__->has( argv => () );
 
 # As given on the command line
-has 'cli_initial' => (
-    is      => 'rw',
-    default => undef,
-);
+__PACKAGE__->has( cli_initial => ( writable => 1 ) );
 
 # Command line plus .perlcrc defaults
-has 'cli_final' => (
-    is      => 'rw',
-    default => undef,
-);
+__PACKAGE__->has( cli_final => ( writable => 1 ) );
 
 # Lib dir's .perlcrc, loaded on first use
-has 'perlcrc' => (
-    is      => 'ro',
-    isa     => 'App::perlc::Perlcrc',
-    lazy    => 1,
-    default => sub {
-        my $self = shift;
+__PACKAGE__->has(
+    perlcrc => (
+        default => sub {
+            my $self = shift;
 
-        # As given, as messages name its file.  Badly formed: throws a
-        # usage error
-        my $perlcrc = App::perlc::Perlcrc->new( dir => $self->given_lib_path )->load;
+            # As given, as messages name its file.  Badly formed: throws a
+            # usage error
+            my $perlcrc = App::perlc::Perlcrc->new( dir => $self->given_lib_path )->load;
 
-        return $perlcrc;
-    },
+            return $perlcrc;
+        },
+    ),
 );
 
 # Plugin singletons, in hook call order
-has 'plugins' => (
-    is      => 'ro',
-    default => sub { [] },
-);
+__PACKAGE__->has( plugins => ( default => sub { [] } ) );
 
-has 'instance_for_plugin' => (
-    is      => 'ro',
-    default => sub { {} },
-);
+__PACKAGE__->has( instance_for_plugin => ( default => sub { {} } ) );
 
-has 'tempdir_path' => (
-    is      => 'ro',
-    lazy    => 1,
-    default => sub { App::perlc::Path->tempfile()->parent },
-);
+__PACKAGE__->has( tempdir_path => ( default => sub { App::perlc::Path->tempfile()->parent } ) );
 
-has 'script_path' => (
-    is      => 'rw',
-    lazy    => 1,
-    default => sub { path($0) },
+__PACKAGE__->has(
+    script_path => (
+        writable => 1,
+        default  => sub { path($0) },
+    ),
 );
 
 # The one App::perlc of a run, which Perlcrc reads the command line from
@@ -114,14 +96,16 @@ has 'script_path' => (
 
 # Kept on LibPath, so the checked process reads them without App::perlc or
 # App::perlc::Path.  Set from the dir as given or found, undef to unset; read as its
-# real path
+# real path, resolved here so the checked process never has to
 sub lib_path {
     my ( $self, @given_lib_path ) = @_;
 
     if (@given_lib_path) {
         my ($given_lib_path) = @given_lib_path;
 
-        App::perlc::LibPath::set_lib_path( given_lib_path => $given_lib_path );
+        my $lib_path = defined $given_lib_path ? path($given_lib_path)->realpath->stringify : undef;
+
+        App::perlc::LibPath::set_lib_path( given_lib_path => $given_lib_path, lib_path => $lib_path );
 
         return;
     }
@@ -520,7 +504,7 @@ sub process_plugins {
             my $plugin_method = $cli_field->plugin_setting;
             $self->process_plugin($module)->$plugin_method($value);
 
-        } elsif ( $cli_field->type_constraint->is_a_type_of('ArrayRef') ) {
+        } elsif ( $cli_field->is_list ) {
             for my $config_string (@$value) {
                 # Checked once the value is filled in, when run
                 next if $self->perlcrc->does_string_hold_value_token_being_added($config_string);
@@ -528,13 +512,12 @@ sub process_plugins {
                 $self->process_plugin( $module, $config_string );
             }
 
-        } elsif ( $cli_field->type_constraint->is_a_type_of('Bool') ) {
+        } elsif ( $cli_field->is_flag ) {
             # --no-verbose given: no plugin
             $self->process_plugin($module) if $value;
 
         } else {
-            confess "No way to process --@{[ $cli_field->option_name ]}, "
-                . "an option implemented by a plugin of type @{[ $cli_field->type_constraint->name ]}";
+            confess "No way to process --@{[ $cli_field->option_name ]}, a string option implemented by a plugin";
         }
     }
 
@@ -768,7 +751,7 @@ L<perlc>, the command, and L<App::perlc::Plugin>, to write a plugin.
 
 =head1 SUPPORT
 
-Report bugs at L<https://github.com/tmhall/perlc/issues>.
+Report bugs at L<https://github.com/tmhall/perlc/issues>.  Report security vulnerabilities as L<https://github.com/tmhall/perlc/security/policy> says.
 
 =head1 SOURCE
 

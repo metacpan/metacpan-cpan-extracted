@@ -5,9 +5,8 @@ use warnings;
 
 use Test2::V0;
 
-plan 9;
+plan 8;
 
-use Capture::Tiny qw(capture_stdout);
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
@@ -439,17 +438,6 @@ subtest subsumes => sub {
 
         is( $relative_file->subsumes($other_relative_file), $expected, "$pkg and $other" );
     }
-};
-
-# Generated generated script loads it, so it must not bring in perlc's Moose
-subtest 'loads without Moose' => sub {
-    plan 1;
-
-    my $loaded_files = capture_stdout {
-        system $^X, "-I$Bin/../../lib", '-MApp::perlc::RelativeFile', '-e', 'print map {"$_\n"} sort keys %INC';
-    };
-
-    unlike( $loaded_files, qr/^Moose[.]pm\n/m, 'Moose is not loaded' );
 };
 
 # One test: RelativeFile from args has the expected values, and exists

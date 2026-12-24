@@ -692,6 +692,11 @@ static int take_frame(pTHX_ SV *self_sv, HV *self, SV *lines, mixed_result_t *re
 static bool mixed_step(pTHX_ SV *self_sv, HV *self, bool peek_line, mixed_result_t *res) {
     SV *mb_sv = fetch_lv(aTHX_ self, "mixed_buffer");
     SV *lines;
+    /* An empty list tells a blocking caller the pipe is at EOF, so only a
+     * non-blocking read may stop early. */
+    bool blocking = !fetch(aTHX_ self, "read_blocking") || truthy(aTHX_ self, "read_blocking");
+    IV limit = blocking ? 0 : fetch_iv(aTHX_ self, "max_read");
+    IV nread = 0;
 
     if (!SvROK(mb_sv)) {
         HV *hv = newHV();
@@ -759,7 +764,11 @@ static bool mixed_step(pTHX_ SV *self_sv, HV *self, bool peek_line, mixed_result
             if (got == TAKE_PROGRESS) continue;
         }
 
-        if (fill_buffer(aTHX_ self_sv)) continue;
+        if (limit <= 0 || nread < limit) {
+            IV got = fill_buffer(aTHX_ self_sv);
+            nread += got;
+            if (got) continue;
+        }
         if (has_errors(aTHX_ self)) return TRUE;    /* a timeout */
 
         /* At EOF, take_frame and the line code above always make progress. */

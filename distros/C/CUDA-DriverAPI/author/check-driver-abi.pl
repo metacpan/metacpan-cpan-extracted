@@ -12,7 +12,8 @@ use File::Temp ();
 # Without a toolkit (e.g. the lint job) there is nothing to check; CI runs it
 # again in the test jobs, which have one and set CI.
 my $include = shift // find_include() // do {
-    die "no CUDA Toolkit with cudaTypedefs.h found\n" if $ENV{CI} && $ENV{CUDA_HOME};
+    die "no CUDA Toolkit with cudaTypedefs.h found\n"
+        if $ENV{CI} && grep { length($ENV{$_} // '') } qw(CUDA_HOME CUDA_PATH);
     say 'no CUDA Toolkit found; skipped';
     exit 0;
 };
@@ -61,7 +62,8 @@ exit(@errors ? 1 : 0);
 # Like builder/MyBuilder.pm: CUDA_HOME or CUDA_PATH, if set, is the only place
 # looked at.
 sub find_include () {
-    my $explicit = $ENV{CUDA_HOME} // $ENV{CUDA_PATH};
+    my ($var)    = grep { length($ENV{$_} // '') } qw(CUDA_HOME CUDA_PATH);
+    my $explicit = defined $var ? $ENV{$var} : undef;
     my @homes    = ($explicit);
     unless (defined $explicit) {
         my @nvcc = grep { -x "$_/nvcc" } split /:/, $ENV{PATH} // '';

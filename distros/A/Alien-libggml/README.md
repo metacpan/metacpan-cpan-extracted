@@ -1,6 +1,6 @@
 # Alien::libggml
 
-Locate or provide GGML tensor library for Perl.
+Locate or provide GGML ndarray computation library for Perl.
 
 ## Prerequisites
 

@@ -46,10 +46,9 @@ $|.__PACKAGE__.q|::we_opened = !defined $PDL::Graphics::TriD::current_window;
 # B/W Mandelbrot... [Tjl]
 
 use PDL; use PDL::Graphics::TriD; # NOTE all demos need this, only showing once
-$s=150;$x=zeroes $s,$s;$r=$x->xlinvals(-1.5,0.5);$i=$x->ylinvals(-1,1);
-$t=$r;$u=$i;
-for(0..12){$q=$r**2-$i**2+$t;$h=2*$r*$i+$u;($r,$i)=map{$_->clip(-5,5)}($q,$h);}
-imagrgb[($r**2+$i**2)>2.0];
+$s = 150; $z = $c = czip(xlinvals(-1.5,0.5,$s,$s),ylinvals(-1,1,$s,$s));
+for (0..12) { $z = $z*$z + $c; $z->$_->inplace->clip(-5,5) for qw(re im); }
+imagrgb[$z->abs2 > 2.0];
 
 # [press 'q' in the graphics window when done]
 |],
@@ -57,12 +56,12 @@ imagrgb[($r**2+$i**2)>2.0];
 [actnw => q|
 # Greyscale Mandelbrot [Tjl]
 
-$x=zeroes 300,300; $r=$x->xlinvals(-1.5, 0.5);
-$i=$x->ylinvals(-1,1); $t=$r; $u=$i;
-for(1..30){
-  $q=$r**2-$i**2+$t; $h=2*$r*$i+$u;
-  $d=$r**2+$i**2; $x=lclip($x,$_*($d>2.0)*($x==0));
-  ($r,$i)=map $_->clip(-5,5), $q, $h;
+$s = 300; $x = zeroes $s,$s;
+$z = $c = czip($x->xlinvals(-1.5,0.5),$x->ylinvals(-1,1));
+for (1..30) {
+  $d = $z->abs2; $z = $z*$z + $c;
+  $x = lclip($x,$_*($d>2.0)*($x==0));
+  $z->$_->inplace->clip(-5,5) for qw(re im);
 }
 imagrgb[$x/30];
 
@@ -72,14 +71,12 @@ imagrgb[$x/30];
 [actnw => q|
 # Color Mandelbrot anim [Tjl]
 nokeeptwiddling3d();
-$x=zeroes 300,300;
-$t=$r=$x->xlinvals(-1.5,0.5);
-$u=$i=$x->ylinvals(-1,1);
-for(1..30) {
-  $q=$r**2-$i**2+$t; $h=2*$r*$i+$u; $d=$r**2+$i**2;
-  $x=lclip($x,$_*($d>2.0)*($x==0));
-  ($r,$i)=map $_->clip(-5,5), $q,$h;
-  imagrgb[($x==0)*($r/2+0.75),($x==0)*($i+1)/2,$x/30];
+$s = 300; $x = zeroes $s,$s;
+$z = $c = czip($x->xlinvals(-1.5,0.5),$x->ylinvals(-1,1));
+for (1..30) {
+  $d = $z->abs2; $z = $z*$z + $c;
+  $x = lclip($x,$_*($d>2.0)*($x==0));
+  imagrgb[($x==0)*($z->re/2+0.75),($x==0)*($z->im+1)/2,$x/30];
 }
 keeptwiddling3d();
 twiddle3d();
@@ -88,15 +85,15 @@ twiddle3d();
 
 [actnw => q|
 # Neat variation of color mandelbrot
-sub f {return abs(sin($_[0]*30))}
-$x=zeroes 300,300;
-$r=$x->xlinvals(-1.5, 0.5); $i=$x->ylinvals(-1,1); $t=$r; $u=$i;
+sub f {abs(sin($_[0]*30))}
+$s = 300; $x = zeroes $s,$s;
+$z = $c = czip($x->xlinvals(-1.5,0.5),$x->ylinvals(-1,1));
 nokeeptwiddling3d();
-for(1..30) {
-  $q=$r**2-$i**2+$t;
-  $h=2*$r*$i+$u; $d=$r**2+$i**2; $x=lclip($x,$_*($d>2.0)*($x==0));
-  ($r,$i)=map $_->clip(-5,5), $q,$h;
-  imagrgb[f(($x==0)*($r/2+0.75)),f(($x==0)*($i+1)/2),$x/30];
+for (1..30) {
+  $d = $z->abs2; $z = $z*$z + $c;
+  $x = lclip($x,$_*($d>2.0)*($x==0));
+  $z->$_->inplace->clip(-5,5) for qw(re im);
+  imagrgb[f(($x==0)*($z->re/2+0.75)),f(($x==0)*($z->im+1)/2),$x/30];
 }
 keeptwiddling3d();
 twiddle3d();
@@ -104,24 +101,24 @@ twiddle3d();
 
 [actnw => q|
 # Torus... (barrel) [Tjl]
-$s=40;$x=zeroes $s,$s;$t=$x->xlinvals(0,6.284);
-$u=$x->ylinvals(0,6.284);$o=5;$i=1;$v=$o+$i*sin$u;
+$s=40;$t=xlinvals(0,6.284,$s,$s);
+$u=ylinvals(0,6.284,$s,$s);$o=5;$i=1;$v=$o+$i*sin$u;
 imag3d([$v*sin$t,$v*cos$t,$i*cos$u]);
 # [press 'q' in the graphics window when done]
 |],
 
 [actnw => q|
 # Ripply torus [Tjl]
-$s=40; $x=zeroes 2*$s,$s/2; $t=$x->xlinvals(0,6.284);
-$u=$x->ylinvals(0,6.284); $o=5; $i=1; $v=$o+$i*sin $u;
+$s=40; $t=xlinvals(0,6.284,2*$s,$s/2);
+$u=ylinvals(0,6.284,2*$s,$s/2); $o=5; $i=1; $v=$o+$i*sin $u;
 imag3d([$v*sin$t,$v*cos$t,$i*cos($u)+$o*sin(3*$t)]);
 # [press 'q' in the graphics window when done]
 |],
 
 [actnw => q|
 # Ripply torus distorted [Tjl]
-$s=40;$x=zeroes 2*$s,$s/2;$t=$x->xlinvals(0,6.284);$u=$x->ylinvals(0,
-6.284); $o=5;$i=1;$v=$o-$o/2*sin(3*$t)+$i*sin$u;
+$s=40;$t=xlinvals(0,6.284,2*$s,$s/2);$u=ylinvals(0, 6.284,2*$s,$s/2);
+$o=5;$i=1;$v=$o-$o/2*sin(3*$t)+$i*sin$u;
 imag3d([$v*sin$t,$v*cos$t,$i*cos($u)+$o*sin(3*$t)]);
 # [press 'q' in the graphics window when done]
 |],
@@ -161,15 +158,15 @@ points3d[map $_+$_->float->random, whichND(($x!=0)&($x != 255))->transpose->dog]
 |],
 
 # use PDL; use PDL::Image2D; use PDL::Graphics::TriD;nokeeptwiddling3d;
-# $d=byte(random(zeroes(90,90))>0.5);do{$k=byte [[1,1,1],[1,0,1],[1,1,1]];
-# imagrgb[$d]if($k++%2); $s=conv2d($d,$k)/8;$i=90*90*random(50);$t=$d->
-# clump(2)-> index($i);$t.=($s->clump(2)->index($i)>.5);}while(!twiddle3d)
+# $d=byte(random(90,90)>0.5);do{$k=byte [[1,1,1],[1,0,1],[1,1,1]];
+# imagrgb[$d] if $k++%2; $s=conv2d($d,$k)/8;$i=90*90*random(50);$t=$d->
+# clump(2)-> index($i);$t.=($s->clump(2)->index($i)>.5);}while !twiddle3d
 
 [actnw => q~
 # Fractal mountain range [Tuomas Lukka]
 use PDL::Image2D;
 $k=ones(5,5) / 25; $x=5; $y=ones(1,1)/2;
-for(1..7) {
+for (1..7) {
   $c=$y->dupN(2,2)->copy;
   $c+=$x*$c->random; $x/=3;
   $y=conv2d($c,$k); imag3d[$y],{Lines => 0, Smooth => 0};
@@ -202,7 +199,7 @@ keeptwiddling3d(); # restore waiting for user to press 'q'
 [actnw => q~
 # Game of life [Robin Williams (edited by Tjl)]
 use PDL::Image2D;
-$d=byte(random(zeroes(40,40))>0.85); $k=byte [[1,1,1],[1,0,1],[1,1,1]];
+$d=byte(random(40,40)>0.85); $k=byte [[1,1,1],[1,0,1],[1,1,1]];
 nokeeptwiddling3d;
 do {
   imagrgb [$d]; $s=conv2d($d,$k);
@@ -228,7 +225,7 @@ my @disabled = (
 nokeeptwiddling3d();
 sub smth {use PDL::Image2D; conv2d($_[0],exp(-(rvals ones(3,3))**2));}
 $x=rfits("m51.fits")->float; $c=$d=avg($x)+0*$x;
-while(max $c>1.1) {$c=smth($x/smth($d));$d*=$c;imagrgb[$d/850];}
+while (max $c>1.1) {$c=smth($x/smth($d));$d*=$c;imagrgb[$d/850];}
 keeptwiddling3d();
 twiddle3d();
 # [press 'q' in the graphics window when done]
@@ -238,14 +235,14 @@ twiddle3d();
 # Dewdney's voters (parallelized) [Tjl, inspired by the above 'life']
 use PDL::Image2D;
 nokeeptwiddling3d;
-$d=byte(random(zeroes(100,100))>0.5); $k=float [[1,1,1],[1,0,1],[1,1,1]];
+$d=byte(random(100,100)>0.5); $k=float [[1,1,1],[1,0,1],[1,1,1]];
 do{
   imagrgb[$d];
   $s=conv2d($d,$k)/8;
   $r = $s->float->random;
   $e = ($s>$r);
   $d .= $e;
-} while(!twiddle3d);
+} while !twiddle3d;
 keeptwiddling3d();
 ~],
 );

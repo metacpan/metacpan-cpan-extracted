@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use Carp qw(croak);
 
-our $VERSION = '0.004';
+our $VERSION = '0.005';
 
 my %BACKENDS = (
     onnx     => { class => 'PDL::ML::Engine::ONNX',     exts => [qw(.onnx)] },

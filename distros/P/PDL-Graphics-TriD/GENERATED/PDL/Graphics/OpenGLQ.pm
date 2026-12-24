@@ -3,7 +3,7 @@
 #
 package PDL::Graphics::OpenGLQ;
 
-our @EXPORT_OK = qw(gl_spheres gl_line_strip_col gl_line_strip_nc gl_lines_col gl_lines_nc gl_points_col gl_points_nc gl_texts gl_triangles_mat gl_triangles_n_mat gl_triangles_wn_mat gl_triangles gl_triangles_n gl_triangles_wn gl_arrows );
+our @EXPORT_OK = qw(gl_sphere gl_font_texture gen_arrowheads triangle_normals );
 our %EXPORT_TAGS = (Func=>\@EXPORT_OK);
 
 use PDL::Core;
@@ -39,87 +39,176 @@ only for internal use - see source
 
 =head1 AUTHOR
 
-Copyright (C) 1997,1998 Tuomas J. Lukka.  
+Copyright (C) 1997,1998 Tuomas J. Lukka.
 All rights reserved. There is no warranty. You are allowed
 to redistribute this software / documentation under certain
-conditions. For details, see the file COPYING in the PDL 
-distribution. If this file is separated from the PDL distribution, 
+conditions. For details, see the file COPYING in the PDL
+distribution. If this file is separated from the PDL distribution,
 the copyright notice should be included in the file.
 
 =cut
 #line 51 "lib/PDL/Graphics/OpenGLQ.pm"
 
-*gl_spheres = \&PDL::gl_spheres;
+
+=head1 FUNCTIONS
+
+=cut
 
 
 
 
-*gl_line_strip_col = \&PDL::gl_line_strip_col;
+
+
+=head2 gl_sphere
+
+=for sig
+
+ Signature: (
+    [o] vertices(tri=3,nVert=CALC(calc_nVert($COMP(slices),$COMP(stacks))));
+    [o] normals(tri,nVert);
+    uint [o] stripIdx(nidx=CALC(calc_numIdxs($COMP(slices),$COMP(stacks))));; float radius; int slices; int stacks)
+ Types: (float)
+
+=for usage
+
+ ($vertices, $normals, $stripIdx) = gl_sphere($radius, $slices, $stacks);
+ gl_sphere($vertices, $normals, $stripIdx, $radius, $slices, $stacks);    # all arguments given
+
+=for ref
+
+info not available
+
+=pod
+
+Broadcasts over its inputs.
+
+=for bad
+
+C<gl_sphere> does not process bad values.
+It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
+
+=cut
 
 
 
 
-*gl_line_strip_nc = \&PDL::gl_line_strip_nc;
+*gl_sphere = \&PDL::gl_sphere;
 
 
 
 
-*gl_lines_col = \&PDL::gl_lines_col;
+
+
+=head2 gl_font_texture
+
+=for sig
+
+ Signature: ([o] texture(width=CALC(pdl_3d_bitmapFontWidth()),height=CALC(pdl_3d_bitmapHeight()));
+    int [o] rightbound(c=CALC(pdl_3d_bitmapFontQuantity())); float [o] orig(o=2))
+ Types: (byte)
+
+=for usage
+
+ ($texture, $rightbound, $orig) = gl_font_texture();
+ gl_font_texture($texture, $rightbound, $orig);      # all arguments given
+
+=for ref
+
+info not available
+
+=pod
+
+Broadcasts over its inputs.
+
+=for bad
+
+C<gl_font_texture> does not process bad values.
+It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
+
+=cut
 
 
 
 
-*gl_lines_nc = \&PDL::gl_lines_nc;
+*gl_font_texture = \&PDL::gl_font_texture;
 
 
 
 
-*gl_points_col = \&PDL::gl_points_col;
+
+
+=head2 gen_arrowheads
+
+=for sig
+
+ Signature: (coords(tri=3,v); uint fromto(ft=2,n); [o] trivertices(tri,nv=CALC(5*$SIZE(n))); uint [o] triindices(trivert=3,ni=CALC(4*$SIZE(n))); float headlen; float width)
+ Types: (float)
+
+=for usage
+
+ ($trivertices, $triindices) = gen_arrowheads($coords, $fromto, $headlen, $width);
+ gen_arrowheads($coords, $fromto, $trivertices, $triindices, $headlen, $width);    # all arguments given
+ ($trivertices, $triindices) = $coords->gen_arrowheads($fromto, $headlen, $width); # method call
+ $coords->gen_arrowheads($fromto, $trivertices, $triindices, $headlen, $width);
+
+=for ref
+
+Generate vertices and indices, for triangles, implementing arrowheads.
+
+=pod
+
+Broadcasts over its inputs.
+
+=for bad
+
+C<gen_arrowheads> does not process bad values.
+It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
+
+=cut
 
 
 
 
-*gl_points_nc = \&PDL::gl_points_nc;
+*gen_arrowheads = \&PDL::gen_arrowheads;
 
 
 
 
-*gl_texts = \&PDL::gl_texts;
+
+
+=head2 triangle_normals
+
+=for sig
+
+ Signature: (vertices(tri=3,v); uint faceidx(trivert=3,f); [o] facenorm(tri,f); [o] vertnorm(tri,v))
+ Types: (float)
+
+=for usage
+
+ ($facenorm, $vertnorm) = triangle_normals($vertices, $faceidx);
+ triangle_normals($vertices, $faceidx, $facenorm, $vertnorm);    # all arguments given
+ ($facenorm, $vertnorm) = $vertices->triangle_normals($faceidx); # method call
+ $vertices->triangle_normals($faceidx, $facenorm, $vertnorm);
+
+=for ref
+
+Generate normals for faces and vertices in a single scan.
+
+=pod
+
+Broadcasts over its inputs.
+
+=for bad
+
+C<triangle_normals> does not process bad values.
+It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
+
+=cut
 
 
 
 
-*gl_triangles_mat = \&PDL::gl_triangles_mat;
-
-
-
-
-*gl_triangles_n_mat = \&PDL::gl_triangles_n_mat;
-
-
-
-
-*gl_triangles_wn_mat = \&PDL::gl_triangles_wn_mat;
-
-
-
-
-*gl_triangles = \&PDL::gl_triangles;
-
-
-
-
-*gl_triangles_n = \&PDL::gl_triangles_n;
-
-
-
-
-*gl_triangles_wn = \&PDL::gl_triangles_wn;
-
-
-
-
-*gl_arrows = \&PDL::gl_arrows;
+*triangle_normals = \&PDL::triangle_normals;
 
 
 

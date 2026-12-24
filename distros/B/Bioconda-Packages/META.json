@@ -60,10 +60,10 @@
    "resources" : {
       "repository" : {
          "type" : "git",
-         "url" : "https://github.com/telatin/bioconda-packages.git",
-         "web" : "https://github.com/telatin/bioconda-packages"
+         "url" : "https://github.com/telatin/perl-bioconda-packages.git",
+         "web" : "https://github.com/telatin/perl-bioconda-packages"
       }
    },
-   "version" : "v2026.12.5",
+   "version" : "v2026.12.6",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

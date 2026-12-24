@@ -1,9 +1,13 @@
 use v5.40;
 use Test2::V0;
 
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use DriverAPITest qw(no_device_reason);
 use CUDA::DriverAPI;
 
-skip_all "CUDA device is not available: $@" unless eval { CUDA::DriverAPI->device };
+my $no_device = no_device_reason();
+skip_all $no_device if defined $no_device;
 
 my $dev = CUDA::DriverAPI->device;
 
@@ -306,9 +310,44 @@ subtest 'release and destroy' => sub {
 
     my $scoped  = CUDA::DriverAPI->device;
     my @objects = ($scoped->stream, $scoped->event, $scoped->host_buffer(size => 4));
+    my $program = $scoped->compile(qq{extern "C" __global__ void k() {}\n});
     ok $scoped->destroy, 'destroy releases streams, events and host buffers';
     like dies { $objects[0]->is_done }, qr/The stream has already been released/;
+    ok !$objects[0]->release,    'releasing a stream afterwards returns false';
+    ok !$objects[1]->release,    'and an event';
+    ok !$objects[2]->free,       'and a host buffer';
+    ok !$program->release,       'and a program';
     ok lives { undef @objects }, 'releasing them afterwards is a no-op';
+};
+
+subtest 'host buffer writes are bounded by the copied length' => sub {
+
+    package Growing {
+        use overload '""' => sub ($self, @) { $self->{calls}++ ? 'x' x 64 : 'ab' }, fallback => 1;
+    }
+    my $host = $dev->host_buffer(size => 16);
+    like dies { $host->write(bless {}, 'Growing') }, qr/Transfer of 64 bytes exceeds the allocation of 16 bytes/,
+        'a value that stringifies longer the second time is refused';
+    like dies { $host->write(bless({}, 'Growing'), offset => 8) },
+        qr/Transfer of 64 bytes exceeds the allocation of 8 bytes/, 'counting from the offset';
+};
+
+subtest 'a host buffer freed despite a failed wait is not freed again' => sub {
+    my $device = CUDA::DriverAPI->device;
+    my $host   = $device->host_buffer(size => 16);
+    my $key    = $host->{key};
+
+    # _host_free frees the memory even when the synchronization before it
+    # fails; simulate that failure after a real free.
+    my $resource = $device->{resources}{$key};
+    my $free     = $resource->[0];
+    $resource->[0] = sub (@args) {
+        $free->(@args);
+        CUDA::DriverAPI::Error::_throw('CUDA', 'CtxSynchronize', 999, 'CUDA_ERROR_UNKNOWN', undef, undef);
+    };
+    like dies { $host->free }, qr/CUDA error at CtxSynchronize: CUDA_ERROR_UNKNOWN/;
+    ok !exists $device->{resources}{$key}, 'no record is left to free it twice';
+    ok lives { $device->destroy },         'destroy does not free it again' or note $@;
 };
 
 subtest 'host buffers take PDL ndarrays' => sub {

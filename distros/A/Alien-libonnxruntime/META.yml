@@ -26,12 +26,11 @@ requires:
 resources:
   bugtracker: https://github.com/PDLPorters/Alien-libonnxruntime/issues
   repository: https://github.com/PDLPorters/Alien-libonnxruntime.git
-version: '0.015'
+version: '0.016'
 x_alienfile:
   generated_by: 'Alien::Build::MM version 2.88'
   requires:
     share:
-      Alien::Build::Plugin::Gather::IsolateDynamic: '0.48'
       Archive::Zip: '0'
       HTTP::Tiny: '0.044'
       IO::Socket::SSL: '1.56'

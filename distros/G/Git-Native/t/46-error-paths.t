@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 use Test2::V0;
 use lib 't/lib';
 use TestRepo;
@@ -97,13 +98,19 @@ for my $other (
 my $bare_repo = Git::Native->init( "$tmp/bare.git", bare => 1 );
 ok $bare_repo->is_bare, 'init(bare=>1) gives a bare repository';
 
-my $status_err = dies { $bare_repo->status };
-isa_ok $status_err, ['Git::Native::Error'],
-  'status on a bare repo throws Git::Native::Error';
-is $status_err->code, GIT_EBAREREPO, 'the real failure carries GIT_EBAREREPO';
-ok $status_err->is_bare_repo, 'is_bare_repo true for the real status failure';
-ok !$status_err->is_not_found, 'the real failure is not misread as not-found';
+# status hands libgit2 a callback.
+SKIP: {
+  skip $TestRepo::NO_CLOSURES, 1 if TestRepo::closures_kill_perl();
 
+  my $status_err = dies { $bare_repo->status };
+  isa_ok $status_err, ['Git::Native::Error'],
+    'status on a bare repo throws Git::Native::Error';
+  is $status_err->code, GIT_EBAREREPO, 'the real failure carries GIT_EBAREREPO';
+  ok $status_err->is_bare_repo, 'is_bare_repo true for the real status failure';
+  ok !$status_err->is_not_found, 'the real failure is not misread as not-found';
+}
+
+# status_for_path passes no callback.
 my $status_path_err = dies { $bare_repo->status_for_path('x') };
 isa_ok $status_path_err, ['Git::Native::Error'],
   'status_for_path on a bare repo throws Git::Native::Error';

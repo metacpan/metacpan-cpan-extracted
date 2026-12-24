@@ -4,7 +4,7 @@ use 5.010;
 use strict;
 use warnings;
 
-our $VERSION = '0.004';
+our $VERSION = '0.005';
 
 sub info {
     return ('ml', 'PDL::ML unified machine learning inference facade');

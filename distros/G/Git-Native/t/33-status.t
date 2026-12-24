@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
 use Test::More;
@@ -7,6 +8,8 @@ use TestRepo;
 use Path::Tiny;
 use Git::Native;
 use Git::Libgit2 qw( GIT_STATUS_CURRENT GIT_STATUS_WT_NEW GIT_STATUS_WT_MODIFIED );
+
+plan skip_all => $TestRepo::NO_CLOSURES if TestRepo::closures_kill_perl();
 
 # The flag assertions below go through the GIT_STATUS_* constants rather than
 # the raw bit values (128 / 256 / 0) they happen to have: the flags being
@@ -58,11 +61,11 @@ my $sc = $src->commit_create( tree => $stb->write, parents => [], message => 'in
 $src->reference_create( 'refs/heads/main', $sc, force => 1 );
 
 my $bare = Git::Native->init( "$bare_dir", bare => 1, initial_branch => 'main' );
-$src->remote_create( 'origin', "file://$bare_dir" )
+$src->remote_create( 'origin', TestRepo::file_url($bare_dir) )
     ->push( refspecs => ['+refs/heads/main:refs/heads/main'] );
 $bare->set_head('refs/heads/main');
 
-my $clone = Git::Native->clone( "file://$bare_dir", "$clone_dir" );
+my $clone = Git::Native->clone( TestRepo::file_url($bare_dir), "$clone_dir" );
 is $clone->status_for_path('tracked.txt'), GIT_STATUS_CURRENT,
   'freshly checked-out file is clean (GIT_STATUS_CURRENT)';
 

@@ -316,15 +316,13 @@ subtest "the checked process loads none of perlc's dependencies" => sub {
 
     plan scalar @cases;
 
-    # Any loaded by perlc would hide one a module forgot; Moose could also
-    # clash with Moo or Mouse.  JSON::PP and List::Util: --env-override-json
-    # decodes at build time.
+    # Any loaded by perlc would hide one a module forgot.  JSON::PP and
+    # List::Util: --env-override-json decodes at build time.
     my $lib_dir = make_lib_dir(
         {   'NoPerlcDependencies.pm' => <<'END_OF_PM',
 package NoPerlcDependencies;
 use strict;
 use warnings;
-BEGIN { die "Moose is loaded\n" if $INC{'Moose.pm'} }
 BEGIN { die "YAML::Tiny is loaded\n" if $INC{'YAML/Tiny.pm'} }
 BEGIN { die "JSON::PP is loaded\n" if $INC{'JSON/PP.pm'} }
 BEGIN { die "List::Util is loaded\n" if $INC{'List/Util.pm'} }

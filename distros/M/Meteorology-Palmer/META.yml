@@ -1,0 +1,48 @@
+---
+abstract: 'Calculate Palmer Drought Severity Indices'
+author:
+  - 'Adam Allgood, NOAA/NWS/NCEP/Weather Prediction Center'
+build_requires:
+  Test::More: '0.98'
+configure_requires:
+  Module::Build::Tiny: '0.035'
+dynamic_config: 0
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
+license: unrestricted
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Meteorology-Palmer
+no_index:
+  directory:
+    - t
+    - xt
+    - inc
+    - share
+    - eg
+    - examples
+    - author
+    - builder
+provides:
+  Meteorology::CMI:
+    file: lib/Meteorology/CMI.pm
+    version: '0.01'
+  Meteorology::Palmer:
+    file: lib/Meteorology/Palmer.pm
+    version: '0.01'
+  Meteorology::Palmer::SelfCalibrating:
+    file: lib/Meteorology/Palmer/SelfCalibrating.pm
+    version: '0.01'
+recommends:
+  PDL: '0'
+requires:
+  Array::Compare: '== v3.0.8'
+  perl: '5.016'
+resources:
+  repository: https://gitlab-community.vlab.noaa.gov/NWS/Operations/NCEP/WPC/EPD/perl-meteorology-palmer.git
+version: '0.01'
+x_contributors:
+  - 'Adam Allgood <adam.allgood@noaa.gov>'
+  - 'Adam Allgood <avram.meir@gmail.com>'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
+x_static_install: 1

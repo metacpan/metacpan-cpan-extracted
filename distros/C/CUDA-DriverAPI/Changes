@@ -1,5 +1,106 @@
 Revision history for Perl extension CUDA-DriverAPI
 
+v0.0.2 2026-12-24T06:20:41Z
+
+    - Fix a heap overflow in HostBuffer->write (and host_buffer(data =>)):
+      a value that stringifies longer the second time (overloading, ties)
+      could be copied past the end of the page-locked memory
+    - Fix a crash when Device->destroy is called inside Stream->capture; it
+      now croaks there, and a device object going out of scope inside a
+      capture is destroyed once the capture has ended
+    - A graph whose release failed is released again by Device->destroy
+      without destroying a handle twice, and lets go of the buffers it kept
+      alive at once
+    - A free deferred past a capture that fails warns like DESTROY instead
+      of failing silently (Device->destroy still retries it)
+    - free and release return false whenever the object was already
+      unusable, as documented: also after Device->destroy and for a slice or
+      global variable whose memory is gone (they returned true)
+    - Fix a crash in Stream->capture when a program used by the captured
+      work was released inside it (the graph was instantiated after the
+      code was unloaded); a buffer filled and freed inside a capture no
+      longer makes the capture fail
+    - An event recorded during a capture croaks with a clear message in
+      synchronize, is_done, elapsed_since and wait_for until it is recorded
+      again, instead of failing with CUDA_ERROR_INVALID_VALUE; waiting
+      inside a capture for an event recorded outside it croaks
+    - Leaving the code of Stream->capture with next, last or goto ends the
+      capture and runs the deferred frees; the capture stayed open and
+      every later call in the context failed. A child forked by the capture
+      code croaks there instead of calling the driver
+    - Slices of a view, global variable or wrapped buffer stay usable
+      when that object is freed (free only detaches it, as documented)
+    - link_code refuses object and library inputs that are not an ELF
+      object or an ar archive (thin archives only as files), as the
+      driver linked nothing from them without an error, and documents
+      that linked inputs must be relocatable code
+    - read_array(into => ...) checks the shape of the array and its
+      read-only elements before changing it (a read-only array of the
+      right length is still filled in place)
+    - read_array(into => $ndarray) croaks instead of detaching a PDL
+      slice whose dims differ from the requested ones
+    - An f32 from an integer beyond 2**53, as a number or a string
+      (write_array, fill, kernel arguments), is rounded once, not via a
+      double
+    - Device->with_stream croaks for a destroyed device object; failures to
+      load the driver name the caller's line; elapsed_since on an event
+      recorded in a capture says so
+    - A host buffer whose release failed only in the wait for queued work
+      (the memory is freed regardless) is not freed a second time by
+      Device->destroy
+    - compile croaks with an NVRTC error when no cubin or PTX is produced
+      (-dlto options yielded an empty image) and no longer wraps a PTX size
+      of 0
+    - write_array croaks instead of aborting the process when its staging
+      copy cannot be allocated
+    - Errors of calls made through the shared methods keep the caller's
+      line when the installation path contains a space
+    - Documentation: how write_array, fill and kernel arguments convert
+      values (v0.1.0 will check them); Event names Stream->wait_for
+    - Documentation: methods returning a pair (driver_version,
+      compute_capability, memory_info, ...) need list context; capture and
+      host buffers; xt/perlcritic.t skips without Test::Perl::Critic
+    - Reading more than a Perl string can hold (read, and read_array's
+      staging copy) croaks instead of aborting the process, and the
+      requested size no longer wraps
+    - A Perl thread started inside Device->with_stream uses no current
+      stream; its launches failed with "stream must be a
+      CUDA::DriverAPI::Stream"
+    - max_active_blocks and suggested_block_size croak for shared memory
+      sizes beyond 2**32-1, which the driver truncated
+    - A graph that cannot be destroyed after a failed capture warns
+    - Build.PL saves an absolute CUDA_HOME without a trailing slash;
+      author/check-driver-abi.pl ignores an empty CUDA_HOME; the eg/
+      scripts check n and ignore an empty XDG_CACHE_HOME
+    - Device ordinals, numeric attribute and limit names, stream priorities,
+      pointers and sizes beyond their C types croak instead of wrapping
+      (device("4294967296") was device 0)
+    - link_code(file => $path) finds paths with non-ASCII characters
+    - Without cuFuncGetParamInfo (drivers before CUDA 12.4), kernel
+      arguments shorter than their parameter are padded with zeros instead
+      of being read past their end (their number still cannot be checked)
+    - Wide characters in byte data, load and link_code croak at the
+      caller's line; compile(undef) croaks; NUL bytes in strings passed to
+      the driver or NVRTC as C strings (sources, names, options, name
+      expressions, lowered names, kernel and variable names) croak
+      instead of truncating them; Stream->record checks its argument;
+      write(undef) croaks instead of warning; an array element type with
+      trailing characters ("u8\0x") is unknown
+    - The forked-child error suggests exec instead of creating a device,
+      which the driver refuses; load documents that images must be trusted
+    - Documentation: Error->log and description, the full list of what a
+      capture refuses, copy and typed fill restrictions, launch's
+      cooperative and the array methods' stream option in the headers,
+      suggested_block_size in scalar context, CUDA::DriverAPI::Memory in
+      the list of objects; clearer abstracts for CUDA::DriverAPI, Buffer
+      and Memory
+    - Range checks of read, write, slice and copies compare offset + size
+      exactly: a wrapped buffer near 2**64 bytes accepted one byte past its
+      end, because the sum was a floating point number
+    - The private NVRTC entry point refuses NUL bytes in the source, name,
+      options and name expressions, and loading PTX text with a NUL byte
+      before its last byte croaks instead of dropping the rest
+
 v0.0.1 2026-12-05T03:18:49Z
 
     - First release to CPAN

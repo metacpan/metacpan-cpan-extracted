@@ -29,7 +29,10 @@ WriteMakefile(
     'PDL' => '2.088', # =CALC
     'PDL::LinearAlgebra' => 0,
   },
-  TEST_REQUIRES => { "Test::More" => '0.88' },
+  TEST_REQUIRES => {
+    "Test::More" => '0.88',
+    'Test::PDL' => 0,
+  },
   META_MERGE => {
     "meta-spec" => { version => 2 },
     resources => {
@@ -46,18 +49,16 @@ WriteMakefile(
 );
 
 sub MY::postamble {
-        my $mycompiler     = $f77->compiler;
-        my $mycflags       = $f77->cflags;
-	my $orig = pdlpp_postamble(\@pack);
-	$orig =~ s/:\s*nonlinear\.pd/: nonlinear.pd/;
-	$orig .= <<EOF;
+  my $mycompiler     = $f77->compiler;
+  my $mycflags       = $f77->cflags;
+  my $orig = pdlpp_postamble(\@pack);
+  $orig .= <<EOF;
 
 FC = $mycompiler
 FFLAGS = $mycflags -O3 -fPIC
 
 EOF
-
-	$orig .join "\n",map {
+  $orig .join "\n",map {
 ("
 $_\$(OBJ_EXT): $_.f
 	\$(FC) -c -o \$@ \$(FFLAGS) \$<

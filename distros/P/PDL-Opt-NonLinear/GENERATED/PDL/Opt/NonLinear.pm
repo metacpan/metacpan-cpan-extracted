@@ -1,5 +1,5 @@
 #
-# GENERATED WITH PDL::PP! Don't modify!
+# GENERATED WITH PDL::PP from nonlinear.pd! Don't modify!
 #
 package PDL::Opt::NonLinear;
 
@@ -11,7 +11,7 @@ use PDL::Exporter;
 use DynaLoader;
 
 
-   our $VERSION = '0.09';
+   our $VERSION = '0.091';
    our @ISA = ( 'PDL::Exporter','DynaLoader' );
    push @PDL::Core::PP, __PACKAGE__;
    bootstrap PDL::Opt::NonLinear $VERSION;
@@ -22,7 +22,8 @@ use DynaLoader;
 
 
 
-#line 76 "nonlinear.pd"
+
+#line 60 "nonlinear.pd"
 
 use strict;
 use PDL::Ufunc;
@@ -71,7 +72,7 @@ Some routines can handle bounds, so:
     subject to   low <= x <= up
 
 =cut
-#line 75 "NonLinear.pm"
+#line 76 "NonLinear.pm"
 
 
 =head1 FUNCTIONS
@@ -87,8 +88,14 @@ Some routines can handle bounds, so:
 
 =for sig
 
-  Signature: ([io,phys]fx();[io,phys]gx(n);[io,phys]hx(n,n);[io,phys]x(n);int [phys]method();int [io,phys]maxit();int [phys]digits();int [phys]gtype();int [phys] htype();[phys]fscale();[phys]typx(n);[phys]stepmx();[phys]xtol();[phys]gtol();int [phys]print();int [io,phys]ipr();
+ Signature: ([io,phys]fx();[io,phys]gx(n);[io,phys]hx(n,n);[io,phys]x(n);int [phys]method();int [io,phys]maxit();int [phys]digits();int [phys]gtype();int [phys] htype();[phys]fscale();[phys]typx(n);[phys]stepmx();[phys]xtol();[phys]gtol();int [phys]print();int [io,phys]ipr();
       int [t] iwork(n); [t] work(nwork=CALC(8*$SIZE(n))); [t] xtmp(n); SV* f_func;SV* g_func;SV* h_func)
+ Types: (double)
+
+=for usage
+
+ tensoropt($fx, $gx, $hx, $x, $method, $maxit, $digits, $gtype, $htype, $fscale, $typx, $stepmx, $xtol, $gtol, $print, $ipr, $f_func, $g_func, $h_func); # all arguments given
+ $fx->tensoropt($gx, $hx, $x, $method, $maxit, $digits, $gtype, $htype, $fscale, $typx, $stepmx, $xtol, $gtol, $print, $ipr, $f_func, $g_func, $h_func); # method call
 
 =for ref
 
@@ -165,9 +172,13 @@ parameters:
         ones(5),0.5,$xtol,$gtol,2,6,
         \&min_func, \&grad_func, \&hess_func);
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-tensoropt ignores the bad-value flag of the input ndarrays.
+C<tensoropt> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -186,7 +197,13 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: ([io,phys]fx(); [io,phys]gx(n); [io,phys]x(n);[io,phys]diag(n);int [phys]diagco();int [phys]m();int [io,phys]maxit();int [io,phys]maxfc();[phys]eps();[phys]xtol();[phys]gtol();int [phys]print(2);int [io,phys]info(); SV* fg_func;SV* diag_func)
+ Signature: ([io,phys]fx(); [io,phys]gx(n); [io,phys]x(n);[io,phys]diag(n);int [phys]diagco();int [phys]m();int [io,phys]maxit();int [io,phys]maxfc();[phys]eps();[phys]xtol();[phys]gtol();int [phys]print(2);int [io,phys]info(); SV* fg_func;SV* diag_func)
+ Types: (double)
+
+=for usage
+
+ lbfgs($fx, $gx, $x, $diag, $diagco, $m, $maxit, $maxfc, $eps, $xtol, $gtol, $print, $info, $fg_func, $diag_func); # all arguments given
+ $fx->lbfgs($gx, $x, $diag, $diagco, $m, $maxit, $maxfc, $eps, $xtol, $gtol, $print, $info, $fg_func, $diag_func); # method call
 
 =for ref
 
@@ -353,9 +370,13 @@ the routine csrch written by Moré and Thuente.
     lbfgs($fx, $gx, $x, $diag, $diagco, $m, $maxit, $maxfc, $eps, $xtol, $gtol,
         $print,$info,\&fg_func,\&fdiag);
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-lbfgs ignores the bad-value flag of the input ndarrays.
+C<lbfgs> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -374,8 +395,16 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: ([io,phys]fx(); [io,phys]gx(n); [io,phys]x(n);int [phys]m();[phys]bound(n,m=2);int [phys]tbound(n);int [io]maxit();[phys]factr();[phys]pgtol();[phys]gtol();int [phys]print(2);int [io,phys]info();int [o,phys]iv(p=44);[o,phys]v(q=29);
+ Signature: ([io,phys]fx(); [io,phys]gx(n); [io,phys]x(n);int [phys]m();[phys]bound(n,m=2);int [phys]tbound(n);int [io]maxit();[phys]factr();[phys]pgtol();[phys]gtol();int [phys]print(2);int [io,phys]info();int [o,phys]iv(p=44);[o,phys]v(q=29);
       int [t] iwa(niwa=CALC(3*$SIZE(n))); SV* fg_func)
+ Types: (double)
+
+=for usage
+
+ ($iv, $v) = lbfgsb($fx, $gx, $x, $m, $bound, $tbound, $maxit, $factr, $pgtol, $gtol, $print, $info, $fg_func);
+ lbfgsb($fx, $gx, $x, $m, $bound, $tbound, $maxit, $factr, $pgtol, $gtol, $print, $info, $iv, $v, $fg_func);    # all arguments given
+ ($iv, $v) = $fx->lbfgsb($gx, $x, $m, $bound, $tbound, $maxit, $factr, $pgtol, $gtol, $print, $info, $fg_func); # method call
+ $fx->lbfgsb($gx, $x, $m, $bound, $tbound, $maxit, $factr, $pgtol, $gtol, $print, $info, $iv, $v, $fg_func);
 
 =for ref
 
@@ -623,9 +652,13 @@ It uses the limited memory BFGS method.
     lbfgsb($fx, $gx, $x, $m, $bounds, $tbounds, $maxit, $factr, $pgtol, $gtol,
         $print, $info,$iv, $v,\&fg_func);
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-lbfgsb ignores the bad-value flag of the input ndarrays.
+C<lbfgsb> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -644,7 +677,13 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: ([io,phys]fx();[io,phys]x(n);int [io,phys]m();int [io,phys]maxit();int [phys]maxfc();[phys]eps1();[phys]eps2();int [phys]print();int [io,phys]fcnt();int [io,phys]gcnt();[io,phys]pginf();[io,phys]pgtwon();int [io,phys]info(); SV* min_func; SV* grad_func; SV* px_func)
+ Signature: ([io,phys]fx();[io,phys]x(n);int [io,phys]m();int [io,phys]maxit();int [phys]maxfc();[phys]eps1();[phys]eps2();int [phys]print();int [io,phys]fcnt();int [io,phys]gcnt();[io,phys]pginf();[io,phys]pgtwon();int [io,phys]info(); SV* min_func; SV* grad_func; SV* px_func)
+ Types: (double)
+
+=for usage
+
+ spg($fx, $x, $m, $maxit, $maxfc, $eps1, $eps2, $print, $fcnt, $gcnt, $pginf, $pgtwon, $info, $min_func, $grad_func, $px_func); # all arguments given
+ $fx->spg($x, $m, $maxit, $maxfc, $eps1, $eps2, $print, $fcnt, $gcnt, $pginf, $pgtwon, $info, $min_func, $grad_func, $px_func); # method call
 
 =for ref
 
@@ -769,9 +808,13 @@ Final revision 03 JUL 2001 by E.G.Birgin, J.M.Martinez and M.Raydan.
     }
     spg($fx, $a, $m, $maxit, $maxfc, $eps1, $eps2, $print, $fcnt, $gcnt, $pginf, $pgtwon, $info, \&min_func,\&grad, \&pgrad);
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-spg ignores the bad-value flag of the input ndarrays.
+C<spg> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -790,8 +833,14 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: ([io,phys]fx();[io,phys]gx(n);[io,phys]x(n);int [io,phys]maxit();int [io,phys]maxfc();int [phys]cgmaxit();[phys]xtol();[phys]accrcy();[phys]eta();[phys]stepmx();int [phys]print();int [io,phys]info();
+ Signature: ([io,phys]fx();[io,phys]gx(n);[io,phys]x(n);int [io,phys]maxit();int [io,phys]maxfc();int [phys]cgmaxit();[phys]xtol();[phys]accrcy();[phys]eta();[phys]stepmx();int [phys]print();int [io,phys]info();
       [t] work(nwork=CALC(14*$SIZE(n))); SV* fg_func)
+ Types: (double)
+
+=for usage
+
+ lmqn($fx, $gx, $x, $maxit, $maxfc, $cgmaxit, $xtol, $accrcy, $eta, $stepmx, $print, $info, $fg_func); # all arguments given
+ $fx->lmqn($gx, $x, $maxit, $maxfc, $cgmaxit, $xtol, $accrcy, $eta, $stepmx, $print, $info, $fg_func); # method call
 
 =for ref
 
@@ -875,9 +924,13 @@ especially useful when the number of variables (n) is large.
     }
     lmqn($fx, $gx, $x, $maxit, $maxfc, $cgmaxit, $xtol, $accrcy, $eta, $stepmx, $print, $info,\&fg_func);
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-lmqn ignores the bad-value flag of the input ndarrays.
+C<lmqn> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -896,8 +949,14 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: ([io,phys]fx();[io,phys]gx(n);[io,phys]x(n);[phys]bound(n,m=2);int [io,phys]maxit();int [io,phys]maxfc();int [phys]cgmaxit();[phys]xtol();[phys]accrcy();[phys]eta();[phys]stepmx();int [phys]print();int [io,phys]info();
+ Signature: ([io,phys]fx();[io,phys]gx(n);[io,phys]x(n);[phys]bound(n,m=2);int [io,phys]maxit();int [io,phys]maxfc();int [phys]cgmaxit();[phys]xtol();[phys]accrcy();[phys]eta();[phys]stepmx();int [phys]print();int [io,phys]info();
       [t] work(nwork=CALC(14*$SIZE(n))); int [t] ipivot(n); SV* fg_func)
+ Types: (double)
+
+=for usage
+
+ lmqnbc($fx, $gx, $x, $bound, $maxit, $maxfc, $cgmaxit, $xtol, $accrcy, $eta, $stepmx, $print, $info, $fg_func); # all arguments given
+ $fx->lmqnbc($gx, $x, $bound, $maxit, $maxfc, $cgmaxit, $xtol, $accrcy, $eta, $stepmx, $print, $info, $fg_func); # method call
 
 =for ref
 
@@ -989,9 +1048,13 @@ especially useful when the number of variables (n) is large.
     }
     lmqnbc($fx, $gx, $x, $bounds, $maxit, $maxfc, $cgmaxit, $xtol, $accrcy, $eta, $stepmx, $print, $info,\&fg_func);
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-lmqnbc ignores the bad-value flag of the input ndarrays.
+C<lmqnbc> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -1010,8 +1073,14 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: ([io,phys]fx(); [io,phys]gx(n); [io,phys]x(n);int [io,phys]maxit();[phys]eps();[io,phys]xtol();[io,phys]gtol();int [phys]print(2);int [io,phys]info(); int [phys]method();
+ Signature: ([io,phys]fx(); [io,phys]gx(n); [io,phys]x(n);int [io,phys]maxit();[phys]eps();[io,phys]xtol();[io,phys]gtol();int [phys]print(2);int [io,phys]info(); int [phys]method();
       [t] w(n); [t] gold(n); [t] d(n); SV* fg_func)
+ Types: (double)
+
+=for usage
+
+ cgfam($fx, $gx, $x, $maxit, $eps, $xtol, $gtol, $print, $info, $method, $fg_func); # all arguments given
+ $fx->cgfam($gx, $x, $maxit, $eps, $xtol, $gtol, $print, $info, $method, $fg_func); # method call
 
 =for ref
 
@@ -1116,9 +1185,13 @@ pp. 21-42.
     }
     cgfam($fx, $gx, $x, $maxit, $eps, $xtol, $gtol,$print,$info,1,\&fg_func);
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-cgfam ignores the bad-value flag of the input ndarrays.
+C<cgfam> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -1137,7 +1210,13 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: ([io,phys]x(n);int [io,phys]maxit();[phys]rho();[phys]tol(); SV* hooke_func)
+ Signature: ([io,phys]x(n);int [io,phys]maxit();[phys]rho();[phys]tol(); SV* hooke_func)
+ Types: (double)
+
+=for usage
+
+ hooke($x, $maxit, $rho, $tol, $hooke_func); # all arguments given
+ $x->hooke($maxit, $rho, $tol, $hooke_func); # method call
 
 =for ref
 
@@ -1239,9 +1318,13 @@ begin the second minimization.
     $x->hooke($maxit, $rho,$tol,\&test);
     print "Minimum found at $x in $maxit iteration(s)";
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-hooke ignores the bad-value flag of the input ndarrays.
+C<hooke> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -1260,7 +1343,7 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: ([io,phys]fx();[io,phys]gx(n);[io,phys]x(n);[phys]bound(n,m=2);[phys]fmin();int [phys]maxit();int [phys]maxfc();
+ Signature: ([io,phys]fx();[io,phys]gx(n);[io,phys]x(n);[phys]bound(n,m=2);[phys]fmin();int [phys]maxit();int [phys]maxfc();
         int [phys]nearlyq();int [phys]gtype();int [phys]htvtype();int [phys]trtype();int [phys]fmaxit();int [phys]gmaxit();
         int [phys]interpmaxit();int [phys]cgstop();int [phys]cgmaxit();int [phys]qmpmaxit();
         [phys]ftol();[phys]epsgpen();[phys]epsgpsn();[phys]cggtol();[phys]cgitol();[phys]cgftol();
@@ -1273,6 +1356,14 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
         int [o,phys]tnintcnt();int [o,phys] tnexgcnt();int [o,phys]tnexbcnt();int [o,phys]tnintfe();int [o,phys]tnexgfe();int [o,phys]tnexbfe();
         int [phys]print(p);int [phys]ncomp();int [io,phys]info();
           int [t] ind(n); [t] s(n); [t] y(n); [t] d(n); [t] w(nw=CALC(5*$SIZE(n))); SV* f_func; SV* g_func; SV* h_func)
+ Types: (double)
+
+=for usage
+
+ ($gpeucn2, $gpsupn, $iter, $fcnt, $gcnt, $cgcnt, $spgiter, $spgfcnt, $tniter, $tnfcnt, $tnstpcnt, $tnintcnt, $tnexgcnt, $tnexbcnt, $tnintfe, $tnexgfe, $tnexbfe) = gencan($fx, $gx, $x, $bound, $fmin, $maxit, $maxfc, $nearlyq, $gtype, $htvtype, $trtype, $fmaxit, $gmaxit, $interpmaxit, $cgstop, $cgmaxit, $qmpmaxit, $ftol, $epsgpen, $epsgpsn, $cggtol, $cgitol, $cgftol, $qmptol, $delta, $eta, $delmin, $lammin, $lammax, $theta, $gamma, $beta, $sigma1, $sigma2, $nint, $next, $sterel, $steabs, $epsrel, $epsabs, $infty, $print, $ncomp, $info, $f_func, $g_func, $h_func);
+ gencan($fx, $gx, $x, $bound, $fmin, $maxit, $maxfc, $nearlyq, $gtype, $htvtype, $trtype, $fmaxit, $gmaxit, $interpmaxit, $cgstop, $cgmaxit, $qmpmaxit, $ftol, $epsgpen, $epsgpsn, $cggtol, $cgitol, $cgftol, $qmptol, $delta, $eta, $delmin, $lammin, $lammax, $theta, $gamma, $beta, $sigma1, $sigma2, $nint, $next, $sterel, $steabs, $epsrel, $epsabs, $infty, $gpeucn2, $gpsupn, $iter, $fcnt, $gcnt, $cgcnt, $spgiter, $spgfcnt, $tniter, $tnfcnt, $tnstpcnt, $tnintcnt, $tnexgcnt, $tnexbcnt, $tnintfe, $tnexgfe, $tnexbfe, $print, $ncomp, $info, $f_func, $g_func, $h_func);    # all arguments given
+ ($gpeucn2, $gpsupn, $iter, $fcnt, $gcnt, $cgcnt, $spgiter, $spgfcnt, $tniter, $tnfcnt, $tnstpcnt, $tnintcnt, $tnexgcnt, $tnexbcnt, $tnintfe, $tnexgfe, $tnexbfe) = $fx->gencan($gx, $x, $bound, $fmin, $maxit, $maxfc, $nearlyq, $gtype, $htvtype, $trtype, $fmaxit, $gmaxit, $interpmaxit, $cgstop, $cgmaxit, $qmpmaxit, $ftol, $epsgpen, $epsgpsn, $cggtol, $cgitol, $cgftol, $qmptol, $delta, $eta, $delmin, $lammin, $lammax, $theta, $gamma, $beta, $sigma1, $sigma2, $nint, $next, $sterel, $steabs, $epsrel, $epsabs, $infty, $print, $ncomp, $info, $f_func, $g_func, $h_func); # method call
+ $fx->gencan($gx, $x, $bound, $fmin, $maxit, $maxfc, $nearlyq, $gtype, $htvtype, $trtype, $fmaxit, $gmaxit, $interpmaxit, $cgstop, $cgmaxit, $qmpmaxit, $ftol, $epsgpen, $epsgpsn, $cggtol, $cgitol, $cgftol, $qmptol, $delta, $eta, $delmin, $lammin, $lammax, $theta, $gamma, $beta, $sigma1, $sigma2, $nint, $next, $sterel, $steabs, $epsrel, $epsabs, $infty, $gpeucn2, $gpsupn, $iter, $fcnt, $gcnt, $cgcnt, $spgiter, $spgfcnt, $tniter, $tnfcnt, $tnstpcnt, $tnintcnt, $tnexgcnt, $tnexbcnt, $tnintfe, $tnexgfe, $tnexbfe, $print, $ncomp, $info, $f_func, $g_func, $h_func);
 
 =for ref
 
@@ -1780,9 +1871,13 @@ evalhd could be:
     ($tnintfe=null), ($tnexgfe=null), ($tnexbfe=null),	
     $print,5, $info,\&f_func,\&g_func, \&h_func);
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-gencan ignores the bad-value flag of the input ndarrays.
+C<gencan> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -1801,13 +1896,19 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: ([io,phys]fx();[io,phys]gx(n);[io,phys]x(n);[phys]bound(n,m=2);int [io,phys]maxit();int [io,phys]maxfc();
+ Signature: ([io,phys]fx();[io,phys]gx(n);[io,phys]x(n);[phys]bound(n,m=2);int [io,phys]maxit();int [io,phys]maxfc();
         int [phys]nearlyq();int [phys]gtype();int [phys]htvtype();int [phys]trtype();int [phys]fmaxit();int [phys]gmaxit();
         int [phys]interpmaxit();int [phys]cgstop();int [phys]cgmaxit();int [phys]qmpmaxit();
         [phys]ftol();[phys]epsgpen();[phys]epsgpsn();[phys]cggtol();[phys]cgitol();[phys]cgftol();
         [phys]qmptol();[phys]delta();[phys]eta();[phys]delmin();
         int [phys]print(p);int [io,phys]info();
           int [t] ind(n); [t] s(n); [t] y(n); [t] d(n); [t] w(nw=CALC(5*$SIZE(n))); SV* f_func; SV* g_func; SV* h_func)
+ Types: (double)
+
+=for usage
+
+ sgencan($fx, $gx, $x, $bound, $maxit, $maxfc, $nearlyq, $gtype, $htvtype, $trtype, $fmaxit, $gmaxit, $interpmaxit, $cgstop, $cgmaxit, $qmpmaxit, $ftol, $epsgpen, $epsgpsn, $cggtol, $cgitol, $cgftol, $qmptol, $delta, $eta, $delmin, $print, $info, $f_func, $g_func, $h_func); # all arguments given
+ $fx->sgencan($gx, $x, $bound, $maxit, $maxfc, $nearlyq, $gtype, $htvtype, $trtype, $fmaxit, $gmaxit, $interpmaxit, $cgstop, $cgmaxit, $qmpmaxit, $ftol, $epsgpen, $epsgpsn, $cggtol, $cgitol, $cgftol, $qmptol, $delta, $eta, $delmin, $print, $info, $f_func, $g_func, $h_func); # method call
 
 =for ref
 
@@ -2203,9 +2304,13 @@ evalhd could be:
     -1, 0.9, 0.1,
     $print,$info,\&f_func,\&g_func, \&h_func);
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-sgencan ignores the bad-value flag of the input ndarrays.
+C<sgencan> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -2224,8 +2329,16 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: ([io,phys]xrandom(n,m);step(); xtol(); int print();[o]fx();[o]x(n);
+ Signature: ([io,phys]xrandom(n,m);step(); xtol(); int print();[o]fx();[o]x(n);
       [t] u(n); [t] v(n); [t] xv(n); SV* dhc_func)
+ Types: (double)
+
+=for usage
+
+ ($fx, $x) = dhc($xrandom, $step, $xtol, $print, $dhc_func);
+ dhc($xrandom, $step, $xtol, $print, $fx, $x, $dhc_func);    # all arguments given
+ ($fx, $x) = $xrandom->dhc($step, $xtol, $print, $dhc_func); # method call
+ $xrandom->dhc($step, $xtol, $print, $fx, $x, $dhc_func);
 
 =for ref
 
@@ -2289,9 +2402,13 @@ A.I. Technical Report No. 1569 (1994).
     ($fx ,  $ret) = dhc($randomx, $step, $tol,0,\&test);
     print "Minimum found ($fx) at $ret";
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-dhc ignores the bad-value flag of the input ndarrays.
+C<dhc> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -2310,8 +2427,16 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: ([io,phys]x(n);int genmax();int seed();int strategy();
+ Signature: ([io,phys]x(n);int genmax();int seed();int strategy();
         int np();f();cr();inibound_l();inibound_u();int print();[o]fx();[o]cvar(); SV* de_func)
+ Types: (double)
+
+=for usage
+
+ ($fx, $cvar) = de_opt($x, $genmax, $seed, $strategy, $np, $f, $cr, $inibound_l, $inibound_u, $print, $de_func);
+ de_opt($x, $genmax, $seed, $strategy, $np, $f, $cr, $inibound_l, $inibound_u, $print, $fx, $cvar, $de_func);    # all arguments given
+ ($fx, $cvar) = $x->de_opt($genmax, $seed, $strategy, $np, $f, $cr, $inibound_l, $inibound_u, $print, $de_func); # method call
+ $x->de_opt($genmax, $seed, $strategy, $np, $f, $cr, $inibound_l, $inibound_u, $print, $fx, $cvar, $de_func);
 
 =for ref
 
@@ -2412,9 +2537,13 @@ Strategy:
 
     print "Minimum found ($fx) at $x with variance $cvar\n";
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-de_opt ignores the bad-value flag of the input ndarrays.
+C<de_opt> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -2433,10 +2562,18 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 =for sig
 
-  Signature: ([io,phys]x(n);int seed();inibound_l(n);inibound_u(n);
+ Signature: ([io,phys]x(n);int seed();inibound_l(n);inibound_u(n);
     int parameter_type(n); int limit(5); cost_param(4); temperature(3);
     int generic(10);resolution(n);coarse_resolution(n);
     quench_cost(); quench_param(n);int print();[o]fx();[o]tangents(n);[o]curvature(n,n);int [o]info(); SV* asa_func)
+ Types: (double)
+
+=for usage
+
+ ($fx, $tangents, $curvature, $info) = asa_opt($x, $seed, $inibound_l, $inibound_u, $parameter_type, $limit, $cost_param, $temperature, $generic, $resolution, $coarse_resolution, $quench_cost, $quench_param, $print, $asa_func);
+ asa_opt($x, $seed, $inibound_l, $inibound_u, $parameter_type, $limit, $cost_param, $temperature, $generic, $resolution, $coarse_resolution, $quench_cost, $quench_param, $print, $fx, $tangents, $curvature, $info, $asa_func);    # all arguments given
+ ($fx, $tangents, $curvature, $info) = $x->asa_opt($seed, $inibound_l, $inibound_u, $parameter_type, $limit, $cost_param, $temperature, $generic, $resolution, $coarse_resolution, $quench_cost, $quench_param, $print, $asa_func); # method call
+ $x->asa_opt($seed, $inibound_l, $inibound_u, $parameter_type, $limit, $cost_param, $temperature, $generic, $resolution, $coarse_resolution, $quench_cost, $quench_param, $print, $fx, $tangents, $curvature, $info, $asa_func);
 
 =for ref
 
@@ -2590,9 +2727,13 @@ It uses the Adaptive Simulated Annealing (ASA) method.
     $x->hooke($maxit, $rho,$tol,\&test);
     print "Minimum found ".test($x)." at $x in $maxit iteration(s)";
 
+=pod
+
+Broadcasts over its inputs.
+
 =for bad
 
-asa_opt ignores the bad-value flag of the input ndarrays.
+C<asa_opt> ignores the bad-value flag of the input ndarrays.
 It will set the bad-value flag of all output ndarrays if the flag is set for any of the input ndarrays.
 
 =cut
@@ -2608,7 +2749,7 @@ It will set the bad-value flag of all output ndarrays if the flag is set for any
 
 
 
-#line 3749 "nonlinear.pd"
+#line 3725 "nonlinear.pd"
 
 sub rosen{
     my $a = shift;
@@ -3235,7 +3376,7 @@ All rights reserved. This program is free software; you can
 redistribute it and/or modify it under the same terms as Perl itself.
 
 =cut
-#line 3239 "NonLinear.pm"
+#line 3380 "NonLinear.pm"
 
 # Exit with OK status
 

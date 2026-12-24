@@ -8,7 +8,7 @@ use JSON::MaybeXS qw(decode_json);
 use PDL::Core ();
 use PDL::Lite ();
 
-our $VERSION = '0.014';
+our $VERSION = '0.015';
 
 sub new {
     my ($class, %args) = @_;

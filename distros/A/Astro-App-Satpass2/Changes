@@ -1,3 +1,11 @@
+0.060		2026-12-23	T. R. Wyant
+    Update LICENSE-GPL (Gnu GPL 1).
+
+    Add completion for 'spacetrack' command arguments. This requires
+    Astro::SpaceTrack version 0.185.
+
+    Fix output of 'show magnitude_table'.
+
 0.059		2026-09-27	T. R. Wyant
     (Try to) fix zone problems under old Date::Manip on Windows.
 

@@ -1,5 +1,9 @@
 Revision history for Perl extension Perl::APIReference.
 
+0.27  2026-12-23
+  - Fix Windows (MSWin32) subprocess quoting in t/04compat.t by using
+    File::Temp instead of -e with double quotes.
+
 0.26  2026-12-22
   - Pin Sereal::Encoder protocol_version => 4 (compatible with
     Sereal::Decoder 5.004) and regenerate Data.pm blobs.

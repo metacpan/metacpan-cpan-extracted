@@ -12,7 +12,7 @@ BEGIN
     use Data::Dump ();
     use Errno;
     use POSIX ":sys_wait_h";
-    use ok( 'Module::Generic::SharedMem' ) || bail_out( "Unable to load Module::Generic::SharedMem" );
+    use ok( 'Module::Generic::SharedMem' )   || bail_out( "Unable to load Module::Generic::SharedMem" );
     use ok( 'Module::Generic::SharedMemXS' ) || bail_out( "Unable to load Module::Generic::SharedMemXS" );
     our $IS_SUPPORTED = 1;
     if( !Module::Generic::SharedMem->supported ||

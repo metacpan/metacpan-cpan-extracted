@@ -17,7 +17,8 @@ use strict;
 use warnings;
 no warnings 'once';
 
-subtest 'methods' => sub
+# NOTE: Methods
+subtest 'Methods' => sub
 {
     my $ex = Module::Generic::Exception->new;
     isa_ok( $ex, 'Module::Generic::Exception' );
@@ -77,6 +78,7 @@ SKIP:
     is( $ex->cause->id, 1234, 'cause' );
 };
 
+# NOTE: create_class
 subtest 'create_class' => sub
 {
     my $rv = exception My::Exception;
@@ -102,7 +104,8 @@ subtest 'create_class' => sub
 
 };
 
-subtest 'basic exception creation' => sub
+# NOTE: Basic exception creation
+subtest 'Basic exception creation' => sub
 {
     my $e = Module::Generic::Exception->new( 'Something bad happened' );
     isa_ok( $e, 'Module::Generic::Exception' );
@@ -111,7 +114,8 @@ subtest 'basic exception creation' => sub
     # ok( !$e->success, 'success method always returns false' );
 };
 
-subtest 'exception without message' => sub
+# NOTE: Exception without message
+subtest 'Exception without message' => sub
 {
     my $e = Module::Generic::Exception->new;
     isa_ok( $e, 'Module::Generic::Exception' );
@@ -119,7 +123,8 @@ subtest 'exception without message' => sub
     # like( "$e", qr/An unknown error occurred/i, 'Stringification returns default message' );
 };
 
-subtest 'threaded usage' => sub
+# NOTE: Threaded usage
+subtest 'Threaded usage' => sub
 {
     SKIP:
     {
@@ -141,7 +146,8 @@ subtest 'threaded usage' => sub
     }
 };
 
-subtest 'exception as object and string' => sub
+# NOTE: Exception as object and string
+subtest 'Exception as object and string' => sub
 {
     my $e = Module::Generic::Exception->new( 'Mixed usage' );
     my $str = "$e";
@@ -190,4 +196,3 @@ subtest 'exception as object and string' => sub
 done_testing();
 
 __END__
-

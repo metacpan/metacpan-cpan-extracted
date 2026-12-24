@@ -42,18 +42,22 @@ subtest 'a batch mixes served and local answers' => sub {
         cache_size => 0,
         $ENV{VPNDETECTION_API_KEY} ? (api_key => $ENV{VPNDETECTION_API_KEY}) : (),
     );
-    my $answers = $fresh->lookup_batch(['45.83.91.1', '10.0.0.1', '45.83.91.1']);
-    is(scalar keys %$answers, 2, 'the duplicate collapsed');
+    my $answers = $fresh->lookup_batch(['45.83.91.1', '1.1.1.1', '10.0.0.1', '45.83.91.1']);
+    is(scalar keys %$answers, 3, 'the duplicate collapsed');
     is($answers->{'10.0.0.1'}->is_bogon, 1, 'the local answer');
     if ($ENV{VPNDETECTION_API_KEY}) {
-        is($answers->{'45.83.91.1'}->is_vpn, 1, 'the served answer');
+        my $served = $answers->{'45.83.91.1'};
+        ok($served->isa('VPNDetection::Result') || $served->kind eq 'bad_request',
+            'the served answer, or the refusal a free plan gets');
         return;
     }
-    # POST /batch needs a key on a paid plan, so without one every address sent to it is refused.
-    my $refused = $answers->{'45.83.91.1'};
-    isa_ok($refused, 'VPNDetection::Error');
-    is($refused->kind, 'unauthorized', 'a batch without a key is refused');
-    is($refused->status, 401, 'with a 401');
+    # Without a key POST /batch refuses two or more public addresses, and answers one as its lookup.
+    for my $ip ('45.83.91.1', '1.1.1.1') {
+        my $refused = $answers->{$ip};
+        isa_ok($refused, 'VPNDetection::Error', "$ip: a refusal");
+        is($refused->kind, 'unauthorized', "$ip: a batch without a key is refused");
+        is($refused->status, 401, "$ip: with a 401");
+    }
 };
 
 done_testing();

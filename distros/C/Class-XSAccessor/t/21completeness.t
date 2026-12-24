@@ -358,14 +358,19 @@ sub _hi { 'hi' }
 {
   my $err = gensym();
   my $pid = open3(my $in, my $out, $err,
-    $^X, '-Iblib/lib', '-Iblib/arch', '-w', '-e',
-    'require Class::XSAccessor; require Class::XSAccessor::Array; print "OK\n"'
+    $^X, '-Iblib/lib', '-Iblib/arch', '-w',
   );
+  print {$in} "require Class::XSAccessor;\n"
+            . "require Class::XSAccessor::Array;\n"
+            . "print qq{OK\\n};\n";
   close $in;
   local $/;
   my $stdout = <$out>;
   my $stderr = <$err>;
   waitpid($pid, 0);
+  $stdout = '' unless defined $stdout;
+  $stderr = '' unless defined $stderr;
+  $stdout =~ s/\r\n/\n/g;
   is($? >> 8, 0, 'perl -w require exits 0');
   is($stdout, "OK\n", 'perl -w require prints OK');
   is($stderr, '', 'perl -w require emits zero warnings');

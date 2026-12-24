@@ -31,7 +31,7 @@ karr show 12                                         # full card, body included 
 karr edit 12 -a "Cause is in Foo.pm: …" -t           # timestamped note; do this as you learn things
 karr edit 12 --block "needs the API change in k7"    # stuck: say why, keep the claim
 karr edit 12 --unblock
-karr handoff 12 --note "Done: <what changed, how verified>" -t   # to review
+karr handoff 12 --note "Done: <what changed, how verified>" -t --release   # to review; release the claim
 ```
 
 - **Note as you go**, not only at the end: the cause you found, the decision you
@@ -45,13 +45,24 @@ karr handoff 12 --note "Done: <what changed, how verified>" -t   # to review
   runs against that project's current tree, pin the dependency (`cpanfile`,
   `package.json`, …) to the version in that tree — its next release — and hand
   the card on. The pin already says the rest.
-- **Finished?** `handoff` with a note that says what changed and how it was
-  verified. The card is in `review` — that is where your part ends.
+- **Finished?** `handoff --release` with a note that says what changed and how
+  it was verified. It puts the card in `review` and releases your claim; the
+  next person claims it under their own name.
+- **Your notes and your handoff push the board.** That is intended, also when your
+  brief says not to push (that means commits and tags). Do not add `--local-only`.
+  If a write reports a failed push, say so at the top of your report. A
+  "write access … was denied" or "this clone is read-only for the board" means
+  nothing was changed (unless the message names a card that "could not be taken
+  back" and is still only in this clone): fix the access if you may, otherwise
+  report it and stop.
+  A "changes still not on the remote" warning is the cue to run `karr sync` once
+  the remote answers. Never run `karr readonly on`: the clone's maintainer decides that.
 
 ## What you do not do
 
-- `pick`, `move` to another column, `create`, `delete`, `archive`, `sync`, or
-  anything on another card or another board.
+- `pick`, `move` to another column, `create`, `delete`, `archive`, the `karr sync`
+  command, or anything on another card or another board. (The automatic sync
+  inside `edit` and `handoff` is yours and stays on.)
 - Move the card to `done`: `done` means the work is committed and accepted,
   and that is not yours to declare.
 - Take over a claim: if a command says the card is claimed by someone else or

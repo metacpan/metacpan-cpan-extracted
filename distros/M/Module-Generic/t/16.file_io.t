@@ -20,7 +20,8 @@ use strict;
 use warnings;
 my $class= 'Module::Generic::File::IO';
 
-subtest 'file io' => sub
+# NOTE: File io
+subtest 'File io' => sub
 {
     my $all_chars   = join( '', "\r\n", map( chr( $_ ), 1..255 ), "zzz\n\r" );
     my $file        = tempfile( auto_remove => 1 );
@@ -67,6 +68,7 @@ subtest 'file io' => sub
     }
 };
 
+# NOTE: getline
 subtest 'getline' => sub
 {
     my $file = __FILE__;

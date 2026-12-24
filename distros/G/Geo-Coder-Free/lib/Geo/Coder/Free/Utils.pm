@@ -16,11 +16,11 @@ address-normalization helpers used by multiple backends.
 
 =head1 VERSION
 
-Version 0.52
+Version 0.53
 
 =cut
 
-our $VERSION = '0.52';
+our $VERSION = '0.53';
 
 use v5.20;
 use strict;
@@ -101,7 +101,7 @@ Parameters:
 - config: Configuration hash reference (required)
 - logger: Logger object (optional)
 - namespace: Cache namespace (optional)
-- root_dir: Root directory override (optional)
+- root_dir: Root directory override (required for file-based drivers; an existing writable directory)
 
 Returns: CHI cache object
 
@@ -324,6 +324,10 @@ sub _configure_dbi($chi_args, $config, $args, $logger) {
 		croak $error;
 	};
 
+	# CHI::Driver::DBI uses the namespace in the table's name.
+	# Keep to letters, digits and underscores, otherwise tools such as
+	# Database::BI can't open it
+	$chi_args->{namespace} =~ s/\W/_/g;
 	$chi_args->{dbh} = $dbh;
 	$chi_args->{create_table} = $config->{create_table} // 1;
 }

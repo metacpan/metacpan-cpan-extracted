@@ -10,9 +10,13 @@ BEGIN {
 
 use Test2::V0;
 
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use DriverAPITest qw(no_device_reason);
 use CUDA::DriverAPI;
 
-skip_all "CUDA device is not available: $@" unless eval { CUDA::DriverAPI->device };
+my $no_device = no_device_reason();
+skip_all $no_device if defined $no_device;
 
 my $dev    = CUDA::DriverAPI->device;
 my $buffer = $dev->buffer(size => 24);

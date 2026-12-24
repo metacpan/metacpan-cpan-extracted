@@ -1,0 +1,60 @@
+# Copyright (c) 2026 Yuki Kimoto
+# MIT License
+
+class IO::Pipe::End extends IO::Handle {
+  version_from IO::Pipe;
+  
+  use Go::Pipe::End;
+  
+  has go_pipe_end : ro Go::Pipe::End;
+  
+  static method new : IO::Pipe::End ($options : object[] = undef) {
+    
+    my $self = new IO::Pipe::End;
+    
+    $self->init($options);
+    
+    my $go_pipe_end = Go->new_pipe_end($self->{fd});
+    $self->{go_pipe_end} = $go_pipe_end;
+    
+    return $self;
+  }
+  
+  protected method init : void ($options : object[] = undef) {
+    
+    $self->SUPER::init($options);
+  }
+  
+  method sysread : int ($context : Go::Context, $string : mutable string, $length : int = -1, $offset : int = 0) {
+    
+    unless ($self->opened) {
+      die "This pipe end is not opened or already closed.";
+    }
+    
+    my $go_pipe_end = $self->{go_pipe_end};
+    my $read_length = $go_pipe_end->read($context, $string, $length, $offset);
+    
+    return $read_length;
+  }
+  
+  method syswrite : int ($context : Go::Context, $string : string, $length : int = -1, $offset : int = 0) {
+    
+    unless ($self->opened) {
+      die "This pipe end is not opened or already closed.";
+    }
+    
+    my $go_pipe_end = $self->{go_pipe_end};
+    my $write_length = $go_pipe_end->write($context, $string, $length, $offset);
+    
+    return $write_length;
+  }
+  
+  method close : void () {
+    
+    if ($self->opened) {
+      my $go_pipe_end = $self->{go_pipe_end};
+      $go_pipe_end->close;
+    }
+  }
+  
+}

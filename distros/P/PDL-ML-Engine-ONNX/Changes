@@ -1,5 +1,19 @@
 Revision history for PDL-ML-Engine-ONNX
 
+0.018  2026-12-24
+    - ci(windows): install Alien::libonnxruntime configure dep before cpanm --installdeps
+    - ci(windows): run windows-ci in cjacgoog/pdl-ml-ci-windows:5.42-pdl
+    - ci(win32): use cached Strawberry Perl 5.42.3.2 PDL edition
+    - ci(win32): run Windows ONNX job under pwsh with Strawberry Perl
+    - ci: fix workflow configure deps, optional xt guard, and fork irc-notify
+    - docs/build(win32): add MSWin32 build support, README instructions, and CI workflow
+    - Fix MSWin32 MinGW SAL guard, wchar_t paths, and System32 DLL shadowing
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+    - CoreML EP: use the string-option API only on ONNX Runtime 1.21+
+    - feat: expose CoreML EP options via SessionOptionsAppendExecutionProvider
+    - feat: add run_dlpack() to PDL::ML::Engine::ONNX
+    - CoreML EP: use the ML Program model format
+
 0.017  2026-12-11
         - Trim filler wording in documentation.
 

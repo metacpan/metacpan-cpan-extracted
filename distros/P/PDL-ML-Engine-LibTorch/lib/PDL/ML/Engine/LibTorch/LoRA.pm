@@ -7,7 +7,7 @@ use Carp         qw(croak);
 use Scalar::Util qw(blessed);
 use PDL::ML::Engine::LibTorch::Tensor ();
 
-our $VERSION = '0.016';
+our $VERSION = '0.017';
 
 sub new {
     my ($class, %opts) = @_;
@@ -84,6 +84,70 @@ sub state_dict {
         lora_A => $self->{A}->to_pdl,
         lora_B => $self->{B}->to_pdl,
     };
+}
+
+sub load_state_dict {
+    my ($self, $sd, %opts) = @_;
+    croak 'state_dict hashref required' unless ref($sd) eq 'HASH';
+    my $strict = exists $opts{strict} ? $opts{strict} : 1;
+    my @expected = qw(lora_A lora_B);
+    if ($strict) {
+        for my $k (@expected) {
+            croak "missing required key '$k' in LoRA state_dict" unless exists $sd->{$k};
+        }
+        my %ok = map { $_ => 1 } @expected;
+        for my $k (sort keys %$sd) {
+            croak "unexpected key '$k' in LoRA state_dict" unless $ok{$k};
+        }
+    }
+    my $device = $self->{weight}->device;
+    if (exists $sd->{lora_A}) {
+        $self->{A} = PDL::ML::Engine::LibTorch::Tensor->from_pdl(
+            $sd->{lora_A}, device => $device, requires_grad => 1
+        );
+    }
+    if (exists $sd->{lora_B}) {
+        $self->{B} = PDL::ML::Engine::LibTorch::Tensor->from_pdl(
+            $sd->{lora_B}, device => $device, requires_grad => 1
+        );
+    }
+    return $self;
+}
+
+sub save {
+    my ($self, $path) = @_;
+    croak 'checkpoint path required' unless defined $path && length $path;
+    require PDL::IO::Safetensors;
+    my $meta = {
+        format => 'pdl-ml-lora-v1',
+        rank   => '' . $self->{rank},
+        alpha  => '' . $self->{alpha},
+    };
+    PDL::IO::Safetensors::wsafetensors($path, $self->state_dict, $meta);
+    return $path;
+}
+
+sub load {
+    my ($class, $path, %opts) = @_;
+    croak 'PDL::ML::Engine::LibTorch::LoRA->load requires class invocant'
+        unless defined $class && !ref($class);
+    croak 'checkpoint path required' unless defined $path && length $path;
+    croak 'weight => $ndarray is required' unless defined $opts{weight};
+    require PDL::IO::Safetensors;
+    my ($sd, $meta) = PDL::IO::Safetensors::rsafetensors($path);
+    my $legacy = $opts{legacy} ? 1 : 0;
+    if (!$legacy && ($meta->{format} // '') ne 'pdl-ml-lora-v1') {
+        croak 'missing or unsupported LoRA checkpoint format header (pass legacy => 1 for unversioned files)';
+    }
+    my $rank  = $meta->{rank}  // $opts{rank}  // 4;
+    my $alpha = $meta->{alpha} // $opts{alpha} // ($rank * 2.0);
+    my $lora = $class->new(
+        weight => $opts{weight},
+        rank   => $rank,
+        alpha  => $alpha,
+        device => $opts{device} // 'cpu',
+    );
+    return $lora->load_state_dict($sd, strict => 1);
 }
 
 1;

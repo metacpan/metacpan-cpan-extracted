@@ -1,3 +1,8 @@
+0.035     2026-12-24 00:22:42-08:00 America/Los_Angeles
+
+    - Limit each non-blocking get_line_burst_or_data() call to reading about 128 KiB, so a fast writer cannot keep it from returning. Use max_read() to change the limit.
+    - Atomic::Pipe::XS 0.001 is no longer used. Install a newer Atomic::Pipe::XS to keep the XS speed.
+
 0.034     2026-12-22 14:55:17-08:00 America/Los_Angeles
 
     - Remove zstd compression, so compress large payloads yourself and send them with write_message().

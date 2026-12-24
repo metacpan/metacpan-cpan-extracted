@@ -1,0 +1,6 @@
+Revision history for Tree-Indexed
+
+1.00  not yet released
+    - Tree::Indexed: index based trees with XS and Pure-Perl backends
+    - Tree::Indexed::Data and Tree::Indexed::Node: data per node and node objects on Store::Indexed
+    - Tree::Indexed::Simple: the Tree::Simple 1.34 API, passes its tests

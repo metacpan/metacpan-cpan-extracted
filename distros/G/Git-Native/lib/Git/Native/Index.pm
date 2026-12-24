@@ -1,7 +1,7 @@
 # ABSTRACT: A libgit2 index (the staging area), read-only
 
 package Git::Native::Index;
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo;
 use Carp ();
 use Git::Libgit2 qw( GIT_ENOTFOUND );
@@ -111,7 +111,7 @@ Git::Native::Index - A libgit2 index (the staging area), read-only
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -222,7 +222,7 @@ L<Git::Native::Repository>, L<Git::Native::Tree>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-git-native/issues>.
 
 =head1 CONTRIBUTING

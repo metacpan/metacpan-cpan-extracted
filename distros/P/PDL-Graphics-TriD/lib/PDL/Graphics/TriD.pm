@@ -21,7 +21,7 @@ PDL::Graphics::TriD - PDL 3D interface
 
  # Generate a somewhat interesting sequence of surfaces
  $surf1 = (rvals(100, 100) / 50)**2 + sin(xvals(100, 100) / 10);
- $surf2 = sqrt(rvals(zeroes(50,50))/2);
+ $surf2 = sqrt(rvals(50,50)/2);
  $x = sin($surface); $y = cos($surface), $z = $surface;
  $coords = cat($x, $y, $z)->transpose;
  $red = cos(2*$surface); $green = sin($surface); $blue = $surface;
@@ -214,7 +214,7 @@ This is how, and why, the 3D earth in C<demo 3d> arranges its data.
  line3d $coords;
 
  # Draw a regularly-gridded surface:
- $surface = sqrt(rvals(zeroes(50,50))/2);
+ $surface = sqrt(rvals(50,50)/2);
  print "draw a mesh of a regularly-gridded surface using mesh3d\n";
  mesh3d [$surface];
  print "draw a regularly-gridded surface using imag3d\n";
@@ -274,7 +274,7 @@ Implemented by L<PDL::Graphics::TriD::LineStrip>.
 
 Example:
 
- pdl> line3d [sqrt(rvals(zeroes(50,50))/2)]
+ pdl> line3d [sqrt(rvals(50,50)/2)]
  - Lines on surface
  pdl> line3d [$x,$y,$z]
  - Lines over X, Y, Z
@@ -319,9 +319,9 @@ as produced by L<PDL::ImageND/contour_segments>.
 
 3D rendered image plot, defined by a variety of contexts
 
-Implemented by L<PDL::Graphics::TriD::SLattice_S>.
+Implemented by L<PDL::Graphics::TriD::Lattice> defaulting to C<< Shading=>3, Smooth => 1 >>.
 
-The variant, C<imag3d_ns>, is implemented by L<PDL::Graphics::TriD::SLattice>.
+The variant, C<imag3d_ns>, is implemented by L<PDL::Graphics::TriD::Lattice> defaulting to C<< Shading=>2 >>.
 
 =for usage
 
@@ -332,7 +332,7 @@ The variant, C<imag3d_ns>, is implemented by L<PDL::Graphics::TriD::SLattice>.
 
 Example:
 
- pdl> imag3d [sqrt(rvals(zeroes(50,50))/2)], {Lines=>0};
+ pdl> imag3d [sqrt(rvals(50,50)/2)], {Lines=>0};
 
  - Rendered image of surface
 
@@ -356,12 +356,12 @@ Implemented by L<PDL::Graphics::TriD::Lattice>.
 
 Example:
 
- pdl> mesh3d [sqrt(rvals(zeroes(50,50))/2)]
+ pdl> mesh3d [sqrt(rvals(50,50)/2)]
 
  - mesh of surface
 
 Note: a mesh is defined by two sets of lines at
-right-angles (i.e. this is how is differs from
+right-angles (i.e. this is how it differs from
 line3d).
 
 See module documentation for more information on
@@ -369,27 +369,37 @@ contexts and options
 
 =head2 lattice3d
 
+=for usage
+
+ trigrid3d $vertices, $faceidx, [$colours], [{OPTIONS}]
+
 =for ref
 
 alias for mesh3d
 
 =head2 trigrid3d
 
-Show a triangular mesh, giving C<$vertices> and C<$faceidx> which is
+=for ref
+
+Show a triangular mesh.
+
+C<$faceidx> is
 a series of triplets of indices into the vertices, each describing
 one triangle. The order of points matters for the shading - the normal
 vector points towards the clockface if the points go clockwise.
 
+C<$colours> is per vertex.
+
 Options: C<Smooth> (on by default), C<Lines> (off by default),
 C<ShowNormals> (off by default, useful for debugging).
 
-Implemented by L<PDL::Graphics::TriD::STrigrid_S>.
+Implemented by L<PDL::Graphics::TriD::Trigrid>.
 
 =head2 trigrid3d_ns
 
 Like L</trigrid3d>, but without shading or normals.
 
-Implemented by L<PDL::Graphics::TriD::STrigrid>.
+Implemented by L<PDL::Graphics::TriD::Trigrid>.
 
 =head2 points3d
 
@@ -408,7 +418,7 @@ Implemented by L<PDL::Graphics::TriD::Points>.
 
 Example:
 
- pdl> points3d [sqrt(rvals(zeroes(50,50))/2)];
+ pdl> points3d [sqrt(rvals(50,50)/2)];
  - points on surface
 
 See module documentation for more information on
@@ -461,7 +471,7 @@ ways one might want to do this.
 
 e.g.
 
- pdl> $x=sqrt(rvals(zeroes(50,50))/2)
+ pdl> $x=sqrt(rvals(50,50)/2)
  pdl> imagrgb [0.5*sin(8*$x)+0.5,0.5*cos(8*$x)+0.5,0.5*cos(4*$x)+0.5]
 
 =head2 imagrgb3d
@@ -514,7 +524,49 @@ ndarray specifying the contour color and C<$options> is a hash reference to
 a list of options documented below.  Contours can also be coloured by
 value using the set_color_table function.
 
+The C<Labels> option takes an array-ref of integers: the first is
+the interval between contours to label (1 does them all), the second
+is the interval between points on each contour to label.
+
 Implemented by L<PDL::Graphics::TriD::Contours>.
+
+=head2 labels3d
+
+=for ref
+
+Labels at specified 3D coordinates.
+
+Implemented by L<PDL::Graphics::TriD::Labels>.
+
+=for usage
+
+ labels3d ndarray(3,x), \@strings, {OPTIONS}
+ labels3d [CONTEXT], \@strings, {OPTIONS}
+
+=for example
+
+Example:
+
+ pdl> $coords = yvals(3)->append(zeroes 2); labels3d $coords, [0..2]
+
+=head2 arrows3d
+
+=for ref
+
+Lines from and to specified 3D coordinates, with arrowheads.
+
+Implemented by L<PDL::Graphics::TriD::Arrows>.
+
+=for usage
+
+ arrows3d ndarray(3,x), {OPTIONS}
+ arrows3d [CONTEXT], {OPTIONS}
+
+=for example
+
+Example:
+
+ pdl> arrows3d random(3,5), {From=>[0..4], To=>[reverse 0..4]}
 
 =head2 hold3d, release3d
 
@@ -566,7 +618,7 @@ user explicitly presses 'q'.
  do {
 	$c .= nextfunc($c);
 	$o->data_changed;
- } while(!twiddle3d()); # animate one step, then iterate
+ } while !twiddle3d(); # animate one step, then iterate
  keeptwiddling3d();
  twiddle3d(); # wait one last time
 
@@ -600,7 +652,7 @@ without using indices is an Object. That is, if you have a surface,
 each vertex is not an object and neither is each segment of a long
 curve. The whole curve (or a set of curves) is the lowest level Object.
 
-Transformations and groups of Objects are also Objects.
+Groups of Objects are also Objects.
 
 A Window is simply an Object that has subobjects.
 
@@ -622,17 +674,16 @@ There are objects that are not mentioned here; they are either internal
 to PDL3D or in rapidly changing states. If you use them, you do so at
 your own risk.
 
-The syntax C<PDL::Graphics::TriD::Scale(x,y,z)> here means that you create
+The syntax C<PDL::Graphics::TriD::Quaternion(c,x,y,z)> here means that you create
 an object like
 
-	$c = PDL::Graphics::TriD::Scale->new($x,$y,$z);
+	$c = PDL::Graphics::TriD::Quaternion->new($c,$x,$y,$z);
 
 =head2 PDL::Graphics::TriD::LineStrip
 
 This is just a line or a set of lines. The arguments are 3 1-or-more-D
 ndarrays which describe the vertices of a continuous line and an
-optional color ndarray (which is 1-D also and simply
-defines the color between red and blue. This will probably change).
+optional color ndarray.
 
 =head2 PDL::Graphics::TriD::Lines
 
@@ -650,20 +701,13 @@ be relatively memory and execution-time-friendly.
 =head2 PDL::Graphics::TriD::Lattice
 
 This is a 2-D set of points connected by lines in 3-space.
-The constructor takes as arguments 3 2-dimensional ndarrays.
+The constructor takes as arguments 2 3-dimensional ndarrays:
+points and colours.
 
 =head2 PDL::Graphics::TriD::Points
 
 This is simply a set of points in 3-space. Takes as arguments
 the x, y and z coordinates of the points as ndarrays.
-
-=head2 PDL::Graphics::TriD::Scale(x,y,z)
-
-Self-explanatory
-
-=head2 PDL::Graphics::TriD::Translation(x,y,z)
-
-Ditto
 
 =head2 PDL::Graphics::TriD::Quaternion(c,x,y,z)
 
@@ -707,13 +751,13 @@ use PDL::Exporter;
 use PDL::Core '';  # barf
 our @ISA = qw/PDL::Exporter/;
 our @EXPORT_OK = qw/imag3d_ns imag3d line3d mesh3d lattice3d points3d
-  trigrid3d trigrid3d_ns line3d_segs
+  trigrid3d trigrid3d_ns line3d_segs labels3d arrows3d
   contour3d spheres3d describe3d imagrgb imagrgb3d hold3d release3d
   keeptwiddling3d nokeeptwiddling3d close3d
   twiddle3d grabpic3d tridsettings/;
 our %EXPORT_TAGS = (Func=>\@EXPORT_OK);
 our $verbose;
-our $VERSION = '2.102';
+our $VERSION = '2.103';
 
 use PDL::Graphics::TriD::Object;
 use PDL::Graphics::TriD::Window;
@@ -725,94 +769,46 @@ use PDL::ImageND;
 
 # Then, see which display method are we using:
 
-$PDL::Graphics::TriD::device = $PDL::Graphics::TriD::device;
+our $device;
 BEGIN {
-	my $dev = $PDL::Graphics::TriD::device; # First, take it from this variable.
-	$dev ||= $::ENV{PDL_3D_DEVICE};
-        if(!defined $dev) {
-#            warn "Default PDL 3D device is GL (OpenGL):
+  my $dev = $device; # First, take it from this variable.
+  $dev ||= $::ENV{PDL_3D_DEVICE};
+  if (!defined $dev) {
+#    warn "Default PDL 3D device is GL (OpenGL):
 # Set PDL_3D_DEVICE=GL in your environment in order not to see this warning.
 # You must have OpenGL or Mesa installed and the PDL::Graphics::OpenGL extension
 # compiled. Otherwise you will get strange warnings.";
-
-           $dev = "GL";  # default GL works on all platforms now
-        }
-	my $dv;
+    $dev = "GL";  # default GL works on all platforms now
+  }
+  my $dv;
 # The following is just a sanity check.
-	for($dev) {
-		(/^GL$/  and $dv="PDL::Graphics::TriD::GL") or
-		(/^GLpic$/  and $dv="PDL::Graphics::TriD::GL" and $PDL::Graphics::TriD::offline=1) or
-		(/^VRML$/  and $dv="PDL::Graphics::TriD::VRML" and $PDL::Graphics::TriD::offline=1) or
-		(barf "Invalid PDL 3D device '$_' specified!");
-	}
-	my $mod = $dv;
-	$mod =~ s|::|/|g;
-	print "dev = $dev mod=$mod\n" if($verbose);
-	require "$mod.pm";
-	$dv->import;
-        my $verbose;
+  for ($dev) {
+          (/^GL$/  and $dv="PDL::Graphics::TriD::GL") or
+          (/^GLpic$/  and $dv="PDL::Graphics::TriD::GL" and $PDL::Graphics::TriD::offline=1) or
+          (/^VRML$/  and $dv="PDL::Graphics::TriD::VRML" and $PDL::Graphics::TriD::offline=1) or
+          (barf "Invalid PDL 3D device '$_' specified!");
+  }
+  my $mod = $dv;
+  $mod =~ s|::|/|g;
+  print "dev = $dev mod=$mod\n" if $verbose;
+  require "$mod.pm";
+  $dv->import;
+  my $verbose;
 }
 
 # currently only used by VRML backend
-$PDL::Graphics::TriD::Settings = $PDL::Graphics::TriD::Settings;
-sub tridsettings {return $PDL::Graphics::TriD::Settings}
-
-# Allowable forms:
-# x(3,..)  [x(..),y(..),z(..)]
-sub realcoords {
-	my($type,$c) = @_;
-	if(ref $c ne "ARRAY") {
-		if($c->getdim(0) != 3) {
-			barf "If one ndarray given for coordinate, must be (3,...) or have default interpretation";
-		}
-		return $c ;
-	}
-	my @c = @$c;
-	if(!ref $c[0]) {$type = shift @c}
-	if(!@c || @c>3) {
-		barf "Must have 1..3 array members for coordinates";
-	}
-	if(@c == 1 and $type eq "SURF2D") {
-		# surf2d -> this is z axis
-		@c = ($c[0]->xvals,$c[0]->yvals,$c[0]);
-	} elsif(@c == 1 and $type eq "POLAR2D") {
-		my $t = 6.283 * $c[0]->xvals / ($c[0]->getdim(0)-1);
-		my $r = $c[0]->yvals / ($c[0]->getdim(1)-1);
-		@c = ($r * sin($t), $r * cos($t), $c[0]);
-	} elsif(@c == 1 and $type eq "COLOR") {
-		# color -> 1 ndarray = grayscale
-		@c = @c[0,0,0];
-	} elsif(@c == 1 and $type eq "LINE") {
-		@c = ($c[0]->xvals, $c[0], 0);
-	} elsif(@c == 2 and $type eq "LINE") {
-		@c = (@c[0,1], $c[0]->xvals);
-	}
-	# XXX
-	if(@c != 3) {
-		barf("Must have 3 coordinates if no interpretation (here '$type')");
-	}
-	# allow a constant (either pdl or not) to be introduced in one dimension
-	foreach(0..2) {
-	  if(ref($c[$_]) ne "PDL" or $c[$_]->nelem==1){
-	    $c[$_] = $c[$_]*(PDL->ones($c[($_+1)%3]->dims));
-	  }
-	}
-	my $g = PDL::ImageND::combcoords(@c);
-	$g->dump if $PDL::Graphics::TriD::verbose;
-	return $g;
-}
+our $Settings;
+sub tridsettings {$Settings}
 
 sub checkargs {
-	if(ref $_[$#_] eq "HASH" and $PDL::Graphics::TriD::verbose) {
-
-	  print "enter checkargs \n";
-		for(['KeepTwiddling',\&keeptwiddling3d]) {
-		  print "checkargs >$_<\n";
-			if(defined $_[$#_]{$_->[0]}) {
-				&{$_->[1]}(delete $_[$#_]{$_->[0]});
-			}
-		}
-	}
+  return unless ref $_[-1] eq "HASH" and $PDL::Graphics::TriD::verbose;
+  print "enter checkargs \n";
+  for (['KeepTwiddling',\&keeptwiddling3d]) {
+    print "checkargs >$_<\n";
+    if (defined $_[-1]{$_->[0]}) {
+      &{$_->[1]}(delete $_[-1]{$_->[0]});
+    }
+  }
 }
 
 *keeptwiddling3d=*keeptwiddling3d=\&PDL::keeptwiddling3d;
@@ -828,67 +824,72 @@ keeptwiddling3d();
 
 *close3d = *close3d = \&PDL::close3d;
 sub PDL::close3d {
-  return if !ref $PDL::Graphics::TriD::current_window;
-  return if !$PDL::Graphics::TriD::current_window->can('close');
-  $PDL::Graphics::TriD::current_window->close;
+  $PDL::Graphics::TriD::current_window = undef;
 }
 
 sub graph_object {
-	my($obj) = @_;
-	if(!defined $obj or !ref $obj) {
-		barf("Invalid object to TriD::graph_object");
-	}
-	print "graph_object: calling get_new_graph\n" if($PDL::Graphics::TriD::verbose);
-	my $g = get_new_graph();
-	print "graph_object: back from get_new_graph\n" if($PDL::Graphics::TriD::verbose);
-	my $name = $g->add_dataseries($obj);
-	$g->bind_default($name);
-	$g->scalethings();
-	print "ADDED TO GRAPH: '$name'\n" if $PDL::Graphics::TriD::verbose;
-	twiddle_current();
-	return $obj;
+  my($obj) = @_;
+  if (!defined $obj or !ref $obj) {
+    barf("Invalid object to TriD::graph_object");
+  }
+  print "graph_object: calling get_new_graph\n" if $PDL::Graphics::TriD::verbose;
+  my $g = get_new_graph();
+  print "graph_object: back from get_new_graph\n" if $PDL::Graphics::TriD::verbose;
+  my $name = $g->add_dataseries($obj);
+  $g->scalethings();
+  print "ADDED TO GRAPH: '$name'\n" if $PDL::Graphics::TriD::verbose;
+  twiddle_current();
+  $obj;
 }
 
 # Plotting routines that use the whole viewport
 
-*describe3d=*describe3d=\&PDL::describe3d;
-sub PDL::describe3d {
-	require PDL::Graphics::TriD::TextObjects;
-	my ($text) = @_;
-	my $win = PDL::Graphics::TriD::get_current_window();
-	my $imag = PDL::Graphics::TriD::Description->new($text);
-	$win->add_object($imag);
-#	$win->twiddle();
-}
-
 *imagrgb=*imagrgb=\&PDL::imagrgb;
 sub PDL::imagrgb {
-	require PDL::Graphics::TriD::Image;
-	my (@data) = @_; &checkargs;
-	my $win = PDL::Graphics::TriD::get_current_window();
-	my $imag = PDL::Graphics::TriD::Image->new(@data);
-	$win->clear_viewports();
-	$win->current_viewport()->add_object($imag);
-	$win->twiddle();
+  require PDL::Graphics::TriD::Image;
+  my ($color, $opts) = @_; &checkargs;
+  my $win = PDL::Graphics::TriD::get_current_window();
+  $opts //= {};
+  $opts->{FullScreen} = 1;
+  my $imag = PDL::Graphics::TriD::Image->new($color, $opts);
+  $win->clear_viewports();
+  $win->current_viewport()->add_object($imag);
+  $win->twiddle();
 }
 
 # Plotting routines that use the 3D graph
 
+*arrows3d=*arrows3d=\&PDL::arrows3d;
+sub PDL::arrows3d {
+  &checkargs;
+  my $obj = PDL::Graphics::TriD::Arrows->new(@_);
+  print "arrows3d: object is $obj\n" if $PDL::Graphics::TriD::verbose;
+  graph_object($obj);
+}
+
+*labels3d=*labels3d=\&PDL::labels3d;
+sub PDL::labels3d {
+  &checkargs;
+  my $obj = PDL::Graphics::TriD::Labels->new(@_);
+  print "labels3d: object is $obj\n" if $PDL::Graphics::TriD::verbose;
+  graph_object($obj);
+}
+
 # Call: line3d([$x,$y,$z],[$color]);
 *line3d=*line3d=\&PDL::line3d;
 sub PDL::line3d {
-    &checkargs;
-    my $obj = PDL::Graphics::TriD::LineStrip->new(@_);
-    print "line3d: object is $obj\n" if($PDL::Graphics::TriD::verbose);
-    graph_object($obj);
+  &checkargs;
+  my $obj = PDL::Graphics::TriD::LineStrip->new(@_);
+  print "line3d: object is $obj\n" if $PDL::Graphics::TriD::verbose;
+  graph_object($obj);
 }
 
 *line3d_segs=*line3d_segs=\&PDL::line3d_segs;
 sub PDL::line3d_segs {
-    &checkargs;
-    my $obj = PDL::Graphics::TriD::Lines->new(@_);
-    print "line3d_segs: object is $obj\n" if($PDL::Graphics::TriD::verbose);
-    graph_object($obj);
+  &checkargs;
+  my $obj = PDL::Graphics::TriD::Lines->new(@_);
+  print "line3d_segs: object is $obj\n" if $PDL::Graphics::TriD::verbose;
+  graph_object($obj);
 }
 
 *contour3d=*contour3d=\&PDL::contour3d;
@@ -898,55 +899,69 @@ sub PDL::contour3d {
   graph_object(PDL::Graphics::TriD::Contours->new(@_));
 }
 
-# XXX Should enable different positioning...
 *imagrgb3d=*imagrgb3d=\&PDL::imagrgb3d;
 sub PDL::imagrgb3d { &checkargs;
-	require PDL::Graphics::TriD::Image;
-	graph_object(PDL::Graphics::TriD::Image->new(@_));
+  require PDL::Graphics::TriD::Image;
+  graph_object(PDL::Graphics::TriD::Image->new(@_));
 }
 
 *imag3d_ns=*imag3d_ns=\&PDL::imag3d_ns;
+my %imag3d_ns_defs = (Shading => 2);
 sub PDL::imag3d_ns {  &checkargs;
-	graph_object(PDL::Graphics::TriD::SLattice->new(@_));
+  graph_object(_mod_defaults('PDL::Graphics::TriD::Lattice', \%imag3d_ns_defs, @_));
 }
 
 *imag3d=*imag3d=\&PDL::imag3d;
+my %imag3d_defs = (Shading => 3, Smooth => 1);
 sub PDL::imag3d { &checkargs;
-	graph_object(PDL::Graphics::TriD::SLattice_S->new(@_));
+  graph_object(_mod_defaults('PDL::Graphics::TriD::Lattice', \%imag3d_defs, @_));
 }
 
+sub _mod_defaults {
+  my ($class, $mods, @args) = @_;
+  my $options = ref($args[-1]) eq 'HASH'
+    ? { %$mods, %{ pop(@args) } } # user overrides defaults
+    : { %{ $class->get_valid_options }, %$mods }; # we override class defaults
+  $class->new(@args, $options);
+}
 *trigrid3d=*trigrid3d=\&PDL::trigrid3d;
-sub PDL::trigrid3d { &checkargs;
-  graph_object(PDL::Graphics::TriD::STrigrid_S->new(@_)); }
+sub PDL::trigrid3d {
+  &checkargs;
+  graph_object(_mod_defaults('PDL::Graphics::TriD::Trigrid', {}, @_));
+}
 
+my %trigrid3d_ns_defs = (Lines => 1, Smooth => 0, Shading => 0);
 *trigrid3d_ns=*trigrid3d_ns=\&PDL::trigrid3d_ns;
-sub PDL::trigrid3d_ns { &checkargs;
-  graph_object(PDL::Graphics::TriD::STrigrid->new(@_)); }
+sub PDL::trigrid3d_ns {
+  &checkargs;
+  graph_object(_mod_defaults('PDL::Graphics::TriD::Trigrid', \%trigrid3d_ns_defs, @_));
+}
 
 *mesh3d=*mesh3d=\&PDL::mesh3d;
 *lattice3d=*lattice3d=\&PDL::mesh3d;
 *PDL::lattice3d=*PDL::lattice3d=\&PDL::mesh3d;
+my %mesh3d_defs = (Shading => 0);
 sub PDL::mesh3d { &checkargs;
-	graph_object(PDL::Graphics::TriD::Lattice->new(@_));
+  graph_object(_mod_defaults('PDL::Graphics::TriD::Lattice', \%mesh3d_defs, @_));
 }
 
 *points3d=*points3d=\&PDL::points3d;
 sub PDL::points3d { &checkargs;
-	graph_object(PDL::Graphics::TriD::Points->new(@_));
+  graph_object(PDL::Graphics::TriD::Points->new(@_));
 }
 
 *spheres3d=*spheres3d=\&PDL::spheres3d;
 sub PDL::spheres3d { &checkargs;
-	graph_object(PDL::Graphics::TriD::Spheres->new(@_));
+  graph_object(PDL::Graphics::TriD::Spheres->new(@_));
 }
 
 *grabpic3d=*grabpic3d=\&PDL::grabpic3d;
 sub PDL::grabpic3d {
-	my $win = PDL::Graphics::TriD::get_current_window();
-	barf "backend doesn't support grabbing the rendered scene"
-	  unless $win->can('read_picture');
-	my $pic = $win->read_picture();
-	return ($pic->float) / 255;
+  my $win = PDL::Graphics::TriD::get_current_window();
+  barf "backend doesn't support grabbing the rendered scene"
+    unless $win->can('read_picture');
+  my $pic = $win->read_picture();
+  return ($pic->float) / 255;
 }
 
 $PDL::Graphics::TriD::only_one = 1;
@@ -957,119 +972,37 @@ sub PDL::release3d {$PDL::Graphics::TriD::only_one = 1;}
 *release3d=*release3d=\&PDL::release3d;
 
 sub get_new_graph {
-    print "get_new_graph: calling PDL::Graphics::TriD::get_current_window...\n" if($PDL::Graphics::TriD::verbose);
-	my $win = PDL::Graphics::TriD::get_current_window();
-    print "get_new_graph: calling get_current_graph...\n" if($PDL::Graphics::TriD::verbose);
-	my $g = get_current_graph($win);
-    print "get_new_graph: back get_current_graph returned $g...\n" if($PDL::Graphics::TriD::verbose);
-	if ($PDL::Graphics::TriD::only_one) {
-		$g->clear_data;
-		$win->clear_viewport;
-	}
-	$g->default_axes;
-	$win->add_object($g);
-	return $g;
+  print "get_new_graph: calling PDL::Graphics::TriD::get_current_window...\n" if $PDL::Graphics::TriD::verbose;
+  my $win = PDL::Graphics::TriD::get_current_window();
+  print "get_new_graph: calling get_current_graph...\n" if $PDL::Graphics::TriD::verbose;
+  my $g = get_current_graph($win);
+  print "get_new_graph: back get_current_graph returned $g...\n" if $PDL::Graphics::TriD::verbose;
+  if ($PDL::Graphics::TriD::only_one) {
+    $g->clear_data;
+    $win->clear_viewport;
+  }
+  $g->default_axes;
+  $win->add_object($g);
+  $g;
 }
 
 sub get_current_graph {
-   my $win = shift;
-	my $g = $win->current_viewport()->graph();
-	if(!defined $g) {
-		$g = PDL::Graphics::TriD::Graph->new;
-		$g->default_axes();
-		$win->current_viewport()->graph($g);
-	}
-	return $g;
+  my $win = shift;
+  my $g = $win->current_viewport()->graph();
+  if (!defined $g) {
+    $g = PDL::Graphics::TriD::Graph->new;
+    $g->default_axes();
+    $win->current_viewport()->graph($g);
+  }
+  $g;
 }
 
 sub get_current_window {
-  my $opts = shift @_;
-  my $win = $PDL::Graphics::TriD::current_window;
-
-  if(!defined $win) {
-	 print "get_current_window - creating window...\n" if($PDL::Graphics::TriD::verbose);
-	 $PDL::Graphics::TriD::current_window = $win = PDL::Graphics::TriD::Window->new($opts);
-
-	 print "get_current_window - calling set_material...\n" if($PDL::Graphics::TriD::verbose);
-	 $win->set_material(PDL::Graphics::TriD::Material->new);
-  }
-  return $PDL::Graphics::TriD::current_window;
+  print "get_current_window - creating window...\n" if $PDL::Graphics::TriD::verbose and !defined $PDL::Graphics::TriD::current_window;
+  $PDL::Graphics::TriD::current_window //= PDL::Graphics::TriD::Window->new(@_);
 }
 
 sub twiddle_current { get_current_window()->twiddle() }
-
-###################################
-#
-#
-package PDL::Graphics::TriD::Material;
-
-sub new {
-  my ($type,%ops) = @_;
-  my $this = bless {}, $type;
-  for (['Shine',40],
-       ['Specular',[1,1,0.3,0]],
-       ['Ambient',[0.3,1,1,0]],
-       ['Diffuse',[1,0.3,1,0]],
-       ['Emissive',[0,0,0]]) {
-    if (!defined $ops{$_->[0]}) {
-      $this->{$_->[0]} = $_->[1];
-    } else {
-      $this->{$_->[0]} = $ops{$_->[0]};
-    }
-  }
-  return $this;
-}
-
-package PDL::Graphics::TriD::BoundingBox;
-use base qw/PDL::Graphics::TriD::Object/;
-use fields qw/Box/;
-
-sub new {
-  my($type,$x0,$y0,$z0,$x1,$y1,$z1) = @_;
-  my $this = $type->SUPER::new();
-  $this->{Box} = [$x0,$y0,$z0,$x1,$y1,$z1];
-}
-
-sub normalize {my($this,$x0,$y0,$z0,$x1,$y1,$z1) = @_;
-	$this = $this->{Box};
-	my $trans = PDL::Graphics::TriD::Transformation->new();
-	my $sx = ($x1-$x0)/($this->[3]-$this->[0]);
-	my $sy = ($y1-$y0)/($this->[4]-$this->[1]);
-	my $sz = ($z1-$z0)/($this->[5]-$this->[2]);
-	$trans->add_transformation(
-		PDL::Graphics::TriD::Translation->new(
-			($x0-$this->[0]*$sx),
-			($y0-$this->[1]*$sy),
-			($z0-$this->[2]*$sz)
-		));
-	$trans->add_transformation(PDL::Graphics::TriD::Scale->new($sx,$sy,$sz));
-	return $trans;
-}
-
-package PDL::Graphics::TriD::OneTransformation;
-use fields qw/Args/;
-
-sub new {
-  my($type,@args) = @_;
-  my $this = fields::new($type);
-  $this->{Args} = [@args];
-  $this;
-}
-
-package PDL::Graphics::TriD::Scale;
-use base qw/PDL::Graphics::TriD::OneTransformation/;
-
-package PDL::Graphics::TriD::Translation;
-use base qw/PDL::Graphics::TriD::OneTransformation/;
-
-
-package PDL::Graphics::TriD::Transformation;
-use base qw/PDL::Graphics::TriD::Object/;
-
-sub add_transformation {
-	my($this,$trans) = @_;
-	push @{$this->{Transforms}},$trans;
-}
 
 =head1 AUTHOR
 

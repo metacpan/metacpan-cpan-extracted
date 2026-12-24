@@ -9,7 +9,7 @@ use parent qw{ Astro::App::Satpass2::ParseTime::Date::Manip };
 
 use Astro::App::Satpass2::Utils qw{ load_package @CARP_NOT };
 
-our $VERSION = '0.059';
+our $VERSION = '0.060';
 
 my $invalid;
 
@@ -73,7 +73,7 @@ sub tz {
 	my $dm = $self->_get_dm_field( 'object' );
 	defined $zone and '' ne $zone
 	    or $zone = $self->_get_dm_field( 'default_zone' );
-	_normalize_zone( $zone ); 
+	_normalize_zone( $zone );
 	$dm->config( setdate => "zone,$zone" );
     }
     return $self->SUPER::tz( @args );

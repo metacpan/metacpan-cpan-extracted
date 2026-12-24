@@ -7,7 +7,7 @@ use warnings;
 
 use Astro::App::Satpass2::Utils qw{ ARRAY_REF @CARP_NOT };
 
-our $VERSION = '0.059';
+our $VERSION = '0.060';
 
 sub new {
     my ( $class, $array ) = @_;

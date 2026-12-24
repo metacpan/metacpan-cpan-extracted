@@ -1,0 +1,12 @@
+FROM debian:sid
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y perl cpanminus make pdl \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src/PDL-ML-Agent
+COPY PDL/PDL-ML-Agent/ .
+RUN cpanm --installdeps . \
+ && perl Makefile.PL \
+ && make \
+ && make test \
+ && make install
+RUN perl -MPDL::ML::Agent -e 'my $t = PDL::ML::Agent::ToolRegistry->new; my $c = PDL::ML::Agent::Context->new(system => "ok"); die unless $t && $c'

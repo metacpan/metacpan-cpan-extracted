@@ -1,6 +1,6 @@
 # NAME
 
-CUDA::DriverAPI - CUDA bindings for Perl using CUDA Driver API
+CUDA::DriverAPI - Run CUDA kernels from Perl with the CUDA Driver API and NVRTC
 
 # SYNOPSIS
 
@@ -64,6 +64,11 @@ The objects are:
 
     Page-locked host memory for asynchronous copies.
 
+- [CUDA::DriverAPI::Memory](https://metacpan.org/pod/CUDA%3A%3ADriverAPI%3A%3AMemory)
+
+    The methods both kinds of buffer share (`write`, `read`, the array
+    conversions).
+
 - [CUDA::DriverAPI::Stream](https://metacpan.org/pod/CUDA%3A%3ADriverAPI%3A%3AStream), [CUDA::DriverAPI::Event](https://metacpan.org/pod/CUDA%3A%3ADriverAPI%3A%3AEvent)
 
     Queues of device work that may overlap, and markers in them for ordering and
@@ -100,7 +105,8 @@ The objects are:
 - `CUDA::DriverAPI->driver_version`
 
     The CUDA version the driver supports, as `($major, $minor)`, e.g.
-    `(13, 0)`.
+    `(13, 0)`. Call it, like every method returning such a pair, in list
+    context: in scalar context it returns the minor version only.
 
 - `CUDA::DriverAPI->nvrtc_version`
 

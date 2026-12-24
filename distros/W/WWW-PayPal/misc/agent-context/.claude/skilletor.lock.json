@@ -1,0 +1,156 @@
+{
+  "rules/agent-delegation": {
+    "source": "getty",
+    "version": "git:3243154",
+    "files": {
+      "rules/.local.agent-delegation.md": "sha256:c9aa63a1e91c97292236fdb6fe4b03e51138dc7dd9f3babad2c92f9717bc683a"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
+  },
+  "rules/board-karr": {
+    "source": "getty",
+    "version": "git:3243154",
+    "files": {
+      "rules/.local.board-karr.md": "sha256:c0707aa5fba7f9d189c3d0aa981da5aa5f8e0a7bd9cecb66596213e5e9f1c97a"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
+  },
+  "rules/engineering-discipline": {
+    "source": "getty",
+    "version": "git:3243154",
+    "files": {
+      "rules/.local.engineering-discipline.md": "sha256:98de7fadd379661d2fb93bf07ad2ba3593c092415990f07c9ffd90f99fcae72f"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
+  },
+  "rules/getty-cpan-release": {
+    "source": "getty",
+    "version": "git:3243154",
+    "files": {
+      "rules/.local.getty-cpan-release.md": "sha256:f0a3fb481dc5ca68179b17eaf36a85f76c5b709fd66e1b9bbb19f500f7189738"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
+  },
+  "rules/git-shared-tree": {
+    "source": "getty",
+    "version": "git:3243154",
+    "files": {
+      "rules/.local.git-shared-tree.md": "sha256:6f37d4654860e8061c1a73d2060b8a3621b687ca3fb9e6e8984e15692820f7e4"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
+  },
+  "rules/publish-gate": {
+    "source": "getty",
+    "version": "git:3243154",
+    "files": {
+      "rules/.local.publish-gate.md": "sha256:bf79dc305283021e7b35f1c89df695d558da0062e6887c38e6dbbb945dc7ee65"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
+  },
+  "skills/getty-git-commit-style": {
+    "source": "getty",
+    "version": "git:3243154",
+    "files": {
+      "skills/getty-git-commit-style/.gitignore": "sha256:fc8e72cc019d4536c45df00567078e36003f1d7183747e03283549741c3424c9",
+      "skills/getty-git-commit-style/SKILL.md": "sha256:b625bf53ee262cccb2c0c6141c019c385bbfb4a52ab27f94e5a39bd5c5c64adf"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
+  },
+  "skills/getty-git-usage": {
+    "source": "getty",
+    "version": "git:3243154",
+    "files": {
+      "skills/getty-git-usage/.gitignore": "sha256:fc8e72cc019d4536c45df00567078e36003f1d7183747e03283549741c3424c9",
+      "skills/getty-git-usage/SKILL.md": "sha256:b17f0af528878bd5d977eb442dac04522212336793a51168f17b760a4ae31715"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
+  },
+  "skills/getty-perl-core": {
+    "source": "getty",
+    "version": "git:3243154",
+    "files": {
+      "skills/getty-perl-core/.gitignore": "sha256:fc8e72cc019d4536c45df00567078e36003f1d7183747e03283549741c3424c9",
+      "skills/getty-perl-core/SKILL.md": "sha256:204d50a28c1c8216845efc649aa7e4c0184c61c57aa0c72cc1898ce2889d7ed1",
+      "skills/getty-perl-core/references/dbic.md": "sha256:ab308272fa65891d02fa1a36326f6fe7c5972ce95fa4323c1cb36e08cf519627"
+    }
+  },
+  "skills/getty-perl-moo": {
+    "source": "getty",
+    "version": "git:3243154",
+    "files": {
+      "skills/getty-perl-moo/.gitignore": "sha256:fc8e72cc019d4536c45df00567078e36003f1d7183747e03283549741c3424c9",
+      "skills/getty-perl-moo/SKILL.md": "sha256:cef5be74d98ce708167760428282dcabb21a737b40325c6363918efe343ef923"
+    }
+  },
+  "skills/getty-perl-pod": {
+    "source": "getty",
+    "version": "git:3243154",
+    "files": {
+      "skills/getty-perl-pod/.gitignore": "sha256:fc8e72cc019d4536c45df00567078e36003f1d7183747e03283549741c3424c9",
+      "skills/getty-perl-pod/SKILL.md": "sha256:dd50f70d7068d3ca065a878069432448264a670481c1ecb3e74fa8e8f1192dd1"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
+  },
+  "skills/getty-perl-release-author-getty": {
+    "source": "getty",
+    "version": "git:3243154",
+    "files": {
+      "skills/getty-perl-release-author-getty/.gitignore": "sha256:fc8e72cc019d4536c45df00567078e36003f1d7183747e03283549741c3424c9",
+      "skills/getty-perl-release-author-getty/SKILL.md": "sha256:c22c712967b0ba70f2a0e4e7e21be73c08a1db3d49bc04e1dc781820e0763654",
+      "skills/getty-perl-release-author-getty/references/bundle-options.md": "sha256:86eaddc79ba44a5b506618089cdb5357eb6c2b844d80a7d61c5ac37c7771b89f",
+      "skills/getty-perl-release-author-getty/references/license.md": "sha256:760c409fbcde166df6f730120e87f35438c35d776152d865836de2049a6a486e"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
+  },
+  "skills/kanban-issues-karr-coordination": {
+    "source": "karr",
+    "version": "git:4d159f4",
+    "files": {
+      "skills/kanban-issues-karr-coordination/.gitignore": "sha256:fc8e72cc019d4536c45df00567078e36003f1d7183747e03283549741c3424c9",
+      "skills/kanban-issues-karr-coordination/SKILL.md": "sha256:9e7bbe5bd7089a73a816a346fd811970a224c95cec1b43ecc06d6925660955a6",
+      "skills/kanban-issues-karr-coordination/references/cards.md": "sha256:ed1ed17fdffa756e8ee8ff5d72a3a22c3e414abdaadc9b0fc0ba08e176d95340",
+      "skills/kanban-issues-karr-coordination/references/claims.md": "sha256:03f280116d0fc2be157694fda339988928956b59da9bbad35412d60a4abfebad",
+      "skills/kanban-issues-karr-coordination/references/config.md": "sha256:1220e5d2069af5b760fc76572dbedeccda00f0ee51c3c770040a454671c15430",
+      "skills/kanban-issues-karr-coordination/references/cross-board.md": "sha256:7ece9e04470ebcd738dbd20b4ea372cbb730de10af27ab33ce0eb068be453a8d",
+      "skills/kanban-issues-karr-coordination/references/queries.md": "sha256:0c4c38c7aa36f050a61f4abdc79a2531b58b0148e57ca9e56581a31a5e9d63c8",
+      "skills/kanban-issues-karr-coordination/references/setup.md": "sha256:d90667962ec6301eb994d5a463f9441979711c031e67073dac3f98d584983a61",
+      "skills/kanban-issues-karr-coordination/references/storage.md": "sha256:48d1b3666639afc7ef7b4c88355433111e878b65598b072bfdbaba8bc823c763"
+    }
+  },
+  "skills/kanban-issues-karr-ticket": {
+    "source": "karr",
+    "version": "git:4d159f4",
+    "files": {
+      "skills/kanban-issues-karr-ticket/.gitignore": "sha256:fc8e72cc019d4536c45df00567078e36003f1d7183747e03283549741c3424c9",
+      "skills/kanban-issues-karr-ticket/SKILL.md": "sha256:bba9c916a0a2160d353ecff0595f8d7871de2273dc8e309efb726bf855280d5f"
+    }
+  },
+  "skills/perl-release-dist-ini": {
+    "source": "getty",
+    "version": "git:3243154",
+    "files": {
+      "skills/perl-release-dist-ini/.gitignore": "sha256:fc8e72cc019d4536c45df00567078e36003f1d7183747e03283549741c3424c9",
+      "skills/perl-release-dist-ini/SKILL.md": "sha256:93dc866ee4b600f9cade36be7fb11234c4a90054be1e83a2e95975abb463f2bc"
+    }
+  }
+}

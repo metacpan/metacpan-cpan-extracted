@@ -16,7 +16,7 @@ use Scalar::Util ();
 use VPNDetection::Error;
 use VPNDetection::OauthError;
 
-our $VERSION = '4.1.3';
+our $VERSION = '4.1.4';
 
 use constant DEVICE_CODE_GRANT => 'urn:ietf:params:oauth:grant-type:device_code';
 # The only PKCE method the server accepts.
@@ -470,18 +470,17 @@ VPNDetection::Oauth - sign a person in with OAuth
 
 =head1 DESCRIPTION
 
-A program running on the person's own machine lets them sign in with a browser
-and pick one of their API keys, instead of asking them to paste it: the device
-flow. An app that can take a browser redirect signs them in there instead: the
-authorization code flow, with a PKCE pair made for that one sign-in. Reached
-through L<VPNDetection/oauth>.
+A program signs a person in with their browser instead of asking them to paste
+an API key. Only a client VPNDetection registered, such as its CLI, can use the
+device flow, in which the person picks one of their keys for the program. Any
+other app uses the authorization code flow, with a PKCE pair made for that one
+sign-in, and its client ID is the https URL of a client metadata document it
+serves, or the ID that registering returns. Reached through
+L<VPNDetection/oauth>.
 
-Every method takes a client ID, issued on request from support@vpndetection.io;
-for the authorization code flow it can also be the https URL of a client
-metadata document the app serves. None of these requests carries the client's
-API key, and none needs one. Every method that sends a request takes a per-call
-C<timeout> in seconds, bounding each request it sends, and has a C<_p> twin
-returning a L<Mojo::Promise>.
+None of these requests carries the client's API key, and none needs one. Every
+method that sends a request takes a per-call C<timeout> in seconds, bounding
+each request it sends, and has a C<_p> twin returning a L<Mojo::Promise>.
 
 Answers are hash references keyed by the wire names. A member the server did not
 send has no key at all, and an empty C<scope> is present.

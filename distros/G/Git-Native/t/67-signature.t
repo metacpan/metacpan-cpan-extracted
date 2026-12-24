@@ -1,3 +1,4 @@
+#!/usr/bin/env perl
 use Test2::V0;
 use lib 't/lib';
 use TestRepo;
@@ -102,9 +103,8 @@ subtest 'the default signature is what commit_create writes' => sub {
   # from_handle (that would free it), so the fields are peeked here instead.
   my $author = Git::Libgit2::FFI::git_commit_author( $commit->_handle );
   ok $author, 'the commit has an author signature';
-  my ( $name_ptr, $email_ptr )
-    = unpack 'Q Q', Git::Libgit2::FFI::ffi->cast( 'opaque', 'string(16)', $author );
   my $ffi = Git::Libgit2::FFI::ffi();
+  my ( $name_ptr, $email_ptr ) = @{ $ffi->cast( 'opaque', 'opaque[2]', $author ) };
 
   is $ffi->cast( 'opaque', 'string', $name_ptr ), $NAME,
     'the commit author name is the configured one';

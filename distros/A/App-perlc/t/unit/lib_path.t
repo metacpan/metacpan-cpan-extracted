@@ -5,13 +5,12 @@ use warnings;
 
 use Test2::V0;
 
-plan 3;
+plan 2;
 
 use FindBin qw($Bin);
 use lib "$Bin/../lib", "$Bin/../../lib";
 
 use App::perlc::LibPath;
-use App::perlc::Path qw(path);
 
 use Local::NamedArgs;
 
@@ -41,24 +40,15 @@ subtest 'lib_path and given_lib_path before set_lib_path' => sub {
     }
 };
 
-subtest 'set_lib_path(given_lib_path => ?)' => sub {
-    plan 3;
-
-    App::perlc::LibPath::set_lib_path( given_lib_path => 'lib' );
-
-    is( App::perlc::LibPath::given_lib_path(), 'lib',                            'given_lib_path is as given' );
-    is( App::perlc::LibPath::lib_path(),       path('lib')->realpath->stringify, 'lib_path is its real path, as a string' );
-
-    App::perlc::LibPath::set_lib_path( given_lib_path => undef );
-
-    ok( dies { App::perlc::LibPath::lib_path() }, 'undef unsets it' );
-};
-
 subtest 'set_lib_path(given_lib_path => ?, lib_path => ?)' => sub {
-    plan 2;
+    plan 3;
 
     App::perlc::LibPath::set_lib_path( given_lib_path => 'lib', lib_path => '/elsewhere/lib' );
 
     is( App::perlc::LibPath::given_lib_path(), 'lib',            'given_lib_path is as given' );
-    is( App::perlc::LibPath::lib_path(),       '/elsewhere/lib', 'lib_path is as passed, not worked out' );
+    is( App::perlc::LibPath::lib_path(),       '/elsewhere/lib', 'lib_path is as passed' );
+
+    App::perlc::LibPath::set_lib_path( given_lib_path => undef, lib_path => undef );
+
+    ok( dies { App::perlc::LibPath::lib_path() }, 'undef unsets it' );
 };

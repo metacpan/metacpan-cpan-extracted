@@ -1,23 +1,22 @@
 # ABSTRACT: A Git author/committer signature
 
 package Git::Native::Signature;
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo;
 use Carp ();
 use Git::Libgit2::FFI ();
 use Git::Native::Error qw( check_rc );
+use Git::Native::Layout ();
 
 has name  => ( is => 'ro', required => 1 );
 has email => ( is => 'ro', required => 1 );
 has when  => ( is => 'ro' );                # epoch seconds; default = now
 has offset => ( is => 'ro', default => 0 ); # minutes
 
-# git_signature layout on a 64-bit host:
-#   typedef struct { char *name; char *email; git_time when; } git_signature;
-#   typedef struct { git_time_t time; int offset; char sign; } git_time;
-# giving  0 = char *name, 8 = char *email, 16 = int64 time, 24 = int offset.
-# Stable since libgit2 1.0; re-verified empirically against 1.5.1.
-use constant SIG_HEADER_SIZE => 28;   # through git_time.offset; .sign unused
+# git_signature: { char *name; char *email; git_time when; } with
+# git_time { int64 time; int offset; char sign; }. The two pointers shrink with
+# the platform, git_time_t stays 64 bit; Git::Native::Layout derives where each
+# field sits (64-bit: 16 = time, 24 = offset).
 
 # Underlying git_signature*; allocated lazily, freed in DESTROY.
 has _handle => (
@@ -50,8 +49,14 @@ sub from_handle {
   my ( $class, $ptr ) = @_;
   Carp::croak 'from_handle: null pointer' unless $ptr;
   my $ffi = Git::Libgit2::FFI::ffi();
-  my ( $name_ptr, $email_ptr, $when, $offset )
-    = unpack 'Q Q q l', $ffi->cast( 'opaque', 'string(' . SIG_HEADER_SIZE . ')', $ptr );
+  my $l   = Git::Native::Layout::default();
+  my $p   = $l->{ptr_size};
+  my $raw = $ffi->cast( 'opaque', 'string(' . $l->{signature_size} . ')', $ptr );
+  my $name_ptr  = Git::Native::Layout::unpack_ptr( substr $raw, 0,  $p );
+  my $email_ptr = Git::Native::Layout::unpack_ptr( substr $raw, $p, $p );
+  # git_time_t is 64 bit even where perl's integers are not.
+  my $when   = Git::Native::Layout::unpack_int64( substr $raw, $l->{signature_time}, 8 );
+  my $offset = unpack 'l', substr $raw, $l->{signature_offset}, 4;
   return $class->new(
     name    => $ffi->cast( 'opaque', 'string', $name_ptr ),
     email   => $ffi->cast( 'opaque', 'string', $email_ptr ),
@@ -81,7 +86,7 @@ Git::Native::Signature - A Git author/committer signature
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -137,7 +142,7 @@ L<Git::Native::Repository>, L<Git::Native::Commit>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-git-native/issues>.
 
 =head1 CONTRIBUTING

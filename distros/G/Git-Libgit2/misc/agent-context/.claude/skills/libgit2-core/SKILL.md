@@ -91,8 +91,8 @@ Use `prove -lr t/` or `dzil test` to run the whole suite. Reserve non-`-r`
 
 ## Bound surface
 
-`README.md` § "Bound surface" is the authoritative, grouped list of every
-attached function (236 as of 0.007) and is kept in step with `_attach_all()`.
+`docs/bound-surface.md` is the authoritative, grouped list of every
+attached function (237 as of 0.009) and is kept in step with `_attach_all()`.
 Remaining surface is catalogued in `TODO.md` as **Group B** (high-value,
 complete-the-CPAN-release: callbacks + `git_buf` out-params) and **Group C**
 (blame / describe / submodule / worktree / notes / apply / attr / pathspec /

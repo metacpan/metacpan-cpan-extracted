@@ -70,7 +70,7 @@
    "provides" : {
       "App::ansicolumn" : {
          "file" : "lib/App/ansicolumn.pm",
-         "version" : "2.00"
+         "version" : "2.01"
       },
       "App::ansicolumn::Border" : {
          "file" : "lib/App/ansicolumn/Border.pm"
@@ -97,7 +97,7 @@
          "web" : "https://github.com/tecolicom/App-ansicolumn"
       }
    },
-   "version" : "2.00",
+   "version" : "2.01",
    "x_authority" : "cpan:UTASHIRO",
    "x_contributors" : [
       "Kazumasa Utashiro <kaz@utashiro.com>"

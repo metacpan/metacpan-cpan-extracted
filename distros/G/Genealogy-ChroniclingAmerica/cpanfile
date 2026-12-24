@@ -9,7 +9,8 @@ requires 'LWP::Protocol::https';
 requires 'LWP::UserAgent';
 requires 'Object::Configure';
 requires 'Params::Get', '0.13';
-requires 'Return::Set';
+requires 'Readonly';
+requires 'Return::Set', '0.02';
 requires 'Scalar::Util';
 requires 'Time::HiRes';
 requires 'URI';
@@ -22,7 +23,7 @@ on 'test' => sub {
 	requires 'HTTP::Response';
 	requires 'parent';
 	requires 'Test::DescribeMe';
-	requires 'Test::Mockingbird';
+	requires 'Test::Mockingbird', '0.03';
 	requires 'Test::Most';
 	requires 'Test::Needs';
 	requires 'Test::RequiresInternet';

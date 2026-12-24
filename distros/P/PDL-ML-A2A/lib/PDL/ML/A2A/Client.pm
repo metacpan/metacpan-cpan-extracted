@@ -8,7 +8,7 @@ use HTTP::Tiny;
 use JSON::PP qw(encode_json decode_json);
 use PDL::ML::A2A::AgentCard;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 sub new {
     my ($class, %args) = @_;

@@ -1,10 +1,24 @@
+Revision history for Alien-XGBoost
+
+0.051  2026-12-24
+    * Migrate to ExtUtils::MakeMaker + Alien::Build::MM with GitHub Actions CI.
+    * Bump version to 0.051 to supersede existing CPAN 0.05 release under co-maint.
+    * Credit Pablo Rodriguez (2017) alongside Google LLC and contributors (2026) across POD, README, LICENSE, and Makefile.PL.
+    * Set runtime_prop->{ffi_name} = 'xgboost' in sys gather for FFI::Platypus / AI::XGBoost compatibility.
+    * Add Inline AUTO_INCLUDE support and Debian/Ubuntu/Rocky/MSWin32 documentation.
+    * Add GitHub v2.1.4 share fetch and CMake build (recursive clone with core.symlinks=false on Windows; capped CMake --parallel jobs).
+    * Resolve dynamic_libs via Homebrew/libs on macOS for AI::XGBoost FFI.
+    * Add Windows Strawberry Perl CI and downstream AI::XGBoost FFI contract verification.
+
 0.04    2017-08-27
-    Fix preserving executable flag for xgboost command
+    * Fix preserving executable flag for xgboost command
+
 0.03    2017-08-26
     * Windows install working. Thanks again to Graham Ollis <plicease@cpan.org>
+
 0.02    2017-08-24
     * System install working using ffi_name property. Thanks to Graham Ollis <plicease@cpan.org>
     * Switch from Module::Build to ExtUtils::MakeMaker
+
 0.01    2017-08-20
     * Dynamic library and command support
-

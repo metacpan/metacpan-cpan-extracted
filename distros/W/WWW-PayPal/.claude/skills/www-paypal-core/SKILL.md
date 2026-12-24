@@ -132,6 +132,37 @@ perl -MLWP::ConsoleLogger::Everywhere examples/buy_demo.pl --client-id … --sec
 
 Full request/response dump for anything using the default transport.
 
+## Hazards — the mechanisms behind the short rules
+
+**The tests are offline because the alternative costs money.** A live call against
+a live client id moves real money; against a sandbox id it silently pollutes the
+sandbox account with orders, products and plans that nobody cleans up. So `t/`
+never has credentials, never reads `client_id`/`secret` from the environment and
+never lets a request leave the process. Coverage comes from recorded JSON
+payloads fed into the entity classes plus assertions over the operation tables.
+Anything that needs a real token is not a test — it is an example, and it belongs
+in `examples/`.
+
+**The sandbox and the live environment are different databases.** Product, plan,
+subscription and capture ids from one environment 404 in the other, and the
+client's `sandbox` attribute decides which base URL is used. Never put an id
+from either environment into a code constant or a test fixture that could be
+mistaken for configuration: a recorded payload is a payload, and the id in it
+is dead outside the environment it came from.
+
+**Shared skills go both ways.** `perl-www-paypal` and `paypal-integration` have
+their source here: downstream apps install them with skilletor, so they are
+edited here and reach the consumers with their next `skilletor sync`. The
+`getty-perl-*`, `perl-release-*` and `kanban-issues-karr-*` skills arrive the
+other way — skilletor installs them from `.claude/skilletor.json` and re-renders them
+on every sync, so a change to one belongs in its source repo.
+
+**A build tree in the working directory is how stale copies get read as
+source.** `dzil build` leaves `.build/` and `WWW-PayPal-*/` behind, and both
+hold a copy of the module. A later `prove -lr t` or `perl -Ilib` can pick up
+the built copy instead of the working tree — and then the suite tests the code
+as it was at build time. `dzil clean` after every `dzil build`.
+
 ## Related
 
 - Skill `perl-www-paypal` — consumer-facing API surface (what the library looks

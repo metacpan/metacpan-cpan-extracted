@@ -7,7 +7,7 @@ use Carp qw(croak);
 use WWW::PayPal::Order;
 use namespace::clean;
 
-our $VERSION = '0.003';
+our $VERSION = '0.004';
 
 
 has client => (
@@ -36,6 +36,7 @@ has openapi_operations => (
 
 
 with 'WWW::PayPal::Role::OpenAPI';
+with 'WWW::PayPal::Role::Money';
 
 sub _wrap {
     my ($self, $data) = @_;
@@ -54,7 +55,7 @@ sub checkout {
     my $amount   = $args{amount};
 
     my $pu = {
-        amount => { currency_code => $currency, value => $amount },
+        amount => { currency_code => $currency, value => $self->money($amount, $currency, 'amount') },
     };
     $pu->{description}     = $args{description}     if defined $args{description};
     $pu->{invoice_id}      = $args{invoice_id}      if defined $args{invoice_id};
@@ -65,29 +66,39 @@ sub checkout {
     if ($args{items} && @{ $args{items} }) {
         my @items;
         my $item_total = 0;
+        my $position   = 0;
         for my $i (@{ $args{items} }) {
-            my $unit = $i->{unit_amount} // $i->{price}
-                or croak 'item unit_amount required';
+            $position++;
+            my $unit = $i->{unit_amount} // $i->{price};
+            croak 'item unit_amount required' unless defined $unit;
             my $qty  = $i->{quantity} // 1;
+            croak 'item quantity must be a positive integer'
+                unless $qty =~ /\A[1-9][0-9]*\z/;
+            my $item_currency = $i->{currency_code} // $currency;
+            # The breakdown is the sum of the item amounts as they are sent -
+            # PayPal rejects a breakdown that does not add up.
+            my $unit_key   = defined $i->{unit_amount} ? 'unit_amount' : 'price';
+            my $unit_value = $self->money($unit, $item_currency,
+                $unit_key . ' of item ' . $position);
             push @items, {
                 name        => $i->{name} // croak('item name required'),
                 quantity    => "$qty",
                 unit_amount => {
-                    currency_code => $i->{currency_code} // $currency,
-                    value         => "$unit",
+                    currency_code => $item_currency,
+                    value         => $unit_value,
                 },
                 (defined $i->{sku}         ? (sku         => $i->{sku})         : ()),
                 (defined $i->{description} ? (description => $i->{description}) : ()),
                 (defined $i->{category}    ? (category    => $i->{category})    : ()),
             };
-            $item_total += $unit * $qty;
+            $item_total += $unit_value * $qty;
         }
         $pu->{items} = \@items;
         # PayPal requires a breakdown when items are present
         $pu->{amount}{breakdown} = {
             item_total => {
                 currency_code => $currency,
-                value         => sprintf('%.2f', $item_total),
+                value         => $self->money($item_total, $currency, 'item_total'),
             },
         };
     }
@@ -103,6 +114,7 @@ sub checkout {
     for my $k (qw(brand_name locale user_action shipping_preference payer)) {
         $create{$k} = $args{$k} if defined $args{$k};
     }
+    $create{request_id} = $args{request_id} if defined $args{request_id};
 
     return $self->create(%create);
 }
@@ -138,7 +150,10 @@ sub create {
 
     $body->{payer} = $args{payer} if $args{payer};
 
-    my $data = $self->call_operation('orders.create', body => $body);
+    my $data = $self->call_operation('orders.create',
+        body => $body,
+        (defined $args{request_id} ? (request_id => $args{request_id}) : ()),
+    );
     return $self->_wrap($data);
 }
 
@@ -158,6 +173,7 @@ sub capture {
     my $data = $self->call_operation('orders.capture',
         path => { id => $id },
         body => $args{body} || {},
+        (defined $args{request_id} ? (request_id => $args{request_id}) : ()),
     );
     return $self->_wrap($data);
 }
@@ -169,6 +185,7 @@ sub authorize {
     my $data = $self->call_operation('orders.authorize',
         path => { id => $id },
         body => $args{body} || {},
+        (defined $args{request_id} ? (request_id => $args{request_id}) : ()),
     );
     return $self->_wrap($data);
 }
@@ -188,7 +205,7 @@ WWW::PayPal::API::Orders - PayPal Checkout / Orders v2 API
 
 =head1 VERSION
 
-version 0.003
+version 0.004
 
 =head1 SYNOPSIS
 
@@ -209,6 +226,13 @@ version 0.003
 Controller for PayPal's Checkout / Orders v2 API. Dispatches via cached
 OpenAPI C<operationId> entries.
 
+In the redirect flow PayPal sends the buyer back to your C<return_url> with
+the order id in the C<token> query parameter. That value can be handed to
+L</capture> or L</get> as received: an id is always sent as a single,
+percent-encoded path segment (see L<WWW::PayPal::Role::OpenAPI>), so a
+manipulated C<token> cannot reach a different endpoint - PayPal just does not
+know the order.
+
 =head2 client
 
 The parent L<WWW::PayPal> client providing HTTP transport.
@@ -227,6 +251,7 @@ Pre-computed operation table (C<operationId> → C<{method, path}>).
 
         # optional
         intent              => 'CAPTURE',       # or 'AUTHORIZE'
+        request_id          => 'cart-42-try1',  # idempotency (PayPal-Request-Id)
         brand_name          => 'Amiga Event',
         locale              => 'de-DE',
         user_action         => 'PAY_NOW',       # default
@@ -236,6 +261,7 @@ Pre-computed operation table (C<operationId> → C<{method, path}>).
         custom_id           => 'user-123',
         soft_descriptor     => 'AMIGAEVENT',
         reference_id        => 'cart-42',
+        payer               => { email_address => 'buyer@example.com' },
         items => [
             { name => 'Ticket', quantity => 1, unit_amount => '9.99', sku => 'T1' },
         ],
@@ -253,7 +279,22 @@ C<application_context> structures for the common single-item checkout so
 callers don't have to.
 
 When C<items> is given, the amount C<breakdown.item_total> is filled in
-automatically (PayPal requires it as soon as items are present).
+automatically (PayPal requires it as soon as items are present). That
+breakdown holds only C<item_total>, so with C<items> the C<amount> must equal
+the item sum; shipping or tax cannot be expressed here (use L</create>). The
+C<item_total> is the sum of C<unit_amount> times C<quantity>. C<quantity> must
+be a positive integer (default 1), otherwise C<checkout> croaks.
+
+Every money value (C<amount>, item C<unit_amount>, C<item_total>) is sent as a
+string with the decimals of its currency: two, or none for C<HUF>, C<JPY> and
+C<TWD>. A C<unit_amount> of C<0> is valid. A negative value, or one with more
+decimals than its currency has, croaks before anything is sent; see
+L<WWW::PayPal::Role::Money/money> for computed numbers.
+
+C<payer> is passed to PayPal as the order's C<payer> object, for instance to
+prefill the buyer's email address; it is only sent when given.
+C<brand_name>, C<locale>, C<user_action> and C<shipping_preference> end up in
+the C<application_context>, see L</create>.
 
 For multi-unit orders, multi-seller orders, or anything else outside this
 happy path, use L</create> directly.
@@ -265,10 +306,32 @@ happy path, use L</create> directly.
         purchase_units => [ ... ],
         return_url     => '...',
         cancel_url     => '...',
+
+        # optional:
+        brand_name          => 'My Shop',
+        locale              => 'de-DE',
+        user_action         => 'PAY_NOW',
+        shipping_preference => 'NO_SHIPPING',
+        payer               => { email_address => 'buyer@example.com' },
     );
 
 Creates an order and returns a L<WWW::PayPal::Order>. The buyer must be
 redirected to C<< $order->approve_url >> to approve the payment.
+
+C<intent> (C<CAPTURE> or C<AUTHORIZE>) and C<purchase_units> (a non-empty
+ArrayRef, passed to PayPal as it is) are required and croak when missing.
+C<return_url>, C<cancel_url>, C<brand_name>, C<locale>, C<user_action> and
+C<shipping_preference> are sent together as PayPal's C<application_context>:
+C<brand_name> is the name shown on PayPal's approval page, C<locale> the
+language of that page (C<de-DE>), C<user_action> labels its button
+(C<PAY_NOW>, the default here, or C<CONTINUE>) and C<shipping_preference> is
+C<GET_FROM_FILE>, C<NO_SHIPPING> or C<SET_PROVIDED_ADDRESS>. C<payer> is a hash
+that is sent as the order's C<payer> object (for instance
+C<< { email_address => ... } >>). The optional keys are only sent when given.
+
+Pass an optional C<request_id> (a deterministic value you choose) to send a
+C<PayPal-Request-Id> header — PayPal then replays the original order on a
+retry instead of creating a duplicate.
 
 =head2 get
 
@@ -279,22 +342,29 @@ Fetches an order by ID.
 =head2 capture
 
     my $order = $pp->orders->capture($id);
+    my $order = $pp->orders->capture($id, body => { ... }, request_id => '...');
 
 Captures an approved order. Returns the updated L<WWW::PayPal::Order> with a
-completed capture attached.
+completed capture attached. Accepts an optional C<request_id> for an
+idempotent (retry-safe) capture, sent as the C<PayPal-Request-Id> header.
+
+C<body> is a hash that is sent as the request body of the capture, for a
+C<payment_source> that PayPal wants to be told about. It defaults to an empty
+hash, which is all a capture after the redirect flow needs.
 
 =head2 authorize
 
     my $order = $pp->orders->authorize($id);
 
 Places an authorization on an approved order (alternative to immediate
-capture).
+capture). Like L</capture>, it takes an optional C<body> (a hash, default
+empty) as the request body and an optional C<request_id> for a retry-safe call.
 
 =head1 SUPPORT
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-paypal/issues>.
 
 =head1 CONTRIBUTING
@@ -303,11 +373,11 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =head1 AUTHOR
 
-Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>
+Torsten Raudssus <getty@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2026 by Torsten Raudssus.
+This software is copyright (c) 2026 by Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

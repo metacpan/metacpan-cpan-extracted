@@ -1,5 +1,12 @@
 Revision history for Alien-LibTorch
 
+0.005  2026-12-24
+    - docs/build(win32): add MSWin32 build support, README instructions, and CI workflow
+    - Fix MSWin32 nvidia-smi stderr redirect and CUDA UMD Version parsing
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+    - chore: stop tracking build artifacts in git
+    - feat: detect CUDA 11.8/12.x/13.x and ROCm 6.2-6.4 targets and link with --no-as-needed
+
 0.004  2026-12-11
         - Probe multiarch library directories in alienfile so -L<lib_dir> precedes -ltorch -ltorch_cpu and only add -lc10 when libc10.* is present.
         - Trim filler wording in documentation.

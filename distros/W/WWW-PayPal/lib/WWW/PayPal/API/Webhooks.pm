@@ -1,6 +1,6 @@
 package WWW::PayPal::API::Webhooks;
 
-# ABSTRACT: PayPal Webhooks API (v1) — management + signature verification
+# ABSTRACT: PayPal Webhooks API (v1) - management + signature verification
 
 use Moo;
 use Carp qw( croak );
@@ -8,7 +8,7 @@ use JSON::MaybeXS qw( encode_json );
 use WWW::PayPal::Webhook;
 use namespace::clean;
 
-our $VERSION = '0.003';
+our $VERSION = '0.004';
 
 
 has client => (
@@ -46,6 +46,15 @@ sub verify {
         if ref $args{raw_body};
 
     my $raw_body = $args{raw_body};
+
+    # raw_body comes from an unauthenticated inbound request and is spliced
+    # into the request verbatim below. Refuse anything that is not exactly one
+    # JSON object, so a body like '{"id":"E"},"webhook_id":"X"' cannot add
+    # sibling keys (notably a second webhook_id). A forged request is simply
+    # not verified (0), never an exception. Validation only; the bytes sent
+    # stay the untouched original.
+    my $event = eval { JSON::MaybeXS->new->decode($raw_body) };
+    return 0 unless ref $event eq 'HASH';
 
     # Encode ONLY the metadata, then splice the raw event bytes in verbatim.
     # The event body must never pass through a JSON decode+encode round-trip —
@@ -119,11 +128,11 @@ __END__
 
 =head1 NAME
 
-WWW::PayPal::API::Webhooks - PayPal Webhooks API (v1) — management + signature verification
+WWW::PayPal::API::Webhooks - PayPal Webhooks API (v1) - management + signature verification
 
 =head1 VERSION
 
-version 0.003
+version 0.004
 
 =head1 SYNOPSIS
 
@@ -212,13 +221,21 @@ Returns a real boolean: C<1> when PayPal reports C<verification_status =>
 SUCCESS>, C<0> otherwise. A forged or tampered event comes back as HTTP 200
 with status C<FAILURE>, so this returns C<0> B<without croaking> — a false
 result is the expected "reject it" path, not an error. Only a transport error
-or a 4xx/5xx croaks (from L<WWW::PayPal::Role::HTTP>).
+or a 4xx/5xx throws, and it throws a L<WWW::PayPal::Error> object (from
+L<WWW::PayPal::Role::HTTP>), not a plain string; the missing-argument and
+reference checks above croak plain strings.
 
 C<raw_body> must be the B<untouched bytes> of the request as PayPal sent them;
 this method splices them into the verification payload verbatim rather than
 decoding and re-encoding, so the signed bytes are preserved. Passing a decoded
 structure (an ArrayRef/HashRef) is a reference and croaks; passing bytes that
 you already round-tripped through a JSON parser will verify as C<FAILURE>.
+
+C<raw_body> must also be exactly one JSON object. Anything else (invalid
+JSON, trailing data such as C<{"id":"E"},"webhook_id":"X">, a non-object
+value) is rejected: this returns C<0> without contacting PayPal and without
+croaking, so a forged request cannot inject sibling keys into the
+verification payload.
 
 =head2 create
 
@@ -271,7 +288,7 @@ plain true value rather than an entity.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-paypal/issues>.
 
 =head1 CONTRIBUTING
@@ -280,11 +297,11 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =head1 AUTHOR
 
-Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>
+Torsten Raudssus <getty@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2026 by Torsten Raudssus.
+This software is copyright (c) 2026 by Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

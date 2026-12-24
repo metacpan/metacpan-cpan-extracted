@@ -244,12 +244,32 @@ set_buffer_length(pTHX_ SV *sv, size_t len)
     *SvEND(sv) = '\0';
 }
 
+/* Perl aborts the process when an allocation fails, so a size that cannot
+ * be allocated croaks first instead (len + 1 must not wrap). */
+static void
+check_allocatable(pTHX_ size_t len, const char *what)
+{
+    void *probe;
+
+    if (len >= (size_t)SSize_t_MAX)
+        croak("Cannot allocate %" UVuf " bytes for %s", (UV)len, what);
+    if (len == 0)
+        return;
+    probe = malloc(len + 1);
+    if (!probe)
+        croak("Out of memory: cannot allocate %" UVuf " bytes for %s", (UV)len, what);
+    free(probe);
+}
+
 /* Empty mortal byte string with room for len bytes plus a trailing NUL;
  * mortal so that a croak before it is returned does not leak it. */
 static SV *
 new_buffer(pTHX_ size_t len)
 {
-    SV *sv = sv_2mortal(newSV(len ? len : 1));
+    SV *sv;
+
+    check_allocatable(aTHX_ len, "a Perl string");
+    sv = sv_2mortal(newSV(len ? len : 1));
 
     SvPOK_only(sv);
     set_buffer_length(aTHX_ sv, 0);
@@ -292,6 +312,20 @@ copy_d2h(pTHX_ void *dst, CUdeviceptr src, size_t bytes, CUstream stream)
     else {
         CHECK_CU(CU(cuMemcpyDtoH)(dst, src, bytes), "MemcpyDtoH");
     }
+}
+
+/* A string handed to a C API as a NUL-terminated string: a NUL inside would
+ * silently end it there. */
+static const char *
+c_string(pTHX_ SV *sv, const char *what)
+{
+    STRLEN len;
+    const char *pv = SvPV(sv, len);
+
+    if (memchr(pv, '\0', len)) {
+        croak("%s cannot contain a NUL byte", what);
+    }
+    return pv;
 }
 
 /* Croaks with the same message as the Perl side when a transfer would run past
@@ -427,7 +461,29 @@ nv_to_float(NV v)
     return (float)v;
 }
 
-#define SvFLOAT_nomg(sv) nv_to_float(SvNV_nomg(sv))
+/* An integer converts to float directly: through a double, one beyond 2**53
+ * would be rounded twice and could end up on the wrong float. */
+static float
+sv_to_float(pTHX_ SV *sv)
+{
+    if (SvIOK(sv) && !SvNOK(sv)) {
+        return SvIsUV(sv) ? (float)SvUVX(sv) : (float)SvIVX(sv);
+    }
+    /* The same for an integer given as a string, as large ones often are. */
+    if (SvPOK(sv) && !SvNIOK(sv)) {
+        STRLEN len;
+        const char *pv = SvPV_nomg(sv, len);
+        UV uv;
+        int flags = grok_number(pv, len, &uv);
+
+        if ((flags & (IS_NUMBER_IN_UV | IS_NUMBER_NOT_INT | IS_NUMBER_GREATER_THAN_UV_MAX)) == IS_NUMBER_IN_UV) {
+            return (flags & IS_NUMBER_NEG) ? -(float)uv : (float)uv;
+        }
+    }
+    return nv_to_float(SvNV_nomg(sv));
+}
+
+#define SvFLOAT_nomg(sv) sv_to_float(aTHX_ sv)
 
 /* Converts one innermost row of n elements into dst. */
 static void
@@ -607,6 +663,56 @@ build_level(pTHX_ int level, int rank, const size_t *dims, elem_type type, size_
 
 /* Fills an existing nested array in place, reusing its scalars and rows and
  * resizing every level to the requested shape. */
+/* Checks the shape of an into array before fill_level changes anything, so
+ * that a misshaped row croaks with the array untouched: every row that
+ * exists must be undef or an array reference. Magical (tied) arrays and
+ * elements are left to fill_level, which reads each of them once. */
+static void
+check_level(pTHX_ AV *av, int level, int rank, const size_t *dims, size_t *path)
+{
+    SSize_t i, n;
+
+    if (SvMAGICAL(av)) {
+        return;
+    }
+    n = AvFILLp(av) + 1;
+
+    /* A read-only array can still be filled in place at its own length. */
+    if (SvREADONLY(av) && (size_t)n != dims[level]) {
+        croak("Modification of a read-only array in into%s", level ? format_path(aTHX_ path, level) : "");
+    }
+    if ((size_t)n > dims[level]) {
+        n = (SSize_t)dims[level];
+    }
+    for (i = 0; i < n; i++) {
+        SV *sv = AvARRAY(av)[i];
+
+        path[level] = (size_t)i;
+        if (!sv && SvREADONLY(av)) {    /* a missing element cannot be stored */
+            croak("Element %s of into is read-only", format_path(aTHX_ path, level + 1));
+        }
+        if (!sv || SvMAGICAL(sv)) {
+            continue;
+        }
+        if (level == rank - 1) {
+            if (SvREADONLY(sv)) {
+                croak("Element %s of into is read-only", format_path(aTHX_ path, level + 1));
+            }
+            continue;
+        }
+        if (!SvOK(sv)) {
+            if (SvREADONLY(sv)) {
+                croak("Element %s of into is read-only", format_path(aTHX_ path, level + 1));
+            }
+            continue;
+        }
+        if (!SvROK(sv) || SvTYPE(SvRV(sv)) != SVt_PVAV) {
+            croak("Element %s is not an array reference", format_path(aTHX_ path, level + 1));
+        }
+        check_level(aTHX_ (AV *)SvRV(sv), level + 1, rank, dims, path);
+    }
+}
+
 static void
 fill_level(pTHX_ AV *av, int level, int rank, const size_t *dims, elem_type type, size_t esize,
            const char **src, size_t *path)
@@ -764,6 +870,19 @@ CODE:
 
     (void)SvPVbyte(data, len);
     RETVAL = (UV)len;
+}
+OUTPUT:
+    RETVAL
+
+SV *
+_pack_f32(SV *value)
+CODE:
+{
+    float v;
+
+    SvGETMAGIC(value);
+    v = sv_to_float(aTHX_ value);
+    RETVAL = newSVpvn((const char *)&v, sizeof v);
 }
 OUTPUT:
     RETVAL
@@ -1071,9 +1190,17 @@ PPCODE:
         }
         av = (AV *)SvRV(*entry);
         types[i] = (CUjitInputType)SvIV(*av_fetch(av, 0, FALSE));
-        datas[i] = SvPVbyte(*av_fetch(av, 1, FALSE), lengths[i]);
-        names[i] = SvPVbyte_nolen(*av_fetch(av, 2, FALSE));
         files[i] = SvTRUE(*av_fetch(av, 3, FALSE)) ? 1 : 0;
+        /* A path is passed as Perl stores it, as file tests and load_file
+         * do; data must be bytes. */
+        if (files[i]) {
+            datas[i] = SvPV(*av_fetch(av, 1, FALSE), lengths[i]);
+            names[i] = NULL;
+        }
+        else {
+            datas[i] = SvPVbyte(*av_fetch(av, 1, FALSE), lengths[i]);
+            names[i] = SvPVbyte_nolen(*av_fetch(av, 2, FALSE));
+        }
     }
 
     SET_CONTEXT(ctx);
@@ -1188,12 +1315,15 @@ CODE:
 }
 
 void
-_host_write(UV ptr, SV *data)
+_host_write(UV ptr, SV *data, UV limit)
 CODE:
 {
     STRLEN len;
     const char *buf = SvPVbyte(data, len);
 
+    /* The caller checked the range, but stringifying data again can give
+     * another length (overloading, ties): check the bytes actually copied. */
+    check_bounds(aTHX_ len, limit);
     if (len) {
         memcpy(INT2PTR(void *, ptr), buf, len);
     }
@@ -1399,6 +1529,7 @@ CODE:
     /* Packed into a staging area first, so that a ragged row croaks before
      * the target changes. It is freed when the caller's scope ends; an
      * asynchronous copy from it returns once the driver has taken the data. */
+    check_allocatable(aTHX_ bytes, "the staging copy of the array");
     Newx(staging, bytes ? bytes : 1, char);
     SAVEFREEPV(staging);
     cursor = staging;
@@ -1451,11 +1582,15 @@ CODE:
     if (SvOK(into) && (!SvROK(into) || SvTYPE(SvRV(into)) != SVt_PVAV)) {
         croak("into must be an array reference");
     }
+    if (SvOK(into)) {
+        check_level(aTHX_ (AV *)SvRV(into), 0, rank, dims, path);
+    }
 
     if (host) {
         staging = INT2PTR(char *, SvUV(src_ptr));
     }
     else {
+        check_allocatable(aTHX_ bytes, "the data read");
         Newx(staging, bytes ? bytes : 1, char);
         SAVEFREEPV(staging);
         if (bytes) {
@@ -1554,8 +1689,27 @@ _load_library_data(SV *ctx, SV *image)
 CODE:
 {
     CUlibrary library;
+    STRLEN len;
     /* PTX must be NUL-terminated; byte-string SVs always are. */
-    const char *code = SvPVbyte_nolen(image);
+    const char *code = SvPVbyte(image, len);
+
+    /* A binary image (ELF cubin, fatbin) holds NUL bytes and carries its own
+     * size. Text (PTX: whitespace, then a directive or a comment) ends at the
+     * first one, which would silently drop the rest; NUL bytes at the end are
+     * only terminators or padding. */
+    if (len > 0) {
+        STRLEN text = strlen(code), i, first = 0;
+        while (first < text && (code[first] == ' ' || code[first] == '\t' || code[first] == '\r' || code[first] == '\n')) {
+            first++;
+        }
+        if (first < text && (code[first] == '.' || code[first] == '/')) {
+            for (i = text; i < len; i++) {
+                if (code[i] != '\0') {
+                    croak("The image is PTX text with a NUL byte at offset %" UVuf, (UV)text);
+                }
+            }
+        }
+    }
 
     SET_CONTEXT(ctx);
     CHECK_CU(CU(cuLibraryLoadData)(&library, code, NULL, NULL, 0, NULL, NULL, 0), "LibraryLoadData");
@@ -1601,9 +1755,11 @@ PPCODE:
 }
 
 void
-_compile(const char *source, const char *name, AV *options, AV *expressions)
+_compile(SV *source_sv, SV *name_sv, AV *options, AV *expressions)
 PPCODE:
 {
+    const char *source = c_string(aTHX_ source_sv, "The source");
+    const char *name = c_string(aTHX_ name_sv, "The name");
     nvrtcProgram prog;
     nvrtcResult res = NVRTC_SUCCESS;
     SSize_t nopts = av_count(options);
@@ -1623,13 +1779,13 @@ PPCODE:
     SAVEFREEPV(opts);
     for (i = 0; i < nopts; i++) {
         SV **v = av_fetch(options, i, FALSE);
-        opts[i] = v ? SvPV_nolen(*v) : "";
+        opts[i] = v ? c_string(aTHX_ *v, "An option") : "";
     }
     Newxz(exprs, nexprs ? nexprs : 1, const char *);
     SAVEFREEPV(exprs);
     for (i = 0; i < nexprs; i++) {
         SV **v = av_fetch(expressions, i, FALSE);
-        exprs[i] = v ? SvPV_nolen(*v) : "";
+        exprs[i] = v ? c_string(aTHX_ *v, "A name expression") : "";
     }
     log = new_buffer(aTHX_ 0);
 
@@ -1673,10 +1829,16 @@ PPCODE:
         else if (res == NVRTC_SUCCESS) {
             stage = "GetPTXSize";
             if ((res = nvrtcGetPTXSize(prog, &image_size)) == NVRTC_SUCCESS) {
-                image = new_buffer(aTHX_ image_size);
-                stage = "GetPTX";
-                res = nvrtcGetPTX(prog, SvPVX(image));
-                image_size--;
+                if (image_size > 1) {
+                    image = new_buffer(aTHX_ image_size);
+                    stage = "GetPTX";
+                    res = nvrtcGetPTX(prog, SvPVX(image));
+                    image_size--; /* without the terminating NUL */
+                }
+                else {
+                    /* Options such as -dlto produce LTO IR, which is neither. */
+                    image_size = 0;
+                }
             }
         }
     }
@@ -1684,6 +1846,13 @@ PPCODE:
 
     if (res != NVRTC_SUCCESS) {
         throw_error(aTHX_ "NVRTC", stage, (int)res, nvrtcGetErrorString(res), NULL, log);
+    }
+    if (!image || image_size == 0) {
+        throw_error(aTHX_ "NVRTC", "GetCUBIN", (int)NVRTC_ERROR_INVALID_OPTION,
+                    nvrtcGetErrorString(NVRTC_ERROR_INVALID_OPTION),
+                    "the compilation produced neither a cubin nor PTX (options such as -dlto produce LTO IR, which "
+                    "compile does not return)",
+                    log);
     }
     set_buffer_length(aTHX_ image, image_size);
 

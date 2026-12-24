@@ -4,8 +4,6 @@ use File::Spec;
 my @inc_dirs = (
   '/usr/include',
   '/usr/local/include',
-  '/usr/include/onnxruntime',
-  '/usr/local/include/onnxruntime',
 );
 my @lib_dirs = (
   '/usr/lib',
@@ -18,7 +16,7 @@ if ($^O eq 'darwin') {
   my $brew = `brew --prefix 2>/dev/null`;
   chomp $brew if defined $brew;
   if ($brew && -d $brew) {
-    unshift @inc_dirs, "$brew/include", "$brew/include/onnxruntime";
+    unshift @inc_dirs, "$brew/include";
     unshift @lib_dirs, "$brew/lib";
   }
 } elsif ($^O eq 'MSWin32') {

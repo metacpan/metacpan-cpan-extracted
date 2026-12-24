@@ -1,18 +1,19 @@
 # ABSTRACT: A libgit2 remote (fetch / push)
 
 package Git::Native::Remote;
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo;
 use Carp ();
 use Scalar::Util ();
 use Git::Libgit2::FFI ();
 use Git::Libgit2 qw(
-  oid_to_hex GIT_PASSTHROUGH GIT_DIRECTION_FETCH GIT_DIRECTION_PUSH
+  oid_to_hex GIT_PASSTHROUGH GIT_EUSER GIT_DIRECTION_FETCH GIT_DIRECTION_PUSH
   fetch_options_prune_offset cert_hostkey_offsets
 );
 use Git::Native::Error qw( check_rc );
 use FFI::Platypus::Buffer qw( scalar_to_buffer );
 use FFI::Platypus::Memory qw( memcpy malloc free );
+use Git::Native::Layout ();
 use Git::Native::Credential ();
 use Git::Native::Remote::Result ();
 use MIME::Base64 qw( encode_base64 decode_base64 );
@@ -39,6 +40,13 @@ use Digest::SHA qw( sha1 sha256 hmac_sha1 );
       '(string, string, opaque)->int' => 'git_push_update_reference_cb',
     );
   };
+  # git_remote_callbacks.push_negotiation:
+  #   int (*)(const git_push_update **updates, size_t len, void *payload)
+  eval {
+    $ffi->type(
+      '(opaque, size_t, opaque)->int' => 'git_push_negotiation_cb',
+    );
+  };
 }
 
 # libgit2 1.5.x struct layouts (probed). 1.9.x add fields at the end of
@@ -50,6 +58,8 @@ use Digest::SHA qw( sha1 sha256 hmac_sha1 );
 # instead of from this block; a stale value here would land on `update_refs`,
 # which libgit2 1.9 prefers over `update_tips` and calls.
 # Allocate buffers a bit larger than the C struct for forward-compat.
+our $LAYOUT;
+BEGIN { $LAYOUT = Git::Native::Layout::default() }
 use constant {
   GIT_REMOTE_CALLBACKS_VERSION => 1,
   GIT_FETCH_OPTIONS_VERSION    => 1,
@@ -59,17 +69,22 @@ use constant {
   FETCH_OPTIONS_SIZE  => 384,   # actual 1.5: 208
   PUSH_OPTIONS_SIZE   => 384,   # actual 1.5: 192
 
-  # git_remote_callbacks field offsets (1.5.x layout, probed). Fields are
-  # 8-byte fn pointers; the only non-pointer field is `version` (uint32 at
-  # offset 0, padded 4 bytes to align the pointers at offset 8). `update_tips`
-  # and `push_update_reference` are at offsets 48 and 72 respectively; both
-  # sit well before payload (104) so the 256-byte allocation has plenty of
-  # headroom for newer libgit2 that adds more fields after payload.
-  CALLBACKS_CRED_OFFSET              => 24,   # credentials cb pointer
-  CALLBACKS_CERTCHECK_OFFSET         => 32,   # certificate_check cb pointer
-  CALLBACKS_UPDATE_TIPS_OFFSET       => 48,   # update_tips cb pointer
-  CALLBACKS_PUSH_UPDATE_REF_OFFSET   => 72,   # push_update_reference cb pointer
-  CALLBACKS_PAYLOAD_OFFSET           => 104,  # payload void*
+  # git_remote_callbacks, git_push_update and git_remote_head offsets come from
+  # Git::Native::Layout, derived from the pointer size (the 64-bit values are
+  # 24, 32, 48, 72, 80, 104 for the callbacks and 0, 8, 16, 36 for a push
+  # update). Fields are function pointers after `version`; `payload` ends the
+  # part that is stable from libgit2 1.5 to 1.9.
+  CALLBACKS_CRED_OFFSET              => $LAYOUT->{callbacks_credentials},
+  CALLBACKS_CERTCHECK_OFFSET         => $LAYOUT->{callbacks_certificate_check},
+  CALLBACKS_UPDATE_TIPS_OFFSET       => $LAYOUT->{callbacks_update_tips},
+  CALLBACKS_PUSH_UPDATE_REF_OFFSET   => $LAYOUT->{callbacks_push_update_reference},
+  CALLBACKS_PUSH_NEGOTIATION_OFFSET  => $LAYOUT->{callbacks_push_negotiation},
+  CALLBACKS_PAYLOAD_OFFSET           => $LAYOUT->{callbacks_payload},
+
+  PUSH_UPDATE_SRC_REFNAME_OFFSET => $LAYOUT->{push_update_src_refname},
+  PUSH_UPDATE_DST_REFNAME_OFFSET => $LAYOUT->{push_update_dst_refname},
+  PUSH_UPDATE_SRC_OID_OFFSET     => $LAYOUT->{push_update_src_oid},
+  PUSH_UPDATE_DST_OID_OFFSET     => $LAYOUT->{push_update_dst_oid},
 
   # git_cert_t (cert.cert_type @ offset 0)
   GIT_CERT_X509            => 1,
@@ -79,13 +94,11 @@ use constant {
   GIT_CERT_SSH_SHA1   => 2,
   GIT_CERT_SSH_SHA256 => 4,
 
-  FETCH_OPTS_CALLBACKS_OFFSET => 8,    # callbacks struct (embedded)
+  FETCH_OPTS_CALLBACKS_OFFSET => $LAYOUT->{fetch_options_callbacks},  # embedded
+  PUSH_OPTS_CALLBACKS_OFFSET  => $LAYOUT->{push_options_callbacks},
 
-  PUSH_OPTS_CALLBACKS_OFFSET  => 8,
-
-  REMOTE_HEAD_NAME_OFFSET => 48,
-  REMOTE_HEAD_SIZE        => 64,
-  PTR_SIZE                => 8,
+  REMOTE_HEAD_NAME_OFFSET => $LAYOUT->{remote_head_name},
+  PTR_SIZE                => $LAYOUT->{ptr_size},
 };
 
 has _handle => ( is => 'rw', required => 1 );
@@ -114,6 +127,7 @@ sub fetch {
 
   my ( $opts_ptr, $opts_keep ) = _build_fetch_options(
     $args{credentials}, $args{prune}, $tips_thunk,
+    $self->_ssh_port(GIT_DIRECTION_FETCH),
   );
 
   my $rc = Git::Libgit2::FFI::git_remote_fetch(
@@ -125,12 +139,15 @@ sub fetch {
   return Git::Native::Remote::Result->new( updated => \@updated );
 }
 
-# push(refspecs => [...], credentials => sub { ... }, prune => 0|1)
+# push(refspecs => [...], credentials => sub { ... }, prune => 0|1,
+#      negotiation => sub { my (@updates) = @_; ... })
 #
 # Returns a Git::Native::Remote::Result. libgit2 returns 0 even when the
 # server rejected refs (pre-receive hook, protected ref, non-ff on a
 # non-forced refspec); the push_update_reference callback carries the
-# per-ref status the server sent.
+# per-ref status the server sent. negotiation runs once before anything is
+# sent, with one { src_refname, dst_refname, src, dst } hash per update; a
+# false return or a die vetoes the push, which then throws GIT_EUSER.
 sub push {
   my ( $self, %args ) = @_;
   my $original_refspecs = $args{refspecs} // [];
@@ -158,15 +175,35 @@ sub push {
     \@rejected, \@updated, $self->_push_update_targets($refspecs_ref),
   );
 
+  # negotiation: the caller's veto. $neg_state->{vetoed} tells a veto from a
+  # transport failure once git_remote_push has returned; {error} carries the
+  # message.
+  my ( $neg_thunk, $neg_keep, $neg_state );
+  if ( $args{negotiation} ) {
+    $neg_state = {};
+    ( $neg_thunk, $neg_keep ) =
+      _make_push_negotiation_thunk( $args{negotiation}, $neg_state );
+  }
+
   my ( $sa_ptr, $sa_keep ) = _build_strarray( $refspecs_ref );
 
   my ( $opts_ptr, $opts_keep ) = _build_push_options(
-    $args{credentials}, $push_thunk,
+    $args{credentials}, $push_thunk, $self->_ssh_port(GIT_DIRECTION_PUSH),
+    $neg_thunk,
   );
 
   my $rc = Git::Libgit2::FFI::git_remote_push(
     $self->_handle, $sa_ptr, $opts_ptr,
   );
+  # Only a veto of ours gets the GIT_EUSER treatment: libgit2 reports a
+  # non-zero callback return as the callback's own value and leaves no useful
+  # message behind, so the error is built here instead of via check_rc.
+  if ( $neg_state && $neg_state->{vetoed} ) {
+    Git::Native::Error->throw(
+      code    => GIT_EUSER,
+      message => $neg_state->{error} // 'push aborted by the negotiation callback',
+    );
+  }
   check_rc $rc;
 
   return Git::Native::Remote::Result->new(
@@ -190,10 +227,8 @@ sub list_refs {
     # offset REMOTE_HEAD_NAME_OFFSET.
     my $ffi = Git::Libgit2::FFI::ffi();
     for ( my $i = 0; $i < $count; $i++ ) {
-      my $head_ptr = unpack 'J',
-        _peek_bytes( $heads_arr + $i * PTR_SIZE, PTR_SIZE );
-      my $name_ptr = unpack 'J',
-        _peek_bytes( $head_ptr + REMOTE_HEAD_NAME_OFFSET, PTR_SIZE );
+      my $head_ptr = _peek_ptr( $heads_arr + $i * PTR_SIZE );
+      my $name_ptr = _peek_ptr( $head_ptr + REMOTE_HEAD_NAME_OFFSET );
       my $name = $ffi->cast( 'opaque' => 'string', $name_ptr );
       CORE::push @names, $name;
     }
@@ -219,12 +254,12 @@ sub _connect {
     my $ptr_val = Git::Libgit2::FFI::ffi->cast(
       'git_credential_acquire_cb' => 'opaque', $thunk,
     );
-    my $pkt = pack 'J', $ptr_val;
+    my $pkt = Git::Native::Layout::pack_ptr($ptr_val);
     my ($pkt_p) = scalar_to_buffer($pkt);
-    memcpy( $cb_ptr + CALLBACKS_CRED_OFFSET, $pkt_p, 8 );
+    memcpy( $cb_ptr + CALLBACKS_CRED_OFFSET, $pkt_p, PTR_SIZE );
     CORE::push @keep, \$pkt;
   }
-  _install_certcheck( $cb_ptr, 0, \@keep );
+  _install_certcheck( $cb_ptr, 0, \@keep, $self->_ssh_port($direction) );
   check_rc Git::Libgit2::FFI::git_remote_connect(
     $self->_handle, $direction, $cb_ptr, 0, 0,
   );
@@ -273,6 +308,12 @@ sub _peek_bytes {
   my ($bp) = scalar_to_buffer($buf);
   memcpy( $bp, $addr, $len );
   return $buf;
+}
+
+# The pointer stored at $addr, read at the platform's pointer width.
+sub _peek_ptr {
+  my ($addr) = @_;
+  return Git::Native::Layout::unpack_ptr( _peek_bytes( $addr, PTR_SIZE ) );
 }
 
 # libgit2 git_remote_push does NOT expand wildcard refspecs (unlike CLI
@@ -325,10 +366,11 @@ sub _build_strarray {
     my ($p) = scalar_to_buffer($s);
     CORE::push @ptrs, $p;
   }
-  my $strings_buf = pack 'J*', @ptrs;
+  my $strings_buf = join '', map { Git::Native::Layout::pack_ptr($_) } @ptrs;
   my ($strings_ptr) = scalar_to_buffer($strings_buf);
 
-  my $strarray = pack 'JJ', $strings_ptr, scalar(@copies);
+  my $strarray = Git::Native::Layout::pack_ptr($strings_ptr)
+    . Git::Native::Layout::pack_ptr( scalar(@copies), $LAYOUT->{size_t_size} );
   my ($sa_ptr) = scalar_to_buffer($strarray);
 
   # Keep refs to every buffer that owns memory referenced from $strarray.
@@ -336,7 +378,7 @@ sub _build_strarray {
 }
 
 sub _build_fetch_options {
-  my ( $cred_cb, $prune, $update_tips_thunk ) = @_;
+  my ( $cred_cb, $prune, $update_tips_thunk, $ssh_port ) = @_;
 
   my $opts = "\0" x FETCH_OPTIONS_SIZE;
   my ($opts_ptr) = scalar_to_buffer($opts);
@@ -354,23 +396,25 @@ sub _build_fetch_options {
     my $cb_ptr_val = Git::Libgit2::FFI::ffi->cast(
       'git_credential_acquire_cb' => 'opaque', $cb_thunk,
     );
-    my $cb_buf = pack 'J', $cb_ptr_val;
+    my $cb_buf = Git::Native::Layout::pack_ptr($cb_ptr_val);
     my ($cb_buf_ptr) = scalar_to_buffer($cb_buf);
     memcpy( $opts_ptr + FETCH_OPTS_CALLBACKS_OFFSET + CALLBACKS_CRED_OFFSET,
-            $cb_buf_ptr, 8 );
+            $cb_buf_ptr, PTR_SIZE );
     CORE::push @keep, \$cb_buf;
   }
 
-  _install_certcheck( $opts_ptr, FETCH_OPTS_CALLBACKS_OFFSET, \@keep );
+  _install_certcheck(
+    $opts_ptr, FETCH_OPTS_CALLBACKS_OFFSET, \@keep, $ssh_port,
+  );
 
   if ($update_tips_thunk) {
     my $ptr_val = Git::Libgit2::FFI::ffi->cast(
       'git_remote_update_tips_cb' => 'opaque', $update_tips_thunk,
     );
-    my $buf = pack 'J', $ptr_val;
+    my $buf = Git::Native::Layout::pack_ptr($ptr_val);
     my ($bp) = scalar_to_buffer($buf);
     memcpy( $opts_ptr + FETCH_OPTS_CALLBACKS_OFFSET
-            + CALLBACKS_UPDATE_TIPS_OFFSET, $bp, 8 );
+            + CALLBACKS_UPDATE_TIPS_OFFSET, $bp, PTR_SIZE );
     CORE::push @keep, \$buf;
   }
 
@@ -386,7 +430,7 @@ sub _build_fetch_options {
 }
 
 sub _build_push_options {
-  my ( $cred_cb, $push_update_thunk ) = @_;
+  my ( $cred_cb, $push_update_thunk, $ssh_port, $negotiation_thunk ) = @_;
 
   my $opts = "\0" x PUSH_OPTIONS_SIZE;
   my ($opts_ptr) = scalar_to_buffer($opts);
@@ -403,23 +447,36 @@ sub _build_push_options {
     my $cb_ptr_val = Git::Libgit2::FFI::ffi->cast(
       'git_credential_acquire_cb' => 'opaque', $cb_thunk,
     );
-    my $cb_buf = pack 'J', $cb_ptr_val;
+    my $cb_buf = Git::Native::Layout::pack_ptr($cb_ptr_val);
     my ($cb_buf_ptr) = scalar_to_buffer($cb_buf);
     memcpy( $opts_ptr + PUSH_OPTS_CALLBACKS_OFFSET + CALLBACKS_CRED_OFFSET,
-            $cb_buf_ptr, 8 );
+            $cb_buf_ptr, PTR_SIZE );
     CORE::push @keep, \$cb_buf;
   }
 
-  _install_certcheck( $opts_ptr, PUSH_OPTS_CALLBACKS_OFFSET, \@keep );
+  _install_certcheck(
+    $opts_ptr, PUSH_OPTS_CALLBACKS_OFFSET, \@keep, $ssh_port,
+  );
 
   if ($push_update_thunk) {
     my $ptr_val = Git::Libgit2::FFI::ffi->cast(
       'git_push_update_reference_cb' => 'opaque', $push_update_thunk,
     );
-    my $buf = pack 'J', $ptr_val;
+    my $buf = Git::Native::Layout::pack_ptr($ptr_val);
     my ($bp) = scalar_to_buffer($buf);
     memcpy( $opts_ptr + PUSH_OPTS_CALLBACKS_OFFSET
-            + CALLBACKS_PUSH_UPDATE_REF_OFFSET, $bp, 8 );
+            + CALLBACKS_PUSH_UPDATE_REF_OFFSET, $bp, PTR_SIZE );
+    CORE::push @keep, \$buf;
+  }
+
+  if ($negotiation_thunk) {
+    my $ptr_val = Git::Libgit2::FFI::ffi->cast(
+      'git_push_negotiation_cb' => 'opaque', $negotiation_thunk,
+    );
+    my $buf = Git::Native::Layout::pack_ptr($ptr_val);
+    my ($bp) = scalar_to_buffer($buf);
+    memcpy( $opts_ptr + PUSH_OPTS_CALLBACKS_OFFSET
+            + CALLBACKS_PUSH_NEGOTIATION_OFFSET, $bp, PTR_SIZE );
     CORE::push @keep, \$buf;
   }
 
@@ -434,6 +491,28 @@ sub _build_push_options {
 # and a Perl exception unwinding across them is undefined behaviour. Every
 # failure mode reports via warn and returns a negative rc, which libgit2
 # propagates out of git_remote_fetch/push for check_rc to throw properly.
+# git_error_set_str is not among the functions Git::Libgit2::FFI attaches;
+# looked up on first use (the same pattern as Config->delete). GIT_ERROR_CALLBACK
+# is 26 in libgit2 1.5 through 1.9.
+my $error_set_str_fn;
+use constant _GIT_ERROR_CALLBACK => 26;
+
+# Give libgit2 a message of our own before a thunk returns a negative rc.
+# Without it check_rc reads git_error_last(), which libgit2 neither clears on
+# success nor sets here, and reports an earlier lookup's message (k49). Never
+# dies: it runs inside a C callback.
+sub _set_callback_error {
+  my ($message) = @_;
+  eval {
+    $error_set_str_fn //= Git::Libgit2::FFI::ffi()->function(
+      git_error_set_str => [ 'int', 'string' ] => 'int',
+    );
+    $error_set_str_fn->call( _GIT_ERROR_CALLBACK, $message );
+    1;
+  } or warn "could not set the libgit2 error message: $@";
+  return;
+}
+
 sub _make_credential_thunk {
   my ($user_cb) = @_;
   my $ffi = Git::Libgit2::FFI::ffi();
@@ -448,14 +527,19 @@ sub _make_credential_thunk {
       );
     };
     if ($@) {
-      warn "credential callback died: $@";
+      my $err = $@;
+      warn "credential callback died: $err";
+      ( my $first = "$err" ) =~ s/\s+\z//;
+      _set_callback_error("credential callback died: $first");
       return -1;
     }
     return GIT_PASSTHROUGH unless defined $cred;
     unless ( Scalar::Util::blessed($cred)
              && $cred->isa('Git::Native::Credential') ) {
-      warn "credentials callback must return a Git::Native::Credential "
-         . "or undef, got " . _describe_value($cred) . "\n";
+      my $msg = "credentials callback must return a Git::Native::Credential "
+              . "or undef, got " . _describe_value($cred);
+      warn "$msg\n";
+      _set_callback_error($msg);
       return -1;
     }
 
@@ -464,9 +548,9 @@ sub _make_credential_thunk {
 
     # *out_ptr = cred_handle  (write 8 bytes of pointer to the address
     # the caller gave us)
-    my $pkt = pack 'J', $cred_handle;
+    my $pkt = Git::Native::Layout::pack_ptr($cred_handle);
     my ($pkt_p) = scalar_to_buffer($pkt);
-    memcpy( $out_ptr, $pkt_p, 8 );
+    memcpy( $out_ptr, $pkt_p, PTR_SIZE );
 
     return 0;
   });
@@ -590,6 +674,56 @@ sub _make_push_update_thunk {
   return ( $closure, [ \$closure ] );
 }
 
+# Build the push_negotiation closure (git_remote_callbacks.push_negotiation).
+# Calls $user_cb with one { src_refname, dst_refname, src, dst } hash per
+# update, oids as hex with the zero oid as undef. A false return or an
+# exception is a veto: the closure answers GIT_EUSER, which makes libgit2
+# abort before anything is sent, and records it in $state so Remote->push can
+# raise it as a Git::Native::Error rather than a generic transport failure.
+#
+#   int cb(const git_push_update **updates, size_t len, void *payload)
+#
+# Like every thunk it must not die into libgit2's C frames.
+sub _make_push_negotiation_thunk {
+  my ( $user_cb, $state ) = @_;
+  my $ffi = Git::Libgit2::FFI::ffi();
+  my $closure = $ffi->closure(sub {
+    my ( $updates_ptr, $len, $payload ) = @_;
+    my $verdict = eval {
+      my @updates;
+      for my $i ( 0 .. $len - 1 ) {
+        my $u = _peek_ptr( $updates_ptr + $i * PTR_SIZE );
+        CORE::push @updates, {
+          src_refname => _peek_cstring( $u + PUSH_UPDATE_SRC_REFNAME_OFFSET ),
+          dst_refname => _peek_cstring( $u + PUSH_UPDATE_DST_REFNAME_OFFSET ),
+          src         => _oid_hex_if_nonzero( $u + PUSH_UPDATE_SRC_OID_OFFSET ),
+          dst         => _oid_hex_if_nonzero( $u + PUSH_UPDATE_DST_OID_OFFSET ),
+        };
+      }
+      $user_cb->(@updates) ? 1 : 0;
+    };
+    if ( !defined $verdict ) {
+      my $err = $@;
+      $err =~ s/\s+\z//;
+      $state->{error} = "push negotiation callback died: $err";
+      $verdict = 0;
+    }
+    return 0 if $verdict;
+    $state->{vetoed} = 1;
+    $state->{error} //= 'push aborted by the negotiation callback';
+    return GIT_EUSER;
+  });
+  return ( $closure, [ \$closure ] );
+}
+
+# The string a char* stored at $addr points to, or undef for NULL.
+sub _peek_cstring {
+  my ($addr) = @_;
+  my $ptr = _peek_ptr($addr);
+  return undef unless $ptr;
+  return Git::Libgit2::FFI::ffi()->cast( 'opaque' => 'string', $ptr );
+}
+
 # Map each expanded push refspec's destination refname to the oid the push
 # puts there, so a push update can report `to` the way a fetch update does.
 # push_update_reference only hands us a per-ref verdict, but the source side
@@ -635,7 +769,11 @@ sub _local_oid_hex {
 
 # Write a certificate_check closure into a callbacks struct. $cb_base is the
 # offset of the embedded git_remote_callbacks within $struct_ptr (0 for a
-# bare callbacks struct, 8 for fetch/push options). Pushes keepalives.
+# bare callbacks struct, FETCH_OPTS_CALLBACKS_OFFSET or
+# PUSH_OPTS_CALLBACKS_OFFSET for fetch/push options). Pushes keepalives.
+# $ssh_port is the port the operation connects to (see _ssh_port): libgit2
+# passes the callback the host name only, and known_hosts files a host under
+# its port.
 #
 # libgit2 1.5.x + libssh2 has NO built-in known_hosts checking (that landed in
 # 1.7). Without a certificate_check callback the ssh transport rejects every
@@ -643,15 +781,15 @@ sub _local_oid_hex {
 # So we always install one and verify the hostkey against ~/.ssh/known_hosts
 # ourselves, mirroring what the `git` CLI does via OpenSSH.
 sub _install_certcheck {
-  my ( $struct_ptr, $cb_base, $keep ) = @_;
-  my ( $thunk, $thunk_keep ) = _make_certcheck_thunk();
+  my ( $struct_ptr, $cb_base, $keep, $ssh_port ) = @_;
+  my ( $thunk, $thunk_keep ) = _make_certcheck_thunk($ssh_port);
   CORE::push @$keep, @$thunk_keep;
   my $ptr_val = Git::Libgit2::FFI::ffi->cast(
     'git_transport_certificate_check_cb' => 'opaque', $thunk,
   );
-  my $buf = pack 'J', $ptr_val;
+  my $buf = Git::Native::Layout::pack_ptr($ptr_val);
   my ($bp) = scalar_to_buffer($buf);
-  memcpy( $struct_ptr + $cb_base + CALLBACKS_CERTCHECK_OFFSET, $bp, 8 );
+  memcpy( $struct_ptr + $cb_base + CALLBACKS_CERTCHECK_OFFSET, $bp, PTR_SIZE );
   CORE::push @$keep, \$buf;
   return;
 }
@@ -665,6 +803,7 @@ sub _install_certcheck {
 # remotes keep their normal CA validation. For SSH (git_cert_hostkey) we verify
 # against known_hosts unless GIT_NATIVE_SSH_INSECURE is set (accept-all).
 sub _make_certcheck_thunk {
+  my ($ssh_port) = @_;
   my $ffi = Git::Libgit2::FFI::ffi();
   my $closure = $ffi->closure(sub {
     my ( $cert_ptr, $valid, $host, $payload ) = @_;
@@ -673,7 +812,7 @@ sub _make_certcheck_thunk {
       return $valid ? 1 : 0 if $cert_type == GIT_CERT_X509;
       if ( $cert_type == GIT_CERT_HOSTKEY_LIBSSH2 ) {
         return 1 if $ENV{GIT_NATIVE_SSH_INSECURE};
-        return _verify_known_host( $cert_ptr, $host );
+        return _verify_known_host( $cert_ptr, $host, $ssh_port );
       }
       # Unknown cert kind — fall back to libgit2's own verdict.
       return $valid ? 1 : 0;
@@ -689,9 +828,11 @@ sub _make_certcheck_thunk {
 
 # Verify an ssh hostkey against known_hosts using the SHA256 (preferred) or
 # SHA1 fingerprint libssh2 computed for the negotiated key. Returns 1 on a
-# match, 0 otherwise (with an actionable warning).
+# match, 0 otherwise (with an actionable warning). The warnings name the host
+# the way known_hosts files it for $port, since that is the entry to look for.
 sub _verify_known_host {
-  my ( $cert_ptr, $host ) = @_;
+  my ( $cert_ptr, $host, $port ) = @_;
+  my $name = _known_hosts_name( $host, $port );
   # The git_cert_hostkey field offsets come from Git::Libgit2 (derived from
   # the ABI, karr #30); t/75-cert-hostkey-layout.t cross-checks them against
   # offsetof() wherever a C compiler is available.
@@ -708,40 +849,144 @@ sub _verify_known_host {
     $want   = _peek_bytes( $cert_ptr + $off{sha1}, 20 );
   }
   else {
-    warn "Git::Native: ssh hostkey for '$host' offers no SHA1/SHA256 "
+    warn "Git::Native: ssh hostkey for '$name' offers no SHA1/SHA256 "
        . "fingerprint to verify; rejecting\n";
     return 0;
   }
 
-  my ( $matched, $host_seen ) = _known_hosts_match( $host, $digest, $want );
+  my ( $matched, $host_seen, $revoked )
+    = _known_hosts_match( $host, $digest, $want, $port );
   return 1 if $matched;
 
-  if ($host_seen) {
-    warn "Git::Native: ssh hostkey for '$host' did NOT match the "
+  # ssh-keyscan writes the [host]:port form itself when given the port.
+  my $keyscan = 'ssh-keyscan '
+    . ( $name eq $host ? '' : "-p $port " ) . $host;
+
+  if ($revoked) {
+    # No way around this one is offered: the key was taken out of service on
+    # purpose, and a fresh ssh-keyscan would only fetch it again.
+    warn "Git::Native: ssh hostkey for '$name' is marked \@revoked in "
+       . "known_hosts; rejecting.\n";
+  }
+  elsif ($host_seen) {
+    warn "Git::Native: ssh hostkey for '$name' did NOT match the "
        . "$host_seen known_hosts entr" . ( $host_seen == 1 ? 'y' : 'ies' )
        . " for it — server offered a key type you have not cached, or the "
-       . "key changed. Run `ssh-keyscan $host >> ~/.ssh/known_hosts`, or set "
+       . "key changed. Run `$keyscan >> ~/.ssh/known_hosts`, or set "
        . "GIT_NATIVE_SSH_INSECURE=1 to bypass.\n";
   }
   else {
-    warn "Git::Native: ssh host '$host' is not in known_hosts. Run "
-       . "`ssh-keyscan $host >> ~/.ssh/known_hosts`, or set "
+    my @files = _known_hosts_files();
+    warn "Git::Native: ssh host '$name' is not in known_hosts (looked in "
+       . join( ', ', @files ) . "). Run "
+       . "`$keyscan >> ~/.ssh/known_hosts`, or set "
        . "GIT_NATIVE_SSH_INSECURE=1 to bypass.\n";
   }
   return 0;
 }
 
-# Scan the known_hosts files for $host and compare the cached key's digest to
-# $want. Returns (matched, host_line_count): host_line_count distinguishes
-# "host unknown" from "host known but key mismatch".
+# The port an SSH connection in $direction goes to: that of the push URL for
+# a push when one is configured, of the URL otherwise. libgit2 has applied
+# url.*.insteadOf to both by the time it hands them out.
+sub _ssh_port {
+  my ( $self, $direction ) = @_;
+  my $url;
+  $url = $self->_pushurl if $direction == GIT_DIRECTION_PUSH;
+  $url //= $self->url;
+  return _ssh_port_from_url($url);
+}
+
+# The remote's push URL, undef when it has none of its own.
+sub _pushurl {
+  my ($self) = @_;
+  return Git::Libgit2::FFI::git_remote_pushurl( $self->_handle );
+}
+
+# Port of an SSH remote URL, 22 unless the URL names another one. The forms
+# are the ones libgit2 parses: ssh://[user@]host[:port]/path (also git+ssh://
+# and ssh+git://), and the scp-like [user@]host:path, which carries a port
+# only in the bracketed spelling [user@host:port]:path. An IPv6 address sits
+# in brackets of its own, so its colons are never taken for a port. Anything
+# else (https://, file://, a local path) never reaches the host-key check and
+# gets the default.
+sub _ssh_port_from_url {
+  my ($url) = @_;
+  return 22 unless defined $url;
+  my $host = qr/(?:\[[^\]]*\]|[^:\/\[\]]*)/;
+  my $port;
+  if ( $url =~ m{\A(?:ssh|git\+ssh|ssh\+git)://}i ) {
+    ($port) = $url =~ m{\A[^:]+://(?:[^@/]*@)?$host:(\d+)(?:/|\z)};
+  }
+  else {
+    ($port) = $url =~ m{\A\[(?:[^@/\[\]]*@)?$host:(\d+)\]:};
+  }
+  return $port ? $port + 0 : 22;
+}
+
+# The name known_hosts files a host under, as OpenSSH writes it: the bare
+# host name on the default port, [host]:port on any other. Hashed entries
+# carry the HMAC of this same string.
+sub _known_hosts_name {
+  my ( $host, $port ) = @_;
+  return $host if !$port || $port == 22;
+  return "[$host]:$port";
+}
+
+# The known_hosts files to consult, the user's before the system-wide one.
+# The home directory is $HOME; on Windows %USERPROFILE% as well, because
+# cmd.exe and PowerShell set no HOME and OpenSSH for Windows keeps its files
+# under %USERPROFILE%\.ssh. Its system-wide file is %PROGRAMDATA%\ssh\
+# ssh_known_hosts there. Without a home directory only the system-wide file
+# is left.
+sub _known_hosts_files {
+  my $win = $^O eq 'MSWin32';
+  my ( @files, %seen );
+  for my $home ( $ENV{HOME}, $win ? $ENV{USERPROFILE} : () ) {
+    next unless defined $home && length $home;
+    next if $seen{$home}++;
+    CORE::push @files, "$home/.ssh/known_hosts", "$home/.ssh/known_hosts2";
+  }
+  if ( !$win ) {
+    CORE::push @files, '/etc/ssh/ssh_known_hosts';
+  }
+  elsif ( defined $ENV{PROGRAMDATA} && length $ENV{PROGRAMDATA} ) {
+    CORE::push @files, "$ENV{PROGRAMDATA}/ssh/ssh_known_hosts";
+  }
+  return @files;
+}
+
+# Is the key with digest $want the cached one for $host on $port (22 when
+# omitted)? Returns (matched, host_line_count, revoked): host_line_count
+# distinguishes "host unknown" from "host known but key mismatch".
+#
+# A port other than 22 with nothing filed under [host]:port is looked up once
+# more under the bare host name, as OpenSSH does: the same sshd reached on a
+# second port offers the key already cached for the first. That only ever
+# drops the port, and only for a port nothing is known about - an entry for
+# [host]:port with another key is a mismatch and stays one, and a miss leaves
+# the host unknown on that port. The offered key's type is not known here,
+# only its fingerprint, so "nothing" means no entry of any key type.
 sub _known_hosts_match {
-  my ( $host, $digest, $want ) = @_;
-  my $host_seen = 0;
-  for my $file (
-    "$ENV{HOME}/.ssh/known_hosts",
-    "$ENV{HOME}/.ssh/known_hosts2",
-    '/etc/ssh/ssh_known_hosts',
-  ) {
+  my ( $host, $digest, $want, $port ) = @_;
+  my $name = _known_hosts_name( $host, $port );
+  my ( $matched, $host_seen, $revoked )
+    = _known_hosts_scan( $name, $digest, $want );
+  return ( $matched, $host_seen, $revoked )
+    if $name eq $host || $host_seen || $revoked;
+
+  ( $matched, $host_seen, $revoked ) = _known_hosts_scan( $host, $digest, $want );
+  return ( $matched, $matched ? $host_seen : 0, $revoked );
+}
+
+# Scan the known_hosts files for the entries of $name - a host as
+# _known_hosts_name spells it - and compare each cached key's digest to
+# $want. Returns (matched, host_line_count, revoked). A key that a @revoked
+# line lists for the host never matches, whatever the other lines say - so
+# every file is read to the end rather than stopping at the first hit.
+sub _known_hosts_scan {
+  my ( $name, $digest, $want ) = @_;
+  my ( $matched, $revoked, $host_seen ) = ( 0, 0, 0 );
+  for my $file ( _known_hosts_files() ) {
     next unless -r $file;
     open my $fh, '<', $file or next;
     while ( my $line = <$fh> ) {
@@ -750,41 +995,54 @@ sub _known_hosts_match {
       my @parts = split ' ', $line;
       my $marker = ( @parts && $parts[0] =~ /\A\@/ ) ? shift @parts : '';
       next if @parts < 3;
-      next if $marker eq '@cert-authority' || $marker eq '@revoked';
+      next if $marker eq '@cert-authority';
+      my $is_revoked = $marker eq '@revoked';
       my ( $hosts, undef, $key64 ) = @parts;
-      next unless _host_in_field( $host, $hosts );
-      $host_seen++;
+      next unless _host_in_field( $name, $hosts );
+      $host_seen++ unless $is_revoked;
       my $blob = decode_base64($key64);
       next unless length $blob;
       my $got = $digest eq 'sha256' ? sha256($blob) : sha1($blob);
-      return ( 1, $host_seen ) if $got eq $want;
+      next unless $got eq $want;
+      if ($is_revoked) { $revoked = 1 }
+      else             { $matched = 1 }
     }
     close $fh;
   }
-  return ( 0, $host_seen );
+  return ( ( $matched && !$revoked ) ? 1 : 0, $host_seen, $revoked );
 }
 
-# Does $host match a known_hosts host field? Handles hashed (|1|salt|hash via
-# HMAC-SHA1), plain comma lists, [host]:port, and * / ? wildcards.
+# Does $name - a host as _known_hosts_name spells it - match a known_hosts
+# host field? Handles hashed (|1|salt|hash via HMAC-SHA1), plain comma lists,
+# [host]:port, * / ? wildcards and !negation. The port is part of the name
+# and of the pattern, so both are compared as written: "[host]:2222" is that
+# host on port 2222 only. Only "[host]:22" and "[host]" are folded to the
+# bare name, being the default port spelled out. A negated pattern that
+# matches takes the host out of the entry wherever it stands in the list.
 sub _host_in_field {
-  my ( $host, $field ) = @_;
+  my ( $name, $field ) = @_;
   if ( $field =~ /\A\|1\|([^|]+)\|(.+)\z/ ) {
     my ( $salt64, $hash64 ) = ( $1, $2 );
-    my $got = encode_base64( hmac_sha1( $host, decode_base64($salt64) ), '' );
+    my $got = encode_base64( hmac_sha1( $name, decode_base64($salt64) ), '' );
     return $got eq $hash64;
   }
+  my $found = 0;
   for my $pat ( split /,/, $field ) {
     next if $pat eq '';
-    $pat = $1 if $pat =~ /\A\[([^\]]+)\](?::\d+)?\z/;
-    return 1 if lc $pat eq lc $host;
-    if ( $pat =~ /[*?]/ ) {
+    my $negated = $pat =~ s/\A!//;
+    $pat = $1 if $pat =~ /\A\[([^\]]+)\](?::22)?\z/;
+    my $hit = lc $pat eq lc $name;
+    if ( !$hit && $pat =~ /[*?]/ ) {
       my $re = quotemeta $pat;
       $re =~ s/\\\*/.*/g;
       $re =~ s/\\\?/./g;
-      return 1 if $host =~ /\A$re\z/i;
+      $hit = $name =~ /\A$re\z/i;
     }
+    next unless $hit;
+    return 0 if $negated;
+    $found = 1;
   }
-  return 0;
+  return $found;
 }
 
 sub DEMOLISH {
@@ -808,7 +1066,7 @@ Git::Native::Remote - A libgit2 remote (fetch / push)
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -872,7 +1130,8 @@ Perl exception is undefined behaviour. The wrapper therefore contains every
 failure — if your coderef dies, or returns anything other than a credential
 or C<undef>, the reason is reported with C<warn> and an error code is
 returned to libgit2, so the surrounding C<fetch> / C<push> fails with a
-L<Git::Native::Error>. Catch what you can inside the callback if you want a
+L<Git::Native::Error> whose message names the callback failure ("credential
+callback died: ..."). Catch what you can inside the callback if you want a
 better message than that.
 
 SSH host keys are verified against C<known_hosts> by this module (libgit2
@@ -881,6 +1140,32 @@ that is unknown, or whose cached key does not match, fails the connection
 with a warning naming the C<ssh-keyscan> command that would fix it; setting
 C<GIT_NATIVE_SSH_INSECURE=1> accepts any host key instead. HTTPS keeps
 libgit2's own CA validation.
+
+A host is looked up the way OpenSSH files it: under its bare name on port
+22, and as C<[host]:port> on any other port, in plain and in hashed
+(C<HashKnownHosts>) entries alike. The port is that of the URL the
+operation connects to - the push URL for a push, if the remote has one.
+
+An entry for C<[host]:2222> counts for that port only, never for port 22
+or another port, and a different key in it is a mismatch. Only when
+nothing at all is filed under C<[host]:port> is the key looked up once
+more under the bare host name, and accepted if that entry carries exactly
+this key - as OpenSSH does for one C<sshd> reachable on two ports. The
+C<ssh-keyscan> command in the warning carries the port
+(C<ssh-keyscan -p 2222 host>).
+
+A host list may exclude hosts with C<!pattern>, and a key that an
+C<@revoked> line lists for the host is rejected even when another line
+still carries it; both hold for the lookup under the bare host name as
+well. C<@cert-authority> lines are ignored - host certificates are not
+supported.
+
+The files read are F<.ssh/known_hosts> and F<.ssh/known_hosts2> under
+C<$HOME>, then F</etc/ssh/ssh_known_hosts>. On Windows the home directory
+is C<%HOME%> and C<%USERPROFILE%> (both, when they differ), since
+C<cmd.exe> and PowerShell set no C<HOME>, and the system-wide file is
+F<%PROGRAMDATA%\ssh\ssh_known_hosts>. A host that is not found is reported
+together with the files that were searched.
 
 =head2 url / name
 
@@ -941,6 +1226,7 @@ C<fetch>.
   my $result = $remote->push(
     refspecs    => ['+refs/karr/*:refs/karr/*'],
     credentials => \&creds,
+    negotiation => sub { my (@updates) = @_; ... },
   );
   die join ', ', map { "$_->{ref}: $_->{reason}" } @{ $result->rejected }
     if @{ $result->rejected };
@@ -996,6 +1282,25 @@ connection uses the same C<credentials> callback, and the deleted refs are
 reported in C<< $result->updated >> alongside the refs that were written,
 distinguishable by their C<< to => undef >>.
 
+C<negotiation> is the hook for what C<git push --force-with-lease> does,
+which libgit2 has no option for. The coderef runs once, after the remote has
+advertised its refs and before anything is sent, with one hash per ref the
+push is about to write:
+
+  { src_refname => 'refs/karr/x', dst_refname => 'refs/karr/x',
+    src => $remote_oid_hex_or_undef, dst => $new_oid_hex_or_undef }
+
+C<src> is what the B<remote> holds for the ref right now (C<undef> when it
+does not exist there yet), C<dst> what the push writes (C<undef> for a
+delete); both are hex. A false return or an exception aborts the push before
+any object is sent, and C<push> throws a L<Git::Native::Error> with code
+C<GIT_EUSER> (-7) whose message names the callback, or carries the exception
+text. libgit2 never raises C<GIT_EUSER> for a transport problem of its own
+here, so C<< $err->code == GIT_EUSER >> tells a veto from a failed
+connection. Compare each C<src> against the value you expect to implement a
+lease. The hook is exercised against C<file://> remotes; the network transports
+are not covered by the test suite.
+
 =head2 list_refs
 
   my $names = $remote->list_refs;
@@ -1015,7 +1320,7 @@ L<Git::Native::Credential>, L<Git::Native::Remote::Result>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-git-native/issues>.
 
 =head1 CONTRIBUTING

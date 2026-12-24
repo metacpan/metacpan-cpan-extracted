@@ -55,8 +55,8 @@ DESCRIPTION
        use meta;
        no warnings 'meta::experimental';
 
-    Since version 0.005 the various can_...-prefixed variant accessor
-    methods print deprecation warnings. They are likely to be removed soon.
+    Since version 0.016 the various can_...-prefixed variant accessor have
+    now been removed.
 
 FUNCTIONS
 
@@ -65,7 +65,9 @@ FUNCTIONS
        $metapkg = meta::get_package( $pkgname );
 
     Returns a metapackage reference representing the given package name,
-    creating it if it did not previously exist.
+    creating it if it did not previously exist. If the package is defined
+    by the class keyword of Perl 5.38 onwards, this will be an instance of
+    meta::class instead.
 
     An alternative to meta::package->get in a plain function style.
 
@@ -76,7 +78,9 @@ FUNCTIONS
     Since version 0.002.
 
     Returns a metapackage reference representing the package of the code
-    that called the function.
+    that called the function. If the package is defined by the class
+    keyword of Perl 5.38 onwards, this will be an instance of meta::class
+    instead.
 
     Useful for performing meta-programming on the contents of a module
     during its BEGIN or loading time. Equivalent to but more efficient than
@@ -106,7 +110,9 @@ METHODS ON meta::package
     Since version 0.003_001.
 
     Returns a metapackage reference representing the given package name,
-    creating it if it did not previously exist.
+    creating it if it did not previously exist. If the package is defined
+    by the class keyword of Perl 5.38 onwards, this will be an instance of
+    meta::class instead.
 
     An alternative to meta::get_package in an object constructor style.
 
@@ -134,10 +140,9 @@ METHODS ON meta::package
     Returns a metaglob reference representing the given symbol name within
     the package, if it exists. Throws an exception if not.
 
- try_get_glob, can_glob
+ try_get_glob
 
        $metaglob = $metapkg->try_get_glob( $name );
-       $metaglob = $metapkg->can_glob( $name );
 
     Similar to "get_glob" but returns undef if the glob does not exist.
 
@@ -177,10 +182,9 @@ METHODS ON meta::package
     one of the characters *, $, @, % or &. Throws an exception if the
     symbol does not exist.
 
- try_get_symbol, can_symbol
+ try_get_symbol
 
        $metasym = $metapkg->try_get_symbol( $name );
-       $metasym = $metapkg->can_symbol( $name );
 
     Similar to "get_symbol" but returns undef if the symbol does not exist.
 
@@ -265,6 +269,19 @@ METHODS ON meta::package
     each sub-package must be unique, it is convenient to assign this list
     into a hash. The sub-packages are returned in no particular order.
 
+ list_subroutines
+
+       %sub_metasyms = $metapkg->list_subroutines;
+
+    Since verison 0.016.
+
+    Returns an even-sized key/value list containing the symbols in the
+    given package instance that correspond to named subroutines. Each
+    symbols is returned as a pair, with its sigil-prefixed basename first.
+
+    Equivalent to list_symbols with the sigils filter set to &, except that
+    it may be implemented more efficiently.
+
  add_named_sub
 
        $metasub = $metapkg->add_named_sub( $name, $code );
@@ -278,6 +295,36 @@ METHODS ON meta::package
 
     Note that $name should be given as a barename, without the leading &
     sigil.
+
+METHODS ON meta::class
+
+    Since version 0.016.
+
+    Instances of meta::class are a subclass of meta::package, and have the
+    methods listed above, as well as the following:
+
+ list_methods
+
+       %method_metasyms = $metaclass->list_methods;
+
+    Since version 0.016.
+
+    A specialisation of "list_subroutines" that filters its return to only
+    include subroutines that are methods (as per the "is_method" test).
+
+ list_fields
+
+       @metafields = $metaclass->list_fields;
+
+    Since version 0.016.
+
+    Returns a flat list of metafield instances corresponding to all of the
+    field variables defined by the class. These will be returned in the
+    order in which they are declared by the source code.
+
+    Note that as in general field names might not be unique, these
+    instances are returned in a flat list, not an even-sized name/value
+    list of pairs.
 
 METHODS ON METASYMBOLS
 
@@ -477,8 +524,8 @@ METHODS ON SUBROUTINE METASIGNATURES
     passed to a call to this function. In many situations there is no upper
     bound, so max_args may return undef. These are simply the boundaries of
     argument count beyond which the function is guaranteed to complain. It
-    may of course raise an error during arugment processing for a variety
-    of other reaosns.
+    may of course raise an error during argument processing for a variety
+    of other reasons.
 
     In the absence of named parameters, min_args is the same as
     mandatory_params, and max_args is either undef if there is a slurpy
@@ -490,6 +537,44 @@ METHODS ON SUBROUTINE METASIGNATURES
     named parameters are being used, because Perl always accepts multiple
     duplicate values for any given name; the final one having the effective
     value.
+
+METHODS ON meta::field
+
+ name
+
+       $name = $metafield->name;
+
+    Since version 0.016.
+
+    Returns the lexical name of the field being represented, including its
+    leading sigil.
+
+ param_name
+
+       $param_name = $metafield->param_name;
+
+    Since version 0.016.
+
+    Returns the constructor parameter name associated with the field, or
+    undef if it does not have a constructor parameter.
+
+ instance_value
+
+       $scalar = $metafield->instance_value( $obj );
+       @array  = $metafield->instance_value( $obj );
+       %hash   = $metafield->instance_value( $obj );
+    
+       $count = scalar $metafield->instance_value( $obj );
+
+    Since version 0.016.
+
+    Acts as a spyglass for this field, returning the current value of the
+    given field from the given object instance.
+
+    The value of scalar fields are returned directly. The value of list or
+    hash fields is returned as an entire list of values when called in list
+    context, or as the count of array elements or hash keys that would have
+    been returned when called in scalar context.
 
 TODO
 

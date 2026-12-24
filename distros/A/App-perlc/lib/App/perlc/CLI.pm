@@ -6,17 +6,9 @@ use warnings;
 use Carp qw(confess);
 use Getopt::Long ();
 use List::Util qw(max);
-use Moose;
-use Moose::Util::MetaRole ();
 use Pod::Usage qw(pod2usage);
 use Text::Wrap qw(wrap);
 
-use App::perlc::Meta::Attribute::Trait::ConfigOnly;
-use App::perlc::Meta::Attribute::Trait::Global;
-use App::perlc::Meta::Attribute::Trait::ImplementedByPlugin;
-use App::perlc::Meta::Attribute::Trait::Option;
-use App::perlc::Meta::Attribute::Trait::Savable;
-use App::perlc::Meta::Class::Trait::CLI;
 use App::perlc::UsageError;
 use App::perlc::Util qw(
     any
@@ -24,206 +16,220 @@ use App::perlc::Util qw(
     whole_word_regex
 );
 
-# Class queries, such as savable_options, on the metaclass
-Moose::Util::MetaRole::apply_metaroles(
-    for             => __PACKAGE__,
-    class_metaroles => { class => ['App::perlc::Meta::Class::Trait::CLI'] },
-);
+use parent 'App::perlc::OO::Object';
 
 # True for .perlcrc defaults: only savable options; command line overrides them
-has 'is_savable' => (
-    is  => 'ro',
-    isa => 'Bool',
-);
+__PACKAGE__->has( is_savable => () );
 
 # perlc config's action: add, delete or list, as given, validated by
 # App::perlc::Perlcrc.  Undef when running the compile check
-has 'config_action' => (
-    is  => 'ro',
-    isa => 'Maybe[Str]',
-);
+__PACKAGE__->has( config_action => () );
 
 # Custom option perlc config acts on, the word after its action; undef for the
 # lib dir's defaults
-has 'custom_option' => (
-    is  => 'ro',
-    isa => 'Maybe[Str]',
-);
+__PACKAGE__->has( custom_option => () );
 
 # Custom options given, in the order given, as Getopt::Long read them: each
 # { name => 'db', value => 'reporting' }, value 1 for one taking none.  Only
 # from the strict parse of new_from_argv
-has 'given_custom_options' => (
-    is      => 'ro',
-    isa     => 'ArrayRef[HashRef]',
-    default => sub { [] },
+__PACKAGE__->has( given_custom_options => ( default => sub { [] } ) );
+
+__PACKAGE__->has(
+    description => (
+        is_option     => 1,
+        type          => 'string',
+        config_only   => 1,
+        value_name    => '<text>',
+        documentation => 'The description of the custom option.',
+    ),
 );
 
-has 'description' => (
-    is            => 'ro',
-    isa           => 'Str',
-    traits        => [qw(Option ConfigOnly)],
-    value_name    => '<text>',
-    documentation => 'The description of the custom option.',
+__PACKAGE__->has(
+    env_override_json => (
+        is_option     => 1,
+        type          => 'list',
+        savable       => 1,
+        plugin_module => 'App::perlc::Plugin::EnvOverrideJson',
+        cmd_flag      => 'env-override-json',
+        value_name    => '<json>',
+        documentation => 'Set %ENV keys from a JSON hash.',
+    ),
 );
 
-has 'env_override_json' => (
-    is            => 'ro',
-    isa           => 'ArrayRef[Str]',
-    traits        => [qw(Option ImplementedByPlugin Savable)],
-    plugin_module => 'App::perlc::Plugin::EnvOverrideJson',
-    cmd_flag      => 'env-override-json',
-    value_name    => '<json>',
-    documentation => 'Set %ENV keys from a JSON hash.',
-);
-
-has 'fake_missing_cpan' => (
-    is            => 'ro',
-    isa           => 'ArrayRef[Str]',
-    traits        => [qw(Option ImplementedByPlugin Savable)],
-    plugin_module => 'App::perlc::Plugin::FakeMissingCpan',
-    cmd_flag      => 'fake-missing-cpan',
-    value_name    => '<package>',
-    documentation => 'Fake a missing package; warn on use.',
+__PACKAGE__->has(
+    fake_missing_cpan => (
+        is_option     => 1,
+        type          => 'list',
+        savable       => 1,
+        plugin_module => 'App::perlc::Plugin::FakeMissingCpan',
+        cmd_flag      => 'fake-missing-cpan',
+        value_name    => '<package>',
+        documentation => 'Fake a missing package; warn on use.',
+    ),
 );
 
 # Option with plugin_setting: named as option with same plugin_module, plus
 # suffix for setting, so sorts beside it in --help and says what it configures.
 # Only changes display, so not savable
-has 'fake_missing_cpan_quiet' => (
-    is             => 'ro',
-    isa            => 'Bool',
-    traits         => [qw(Option ImplementedByPlugin)],
-    plugin_module  => 'App::perlc::Plugin::FakeMissingCpan',
-    plugin_setting => 'quiet',
-    cmd_flag       => 'fake-missing-cpan-quiet',
-    documentation  => "Don't warn when a faked package is used.",
+__PACKAGE__->has(
+    fake_missing_cpan_quiet => (
+        is_option      => 1,
+        type           => 'flag',
+        plugin_module  => 'App::perlc::Plugin::FakeMissingCpan',
+        plugin_setting => 'quiet',
+        cmd_flag       => 'fake-missing-cpan-quiet',
+        documentation  => "Don't warn when a faked package is used.",
+    ),
 );
 
-has 'ignore' => (
-    is            => 'ro',
-    isa           => 'ArrayRef[Str]',
-    traits        => [qw(Option ImplementedByPlugin Savable)],
-    plugin_module => 'App::perlc::Plugin::Ignore',
-    cmd_aliases   => [qw(i)],
-    value_name    => '<name>',
-    documentation => 'Skip a file, dir, package, or namespace.',
+__PACKAGE__->has(
+    ignore => (
+        is_option     => 1,
+        type          => 'list',
+        savable       => 1,
+        plugin_module => 'App::perlc::Plugin::Ignore',
+        cmd_aliases   => [qw(i)],
+        value_name    => '<name>',
+        documentation => 'Skip a file, dir, package, or namespace.',
+    ),
 );
 
-has 'isolated_namespace' => (
-    is            => 'ro',
-    isa           => 'ArrayRef[Str]',
-    traits        => [qw(Option ImplementedByPlugin Savable)],
-    plugin_module => 'App::perlc::Plugin::IsolatedNamespace',
-    cmd_flag      => 'isolated-namespace',
-    value_name    => '<name>',
-    documentation => 'Check a namespace last; fail if loaded.',
+__PACKAGE__->has(
+    isolated_namespace => (
+        is_option     => 1,
+        type          => 'list',
+        savable       => 1,
+        plugin_module => 'App::perlc::Plugin::IsolatedNamespace',
+        cmd_flag      => 'isolated-namespace',
+        value_name    => '<name>',
+        documentation => 'Check a namespace last; fail if loaded.',
+    ),
 );
 
-has 'isolated_namespace_require' => (
-    is             => 'ro',
-    isa            => 'Bool',
-    traits         => [qw(Option ImplementedByPlugin Savable)],
-    plugin_module  => 'App::perlc::Plugin::IsolatedNamespace',
-    plugin_setting => 'require_override',
-    cmd_flag       => 'isolated-namespace-require',
-    documentation  => 'Also fail when code outside requires it.',
+__PACKAGE__->has(
+    isolated_namespace_require => (
+        is_option      => 1,
+        type           => 'flag',
+        savable        => 1,
+        plugin_module  => 'App::perlc::Plugin::IsolatedNamespace',
+        plugin_setting => 'require_override',
+        cmd_flag       => 'isolated-namespace-require',
+        documentation  => 'Also fail when code outside requires it.',
+    ),
 );
 
-has 'lib_dir' => (
-    is            => 'ro',
-    isa           => 'Str',
-    traits        => [qw(Option Global)],
-    cmd_flag      => 'lib',
-    value_name    => '<directory>',
-    documentation => 'Found from the cwd if not given.',
+__PACKAGE__->has(
+    lib_dir => (
+        is_option     => 1,
+        type          => 'string',
+        global        => 1,
+        cmd_flag      => 'lib',
+        value_name    => '<directory>',
+        documentation => 'Found from the cwd if not given.',
+    ),
 );
 
-has 'lib_print' => (
-    is            => 'ro',
-    isa           => 'Bool',
-    traits        => [qw(Option Savable)],
-    cmd_flag      => 'lib-print',
-    documentation => 'Print the lib directory, then check it.',
+__PACKAGE__->has(
+    lib_print => (
+        is_option     => 1,
+        type          => 'flag',
+        savable       => 1,
+        cmd_flag      => 'lib-print',
+        documentation => 'Print the lib directory, then check it.',
+    ),
 );
 
-has 'plugin' => (
-    is            => 'ro',
-    isa           => 'ArrayRef[Str]',
-    traits        => [qw(Option Savable)],
-    value_name    => '<module[=config]>',
-    documentation => 'Add a plugin.',
+__PACKAGE__->has(
+    plugin => (
+        is_option     => 1,
+        type          => 'list',
+        savable       => 1,
+        value_name    => '<module[=config]>',
+        documentation => 'Add a plugin.',
+    ),
 );
 
-has 'script_id' => (
-    is            => 'ro',
-    isa           => 'Str',
-    traits        => [qw(Option Savable)],
-    cmd_flag      => 'script-id',
-    value_name    => '<id>',
-    documentation => 'Name the generated script perlc_<id>.pl.',
+__PACKAGE__->has(
+    script_id => (
+        is_option     => 1,
+        type          => 'string',
+        savable       => 1,
+        cmd_flag      => 'script-id',
+        value_name    => '<id>',
+        documentation => 'Name the generated script perlc_<id>.pl.',
+    ),
 );
 
-has 'script_only' => (
-    is            => 'ro',
-    isa           => 'Bool',
-    traits        => ['Option'],
-    cmd_flag      => 'script-only',
-    documentation => 'Only write the script; print its path.',
+__PACKAGE__->has(
+    script_only => (
+        is_option     => 1,
+        type          => 'flag',
+        cmd_flag      => 'script-only',
+        documentation => 'Only write the script; print its path.',
+    ),
 );
 
-has 'setup_do' => (
-    is            => 'ro',
-    isa           => 'ArrayRef[Str]',
-    traits        => [qw(Option ImplementedByPlugin Savable)],
-    plugin_module => 'App::perlc::Plugin::SetupDo',
-    cmd_flag      => 'setup-do',
-    value_name    => '<file>',
-    documentation => 'Run a Perl file with do before checking.',
+__PACKAGE__->has(
+    setup_do => (
+        is_option     => 1,
+        type          => 'list',
+        savable       => 1,
+        plugin_module => 'App::perlc::Plugin::SetupDo',
+        cmd_flag      => 'setup-do',
+        value_name    => '<file>',
+        documentation => 'Run a Perl file with do before checking.',
+    ),
 );
 
-has 'setup_eval_cmd' => (
-    is            => 'ro',
-    isa           => 'ArrayRef[Str]',
-    traits        => [qw(Option ImplementedByPlugin Savable)],
-    plugin_module => 'App::perlc::Plugin::SetupEval',
-    cmd_flag      => 'setup-eval-cmd',
-    value_name    => '<command>',
-    documentation => "Eval a command's output before checking.",
+__PACKAGE__->has(
+    setup_eval_cmd => (
+        is_option     => 1,
+        type          => 'list',
+        savable       => 1,
+        plugin_module => 'App::perlc::Plugin::SetupEval',
+        cmd_flag      => 'setup-eval-cmd',
+        value_name    => '<command>',
+        documentation => "Eval a command's output before checking.",
+    ),
 );
 
-has 'verbose' => (
-    is            => 'ro',
-    isa           => 'Bool',
-    traits        => [qw(Option ImplementedByPlugin)],
-    plugin_module => 'App::perlc::Plugin::Verbose',
-    cmd_aliases   => [qw(v)],
-    documentation => 'Print each package as it is checked.',
+__PACKAGE__->has(
+    verbose => (
+        is_option     => 1,
+        type          => 'flag',
+        plugin_module => 'App::perlc::Plugin::Verbose',
+        cmd_aliases   => [qw(v)],
+        documentation => 'Print each package as it is checked.',
+    ),
 );
 
-has 'warn_with_stack_trace' => (
-    is            => 'ro',
-    isa           => 'Bool',
-    traits        => [qw(Option ImplementedByPlugin)],
-    plugin_module => 'App::perlc::Plugin::WarnWithStackTrace',
-    cmd_flag      => 'warn-with-stack-trace',
-    documentation => 'Add a stack trace to perl warnings.',
+__PACKAGE__->has(
+    warn_with_stack_trace => (
+        is_option     => 1,
+        type          => 'flag',
+        plugin_module => 'App::perlc::Plugin::WarnWithStackTrace',
+        cmd_flag      => 'warn-with-stack-trace',
+        documentation => 'Add a stack trace to perl warnings.',
+    ),
 );
 
-has 'man' => (
-    is            => 'ro',
-    isa           => 'Bool',
-    traits        => ['Option'],
-    documentation => 'Print the full documentation.',
+__PACKAGE__->has(
+    man => (
+        is_option     => 1,
+        type          => 'flag',
+        documentation => 'Print the full documentation.',
+    ),
 );
 
-has 'help' => (
-    is                 => 'ro',
-    isa                => 'Bool',
-    traits             => [qw(Option Global)],
-    cmd_aliases        => [qw(?)],
-    hidden_cmd_aliases => [qw(h usage)],
-    documentation      => 'Print this summary of the options.',
+__PACKAGE__->has(
+    help => (
+        is_option          => 1,
+        type               => 'flag',
+        global             => 1,
+        cmd_aliases        => [qw(?)],
+        hidden_cmd_aliases => [qw(h usage)],
+        documentation      => 'Print this summary of the options.',
+    ),
 );
 
 # Parse of command line argv.  First, perlc config's words, before the options.
@@ -250,8 +256,8 @@ sub new_from_argv {
     my @getopt_errors;
 
     my $is_parsed = do {
-        # Str options as lists: keeps every value, so one given twice is caught below
-        my @getopt_specs = map { $_->getopt_spec( str_as_array => 1 ) } $class->meta->getopt_options;
+        # String options as lists: keeps every value, so one given twice is caught below
+        my @getopt_specs = map { $_->getopt_spec( string_as_list => 1 ) } $class->meta->getopt_options;
 
         if ( $perlcrc && !%config_words ) {
             my $add_given_custom_option_sub = sub {
@@ -292,10 +298,10 @@ sub new_from_argv {
         }
     }
 
-    # A Str option holds one value.  Getopt::Long lets the last of several win; we
+    # A string option holds one value.  Getopt::Long lets the last of several win; we
     # don't, or --lib a --lib b checks b without a word.
     # First pass, lenient: the last wins.  Second pass, strict: a usage error
-    for my $cli_field ( grep { $_->type_constraint->is_a_type_of('Str') } $class->meta->getopt_options ) {
+    for my $cli_field ( grep { $_->is_string } $class->meta->getopt_options ) {
         my $option_name = $cli_field->option_name;
         my $values      = $parsed{$option_name};
 
@@ -349,12 +355,15 @@ sub _take_config_words {
     return %config_words;
 }
 
-sub BUILD {
-    my $self = shift;
+# Dies when is_savable and given an option that can't be saved
+sub new {
+    my ( $class, %args ) = @_;
+
+    my $self = $class->SUPER::new(%args);
 
     $self->validate_only_savable if $self->is_savable;
 
-    return;
+    return $self;
 }
 
 # Fields of the options given
@@ -410,7 +419,7 @@ sub custom_option_value_token {
 }
 
 # Error on given options that can't be saved.  With allow_global_and_config_only,
-# also the Global and ConfigOnly ones, which perlc config takes but doesn't save
+# also the global and config_only ones, which perlc config takes but doesn't save
 sub validate_only_savable {
     my ( $self, %args ) = @_;
 
@@ -418,12 +427,11 @@ sub validate_only_savable {
 
     confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
 
-    my @allowed_traits = ( 'Savable', $allow_global_and_config_only ? qw(Global ConfigOnly) : () );
+    my @unsavable = grep { !$_->is_savable } $self->specified_options;
 
-    my @unsavable = grep {
-        my $cli_field = $_;
-        !any { $cli_field->does($_) } @allowed_traits;
-    } $self->specified_options;
+    if ($allow_global_and_config_only) {
+        @unsavable = grep { !$_->is_global && !$_->is_config_only } @unsavable;
+    }
 
     if (@unsavable) {
         App::perlc::UsageError->throw( join( ', ', map { '--' . $_->option_name } @unsavable ) . ' cannot be saved' );
@@ -533,24 +541,22 @@ sub format_savable {
     return $output;
 }
 
-# Option $cli_field given $value, as on the command line: a Bool is a flag, --no-
-# when false; else the flag, then the value shell quoted
+# Option $cli_field given $value, as on the command line: a flag alone, --no-
+# when false; else its name, then the value shell quoted
 sub _format_option {
     my ( $self, $cli_field, $value ) = @_;
 
-    my $flag = $cli_field->option_name;
+    my $option_name = $cli_field->option_name;
 
-    if ( $cli_field->type_constraint->is_a_type_of('Bool') ) {
-        my $formatted_bool = $value ? "--$flag" : "--no-$flag";
-        return $formatted_bool;
-    }
-
-    my $formatted_option = "--$flag @{[ shell_quote($value) ]}";
+    my $formatted_option
+        = !$cli_field->is_flag ? "--$option_name @{[ shell_quote($value) ]}"
+        : $value               ? "--$option_name"
+        :                        "--no-$option_name";
 
     return $formatted_option;
 }
 
-# Savable options given, by attribute name, for .perlcrc
+# Savable options given, by field name, for .perlcrc
 sub TO_HASH {
     my $self = shift;
 
@@ -572,7 +578,7 @@ sub FROM_HASH {
         my $cli_field = $cli_field_for_name{$name}
             or App::perlc::UsageError->throw("$path has $field $name, which cannot be saved");
 
-        if ( !$cli_field->type_constraint->check( $hash->{$name} ) ) {
+        if ( !$cli_field->is_valid_value( $hash->{$name} ) ) {
             App::perlc::UsageError->throw("$path has an invalid value for $field $name");
         }
     }
@@ -592,18 +598,18 @@ sub print_help {
 
     confess "Unrecognized parameters: @{[ keys %args ]}" if keys %args;
 
-    my @documented_options = sort { $a->insertion_order <=> $b->insertion_order }
-        grep { $_->has_documentation } $self->meta->getopt_options;
+    # In the order declared
+    my @options = grep { $_->is_option } $self->meta->fields;
 
     # Each option's flags, the short one first, with any value it takes, and its
     # doc
     my %row_for;
 
-    for my $cli_field (@documented_options) {
+    for my $cli_field (@options) {
         my $short_flag = $cli_field->short_flag;
         my $flags      = ( $short_flag ? "-$short_flag, " : '    ' ) . '--' . $cli_field->option_name;
 
-        if ( $cli_field->takes_value ) {
+        if ( !$cli_field->is_flag ) {
             $flags .= ' ' . $cli_field->value_name;
         }
 
@@ -615,8 +621,8 @@ sub print_help {
     my ( $usage, @sections, $footer );
 
     if ( defined $self->config_action ) {
-        my @global_and_config_only_options = grep { $_->does('Global') || $_->does('ConfigOnly') } @documented_options;
-        my @savable_options                = grep { $_->does('Savable') } @documented_options;
+        my @global_and_config_only_options = grep { $_->is_global || $_->is_config_only } @options;
+        my @savable_options                = grep { $_->is_savable } @options;
 
         $usage
             = "Usage: $script config add [<name>[=<TOKEN>]] [--description <text>]\n"
@@ -641,7 +647,7 @@ sub print_help {
         $footer = "Run with --man for the full documentation.\n";
 
     } else {
-        my @run_options = grep { !$_->does('ConfigOnly') } @documented_options;
+        my @run_options = grep { !$_->is_config_only } @options;
 
         $usage
             = "Usage: $script [options]\n"

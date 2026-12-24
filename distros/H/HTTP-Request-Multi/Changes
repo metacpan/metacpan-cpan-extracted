@@ -1,0 +1,38 @@
+Revision history for HTTP-Request-Multi
+
+0.6    2026-12-23
+        - Move to GitHub, with the history from both Subversion
+          repositories, and build with ExtUtils::MakeMaker rather than
+          Module::Build.
+        - Needs Perl 5.22 or later.
+        - Only run the POD and MANIFEST tests when RELEASE_TESTING is set.
+        - Fix sub-request and sub-response bodies gaining a newline if they
+          didn't end in one, which broke binary uploads and downloads. A
+          body ending in a carriage return is sent base64 encoded.
+        - Fix the Content-Type of the request and response ending in a
+          newline.
+        - Fix $TMP_DIR: the parser wrote its files to the current directory
+          and never removed them, and changing $TMP_DIR after the first
+          parse did nothing. Files now go in $TMP_DIR and are removed
+          after each parse.
+        - parse_request and parse_response now croak, rather than returning
+          an empty list or dying with "Can't call method", when given
+          something that isn't multipart/parallel or a part has no
+          Multipart-Request-ID, a duplicate one or isn't an HTTP message.
+          Space around the IDs is removed.
+        - The Host header keeps any port in the URL.
+        - The request has a Content-Length, like the response, and the
+          response's Content-Length is always recalculated.
+        - Parts are written in the order of their IDs so the output is
+          always the same.
+        - Rewrite the documentation: fix the SYNOPSIS, which didn't compile,
+          the server example, which looked for the request IDs in the wrong
+          place, and the examples in the SPECIFICATION, and describe the
+          arguments, errors and encodings.
+        - Replace examples/proxy, whose base class
+          HTTP::Server::Simple::Request was never released, with
+          examples/proxy.psgi, which also limits the hosts it fetches from
+          to those in MULTI_PROXY_HOSTS.
+
+0.5    2009-03-10
+        - First release.

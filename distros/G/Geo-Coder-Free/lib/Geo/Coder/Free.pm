@@ -108,6 +108,16 @@ use namespace::clean -except => [qw(_valid_location _normalize _abbreviate)];
 # TODO: the Geocoder suites fail in the sibling distributions: Geo-Coder-List
 #	lacks Geo::Coder::Abbreviations, and Geo-Coder-GeoApify lacks t/reference.t
 # TODO: t/actionlint-drift.t needs actionlint.yml in the sibling checkouts
+#
+# From t/edge_cases.t:
+#
+# TODO: a location of about a megabyte ending in USA takes over 15s, in
+#	Geo::StreetAddress::US->parse_location(), and the POD gives a location no
+#	maximum length.  Either stop handing the parsers a value no address could
+#	be, or cap the length of the website's input
+# TODO: in Database::Abstraction, an openaddr directory with a ; in its name can't
+#	be opened: the path goes into the DSN unquoted, and DBD::SQLite splits on
+#	; (TODO block in t/edge_cases.t)
 # TODO: the BSD jobs fail at ssh (exit 3), which is the infrastructure and not
 #	this code; the macOS 5.22 job fails in the Object::Configure dependency
 #	chain, so find out whether MIN_PERL_VERSION 5.020 is still achievable
@@ -118,11 +128,11 @@ Geo::Coder::Free - Geocoding using free, locally-hosted databases
 
 =head1 VERSION
 
-Version 0.52
+Version 0.53
 
 =cut
 
-our $VERSION = '0.52';
+our $VERSION = '0.53';
 
 =encoding utf-8
 
@@ -177,8 +187,9 @@ The C<cgi-bin> directory contains a simple DIY geo-coding website:
 
     cgi-bin/page.fcgi page=query q=1600+Pennsylvania+Avenue+NW+Washington+DC+USA
 
-The sample website is currently down while a new host is sought.
-When it returns, you will be able to test it with:
+The sample website runs on L<Web::VWF> (install it for the C<website> feature);
+the pages are in C<display/>.
+You can test it with:
 
     curl 'https://geocode.nigelhorne.com/cgi-bin/page.fcgi?page=query&q=1600+Pennsylvania+Avenue+NW+Washington+DC+USA'
 
@@ -395,6 +406,8 @@ sub new {
 	# so "Borough of North Tyneside" became "Borough, of, North, Tyneside").
 	if (!$alternatives) {
 		$alternatives = {};
+		# The caller's $/ says nothing about how this file is laid out
+		local $/ = "\n";
 		while (my $line = <DATA>) {
 			next if $line =~ /^\s*(#|$)/;
 			my ($from, $to) = split /\s*=\s*/, $line, 2;
@@ -566,11 +579,11 @@ C<geocode()> with no arguments - and stays a croak on either setting.
 =head4 input
 
     # Input schema (Params::Validate::Strict) - at least one of location or scantext is required
-    location     => { type => 'scalar',   optional => 1 }  # address string
-    scantext     => { type => 'scalar',   optional => 1 }  # free text to scan for place names
+    location     => { type => 'scalar',   optional => 1, matches => qr/\A(?=.*\D).+\z/s }  # address string
+    scantext     => { type => 'scalar',   optional => 1, matches => qr/\A(?=.*\D).+\z/s }  # free text to scan for place names
     region       => { type => 'scalar',   optional => 1 }  # ISO 3166-1 alpha-2 country code hint
     ignore_words => { type => 'arrayref', optional => 1 }  # words to suppress during scantext scan
-    on_error     => { type => 'scalar',   optional => 1 }  # 'croak' (default) or 'undef'
+    on_error     => { type => 'scalar',   optional => 1, memberof => ['croak', 'undef'] }  # 'croak' (default) or 'undef'
 
 The domain of each parameter:
 
@@ -579,6 +592,7 @@ The domain of each parameter:
 =item * C<location> - a string with a non-digit in it, from one character up; no
 maximum length applies.  It reaches the backends unchanged, whatever its
 characters.  C<''> finds nothing and is not an error; C<undef> counts as absent.
+A location made only of separators, such as C<,,,>, is a miss, not an error.
 A string only of digits, or a reference, croaks C<invalid location to geocode()>.
 
 =item * C<scantext> - the same partitions as C<location>, with the message
@@ -587,6 +601,9 @@ finds nothing.
 
 =item * C<location> and C<scantext> together - both are checked.  With
 OpenAddresses the scantext is searched, and without it the location is.
+
+In scalar context a scantext lookup returns the first point found, or C<undef>,
+never a count.  In list context it returns every point found.
 
 =item * C<region> - any string; nothing is refused.  C<CA>, C<AU> and C<IE> are
 appended to a scantext candidate by name, in either case.  Any other two letters
@@ -711,7 +728,7 @@ sub geocode {
 				$self->{'local'}->geocode($scantext),
 				$self->{'openaddr'}->geocode($scantext),
 				$self->{'maxmind'}->geocode($scantext);
-			return @direct if @direct;
+			return wantarray ? @direct : $direct[0] if @direct;
 
 			my $region = $params{'region'};
 			my $country = defined($region) ? ($_REGION_COUNTRY{uc $region} // $region) : undef;
@@ -776,7 +793,7 @@ sub geocode {
 							$self->{'openaddr'}->geocode("$candidate, $country");
 						push @regional, @hits if @hits;
 					}
-					return @regional if @regional;
+					return wantarray ? @regional : $regional[0] if @regional;
 				}
 			}
 
@@ -950,7 +967,7 @@ the same handful of places thousands of times costs the handful of lookups.
     # Input schema (Params::Validate::Strict) - values required, options optional
     values   => { type => 'arrayref' }                  # location strings, one per row
     region   => { type => 'scalar', optional => 1 }     # ISO 3166-1 alpha-2 country code hint
-    on_error => { type => 'scalar', optional => 1 }     # 'croak' (the default) or 'undef'
+    on_error => { type => 'scalar', optional => 1, memberof => ['croak', 'undef'] }  # 'croak' (the default) or 'undef'
 
 The domain of each parameter:
 
@@ -1296,7 +1313,7 @@ OpenAddresses is attempted first when available.
 =head4 input
 
     # Input schema (Params::Validate::Strict) - latlng required
-    latlng => { type => 'scalar' }  # "$lat,$long" comma-separated decimal degrees
+    latlng => { type => 'scalar', matches => qr/\A-?[0-9]+\.?[0-9]*,-?[0-9]+\.?[0-9]*\z/ }  # "$lat,$long" comma-separated decimal degrees
     # NOTE: separate lat/lon/long keys are NOT supported at the Geo::Coder::Free
     # (facade) level.  When no OpenAddresses backend is configured, passing
     # lat/lon/long instead of latlng will croak "not yet supported".
@@ -1312,7 +1329,7 @@ or an odd list longer than one, croaks C<Usage:>.
 =head4 output
 
     # Output schema (Return::Set)
-    { type => 'object', isa => 'Geo::Location::Point', optional => 1 }
+    { type => 'string', optional => 1 }   # place name, or undef when not found
 
 =cut
 
@@ -1402,7 +1419,9 @@ sub run {
 	require Data::Dumper;
 
 	my $class    = shift;
-	my $location = join ' ', @_;
+	my @words = @_;
+	@words = @{ $words[0] } if(@words == 1 && ref($words[0]) eq 'ARRAY');
+	my $location = join ' ', map { defined($_) ? $_ : '' } @words;
 
 	my @rc = $ENV{'OPENADDR_HOME'}
 		? $class->new(openaddr => $ENV{'OPENADDR_HOME'})->geocode($location)
@@ -1701,6 +1720,13 @@ One of the things these do is check the validity of a family tree, including ver
 Of course places do change names and spelling becomes more consistent over the years, but the vast
 majority remain the same - enough to make computerised verification worthwhile.
 
+=head1 CHANGES FROM EARLIER RELEASES
+
+Release 0.53 removed C<Geo::Coder::Free::Display> (and its C<index>,
+C<meta_data> and C<query> pages), C<Geo::Coder::Free::Allow> and
+C<Geo::Coder::Free::Config>.  The website now runs on L<Web::VWF>; see
+C<cgi-bin/page.fcgi> and C<display/>.
+
 =head1 BUGS
 
 Some lookups fail.  Please file a bug report at
@@ -1821,7 +1847,11 @@ Nigel Horne C<< <njh@nigelhorne.com> >>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright 2017-2026 Nigel Horne.  Licensed under GPL2 for personal use.
+Copyright 2017-2026 Nigel Horne.
+
+Usage is subject to the GPL2 licence terms.
+If you use it,
+please let me know.
 
 This product uses GeoLite2 data created by MaxMind,
 available from L<https://www.maxmind.com/>.

@@ -3,9 +3,15 @@
 #
 #   perl -Mblib eg/axpy.pl [n]
 use v5.40;
+use Scalar::Util ();
 use CUDA::DriverAPI;
 
-my $n = shift // 1_000_000;
+my $n = (shift // 1_000_000) =~ tr/_//dr;    # 1e6 and 1_000_000 work too
+
+# The kernel indexes with int: the last block must not pass 2**31-1.
+die "usage: $0 [n], with n an integer from 1 to 2**31-256\n"
+    unless Scalar::Util::looks_like_number($n) && $n >= 1 && $n <= 2**31 - 256 && $n == int $n;
+$n = int $n;
 
 my $dev     = CUDA::DriverAPI->device;
 my $program = $dev->compile(<<'CUDA');

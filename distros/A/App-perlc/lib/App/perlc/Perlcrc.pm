@@ -3,7 +3,6 @@ package App::perlc::Perlcrc;
 use strict;
 use warnings;
 
-use Moose;
 use YAML::Tiny ();
 
 # Circular: App::perlc also uses this package; only needed at runtime
@@ -18,6 +17,8 @@ use App::perlc::Util qw(
     any
     whole_word_regex
 );
+
+use parent 'App::perlc::OO::Object';
 
 # Lib dir's .perlcrc: marks dir for perlc to find, holds defaults saved with
 # perlc config add.  Defaults: a CLI object with only Savable options given, saved
@@ -67,39 +68,34 @@ END
 }
 
 # Dir holding the .perlcrc; not saved
-has 'dir' => (
-    is       => 'ro',
-    isa      => 'App::perlc::Path',
-    required => 1,
-);
+__PACKAGE__->has( dir => ( required => 1 ) );
 
 # Saved fields, set together on load.  Objects built lazily: a Perlcrc made
 # only for its path, as when searching for lib dirs, never builds them, and load
 # sets them before they are built
 
 # Lib dir's defaults
-has 'default_cli' => (
-    is      => 'ro',
-    isa     => 'App::perlc::CLI',
-    lazy    => 1,
-    writer  => '_set_default_cli',
-    default => sub { App::perlc::CLI->new( is_savable => 1 ) },
+__PACKAGE__->has(
+    default_cli => (
+        writable => 1,
+        default  => sub { App::perlc::CLI->new( is_savable => 1 ) },
+    ),
 );
 
 # Custom options, keyed by name
-has 'custom_options' => (
-    is      => 'ro',
-    isa     => 'App::perlc::Perlcrc::CustomOptions',
-    lazy    => 1,
-    writer  => '_set_custom_options',
-    default => sub { App::perlc::Perlcrc::CustomOptions->new },
+__PACKAGE__->has(
+    custom_options => (
+        writable => 1,
+        default  => sub { App::perlc::Perlcrc::CustomOptions->new },
+    ),
 );
 
 # Namespaces of the lib dir when saved, sorted
-has 'namespaces' => (
-    is      => 'rw',
-    isa     => 'ArrayRef[Str]',
-    default => sub { [] },
+__PACKAGE__->has(
+    namespaces => (
+        writable => 1,
+        default  => sub { [] },
+    ),
 );
 
 # Where loaded from and saved to
@@ -200,8 +196,8 @@ sub load {
         App::perlc::UsageError->throw("$path must be a yaml hash");
     }
 
-    # Every attribute but dir is saved
-    my %is_field = map { $_->name => 1 } grep { $_->name ne 'dir' } $self->meta->get_all_attributes;
+    # Every field but dir is saved
+    my %is_field = map { $_->name => 1 } grep { $_->name ne 'dir' } $self->meta->fields;
 
     if ( my @unknown = grep { !$is_field{$_} } sort keys %$hash ) {
         App::perlc::UsageError->throw("$path has unknown fields: @unknown");
@@ -224,8 +220,8 @@ sub load {
     my $custom_options = App::perlc::Perlcrc::CustomOptions->FROM_HASH( $hash->{custom_options} || [], $path, 'custom_options' );
 
     $self->namespaces( [ sort @$namespaces ] );
-    $self->_set_default_cli($default_cli);
-    $self->_set_custom_options($custom_options);
+    $self->default_cli($default_cli);
+    $self->custom_options($custom_options);
 
     return $self;
 }
@@ -528,8 +524,6 @@ sub save {
 
     return;
 }
-
-__PACKAGE__->meta->make_immutable;
 
 1;
 

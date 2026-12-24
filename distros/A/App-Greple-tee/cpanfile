@@ -1,15 +1,15 @@
-requires 'perl', 'v5.24';
+requires 'perl', 'v5.26';
 
-requires 'App::Greple', '10.02';
+requires 'App::Greple', '10.06';
 requires 'App::Greple::L', '1.01';
-requires 'Command::Run', '0.9902';
-requires 'Getopt::EX', '3.03';
-requires 'Getopt::EX::Config';
+requires 'App::ansifold', '1.43';
+requires 'Command::Run', '1.06';
+requires 'Getopt::EX', '4.00';
+requires 'Getopt::EX::Config', '1.03';
 requires 'Unicode::EastAsianWidth';
 
-suggests 'App::ansifold', '1.34';
-suggests 'App::ansicolumn', '1.50';
-suggests 'App::cat::v', '1.05';
+suggests 'App::ansicolumn', '2.00';
+suggests 'App::cat::v', '1.07';
 
 on 'test' => sub {
     requires 'Test::More', '0.98';

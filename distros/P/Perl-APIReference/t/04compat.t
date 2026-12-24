@@ -1,5 +1,6 @@
 use strict;
 use warnings;
+use File::Temp qw(tempfile);
 use Test::More tests => 17;
 use Perl::APIReference;
 
@@ -37,11 +38,30 @@ SKIP: {
   like($yaml, qr/newRV_inc:/, 'as_yaml_calltips outputs YAML with newRV_inc');
 }
 
-# Load-time warning check in subprocess (list-form open, cross-platform)
-open my $fh, '-|', $^X, '-w', '-Ilib', '-e', 'require Perl::APIReference; print "OK\n"'
+# Load-time warning check in subprocess (temp script avoids Win32 -e quoting issues)
+my ($tfh, $tmp_script) = tempfile(UNLINK => 1, SUFFIX => '.pl');
+print {$tfh} <<'END_PL';
+use strict;
+use warnings;
+my @warns;
+local $SIG{__WARN__} = sub { push @warns, @_ };
+require Perl::APIReference;
+require Perl::APIReference::Data;
+require Perl::APIReference::V5_044_000;
+if (@warns) {
+  print join('', @warns);
+  exit 1;
+}
+print "OK\n";
+END_PL
+close $tfh or die "Cannot close $tmp_script: $!";
+
+my @inc_flags = (-d 'blib/lib' ? ('-Iblib/lib') : (), '-Ilib');
+open my $fh, '-|', $^X, '-w', @inc_flags, $tmp_script
   or die "Cannot spawn $^X: $!";
 my $out = do { local $/; <$fh> };
 close $fh;
+$out =~ s/\r\n/\n/g if defined $out;
 is($out, "OK\n", 'require Perl::APIReference emits no warnings under -w');
 
 # Guard against unintentional Sereal protocol upgrades in Data.pm blobs

@@ -11,7 +11,7 @@ use PDL::Core;
 use PDL::Types;
 use PDL::Slices;
 
-our $VERSION = '0.017';
+our $VERSION = '0.018';
 
 our @EXPORT_OK = qw(
     onnx_version
@@ -19,12 +19,92 @@ our @EXPORT_OK = qw(
     load_session
 );
 
+BEGIN {
+    if ($^O eq 'MSWin32') {
+        # Windows 11 ships an older inbox C:\Windows\System32\onnxruntime.dll
+        # (e.g. 1.17.1) which precedes PATH in the default DLL search order.
+        # Preload the Alien::libonnxruntime DLL by full path before XSLoader
+        # so ONNX.xs.dll binds to the matching runtime instead of System32.
+        if (eval { require Alien::libonnxruntime; require DynaLoader; require File::Spec; 1 }) {
+            my @candidates;
+            my $libs = Alien::libonnxruntime->libs // '';
+            for my $dir ($libs =~ /-L(\S+)/g) {
+                $dir =~ s/\A"(.*)"\z/$1/;
+                push @candidates,
+                    File::Spec->catfile($dir, 'onnxruntime.dll'),
+                    File::Spec->catfile($dir, File::Spec->updir, 'bin', 'onnxruntime.dll');
+            }
+            if (Alien::libonnxruntime->can('dist_dir')) {
+                my $dd = eval { Alien::libonnxruntime->dist_dir };
+                if (defined $dd && -d $dd) {
+                    push @candidates,
+                        File::Spec->catfile($dd, 'dynamic', 'onnxruntime.dll'),
+                        File::Spec->catfile($dd, 'bin', 'onnxruntime.dll'),
+                        File::Spec->catfile($dd, 'lib', 'onnxruntime.dll');
+                }
+            }
+            for my $dll (@candidates) {
+                next unless defined $dll && -f $dll;
+                last if DynaLoader::dl_load_file($dll);
+            }
+        }
+    }
+}
+
 XSLoader::load('PDL::ML::Engine::ONNX', $VERSION);
 
+my %COREML_OPT_MAP = (
+    model_format                         => 'ModelFormat',
+    compute_units                        => 'MLComputeUnits',
+    require_static_input_shapes          => 'RequireStaticInputShapes',
+    enable_on_subgraphs                  => 'EnableOnSubgraphs',
+    specialization_strategy              => 'SpecializationStrategy',
+    model_cache_directory                => 'ModelCacheDirectory',
+    allow_low_precision_accumulation_on_gpu => 'AllowLowPrecisionAccumulationOnGPU',
+);
+
+my %COREML_VALID_FORMAT = map { $_ => 1 } qw(MLProgram NeuralNetwork);
+my %COREML_VALID_UNITS  = map { $_ => 1 } qw(ALL CPUAndGPU CPUAndNeuralEngine CPUOnly);
+my %COREML_BOOL_OPTS    = map { $_ => 1 } qw(
+    require_static_input_shapes
+    enable_on_subgraphs
+    allow_low_precision_accumulation_on_gpu
+);
+
+sub _normalize_coreml_opts {
+    my ($raw) = @_;
+    my %out = ( ModelFormat => 'MLProgram' );
+    return \%out unless defined $raw;
+    croak 'coreml option must be a hashref' unless ref($raw) eq 'HASH';
+    for my $k (sort keys %{$raw}) {
+        my $ort_key = $COREML_OPT_MAP{$k};
+        croak "Unknown coreml option '$k'" unless defined $ort_key;
+        my $v = $raw->{$k};
+        croak "coreml option '$k' must be defined" unless defined $v;
+        if ($k eq 'model_format') {
+            croak "Invalid coreml model_format '$v' (expected MLProgram or NeuralNetwork)"
+                unless $COREML_VALID_FORMAT{$v};
+            $out{$ort_key} = $v;
+        } elsif ($k eq 'compute_units') {
+            croak "Invalid coreml compute_units '$v' (expected ALL, CPUAndGPU, CPUAndNeuralEngine, or CPUOnly)"
+                unless $COREML_VALID_UNITS{$v};
+            $out{$ort_key} = $v;
+        } elsif ($COREML_BOOL_OPTS{$k}) {
+            $out{$ort_key} = $v ? '1' : '0';
+        } else {
+            $out{$ort_key} = "$v";
+        }
+    }
+    return \%out;
+}
+
 sub load_session {
-    my ($path, $threads, $use_coreml) = @_;
+    my ($path, $threads, $use_coreml, $coreml_opts) = @_;
     croak 'load_session requires a model path' unless defined $path && length $path;
-    return PDL::ML::Engine::ONNX::Session::_xs_create($path, $threads // 0, $use_coreml ? 1 : 0);
+    my $norm_coreml = $use_coreml ? _normalize_coreml_opts($coreml_opts) : undef;
+    return PDL::ML::Engine::ONNX::Session::_xs_create(
+        $path, $threads // 0, $use_coreml ? 1 : 0, $norm_coreml,
+    );
 }
 
 my %ORT_TYPE_TO_PDL = (
@@ -100,17 +180,38 @@ sub load {
         croak "Device '$req' is not supported by PDL::ML::Engine::ONNX";
     }
 
-    my $threads = $opts{threads} // 0;
-    my $sess    = load_session($path, $threads, $use_coreml);
+    my $coreml_opts = exists $opts{coreml} ? _normalize_coreml_opts($opts{coreml}) : undef;
+    my $threads     = $opts{threads} // 0;
+    my $sess        = load_session($path, $threads, $use_coreml, $use_coreml ? $opts{coreml} : undef);
     return bless {
         _session => $sess,
         path     => $path,
         device   => $device,
         threads  => $threads,
+        ($use_coreml ? (coreml => $coreml_opts // _normalize_coreml_opts(undef)) : ()),
     }, $class;
 }
 
 sub device { return $_[0]->{device}; }
+
+sub run_dlpack {
+    my ($self, $in_capsules, $out_specs) = @_;
+    croak 'in_capsules hashref required' unless ref($in_capsules) eq 'HASH';
+    require PDL::ML::NDArray;
+    my %in_pdl;
+    for my $name (sort keys %{$in_capsules}) {
+        my $cap = $in_capsules->{$name};
+        my $nd  = PDL::ML::NDArray->from_dlpack($cap, backend => 'cpu');
+        $in_pdl{$name} = $nd->to_pdl;
+    }
+    my $raw_out = $self->run(\%in_pdl);
+    my %out_caps;
+    for my $name (sort keys %{$raw_out}) {
+        my $nd = PDL::ML::NDArray->from_pdl($raw_out->{$name}, device => 'cpu');
+        $out_caps{$name} = $nd->to_dlpack(copy_on_readonly => 1, allow_bad => 0);
+    }
+    return \%out_caps;
+}
 
 sub inputs {
     my ($self) = @_;
@@ -216,13 +317,41 @@ Load an C<.onnx> model file into a C<PDL::ML::Engine::ONNX::Session>.
 =for usage
 
     $sess = load_session($path);
+    $sess = load_session($path, $threads, $use_coreml, \%coreml_opts);
+
+=head2 load
+
+=for ref
+
+Load an C<.onnx> model file into a C<PDL::ML::Engine::ONNX> runner object.
+
+=for usage
+
+    my $eng = PDL::ML::Engine::ONNX->load(
+        $path,
+        device  => 'auto', # 'auto', 'cpu', 'cuda', 'coreml'
+        threads => 0,
+        coreml  => {
+            model_format  => 'MLProgram', # or 'NeuralNetwork'
+            compute_units => 'ALL',       # or 'CPUAndGPU', 'CPUAndNeuralEngine', 'CPUOnly'
+        },
+    );
+
+When CoreML is selected (or auto-selected on macOS), C<ModelFormat> defaults to
+C<MLProgram> (via C<SessionOptionsAppendExecutionProvider> on ONNX Runtime 1.21+
+or C<COREML_FLAG_CREATE_MLPROGRAM> on 1.18 to 1.20) so dynamic-input C<MatMul>
+nodes run on CoreML rather than falling back to CPU. Optional keys accepted in
+C<coreml>: C<model_format>, C<compute_units>, C<require_static_input_shapes>,
+C<enable_on_subgraphs>, C<specialization_strategy>, C<model_cache_directory>,
+and C<allow_low_precision_accumulation_on_gpu>. These options are passed to
+ONNX Runtime only on 1.21 and later; on older versions they are not used.
 
 =head1 TUTORIAL
 
 This tutorial adapts the ONNX Runtime C API quickstart to Perl and
 L<PDL>: querying the runtime environment, checking available execution
 providers, and loading an C<.onnx> model session to inspect its input and
-output tensor names.
+output ndarray names.
 
 =head2 1. Inspect the ONNX Runtime Environment
 
@@ -242,7 +371,7 @@ output tensor names.
 =head2 2. Load a Model Session and Inspect Graph Signatures
 
 Use C<load_session> to open any exported C<.onnx> model (from PyTorch,
-TensorFlow, scikit-learn, or XGBoost) and query its input and output tensor
+TensorFlow, scikit-learn, or XGBoost) and query its input and output ndarray
 names:
 
     my $model_path = 'model.onnx';

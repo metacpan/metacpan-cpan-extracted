@@ -17,7 +17,12 @@ BEGIN {
 }
 
 Test::Pod::LinkCheck::Lite->new(
-    ignore_url	=> 'https://www.iso.org/iso-3166-country-codes.html',
+    ignore_url	=> [
+	'https://www.iso.org/iso-3166-country-codes.html',
+	# The SIMBAD links have been unavailable since early November
+	# 2026 because of a cybersecurity incident -- TRW 2026-11-26.
+	'https://simbad.cds.unistra.fr/simbad/',
+    ],
     prohibit_redirect	=> ALLOW_REDIRECT_TO_INDEX,
 )->all_pod_files_ok(
     qw{ blib script eg },

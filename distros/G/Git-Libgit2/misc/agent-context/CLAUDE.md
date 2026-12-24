@@ -10,9 +10,10 @@ App::karr > Git::Native > Git::Libgit2 (here) > Alien::Libgit2 > libgit2
 
 ## Sources of truth
 
-- `README.md` — the bound surface (all 236 functions, grouped), helpers,
-  lifetime and OID-buffer rules, the struct-layout warning. Keep its function
-  count and group lists in step with `_attach_all()`.
+- `docs/bound-surface.md` — the bound surface (all 237 functions, grouped). Keep
+  its group lists and count, and the count in `README.md`, in step with
+  `_attach_all()`.
+- `docs/oid-buffers-and-structs.md` — OID-buffer lifetime and versioned structs.
 - `lib/Git/Libgit2/FFI.pm` — every binding plus its `=func` POD; group
   headings are `=head1`.
 - `TODO.md` — the unbound surface, Group B (wanted) and Group C (on demand),
@@ -46,7 +47,7 @@ Behaviour-relevant code goes to an agent, not the main context: the main
 agent scopes, delegates, reviews, and reports. The principle is the shared rule
 `agent-delegation` (skilletor bundle `getty-cpan-dist@getty`); the lane
 boundaries are in `.claude/rules/libgit2-rules.md`. Agents carry their skills
-via `briefing.skills` (`.claude/agents/`); skill sources live in
+via `skills:` (`.claude/agents/`); skill sources live in
 `.claude/skills/` — the shared ones are installed by skilletor from
 `Getty/skills`, `libgit2-core` is owned by this repo. Never edit an installed
 skill copy; change the source it comes from.

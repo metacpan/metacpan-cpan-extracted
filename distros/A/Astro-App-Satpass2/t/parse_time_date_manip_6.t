@@ -11,6 +11,8 @@ use lib qw{ inc };
 
 use My::Module::Test::App;
 
+my $override_zone;
+
 BEGIN {
 
     # Workaround for bug (well, _I_ think it's a bug) introduced into
@@ -42,13 +44,24 @@ BEGIN {
 	local $@ = undef;
 
 	my ( $dm_zone, $dt_zone );
-	eval {
-	    $dm_zone = Date::Manip::Date_TimeZone();
-	    require DateTime::TimeZone;
-	    $dt_zone = DateTime::TimeZone->new( name => 'local')->name();
-	    1;
-	} and lc $dm_zone ne lc $dt_zone
-	    and skip_all "Date::Manip zone is '$dm_zone' but DateTime zone is '$dt_zone'";
+	if ( eval {
+		$dm_zone = Date::Manip::Date_TimeZone();
+		require DateTime::TimeZone;
+		$dt_zone = DateTime::TimeZone->new( name => 'local')->name();
+		1;
+	    }
+	) {
+	    if ( lc $dm_zone ne lc $dt_zone ) {
+		my $err;
+		local $SIG{__WARN__} = sub { $err = $_[0] };
+		Date::Manip::Date_Init( "SetDate=zone,$dt_zone" );
+		$err
+		    and skip_all "Date::Manip zone is '$dm_zone' but DateTime zone is '$dt_zone'";
+		diag sprintf "Date::Manip zone was '%s', set to '%s'",
+		    $dm_zone, $dt_zone;
+		$override_zone = $dt_zone;
+	    }
+	}
     }
 
 }
@@ -65,8 +78,13 @@ is $ENV{PATH}, $path, 'Ensure that the PATH is prorected at load';
 
 klass( 'Astro::App::Satpass2::ParseTime' );
 
-call_m( new => class => 'Astro::App::Satpass2::ParseTime::Date::Manip',
-    INSTANTIATE, 'Instantiate' );
+{
+    my @args;
+    defined $override_zone
+	and push @args, tz => $override_zone;
+    call_m( new => class => 'Astro::App::Satpass2::ParseTime::Date::Manip',
+	@args, INSTANTIATE, 'Instantiate' );
+}
 
 note <<'EOD';
 The following test is to make sure we have worked around RT ticket

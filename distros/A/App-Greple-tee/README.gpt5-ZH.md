@@ -5,10 +5,11 @@ App::Greple::tee - 用外部命令结果替换匹配文本的模块
 # SYNOPSIS
 
     greple -Mtee command -- ...
+    greple -Mtee -E PAT1 command1 -- -Mtee -E PAT2 command2 -- ...
 
 # VERSION
 
-Version 1.0401
+Version 2.01
 
 # DESCRIPTION
 
@@ -37,7 +38,9 @@ Greple 的 **-Mtee** 模块将匹配到的文本片段发送给指定的过滤�
 
 - **--bulkmode**
 
-    使用 <--discrete> 选项时，每个命令按需执行。使用 <--bulkmode> 选项时，所有转换将一次性完成。
+    使用 **--discrete** 选项时，每个匹配项的命令会在输出匹配项时执行。**--bulkmode** 选项会在输出前一次性执行所有命令。
+
+    在 ["MULTIPLE FILTERS"](#multiple-filters) 的新形式中，此选项无效，因为筛选器始终会一次性对所有匹配项执行。
 
 - **--crmode**
 
@@ -47,21 +50,112 @@ Greple 的 **-Mtee** 模块将匹配到的文本片段发送给指定的过滤�
 
 - **--fillup**
 
-    在传给过滤命令之前，将连续的非空行合并为一行。位宽字符（中文、日文）之间的换行会被删除，其他换行会被替换为空格。韩文（谚文/Hangul）按 ASCII 文本处理，以空格连接。
+    在传给过滤命令之前，将连续的非空行合并为一行。全角字符（中文、日文）之间的换行会被删除，其他换行会被替换为空格。韩文（谚文/Hangul）按 ASCII 文本处理，以空格连接。
 
 - **--squeeze**
 
     将两个或更多连续的换行合并为一个。
 
+- **--nofork**
+
+    在 **greple** 进程本身中执行由 `&function` 指定的函数，而不创建子进程。这是默认设置。使用 **--no-nofork** 可在创建的子进程中执行它。此选项对外部命令无效。参见 ["FUNCTION CALL"](#function-call)。
+
 - **-ML** **--offload** _command_
 
-    [teip(1)](http://man.he.net/man1/teip) 的 **--offload** 选项在不同的模块 [App::Greple::L](https://metacpan.org/pod/App%3A%3AGreple%3A%3AL)（**-ML**）中实现。
+    [teip(1)](http://man.he.net/man1/teip) 的 **--offload** 选项的等效功能由另一个模块 [App::Greple::L](https://metacpan.org/pod/App%3A%3AGreple%3A%3AL)（**-ML**）提供。
 
         greple -Mtee cat -n -- -ML --offload 'seq 10 20'
 
     你也可以使用 **-ML** 模块如下只处理偶数行。
 
         greple -Mtee cat -n -- -ML 2::2
+
+# MULTIPLE FILTERS
+
+可以多次指定 **-Mtee**，每次都有自己的模式和过滤器。每个过滤器都应用于与其一起指定的模式。
+
+    -Mtee [ OPTIONS ] [ COMMAND [ ARGS ... ] ] --
+
+第一个非选项参数之前的所有内容都是模块选项，其余直到 `--` 为止的是命令。例如，以下命令使用 **ansifold** 折叠匹配 `PAT1` 或 `PAT2` 的行，并使用 **ansicolumn** 将每个匹配 `PAT3` 的部分格式化为单独的表格。
+
+    greple -Mtee --crmode -E PAT1 -E PAT2 '&ansifold' --crmode -w80 -- \
+           -Mtee --discrete -E PAT3 '&ansicolumn' -t -- \
+           file
+
+若要指定本身接受 `--` 的命令，请以由三个或更多连字符组成的词开始 **-Mtee** 的参数，并以相同的词而非 `--` 结束：
+
+    greple -Mtee --- nup --ac -w 100 -- --- PATTERN file
+
+这需要 [Getopt::EX::Config](https://metacpan.org/pod/Getopt%3A%3AEX%3A%3AConfig) 1.03 或更高版本。
+
+有两种形式。
+
+- **Legacy form**
+
+    当 **-Mtee** 中没有模式时，命令会像以前一样应用于 `--` 之后的所有模式。如果给出多次，则最后一个生效。
+
+- **New form**
+
+    当 **-Mtee** 中有模式时，命令只应用于该 **-Mtee** 中的模式。
+
+混用这两种形式会导致错误。`--` 之前没有任何内容的 **-Mtee**，例如 `-Mtee::config(...) -Mtee ...` 的前半部分，只设置配置，且不属于任何一种形式。
+
+错误会在搜索第一个文件时、任何输出之前被检测到。
+
+## Options inside -Mtee
+
+- **--discrete**, **--bulkmode**, **--crmode**, **--fillup**, **--squeeze**, **--nofork**
+
+    过滤器的模式。可使用 **--no-** 形式将其否定，例如 **--no-crmode**。
+
+- **-E**, **--re**
+
+    正则表达式模式。
+
+- **-e**
+
+    模式。即使包含空格，也会被视为一个模式。
+
+- **--fe**
+
+    固定字符串模式。
+
+- **--le**
+
+    单个关键字，或一个 `&function`。给出多个以空格分隔的关键字会导致错误。
+
+- **--cm**
+
+    原样传递给 **greple**。颜色不绑定到模式，而是按指定顺序循环分配给模式编号（参见 ["LIMITATIONS"](#limitations)）。
+
+- **--config**
+
+    由 **Getopt::EX::Config** 提供的一个选项。它会更改 **所有** 过滤器共用的设置。
+
+给出其他选项（如 **--exclude**）会导致错误。请将它们写在 `--` 之后；它们会应用于所有过滤器。
+
+## Priority of modes
+
+模式的值在运行时按以下顺序决定。
+
+1. 在 **-Mtee** 内指定的值（**--crmode**、**--no-crmode**）。
+2. 在 `--` 之后指定的值，或由 **-Mtee::config(...)** 指定的值。
+
+## Special cases
+
+- 在新形式中，会自动添加 **--need=1**，因此会处理包含任一模式的块（OR）。在 `--` 之后指定 **--need** 可覆盖它；**--need=2** 会恢复 AND。旧形式仍按原来的方式工作（AND）。每个 **-Mtee** 以及每个包含 **-Mtee** 的别名选项都会再次添加 **--need=1**，因此请将 **--need** 放在它们全部之后。
+- 如果省略命令（`-Mtee -E PAT --`），模式会选择文本，但不会更改文本。
+- 在新形式中，**-Mtee** 外的模式会导致错误。**-Mtee** 外的 **--callback** 也是如此。
+- 在新形式中，`--` 之后的第一个参数即使本意是模式，也不会被视为模式，因为模式已通过选项给出。**greple** 会将其视为文件名。
+- 当不同过滤器的匹配区域重叠时，**greple** 会将它们合并为一个区域，并应用最先开始的匹配所对应的过滤器。
+
+## LIMITATIONS
+
+- 直接在命令行的 **-Mtee** 内编写的 `{DEFINE}` 不会展开。在 **option** 定义内则会展开。
+- 不能在 **-Mtee** 模块之间写入其他选项，因为 **-M** 必须位于参数开头。使用别名选项将 **-Mtee** 模块与其他选项组合。
+- **--cm** 并非对每个过滤器独立。如果仅为部分模式指定它，包括其他 **-Mtee** 中的模式在内的其他模式颜色会因 **greple** 的循环分配而改变。指定颜色时，请为所有模式指定 **--cm**。
+- 当另一个模块位于 **-Mtee** 之后时（`-Mtee -E PAT cmd -- -Mcolors`），模式会通过该模块的 **default** 选项传递给 **greple**，并且选项定义中的扩展（如 `$ENV{NAME}` 和 `__PACKAGE__`）会应用于这些模式。它们不会被转义。
+- 假设存在某个 **default** 选项包含新形式 **-Mtee** 的模块。如果它在 **-Mtee** 后跟另一个模块之前加载，例如 `-Mfoo -Mtee -E PAT cmd -- -Mcolors`，模式会丢失。这会被检测为错误（“重复传递或丢失”）。请在 **-Mtee** 之后加载此类模块。
 
 # CONFIGURATION
 
@@ -72,7 +166,7 @@ Greple 的 **-Mtee** 模块将匹配到的文本片段发送给指定的过滤�
 
 这在与 shell 别名或模块文件结合时很有用。
 
-可用的参数有：**discrete**、**bulkmode**、**crmode**、**fillup**、**squeeze**、**blocks**。
+可用参数有：**discrete**、**bulkmode**、**crmode**、**fillup**、**squeeze**、**nofork**。
 
 # FUNCTION CALL
 
@@ -80,11 +174,13 @@ Greple 的 **-Mtee** 模块将匹配到的文本片段发送给指定的过滤�
 
     greple -Mtee '&App::ansifold::ansifold' -w40 -- ...
 
-该函数在派生的子进程中执行，因此必须遵循以下要求：
+该函数必须遵循以下要求：
 
 - 从 **STDIN** 读取匹配的文本
 - 将转换后的结果打印到 **STDOUT**
 - 参数通过 `@ARGV` 和 `@_` 同时传递
+
+默认情况下，函数在 **greple** 进程本身中执行，不会 fork。因此，函数更改的全局变量值会保留到下一次调用，并且在函数中调用 **exit** 会终止 **greple**。使用 **--no-nofork** 选项时，函数会在 fork 出来的子进程中执行。
 
 可以使用任何完全限定的函数名：
 
@@ -106,33 +202,15 @@ Greple 的 **-Mtee** 模块将匹配到的文本片段发送给指定的过滤�
 
     调用 `App::cat::v->new->run(@_)`。
 
-使用函数调用可避免每次调用都为外部进程派生所带来的开销，当与 **--discrete** 选项一起使用时，可显著提升性能。
+使用函数调用可避免每次调用都启动外部进程所带来的开销，当与 **--discrete** 选项一起使用时，可显著提升性能。
 
 # LEGACIES
 
-由于 **greple** 中已实现 **--stretch**（**-S**）选项，**--blocks** 选项已不再需要。你只需进行如下操作即可。
+**--blocks** 选项已被移除。由于 **greple** 中已实现 **--stretch**（**-S**）选项，它已不再需要。请改用以下方式。
 
     greple -Mtee cat -n -- --all -SE foo
 
-不推荐使用 **--blocks**，因为它将来可能被弃用。
-
-- **--blocks**
-
-    通常，符合指定搜索模式的区域会被发送到外部命令。如果指定了此选项，将处理包含该匹配区域的整个区块，而不是仅处理匹配区域。
-
-    例如，要将包含模式 `foo` 的行发送到外部命令，需要指定能匹配整行的模式：
-
-        greple -Mtee cat -n -- '^.*foo.*\n' --all
-
-    但使用 **--blocks** 选项，可以像下面这样简单完成：
-
-        greple -Mtee cat -n -- foo --blocks
-
-    使用 **--blocks** 选项时，本模块的行为更像 [teip(1)](http://man.he.net/man1/teip) 的 **-g** 选项。否则，其行为类似于带 **-o** 选项的 [teip(1)](http://man.he.net/man1/teip)。
-
-    不要将 **--blocks** 与 **--all** 选项一起使用，因为该区块将变为整个数据。
-
-# WHY DO NOT USE TEIP
+# WHY NOT USE TEIP
 
 首先，只要可以用 **teip** 命令做到，就用它。它是一个优秀且比 **greple** 快得多的工具。
 
@@ -165,7 +243,7 @@ Greple 的 **-Mtee** 模块将匹配到的文本片段发送给指定的过滤�
       b) accompany the distribution with the machine-readable source of the Package
          with your modifications.
 
-你可以用带有 **ansifold** 命令的 **tee** 模块来重新格式化这部分。两个 **--crmode** 选项一起使用可以高效处理多行区块：
+你可以用带有 **ansifold** 命令的 **tee** 模块来重新格式化这些部分。两个 **--crmode** 选项一起使用可以高效处理多行区块：
 
     greple -Mtee ansifold -sw40 --prefix '     ' --crmode -- --crmode --re ...
 
@@ -183,13 +261,13 @@ Greple 的 **-Mtee** 模块将匹配到的文本片段发送给指定的过滤�
 
 # EXAMPLE 3
 
-考虑一种情况：你想从非表头行中 grep 字符串。例如，你可能想从 `docker image ls` 命令中搜索 Docker 镜像名称，但保留表头行。可以用下面的命令实现。
+考虑一种情况：你想从表头以外的行中 grep 字符串。例如，你可能想在 `docker image ls` 命令的输出中搜索 Docker 镜像名称，但保留表头行。可以用下面的命令实现。
 
     greple -Mtee grep perl -- -ML 2: --discrete --all
 
-选项 `-ML 2:` 取出从第二行到倒数第一行的内容，并将其发送到 `grep perl` 命令。由于输入与输出的行数发生变化，需要使用 --discrete 选项，但因为命令只执行一次，所以没有性能上的劣势。
+选项 `-ML 2:` 取出从第二行到末尾的内容，并将其发送到 `grep perl` 命令。由于行数发生变化，需要使用 **--discrete** 选项，但因为命令只执行一次，所以没有性能上的劣势。
 
-如果尝试用 **teip** 命令做同样的事情，`teip -l 2- -- grep` 会报错，因为输出行数少于输入行数。然而，得到的结果本身并没有问题。
+如果尝试用 **teip** 命令做同样的事情，`teip -l 2- -- grep` 会报错，因为输出行数少于输入行数，尽管输出结果本身是正确的。
 
 # INSTALL
 

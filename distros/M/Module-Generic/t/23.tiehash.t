@@ -47,6 +47,7 @@ $hash->{ $glob } = 'glob';
 $hash->{ $foo } = 'object';
 $hash->{name} = $array->[0];
 
+# NOTE: exists
 subtest 'exists' => sub
 {
     ok( exists( $hash->{ $array } ), 'array exists in hash' );
@@ -127,5 +128,5 @@ done_testing();
         return( bless( { name => $name } => ( ref( $this ) || $this ) ) );
     }
 }
-__END__
 
+__END__

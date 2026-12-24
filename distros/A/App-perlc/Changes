@@ -1,5 +1,27 @@
 Revision history for App-perlc
 
+0.059  2026-12-24
+    [Changed]
+      - Promoting 0.058 trial to a full release (#577).
+      - The README lists what perlc depends on, starting with perl 5.8.3 or later
+        (#568, #585).
+      - A security policy, SECURITY.md, says how to report a vulnerability
+        privately, and the documentation links to it (#588).
+    [Fixed]
+      - On Windows, perlc no longer dies on a relative symlink inside a symlinked
+        directory, or checks the lib directory's modules a second time through
+        a link to a directory above it (#470).
+      - On Windows, a --lib that is a symlink is resolved to its target (#470).
+
+0.058  2026-12-23 (TRIAL RELEASE)
+    [Changed]
+      - perlc no longer requires Moose: some small classes of our own replace
+        it. Moose brought in 23 to 26 distributions, some needing a compiler.
+        What perlc still requires is core or pure Perl, and nothing has to be
+        installed first on Perl 5.8 and 5.10 (#205).
+      - perlc's documentation separates the commands in its perlc config
+        examples with blank lines (#570).
+
 0.057  2026-12-23
     [Added]
       - perlc supports Perl 5.8.3, Moose's minimum, and later, rather than

@@ -1,6 +1,6 @@
 package App::Greple::tee::Autoload;
 
-use v5.24;
+use v5.26;
 use warnings;
 use Carp;
 

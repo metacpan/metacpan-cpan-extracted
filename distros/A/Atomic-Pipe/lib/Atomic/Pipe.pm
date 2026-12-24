@@ -2,7 +2,7 @@ package Atomic::Pipe;
 use strict;
 use warnings;
 
-our $VERSION = '0.034';
+our $VERSION = '0.035';
 
 use IO::Handle();
 use Fcntl();
@@ -97,6 +97,7 @@ BEGIN {
 }
 
 use constant READ_SIZE      => 'read_size';
+use constant MAX_READ       => 'max_read';
 use constant RH             => 'rh';
 use constant WH             => 'wh';
 use constant EOF            => 'eof';
@@ -136,6 +137,9 @@ use constant FRAME_CHECK   => 0xA55A3CC3;
 use constant BURST_HEAD    => 8;     # FRAME_START, type, length, check
 use constant MESSAGE_HEAD  => 22;    # FRAME_START, type, header, check
 
+# Four times 32 KiB, the largest PIPE_BUF of any known platform.
+use constant DEFAULT_MAX_READ => 131_072;
+
 my $psize = 16;    # pack('l2L2'): pid, tid, part id, size
 my $dsize = PIPE_BUF - $psize;
 
@@ -152,6 +156,12 @@ sub read_size {
     my $self = shift;
     ($self->{+READ_SIZE}) = @_ if @_;
     return $self->{+READ_SIZE} ||= DEFAULT_READ_SIZE();
+}
+
+sub max_read {
+    my $self = shift;
+    $self->{+MAX_READ} = $_[0] // DEFAULT_MAX_READ if @_;
+    return $self->{+MAX_READ};
 }
 
 sub use_io_select {
@@ -385,7 +395,7 @@ my %MODE_TO_DIR = (
 );
 
 # Options the constructors accept.
-my %PARAMS = map { $_ => 1 } qw/mixed_data_mode partial_timeout read_blocking read_size use_io_select write_blocking/;
+my %PARAMS = map { $_ => 1 } qw/max_read mixed_data_mode partial_timeout read_blocking read_size use_io_select write_blocking/;
 
 sub _check_params {
     my ($class, $params) = @_;
@@ -470,6 +480,7 @@ sub _new_from_params {
     my $pt    = delete $params->{+PARTIAL_TIMEOUT};
 
     my $self = bless({%$params, @handles}, $class);
+    $self->{+MAX_READ} //= DEFAULT_MAX_READ;
     $self->set_mixed_data_mode() if $mixed;
 
     # Each end takes its own option and ignores the other, so pair() can pass
@@ -541,6 +552,11 @@ sub get_line_burst_or_data {
 
     my $buffer = $self->{+MIXED_BUFFER} //= {lines => ''};
 
+    # An empty list tells a blocking caller the pipe is at EOF, so only a
+    # non-blocking read may stop early.
+    my $limit = $self->read_blocking ? 0 : $self->{+MAX_READ};
+    my $read  = 0;
+
     while (1) {
         # An error is queued as soon as its frame is taken, so it is next in
         # the stream. The one exception is unfinished line text before a
@@ -588,7 +604,11 @@ sub get_line_burst_or_data {
             next if $got;
         }
 
-        next if $self->fill_buffer;
+        if ($limit <= 0 || $read < $limit) {
+            my $got = $self->fill_buffer;
+            $read += $got;
+            next if $got;
+        }
         next if $self->{+STATE} && $self->{+STATE}->{errors};    # a timeout
 
         # At EOF, _take_frame and the line code above always make progress.
@@ -844,7 +864,7 @@ sub clone_reader {
 # than changing it.
 sub _clone {
     my $self = shift;
-    my @keys = (READ_SIZE(), USE_IO_SELECT(), MIXED_DATA_MODE(), READ_BLOCKING(), WRITE_BLOCKING(), PARTIAL_TIMEOUT());
+    my @keys = (READ_SIZE(), MAX_READ(), USE_IO_SELECT(), MIXED_DATA_MODE(), READ_BLOCKING(), WRITE_BLOCKING(), PARTIAL_TIMEOUT());
     return bless({@_, map { exists($self->{$_}) ? ($_ => $self->{$_}) : () } @keys}, ref($self));
 }
 
@@ -1348,7 +1368,7 @@ sub _extract_message {
 my $BACKEND = 'PP';
 unless (IS_WIN32 || $ENV{ATOMIC_PIPE_NO_XS}) {
     local $@;
-    if (eval { require Atomic::Pipe::XS; 1 } && ($Atomic::Pipe::XS::ABI_VERSION // 0) == 1) {
+    if (eval { require Atomic::Pipe::XS; 1 } && ($Atomic::Pipe::XS::ABI_VERSION // 0) == 2) {
         no strict 'refs';
         no warnings 'redefine';
         for my $name (qw/write_message write_burst flush read_message get_line_burst_or_data/) {
@@ -1443,9 +1463,11 @@ on Hurd than on other systems.
 
 If you need more speed, install L<Atomic::Pipe::XS>. When it is installed,
 Atomic::Pipe uses it automatically, with the same API and the same bytes on
-the pipe. It is not used on Windows, or when the C<ATOMIC_PIPE_NO_XS>
-environment variable is true. C<< Atomic::Pipe->BACKEND >> returns C<'XS'> or
-C<'PP'> to say which one is in use.
+the pipe. Windows always uses the pure-Perl code. Other platforms use it when
+the installed Atomic::Pipe::XS is older than 0.002, or when the
+C<ATOMIC_PIPE_NO_XS> environment variable is true.
+C<< Atomic::Pipe->BACKEND >> returns C<'XS'> or C<'PP'> to say which one is in
+use.
 
 These numbers come from one writer process and one reader on Linux, perl
 5.44, with a 64 KB pipe. Each number is the median of three runs.
@@ -1774,6 +1796,8 @@ Creates a pipe and returns a reader and a writer for it.
 B<Arguments:>
 
 =over 4
+
+=item * max_read => $bytes - Optional: Sets C<max_read()>.
 
 =item * mixed_data_mode => $bool - Optional: Turns on mixed data mode, see L</"MIXED DATA MODE">.
 
@@ -2137,6 +2161,29 @@ a value, it sets the size first. The default is 65536, the default pipe size
 on Linux, or C<SSIZE_MAX> if that is smaller. Setting 0 or undef restores the
 default.
 
+=item $bytes = $p->max_read
+
+=item $p->max_read($bytes)
+
+Limits how much one C<get_line_burst_or_data()> call reads, so a fast writer
+cannot keep a non-blocking reader in the call. When given a value, it sets the
+limit first. The default is 131072. Setting undef restores the default, and
+setting 0 removes the limit.
+
+B<NOTES:>
+
+=over 4
+
+=item 1.
+
+A blocking reader ignores the limit.
+
+=item 2.
+
+A call can go over the limit by up to C<read_size()> bytes.
+
+=back
+
 =item $bool = $p->use_io_select
 
 =item $p->use_io_select($bool)
@@ -2259,19 +2306,19 @@ Returns 1 if this object has only the write handle, and undef otherwise.
 =item $r = $p->clone_reader
 
 Returns a new reader on a copy of the read handle. The clone keeps mixed data
-mode, C<read_size()>, C<use_io_select()>, C<partial_timeout()>, and the
-blocking setting. The two handles share one O_NONBLOCK flag, so setting the
-blocking mode on one object changes the other's handle too. Each
-object still keeps its own setting, which decides whether it waits for data,
-so set the mode on both.
+mode, C<read_size()>, C<max_read()>, C<use_io_select()>,
+C<partial_timeout()>, and the blocking setting. The two handles share one
+O_NONBLOCK flag, so setting the blocking mode on one object changes the
+other's handle too. Each object still keeps its own setting, which decides
+whether it waits for data, so set the mode on both.
 
 =item $w = $p->clone_writer
 
 Returns a new writer on a copy of the write handle. The clone keeps mixed data
-mode, C<read_size()>, C<use_io_select()>, and the blocking setting. The two
-handles share one O_NONBLOCK flag, so setting the blocking mode on one object
-changes the other's handle too. Each object still keeps its own
-setting, which decides whether it waits for room, so set the mode on both.
+mode, C<read_size()>, C<max_read()>, C<use_io_select()>, and the blocking
+setting. The two handles share one O_NONBLOCK flag, so setting the blocking
+mode on one object changes the other's handle too. Each object still keeps its
+own setting, which decides whether it waits for room, so set the mode on both.
 
 B<NOTES:>
 
@@ -2339,6 +2386,12 @@ keeps its blocking mode.
 Returns the next printed line, burst, or message from the pipe. The reader is
 non-blocking in mixed data mode, so this returns an empty list when nothing
 whole is ready. If you set the reader back to blocking, it waits instead.
+
+A non-blocking reader also returns an empty list, or C<'peek'> if you asked
+for it, once it has read C<max_read()> bytes and still has nothing whole. The
+data read so far stays buffered, and the next call continues from there. The
+pipe may still hold data, so call again or wait with C<select()> instead of
+sleeping.
 
 C<$type> is C<'line'>, C<'burst'>, C<'message'>, C<'peek'>, or C<'error'>.
 C<$data> is the line, burst, or message. For C<'error'>, it is a hashref

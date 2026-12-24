@@ -1,14 +1,74 @@
 use alienfile;
 use Config;
 
-# Use pkg-config natively (Debian/Ubuntu/Fedora, Homebrew macOS libonnxruntime.pc, etc.).
-plugin 'PkgConfig' => (
-  pkg_name => 'libonnxruntime',
-);
+# Explicit user prefix override (e.g. custom unpacked archive or MacPorts prefix),
+# otherwise use pkg-config natively (Debian/Ubuntu/Fedora, Homebrew macOS, PKG_CONFIG_PATH).
+if (defined $ENV{ONNXRUNTIME_ROOT} && length $ENV{ONNXRUNTIME_ROOT}) {
+  my $root = $ENV{ONNXRUNTIME_ROOT};
+  $root =~ s{[/\\]+\z}{}x;
+  my $inc;
+  for my $cand ("$root/include/onnxruntime", "$root/include") {
+    if (-f "$cand/onnxruntime_c_api.h") {
+      $inc = $cand;
+      last;
+    }
+  }
+  die "ONNXRUNTIME_ROOT='$root' does not contain include/onnxruntime_c_api.h\n"
+    unless defined $inc;
+  my $lib = "$root/lib";
+  die "ONNXRUNTIME_ROOT='$root' does not contain a lib/ directory\n"
+    unless -d $lib;
+
+  probe sub {
+    my ($build) = @_;
+    $build->install_prop->{my_ort_root} = $root;
+    $build->install_prop->{my_ort_inc}  = $inc;
+    $build->install_prop->{my_ort_lib}  = $lib;
+    return 'system';
+  };
+} elsif ($^O eq 'darwin' && -f '/opt/local/include/onnxruntime/onnxruntime_c_api.h' && -d '/opt/local/lib') {
+  probe sub {
+    my ($build) = @_;
+    $build->install_prop->{my_ort_root} = '/opt/local';
+    $build->install_prop->{my_ort_inc}  = '/opt/local/include/onnxruntime';
+    $build->install_prop->{my_ort_lib}  = '/opt/local/lib';
+    return 'system';
+  };
+} else {
+  plugin 'PkgConfig' => (
+    pkg_name => 'libonnxruntime',
+  );
+}
 
 meta->around_hook(
   gather_system => sub {
     my ($orig, $build, @args) = @_;
+    my $root = $build->install_prop->{my_ort_root};
+    if (defined $root) {
+      my $inc = $build->install_prop->{my_ort_inc};
+      my $lib = $build->install_prop->{my_ort_lib};
+      my $ver = 'unknown';
+      if (-f "$root/VERSION_NUMBER" && open my $vfh, '<', "$root/VERSION_NUMBER") {
+        chomp(my $line = <$vfh>);
+        close $vfh;
+        $ver = $line if defined $line && length $line;
+      } elsif (open my $hfh, '<', "$inc/onnxruntime_c_api.h") {
+        while (my $line = <$hfh>) {
+          if ($line =~ /\A\s*\#\s*define\s+ORT_API_VERSION\s+(\d+)/x) {
+            $ver = "1.$1.0";
+            last;
+          }
+        }
+        close $hfh;
+      }
+      my $rpath = ($^O eq 'darwin' || $^O eq 'linux') ? " -Wl,-rpath,$lib" : '';
+      $build->runtime_prop->{version}      = $ver;
+      $build->runtime_prop->{ffi_name}     = 'onnxruntime';
+      $build->runtime_prop->{cflags}       = "-I$inc ";
+      $build->runtime_prop->{libs}         = "-L$lib$rpath -lonnxruntime ";
+      $build->runtime_prop->{ffi_checklib} = { system => [ libpath => $lib ] };
+      return;
+    }
     $orig->($build, @args);
     $build->runtime_prop->{ffi_name} //= 'onnxruntime';
   },
@@ -58,6 +118,11 @@ share {
     require File::Path;
 
     my $arch = $Config{archname};
+    if ($^O eq 'darwin') {
+      require POSIX;
+      my $mach = (POSIX::uname())[4];
+      $arch = $mach if defined $mach && length $mach;
+    }
     my $rid;
     if ($^O eq 'linux') {
       $rid = ($arch =~ /aarch64|arm64/i) ? 'linux-arm64' : 'linux-x64';
@@ -81,16 +146,32 @@ share {
     if ($^O eq 'linux' && -f "$stage/lib/libonnxruntime.so" && !-e "$stage/lib/libonnxruntime.so.1") {
       symlink 'libonnxruntime.so', "$stage/lib/libonnxruntime.so.1" or die "symlink: $!";
     }
+    if ($^O eq 'darwin') {
+      my ($ver_dylib) = glob("$stage/lib/libonnxruntime.*.dylib");
+      if (defined $ver_dylib && !-e "$stage/lib/libonnxruntime.dylib") {
+        (my $base = $ver_dylib) =~ s{\A.*/}{}x;
+        symlink $base, "$stage/lib/libonnxruntime.dylib" or die "symlink: $!";
+      } elsif (-f "$stage/lib/libonnxruntime.dylib" && !-e "$stage/lib/libonnxruntime.1.dylib") {
+        symlink 'libonnxruntime.dylib', "$stage/lib/libonnxruntime.1.dylib" or die "symlink: $!";
+      }
+    }
   };
 
-  gather sub {
-    my ($build) = @_;
+  # Only isolate dynamic libraries on Windows where the import library (.lib)
+  # stays in lib/. On Unix, the NuGet package ships only shared libraries and
+  # moving them out of lib/ breaks -L$prefix/lib -lonnxruntime for XS builds.
+  plugin 'Gather::IsolateDynamic' if $^O eq 'MSWin32';
+};
+
+meta->around_hook(
+  gather_share => sub {
+    my ($orig, $build) = @_;
     my $prefix = $build->runtime_prop->{prefix};
+    my $rpath  = ($^O eq 'darwin' || $^O eq 'linux') ? " -Wl,-rpath,$prefix/lib" : '';
     $build->runtime_prop->{version}  = $build->install_prop->{my_ort_version};
     $build->runtime_prop->{ffi_name} = 'onnxruntime';
     $build->runtime_prop->{cflags}   = "-I$prefix/include ";
-    $build->runtime_prop->{libs}     = "-L$prefix/lib -lonnxruntime ";
-  };
-
-  plugin 'Gather::IsolateDynamic';
-};
+    $build->runtime_prop->{libs}     = "-L$prefix/lib$rpath -lonnxruntime ";
+    return;
+  },
+);

@@ -365,13 +365,41 @@ sub _apply_interrupt {
         name => $call->{name},
         arguments => _deep_copy($call->{arguments} // {}),
     });
+    my $snapshot = {
+        id => $call->{id} // '',
+        name => $call->{name} // '',
+        arguments => _deep_copy($call->{arguments} // {}),
+    };
+    my $interrupt_call = {
+        id => $call->{id} // '',
+        name => $call->{name} // '',
+        arguments => _deep_copy($call->{arguments} // {}),
+    };
     my $interrupt = Praxo::Models::interrupt(
         run_id => $run_id,
         session_id => $session_id,
-        call => $call,
+        call => $interrupt_call,
     );
+    my $unchanged = sub {
+        return ($call->{id} // '') eq $snapshot->{id}
+            && ($call->{name} // '') eq $snapshot->{name}
+            && Praxo::Json::equals($call->{arguments} // {}, $snapshot->{arguments})
+            && ($interrupt->{call}{id} // '') eq $snapshot->{id}
+            && ($interrupt->{call}{name} // '') eq $snapshot->{name}
+            && Praxo::Json::equals(
+                $interrupt->{call}{arguments} // {}, $snapshot->{arguments});
+    };
+    my $ensure_unchanged = sub {
+        return if $unchanged->();
+        Praxo::Errors::praxo_error(
+            'AGENT_APPROVAL_DENIED',
+            'agent: tool call denied by approval: ' . $snapshot->{name}
+                . ': arguments changed after approval',
+        );
+    };
     if ($handler) {
         my $decision = $handler->($interrupt);
+        $ensure_unchanged->();
         Praxo::Errors::praxo_error(
             'AGENT_INTERRUPT_DECISION_INVALID',
             'agent: invalid interrupt decision',
@@ -391,7 +419,7 @@ sub _apply_interrupt {
         if ($action eq Praxo::Models::INTERRUPT_REJECT()) {
             Praxo::Errors::praxo_error(
                 'AGENT_APPROVAL_DENIED',
-                'agent: tool call denied by approval: ' . $call->{name}
+                'agent: tool call denied by approval: ' . $snapshot->{name}
                     . ': ' . ($decision->{reason} // ''),
             );
         }
@@ -404,9 +432,10 @@ sub _apply_interrupt {
         );
     }
     my $approved = $approval->($interrupt);
+    $ensure_unchanged->();
     Praxo::Errors::praxo_error(
         'AGENT_APPROVAL_DENIED',
-        'agent: tool call denied by approval: ' . $call->{name},
+        'agent: tool call denied by approval: ' . $snapshot->{name},
     ) unless $approved;
     return (0, undef);
 }

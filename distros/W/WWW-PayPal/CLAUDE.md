@@ -11,7 +11,8 @@ duplicated rule is a rule that will drift. Each of these has exactly one source 
 
 | Topic | Source |
 |---|---|
-| House rules, delegation lock, release permission, repo hazards | `.claude/rules/www-paypal-rules.md` (auto-loaded) |
+| Shared house rules — discipline, delegation lock, publish gate, karr, CPAN release | skilletor bundle `getty-cpan-dist@getty` (auto-loaded) |
+| Lanes, repo hazards | `.claude/rules/www-paypal-rules.md` (auto-loaded) |
 | Distribution internals — layer split, operation tables, entity contract, how to add an API | skill `www-paypal-core` |
 | PayPal's own domain model — flows, states, webhooks, idempotency, money rules | skill `paypal-integration` |
 | The library as consumers see it — usage, migration from ExpressCheckout, gotchas | skill `perl-www-paypal` |
@@ -19,29 +20,30 @@ duplicated rule is a rule that will drift. Each of these has exactly one source 
 | Build, POD directives, `Changes`/`{{$NEXT}}`, version semantics, release workflow | skills `getty-perl-release-author-getty`, `perl-release-dist-ini` |
 
 `paypal-integration` is deliberately library-agnostic and `perl-www-paypal` deliberately
-contributor-agnostic, so both can be hardlinked into consuming projects on their own.
-`perl-www-paypal` currently ships that way into `hiplatform` and `goldmine` — changing the
+contributor-agnostic, so consuming projects can install each on its own with skilletor.
+`perl-www-paypal` ships that way into downstream projects — changing the
 public API here means updating it, or those projects go stale silently.
 
 ## Delegation
 
 Delegate behavior-relevant code to the right agent instead of touching it yourself — the
-principle and the lanes are in `.claude/rules/www-paypal-rules.md`.
+delegation lock is a shared house rule (skilletor bundle `getty-cpan-dist@getty`); the lanes
+are in `.claude/rules/www-paypal-rules.md`.
 
 | Task | Agent |
 |---|---|
 | Implement / refactor / debug code under `lib/`, `examples/` | `www-paypal-worker` (default) |
 | Write or extend tests in `t/` | `www-paypal-test-writer` |
 | POD, `Changes`, the consumer skill | `www-paypal-doc-writer` |
-| Pre-release audit (never releases) | `www-paypal-release-checker` |
+| Commits, `Changes`, card → done, pre-release audit | `www-paypal-release-manager` |
 | Payment/subscription flow design or review, webhooks, billing data model | `paypal-expert` |
 
-The agents carry their skills via `briefing.skills` (see `.claude/agents/`); the main
+The agents carry their skills via `skills:` (see `.claude/agents/`); the main
 agent delegates rather than loading them. Skill sources live under `.claude/skills/` —
-most are hardlinks, so read the hazards section of the rules file before editing one.
+most are skilletor installs, so read the hazards section of the rules file before editing one.
 
 `paypal-expert` is intentionally un-prefixed and knows nothing about this distribution's
-internals: it is the PayPal *application layer* specialist, meant to be hardlinked into
+internals: it is the PayPal *application layer* specialist, meant to be installed into
 any project that takes PayPal money, together with skill `paypal-integration`.
 
 ## Coordination

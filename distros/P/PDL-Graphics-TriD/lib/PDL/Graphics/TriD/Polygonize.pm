@@ -1,6 +1,7 @@
 # XXXX NOTHING BUT stupidpolygonize WORKS!!!!
 
-package PDL::Graphics::TriD::StupidPolygonize;
+package # hide from PAUSE
+  PDL::Graphics::TriD::StupidPolygonize;
 
 use strict;
 use warnings;
@@ -18,16 +19,16 @@ sub stupidpolygonize {
 	my $za = ($x->slice("(0)"))->yvals;
 	$za *= $mult/2;
 	$za -= 3.14/2;
-	(my $tmp0 = $x->slice("(0)")) += cos($ya);
-	(my $tmp1 = $x->slice("(1)")) += sin($ya);
-	(my $tmp01 = $x->slice("0:1")) *= cos($za)->dummy(0);
-	(my $tmp2 = $x->slice("(2)")) += sin($za);
+	$x->slice("(0)") += cos($ya);
+	$x->slice("(1)") += sin($ya);
+	$x->slice("0:1") *= cos($za)->dummy(0);
+	$x->slice("(2)") += sin($za);
 	my $add = $x->copy;
 	$x *= $initrad;
 	$x += $center;
 	my $cur = $initrad;
 	my $inita = $x->copy;
-	for(1..$nrounds) {
+	for (1..$nrounds) {
 		$cur /= 2;
 		my $vp = $func->($x);
 		my $vps = ($vp > 0);
@@ -44,7 +45,8 @@ sub polygonizeraw {
 sub contours {
 }
 
-package PDL::Graphics::TriD::ContourPolygonize;
+package # hide from PAUSE
+  PDL::Graphics::TriD::ContourPolygonize;
 
 #
 # First compute contours.
@@ -73,9 +75,9 @@ sub contourpolygonize {
 	my($in,$oscale,$scale,$func) = @_;
 	my $ccube = $cube * $oscale;
 	my $maxstep=0;
-	while(($func->($ccube)>=0)->sum->sclr > 0) {
+	while (($func->($ccube)>=0)->sum->sclr > 0) {
 		$ccube *= 1.5;
-		if($maxstep ++ > 30) {
+		if ($maxstep ++ > 30) {
 			die("Too far inside");
 		}
 	}
@@ -107,7 +109,7 @@ sub polygonize {
 	my $ov = $func->($outv);
 	my $s;
 # Find a close enough point to zero.
-	while(((sqrt(($iv-$ov))**2))->sum->sclr > $cubesize) {
+	while (((sqrt(($iv-$ov))**2))->sum->sclr > $cubesize) {
 		my $s = $iv + $ov; $s /= 2;
 		my $v = $func->($s);
 		$v->sum->sclr < 0 ?
@@ -117,7 +119,7 @@ sub polygonize {
 # Correct the smaller distance to cubesize.
 	$iv = $ov + ($iv-$ov) * $cubesize / sqrt(($iv-$ov)**2)
 # If it went outside, do it the other way around.
-#	if($func->($iv)->sum->sclr < 0) {
+#	if ($func->($iv)->sum->sclr < 0) {
 #		$ov = $iv + ($ov-$iv) * $cubesize / sqrt(($iv-$ov)**2)
 #	}
 # Now, |$iv-$ov| = $cubesize

@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use Carp qw(croak);
 
-our $VERSION = '0.014';
+our $VERSION = '0.015';
 
 sub new {
     my ($class, %args) = @_;

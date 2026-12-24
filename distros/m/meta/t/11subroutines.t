@@ -33,6 +33,22 @@ sub testfunc ($$@) { }
       'meta::for_reference ARRAY yields metasub' );
 }
 
+our $VARIABLE;
+
+{
+   my $metapkg = meta::package->get( "main" );
+   my %metasubs = $metapkg->list_subroutines;
+   # There will be a lot in there
+
+   ok( scalar keys %metasubs, '$metapkg->list_subroutines returned some subs' );
+
+   my $metasub = $metasubs{'&testfunc'};
+   ok( $metasub->is_subroutine, '$metasub->is_subroutine from list_subroutines' );
+   is( $metasub->subname, "main::testfunc", '$metasub->subname from list_subroutines' );
+
+   ok( !exists $metasubs{'$VARIABLE'}, 'list_subroutines did not yield variables' );
+}
+
 sub to_be_modified { }
 
 {

@@ -22,7 +22,8 @@ use Module::Generic::File;
 use Module::Generic::Number;
 use URI;
 
-subtest 'dynamic class creation' => sub
+# NOTE: Dynamic class creation
+subtest 'Dynamic class creation' => sub
 {
     my $obj = Module::Generic::Dynamic->new({
         name => 'Test Product',
@@ -58,6 +59,7 @@ subtest 'dynamic class creation' => sub
     is( $obj->code_ref->(), 'test', 'Code ref returns correct value' );
 };
 
+# NOTE: AUTOLOAD with specific types
 subtest 'AUTOLOAD with specific types' => sub
 {
     my $obj = Module::Generic::Dynamic->new;
@@ -82,7 +84,8 @@ subtest 'AUTOLOAD with specific types' => sub
     is( $obj->quantity, 100, 'Integer value correct' );
 };
 
-subtest 'object handling' => sub
+# NOTE: Object handling
+subtest 'Object handling' => sub
 {
     my $obj = Module::Generic::Dynamic->new({
         bool_obj => $JSON::PP::true,
@@ -103,7 +106,8 @@ subtest 'object handling' => sub
     is( $obj->custom_obj->{foo}, 'bar', 'Custom object data preserved' );
 };
 
-subtest 'edge cases and invalid inputs' => sub
+# NOTE: Edge cases and invalid inputs
+subtest 'Edge cases and invalid inputs' => sub
 {
     my $obj = Module::Generic::Dynamic->new({
         invalid_uuid => 'not-a-uuid',
@@ -135,7 +139,8 @@ subtest 'edge cases and invalid inputs' => sub
     is( $obj->nested_deep->level1->level2->level3, 'deep', 'Deeply nested method works' );
 };
 
-subtest 'serialization' => sub
+# NOTE] Serialization
+subtest 'Serialization' => sub
 {
     my $obj = Module::Generic::Dynamic->new({
         name => 'Test',
@@ -167,7 +172,8 @@ subtest 'serialization' => sub
     is( $new_obj->file->basename, 'config.ini', 'Deserialised file basename correct' );
 };
 
-subtest 'error handling' => sub
+# NOTE: Error handling
+subtest 'Error handling' => sub
 {
     # Test invalid hash ref input
     my $obj;
@@ -204,4 +210,3 @@ subtest 'error handling' => sub
 done_testing();
 
 __END__
-

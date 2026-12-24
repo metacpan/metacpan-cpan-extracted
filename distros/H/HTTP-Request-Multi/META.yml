@@ -1,0 +1,34 @@
+---
+abstract: 'send several HTTP requests as one'
+author:
+  - 'Simon Wistow <simon@thegestalt.org>'
+build_requires:
+  ExtUtils::MakeMaker: '0'
+  File::Temp: '0'
+  Test::More: '0.88'
+configure_requires:
+  ExtUtils::MakeMaker: '0'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: HTTP-Request-Multi
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  Carp: '0'
+  HTTP::Request: '0'
+  HTTP::Response: '0'
+  MIME::Entity: '0'
+  MIME::Parser: '0'
+  URI: '0'
+  perl: '5.022'
+resources:
+  bugtracker: https://github.com/simonwistow/http-request-multi/issues
+  repository: https://github.com/simonwistow/http-request-multi.git
+version: '0.6'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

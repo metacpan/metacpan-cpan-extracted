@@ -34,6 +34,7 @@ t/16-ipv6-spellings.t
 t/17-answer-bound.t
 t/18-zoned-address.t
 t/19-address-text.t
+t/20-base-url.t
 t/lib/VPNDetectionTest.pm
 t/lib/VPNDetectionTest/Origin.pm
 testdata/testdata.json

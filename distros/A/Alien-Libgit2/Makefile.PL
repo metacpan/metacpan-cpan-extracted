@@ -2,7 +2,7 @@
 use strict;
 use warnings;
 
-
+use 5.020;
 
 use ExtUtils::MakeMaker;
 
@@ -18,27 +18,38 @@ my %WriteMakefileArgs = (
   "BUILD_REQUIRES" => {
     "Alien::Build" => "2.00",
     "Alien::Build::MM" => "2.00",
-    "ExtUtils::MakeMaker" => "6.52"
+    "ExtUtils::MakeMaker" => "6.52",
+    "Path::Tiny" => 0
   },
   "CONFIGURE_REQUIRES" => {
     "Alien::Build" => "2.00",
     "Alien::Build::MM" => "2.00",
     "Alien::Build::Plugin::Build::CMake" => "0.99",
     "ExtUtils::MakeMaker" => "6.52",
-    "File::ShareDir::Install" => "0.06"
+    "File::ShareDir::Install" => "0.06",
+    "Path::Tiny" => 0
   },
   "DISTNAME" => "Alien-Libgit2",
   "LICENSE" => "perl",
+  "MIN_PERL_VERSION" => "5.020",
   "NAME" => "Alien::Libgit2",
   "PREREQ_PM" => {
-    "Alien::Base" => "2.00"
+    "Alien::Base" => "2.00",
+    "parent" => 0
   },
   "TEST_REQUIRES" => {
+    "ExtUtils::CBuilder" => 0,
     "FFI::Platypus" => "2.00",
+    "File::Basename" => 0,
+    "File::Copy" => 0,
+    "File::Find" => 0,
+    "File::Spec" => 0,
+    "File::Temp" => 0,
     "Test2::V0" => 0,
-    "Test::Alien" => 0
+    "Test::Alien" => 0,
+    "Test::More" => 0
   },
-  "VERSION" => "0.003",
+  "VERSION" => "0.004",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -49,10 +60,19 @@ my %FallbackPrereqs = (
   "Alien::Base" => "2.00",
   "Alien::Build" => "2.00",
   "Alien::Build::MM" => "2.00",
+  "ExtUtils::CBuilder" => 0,
   "ExtUtils::MakeMaker" => "6.52",
   "FFI::Platypus" => "2.00",
+  "File::Basename" => 0,
+  "File::Copy" => 0,
+  "File::Find" => 0,
+  "File::Spec" => 0,
+  "File::Temp" => 0,
+  "Path::Tiny" => 0,
   "Test2::V0" => 0,
-  "Test::Alien" => 0
+  "Test::Alien" => 0,
+  "Test::More" => 0,
+  "parent" => 0
 );
 
 

@@ -2,11 +2,11 @@ package Atomic::Pipe::XS;
 use strict;
 use warnings;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 # Atomic::Pipe only uses this backend when the numbers match. Bump it when the
 # methods or object fields the two share change.
-our $ABI_VERSION = 1;
+our $ABI_VERSION = 2;
 
 require XSLoader;
 XSLoader::load('Atomic::Pipe::XS', $VERSION);

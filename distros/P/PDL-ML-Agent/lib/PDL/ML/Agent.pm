@@ -8,7 +8,7 @@ use PDL::ML::Agent::Context;
 use PDL::ML::Agent::Loop;
 use PDL::ML::Agent::Trace;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 1;
 

@@ -33,7 +33,8 @@ my $class = 'Module::Generic::JSON';
 can_ok( 'Module::Generic::JSON', 'new_json' );
 can_ok( 'Module::Generic::JSON', 'decode_json' );
 
-subtest "utf8" => sub
+# NOTE: utf8
+subtest 'utf8' => sub
 {
     my $pilcrow_utf8 = (ord "^" == 0x5E) ? "\xc2\xb6"  # 8859-1
                      : (ord "^" == 0x5F) ? "\x80\x65"  # CP 1024
@@ -58,6 +59,7 @@ subtest "utf8" => sub
     is( new_json->allow_nonref(1)->decode('"\"\n\\\\\r\t\f\b"'), "\"$controls", 'allow_nonref with blackslash' );
 };
 
+# NOTE: error
 subtest "error" => sub
 {
     new_json->encode([\-1]);
@@ -181,6 +183,7 @@ subtest "error" => sub
 
 };
 
+# NOTE: blessed
 subtest "blessed" => sub
 {
     my $o1 = bless { a => 3 }, "XX";
@@ -232,6 +235,7 @@ subtest "blessed" => sub
     ok( 4 == $js->decode('[{"a":4}]')->[0]{a} );
 };
 
+# NOTE: relaxed
 subtest "relaxed" => sub
 {
     my $json = new_json( relaxed => 1 );
@@ -248,6 +252,7 @@ subtest "relaxed" => sub
     ok( '[1,2]' eq encode_json( $json->decode("[1#,2\n ,2,#  ]  \n\t]") ) );
 };
 
+# NOTE: Additional functionality
 subtest 'Additional functionality' => sub
 {
     no warnings;
@@ -271,6 +276,7 @@ subtest 'Additional functionality' => sub
     like( Module::Generic::JSON->error->message, qr/Unknown method/, 'invalid option error' );
 };
 
+# NOTE: Thread-safe JSON operations
 subtest 'Thread-safe JSON operations' => sub
 {
     SKIP:

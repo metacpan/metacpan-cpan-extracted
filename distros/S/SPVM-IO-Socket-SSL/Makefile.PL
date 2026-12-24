@@ -55,8 +55,9 @@ WriteMakefile(
     'SPVM::Sys' => '0.584',
     'SPVM::Regex' => '0.262',
     'SPVM::Go' => '0.087',
-  },
-  TEST_REQUIRES => {
+    'SPVM::IO::Socket' => '0.270',
+    
+    # Test only
     'SPVM::Mozilla::CA' => '0.002',
     'SPVM::FindBin' => '0.031',
     'SPVM::File::Temp' => '0.022',

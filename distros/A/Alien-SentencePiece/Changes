@@ -1,5 +1,9 @@
 Revision history for Alien-SentencePiece
 
+0.015  2026-12-24
+    - ci: enable workflow_dispatch and guard fork irc-notify
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+
 0.014  2026-12-11
         - Trim filler wording in documentation.
 

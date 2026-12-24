@@ -7,14 +7,18 @@ BEGIN
     use Cwd qw( abs_path );
     use lib abs_path( './lib' );
     use vars qw( $DEBUG );
-    use Module::Generic;
-    use Module::Generic::Exception;
-    use Module::Generic::File;
     our $DEBUG = exists( $ENV{AUTHOR_TESTING} ) ? $ENV{AUTHOR_TESTING} : 0;
 };
 
 use strict;
 use warnings;
+
+BEGIN
+{
+    use_ok( 'Module::Generic' )            or BAIL_OUT( "Cannot load Module::Generic" );
+    use_ok( 'Module::Generic::File' )      or BAIL_OUT( "Cannot load Module::Generic::File" );
+    use_ok( 'Module::Generic::Exception' ) or BAIL_OUT( "Cannot load Module::Generic::Exception" );
+};
 
 my $o = Module::Generic->new( debug => $DEBUG );
 my $a = $o->_get_args_as_array;
@@ -43,7 +47,8 @@ diag( "Unable to load Module::Generic::File: ", $o->error ) if( $DEBUG && !defin
 ok( $rv, '_load_class Module::Generic::File' );
 
 # DateTime::Lite
-subtest 'parse datetime' => sub
+# NOTE: Parse datetime
+subtest 'Parse datetime' => sub
 {
     my $dates = [
         {
@@ -272,7 +277,6 @@ for( @$ip6_fail )
     ok( !$o->_is_ip( $_ ), "bad ip -> $_" );
 }
 
-
 sub get_frames_stack
 {
     my $obj = shift( @_ );
@@ -280,3 +284,5 @@ sub get_frames_stack
 }
 
 done_testing();
+
+__END__

@@ -1,5 +1,18 @@
 Revision history for PDL-ML-Engine-MLPack
 
+0.018  2026-12-24
+    - ci(windows): install ExtUtils::CppGuess configure dep
+    - ci(windows): install Alien::MLPack configure dep before cpanm --installdeps
+    - ci(windows): run windows-ci in cjacgoog/pdl-ml-ci-windows:5.42-pdl
+    - ci: guard build-status IRC notification to PDLPorters
+    - ci(win32): use cached Strawberry Perl 5.42.3.2 PDL edition
+    - ci(win32): add windows-latest Strawberry Perl job
+    - docs/build(win32): add MSWin32 build support, README instructions, and CI workflow
+    - Fix MSWin32 ensmallen discovery, MSYS2 mlpack.pc path, and OpenBLAS link
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+    - chore: add missing files to MANIFEST
+    - build: remove PDL_USE_SYSTEM_LIBS override from Makefile.PL
+
 0.017  2026-12-11
         - Replace exit 0 in Makefile.PL with Alien::MLPack CONFIGURE_REQUIRES fallback, ensmallen.hpp probe, and non-zero die.
         - Support MLPack 3.4.x (Ubuntu 22.04, Armadillo binary serialization fallback) and MLPack 4.3.x (Ubuntu 24.04) alongside 4.5+ in mlpack_bridge.cc.

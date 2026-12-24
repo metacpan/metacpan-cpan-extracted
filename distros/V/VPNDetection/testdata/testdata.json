@@ -281,6 +281,56 @@
       "why": "IPv4 has no zones (RFC 4007), so this is no address and no bogon"
     },
     {
+      "ip": "0x0a.0.0.1",
+      "expect": false,
+      "why": "a hexadecimal octet is no address"
+    },
+    {
+      "ip": "1e1.0.0.1",
+      "expect": false,
+      "why": "an exponent is no octet"
+    },
+    {
+      "ip": " 10.0.0.1",
+      "expect": false,
+      "why": "a space before the address is no part of one"
+    },
+    {
+      "ip": "10.0.0.1\n",
+      "expect": false,
+      "why": "nor is a newline after it"
+    },
+    {
+      "ip": "::1:",
+      "expect": false,
+      "why": "a colon left over at the end is no address"
+    },
+    {
+      "ip": ":1::2",
+      "expect": false,
+      "why": "nor is one at the start"
+    },
+    {
+      "ip": "10.1",
+      "expect": false,
+      "why": "two octets are no address"
+    },
+    {
+      "ip": "9009",
+      "expect": false,
+      "why": "a bare number is no address"
+    },
+    {
+      "ip": "1.2.3",
+      "expect": false,
+      "why": "three octets are no address"
+    },
+    {
+      "ip": "10.0.0.01e0",
+      "expect": false,
+      "why": "nor is an octet written with an exponent"
+    },
+    {
       "ip": "0.255.255.255",
       "expect": true,
       "why": "last address of 0.0.0.0/8"
@@ -3570,6 +3620,21 @@
         "kind": "server_error",
         "retryable": true
       }
+    },
+    {
+      "name": "empty-error-falls-back-to-rc",
+      "why": "An error body whose error is empty says nothing, so the rc beside it is the message: an empty string never blanks the reason a caller reads.",
+      "status": 403,
+      "headers": {},
+      "body": {
+        "error": "",
+        "rc": "NOT_LICENSED"
+      },
+      "expect": {
+        "kind": "forbidden",
+        "retryable": false,
+        "message": "NOT_LICENSED"
+      }
     }
   ],
   "batch": [
@@ -4644,7 +4709,7 @@
     },
     {
       "name": "uncapped-input-is-chunked",
-      "why": "A call takes any number of addresses (contract.md, decided 2026-09-16): 2,500 is three POST /batch requests of at most 1000, never a refusal, and every address is answered exactly once. chunks-of-one-thousand pins the boundary; this pins the absence of a cap.",
+      "why": "A call takes any number of addresses (decided 2026-09-16): 2,500 is three POST /batch requests of at most 1000, never a refusal, and every address is answered exactly once. chunks-of-one-thousand pins the boundary; this pins the absence of a cap.",
       "input": [
         "9.0.0.1",
         "9.0.0.2",
@@ -7344,7 +7409,7 @@
     }
   ],
   "middleware": {
-    "why": "The framework middleware contract: how a block condition is evaluated, and which conditions must be refused outright. Field names are the WIRE names; each SDK maps them to its own idiom exactly as it maps a response.",
+    "why": "The framework middleware contract: how a block condition is evaluated, and which conditions must be refused outright. Field names are the WIRE names; each SDK maps them to its own idiom exactly as it maps a response. A missing member is a top-level one, or a paid one inside an object every plan gets, by its path (location.city); nothing inside an empty object is missing.",
     "conditions": [
       {
         "name": "flag-true-matches",
@@ -9651,6 +9716,168 @@
           "blocked": false,
           "missing": []
         }
+      },
+      {
+        "name": "location-city-is-a-paid-member",
+        "why": "location is on every plan but its city is not: a paid member inside an object every plan gets is reported by its path, since the term can never match.",
+        "body": {
+          "ip": "146.70.116.130",
+          "is_vpn": true,
+          "is_relay": false,
+          "is_tor": false,
+          "relay": {},
+          "tor": {},
+          "location": {
+            "continent": "EU",
+            "continent_name": "Europe",
+            "country": "AT",
+            "country_name": "Austria",
+            "timezone": "Europe/Vienna",
+            "currency_code": "EUR",
+            "currency_name": "Euro",
+            "currency_symbol": "€",
+            "flag_emoji": "🇦🇹",
+            "flag_unicode": "U+1F1E6 U+1F1F9"
+          },
+          "asn": {
+            "asn": 9009,
+            "name": "M247 Europe SRL",
+            "domain": "m247global.com",
+            "prefix": "146.70.116.0/24",
+            "country": "US",
+            "rpki_status": "valid"
+          }
+        },
+        "condition": {
+          "location": {
+            "city": "Vienna"
+          }
+        },
+        "expect": {
+          "blocked": false,
+          "missing": [
+            "location.city"
+          ]
+        }
+      },
+      {
+        "name": "vpn-confidence-is-a-paid-member",
+        "why": "The lower paid plans answer vpn with its provider and day but without its confidence, so a condition on it can never match there and is reported by its path. A site that wrote it believes it blocks VPN visitors.",
+        "body": {
+          "ip": "45.83.91.1",
+          "is_vpn": true,
+          "is_hosting": true,
+          "is_relay": false,
+          "is_tor": false,
+          "is_cdn": false,
+          "vpn": {
+            "provider": "mullvad",
+            "last_seen": "2026-09-02"
+          }
+        },
+        "condition": {
+          "vpn": {
+            "confidence": [
+              "high",
+              "medium"
+            ]
+          }
+        },
+        "expect": {
+          "blocked": false,
+          "missing": [
+            "vpn.confidence"
+          ]
+        }
+      },
+      {
+        "name": "empty-detail-is-no-gap",
+        "why": "An empty detail object is a false flag's, so nothing inside it is missing: the plan serves the member and this address has none.",
+        "body": {
+          "ip": "1.1.1.1",
+          "is_vpn": false,
+          "is_hosting": false,
+          "is_relay": false,
+          "is_tor": false,
+          "is_cdn": false,
+          "is_resproxy": false,
+          "is_dcproxy": false,
+          "is_mobproxy": false,
+          "is_ispproxy": false,
+          "vpn": {},
+          "hosting": {},
+          "relay": {},
+          "tor": {},
+          "cdn": {},
+          "resproxy": {},
+          "dcproxy": {},
+          "mobproxy": {},
+          "ispproxy": {}
+        },
+        "condition": {
+          "vpn": {
+            "confidence": [
+              "high"
+            ]
+          }
+        },
+        "expect": {
+          "blocked": false,
+          "missing": []
+        }
+      },
+      {
+        "name": "misspelled-bound-operator",
+        "why": "gtee is no bound operator, so the entry reads as a condition inside a number and can never match. It is reported by its whole path, since a site that wrote it believes it blocks these visitors.",
+        "body": {
+          "ip": "45.83.91.1",
+          "is_vpn": true,
+          "is_hosting": true,
+          "is_relay": false,
+          "is_tor": false,
+          "is_cdn": false,
+          "is_resproxy": true,
+          "is_dcproxy": false,
+          "is_mobproxy": false,
+          "is_ispproxy": false,
+          "vpn": {
+            "provider": "nordvpn",
+            "confidence": "high",
+            "last_seen": "2026-09-01"
+          },
+          "hosting": {
+            "provider": "ovh",
+            "confidence": "medium",
+            "last_seen": "2026-09-01"
+          },
+          "relay": {},
+          "tor": {},
+          "cdn": {},
+          "resproxy": {
+            "provider": "brightdata",
+            "first_seen": "2026-06-01",
+            "last_seen": "2026-09-01",
+            "hits": 7,
+            "hits_days_pct": 42,
+            "providers_num": 2
+          },
+          "dcproxy": {},
+          "mobproxy": {},
+          "ispproxy": {}
+        },
+        "condition": {
+          "resproxy": {
+            "hits": {
+              "gtee": 5
+            }
+          }
+        },
+        "expect": {
+          "blocked": false,
+          "missing": [
+            "resproxy.hits.gtee"
+          ]
+        }
       }
     ],
     "invalidConditions": [
@@ -9675,7 +9902,7 @@
       }
     ],
     "bogonWarning": {
-      "why": "A client address that is not public means a proxy is in front and the middleware reads the wrong one, so the middleware warns, once however many addresses it sees. A header a visitor writes can name a different private address on every request, so a warning kept per address is a log line and a remembered entry per request. Serve each address in ips, through a selector that reads a header, to one middleware: exactly warnings warnings come out, no lookup is sent, and a warning of another kind (a condition naming a member the plan does not serve) still comes out after it.",
+      "why": "A client address that is not public means a proxy is in front and the middleware reads the wrong one, so the middleware warns, once however many addresses it sees. A header a visitor writes can name a different private address on every request, so a warning kept per address is a log line and a remembered entry per request. Serve each address in ips, through a selector that reads a header, to one middleware: exactly warnings warnings come out, no lookup is sent, and a warning of another kind (a condition naming a member the plan does not serve) still comes out after it. Then, on a middleware of its own, zoned.ip arrives: the text after the % is whatever the visitor wrote, so its warning names zoned.names and holds no part of the zone.",
       "ips": [
         "10.0.0.1",
         "10.0.0.2",
@@ -9684,7 +9911,11 @@
         "fe80::1%eth0",
         "fd00::7"
       ],
-      "warnings": 1
+      "warnings": 1,
+      "zoned": {
+        "ip": "fe80::1%\u001b[2J forged log text",
+        "names": "fe80::1"
+      }
     },
     "capped": {
       "why": "A capped lookup is a failed lookup to the middleware: the base SDK raised quota_exceeded, so nothing is attached to the request and no condition is evaluated. It fails open (the request passes) unless failClosed is set, which refuses it as any failed lookup is refused. Each such failure is logged at error level, the message naming quota_exceeded, at most once a minute per middleware instance however many requests are capped; a request that is not capped logs nothing.",
@@ -9757,6 +9988,121 @@
           "names": "quota_exceeded",
           "atMostPerSeconds": 60
         }
+      }
+    },
+    "failedLookups": {
+      "why": "A lookup that fails lets the request through, so a site whose key was revoked runs with no check at all unless something says so. A refused key (unauthorized, forbidden) is told at error level, beside the spent quota's line and on a clock of its own; a failure that passes by itself (network, server_error, rate_limited) is told as a warning, on a third clock. Each line names the kind and what became of the request, holds no text of the answer or of the request, and comes at most once a minute per middleware, however many requests fail. A bad_request is told nowhere, since a visitor can cause one.",
+      "condition": {
+        "is_vpn": true
+      },
+      "cases": [
+        {
+          "name": "unknown-key",
+          "status": 401,
+          "headers": {},
+          "body": {
+            "error": "unknown API key"
+          },
+          "log": {
+            "level": "error",
+            "names": "unauthorized",
+            "atMostPerSeconds": 60
+          }
+        },
+        {
+          "name": "key-refused",
+          "status": 403,
+          "headers": {},
+          "body": {
+            "error": "this API key may not look up addresses"
+          },
+          "log": {
+            "level": "error",
+            "names": "forbidden",
+            "atMostPerSeconds": 60
+          }
+        },
+        {
+          "name": "server-fault",
+          "status": 503,
+          "headers": {},
+          "body": {
+            "rc": "UNAVAILABLE"
+          },
+          "log": {
+            "level": "warn",
+            "names": "server_error",
+            "atMostPerSeconds": 60
+          }
+        },
+        {
+          "name": "rate-limited",
+          "status": 429,
+          "headers": {
+            "retry-after": "2"
+          },
+          "body": {
+            "rc": "RATE_LIMITED"
+          },
+          "log": {
+            "level": "warn",
+            "names": "rate_limited",
+            "atMostPerSeconds": 60
+          }
+        },
+        {
+          "name": "bad-request",
+          "status": 400,
+          "headers": {},
+          "body": {
+            "error": "not a valid IP address"
+          },
+          "log": null
+        }
+      ],
+      "expect": {
+        "failOpen": {
+          "passes": true,
+          "attached": false
+        },
+        "failClosed": {
+          "passes": false
+        }
+      }
+    },
+    "noKey": {
+      "why": "A middleware given no key, or a blank one, and no client of the caller's, looks addresses up as nobody: from a small quota its own server's address has, with the basic members alone. An unset environment variable reads the same, so it warns once when it is built, and still works. A client of the caller's is the caller's to judge, so it warns of nothing.",
+      "keys": [
+        null,
+        "",
+        "  "
+      ],
+      "warnings": 1,
+      "names": "no API key"
+    },
+    "longAgent": {
+      "why": "The agent travels in the lookup's URL, where a character that needs escaping takes three bytes or more, so a long one made the URL too long: the lookup failed, and the request passed a condition that should have refused it. The API reads an agent's first 1,024 bytes, so no more is sent, cut between two characters, never inside one. Serve is_vpn true from the public address with allowBots on: the request is refused, one lookup goes out, and the user_agent it carries is the agent's first sentBytes bytes of UTF-8. An agent is its prefix, then repeat, times over.",
+      "ip": "146.70.116.130",
+      "condition": {
+        "is_vpn": true
+      },
+      "agents": [
+        {
+          "prefix": "Googlebot/2.1 ",
+          "repeat": "\"",
+          "times": 8000,
+          "sentBytes": 1024
+        },
+        {
+          "prefix": "Googlebot/2.1 ",
+          "repeat": "€",
+          "times": 2700,
+          "sentBytes": 1022
+        }
+      ],
+      "expect": {
+        "blocked": true,
+        "requests": 1
       }
     }
   },
@@ -10894,7 +11240,7 @@
       ]
     },
     "deferred": {
-      "why": "Vectors for authorizationUrl, exchangeAuthorizationCode, createPkce and pkceChallenge, which ship only once the server can complete the authorization-code flow. A device-flow runner never reads this key; nothing outside it names a deferred operation. emit.mjs still verifies these vectors so they are right when the methods ship.",
+      "why": "Vectors for authorizationUrl, exchangeAuthorizationCode, createPkce and pkceChallenge, the authorization-code flow. A device-flow runner never reads this key.",
       "pkce": {
         "why": "RFC 7636 Appendix B. A generated verifier is 32 CSPRNG bytes as unpadded base64url.",
         "verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
@@ -11783,6 +12129,8 @@
       "betterstack",
       "bigscootsmonitor",
       "bingpreview",
+      "blogvault/",
+      "bluesky cardyb/",
       "bot",
       "builtwith",
       "censysinspect",
@@ -11794,6 +12142,7 @@
       "claude-agent",
       "claude-user",
       "claude-web",
+      "cloudflare custom hostname verification",
       "cloudflare-agentreadiness",
       "cloudflare-healthchecks",
       "cloudflare-ssldetector",
@@ -11811,6 +12160,7 @@
       "daum/",
       "digiflazz-hookshot",
       "dmbrowser/",
+      "easycron/",
       "embedly",
       "euplatesc transaction engine",
       "expanse",
@@ -11829,6 +12179,7 @@
       "google-calendar-importer",
       "google-extended",
       "google-inspectiontool",
+      "google-lens",
       "google-read-aloud",
       "google-safety",
       "google-site-verification",
@@ -11858,6 +12209,7 @@
       "meta-externalfetcher",
       "meta-webindexer",
       "mistralai-user",
+      "monitoring360",
       "montoniowebhooks",
       "mrfcompass",
       "netumo",
@@ -11926,6 +12278,8 @@
       "ttd-content",
       "uptime",
       "uptimia",
+      "watchfulli/",
+      "wayflyer/",
       "websiteops",
       "webstatus247",
       "whatis.conductor.com",

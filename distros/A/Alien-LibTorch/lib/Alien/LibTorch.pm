@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use parent qw(Alien::Base);
 
-our $VERSION = '0.004';
+our $VERSION = '0.005';
 
 sub Inline {
   my ($self, $lang) = @_;
@@ -36,7 +36,7 @@ Alien::LibTorch - Find or download the PyTorch C++ (LibTorch) library
 
 =head1 DESCRIPTION
 
-This distribution provides the PyTorch C++ (C<libtorch>) tensor library so that
+This distribution provides the PyTorch C++ (C<libtorch>) ndarray library so that
 it can be used by other Perl and L<PDL> distributions. If C<libtorch> is
 already installed on the system (via C<$ENV{LIBTORCH_DIR}>, system paths, or
 Homebrew on macOS), C<Alien::LibTorch> uses the system installation; otherwise

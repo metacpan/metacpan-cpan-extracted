@@ -7,7 +7,7 @@ use Carp qw(croak);
 use WWW::PayPal::Subscription;
 use namespace::clean;
 
-our $VERSION = '0.003';
+our $VERSION = '0.004';
 
 
 has client => (
@@ -61,7 +61,10 @@ sub create {
         if $args{shipping_preference};
     $body{application_context} = \%ctx if %ctx;
 
-    my $data = $self->call_operation('billing.subscriptions.create', body => \%body);
+    my $data = $self->call_operation('billing.subscriptions.create',
+        body => \%body,
+        (defined $args{request_id} ? (request_id => $args{request_id}) : ()),
+    );
     return $self->_wrap($data);
 }
 
@@ -100,6 +103,7 @@ sub capture {
     return $self->call_operation('billing.subscriptions.capture',
         path => { id => $id },
         body => $body,
+        (defined $args{request_id} ? (request_id => $args{request_id}) : ()),
     );
 }
 
@@ -133,7 +137,7 @@ WWW::PayPal::API::Subscriptions - PayPal Billing Subscriptions API (v1)
 
 =head1 VERSION
 
-version 0.003
+version 0.004
 
 =head1 SYNOPSIS
 
@@ -165,7 +169,7 @@ recurring-payment side of the subscription flow. A subscription references a
 L<plan|WWW::PayPal::API::Plans> (which in turn references a
 L<product|WWW::PayPal::API::Products>).
 
-After the buyer approves the subscription at L</approve_url>, PayPal will
+After the buyer approves the subscription at L<< approve_url|WWW::PayPal::Subscription/approve_url >>, PayPal will
 automatically bill them on the plan's schedule (e.g. monthly). No per-cycle
 server action is needed — listen for webhooks
 (C<BILLING.SUBSCRIPTION.*>, C<PAYMENT.SALE.COMPLETED>) if you want to react
@@ -179,11 +183,37 @@ to charges.
         cancel_url => '...',
         subscriber => { email_address => '...' },   # optional
         custom_id  => 'user-42',                    # optional merchant ref
+
+        # optional:
+        quantity        => 2,                       # needs a plan with quantity_supported
+        start_time      => '2026-02-01T00:00:00Z',  # default: now
+        shipping_amount => { currency_code => 'EUR', value => '4.90' },
+        brand_name          => 'My Shop',
+        locale              => 'de-DE',
+        user_action         => 'SUBSCRIBE_NOW',     # default; or 'CONTINUE'
+        shipping_preference => 'NO_SHIPPING',       # or GET_FROM_FILE / SET_PROVIDED_ADDRESS
+        request_id          => 'sub-user-42',
     );
 
 Creates a subscription and returns a L<WWW::PayPal::Subscription>. The buyer
 must be redirected to L<< approve_url|WWW::PayPal::Subscription/approve_url >>
-before PayPal starts billing.
+before PayPal starts billing. C<plan_id> is required and croaks when missing.
+
+C<quantity> is the number of units, as sent by PayPal's API; the plan must have
+been created with C<quantity_supported> (see L<WWW::PayPal::API::Plans/create>).
+C<start_time> is an ISO 8601 timestamp in UTC; PayPal starts the subscription
+at once when it is left out. C<shipping_amount> is passed through as given,
+unlike the prices of a plan it is not normalised to the decimals of its
+currency, so give C<value> in that form yourself.
+
+C<return_url>, C<cancel_url>, C<brand_name>, C<locale>, C<user_action> and
+C<shipping_preference> are sent together as PayPal's C<application_context>.
+C<user_action> defaults to C<SUBSCRIBE_NOW>, which labels the button on
+PayPal's approval page; the others are only sent when given.
+
+Pass an optional C<request_id> (sent as the C<PayPal-Request-Id> header) to
+make the create retry-safe: PayPal replays the original subscription instead
+of creating a duplicate.
 
 =head2 get
 
@@ -210,6 +240,11 @@ C<'not specified'> if you don't pass one.
     );
 
 Captures an outstanding balance on a subscription (e.g. after failed auto-bill).
+C<amount> is required and croaks when missing. C<note> is the reason shown to
+the payer and defaults to C<Outstanding balance>. C<capture_type> defaults to
+C<OUTSTANDING_BALANCE>, which is the only type PayPal knows. An optional
+C<request_id> is sent as the C<PayPal-Request-Id> header. Returns the decoded
+answer of PayPal as it is.
 
 =head2 transactions
 
@@ -224,7 +259,7 @@ Returns the raw transactions list for a subscription in the given time window.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-paypal/issues>.
 
 =head1 CONTRIBUTING
@@ -233,11 +268,11 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =head1 AUTHOR
 
-Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>
+Torsten Raudssus <getty@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2026 by Torsten Raudssus.
+This software is copyright (c) 2026 by Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

@@ -31,21 +31,23 @@ sub portable_config_tests {
         die $message unless $condition;
     };
 
-    my $manifest = Praxo::Json::parse($read->(File::Spec->catfile($root, 'fixtures', 'manifest.json')));
-    for my $case (@{ $manifest->{cases} }) {
-        my $diagnostics = Praxo::Experimental::PortableConfig::validate_file(
-            File::Spec->catfile($root, $case->{file}),
-            { allow_no_policy => $case->{hostAllowNoPolicy} ? 1 : 0 },
-        );
-        my %keys;
-        for my $item (@$diagnostics) {
-            $keys{ $item->{stage} . '/' . $item->{code} } = 1;
-        }
-        $check->((@$diagnostics == 0) == ($case->{valid} ? 1 : 0),
-            'portable config manifest ' . $case->{file} . ' ' . join(',', sort keys %keys));
-        for my $expected (@{ $case->{expect} // [] }) {
-            my $key = $expected->{stage} . '/' . $expected->{code};
-            $check->($keys{$key}, 'portable config manifest ' . $case->{file} . ' missing ' . $key);
+    for my $manifest_name ('manifest.json', 'mcp-manifest.json') {
+        my $manifest = Praxo::Json::parse($read->(File::Spec->catfile($root, 'fixtures', $manifest_name)));
+        for my $case (@{ $manifest->{cases} }) {
+            my $diagnostics = Praxo::Experimental::PortableConfig::validate_file(
+                File::Spec->catfile($root, $case->{file}),
+                { allow_no_policy => $case->{hostAllowNoPolicy} ? 1 : 0 },
+            );
+            my %keys;
+            for my $item (@$diagnostics) {
+                $keys{ $item->{stage} . '/' . $item->{code} } = 1;
+            }
+            $check->((@$diagnostics == 0) == ($case->{valid} ? 1 : 0),
+                'portable config manifest ' . $case->{file} . ' ' . join(',', sort keys %keys));
+            for my $expected (@{ $case->{expect} // [] }) {
+                my $key = $expected->{stage} . '/' . $expected->{code};
+                $check->($keys{$key}, 'portable config manifest ' . $case->{file} . ' missing ' . $key);
+            }
         }
     }
 
@@ -221,6 +223,45 @@ sub portable_config_tests {
         }
     };
     $check->($ceiling_rejected, 'portable config default maxSteps ceiling');
+
+    my $mcp_data = $read->(File::Spec->catfile($root, 'valid', 'with-mcp-servers.json'));
+    my %mcp_bindings = %bindings;
+    $mcp_bindings{mcp_server} = sub { undef };
+    my $mcp_ok = eval {
+        Praxo::Experimental::PortableConfig::load($mcp_data, \%mcp_bindings);
+        1;
+    };
+    my $mcp_error = $@;
+    my $mcp_rejected = 0;
+    if (!$mcp_ok && ref($mcp_error) eq 'HASH') {
+        for my $item (@{ $mcp_error->{diagnostics} // [] }) {
+            $mcp_rejected = 1 if $item->{stage} eq 'binding'
+                && $item->{code} eq 'CONFIG_BINDING_UNRESOLVED';
+        }
+    }
+    $check->($mcp_rejected, 'portable config required MCP binding');
+    $mcp_bindings{mcp_server} = sub {
+        my ($id, $binding) = @_;
+        return undef unless $id eq 'calendar.calendar-read.v1'
+            && $binding eq 'calendar.remote.v1';
+        return {
+            id => $id, binding => $binding,
+            capabilities => ['tools.list', 'tools.call'],
+        };
+    };
+    my $mcp_loaded = Praxo::Experimental::PortableConfig::load($mcp_data, \%mcp_bindings);
+    $check->($mcp_loaded->{report}{mcp_servers}[0] eq 'calendar.calendar-read.v1',
+        'portable config MCP binding resolved');
+    my $optional_mcp_data = $mcp_data;
+    $optional_mcp_data =~ s/"required": true/"required": false/;
+    my %optional_mcp_bindings = %bindings;
+    $optional_mcp_bindings{mcp_server} = sub { undef };
+    my $optional_mcp = Praxo::Experimental::PortableConfig::load(
+        $optional_mcp_data, \%optional_mcp_bindings);
+    $check->(@{ $optional_mcp->{report}{mcp_servers} } == 0,
+        'portable config optional MCP skipped');
+    $check->($optional_mcp->{report}{skipped_mcp_servers}[0] eq 'calendar.calendar-read.v1',
+        'portable config optional MCP reported');
 }
 
 1;

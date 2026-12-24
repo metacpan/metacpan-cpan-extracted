@@ -3,7 +3,7 @@ use warnings;
 use Test::More;
 
 subtest 'protoc plugin existence' => sub {
-    my $plugin = 'bin/protoc-gen-perl-pb';
+    my $plugin = ($^O eq 'MSWin32') ? 'bin/protoc-gen-perl-pb.exe' : 'bin/protoc-gen-perl-pb';
     ok(-f $plugin, 'Plugin file exists');
     ok(-r $plugin, 'Plugin file is readable');
 };

@@ -8,7 +8,8 @@ requires 'Try::Tiny';
 # 6.07: PUT takes the content of a form, as POST does (update_template, update_template_version)
 requires 'HTTP::Request::Common', '6.07';
 requires 'Scalar::Util';
-requires 'perl', '5.020000';
+# Furl 3.17, the version cpanm installs, requires 5.24
+requires 'perl', '5.024000';
 
 on 'test' => sub {
     requires 'Test::More', '0.98';

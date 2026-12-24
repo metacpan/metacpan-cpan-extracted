@@ -1,11 +1,11 @@
 ## -*- perl -*-
 ##----------------------------------------------------------------------------
 ## Module Generic - ~/lib/Module/Generic.pm
-## Version v1.9.3
-## Copyright(c) 2026 DEGUEST Pte. Ltd.
+## Version v1.10.0
+## Copyright(c) 2019-2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2019/08/24
-## Modified 2026/12/21
+## Modified 2026/12/24
 ## All rights reserved
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -117,7 +117,7 @@ BEGIN
     # shared state on the way out.
     *_in_end_phase = sub{ ${^GLOBAL_PHASE} eq 'END' };
 
-    our $VERSION   = 'v1.9.3';
+    our $VERSION   = 'v1.10.0';
 };
 
 # Load the XS shared library (Generic.so) which provides faster implementations of
@@ -2301,7 +2301,7 @@ sub serialise
                 suffix => 'bin',
             ) || return( $self->pass_error( $f->error ) );
             # Need to open the file to lock it.
-            $f->open( '>', { binmode => ':raw' } ) || return( $self->pass_error( $f->error ) );
+            $f->open( '>>', { binmode => ':raw' } ) || return( $self->pass_error( $f->error ) );
             $f->lock( exclusive => 1 ) || return( $self->pass_error( $f->error ) );
             if( !$tmp->unload( $serialised, { binmode => 'raw' } ) )
             {
@@ -2362,7 +2362,7 @@ sub serialise
                 suffix => 'bin',
             ) || return( $self->pass_error( $f->error ) );
             # Need to open the file to lock it.
-            $f->open( '>', { binmode => ':raw' } ) || return( $self->pass_error( $f->error ) );
+            $f->open( '>>', { binmode => ':raw' } ) || return( $self->pass_error( $f->error ) );
             $f->lock( exclusive => 1 ) || return( $self->pass_error( $f->error ) );
             if( !$tmp->unload( $serialised, { binmode => 'raw' } ) )
             {
@@ -2428,7 +2428,7 @@ sub serialise
                 suffix => 'bin',
             ) || return( $self->pass_error( $f->error ) );
             # Need to open the file to lock it.
-            $f->open( '>', { binmode => ':raw' } ) || return( $self->pass_error( $f->error ) );
+            $f->open( '>>', { binmode => ':raw' } ) || return( $self->pass_error( $f->error ) );
             $f->lock( exclusive => 1 ) || return( $self->pass_error( $f->error ) );
             if( !$tmp->unload( $serialised, { binmode => 'raw' } ) )
             {
@@ -2467,7 +2467,7 @@ sub serialise
                 suffix => 'bin',
             ) || return( $self->pass_error( $f->error ) );
             # Need to open the file to lock it.
-            $f->open( '>', { binmode => ':raw' } ) || return( $self->pass_error( $f->error ) );
+            $f->open( '>>', { binmode => ':raw' } ) || return( $self->pass_error( $f->error ) );
             $f->lock( exclusive => 1 ) || return( $self->pass_error( $f->error ) );
             if( defined( $base64 ) )
             {
@@ -2567,7 +2567,7 @@ sub serialise
                     suffix => 'bin',
                 ) || return( $self->pass_error( $f->error ) );
                 # Need to open the file to lock it.
-                $f->open( '>', { binmode => ':raw' } ) || return( $self->pass_error( $f->error ) );
+                $f->open( '>>', { binmode => ':raw' } ) || return( $self->pass_error( $f->error ) );
                 $f->lock( exclusive => 1 ) || return( $self->pass_error( $f->error ) );
                 if( !$tmp->unload( $serialised, { binmode => 'raw' } ) )
                 {
@@ -2633,7 +2633,7 @@ sub serialise
                     {
                         die( "The class $class does not support the method 'store'." );
                     }
-                    return( $code->( $data => "$opts->{file}" ) );
+                    return( $code->( $data => "$tmp" ) );
                 };
                 if( $@ )
                 {
@@ -13207,7 +13207,7 @@ Quick way to create a class with feature-rich methods
 
 =head1 VERSION
 
-    v1.9.3
+    v1.10.0
 
 =head1 DESCRIPTION
 

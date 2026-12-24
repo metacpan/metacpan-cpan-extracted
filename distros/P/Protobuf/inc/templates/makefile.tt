@@ -203,7 +203,11 @@ pure_all :: t/data/test_descriptor.bin t/data/compat_descriptor.bin t/data/wkt_d
 .PHONY: generate_test_protos
 generate_test_protos: build_protoc_plugin
 	$(MKPATH) t/generated
+[% IF is_win32 %]
+	- $(FULLPERLRUN) -e "my @p = glob('t/protos/*.proto'); exit 0 unless @p; system('protoc', '--plugin=protoc-gen-perl-pb=bin/protoc-gen-perl-pb.exe', '--perl-pb_out=t/generated', '--proto_path=t/protos', @p) == 0 or exit 1"
+[% ELSE %]
 	- [% PROTOC %] --plugin=protoc-gen-perl-pb=bin/protoc-gen-perl-pb --perl-pb_out=t/generated --proto_path=t/protos t/protos/*.proto
+[% END %]
 
 t/data/test_descriptor.bin: t/c/test.proto
 	@echo "Generating t/data/test_descriptor.bin from t/c/test.proto"

@@ -57,7 +57,7 @@ the delegation lock and the publish gate are shared house rules (skilletor bundl
 
 Only the release-manager commits; a worker leaves a commit-ready tree and a report.
 
-The agents carry their skills via `briefing.skills` (see `.claude/agents/`); the main
+The agents carry their skills via `skills:` (see `.claude/agents/`); the main
 agent delegates rather than loading them. The shared skills under `.claude/skills/`
 are **installed** from the Getty library by skilletor — they are not edited here.
 `moox-cmd-core` is the one skill this repo owns: module map, the import options,
@@ -66,10 +66,10 @@ edges.
 
 ## State of the code
 
-- `prove -lr t/` runs eight files; the tests of the optional
+- `prove -lr t/` runs ten files; the tests of the optional
   roles run because `MooX::ConfigFromFile` and `Text::Abbrev` are test requirements.
 - `LICENSE` is tracked and `dist.ini` carries `copyright_year`, so `dzil build` runs.
 - Every module under `lib/` carries `our $VERSION` after `use strict; use warnings;`.
 - The skills under `.claude/skills/` are installed by skilletor; `moox-cmd-core` is the
   repo's own.
-- CI: `.github/workflows/ci.yml` runs `t/` and `xt/` on Perl 5.30, 5.38 and 5.40; it never releases.
+- CI: `.github/workflows/ci.yml` runs `t/` on Perl 5.12, 5.30, 5.38 and 5.40 and `xt/` on Perl 5.30, 5.38 and 5.40; it never releases.

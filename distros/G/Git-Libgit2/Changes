@@ -1,5 +1,18 @@
 Revision history for Git-Libgit2
 
+0.009     2026-12-23 17:38:52Z
+  - GIT_OPT_SET_SSL_CERT_LOCATIONS, set with the new
+    git_libgit2_opts_str_str: point libgit2 at a CA file or directory before
+    the first HTTPS connection, for example on Windows, where the OpenSSL
+    store is often unusable.
+  - Error classes and the struct-layout check are right on 32-bit perls: the
+    error class is read at the platform's pointer size, not at a fixed 8.
+  - Bind git_remote_pushurl: the push URL of a remote, undef when none is
+    configured. No return code, so no check_rc.
+  - The test suite passes on Windows: the remote test builds its file URL
+    with three slashes before a drive letter (file:///C:/...).
+  - Requires Alien::Libgit2 0.004.
+
 0.008     2026-11-21 01:52:59Z
   - Fix git_stash_save: its out-param is a caller-allocated 20-byte
     git_oid, bound as opaque instead of opaque*. The old binding handed

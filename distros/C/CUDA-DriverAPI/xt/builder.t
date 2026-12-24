@@ -26,6 +26,16 @@ subtest 'find_cuda_home needs both headers' => sub {
     is scalar(builder::MyBuilder::find_cuda_home($partial)), undef;
 };
 
+subtest 'find_cuda_home returns an absolute path without a trailing slash' => sub {
+    my $full = toolkit("$root/relative", 'cuda.h', 'nvrtc.h');
+    is builder::MyBuilder::find_cuda_home("$full/"), $full;
+    require Cwd;
+    my $cwd = Cwd::getcwd();
+    chdir $root or die "$root: $!";
+    is builder::MyBuilder::find_cuda_home('relative'), File::Spec->catdir(Cwd::getcwd(), 'relative');
+    chdir $cwd or die "$cwd: $!";
+};
+
 subtest 'an explicit CUDA_HOME or CUDA_PATH is the only candidate' => sub {
     local $ENV{CUDA_HOME} = "$root/explicit";
     is [ builder::MyBuilder::cuda_home_candidates() ], ["$root/explicit"];

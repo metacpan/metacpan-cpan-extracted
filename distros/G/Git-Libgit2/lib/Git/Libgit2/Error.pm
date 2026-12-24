@@ -1,7 +1,7 @@
 # ABSTRACT: Wraps git_error_last() into a Perl structure
 
 package Git::Libgit2::Error;
-our $VERSION = '0.008';
+our $VERSION = '0.009';
 use strict;
 use warnings;
 use FFI::Platypus 2.00;
@@ -25,10 +25,10 @@ sub _decode {
   my $msg_ref  = $_decode_ffi->cast( 'opaque', 'opaque*', $err_ptr );
   my $msg_ptr  = ref $msg_ref ? $$msg_ref : $msg_ref;
   my $msg      = $msg_ptr ? $_decode_ffi->cast( 'opaque', 'string', $msg_ptr ) : '';
-  # `int klass` follows the pointer at offset sizeof(void*) = 8 on the LP64
-  # platforms this distribution targets (the rest of the bindings assume 8
-  # too). Read the int living at that address.
-  my $klass_ref = $_decode_ffi->cast( 'opaque', 'int*', $err_ptr + 8 );
+  # `int klass` follows the pointer at offset sizeof(void*): 8 on LP64, 4 on
+  # 32-bit builds. Read the int living at that address.
+  my $klass_ref = $_decode_ffi->cast( 'opaque', 'int*',
+    $err_ptr + $_decode_ffi->sizeof('opaque') );
   my $klass     = ref $klass_ref ? $$klass_ref : $klass_ref;
   return ( $msg, $klass // 0 );
 }
@@ -81,7 +81,7 @@ Git::Libgit2::Error - Wraps git_error_last() into a Perl structure
 
 =head1 VERSION
 
-version 0.008
+version 0.009
 
 =head1 SYNOPSIS
 

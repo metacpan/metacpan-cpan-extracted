@@ -55,6 +55,6 @@
          "web" : "https://github.com/PDLPorters/PDL-IO-DuckDB"
       }
    },
-   "version" : "0.016",
+   "version" : "0.017",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

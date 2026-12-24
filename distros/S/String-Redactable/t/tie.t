@@ -2,6 +2,8 @@ use v5.20;
 use Test::More;
 use Data::Dumper;
 
+use String::Redactable;
+
 my $parent_class = require './Makefile.PL';
 my $class = 'Tie::' . $parent_class;
 
@@ -51,12 +53,27 @@ subtest 'tie' => sub {
 		unlike $dump, $original_re, 'new string does not have redactable string';
 		};
 
+	subtest 'warning location' => sub {
+		undef $warnings;
+		my $copy = "$tied_scalar"; my $line = __LINE__;
+		like $warnings, qr/\Q${\ __FILE__}\E line $line\b/, 'warning names the line that used the string';
+		};
+
+	subtest 'warnings disabled' => sub {
+		undef $warnings;
+		{ no warnings; my $copy = "$tied_scalar"; }
+		ok ! defined $warnings, 'no warnings turns it off' or diag $warnings;
+
+		{ no warnings qw(String::Redactable); my $copy = "$tied_scalar"; }
+		ok ! defined $warnings, 'turning off just the category works too' or diag $warnings;
+		};
+
 	subtest 'dumper' => sub {
 		undef $warnings;
 		ok ! defined $warnings, 'no warning at start' or diag $warnings;
 
+		# Data::Dumper reads the string, so its version decides if this warns
 		my $dump = Data::Dumper::Dumper($tied_scalar);
-		like $warnings, $warnings_re, 'got warning';
 		unlike $dump, $original_re, 'new string does not have redactable string';
 
 		is tied($tied_scalar)->to_str_unsafe, $original, 'unsafe string has not changed';
@@ -81,6 +98,18 @@ subtest 'tie' => sub {
 
 		my $obj = tied($tied_scalar);
 		};
+	};
+
+subtest 'no secret' => sub {
+	no warnings;
+	foreach my $tuple ( [ 'empty', '' ], [ 'undef', undef ] ) {
+		my( $label, $secret ) = @$tuple;
+		my $obj = tie my $string, $class, $secret;
+		is eval { "$string" }, $parent_class->placeholder, "$label: reading gives the placeholder";
+		my @unsafe = eval { $obj->to_str_unsafe };
+		is $@, '', "$label: to_str_unsafe does not die";
+		is scalar @unsafe, 0, "$label: to_str_unsafe returns nothing";
+		}
 	};
 
 done_testing();

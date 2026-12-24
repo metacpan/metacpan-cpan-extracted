@@ -40,8 +40,8 @@ WriteMakefile(
         resources   => {
             repository => {
                 type => 'git',
-                url  => 'https://github.com/telatin/bioconda-packages.git',
-                web  => 'https://github.com/telatin/bioconda-packages',
+                url  => 'https://github.com/telatin/perl-bioconda-packages.git',
+                web  => 'https://github.com/telatin/perl-bioconda-packages',
             },
         },
         # The maintainer-only enrichment and build steps are documented but not

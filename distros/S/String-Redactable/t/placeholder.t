@@ -27,8 +27,8 @@ subtest 'all warnings disabled' => sub {
 	no warnings;
 	my $warnings;
 	local $SIG{__WARN__} = sub { $warnings = $_[0] };
-	ok ! defined $warnings, 'there were no warnings';
 	my $s = $class->$method;
+	ok ! defined $warnings, 'there were no warnings';
 	};
 
 subtest 'module warnings disabled' => sub {

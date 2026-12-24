@@ -29,7 +29,6 @@ lib/CUDA/ppport.h
 minil.toml
 t/00_compile.t
 t/01_simple.t
-t/02_float.t
 t/03_lifecycle.t
 t/04_api.t
 t/05_buffer.t
@@ -42,6 +41,9 @@ t/11_safety.t
 t/12_stream.t
 t/13_features.t
 t/14_graph_link_managed.t
+t/15_without_gpu.t
+t/16_host_conversion.t
+t/lib/DriverAPITest.pm
 t/ptx/01_simple.cu
 t/ptx/01_simple.ptx
 t/ptx/02_float.cu

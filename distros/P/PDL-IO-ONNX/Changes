@@ -1,5 +1,11 @@
 Revision history for PDL-IO-ONNX
 
+0.016  2026-12-24
+    - ci(windows): run windows-ci in cjacgoog/pdl-ml-ci-windows:5.42-pdl
+    - ci(win32): use cached Strawberry Perl 5.42.3.2 PDL edition
+    - ci(win32): add windows-latest Strawberry Perl job
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+
 0.015  2026-12-11
         - Deduplicate sethdr metadata assignment in PDL::IO::ONNX.
 

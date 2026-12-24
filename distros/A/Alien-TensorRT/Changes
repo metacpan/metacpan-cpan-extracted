@@ -1,5 +1,14 @@
 Revision history for Alien-TensorRT
 
+0.013  2026-12-24
+    - feat(alienfile): add share download/extract hook for NVIDIA TensorRT archives
+    - ci(windows): run windows-ci in cjacgoog/pdl-ml-ci-windows:5.42-pdl-base
+    - ci(win32): use cached Strawberry Perl 5.42.3.2 PDL edition
+    - ci(win32): add windows-latest Strawberry Perl job
+    - ci: add GitHub Actions syntax and POD workflow
+    - docs/build(win32): add MSWin32 build support, README instructions, and CI workflow
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+
 0.012  2026-12-11
         - Trim filler wording in documentation.
         - Update README.md with quick-start OS/CPAN installation instructions and add Debian/Ubuntu/Rocky verification Dockerfiles.

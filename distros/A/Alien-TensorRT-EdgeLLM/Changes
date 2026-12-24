@@ -1,5 +1,11 @@
 Revision history for Alien-TensorRT-EdgeLLM
 
+0.015  2026-12-24
+    - fix(alienfile): cap CMake --parallel jobs (ALIEN_BUILD_JOBS / AUTOMATED_TESTING)
+    - feat(alienfile): add GitHub share fetch and CMake build for TensorRT-Edge-LLM
+    - ci: add GitHub Actions syntax and POD workflow
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+
 0.014  2026-12-11
         - Document EDGELLM_PREFIX and PERL_LOCAL_LIB_ROOT in =head1 ENVIRONMENT POD.
         - Trim filler wording in documentation.

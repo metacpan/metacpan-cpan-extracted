@@ -1,0 +1,203 @@
+class TestCase::IO::Socket::Online {
+  use IO::Socket;
+  use IO::Socket::IP;
+  use IO::Socket::UNIX;
+  use Go::WaitGroup;
+  use Go;
+  use Fn;
+
+  # Class variables for testing
+  our $HTTP_HOST : string;
+  our $HTTP_PORT : int;
+
+  INIT {
+    $HTTP_HOST = "httpbin.org";
+    $HTTP_PORT = 80;
+  }
+
+  static method inet : int () {
+    
+    return Go->start(method : int () {
+      # Socket
+      my $host = $HTTP_HOST;
+      my $port = $HTTP_PORT;
+      my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+      
+      my $write_buffer = "GET /get HTTP/1.0\r\nHost: httpbin.org\r\n\r\n";
+      $socket->syswrite(Go->bg, $write_buffer);
+      
+      my $read_buffer_length = 100;
+      my $read_buffer = (mutable string)new_string_len $read_buffer_length;
+      while (1) {
+        my $read_length = $socket->sysread(Go->bg, $read_buffer);
+        
+        if ($read_length < 0) {
+          die "Read error";
+        }
+        
+        if ($read_length == 0 || $read_length < $read_buffer_length) {
+          last;
+        }
+      }
+      
+      $socket->close;
+      
+      return 1;
+    });
+  }
+
+  static method basic : int () {
+    
+    return Go->start(method : int () {
+      my $host = $HTTP_HOST;
+      my $port = $HTTP_PORT;
+      my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+      
+      my $write_buffer = "GET /get HTTP/1.0\r\nHost: httpbin.org\r\n\r\n";
+      $socket->syswrite(Go->bg, $write_buffer);
+      
+      my $read_buffer_length = 100;
+      my $read_buffer = (mutable string)new_string_len $read_buffer_length;
+      while (1) {
+        my $read_length = $socket->sysread(Go->bg, $read_buffer);
+        if ($read_length < 0) { die "Read error"; }
+        if ($read_length == 0 || $read_length < $read_buffer_length) { last; }
+      }
+      
+      $socket->close;
+      return 1;
+    });
+  }
+
+  static method blocking : int () {
+    
+    return Go->start(method : int () {
+      my $host = $HTTP_HOST;
+      my $port = $HTTP_PORT;
+      my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+      
+      $socket->set_blocking(0);
+      
+      my $write_buffer = "GET /get HTTP/1.0\r\nHost: httpbin.org\r\n\r\n";
+      $socket->syswrite(Go->bg, $write_buffer);
+      
+      my $read_buffer_length = 100;
+      my $read_buffer = (mutable string)new_string_len $read_buffer_length;
+      while (1) {
+        my $read_length = $socket->sysread(Go->bg, $read_buffer);
+        if ($read_length < 0) { die "Read error"; }
+        if ($read_length == 0 || $read_length < $read_buffer_length) { last; }
+      }
+      
+      $socket->close;
+      return 1;
+    });
+  }
+
+  static method basic_interface : int () {
+    
+    return Go->start(method : int () {
+      my $host = $HTTP_HOST;
+      my $port = $HTTP_PORT;
+      my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+      
+      my $write_buffer = "GET /get HTTP/1.0\r\nHost: httpbin.org\r\n\r\n";
+      $socket->syswrite(Go->bg, $write_buffer);
+      
+      my $read_buffer_length = 100;
+      my $read_buffer = (mutable string)new_string_len $read_buffer_length;
+      while (1) {
+        my $read_length = $socket->sysread(Go->bg, $read_buffer);
+        if ($read_length < 0) { die "Read error"; }
+        if ($read_length == 0 || $read_length < $read_buffer_length) { last; }
+      }
+      
+      $socket->close;
+      return 1;
+    });
+  }
+
+  static method basic_auto_close : int () {
+    
+    return Go->start(method : int () {
+      my $host = $HTTP_HOST;
+      my $port = $HTTP_PORT;
+      my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+      
+      my $write_buffer = "GET /get HTTP/1.0\r\nHost: httpbin.org\r\n\r\n";
+      $socket->syswrite(Go->bg, $write_buffer);
+      
+      my $read_buffer_length = 100;
+      my $read_buffer = (mutable string)new_string_len $read_buffer_length;
+      while (1) {
+        my $read_length = $socket->sysread(Go->bg, $read_buffer);
+        if ($read_length < 0) { die "Read error"; }
+        if ($read_length == 0 || $read_length < $read_buffer_length) { last; }
+      }
+      
+      return 1;
+    });
+  }
+
+  static method fileno : int () {
+    
+    return Go->start(method : int () {
+      my $host = $HTTP_HOST;
+      my $port = $HTTP_PORT;
+      my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+      
+      my $fileno = $socket->fileno;
+      return $fileno > 2 ? 1 : 0;
+    });
+  }
+
+  static method goroutine : int () {
+    
+    return Go->start(method : int () {
+      my $wg = Go::WaitGroup->new;
+      $wg->add(2);
+      
+      # Capture class variables to local variables for the closure
+      my $host = $HTTP_HOST;
+      my $port = $HTTP_PORT;
+
+      Go->go([$wg : Go::WaitGroup, $host : string, $port : int] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () { $wg->done; });
+        
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+        my $write_buffer = "GET /get HTTP/1.0\r\nHost: httpbin.org\r\n\r\n";
+        $socket->syswrite(Go->bg, $write_buffer);
+        
+        my $read_buffer_length = 100;
+        my $read_buffer = (mutable string)new_string_len $read_buffer_length;
+        while (1) {
+          my $read_length = $socket->sysread(Go->bg, $read_buffer);
+          if ($read_length < 0) { die "Read error"; }
+          if ($read_length == 0 || $read_length < $read_buffer_length) { last; }
+        }
+        $socket->close;
+      });
+      
+      Go->go([$wg : Go::WaitGroup, $host : string, $port : int] method : void () {
+        Fn->defer([$wg : Go::WaitGroup] method : void () { $wg->done; });
+        
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+        my $write_buffer = "GET /get HTTP/1.0\r\nHost: httpbin.org\r\n\r\n";
+        $socket->syswrite(Go->bg, $write_buffer);
+        
+        my $read_buffer_length = 100;
+        my $read_buffer = (mutable string)new_string_len $read_buffer_length;
+        while (1) {
+          my $read_length = $socket->sysread(Go->bg, $read_buffer);
+          if ($read_length < 0) { die "Read error"; }
+          if ($read_length == 0 || $read_length < $read_buffer_length) { last; }
+        }
+        $socket->close;
+      });
+      
+      $wg->wait;
+      
+      return 1;
+    });
+  }
+}

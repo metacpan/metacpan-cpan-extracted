@@ -1,5 +1,29 @@
 Revision history for Genealogy-ChroniclingAmerica
 
+0.09	Wed Dec 23 10:59:30 AM EST 2026
+	[ Bug fixes ]
+	- min_interval now applies between all requests, including between pages
+		of search results and between objects
+	- min_interval => 0 is no longer replaced by the default
+	- Don't turn off certificate checking when no CA bundle is found
+	- A cached PDF for one person is no longer returned for another
+	- Find names split across lines or by extra spaces in the text
+	- Don't stop at an item which has gone, has no PDF or has bad JSON
+	- No more "Deep recursion" warnings when many items are skipped
+	- Don't die on a truncated search result
+	- Send spaces, not literal plus signs, in the search phrase
+	- Send search parameters in a fixed order, without empty dates,
+		so that caching user agents can reuse results
+	- Add fo=json correctly to item URLs without a query string
+	- Require Return::Set 0.02, as the code already did
+
+	[ Documentation ]
+	- Advice on choosing the timeout of a user agent
+	- Return after croaking about a missing firstname in new(), to avoid
+		"uninitialized value" warnings when croak is mocked, e.g. by Test::Carp
+	- Require Test::Mockingbird 0.03, t/mocked.t does not compile with older versions
+	  Fixes https://www.cpantesters.org/cpan/report/7d5646ba-df1c-11f1-a5bd-b75b36698058
+
 0.08	Thu Nov 12 20:33:11 EST 2026
 	[ Bug fixes ]
 	- Catch JSON decoding errors

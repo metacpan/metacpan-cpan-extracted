@@ -7,6 +7,7 @@ use warnings;
 use strict;
 use autodie qw(:all);
 use Carp;
+use Data::Dumper;
 
 use FindBin qw($Bin);
 use Getopt::Std;
@@ -22,8 +23,12 @@ my %opts;
 getopts('vd', \%opts);
 # Watch what's going on in debug mode
 if($opts{'d'}) {
-	require Test::Log::Abstraction;
-	Database::Abstraction::init(logger => Test::Log::Abstraction->new(verbose => 1));
+	# Test::Log::Abstraction is only recommended, so carry on without it
+	if(eval { require Test::Log::Abstraction; 1 }) {
+		Database::Abstraction::init(logger => Test::Log::Abstraction->new(verbose => 1));
+	} else {
+		warn "$0: -d needs Test::Log::Abstraction, continuing without debugging\n";
+	}
 }
 
 print join(' ', @ARGV), ': ' if($opts{'v'});

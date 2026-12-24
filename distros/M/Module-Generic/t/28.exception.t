@@ -1,3 +1,4 @@
+#!/usr/local/bin/perl
 BEGIN
 {
     use strict;
@@ -15,7 +16,8 @@ BEGIN
 use strict;
 use warnings;
 
-subtest 'basic exception creation' => sub
+# NOTE: Basic exception creation
+subtest 'Basic exception creation' => sub
 {
     my $e = Module::Generic::Exception->new( 'Something bad happened' );
     isa_ok( $e, 'Module::Generic::Exception' );
@@ -23,14 +25,16 @@ subtest 'basic exception creation' => sub
     like( "$e", qr/Something bad happened/, 'Stringification returns message' );
 };
 
-subtest 'exception without message' => sub
+# NOTE: Exception without message
+subtest 'Exception without message' => sub
 {
     my $e = Module::Generic::Exception->new;
     isa_ok( $e, 'Module::Generic::Exception' );
     is( $e->message, '', 'Empty message' );
 };
 
-subtest 'threaded usage' => sub
+# NOTE: Threaded usage
+subtest 'Threaded usage' => sub
 {
     SKIP:
     {
@@ -53,7 +57,8 @@ subtest 'threaded usage' => sub
     }
 };
 
-subtest 'exception as object and string' => sub
+# NOTE: Exception as object and string
+subtest 'Exception as object and string' => sub
 {
     my $e = Module::Generic::Exception->new( 'Mixed usage' );
     my $str = "$e";

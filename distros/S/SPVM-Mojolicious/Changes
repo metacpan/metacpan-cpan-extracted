@@ -1,5 +1,9 @@
 Revision history for SPVM::Mojolicious
 
+0.050 2026-12-24
+  [Internal Changes]
+    - Catch up with latest IO::Socket class. Remove using IO::Socket::INET.
+
 0.049 2026-12-17
   [Changes]
     - Use Go#start method in needed all places.

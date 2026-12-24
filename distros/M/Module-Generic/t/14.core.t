@@ -470,7 +470,7 @@ subtest "version" => sub
 };
 
 # NOTE: Serialisation
-subtest "serialisation" => sub
+subtest "Serialisation" => sub
 {
     my $test = { name => 'John', age => 22, location => 'Somewhere' };
     my $has_base64 = $o->_has_base64(1);
@@ -690,7 +690,8 @@ subtest "on demand" => sub
     }
 };
 
-subtest "symbols" => sub
+# NOTE: Symbols
+subtest 'Symbols' => sub
 {
     my $obj = MyObject->new;
     foreach my $n ( qw( array array_object callback created datetime file hash id io ip metadata name setget setget_assign trigger_error type total uri user_id value version ) )
@@ -719,6 +720,7 @@ subtest "symbols" => sub
     is_deeply( \@all => $expect, '_list_symbols' );
 };
 
+# NOTE: create_class
 subtest 'create_class' => sub
 {
     # local $Module::Generic::DEBUG = 12;
@@ -766,7 +768,8 @@ subtest 'create_class' => sub
     can_ok( 'Customer::Package', 'version' );
 };
 
-subtest 'threaded usage' => sub
+# NOTE: Threaded usage
+subtest 'Threaded usage' => sub
 {
     SKIP:
     {
@@ -805,7 +808,8 @@ subtest 'threaded usage' => sub
     };
 };
 
-subtest 'threaded deserialise' => sub
+# NOTE: Threaded deserialise
+subtest 'Threaded deserialise' => sub
 {
     SKIP:
     {
@@ -835,7 +839,8 @@ subtest 'threaded deserialise' => sub
     }
 };
 
-subtest 'threaded error handling' => sub
+# NOTE: Threaded error handling
+subtest 'Threaded error handling' => sub
 {
     SKIP:
     {
@@ -867,7 +872,8 @@ subtest 'threaded error handling' => sub
     }
 };
 
-subtest 'threaded object creation' => sub
+# NOTE: Threaded object creation
+subtest 'Threaded object creation' => sub
 {
     SKIP:
     {
@@ -1032,4 +1038,3 @@ BEGIN
 };
 
 __END__
-

@@ -4,8 +4,6 @@ use File::Spec;
 my @inc_dirs = (
   '/usr/include',
   '/usr/local/include',
-  '/usr/include/onnxruntime',
-  '/usr/local/include/onnxruntime',
 );
 my @lib_dirs = (
   '/usr/lib',
@@ -18,7 +16,7 @@ if ($^O eq 'darwin') {
   my $brew = `brew --prefix 2>/dev/null`;
   chomp $brew if defined $brew;
   if ($brew && -d $brew) {
-    unshift @inc_dirs, "$brew/include", "$brew/include/onnxruntime";
+    unshift @inc_dirs, "$brew/include";
     unshift @lib_dirs, "$brew/lib";
   }
 } elsif ($^O eq 'MSWin32') {
@@ -69,6 +67,73 @@ sys {
 };
 
 share {
-  start_url 'https://github.com/PDLPorters/Alien-Arrow';
-  plugin 'Build::CMake';
+  requires 'Alien::cmake3' => '0.02';
+
+  plugin 'Build::CMake' => ();
+
+  # Clone shallowly with core.symlinks=false to avoid Archive::Tar symlink
+  # failures on MSWin32.
+  download sub {
+    my ($build) = @_;
+    open my $fh, '>', 'apache-arrow-19.0.1.marker' or die "open marker: $!";
+    print $fh "apache-arrow-19.0.1\n";
+    close $fh;
+  };
+  extract sub {
+    my ($build) = @_;
+    my @cmd = (
+      'git', 'clone', '--depth', '1',
+      '--branch', 'apache-arrow-19.0.1',
+      '-c', 'core.symlinks=false',
+      'https://github.com/apache/arrow.git',
+      'apache-arrow-19.0.1',
+    );
+    system(@cmd) == 0 or die "git clone apache/arrow apache-arrow-19.0.1 failed: $?";
+    return 'apache-arrow-19.0.1';
+  };
+
+  my $jobs = $ENV{ALIEN_BUILD_JOBS} || ($ENV{AUTOMATED_TESTING} ? 1 : 2);
+  my $parquet_on = 1;
+  my @extra_cmake;
+  if ($^O eq 'MSWin32') {
+    my $git_patch = 'C:/Program Files/Git/usr/bin/patch.exe';
+    if (-x $git_patch) {
+      push @extra_cmake, "-DPATCH_EXECUTABLE=$git_patch";
+    } else {
+      # Strawberry Perl's bundled GNU patch 2.5.9 aborts with
+      # "Assertion failed! Expression: hunk" when patching thrift_ep.
+      $parquet_on = 0;
+    }
+  }
+  build [
+    [
+      '%{cmake}',
+      @{ meta->prop->{plugin_build_cmake}->{args} },
+      '-DCMAKE_BUILD_TYPE=Release',
+      '-DARROW_BUILD_SHARED=ON',
+      '-DARROW_BUILD_STATIC=OFF',
+      '-DARROW_PARQUET=' . ($parquet_on ? 'ON' : 'OFF'),
+      '-DARROW_CSV=ON',
+      '-DARROW_IPC=ON',
+      '-DARROW_FILESYSTEM=ON',
+      '-DARROW_COMPUTE=OFF',
+      '-DARROW_BUILD_TESTS=OFF',
+      '-DARROW_BUILD_BENCHMARKS=OFF',
+      '-DARROW_BUILD_UTILITIES=OFF',
+      '-DARROW_WITH_UTF8PROC=OFF',
+      '-DARROW_WITH_RE2=OFF',
+      @extra_cmake,
+      '%{.install.extract}/cpp',
+    ],
+    [ '%{cmake}', '--build', '.', '--parallel', $jobs ],
+    [ '%{cmake}', '--install', '.' ],
+  ];
+
+  gather sub {
+    my ($build) = @_;
+    my $prefix = $build->runtime_prop->{prefix};
+    $build->runtime_prop->{cflags}  = "-I$prefix/include";
+    $build->runtime_prop->{libs}    = "-L$prefix/lib -larrow" . ($parquet_on ? ' -lparquet' : '');
+    $build->runtime_prop->{version} = '19.0.1';
+  };
 };

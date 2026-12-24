@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <math.h>
+#include "params.h"
 
 /* NDIM and THRESHOLD are the only two parameters to experiment with.  */
 /* Try increasing NDIM to see the performance of DHC in higher dims.   */
@@ -34,15 +35,16 @@
 // init  (example: 1.0)		/* Initial step size */
 
 
-double dhc(n,x, init, threshold, u, v , xv, f)
-     int n;
-     double x[];
-     double threshold;
-     double init;
-     double (*f)();
-     double u[];
-     double v[];
-     double xv[];
+double dhc(
+  int n,
+  double x[],
+  double threshold,
+  double init,
+  hooke_func f,
+  double u[],
+  double v[],
+  double xv[]
+)
 {
   double fx,fxv;
   int vi,vvec;

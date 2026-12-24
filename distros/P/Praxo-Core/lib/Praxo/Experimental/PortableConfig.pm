@@ -183,7 +183,7 @@ sub _schema {
     my ($document) = @_;
     my $out = [];
     _unknown($out, $document,
-        { apiVersion => 1, contractVersion => 1, agent => 1, extensions => 1 }, []);
+        { apiVersion => 1, contractVersion => 1, agent => 1, extensions => 1, mcpServers => 1 }, []);
     _schema_add($out, [], 'null is not a supported value') if _has_null($document);
     _schema_add($out, ['apiVersion'], 'unsupported apiVersion')
         unless defined($document->{apiVersion}) && $document->{apiVersion} eq $API_VERSION;
@@ -354,6 +354,58 @@ sub _schema {
             }
         }
     }
+    if (_has($document, 'mcpServers')) {
+        my $servers = $document->{mcpServers};
+        if (ref($servers) ne 'ARRAY') {
+            _schema_add($out, ['mcpServers'], 'mcpServers must be an array');
+        } else {
+            my %allowed_caps = map { $_ => 1 } qw(tools.list tools.call tools.read);
+            for my $index (0 .. $#$servers) {
+                my $path = ['mcpServers', "$index"];
+                my $server = $servers->[$index];
+                if (ref($server) ne 'HASH') {
+                    _schema_add($out, $path, 'MCP server entry must be an object');
+                    next;
+                }
+                _unknown($out, $server,
+                    { id => 1, transport => 1, required => 1, capabilities => 1, binding => 1 }, $path);
+                my $id = $server->{id};
+                unless (defined($id) && !ref($id)
+                    && $id =~ /^[a-z][a-z0-9\-]*(\.[a-z0-9][a-z0-9\-]*)+\.v[0-9]+$/) {
+                    _schema_add($out, [@$path, 'id'],
+                        'MCP server id must be a versioned stable identifier');
+                }
+                unless (defined($server->{transport}) && !ref($server->{transport})
+                    && $server->{transport} eq 'host-bound') {
+                    _schema_add($out, [@$path, 'transport'],
+                        'only host-bound MCP transport is supported');
+                }
+                if (_has($server, 'required') && !Praxo::Json::is_bool($server->{required})) {
+                    _schema_add($out, [@$path, 'required'], 'required must be a boolean');
+                }
+                unless (_nonempty($server->{binding})) {
+                    _schema_add($out, [@$path, 'binding'], 'MCP server binding is required');
+                }
+                if (_has($server, 'capabilities')) {
+                    my $caps = $server->{capabilities};
+                    if (ref($caps) ne 'ARRAY') {
+                        _schema_add($out, [@$path, 'capabilities'], 'capabilities must be an array');
+                    } else {
+                        my %seen;
+                        for my $cap_index (0 .. $#$caps) {
+                            my $cap_path = [@$path, 'capabilities', "$cap_index"];
+                            my $cap = $caps->[$cap_index];
+                            unless (defined($cap) && !ref($cap) && $allowed_caps{$cap}) {
+                                _schema_add($out, $cap_path, 'unsupported MCP capability');
+                            } elsif ($seen{$cap}++) {
+                                _schema_add($out, $cap_path, 'duplicate MCP capability');
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     return $out;
 }
 
@@ -430,6 +482,24 @@ sub _semantics {
                 'duplicate extension id');
         }
     }
+    my $servers = ref($document->{mcpServers}) eq 'ARRAY' ? $document->{mcpServers} : [];
+    my %server_counts;
+    for my $index (0 .. $#$servers) {
+        my $server = $servers->[$index];
+        next unless ref($server) eq 'HASH';
+        $server_counts{ $server->{id} }++ if _nonempty($server->{id});
+        if (_nonempty($server->{binding}) && !_binding_safe($server->{binding})) {
+            _semantic_add($out, 'CONFIG_BINDING_INVALID',
+                ['mcpServers', "$index", 'binding'],
+                'binding must be a stable identifier, not a URL or path');
+        }
+    }
+    for my $id (keys %server_counts) {
+        if ($server_counts{$id} > 1) {
+            _semantic_add($out, 'CONFIG_DUPLICATE_MCP_SERVER', ['mcpServers'],
+                'duplicate MCP server id');
+        }
+    }
     return $out;
 }
 
@@ -478,6 +548,11 @@ sub _failure {
     return _error(_diag('semantics', $code, $path, $message));
 }
 
+sub _binding_failure {
+    my ($code, $path, $message) = @_;
+    return _error(_diag('binding', $code, $path, $message));
+}
+
 sub load {
     my ($data, $bindings, $options) = @_;
     $options ||= {};
@@ -485,7 +560,43 @@ sub load {
     die _error(@$diagnostics) if @$diagnostics;
     my $document = _parse($data);
     my $agent = $document->{agent};
-    my $report = { extensions => [], skipped_extensions => [] };
+    my $report = {
+        extensions => [], skipped_extensions => [],
+        mcp_servers => [], skipped_mcp_servers => [],
+    };
+
+    my $resolver = $bindings->{mcp_server} // sub { undef };
+    my $servers = $document->{mcpServers} // [];
+    for my $index (0 .. $#$servers) {
+        my $server = $servers->[$index];
+        my $required = !_has($server, 'required') || $server->{required};
+        my $instance = $resolver->($server->{id}, $server->{binding});
+        my $matched = ref($instance) eq 'HASH'
+            && defined($instance->{id}) && $instance->{id} eq $server->{id}
+            && defined($instance->{binding}) && $instance->{binding} eq $server->{binding};
+        if (!$matched) {
+            die _binding_failure('CONFIG_BINDING_UNRESOLVED',
+                ['mcpServers', "$index"],
+                'MCP server binding is not supplied by the host')
+                if $required;
+            push @{ $report->{skipped_mcp_servers} }, $server->{id};
+            next;
+        }
+        my %supplied = map { $_ => 1 } @{ $instance->{capabilities} // [] };
+        my $missing = 0;
+        for my $capability (@{ $server->{capabilities} // [] }) {
+            $missing = 1 unless $supplied{$capability};
+        }
+        if ($missing) {
+            die _binding_failure('CONFIG_BINDING_UNRESOLVED',
+                ['mcpServers', "$index", 'capabilities'],
+                'MCP server capability is not supplied by the host')
+                if $required;
+            push @{ $report->{skipped_mcp_servers} }, $server->{id};
+            next;
+        }
+        push @{ $report->{mcp_servers} }, $server->{id};
+    }
 
     for my $requirement (@{ $agent->{requirements} // [] }) {
         die _failure('CONFIG_CAPABILITY_UNSUPPORTED', ['agent', 'requirements'],

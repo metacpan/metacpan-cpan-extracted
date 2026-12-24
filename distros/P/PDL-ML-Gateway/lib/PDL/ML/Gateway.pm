@@ -6,7 +6,7 @@ use warnings;
 use Carp qw(croak);
 use JSON::PP qw(encode_json decode_json);
 
-our $VERSION = '0.014';
+our $VERSION = '0.015';
 
 sub new {
   my ($class, %args) = @_;
@@ -22,6 +22,8 @@ sub add_node {
   $node{priority} //= 10;
   $node{models}   //= [];
   $node{dtypes}   //= [];
+  $node{provider} //= 'openai';
+  $node{headers}  //= {};
   push @{ $self->{nodes} }, \%node;
   return \%node;
 }
@@ -42,22 +44,27 @@ sub list_models {
   return { object => 'list', data => \@out };
 }
 
-sub select_node {
+sub select_nodes {
   my ($self, %req) = @_;
   my $model = $req{model} // '';
   my $dtype = $req{dtype};
 
   my @cands = grep {
     $_->{healthy}
-      && ( !length($model) || grep { $_ eq $model } @{ $_->{models} } )
+      && ( !length($model) || !@{ $_->{models} } || grep { $_ eq $model } @{ $_->{models} } )
       && ( !$dtype         || grep { $_ eq $dtype } @{ $_->{dtypes} } )
   } @{ $self->{nodes} };
 
-  return undef unless @cands;
   @cands = sort {
     ($a->{priority} <=> $b->{priority})
       || (($b->{free_vram_gb} || 0) <=> ($a->{free_vram_gb} || 0))
   } @cands;
+  return @cands;
+}
+
+sub select_node {
+  my ($self, %req) = @_;
+  my @cands = $self->select_nodes(%req);
   return $cands[0];
 }
 

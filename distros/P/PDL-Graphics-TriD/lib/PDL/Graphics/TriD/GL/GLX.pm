@@ -2,38 +2,52 @@ package PDL::Graphics::TriD::GL::GLX;
 
 use strict;
 use warnings;
-use OpenGL qw/ :glxconstants /;
+use OpenGL::GLX qw/ :glxconstants /;
+use OpenGL::Modern::Helpers qw(glGetVersion_p);
 
 our @ISA = qw(PDL::Graphics::TriD::GL);
 
 sub new {
-  my ($class,$options,$window_obj) = @_;
-  my @db = OpenGL::GLX_DOUBLEBUFFER;
+  my ($class,$options,$window_obj,$major,$minor,$want_core) = @_;
+  my @db = OpenGL::GLX::GLX_DOUBLEBUFFER;
   if ($PDL::Graphics::TriD::offline) {$options->{x} = -1; @db=()}
-  $options->{attributes} = [GLX_RGBA, @db,
+  $options->{attributes} //= [GLX_RGBA, @db,
 			    GLX_RED_SIZE,1,
 			    GLX_GREEN_SIZE,1,
 			    GLX_BLUE_SIZE,1,
 			    GLX_DEPTH_SIZE,1,
 			    # Alpha size?
-			   ] unless defined $options->{attributes};
-  $options->{mask} = (KeyPressMask | ButtonPressMask |
+			   ];
+  $options->{mask} //= (KeyPressMask | ButtonPressMask |
 			 ButtonMotionMask | ButtonReleaseMask |
 			 ExposureMask | StructureNotifyMask |
-			 PointerMotionMask) unless defined $options->{mask};
+			 PointerMotionMask);
   my $self = $class->SUPER::new($options,$window_obj);
   print STDERR "Creating X11 OO window\n" if $PDL::Graphics::TriD::verbose;
   my $p = $self->{Options};
-  my $win = OpenGL::glpcOpenWindow(
+  OpenGL::GLX::glpRequestContext($major,$minor,$want_core);
+  my $win = OpenGL::GLX::glpcOpenWindow(
      $p->{x},$p->{y},$p->{width},$p->{height},
      $p->{parent},$p->{mask}, $p->{steal}, @{$p->{attributes}});
+  my ($version_got, $version_want) = (glGetVersion_p(), $major + $minor*0.1);
+  die "Couldn't get GL context version $version_want, got $version_got" if $version_got < $version_want;
   @$self{keys %$win} = values %$win;
   $self;
 }
 
+sub default_options {
+  my ($class) = @_;
+  +{ %{ $class->SUPER::default_options },
+    parent => 0,
+    mask => StructureNotifyMask,
+    steal => 0,
+    attributes => [ GLX_DOUBLEBUFFER, GLX_RGBA ],
+  };
+}
+
 sub event_pending {
   my ($self) = @_;
-  OpenGL::XPending($self->{Display});
+  OpenGL::GLX::XPending($self->{Display});
 }
 
 my %ev2str = (
@@ -48,7 +62,7 @@ my %ev2str = (
 );
 sub next_event {
   my ($self) = @_;
-  my @e = OpenGL::glpXNextEvent($self->{Display});
+  my @e = OpenGL::GLX::glpXNextEvent($self->{Display});
   if ($e[0] == MotionNotify) {
     my $but = -1;
     SWITCH: {
@@ -66,7 +80,7 @@ sub next_event {
 
 sub swap_buffers {
   my ($this) = @_;
-  OpenGL::glXSwapBuffers($this->{Window},$this->{Display});  # Notice win and display reversed [sic]
+  OpenGL::GLX::glXSwapBuffers($this->{Window},$this->{Display});  # Notice win and display reversed [sic]
 }
 
 1;

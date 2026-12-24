@@ -31,7 +31,7 @@ no_index:
 provides:
   WebService::Mailgun:
     file: lib/WebService/Mailgun.pm
-    version: v1.2.0
+    version: v1.3.0
 requires:
   Class::Accessor::Lite: '0'
   Furl: '3.08'
@@ -41,12 +41,12 @@ requires:
   Scalar::Util: '0'
   Try::Tiny: '0'
   URI: '0'
-  perl: '5.020'
+  perl: '5.024'
 resources:
   bugtracker: https://github.com/kan/p5-web-service-mailgun/issues
   homepage: https://github.com/kan/p5-web-service-mailgun
   repository: https://github.com/kan/p5-web-service-mailgun.git
-version: 1.2.0
+version: 1.3.0
 x_contributors:
   - 'Bjorn <bjornjac@gmail.com>'
   - 'Josh Rabinowitz <joshr@joshr.com>'

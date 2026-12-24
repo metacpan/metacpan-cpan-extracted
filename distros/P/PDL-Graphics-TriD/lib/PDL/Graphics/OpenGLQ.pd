@@ -23,11 +23,11 @@ only for internal use - see source
 
 =head1 AUTHOR
 
-Copyright (C) 1997,1998 Tuomas J. Lukka.  
+Copyright (C) 1997,1998 Tuomas J. Lukka.
 All rights reserved. There is no warranty. You are allowed
 to redistribute this software / documentation under certain
-conditions. For details, see the file COPYING in the PDL 
-distribution. If this file is separated from the PDL distribution, 
+conditions. For details, see the file COPYING in the PDL
+distribution. If this file is separated from the PDL distribution,
 the copyright notice should be included in the file.
 
 =cut
@@ -35,246 +35,166 @@ the copyright notice should be included in the file.
 EOD
 
 pp_addhdr('
-#ifdef __APPLE__
-#include <OpenGL/gl.h>
-#else
-#include <GL/gl.h>
-#endif
+#define PDL_3D_CROSS(to, v1, v2) \
+  { \
+    to[0] = v1[1]*v2[2] - v2[1]*v1[2]; \
+    to[1] = -(v1[0]*v2[2] - v2[0]*v1[2]); \
+    to[2] = v1[0]*v2[1] - v2[0]*v1[1]; \
+  }
+#define PDL_3D_VECLEN(v) \
+  sqrtf(v[0]*v[0] + v[1]*v[1] + v[2]*v[2])
+#define PDL_3D_SETVECLEN(v, newlen) \
+  { \
+    float len = PDL_3D_VECLEN(v), fac = newlen/len; \
+    int i; \
+    for (i = 0; i < 3; i++) v[i] *= fac; \
+  }
 ');
 
-my @internal = (Doc => 'internal', NoPthread => 1);
-
 pp_def(
-  'gl_spheres',
+  'gl_sphere',
   GenericTypes => $F,
-  Pars => 'coords(tri=3,n);',
-  OtherPars => 'double radius; int slices; int stacks;',
-  CHeader => "char *pdl_3d_solidSphere(double radius, GLint slices, GLint stacks);\n",
-  Code => '
-    float oldcoord0 = 0.0, oldcoord1 = 0.0, oldcoord2 = 0.0;
-    glPushMatrix();
-    loop(n) %{
-      glTranslatef(
-	$coords(tri=>0) - oldcoord0,
-	$coords(tri=>1) - oldcoord1,
-	$coords(tri=>2) - oldcoord2
-      );
-      char *err = pdl_3d_solidSphere($COMP(radius), $COMP(slices), $COMP(stacks));
-      if (err) $CROAK("%s", err);
-      oldcoord0 = $coords(tri=>0), oldcoord1 = $coords(tri=>1), oldcoord2 = $coords(tri=>2);
-    %}
-    glPopMatrix();
-  ',
-  @internal
+  Pars => '
+    [o] vertices(tri=3,nVert=CALC(calc_nVert($COMP(slices),$COMP(stacks))));
+    [o] normals(tri,nVert);
+    uint [o] stripIdx(nidx=CALC(calc_numIdxs($COMP(slices),$COMP(stacks))));',
+  OtherPars => 'float radius; int slices; int stacks;',
+  CHeader => <<'EOF',
+char *fghGenerateSphere(float radius, int slices, int stacks, float *vertices, float *normals, int nVert);
+void calc_strip_idx(uint32_t *stripIdx, int slices, int stacks, int nVert);
+int calc_nVert(int slices, int stacks);
+int calc_numIdxs(int slices, int stacks);
+EOF
+  Code => <<'EOF',
+/* Generate vertices and normals */
+char *err = fghGenerateSphere($COMP(radius), $COMP(slices), $COMP(stacks), $P(vertices), $P(normals), $SIZE(nVert));
+if (err) $CROAK("%s", err);
+/* First, generate vertex index arrays for drawing with glDrawElements
+ * All stacks, including top and bottom are covered with a triangle
+ * strip.
+ */
+calc_strip_idx($P(stripIdx), $COMP(slices), $COMP(stacks), $SIZE(nVert));
+EOF
 );
 
-sub TRI { my $par = join '', @_; join ',', map "$par(tri => $_)", 0..2 }
-sub make_tri { shift()."(".TRI(@_).");\n" }
-sub COLOR { make_tri("glColor3f",'$colors',@_) }
-sub VERTEX { make_tri("glVertex3f",'$coords',@_) }
-sub NORMAL { make_tri("glNormal3f",'$norm',@_) }
-sub RPOS { make_tri("glRasterPos3f",'$coords',@_) }
-sub ADCOLOR { "
-  {
-    GLfloat ad[] = { ".TRI('$colors'.$_[0]).",1.0 };
-    glMaterialfv(GL_FRONT_AND_BACK,GL_DIFFUSE, ad);
-  }
-" }
-
-sub make_func {
-  my ($name) = @_;
-  for (['_col', ' colors(tri,n);', COLOR().VERTEX()], ['_nc', '', VERTEX()]) {
-    pp_def(lc($name).$_->[0],
-      GenericTypes => $F,
-      Pars => 'coords(tri=3,n);'.$_->[1],
-      Code => '
-        glBegin('.uc($name).');
-        loop(n) %{'.$_->[2].'%}
-        glEnd();
-      ',
-      @internal
-    );
-  }
-}
-
-make_func($_) for qw(gl_line_strip gl_lines gl_points);
-
 pp_def(
-  'gl_texts',
+  'gl_font_texture',
+  GenericTypes => ['B'],
+  Pars => '[o] texture(width=CALC(pdl_3d_bitmapFontWidth()),height=CALC(pdl_3d_bitmapHeight()));
+    int [o] rightbound(c=CALC(pdl_3d_bitmapFontQuantity())); float [o] orig(o=2)',
+  CHeader => <<'EOF',
+int pdl_3d_bitmapFontWidth(void);
+int pdl_3d_bitmapHeight(void);
+int pdl_3d_bitmapFontQuantity(void);
+void pdl_3d_bitmapFontBounds(int32_t *out);
+const uint8_t* pdl_3d_bitmapFontChar(unsigned char i);
+float pdl_3d_bitmapFontXOrig(void);
+float pdl_3d_bitmapFontYOrig(void);
+EOF
+  Code => <<'EOF',
+pdl_3d_bitmapFontBounds($P(rightbound));
+loop (c) %{
+  const uint8_t *d = pdl_3d_bitmapFontChar(c);
+  PDL_Indx left = !c ? 0 : $rightbound(c=>c-1)+1, right = $rightbound()+1,
+    bytesperrow = (7 + right - left) / 8;
+  loop (height,width=left:right) %{
+    PDL_Indx whichcol = width - left, whichbit = 7 - (whichcol % 8),
+      whichbyte = height * bytesperrow + (whichcol / 8);
+    uint8_t thebyte = d[whichbyte + 1];
+    $texture() = (thebyte & (1 << whichbit)) ? 1 : 0;
+  %}
+%}
+$orig(o=>0) = pdl_3d_bitmapFontXOrig();
+$orig(o=>1) = pdl_3d_bitmapFontYOrig();
+EOF
+);
+
+pp_def('gen_arrowheads',
+  Pars => 'coords(tri=3,v); uint fromto(ft=2,n); [o] trivertices(tri,nv=CALC(5*$SIZE(n))); uint [o] triindices(trivert=3,ni=CALC(4*$SIZE(n)))',
+  OtherPars => 'float headlen; float width;',
   GenericTypes => $F,
-  Pars => 'coords(tri,x); ',
-  OtherPars => 'SV *arr',
-  CHeader => "void pdl_3d_bitmapString( const unsigned char *string );\n",
-  Code => '
-    SV *sv = $COMP(arr);
-    if (!(SvROK(sv) && SvTYPE(SvRV(sv))==SVt_PVAV))
-      $CROAK("gl_texts requires an array ref");
-    AV *arr = (AV *)SvRV(sv);
-    loop(x) %{
-      SV *elem = *(av_fetch(arr, x, 0));
-      if (!elem) continue;
-      char *str = SvPV_nolen(elem);
-      '.RPOS().'
-      pdl_3d_bitmapString((const unsigned char *)str);
-    %}
-  ',
-  @internal
+  Code => <<'EOF',
+float hl = $COMP(headlen);
+float w = $COMP(width);
+if (w == 0)
+  $CROAK("width invalid: cannot be 0");
+float tmp2[3] = { 0.000001, -0.0001, 1 };
+broadcastloop %{
+loop(n) %{
+  PDL_ULong a = $fromto(ft=>0), b = $fromto(ft=>1), nvbase = n * 5, nibase = n * 4;
+  if (a >= $SIZE(v))
+    $CROAK("indsa number %"IND_FLAG" out of range: %"IND_FLAG" > %"IND_FLAG, n, a, $SIZE(v)-1);
+  if (b >= $SIZE(v))
+    $CROAK("indsb number %"IND_FLAG" out of range: %"IND_FLAG" > %"IND_FLAG, n, b, $SIZE(v)-1);
+  float tmp1[3], norm[3], norm2[3], partback[3];
+  loop(tri) %{
+    tmp1[tri] = $coords(v => a) - $coords(v => b);
+    partback[tri] = $coords(v => b) + hl*tmp1[tri];
+  %}
+  PDL_3D_CROSS(norm, tmp1, tmp2);
+  PDL_3D_CROSS(norm2, tmp1, norm);
+  float wthis = w*PDL_3D_VECLEN(tmp1);
+  PDL_3D_SETVECLEN(norm, wthis);
+  PDL_3D_SETVECLEN(norm2, wthis);
+  PDL_3D_SETVECLEN(tmp1, 1);
+  loop(tri) %{ $trivertices(nv=>nvbase+0) = $coords(v => b); %}
+  loop(tri) %{ $trivertices(nv=>nvbase+1) = partback[tri] + norm[tri]; %}
+  loop(tri) %{ $trivertices(nv=>nvbase+2) = partback[tri] + norm2[tri]; %}
+  loop(tri) %{ $trivertices(nv=>nvbase+3) = partback[tri] - norm[tri]; %}
+  loop(tri) %{ $trivertices(nv=>nvbase+4) = partback[tri] - norm2[tri]; %}
+  $triindices(trivert=>0,ni=>nibase+0) = nvbase+0;
+  $triindices(trivert=>1,ni=>nibase+0) = nvbase+1;
+  $triindices(trivert=>2,ni=>nibase+0) = nvbase+2;
+  $triindices(trivert=>0,ni=>nibase+1) = nvbase+0;
+  $triindices(trivert=>1,ni=>nibase+1) = nvbase+3;
+  $triindices(trivert=>2,ni=>nibase+1) = nvbase+4;
+  $triindices(trivert=>0,ni=>nibase+2) = nvbase+0;
+  $triindices(trivert=>1,ni=>nibase+2) = nvbase+2;
+  $triindices(trivert=>2,ni=>nibase+2) = nvbase+3;
+  $triindices(trivert=>0,ni=>nibase+3) = nvbase+0;
+  $triindices(trivert=>1,ni=>nibase+3) = nvbase+4;
+  $triindices(trivert=>2,ni=>nibase+3) = nvbase+1;
+%}
+%}
+EOF
+  Doc => <<'EOF',
+=for ref
+
+Generate vertices and indices, for triangles, implementing arrowheads.
+EOF
 );
 
-for my $m (
-{Suf => '_mat',
- Func => \&ADCOLOR},
-{Suf => '',
- Func => \&COLOR},
-) {
-for(
-{Name => 'gl_triangles',
- NormalCode => ''},
-{Name => 'gl_triangles_n',
- NormalInit => '
-	tmp1[0] = $coordsb(tri => 0) - $coordsa(tri => 0);
-	tmp1[1] = $coordsb(tri => 1) - $coordsa(tri => 1);
-	tmp1[2] = $coordsb(tri => 2) - $coordsa(tri => 2);
-	tmp2[0] = $coordsc(tri => 0) - $coordsa(tri => 0);
-	tmp2[1] = $coordsc(tri => 1) - $coordsa(tri => 1);
-	tmp2[2] = $coordsc(tri => 2) - $coordsa(tri => 2);
-        tmp3[0] = tmp1[1]*tmp2[2] - tmp2[1]*tmp1[2];
-        tmp3[1] = -(tmp1[0]*tmp2[2] - tmp2[0]*tmp1[2]);
-        tmp3[2] = tmp1[0]*tmp2[1] - tmp2[0]*tmp1[1];
-        magn = sqrt(tmp3[0]*tmp3[0] + tmp3[1]*tmp3[1] + tmp3[2]*tmp3[2]);
-        tmp3[0] = tmp3[0] / magn;
-        tmp3[1] = tmp3[1] / magn;
-        tmp3[2] = tmp3[2] / magn;',
- NormalCode => '
-	glNormal3f(tmp3[0], tmp3[1], tmp3[2]);
- '
-},
-{Name => 'gl_triangles_wn',
- NormalArgs => 'norma(tri); normb(tri); normc(tri);',
- (map {("NormalCode".($_ eq 'A'?'':$_),NORMAL(lc $_))} ('A'..'C')),
-}) {
-# This may be suboptimal but should still be fast enough..
-# We only do triangles with this.
-pp_def(
-	$_->{Name}.$m->{Suf},
-	GenericTypes => $F,
-	Pars => 'coordsa(tri=3); coordsb(tri); coordsc(tri);'.
-		 ($_->{NormalArgs}//'').
-		'colorsa(tri); colorsb(tri); colorsc(tri);',
-	Code => '
-		float tmp1[3], tmp2[3], tmp3[3], magn;
-		glBegin(GL_TRIANGLES);
-		broadcastloop %{'.
-			($_->{NormalInit}//"\n").
-			($_->{NormalCode}//'').
-			&{$m->{Func}}("a").VERTEX("a").
-			($_->{NormalCodeB}//'').
-			&{$m->{Func}}("b").VERTEX("b").
-			($_->{NormalCodeC}//'').
-			$m->{Func}->("c").VERTEX("c").'
-		%}
-		glEnd();
-		',
-		@internal
-);
-}
-}
+pp_def('triangle_normals',
+  Pars => 'vertices(tri=3,v); uint faceidx(trivert=3,f); [o] facenorm(tri,f); [o] vertnorm(tri,v)',
+  GenericTypes => $F,
+  Code => <<'EOF',
+loop(v,tri) %{ $vertnorm() = 0.0f; %}
+loop(f) %{
+  float tmp0_1[3], tmp0_2[3], tmpcross[3];
+  PDL_ULong vertidx[3];
+  loop(trivert) %{
+    if ((vertidx[trivert] = $faceidx()) >= $SIZE(v))
+      $CROAK("faceidx number %"IND_FLAG",%"IND_FLAG" out of range: %"IND_FLAG" > %"IND_FLAG, f, trivert, vertidx[trivert], $SIZE(v)-1);
+  %}
+  loop(tri) %{
+    tmp0_1[tri] = $vertices(v => vertidx[1]) - $vertices(v => vertidx[0]);
+    tmp0_2[tri] = $vertices(v => vertidx[2]) - $vertices(v => vertidx[0]);
+  %}
+  PDL_3D_CROSS(tmpcross, tmp0_1, tmp0_2);
+  PDL_3D_SETVECLEN(tmpcross, 1);
+  loop(tri) %{ $facenorm() = tmpcross[tri]; %}
+  loop(trivert,tri) %{ $vertnorm(v=>vertidx[trivert]) += $facenorm(); %}
+%}
+loop(v) %{
+  float magn = sqrtf($vertnorm(tri=>0)*$vertnorm(tri=>0) + $vertnorm(tri=>1)*$vertnorm(tri=>1) + $vertnorm(tri=>2)*$vertnorm(tri=>2));
+  loop(tri) %{ $vertnorm() /= magn; %}
+%}
+EOF
+  Doc => <<'EOF',
+=for ref
 
-pp_def('gl_arrows',
-	Pars => 'coords(tri=3,n); indx indsa(); indx indsb();',
-	OtherPars => 'float headlen; float width;',
-	Code => '
-		float hl = $COMP(headlen);
-		float w = $COMP(width);
-		float tmp2[3] = { 0.000001, -0.0001, 1 };
-		broadcastloop %{
-			PDL_Indx a = $indsa(), b = $indsb();
-			float tmp1[3]; 
-			float norm[3];
-			float norm2[3];
-			float normlen,origlen,norm2len;
-			tmp1[0] = $coords(tri => 0, n => a) -
-				  $coords(tri => 0, n => b);
-			tmp1[1] = $coords(tri => 1, n => a) -
-				  $coords(tri => 1, n => b);
-			tmp1[2] = $coords(tri => 2, n => a) -
-				  $coords(tri => 2, n => b);
-			float partback[3];
-			partback[0] = $coords(tri => 0, n => b) + hl*tmp1[0];
-			partback[1] = $coords(tri => 1, n => b) + hl*tmp1[1];
-			partback[2] = $coords(tri => 2, n => b) + hl*tmp1[2];
-			norm[0] = tmp1[1]*tmp2[2] - tmp2[1]*tmp1[2];
-			norm[1] = -(tmp1[0]*tmp2[2] - tmp2[0]*tmp1[2]);
-			norm[2] = tmp1[0]*tmp2[1] - tmp2[0]*tmp1[1];
-			norm2[0] = tmp1[1]*norm[2] - norm[1]*tmp1[2];
-			norm2[1] = -(tmp1[0]*norm[2] - norm[0]*tmp1[2]);
-			norm2[2] = tmp1[0]*norm[1] - norm[0]*tmp1[1];
-			normlen = sqrt(norm[0] * norm[0] +
-				norm[1] * norm[1] + norm[2] * norm[2]);
-			norm2len = sqrt(norm2[0] * norm2[0] +
-				norm2[1] * norm2[1] + norm2[2] * norm2[2]);
-			origlen = sqrt(tmp1[0] * tmp1[0] +
-				tmp1[1] * tmp1[1] + tmp1[2] * tmp1[2]);
-			norm[0] *= w/normlen;
-			norm[1] *= w/normlen;
-			norm[2] *= w/normlen;
-			norm2[0] *= w/norm2len;
-			norm2[1] *= w/norm2len;
-			norm2[2] *= w/norm2len;
-			tmp1[0] /= origlen;
-			tmp1[1] /= origlen;
-			tmp1[2] /= origlen;
-			glBegin(GL_LINES);
-			glVertex3d( $coords(tri => 0, n => a) ,
-				    $coords(tri => 1, n => a) ,
-				    $coords(tri => 2, n => a) );
-			glVertex3d( $coords(tri => 0, n => b) ,
-				    $coords(tri => 1, n => b) ,
-				    $coords(tri => 2, n => b) );
-			glEnd();
-			if(w!=0) {
-			glBegin(GL_TRIANGLES);
-			glVertex3d( $coords(tri => 0, n => b) ,
-				    $coords(tri => 1, n => b) ,
-				    $coords(tri => 2, n => b) );
-			glVertex3d( partback[0] + norm[0],
-				    partback[1] + norm[1],
-				    partback[2] + norm[2]);
-			glVertex3d( partback[0] + norm2[0],
-				    partback[1] + norm2[1],
-				    partback[2] + norm2[2]);
-			glVertex3d( $coords(tri => 0, n => b) ,
-				    $coords(tri => 1, n => b) ,
-				    $coords(tri => 2, n => b) );
-			glVertex3d( partback[0] - norm[0],
-				    partback[1] - norm[1],
-				    partback[2] - norm[2]);
-			glVertex3d( partback[0] - norm2[0],
-				    partback[1] - norm2[1],
-				    partback[2] - norm2[2]);
-			glVertex3d( $coords(tri => 0, n => b) ,
-				    $coords(tri => 1, n => b) ,
-				    $coords(tri => 2, n => b) );
-			glVertex3d( partback[0] + norm2[0],
-				    partback[1] + norm2[1],
-				    partback[2] + norm2[2]);
-			glVertex3d( partback[0] - norm[0],
-				    partback[1] - norm[1],
-				    partback[2] - norm[2]);
-			glVertex3d( $coords(tri => 0, n => b) ,
-				    $coords(tri => 1, n => b) ,
-				    $coords(tri => 2, n => b) );
-			glVertex3d( partback[0] - norm2[0],
-				    partback[1] - norm2[1],
-				    partback[2] - norm2[2]);
-			glVertex3d( partback[0] + norm[0],
-				    partback[1] + norm[1],
-				    partback[2] + norm[2]);
-			glEnd();
-			}
-		%}
-	',
-	@internal
+Generate normals for faces and vertices in a single scan.
+EOF
 );
 
 pp_done();

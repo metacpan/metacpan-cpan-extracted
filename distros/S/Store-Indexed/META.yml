@@ -1,24 +1,32 @@
 ---
-abstract: 'A fast, key-indexed data store with dual XS and Pure-Perl backends.'
+abstract: 'Fast, isolated key-indexed data storage'
 author:
-  - mc@radiopiloten.de
+  - 'Milan Chrobok <mc@radiopiloten.de>'
 build_requires:
+  Scalar::Util: '0'
   Test::More: '0'
+  Tie::Scalar: '0'
   Time::HiRes: '0'
+  utf8: '0'
 configure_requires:
   ExtUtils::MakeMaker: '0'
 dynamic_config: 0
-generated_by: 'Dist::Zilla version 6.030, CPAN::Meta::Converter version 2.150010'
-license: perl
+generated_by: 'Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150010'
+license: open_source
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
   version: '1.4'
 name: Store-Indexed
+no_index:
+  directory:
+    - inc
+    - t
 requires:
+  Carp: '0'
   XSLoader: '0'
   strict: '0'
   warnings: '0'
-version: '0.1'
-x_generated_by_perl: v5.38.2
-x_serialization_backend: 'YAML::Tiny version 1.74'
-x_spdx_expression: 'Artistic-1.0-Perl OR GPL-1.0-or-later'
+version: '0.2'
+x_generated_by_perl: v5.40.1
+x_serialization_backend: 'YAML::Tiny version 1.76'
+x_spdx_expression: Artistic-1.0

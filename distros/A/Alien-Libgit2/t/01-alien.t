@@ -14,7 +14,7 @@ if ( my $forced = $ENV{ALIEN_INSTALL_TYPE} ) {
     is( Alien::Libgit2->install_type, $forced, "install type is the forced '$forced'" );
 }
 
-ffi_ok { symbols => [ 'git_libgit2_init', 'git_libgit2_shutdown', 'git_libgit2_version' ] },
+ffi_ok { symbols => [ 'git_libgit2_init', 'git_libgit2_shutdown', 'git_libgit2_version', 'git_libgit2_features' ] },
     with_subtest {
         my ($ffi) = @_;
         $ffi->attach( git_libgit2_init     => []                          => 'int' );
@@ -26,7 +26,7 @@ ffi_ok { symbols => [ 'git_libgit2_init', 'git_libgit2_shutdown', 'git_libgit2_v
 
         my ( $maj, $min, $rev );
         git_libgit2_version( \$maj, \$min, \$rev );
-        my $version = join '.', map { $_ // '?' } $maj, $min, $rev;
+        my $version = join '.', map { defined $_ ? $_ : '?' } $maj, $min, $rev;
 
         # 1.9.3 is the floor this distribution exists for: below it libgit2's
         # ssh transport hangs forever on a silent peer (PR #7165). pkg-config
@@ -35,6 +35,15 @@ ffi_ok { symbols => [ 'git_libgit2_init', 'git_libgit2_shutdown', 'git_libgit2_v
         my $at_floor = defined $maj && defined $min && defined $rev
             && ( $maj <=> 1 || $min <=> 9 || $rev <=> 3 ) >= 0;
         ok( $at_floor, "libgit2 $version is at or above the 1.9.3 floor" );
+
+        # The ssh and https transports are what the consumers use libgit2 for
+        # (Git::Native::Credential::ssh_key needs the libssh2 backend), so a
+        # build without either is no use even when it loads. GIT_FEATURE_HTTPS
+        # is 1<<1, GIT_FEATURE_SSH 1<<2.
+        $ffi->attach( git_libgit2_features => [] => 'int' );
+        my $features = git_libgit2_features();
+        ok( $features & 2, 'libgit2 has the https transport' );
+        ok( $features & 4, 'libgit2 has the ssh transport' );
 
         git_libgit2_shutdown();
     };

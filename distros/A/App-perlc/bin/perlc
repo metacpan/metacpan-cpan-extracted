@@ -115,11 +115,15 @@ Show each package as it loads, and add a stack trace to warnings:
 Save an option as a default, and others behind custom options, to skip code that rarely changes or point to a local test database:
 
     perlc config add --ignore QA/
+
     perlc config add no-soap --description 'Skip the Soap modules' \
         --ignore Soap::
+
     perlc config add testdb --description 'Point to the test db' \
         --setup-eval-cmd '../bin/testdb_env --as-perl'
+
     perlc --no-soap --testdb
+
     perlc config list
 
 =head1 OPTIONS
@@ -277,8 +281,10 @@ Given a name, the options are saved behind that custom option instead of as defa
 
     perlc config add no-soap --description 'Skip the Soap modules' \
         --ignore Soap::
+
     perlc config add testdb --description 'Point to the test db' \
         --setup-eval-cmd '../bin/testdb_env --as-perl'
+
     perlc --no-soap --testdb
 
 A custom option's saved options come after the defaults and before the rest of the command line, in the order the custom options are given.
@@ -288,6 +294,7 @@ Given a name with =TOKEN, an all-caps word, the custom option takes a value.  Th
     perlc config add db=DATABASE \
         --description 'Check against this database' \
         --plugin 'My::Setup=DATABASE'
+
     perlc --db reporting
 
 Each use applies separately, so --db twice adds two --plugin options.  After that, the plain name refers to the custom option, such as to add options to it.  To change TOKEN, delete the custom option and add it again.
@@ -350,7 +357,7 @@ L<Test::Compile> and L<Test::Strict> run C<perl -c> on each file in its own proc
 
 =head1 SUPPORT
 
-Report bugs at L<https://github.com/tmhall/perlc/issues>.
+Report bugs at L<https://github.com/tmhall/perlc/issues>.  Report security vulnerabilities as L<https://github.com/tmhall/perlc/security/policy> says.
 
 =head1 SOURCE
 

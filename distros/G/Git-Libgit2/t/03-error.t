@@ -4,8 +4,9 @@ use Git::Libgit2 qw(
   init_lib
   GIT_OK GIT_ERROR GIT_ENOTFOUND GIT_EEXISTS GIT_EAUTH GIT_ECERTIFICATE
   GIT_ENONFASTFORWARD GIT_EINVALIDSPEC GIT_TIMEOUT
-  GIT_EUNCHANGED GIT_ENOTSUPPORTED GIT_EREADONLY
+  GIT_EUNCHANGED GIT_ENOTSUPPORTED GIT_EREADONLY check_rc
 );
+use File::Temp ();
 use Git::Libgit2::FFI ();
 
 # Pin libgit2 away from the user's gitconfig — exact bug Git::Raw shipped.
@@ -35,5 +36,18 @@ my $err = Git::Libgit2::Error->last($rc);
 is $err->code, GIT_ENOTFOUND, 'open of a missing repo reports GIT_ENOTFOUND';
 ok $err->klass != 0, 'klass is decoded to a non-zero category (got ' . $err->klass . ')';
 ok length $err->message, 'message is populated';
+
+# The class sits behind the message pointer, so its offset is sizeof(void*):
+# a hardcoded 8 reads padding on a 32-bit perl. A missing ref is a known
+# GIT_ERROR_REFERENCE (4) failure.
+{
+  my $path = File::Temp::tempdir( CLEANUP => 1 );
+  check_rc( Git::Libgit2::FFI::git_repository_init( \my $r, $path, 0 ) );
+  my $rrc = Git::Libgit2::FFI::git_reference_lookup( \my $ref, $r, 'refs/heads/nope' );
+  my $e = Git::Libgit2::Error->last($rrc);
+  is $e->code,  GIT_ENOTFOUND, 'lookup of a missing ref reports GIT_ENOTFOUND';
+  is $e->klass, 4,             'and its class is GIT_ERROR_REFERENCE';
+  Git::Libgit2::FFI::git_repository_free($r);
+}
 
 done_testing;

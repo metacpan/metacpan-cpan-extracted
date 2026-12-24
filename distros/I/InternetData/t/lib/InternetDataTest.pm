@@ -27,7 +27,7 @@ sub batch_case {
     return $case;
 }
 
-# The flags a paid plan or a free key's full answers carry and the basics do not.
+# The flags a paid plan carries and the basics do not.
 our @PAID_FLAGS = qw(is_bot is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent is_ispproxy is_place);
 
 # The objects the basics do not carry either: the address's company and its abuse contact.
@@ -48,7 +48,10 @@ sub lookup {
             timezone => 'Europe/Vienna', currency_code => 'EUR', currency_name => 'Euro',
             currency_symbol => 'E', flag_emoji => 'AT', flag_unicode => 'U+1F1E6 U+1F1F9',
         },
-        asn => { asn => 9009, name => 'M247 Europe SRL', domain => 'm247global.com', type => 'hosting', prefix => '9.9.9.0/24' },
+        asn => {
+            asn => 9009, name => 'M247 Europe SRL', domain => 'm247global.com', type => 'hosting',
+            prefix => '9.9.9.0/24', country => 'RO', rpki_status => 'not_found',
+        },
         hostname => '',
         %overrides,
     };

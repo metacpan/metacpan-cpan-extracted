@@ -124,6 +124,24 @@ is(ac->new('-t', '-A', '-w', 20)->exec("a bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n"),
     alarm 0;
 }
 
+# too narrow for columns of 4: no run-in margin, and columns down to 2,
+# the widest cut first
+{
+    my @G = (@T, '-o', '|');
+    my $row = sub { '|' . join('|', @_) . "|\n" };
+    my $w = sub { (sort { $b <=> $a } widths(out($_[0], @G, '-w', $_[1])))[0] };
+    my $cw = sub {
+	my @r = cols(out($_[0], @G, '-w', $_[1]));
+	join ' ', map { my $i = $_; (sort { $b <=> $a } map { ansi_width($_->[$i] =~ s/ +\z//r) } @r)[0] } 0 .. $#{$r[0]};
+    };
+    my $t = $row->(qw(abcdefghijklm abcd abcde abcd abc abcde), 'abcde' x 5) x 2;
+    is($cw->($t, 25), '2 4 2 4 3 2 2', 'narrow: just fits with the margin');
+    is($cw->($t, 24), '3 2 3 2 2 3 3', 'narrow: no column of 2 beside one of 4');
+    is($w->($t, $_), $_, "narrow: fits -w $_") for 24, 22, 20;
+    is($w->($t, 12), 20, 'narrow: not narrower than 2');
+    is($w->($row->(('日本語') x 3) x 2, 8), 8, 'narrow: wide characters in columns of 2');
+}
+
 {
     my $three = "|aaaaa|bbbbb|" . ("c" x 50) . "|\n" . "|a|b|c|\n";
     my $o = out($three, @T, '--cell', '0,0,20', '-o', '|');

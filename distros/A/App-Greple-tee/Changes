@@ -1,5 +1,43 @@
 Revision history for Perl extension App-Greple-tee
 
+2.01 2026-12-24T08:43:48Z
+
+    - --fillup joins a line which starts with CJK punctuation, such as an
+      opening bracket, without a space
+    - Accept --no-squeeze after "--", as other mode options
+    - Require App::ansifold 1.43, so that &ansifold is always available
+    - Require Perl 5.26, which App::ansifold needs
+    - Require App::Greple 10.06, Command::Run 1.06 and Getopt::EX 4.00
+
+2.00_01 2026-11-28T14:20:29Z
+
+    - A command which takes "--" itself can be given, with a word of
+      three or more dashes around the arguments of -Mtee:
+          greple -Mtee --- nup --ac -w 100 -- --- PATTERN file
+    - Require Getopt::EX::Config 1.03, which has the terminator
+    - Revise the document, and document --nofork
+
+2.00_00 2026-11-20T13:50:05Z
+
+    - Multiple filters: repeat -Mtee with patterns inside it to apply
+      a different filter to each set of patterns
+          greple -Mtee -E PAT1 '&ansifold' -w80 -- \
+                 -Mtee --discrete -E PAT2 '&ansicolumn' -t -- file
+      - Patterns are given inside -Mtee by -E (--re), -e, --fe and --le
+      - Mode options (--discrete, --crmode, --fillup, ...) inside -Mtee
+        apply to that filter only
+      - -Mtee without patterns inside it works as before
+      - See MULTIPLE FILTERS in the document
+    - Remove deprecated --blocks option (incompatible change; use
+      greple --stretch instead)
+    - Require Getopt::EX::Config 1.0202
+    - Faster --discrete with &function filters
+
+1.05 2026-02-21T11:55:14Z
+
+    - Use nofork+raw mode for code ref calls (configurable via --no-nofork)
+    - Require Command::Run 0.9903
+
 1.0401 2026-01-19T01:07:38Z
 
     - Skip tests when optional modules (App::ansifold, App::ansicolumn) are not installed

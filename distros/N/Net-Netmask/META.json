@@ -4,7 +4,7 @@
       "Joelle Maslak <jmaslak@antelope.net>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "Dist::Zilla version 6.032, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150010",
    "license" : [
       "perl_5"
    ],
@@ -43,6 +43,7 @@
             "Exporter" : "0",
             "Math::BigInt" : "1.999811",
             "POSIX" : "0",
+            "Scalar::Util" : "0",
             "overload" : "0",
             "perl" : "5.006_001",
             "strict" : "0",
@@ -62,7 +63,7 @@
    "provides" : {
       "Net::Netmask" : {
          "file" : "lib/Net/Netmask.pm",
-         "version" : "2.0003"
+         "version" : "3.000"
       }
    },
    "release_status" : "stable",
@@ -77,7 +78,7 @@
          "web" : "https://github.com/jmaslak/Net-Netmask"
       }
    },
-   "version" : "2.0003",
+   "version" : "3.000",
    "x_contributors" : [
       "Joelle Maslak <jmaslak@antelope.net>",
       "David Muir Sharnoff <cpan@dave.sharnoff.org>",
@@ -88,8 +89,8 @@
       "David Steinbrunner <dsteinbrunner@pobox.com>",
       "Todd Rinaldo <toddr@cpan.org>"
    ],
-   "x_generated_by_perl" : "v5.40.0",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.39",
+   "x_generated_by_perl" : "v5.42.0",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.80",
    "x_spdx_expression" : "Artistic-1.0-Perl OR GPL-1.0-or-later"
 }
 

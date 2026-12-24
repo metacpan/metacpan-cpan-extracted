@@ -27,7 +27,7 @@ subtest 'from_fd accepts constructor params' => sub {
 
 subtest 'unknown options croak' => sub {
     my ($r, $w) = Atomic::Pipe->pair;
-    my $unknown = qr/Unknown option 'compression'\. Valid options: mixed_data_mode, partial_timeout, read_blocking, read_size, use_io_select, write_blocking/;
+    my $unknown = qr/Unknown option 'compression'\. Valid options: max_read, mixed_data_mode, partial_timeout, read_blocking, read_size, use_io_select, write_blocking/;
     like(dies { Atomic::Pipe->new(compression => 'zstd') },                      $unknown, "new() rejects an unknown option");
     like(dies { Atomic::Pipe->pair(compression => 'zstd') },                     $unknown, "pair() rejects an unknown option");
     like(dies { Atomic::Pipe->from_fh('>&', $w->wh, compression => 'zstd') },    $unknown, "from_fh() rejects an unknown option");

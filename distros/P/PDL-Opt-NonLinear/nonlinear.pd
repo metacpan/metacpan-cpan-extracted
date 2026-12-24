@@ -11,20 +11,18 @@ use warnings;
 our %config;
 do('./Config.pl');
 
-our $VERSION = '0.09';
+our $VERSION = '0.091';
 use PDL::Exporter;
 
 pp_setversion($VERSION);
 
 use ExtUtils::F77;
 my $after = ExtUtils::F77->trail_ ? '##_' : '';
-pp_addhdr("
-#define PDL_FORTRAN(x) x$after
-");
 
-pp_addhdr('
+pp_addhdr(pp_line_numbers(__LINE__, <<EOF));
+#define PDL_FORTRAN(x) x$after
 #include<asa_usr_asa.h>
-void select_init();
+void select_init(void);
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -37,7 +35,8 @@ extern double fixy0(double a);
 #define yn(a,b) fixyn(a,b)
 extern double fixyn(int a, double b);
 #endif
-');
+#include "params.h"
+EOF
 
 ## handle various cases of 'finite'
 #
@@ -48,21 +47,6 @@ pp_addhdr('
 #include <float.h>
 ');
 }
-pp_addhdr('
-/* avoid annoying warnings */
-typedef int logical;
-typedef logical integer;
-typedef logical ftnlen;
-#ifdef __cplusplus
-typedef float (*paramf)(...);
-typedef double (*paramd)(...);
-typedef void (*paramv)(...);
-#else
-typedef float (*paramf)();
-typedef double (*paramd)();
-typedef void (*paramv)();
-#endif
-');
 
 # patch from Albert Chin
 if ($^O =~ /hpux/) {
@@ -844,33 +828,32 @@ f(x) with user computed hessian and gradient.
 ');
 }
 
-pp_addhdr('
-extern SV   *tensor_hess_function, *tensor_f_function, *tensor_grad_function;
-void tensor_f_wrapper(integer *n, double *x, double *f);
-void tensor_grad_wrapper(integer *n, double *x, double *g);
-void tensor_hess_wrapper(integer *nr, integer *n, double *x, double *hx);
-');
-
 pp_def("tensoropt",
        HandleBad => 0,
     Pars => '[io,phys]fx();[io,phys]gx(n);[io,phys]hx(n,n);[io,phys]x(n);int [phys]method();int [io,phys]maxit();int [phys]digits();int [phys]gtype();int [phys] htype();[phys]fscale();[phys]typx(n);[phys]stepmx();[phys]xtol();[phys]gtol();int [phys]print();int [io,phys]ipr();
       int [t] iwork(n); [t] work(nwork=CALC(8*$SIZE(n))); [t] xtmp(n)',
     OtherPars => "SV* f_func;SV* g_func;SV* h_func" ,
     GenericTypes => ['D'],
+    CHeader => pp_line_numbers(__LINE__, <<'EOF'),
+extern SV   *tensor_hess_function, *tensor_f_function, *tensor_grad_function;
+typedef void tensor_func(integer *n, double *x, double *f);
+extern tensor_func tensor_f_wrapper, tensor_grad_wrapper;
+typedef void tensor_func2(integer *nr, integer *n, double *x, double *hx);
+extern tensor_func2 tensor_hess_wrapper;
+extern int PDL_FORTRAN(tensor)(
+  PDL_Indx *nr, PDL_Indx *n, double *x, tensor_func fcn,
+  tensor_func grd, tensor_func2 hsn, double *typx, double *fscale, double
+  *gradtl, double *steptl, integer *itnlim, double *stepmx,
+  integer *ipr, integer *method, integer *grdflg, integer *hesflg,
+  integer *ndigit, integer *msg, double *xpls, double *fpls,
+  double *gpls, double *h__, integer *itnno, double *wrk,
+  integer *iwrk);
+EOF
     Code => pp_line_numbers(__LINE__, <<'EOF'),
         integer it;
-        extern int PDL_FORTRAN(tensor)(PDL_Indx *nr, PDL_Indx *n, $GENERIC() *x, paramv fcn,
-        paramv grd, paramv hsn, $GENERIC() *typx, $GENERIC() *fscale, $GENERIC()
-        *gradtl, $GENERIC() *steptl, integer *itnlim, $GENERIC() *stepmx,
-        integer *ipr, integer *method, integer *grdflg, integer *hesflg,
-        integer *ndigit, integer *msg, $GENERIC() *xpls, $GENERIC() *fpls,
-        $GENERIC() *gpls, $GENERIC() *h__, integer *itnno, $GENERIC() *wrk,
-        integer *iwrk);
-
         tensor_f_function = $COMP(f_func);
         tensor_grad_function = $COMP(g_func);
         tensor_hess_function = $COMP(h_func);
-
         PDL_FORTRAN(tensor)(
         &$SIZE(n),
         &$SIZE(n),
@@ -1555,23 +1538,22 @@ It uses the limited memory BFGS method.
 
 ');
 
-
-pp_addhdr('
-extern SV   *npg_pgrad_function, *npg_f_function, *npg_grad_function;
-void npg_f_wrapper(integer *n, double *x, double *f, integer *inform);
-void npg_pgrad_wrapper(integer *n, double *x, integer *inform);
-void npg_grad_wrapper(integer *n, double *x, double *g, integer *inform);
-');
-
 pp_def("spg",
        HandleBad => 0,
     Pars => '[io,phys]fx();[io,phys]x(n);int [io,phys]m();int [io,phys]maxit();int [phys]maxfc();[phys]eps1();[phys]eps2();int [phys]print();int [io,phys]fcnt();int [io,phys]gcnt();[io,phys]pginf();[io,phys]pgtwon();int [io,phys]info()',
     OtherPars => "SV* min_func; SV* grad_func; SV* px_func" ,
     GenericTypes => ['D'],
+    CHeader => pp_line_numbers(__LINE__, <<'EOF'),
+extern SV   *npg_pgrad_function, *npg_f_function, *npg_grad_function;
+typedef void npg_func(integer *n, double *x, double *f, integer *inform);
+extern npg_func npg_f_wrapper, npg_grad_wrapper;
+typedef void npg_pfunc(integer *n, double *x, integer *inform);
+extern npg_pfunc npg_pgrad_wrapper;
+extern void PDL_FORTRAN(spg)(PDL_Indx *n, double *x, integer *m, double *eps, double *eps2,
+  integer *maxit, integer *maxfc, integer *output, double  *f, double *pginfn, double *pgtwon,
+  integer *iter, integer *fcnt, integer *gcnt, integer *flag, npg_func evalf, npg_func evalg, npg_pfunc proj);
+EOF
     Code => pp_line_numbers(__LINE__, <<'EOF'),
-        extern void PDL_FORTRAN(spg)(PDL_Indx *n, $GENERIC() *x, integer *m, $GENERIC() *eps, $GENERIC() *eps2,
-        integer *maxit, integer *maxfc, integer *output, $GENERIC()  *f, $GENERIC() *pginfn, $GENERIC() *pgtwon,
-        integer *iter, integer *fcnt, integer *gcnt, integer *flag, paramv evalf, paramv evalg, paramv proj);
         integer iter;
 
         npg_f_function    = $COMP(min_func);
@@ -1729,7 +1711,8 @@ Final revision 03 JUL 2001 by E.G.Birgin, J.M.Martinez and M.Raydan.
 
 pp_addhdr('
 extern SV   *lm_function;
-void lm_wrapper(integer *n, double *x, double *f, double *g);
+typedef void lm_func(integer *n, double *x, double *f, double *g);
+extern lm_func lm_wrapper;
 ');
 
 pp_def("lmqn",
@@ -1739,10 +1722,10 @@ pp_def("lmqn",
     OtherPars => "SV* fg_func" ,
     GenericTypes => ['D'],
     Code => pp_line_numbers(__LINE__, <<'EOF'),
-        extern void PDL_FORTRAN(lmqn)(integer *ifail, PDL_Indx *n, $GENERIC() *x,
-        $GENERIC() *f, $GENERIC() *g, $GENERIC() *w, integer *lw, paramv sfun,
-        integer *msglvl, integer *maxit, integer *maxfun, integer *mxitgc, $GENERIC() *eta,
-        $GENERIC() *stepmx, $GENERIC() *accrcy, $GENERIC() *xtol);
+        extern void PDL_FORTRAN(lmqn)(integer *ifail, PDL_Indx *n, double *x,
+        double *f, double *g, double *w, integer *lw, lm_func sfun,
+        integer *msglvl, integer *maxit, integer *maxfun, integer *mxitgc, double *eta,
+        double *stepmx, double *accrcy, double *xtol);
 
         lm_function = $COMP(fg_func);
 
@@ -1859,12 +1842,14 @@ pp_def("lmqnbc",
       [t] work(nwork=CALC(14*$SIZE(n))); int [t] ipivot(n)',
     OtherPars => "SV* fg_func" ,
     GenericTypes => ['D'],
+    CHeader => pp_line_numbers(__LINE__, <<'EOF'),
+extern void PDL_FORTRAN(lmqnbc)(integer *ifail, PDL_Indx *n, double *x,
+  double *f, double *g, double *w, integer *lw, lm_func sfun,
+  double *low,double *up, integer *ipivot,
+  integer *msglvl, integer *maxit, integer *maxfun, integer *cgmaxit,
+  double *eta, double *stepmx, double *accrcy, double *xtol);
+EOF
     Code => pp_line_numbers(__LINE__, <<'EOF'),
-        extern void PDL_FORTRAN(lmqnbc)(integer *ifail, PDL_Indx *n, $GENERIC() *x,
-        $GENERIC() *f, $GENERIC() *g, $GENERIC() *w, integer *lw, paramv sfun,
-        $GENERIC() *low,$GENERIC() *up, integer *ipivot,
-        integer *msglvl, integer *maxit, integer *maxfun, integer *cgmaxit,$GENERIC() *eta,
-        $GENERIC() *stepmx, $GENERIC() *accrcy, $GENERIC() *xtol);
 
         lm_function    = $COMP(fg_func);
             PDL_FORTRAN(lmqnbc)(
@@ -2003,8 +1988,7 @@ pp_def("cgfam",
     finish = 0;
     stop = 0;
 
-    for (i = 1 ; i <= $maxit(); )
-    {
+    for (i = 1 ; i <= $maxit();) {
             PDL_FORTRAN(cgfam)(
             &$SIZE(n),
             $P(x),
@@ -2042,11 +2026,12 @@ pp_def("cgfam",
     }
 end:
     $maxit() = i;
-    if (finish == 1)
+    if (finish == 1) {
         if (stop == 1 )
             $info() = 1;
         else
             $info() = 2;
+    }
 EOF
     Doc =>'
 =for ref
@@ -2156,23 +2141,22 @@ pp. 21-42.
 
 pp_addhdr('
 extern SV*   hooke_function;
-double hooke_wrapper(int n, double *p);
+extern hooke_func hooke_wrapper;
 ');
 pp_def("hooke",
        HandleBad => 0,
     Pars => '[io,phys]x(n);int [io,phys]maxit();[phys]rho();[phys]tol()',
     OtherPars => "SV* hooke_func" ,
     GenericTypes => ['D'],
+    CHeader => pp_line_numbers(__LINE__, <<'EOF'),
+extern int hooke(PDL_Indx nvars, hooke_func func, double *startpt,
+  double *endpt, double rho, double tol, int maxit);
+EOF
     Code => pp_line_numbers(__LINE__, <<'EOF'),
-        extern int hooke(PDL_Indx nvars, paramd func, $GENERIC() *startpt,
-            $GENERIC() *endpt, $GENERIC() rho, $GENERIC() tol, int maxit);
-
         hooke_function    = $COMP(hooke_func);
-        
         $maxit() = hooke($SIZE(n), hooke_wrapper, $P(x), $P(x), $rho(), $tol(),$maxit());
 EOF
     Doc =>'
-
 =for ref
 
 Find a point X where the nonlinear function f(X) has a local
@@ -2280,14 +2264,12 @@ begin the second minimization.
 
 pp_addhdr('
 extern SV   *gencanf_function;
-void gencanf_wrapper(integer *n, double *x, double *f, integer *inform);
+typedef void gencan_func(integer *n, double *x, double *f, integer *inform);
 extern SV   *gencang_function;
-void gencang_wrapper(integer *n, double *x, double *g, integer *inform);
 extern SV   *gencanh_function;
-void gencanh_wrapper(integer *nind, integer *ind, integer *n, double *x, double *d, double *hd,integer *inform);
-');
-
-pp_addhdr('
+extern gencan_func gencanf_wrapper, gencang_wrapper;
+typedef void gencan2_func(integer *nind, integer *ind, integer *n, double *x, double *d, double *hd,integer *inform);
+extern gencan2_func gencanh_wrapper;
 extern void PDL_FORTRAN(gencan)(PDL_Indx *n, double *x, double *l,
   double *u, double *epsgpen, double *epsgpsn, double *
   ftol, integer *fmaxit, integer *gmaxit, double *fmin,
@@ -2307,7 +2289,7 @@ extern void PDL_FORTRAN(gencan)(PDL_Indx *n, double *x, double *l,
   sigma1, double *sigma2, double *nint, double *next,
   integer *interpmaxit, integer *ncomp, double *sterel, double *
   steabs, double *epsrel, double *epsabs, double *infty,
-  paramv evalf, paramv evalg, paramv evalhd);
+  gencan_func evalf, gencan_func evalg, gencan2_func evalhd);
 ');
 
 pp_def("gencan",
@@ -3318,14 +3300,14 @@ pp_def("dhc",
       [t] u(n); [t] v(n); [t] xv(n)',
     OtherPars => "SV* dhc_func" ,
     GenericTypes => ['D'],
+    CHeader => pp_line_numbers(__LINE__, <<'EOF'),
+extern double dhc(PDL_Indx nvars, double *xrandom, double init, double tol,
+  double *u, double *v, double *xv, hooke_func f);
+EOF
     Code => pp_line_numbers(__LINE__, <<'EOF'),
-        extern double dhc(PDL_Indx nvars, double *xrandom, double init, double tol,
-            double *u, double *v, double *xv, double (*func)());
         $GENERIC() fx;
         hooke_function    = $COMP(dhc_func);
-        
         $fx() = fx = DBL_MAX;
-        
         loop (m) %{
             fx = dhc($SIZE(n),
                 $P(xrandom),
@@ -3335,9 +3317,7 @@ pp_def("dhc",
                 $P(v),
                 $P(xv),
                 hooke_wrapper);
-            
-            if ($print())
-            {
+            if ($print()) {
                 printf("\nAt starting location %"IND_FLAG":\n",m+1);
                 printf("Minimal point (first components):\n");
                 loop (n) %{
@@ -3346,8 +3326,7 @@ pp_def("dhc",
                 %}
                 printf("\nFunctional value: %5.5g\n",fx);
             }
-            if (fx < $fx())
-            {
+            if (fx < $fx()) {
                 $fx() = fx;
                 loop (n) %{
                     $x() =  $xrandom();
@@ -3428,7 +3407,7 @@ pp_def("de_opt",
     CHeader => '
         extern double de_optimize(PDL_Indx D, double *best, int genmax, int seed, int  NP,
         int  strategy, double F, double CR, double *cvar,
-        double inibound_h, double inibound_l, int   refresh, double (*evaluate)());
+        double inibound_h, double inibound_l, int   refresh, hooke_func evaluate);
     ',
     Code => pp_line_numbers(__LINE__, <<'EOF'),
         hooke_function    = $COMP(de_func);
@@ -3549,19 +3528,6 @@ Strategy:
     print "Minimum found ($fx) at $x with variance $cvar\n";
 ');
 
-
-pp_addhdr('
-extern SV*   asa_function;
-double asa_wrapper (double *x,
-               double *parameter_lower_bound,
-               double *parameter_upper_bound,
-               double *cost_tangents,
-               double *cost_curvature,
-               long int * parameter_dimension,
-               int *parameter_int_real,
-               int *cost_flag, int *exit_code, USER_DEFINES * USER_OPTIONS);
-');
-
 #TODO : FUNC EXIT/GRADIENT/HESSIAN/  tangent(s)
 pp_def("asa_opt",
     HandleBad => 0,
@@ -3571,12 +3537,22 @@ pp_def("asa_opt",
     quench_cost(); quench_param(n);int print();[o]fx();[o]tangents(n);[o]curvature(n,n);int [o]info()',
     OtherPars => "SV* asa_func" ,
     GenericTypes => ['D'],
-    CHeader => '
-      extern int asa_main (PDL_Indx n, double *x,double *fx, double *upper, double *lower,
-              int *parameter_type, PDL_Long seed, PDL_Long *limit, double *cost_param, double *temp,
-              PDL_Long *generic,double *res, double *coarse, double *tangent, double *curvature,
-              double *quench_cost, double *quench_scale, PDL_Long print, double (*func)());
-    ',
+    CHeader => pp_line_numbers(__LINE__, <<'EOF'),
+extern SV*   asa_function;
+typedef double asa_func(double *x,
+  double *parameter_lower_bound,
+  double *parameter_upper_bound,
+  double *cost_tangents,
+  double *cost_curvature,
+  long int * parameter_dimension,
+  int *parameter_int_real,
+  int *cost_flag, int *exit_code, USER_DEFINES * USER_OPTIONS);
+extern asa_func asa_wrapper;
+extern int asa_main (PDL_Indx n, double *x,double *fx, double *upper, double *lower,
+  int *parameter_type, PDL_Long seed, PDL_Long *limit, double *cost_param, double *temp,
+  PDL_Long *generic,double *res, double *coarse, double *tangent, double *curvature,
+  double *quench_cost, double *quench_scale, PDL_Long print, asa_func func);
+EOF
     Code => pp_line_numbers(__LINE__, <<'EOF'),
     asa_function  = $COMP(asa_func);
     $info() = asa_main($SIZE(n), $P(x), $P(fx), $P(inibound_l),

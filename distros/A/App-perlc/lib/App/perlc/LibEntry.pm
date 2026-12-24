@@ -4,13 +4,13 @@ use strict;
 use warnings;
 
 use Carp qw(confess);
-use Moose;
 
-use App::perlc::Path;
 use App::perlc::Util qw(
     any
     perl_pkg_to_file
 );
+
+use parent 'App::perlc::OO::Object';
 
 # Entry in lib dir: lib dir itself (root namespace ''), namespace (Foo::,
 # a dir) or package (Foo, a .pm).  Foo.pm and Foo/ are two entries.
@@ -18,29 +18,23 @@ use App::perlc::Util qw(
 #     my $lib = App::perlc::LibEntry->new( lib_dir => path('lib') );
 #     my @names = map { $_->name } $lib->children;    # ('App')
 
-has 'lib_dir' => (
-    is       => 'ro',
-    isa      => 'App::perlc::Path',
-    required => 1,
-);
+# An App::perlc::Path
+__PACKAGE__->has( lib_dir => ( required => 1 ) );
 
 # Foo::Bar for package, Foo::Bar:: for namespace, '' for lib dir
-has 'pkg' => (
-    is      => 'ro',
-    isa     => 'Str',
-    default => '',
-);
+__PACKAGE__->has( pkg => ( default => '' ) );
 
-sub BUILD {
-    my $self = shift;
+sub new {
+    my ( $class, %args ) = @_;
 
-    my $pkg = $self->pkg;
+    my $self = $class->SUPER::new(%args);
+    my $pkg  = $self->pkg;
 
     if ( !$self->is_lib_dir && $pkg !~ /\A\w+(?:::\w+)*(?:::)?\z/x ) {
         confess "pkg '$pkg' is not a package or namespace";
     }
 
-    return;
+    return $self;
 }
 
 # The lib dir itself, root namespace ''
@@ -266,8 +260,6 @@ sub lib_dirs_sharing_namespaces {
 
     return @lib_dirs_sharing_namespaces;
 }
-
-__PACKAGE__->meta->make_immutable;
 
 1;
 

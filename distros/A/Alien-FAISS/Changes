@@ -1,5 +1,11 @@
 Revision history for Alien-FAISS
 
+0.016  2026-12-24
+    - ci: enable workflow_dispatch and guard fork irc-notify
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+    - chore: stop tracking build artifacts in git
+    - fix: remove stale onnxruntime include probe paths from alienfile
+
 0.014  2026-12-11
         - Wire Meta FAISS v1.9.0 CMake share build with TLS prereqs and document ALIEN_FAISS_VERSION in POD.
         - Trim filler wording in documentation.

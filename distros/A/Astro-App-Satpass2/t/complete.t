@@ -12,6 +12,22 @@ BEGIN {
 use Astro::App::Satpass2;
 use Test2::V0;
 
+use constant ASTRO_SPACETRACK_PRESENT => do {
+    local $@ = undef;
+    eval {
+	require Astro::SpaceTrack;
+	1;
+    } || 0;
+};
+use constant ASTRO_SPACETRACK_COMPLETION => do {
+    local $@ = undef;
+    eval {
+	require Astro::SpaceTrack;
+	Astro::SpaceTrack->VERSION( 0.185 );
+	1;
+    } || 0;
+};
+
 my $app = Astro::App::Satpass2->new();
 
 complete( '', get_builtins( 0 ) );
@@ -100,6 +116,20 @@ complete( 'planet m', [ qw{ mars mercury } ] );
 
 complete( 'planet v', [ qw{ venus } ] );
 
+{
+    my $c = ASTRO_SPACETRACK_PRESENT ? sub { [ @_ ] } : sub { [] };
+
+    complete( 'sp', $c->( qw{ spacetrack } ) );
+
+    $c = ASTRO_SPACETRACK_COMPLETION ? sub { [ @_ ] } : sub { [] };
+
+    complete( 'spacetrack ce', $c->( qw{ celestrak
+	    celestrak_supplemental } ) );
+
+    complete( 'spacetrack celestrak a', $c->( qw{ active amateur analyst
+	    argos ast } ) );
+}
+
 complete( 'show i', [ qw{ illum initfile } ] );
 
 complete( 'sky ', [ qw{ add class clear drop list load lookup tle } ] );
@@ -149,6 +179,8 @@ sub complete {
 		my $code = Astro::App::Satpass2->can( $_ )
 		    or next;
 		Astro::App::Satpass2->__get_attr( $code, 'Verb' )
+		    or next;
+		Astro::App::Satpass2->__have_required_modules_for_command( $code )
 		    or next;
 		push @core, $_;
 	    }

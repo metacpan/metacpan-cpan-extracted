@@ -35,6 +35,7 @@ t/shared/ipc.t
 t/shared/line_endings.t
 t/shared/linear_scaling.t
 t/shared/lost_messages.t
+t/shared/max_read.t
 t/shared/mixed_data_mode.t
 t/shared/part_order.t
 t/shared/partial_message.t

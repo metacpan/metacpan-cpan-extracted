@@ -267,7 +267,7 @@ SKIP: {
         chomp $tag;
         ok($tag, 'the derived image is made');
         my $state = sub {
-            join '', `docker ps -a --format '{{.ID}} {{.State}}'`,
+            join '', sort `docker ps -a --format '{{.ID}} {{.State}}'`,
                      `docker image ls -a --format '{{.ID}} {{.Tag}}'`;
         };
         my $before = $state->();

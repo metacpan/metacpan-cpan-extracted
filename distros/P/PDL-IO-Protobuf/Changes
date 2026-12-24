@@ -1,5 +1,13 @@
 Revision history for PDL-IO-Protobuf
 
+0.016  2026-12-24
+    - ci(windows): install Protobuf configure dep before cpanm --installdeps
+    - ci(windows): run windows-ci in cjacgoog/pdl-ml-ci-windows:5.42-pdl
+    - ci: guard build-status IRC notification to PDLPorters
+    - ci(win32): use cached Strawberry Perl 5.42.3.2 PDL edition
+    - ci(win32): add windows-latest Strawberry Perl job
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+
 0.015  2026-12-11
         - Switch verify-readme/Dockerfile.debian to debian:trixie with pkg-config, libpcre2-dev, and protobuf-compiler.
         - Trim filler wording in documentation.

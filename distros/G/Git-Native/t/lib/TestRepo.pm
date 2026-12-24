@@ -43,6 +43,7 @@ use Path::Tiny;
 #
 # t/69-config-isolation.t is the regression test for all of this.
 our $REAL_HOME;
+our %REAL_WINDOWS_ENV;
 our $HOME;
 our $SYSTEM_CONFIG_DIR;
 BEGIN {
@@ -60,6 +61,16 @@ BEGIN {
   # removes it on exit exactly like the test repos below.
   $HOME                 = Path::Tiny->tempdir('git-native-home-XXXXXXXX');
   $ENV{HOME}            = "$HOME";
+  # Windows: Git::Native::Remote reads %USERPROFILE%\.ssh\known_hosts and
+  # %PROGRAMDATA%\ssh\ssh_known_hosts too - the operator's real ones unless
+  # they are redirected like HOME. Live network tests restore them from
+  # %REAL_WINDOWS_ENV.
+  if ( $^O eq 'MSWin32' ) {
+    %REAL_WINDOWS_ENV = map { $_ => $ENV{$_} }
+      grep { defined $ENV{$_} } qw( USERPROFILE PROGRAMDATA );
+    $ENV{USERPROFILE} = "$HOME";
+    $ENV{PROGRAMDATA} = $HOME->child('programdata')->stringify;
+  }
   $ENV{XDG_CONFIG_HOME} = $HOME->child('.config')->stringify;
   # Stand-in for /etc: empty, but it exists so a test can plant a probe
   # gitconfig in it and watch the system level pick it up.
@@ -73,6 +84,49 @@ Git::Native->set_config_search_path(
   global      => "$HOME",
   xdg         => $ENV{XDG_CONFIG_HOME},
 );
+# A file:// URL for a local path. Appending the path to "file://" only works
+# where an absolute path starts with a slash: libgit2 fails to resolve
+# "file://C:/x". A drive path needs the third slash.
+sub file_url {
+  my $path = path(shift)->absolute->stringify;
+  $path = "/$path" unless $path =~ m{\A/};
+  return "file://$path";
+}
+# On some Windows machines passing an FFI closure to a native function kills
+# perl, with FFI::Platypus alone. Seen: the libffi-7__.dll of Strawberry 5.30
+# to 5.34 uses BMI1 instructions, an illegal instruction (0xC000001D) on a CPU
+# without BMI1 (before Intel Haswell). push, fetch, list_refs and status hand
+# libgit2 a closure, so their tests cannot run there. Probed in a child perl
+# rather than matched on a version or CPU, so they stay on wherever closures
+# work.
+our $NO_CLOSURES = 'an FFI::Platypus closure kills this perl (seen: a libffi '
+  . 'built for BMI1 on a CPU without it)';
+my $closures_kill;
+
+sub closures_kill_perl {
+  return 0 unless $^O eq 'MSWin32';
+  return $closures_kill if defined $closures_kill;
+  my $probe = Path::Tiny->tempfile( 'git-native-probe-XXXXXXXX', SUFFIX => '.pl' );
+  $probe->spew_utf8(<<'PROBE');
+use strict;
+use warnings;
+use FFI::Platypus 2.00;
+my $ffi = FFI::Platypus->new( api => 2 );
+$ffi->type( '()->void' => 'probe_t' );
+my $closure = $ffi->closure( sub { } );
+# The marker says the child got as far as the cast.
+open my $marker, '>', $ARGV[0] or die "marker: $!";
+print {$marker} 'cast';
+close $marker or die "marker: $!";
+$ffi->cast( 'probe_t' => 'opaque', $closure );
+PROBE
+  my $marker = Path::Tiny->tempfile('git-native-probe-marker-XXXXXXXX');
+  local $?;
+  my $rc = system $^X, "$probe", "$marker";
+  # Only a child that reached the cast and then failed counts.
+  return $closures_kill = ( $rc != -1 && $rc != 0 && -s "$marker" ) ? 1 : 0;
+}
+
 sub new_repo {
   my $tmp  = Path::Tiny->tempdir;
   # Pin the default branch to 'main' so tests don't depend on libgit2's

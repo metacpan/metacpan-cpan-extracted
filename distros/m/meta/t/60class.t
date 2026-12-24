@@ -13,6 +13,8 @@ BEGIN {
 use meta;
 no warnings qw( meta::experimental );
 
+use feature 'isa';
+
 use feature 'class';
 no warnings qw( experimental::class );
 
@@ -25,23 +27,37 @@ class IsAClass {
    method is_a_method {}
 }
 
+my $metaclass = meta::package->get( "IsAClass" );
+
 # ->is_class
 {
-   ok( !meta::package->get( "NotAClass" )->is_class,
-      'metapkg for non-class is not a class' );
+   ok( $metaclass->is_class,
+      'metaclass for class is a class' );
 
-   ok( meta::package->get( "IsAClass" )->is_class,
-      'metapkg for class is a class' );
+   ok( $metaclass isa meta::package,
+      'metaclass for class is still meta::package' );
+
+   ok( !meta::package->get( "NotAClass" )->is_class,
+      'metaclass for non-class is not a class' );
+}
+
+{
+   my %metamethods = $metaclass->list_methods;
+
+   ok( scalar keys %metamethods, 'list_methods yielded some methods' );
+   is( scalar keys %metamethods, 1, 'list_methods only found one method' );
+   ok( exists $metamethods{'&is_a_method'},
+      'list_methods found the method we defined' );
 }
 
 # ->is_method
 {
-   my $metapkg = meta::package->get( "IsAClass" );
+   my $metaclass = meta::package->get( "IsAClass" );
 
-   ok( !$metapkg->get_symbol( '&not_a_method' )->is_method,
+   ok( !$metaclass->get_symbol( '&not_a_method' )->is_method,
       'metasub for not_a_method is not a method' );
 
-   ok( $metapkg->get_symbol( '&is_a_method' )->is_method,
+   ok( $metaclass->get_symbol( '&is_a_method' )->is_method,
       'metasub for is_a_method is a method' );
 }
 

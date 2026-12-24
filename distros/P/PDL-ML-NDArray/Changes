@@ -1,5 +1,15 @@
 Revision history for PDL-ML-NDArray
 
+0.002  2026-12-24
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+    - docs: replace remaining tensor prose and croak wording with ndarray
+    - fix: keep dTHX at top of pdl_dlpack_deleter for PerlMemShared_free
+    - fix: pair PerlMemShared_calloc/free on Windows and add libcrypt-dev to Dockerfiles
+    - fix: add dTHX in dlpack deleter for Windows and gcc in Dockerfiles
+    - perf: avoid copy in to_dlpack() when _handle is already a PDL ndarray
+    - docs: replace tensor with ndarray in PDL::ML::NDArray prose and errors
+    - feat: add DLPack C/XS, Dev helper, PDL-ordered dtypes, and PDL_IND rejection
+
 0.001   2026-12-11
         - Initial release: device-resident tensor abstraction (PDL::ML::NDArray)
           converting to/from PDL ndarrays with pluggable device backends

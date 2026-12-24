@@ -1,6 +1,6 @@
 package App::dozo;
 
-our $VERSION = "1.04";
+our $VERSION = "1.05";
 
 1;
 =encoding utf-8
@@ -11,6 +11,10 @@ our $VERSION = "1.04";
 
 dozo - Dôzo, Docker with Zero Overhead
 
+=head1 VERSION
+
+Version 1.05
+
 =head1 SYNOPSIS
 
 dozo -I IMAGE [ options ] [ command ... ]
@@ -18,6 +22,8 @@ dozo -I IMAGE [ options ] [ command ... ]
     -h, --help         show help
         --version      show version
         --bundle       print a self-contained dozo
+        --upgrade      print the command to upgrade dozo
+        --norc         do not read .dozorc (first option only)
     -d, --debug        debug mode (show full command)
     -x, --trace        trace mode (set -x)
     -q, --quiet        quiet mode
@@ -42,10 +48,6 @@ dozo -I IMAGE [ options ] [ command ... ]
     -P, --port=#       port mapping (repeatable)
     -O, --other=#      additional docker options (repeatable)
     -S, --status       show live containers and derived images
-
-=head1 VERSION
-
-Version 1.04
 
 =head1 USAGE
 
@@ -96,10 +98,10 @@ your PATH.
 
 A self-contained single file, which needs no other part of the
 distribution, is attached to each release on GitHub; download it and
-place it in your PATH:
+place it in your PATH.  Do the same to upgrade it, or see B<--upgrade>:
 
     curl -fsSLo ~/.local/bin/dozo \
-        https://github.com/tecolicom/App-dozo/releases/download/VERSION/dozo
+        https://github.com/tecolicom/App-dozo/releases/latest/download/dozo
     chmod +x ~/.local/bin/dozo
 
 The same file is made by C<dozo --bundle> from an installed B<Dôzo>,
@@ -216,6 +218,24 @@ available:
     dozo --bundle > ~/.local/bin/dozo-single
 
 A file made this way prints itself again.
+
+=item B<--upgrade>
+
+Print the command to upgrade B<dozo>, and exit.  Nothing is changed;
+give the output to the shell to run it:
+
+    dozo --upgrade | sh
+
+It is for the single file and for Homebrew.  How B<dozo> was installed
+cannot be told otherwise, and the output is then only comments.  The
+newest version is not looked up.
+
+=item B<--norc>
+
+Do not read any F<.dozorc>.  This has to be the first option on the
+command line, and is an error anywhere else, including in F<.dozorc>.
+To give it to B<dozo> called by another command, set C<DOZO_NORC>.
+See L</CONFIGURATION FILE>.
 
 =item B<-d>, B<--debug>
 
@@ -721,6 +741,12 @@ You can use any command line option in the configuration file:
     -E CUSTOM_VAR=value
     -V /data:/data
 
+None of them is read with B<--norc> as the first option, or with the
+environment variable C<DOZO_NORC> (see L</Configuration Variables>):
+
+    dozo --norc -I alpine ls
+    DOZO_NORC=1 make test
+
 Lines starting with C<#> are treated as comments.  A C<#> in the middle
 of a line does B<not> start a comment, and a trailing comment is not
 supported.
@@ -874,6 +900,19 @@ unless B<--no-secrets> is given
 Specifies the default Docker image used when C<-D> (C<--default>) option
 is given. If not set, C<tecolicom/xlate> is used, which resolves to its
 C<latest> tag.
+
+=item C<DOZO_NORC>
+
+When set to anything but C<0> or an empty string, no F<.dozorc> is
+read, as with B<--norc>.  Use this when B<dozo> is called by another
+command, such as C<make>.  It is not passed to the container.
+
+=item C<GETOPTEX_NO_USER_SETTINGS>
+
+The variable of L<Getopt::EX>, which stops the startup files of
+commands: C<1> or C<*> for all of them, or a list of names separated
+by spaces or commas.  No F<.dozorc> is read when it is for all, or has
+C<dozo> in the list.
 
 =back
 

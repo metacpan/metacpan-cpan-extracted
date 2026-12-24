@@ -1,5 +1,26 @@
 Revision history for PDL-ML-Engine-LibTorch
 
+0.017  2026-12-24
+    - ci(windows): install PDL::ML for t/02-compliance.t
+    - ci(windows): install Alien::LibTorch configure dep before cpanm --installdeps
+    - ci(windows): run windows-ci in cjacgoog/pdl-ml-ci-windows:5.42-pdl
+    - ci(win32): use cached Strawberry Perl 5.42.3.2 PDL edition
+    - ci: fix workflow configure deps, optional xt guard, and fork irc-notify
+    - feat(win32): MSVC extern "C" bridge DLL, docs, and CI workflow
+    - Accept device => 'mps' in load()
+    - Fix dtype codes in run() after the bridge enum change
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+    - chore: add missing files to MANIFEST
+    - Wire Tensor::to_dtype() to native LibTorch .to(ScalarType)
+    - docs: document matched CUDA LibTorch build, --no-as-needed, and LD_LIBRARY_PATH
+    - build: link -ltorch_cuda with --no-as-needed when libtorch_cuda is present
+    - fix: guard pdl_torch_has_cuda/has_mps against LibTorch 2.12 c10::Error
+    - fix: align C++ libtorch_bridge.cc dtype enum with PDL-ordered 0..9 enum
+    - feat: add PDL-ordered dtypes, PDL_IND rejection, to_dtype, LoRA save/load, and NDArray backend
+    - ci: add PDL::ML to dist-perl-deps-configure for Test::PDL::ML
+    - ci: add PDL to dist-perl-deps-configure
+    - ci: trigger fork GHA workflow
+
 0.016  2026-12-19
         - Add PDL::ML::Engine::LibTorch::Tensor, autograd, AdamW optimizer, and LoRA adapter support.
 

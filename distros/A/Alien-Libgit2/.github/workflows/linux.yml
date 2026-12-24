@@ -29,7 +29,7 @@ jobs:
     container:
       image: perl:${{ matrix.perl-version }}-${{ matrix.codename }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Fix safe.directory
         run: git config --global --add safe.directory /__w/p5-alien-libgit2/p5-alien-libgit2
       - name: perl -V
@@ -79,14 +79,19 @@ jobs:
     container:
       image: perl:${{ matrix.perl-version }}-${{ matrix.codename }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Fix safe.directory
         run: git config --global --add safe.directory /__w/p5-alien-libgit2/p5-alien-libgit2
+      # No libssh2-dev on purpose: this job covers the share build that brings
+      # its own libssh2 (CPAN smokers have none). The macOS share job, with
+      # Homebrew's libssh2, covers the host-has-libssh2 branch.
       - name: Install build prerequisites
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            cmake build-essential libssl-dev libssh2-1-dev zlib1g-dev pkg-config git
+            cmake build-essential libssl-dev zlib1g-dev pkg-config git
+      - name: Verify the host has no libssh2
+        run: "! pkg-config --exists libssh2 && ! test -e /usr/include/libssh2.h"
       # Build::CMake injects Alien::cmake3 as a *dynamic* configure prereq only
       # for share builds, so it never reaches the static metadata that the
       # dzil-test action installs from. Install it explicitly here; it picks up

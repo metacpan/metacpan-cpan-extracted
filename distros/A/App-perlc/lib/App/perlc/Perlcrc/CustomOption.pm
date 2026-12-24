@@ -3,11 +3,11 @@ package App::perlc::Perlcrc::CustomOption;
 use strict;
 use warnings;
 
-use Moose;
-
 use App::perlc::CLI;
 use App::perlc::UsageError;
 use App::perlc::Util qw(whole_word_regex);
+
+use parent 'App::perlc::OO::Object';
 
 # Custom option saved in .perlcrc with perlc config add <name>; defaults
 # merged only when it is given.  Saved as one of the list of custom options:
@@ -30,32 +30,22 @@ use App::perlc::Util qw(whole_word_regex);
 
 # Given on the command line as --<name>; checked by name_error, and kept once
 # by App::perlc::Perlcrc::CustomOptions
-has 'name' => (
-    is       => 'ro',
-    isa      => 'Str',
-    required => 1,
-);
+__PACKAGE__->has( name => ( required => 1 ) );
 
 # Listed with custom option by --help and perlc config list
-has 'description' => (
-    is       => 'rw',
-    isa      => 'Str',
-    required => 1,
+__PACKAGE__->has(
+    description => (
+        required => 1,
+        writable => 1,
+    ),
 );
 
 # All-caps word the defaults hold for the value it takes; undef when it takes
 # no value.  Set only when created: changing it is delete and add
-has 'value_token' => (
-    is  => 'ro',
-    isa => 'Maybe[Str]',
-);
+__PACKAGE__->has( value_token => () );
 
 # Savable CLI object of defaults, merged when option given
-has 'default_cli' => (
-    is      => 'ro',
-    isa     => 'App::perlc::CLI',
-    default => sub { App::perlc::CLI->new( is_savable => 1 ) },
-);
+__PACKAGE__->has( default_cli => ( default => sub { App::perlc::CLI->new( is_savable => 1 ) } ) );
 
 # Why $name can't be a custom option, if so: none Getopt::Long recognizes for a
 # built-in option, even abbreviated, so it takes over no abbreviation
@@ -172,8 +162,8 @@ sub FROM_HASH {
 
     my $field_with_name = "$field $name";
 
-    # Every attribute is saved
-    my %is_field = map { $_->name => 1 } $class->meta->get_all_attributes;
+    # Every field is saved
+    my %is_field = map { $_->name => 1 } $class->meta->fields;
 
     if ( my @unknown = grep { !$is_field{$_} } sort keys %$hash ) {
         App::perlc::UsageError->throw("$path has $field_with_name with unknown fields: @unknown");
@@ -204,8 +194,6 @@ sub FROM_HASH {
         default_cli => App::perlc::CLI->FROM_HASH( $hash->{default_cli} || {}, $path, "$field_with_name default_cli" ),
     );
 }
-
-__PACKAGE__->meta->make_immutable;
 
 1;
 

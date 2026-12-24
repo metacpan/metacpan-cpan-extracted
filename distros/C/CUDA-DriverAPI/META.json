@@ -1,10 +1,10 @@
 {
-   "abstract" : "CUDA bindings for Perl using CUDA Driver API",
+   "abstract" : "Run CUDA kernels from Perl with the CUDA Driver API and NVRTC",
    "author" : [
       "papix <mail@papix.net>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.3.2",
+   "generated_by" : "Minilla/v3.3.1",
    "license" : [
       "perl_5"
    ],
@@ -66,51 +66,51 @@
    "provides" : {
       "CUDA::DriverAPI" : {
          "file" : "lib/CUDA/DriverAPI.pm",
-         "version" : "v0.0.1"
+         "version" : "v0.0.2"
       },
       "CUDA::DriverAPI::Buffer" : {
          "file" : "lib/CUDA/DriverAPI/Buffer.pm",
-         "version" : "v0.0.1"
+         "version" : "v0.0.2"
       },
       "CUDA::DriverAPI::Constants" : {
          "file" : "lib/CUDA/DriverAPI/Constants.pm",
-         "version" : "v0.0.1"
+         "version" : "v0.0.2"
       },
       "CUDA::DriverAPI::Device" : {
          "file" : "lib/CUDA/DriverAPI/Device.pm",
-         "version" : "v0.0.1"
+         "version" : "v0.0.2"
       },
       "CUDA::DriverAPI::Error" : {
          "file" : "lib/CUDA/DriverAPI/Error.pm",
-         "version" : "v0.0.1"
+         "version" : "v0.0.2"
       },
       "CUDA::DriverAPI::Event" : {
          "file" : "lib/CUDA/DriverAPI/Event.pm",
-         "version" : "v0.0.1"
+         "version" : "v0.0.2"
       },
       "CUDA::DriverAPI::Graph" : {
          "file" : "lib/CUDA/DriverAPI/Graph.pm",
-         "version" : "v0.0.1"
+         "version" : "v0.0.2"
       },
       "CUDA::DriverAPI::HostBuffer" : {
          "file" : "lib/CUDA/DriverAPI/HostBuffer.pm",
-         "version" : "v0.0.1"
+         "version" : "v0.0.2"
       },
       "CUDA::DriverAPI::Kernel" : {
          "file" : "lib/CUDA/DriverAPI/Kernel.pm",
-         "version" : "v0.0.1"
+         "version" : "v0.0.2"
       },
       "CUDA::DriverAPI::Memory" : {
          "file" : "lib/CUDA/DriverAPI/Memory.pm",
-         "version" : "v0.0.1"
+         "version" : "v0.0.2"
       },
       "CUDA::DriverAPI::Program" : {
          "file" : "lib/CUDA/DriverAPI/Program.pm",
-         "version" : "v0.0.1"
+         "version" : "v0.0.2"
       },
       "CUDA::DriverAPI::Stream" : {
          "file" : "lib/CUDA/DriverAPI/Stream.pm",
-         "version" : "v0.0.1"
+         "version" : "v0.0.2"
       }
    },
    "release_status" : "stable",
@@ -125,10 +125,10 @@
          "web" : "https://github.com/papix/CUDA-DriverAPI"
       }
    },
-   "version" : "v0.0.1",
+   "version" : "v0.0.2",
    "x_contributors" : [
       "boolfool <boolfool0130@gmail.com>"
    ],
-   "x_serialization_backend" : "JSON::PP version 4.16",
+   "x_serialization_backend" : "JSON::PP version 4.18",
    "x_static_install" : 0
 }

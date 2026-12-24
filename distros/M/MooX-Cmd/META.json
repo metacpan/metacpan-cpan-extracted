@@ -1,5 +1,5 @@
 {
-   "abstract" : "Giving an easy Moo style way to make command organized CLI apps",
+   "abstract" : "Easy Moo way to build command organized CLI apps",
    "author" : [
       "Torsten Raudssus <getty@cpan.org>"
    ],
@@ -36,12 +36,13 @@
       },
       "runtime" : {
          "recommends" : {
-            "Hash::Merge" : "0.299",
             "MooX::ConfigFromFile" : "0.008",
             "Text::Abbrev" : "0"
          },
          "requires" : {
+            "Capture::Tiny" : "0",
             "Carp" : "0",
+            "Exporter" : "0",
             "List::MoreUtils" : "0.406",
             "Module::Pluggable" : "4.8",
             "Module::Runtime" : "0",
@@ -50,7 +51,9 @@
             "Params::Util" : "0.37",
             "Regexp::Common" : "2011121001",
             "Scalar::Util" : "0",
-            "Text::ParseWords" : "0"
+            "Test::More" : "0.98",
+            "parent" : "0",
+            "perl" : "5.012"
          }
       },
       "test" : {
@@ -58,7 +61,7 @@
             "MooX::Options" : "4.100"
          },
          "requires" : {
-            "Capture::Tiny" : "0",
+            "FindBin" : "0",
             "MooX::ConfigFromFile" : "0.008",
             "Test::More" : "0.98",
             "Text::Abbrev" : "0"
@@ -68,23 +71,23 @@
    "provides" : {
       "MooX::Cmd" : {
          "file" : "lib/MooX/Cmd.pm",
-         "version" : "1.001"
+         "version" : "1.002"
       },
       "MooX::Cmd::Role" : {
          "file" : "lib/MooX/Cmd/Role.pm",
-         "version" : "1.001"
+         "version" : "1.002"
       },
       "MooX::Cmd::Role::AbbrevCmds" : {
          "file" : "lib/MooX/Cmd/Role/AbbrevCmds.pm",
-         "version" : "1.001"
+         "version" : "1.002"
       },
       "MooX::Cmd::Role::ConfigFromFile" : {
          "file" : "lib/MooX/Cmd/Role/ConfigFromFile.pm",
-         "version" : "1.001"
+         "version" : "1.002"
       },
       "MooX::Cmd::Tester" : {
          "file" : "lib/MooX/Cmd/Tester.pm",
-         "version" : "1.001"
+         "version" : "1.002"
       }
    },
    "release_status" : "stable",
@@ -101,7 +104,7 @@
       "x_IRC" : "irc://irc.perl.org/#web-simple",
       "x_IRC_user" : "Getty"
    },
-   "version" : "1.001",
+   "version" : "1.002",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.040001"
@@ -112,10 +115,14 @@
             "config" : {
                "Dist::Zilla::Plugin::GatherDir" : {
                   "exclude_filename" : [
+                     ".ack.md",
                      ".karr",
+                     ".worktreeinclude",
                      "README.md"
                   ],
-                  "exclude_match" : [],
+                  "exclude_match" : [
+                     "^docs/superpowers/"
+                  ],
                   "include_dotfiles" : 1,
                   "prefix" : "",
                   "prune_directory" : [],
@@ -131,7 +138,7 @@
          {
             "class" : "Dist::Zilla::Plugin::GatherAgentContext",
             "name" : "@Author::GETTY/GatherAgentContext",
-            "version" : "0.002"
+            "version" : "0.003"
          },
          {
             "class" : "Dist::Zilla::Plugin::ManifestSkip",
@@ -191,7 +198,7 @@
          {
             "class" : "Dist::Zilla::Plugin::Author::GETTY::InstallCheck",
             "name" : "@Author::GETTY/Author::GETTY::InstallCheck",
-            "version" : "0.329"
+            "version" : "0.331"
          },
          {
             "class" : "Dist::Zilla::Plugin::ConfirmRelease",
@@ -201,7 +208,7 @@
          {
             "class" : "Dist::Zilla::Plugin::LicenseFile",
             "name" : "@Author::GETTY/LicenseFile",
-            "version" : "0.002"
+            "version" : "0.003"
          },
          {
             "class" : "Dist::Zilla::Plugin::MetaConfig",
@@ -361,7 +368,7 @@
                      {
                         "class" : "Pod::Weaver::Section::Author::GETTY::Support",
                         "name" : "@GETTY/Support",
-                        "version" : "0.329"
+                        "version" : "0.331"
                      },
                      {
                         "class" : "Pod::Weaver::Section::GenerateSection",
@@ -376,7 +383,7 @@
                      {
                         "class" : "Pod::Weaver::Section::Author::GETTY::Legal",
                         "name" : "@GETTY/Legal",
-                        "version" : "0.329"
+                        "version" : "0.331"
                      },
                      {
                         "class" : "Pod::Weaver::Plugin::Transformer",
@@ -473,7 +480,7 @@
                   "branch" : null,
                   "changelog" : "Changes",
                   "signed" : 0,
-                  "tag" : "1.001",
+                  "tag" : "1.002",
                   "tag_format" : "%v",
                   "tag_message" : "v%V"
                },
@@ -561,7 +568,7 @@
          {
             "class" : "Dist::Zilla::Plugin::Author::GETTY::GitHubRelease",
             "name" : "@Author::GETTY/Author::GETTY::GitHubRelease",
-            "version" : "0.329"
+            "version" : "0.331"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",

@@ -1,0 +1,40 @@
+.gitattributes
+.github/workflows/linux-ubuntu-latest.yml
+.github/workflows/macos-latest.yml
+.github/workflows/windows-latest.yml
+.gitignore
+Changes
+lib/SPVM/IO/Socket.pm
+lib/SPVM/IO/Socket.spvm
+lib/SPVM/IO/Socket/IP.pm
+lib/SPVM/IO/Socket/IP.spvm
+lib/SPVM/IO/Socket/IP/Import/IPv4.pm
+lib/SPVM/IO/Socket/IP/Import/IPv4.spvm
+lib/SPVM/IO/Socket/IP/Import/IPv6.pm
+lib/SPVM/IO/Socket/IP/Import/IPv6.spvm
+lib/SPVM/IO/Socket/UNIX.pm
+lib/SPVM/IO/Socket/UNIX.spvm
+LICENSE
+Makefile.PL
+MANIFEST			This list of files
+MANIFEST.SKIP
+README.md
+t/IO-Socket-IP-deadline.t
+t/IO-Socket-IP-ipv6.t
+t/IO-Socket-IP.t
+t/IO-Socket-online.t
+t/IO-Socket-UNIX.t
+t/IO-Socket.t
+t/lib/SPVM/Test/Server/Echo.spvm
+t/lib/SPVM/TestCase/IO/Socket.spvm
+t/lib/SPVM/TestCase/IO/Socket/IP.spvm
+t/lib/SPVM/TestCase/IO/Socket/Online.spvm
+t/lib/SPVM/TestCase/IO/Socket/UNIX.spvm
+t/lib/TestFile.pm
+t/test_files/file_eof.txt
+t/test_files/fread.txt
+t/test_files/fread_eof.txt
+t/test_files/long_line.txt
+t/webapp/basic.pl
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

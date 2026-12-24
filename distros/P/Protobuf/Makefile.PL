@@ -1,6 +1,6 @@
 use strict;
 use warnings;
-our $VERSION = '0.147';
+our $VERSION = '0.148';
 BEGIN {
     $ENV{PACKAGE_STASH_IMPLEMENTATION} ||= 'PP';
     $ENV{MOO_XS_DISABLE} ||= '1';
@@ -214,6 +214,17 @@ if ($is_win32) {
     }
 }
 print "Auto-detected protoc path: $our_protoc_path\n";
+if (!-f 't/data/test_descriptor.bin') {
+    my $pv = `$our_protoc_path --version 2>&1`;
+    if ($? != 0 || !defined $pv || $pv !~ /libprotoc/i) {
+        my $msg = "protoc is required to build and test Protobuf (install protobuf-compiler / mingw-w64-ucrt-x86_64-protobuf / brew install protobuf, or set PROTOBUF_NO_PROTOC=1 to bypass)\n";
+        if ($ENV{PROTOBUF_NO_PROTOC}) {
+            warn "WARNING: $msg";
+        } else {
+            die $msg;
+        }
+    }
+}
 # --- End Path Macros ---
 # --- End Dev Environment Automation ---
 

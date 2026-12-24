@@ -15,4 +15,11 @@ nytprof
 \A\.github\b
 \.gitattributes\b
 
-.downstream.json
+^\.downstream\.json
+
+^cpan_tester_reports/
+\.claude/
+^AGENTS\.md
+^CLAUDE\.md
+^\.claude
+^plans/

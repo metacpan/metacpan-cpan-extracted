@@ -11,6 +11,7 @@ use Mojo::URL;
 use Mojo::UserAgent;
 use Mojo::Util ();
 use Scalar::Util ();
+use overload ();
 
 use InternetData::AsnResult;
 use InternetData::Bogon ();
@@ -21,7 +22,7 @@ use InternetData::Error;
 use InternetData::Oauth;
 use InternetData::Result;
 
-our $VERSION = '2.4.2';
+our $VERSION = '2.4.3';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.internetdata.io';
@@ -129,8 +130,8 @@ my $LOCATION = [fields => [
     (map { [$_ => ['string']] } qw(geoname_id dma_code last_changed)),
 ]];
 my $ASN = [fields => [
-    [asn => ['integer'], 1], (map { [$_ => ['string'], 1] } qw(name domain prefix)),
-    [type => ['string'], NOT_NULL], (map { [$_ => ['string']] } qw(country rpki_status)),
+    [asn => ['integer'], 1], (map { [$_ => ['string'], 1] } qw(name domain prefix country rpki_status)),
+    [type => ['string'], NOT_NULL],
 ]];
 my $COMPANY = [fields => [
     (map { [$_ => ['string'], 1] } qw(name domain)), (map { [$_ => ['string']] } qw(type country)),
@@ -254,6 +255,12 @@ sub new {
     my $cache_size = defined $args{cache_size} ? $args{cache_size} : 10_000;
     Carp::croak('InternetData->new: concurrency must be a whole number, 1 or more') unless _is_count($concurrency, 1);
     Carp::croak('InternetData->new: retries must be a whole number, 0 or more') unless _is_count($retries, 0);
+    Carp::croak('InternetData->new: cache_size must be a whole number, 0 or more') unless _is_count($cache_size, 0);
+    # NaN compares false with any time, so a NaN lifetime never went stale and
+    # held every answer for good; a negative or non-numeric one cached nothing.
+    my $cache_ttl = defined $args{cache_ttl} ? $args{cache_ttl} : 3600;
+    Carp::croak('InternetData->new: cache_ttl must be a number of seconds, 0 or more')
+        unless !ref $cache_ttl && Scalar::Util::looks_like_number($cache_ttl) && $cache_ttl >= 0;
     # Mojo arms a negative or non-numeric bound as a timer that fires at once, so
     # every call would fail as a network error after reaching the server.
     my $timeout = defined $args{timeout} ? $args{timeout} : 30;
@@ -285,10 +292,7 @@ sub new {
         # string such as '0.0' is true, so it would be a timer that fires at once
         # rather than no bound.
         timeout => 0 + $timeout,
-        cache => $cache_size > 0 ? InternetData::Cache->new(
-            max => $cache_size,
-            ttl => defined $args{cache_ttl} ? $args{cache_ttl} : 3600,
-        ) : undef,
+        cache => $cache_size > 0 ? InternetData::Cache->new(max => 0 + $cache_size, ttl => 0 + $cache_ttl) : undef,
         # The addresses with a request in flight, each a promise its waiters
         # take the answer from (see _board).
         flights => {},
@@ -324,10 +328,10 @@ sub lookup {
 
 sub lookup_p {
     my ($self, $ip, %options) = @_;
-    Carp::croak('lookup: expected an IP address') if !defined $ip || !length $ip;
+    Carp::croak('lookup: expected an IP address') if !defined $ip || !_is_text($ip) || !length $ip;
     $self->_check_options('lookup', \%options, 'retries', 'timeout', 'user_agent');
     my $agent = _agent('lookup', $options{user_agent});
-    $ip = InternetData::Bogon::wire($ip);
+    $ip = InternetData::Bogon::wire("$ip");
     # This API answers an AS or a domain at the same path, as an answer this call
     # cannot read, so one sent here would come back as three retried server_errors.
     return Mojo::Promise->reject(InternetData::Error->new(
@@ -351,7 +355,10 @@ sub lookup_p {
     }
 
     my $flight = $self->_board($key);
-    my $url = $self->_url('/' . Mojo::Util::url_escape($ip, '^A-Za-z0-9\-._~:'), _agent_query($agent));
+    # Escaped as its UTF-8 bytes: url_escape writes a character past U+00FF as its
+    # code point, which the server reads as other text.
+    my $path = '/' . Mojo::Util::url_escape(Mojo::Util::encode('UTF-8', $ip), '^A-Za-z0-9\-._~:');
+    my $url = $self->_url($path, _agent_query($agent));
     my $retries = defined $options{retries} ? $options{retries} : $self->{retries};
     # Anything that dies before a request is under way lands the flight too, or
     # every later lookup of the address would wait on it forever.
@@ -417,6 +424,13 @@ sub _land {
     delete $self->{flights}{$key}
         if $self->{flights}{$key} && $self->{flights}{$key} == $flight;
     return $ok ? $flight->resolve($value) : $flight->reject($value);
+}
+
+# Whether a value reads as an address's text: a string, or an object that prints
+# as one. Any other reference would be sent under the name Perl prints for it.
+sub _is_text {
+    my ($value) = @_;
+    return !ref $value || defined overload::Method($value, '""');
 }
 
 # The cache and flight key of an address and the agent sent with it. A NUL can
@@ -543,6 +557,8 @@ sub lookup_batch_p {
     # carries, and any other IPv6 address in its canonical text, once however many
     # of its spellings were asked, and answered under each one asked.
     my @asked = grep { defined && length } @$ips;
+    Carp::croak('lookup_batch: expected an IP address') if grep { !_is_text($_) } @asked;
+    @asked = map {"$_"} @asked;
     # Each address's agent, keyed by the address as sent: where two spellings of
     # one address carry different agents, the first listed is sent.
     my %agents;
@@ -725,6 +741,7 @@ sub _stream_p {
     $tx->res->max_message_size(0);
 
     my $received = 0;
+    my $stopped;
     # Unsubscribing Mojo's own reader is what stops the body being collected into
     # the message. The subscriber hangs off the transaction, so holding the
     # transaction strongly inside it would be a cycle the interpreter never
@@ -736,12 +753,21 @@ sub _stream_p {
         # An error body is neither written out nor held: the status is what
         # separates a lapsed link from a refused one, and nothing bounds the size
         # of what a storage host puts in the body of a refusal.
-        return unless $weak && ($weak->res->code || 0) == 200;
+        return if defined $stopped || !($weak && ($weak->res->code || 0) == 200);
         $received += length $bytes;
-        $on_chunk->($bytes);
+        return if eval { $on_chunk->($bytes); 1 };
+        # A die out of here is only warned about by Mojo's reactor, and the
+        # transfer then ends, late or never, without naming the cause. So it is
+        # kept for the call to fail with, and the connection closed.
+        $stopped = $@;
+        Mojo::IOLoop->next_tick(sub {
+            my $stream = $weak && !$weak->is_finished && Mojo::IOLoop->stream($weak->connection);
+            $stream->close if $stream;
+        });
     });
 
     return $self->_start_p($tx, 0)->then(sub {
+        die $stopped if defined $stopped;
         my $res = shift->res;
         # No body to read: the handler above kept nothing that was not a 200,
         # because nothing bounds the size of what a storage host puts in a
@@ -761,6 +787,7 @@ sub _stream_p {
         return $received;
     }, sub {
         my $error = shift;
+        die $stopped if defined $stopped;
         # From 9.54 the same body rejects as `Premature connection close`, which
         # says nothing of how far it got, so the lengths are added to it.
         my $short = _short_transfer($tx->res, $received, $error);
@@ -863,13 +890,14 @@ sub _json_p {
 # undef when the value has the shape, else what the API answered wrong, naming
 # the member by its path. A string is told from a number by the scalar Mojo::JSON
 # decoded it into, as InternetData::Oauth does, since nothing else in Perl tells
-# `"7"` from `7`. No list entry or map value may be null.
+# `"7"` from `7`. No list entry or map value may be null, bar a batch entry.
 sub _nonconforming {
     my ($shape, $value, $at) = @_;
     my ($kind, $inner) = @$shape;
     my $wrong = sub { 'the API answered ' . (@$at ? join('.', @$at) : 'the answer') . ' of the wrong type' };
-    return $wrong->() unless defined $value;
+    # A batch entry, a null one included, is judged by _lookup_chunk_p.
     return undef if $kind eq 'any';
+    return $wrong->() unless defined $value;
     if ($kind eq 'string') {
         return InternetData::Oauth::_is_string($value) ? undef : $wrong->();
     }
@@ -1117,13 +1145,14 @@ calls both answer. L</oauth> signs in at the apex, C<https://internetdata.io>.
 
 =item cache_size
 
-Addresses held in this client's cache. Defaults to 10000; B<0 disables caching>.
+Addresses held in this client's cache, a whole number from 0. Defaults to 10000;
+B<0 disables caching>.
 
 =item cache_ttl
 
-How long an answer stays fresh, in seconds. Defaults to 3600. An answer whose
-C<cap_reached> is true (none is today) stays a minute at most, and each call it
-answers raises again.
+How long an answer stays fresh, in seconds, a number from 0. Defaults to 3600; at
+0 nothing stays. An answer whose C<cap_reached> is true (none is today) stays a
+minute at most, and each call it answers raises again.
 
 =item concurrency
 
@@ -1178,8 +1207,11 @@ turns it off. A bogon never raises either.
         $result = $err->result if $err->result;     # an answer with cap_reached 1
     }
 
-C<$ip> is an IPv4 or IPv6 address. Anything else is refused before it is sent,
-as a C<bad_request> naming C<lookup_asn> and C<lookup_domain>.
+C<$ip> is an IPv4 or IPv6 address, as a string or an object that prints as one.
+C<undef>, an empty string or any other reference croaks, and so does such a
+reference in C<lookup_batch>'s list. Any other text that is no address is refused
+before it is sent, as a C<bad_request> naming C<lookup_asn> and
+C<lookup_domain>.
 
 C<user_agent> is the C<User-Agent> header of the request you are deciding on:
 

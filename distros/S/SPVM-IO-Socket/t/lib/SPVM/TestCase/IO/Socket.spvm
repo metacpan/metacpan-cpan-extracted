@@ -1,0 +1,399 @@
+class TestCase::IO::Socket {
+  use IO::Socket;
+  use IO::Socket::IP;
+  use IO::Socket::UNIX;
+  use Go::WaitGroup;
+  use Go;
+  use Fn;
+  use Sys::Socket::Constant as SOCKET;
+  use Test::Server::Echo;
+  
+  static method fileno : int () {
+    
+    return Go->start(method : int () {
+      my $server = Test::Server::Echo->new;
+      
+      Fn->defer([$server :  Test::Server::Echo] method : void () {
+        $server->stop;
+      });
+      
+      Go->go([$server :  Test::Server::Echo] method : void () {
+        $server->start;
+      });
+      
+      $server->wait_start;
+      my $port = $server->port;
+      
+      my $host = "127.0.0.1";
+      my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+      
+      my $fileno = $socket->fileno;
+      
+      unless ($fileno > 2) {
+        diag $fileno;
+        return 0;
+      }
+      
+      return 1;
+    });
+  }
+  
+  static method shutdown : int () {
+    
+    return Go->start(method : int () {
+      my $server = Test::Server::Echo->new;
+      
+      Fn->defer([$server :  Test::Server::Echo] method : void () {
+        $server->stop;
+      });
+      
+      Go->go([$server :  Test::Server::Echo] method : void () {
+        $server->start;
+      });
+      
+      $server->wait_start;
+      my $port = $server->port;
+      
+      {
+        my $host = "127.0.0.1";
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+        
+        $socket->shutdown(SOCKET->SHUT_WR);
+      }
+      
+      return 1;
+    });
+  }
+  
+  static method close : int () {
+    
+    return Go->start(method : int () {
+      my $server = Test::Server::Echo->new;
+      
+      Fn->defer([$server :  Test::Server::Echo] method : void () {
+        $server->stop;
+      });
+      
+      Go->go([$server :  Test::Server::Echo] method : void () {
+        $server->start;
+      });
+      
+      $server->wait_start;
+      my $port = $server->port;
+      
+      {
+        my $host = "127.0.0.1";
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+        
+        $socket->close;
+      }
+      
+      return 1;
+    });
+  }
+  
+  static method send_recv : int () {
+    
+    return Go->start(method : int () {
+      my $server = Test::Server::Echo->new;
+      
+      Fn->defer([$server :  Test::Server::Echo] method : void () {
+        $server->stop;
+      });
+      
+      Go->go([$server :  Test::Server::Echo] method : void () {
+        $server->start;
+      });
+      
+      $server->wait_start;
+      my $port = $server->port;
+      
+      {
+        my $host = "127.0.0.1";
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+        
+        my $write_buffer = "GET /hello HTTP/1.0\r\nHost: $host\r\n\r\n";
+        $socket->syswrite(Go->bg, $write_buffer);
+        
+        $socket->shutdown(SOCKET->SHUT_WR);
+        
+        my $read_buffer = (mutable string)new_string_len 1000;
+        
+        my $read_length = $socket->sysread(Go->bg, $read_buffer);
+        
+        unless ($read_length > 0 && $read_length < 1000) {
+          diag $read_length;
+          return 0;
+        }
+        
+        Fn->shorten_null_char($read_buffer);
+        
+        my $content = $read_buffer;
+        
+        unless (Fn->contains($content, "HTTP")) {
+          diag dump $content;
+          return 0;
+        }
+        
+        unless (Fn->contains($content, "hello")) {
+          diag dump $content;
+          return 0;
+        }
+      }
+      
+      return 1;
+    });
+  }
+  
+  static method extra : int () {
+    
+    return Go->start(method : int () {
+      my $server = Test::Server::Echo->new;
+      
+      Fn->defer([$server :  Test::Server::Echo] method : void () {
+        $server->stop;
+      });
+      
+      Go->go([$server :  Test::Server::Echo] method : void () {
+        $server->start;
+      });
+      
+      $server->wait_start;
+      my $port = $server->port;
+      
+      {
+        my $host = "127.0.0.1";
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+        
+        my $write_buffer = "GET /hello HTTP/1.0\r\nHost: $host\r\n\r\n";
+        $socket->syswrite(Go->bg, $write_buffer);
+        
+        $socket->shutdown(SOCKET->SHUT_WR);
+        
+        my $read_buffer = (mutable string)new_string_len 1000;
+        
+        my $read_length = $socket->sysread(Go->bg, $read_buffer);
+        
+        unless ($read_length > 0 && $read_length < 1000) {
+          diag $read_length;
+          return 0;
+        }
+        
+        Fn->shorten_null_char($read_buffer);
+        
+        my $content = $read_buffer;
+        
+        unless (Fn->contains($content, "HTTP")) {
+          diag dump $content;
+          return 0;
+        }
+        
+        unless (Fn->contains($content, "hello")) {
+          diag dump $content;
+          return 0;
+        }
+      }
+      
+      # Basic
+      {
+        my $host = "127.0.0.1";
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+        
+        my $write_buffer = "GET /hello HTTP/1.0\r\nHost: $host\r\n\r\n";
+        $socket->syswrite(Go->bg, $write_buffer);
+        
+        $socket->shutdown(SOCKET->SHUT_WR);
+        
+        my $read_buffer = (mutable string)new_string_len 1000;
+        
+        my $read_length = $socket->sysread(Go->bg, $read_buffer);
+        
+        unless ($read_length > 0 && $read_length < 1000) {
+          diag $read_length;
+          return 0;
+        }
+        
+        Fn->shorten_null_char($read_buffer);
+        
+        my $content = $read_buffer;
+        
+        unless (Fn->contains($content, "HTTP")) {
+          diag dump $content;
+          return 0;
+        }
+        
+        unless (Fn->contains($content, "hello")) {
+          diag dump $content;
+          return 0;
+        }
+        
+        $socket->close;
+      }
+      
+      # Auto socket close
+      {
+        my $host = "127.0.0.1";
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+        
+        my $write_buffer = "GET /hello HTTP/1.0\r\nHost: $host\r\n\r\n";
+        $socket->syswrite(Go->bg, $write_buffer);
+        
+        $socket->shutdown(SOCKET->SHUT_WR);
+        
+        my $read_buffer = (mutable string)new_string_len 1000;
+        
+        my $read_length = $socket->sysread(Go->bg, $read_buffer);
+        
+        unless ($read_length > 0 && $read_length < 1000) {
+          diag $read_length;
+          return 0;
+        }
+        
+        Fn->shorten_null_char($read_buffer);
+        
+        my $content = $read_buffer;
+        
+        unless (Fn->contains($content, "hello")) {
+          diag dump $content;
+          return 0;
+        }
+      }
+      
+      {
+        my $host = "127.0.0.1";
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+        
+        my $write_buffer = "GET /hello HTTP/1.0\r\nHost: $host\r\n\r\n";
+        $socket->syswrite(Go->bg, $write_buffer);
+        
+        $socket->shutdown(SOCKET->SHUT_WR);
+        
+        my $read_buffer = (mutable string)new_string_len 1000;
+        
+        my $read_length = $socket->sysread(Go->bg, $read_buffer);
+        
+        unless ($read_length > 0 && $read_length < 1000) {
+          diag $read_length;
+          return 0;
+        }
+        
+        Fn->shorten_null_char($read_buffer);
+        
+        my $content = $read_buffer;
+        
+        unless (Fn->contains($content, "hello")) {
+          diag dump $content;
+          return 0;
+        }
+      }
+      
+      return 1;
+    });
+  }
+  
+  static method set_blocking : int () {
+    
+    return Go->start(method : int () {
+      my $server = Test::Server::Echo->new;
+      
+      Fn->defer([$server :  Test::Server::Echo] method : void () {
+        $server->stop;
+      });
+      
+      Go->go([$server :  Test::Server::Echo] method : void () {
+        $server->start;
+      });
+      
+      $server->wait_start;
+      my $port = $server->port;
+      
+      my $host = "127.0.0.1";
+      my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+      
+      eval { $socket->set_blocking(1); }
+      
+      unless ($@) {
+        diag;
+        return 0;
+      }
+      
+      return 1;
+    });
+  }
+  
+  static method connected : int () {
+    
+    return Go->start(method : int () {
+      my $server = Test::Server::Echo->new;
+      
+      Fn->defer([$server :  Test::Server::Echo] method : void () {
+        $server->stop;
+      });
+      
+      Go->go([$server :  Test::Server::Echo] method : void () {
+        $server->start;
+      });
+      
+      $server->wait_start;
+      my $port = $server->port;
+      
+      {
+        my $host = "127.0.0.1";
+        my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+        
+        my $connected = $socket->connected;
+        
+        unless ($connected) {
+          diag;
+          return 0;
+        }
+        
+        unless ($connected isa Sys::Socket::Sockaddr) {
+          diag;
+          return 0;
+        }
+      }
+      
+      return 1;
+    });
+  }
+  
+  static method atmark : int () {
+    if (Sys::OS->is_windows) {
+      warn "[Skip Test]Windows do not support atmark method.";
+    }
+    else {
+      return Go->start(method : int () {
+        my $server = Test::Server::Echo->new;
+        
+        Fn->defer([$server :  Test::Server::Echo] method : void () {
+          $server->stop;
+        });
+        
+        Go->go([$server :  Test::Server::Echo] method : void () {
+          $server->start;
+        });
+        
+        $server->wait_start;
+        my $port = $server->port;
+        
+        {
+          my $host = "127.0.0.1";
+          my $socket = IO::Socket::IP->new({Context => Go->bg, PeerAddr => $host, PeerPort => $port});
+          
+          my $ret = $socket->atmark;
+          
+          unless ($ret == 0) {
+            diag;
+            return 0;
+          }
+        }
+        
+        return 1;
+      });
+    }
+    
+    return 1;
+  }
+  
+}

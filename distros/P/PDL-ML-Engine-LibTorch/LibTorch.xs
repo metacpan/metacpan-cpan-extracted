@@ -38,10 +38,10 @@ manual_seed(UV seed)
     pdl_torch_manual_seed((uint64_t)seed);
 
 IV
-_xs_load(const char* path, int use_cuda)
+_xs_load(const char* path, const char* device)
   CODE:
     char err[512] = {0};
-    pdl_torch_mod* m = pdl_torch_load(path, use_cuda, err, sizeof(err));
+    pdl_torch_mod* m = pdl_torch_load(path, device, err, sizeof(err));
     if (!m) croak("PDL::ML::Engine::LibTorch: %s", err[0] ? err : "load failed");
     RETVAL = PTR2IV(m);
   OUTPUT:
@@ -185,6 +185,17 @@ _xs_tensor_to_device(IV ptr, const char* device)
     char err[512] = {0};
     pdl_torch_tensor* t = pdl_torch_tensor_to_device(INT2PTR(pdl_torch_tensor*, ptr), device, err, sizeof(err));
     if (!t) croak("PDL::ML::Engine::LibTorch::Tensor: %s", err[0] ? err : "to_device failed");
+    RETVAL = PTR2IV(t);
+  OUTPUT:
+    RETVAL
+
+IV
+_xs_tensor_to_dtype(IV ptr, int dtype)
+  CODE:
+    if (!ptr) croak("PDL::ML::Engine::LibTorch::Tensor: handle is closed");
+    char err[512] = {0};
+    pdl_torch_tensor* t = pdl_torch_tensor_to_dtype(INT2PTR(pdl_torch_tensor*, ptr), dtype, err, sizeof(err));
+    if (!t) croak("PDL::ML::Engine::LibTorch::Tensor: %s", err[0] ? err : "to_dtype failed");
     RETVAL = PTR2IV(t);
   OUTPUT:
     RETVAL

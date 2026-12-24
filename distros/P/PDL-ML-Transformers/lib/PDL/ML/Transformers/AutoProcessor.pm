@@ -6,7 +6,7 @@ use warnings;
 use Carp qw(croak);
 use PDL::ML::Transformers::AutoTokenizer;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 sub new {
     my ($class, %args) = @_;

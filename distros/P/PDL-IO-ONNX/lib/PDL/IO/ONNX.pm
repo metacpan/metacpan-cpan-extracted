@@ -7,7 +7,7 @@ use Carp qw(croak);
 use Exporter qw(import);
 use PDL::LiteF;
 
-our $VERSION   = '0.015';
+our $VERSION   = '0.016';
 our @EXPORT_OK = qw(ronnx wonnx);
 
 # Minimal Protobuf wire-format encoder/decoder for ONNX ModelProto / GraphProto / TensorProto
@@ -171,7 +171,7 @@ sub wonnx {
       for my $k (sort keys %{ $hdr->{meta} }) {
         next if $k eq 'ir_version' || $k eq 'producer_name' || exists $explicit_props{$k};
         my $v = $hdr->{meta}{$k};
-        croak "Metadata key '$k' on tensor '$name' must be a scalar" if ref($v);
+        croak "Metadata key '$k' on ndarray '$name' must be a scalar" if ref($v);
         my $str = defined($v) ? "$v" : '';
         if (exists $harvested_props{$k} && $harvested_props{$k} ne $str) {
           croak "Conflicting metadata for key '$k' between '$prop_source{$k}' and '$name'";

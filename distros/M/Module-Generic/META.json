@@ -45,7 +45,6 @@
             "Exporter" : "5.66",
             "Fcntl" : "0",
             "File::Basename" : "2.84",
-            "File::Copy" : "0",
             "File::DosGlob" : "0",
             "File::Glob" : "0",
             "File::Spec" : "3.73",
@@ -67,7 +66,7 @@
             "Time::HiRes" : "0",
             "URI::Escape" : "5.09",
             "URI::file" : "5.09",
-            "Wanted" : "v0.1.0",
+            "Wanted" : "v0.1.2",
             "XSLoader" : "0.24",
             "common::sense" : "0",
             "overload" : "0",
@@ -88,6 +87,7 @@
             "DateTime::Format::JP" : "v0.1.7",
             "Encode" : "3.08",
             "File::Find" : "0",
+            "File::Temp" : "0",
             "File::Which" : "1.23",
             "Test2::IPC" : "1.302190",
             "Test2::V0" : "0.000145",
@@ -110,6 +110,6 @@
          "web" : "https://gitlab.com/deguest/Module-Generic"
       }
    },
-   "version" : "v1.9.3",
+   "version" : "v1.10.0",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

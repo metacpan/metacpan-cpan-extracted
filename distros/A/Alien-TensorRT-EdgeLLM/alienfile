@@ -71,3 +71,43 @@ sys {
     $build->runtime_prop->{version} = 'system';
   };
 };
+
+share {
+  requires 'Alien::cmake3' => '0.02';
+
+  my $url = $ENV{EDGELLM_ARCHIVE_URL}
+    || 'https://github.com/NVIDIA/TensorRT-Edge-LLM/archive/refs/heads/main.tar.gz';
+  start_url $url;
+  plugin Download => ();
+  plugin Extract  => 'tar.gz';
+  plugin 'Build::CMake' => ();
+
+  my @trt_args;
+  if ($ENV{TENSORRT_ROOT} && -d $ENV{TENSORRT_ROOT}) {
+    push @trt_args, "-DTRT_PACKAGE_DIR=$ENV{TENSORRT_ROOT}";
+  } elsif (eval { require Alien::TensorRT; 1 } && Alien::TensorRT->install_type eq 'share') {
+    push @trt_args, '-DTRT_PACKAGE_DIR=' . Alien::TensorRT->dist_dir;
+  }
+
+  my $jobs = $ENV{ALIEN_BUILD_JOBS} || ($ENV{AUTOMATED_TESTING} ? 1 : 2);
+  build [
+    [
+      '%{cmake}',
+      @{ meta->prop->{plugin_build_cmake}->{args} },
+      '-DCMAKE_BUILD_TYPE=Release',
+      @trt_args,
+      '%{.install.extract}',
+    ],
+    [ '%{cmake}', '--build', '.', '--parallel', $jobs ],
+    [ '%{cmake}', '--install', '.' ],
+  ];
+
+  gather sub {
+    my ($build) = @_;
+    my $prefix = $build->runtime_prop->{prefix};
+    my $rpath  = ($^O eq 'MSWin32') ? '' : "-Wl,-rpath,$prefix/lib ";
+    $build->runtime_prop->{cflags}  = "-I$prefix/include";
+    $build->runtime_prop->{libs}    = "-L$prefix/lib ${rpath}-ledgellmCore -ledgellmTokenizer -lnvinfer -lcudart";
+    $build->runtime_prop->{version} = 'main';
+  };
+};

@@ -1,4 +1,3 @@
-#!/usr/bin/env perl
 
 use strict;
 use warnings;
@@ -186,6 +185,39 @@ subtest 'AdamW + LoRA fine-tuning converges with frozen base weights' => sub {
 
     eval { PDL::ML::Engine::LibTorch::LoRA->new(weight => float([1, 2, 3]), rank => 2) };
     like($@, qr/2-D/, 'LoRA croaks on 1-D weight');
+};
+
+subtest 'native to_dtype conversion' => sub {
+    my $x = $T->from_pdl(float([ 1.5, -2.0, 0.0, 3.25 ]), requires_grad => 1);
+
+    my $f16 = $x->to_dtype('f16');
+    is($f16->dtype, 'f16', 'to_dtype f16 reports dtype f16');
+    is($f16->requires_grad, 1, 'to_dtype f16 preserves leaf requires_grad');
+    my @f16_bits = unpack('v*', ${ $f16->to_pdl->make_physical->get_dataref });
+    is($f16_bits[0], 0x3e00, 'f16 bit pattern for 1.5 is 0x3e00');
+    is($f16_bits[1], 0xc000, 'f16 bit pattern for -2.0 is 0xc000');
+    ok(all(abs($f16->to_dtype('f32')->to_pdl - float([ 1.5, -2.0, 0.0, 3.25 ])) < 1e-3),
+        'f32 -> f16 -> f32 round-trip preserves values');
+
+    my $bf16 = $x->to_dtype('bf16');
+    is($bf16->dtype, 'bf16', 'to_dtype bf16 reports dtype bf16');
+    is($bf16->requires_grad, 1, 'to_dtype bf16 preserves leaf requires_grad');
+    my @bf16_bits = unpack('v*', ${ $bf16->to_pdl->make_physical->get_dataref });
+    is($bf16_bits[0], 0x3fc0, 'bf16 bit pattern for 1.5 is 0x3fc0');
+    is($bf16_bits[1], 0xc000, 'bf16 bit pattern for -2.0 is 0xc000');
+    ok(all(abs($bf16->to_dtype('f32')->to_pdl - float([ 1.5, -2.0, 0.0, 3.25 ])) < 1e-2),
+        'f32 -> bf16 -> f32 round-trip preserves values');
+
+    my $i32 = $x->to_dtype('i32');
+    is($i32->dtype, 'long', 'to_dtype i32 reports dtype long');
+    is($i32->requires_grad, 0, 'to_dtype i32 clears requires_grad');
+
+    my $b = $x->to_dtype('bool');
+    is($b->dtype, 'bool', 'to_dtype bool reports dtype bool');
+    is($b->requires_grad, 0, 'to_dtype bool clears requires_grad');
+
+    eval { $x->to_dtype('bogus_dtype') };
+    like($@, qr/Unsupported dtype/, 'to_dtype croaks on unknown dtype');
 };
 
 done_testing();

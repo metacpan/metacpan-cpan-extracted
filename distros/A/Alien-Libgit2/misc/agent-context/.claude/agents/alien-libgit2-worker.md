@@ -2,12 +2,11 @@
 name: alien-libgit2-worker
 description: "Default Alien::Libgit2 worker — implement, refactor, debug and test everything in this single CPAN distribution: the alienfile (probe + share build), the bundled libgit2 tarball, the CI matrix, t/01-alien.t, POD and README. Pre-loaded with the two install paths, the 1.9.3 bug floor, the CMake flag set and the Alien::Build conventions. Use for any change under alienfile, share/, .github/workflows/, t/ or lib/Alien/. Leaves a commit-ready tree; never commits — commits belong to alien-libgit2-release-manager."
 model: inherit
-briefing:
-  skills:
-    - alien-libgit2-core
-    - perl-alien
-    - getty-perl-core
-    - kanban-issues-karr-ticket
+skills:
+  - alien-libgit2-core
+  - perl-alien
+  - getty-perl-core
+  - kanban-issues-karr-ticket
 ---
 
 You are the `alien-libgit2-worker` for **Alien::Libgit2**, the CPAN distribution

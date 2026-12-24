@@ -4,7 +4,7 @@
       "Robert Rothenberg <perl@rhizomnic.com>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150015",
    "keywords" : [
       "AI",
       "policy",
@@ -112,7 +112,7 @@
    "provides" : {
       "Dist::AutomationPolicy" : {
          "file" : "lib/Dist/AutomationPolicy.pm",
-         "version" : "v0.2.2"
+         "version" : "v0.2.3"
       }
    },
    "release_status" : "stable",
@@ -126,13 +126,13 @@
          "web" : "https://github.com/robrwo/perl-Dist-AutomationPolicy"
       }
    },
-   "version" : "v0.2.2",
+   "version" : "v0.2.3",
    "x_authority" : "cpan:RRWO",
    "x_contributors" : [
       "Leon Timmermans <fawaka@gmail.com>"
    ],
    "x_generated_by_perl" : "v5.42.1",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.40",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.85",
    "x_spdx_expression" : "Artistic-2.0"
 }
 

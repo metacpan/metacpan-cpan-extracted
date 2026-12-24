@@ -4,13 +4,13 @@ use strict;
 use warnings;
 
 use List::Util qw(sum);
-use Moose;
 
-use App::perlc::Path;
 use App::perlc::Util qw(
     any
     lib_root_for_module
 );
+
+use parent 'App::perlc::OO::Object';
 
 # Git repo, for finding lib dir to compile check when no .perlcrc saved
 #
@@ -18,12 +18,8 @@ use App::perlc::Util qw(
 #         my @lib_dirs = App::perlc::Git->new( root => $dir )->lib_dirs;
 #     }
 
-# Repo's top dir, holding the .git
-has 'root' => (
-    is       => 'ro',
-    isa      => 'App::perlc::Path',
-    required => 1,
-);
+# Repo's top dir, holding the .git: an App::perlc::Path
+__PACKAGE__->has( root => ( required => 1 ) );
 
 # Dirs of modules not to compile check, such as t/lib
 my %IS_EXCLUDED_DIR = map { $_ => 1 } qw(t xt inc blib local eg examples);
@@ -98,8 +94,6 @@ sub _git_output {
 
     return $output;
 }
-
-__PACKAGE__->meta->make_immutable;
 
 1;
 

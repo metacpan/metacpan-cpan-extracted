@@ -9,7 +9,7 @@ use Fcntl qw(O_WRONLY O_CREAT O_TRUNC);
 use File::Basename qw(dirname basename);
 use File::Spec;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 sub new {
     my ($class, %args) = @_;

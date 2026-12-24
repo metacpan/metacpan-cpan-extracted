@@ -1,0 +1,9 @@
+^\.git/
+^\.github/
+^blib/
+^_alien/
+^Makefile$
+^Makefile\.old$
+^MYMETA\.
+^pm_to_blib$
+\.tar\.gz$

@@ -1,5 +1,10 @@
 Revision history for Perl extension Class-XSAccessor.
 
+1.23 - 2026-12-23
+
+  - Fix MSWin32 test failure in t/21completeness.t: feed the perl -w load
+    check via STDIN instead of a quoted -e argument under IPC::Open3.
+
 1.22 - 2026-12-22
 
   - Add positional_constructor / positional_constructors to

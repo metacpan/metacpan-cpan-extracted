@@ -7,7 +7,7 @@ use Carp qw/croak/;
 use Pod::Eventual::Simple;
 use Perl::APIReference;
 
-our $VERSION = '0.26';
+our $VERSION = '0.27';
 
 my %NON_API_SECTIONS = map { $_ => 1 } (
   'NAME',
@@ -320,7 +320,7 @@ use warnings;
 use Carp qw(croak);
 use Sereal::Decoder ();
 
-our $VERSION = '0.26';
+our $VERSION = '0.27';
 
 my ($F1, $F2, $DATA_START, $F1_LEN, $F2_LEN);
 

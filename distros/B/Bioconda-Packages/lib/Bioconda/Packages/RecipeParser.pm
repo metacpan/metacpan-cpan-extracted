@@ -51,7 +51,7 @@ my $JINJA_SENTINEL = "\0JINJA\0";
 
 sub parse_file {
     my ($path) = @_;
-    open my $fh, '<:encoding(UTF-8)', $path
+    open my $fh, '<:utf8', $path
         or die "Cannot read recipe '$path': $!\n";
     local $/;
     my $text = <$fh>;

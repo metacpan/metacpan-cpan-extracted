@@ -1,7 +1,7 @@
 # ABSTRACT: A libgit2 commit object
 
 package Git::Native::Commit;
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo;
 use Git::Libgit2::FFI ();
 use Git::Native::Error qw( check_rc );
@@ -84,7 +84,7 @@ Git::Native::Commit - A libgit2 commit object
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -175,7 +175,7 @@ L<Git::Native::Repository>, L<Git::Native::Tree>, L<Git::Native::Revwalker>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-git-native/issues>.
 
 =head1 CONTRIBUTING

@@ -7,7 +7,7 @@ use Carp         qw(croak);
 use Exporter     qw(import);
 use Scalar::Util qw(blessed);
 
-our $VERSION = '0.015';
+our $VERSION = '0.016';
 
 our @EXPORT = qw(
     rprotobuf

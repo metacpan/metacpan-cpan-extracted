@@ -1,3 +1,17 @@
+Revision history for MooX-Cmd
+
+1.002     2026-12-23 20:04:54Z
+  - new_with_cmd no longer dies when the selected command class sets
+    execute_from_new => 0.
+  - Empty string arguments are no longer dropped from @ARGV.
+  - MooX::Cmd::Tester hands execute the arguments and the command chain when it
+    runs a subcommand which did not run from new_with_cmd.
+  - Minimum Perl is now 5.012.
+  - Capture::Tiny and Test::More are runtime requirements, as MooX::Cmd::Tester
+    loads them; Hash::Merge is no longer recommended.
+  - New README with a runnable quick start; the documentation examples run, and
+    the attributes of MooX::Cmd::Role are described as they behave.
+
 1.001     2026-11-24 19:24:08Z
   - Fix the module headers of all modules so that strict and warnings are
     enabled before any other code, as perlcritic requires.

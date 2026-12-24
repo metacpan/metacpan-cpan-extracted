@@ -1,7 +1,7 @@
 # ABSTRACT: A libgit2 branch (thin wrapper over git_reference)
 
 package Git::Native::Branch;
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo;
 use Git::Libgit2 qw( GIT_BRANCH_LOCAL GIT_BRANCH_REMOTE GIT_BRANCH_ALL );
 use Git::Libgit2::FFI ();
@@ -64,7 +64,7 @@ Git::Native::Branch - A libgit2 branch (thin wrapper over git_reference)
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -155,7 +155,7 @@ L<Git::Native::Repository>, L<Git::Native::Reference>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-git-native/issues>.
 
 =head1 CONTRIBUTING

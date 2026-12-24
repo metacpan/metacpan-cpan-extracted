@@ -29,9 +29,21 @@ Install Xcode Command Line Tools (`xcode-select --install`), then:
 brew install perl cpanm mlpack pkg-config
 ```
 
-#### Windows (`choco`)
+#### Windows (Strawberry Perl + MSYS2 UCRT64)
+1. Install Strawberry Perl (5.40+ PDL Edition) and MSYS2 (`UCRT64`):
+```bash
+pacman -S --noconfirm mingw-w64-ucrt-x86_64-mlpack mingw-w64-ucrt-x86_64-armadillo \
+  mingw-w64-ucrt-x86_64-ensmallen mingw-w64-ucrt-x86_64-openblas mingw-w64-ucrt-x86_64-pkgconf
+```
+2. Set `PKG_CONFIG_PATH=C:/msys64/ucrt64/lib/pkgconfig`, `PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1`,
+   `PKG_CONFIG_ALLOW_SYSTEM_LIBS=1`, and `CPLUS_INCLUDE_PATH=C:/msys64/ucrt64/include`
+   (matching MSYS2's GCC runtime DLLs with Strawberry Perl's `perl/bin`).
+3. Build and test (`Makefile.PL` automatically links `-lopenblas` on `MSWin32`):
 ```cmd
-choco install strawberryperl
+perl Makefile.PL
+gmake
+gmake test
+gmake install
 ```
 
 ## Installation

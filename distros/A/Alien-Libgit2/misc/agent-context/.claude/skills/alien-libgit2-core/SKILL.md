@@ -83,7 +83,12 @@ env ALIEN_INSTALL_TYPE=system dzil test    # forced probe; fails loudly with no 
 
 An unforced `dzil test` on a machine that has libgit2 proves nothing about the
 share build; on Debian it never enters the probe at all. Share-build
-prerequisites: cmake, a C compiler, pkg-config, OpenSSL headers, libssh2 headers. Build logs and the gathered `alien.json` land in
+prerequisites: cmake, a C compiler, pkg-config, OpenSSL headers; libssh2 headers
+are optional — without them the share build builds `share/libssh2-1.11.1.tar.gz`
+(static, PIC, private prefix, linked into libgit2; upstream sha256 in the
+`alienfile` comment). Prove that branch in `perl:5.40-bookworm` (no libssh2-dev) with
+`ALIEN_INSTALL_TYPE=share`, `dzil build`, then `perl Makefile.PL && make test` in the
+build dir. Build logs and the gathered `alien.json` land in
 `_alien/` — read that file first when a consumer sees flags it did not expect.
 
 `t/01-alien.t` is `alien_ok` + `ffi_ok` on `git_libgit2_init` /

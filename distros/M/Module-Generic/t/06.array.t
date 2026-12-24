@@ -405,6 +405,7 @@ my $hashified = $a2h->as_hash;
 isa_ok( $hashified => 'Module::Generic::Hash' );
 is_deeply( $hashified => { Jack => 0, John => 1, Peter => 2, Gabriel => 3, Raphael => 4, Emmanuel => 5 }, 'as_hash' );
 
+# NOTE: callback
 subtest 'callback' => sub
 {
     $Module::Generic::Array::DEBUG = $DEBUG;
@@ -613,6 +614,7 @@ subtest 'callback' => sub
     ok( !tied( @$test ), 'callbacks removed' );
 };
 
+# NOTE: filter
 subtest 'filter' => sub
 {
     my $a = Module::Generic::Array->new( [qw( John Jack Peter Gabriel Samuel )] );
@@ -638,7 +640,8 @@ subtest 'filter' => sub
     }, $a);
 };
 
-subtest 'threaded usage' => sub
+# NOTE: Threaded usage
+subtest 'Threaded usage' => sub
 {
     SKIP:
     {
@@ -707,3 +710,5 @@ subtest 'threaded usage' => sub
 };
 
 done_testing();
+
+__END__

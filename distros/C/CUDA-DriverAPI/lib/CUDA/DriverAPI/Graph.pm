@@ -2,7 +2,7 @@ package CUDA::DriverAPI::Graph;
 use v5.40;
 use Carp ();
 
-our $VERSION = "v0.0.1";
+our $VERSION = "v0.0.2";
 
 # While a stream captures, the objects that captured work uses (programs,
 # buffers, host buffers, events, graphs) are collected here by address, so
@@ -20,6 +20,11 @@ our $COPIED;
 
 # Releases requested during a capture, run once it has ended.
 our $DEFERRED;
+
+# A number for each capture, so that an event knows which capture recorded it.
+our $CAPTURE_ID = 0;
+my $captures = 0;
+sub _next_capture_id { return ++$captures }
 
 # Created by CUDA::DriverAPI::Stream->capture.
 sub _new ($class, $device, $handles, $key, $token, $keep, $copied) {
@@ -52,9 +57,19 @@ sub launch ($self, %args) {
 
 sub release ($self) {
     my $device = delete $self->{device} or return false;
-    $device->_release_resource($self->{key}, $self->{token});
+
+    # The objects the graph kept alive go after the graph, even if destroying
+    # it failed (Device::destroy retries that without them).
+    my $live;
+    try {
+        $live = $device->_release_resource($self->{key}, $self->{token});
+    }
+    catch ($e) {
+        $self->@{qw(keep copied)} = ([], []);
+        die $e;
+    }
     $self->@{qw(keep copied)} = ([], []);
-    return true;
+    return $live;
 }
 
 sub DESTROY ($self) {
@@ -84,16 +99,24 @@ sub _keep (@objects) {
     return;
 }
 
+# Each handle is forgotten once destroyed, so that a retry after a failure
+# (Device::destroy keeps the record) destroys only what is left.
 sub _destroy_handles ($ctx, $handles) {
-    my ($graph, $exec) = @$handles;
-    try {
-        CUDA::DriverAPI::_graph_exec_destroy($ctx, $exec) if $exec;
+    my $error;
+
+    # The exec first: it was instantiated from the graph.
+    for my $step ([ 1, \&CUDA::DriverAPI::_graph_exec_destroy ], [ 0, \&CUDA::DriverAPI::_graph_destroy ]) {
+        my ($i, $destroy) = @$step;
+        next unless $handles->[$i];
+        try {
+            $destroy->($ctx, $handles->[$i]);
+            $handles->[$i] = 0;
+        }
+        catch ($e) {
+            $error //= $e;    # report the first failure
+        }
     }
-    catch ($e) {
-        CUDA::DriverAPI::_graph_destroy($ctx, $graph);
-        die $e;
-    }
-    CUDA::DriverAPI::_graph_destroy($ctx, $graph);
+    die $error if defined $error;
     return;
 }
 
@@ -129,7 +152,9 @@ The graph keeps the programs and buffers used by the recorded work alive, and
 C<launch> croaks if one of them was freed or released explicitly.
 
 Events recorded during the capture order the replayed work but carry no
-timing; to time a graph, record events on the stream around C<launch>.
+timing, and cannot be waited for or queried outside the capture until they
+are recorded again; to time a graph, record events on the stream around
+C<launch>.
 
 =head1 METHODS
 
@@ -147,7 +172,8 @@ The L<CUDA::DriverAPI::Device> it belongs to.
 
 =item C<< $graph->release >>
 
-Destroys the graph now. Returns false if already released.
+Destroys the graph now. Returns false if it was already released, including
+by L<CUDA::DriverAPI::Device/destroy>.
 
 =back
 

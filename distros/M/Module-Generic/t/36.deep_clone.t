@@ -12,9 +12,6 @@ BEGIN
     use vars qw( $DEBUG );
     use Scalar::Util qw( refaddr isweak weaken blessed );
     use Test::More;
-    local $@;
-    eval{ require Module::Generic };
-    BAIL_OUT( "Unable to load Module::Generic: $@" ) if( $@ );
     our $DEBUG = exists( $ENV{AUTHOR_TESTING} ) ? $ENV{AUTHOR_TESTING} : 0;
 };
 
@@ -23,12 +20,17 @@ use warnings;
 
 BEGIN
 {
+    require_ok( 'Module::Generic' ) or BAIL_OUT( "Cannot load Module::Generic" );
+};
+
+BEGIN
+{
     plan( skip_all => 'Module::Generic XS component is not loaded' ) unless( $Module::Generic::XS_LOADED );
 };
 
 my $o = bless( {} => 'Module::Generic' );
 
-# NOTE: plain structures
+# NOTE: Plain structures
 subtest 'Plain structures' => sub
 {
     my $data = { a => 1, b => [ 1, 2, { c => 'd' } ], e => \'scalar', f => undef, g => "\x{5929}\x{72d7}" };

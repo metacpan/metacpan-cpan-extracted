@@ -1,48 +1,39 @@
 ---
-abstract: 'Alien package to find, and build if necessary XGBoost dynamic library'
+abstract: 'Find or build XGBoost C library for Perl'
 author:
-  - 'Pablo Rodríguez González <pablo.rodriguez.gonzalez@gmail.com>'
+  - 'Pablo Rodriguez <pablo.rodriguez.gonzalez@gmail.com>'
+  - 'C.J. Collier <cjac@google.com>'
 build_requires:
-  Alien::Build: '1.04'
   Alien::Build::MM: '0.32'
-  ExtUtils::MakeMaker: '6.52'
-  FFI::CheckLib: '0'
-  FFI::Platypus: '0'
-  Path::Tiny: '0'
-  Sys::Info: '0'
-  Test2::V0: '0'
   Test::Alien: '0'
-  Test::Most: '0'
-  utf8: '0'
+  Test::More: '0.96'
 configure_requires:
-  Alien::Build: '0.32'
   Alien::Build::MM: '0.32'
   Alien::Build::Plugin::Build::CMake: '0.99'
-  Alien::git: '0'
   ExtUtils::MakeMaker: '6.52'
-  FFI::CheckLib: '0'
-  FFI::Platypus: '0'
-  Path::Tiny: '0'
-  Sys::Info: '0'
 dynamic_config: 1
-generated_by: 'Dist::Zilla version 6.008, CPAN::Meta::Converter version 2.150005'
-license: apache
+generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
   version: '1.4'
 name: Alien-XGBoost
+no_index:
+  directory:
+    - t
+    - inc
 requires:
-  Alien::Base: '0'
-  Alien::Build: '1.04'
-  Alien::cmake3: '0'
-  Alien::git: '0'
-  base: '0'
-  perl: '5.008'
-  strict: '0'
-  warnings: '0'
+  Alien::Base: '0.038'
+  Alien::Build: '0.25'
 resources:
-  bugtracker: https://github.com/pablrod/p5-Alien-XGBoost/issues
-  homepage: https://github.com/pablrod/p5-Alien-XGBoost
-  repository: https://github.com/pablrod/p5-Alien-XGBoost.git
-version: '0.05'
-x_serialization_backend: 'YAML::Tiny version 1.69'
+  bugtracker: https://github.com/PDLPorters/Alien-XGBoost/issues
+  repository: https://github.com/PDLPorters/Alien-XGBoost.git
+version: '0.051'
+x_alienfile:
+  generated_by: 'Alien::Build::MM version 2.88'
+  requires:
+    share:
+      Alien::cmake3: '0.02'
+      Config: '0'
+    system: {}
+x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

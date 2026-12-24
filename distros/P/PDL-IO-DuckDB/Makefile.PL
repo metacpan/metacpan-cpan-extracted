@@ -5,18 +5,16 @@ use ExtUtils::MakeMaker;
 use PDL::Core::Dev;
 
 sub _probe_duckdb {
-    my $use_sys = $ENV{PDL_USE_SYSTEM_LIBS};
     if (system('pkg-config', '--exists', 'duckdb') == 0) {
         my $cf = `pkg-config --cflags duckdb`;
         my $lb = `pkg-config --libs duckdb`;
         chomp($cf, $lb);
         return ($cf, $lb, 1) if $? == 0 && length($lb);
     }
-    if ($use_sys || -f '/usr/include/duckdb.h') {
+    if (-f '/usr/include/duckdb.h') {
         for my $inc ('/usr/include', '/usr/local/include') {
             return ('-I' . $inc, '-lduckdb', 1) if -f $inc . '/duckdb.h';
         }
-        die 'PDL_USE_SYSTEM_LIBS set but system DuckDB header (duckdb.h) not found; install libduckdb-dev' if $use_sys;
     }
     if (eval { require Alien::DuckDB; 1 }) {
         return (Alien::DuckDB->cflags // '', Alien::DuckDB->libs // '-lduckdb', 0);
@@ -35,7 +33,7 @@ WriteMakefile(
     LICENSE            => 'perl_5',
     MIN_PERL_VERSION   => '5.010',
     CONFIGURE_REQUIRES => {
-        ($ENV{PDL_USE_SYSTEM_LIBS} ? () : ('Alien::DuckDB' => '0.011')),
+        'Alien::DuckDB'       => '0.011',
         'ExtUtils::MakeMaker' => '0',
         'PDL'                 => '2.093',
     },

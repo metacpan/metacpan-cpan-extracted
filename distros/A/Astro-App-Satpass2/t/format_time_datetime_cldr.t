@@ -49,7 +49,7 @@ call_m( format_datetime => DATE_TIME_FORMAT, $time, 1,
     '2011/04/01 00:01:00', 'Explicit GMT time, rounded to minute' );
 
 SKIP: {
-    check_datetime_timezone_local() 
+    check_datetime_timezone_local()
 	or skip 'Cannot determine local time zone', 1;
 
     call_m( format_datetime => q<'%{calendar_name}'>, 1,

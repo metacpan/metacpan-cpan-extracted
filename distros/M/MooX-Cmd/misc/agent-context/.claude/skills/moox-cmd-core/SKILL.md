@@ -55,7 +55,7 @@ the framework and needs a `Changes` entry and a test that pins it.
 `command_args` (ro) — the arguments left after the command words were consumed.
 `command_chain` (ro) — the instantiated chain, application first, deepest command
 last; `command_chain_end` (lazy) — its last element. `command_name` (ro) — the
-name of the command that was matched. `command_commands` (lazy) — hashref of
+name of the subcommand matched below this object, `undef` on the deepest command. `command_commands` (lazy) — hashref of
 command name → command package. `command_base` (lazy) — the search prefix for
 command classes.
 `command_execute_method_name` (lazy) — `execute`; `command_execute_return_method_name`
@@ -142,11 +142,12 @@ command** is the only one whose `execute` runs.
 
 ## Tests
 
-`t/` holds eight files: `00-load.t` (the modules load), `01-simple.t` (the chain
+`t/` holds ten files: `00-load.t` (the modules load), `01-simple.t` (the chain
 and the execute contract), `02-moox-options.t` (the creation chain with
 `MooX::Options`), `03-params.t`, `04-moox-configfromfile.t`, `05-text-abbrev.t`,
-`06-abbrev-configfromfile.t` and `07-optional-deps.t`. The applications live under `t/lib/`, the
+`06-abbrev-configfromfile.t`, `07-optional-deps.t`, `08-execute-from-new.t` (commands which do
+not run from the constructor) and `09-args.t` (the arguments arrive as given). The applications live under `t/lib/`, the
 config fixtures under `etc/`. `prove -lr t/` runs the suite, `prove -lr xt/` the
 author tests (perlcritic, pod coverage, changes, kwalitee, perltidy). The tests of
 the optional roles skip when their dependency is absent; a skip is a hole in the
-coverage, not a pass. CI runs both on Perl 5.30, 5.38 and 5.40.
+coverage, not a pass. CI runs `t/` on Perl 5.12, 5.30, 5.38 and 5.40 and `xt/` on Perl 5.30, 5.38 and 5.40.

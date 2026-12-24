@@ -1,5 +1,11 @@
 Revision history for PDL-IO-Safetensors
 
+0.018  2026-12-24
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+    - chore: add missing files to MANIFEST
+    - feat: wire hdr->{logical_dtype} in rsafetensors, dtypes map in wsafetensors, and reject PDL_IND
+    - feat: add low-precision logical_dtype map and upcast_float option to rsafetensors
+
 0.016  2026-12-11
         - Trim filler wording in documentation.
 

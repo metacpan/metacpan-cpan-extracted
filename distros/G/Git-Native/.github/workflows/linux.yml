@@ -31,16 +31,16 @@ jobs:
       # TLS + ref-listing path end-to-end. No token needed.
       TEST_GIT_NATIVE_HTTPS_URL: https://github.com/getty/p5-www-chain.git
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Git::Libgit2 and Alien::Libgit2 are on CPAN, but CI builds them from
       # the sibling repos' HEAD so a fix here is exercised before its release.
       - name: Checkout Alien::Libgit2
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: getty/p5-alien-libgit2
           path: vendor/alien-libgit2
       - name: Checkout Git::Libgit2
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: getty/p5-git-libgit2
           path: vendor/git-libgit2
@@ -55,12 +55,12 @@ jobs:
             libgit2-dev pkg-config git
       - name: Install Dist::Zilla
         env:
-          PERL_CPANM_OPT: --mirror http://cpan.metacpan.org --mirror-only
+          PERL_CPANM_OPT: --mirror https://cpan.metacpan.org --mirror-only
         run: cpanm -nq Dist::Zilla
       - name: Install Alien::Libgit2 from sibling repo
         working-directory: vendor/alien-libgit2
         env:
-          PERL_CPANM_OPT: --mirror http://cpan.metacpan.org --mirror-only
+          PERL_CPANM_OPT: --mirror https://cpan.metacpan.org --mirror-only
         shell: bash
         run: |
           set -euo pipefail
@@ -70,7 +70,7 @@ jobs:
       - name: Install Git::Libgit2 from sibling repo
         working-directory: vendor/git-libgit2
         env:
-          PERL_CPANM_OPT: --mirror http://cpan.metacpan.org --mirror-only
+          PERL_CPANM_OPT: --mirror https://cpan.metacpan.org --mirror-only
         shell: bash
         run: |
           set -euo pipefail
@@ -78,7 +78,7 @@ jobs:
           dzil listdeps --author --missing | cpanm -nq
           dzil install
       - name: dzil test
-        uses: Getty/p5-dist-zilla-pluginbundle-author-getty/.github/actions/dzil-test@main
+        uses: Getty/p5-dist-zilla-pluginbundle-author-getty/.github/actions/dzil-test@v1
 
   # The debian jobs install Alien::Libgit2 and Git::Libgit2 from the sibling
   # repos' HEAD, so they never resolve the dependency chain from CPAN: a
@@ -96,7 +96,7 @@ jobs:
     env:
       TEST_GIT_NATIVE_HTTPS_URL: https://github.com/getty/p5-www-chain.git
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Fix safe.directory
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Install build prerequisites
@@ -106,11 +106,11 @@ jobs:
             libgit2-dev pkg-config git
       - name: Install Dist::Zilla
         env:
-          PERL_CPANM_OPT: --mirror http://cpan.metacpan.org --mirror-only
+          PERL_CPANM_OPT: --mirror https://cpan.metacpan.org --mirror-only
         run: cpanm -nq Dist::Zilla
       - name: Install prerequisites from CPAN only
         env:
-          PERL_CPANM_OPT: --mirror http://cpan.metacpan.org --mirror-only
+          PERL_CPANM_OPT: --mirror https://cpan.metacpan.org --mirror-only
         shell: bash
         run: |
           set -euo pipefail
@@ -119,4 +119,4 @@ jobs:
           # cpanfile floor; cpanm then fails if CPAN cannot satisfy it.
           dzil listdeps --author --missing | cpanm -nq
       - name: dzil test
-        uses: Getty/p5-dist-zilla-pluginbundle-author-getty/.github/actions/dzil-test@main
+        uses: Getty/p5-dist-zilla-pluginbundle-author-getty/.github/actions/dzil-test@v1

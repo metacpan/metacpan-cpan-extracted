@@ -8,7 +8,7 @@ use warnings;
 use Astro::App::Satpass2::FormatValue;
 use Astro::App::Satpass2::Utils qw{ has_method @CARP_NOT };
 
-our $VERSION = '0.059';
+our $VERSION = '0.060';
 
 sub new {
     my ( $class, $info ) = @_;

@@ -1,5 +1,33 @@
 Revision history for Alien-Libgit2
 
+0.004     2026-12-23 16:36:36Z
+  - Requires perl 5.20 or newer.
+  - On Strawberry Perl the share build finds the OpenSSL and libssh2 that
+    come with that perl, also with a cmake from Alien::cmake3; before, it
+    stopped saying the OpenSSL files were missing.
+  - The share build works with Alien::Build before 2.59, as older Strawberry
+    Perls ship it, instead of failing on "No property .install.prefix".
+  - When the OpenSSL check of the share build fails, what cmake said is in the
+    build log, and the message says whether cmake looked and found nothing.
+  - Declares everything the alienfile and the tests load: parent, Path::Tiny
+    for configure, and the modules the tests use.
+  - The share build no longer needs libssh2 development files on the host:
+    without a libssh2 that cmake or pkg-config finds, it builds the bundled
+    libssh2 1.11.1 (static, private, linked into libgit2) and keeps the ssh
+    transport on the libssh2 backend. A libssh2 on the host is used as before.
+  - The share build passes cmake the generator matching the make of this perl.
+    On Strawberry Perl cmake had picked Ninja, so the build died with "No
+    targets specified and no makefile found" after a successful configure.
+  - A host without OpenSSL development files now gets a plain message saying
+    what is needed instead of a cmake configure error.
+  - cflags and libs are set when the share build used the bundled libssh2;
+    before, both came back empty and nothing could compile against git2.h.
+    t/02-compile.t compiles, links and runs a program against them.
+  - t/01-alien.t checks that the libgit2 it loaded has the https and ssh
+    transports.
+  - cflags and libs are plain -I<dir> and -L<dir> -lgit2 on Windows, so XS
+    modules and probes compile against git2.h there.
+
 0.003     2026-11-17 04:41:05Z
   - The tarball carries the agent context the release was built with under
     misc/agent-context/ (not installed).

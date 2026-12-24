@@ -52,7 +52,7 @@ sub generate {
         $mask = int( sqrt( rand(1024) ) );
         my $i    = quad2int("$o1.$o2.$o3.$o4") & imask($mask);
         my $base = int2quad($i);
-        push( @list, Net::Netmask->new("$base/$mask") );
+        push( @list, Net::Netmask->new2("$base/$mask") );
     }
 
     return @list;

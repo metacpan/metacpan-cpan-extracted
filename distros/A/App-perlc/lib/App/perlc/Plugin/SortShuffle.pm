@@ -108,7 +108,7 @@ L<App::perlc::Plugin>, L<perlc>
 
 =head1 SUPPORT
 
-Report bugs at L<https://github.com/tmhall/perlc/issues>.
+Report bugs at L<https://github.com/tmhall/perlc/issues>.  Report security vulnerabilities as L<https://github.com/tmhall/perlc/security/policy> says.
 
 =head1 SOURCE
 

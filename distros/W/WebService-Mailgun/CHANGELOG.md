@@ -7,6 +7,10 @@ Versions up to 0.17 were released from `Changes`, before this file existed.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-24
+
+- Require Perl 5.24 or later (`use 5.024`). The latest release of Furl (3.17) requires it, so the module could no longer be installed with `cpanm` on 5.20 and 5.22
+
 ## [1.2.0] - 2026-11-26
 
 - Document that Mailgun has deprecated the Events API of `event()` in favor of the Logs API, and point the TODO list at the successors of the deprecated Stats and Tags APIs (Metrics and the new Tags) (#48)
@@ -122,6 +126,7 @@ Versions up to 0.17 were released from `Changes`, before this file existed.
 
 - Original version
 
+[1.3.0]: https://github.com/kan/p5-web-service-mailgun/releases/tag/v1.3.0
 [1.2.0]: https://github.com/kan/p5-web-service-mailgun/releases/tag/v1.2.0
 [1.1.0]: https://github.com/kan/p5-web-service-mailgun/releases/tag/v1.1.0
 [1.0.0]: https://github.com/kan/p5-web-service-mailgun/releases/tag/v1.0.0

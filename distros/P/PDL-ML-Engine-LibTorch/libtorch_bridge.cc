@@ -25,21 +25,33 @@ static void set_err(char* buf, size_t len, const char* msg) {
 
 static torch::ScalarType code_to_torch_dtype(int code) {
   switch (code) {
-    case 0: return torch::kFloat32;
-    case 1: return torch::kFloat64;
-    case 2: return torch::kInt32;
-    case 3: return torch::kInt64;
+    case 0: return torch::kBool;
+    case 1: return torch::kUInt8;
+    case 2: return torch::kInt8;
+    case 3: return torch::kInt32;
+    case 4: return torch::kInt64;
+    case 5: return torch::kFloat8_e4m3fn;
+    case 6: return torch::kFloat16;
+    case 7: return torch::kBFloat16;
+    case 8: return torch::kFloat32;
+    case 9: return torch::kFloat64;
     default: return torch::kFloat32;
   }
 }
 
 static int torch_dtype_to_code(torch::ScalarType st, size_t* elem_sz) {
   switch (st) {
-    case torch::kFloat32: *elem_sz = 4; return 0;
-    case torch::kFloat64: *elem_sz = 8; return 1;
-    case torch::kInt32:   *elem_sz = 4; return 2;
-    case torch::kInt64:   *elem_sz = 8; return 3;
-    default:              *elem_sz = 4; return -1;
+    case torch::kBool:           *elem_sz = 1; return 0;
+    case torch::kUInt8:          *elem_sz = 1; return 1;
+    case torch::kInt8:           *elem_sz = 1; return 2;
+    case torch::kInt32:          *elem_sz = 4; return 3;
+    case torch::kInt64:          *elem_sz = 8; return 4;
+    case torch::kFloat8_e4m3fn:  *elem_sz = 1; return 5;
+    case torch::kFloat16:        *elem_sz = 2; return 6;
+    case torch::kBFloat16:       *elem_sz = 2; return 7;
+    case torch::kFloat32:        *elem_sz = 4; return 8;
+    case torch::kFloat64:        *elem_sz = 8; return 9;
+    default:                     *elem_sz = 4; return -1;
   }
 }
 
@@ -57,14 +69,18 @@ static pdl_torch_tensor* wrap_tensor(torch::Tensor t) {
 }
 
 extern "C" {
-int pdl_torch_has_cuda(void) { return torch::cuda::is_available() ? 1 : 0; }
-int pdl_torch_has_mps(void)  { return torch::hasMPS() ? 1 : 0; }
+int pdl_torch_has_cuda(void) {
+  try { return torch::cuda::is_available() ? 1 : 0; } catch (...) { return 0; }
+}
+int pdl_torch_has_mps(void) {
+  try { return torch::hasMPS() ? 1 : 0; } catch (...) { return 0; }
+}
 void pdl_torch_manual_seed(uint64_t seed) { torch::manual_seed(seed); }
 
-pdl_torch_mod* pdl_torch_load(const char* pt_path, int use_cuda, char* errbuf, size_t errlen) {
+pdl_torch_mod* pdl_torch_load(const char* pt_path, const char* device, char* errbuf, size_t errlen) {
   try {
     auto m = std::make_unique<pdl_torch_mod>();
-    m->device = (use_cuda && torch::cuda::is_available()) ? torch::Device(torch::kCUDA) : torch::Device(torch::kCPU);
+    m->device = parse_device(device);
     m->module = torch::jit::load(pt_path, m->device);
     m->module.eval();
     return m.release();
@@ -128,9 +144,9 @@ int pdl_torch_forward_typed(
 
     size_t elem_sz = 4;
     int ocode = torch_dtype_to_code(out.scalar_type(), &elem_sz);
-    if (ocode < 0) {
+    if (ocode < 0 || (ocode >= 5 && ocode <= 7)) { /* no PDL type for fp8/f16/bf16 */
       out = out.to(torch::kFloat32).contiguous();
-      ocode = 0;
+      ocode = 8;
       elem_sz = 4;
     }
     size_t nbytes = static_cast<size_t>(out.numel()) * elem_sz;
@@ -236,7 +252,7 @@ int pdl_torch_tensor_to_cpu_raw(
     int ocode = torch_dtype_to_code(cpu.scalar_type(), &elem_sz);
     if (ocode < 0) {
       cpu = cpu.to(torch::kFloat32).contiguous();
-      ocode = 0;
+      ocode = 8;
       elem_sz = 4;
     }
     size_t nbytes = static_cast<size_t>(cpu.numel()) * elem_sz;
@@ -270,6 +286,27 @@ pdl_torch_tensor* pdl_torch_tensor_to_device(
       return wrap_tensor(t->t.detach().to(dev).set_requires_grad(true));
     }
     return wrap_tensor(t->t.to(dev));
+  } catch (const std::exception& e) {
+    set_err(errbuf, errlen, e.what());
+    return nullptr;
+  }
+}
+
+pdl_torch_tensor* pdl_torch_tensor_to_dtype(
+    pdl_torch_tensor* t, int dtype,
+    char* errbuf, size_t errlen) {
+  if (!t) { set_err(errbuf, errlen, "tensor handle is null"); return nullptr; }
+  if (dtype < 0 || dtype > 9) { set_err(errbuf, errlen, "unsupported dtype code"); return nullptr; }
+  try {
+    torch::ScalarType st = code_to_torch_dtype(dtype);
+    bool is_float = (st == torch::kFloat16 || st == torch::kBFloat16 ||
+                     st == torch::kFloat32 || st == torch::kFloat64);
+    if (t->t.is_leaf() && t->t.requires_grad()) {
+      torch::Tensor out = t->t.detach().to(st);
+      if (is_float) out.set_requires_grad(true);
+      return wrap_tensor(std::move(out));
+    }
+    return wrap_tensor(t->t.to(st));
   } catch (const std::exception& e) {
     set_err(errbuf, errlen, e.what());
     return nullptr;

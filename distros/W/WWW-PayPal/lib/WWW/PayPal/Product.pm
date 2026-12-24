@@ -5,7 +5,7 @@ package WWW::PayPal::Product;
 use Moo;
 use namespace::clean;
 
-our $VERSION = '0.003';
+our $VERSION = '0.004';
 
 
 has _client => (
@@ -41,7 +41,17 @@ WWW::PayPal::Product - PayPal Catalogs Product entity
 
 =head1 VERSION
 
-version 0.003
+version 0.004
+
+=head1 SYNOPSIS
+
+    my $product = $pp->products->create(
+        name => 'VIP membership', type => 'SERVICE', category => 'SOFTWARE',
+    );
+
+    print $product->id;            # hand this to $pp->plans->create_monthly
+    print $product->name;
+    print $product->type;          # PHYSICAL / DIGITAL / SERVICE
 
 =head1 DESCRIPTION
 
@@ -76,7 +86,7 @@ PayPal merchant category code, e.g. C<SOFTWARE>.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-paypal/issues>.
 
 =head1 CONTRIBUTING
@@ -85,11 +95,11 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =head1 AUTHOR
 
-Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>
+Torsten Raudssus <getty@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2026 by Torsten Raudssus.
+This software is copyright (c) 2026 by Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

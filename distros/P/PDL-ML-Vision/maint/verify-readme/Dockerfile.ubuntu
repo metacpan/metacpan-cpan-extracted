@@ -1,0 +1,12 @@
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y perl cpanminus make pdl \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src/PDL-ML-Vision
+COPY PDL/PDL-ML-Vision/ .
+RUN cpanm --installdeps . \
+ && perl Makefile.PL \
+ && make \
+ && make test \
+ && make install
+RUN perl -MPDL::LiteF -MPDL::ML::Vision::Transforms=resize -e 'my $r = resize(ones(3,8,8), 4, 4); die unless $r->dim(1)==4'

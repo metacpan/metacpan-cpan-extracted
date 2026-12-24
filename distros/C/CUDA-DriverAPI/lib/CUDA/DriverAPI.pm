@@ -2,7 +2,7 @@ package CUDA::DriverAPI;
 use v5.40;
 use Carp ();
 
-our $VERSION = "v0.0.1";
+our $VERSION = "v0.0.2";
 
 use XSLoader;
 XSLoader::load(__PACKAGE__, $VERSION);
@@ -29,11 +29,11 @@ sub device ($class, $ordinal = 0) {
 }
 
 sub device_count ($class) {
-    return _device_count();
+    return CUDA::DriverAPI::Memory::_at_caller(\&_device_count);    # loads the driver
 }
 
 sub driver_version ($class) {
-    my $version = _driver_version();
+    my $version = CUDA::DriverAPI::Memory::_at_caller(\&_driver_version);
     return (int($version / 1000), int($version % 1000 / 10));
 }
 
@@ -51,7 +51,7 @@ __END__
 
 =head1 NAME
 
-CUDA::DriverAPI - CUDA bindings for Perl using CUDA Driver API
+CUDA::DriverAPI - Run CUDA kernels from Perl with the CUDA Driver API and NVRTC
 
 =head1 SYNOPSIS
 
@@ -117,6 +117,11 @@ and L<PDL> ndarrays.
 
 Page-locked host memory for asynchronous copies.
 
+=item L<CUDA::DriverAPI::Memory>
+
+The methods both kinds of buffer share (C<write>, C<read>, the array
+conversions).
+
 =item L<CUDA::DriverAPI::Stream>, L<CUDA::DriverAPI::Event>
 
 Queues of device work that may overlap, and markers in them for ordering and
@@ -157,7 +162,8 @@ The number of CUDA devices.
 =item C<< CUDA::DriverAPI->driver_version >>
 
 The CUDA version the driver supports, as C<($major, $minor)>, e.g.
-C<(13, 0)>.
+C<(13, 0)>. Call it, like every method returning such a pair, in list
+context: in scalar context it returns the minor version only.
 
 =item C<< CUDA::DriverAPI->nvrtc_version >>
 

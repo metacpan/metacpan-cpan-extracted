@@ -2,6 +2,7 @@ use 5.010;
 use strict;
 use warnings;
 use ExtUtils::MakeMaker;
+use PDL::Core::Dev;
 
 WriteMakefile(
     NAME               => 'PDL::IO::Protobuf',
@@ -11,6 +12,7 @@ WriteMakefile(
     LICENSE            => 'perl_5',
     MIN_PERL_VERSION   => '5.010',
     CONFIGURE_REQUIRES => {
+        'PDL'                 => '2.093',
         'ExtUtils::MakeMaker' => '0',
     },
     TEST_REQUIRES => {
@@ -37,3 +39,10 @@ WriteMakefile(
     dist  => { COMPRESS => 'gzip -9f', SUFFIX => 'gz', },
     clean => { FILES => 'PDL-IO-Protobuf-*' },
 );
+
+{
+    package MY;
+    sub postamble {
+        return PDL::Core::Dev->can('pdldoc_add') ? PDL::Core::Dev::pdldoc_add() : '';
+    }
+}

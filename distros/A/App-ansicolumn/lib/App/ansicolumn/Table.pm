@@ -338,10 +338,17 @@ sub expand_table_rows {
 # only, so a column is measured alone, and a column that cannot be
 # widened cannot be later, with less left.
 #
+# When the table does not fit the budget even with the columns cut to
+# $floor, it is fit again without the run-in margin and with the floor
+# of 2, the width of a double-width character.  A column is then as
+# wide as its target, so that the widest columns are cut first: none is
+# cut to 2 while another is 4.  A table which fits is not changed.
+#
 # Only the widths are looked for; the rows are made once at the end.
 #
 sub fit_table_rows {
     my($obj, $rows, $rw, $content, $budget, $overhead, $fixed, $floor, $continued, $ow) = @_;
+    local $obj->{runin} = $obj->{runin};
     my $is_fixed = sub { $fixed and defined $fixed->[$_[0]] };
     # the width of the table, from the widths of the columns
     my $used = sub {
@@ -358,6 +365,12 @@ sub fit_table_rows {
     };
     my $best = $fit->($budget);
     if (defined $budget) {
+	# too narrow for the run-in margin: do without it
+	if ($best->{used} > $budget) {
+	    $obj->{runin} = 0;
+	    $floor = 2;
+	    $best = $fit->($budget);
+	}
 	my $try = $budget;
 	# each round makes the table wider within the budget, or stops
 	while ((my $left = $budget - $best->{used}) > 0) {

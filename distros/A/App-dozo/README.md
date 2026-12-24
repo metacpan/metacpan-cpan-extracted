@@ -7,6 +7,10 @@
 
 dozo - Dôzo, Docker with Zero Overhead
 
+# VERSION
+
+Version 1.05
+
 # SYNOPSIS
 
 dozo -I IMAGE \[ options \] \[ command ... \]
@@ -14,6 +18,8 @@ dozo -I IMAGE \[ options \] \[ command ... \]
     -h, --help         show help
         --version      show version
         --bundle       print a self-contained dozo
+        --upgrade      print the command to upgrade dozo
+        --norc         do not read .dozorc (first option only)
     -d, --debug        debug mode (show full command)
     -x, --trace        trace mode (set -x)
     -q, --quiet        quiet mode
@@ -38,10 +44,6 @@ dozo -I IMAGE \[ options \] \[ command ... \]
     -P, --port=#       port mapping (repeatable)
     -O, --other=#      additional docker options (repeatable)
     -S, --status       show live containers and derived images
-
-# VERSION
-
-Version 1.04
 
 # USAGE
 
@@ -91,10 +93,10 @@ your PATH.
 
 A self-contained single file, which needs no other part of the
 distribution, is attached to each release on GitHub; download it and
-place it in your PATH:
+place it in your PATH.  Do the same to upgrade it, or see **--upgrade**:
 
     curl -fsSLo ~/.local/bin/dozo \
-        https://github.com/tecolicom/App-dozo/releases/download/VERSION/dozo
+        https://github.com/tecolicom/App-dozo/releases/latest/download/dozo
     chmod +x ~/.local/bin/dozo
 
 The same file is made by `dozo --bundle` from an installed **Dôzo**,
@@ -205,6 +207,24 @@ variables as well.
         dozo --bundle > ~/.local/bin/dozo-single
 
     A file made this way prints itself again.
+
+- **--upgrade**
+
+    Print the command to upgrade **dozo**, and exit.  Nothing is changed;
+    give the output to the shell to run it:
+
+        dozo --upgrade | sh
+
+    It is for the single file and for Homebrew.  How **dozo** was installed
+    cannot be told otherwise, and the output is then only comments.  The
+    newest version is not looked up.
+
+- **--norc**
+
+    Do not read any `.dozorc`.  This has to be the first option on the
+    command line, and is an error anywhere else, including in `.dozorc`.
+    To give it to **dozo** called by another command, set `DOZO_NORC`.
+    See ["CONFIGURATION FILE"](#configuration-file).
 
 - **-d**, **--debug**
 
@@ -685,6 +705,12 @@ You can use any command line option in the configuration file:
     -E CUSTOM_VAR=value
     -V /data:/data
 
+None of them is read with **--norc** as the first option, or with the
+environment variable `DOZO_NORC` (see ["Configuration Variables"](#configuration-variables)):
+
+    dozo --norc -I alpine ls
+    DOZO_NORC=1 make test
+
 Lines starting with `#` are treated as comments.  A `#` in the middle
 of a line does **not** start a comment, and a trailing comment is not
 supported.
@@ -796,6 +822,19 @@ unless **--no-secrets** is given
     Specifies the default Docker image used when `-D` (`--default`) option
     is given. If not set, `tecolicom/xlate` is used, which resolves to its
     `latest` tag.
+
+- `DOZO_NORC`
+
+    When set to anything but `0` or an empty string, no `.dozorc` is
+    read, as with **--norc**.  Use this when **dozo** is called by another
+    command, such as `make`.  It is not passed to the container.
+
+- `GETOPTEX_NO_USER_SETTINGS`
+
+    The variable of [Getopt::EX](https://metacpan.org/pod/Getopt%3A%3AEX), which stops the startup files of
+    commands: `1` or `*` for all of them, or a list of names separated
+    by spaces or commas.  No `.dozorc` is read when it is for all, or has
+    `dozo` in the list.
 
 ## Inherited Variables
 

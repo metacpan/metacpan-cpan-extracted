@@ -7,7 +7,7 @@ use Carp qw(croak);
 use WWW::PayPal::Product;
 use namespace::clean;
 
-our $VERSION = '0.003';
+our $VERSION = '0.004';
 
 
 has client => (
@@ -47,7 +47,10 @@ sub create {
     for my $k (qw(description category image_url home_url id)) {
         $body{$k} = $args{$k} if defined $args{$k};
     }
-    my $data = $self->call_operation('catalogs.products.create', body => \%body);
+    my $data = $self->call_operation('catalogs.products.create',
+        body => \%body,
+        (defined $args{request_id} ? (request_id => $args{request_id}) : ()),
+    );
     return $self->_wrap($data);
 }
 
@@ -85,7 +88,7 @@ WWW::PayPal::API::Products - PayPal Catalogs Products API (v1)
 
 =head1 VERSION
 
-version 0.003
+version 0.004
 
 =head1 SYNOPSIS
 
@@ -111,6 +114,8 @@ create a product once at setup time and reuse it.
     );
 
 Creates a product. C<type> is one of C<PHYSICAL>, C<DIGITAL>, C<SERVICE>.
+Accepts an optional C<request_id> (C<PayPal-Request-Id> header) for
+idempotent, retry-safe creation.
 
 =head2 get
 
@@ -126,7 +131,7 @@ Returns an ArrayRef of L<WWW::PayPal::Product>.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-paypal/issues>.
 
 =head1 CONTRIBUTING
@@ -135,11 +140,11 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =head1 AUTHOR
 
-Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>
+Torsten Raudssus <getty@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2026 by Torsten Raudssus.
+This software is copyright (c) 2026 by Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

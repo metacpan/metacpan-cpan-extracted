@@ -3,22 +3,10 @@
 #include "pdl.h"
 #include "pdlcore.h"
 #include "asa.h"
+#include "params.h"
 
 #define PDL PDL_Opt_NonLinear
 extern Core *PDL;
-
-typedef int logical;
-typedef logical integer;
-typedef logical ftnlen;
-#ifdef __cplusplus
-typedef float (*paramf)(...);
-typedef double (*paramd)(...);
-typedef void (*paramv)(...);
-#else
-typedef float (*paramf)();
-typedef double (*paramd)();
-typedef void (*paramv)();
-#endif
 
 pdl    *pdl1, *pdl2, *pdl3, *pdl4, *pdl5;
 SV    *sv_pdl1, *sv_pdl2, *sv_pdl3, *sv_pdl4, *sv_pdl5;
@@ -31,6 +19,7 @@ void dpdl4_wrapper(
 		PDL_Indx p, double *d)
 {
 
+   dTHX;
    dSP ;
 
    int ret ;
@@ -106,6 +95,7 @@ void fpdl4_wrapper(
 		PDL_Indx p, float *d)
 {
 
+   dTHX;
    dSP ;
 
    int ret ;
@@ -178,6 +168,7 @@ void fpdl4_wrapper(
 SV*   doubler_function;
 double np_wrapper(integer *n, double *p)
 {
+   dTHX;
    dSP ;
 
    int pret;
@@ -217,6 +208,7 @@ SV   *tensor_hess_function, *tensor_f_function, *tensor_grad_function;
 
 void tensor_f_wrapper(integer *n, double *x, double *f)
 {
+   dTHX;
    dSP ;
 
    int pret;
@@ -265,6 +257,7 @@ void tensor_f_wrapper(integer *n, double *x, double *f)
 
 void tensor_grad_wrapper(integer *n, double *x, double *g)
 {
+   dTHX;
    dSP ;
 
    int pret;
@@ -309,6 +302,7 @@ void tensor_grad_wrapper(integer *n, double *x, double *g)
 
 void tensor_hess_wrapper(integer *nr, integer *n, double *x, double *hx)
 {
+   dTHX;
    dSP ;
 
    int pret;
@@ -356,6 +350,7 @@ void tensor_hess_wrapper(integer *nr, integer *n, double *x, double *hx)
 int lbfgs_wrapper(PDL_Indx n, double *a, double *b, double *c, SV *lbfgs_func)
 {
 
+   dTHX;
    dSP ;
 
    int pret, ret;
@@ -420,6 +415,7 @@ int lbfgs_wrapper(PDL_Indx n, double *a, double *b, double *c, SV *lbfgs_func)
 int lbfgs_diag_wrapper(PDL_Indx n, double *a, double *b, SV *lbfgs_diag_func)
 {
 
+   dTHX;
    dSP ;
 
    int pret,ret ;
@@ -470,6 +466,7 @@ int lbfgs_diag_wrapper(PDL_Indx n, double *a, double *b, SV *lbfgs_diag_func)
 int lbfgsb_wrapper(PDL_Indx n , double *a, double *b, double *c, integer *d, double *e, SV *lbfgsb_func)
 {
 
+   dTHX;
    dSP ;
 
    int ret ;
@@ -556,6 +553,7 @@ SV   *npg_pgrad_function, *npg_f_function, *npg_grad_function;
 
 void npg_f_wrapper(integer *n, double *x, double *f, integer *inform)
 {
+   dTHX;
    dSP ;
 
    int pret;
@@ -606,6 +604,7 @@ void npg_f_wrapper(integer *n, double *x, double *f, integer *inform)
 
 void npg_pgrad_wrapper(integer *n, double *x, integer *inform)
 {
+   dTHX;
    dSP ;
 
    int pret;
@@ -645,6 +644,7 @@ void npg_pgrad_wrapper(integer *n, double *x, integer *inform)
 
 void npg_grad_wrapper(integer *n, double *x, double *g, integer *inform)
 {
+   dTHX;
    dSP ;
 
    int pret;
@@ -694,6 +694,7 @@ void npg_grad_wrapper(integer *n, double *x, double *g, integer *inform)
 SV   *lm_function;
 void lm_wrapper(integer *n, double *x, double *f, double *g)
 {
+   dTHX;
    dSP ;
 
    int pret;
@@ -749,6 +750,7 @@ void lm_wrapper(integer *n, double *x, double *f, double *g)
 SV*   hooke_function;
 double hooke_wrapper(int n, double *p)
 {
+   dTHX;
    dSP ;
 
    int pret;
@@ -785,6 +787,7 @@ double hooke_wrapper(int n, double *p)
 SV   *gencanf_function;
 void gencanf_wrapper(integer *n, double *x, double *f, integer *inform)
 {
+   dTHX;
    dSP ;
 
    int pret;
@@ -832,6 +835,7 @@ void gencanf_wrapper(integer *n, double *x, double *f, integer *inform)
 SV   *gencang_function;
 void gencang_wrapper(integer *n, double *x, double *g, integer *inform)
 {
+   dTHX;
    dSP ;
 
    int pret;
@@ -880,6 +884,7 @@ void gencang_wrapper(integer *n, double *x, double *g, integer *inform)
 SV   *gencanh_function;
 void gencanh_wrapper(integer *nind, integer *ind, integer *n, double *x, double *d, double *hd,integer *inform)
 {
+   dTHX;
    dSP ;
 
    int pret;
@@ -956,6 +961,7 @@ double asa_wrapper (double *x,
                int *parameter_int_real,
                int *cost_flag, int *exit_code, USER_DEFINES * USER_OPTIONS)
 {
+   dTHX;
    dSP ;
 
    int pret;
@@ -989,7 +995,8 @@ double asa_wrapper (double *x,
    return ret;
 }
 
-void select_init() {
+void select_init(void) {
+   dTHX;
    pdl1 = PDL->pdlnew();
    pdl2 = PDL->pdlnew();
    pdl3 = PDL->pdlnew();

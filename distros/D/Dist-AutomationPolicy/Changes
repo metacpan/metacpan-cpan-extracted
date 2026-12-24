@@ -1,8 +1,21 @@
 Revision history for Dist-AutomationPolicy:
 
+v0.2.3    2026-12-23 16:48:35+00:00 Europe/London
+  [Security]
+  - Changed from_json to ignore keys that are not part of the format.
+    This allowed one to set other attributes such as the filename. (CVE-2026-158426)
+
+  [Documentation]
+  - Fixed typos in the Changes file.
+
+  - Added AI_POLICY.md.
+
+  [Toolchain]
+  - Sign release using sigstore.
+
 v0.2.2    2026-05-21 14:23:16+01:00 Europe/London
   [Bug Fixes]
-  - Fix bug when JSON::XS is used as the backend.
+  - Fixed bug when JSON::XS is used as the backend.
 
 v0.2.1    2026-05-17 23:49:02+01:00 Europe/London
   [Enhancements]
@@ -39,4 +52,4 @@ v0.1.1    2026-05-12 12:34:16+01:00 Europe/London
   - Specified the minimum Path::Tiny version for the SYNOPSIS tests.
 
 v0.1.0    2026-05-11 22:09:42+01:00 Europe/London
-  - Initial prototype released to CPAN.  - Initial prototype released to CPAN.
+  - Initial prototype released to CPAN.

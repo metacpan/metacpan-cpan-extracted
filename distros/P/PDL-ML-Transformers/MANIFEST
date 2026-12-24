@@ -1,11 +1,14 @@
 Changes
+lib/PDL/ML/Transformers.pm
+lib/PDL/ML/Transformers/AutoConfig.pm
+lib/PDL/ML/Transformers/AutoProcessor.pm
+lib/PDL/ML/Transformers/AutoTokenizer.pm
+maint/verify-readme/Dockerfile.debian
+maint/verify-readme/Dockerfile.rocky
+maint/verify-readme/Dockerfile.ubuntu
 Makefile.PL
 MANIFEST
 README.md
-lib/PDL/ML/Transformers.pm
-lib/PDL/ML/Transformers/AutoConfig.pm
-lib/PDL/ML/Transformers/AutoTokenizer.pm
-lib/PDL/ML/Transformers/AutoProcessor.pm
 t/00-load.t
 t/01-transformers.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)

@@ -1,7 +1,7 @@
 # ABSTRACT: Find or build libgit2, the linkable Git library
 
 package Alien::Libgit2;
-our $VERSION = '0.003';
+our $VERSION = '0.004';
 use strict;
 use warnings;
 use parent 'Alien::Base';
@@ -20,7 +20,7 @@ Alien::Libgit2 - Find or build libgit2, the linkable Git library
 
 =head1 VERSION
 
-version 0.003
+version 0.004
 
 =head1 SYNOPSIS
 
@@ -68,7 +68,8 @@ on air-gapped hosts.
 
 =item * OpenSSL headers (HTTPS backend)
 
-=item * libssh2 headers (SSH transport)
+=item * libssh2 headers are optional: without them the bundled libssh2 1.11.1
+is built along (static, private) for the SSH transport
 
 =back
 

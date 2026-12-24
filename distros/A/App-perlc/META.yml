@@ -27,7 +27,6 @@ requires:
   Getopt::Long: '2.36'
   JSON::PP: '0'
   List::Util: '0'
-  Moose: '2.0600'
   Pod::Usage: '0'
   YAML::Tiny: '1.57'
   parent: '0.221'
@@ -35,5 +34,5 @@ requires:
 resources:
   bugtracker: https://github.com/tmhall/perlc/issues
   repository: https://github.com/tmhall/perlc.git
-version: '0.057'
+version: '0.059'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

@@ -27,7 +27,8 @@
       },
       "configure" : {
          "requires" : {
-            "ExtUtils::MakeMaker" : "0"
+            "ExtUtils::MakeMaker" : "6.52",
+            "PDL" : "2.093"
          }
       },
       "runtime" : {
@@ -54,6 +55,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-Serve"
       }
    },
-   "version" : "0.015",
+   "version" : "0.016",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

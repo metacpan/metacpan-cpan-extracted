@@ -12,7 +12,6 @@ BEGIN {
         lazy_confess
         lazy_decode_json
         lazy_longmess
-        lazy_realpath
         lib_root_for_module
         natural_sort_cmp
         perl_file_to_pkg
@@ -49,13 +48,6 @@ sub lazy_longmess {
     require Carp;
 
     goto &Carp::longmess;
-}
-
-# Real paths are found at build, never in compile check, so Cwd never loads there
-sub lazy_realpath {
-    require Cwd;
-
-    goto &Cwd::realpath;
 }
 
 # A mistake of the user's: perlc prints it, pointing to --help.  UsageError

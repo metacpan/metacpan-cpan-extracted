@@ -6,9 +6,8 @@ build_requires:
   ExtUtils::MakeMaker: '0'
   Test::More: '0.88'
 configure_requires:
-  ExtUtils::MakeMaker: '0'
-  OpenGL: '0.7004'
-  PDL: '2.096'
+  ExtUtils::MakeMaker: '7.72'
+  PDL: '2.105'
 dynamic_config: 1
 generated_by: 'ExtUtils::MakeMaker version 7.72, CPAN::Meta::Converter version 2.150010'
 license: perl
@@ -21,13 +20,13 @@ no_index:
     - t
     - inc
 requires:
-  OpenGL: '0.7004'
   OpenGL::GLFW: '0.0402'
-  PDL: '2.096'
+  OpenGL::Modern: '0.0403'
+  PDL: '2.105'
 resources:
   IRC: irc://irc.perl.org/#pdl
   bugtracker: https://github.com/PDLPorters/PDL-Graphics-TriD/issues
   homepage: http://pdl.perl.org/
   repository: git://github.com/PDLPorters/PDL-Graphics-TriD.git
-version: '2.102'
+version: '2.103'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

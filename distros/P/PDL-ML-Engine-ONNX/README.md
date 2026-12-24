@@ -29,10 +29,24 @@ Install Xcode Command Line Tools (`xcode-select --install`), then:
 brew install perl cpanm onnxruntime pkg-config
 ```
 
-#### Windows (`choco`)
+#### Windows (Strawberry Perl + Official Microsoft ONNX Runtime)
+1. Install Strawberry Perl (5.40+ PDL Edition) and download an official Microsoft
+   `onnxruntime-win-x64-*.zip` (or `onnxruntime-win-x64-gpu-*.zip`) release from
+   <https://github.com/microsoft/onnxruntime/releases> into `C:\opt\ort`.
+2. Point `ONNXRUNTIME_ROOT` at the unpacked archive and build:
 ```cmd
-choco install strawberryperl
+set ONNXRUNTIME_ROOT=C:\opt\ort
+set PATH=C:\opt\ort\lib;%PATH%
+cpanm Alien::libonnxruntime
+perl Makefile.PL
+gmake
+gmake test
+gmake install
 ```
+Note: On Windows 11, `PDL::ML::Engine::ONNX` automatically preloads
+`Alien::libonnxruntime`'s `onnxruntime.dll` in `BEGIN` so Microsoft's older
+inbox `C:\Windows\System32\onnxruntime.dll` does not shadow the linked runtime,
+and converts UTF-8 model paths to `wchar_t` for `OrtApi::CreateSession`.
 
 ## Installation
 

@@ -25,7 +25,7 @@ sub from_format {
     return $loader->($class, @args);
 }
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 sub _new_from_factory {
     my ($class, $factory) = @_;

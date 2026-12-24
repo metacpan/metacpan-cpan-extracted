@@ -30,4 +30,20 @@ subtest 'two' => sub {
 	is $second->to_str_unsafe, $second_raw, 'second one roundtrips';
 	};
 
+subtest 'short key' => sub {
+	# the last one has as many characters as the key, but more bytes
+	foreach my $secret ( 'abcdefgh', 'abcd', 'guð' ) {
+		undef $warnings;
+		my @result = $class->new( $secret, { key => 'jkl' } );
+		is scalar @result, 0, 'new returns the empty list';
+		like $warnings, qr/\AKey for \S+ is shorter/, 'saw warning about the key';
+		unlike $warnings, qr/\Q$secret/, 'warning does not show the secret';
+		}
+
+	undef $warnings;
+	my $same = $class->new( 'abc', { key => 'jkl' } );
+	is $same->to_str_unsafe, 'abc', 'key of the same length works';
+	ok ! defined $warnings, 'no warning for a key of the same length';
+	};
+
 done_testing();

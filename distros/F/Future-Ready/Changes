@@ -1,0 +1,10 @@
+# Revision history for Future-Ready
+
+0.001000  2026-12-23
+
+  - Initial release. select_ready returns the original ready Futures in
+    input order, including failed and cancelled Futures.
+  - Borrow inputs by default. Accept disposable inputs with owned and
+    a private timer Future with timeout.
+  - Share one callback per pending source across repeated waits and
+    detach each viewer when its wait ends.

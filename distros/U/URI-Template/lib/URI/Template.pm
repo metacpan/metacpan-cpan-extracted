@@ -3,11 +3,10 @@ package URI::Template;
 use strict;
 use warnings;
 
-our $VERSION = '0.24';
+our $VERSION = '0.25';
 
 use URI;
 use URI::Escape        ();
-use Unicode::Normalize ();
 use overload '""' => \&template;
 
 use Exporter 'import';
@@ -60,13 +59,12 @@ sub _quote {
         return join '',
             map { $_ % 2
                   ? $chunks[$_]
-                  : URI::Escape::uri_escape_utf8( Unicode::Normalize::NFKC($chunks[$_]), $unsafe ) } 0..$#chunks;
+                  : URI::Escape::uri_escape_utf8( $chunks[$_], $unsafe ) } 0..$#chunks;
 
     }
 
     # try to mirror python's urllib quote
-    return URI::Escape::uri_escape_utf8( Unicode::Normalize::NFKC( $val ),
-        $unsafe );
+    return URI::Escape::uri_escape_utf8( $val, $unsafe );
 }
 
 sub _tostring {
@@ -433,6 +431,11 @@ Given a list of key-value pairs or an array ref of values (for
 positional substitution), it will URI escape the values and
 substitute them in to the template. Returns a URI object.
 
+Values are not Unicode-normalized. RFC 6570 (section 1.6) recommends that
+values provided by a user are normalized to Form C before expansion.
+Normalization can change which characters a value contains, so do it (see
+L<Unicode::Normalize>) before validating the value, not after.
+
 =head2 process_to_string( \%vars )
 
 Processes input like the C<process> method, but doesn't inflate the result to a
@@ -447,7 +450,7 @@ shorter, and usefull for quick and easy genrating a nice URI form parameters.
 
 Returns an L<URI> object
 
-=head2 template_process_as_string( $template => \%vars )
+=head2 template_process_to_string( $template => \%vars )
 
 Same as above, but obviously, returns a string.
 
@@ -455,9 +458,9 @@ Same as above, but obviously, returns a string.
 
 =over 4
 
-=item * Brian Cassidy E<lt>bricas@cpan.orgE<gt>
+=item * Brian Cassidy E<lt>brian.cassidy@gmail.comE<gt>
 
-=item * Ricardo SIGNES E<lt>rjbs@cpan.orgE<gt>
+=item * Ricardo SIGNES E<lt>cpan@semiotic.systemsE<gt>
 
 =back
 
@@ -466,6 +469,8 @@ Same as above, but obviously, returns a string.
 =over 4
 
 =item * Theo van Hoesel E<lt>Th.J.v.Hoesel@THEMA-MEDIA.nlE<gt>
+
+=back
 
 =head1 COPYRIGHT AND LICENSE
 

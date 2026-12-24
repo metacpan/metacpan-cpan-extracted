@@ -33,6 +33,10 @@
          "requires" : {
             "Carp" : "0",
             "Encode" : "0",
+            "Tie::Scalar" : "0",
+            "experimental" : "0",
+            "overload" : "0",
+            "parent" : "0",
             "perl" : "5.020"
          }
       },
@@ -56,7 +60,6 @@
          "web" : "https://github.com/briandfoy/string-redactable"
       }
    },
-   "version" : "1.088",
-   "x_extra_modules" : [],
+   "version" : "1.089",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

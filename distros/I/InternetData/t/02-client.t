@@ -49,8 +49,8 @@ subtest 'the API key reaches the wire, and only one way' => sub {
         is_deeply($request->{query}, {}, "$name: never as a query parameter");
         ok(!exists $request->{headers}{'X-Api-Key'}, "$name: nor under a second header");
 
-        # Without a key a lookup answers the basics, which an empty Bearer,
-        # an empty X-Api-Key or apikey= would turn into a 401.
+        # Without a key a lookup answers the basics, and no blank credential goes
+        # out: no empty Bearer, X-Api-Key or apikey=.
         $origin->reset;
         $calls{$name}->(InternetData->new(base_url => $origin->url));
         ($request) = $origin->requests;
@@ -59,8 +59,8 @@ subtest 'the API key reaches the wire, and only one way' => sub {
 };
 
 subtest 'a keyless client builds and sends no credential at all' => sub {
-    # Today every endpoint is licensed, so a keyless client only ever gets a
-    # 401. It still has to BUILD, because a database offered without a license
+    # Every database endpoint is licensed, so a keyless client gets a 401 from
+    # each. It still has to BUILD, because a database offered without a license
     # would need exactly this client - and an empty key is what an unset
     # `${{ secrets.X }}` interpolates to, where `Bearer ` is worse than nothing.
     my $origin = InternetDataTest::Origin->new(sub {

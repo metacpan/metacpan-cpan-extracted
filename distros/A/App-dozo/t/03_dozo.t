@@ -34,6 +34,7 @@ my $dozo = File::Spec->rel2abs('script/dozo');
 # Use empty temp dir to avoid reading any .dozorc (HOME, git top, cwd)
 my $empty_home = tempdir(CLEANUP => 1);
 $ENV{HOME} = $empty_home;
+delete @ENV{qw(DOZO_NORC GETOPTEX_NO_USER_SETTINGS)};
 chdir $empty_home or die "Cannot chdir to $empty_home: $!";
 
 # Check if dozo exists
@@ -46,6 +47,10 @@ subtest 'help option' => sub {
     like($out, qr/--image/, '--help shows --image option');
     like($out, qr/--live/, '--help shows --live option');
     like($out, qr/--kill/, '--help shows --kill option');
+    like($out, qr/\A\ndozo - .*\n\nVersion \d/, 'the name and the version first');
+    unlike($out, qr/^(NAME|VERSION|SYNOPSIS|USAGE|=)/m, 'no headings');
+    unlike($out, qr/When executed without arguments/, 'no USAGE');
+    unlike($out, qr/^\s*\z/m, 'no empty line at the end');
 };
 
 # Test: missing image error
@@ -96,6 +101,82 @@ subtest '.dozorc parsing' => sub {
     $out = `$dozo echo test 2>&1`;
     like($out, qr/image.*must be specified/i, '.dozorc with quoted args is parsed without error');
     unlike($out, qr/xargs|error|unterminated/i, 'no parsing error for quoted args');
+};
+
+# Test: --upgrade prints a command for the way dozo is installed
+subtest '--upgrade' => sub {
+    my $dir = Cwd::abs_path(tempdir(CLEANUP => 1));
+    system("mkdir -p '$dir/a b' $dir/Cellar/app-dozo/1/bin $dir/bin $dir/stub") == 0 or die;
+    my $f = "$dir/a b/dozo";
+    system("$dozo -q --bundle > '$f'; chmod +x '$f'; cp $dozo $dir/Cellar/app-dozo/1/bin/dozo") == 0 or die;
+    symlink '../Cellar/app-dozo/1/bin/dozo', "$dir/bin/dozo" or die;
+
+    is(`$dir/bin/dozo --upgrade 2>&1`, "brew upgrade app-dozo\n", 'Homebrew');
+    my $out = `$dozo --upgrade 2>&1`;
+    like($out, qr/^# \Q$dozo\E: upgrade it in the way/, 'another way');
+    unlike($out, qr/^[^#]/m, '... only comments');
+
+    $out = `'$f' --upgrade 2>&1`;
+    like($out, qr{^curl .* https://github\.com/tecolicom/App-dozo/releases/latest/download/dozo &&$}m, 'the single file');
+    open my $fh, '>', "$dir/stub/curl" or die;
+    print $fh qq{#!/bin/sh\n[ "\$FAIL" ] && exit 22\necho 'echo new' > "\$3"\n};
+    close $fh; chmod 0755, "$dir/stub/curl";
+    local $ENV{PATH} = "$dir/stub:$ENV{PATH}";
+    { local $ENV{FAIL} = 1; system("'$f' --upgrade | sh") }
+    like(`'$f' --version`, qr/^\d/, '... left as it is when curl fails');
+    is(system("'$f' --upgrade | sh"), 0, '... run by sh');
+    is(`sh '$f'`, "new\n", '... replaced');
+    ok(-x $f, '... executable');
+};
+
+# Test: --norc and the environment variables which stop .dozorc
+subtest 'no .dozorc' => sub {
+    my $home = tempdir(CLEANUP => 1);
+    my $top  = "$home/top";
+    my $sub  = "$top/sub";
+    mkdir $_ or die for $top, $sub;
+    system("git init -q $top") == 0 or die;
+    my $name = 'a';
+    for my $dir ($home, $top, $sub) {
+        open my $fh, '>', "$dir/.dozorc" or die;
+        print $fh "-I alpine -E RC_", $name++, "=1\n";
+    }
+    local $ENV{HOME} = $home;
+    chdir $sub or die;
+    my $run = sub { scalar `$dozo @_ -n -I busybox echo test 2>&1` };
+
+    like($run->(), qr/RC_a=1.*RC_b=1.*RC_c=1/, 'all of them are read');
+    my $out = $run->('--norc');
+    like($out, qr/docker run .*busybox echo test/, '--norc: runs');
+    unlike($out, qr/RC_|dozorc/, '--norc: none is read');
+    for my $v (qw(1 yes)) {
+        local $ENV{DOZO_NORC} = $v;
+        unlike($run->(), qr/RC_|dozorc/, "DOZO_NORC=$v: none is read");
+        unlike($run->('--norc'), qr/RC_|must be/, "DOZO_NORC=$v with --norc");
+    }
+    for my $v ('', 0) {
+        local $ENV{DOZO_NORC} = $v;
+        like($run->(), qr/RC_a=1/, "DOZO_NORC='$v': read");
+    }
+    for my $v ('1', '*', 'dozo', 'nup dozo', 'nup,dozo,greple', "nup\tdozo") {
+        local $ENV{GETOPTEX_NO_USER_SETTINGS} = $v;
+        unlike($run->(), qr/RC_|dozorc/, "GETOPTEX_NO_USER_SETTINGS='$v': none is read");
+    }
+    for my $v ('', 0, 'nup', 'dozo2,mydozo') {
+        local $ENV{GETOPTEX_NO_USER_SETTINGS} = $v;
+        like($run->(), qr/RC_a=1/, "GETOPTEX_NO_USER_SETTINGS='$v': read");
+    }
+
+    $out = `$dozo -q --norc -I alpine echo test 2>&1`;
+    isnt($?, 0, '--norc after another option is an error');
+    like($out, qr/--norc must be the first option/, 'and is told');
+    like(`$dozo --norc -n -I busybox echo --norc 2>&1`, qr/echo --norc$/m,
+         '--norc of the command is left alone');
+    open my $fh, '>', "$sub/.dozorc" or die;
+    print $fh "--norc\n";
+    close $fh;
+    like($run->(), qr/--norc must be the first option/, '--norc in .dozorc is an error');
+    chdir $empty_home or die;
 };
 
 # Test: -V option without colon (same path mount)
@@ -153,7 +234,7 @@ subtest '--bundle' => sub {
     open my $fh, '<', $bundled or die;
     my $text = do { local $/; <$fh> };
     close $fh;
-    like($text, qr/\A#!.*\n# getoptlong\.sh embedded by dozo --bundle\n(?s:.*)^gol_parse \(\)(?s:.*)^# end of getoptlong\.sh\n/m,
+    like($text, qr/\A#!.*\n#\f\n# getoptlong\.sh embedded by dozo --bundle\n(?s:.*)^gol_parse \(\)(?s:.*)^# end of getoptlong\.sh\n/m,
          'getoptlong.sh is inserted after the first line');
     my ($orig) = do { local(@ARGV, $/) = ($dozo); <> };
     my $body = $orig =~ s/\A.*\n//r;

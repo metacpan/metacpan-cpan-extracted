@@ -1,11 +1,11 @@
 # ABSTRACT: A libgit2 repository handle
 
 package Git::Native::Repository;
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo;
 use Carp ();
 use Git::Libgit2 qw(
-  GIT_EMODIFIED GIT_ENOTFOUND GIT_EUNBORNBRANCH GIT_ITEROVER
+  GIT_EINVALIDSPEC GIT_EMODIFIED GIT_ENOTFOUND GIT_EUNBORNBRANCH GIT_ITEROVER
   GIT_OBJECT_ANY GIT_OBJECT_BLOB GIT_OBJECT_TREE
   GIT_OBJECT_COMMIT GIT_OBJECT_TAG
   GIT_OID_MINPREFIXLEN
@@ -19,6 +19,7 @@ use Git::Native::Tree ();
 use Git::Native::TreeBuilder ();
 use Git::Native::Commit ();
 use Git::Native::Config ();
+use Git::Native::Layout ();
 use Git::Native::Index ();
 use Git::Native::Signature ();
 use Git::Native::Oid ();
@@ -95,6 +96,16 @@ sub reference_set_target {
 
 sub reference_delete {
   my ( $self, $name ) = @_;
+  # git_reference_remove does not validate the name: an invalid one such as
+  # refs/heads/a..b reports success like an absent ref. An absent but valid
+  # ref stays a no-op; an invalid name is a caller's bug and throws (k50).
+  my $vrc = Git::Libgit2::FFI::git_reference_name_is_valid( \my $valid, $name // '' );
+  check_rc $vrc;
+  Git::Native::Error->throw(
+    code    => GIT_EINVALIDSPEC,
+    klass   => 4,    # GIT_ERROR_REFERENCE
+    message => "the given reference name '" . ( $name // '' ) . "' is not valid",
+  ) unless $valid;
   check_rc Git::Libgit2::FFI::git_reference_remove( $self->_handle, $name );
   return $self;
 }
@@ -176,11 +187,19 @@ sub reference_symbolic_create {
 
 sub blob_create_frombuffer {
   my ( $self, $content ) = @_;
+  # A blob is bytes. Work on a copy so the caller's scalar keeps its flag, and
+  # downgrade it so the buffer handed over holds one byte per character; the
+  # size passed on is the one scalar_to_buffer reports for that very buffer.
+  my $bytes = $content;
+  utf8::downgrade( $bytes, 1 )
+    or Carp::croak(
+      'blob_create_frombuffer: wide character in content, '
+      . 'encode it to bytes first' );
   my $raw = "\0" x 20;
-  my ($oid_p)     = scalar_to_buffer($raw);
-  my ($content_p) = scalar_to_buffer($content);
+  my ($oid_p) = scalar_to_buffer($raw);
+  my ( $content_p, $content_len ) = scalar_to_buffer($bytes);
   check_rc Git::Libgit2::FFI::git_blob_create_from_buffer(
-    $oid_p, $self->_handle, $content_p, length($content),
+    $oid_p, $self->_handle, $content_p, $content_len,
   );
   return Git::Native::Oid->from_raw($raw);
 }
@@ -330,8 +349,8 @@ sub commit_create {
     );
   }
   else {
-    # Pack pointer array. Each pointer is a 64-bit value on x86_64.
-    my $parents_buf = pack 'J*', @parent_handles;
+    # Pack the pointer array, each pointer at the platform's pointer width.
+    my $parents_buf = join '', map { Git::Native::Layout::pack_ptr($_) } @parent_handles;
     my ($parents_p) = scalar_to_buffer($parents_buf);
     check_rc Git::Libgit2::FFI::git_commit_create(
       $oid_p, $self->_handle, $args{update_ref},
@@ -530,8 +549,9 @@ sub tag_delete {
 
 sub tag_names {
   my ( $self, %opts ) = @_;
-  # git_strarray on stack: {char **strings; size_t count} = 16 bytes.
-  my $buf = "\0" x 16;
+  # git_strarray on stack: {char **strings; size_t count}.
+  my $l   = Git::Native::Layout::default();
+  my $buf = "\0" x $l->{strarray_size};
   my ($p) = FFI::Platypus::Buffer::scalar_to_buffer($buf);
   if ( $opts{pattern} ) {
     check_rc Git::Libgit2::FFI::git_tag_list_match( $p, $opts{pattern}, $self->_handle );
@@ -539,8 +559,10 @@ sub tag_names {
   else {
     check_rc Git::Libgit2::FFI::git_tag_list( $p, $self->_handle );
   }
-  # Unpack strings ptr (at offset 0) and count (at offset 8).
-  my ( $strings_ptr, $count ) = unpack 'Q Q', $buf;
+  # Strings ptr at offset 0, count (a size_t) behind it.
+  my $strings_ptr = Git::Native::Layout::unpack_ptr( substr $buf, 0, $l->{ptr_size} );
+  my $count       = Git::Native::Layout::unpack_ptr(
+    substr( $buf, $l->{strarray_count}, $l->{size_t_size} ) );
   my @names;
   if ( $count > 0 && $strings_ptr ) {
     my $ffi = Git::Libgit2::FFI::ffi();
@@ -634,7 +656,7 @@ Git::Native::Repository - A libgit2 repository handle
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -758,7 +780,10 @@ Delete a reference by full name and return the repository. B<Idempotent>:
 deleting a reference that does not exist succeeds, exactly like
 C<git update-ref -d>. That is deliberately unlike C<reference> and C<tag>,
 which throw C<is_not_found> for something missing — so a successful
-C<reference_delete> is no evidence the reference was ever there.
+C<reference_delete> is no evidence the reference was ever there. A name that
+is not a valid reference name at all (C<refs/heads/a..b>) is a different
+matter: it throws a L<Git::Native::Error> for which C<is_invalid_spec> is
+true, rather than passing as a no-op delete.
 
 =head2 head
 
@@ -876,6 +901,11 @@ same way as C<blob>.
 
 Write a blob straight from a Perl scalar into the object database and return
 its L<Git::Native::Oid>. Index and working directory are untouched.
+
+A blob is bytes: every character of C<$content> is stored as one byte, whether
+or not Perl's UTF-8 flag is set on the string. A character above C<0xFF> has no
+single-byte form, so the method croaks rather than guess an encoding - encode
+text yourself (C<Encode::encode('UTF-8', $text)>) before storing it.
 
 =head2 tree_builder
 
@@ -1109,11 +1139,19 @@ C<Git::Native E<lt>unconfigured@example.invalidE<gt>> rather than failing, so
 C<commit_create> and C<tag_create> still work in an unconfigured environment.
 Pass an explicit C<author> / C<tagger> where that placeholder would be wrong.
 
+=head1 SEE ALSO
+
+L<Git::Native>, L<Git::Native::Reference>, L<Git::Native::Branch>,
+L<Git::Native::Tag>, L<Git::Native::Commit>, L<Git::Native::Tree>,
+L<Git::Native::TreeBuilder>, L<Git::Native::Blob>, L<Git::Native::Index>,
+L<Git::Native::Config>, L<Git::Native::Remote>, L<Git::Native::Revwalker>,
+L<Git::Native::Signature>, L<Git::Native::Oid>, L<Git::Native::Error>
+
 =head1 SUPPORT
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-git-native/issues>.
 
 =head1 CONTRIBUTING

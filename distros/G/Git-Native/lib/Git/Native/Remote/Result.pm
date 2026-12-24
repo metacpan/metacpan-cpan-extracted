@@ -1,7 +1,7 @@
 # ABSTRACT: Per-ref outcomes from a Remote fetch or push
 
 package Git::Native::Remote::Result;
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo;
 use Carp ();
 use namespace::clean;
@@ -60,7 +60,7 @@ Git::Native::Remote::Result - Per-ref outcomes from a Remote fetch or push
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -153,11 +153,15 @@ reports all N in C<updated> and is therefore B<not> C<ok> — the check for
 "did anything go wrong" is C<< @{ $result->rejected } >>, and C<ok> answers
 the different question "was this a no-op?".
 
+=head1 SEE ALSO
+
+L<Git::Native::Remote>
+
 =head1 SUPPORT
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-git-native/issues>.
 
 =head1 CONTRIBUTING

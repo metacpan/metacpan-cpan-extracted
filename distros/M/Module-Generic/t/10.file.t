@@ -728,8 +728,8 @@ EOT
     };
 };
 
-# NOTE: standard io
-subtest 'standard io' => sub
+# NOTE: Standard IO
+subtest 'Standard IO' => sub
 {
     ok( defined( &stdin ), 'stdin' );
     ok( defined( &stdout ), 'stdout' );

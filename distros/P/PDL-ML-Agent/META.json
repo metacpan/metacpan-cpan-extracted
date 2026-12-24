@@ -27,7 +27,8 @@
       },
       "configure" : {
          "requires" : {
-            "ExtUtils::MakeMaker" : "0"
+            "ExtUtils::MakeMaker" : "6.52",
+            "PDL" : "2.093"
          }
       },
       "runtime" : {
@@ -48,6 +49,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-Agent"
       }
    },
-   "version" : "0.001",
+   "version" : "0.002",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

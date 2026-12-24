@@ -2,7 +2,7 @@ package CUDA::DriverAPI::Error;
 use v5.40;
 use Carp ();
 
-our $VERSION = "v0.0.1";
+our $VERSION = "v0.0.2";
 
 use overload
     '""'     => sub ($self, @) { return $self->{message} . $self->{location} },
@@ -70,7 +70,8 @@ followed by the caller's file and line, like C<croak>:
     CUDA error at LibraryGetKernel: CUDA_ERROR_NOT_FOUND (500): named symbol not found at script.pl line 12.
 
 Invalid arguments are reported with plain C<croak> messages before any driver
-call is made.
+call is made, and so is a driver that cannot be loaded (see INSTALLATION in
+L<CUDA::DriverAPI>).
 
 =head1 METHODS
 
@@ -95,11 +96,13 @@ C<NVRTC_ERROR_COMPILATION>.
 
 =item C<< $e->description >>
 
-The driver's description of the error, or C<undef> (NVRTC errors).
+The driver's description of the error, or C<undef> for NVRTC errors and when
+the driver cannot describe the code (then C<name> is C<CUresult>).
 
 =item C<< $e->log >>
 
-The compiler log of a failed compile, or C<undef>.
+The compiler or linker log of a failed C<compile> or C<link_code>, or
+C<undef>.
 
 =item C<< $e->message >>
 

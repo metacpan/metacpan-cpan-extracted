@@ -1,0 +1,65 @@
+class TestCase::IO::Pipe {
+  
+  use IO::Pipe;
+  use Go::WaitGroup;
+  use Go;
+  use Fn;
+  
+  static method basic : int () {
+    
+    return Go->start(method : int () {
+      my $results = [1, 1];
+      
+      my $wg = Go->new_wait_group(2);
+      
+      my $pipe = IO::Pipe->new;
+      my $handles = $pipe->handles;
+      
+      # Write to and read back from pipe end 0
+      Go->go([$wg : Go::WaitGroup, $results : int[], $handles : IO::Pipe::End[]] method : void () {
+        
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $out_str = "Hello SPVM Pipe 0\n";
+        $handles->[0]->syswrite(Go->bg, $out_str);
+        
+        my $in_str = (mutable string)new_string_len(length $out_str);
+        my $read_length = $handles->[0]->sysread(Go->bg, $in_str);
+        
+        unless ($read_length == length $out_str && $in_str eq $out_str) {
+          diag "Expected read_length=" . (length $out_str) . " and out_str=" . (dump $out_str) . ", but got read_length=$read_length and in_str=" . (dump $in_str);
+          $results->[0] = 0;
+        }
+      });
+      
+      # Echo data read from pipe end 1
+      Go->go([$wg : Go::WaitGroup, $results : int[], $handles : IO::Pipe::End[]] method : void () {
+        
+        Fn->defer([$wg : Go::WaitGroup] method : void () {
+          $wg->done;
+        });
+        
+        my $in_str = (mutable string)new_string_len(19);
+        my $read_length = $handles->[1]->sysread(Go->bg, $in_str);
+        
+        unless ($read_length > 0) {
+          diag "Expected read_length > 0, but got $read_length";
+          $results->[1] = 0;
+          return;
+        }
+        
+        $handles->[1]->syswrite(Go->bg, $in_str, $read_length);
+      });
+      
+      $wg->wait;
+      
+      unless ($results->[0] && $results->[1]) {
+        return 0;
+      }
+      
+      return 1;
+    });
+  }
+}

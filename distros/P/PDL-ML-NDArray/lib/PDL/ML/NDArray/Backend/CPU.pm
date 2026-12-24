@@ -7,7 +7,7 @@ use constant GELU_SQRT_2_OVER_PI => sqrt(2.0 / 3.14159265358979323846);
 use Carp qw(croak);
 use PDL::Lite;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 sub name            { 'cpu' }
 sub is_available    { 1 }
@@ -122,7 +122,7 @@ sub unary {
 
 sub matmul {
     my ($class, $a, $b) = @_;
-    croak 'matmul requires 2-D tensors' unless $a->ndims == 2 && $b->ndims == 2;
+    croak 'matmul requires 2-D ndarrays' unless $a->ndims == 2 && $b->ndims == 2;
     my $out = ($a x $b)->sever;
     return ($out, sub {
         my ($g) = @_;
@@ -134,7 +134,7 @@ sub matmul {
 
 sub transpose {
     my ($class, $a) = @_;
-    croak 'transpose requires 2-D tensor' unless $a->ndims == 2;
+    croak 'transpose requires 2-D ndarray' unless $a->ndims == 2;
     return ($a->transpose->sever, sub { return ($_[0]->transpose->sever) });
 }
 
@@ -173,7 +173,7 @@ sub softmax {
     my ($class, $a, $dim) = @_;
     my $nd = $a->ndims;
     $dim += $nd if $dim < 0;
-    croak "softmax dim $dim out of range for $nd-D tensor" if $dim < 0 || $dim >= $nd;
+    croak "softmax dim $dim out of range for $nd-D ndarray" if $dim < 0 || $dim >= $nd;
     my $moved = ($dim == 0) ? $a->float : $a->float->mv($dim, 0);
     my $m     = $moved->maximum->dummy(0, 1);
     my $ex    = exp($moved - $m);

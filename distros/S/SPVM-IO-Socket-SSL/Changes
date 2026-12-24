@@ -1,5 +1,9 @@
 Version history for SPVM::IO::Socket::SSL
 
+0.034 2026-12-24
+  [Requirement Changes]
+    - Require SPVM::IO::Socket 0.270.
+    
 0.033 2026-12-23
   [Requirement Changes]
     - Require SPVM::IO 0.268.

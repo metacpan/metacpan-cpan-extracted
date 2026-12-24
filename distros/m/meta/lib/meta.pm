@@ -1,9 +1,9 @@
 #  You may distribute under the terms of either the GNU General Public License
 #  or the Artistic License (the same terms as Perl itself)
 #
-#  (C) Paul Evans, 2023-2025 -- leonerd@leonerd.org.uk
+#  (C) Paul Evans, 2023-2026 -- leonerd@leonerd.org.uk
 
-package meta 0.015;
+package meta 0.016;
 
 use v5.14;
 use warnings;
@@ -75,8 +75,8 @@ can be silenced by
    use meta;
    no warnings 'meta::experimental';
 
-I<Since version 0.005> the various C<can_...>-prefixed variant accessor
-methods print deprecation warnings. They are likely to be removed soon.
+I<Since version 0.016> the various C<can_...>-prefixed variant accessor
+have now been removed.
 
 =cut
 
@@ -87,7 +87,9 @@ methods print deprecation warnings. They are likely to be removed soon.
    $metapkg = meta::get_package( $pkgname );
 
 Returns a metapackage reference representing the given package name, creating
-it if it did not previously exist.
+it if it did not previously exist. If the package is defined by the C<class>
+keyword of Perl 5.38 onwards, this will be an instance of C<meta::class>
+instead.
 
 An alternative to C<< meta::package->get >> in a plain function style.
 
@@ -98,7 +100,8 @@ An alternative to C<< meta::package->get >> in a plain function style.
 I<Since version 0.002.>
 
 Returns a metapackage reference representing the package of the code that
-called the function.
+called the function. If the package is defined by the C<class> keyword of
+Perl 5.38 onwards, this will be an instance of C<meta::class> instead.
 
 Useful for performing meta-programming on the contents of a module during its
 C<BEGIN> or loading time. Equivalent to but more efficient than the following:
@@ -129,7 +132,9 @@ similar.
 I<Since version 0.003_001.>
 
 Returns a metapackage reference representing the given package name, creating
-it if it did not previously exist.
+it if it did not previously exist. If the package is defined by the C<class>
+keyword of Perl 5.38 onwards, this will be an instance of C<meta::class>
+instead.
 
 An alternative to C<meta::get_package> in an object constructor style.
 
@@ -157,10 +162,9 @@ Returns the name of the package being represented.
 Returns a metaglob reference representing the given symbol name within the
 package, if it exists. Throws an exception if not.
 
-=head2 try_get_glob, can_glob
+=head2 try_get_glob
 
    $metaglob = $metapkg->try_get_glob( $name );
-   $metaglob = $metapkg->can_glob( $name );
 
 Similar to L</get_glob> but returns undef if the glob does not exist.
 
@@ -198,10 +202,9 @@ package. The symbol name should include the leading sigil; one of the
 characters C<*>, C<$>, C<@>, C<%> or C<&>. Throws an exception if the symbol
 does not exist.
 
-=head2 try_get_symbol, can_symbol
+=head2 try_get_symbol
 
    $metasym = $metapkg->try_get_symbol( $name );
-   $metasym = $metapkg->can_symbol( $name );
 
 Similar to L</get_symbol> but returns undef if the symbol does not exist.
 
@@ -295,6 +298,19 @@ sub meta::package::list_symbols
    return meta::package::_list_symbols( $self, $sigils );
 }
 
+=head2 list_subroutines
+
+   %sub_metasyms = $metapkg->list_subroutines;
+
+I<Since verison 0.016.>
+
+Returns an even-sized key/value list containing the symbols in the given
+package instance that correspond to named subroutines. Each symbols is
+returned as a pair, with its sigil-prefixed basename first.
+
+Equivalent to C<list_symbols> with the C<sigils> filter set to C<&>, except
+that it may be implemented more efficiently.
+
 =head2 add_named_sub
 
    $metasub = $metapkg->add_named_sub( $name, $code );
@@ -310,6 +326,41 @@ Note that C<$name> should be given as a barename, without the leading C<&>
 sigil.
 
 =cut
+
+=head1 METHODS ON C<meta::class>
+
+I<Since version 0.016.>
+
+Instances of C<meta::class> are a subclass of C<meta::package>, and have the
+methods listed above, as well as the following:
+
+=head2 list_methods
+
+   %method_metasyms = $metaclass->list_methods;
+
+I<Since version 0.016.>
+
+A specialisation of L</list_subroutines> that filters its return to only
+include subroutines that are methods (as per the L</is_method> test).
+
+=head2 list_fields
+
+   @metafields = $metaclass->list_fields;
+
+I<Since version 0.016.>
+
+Returns a I<flat> list of metafield instances corresponding to all of the
+C<field> variables defined by the class. These will be returned in the order
+in which they are declared by the source code.
+
+Note that as in general field names might not be unique, these instances are
+returned in a flat list, not an even-sized name/value list of pairs.
+
+=cut
+
+@meta::class::ISA = qw( meta::package );
+
+*meta::class::list_methods = \&meta::package::_list_methods;
 
 =head1 METHODS ON METASYMBOLS
 
@@ -526,7 +577,7 @@ Returns the minimum or maximum number of argument values that can be passed to
 a call to this function. In many situations there is no upper bound, so
 C<max_args> may return C<undef>. These are simply the boundaries of argument
 count beyond which the function is I<guaranteed> to complain. It may of course
-raise an error during arugment processing for a variety of other reaosns.
+raise an error during argument processing for a variety of other reasons.
 
 In the absence of named parameters, C<min_args> is the same as
 C<mandatory_params>, and C<max_args> is either C<undef> if there is a slurpy
@@ -537,6 +588,44 @@ counts 1 for every mandatory positional parameter, and 2 for every mandatory
 named parameter. C<max_args> will always be C<undef> when named parameters are
 being used, because Perl always accepts multiple duplicate values for any
 given name; the final one having the effective value.
+
+=head1 METHODS ON C<meta::field>
+
+=head2 name
+
+   $name = $metafield->name;
+
+I<Since version 0.016.>
+
+Returns the lexical name of the field being represented, including its leading
+sigil.
+
+=head2 param_name
+
+   $param_name = $metafield->param_name;
+
+I<Since version 0.016.>
+
+Returns the constructor parameter name associated with the field, or C<undef>
+if it does not have a constructor parameter.
+
+=head2 instance_value
+
+   $scalar = $metafield->instance_value( $obj );
+   @array  = $metafield->instance_value( $obj );
+   %hash   = $metafield->instance_value( $obj );
+
+   $count = scalar $metafield->instance_value( $obj );
+
+I<Since version 0.016.>
+
+Acts as a spyglass for this field, returning the current value of the given
+field from the given object instance.
+
+The value of scalar fields are returned directly. The value of list or hash
+fields is returned as an entire list of values when called in list context, or
+as the count of array elements or hash keys that would have been returned when
+called in scalar context.
 
 =cut
 

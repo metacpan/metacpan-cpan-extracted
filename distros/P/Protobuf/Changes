@@ -1,5 +1,10 @@
 Revision history for Protobuf
 
+0.148  2026-12-23
+    - Fix Strawberry Perl MSWin32 build (<inttypes.h>, dTHX for PERL_IMPLICIT_SYS, perl.h include order).
+    - Fail early in Makefile.PL when protoc is missing (override with PROTOBUF_NO_PROTOC=1).
+    - Fix Windows .exe plugin path and glob expansion in generate_test_protos and t/980_generated.t.
+
 0.147  2026-12-09
         - Add generated build/test outputs (bin/protoc-gen-perl-pb, t/data,
           t/generated, upb) to Makefile.PL clean target so repeated builds

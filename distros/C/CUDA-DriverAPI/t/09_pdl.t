@@ -1,10 +1,14 @@
 use v5.40;
 use Test2::V0;
 
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use DriverAPITest qw(no_device_reason);
 use CUDA::DriverAPI;
 
-skip_all "CUDA device is not available: $@" unless eval { CUDA::DriverAPI->device };
-skip_all "PDL is not installed"             unless eval { require PDL::Lite; 1 };
+my $no_device = no_device_reason();
+skip_all $no_device if defined $no_device;
+skip_all "PDL is not installed" unless eval { require PDL::Lite; 1 };
 
 my $dev = CUDA::DriverAPI->device;
 
@@ -82,6 +86,11 @@ subtest 'read into a view updates its parent' => sub {
     my $parent = PDL->zeroes(PDL::float(), 4);
     $buffer->read_array(type => 'f32', dims => [2], into => $parent->slice('1:2'));
     is $parent->unpdl, [ 0, 1, 2, 0 ];
+
+    # Reshaping a view would cut it off from its parent.
+    like dies { $buffer->read_array(type => 'f32', dims => [ 1, 2 ], into => $parent->slice('0:1')) },
+        qr/into is a slice of another ndarray with dims \(2\), expected \(2 1\)/;
+    is $parent->unpdl, [ 0, 1, 2, 0 ], 'the parent is unchanged';
 };
 
 subtest 'an oversized read leaves into untouched' => sub {

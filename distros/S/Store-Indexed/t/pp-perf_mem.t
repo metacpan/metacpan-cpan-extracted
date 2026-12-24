@@ -1,5 +1,7 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
+
 use Test::More;
 use Time::HiRes qw(gettimeofday tv_interval);
 use Store::Indexed::PP;
@@ -20,7 +22,7 @@ my $store = Store::Indexed::PP->new("val");
 
 my $mem_init = rss_kb();
 
-warn "RSS after setup: " . ((rss_kb -$mem_init));
+warn "RSS after setup: " . ((rss_kb() - $mem_init));
 for my $i (1 .. $iterations) {
     $store->set_val($i, "data-$i");
 }
@@ -29,7 +31,7 @@ my $elapsed_insert = tv_interval($start);
 diag(   "Performance after insert: Inserted $iterations items in "
       . sprintf("%.4f", $elapsed_insert)
       . "s");
-warn "RSS after insert: " . (rss_kb -$mem_init);
+warn "RSS after insert: " . (rss_kb() - $mem_init);
 
 my $start_get = [gettimeofday];
 for my $i (1 .. $iterations) {
@@ -40,10 +42,10 @@ my $elapsed_get = tv_interval($start_get);
 diag(   "Performance: Retrieved $iterations items in "
       . sprintf("%.4f", $elapsed_get)
       . "s");
-warn "RSS after retrieve: " . (rss_kb -$mem_init);
+warn "RSS after retrieve: " . (rss_kb() - $mem_init);
 
 undef $store;
-warn "RSS after release: " . (rss_kb -$mem_init);
+warn "RSS after release: " . (rss_kb() - $mem_init);
 
 pass("Completed $iterations insertions and retrievals without crash");
 

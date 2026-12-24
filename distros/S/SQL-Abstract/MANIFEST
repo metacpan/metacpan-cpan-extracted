@@ -54,6 +54,7 @@ t/25parts.t
 t/26array_as_in.t
 t/27nested_statement_binds.t
 t/28array_values_bound.t
+t/29hash_values_bound.t
 t/80extra_clauses.t
 t/dbic/bulk-insert.t
 t/dbic/no-repeats.t

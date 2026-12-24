@@ -20,7 +20,7 @@ use VPNDetection::Error;
 use VPNDetection::Oauth;
 use VPNDetection::Result;
 
-our $VERSION = '4.1.3';
+our $VERSION = '4.1.4';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.vpndetection.io';
@@ -194,9 +194,18 @@ sub new {
     Carp::croak('VPNDetection->new: api_key holds a character past U+00FF')
         if defined $api_key && $api_key =~ /[^\x00-\xff]/;
 
+    # Mojo takes a base URL without a scheme and a host for a path of an
+    # application inside the user agent: the agent's own, or the one a
+    # Mojolicious::Lite process shares. Only a path, `/` included, is meant as one.
+    my $ua = $args{ua} || Mojo::UserAgent->new;
+    my $base_url = _base_url($args{base_url});
+    Carp::croak('VPNDetection->new: base_url must be an http or https URL')
+        unless _is_web_url($base_url) || $base_url =~ m{\Ahttp\+unix://[^/?#]}i
+        || (_is_path($base_url) && $ua->server->app);
+
     my $self = bless {
         api_key => $api_key,
-        base_url => _base_url($args{base_url}),
+        base_url => $base_url,
         concurrency => 0 + $concurrency,
         retries => 0 + $retries,
         # Numified: Mojo arms a bound only when it is true, and '0.0', '00', '0e0'
@@ -206,7 +215,7 @@ sub new {
         # The addresses with a request in flight, each a promise its waiters
         # take the answer from (see _board).
         flights => {},
-        ua => $args{ua} || Mojo::UserAgent->new,
+        ua => $ua,
     }, $class;
 
     # Mojo::UserAgent does not follow redirects by default, but MOJO_MAX_REDIRECTS
@@ -223,8 +232,8 @@ sub new {
 # either way: is_bogon($ip) and $client->is_bogon($ip) reach the same code.
 sub is_bogon {
     my $ip = pop;
-    Carp::croak('is_bogon: expected an IP address') if !defined $ip || ref $ip;
-    return VPNDetection::Bogon::is_bogon($ip);
+    Carp::croak('is_bogon: expected an IP address') if !defined $ip || !_is_text($ip);
+    return VPNDetection::Bogon::is_bogon("$ip");
 }
 
 # Classify one address. A bogon is answered locally and never reaches the
@@ -501,7 +510,7 @@ sub database {
     return VPNDetection::Database->_new($self);
 }
 
-# The OAuth device-flow sign-in, built per call for the same reason.
+# The OAuth sign-in, built per call for the same reason.
 sub oauth {
     my ($self) = @_;
     return VPNDetection::Oauth->_new($self);
@@ -824,6 +833,12 @@ sub _stream_p {
     return $self->_start_p($tx, 0)->then(sub {
         die $stopped if defined $stopped;
         my $res = shift->res;
+        # A 2xx that is not the file, a 204 say, is the server failing, as an
+        # unreadable answer is, so it is retried like a 5xx.
+        die VPNDetection::Error->new(
+            kind => 'server_error', status => $res->code,
+            message => 'object storage answered the download link with status ' . $res->code . ', not the file',
+        ) if $res->is_success && $res->code != 200;
         die VPNDetection::Error->from_response($res->code, $res->headers, {
             error => 'object storage refused the download link with status ' . $res->code,
         }) unless $res->code == 200;
@@ -951,6 +966,19 @@ sub _base_url {
     return $url;
 }
 
+# Whether a string is a whole http or https URL, with a host.
+sub _is_web_url {
+    my $url = Mojo::URL->new(shift);
+    return $url->protocol =~ /\Ahttps?\z/ && length($url->host // '') ? 1 : 0;
+}
+
+# Whether a base URL or a link is a path, the empty one that `/` trims to
+# included, which only an application inside the user agent serves.
+sub _is_path {
+    my ($url) = @_;
+    return $url =~ m{\A(?:/(?!/)|\z)} ? 1 : 0;
+}
+
 1;
 
 __END__
@@ -1000,7 +1028,10 @@ character, or a character past U+00FF, croaks here.
 
 =item base_url
 
-Defaults to C<https://api.vpndetection.io>.
+Defaults to C<https://api.vpndetection.io>. An C<http>, C<https> or
+C<http+unix> URL with a host; anything else croaks here. A path, C</> included,
+is taken only where an application serves it, C<ua>'s own or a
+L<Mojolicious::Lite> one.
 
 =item cache_size
 
@@ -1058,7 +1089,7 @@ list.
 C<user_agent> is the C<User-Agent> header of the request you are deciding on:
 
     my $result = $client->lookup($ip, user_agent => $ua_header);
-    $result->user_agent->{verdict};   # verified, spoofed, unverifiable or not_bot
+    ($result->user_agent // {})->{verdict};   # verified, spoofed, unverifiable or not_bot
 
 On a plan that answers it, the answer then carries
 L<VPNDetection::Result/user_agent>: the agent it names, and whether this address
@@ -1159,9 +1190,9 @@ The licensed dataset downloads. See L<VPNDetection::Database>.
 
     my $device = $client->oauth->device_authorization('your-client-id');
 
-Signs a person in on their own machine with the OAuth device flow, so a program
-can be handed one of their API keys instead of asking for it. See
-L<VPNDetection::Oauth>.
+Signs a person in with OAuth. The device flow, above, is only for a client
+VPNDetection registered, which is handed one of their API keys; any other app
+uses the authorization code flow. See L<VPNDetection::Oauth>.
 
 =head1 NON-BLOCKING USE
 

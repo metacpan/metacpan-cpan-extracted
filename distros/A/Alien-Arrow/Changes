@@ -1,5 +1,14 @@
 Revision history for Alien-Arrow
 
+0.015  2026-12-24
+    - feat(alienfile): add Apache Arrow 19.0.1 CMake share build with core.symlinks=false
+    - ci(windows): run windows-ci in cjacgoog/pdl-ml-ci-windows:5.42-pdl-base
+    - ci(win32): use cached Strawberry Perl 5.42.3.2 PDL edition
+    - ci(win32): add windows-latest Strawberry Perl job
+    - ci: enable workflow_dispatch and guard fork irc-notify
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+    - fix: remove stale onnxruntime include probe paths from alienfile
+
 0.013  2026-12-11
         - Trim filler wording in documentation.
 

@@ -1,0 +1,8 @@
+Revision history for Perl extension Meteorology-Palmer
+
+0.01 2026-12-23T20:47:39Z
+
+    - Initial release on CPAN
+    - Implemented Meteorology::Palmer with scalar and PDL support
+    - Implemented Meteorology::CMI with scalar and PDL support
+    - Implemented Meteorology::Palmer::SelfCalibrating with scalar and PDL support

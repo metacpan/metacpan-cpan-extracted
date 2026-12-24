@@ -11,15 +11,18 @@ BEGIN
     use JSON;
     use Test::More qw( no_plan );
     use URI;
-    use_ok( 'Module::Generic::Scalar' ) || BAIL_OUT( "Unable to load Module::Generic::Scalar" );
-    # use Nice::Try;
     our $DEBUG = exists( $ENV{AUTHOR_TESTING} ) ? $ENV{AUTHOR_TESTING} : 0;
 };
 
 use strict;
 use warnings;
-
 use utf8;
+
+BEGIN
+{
+    use_ok( 'Module::Generic::Scalar' ) or BAIL_OUT( "Cannot load Module::Generic::Scalar" );
+};
+
 my $str = "Hello world";
 my $s = Module::Generic::Scalar->new( $str ) || BAIL_OUT( "Unable to instantiate an object." );
 isa_ok( $s, 'Module::Generic::Scalar', 'Scalar object' );
@@ -221,8 +224,8 @@ my $s8 = Module::Generic::Scalar->new( 'Hello' );
 my $s9 = Module::Generic::Scalar->new( 'world' );
 is( $s8->join( ' ', $s9 ), 'Hello world', 'join (2)' );
 
-# NOTE: scalar io
-subtest 'scalar io' => sub
+# NOTE: Scalar IO
+subtest 'Scalar IO' => sub
 {
     use utf8;
     no warnings 'Module::Generic';
@@ -336,9 +339,9 @@ EOT
     };
 };
 
-# NOTE: unpack and pack
+# NOTE: Unpack and pack
 # From perlpacktut
-subtest 'unpack and pack' => sub
+subtest 'Unpack and pack' => sub
 {
     my $unpack_data = Module::Generic::Scalar->new( q{2021/09/19 Camel rides to tourists      €235.00} );
     my( $date, $desc, $income, $expense ) = $unpack_data->unpack( "A10xA28xA8A*" );
@@ -437,8 +440,8 @@ subtest 'callback' => sub
     ok( !tied( $$test ), 'callbacks removed' );
 };
 
-# NOTE: basic operations
-subtest 'basic operations' => sub
+# NOTE: Basic operations
+subtest 'Basic operations' => sub
 {
     my $str = "Hello world";
     my $s = Module::Generic::Scalar->new( $str ) || BAIL_OUT( "Unable to instantiate an object." );
@@ -461,8 +464,8 @@ subtest 'basic operations' => sub
     is( $res, 'AAAAAAAAAA', 'Replace after multiplication' );
 };
 
-# NOTE: conversions
-subtest 'conversions' => sub
+# NOTE: Conversions
+subtest 'Conversions' => sub
 {
     my $bool = Module::Generic::Scalar->new( 'true' )->as_boolean;
     isa_ok( $bool, 'Module::Generic::Boolean', 'Scalar to boolean' );
@@ -478,8 +481,8 @@ subtest 'conversions' => sub
     is( $arr->[0], 'world', 'Array content' );
 };
 
-# NOTE: string operations
-subtest 'string operations' => sub
+# NOTE: String operations
+subtest 'String operations' => sub
 {
     my $s = Module::Generic::Scalar->new( "Hello world\n" );
     $s->chomp;
@@ -503,8 +506,8 @@ subtest 'string operations' => sub
     is( Module::Generic::Scalar->new( 'Hello' )->undef->defined, 0, 'undef' );
 };
 
-# NOTE: regular expressions
-subtest 'regular expressions' => sub
+# NOTE: Regular expressions
+subtest 'Regular expressions' => sub
 {
     my $s = Module::Generic::Scalar->new( 'Hello world' );
     ok( $s->match( qr/[[:blank:]]+worl/ ), 'match' );
@@ -520,8 +523,8 @@ subtest 'regular expressions' => sub
     is( $rv->capture->first, 'world', 'replace capture' );
 };
 
-# NOTE: thread safety
-subtest 'thread safety' => sub
+# NOTE: Thread safety
+subtest 'Thread safety' => sub
 {
     SKIP:
     {
@@ -620,8 +623,8 @@ subtest 'want context' => sub
     is_deeply( \@unpack_list, ['a', 'b', 'c'], 'unpack in list context' );
 };
 
-# NOTE: regexp capture
-subtest 'regexp capture' => sub
+# NOTE: Regexp capture
+subtest 'Regexp capture' => sub
 {
     my $rc = Module::Generic::Scalar->new( 'test' )->match( qr/(es)/ );
     isa_ok( $rc, 'Module::Generic::RegexpCapture', 'RegexpCapture object' );
@@ -661,3 +664,4 @@ sub AUTOLOAD
     return( $self->{ $method } );
 }
 
+__END__

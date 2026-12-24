@@ -79,6 +79,8 @@ mutation.json
 ^t/location-predicate-fuzz\.pl$
 # Kept out of the distribution since 015e1ce; t/location-fuzz-doc.t skips without it
 ^LOCATION-PREDICATE-FUZZ\.md$
+# Working notes on the Web::VWF migration
+^Web-VWF\.md$
 CLAUDE.md
 \.claude
 \.circleci

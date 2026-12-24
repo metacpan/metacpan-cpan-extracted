@@ -6,7 +6,7 @@ use warnings;
 use Carp qw(croak);
 use File::Spec;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 sub from_pretrained {
     my ($class, $dir) = @_;

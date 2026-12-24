@@ -1,11 +1,13 @@
+#!/usr/bin/env perl
 use strict;
 use warnings;
+#use Data::Dumper;
 use Test::More tests => 9;
 
 BEGIN { use_ok('Store::Indexed::XS'); }
 
 my $store = Store::Indexed::XS->new("color", "weight");
-warn ref $store;
+#warn Dumper($store);
 isa_ok($store, 'Store::Indexed::XS', "Object is created correctly");
 
 $store->set_color(1, "red");

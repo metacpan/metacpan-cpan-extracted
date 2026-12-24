@@ -2,6 +2,7 @@ use 5.010;
 use strict;
 use warnings;
 use ExtUtils::MakeMaker;
+use PDL::Core::Dev;
 
 WriteMakefile(
     NAME               => 'PDL::ML::Token::Tokenisers',
@@ -10,7 +11,7 @@ WriteMakefile(
     ABSTRACT_FROM      => 'lib/PDL/ML/Token/Tokenisers.pm',
     LICENSE            => 'perl_5',
     MIN_PERL_VERSION   => '5.010',
-    CONFIGURE_REQUIRES => { 'ExtUtils::MakeMaker' => '0' },
+    CONFIGURE_REQUIRES => { 'PDL' => '2.093',  'ExtUtils::MakeMaker' => '0' },
     TEST_REQUIRES      => { 'Test::More' => '0.88', 'File::Temp' => '0' },
     PREREQ_PM          => {
         'PDL'           => '2.093',
@@ -33,3 +34,10 @@ WriteMakefile(
     dist  => { COMPRESS => 'gzip -9f', SUFFIX => 'gz' },
     clean => { FILES => 'PDL-ML-Token-Tokenisers-*' },
 );
+
+{
+    package MY;
+    sub postamble {
+        return PDL::Core::Dev->can('pdldoc_add') ? PDL::Core::Dev::pdldoc_add() : '';
+    }
+}

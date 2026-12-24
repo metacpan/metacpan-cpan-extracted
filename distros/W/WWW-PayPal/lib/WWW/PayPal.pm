@@ -12,7 +12,7 @@ use WWW::PayPal::API::Subscriptions;
 use WWW::PayPal::API::Webhooks;
 use namespace::clean;
 
-our $VERSION = '0.003';
+our $VERSION = '0.004';
 
 
 has client_id => (
@@ -156,7 +156,7 @@ WWW::PayPal - Perl client for the PayPal REST API
 
 =head1 VERSION
 
-version 0.003
+version 0.004
 
 =head1 SYNOPSIS
 
@@ -181,7 +181,9 @@ version 0.003
     my $approve_url = $order->approve_url;
 
     # After the buyer approves, capture the payment
-    # (replaces GetExpressCheckoutDetails + DoExpressCheckoutPayment)
+    # (replaces GetExpressCheckoutDetails + DoExpressCheckoutPayment).
+    # On your return_url PayPal passes the order id as ?token=...; that
+    # value can go into capture() as received.
     my $captured = $pp->orders->capture($order->id);
 
     print $captured->payer_email, "\n";
@@ -220,18 +222,28 @@ version 0.003
 
 =head1 DESCRIPTION
 
-L<WWW::PayPal> wraps PayPal's REST API. The initial release covers the
-Checkout / Orders v2 flow (one-off product sales, replacing the legacy NVP
-ExpressCheckout dance) and the Billing Subscriptions v1 flow (recurring
-monthly/yearly payments).
+L<WWW::PayPal> wraps PayPal's REST API. It covers the Checkout / Orders v2
+flow (one-off product sales, replacing the legacy NVP ExpressCheckout dance),
+captures and refunds of Payments v2, the Catalogs and Billing v1 flows for
+recurring subscriptions (products, plans, subscriptions), and the Notifications
+v1 webhooks (endpoint management and signature verification of incoming
+events). Amounts are sent as decimal strings with the decimals of their
+currency (L<WWW::PayPal::Role::Money>).
 
 Operation dispatch uses cached OpenAPI operation tables (see
 L<WWW::PayPal::Role::OpenAPI>), so no spec parsing happens at runtime.
 
+A failed call to PayPal (non-2xx answer, unparseable body, network failure,
+failed token exchange) throws a L<WWW::PayPal::Error> object. It stringifies to
+C<PayPal API error (METHOD PATH): message>, and carries C<status>, C<name>,
+C<issue>, C<debug_id> and C<is_network> for code that wants to branch on the
+cause.
+
 =head2 client_id
 
 PayPal REST app client ID. Defaults to the C<PAYPAL_CLIENT_ID> environment
-variable.
+variable. Without a client ID and L</secret> the first request throws a plain
+string, see L<WWW::PayPal::Role::HTTP>, and L</js_sdk_url> croaks.
 
 =head2 secret
 
@@ -253,8 +265,8 @@ API.
 
 =head2 payments
 
-Returns a L<WWW::PayPal::API::Payments> controller for captures, refunds and
-authorizations.
+Returns a L<WWW::PayPal::API::Payments> controller for captures and
+refunds.
 
 =head2 products
 
@@ -285,15 +297,24 @@ endpoints and verifying the signature of incoming webhook events.
         locale          => 'de_DE',
         components      => ['buttons'],  # or 'buttons,funding-eligibility'
         disable_funding => ['credit', 'card'],
+        enable_funding  => ['venmo'],
         vault           => 1,            # required for subscriptions
         merchant_id     => '...',        # multi-seller / partner flows
         buyer_country   => 'DE',         # sandbox only
         debug           => 1,
+        params          => { 'data-sdk-integration-source' => 'x' },
     );
 
 Builds the PayPal JS SDK script URL with the given parameters, using this
 client's C<client_id>. For subscriptions, pass C<< intent => 'subscription' >>
 and C<< vault => 1 >>.
+
+C<disable_funding>, C<enable_funding> and C<components> take an array
+reference or a comma-separated string. C<params> is a hash reference of
+further query parameters that are added to the URL as they are and win over
+the ones above on a clash. C<buyer_country> is only sent when the client is a
+L</sandbox> client. The method croaks with C<client_id required> when the
+client has no L</client_id>.
 
 =head2 js_sdk_script_tag
 
@@ -332,6 +353,8 @@ Typical integration (server-side order creation, client-side approval):
 
 =over 4
 
+=item * L<WWW::PayPal::Error>
+
 =item * L<https://developer.paypal.com/docs/api/orders/v2/>
 
 =item * L<https://github.com/paypal/paypal-rest-api-specifications>
@@ -342,7 +365,7 @@ Typical integration (server-side order creation, client-side approval):
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-www-paypal/issues>.
 
 =head1 CONTRIBUTING
@@ -351,11 +374,11 @@ Contributions are welcome! Please fork the repository and submit a pull request.
 
 =head1 AUTHOR
 
-Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>
+Torsten Raudssus <getty@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is copyright (c) 2026 by Torsten Raudssus.
+This software is copyright (c) 2026 by Torsten Raudssus <torsten@raudssus.de> L<https://raudssus.de/>.
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

@@ -16,8 +16,14 @@ WriteMakefile(
         'PDL'                 => '2.093',
     },
     PREREQ_PM          => {
-        'PDL' => '2.093',
+        'PDL'      => '2.093',
+        'XSLoader' => '0',
     },
+    INC                => '-Iinclude ' . PDL::Core::Dev::PDL_INCLUDE(),
+    LIBS               => [ ($^O eq 'MSWin32' ? '-lpthread' : '-lpthread') ],
+    XS                 => { 'NDArray.xs' => 'NDArray.c' },
+    OBJECT             => 'NDArray$(OBJ_EXT)',
+    clean              => { FILES => 'PDL-ML-NDArray-* *.o NDArray.bs NDArray.c' },
     META_MERGE         => {
         'meta-spec' => { version => 2 },
         resources   => {

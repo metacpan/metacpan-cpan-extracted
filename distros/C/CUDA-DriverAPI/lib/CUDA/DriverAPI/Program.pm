@@ -2,7 +2,7 @@ package CUDA::DriverAPI::Program;
 use v5.40;
 use Carp ();
 
-our $VERSION = "v0.0.1";
+our $VERSION = "v0.0.2";
 
 # Created by CUDA::DriverAPI::Device->compile, ->load and ->load_file. Like a
 # buffer, it keeps its device object alive and unloads its code when it goes
@@ -31,6 +31,7 @@ sub device ($self) {
 
 sub kernel ($self, $name, %args) {
     Carp::croak("A kernel name is required") unless defined $name && length $name;
+    Carp::croak("A kernel name cannot contain a NUL byte") if $name =~ /\0/;
     CUDA::DriverAPI::Device::_check_keys(\%args, qw(signature));
 
     my $device = $self->_device;
@@ -50,6 +51,7 @@ sub kernel ($self, $name, %args) {
 
 sub global ($self, $name) {
     Carp::croak("A variable name is required") unless defined $name && length $name;
+    Carp::croak("A variable name cannot contain a NUL byte") if $name =~ /\0/;
     my $device = $self->_device;
     my ($ptr, $size) = @{
         $self->{globals}{$name} //= do {
@@ -69,9 +71,9 @@ sub global ($self, $name) {
 
 sub release ($self) {
     my $device = delete $self->{device} or return false;
-    $device->_release_library($self->{key}, $self->{token});
+    my $live   = $device->_release_library($self->{key}, $self->{token});
     $self->@{qw(functions globals)} = ({}, {});
-    return true;
+    return $live;
 }
 
 sub DESTROY ($self) {
@@ -81,9 +83,16 @@ sub DESTROY ($self) {
 
 sub CLONE_SKIP { return 1 }
 
+# Why the code is gone, or undef while it is loaded.
+sub _gone ($self) {
+    my $device = $self->{device};
+    return $device && $device->_owns($self->{key}, $self->{token}) ? undef : "The program has already been released";
+}
+
 sub _device ($self) {
-    my $device = $self->{device} // Carp::croak("The program has already been released");
-    Carp::croak("The program has already been released") unless $device->_owns($self->{key}, $self->{token});
+    my $gone = $self->_gone;
+    Carp::croak($gone) if defined $gone;
+    my $device = $self->{device};
     $device->_context;    # croaks in a forked child
     return $device;
 }
@@ -156,7 +165,8 @@ The L<CUDA::DriverAPI::Device> the code is loaded on.
 =item C<< $program->release >>
 
 Unloads the code now instead of when the object goes out of scope. Its
-kernels can no longer be launched. Returns false if already released.
+kernels can no longer be launched. Returns false if it was already released,
+including by L<CUDA::DriverAPI::Device/destroy>.
 
 =back
 

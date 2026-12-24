@@ -10,7 +10,7 @@ use PDL::ML::Transformers::AutoConfig;
 use PDL::ML::Transformers::AutoTokenizer;
 use PDL::ML::Transformers::AutoProcessor;
 
-our $VERSION = '0.001';
+our $VERSION = '0.002';
 
 our @EXPORT_OK = qw(
     pipeline

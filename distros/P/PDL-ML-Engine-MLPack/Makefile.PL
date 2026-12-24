@@ -7,6 +7,10 @@ use PDL::Core::Dev;
 
 sub _has_ensmallen {
     my (@extra_inc) = @_;
+    if ($ENV{CPLUS_INCLUDE_PATH}) {
+        my $sep = $^O eq 'MSWin32' ? qr/[;:]/ : qr/:/;
+        push @extra_inc, split $sep, $ENV{CPLUS_INCLUDE_PATH};
+    }
     for my $inc (@extra_inc, '/usr/include', '/usr/local/include') {
         next unless defined $inc && length $inc;
         return 1 if -f $inc . '/ensmallen.hpp';
@@ -15,19 +19,27 @@ sub _has_ensmallen {
 }
 
 sub _probe_mlpack {
-    my $use_sys = $ENV{PDL_USE_SYSTEM_LIBS};
     if (system('pkg-config', '--exists', 'mlpack', 'armadillo') == 0) {
         my $cf = `pkg-config --cflags mlpack armadillo`;
         my $lb = `pkg-config --libs mlpack armadillo`;
         chomp($cf, $lb);
         if ($? == 0 && length($lb)) {
             my @inc_dirs = ($cf =~ /-I(\S+)/g);
+            for my $pkg (qw(ensmallen mlpack armadillo)) {
+                my $incdir = `pkg-config --variable=includedir $pkg 2>&1`;
+                chomp($incdir) if defined $incdir;
+                push @inc_dirs, $incdir if $? == 0 && defined $incdir && -d $incdir;
+            }
             die "mlpack found via pkg-config, but ensmallen.hpp was not found; install libensmallen-dev\n"
                 unless _has_ensmallen(@inc_dirs);
+            if ($^O eq 'MSWin32') {
+                # Strip bogus MSYS2 mlpack.pc build-host path flags like -lD:/M/msys64/...
+                $lb =~ s/-l[A-Za-z]:\S+//g;
+            }
             return ($cf, $lb, 1);
         }
     }
-    if ($use_sys || -f '/usr/include/mlpack.hpp' || -f '/usr/include/mlpack/core.hpp') {
+    if (-f '/usr/include/mlpack.hpp' || -f '/usr/include/mlpack/core.hpp') {
         for my $inc ('/usr/include', '/usr/local/include') {
             if (-f $inc . '/mlpack.hpp' || -f $inc . '/mlpack/core.hpp') {
                 die "mlpack headers found in $inc, but ensmallen.hpp was not found; install libensmallen-dev\n"
@@ -35,7 +47,6 @@ sub _probe_mlpack {
                 return ('-I' . $inc, '-larmadillo', 1);
             }
         }
-        die "PDL_USE_SYSTEM_LIBS set but system mlpack headers (mlpack.hpp) not found; install libmlpack-dev libarmadillo-dev libensmallen-dev\n" if $use_sys;
     }
     if (eval { require Alien::MLPack; 1 }) {
         my $cf = Alien::MLPack->cflags // '';
@@ -56,6 +67,8 @@ my $cpp_compiler = $guess->compiler_command() || 'g++';
 my $cpp_libs     = $guess->linker_flags()     || '-lstdc++';
 my $cpp_flags    = ($cpp_opts{CCFLAGS} || '') . ' -std=c++17';
 
+my $blas_libs = $^O eq 'MSWin32' ? '-lopenblas' : '-lblas -llapack';
+
 WriteMakefile(
     NAME               => 'PDL::ML::Engine::MLPack',
     AUTHOR             => q{C.J. Collier <cjac@google.com>},
@@ -64,7 +77,7 @@ WriteMakefile(
     LICENSE            => 'perl_5',
     MIN_PERL_VERSION   => '5.010',
     CONFIGURE_REQUIRES => {
-        ($ENV{PDL_USE_SYSTEM_LIBS} ? () : ('Alien::MLPack' => '0.011')),
+        'Alien::MLPack'       => '0.011',
         'ExtUtils::MakeMaker' => '0',
         'ExtUtils::CppGuess'  => '0.26',
         'PDL'                 => '2.093',
@@ -72,7 +85,7 @@ WriteMakefile(
     TEST_REQUIRES => { 'Test::More' => '0.88', 'PDL::ML' => '0.002' },
     PREREQ_PM     => { 'PDL' => '2.093' },
     INC           => '-I. ' . $pdl_inc . ' ' . $cflags,
-    LIBS          => [ $libs . ' -lblas -llapack ' . $cpp_libs ],
+    LIBS          => [ $libs . ' ' . $blas_libs . ' ' . $cpp_libs ],
     ($^O eq 'darwin' ? (dynamic_lib => { OTHERLDFLAGS => "$libs -framework Accelerate" }) : ()),
     OBJECT        => 'MLPack$(OBJ_EXT) mlpack_bridge$(OBJ_EXT)',
     XS            => { 'MLPack.xs' => 'MLPack.c' },

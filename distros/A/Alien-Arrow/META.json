@@ -27,7 +27,6 @@
       },
       "configure" : {
          "requires" : {
-            "Alien::Build" : "1.19",
             "Alien::Build::MM" : "0.32",
             "Alien::Build::Plugin::Build::CMake" : "0.99",
             "ExtUtils::MakeMaker" : "6.52"
@@ -57,7 +56,7 @@
          "web" : "https://github.com/PDLPorters/Alien-Arrow"
       }
    },
-   "version" : "0.013",
+   "version" : "0.015",
    "x_alienfile" : {
       "generated_by" : "Alien::Build::MM version 2.88",
       "requires" : {

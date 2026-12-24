@@ -1,3 +1,6 @@
+0.091 2026-12-23
+- add correct function prototypes (#8) - thanks @YuryPakhomov for report
+
 0.09 2024-04-25
 - fix compiler warnings on pointer types (#7) - thanks @YuryPakhomov for report
 

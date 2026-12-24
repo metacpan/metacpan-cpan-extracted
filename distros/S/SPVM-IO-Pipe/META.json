@@ -1,0 +1,55 @@
+{
+   "abstract" : "Non-blocking Pipes with Goroutines",
+   "author" : [
+      "Yuki Kimoto<kimoto.yuki@gmail.com>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "mit"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "SPVM-IO-Pipe",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "SPVM" : "0.990102"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "SPVM" : "0.990102",
+            "SPVM::File::Temp" : "0.029",
+            "SPVM::Go" : "0.087",
+            "SPVM::IO" : "0.268",
+            "SPVM::Math" : "1.013",
+            "SPVM::Net::DNS::Native" : "0.003",
+            "SPVM::Sys" : "0.584"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/yuki-kimoto/SPVM-IO-Pipe.git",
+         "web" : "https://github.com/yuki-kimoto/SPVM-IO-Pipe"
+      }
+   },
+   "version" : "0.270",
+   "x_serialization_backend" : "JSON::PP version 4.07"
+}

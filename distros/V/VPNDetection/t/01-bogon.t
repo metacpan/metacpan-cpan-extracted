@@ -8,7 +8,7 @@ use VPNDetection 'is_bogon';
 use VPNDetectionTest;
 
 my $cases = VPNDetectionTest::corpus()->{isBogon};
-plan tests => 2 * @$cases + 4;
+plan tests => 2 * @$cases + 8;
 
 # Membership cases, plus boundary pairs that pin the prefix WIDTH, so a mask one
 # bit too wide or too narrow fails here rather than in production.
@@ -24,3 +24,13 @@ is(is_bogon('notanip'), 0, 'junk is not a bogon');
 is(is_bogon(''), 0, 'the empty string is not a bogon');
 is(VPNDetection::is_bogon('::ffff:10.0.0.1'), 1,
     'a mapped address is judged as the IPv4 address it carries');
+
+# What lookup takes: an object that prints as an address, and no other reference.
+package Address {
+    sub new { my ($class, $text) = @_; return bless \$text, $class }
+    use overload '""' => sub { ${ $_[0] } }, fallback => 1;
+}
+is(eval { is_bogon(Address->new('10.0.0.1')) }, 1, 'an object that prints as a bogon is one');
+is(eval { $client->is_bogon(Address->new('8.8.8.8')) }, 0, 'and one that prints as a public address is not');
+ok(!eval { is_bogon(['10.0.0.1']); 1 }, 'any other reference is refused');
+like($@, qr/\Ais_bogon: expected an IP address/, 'by name');

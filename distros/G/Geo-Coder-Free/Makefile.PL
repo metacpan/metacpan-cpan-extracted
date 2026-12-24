@@ -351,6 +351,7 @@ my $test_requires = {
 	'Test::Needs' => 0,
 	'Test::NoWarnings' => 0,
 	'Test::Number::Delta' => 0,
+	'Test::Permissions' => 0,	# t/edge_cases.t
 	'Test::Returns' => 0,
 	'Test::Script' => 1.12,	# t/bin.t runs the command line programs
 	'Test::Without::Module' => 0,
@@ -429,7 +430,7 @@ WriteMakefile(
 		'FindBin' => 0,	# bin/address_lookup
 		'Getopt::Std' => 0,	# bin/address_lookup
 		'CHI' => 0,
-		'Object::Configure' => 0,
+		'Object::Configure' => 0.28,
 		'Params::Get' => 0,
 		'Readonly' => 0,
 		'Scalar::Util' => 0,
@@ -483,45 +484,21 @@ WriteMakefile(
 				recommends => {
 					'Geo::Address::Parser' => 0,
 					'Geo::libpostal' => 0,
+					'Test::Log::Abstraction' => 0,	# bin/address_lookup -d
 				},
 			},
 		},
-		# The website (cgi-bin/page.fcgi and Geo::Coder::Free::Display,
-		# ::Allow and ::Config) needs these; the geocoder does not load them.
+		# The website (cgi-bin/page.fcgi and display/) needs these; the geocoder
+		# does not load them.  Web::VWF brings in the rest of the framework's
+		# prerequisites.
 		optional_features => {
 			website => {
 				description => 'Run the geocoding website in cgi-bin/page.fcgi',
 				prereqs => {
 					runtime => {
 						requires => {
-							'CGI::ACL' => 0,
-							'CGI::Carp' => 0,
-							'CGI::IDS' => 0,
-							'CGI::Info' => 0,
-							'Carp::Always' => 0,
-							'Class::Simple' => 0,
-							'Config::Abstraction' => 0,
-							'Crypt::URandom' => 0,
-							'Data::Throttler' => 0,
-							'DateTime' => 0,
-							'Digest::SHA' => 0,
-							'Error' => 0,
-							'FCGI' => 0,
-							'FCGI::Buffer' => 0,
-							'File::HomeDir' => 0,
-							'HTML::SocialMedia' => 0,
-							'HTTP::Date' => 0,
-							'HTTP::Status' => 0,
 							'JSON::MaybeXS' => 0,
-							'LWP::Simple::WithCache' => 0,
-							'Log::Abstraction' => 0,
-							'Log::WarnDie' => 0,
-							'Template' => 0,
-							'Template::Filters' => 0,
-							'Template::Plugin::EnvHash' => 0,
-							'Template::Plugin::JSON' => 0,
-							'Template::Plugin::Math' => 0,
-							'XML::LibXML' => 0,
+							'Web::VWF' => 0,
 						},
 					},
 				},

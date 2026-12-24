@@ -286,7 +286,7 @@ L<App::perlc::Plugin>, for the hooks that are given it.
 
 =head1 SUPPORT
 
-Report bugs at L<https://github.com/tmhall/perlc/issues>.
+Report bugs at L<https://github.com/tmhall/perlc/issues>.  Report security vulnerabilities as L<https://github.com/tmhall/perlc/security/policy> says.
 
 =head1 SOURCE
 

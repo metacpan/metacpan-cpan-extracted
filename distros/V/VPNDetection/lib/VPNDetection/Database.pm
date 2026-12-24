@@ -7,7 +7,7 @@ use Carp ();
 
 use VPNDetection::Error;
 
-our $VERSION = '4.1.3';
+our $VERSION = '4.1.4';
 
 # The formats a dataset is published in. Anything else is refused before it
 # reaches the API, whose 400 would cost a round trip and name nothing to act on.
@@ -19,9 +19,10 @@ my %FORMAT = map { $_ => 1 } FORMATS;
 use constant STANDINGS => qw(expired licensed unlicensed);
 use constant LICENSE_TYPES => qw(evaluation standard redistribute);
 
-# The dataset FAMILIES your organization is licensed to download. A license
-# covers a family, while a download names one of its versions, so the IDs the
-# download and checksum calls take come from each family's `versions`.
+# Every dataset FAMILY, its `standing` saying which your organization is licensed
+# for. A license covers a family, while a download names one of its versions, so
+# the IDs the download and checksum calls take come from each family's
+# `versions`.
 sub list {
     my $self = shift;
     $self->_assert_blocking_ok('list');
@@ -105,7 +106,7 @@ sub download_url_p {
     return $client->_retry_p($retries, sub {
         $client->_get_p($url, $options{timeout})->then(sub {
             my $res = shift->res;
-            return _location($res) if $res->code == 302;
+            return _location($client, $res) if $res->code == 302;
             # A 2xx here means the user agent followed the redirect and read the
             # dataset into memory. Naming the cause beats reporting a shape
             # mismatch a caller cannot act on.
@@ -149,11 +150,13 @@ sub download_p {
         print {$handle} $_[0] or die "could not write the dataset to $partial: $!\n";
     })->then(sub {
         my $written = shift;
-        close $handle or die "could not write the dataset to $partial: $!";
-        rename $partial, $path or die "could not move the dataset into place at $path: $!";
+        close $handle or die "could not write the dataset to $partial: $!\n";
+        rename $partial, $path or die "could not move the dataset into place at $path: $!\n";
         return $written;
     })->catch(sub {
-        my $error = shift;
+        # A failed close or rename dies with a string; every failure reaches the
+        # caller as the library's error.
+        my $error = VPNDetection::Error->wrap(shift);
         close $handle;
         unlink $partial;
         die $error;
@@ -267,12 +270,20 @@ sub _assert_dataset {
 }
 
 sub _location {
-    my ($res) = @_;
+    my ($client, $res) = @_;
     my $location = $res->headers->location;
     die VPNDetection::Error->new(
         kind => 'server_error', status => $res->code,
         message => 'the API redirected without a Location header',
     ) if !defined $location || !length $location;
+    # The link is fetched as served, by a second request, so it has to be a whole
+    # URL, or a path where the client itself runs on one, inside an application.
+    # The message leaves the link out: its query is its signature.
+    die VPNDetection::Error->new(
+        kind => 'server_error', status => $res->code,
+        message => 'the API redirected to a Location that is not an http or https URL',
+    ) unless VPNDetection::_is_web_url($location)
+        || (VPNDetection::_is_path($client->{base_url}) && VPNDetection::_is_path($location));
     return $location;
 }
 
@@ -305,8 +316,9 @@ VPNDetection::Database - the licensed dataset downloads
 
 =head1 DESCRIPTION
 
-Access is granted by contract rather than self-serve, and needs a key carrying
-the C<db.download> scope. Reached through L<VPNDetection/database>.
+Every organization can download Tor IP, Relay IP and Relay Provider from the
+start; the others need a license. Needs a key carrying the C<db.download>
+scope. Reached through L<VPNDetection/database>.
 
 Every method has a C<_p> twin returning a L<Mojo::Promise>, and every method
 takes a per-call C<retries> option. Every method but the two transfers also
@@ -337,9 +349,9 @@ C<undef> instead, which is not a member.
 
 =head2 list
 
-An array reference of the dataset B<families> your organization may download. A
-license is held against a family, and each family carries every version of
-itself:
+An array reference of every dataset B<family>, licensed or not: C<standing> says
+which. A license is held against a family, and each family carries every version
+of itself:
 
     {
         base => 'vpn_ip',               # what the license is held against
@@ -406,14 +418,18 @@ transfer that dies half way leaves nothing behind that reads as a whole dataset.
 A body that stops early is raised rather than accepted: the file is never left
 short and silent.
 
+A file that cannot be written, closed or moved into place is raised as a
+C<network> L<VPNDetection::Error> whose message names the cause. Its
+C<retryable> is true, but asking again fetches the whole file again, so fix the
+disk or the path first.
+
 =head2 download_bytes($id, $format)
 
 Downloads one dataset file and returns its bytes.
 
-B<This holds the entire file in memory>, and the catalog spans five orders of
-magnitude, from C<cdn_ip_v1> at 10 KB to C<resproxy_ip_90d_v1> at 1.79 GB. Reach
-for it at the small end, where the bytes go straight into a parser, and use
-C<download> for anything you have not measured.
+B<This holds the entire file in memory>, and a dataset can run to gigabytes.
+Read its size off L</metadata($id)> first, and use C<download> for anything
+large.
 
 =head1 TRANSFERS
 

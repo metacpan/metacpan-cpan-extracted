@@ -1,5 +1,24 @@
 Revision history for PDL-ML
 
+0.005  2026-12-24
+    - ci(windows): place C:\msys64\usr\bin after System32 in PATH for native tar.exe
+    - ci(windows): add git+OpenMP to base image and sync MSYS2 runtime DLLs in full image
+    - ci(windows): base 5.42-pdl on Docker Hub and pre-install Alien::* wrappers
+    - chore(maint): add Fedora Rawhide downstream step to release-dist.pl
+    - ci(windows): pull cjacgoog/pdl-ml-ci-windows:5.42-pdl-base from Docker Hub
+    - chore(maint): add reusable release-dist.pl with CI and disttest gates
+    - ci(windows): invoke docker run directly on windows-2022 runner
+    - ci(windows): run windows-ci inside pdl-ml-ci-windows:5.42-pdl-base container
+    - ci(windows): add 5.42-pdl-base Dockerfile and layer 5.42-pdl on top
+    - ci(win32): fix Strawberry Perl 5.42.3.2 PDL release tag (SP_54232_64bit)
+    - ci(win32): fix Strawberry Perl 5.42.3.2 PDL release tag (SP_54232_64bit)
+    - ci(win32): add pre-baked Strawberry Perl PDL + SDKs Windows container image
+    - ci(win32): use cached Strawberry Perl 5.42.3.2 PDL edition
+    - ci(win32): add windows-latest Strawberry Perl job
+    - docs: remove stale PDL_USE_SYSTEM_LIBS mention from README
+    - ci: add maint/verify-readme Dockerfiles for debian, rocky, and ubuntu
+    - feat: add is_ndarray_backend_compliant and is_checkpoint_compatible to Test::PDL::ML
+
 0.004  2026-12-19
         - Fold PDL::ML::Profile and bin/pdl-ml-profile into PDL-ML.
 

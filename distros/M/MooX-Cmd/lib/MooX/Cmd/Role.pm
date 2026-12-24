@@ -1,15 +1,14 @@
 package MooX::Cmd::Role;
-# ABSTRACT: MooX cli app commands do this
+# ABSTRACT: The role behind MooX::Cmd commands
 use strict;
 use warnings;
-our $VERSION = '1.001';
+our $VERSION = '1.002';
 
 use Moo::Role;
 
 use Carp;
 use Module::Runtime qw/ use_module /;
 use Regexp::Common;
-use Text::ParseWords 'shellwords';
 use Module::Pluggable::Object;
 
 use List::MoreUtils qw/first_index first_result/;
@@ -129,7 +128,7 @@ sub _initialize_from_cmd
 {
     my ($class, %params) = @_;
 
-    my @args = shellwords(join ' ', map { quotemeta } @ARGV);
+    my @args = @ARGV;
 
     my (@used_args, $cmd, $cmd_name, $cmd_name_index);
 
@@ -185,8 +184,8 @@ sub _initialize_from_cmd
         {
             @cmd_create_params{qw(command_chain)} = @$self{qw(command_chain)};
             $cmd_plugin = $creation_method->($cmd, %cmd_create_params);
-            $self->{$self->command_execute_return_method_name} =
-              [@{$call_indirect_method->($cmd_plugin, "command_execute_return_method_name")}];
+            my $return = $call_indirect_method->($cmd_plugin, "command_execute_return_method_name");
+            $return and $self->{$self->command_execute_return_method_name} = [@$return];
         }
         else
         {
@@ -226,55 +225,53 @@ __END__
 
 =head1 NAME
 
-MooX::Cmd::Role - MooX cli app commands do this
+MooX::Cmd::Role - The role behind MooX::Cmd commands
 
 =head1 VERSION
 
-version 1.001
+version 1.002
 
 =head1 SYNOPSIS
 
-=head2 using role and want behavior as MooX::Cmd
+=head2 Using the role with the behavior of MooX::Cmd
 
   package MyFoo;
 
-  with MooX::Cmd::Role;
+  use Moo;
+  with 'MooX::Cmd::Role';
 
   sub _build_command_execute_from_new { 1 }
+
+  sub execute { }
 
   package main;
 
   my $cmd = MyFoo->new_with_cmd;
 
-=head2 using role and don't execute immediately
+=head2 Using the role without executing immediately
 
   package MyFoo;
 
-  with MooX::Cmd::Role;
-  use List::MoreUtils qw/ first_idx /;
+  use Moo;
+  with 'MooX::Cmd::Role';
 
   sub _build_command_base { "MyFoo::Command" }
 
   sub _build_command_execute_from_new { 0 }
 
-  sub execute {
-      my $self = shift;
-      my $chain_idx = first_idx { $self == $_ } @{$self->command_chain};
-      my $next_cmd = $self->command_chain->{$chain_idx+1};
-      $next_cmd->owner($self);
-      $next_cmd->execute;
-  }
+  sub execute { }
 
   package main;
 
   my $cmd = MyFoo->new_with_cmd;
-  $cmd->command_chain->[-1]->run();
+  $cmd->command_chain_end->execute($cmd->command_args, $cmd->command_chain);
 
-=head2 explicit expression of some implicit stuff
+=head2 Spelling out the defaults and renaming execute
 
   package MyFoo;
 
-  with MooX::Cmd::Role;
+  use Moo;
+  with 'MooX::Cmd::Role';
 
   sub _build_command_base { "MyFoo::Command" }
 
@@ -282,38 +279,47 @@ version 1.001
 
   sub _build_command_execute_from_new { 0 }
 
+  sub run { }
+
   package main;
 
   my $cmd = MyFoo->new_with_cmd;
-  $cmd->command_chain->[-1]->run();
+  $cmd->command_chain_end->run;
 
 =head1 DESCRIPTION
 
-MooX::Cmd::Role is made for modern, flexible Moo style to tailor cli commands.
+MooX::Cmd::Role does the work of L<MooX::Cmd>: it finds the command classes,
+builds the chain of command objects for the words in C<@ARGV> and calls
+C<execute> on the last one. Its builders can be overridden to change that.
+
+Used directly, it does not execute from the constructor unless
+C<_build_command_execute_from_new> returns true.
 
 =head2 command_args
 
-ARRAY-REF of args on command line
+ARRAY-REF of the arguments after the matched subcommand word, empty if there is none
 
 =head2 command_chain
 
-ARRAY-REF of commands lead to this instance
+ARRAY-REF of the command objects, the application first, the most specific
+command last; all of them share it
 
 =head2 command_chain_end
 
-COMMAND accesses the finally detected command in chain
+The most specific command object in the chain
 
 =head2 command_name
 
-The name of the command that lead to this command, as plain string
+The name of the matched subcommand as plain string, C<undef> for the most
+specific command
 
 =head2 command_commands
 
-HASH-REF names of other commands
+HASH-REF of the subcommands: name to package
 
 =head2 command_base
 
-STRING base of command plugins
+STRING package below which subcommands are searched, default C<CLASS::Cmd>
 
 =head2 command_execute_method_name
 
@@ -337,7 +343,7 @@ BOOL true when constructor shall invoke L</command_execute_method_name>, false o
 
 =head2 new_with_cmd
 
-initializes by searching command line args for commands and invoke them
+Searches C<@ARGV> for commands, builds the command chain and returns the object of the class it is called on
 
 =head2 execute_return
 

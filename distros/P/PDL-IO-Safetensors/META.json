@@ -27,7 +27,8 @@
       },
       "configure" : {
          "requires" : {
-            "ExtUtils::MakeMaker" : "0"
+            "ExtUtils::MakeMaker" : "0",
+            "PDL" : "2.093"
          }
       },
       "runtime" : {
@@ -56,6 +57,6 @@
          "web" : "https://github.com/PDLPorters/PDL-IO-Safetensors"
       }
    },
-   "version" : "0.016",
+   "version" : "0.018",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

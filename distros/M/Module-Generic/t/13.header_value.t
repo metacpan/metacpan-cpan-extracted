@@ -14,13 +14,14 @@ BEGIN
 
 BEGIN
 {
-    use_ok( 'Module::Generic::HeaderValue' );
+    use_ok( 'Module::Generic::HeaderValue' ) or BAIL_OUT( "Cannot load Module::Generic::HeaderValue" );
 };
 
 use strict;
 use warnings;
 
-subtest 'parse' => sub
+# NOTE: Parse
+subtest 'Parse' => sub
 {
     my $tests = 
     [
@@ -74,7 +75,8 @@ subtest 'parse' => sub
     }
 };
 
-subtest 'stringify' => sub
+# NOTE: Stringify
+subtest 'Stringify' => sub
 {
     my $tests = 
     [
@@ -96,6 +98,7 @@ subtest 'stringify' => sub
     }
 };
 
+# NOTE: Additional methods
 subtest 'Additional methods' => sub
 {
     my $hv = Module::Generic::HeaderValue->new( "foo=bar", debug => $DEBUG );
@@ -124,6 +127,7 @@ subtest 'Additional methods' => sub
     is( $hv->value_name, "foo", 'value_name' );
 };
 
+# NOTE: Edge cases
 subtest 'Edge cases' => sub
 {
     no warnings;
@@ -142,6 +146,7 @@ subtest 'Edge cases' => sub
     ok( !defined( $quoted ), 'Invalid characters in qstring' );
 };
 
+# NOTE: Thread-safe header operations
 subtest 'Thread-safe header operations' => sub
 {
     SKIP:
@@ -188,4 +193,3 @@ subtest 'Thread-safe header operations' => sub
 done_testing();
 
 __END__
-

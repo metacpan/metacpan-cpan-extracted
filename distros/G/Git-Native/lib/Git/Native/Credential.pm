@@ -1,7 +1,7 @@
 # ABSTRACT: A libgit2 credential (passed back from acquire callbacks)
 
 package Git::Native::Credential;
-our $VERSION = '0.006';
+our $VERSION = '0.007';
 use Moo;
 use Carp ();
 use Git::Libgit2 qw( init_lib );
@@ -91,7 +91,7 @@ Git::Native::Credential - A libgit2 credential (passed back from acquire callbac
 
 =head1 VERSION
 
-version 0.006
+version 0.007
 
 =head1 SYNOPSIS
 
@@ -148,6 +148,9 @@ the token goes in C<password>, and which username the host expects varies
     passphrase  => 'hunter2',                          # optional
   );
 
+C<$ENV{HOME}> is not set under C<cmd.exe> and PowerShell on Windows; use
+C<$ENV{HOME} // $ENV{USERPROFILE}> for a path that has to work there.
+
 An on-disk key pair (C<git_credential_ssh_key_new>). C<username> and
 C<private_key> are required; C<public_key> may be left out, in which case
 libgit2 derives it from the private key, and C<passphrase> defaults to the
@@ -195,7 +198,7 @@ L<Git::Native::Remote>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/Getty/p5-git-native/issues>.
 
 =head1 CONTRIBUTING

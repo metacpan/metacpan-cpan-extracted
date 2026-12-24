@@ -3,9 +3,12 @@ use Test2::V0;
 use FindBin;
 use File::Spec;
 
+use lib "$FindBin::Bin/lib";
+use DriverAPITest qw(no_device_reason);
 use CUDA::DriverAPI;
 
-skip_all "CUDA device is not available: $@" unless eval { CUDA::DriverAPI->device };
+my $no_device = no_device_reason();
+skip_all $no_device if defined $no_device;
 
 my $path   = File::Spec->catfile($FindBin::Bin, qw/ ptx 03_scalar.ptx /);
 my $n      = 1000;
@@ -23,14 +26,15 @@ sub fresh_xy () {
 
 subtest 'class methods' => sub {
     my $count = CUDA::DriverAPI->device_count;
-    ok $count >= 1, "device_count: $count";
+    ok $dev->ordinal < $count, "the device is one of the $count";
 
+    # The driver and NVRTC versions are major.minor numbers, in list context.
     my ($major, $minor) = CUDA::DriverAPI->driver_version;
-    ok $major >= 12, "driver_version: $major.$minor";
-    like $minor, qr/\A[0-9]+\z/;
-
+    like "$major.$minor", qr/\A[0-9]+\.[0-9]+\z/, 'driver_version';
+    ok $major >= 12, "driver_version $major.$minor is CUDA 12 or later";
     my ($nv_major, $nv_minor) = CUDA::DriverAPI->nvrtc_version;
-    ok $nv_major >= 12, "nvrtc_version: $nv_major.$nv_minor";
+    like "$nv_major.$nv_minor", qr/\A[0-9]+\.[0-9]+\z/, 'nvrtc_version';
+    ok $nv_major >= 12, "nvrtc_version $nv_major.$nv_minor is CUDA 12 or later";
 };
 
 subtest 'device queries' => sub {
@@ -39,6 +43,26 @@ subtest 'device queries' => sub {
     my ($free, $total) = $dev->memory_info;
     is $total, $dev->total_memory, 'memory_info total matches total_memory';
     ok $free > 0 && $free <= $total, "free $free of $total bytes";
+};
+
+subtest 'grid limits are those of the device' => sub {
+
+    # n = 0 makes every thread return at once, so only the launch limits count.
+    my ($x, $y) = fresh_xy();
+    my @args = ([ f32 => 2 ], $x, $y, [ i32 => 0 ]);
+    my ($max_y, $max_z) = map { $dev->attribute("max_grid_dim_$_") } qw(y z);
+    for my $grid ([ 65536, $max_y ], [ 1, 1, $max_z ], [ 1 << 20 ]) {
+        ok lives { $axpy->launch(grid => $grid, block => 1, args => \@args); $dev->synchronize },
+            "grid @$grid is allowed";
+    }
+    for my $grid ([ 1, $max_y + 1 ], [ 1, 1, $max_z + 1 ], [ 1, 4294967295 ]) {
+        my $error = dies { $axpy->launch(grid => $grid, block => 1, args => \@args); $dev->synchronize };
+        isa_ok $error, ['CUDA::DriverAPI::Error'], "grid @$grid";
+        is $error->name, 'CUDA_ERROR_INVALID_VALUE', "grid @$grid is refused by the driver";
+    }
+    is $y->read_array(type => 'f32', dims => [$n]), [ (1) x $n ], 'and nothing ran';
+    ok lives { $axpy->launch(%config, args => [ [ f32 => 2 ], $x, $y, [ i32 => $n ] ]); $dev->synchronize },
+        'the device still works';
 };
 
 subtest 'typed arguments and asynchronous launches' => sub {

@@ -1,12 +1,9 @@
-#!/usr/bin/env perl
 
 use strict;
 use warnings;
 use Test::More;
-
-use_ok('PDL::ML::Gateway::Router::Heuristic');
-use_ok('PDL::ML::Gateway::Cascade');
-
+use PDL::ML::Gateway::Router::Heuristic;
+use PDL::ML::Gateway::Cascade;
 subtest 'Heuristic router' => sub {
     my $r = PDL::ML::Gateway::Router::Heuristic->new;
     my ($route, $reason) = $r->route('Please refactor this Perl subroutine');

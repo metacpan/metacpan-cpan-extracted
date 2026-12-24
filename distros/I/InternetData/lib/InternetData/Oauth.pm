@@ -17,7 +17,7 @@ use Scalar::Util ();
 use InternetData::Error;
 use InternetData::OauthError;
 
-our $VERSION = '2.4.2';
+our $VERSION = '2.4.3';
 
 use constant DEVICE_CODE_GRANT => 'urn:ietf:params:oauth:grant-type:device_code';
 # The only PKCE method the server accepts.
@@ -496,10 +496,10 @@ C<https://api.internetdata.io> signs in at C<https://internetdata.io>. Of a base
 URL's host, C<api.> is dropped and C<api-E<lt>envE<gt>.> becomes C<E<lt>envE<gt>.>,
 and any other base URL is used as given.
 
-Every method takes a client ID, issued on request from support@internetdata.io;
-for the authorization code flow it can also be the https URL of a client
-metadata document the app serves. None of these requests carries the client's
-API key, and none needs one. Every method that sends a request takes a per-call
+Only a client InternetData registered, such as its CLI, can use the device flow.
+Any other app uses the authorization code flow, and its client ID is the https
+URL of a client metadata document it serves, or the ID that registering returns.
+None of these requests carries the client's API key, and none needs one. Every method that sends a request takes a per-call
 C<timeout> in seconds, bounding each request it sends, and has a C<_p> twin
 returning a L<Mojo::Promise>.
 

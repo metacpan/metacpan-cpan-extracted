@@ -22,6 +22,7 @@ no_index:
     - t
     - xt
     - examples
+    - maint
   package:
     - DBIx::Class::Storage::Debug::PrettyPrint
     - DBIx::Class::SQLMaker::Role::SQLA2Passthrough
@@ -42,5 +43,5 @@ resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=SQL-Abstract
   license: http://dev.perl.org/licenses/
   repository: https://github.com/dbsrgits/sql-abstract.git
-version: '2.000003'
+version: '2.000004'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

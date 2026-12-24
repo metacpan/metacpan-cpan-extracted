@@ -3,11 +3,11 @@ use v5.40;
 use Carp         ();
 use Scalar::Util ();
 
-our $VERSION = "v0.0.1";
+our $VERSION = "v0.0.2";
 
-# The methods shared by device buffers (CUDA::DriverAPI::Buffer) and pinned
-# host buffers (CUDA::DriverAPI::HostBuffer): byte and array access with
-# bounds checks. A subclass provides the copies:
+# The methods shared by device buffers (CUDA::DriverAPI::Buffer) and
+# page-locked host buffers (CUDA::DriverAPI::HostBuffer): byte and array
+# access with bounds checks. A subclass provides the copies:
 #
 #   _put($bytes, $offset, $stream)        write a byte string
 #   _get($offset, $size, $stream)         read a byte string
@@ -52,6 +52,17 @@ sub _element_problem ($type, $value) {
     return;
 }
 
+our $INT_MAX = '2147483647';
+our $U64_MAX = '18446744073709551615';
+
+# Whether a string of decimal digits is at most $max (a decimal string).
+# Compared as text, so that values beyond 2**53 keep every digit and values
+# beyond the C type do not wrap or clamp when the XS converts them.
+sub _digits_at_most ($digits, $max) {
+    $digits =~ s/\A0+(?=[0-9])//;
+    return length $digits < length $max || (length $digits == length $max && $digits le $max);
+}
+
 # One element of a numeric type, packed as the device stores it.
 sub _pack_element ($type, $value) {
     my $format = defined $type ? $ELEMENT_FORMAT{$type} : undef;
@@ -59,7 +70,7 @@ sub _pack_element ($type, $value) {
     if (my $problem = _element_problem($type, $value)) {
         Carp::croak("Invalid $type value: " . ($value // 'undef') . " ($problem)");
     }
-    return pack $format, $value;
+    return $type eq q{f32} ? CUDA::DriverAPI::_pack_f32($value) : pack $format, $value;
 }
 
 # Runs an XS call whose argument errors are plain croaks, and reports them at
@@ -70,7 +81,10 @@ sub _at_caller ($code) {
     return $result[0] if $ok;
     my $error = $@;
     die $error if ref $error;
-    Carp::croak($error =~ s/ at \S+ line \d+(?:, <[^>]*> (?:line|chunk) \d+)?\.\n\z//r);
+
+    # The location is the last " at FILE line N." (the file name may contain spaces).
+    $error =~ s/\A(.*) at [^\n]*? line \d+(?:, <[^>]*> (?:line|chunk) \d+)?\.\n\z/$1/s;
+    Carp::croak($error);
 }
 
 sub ptr  ($self) { return $self->{ptr} }
@@ -78,9 +92,10 @@ sub size ($self) { return $self->{size} }
 
 sub write ($self, $data, %args) {
     _check_keys(\%args, qw(offset stream));
+    Carp::croak("No data to write") unless defined $data;
     $self->_check_stream($args{stream});
     my $offset = $args{offset} // 0;
-    $self->_check_range($offset, CUDA::DriverAPI::_byte_length($data));
+    $self->_check_range($offset, _at_caller(sub { CUDA::DriverAPI::_byte_length($data) }));
     _at_caller(sub { $self->_put($data, $offset, $args{stream}) });
     return $self;
 }
@@ -102,6 +117,7 @@ sub write_array ($self, $array, %args) {
     my $type = $args{type} // Carp::croak("type is required");
     my $rank = $args{rank} // 1;
     Carp::croak("Invalid rank: $rank (expected 1 to 3)") unless $rank =~ /\A[1-3]\z/;
+    _check_array_type($type);
     return _at_caller(sub { $self->_array_put($array, $type, $rank, $args{stream}) });
 }
 
@@ -133,7 +149,14 @@ sub read_array ($self, %args) {
         }
         $rows *= $dim;
     }
+    _check_array_type($type);
     return _at_caller(sub { $self->_array_get($type, $dims, $args{into}, $args{stream}) });
+}
+
+# The XS sees a C string, so "u8\0junk" would pass as u8 there.
+sub _check_array_type ($type) {
+    Carp::croak("Unknown array element type: $type") unless exists $ELEMENT_FORMAT{$type};
+    return;
 }
 
 sub _check_keys ($args, @known) {
@@ -147,9 +170,25 @@ sub _check_range ($self, $offset, $size) {
     for my $value ($offset, $size) {
         Carp::croak("Invalid offset or size: $value") unless $value =~ /\A[0-9]+\z/;
     }
-    Carp::croak("Range $offset..@{[ $offset + $size ]} is outside the buffer of $self->{size} bytes")
-        if $offset + $size > $self->{size};
-    return;
+    return if _sum_within($offset, $size, $self->{size});
+    Carp::croak("Range $offset..@{[ _range_end($offset, $size) ]} is outside the buffer of $self->{size} bytes");
+}
+
+# $offset + $size, exact: below 2**53 a number, beyond (a wrapped buffer may
+# be as large as 2**64 - 1 bytes) a Math::BigInt, as floating point sums
+# would lose the last byte.
+sub _range_end ($offset, $size) {
+    return $offset + $size if length($offset) < 16 && length($size) < 16;
+    require Math::BigInt;
+    return Math::BigInt->new($offset)->badd($size);
+}
+
+# Whether $offset + $size <= $limit (decimal digit strings).
+sub _sum_within ($offset, $size, $limit) {
+    my $end = _range_end($offset, $size);
+    return $end <= $limit unless ref $end || length($limit) >= 16;
+    require Math::BigInt;
+    return Math::BigInt->new("$end") <= Math::BigInt->new($limit);
 }
 
 # ---------------------------------------------------------------------------
@@ -229,7 +268,14 @@ sub _read_pdl ($self, $type, $dims, $into, $stream) {
     $self->_check_array_size($bytes);
 
     my $pdl = $into // PDL->new_from_specification(PDL::Type->new($pdl_type), @pdl_dims);
-    $pdl->reshape(@pdl_dims) unless "@{[ $pdl->dims ]}" eq "@pdl_dims";
+    unless ("@{[ $pdl->dims ]}" eq "@pdl_dims") {
+
+        # Reshaping a slice would cut it off from its parent, which would
+        # then not see the data.
+        Carp::croak("into is a slice of another ndarray with dims (@{[ $pdl->dims ]}), expected (@pdl_dims)")
+            if defined $pdl->trans_parent;
+        $pdl->reshape(@pdl_dims);
+    }
     $pdl->make_physical;
 
     $self->_get_into($pdl->get_dataref, $stream);
@@ -247,7 +293,7 @@ __END__
 
 =head1 NAME
 
-CUDA::DriverAPI::Memory - Methods shared by device and pinned host buffers
+CUDA::DriverAPI::Memory - Methods shared by device and page-locked host buffers
 
 =head1 DESCRIPTION
 

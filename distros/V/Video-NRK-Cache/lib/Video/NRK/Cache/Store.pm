@@ -3,8 +3,7 @@ use feature 'class';
 no warnings 'experimental::class';
 use open qw( :utf8 :std );
 
-package Video::NRK::Cache::Store 3.02;  # Dist::Zilla doesn't know about class yet
-
+package Video::NRK::Cache::Store 3.03;
 class Video::NRK::Cache::Store;
 # ABSTRACT: Store NRK Video on Demand cache on disk (abstract base class)
 
@@ -96,10 +95,11 @@ method ffmpeg () {
 		undef;
 	if ($dir_sub) {
 		
-		# As of 2025, many NRK subs lack a space after </i>. It's a problem
+		# NRK subs may lack space around <i> elements. It's a problem
 		# with the original data: The NRK web player is affected, too.
 		my $sub = path($dir_sub)->slurp_raw;
 		$sub =~ s{</i>(?=\w)}{</i> }g;
+		$sub =~ s{(?<=\w)<i>}{ <i>}g;
 		path($dir_sub{ffmpeg})->spew_raw($sub);
 		
 		@codecs = (
@@ -154,7 +154,7 @@ Video::NRK::Cache::Store - Store NRK Video on Demand cache on disk (abstract bas
 
 =head1 VERSION
 
-version 3.02
+version 3.03
 
 =head1 SYNOPSIS
 

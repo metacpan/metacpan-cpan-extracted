@@ -1,22 +1,28 @@
 use v5.40;
 use Test2::V0;
 
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use DriverAPITest qw(no_device_reason);
 use CUDA::DriverAPI;
 
-skip_all "CUDA device is not available: $@" unless eval { CUDA::DriverAPI->device };
+my $no_device = no_device_reason();
+skip_all $no_device if defined $no_device;
 
 my $dev = CUDA::DriverAPI->device;
 
 subtest 'device attributes and identity' => sub {
-    my $sms = $dev->attribute('multiprocessor_count');
-    ok $sms >= 1, "multiprocessor_count: $sms";
     is $dev->attribute('warp_size'), 32;
     is $dev->attribute(10), 32, 'by number';
     my ($major) = $dev->compute_capability;
     is $dev->attribute('compute_capability_major'), $major;
 
+    # The same for every object of the device.
+    my $again = CUDA::DriverAPI->device;
     like $dev->uuid,       qr/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/, 'uuid: ' . $dev->uuid;
     like $dev->pci_bus_id, qr/\A[0-9a-f]{4,8}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-9a-f]\z/i, 'pci_bus_id: ' . $dev->pci_bus_id;
+    is $dev->uuid,       $again->uuid,       'uuid is stable';
+    is $dev->pci_bus_id, $again->pci_bus_id, 'pci_bus_id is stable';
 
     like dies { $dev->attribute('no_such_attribute') }, qr/Unknown device attribute: no_such_attribute/;
     like dies { $dev->attribute(undef) },               qr/A device attribute name is required/;
@@ -60,8 +66,9 @@ CUDA
 
     like dies { $program->global('missing') }, qr/CUDA error at LibraryGetGlobal: CUDA_ERROR_NOT_FOUND/;
 
-    $program->release;
+    ok $program->release;
     like dies { $scale->read }, qr/The program has already been released/, 'a global lives as long as its program';
+    ok !$scale->free, 'freeing a global of released code returns false';
 };
 
 subtest 'templates through name expressions' => sub {

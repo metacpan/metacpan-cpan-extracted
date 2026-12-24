@@ -1,0 +1,248 @@
+# Copyright (c) 2026 Yuki Kimoto
+# MIT License
+
+class IO::Socket extends IO::Handle {
+  version "0.270";
+  
+  use Sys::Socket;
+  use Sys::Socket::Constant as SOCKET_C;
+  use Sys::Socket::Sockaddr;
+  use Sys::Socket::Sockaddr::In;
+  use Sys::Socket::Sockaddr::In6;
+  use Sys::Socket::Sockaddr::Un;
+  use Sys::Socket::In_addr;
+  use Sys::Socket::Util;
+  use Hash;
+  use Errno;
+  use Go;
+  use Go::Socket;
+  use Sys::Socket::Errno;
+  use Fn;
+  use Native::MethodCall;
+  use Go::Time;
+  use Go::Duration_1l;
+  
+  # Enumerations
+  protected enum {
+    SOCKET_CATEGORY_UNKNOWN,
+    SOCKET_CATEGORY_CLIENT,
+    SOCKET_CATEGORY_SERVER,
+    SOCKET_CATEGORY_ACCEPTED,
+  }
+  
+  # Fields
+  has socket_category : int;
+  
+  has domain : protected int;
+  
+  has type : protected int;
+  
+  has proto : protected int;
+  
+  has listen : protected int;
+  
+  has local_sockaddr : protected Sys::Socket::Sockaddr;
+  
+  has peer_sockaddr : protected Sys::Socket::Sockaddr;
+  
+  has go_socket : Go::Socket;
+  
+  # Instance Methods
+  protected method init : void ($options : object[] = undef) {
+    
+    $self->SUPER::init($options);
+    
+    my $options = Hash->new($options);
+    
+    # Domain option
+    if ($options->exists("Domain")) {
+      $self->{domain} = $options->get("Domain")->(int);
+    }
+    
+    # Proto option
+    if ($options->exists("Proto")) {
+      $self->{proto} = $options->get("Proto")->(int);
+    }
+    
+    # Type option
+    if ($options->exists("Type")) {
+      $self->{type} = $options->get("Type")->(int);
+    }
+    
+    # Listen option
+    if ($options->exists("Listen")) {
+      $self->{listen} = $options->get("Listen")->(int);
+      if ($self->{listen} <= 0) {
+        $self->{listen} = SOCKET_C->SOMAXCONN;
+      }
+    }
+    
+    # Blocking option
+    if ($options->exists("Blocking")) {
+      die "Blocking option is not allowed in IO::Socket class and its child classes.";
+    }
+  }
+  
+  method option_names : string[] () {
+    my $option_names = Array->merge_string(
+      $self->SUPER::option_names,
+      [
+        "Domain",
+        "Type",
+        "Proto",
+        "Listen",
+      ]
+    );
+    return $option_names;
+  }
+
+  method sockdomain : int () {
+    return $self->{domain};
+  }
+  
+  method socktype : int () {
+    return $self->{type};
+  }
+  
+  method protocol : int () {
+    return $self->{proto};
+  }
+  
+  method shutdown : void ($how : int) {
+    my $fd = $self->{fd};
+    Sys->shutdown($fd, $how);
+  }
+  
+  method close : void () {
+    unless ($self->opened) {
+      return;
+    }
+    
+    my $go_socket = $self->{go_socket};
+    if ($go_socket) {
+      $go_socket->close;
+    }
+    
+    my $fd = $self->{fd};
+    Sys::Socket->close($fd);
+    $self->{fd} = -1;
+  }
+  
+  method accept : IO::Socket ($context : Go::Context, $peer_ref : Sys::Socket::Sockaddr[] = undef) {
+    my $go_socket = $self->{go_socket};
+    my $accepted_fd = $go_socket->accept($context, $peer_ref);
+    
+    my $options = {
+      Context => Go->bg,
+      FD => $accepted_fd,
+      Domain => $self->{domain},
+      Type => $self->{type},
+      Proto => $self->{proto},
+    };
+    
+    my $class = type_name $self;
+    my $accepted = (IO::Socket)Native::MethodCall->call_class_method($class, "new", [(object)$options]);
+    
+    $accepted->{socket_category} = &SOCKET_CATEGORY_ACCEPTED;
+    $accepted->{go_socket} = Go->new_socket($accepted_fd);
+    
+    return $accepted;
+  }
+  
+  method recv : Sys::Socket::Sockaddr ($context : Go::Context, $buffer : mutable string, $length : int = -1, $flags : int = 0, $offset : int = 0) {
+    my $go_socket = $self->{go_socket};
+    return $go_socket->recv($context, $buffer, $length, $flags, $offset);
+  }
+  
+  method send : int ($context : Go::Context, $buffer : string, $flags : int = 0, $to : Sys::Socket::Sockaddr = undef, $length : int = -1, $offset : int = 0) {
+    my $go_socket = $self->{go_socket};
+    return $go_socket->send($context, $buffer, $flags, $to, $length, $offset);
+  }
+  
+  method sysread : int ($context : Go::Context, $buffer : mutable string, $length : int = -1, $offset : int = 0) {
+    my $go_socket = $self->{go_socket};
+    return $go_socket->sysread($context, $buffer, $length, $offset);
+  }
+  
+  method syswrite : int ($context : Go::Context, $buffer : string, $length : int = -1, $offset : int = 0) {
+    my $go_socket = $self->{go_socket};
+    return $go_socket->syswrite($context, $buffer, $length, $offset);
+  }
+  
+  method sockname : Sys::Socket::Sockaddr () {
+    my $fd = $self->{fd};
+    return Sys->getsockname($fd);
+  }
+  
+  method peername : Sys::Socket::Sockaddr () {
+    my $fd = $self->{fd};
+    return Sys->getpeername($fd);
+  }
+  
+  method connected : Sys::Socket::Sockaddr () {
+    my $sockaddr = (Sys::Socket::Sockaddr)undef;
+    eval { $sockaddr = $self->peername; };
+    return $sockaddr;
+  }
+  
+  method atmark : int () {
+    my $fd = $self->{fd};
+    return Sys::Socket->sockatmark($fd);
+  }
+  
+  method sockopt : string ($level : int, $option_name : int) {
+    my $fd = $self->{fd};
+    return Sys->getsockopt($fd, $level, $option_name);
+  }
+  
+  method setsockopt : void ($level : int, $option_name : int, $option_value : object of string|Int) {
+    my $fd = $self->{fd};
+    Sys->setsockopt($fd, $level, $option_name, $option_value);
+  }
+  
+  protected method socket : void () {
+    my $domain = $self->{domain};
+    my $type = $self->{type};
+    my $protocol = $self->{proto};
+    my $fd = -1;
+    Sys->socket(\$fd, $domain, $type, $protocol);
+    $self->{fd} = $fd;
+    $self->{go_socket} = Go->new_socket($fd);
+  }
+  
+  protected method connect : void ($context : Go::Context) {
+    my $go_socket = $self->{go_socket};
+    my $sockaddr = $self->{peer_sockaddr};
+    $go_socket->connect($context, $sockaddr);
+  }
+  
+  protected method bind : void () {
+    my $sockaddr = $self->{local_sockaddr};
+    my $fd = $self->{fd};
+    Sys->bind($fd, $sockaddr);
+  }
+  
+  protected method listen : void () {
+    if ($self->{listen} > 0) {
+      my $fd = $self->{fd};
+      
+      my $listen = $self->{listen};
+      if ($listen <= 0) {
+        $listen = SOCKET_C->SOMAXCONN;
+      }
+      
+      Sys->listen($fd, $listen);
+    }
+    else {
+      die "'Listen' option not specified.'";
+    }
+  }
+  
+  method set_blocking : void ($blocking : int) {
+    if ($blocking) {
+      die "Calling set_blocking method given a true value on an IO::Socket object is forbidden.";
+    }
+    $self->SUPER::set_blocking($blocking);
+  }
+  
+}

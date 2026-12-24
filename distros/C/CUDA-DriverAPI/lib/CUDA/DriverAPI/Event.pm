@@ -2,7 +2,7 @@ package CUDA::DriverAPI::Event;
 use v5.40;
 use Carp ();
 
-our $VERSION = "v0.0.1";
+our $VERSION = "v0.0.2";
 
 # Created by CUDA::DriverAPI::Device->event.
 sub _new ($class, $device, $handle, $key, $token, %info) {
@@ -15,13 +15,24 @@ sub timing ($self) { return $self->{timing} }
 sub record ($self, $stream = undef) {
     my $device = $self->_device;
     CUDA::DriverAPI::_event_record($device->_context, $self->{handle}, $device->_queue($stream, $self));
-    $self->{recorded} = true unless $CUDA::DriverAPI::Graph::KEEP;    # graph event nodes carry no timing
+
+    # An event recorded during a capture belongs to the graph (its nodes carry
+    # no timing): the driver refuses it elsewhere until it is recorded again.
+    if ($CUDA::DriverAPI::Graph::KEEP) {
+        $self->{captured} = $CUDA::DriverAPI::Graph::CAPTURE_ID;
+        $self->{recorded} = false;
+    }
+    else {
+        delete $self->{captured};
+        $self->{recorded} = true;
+    }
     return $self;
 }
 
 sub synchronize ($self) {
     CUDA::DriverAPI::Graph::_refuse('Synchronizing');
     my $device = $self->_device;
+    $self->_check_not_captured;
     CUDA::DriverAPI::_event_synchronize($device->_context, $self->{handle});
     return $self;
 }
@@ -29,6 +40,7 @@ sub synchronize ($self) {
 sub is_done ($self) {
     CUDA::DriverAPI::Graph::_refuse('Querying an event');
     my $device = $self->_device;
+    $self->_check_not_captured;
     return CUDA::DriverAPI::_event_query($device->_context, $self->{handle}) ? true : false;
 }
 
@@ -36,7 +48,10 @@ sub elapsed_since ($self, $start) {
     my $device = $self->_device;
     Carp::croak("Expected a CUDA::DriverAPI::Event") unless blessed $start && $start->isa(__PACKAGE__);
     for my $event ($start, $self) {
-        Carp::croak("Timing is disabled for this event")   unless $event->{timing};
+        Carp::croak("Timing is disabled for this event") unless $event->{timing};
+        $event->_check_not_captured;
+        Carp::croak("The event was recorded during a capture, which records no timing")
+            if defined $event->{captured};
         Carp::croak("The event has not been recorded yet") unless $event->{recorded};
     }
     return CUDA::DriverAPI::_event_elapsed($device->_context, $start->_handle_for($device), $self->{handle});
@@ -44,8 +59,7 @@ sub elapsed_since ($self, $start) {
 
 sub release ($self) {
     my $device = delete $self->{device} or return false;
-    $device->_release_resource($self->{key}, $self->{token});
-    return true;
+    return $device->_release_resource($self->{key}, $self->{token});
 }
 
 sub DESTROY ($self) {
@@ -60,6 +74,14 @@ sub _device ($self) {
     Carp::croak("The event has already been released") unless $device->_owns($self->{key}, $self->{token});
     $device->_context;    # croaks in a forked child
     return $device;
+}
+
+# Work captured in the same capture may wait for an event recorded there;
+# anything else needs the event recorded again outside a capture.
+sub _check_not_captured ($self) {
+    my $captured = $self->{captured} // return;
+    return if $CUDA::DriverAPI::Graph::KEEP && $CUDA::DriverAPI::Graph::CAPTURE_ID == $captured;
+    Carp::croak("The event was recorded during a capture; record it again outside one to use it");
 }
 
 sub _handle_for ($self, $device) {
@@ -103,6 +125,12 @@ Records the event at the current end of C<$stream> (default: the current
 stream, see L<CUDA::DriverAPI::Device/with_stream>, or the legacy default
 stream). Returns the event.
 
+Recorded during a L<CUDA::DriverAPI::Stream/capture>, it becomes a node of
+the graph: work captured later in the same capture can wait for it, but
+outside that capture C<synchronize>, C<is_done>, C<elapsed_since> and
+L<< $stream->wait_for|CUDA::DriverAPI::Stream/wait_for >> croak until the event
+is recorded again outside a capture.
+
 =item C<< $event->synchronize >>
 
 Waits until the event has completed. Returns the event.
@@ -126,7 +154,8 @@ The L<CUDA::DriverAPI::Device> it belongs to.
 
 =item C<< $event->release >>
 
-Destroys the event now. Returns false if already released.
+Destroys the event now. Returns false if it was already released, including
+by L<CUDA::DriverAPI::Device/destroy>.
 
 =back
 

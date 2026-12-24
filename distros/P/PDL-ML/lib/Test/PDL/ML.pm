@@ -9,8 +9,13 @@ use File::Temp qw(tempdir);
 use Test::More;
 use PDL::Types ();
 
-our $VERSION = '0.004';
-our @EXPORT  = qw(is_runner_compliant is_estimator_compliant);
+our $VERSION = '0.005';
+our @EXPORT  = qw(
+    is_runner_compliant
+    is_estimator_compliant
+    is_ndarray_backend_compliant
+    is_checkpoint_compatible
+);
 
 sub is_runner_compliant {
     my ($class, %opts) = @_;
@@ -131,6 +136,50 @@ sub is_estimator_compliant {
         isa_ok($preds2, 'PDL', 'reloaded predict($X_test) returns a PDL ndarray');
         my $max_diff = abs($preds->double - $preds2->double)->max;
         ok($max_diff <= $tol, "reloaded predictions match original within $tol (max diff=$max_diff)");
+    };
+}
+
+sub is_ndarray_backend_compliant {
+    my ($backend, %opts) = @_;
+    croak 'Backend class name required' unless defined $backend && length $backend;
+    my $sample = $opts{sample_pdl};
+    my $device = $opts{device} // 'cpu';
+
+    subtest "PDL::ML ndarray backend compliance: $backend" => sub {
+        for my $meth (qw(name is_available supports_device from_pdl to_pdl shape dtype nelem data_ptr clone)) {
+            can_ok($backend, $meth);
+        }
+        my $name = $backend->name;
+        like($name, qr/./, "name() returns non-empty string ('$name')");
+        ok($backend->is_available, 'is_available() returns true');
+        ok($backend->supports_device($device), "supports_device('$device') returns true");
+
+        if (defined $sample) {
+            my $h = $backend->from_pdl($sample, device => $device);
+            ok(defined $h, 'from_pdl() returned a handle');
+            is_deeply([$backend->shape($h)], [$sample->dims], 'shape() matches PDL dims');
+            is($backend->nelem($h), $sample->nelem, 'nelem() matches PDL nelem');
+            my $rt = $backend->to_pdl($h);
+            isa_ok($rt, 'PDL', 'to_pdl() returns a PDL ndarray');
+            is_deeply([$rt->dims], [$sample->dims], 'to_pdl() dims match');
+        }
+    };
+}
+
+sub is_checkpoint_compatible {
+    my ($class, %opts) = @_;
+    croak 'Checkpoint class name required' unless defined $class && length $class;
+    my $fixture = $opts{fixture_path};
+    my $load_opts = $opts{load_opts} // {};
+
+    subtest "PDL::ML checkpoint compatibility: $class" => sub {
+        can_ok($class, 'save');
+        can_ok($class, 'load');
+        can_ok($class, 'load_state_dict');
+        if (defined $fixture) {
+            my $obj = $class->load($fixture, %{$load_opts});
+            ok(defined $obj && ref($obj), "$class->load('$fixture') returned an object");
+        }
     };
 }
 

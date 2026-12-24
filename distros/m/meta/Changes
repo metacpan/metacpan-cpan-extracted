@@ -1,5 +1,13 @@
 Revision history for meta
 
+0.016   2026-12-23
+        [CHANGES]
+         * Added specialised `meta::class` as a subclass of `meta::package` to
+           represent packages that are `use feature 'class'`-style classes
+         * Added `meta::field` to represent fields of a class
+         * Added `$metapkg->list_subroutines` as a shortcut convenience
+         * Removed the long-deprecated `->can_...` methods
+
 0.015   2025-11-27
         [CHANGES]
          * Attempt to support signature named parameters of Perl 5.43.5 in

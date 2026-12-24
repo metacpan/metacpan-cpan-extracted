@@ -8,3 +8,6 @@ disc_cache: driver=File, root_dir=/tmp/cache
 memory_cache: driver=Memory, global=1
 OPENADDR_HOME: /usr/local/share/openaddr
 vwflog: /tmp/vwf.log
+# Web::VWF: where the site's pages are (relative to cgi-bin/)
+display:
+  directory: ../display

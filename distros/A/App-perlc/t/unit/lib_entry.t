@@ -16,7 +16,7 @@ use App::perlc::LibEntry;
 
 use Local::NamedArgs;
 use Local::PerlcTest qw(
-    skip_reason_for_symlinks
+    skip_reason_for_making_symlinks
     temp_dir
 );
 
@@ -220,7 +220,7 @@ subtest contains_package => sub {
 };
 
 subtest 'symlinks: followed, as perl does, but never round a loop' => sub {
-    if ( my $skip_reason = skip_reason_for_symlinks() ) {
+    if ( my $skip_reason = skip_reason_for_making_symlinks() ) {
         plan skip_all => $skip_reason;
     }
 

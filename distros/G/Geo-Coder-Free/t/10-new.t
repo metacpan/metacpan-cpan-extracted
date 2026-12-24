@@ -17,6 +17,10 @@ isa_ok(Geo::Coder::Free::Local->new(), 'Geo::Coder::Free::Local', 'Creating Geo:
 isa_ok(Geo::Coder::Free::Local::new(), 'Geo::Coder::Free::Local', 'Creating Geo::Coder::Free::Local object');
 isa_ok(Geo::Coder::Free::Local->new()->new(), 'Geo::Coder::Free::Local', 'Cloning Geo::Coder::Free::Local object');
 
+# Object::Configure insists that a cache has get() and set()
+{ package StubCache; sub new { return bless {}, shift } sub get { return } sub set { return 1 } }
+my ($CACHE_A, $CACHE_B) = (StubCache->new(), StubCache->new());
+
 # Test case 1: Creating a new object with default values and alternatives
 {
 	my $obj = Geo::Coder::Free->new();
@@ -26,10 +30,10 @@ isa_ok(Geo::Coder::Free::Local->new()->new(), 'Geo::Coder::Free::Local', 'Clonin
 
 # Test case 2: Cloning an existing object with new arguments
 {
-	my $original_obj = Geo::Coder::Free->new({ cache => 'CacheData' });
+	my $original_obj = Geo::Coder::Free->new({ cache => $CACHE_A });
 	my $cloned_obj = $original_obj->new({ additional_key => 'extra_value' });
 	isa_ok($cloned_obj, 'Geo::Coder::Free', 'Cloned object created');
-	is($cloned_obj->{cache}, 'CacheData', 'Cache data cloned');
+	is($cloned_obj->{cache}, $CACHE_A, 'Cache data cloned');
 	is($cloned_obj->{additional_key}, 'extra_value', 'Additional argument added to cloned object');
 }
 
@@ -48,8 +52,8 @@ isa_ok(Geo::Coder::Free::Local->new()->new(), 'Geo::Coder::Free::Local', 'Clonin
 
 # Test case 5: Cache assignment in object
 {
-	my $obj = Geo::Coder::Free->new({ cache => 'SomeCacheValue' });
-	is($obj->{cache}, 'SomeCacheValue', 'Cache value assigned correctly');
+	my $obj = Geo::Coder::Free->new({ cache => $CACHE_B });
+	is($obj->{cache}, $CACHE_B, 'Cache value assigned correctly');
 }
 
 # Test case 6: Cloning an existing object with new arguments

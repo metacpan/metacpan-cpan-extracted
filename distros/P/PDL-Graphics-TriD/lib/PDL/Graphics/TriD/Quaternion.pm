@@ -5,13 +5,13 @@
 # Should probably use PDL and C... ?
 #
 # Stored as [c,x,y,z].
-#
-# XXX REMEMBER!!!! First component = cos(angle/2), *NOT* cos(angle)
 
 package PDL::Graphics::TriD::Quaternion;
 
 use strict;
 use warnings;
+use PDL::Lite;
+use PDL::MatrixOps qw();
 
 sub _scalar_wrap {
   my ($v) = @_;
@@ -48,9 +48,9 @@ sub new {
 	my($type,$c,$x,$y,$z) = @_;
 	my $this;
 
-   if(ref($type)){
+   if (ref($type)) {
 	  $this = $type;
-	}else{
+	} else {
 	  $this = bless [$c,$x,$y,$z],$type;
 	}
 	return $this;
@@ -58,22 +58,6 @@ sub new {
 
 sub copy {
   PDL::Graphics::TriD::Quaternion->new(@{$_[0]});
-}
-
-sub new_vrmlrot {
-	my($type,$x,$y,$z,$c) = @_;
-	my $l = sqrt($x**2+$y**2+$z**2);
-	my $this = bless [cos($c/2),map {sin($c/2)*$_/$l} $x,$y,$z],$type;
-	$this->normalise;
-}
-
-sub to_vrmlrot {
-	my($this) = @_;
-	my $d = POSIX::acos($this->[0]);
-	if(abs($d) < 0.0000001) {
-		return [0,0,1,0];
-	}
-	return [(map {$_/sin($d)} @{$this}[1..3]),2*$d];
 }
 
 sub multiply {
@@ -144,6 +128,25 @@ sub rotate {
   my $q = PDL::Graphics::TriD::Quaternion->new(0,@$vec);
   my $m = $this->multiply($q->multiply($this->invert));
   return [@$m[1..3]];
+}
+
+sub as_matrix {
+  my ($this) = @_;
+  $this->normalise;
+  my ($rot, $vec) = map PDL->pdl(PDL::float, $_), $this->[0], [@$this[1..3]];
+  $rot->inplace->acos; $rot *= 2;
+  $vec->inplace->norm;
+  my $uuT = $vec->outer($vec);
+  my ($cos, $sin) = map $rot->$_, qw(cos sin);
+  my ($x, $y, $z) = $vec->list;
+  my $S = PDL->pdl(PDL::float,
+    [0, -$z, $y],
+    [$z, 0, -$x],
+    [-$y, $x, 0]);
+  my ($i3, $i4) = map PDL::MatrixOps::identity(PDL::float($_)), 3, 4;
+  my $R = $uuT + $cos * ($i3 - $uuT) + $sin * $S;
+  $i4->slice('0:2,0:2') .= $R;
+  $i4;
 }
 
 1;

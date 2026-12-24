@@ -1,10 +1,10 @@
 ##----------------------------------------------------------------------------
 ## Module Generic - ~/lib/Module/Generic/File.pm
-## Version v0.18.0
-## Copyright(c) 2026 DEGUEST Pte. Ltd.
+## Version v0.19.0
+## Copyright(c) 2021-2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2021/05/20
-## Modified 2026/12/11
+## Modified 2026/12/24
 ## All rights reserved
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
@@ -20,10 +20,11 @@ BEGIN
     use parent qw( Module::Generic );
     use vars qw( $OS2SEP $DIR_SEP $MODE_BITS $DEFAULT_MMAP_SIZE 
                  $MMAP_USE_FILE_MAP $GLOBBING $ILLEGAL_CHARACTERS );
+    use Config ();
     use Data::UUID ();
     use Encode ();
+    use Errno ();
     use Fcntl qw( :DEFAULT :flock SEEK_SET SEEK_CUR SEEK_END );
-    use File::Copy ();
     use File::Glob ();
     use File::Spec ();
     use IO::Dir ();
@@ -142,7 +143,7 @@ BEGIN
     # Catching non-ascii characters: [^\x00-\x7F]
     # Credits to: File::Util
     $ILLEGAL_CHARACTERS = qr/[\x5C\/\|\015\012\t\013\*\"\?\<\:\>]/;
-    our $VERSION = 'v0.18.0';
+    our $VERSION = 'v0.19.0';
 };
 
 use strict;
@@ -4997,6 +4998,294 @@ sub write
     return( $self );
 }
 
+# Copies the regular file, or the content readable at $from, to $to.
+# The data is written to a temporary file in the same directory as the target and renamed into
+# place only once complete. Thus $to is only ever seen with its previous content or with its
+# entire new content, and any failure leaves it untouched.
+# Atomicity is impossible when $to is a file handle or a special file (device, named pipe, etc.),
+# so in those cases only we write to it directly.
+# With the 'move' option this is the second half of a cross-filesystem move: source metadata are
+# preserved and we ensure the source has not changed while we were reading it.
+sub _atomic_copy
+{
+    my $self = shift( @_ );
+    my( $from, $to, $opts ) = @_;
+    my $what = $opts->{move} ? 'move' : 'copy';
+    my $prefix = "Unable to $what file \"${from}\" to \"${to}\"";
+    $self->_load_class( 'Cwd' ) || return( $self->pass_error );
+    CORE::open( my $in, '<:raw', $from ) || return( $self->error( "${prefix}: $!" ) );
+    # Check the file handle so we are looking at the data we actually read.
+    my @src = Time::HiRes::stat( $in );
+    return( $self->error( "${prefix}: the source is a directory, and only files can be copied." ) ) if( -d( $in ) );
+
+    if( ref( $to ) )
+    {
+        # sysread/syswrite die on a handle with a utf8 layer.
+        return( $self->error( "${prefix}: the destination file handle has a utf8 layer. Use binmode() on it first." ) ) if( grep{ $_ eq 'utf8' } PerlIO::get_layers( $to, output => 1 ) );
+        # syswrite bypasses the buffer, so flush anything pending first.
+        $to->flush;
+        $self->_atomic_write( $in, $to ) || return( $self->error( "${prefix}: $!" ) );
+        return( $self );
+    }
+
+    my @dst = CORE::stat( $to );
+    if( @dst && !-f( _ ) && !$opts->{move} )
+    {
+        # Do not use O_CREAT: if the special file has disappeared, we must not replace it
+        # with a regular file.
+        CORE::sysopen( my $out, $to, O_WRONLY ) || return( $self->error( "${prefix}: $!" ) );
+        CORE::binmode( $out );
+        $self->_atomic_write( $in, $out ) || return( $self->error( "${prefix}: $!" ) );
+        CORE::close( $out ) || return( $self->error( "${prefix}: $!" ) );
+        return( $self );
+    }
+    # On copy, update the file the symlink points to. On move, replace the link itself
+    # (same behaviour as rename). Without 'overwrite', leave the link alone and let
+    # _atomic_install report it.
+    if( $opts->{overwrite} && !$opts->{move} && -l( $to ) )
+    {
+        my $real = Cwd::realpath( $to );
+        return( $self->error( "${prefix}: cannot resolve the symbolic link: $!" ) ) if( !defined( $real ) || !CORE::length( $real ) );
+        $to = $real;
+    }
+    # Inode 0 is meaningless on some platforms.
+    if( @dst && $dst[1] && $dst[0] eq $src[0] && $dst[1] eq $src[1] )
+    {
+        return( $self->error( "${prefix}: they are the same file." ) );
+    }
+
+    # uid, gid and mode the new file should have.
+    # A new inode is created, so without this a protected file would become world-readable.
+    # When there is nothing to preserve, the kernel applies the umask or the directory default ACL.
+    my $meta;
+    if( $opts->{move} )
+    {
+        $meta = [@src[4, 5], ( $src[2] & 07777 )];
+    }
+    elsif( @dst )
+    {
+        # setuid/setgid bits belonged to the previous content, not the new one.
+        $meta = [@dst[4, 5], ( $dst[2] & 01777 )];
+    }
+
+    my( $vol, $dir ) = File::Spec->splitpath( $to );
+    my $sync = $opts->{sync} && $Config::Config{d_fsync};
+    my( $tmp, $out );
+    # try-catch
+    local $@;
+    my( $rv, $err );
+    # Even if an alarm or a die from a signal handler is in flight, we still need to
+    # clean up the temporary file before letting the exception propagate.
+    my $ok = eval
+    {
+        for( 1..10 )
+        {
+            my $path = File::Spec->catpath( $vol, $dir, sprintf( '.%x-%x-%08x.tmp', $$, Time::HiRes::time() * 1000000, CORE::int( CORE::rand( 0xffffffff ) ) ) );
+            # O_EXCL means we never open a file (or follow a symlink) that someone else
+            # already created. That is what makes this safe, not the randomness of the name.
+            if( CORE::sysopen( $out, $path, ( O_WRONLY | O_CREAT | O_EXCL ), ( $meta ? 0600 : 0666 ) ) )
+            {
+                $tmp = $path;
+                last;
+            }
+            last if( !$!{EEXIST} );
+        }
+        if( !defined( $tmp ) )
+        {
+            $err = "cannot create a temporary file in the target directory, which is required to do this atomically: $!";
+            return(1);
+        }
+        CORE::binmode( $out );
+        $self->_atomic_write( $in, $out ) || do{ $err = $!; return(1); };
+        $self->_atomic_metadata( $out, $tmp, $meta, $opts->{move} ) if( $meta );
+        if( $sync && !$out->sync && ( $!{EIO} || $!{ENOSPC} || $!{EDQUOT} ) )
+        {
+            $err = $!;
+            return(1);
+        }
+        # Some errors (quota, NFS) are only reported on close.
+        CORE::close( $out ) || do{ $err = $!; return(1); };
+        if( $opts->{move} )
+        {
+            my $utime = Time::HiRes->can( 'utime' );
+            $utime ? $utime->( @src[8, 9], $tmp ) : CORE::utime( @src[8, 9], $tmp );
+            # The source will be removed, so we must not lose writes that arrived while we were reading.
+            my @now = Time::HiRes::stat( $from );
+            if( !@now || CORE::join( ',', @now[0, 1, 7, 9] ) ne CORE::join( ',', @src[0, 1, 7, 9] ) )
+            {
+                $err = 'the source was modified while it was being read.';
+                return(1);
+            }
+        }
+        $self->_atomic_install( $tmp, $to, $opts->{overwrite} ) || do{ $err = $!; return(1); };
+        undef( $tmp );
+        # The new directory entry also needs to reach stable storage.
+        # This is best-effort: some platforms cannot do it, and the file is already in place.
+        $dir = File::Spec->catpath( $vol, $dir, '' );
+        $dir = File::Spec->curdir if( !CORE::length( $dir ) );
+        if( $sync && CORE::open( my $dh, '<', $dir ) )
+        {
+            $dh->sync;
+        }
+        $rv = 1;
+        return(1);
+    };
+    my $e = $@;
+    if( !$rv )
+    {
+        # Must be closed first or unlink fails under Windows.
+        CORE::close( $out ) if( $out );
+        CORE::unlink( $tmp ) if( defined( $tmp ) );
+        die( $e ) if( !$ok );
+        return( $self->error( "${prefix}: $err" ) );
+    }
+    return( $self );
+}
+
+# Renames $from to $to on the same filesystem.
+# Returns true on success, false with $! set on failure.
+sub _atomic_install
+{
+    my $self = shift( @_ );
+    my( $from, $to, $overwrite ) = @_;
+    return( CORE::rename( $from, $to ) ) if( $overwrite );
+    # rename silently replaces the target. Checking existence first would race.
+    # link fails if the target exists, even if it is a dangling symlink.
+    # Whether link follows a symlink is platform-dependent, so we avoid it for links.
+    if( $Config::Config{d_link} && !-l( $from ) )
+    {
+        if( CORE::link( $from, $to ) )
+        {
+            return(1) if( CORE::unlink( $from ) );
+            my $errno = $! + 0;
+            CORE::unlink( $to );
+            $! = $errno;
+            return(0);
+        }
+        return(0) if( $!{EEXIST} || $!{EXDEV} || $!{ENOENT} );
+    }
+    # No hard links (FAT, or the kernel refuses). Reserve the name with an empty file
+    # and then replace it.
+    CORE::sysopen( my $fh, $to, ( O_WRONLY | O_CREAT | O_EXCL ), 0600 ) || return(0);
+    CORE::close( $fh );
+    return(1) if( CORE::rename( $from, $to ) );
+    my $errno = $! + 0;
+    CORE::unlink( $to );
+    $! = $errno;
+    return(0);
+}
+
+# Sets uid, gid and mode on the temporary file.
+# Best effort only: only root can change the owner, and some filesystems have no
+# ownership concept. Must never end up granting broader access than before.
+sub _atomic_metadata
+{
+    my $self = shift( @_ );
+    my( $fh, $file, $meta, $special ) = @_;
+    my( $uid, $gid, $mode ) = @$meta;
+    # Operate on the file handle so we are sure we are touching our own file.
+    my $chown = $Config::Config{d_fchown} ? $fh : $file;
+    my $chmod = $Config::Config{d_fchmod} ? $fh : $file;
+    my @now = CORE::stat( $fh );
+    my $same_gid = ( $now[5] == $gid || CORE::chown( -1, $gid, $chown ) );
+    my $same_uid = ( $now[4] == $uid || CORE::chown( $uid, -1, $chown ) );
+    # Group changed: do not give the new group more access than "other" previously had.
+    $mode &= ~( 0070 & ~( ( $mode & 0007 ) << 3 ) ) if( !$same_gid );
+    $mode &= 01777 if( !$special || !$same_uid || !$same_gid );
+    # chmod after chown, because chown clears setuid/setgid.
+    # We created the file, so this only fails if the filesystem has no permission support.
+    CORE::chmod( $mode, $chmod );
+    return( $self );
+}
+
+# Moves a regular file, a symlink or a directory to $to.
+sub _atomic_move
+{
+    my $self = shift( @_ );
+    my( $from, $to, $opts ) = @_;
+    my @src = CORE::lstat( $from );
+    my $prefix = "Unable to move file \"${from}\" to \"${to}\"";
+    return( $self->error( "${prefix}: $!" ) ) if( !@src );
+    my $is_link = -l( _ );
+    my $is_dir  = -d( _ );
+    my $is_file = -f( _ );
+
+    # A file handle has no path we can rename to.
+    if( ref( $to ) )
+    {
+        $self->_atomic_copy( $from, $to, $opts ) || return( $self->pass_error );
+        CORE::unlink( $from ) || return( $self->error( "The file \"${from}\" was copied, but could not be removed: $!" ) );
+        return( $self );
+    }
+
+    # rename never replaces a file (or a non-empty directory) with a directory.
+    return( $self ) if( $is_dir ? CORE::rename( $from, $to ) : $self->_atomic_install( $from, $to, $opts->{overwrite} ) );
+    my $errno = $! + 0;
+    # On NFS the rename may have succeeded on the server but the reply was lost.
+    # The retry then fails because the source is gone.
+    if( $!{ENOENT} && !CORE::lstat( $from ) )
+    {
+        my @dst = CORE::lstat( $to );
+        return( $self ) if( @dst && $src[1] && $dst[1] eq $src[1] );
+    }
+    $! = $errno;
+    return( $self->error( "${prefix}: $!" ) ) if( !$!{EXDEV} );
+
+    # Target is on another filesystem.
+    if( $is_link )
+    {
+        my $link = CORE::readlink( $from );
+        my( $vol, $dir ) = File::Spec->splitpath( $to );
+        my $tmp = File::Spec->catpath( $vol, $dir, sprintf( '.%x-%x-%08x.tmp', $$, Time::HiRes::time() * 1000000, CORE::int( CORE::rand( 0xffffffff ) ) ) );
+        # symlink fails if the target already exists, same as link.
+        CORE::symlink( $link, $tmp ) || return( $self->error( "${prefix}: $!" ) );
+        if( !$self->_atomic_install( $tmp, $to, $opts->{overwrite} ) )
+        {
+            my $err = "$!";
+            CORE::unlink( $tmp );
+            return( $self->error( "${prefix}: $err" ) );
+        }
+    }
+    elsif( $is_file )
+    {
+        # Source will be unlinked, so force the data to stable storage regardless of the caller's choice.
+        $self->_atomic_copy( $from, $to, { %$opts, move => 1, sync => 1 } ) || return( $self->pass_error );
+    }
+    else
+    {
+        return( $self->error( "${prefix}: only regular files and symbolic links can be moved to another file system." ) );
+    }
+    # Do not remove the target if unlink fails: we may have replaced an existing file,
+    # and it is better to have the data twice than not at all.
+    CORE::unlink( $from ) || return( $self->error( "The file \"${from}\" was copied to \"${to}\", but could not be removed: $!" ) );
+    return( $self );
+}
+
+# Writes everything readable from $in to $out.
+# Returns true on success, false with $! set on failure.
+sub _atomic_write
+{
+    my $self = shift( @_ );
+    my( $in, $out ) = @_;
+    my $buf;
+    while(1)
+    {
+        my $bytes = CORE::sysread( $in, $buf, 1048576 );
+        # Interrupted by a signal
+        next if( !defined( $bytes ) && $!{EINTR} );
+        return(0) if( !defined( $bytes ) );
+        return(1) if( !$bytes );
+        my $offset = 0;
+        while( $offset < $bytes )
+        {
+            my $written = CORE::syswrite( $out, $buf, $bytes - $offset, $offset );
+            next if( !defined( $written ) && $!{EINTR} );
+            return(0) if( !$written );
+            $offset += $written;
+        }
+    }
+}
+
 sub _filehandle_method
 {
     my $self = shift( @_ );
@@ -5141,134 +5430,98 @@ sub _make_abs
 sub _move_or_copy
 {
     my $self = shift( @_ );
-    # move or copy
+    # 'move' or 'copy'
     my $what = shift( @_ );
-    # where
+    # destination
     my $dest = shift( @_ );
     my $opts = $self->_get_args_as_hash( @_ );
     return( $self->error( "No clue what action \"$what\" is. I was expecting 'move' or 'copy'." ) ) if( $what ne 'move' && $what ne 'copy' );
     $opts->{overwrite} //= 0;
+    $opts->{sync} //= 1;
     my $file = $self->filename;
-    my $new_path;
-    # Check if file exists. If it does, move/copy it, otherwise, just change its filepath
-    # in which case the move/copy will be virtual, like manipulating a file path
-    if( $self->exists )
+    my $exists = $self->exists;
+    # A bare glob (e.g. *STDOUT), as opposed to a reference to one
+    $dest = \*$dest if( ref( \$dest ) eq 'GLOB' );
+    # If $dest is an IO::Dir handle, recover the directory path it was opened on.
+    # IO::Dir has no public method for this.
+    if( $self->_is_object( $dest ) && $dest->isa( 'IO::Dir' ) && ${*$dest}{io_dir_path} )
     {
-        # If the source is a directory;
-        # 1) the target is an existing directory, then we move/copy the source inside the target
-        #    just like unix systems would do
-        # 2) the target does not exist, then File::Copy will simply rename/create it; fine.
-        # 3) the target exists and is a file. That's obviously not ok,
-        if( $self->is_dir )
-        {
-            my $base = $self->basename;
-            # We move/copy the source inside the target directory.
-            # For that we provide File::Copy with dest/target otherwise File::Copy
-            # would do a rename of the directory, even removing the previous one!
-            # Yes, -d over a IO::Dir directory handle works...
-            if( -e( $dest ) && -d( $dest ) )
-            {
-                # If $dest is a IO::Dir file handle, we get the underlying filepath 
-                # because File::Copy does not move or copy to non file handle.
-                if( $self->_is_object( $dest ) && $dest->isa( 'IO::Dir' ) )
-                {
-                    # Would not it be nice if IO:Dir had a public method to get the 
-                    # directory name that was opened?
-                    $dest = ${*$dest}{io_dir_path} if( ${*$dest}{io_dir_path} );
-                }
-                # If $dest is a reference or an object, File::Copy will trigger its 
-                # own error which we will catch
+        $dest = ${*$dest}{io_dir_path};
+    }
+    # Destination is a glob. We cannot extract a path from it, so leave it as-is
+    # unless the object provides a filename method (e.g. File::Temp).
+    my $fh;
+    if( ( Scalar::Util::reftype( $dest ) // '' ) =~ /^(?:GLOB|IO)$/ )
+    {
+        $fh = $dest;
+        $dest = $dest->filename if( $self->_is_object( $dest ) && $dest->can( 'filename' ) );
+        # We can only rename to a path. If we have one, drop the handle.
+        undef( $fh ) if( $what eq 'move' && !ref( $dest ) );
+    }
+    # Unusable destination type
+    elsif( ref( $dest ) && !overload::Method( $dest, '""' ) )
+    {
+        return( $self->error( "For the destination, I was expecting a string or a file or directory handle, but instead I got '$dest'." ) );
+    }
+    return( $self->error( "No destination was provided to $what file \"${file}\"." ) ) if( !defined( $dest ) || !CORE::length( "$dest" ) );
 
-                my( $vol, $path, $name ) = $self->_spec_splitpath( "$dest" );
-                $new_path = $dest = $self->_spec_catpath( $vol, $self->_spec_catdir( [ $path, $name ] ), $base );
-                return( $self->error( "There already exists a ", ( -d( $dest ) ? 'directory' : 'file' ), " \"${dest}\"." ) ) if( -e( $dest ) && ( !$opts->{overwrite} || !-d( $dest ) ) );
-            }
-            elsif( -e( $dest ) && !-d( $dest ) )
+    if( !defined( $fh ) )
+    {
+        $dest = "$dest";
+        # Our object resolves a relative path against the source file's location.
+        # The system resolves it against the current directory. That is where the
+        # file will actually land. A trailing separator is significant and rel2abs()
+        # would strip it.
+        if( $exists && !File::Spec->file_name_is_absolute( $dest ) )
+        {
+            $dest = File::Spec->rel2abs( $dest ) . ( substr( $dest, -1 ) eq $DIR_SEP ? $DIR_SEP : '' );
+        }
+
+        # If the destination is a directory, place the source inside it
+        # (standard Unix behaviour for both files and directories).
+        if( -d( $dest ) )
+        {
+            my( $vol, $path, $name ) = $self->_spec_splitpath( $dest );
+            $dest = $self->_spec_catpath( $vol, $self->_spec_catdir( [ $path, $name ] ), $self->basename );
+        }
+    }
+
+    # If the file exists, perform the real move/copy. Otherwise just rewrite the path
+    # (virtual move/copy).
+    if( $exists )
+    {
+        # These checks only produce a clearer error. The real protection against
+        # overwriting is in _atomic_install().
+        my $target = $fh // $dest;
+
+        # Extra safety when the source itself is a directory.
+        if( $self->is_dir && !-l( $file ) )
+        {
+            if( -e( $target ) && !-d( $target ) )
             {
                 return( $self->error( "There is already a file at \"${dest}\". Cannot overwrite a file with a directory." ) );
             }
-            # other cases are ok.
-        }
-        # We are a file
-        else
-        {
-            # And the destination exists and is a file too
-            if( -e( $dest ) && !-d( $dest ) && !$opts->{overwrite} )
+            if( -e( $target ) && -d( $target ) && !$opts->{overwrite} )
             {
-                return( $self->error( "Unable to copy file \"${file}\" to \"${dest}\". A file with the same name exists and the option \"overwrite\" is not enabled." ) );
+                return( $self->error( "There already exists a directory \"${dest}\"." ) );
             }
+        }
+        elsif( -e( $target ) && !-d( $target ) && !$opts->{overwrite} )
+        {
+            return( $self->error( "Unable to $what file \"${file}\" to \"${dest}\". A file with the same name exists and the option \"overwrite\" is not enabled." ) );
+        }
+        elsif( -d( $target ) && !$self->is_dir )
+        {
+            return( $self->error( "There is already a directory at \"${dest}\". Cannot overwrite a directory with a file." ) );
         }
 
-        my $code;
-        # try-catch
-        local $@;
-        eval
-        {
-            $code = File::Copy->can( $what );
-        };
-        if( $@ )
-        {
-            return( $self->error( "An unexpected error occurred while trying to $what file \"${file}\" to \"${dest}\": $@" ) );
-        }
-        $code or return( $self->error( "Super weird. Could not find method '$what' in File::Copy!" ) );
-
-        $code->( $file, $dest ) || 
-            return( $self->error( "Unable to $what file \"${file}\" to \"${dest}\": $!" ) );
+        my $code = $what eq 'move' ? '_atomic_move' : '_atomic_copy';
+        $self->$code( $file, $target, $opts ) || return( $self->pass_error );
     }
 
-    # If the destination was a directory, we formulate the new file path.
-    # It would have been nice if File::Copy::move returned the new file path
-    # Note that we do so even if the destination directory does not exist.
-    # It would then be only virtual
-    if( -d( "$dest" ) || ( $dest->isa( 'Module::Generic::File' ) && $dest->is_dir ) )
-    {
-        # No need to recompute it
-        if( defined( $new_path ) )
-        {
-            $dest = $new_path;
-        }
-        else
-        {
-            my $base;
-            if( $self->_is_object( $dest ) && $self->_is_a( $dest => 'Module::Generic::File' ) )
-            {
-                # NOTE: Maybe use child() method instead?
-                $base = $self->basename;
-                my( $vol, $path, $fname ) = $self->_spec_splitpath( $dest->filepath );
-                $dest = $self->_spec_catpath( $vol, $self->_spec_catdir( [ $path, $fname ] ), $base );
-            }
-            # A regular string or an overloaded object
-            elsif( !ref( $dest ) || overload::Method( $dest, '""' ) )
-            {
-                # We get the directory portion of the path.
-                $base = $self->basename;
-                my( $vol, $path, $fname ) = $self->_spec_splitpath( "$dest" );
-                $dest = $self->_spec_catpath( $vol, $self->_spec_catdir( [ $path, $fname ] ), $base );
-            }
-            # No clue what to do with this
-            else
-            {
-                return( $self->error( "For the dstination, I was expecting a string or a directory handle, but instead I got '$dest'." ) );
-            }
-        }
-    }
-    # Destination provided was a glob, since we cannot get the file path out of the glob
-    # we return it as is, unless we can such as in File::Temp who has the 'filename' method
-    # If the destination provided was a IO::Dir directory handle, it will have been turned 
-    # into a directory path earlier on.
-    elsif( ( Scalar::Util::reftype( $dest ) // '' ) eq 'GLOB' )
-    {
-        if( $self->_is_object( $dest ) && $dest->can( 'filename' ) )
-        {
-            $dest = $dest->filename;
-        }
-        # There is nothing we can do with it, so we just return it as is
-        else
-        {
-            return( $dest );
-        }
-    }
-    # Make a new file object and return it
+    # Nothing we can do with a handle that has no path; return it as-is.
+    return( $dest ) if( ref( $dest ) );
+    # Return a new file object for the destination path.
     return( $self->new( $dest, base_file => $self, debug => $self->debug ) );
 }
 
@@ -5943,7 +6196,7 @@ Module::Generic::File - File Object Abstraction Class
 
 =head1 VERSION
 
-    v0.18.0
+    v0.19.0
 
 =head1 DESCRIPTION
 
@@ -6247,27 +6500,47 @@ It returns an L<array object|Module::Generic::Array> of L<file objects|Module::G
     $src->copy( $destination, overwrite => 1 );
     $src->copy( $destination, { overwrite => 1 } );
 
-Takes a dstination, and attempt to copy itself to the destination.
+Copies the file to the given destination.
 
-If the object represents a directory and the destination exists and is also a directory, it will copy the directory below the destination.
+If the destination is an existing directory, the file is copied inside it.
 
-    my $d = Module::Generic::File->new( "my/other_directory" );
-    my $new = $d->copy( "./another/directory" );
-    # $new now represents ./another/directory/other_directory
+If the destination already exists, the operation fails unless the option C<overwrite> is true.
 
-Of course if the destination is a regular file, undef is returned and an exception is set.
+Only regular files can be copied. If the object represents a directory, this returns C<undef> and sets an exception. Use L</move> if you need to move a directory.
 
-If the object represents a file and the destination exists, it will copy the file under the target directory if the destination is a directory or replace the target regular file if the destination is a regular file.
+A relative destination is resolved against the current directory.
 
-If the destination is a file, and it already exists, this will fail unless the option C<overwrite> was provided with a true value.
+If the file does not exist, this only changes the path virtually.
 
-If the object file/directory does not actually exist, this merely changes virtually its file path.
+The copy is atomic. The data is written to a temporary file in the same directory as the target and renamed into place only when complete. Another process therefore sees either the previous content or the complete new content. If anything fails (disk full, etc.), the target is left untouched.
 
-This method, just like L</move> relies on L<File::Copy>, which means you can use a C<GLOB> as the destination if you want. See L<File::Copy> documentation for more details on this.
+This has a few consequences:
 
-It returns a new L<Module::Generic::File> object representing the new file path.
+=over 4
 
-Note that you can also use the shortcut C<cp> instead of C<copy>
+=item * You need write permission on the directory that contains the target. Write permission on the target file alone is not sufficient.
+
+=item * The replaced file is a new inode. It keeps its permissions and, as far as your privileges allow, its owner and group. It does not keep its setuid/setgid bits, ACLs, extended attributes, or other hard links. If the group cannot be preserved, the new group is not given more access than others had. A process that already had the old file open continues to see the old content.
+
+=item * Without C<overwrite>, a file created by another process in the meantime is never overwritten. On file systems that do not support hard links the target may briefly appear as an empty file.
+
+=item * If the target is a symbolic link and C<overwrite> is true, the file it points to is replaced and the link itself is kept.
+
+=item * Special files (devices, named pipes) and file handles are written to directly, so the operation is not atomic in those cases.
+
+=item * If the process is killed with C<SIGKILL>, a hidden temporary file ending in C<.tmp> may be left behind.
+
+=back
+
+By default the method also waits until the data has reached the disk before returning, so the file is complete even after a power failure. You can disable this with C<sync => 0>, which is faster when copying many files. This does not affect atomicity with respect to other processes.
+
+    $src->copy( $destination, sync => 0 );
+
+You can pass a C<GLOB> or an L<IO::Handle> as the destination. In that case C<overwrite> is still required if the handle is opened on something that already exists. If the handle has no C<filename> method it is returned as-is.
+
+The method returns a new L<Module::Generic::File> object for the resulting path.
+
+The shortcut C<cp> is also available.
 
 =head2 cp
 
@@ -6289,7 +6562,7 @@ This performs a sha256 checksum as an hex value and returns it.
 It tries to load L<Crypt::Digest::SHA256> if it is installed, otherwise it will default to L<Digest::SHA>.
 It requires the file to be a plain text file and not a directory, otherwise this sets an L<error|Module::Generic/error> and return C<undef>
 
-On success, this returns a md5 hex digest of the underlying file.
+On success, this returns a SHA-256 hex digest. of the underlying file.
 
 =head2 checksum_sha512
 
@@ -6298,7 +6571,7 @@ This performs a sha512 checksum as an hex value and returns it.
 It tries to load L<Crypt::Digest::SHA512> if it is installed, otherwise it will default to L<Digest::SHA>.
 It requires the file to be a plain text file and not a directory, otherwise this sets an L<error|Module::Generic/error> and return C<undef>
 
-On success, this returns a md5 hex digest of the underlying file.
+On success, this returns a SHA-512 hex digest. of the underlying file.
 
 =head2 ctime
 
@@ -7486,9 +7759,23 @@ It ensures the information returned is always fresh by calling L<Module::Generic
 
 =head2 move
 
-This behaves exactly like L</copy> except it moves the element instead of copying it.
+Behaves like L</copy>, except that it moves the file instead of copying it.
 
-Note that you can use C<mv> as a method shortcut instead.
+Additional points:
+
+=over 4
+
+=item * A directory can also be moved, but only within the same file system. If the destination is an existing directory, the source is moved inside it.
+
+=item * If the target is a symbolic link and C<overwrite> is true, the link itself is replaced.
+
+=item * Permissions and modification time come from the source. The same is true when moving across file systems, as well as for the owner and group as far as your privileges allow.
+
+=item * When moving across file systems the target appears atomically and the source is removed only after the target is complete and has reached the disk (regardless of the C<sync> option). For a short time both exist. If the source is modified while it is being read, the method returns an error and leaves both the source and the target untouched.
+
+=back
+
+The shortcut C<mv> is also available.
 
 =head2 mtime
 

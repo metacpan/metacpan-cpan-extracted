@@ -5,11 +5,12 @@ use warnings;
 
 use Carp qw(confess);
 use List::Util qw(first);
-use Moose;
 
 use App::perlc::Perlcrc::CustomOption;
 use App::perlc::UsageError;
 use App::perlc::Util qw(any);
+
+use parent 'App::perlc::OO::Object';
 
 # Custom options saved in .perlcrc with perlc config add <name>: a list of
 # App::perlc::Perlcrc::CustomOption, each name once, saved sorted by name:
@@ -21,14 +22,16 @@ use App::perlc::Util qw(any);
 #       description: Skip the slow Soap modules
 #       name: no-soap
 
-has '_custom_options' => (
-    is       => 'ro',
-    init_arg => 'custom_options',
-    isa      => 'ArrayRef[App::perlc::Perlcrc::CustomOption]',
-    default  => sub { [] },
-    traits   => ['Array'],
-    handles  => { is_empty => 'is_empty', },
-);
+__PACKAGE__->has( _custom_options => ( default => sub { [] } ) );
+
+# True if no custom option is saved
+sub is_empty {
+    my $self = shift;
+
+    my $is_empty = !@{ $self->_custom_options };
+
+    return $is_empty;
+}
 
 # Custom option names, sorted
 sub names {
@@ -123,8 +126,6 @@ sub FROM_HASH {
 
     return $custom_options;
 }
-
-__PACKAGE__->meta->make_immutable;
 
 1;
 

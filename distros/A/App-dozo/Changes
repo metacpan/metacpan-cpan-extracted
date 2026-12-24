@@ -1,5 +1,15 @@
 Revision history for Perl extension App-dozo
 
+1.05 2026-12-24T06:17:54Z
+
+    - add --norc, as the first option, and the environment variable
+      DOZO_NORC, for dozo called by another command, not to read any
+      .dozorc; GETOPTEX_NO_USER_SETTINGS (1, * or a list of names with
+      dozo in it) does the same
+    - add --upgrade to print the command to upgrade dozo, for the single
+      file and Homebrew
+    - put page breaks (#^L) between the parts of dozo --bundle
+
 1.04 2026-11-28T14:15:15Z
 
     - add --no-secrets not to pass the API keys (DEEPL_AUTH_KEY,

@@ -12,10 +12,6 @@ Config.pl
 daxpy.f
 de.h
 de36.c
-debian/changelog
-debian/control
-debian/copyright
-debian/rules
 dhc.c
 dnrm2.f
 dxpy.f
@@ -27,6 +23,7 @@ Makefile.PL
 MANIFEST			This list of files
 milalonga.f
 nonlinear.pd
+params.h
 README
 select.c
 spg.f

@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use parent qw(Alien::Base);
 
-our $VERSION = '0.004';
+our $VERSION = '0.005';
 
 sub Inline {
   my ($self, $lang) = @_;
@@ -21,7 +21,7 @@ __END__
 
 =head1 NAME
 
-Alien::libggml - Find or build the ggml tensor library
+Alien::libggml - Find or build the ggml ndarray computation library
 
 =head1 SYNOPSIS
 
@@ -46,7 +46,7 @@ Or at runtime with FFI::Platypus:
 
 =head1 DESCRIPTION
 
-This distribution provides the C<ggml> tensor computation library so that it can
+This distribution provides the C<ggml> ndarray computation library so that it can
 be used by other Perl and L<PDL> distributions (including future C<cgraph>
 broadcastloop pluggability). If C<ggml> is already installed on the system and
 discoverable via C<pkg-config>, C<Alien::libggml> uses the system library;

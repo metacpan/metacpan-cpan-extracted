@@ -1,3 +1,4 @@
+bin/new_api
 Changes
 cpanfile
 ignore.txt
@@ -10,6 +11,7 @@ README.md
 t/00-load.t
 t/10-new.t
 t/30-basics.t
+t/all-fuzz.t
 t/carp.t
 t/chronicling.t
 t/comment-spelling.t
@@ -18,8 +20,9 @@ t/eof.t
 t/eol.t
 t/kwalitee.t
 t/limiting.t
-t/mocked.t
+t/locales.t
 t/manifest.t
+t/mocked.t
 t/modules-used.t
 t/no404s.t
 t/noopentickets.t

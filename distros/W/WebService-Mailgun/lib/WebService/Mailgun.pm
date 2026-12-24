@@ -1,7 +1,7 @@
 package WebService::Mailgun;
 
 
-use 5.020;
+use 5.024;
 use strict;
 use warnings;
 
@@ -15,7 +15,7 @@ use overload ();
 use HTTP::Request::Common;
 
 
-our $VERSION = "1.2.0";
+our $VERSION = "1.3.0";
 our $API_BASE = 'api.mailgun.net/v3';
 our $API_BASE_EU = 'api.eu.mailgun.net/v3';
 our $API_BASE_AU = 'api.au.mailgun.net/v3';

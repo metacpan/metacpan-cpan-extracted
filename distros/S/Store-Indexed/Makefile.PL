@@ -8,27 +8,30 @@ use warnings;
 use ExtUtils::MakeMaker;
 
 my $inc = '-I.';
-sub MY::postamble { return '$(OBJECT) : Indexed.xs'; }
 
 my %WriteMakefileArgs = (
-  "ABSTRACT" => "A fast, key-indexed data store with dual XS and Pure-Perl backends.",
-  "AUTHOR" => "mc\@radiopiloten.de",
+  "ABSTRACT" => "Fast, isolated key-indexed data storage",
+  "AUTHOR" => "Milan Chrobok <mc\@radiopiloten.de>",
   "CONFIGURE_REQUIRES" => {
     "ExtUtils::MakeMaker" => 0
   },
   "DISTNAME" => "Store-Indexed",
-  "LICENSE" => "perl",
+  "LICENSE" => "artistic",
   "NAME" => "Store::Indexed",
   "PREREQ_PM" => {
+    "Carp" => 0,
     "XSLoader" => 0,
     "strict" => 0,
     "warnings" => 0
   },
   "TEST_REQUIRES" => {
+    "Scalar::Util" => 0,
     "Test::More" => 0,
-    "Time::HiRes" => 0
+    "Tie::Scalar" => 0,
+    "Time::HiRes" => 0,
+    "utf8" => 0
   },
-  "VERSION" => "0.1",
+  "VERSION" => "0.2",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -36,14 +39,20 @@ my %WriteMakefileArgs = (
 
 %WriteMakefileArgs = (
     %WriteMakefileArgs,
-    INC => $inc,
+    NAME => 'Store::Indexed::XS',
+    INC  => $inc,
+    MIN_PERL_VERSION => '5.014',
 );
 
 my %FallbackPrereqs = (
+  "Carp" => 0,
+  "Scalar::Util" => 0,
   "Test::More" => 0,
+  "Tie::Scalar" => 0,
   "Time::HiRes" => 0,
   "XSLoader" => 0,
   "strict" => 0,
+  "utf8" => 0,
   "warnings" => 0
 );
 

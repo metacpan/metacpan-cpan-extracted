@@ -83,9 +83,12 @@ sub cuda_home_candidates () {
     return grep { !$seen{$_}++ } @candidates;
 }
 
+# Returned absolute and without a trailing slash: it is saved for run time
+# and compared with /usr.
 sub find_cuda_home (@candidates) {
     for my $dir (@candidates) {
-        return $dir if -f "$dir/include/cuda.h" && -f "$dir/include/nvrtc.h";
+        return File::Spec->canonpath(File::Spec->rel2abs($dir))
+            if -f "$dir/include/cuda.h" && -f "$dir/include/nvrtc.h";
     }
     return;
 }

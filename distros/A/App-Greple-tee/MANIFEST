@@ -36,8 +36,14 @@ t/00_compile.t
 t/01_autoload.t
 t/02_run.sh
 t/02_run.t
+t/03_nofork.t
+t/04_multi.t
 t/SAMPLE.txt
 t/Util.pm
+t/lib/App/Greple/teedef.pm
+t/lib/App/Greple/teetest.pm
+t/multi.txt
+xt/nofork.t
 t/runner/README.md
 t/runner/Runner.pm
 META.yml
