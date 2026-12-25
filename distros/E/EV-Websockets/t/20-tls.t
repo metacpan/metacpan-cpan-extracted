@@ -1,10 +1,11 @@
 use strict;
 use warnings;
 use Test::More;
-use POSIX ();
 use File::Temp ();
+use Socket qw(AF_UNIX SOCK_STREAM PF_UNSPEC);
 use EV;
 use EV::Websockets;
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)}; # ignore ambient proxy env (tests use localhost)
 
 EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 
@@ -77,6 +78,20 @@ is($srv_msg, "hello tls",              "server received message over TLS");
 is($cli_msg, "echo:hello tls",        "client received echo over TLS");
 ok($closed,                             "close completed");
 
-done_testing;
+# An adopted socket carries plain ws even in a context that listens with TLS.
+{
+    socketpair(my $sock, my $peer, AF_UNIX, SOCK_STREAM, PF_UNSPEC) or die "socketpair: $!";
+    my $up;
+    my $conn = eval {
+        $ctx->adopt(fh => $sock, initial_data => "GET / HTTP/1.1\r\nHost: x\r\n"
+                . "Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
+                . "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n",
+            on_connect => sub { $up = 1; EV::break });
+    };
+    is($@, '', "adopt() beside a TLS listener");
+    my $t = EV::timer(5, 0, sub { EV::break });
+    EV::run if $conn && !$up;
+    ok($up, "... completes a plain handshake");
+}
 
-POSIX::_exit(Test::More->builder->is_passing ? 0 : 1);
+done_testing;

@@ -415,19 +415,21 @@ targets(klass)
     const char *klass
   PPCODE:
     PERL_UNUSED_VAR(klass);
-    /* No target-list API in the library, so this is a curated set, verified
-       against the 2.1.1 build Alien::curlimpersonate 0.02 provides (sorted).
-       Any other name that library accepts also works when passed to new(). */
+    /* The library has no target-list API. Sorted; keep in step with the Alien
+       version Makefile.PL requires. */
     {
         static const char * const list[] = {
             "chrome100","chrome101","chrome104","chrome107","chrome110",
             "chrome116","chrome119","chrome120","chrome123","chrome124",
             "chrome131","chrome131_android","chrome133a","chrome136",
-            "chrome142","chrome145","chrome146","chrome150","chrome99",
-            "chrome99_android","edge101","edge99","firefox133","firefox135",
-            "firefox144","firefox147","safari153","safari155","safari170",
+            "chrome142","chrome145","chrome146","chrome150","chrome151",
+            "chrome151_macos","chrome152","chrome152_macos","chrome154",
+            "chrome99","chrome99_android","edge101","edge99","firefox133",
+            "firefox135","firefox144","firefox147","firefox153","firefox154",
+            "firefox155","firefox160","safari153","safari155","safari170",
             "safari172_ios","safari180","safari180_ios","safari184",
-            "safari184_ios","safari260","safari2601","safari260_ios","tor145", NULL
+            "safari184_ios","safari260","safari2601","safari260_ios",
+            "safari270","safari270_ios","tor145", NULL
         };
         const char * const *t = list;
         for (; *t; t++) mXPUSHp(*t, strlen(*t));

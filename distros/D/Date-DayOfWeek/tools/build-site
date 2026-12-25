@@ -1,0 +1,82 @@
+#!/usr/bin/perl
+use strict;
+use warnings;
+use FindBin;
+use lib "$FindBin::Bin", "$FindBin::Bin/../lib";
+use File::Spec;
+use Getopt::Long qw( GetOptions );
+use Pod::Usage qw( pod2usage );
+use LoreSite;
+
+my ( $lib, $out, $help ) = ( File::Spec->catdir( $FindBin::Bin, '..', 'lib' ), File::Spec->catdir( $FindBin::Bin, '..', 'site' ), 0 );
+GetOptions(
+    'lib=s'  => \$lib,
+    'out=s'  => \$out,
+    'help|h' => \$help,
+) or pod2usage(2);
+pod2usage( -verbose => 1, -exitval => 0, -output => \*STDOUT ) if $help;
+
+# Read and render everything before writing anything, so a broken data
+# file leaves the site as it was.
+my $all = eval { LoreSite::load($lib) };
+if ( !$all ) {
+    print STDERR $@;
+    exit 2;
+}
+my $pages = LoreSite::pages($all);
+my $count = eval { LoreSite::write_site( $pages, $out ) };
+if ( !defined $count ) {
+    print STDERR $@;
+    exit 2;
+}
+print "wrote $count pages to $out\n";
+exit 0;
+
+__END__
+
+=head1 NAME
+
+build-site - build the website for the weekday traditions from their data files
+
+=head1 SYNOPSIS
+
+  tools/build-site                      # writes site/
+  tools/build-site --out DIR            # somewhere else
+  tools/build-site --lib DIR --out DIR  # another lib directory
+
+=head1 DESCRIPTION
+
+Reads C<Date/DayOfWeek/Lore/*.json> and writes plain HTML and one CSS file:
+an index, a page for every tradition (its text, days, options and variants,
+examples, and every source with its grade, whether it was opened, and its
+note), a page of all the sources grouped by grade, and a page about the
+engine. The pages need no JavaScript. They follow the reader's dark or
+light setting.
+
+The site is made from the same files the module reads, so it never
+disagrees with the code. It is not part of the CPAN distribution. Rebuild it
+on every release. Pages for traditions that are gone are removed.
+
+=head1 OPTIONS
+
+=over 4
+
+=item B<--lib> DIR
+
+The lib directory that holds C<Date/DayOfWeek/Lore>. The default is the
+C<lib> next to C<tools>.
+
+=item B<--out> DIR
+
+Where to write the site. The default is C<site> next to C<tools>.
+
+=item B<-h>, B<--help>
+
+Print this message.
+
+=back
+
+Exit status: 0 for success, 2 for bad usage or a data file that is broken.
+A broken data file stops the run before anything is written.
+
+=cut

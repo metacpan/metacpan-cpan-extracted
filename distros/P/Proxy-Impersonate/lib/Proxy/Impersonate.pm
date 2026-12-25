@@ -9,7 +9,7 @@ use Curl::Impersonate 0.03;
 use Proxy::Impersonate::Cert;
 use Proxy::Impersonate::Connection;
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 sub new {
     my ($class, %o) = @_;
@@ -44,6 +44,7 @@ sub new {
         # Accept. Chromium engines (Chrome/Edge/Chromium) send the same Accept; a
         # non-matching Chromium target name can force it with an explicit chrome => .
         chrome  => (($o{chrome} // ($target =~ /chrome|chromium|edge/i)) ? 1 : 0),
+        gecko   => $target =~ /firefox|^tor/i ? 1 : 0,
         timeout => $o{timeout} // 30,
         verify  => defined $o{verify} ? $o{verify} : 1,
         follow  => $o{follow_redirects} // 0,
@@ -124,6 +125,7 @@ sub _accept {
             on_request => $self->{on_request},
             on_response => $self->{on_response},
             chrome => $self->{chrome},
+            gecko => $self->{gecko},
             high_entropy => $self->{high_entropy},
             hints => $self->{hints},
             make_handle => sub {

@@ -1,0 +1,84 @@
+=encoding utf8
+
+=for comment Made by tools/lore-pod from the data file company.json. Do not edit this page; change the data file and run tools/lore-pod --write.
+
+=head1 NAME
+
+Date::DayOfWeek::Lore::Company - Company on Sunday or Monday
+
+=head1 SYNOPSIS
+
+    use Date::DayOfWeek qw( lore );
+
+    print lore( 13, 12, 2026, 'company' ), "\n";  # Company on Sunday means company all the week.
+    print lore( 14, 12, 2026, 'company' ), "\n";  # If you have company on Monday, you will have company every day in the week.
+
+=head1 DESCRIPTION
+
+Company on Sunday means company all the week, and company on Monday means company every day of the week.
+
+Bergen's Current Superstitions (1896) records two items about visitors. No. 743, labelled New England, says that company on Sunday means company all the week. No. 744, labelled General in the United States, says that if you have company on Monday, you will have company every day in the week.
+
+The two items are worded differently, and each is kept as Bergen prints it. They sit among a run of entries on signs of company, which also includes a stranger's chair and a dropped dish-cloth. No origin is given. The tradition is kept separate from any omen about a guest arriving on a Monday.
+
+Region: New England; general in the United States. Era: recorded in 1896.
+
+The two items are worded differently, and each is kept as Bergen prints it. The numbering is that of the Project Gutenberg text of Bergen. Bergen does not mention the Russian omen about a guest on Monday.
+
+=head1 THE TEXT
+
+    Company on Sunday means company all the week.
+    If you have company on Monday, you will have company every day in the week.
+
+=head1 DAYS
+
+=over 4
+
+=item sunday
+
+Company on Sunday means company all the week.
+
+=item monday
+
+If you have company on Monday, you will have company every day in the week.
+
+=back
+
+=head1 SOURCES
+
+The wording is verified against an opened source of grade A or B.
+
+Every source found is listed, reliable or not. Grade A is a scholarly or period source that was read. Grade B is a secondary source that names its own sources. Grade C is a popular site, a pointer and not proof.
+
+=over 4
+
+=item L<https://www.gutenberg.org/cache/epub/18992/pg18992.txt>
+
+Grade A. Opened. Wording and place labels of both rows.
+
+=back
+
+=head1 SEE ALSO
+
+L<Date::DayOfWeek::Lore>, L<Date::DayOfWeek>, L<Date::DayOfWeek::Lore::Authoring>
+
+=head1 AUTHOR
+
+Rich Bowen (rbowen@rcbowen.com)
+
+=head1 LICENSE
+
+Copyright 2001-2026 Rich Bowen.
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may
+not use this file except in compliance with the License. You may obtain a
+copy of the License in the F<LICENSE> file, or at
+L<https://www.apache.org/licenses/LICENSE-2.0>.
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations
+under the License.
+
+=cut

@@ -40,6 +40,7 @@ my %WriteMakefileArgs = (
     "B" => 0,
     "Class::Inspector" => "1.22",
     "Cwd" => 0,
+    "Data::Dumper" => 0,
     "Encode" => 0,
     "ExtUtils::MakeMaker" => 0,
     "File::Copy" => 0,
@@ -55,7 +56,7 @@ my %WriteMakefileArgs = (
     "utf8" => 0,
     "warnings" => 0
   },
-  "VERSION" => "1.296",
+  "VERSION" => "1.297",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -68,6 +69,7 @@ my %FallbackPrereqs = (
   "Class::Inspector" => "1.22",
   "Clone" => "0.30",
   "Cwd" => 0,
+  "Data::Dumper" => 0,
   "Digest::MD5" => "2.35",
   "Encode" => 0,
   "Exporter" => 0,

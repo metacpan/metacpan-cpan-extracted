@@ -15,7 +15,11 @@ WriteMakefile(
         'ExtUtils::MakeMaker' => '6.52',
         'PDL'                 => '2.093',
     },
-    PREREQ_PM     => { 'PDL' => '2.093', 'JSON::PP' => 0 },
+    PREREQ_PM     => {
+    'Digest::SHA' => 0,
+    'JSON::PP'    => 0,
+    'PDL'         => '2.093',
+  },
   TEST_REQUIRES => { 'Test::More' => '0.96' },
   META_MERGE => {
     'meta-spec' => { version => 2 },

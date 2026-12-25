@@ -259,7 +259,7 @@ sub load_json_lines {
 }
 
 sub mimic_specimen_fixture_dir {
-    return File::Spec->catdir( 't', 'omop2bff', 'in', 'mimic_specimen' );
+    return File::Spec->catdir( 't', 'fixtures', 'omop', '5.4', 'in', 'mimic_specimen' );
 }
 
 sub mimic_specimen_fixture_files {
@@ -272,7 +272,7 @@ sub mimic_specimen_fixture_files {
 }
 
 sub specimen_quantity_fixture_files {
-    my $dir = File::Spec->catdir( 't', 'omop2bff', 'in' );
+    my $dir = File::Spec->catdir( 't', 'fixtures', 'omop', '5.4', 'in' );
     return (
         concept  => File::Spec->catfile( $dir, 'CONCEPT.csv' ),
         person   => File::Spec->catfile( $dir, 'PERSON.csv' ),
@@ -415,7 +415,7 @@ sub find_biosample_by_id {
     write_json_file( $tmp_file, $bundle->entities('biosamples') );
 
     ok(
-        structured_files_match( 't/omop2bff/out/biosamples.json', $tmp_file ),
+        structured_files_match( 't/fixtures/omop/5.4/out/bff/2.3.0/biosamples.json', $tmp_file ),
         'omop2bff biosamples fixture maps SPECIMEN quantity as structured measurements'
     );
 
@@ -435,7 +435,7 @@ sub find_biosample_by_id {
         'omop2bff biosamples omit raw SPECIMEN columns when source_info is disabled'
     );
     is(
-        $biosamples->[0]{measurements}[0]{measurementValue}{quantity}{value},
+        $biosamples->[0]{measurements}[0]{measurementValue}{value},
         2,
         'omop2bff biosample measurements are still emitted when source_info is disabled'
     );
@@ -497,7 +497,7 @@ sub find_biosample_by_id {
 
 {
     my $convert = build_convert(
-        in_files => ['t/omop2bff/in/omop_cdm_eunomia.sql'],
+        in_files => ['t/fixtures/omop/5.4/in/omop_cdm_eunomia.sql'],
         method   => 'omop2bff',
         entities => ['biosamples'],
         out_file => File::Spec->catfile( 't', 'unused-eunomia-biosamples.json' ),
@@ -665,5 +665,42 @@ SKIP: {
         );
     }
 }
+
+subtest 'requested SPECIMEN is not evidence the source contains that table' => sub {
+    my $root = tempdir( CLEANUP => 1 );
+    my $sql = File::Spec->catfile( $root, 'study.sql' );
+    open my $fh, '>:raw', $sql or die $!;
+    print {$fh} join "\n",
+      'COPY study.person (person_id, gender_concept_id, birth_datetime) FROM stdin;',
+      "1\t8532\t1970-01-01 00:00:00", '\.',
+      'COPY study.concept (concept_id, concept_name, concept_code, vocabulary_id) FROM stdin;',
+      "8532\tFemale\tF\tGender", '\.', '';
+    close $fh or die $!;
+    my $run = sub {
+        my ($out, $stream, @sources) = @_;
+        my $convert = build_convert(
+            in_files => \@sources, method => 'omop2bff', entities => [qw(individuals biosamples)],
+            omop_tables => ['MEASUREMENT'], stream => $stream, collect_report => 1,
+            out_dir => $out, test => 1, sep => ';',
+        );
+        return $stream ? $convert->omop2bff : $convert->_run_bundle_view;
+    };
+    my %files = mimic_specimen_fixture_files();
+    for my $stream (0, 1) {
+        for my $inputs ( [$sql], [@files{qw(concept person)}] ) {
+            my $out = tempdir( DIR => $root, CLEANUP => 1 );
+            eval { $run->($out, $stream, @$inputs) };
+            like( $@, qr/requires the OMOP table <SPECIMEN>/, "missing table rejected with stream=$stream" );
+            ok( !-e File::Spec->catfile($out, 'biosamples.json'), 'no misleading empty biosample output' );
+        }
+    }
+    open $fh, '>>:raw', $sql or die $!;
+    print {$fh} "COPY study.specimen (person_id, specimen_id) FROM stdin;\n\\.\n";
+    close $fh or die $!;
+    my $out = tempdir( DIR => $root, CLEANUP => 1 );
+    $run->($out, 1, $sql);
+    is_deeply( load_json_lines(File::Spec->catfile($out, 'biosamples.json')), [],
+        'a real empty SPECIMEN table is accepted even when not explicitly selected' );
+};
 
 done_testing();

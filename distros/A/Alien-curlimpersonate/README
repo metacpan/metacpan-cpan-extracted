@@ -38,7 +38,7 @@ DESCRIPTION
     install and the library is compiled at install time. See "SYSTEM
     REQUIREMENTS", because that build is neither short nor dependency-free.
 
-    The pinned version is v2.3.0, built from
+    The pinned version is v2.5.0, built from
     <https://github.com/lexiforest/curl-impersonate> itself. It is an exact
     tag rather than the newest one: upstream 2.0.0 replaced autotools with a
     CMake superbuild, and the target names this library is asked for are
@@ -51,10 +51,9 @@ SYSTEM REQUIREMENTS
 
     *   "git" -- the source is fetched by cloning the upstream repository
 
-    *   "cmake" 3.20 or newer -- the build is a CMake superbuild.
-        Alien::cmake3 supplies one where the system has none, but it
-        promises only 3.x, so the version is checked before the build
-        starts.
+    *   "cmake" 3.20 or newer, including 4.x -- the build is a CMake
+        superbuild. Alien::cmake3 supplies one where the installed one is
+        missing or too old.
 
     *   "ninja" (or "ninja-build") -- the curl subproject forces the Ninja
         generator

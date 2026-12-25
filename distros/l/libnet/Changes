@@ -1,5 +1,37 @@
 Revision history for Perl distribution libnet
 
+3.19 2026-12-24
+
+    - Net::SMTP now refuses addresses with a stray "<" or ">" which could be
+      used to add ESMTP parameters to the MAIL, SEND, SOML, SAML and RCPT
+      commands, and sets a 553 status.  [CPANSec]
+
+    - Net::Config no longer runs the user's .libnetrc file in a set-gid process.
+      Previously, it was only ignored in a set-uid process, so a user could run
+      arbitrary code with the group privileges of a set-gid program.  [CPANSec]
+
+    - starttls() in Net::NNTP, Net::POP3 and Net::SMTP now closes the connection
+      if the TLS handshake fails.  Previously, it could be left open, so that a
+      caller which did not check the return value would carry on in clear.
+
+    - Net::NNTP::new() now stops at the first host in nntp_hosts to which it can
+      connect.  Previously, it tried them all and used the last one, failing if
+      that one failed.
+
+    - Net::NNTP::new() no longer returns an unencrypted connection if the TLS
+      handshake fails when the SSL option is used.  Previously, the username
+      and password could then be sent in clear by authinfo().  [CPANSec]
+
+    - Net::FTP::starttls() now returns false if the server refuses to protect
+      data connections.  Previously, it returned true regardless.
+
+    - Discard any replies sent in clear before the TLS handshake in starttls()
+      in Net::FTP, Net::NNTP, Net::POP3 and Net::SMTP.  Previously, extra lines
+      sent after the server's reply agreeing to the upgrade could be taken as
+      replies to later commands.  In Net::FTP this could leave data connections
+      unprotected, or make login() succeed without sending the password.
+      [CPANSec]
+
 3.18 2026-12-12
 
     - Validate Net::FTP data-connection peer.  [Todd Rinaldo, CVE-2026-140091]

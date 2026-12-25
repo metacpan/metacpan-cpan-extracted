@@ -1,5 +1,133 @@
 Revision history for DBD-Patroni
 
+0.05  2026-12-24
+    - Declare $VERSION in DBD::Patroni::dr, ::db and ::st: without it, PAUSE
+      refused to index 0.04 (these packages were indexed as 0.02). No
+      functional change.
+
+0.04  2026-11-29
+    - Add SSL options for Patroni REST API connections:
+      - patroni_ssl_verify: enable/disable SSL certificate verification
+      - patroni_ssl_ca_file: custom CA certificate file
+      - patroni_ssl_cert_file: client certificate for mTLS
+      - patroni_ssl_key_file: client private key for mTLS
+    - Add an opt-in driver-level cluster discovery cache so multiple DBI
+      handles sharing the same patroni_url no longer each hit the Patroni
+      REST API. Disabled by default; controlled by:
+      - patroni_shared_cache: enable/disable the shared cache (default: 0)
+      - patroni_cache_ttl: cache lifetime in seconds (default: 30, must be
+        a non-negative integer, otherwise connect fails)
+      Cache is invalidated automatically when a connection error triggers
+      a rediscovery, so a failover detected on one handle refreshes the
+      topology used by subsequent handles. If connect cannot reach the
+      leader taken from the cache, the entry is dropped and a fresh
+      discovery is made before giving up. Each handle gets its own copy of
+      the cached members.
+    - Use the host= (or hostaddr= when host= is absent) and port= of the
+      DSN as an implicit fallback when the Patroni REST API is
+      unreachable. The driver connects directly to that host, calls
+      pg_is_in_recovery() to detect its role, and serves both reads and
+      writes from it (degraded mode, signalled by warn()). Outside
+      transactions, at most every $DBD::Patroni::DEGRADED_RETRY_INTERVAL
+      seconds (default 30), a statement first tries a new discovery and
+      restores normal leader/replica routing if it succeeds (with a
+      warn()); a connection error also triggers a rediscovery. When the
+      fallback host is a replica, writes fail at once with a "degraded
+      mode, no leader available" error instead of a useless rediscovery.
+      Previously host= was silently overwritten by _build_dsn, so this is
+      strictly additive — no behavior change for users who didn't supply
+      host=.
+    - Fix GH #3: a connection error inside a transaction no longer
+      replays the failing statement on the new connection (which
+      committed half of the transaction and reported success). The
+      cluster is still rediscovered, but the statement fails, every
+      following statement fails (SQLSTATE 25P02) until rollback, and
+      commit fails. A transaction is open after begin_work, with
+      AutoCommit off until commit/rollback, and between a BEGIN/START
+      TRANSACTION and a COMMIT/END/ROLLBACK/ABORT sent as SQL (comments,
+      string literals and dollar-quoted bodies are ignored, BEGIN counts in
+      multi-statement texts, "AND CHAIN" keeps the transaction open, an
+      unparsable text containing BEGIN is assumed to open one). A ROLLBACK
+      sent as SQL clears the aborted state and succeeds even if it hits the
+      connection loss. After a BEGIN sent as SQL with AutoCommit on, the
+      commit()/rollback() methods are no-ops ("ineffective", as with
+      DBD::Pg, now warned at the caller's line): the transaction stays open
+      and protected until COMMIT/ROLLBACK sent as SQL. An unparsable text
+      containing BEGIN (e.g. an unterminated literal) is treated as opening
+      a transaction until COMMIT/ROLLBACK sent as SQL, rollback after an
+      abort, or disconnect. With AutoCommit on (and no transaction), the
+      statement is still retried once.
+    - Route every statement to the leader while a transaction is open
+      (AutoCommit off, begin_work, or BEGIN sent as SQL), so that reads see
+      the transaction's writes and SELECT ... FOR UPDATE works; with
+      AutoCommit off, the replica is therefore not used. The target is
+      decided at execute time: a statement prepared outside a transaction
+      is re-prepared on the leader when executed inside one. Locking
+      SELECTs (FOR UPDATE/NO KEY UPDATE/SHARE/KEY SHARE), SELECT INTO,
+      data-modifying CTEs and SELECTs calling nextval/setval/currval/
+      lastval/pg_advisory_*/txid_current always go to the leader.
+    - Report failures through DBI (set_err) instead of die(): connection
+      failures used to die even with RaiseError off, they now return undef
+      with errstr/state unless RaiseError is set. RaiseError, PrintError,
+      HandleError etc. were stored on the inner DBD::Pg leader handle only
+      (so errors of leader statements were raised by DBD::Pg, but not those
+      of the retry logic); they now belong to the DBD::Patroni handle and
+      the inner handles never raise. Error messages therefore start with
+      DBD::Patroni::db/DBD::Patroni::st instead of DBD::Pg::db/DBD::Pg::st.
+      Errors of delegated methods (last_insert_id, get_info, tables,
+      fetch*, bind_param*, rows, finish...) are reported on our handles,
+      and statement handles returned by table_info/column_info/... get our
+      error attributes.
+    - Final failures keep the original SQLSTATE when it is specific (e.g.
+      25006, 57P01), 08006 otherwise. Connection errors are detected by
+      SQLSTATE too (translated messages are recognized); the message is only
+      used without a specific SQLSTATE, so a user exception with a
+      connection-like message is not taken for a connection loss.
+    - Callbacks: the "connected" callback runs on every PostgreSQL
+      connection (leader, replica, fallback, reconnections), as before;
+      method callbacks now apply to the DBD::Patroni handle instead of the
+      inner DBD::Pg handles.
+    - Statement handles re-prepared after a reconnection keep their
+      bind_param values and bind_col/bind_columns bindings (rows go through
+      DBI's field buffer), and their prepare attributes.
+    - Statement handles keep DBI's Active flag in line with the real
+      statement (fetchall_arrayref with a row count, MaxRows and batch
+      loops work); bulk fetches (fetchall_arrayref, fetchrow_hashref) are
+      delegated to DBD::Pg when no column is bound.
+    - Leaving degraded mode is deferred while a statement is being fetched
+      on the fallback connection. Connections dropped by a rediscovery are
+      disconnected without DBI's "invalidates active statement handles"
+      warning, and statements being fetched keep their buffered rows.
+    - After a rollback/commit that hit a connection loss, the cluster is
+      rediscovered at once. COMMIT AND CHAIN lost mid-commit reports an
+      unknown outcome and aborts the chained transaction.
+    - The SQL analysis used for transaction tracking is linear (large
+      statements are cheap) and only lexes texts that may contain
+      transaction control.
+    - connect errors are now visible in $DBI::errstr (was "(no error
+      string)") and patroni_ssl_cert_file/patroni_ssl_key_file pairing is
+      checked before any network access.
+    - $DBD::Patroni::DEGRADED_RETRY_INTERVAL can be set before the driver is
+      loaded.
+    - The fallback host role is "unknown" (not "leader") when the
+      pg_is_in_recovery() probe fails.
+    - Fix _build_dsn: only whole host/port keys are replaced, and a
+      hostaddr= is removed too (libpq gives it precedence over host).
+    - No more "Can't call method on an undefined value" after a failed
+      rediscovery: the next statement (or prepare) rediscovers the
+      cluster, and reports a connection error if it still fails.
+    - Re-prepare statements whenever their connection changed (not only
+      when it is inactive).
+    - Propagate the errors of prepare, begin_work, commit and rollback.
+    - Keep the AutoCommit setting of the handle on new connections after
+      a reconnection.
+    - Document that a reconnection loses the session state (SET, temporary
+      tables, advisory locks, LISTEN, prepared statements).
+    - Factor the cluster connection code into DBD::Patroni::_connect_cluster
+      and DBD::Patroni::_pg_connect; add unit tests with a simulated
+      cluster and a live PostgreSQL test (t/08-txn-failover-live.t, run
+      when DBD_PATRONI_TEST_PG_URL is set).
+
 0.03  2025-12-30
     - Split monolithic Patroni.pm into separate modules:
       - DBD::Patroni::dr (Driver class)

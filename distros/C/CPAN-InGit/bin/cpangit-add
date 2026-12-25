@@ -1,6 +1,6 @@
 #! /usr/bin/env perl
 # PODNAME: cpangit-add
-our $VERSION = '0.011'; # VERSION
+our $VERSION = '0.012'; # VERSION
 # ABSTRACT: import CPAN packages to local CPAN trees
 
 use v5.36;
@@ -19,6 +19,7 @@ GetOptions(
    'git-dir=s'  => \(my $git_dir= $ENV{GIT_DIR} // '.'),
    'branch=s'   => \my $branch_name,
    'local'      => \my $local,
+   'local-version=s' => \my $local_version,
    'allowed-upstreams:s' => sub { CPAN::InGit->update_allowed_upstreams($_[1]) },
    'max-files=i'      => \$CPAN::InGit::MutableTree::archive_limits{max_files},
    'max-total-size=s' => sub { $CPAN::InGit::MutableTree::archive_limits{max_total_size}= CPAN::InGit::_parse_size($_[1]) },
@@ -30,6 +31,8 @@ GetOptions(
 # Names and contents from distributions could contain terminal control sequences
 CPAN::InGit::TerminalEscape->apply(\*STDOUT, \*STDERR);
 pod2usage(2) if $local && @ARGV != 1;
+pod2usage(-message => '--local-version requires --local', -exit => 2)
+   if defined $local_version && !$local;
 
 Log::Any::Adapter->set('Stdout', log_level => $log_level);
 
@@ -112,7 +115,8 @@ while (!$local && @ARGV) {
       my $bytes= $is_module? undef : slurp($name);
       my $path;
       eval {
-         $path= $is_module? $atree->localize_module($name) : $atree->add_local_dist($name, \$bytes);
+         $path= $is_module? $atree->localize_module($name, local_version => $local_version)
+               : $atree->add_local_dist($name, \$bytes, local_version => $local_version);
          1;
       } or die "$@"
          ."Unreferenced intermediate data can be purged with 'git gc --prune=now'\n";
@@ -151,7 +155,7 @@ cpangit-add - import CPAN distributions into local archive branches
 
   cpangit-add [OPTIONS] [MODULE::NAME [VERSION]] ...
   cpangit-add [OPTIONS] PATH/TO/CPANFILE
-  cpangit-add [OPTIONS] --local PATH_OR_MODULE_NAME
+  cpangit-add [OPTIONS] --local [--local-version=VERSION] PATH_OR_MODULE_NAME
 
 The first two forms add one or more modules, and their dependencies, to a
 mirror branch.  If the branch is the working branch, this will add the files
@@ -189,6 +193,11 @@ branch, so if it fails (for instance by exceeding one of the limits below) the o
 stored are unreferenced.  C<git gc> eventually removes them, or C<git gc --prune=now> right
 away.
 
+=item --local-version=VERSION
+
+Use with C<--local> to set your own version number for the localized package.
+This alters the package index, file path, and metadata, but not the $VERSION variables.
+
 =item --allowed-upstreams=URL1,URL2,...
 
 =item --allowed-upstreams=+URL1,URL2,...
@@ -215,7 +224,7 @@ file.  (see L<CPAN::InGit::MutableTree/import_from_archive>)
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 AUTHOR
 

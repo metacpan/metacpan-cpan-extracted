@@ -56,7 +56,7 @@
          "web" : "https://github.com/PDLPorters/Alien-Arrow"
       }
    },
-   "version" : "0.015",
+   "version" : "0.016",
    "x_alienfile" : {
       "generated_by" : "Alien::Build::MM version 2.88",
       "requires" : {

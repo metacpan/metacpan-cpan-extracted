@@ -1,0 +1,124 @@
+{
+  "name": "rit_vendredi",
+  "title": "Tel qui rit vendredi, dimanche pleurera",
+  "summary": "A French proverb that laughter on Friday is followed by tears on Sunday.",
+  "about": "A French proverb, 'Tel qui rit vendredi, dimanche pleurera' (whoever laughs on Friday will cry on Sunday). It says only that joy and sorrow follow each other closely. It names two days of the week, Friday and Sunday, and says nothing about the other five.\n\nThe saying is in print in Racine's comedy Les Plaideurs. Petit-Jean opens the play, in Act I scene 1, with the couplet 'Ma foi, sur l'avenir bien fou qui se fiera : Tel qui rit vendredi, dimanche pleurera.' The play is dated 1668; the 1669 Barbin edition spells the second line 'Tel qui rit Vendredy, Dimãche pleurera.' and a modern edition (Didot, 1854) prints 'Tel qui rit vendredi dimanche pleurera.'\n\nThe France Pittoresque article on the saying gives an older form without the weekdays, from a fabliau it calls 'd'Estula': 'Tel rit au main qui le soir pleure' (one laughs in the morning who weeps in the evening). It says the idea is repeated in Guillaume de Michault's 'Temps pasteur' and in Adam Duseuil's 13th-century translation of the distichs, and that in the 17th century people said 'Tel qui rit le vendredy pleure le dimanche'. These attributions are the article's own and are not checked against the texts.\n\nThe same article ties the choice of Friday to the old view of Friday as an unlucky day. The Friday and Sunday pairing itself has no source beyond Racine and the article.",
+  "region": "France",
+  "era": "in print in Racine's Les Plaideurs (1668); the idea is older",
+  "cycle": "weekday",
+  "rows": {
+    "friday": {
+      "text": "Tel qui rit vendredi, dimanche pleurera.",
+      "english": "whoever laughs on Friday will cry on Sunday"
+    },
+    "sunday": {
+      "text": "Tel qui rit vendredi, dimanche pleurera.",
+      "english": "whoever laughs on Friday will cry on Sunday"
+    }
+  },
+  "full_text": "Ma foi, sur l'avenir, bien fou qui se fiera :\nTel qui rit vendredi, dimanche pleurera.",
+  "notes": "The English glosses are not from a source; they are a plain translation of the French. The fabliau couplet ('En petit d'eure Diex labeure / Tel rit au main qui le soir pleure') has no weekdays and is not a row. The France Pittoresque article gives the Racine couplet as 'Ma foi, sur l'avenir, bien fou qui se fiera : / Tel qui rit vendredi, dimanche pleurera.' Editions of Racine differ in punctuation and spelling; see the variants.",
+  "sources": [
+    {
+      "url": "https://www.france-pittoresque.com/spip.php?article5520",
+      "grade": "B",
+      "opened": true,
+      "note": "Article on the saying (page dated 20 January 2023). Gives the form 'Tel qui rit vendredi dimanche pleurera', the 17th-century form 'Tel qui rit le vendredy pleure le dimanche', the fabliau lines and the Racine quotation. Names a fabliau 'd'Estula', Guillaume de Michault's 'Temps pasteur' and Adam Duseuil without giving editions, so those attributions are unchecked."
+    },
+    {
+      "url": "https://fr.wikisource.org/wiki/Les_Plaideurs/Barbin,_1669",
+      "grade": "A",
+      "opened": true,
+      "note": "Transcription of the 1669 Barbin edition of Racine's Les Plaideurs, Act I scene 1 (Petit Jean). Prints 'Tel qui rit Vendredy, Dimãche pleurera.' Supports the Racine line and the variant racine_1669. The page is a transcription of a scan (marked 75% quality on Wikisource)."
+    },
+    {
+      "url": "https://fr.wikisource.org/wiki/Les_Plaideurs_(%C3%A9ditions_Didot,_1854)",
+      "grade": "A",
+      "opened": true,
+      "note": "Didot 1854 edition of Les Plaideurs, Act I scene 1. Prints 'Tel qui rit vendredi dimanche pleurera.' with no comma, in modernised spelling (and 'se fira', where the 1669 edition has 'fiëra'). Supports the modern spelling of the line."
+    },
+    {
+      "url": "https://fr.wikisource.org/wiki/Dictionnaire_des_proverbes_(Quitard)/f%C3%AAte",
+      "grade": "B",
+      "opened": false,
+      "note": "Search hit only: the Quitard proverb dictionary has 'Tel qui rit vendredi dimanche pleurera' under 'fête'. Page not read; a lead for how the saying was used as a proverb."
+    },
+    {
+      "url": "https://fr.wikisource.org/wiki/Dictionnaire_infernal/6e_%C3%A9d.,_1863/Lettre_P",
+      "grade": "C",
+      "opened": false,
+      "note": "Search hit only: Collin de Plancy's Dictionnaire infernal (1863) quotes the Racine couplet in its entry on weather omens ('Pronostics populaires'). Not read beyond the search snippet."
+    }
+  ],
+  "verified": true,
+  "variants": {
+    "seventeenth_century": {
+      "title": "Tel qui rit le vendredy pleure le dimanche (17th-century form)",
+      "summary": "The 17th-century spelling and word order of the French proverb.",
+      "rows": {
+        "friday": {
+          "text": "Tel qui rit le vendredy pleure le dimanche",
+          "english": "whoever laughs on Friday cries on Sunday"
+        },
+        "sunday": {
+          "text": "Tel qui rit le vendredy pleure le dimanche",
+          "english": "whoever laughs on Friday cries on Sunday"
+        }
+      },
+      "notes": "Wording from France Pittoresque, which says 'Au XVIIe siècle, on disait' this form and gives no printed source for it. Only that one source has it, so the variant is not verified. The English glosses are not from a source.",
+      "sources": [
+        {
+          "url": "https://www.france-pittoresque.com/spip.php?article5520",
+          "grade": "B",
+          "opened": true,
+          "note": "Article on the saying (page dated 20 January 2023). Gives the form 'Tel qui rit vendredi dimanche pleurera', the 17th-century form 'Tel qui rit le vendredy pleure le dimanche', the fabliau lines and the Racine quotation. Names a fabliau 'd'Estula', Guillaume de Michault's 'Temps pasteur' and Adam Duseuil without giving editions, so those attributions are unchecked."
+        }
+      ],
+      "verified": false
+    },
+    "racine_1669": {
+      "title": "Racine, Les Plaideurs, Barbin 1669",
+      "summary": "The couplet as the 1669 Barbin edition of Racine prints it.",
+      "rows": {
+        "friday": {
+          "text": "Tel qui rit Vendredy, Dimãche pleurera.",
+          "english": "whoever laughs on Friday will cry on Sunday"
+        },
+        "sunday": {
+          "text": "Tel qui rit Vendredy, Dimãche pleurera.",
+          "english": "whoever laughs on Friday will cry on Sunday"
+        }
+      },
+      "notes": "Copied from the Wikisource transcription of the 1669 Barbin edition, Act I scene 1. The transcription keeps the period spelling 'Vendredy' and 'Dimãche' (with a tilde for the nasal).",
+      "sources": [
+        {
+          "url": "https://fr.wikisource.org/wiki/Les_Plaideurs/Barbin,_1669",
+          "grade": "A",
+          "opened": true,
+          "note": "Transcription of the 1669 Barbin edition of Racine's Les Plaideurs, Act I scene 1 (Petit Jean). Prints 'Tel qui rit Vendredy, Dimãche pleurera.' Supports the Racine line and the variant racine_1669. The page is a transcription of a scan (marked 75% quality on Wikisource)."
+        }
+      ],
+      "verified": true
+    }
+  },
+  "examples": [
+    {
+      "date": "2026-12-18",
+      "text": "Tel qui rit vendredi, dimanche pleurera."
+    },
+    {
+      "date": "2026-12-20",
+      "text": "Tel qui rit vendredi, dimanche pleurera."
+    },
+    {
+      "date": "2026-12-25",
+      "text": "Tel qui rit le vendredy pleure le dimanche",
+      "variant": "seventeenth_century"
+    },
+    {
+      "date": "2026-12-27",
+      "text": "Tel qui rit Vendredy, Dimãche pleurera.",
+      "variant": "racine_1669"
+    }
+  ]
+}

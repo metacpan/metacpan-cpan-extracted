@@ -1,13 +1,12 @@
 ##----------------------------------------------------------------------------
 ## HTML Object - ~/lib/HTML/Object.pm
-## Version v0.6.3
-## Copyright(c) 2026 DEGUEST Pte. Ltd.
+## Version v0.7.0
+## Copyright(c) 2021-2026 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2021/04/20
-## Modified 2026/07/06
+## Modified 2026/12/23
 ## All rights reserved
-## 
-## 
+##
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
 ##----------------------------------------------------------------------------
@@ -33,7 +32,7 @@ BEGIN
     use JSON;
     use Module::Generic::File qw( file );
     use Scalar::Util ();
-    our $VERSION = 'v0.6.3';
+    our $VERSION = 'v0.7.0';
     our $DICT = {};
     our $LINK_ELEMENTS = {};
     our $FATAL_ERROR = 0;
@@ -907,7 +906,7 @@ To enable fatal error and also implement try-catch (using L<Nice::Try>) :
 
 =head1 VERSION
 
-    v0.6.3
+    v0.7.0
 
 =head1 DESCRIPTION
 

@@ -35,6 +35,7 @@ lib/EV/Telegram/TDLib/Stickers.pm
 lib/EV/Telegram/TDLib/Stories.pm
 lib/EV/Telegram/TDLib/Users.pm
 lib/EV/Telegram/TDLib/WebApps.pm
+lib/EV/Telegram/TDLib/Widgets.pm
 t/00_use.t
 t/01_execute.t
 t/02_transport.t
@@ -84,6 +85,9 @@ t/45_required_args.t
 t/46_api_consistency.t
 t/47_guarantees.t
 t/48_argument_shapes.t
+t/49_widgets.t
+t/50_ephemeral_drafts.t
+t/51_tdlib_1_8_72.t
 tdpump.h
 xt/argument_poison.t
 xt/asan.t
@@ -101,6 +105,7 @@ xt/live_auth.t
 xt/live_bot.t
 xt/live_planes.t
 xt/live_webapp.t
+xt/live_widgets.t
 xt/manifest.t
 xt/mixin_collisions.t
 xt/options_documented.t

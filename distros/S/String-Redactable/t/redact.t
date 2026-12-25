@@ -99,8 +99,10 @@ foreach my $tuple ( @strings ) {
 
 subtest 'comparisons' => sub {
 	use warnings;
+	require Carp;
 	my $obj = $class->new('1234');
-	# each of these would be true for the actual string
+	my $trace;
+	local $SIG{__DIE__} = sub { $trace = Carp::longmess( @_ ) };
 	my %comparisons = (
 		'==' => sub { $obj == 1234 },
 		'!=' => sub { $obj != 9999 },
@@ -114,17 +116,20 @@ subtest 'comparisons' => sub {
 		'le' => sub { $obj le '1234' },
 		'gt' => sub { $obj gt '0' },
 		'ge' => sub { $obj ge '1234' },
+		'<=>'  => sub { $obj <=> 1234 },
+		'cmp'  => sub { $obj cmp '1234' },
+		'sort' => sub { my @sorted = sort $obj, '1234' },
+		'reversed eq'    => sub { '1234' eq $obj },
+		'itself'         => sub { $obj eq $obj },
+		'with no warnings' => sub { no warnings; $obj eq '1234' },
 		);
 	foreach my $op ( sort keys %comparisons ) {
-		undef $warnings;
-		ok ! $comparisons{$op}->(), "$op is false";
-		like $warnings, qr/\AComparing a redactable string/, "$op warns";
-		unlike $warnings, qr/1234/, "$op warning does not show the secret";
+		undef $trace;
+		ok ! eval { $comparisons{$op}->(); 1 }, "$op dies";
+		like $@, qr/\ACan't compare a redactable string\N+redact\.t line \d+\.$/, "$op error says why and where";
+		like $trace, qr/_no_comparison\("<redacted data>"/, "$op trace has the placeholder";
+		unlike "$@$trace", qr/\b1234\b/, "$op does not show the values";
 		}
-
-	undef $warnings;
-	{ no warnings; my $result = $obj == 1234; }
-	ok ! defined $warnings, 'no warnings turns it off';
 	};
 
 subtest 'no key' => sub {
@@ -141,11 +146,68 @@ subtest 'no key' => sub {
 	is $obj->to_str_unsafe, 'abcdef', 'the original still works';
 	};
 
+subtest 'Storable' => sub {
+	require Storable;
+	my $obj = $class->new('abcdef');
+
+	my $frozen = Storable::freeze($obj);
+	like $frozen, qr/<redacted data>/, 'freeze stores the placeholder';
+	unlike $frozen, qr/abcdef/, 'secret does not show up in the frozen string';
+
+	my %restore = (
+		'thaw'   => sub { Storable::thaw($frozen) },
+		'dclone' => sub { Storable::dclone($obj) },
+		);
+	foreach my $name ( sort keys %restore ) {
+		ok ! eval { $restore{$name}->(); 1 }, "$name dies";
+		like $@, qr/No STORABLE_thaw defined/, "$name says why";
+		}
+
+	is $obj->to_str_unsafe, 'abcdef', 'the original still works';
+	};
+
+subtest 'other serializers' => sub {
+	my $obj = $class->new('abcdef');
+	foreach my $method ( qw(FREEZE TO_CBOR _data_printer) ) {
+		is $obj->$method(), '<redacted data>', "$method returns the placeholder";
+		}
+
+	# use the real modules if they are installed
+	my $data = { string => $obj };
+	my %dump = (
+		'CBOR::XS'         => sub { CBOR::XS::encode_cbor($data) },
+		'Cpanel::JSON::XS' => sub { Cpanel::JSON::XS->new->allow_tags->encode($data) },
+		'Data::Printer'    => sub { Data::Printer::np( $data, colored => 0 ) },
+		'JSON::XS'         => sub { JSON::XS->new->allow_tags->encode($data) },
+		'Sereal::Encoder'  => sub { Sereal::Encoder->new( { freeze_callbacks => 1 } )->encode($data) },
+		);
+	foreach my $module ( sort keys %dump ) {
+		SKIP: {
+			skip "$module is not installed", 2 unless eval "require $module; 1";
+			my $dump = $dump{$module}->();
+			like $dump, qr/<redacted data>/, "$module has the placeholder";
+			unlike $dump, qr/abcdef/, "$module does not show the secret";
+			}
+		}
+	};
+
 subtest 'trailing NULs' => sub {
 	foreach my $secret ( "ab\0", "\0\0", "\0ab\0\0" ) {
 		my $label = join ' ', map { sprintf '%02x', ord } split //, $secret;
 		is $class->new($secret)->to_str_unsafe, $secret, "<$label> round trips";
 		}
+	};
+
+subtest 'surrogates' => sub {
+	undef $warnings;
+	my $obj = $class->new( "abc\x{D83D}\x{DC2A}def" );
+	like $warnings, qr/\AArgument to \S+ has surrogates/, 'saw warning about surrogates';
+	unlike $warnings, qr/abc|def/, 'warning does not show the secret';
+	is $obj->to_str_unsafe, "abc\x{FFFD}\x{FFFD}def", 'surrogates are replaced';
+
+	undef $warnings;
+	$class->new( "\x{1F42A}" );
+	ok ! defined $warnings, 'no warning for a character above U+FFFF';
 	};
 
 subtest 'long secrets' => sub {
@@ -159,6 +221,11 @@ subtest 'long secrets' => sub {
 		unlike Dumper($s), qr/#{4}/, "Dumper does not show the $length bytes";
 		unlike YAML::XS::Dump($s), qr/#{4}/, "YAML does not show the $length bytes";
 		}
+	};
+
+subtest 'key does not come from rand' => sub {
+	my @objects = map { srand(137); $class->new('abcdef') } 1 .. 2;
+	isnt ${ $objects[0] }, ${ $objects[1] }, 'the same seed gives different keys';
 	};
 
 subtest 'warning does not show caller arguments' => sub {

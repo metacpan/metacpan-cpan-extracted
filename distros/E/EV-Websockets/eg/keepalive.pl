@@ -27,9 +27,9 @@ my $conn = $ctx->connect(
             return unless $c->is_connected;
             $c->send_ping("keepalive");
             # Expect a pong within $timeout, else treat the peer as dead.
-            $pong_deadline = EV::timer($timeout, 0, sub {
-                warn "no pong within ${timeout}s; closing dead connection\n";
-                $c->close(1000);
+            $pong_deadline ||= EV::timer($timeout, 0, sub {
+                warn "no pong within ${timeout}s; dropping dead connection\n";
+                $c->abort;
             });
         });
     },

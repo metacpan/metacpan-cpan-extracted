@@ -3,7 +3,7 @@ use v5.40;
 use Carp ();
 use parent -norequire, 'CUDA::DriverAPI::Memory';
 
-our $VERSION = "v0.0.2";
+our $VERSION = "v0.1.0";
 
 # Created by CUDA::DriverAPI::Device->buffer (token: owns its allocation),
 # ->wrap_buffer (external: owns nothing) and Buffer->slice (a view, holding
@@ -199,10 +199,11 @@ sub _get_into ($self, $ref, $stream) {
     return;
 }
 
-sub _array_put ($self, $array, $type, $rank, $stream) {
+sub _array_put ($self, $array, $type, $rank, $stream, $truncate) {
     my $device = $self->_device;
     return CUDA::DriverAPI::_write_array($device->_context, $self->{ptr}, $self->{size}, $array, $type, $rank,
-        $device->_stream_handle($stream), 0);
+        $device->_stream_handle($stream),
+        0, $truncate);
 }
 
 sub _array_get ($self, $type, $dims, $into, $stream) {
@@ -269,14 +270,16 @@ everywhere a buffer does, including as a kernel argument.
 =item C<< $buffer->write($bytes, offset => $offset, stream => $stream) >>
 
 Copies C<$bytes> to the buffer, starting C<$offset> bytes in (default: 0).
-Returns the buffer.
+Returns the buffer. C<$bytes> is a byte string, or an object that overloads
+stringification; other references croak (use C<write_array> for arrays and
+ndarrays).
 
 =item C<< $buffer->read(offset => $offset, size => $size, stream => $stream) >>
 
 Returns C<$size> bytes copied from the buffer, starting C<$offset> bytes in.
 By default it reads everything from C<$offset> (default: 0) to the end.
 
-=item C<< $buffer->write_array($array_ref, type => $type, rank => $rank, stream => $stream) >>
+=item C<< $buffer->write_array($array_ref, type => $type, rank => $rank, truncate => $bool, stream => $stream) >>
 
 Converts a rectangular nested array of depth C<$rank> (1 to 3, default 1) to
 elements of C<$type> in row-major order and copies them to the start of the
@@ -284,20 +287,21 @@ buffer. The conversion runs in C, without building an intermediate string in
 Perl. Returns the dimensions as an array reference, e.g. C<[ 1024, 1024 ]>.
 
 C<$type> is one of C<i8>, C<u8>, C<i16>, C<u16>, C<i32>, C<u32>, C<i64>,
-C<u64>, C<f32> and C<f64>. C<undef> elements count as 0. It croaks, naming the
-index, on a row whose length differs from the first row's, on a row that is
-not an array reference, and on a leaf that is a reference.
-
-Values are converted as C does, and are not range-checked: a fraction is
-truncated toward zero, an integer type keeps the low bits of the value (300
-becomes 44 as C<u8>, -1 becomes 255 as C<u8> and 4294967295 as C<u32>), and
-a string that is not a number counts as 0, with Perl's warning. A number
-beyond what a 64-bit integer holds converts as Perl's own cast does (for
-C<u64> it saturates; for the other integer types the result is not
-specified), without a warning. C<f32> rounds to the nearest float, except that
-a value beyond the largest float becomes infinity, as C<pack 'f'> gives, and
-C<f64> stores the number as is. A later release (v0.1.0) will croak for
-values that an integer type cannot hold exactly.
+C<u64>, C<f32> and C<f64>. Every element must be a number that fits
+C<$type>: integer types take only integral values in their range (the full
+range of C<i64> and C<u64> included, to the last digit, also for numbers
+given as strings), nothing wraps, saturates or becomes 0 silently. With
+C<< truncate => 1 >>, a fraction is first cut toward zero (C<3.7> becomes 3,
+C<-0.5> becomes 0) and the result must fit; nan, infinity, text that is not a
+number and values out of range still croak. C<undef> elements count as 0.
+C<f32> and C<f64> take any number, including nan and infinity: C<f32> rounds
+to the nearest float, and a value beyond the largest float becomes infinity,
+as C<pack 'f'> gives. For every type, text that is not a number croaks (it
+never counts as 0 and never warns), as for L</fill> and kernel arguments. It
+croaks, naming the index, on an element that does not fit (e.g. C<Invalid i8
+element [1][2]: 300 (outside -128..127)>), on a row whose length differs from
+the first row's, on a row that is not an array reference, and on a leaf that
+is a reference. Nothing is written when it croaks.
 
 =item C<< $buffer->write_array($ndarray, type => $type, rank => $rank, stream => $stream) >>
 
@@ -306,6 +310,7 @@ as is, without per-element conversion. C<type> defaults to the ndarray's own
 type (an ndarray of another type is converted first), C<rank> must match its
 number of dimensions if given, and slices and other views work. The returned
 dimensions are outermost first, i.e. the reverse of C<< $ndarray->dims >>.
+C<truncate> has no effect on an ndarray (its elements are not converted one by one).
 
 =item C<< $buffer->read_array(type => $type, dims => \@dims) >>
 
@@ -340,12 +345,10 @@ equal, such as 0; it is then set 4 bytes at a time. The buffer's address must
 be a multiple of the bytes set at a time (the element size, or 4 for an 8-byte
 value), which matters for slices.
 
-The value is checked against the 8, 16 and 32-bit types, which croak for a
-non-integer or a value outside their range, but not against C<i64> and C<u64>:
-those accept any integer of the right sign, and a number that Perl cannot hold
-as a 64-bit integer is converted by Perl's own cast. C<f32> rounds to the
-nearest float as for C<write_array>. A later release (v0.1.0) will check the
-64-bit types too.
+The value must fit the type: integer types take only integral values in
+their range, the full range of C<i64> and C<u64> included, and croak for
+anything else (a fraction, nan, infinity, text that is not a number, a value
+out of range). C<f32> rounds to the nearest float as for C<write_array>.
 
 =item C<< $buffer->copy_from($source, size => $bytes, stream => $stream) >>
 

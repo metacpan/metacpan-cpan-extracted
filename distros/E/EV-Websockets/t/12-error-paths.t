@@ -3,6 +3,7 @@ use warnings;
 use Test::More;
 use EV;
 use EV::Websockets;
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)}; # ignore ambient proxy env (tests use localhost)
 
 # Test error paths: invalid URL, missing params, double close
 
@@ -18,7 +19,7 @@ like($@, qr/reserved/, "listen with name 'default' croaks");
 
 # Invalid URL scheme
 eval { $ctx->connect(url => "http://example.com") };
-like($@, qr/URL must start with ws:\/\/ or wss:\/\//, "connect with http:// croaks");
+like($@, qr/URL must start with ws:\/\/ or wss:\/\/ \(got scheme 'http'\)/, "connect with http:// croaks");
 
 # adopt() input validation
 eval { $ctx->adopt(on_message => sub {}) };

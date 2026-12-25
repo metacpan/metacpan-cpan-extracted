@@ -31,6 +31,19 @@ sub find_tool {
     return undef;
 }
 
+sub cmake_version {
+    my ($exe) = @_;
+    return () unless defined $exe;
+    my ($major, $minor) = `"$exe" --version 2>&1` =~ /cmake version (\d+)\.(\d+)/;
+    return defined $minor ? ($major, $minor) : ();
+}
+
+# TDLib's CMakeLists.txt asks for 3.10
+sub cmake_usable {
+    my ($major, $minor) = @_;
+    return defined $minor && ($major > 3 || ($major == 3 && $minor >= 10)) ? 1 : 0;
+}
+
 sub cpu_count {
     my $n = eval { require Sys::Info; Sys::Info->new->device('CPU')->count };
     return $n if $n;

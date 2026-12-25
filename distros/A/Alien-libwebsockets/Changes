@@ -1,5 +1,9 @@
 Revision history for Alien::libwebsockets
 
+0.05    2026-12-24
+        - Fixed building libwebsockets 5.1 from source (HTTP/3 is off), also
+          with musl and BSD make.
+
 0.04    2026-07-22
         - Fixed source download: use the GitHub API instead of scraping the
           tags page, which GitHub no longer serves to anonymous clients.

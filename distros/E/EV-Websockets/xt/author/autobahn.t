@@ -8,7 +8,7 @@ use if -d 'blib', lib => 'blib/lib', 'blib/arch';
 # fuzzingclient, run against this module's echo server. Needs a container
 # runtime (docker or podman; set $EV_WS_OCI to force one) and is Linux-oriented
 # (uses --network host so the container can reach the host server).
-# Run with: AUTHOR_TESTING=1 prove -lb xt/
+# Run with: AUTHOR_TESTING=1 prove -lb xt/author/
 #
 # This asserts the CORE RFC 6455 conformance the module implements: framing,
 # fragmentation, control frames, close handling, and limits. Some groups are

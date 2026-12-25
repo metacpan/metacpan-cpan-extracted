@@ -5,10 +5,7 @@ author:
 build_requires:
   Alien::Build: '2.40'
   Alien::Build::MM: '0.25'
-  Alien::Build::Plugin::Build::CMake: '0'
-  Alien::cmake3: '0.02'
   Archive::Tar: '0'
-  Config: '0'
   HTTP::Tiny: '0.044'
   IO::Socket::SSL: '1.56'
   IO::Zlib: '0'
@@ -20,11 +17,10 @@ build_requires:
 configure_requires:
   Alien::Build: '2.40'
   Alien::Build::MM: '2.40'
-  Alien::Build::Plugin::Build::CMake: '0.99'
   ExtUtils::CBuilder: '0'
   ExtUtils::MakeMaker: '6.64'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013'
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -37,7 +33,7 @@ no_index:
 provides:
   Alien::TDLib:
     file: lib/Alien/TDLib.pm
-    version: '0.01'
+    version: '0.02'
 requires:
   Alien::Base: '2.40'
   Alien::Build: '0.25'
@@ -45,15 +41,12 @@ requires:
 resources:
   bugtracker: https://github.com/vividsnow/perl5-alien-tdlib/issues
   repository: https://github.com/vividsnow/perl5-alien-tdlib.git
-version: '0.01'
+version: '0.02'
 x_alienfile:
-  generated_by: 'Alien::Build::MM version 2.84'
+  generated_by: 'Alien::Build::MM version 2.88'
   requires:
     share:
-      Alien::Build::Plugin::Build::CMake: '0'
-      Alien::cmake3: '0.02'
       Archive::Tar: '0'
-      Config: '0'
       HTTP::Tiny: '0.044'
       IO::Socket::SSL: '1.56'
       IO::Zlib: '0'
@@ -61,4 +54,4 @@ x_alienfile:
       Net::SSLeay: '1.49'
       URI: '0'
     system: {}
-x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

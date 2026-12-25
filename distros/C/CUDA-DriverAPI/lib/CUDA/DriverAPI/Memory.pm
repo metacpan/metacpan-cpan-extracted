@@ -2,8 +2,9 @@ package CUDA::DriverAPI::Memory;
 use v5.40;
 use Carp         ();
 use Scalar::Util ();
+use overload     ();
 
-our $VERSION = "v0.0.2";
+our $VERSION = "v0.1.0";
 
 # The methods shared by device buffers (CUDA::DriverAPI::Buffer) and
 # page-locked host buffers (CUDA::DriverAPI::HostBuffer): byte and array
@@ -12,7 +13,7 @@ our $VERSION = "v0.0.2";
 #   _put($bytes, $offset, $stream)        write a byte string
 #   _get($offset, $size, $stream)         read a byte string
 #   _get_into(\$bytes, $stream)           fill a byte string from the start
-#   _array_put($array, $type, $rank, $stream)
+#   _array_put($array, $type, $rank, $stream, $truncate)
 #   _array_get($type, \@dims, $into, $stream)
 #   _check_stream($stream)                croak if streams do not apply
 
@@ -30,25 +31,21 @@ our %ELEMENT_FORMAT = (
 );
 #>>>
 
-# The ranges of the integer types up to 32 bits; pack() would silently wrap
-# values outside them. 64-bit types are only checked to be integers of the
-# right sign, since Perl numbers cannot hold all of their values exactly.
-#<<< keep the pairs aligned
-my %INTEGER_RANGE = (
-    i8  => [ -128, 127 ],                 u8  => [ 0, 255 ],
-    i16 => [ -32768, 32767 ],             u16 => [ 0, 65535 ],
-    i32 => [ -2147483648, 2147483647 ],   u32 => [ 0, 4294967295 ],
-);
-#>>>
+# Why $value cannot be stored as $type, or undef if it can: numbers only, and
+# for integer types integral values in the type's range (pack() would wrap
+# them silently). The XS makes the same check for write_array.
+sub _element_problem ($type, $value, $truncate = 0) {
+    return CUDA::DriverAPI::_element_problem($type, $value, $truncate ? 1 : 0);
+}
 
-# Why $value cannot be stored as $type, or undef if it can.
-sub _element_problem ($type, $value) {
-    return 'not a number' unless defined $value && !ref $value && Scalar::Util::looks_like_number($value);
-    return if $type eq 'f32' || $type eq 'f64';
-    return 'not an integer' unless $value =~ /\A\s*[-+]?[0-9]+\s*\z/ || ($value == int($value) && $value - $value == 0);
-    return 'negative' if $type =~ /\Au/ && $value < 0;
-    my $range = $INTEGER_RANGE{$type} or return;
-    return "outside $range->[0]..$range->[1]" if $value < $range->[0] || $value > $range->[1];
+# Byte data for write and buffer(data =>): a reference would be written as
+# its address ("ARRAY(0x...)"), so only strings and objects that overload
+# stringification are taken.
+sub _check_bytes ($data) {
+    return unless ref $data;
+    Carp::croak("Byte data must be a string, not an ndarray; use write_array for ndarrays") if _is_pdl($data);
+    Carp::croak("Byte data must be a string, not a reference (" . ref($data) . ")")
+        unless Scalar::Util::blessed($data) && overload::Method($data, '""');
     return;
 }
 
@@ -93,6 +90,7 @@ sub size ($self) { return $self->{size} }
 sub write ($self, $data, %args) {
     _check_keys(\%args, qw(offset stream));
     Carp::croak("No data to write") unless defined $data;
+    _check_bytes($data);
     $self->_check_stream($args{stream});
     my $offset = $args{offset} // 0;
     $self->_check_range($offset, _at_caller(sub { CUDA::DriverAPI::_byte_length($data) }));
@@ -110,7 +108,7 @@ sub read ($self, %args) {
 }
 
 sub write_array ($self, $array, %args) {
-    _check_keys(\%args, qw(type rank stream));
+    _check_keys(\%args, qw(type rank stream truncate));
     $self->_check_stream($args{stream});
     return _at_caller(sub { $self->_write_pdl($array, %args) }) if _is_pdl($array);
 
@@ -118,7 +116,7 @@ sub write_array ($self, $array, %args) {
     my $rank = $args{rank} // 1;
     Carp::croak("Invalid rank: $rank (expected 1 to 3)") unless $rank =~ /\A[1-3]\z/;
     _check_array_type($type);
-    return _at_caller(sub { $self->_array_put($array, $type, $rank, $args{stream}) });
+    return _at_caller(sub { $self->_array_put($array, $type, $rank, $args{stream}, $args{truncate} ? 1 : 0) });
 }
 
 sub read_array ($self, %args) {

@@ -41,23 +41,15 @@ Finally, the signature will be checked if there is one.
 
 # RECENT CHANGES
 
-Changes for version v0.6.2 (2026-12-22)
+Changes for version v0.6.3 (2026-12-24)
 
 - Enhancements
     - Added or updated the robot rules for the following:
-        - amphion
-        - BehavixBot
-        - CarpathianBot
-        - CrolBot
-        - Jambot
-        - IrisBot
-        - KweluxBot
-        - PostelixBot
-        - PoweredByBot (updated network)
-        - PromoPilotBot
-        - Reteimprese
-        - ThirtyDash
-        - WebDecoyBot
+        - HirescootBot
+        - Parsebot
+        - SpeysBot
+        - SynoraBot
+        - TermsCheckResearchBot
 
 See the `Changes` file for more details.
 

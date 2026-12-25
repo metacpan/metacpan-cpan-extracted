@@ -1,6 +1,6 @@
 package SPVM::Net::DNS::Native;
 
-our $VERSION = "0.004";
+our $VERSION = "0.005";
 
 1;
 
@@ -44,8 +44,6 @@ Performs non-blocking L<getaddrinfo|SPVM::Sys::Socket#getaddrinfo> operation.
 
 Implementation:
 
-Thie methos creates a L<goroutine|SPVM::Go/"go">. The goroutine creates a L<thread|SPVM::Thread> that performs L<getaddrinfo|SPVM::Sys::Socket/"getaddrinfo"> operation.
-
 The caller gorouine waits for the goroutine to be finised and transfers the control to the scheduler.
 
 =head1 See Also
@@ -53,8 +51,6 @@ The caller gorouine waits for the goroutine to be finised and transfers the cont
 =over 2
 
 =item * L<Thread|SPVM::Thread>
-
-=item * L<Go|SPVM::Go>
 
 =back
 

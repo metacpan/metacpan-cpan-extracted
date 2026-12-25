@@ -3,7 +3,7 @@
 
 
 package BeamerReveal::Object::BeamerFrame;
-our $VERSION = '20261115.1249'; # VERSION
+our $VERSION = '20261224.1250'; # VERSION
 
 use parent 'BeamerReveal::Object';
 use Carp;
@@ -453,6 +453,12 @@ sub makeSlide {
   if( exists $self->{parameters}->{autoslide} ) {
     $autoSlide = 'data-autoslide="' . $self->{parameters}->{autoslide} . '"';
   }
+
+  # visiblity
+  my $visibility = '';
+  if( exists $self->{parameters}->{appendix} ) {
+    $visibility = 'data-visibility="uncounted"';
+  }
   
   # notes
   my $notes = ' '; # the space is important as default, if you remove it, the notes will be sticky!
@@ -504,6 +510,7 @@ sub makeSlide {
        SLIDECONTENT     => $content,
        TRANSITION       => $self->{parameters}->{transition} || 'fade',
        AUTOSLIDE        => $autoSlide,
+       VISIBILITY       => $visibility,
        NOTESIMAGE       => $notes
       };
     
@@ -521,6 +528,7 @@ sub makeSlide {
        SLIDECONTENT  => $content,
        TRANSITION    => $self->{parameters}->{transition} || 'fade',
        AUTOSLIDE     => $autoSlide,
+       VISIBILITY    => $visibility,
        NOTESIMAGE    => $notes
       };
     
@@ -613,7 +621,7 @@ BeamerReveal::Object::BeamerFrame - BeamerFrame object
 
 =head1 VERSION
 
-version 20261115.1249
+version 20261224.1250
 
 =head1 SYNOPSIS
 
@@ -709,7 +717,7 @@ Walter Daems <wdaems@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2025 by Walter Daems.
+This software is Copyright (c) 2027 by Walter Daems.
 
 This is free software, licensed under:
 

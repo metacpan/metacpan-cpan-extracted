@@ -142,7 +142,7 @@ WriteMakefile(
                 })
             } qw(Users Chats Messages Files Connection Bots
                  WebApps Forum Folders Payments Secret Stories Stickers Stars
-                 Business Schema),
+                 Business Widgets Schema),
         },
     },
 );

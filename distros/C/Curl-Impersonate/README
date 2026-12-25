@@ -43,7 +43,7 @@ DESCRIPTION
     WebSockets are out of scope in this release.
 
 REQUIREMENTS
-    Requires Alien::curlimpersonate 0.02 or newer, which builds
+    Requires Alien::curlimpersonate 0.05 or newer, which builds
     "libcurl-impersonate" (a patched curl plus BoringSSL) from source at
     install time. That build needs a C/C++ toolchain, cmake, ninja, go and
     patch -- see that module for the details. No system

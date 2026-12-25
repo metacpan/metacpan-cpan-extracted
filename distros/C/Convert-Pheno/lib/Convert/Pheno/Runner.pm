@@ -10,6 +10,7 @@ use Convert::Pheno::BFF::DerivedEntities qw(
   execution_entities
   synthesize_bundle_entities
 );
+use Convert::Pheno::BFF::Schema qw(adapt_beacon_bundle);
 use Convert::Pheno::CBioPortal::ToBFF ();
 use Convert::Pheno::Context;
 use Convert::Pheno::ConversionRequest;
@@ -133,7 +134,7 @@ sub run_operation {
     my $stream  = $view eq 'primary'
       ? Convert::Pheno::_dispatcher_open_stream_out($self)
       : undef;
-    my $json = $stream ? JSON::XS->new->canonical->pretty : undef;
+    my $json = $stream ? JSON::XS->new->canonical->pretty->utf8 : undef;
 
     my $out_data =
       $view eq 'bundle'
@@ -249,6 +250,8 @@ sub _process_operation_items {
 
         my $raw = _execute_operation_raw( $self, $operation, $item, $context );
         next unless defined $raw;
+        adapt_beacon_bundle( $raw, $self->{_adapt_bff} )
+          if $self->{_adapt_bff} && $operation->{type} eq 'bundle';
 
         if ( $view eq 'bundle' ) {
             _merge_bundle(
@@ -282,9 +285,13 @@ sub _process_operation_items {
             $out_data = $result;
         }
 
-        last if ( $self->{method} eq 'omop2bff'
+        if ( $self->{method} eq 'omop2bff'
                && $self->{max_lines_sql}
-               && $total >= $self->{max_lines_sql} );
+               && $total >= $self->{max_lines_sql} ) {
+            $self->{_report}->truncated( 'individuals', $self->{max_lines_sql} )
+              if $self->{_report} && $count < $item_count;
+            last;
+        }
     }
 
     if ($is_array) {

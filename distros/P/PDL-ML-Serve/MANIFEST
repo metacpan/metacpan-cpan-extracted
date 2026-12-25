@@ -10,5 +10,8 @@ lib/PDL/ML/Serve/MemoryGuard.pm
 lib/PDL/ML/Serve/Adapter/Gemini.pm
 lib/PDL/ML/Serve/Adapter/OpenAI.pm
 t/02-protocols-and-guard.t
+lib/PDL/ML/Serve/Schema.pm
+lib/PDL/ML/Serve/LogitProcessor.pm
+t/03-schema-adapters-hardening.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

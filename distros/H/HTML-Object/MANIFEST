@@ -1,6 +1,7 @@
 CHANGES
 CONTRIBUTING.md
 lib/HTML/html_tags_dict.json
+lib/HTML/Lite.pm
 lib/HTML/Object.pm
 lib/HTML/Object/Attribute.pm
 lib/HTML/Object/Boolean.pm
@@ -40,6 +41,7 @@ lib/HTML/Object/DOM/Element/Embed.pm
 lib/HTML/Object/DOM/Element/FencedFrame.pm
 lib/HTML/Object/DOM/Element/FieldSet.pm
 lib/HTML/Object/DOM/Element/Form.pm
+lib/HTML/Object/DOM/Element/GeoLocation.pm
 lib/HTML/Object/DOM/Element/Head.pm
 lib/HTML/Object/DOM/Element/Heading.pm
 lib/HTML/Object/DOM/Element/HR.pm
@@ -73,6 +75,7 @@ lib/HTML/Object/DOM/Element/Quote.pm
 lib/HTML/Object/DOM/Element/Script.pm
 lib/HTML/Object/DOM/Element/Search.pm
 lib/HTML/Object/DOM/Element/Select.pm
+lib/HTML/Object/DOM/Element/SelectedContent.pm
 lib/HTML/Object/DOM/Element/Shared.pm
 lib/HTML/Object/DOM/Element/Slot.pm
 lib/HTML/Object/DOM/Element/Source.pm
@@ -178,12 +181,15 @@ t/10.element-outerhtml.t
 t/10.element-prepend.t
 t/10.element-sethtml.t
 t/10.element-textcontent.t
+t/10.html-lite.t
 t/10.input-api.t
 t/10.input-step.t
 t/10.select.t
 t/10.table.t
 t/10.text.t
 t/10.title.t
+t/11.html-lite-consistency.t
+t/12.html-lite-structural.t
 t/20.xpath.t
 t/30.add.t
 t/30.xquery-01-dom-css.t

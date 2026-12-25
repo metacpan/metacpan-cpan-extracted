@@ -574,12 +574,13 @@ is_rel(power_t_test(n => 20, delta => 1, alternative => 'less')->{power},
 	cmp_ok(abs(power_t_test(n => $r->{n}, delta => 5)->{power} - 0.2), '<=', 1e-9, '... and it round-trips to the power');
 	# R answers 1.0778300889 for power 0.01, delta 0.1, but its pt(ncp =) is
 	# discontinuous at df ~ 0.16 (power 0.00163 at n = 1.07784, 0.0275 at
-	# n = 1.0779), so uniroot lands on the jump.  The root here is the
-	# continuous one, checked through the smooth power: power(1.05) =
-	# 0.0265484548144408 by mpmath (mp.dps = 30, E[Phi(ncp - qu sqrt(X/nu))]).
-	my $s = power_t_test(power => 0.01, delta => 0.1, n => undef);
-	ok($s->{n} > 1 && $s->{n} < 2, 'power 0.01 at delta 0.1: n is in (1, 2)');
-	cmp_ok(abs(power_t_test(n => $s->{n}, delta => 0.1)->{power} - 0.01), '<=', 1e-9, '... and round-trips');
+	# n = 1.0779), so uniroot lands on the jump.  The power never falls below
+	# sig_level / 2 = 0.025 at an n with a finite critical value: by mpmath it is
+	# 0.02642 at n = 1.003 and 0.0265484548144408 at 1.05 (mp.dps = 30,
+	# E[Phi(ncp - qu sqrt(X/nu))]).  Up to 0.3507 an n of 1.00244 came back, from
+	# a quadrature that lost its accuracy at df < 1/16.
+	throws_ok { power_t_test(power => 0.01, delta => 0.1, n => undef) }
+		qr/no 'n' in \[1\.\d+, 2\] gives a power of 0\.01/, 'power 0.01 at delta 0.1: no n has it';
 	cmp_ok(abs(power_t_test(n => 1.05, delta => 0.1)->{power} - 0.0265484548144408), '<=', 1e-7 * 0.0265,
 		'power at n = 1.05 against mpmath');
 }

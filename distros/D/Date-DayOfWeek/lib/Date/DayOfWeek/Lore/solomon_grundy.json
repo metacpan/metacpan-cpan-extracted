@@ -1,0 +1,161 @@
+{
+  "name": "solomon_grundy",
+  "title": "Solomon Grundy",
+  "summary": "The nursery rhyme that lives a whole life in one week, from birth on Monday to burial on Sunday.",
+  "about": "'Solomon Grundy' is an English nursery rhyme that gives one event of a life to each day of the week: born on Monday, christened on Tuesday, married on Wednesday, taken ill on Thursday, worse on Friday, dead on Saturday and buried on Sunday. The week starts on Monday and ends on Sunday, so all seven days have a line.\n\nThe rhyme was collected by James Orchard Halliwell and printed in his Nursery Rhymes of England; Wikipedia dates its first publication to 1842. Halliwell's 1843 preface says the first edition was printed at the close of 1841 for the Percy Society; that edition is not among the sources below. The second edition (1843) prints it as number LVII, with 'Born on Monday' and 'Buried on Sunday ;'. The wording given here is the one in Charles Welsh's A Book of Nursery Rhymes (1901) as transcribed on Wikisource, which has 'Born on a Monday', 'Died on Saturday.' and ends 'This is the end / Of Solomon Grundy!'.\n\nA second wording, found on blogs, has 'Grew worse on Friday' for the Friday line and ends 'That was the end of / Solomon Grundy.' The Halliwell editions listed below print 'Worse on Friday'.\n\nThe origin of the rhyme and of the name is not established by the sources listed below. Some popular sites link the name to 'salmagundi', a mixed dish; none of those pages cites a scholarly source.",
+  "region": "England",
+  "era": "in print by 1842 (Halliwell); this wording from 1901",
+  "cycle": "weekday",
+  "rows": {
+    "monday": "Born on a Monday,",
+    "tuesday": "Christened on Tuesday,",
+    "wednesday": "Married on Wednesday,",
+    "thursday": "Took ill on Thursday,",
+    "friday": "Worse on Friday,",
+    "saturday": "Died on Saturday.",
+    "sunday": "Buried on Sunday,"
+  },
+  "full_text": "Solomon Grundy,\nBorn on a Monday,\nChristened on Tuesday,\nMarried on Wednesday,\nTook ill on Thursday,\nWorse on Friday,\nDied on Saturday.\nBuried on Sunday,\nThis is the end\nOf Solomon Grundy!",
+  "notes": "Row text copied from the Wikisource transcription of Welsh (1901), including its punctuation: the Saturday line ends in a full stop and the Sunday line in a comma. Halliwell's 1843 text ends the lines differently (see variant halliwell_1843). The 'Grew worse' wording is from popular sites and blogs, listed in the sources.",
+  "sources": [
+    {
+      "url": "https://en.wikisource.org/wiki/A_Book_of_Nursery_Rhymes/Part_IV",
+      "grade": "B",
+      "opened": true,
+      "note": "Wikisource transcription of Charles Welsh, A Book of Nursery Rhymes (D. C. Heath, Boston, 1901; illustrated by Clara E. Atwood), Part IV. A reprint of a 20th-century collection, not an early source. Supports every row of the main version."
+    },
+    {
+      "url": "https://archive.org/details/nurseryrhymesofe00halluoft",
+      "grade": "A",
+      "opened": true,
+      "note": "Scan of James Orchard Halliwell, The Nursery Rhymes of England, second edition, London: John Russell Smith, 1843 (no. LVII). Read as OCR text, not as page images. Prints 'Born on Monday' (no 'a') and 'Buried on Sunday ;'. The first edition (1842, printed for the Percy Society) was not opened."
+    },
+    {
+      "url": "https://archive.org/details/nurseryrhymesen00hallgoog",
+      "grade": "A",
+      "opened": true,
+      "note": "Scan of a later Halliwell edition (title page marked fifth edition; 1886 appears in the front matter), OCR text. Has 'Born on a Monday' and 'Took ill on Thursday', as in the 1901 reprint."
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Solomon_Grundy_(nursery_rhyme)",
+      "grade": "C",
+      "opened": true,
+      "note": "Gives the rhyme as collected by Halliwell and published in 1842, citing Opie, The Oxford Dictionary of Nursery Rhymes (2nd edn, 1997, pp. 467-9) and Roud Folk Song Index 19299. Opie not opened."
+    },
+    {
+      "url": "https://felipederfel.wordpress.com/2007/04/28/solomon-grundy-nascido-numa-segunda-feira-3/",
+      "grade": "C",
+      "opened": true,
+      "note": "Blog post that quotes the 'Grew worse on Friday' / 'That was the end of Solomon Grundy.' wording in full. Supports the etymologist variant wording only; a blog that does not give a source."
+    },
+    {
+      "url": "https://nurseryrhymes.info/solomon-grundy/",
+      "grade": "C",
+      "opened": true,
+      "note": "Popular site. Prints 'Grew worse on Friday' with 'That was the end, / Of Solomon Grundy.' and 'Buried on Sunday,'. Shows how loosely the closing lines are copied; no source given."
+    },
+    {
+      "url": "https://historichostess.wordpress.com/2011/09/18/salamagundi/",
+      "grade": "C",
+      "opened": true,
+      "note": "Blog post that prints 'Grew worse on Friday' with the closing lines 'This is the end / Of Solomon Grundy'. No source given."
+    }
+  ],
+  "verified": true,
+  "variants": {
+    "halliwell_1843": {
+      "title": "Solomon Grundy (Halliwell, 1843)",
+      "summary": "The rhyme as Halliwell's second edition prints it.",
+      "rows": {
+        "monday": "Born on Monday,",
+        "tuesday": "Christened on Tuesday,",
+        "wednesday": "Married on Wednesday,",
+        "thursday": "Took ill on Thursday,",
+        "friday": "Worse on Friday,",
+        "saturday": "Died on Saturday,",
+        "sunday": "Buried on Sunday;"
+      },
+      "full_text": "Solomon Grundy,\nBorn on Monday,\nChristened on Tuesday,\nMarried on Wednesday,\nTook ill on Thursday,\nWorse on Friday,\nDied on Saturday,\nBuried on Sunday;\nThis is the end\nOf Solomon Grundy.",
+      "notes": "From OCR text of the 1843 second edition, no. LVII. The OCR reads 'Took HI on Thursday', taken here as a scanning error for 'Took ill' (the 1886 edition reads 'ill'). The space before the semicolon in the print is dropped. Not checked against page images.",
+      "sources": [
+        {
+          "url": "https://archive.org/details/nurseryrhymesofe00halluoft",
+          "grade": "A",
+          "opened": true,
+          "note": "Scan of James Orchard Halliwell, The Nursery Rhymes of England, second edition, London: John Russell Smith, 1843 (no. LVII). Read as OCR text, not as page images. Prints 'Born on Monday' (no 'a') and 'Buried on Sunday ;'. The first edition (1842, printed for the Percy Society) was not opened."
+        },
+        {
+          "url": "https://archive.org/details/nurseryrhymesen00hallgoog",
+          "grade": "A",
+          "opened": true,
+          "note": "Scan of a later Halliwell edition (title page marked fifth edition; 1886 appears in the front matter), OCR text. Has 'Born on a Monday' and 'Took ill on Thursday', as in the 1901 reprint."
+        }
+      ],
+      "verified": false
+    },
+    "grew_worse": {
+      "title": "Solomon Grundy ('Grew worse on Friday')",
+      "summary": "The blog wording with 'Grew worse on Friday' and the closing 'That was the end of Solomon Grundy.'",
+      "rows": {
+        "monday": "Born on a Monday,",
+        "tuesday": "Christened on Tuesday,",
+        "wednesday": "Married on Wednesday,",
+        "thursday": "Took ill on Thursday,",
+        "friday": "Grew worse on Friday,",
+        "saturday": "Died on Saturday,",
+        "sunday": "Buried on Sunday."
+      },
+      "full_text": "Solomon Grundy,\nBorn on a Monday,\nChristened on Tuesday,\nMarried on Wednesday,\nTook ill on Thursday,\nGrew worse on Friday,\nDied on Saturday,\nBuried on Sunday.\nThat was the end of\nSolomon Grundy.",
+      "notes": "Wording as quoted on a Portuguese-language blog. Only blogs without sources carry this wording, so it is not verified.",
+      "sources": [
+        {
+          "url": "https://felipederfel.wordpress.com/2007/04/28/solomon-grundy-nascido-numa-segunda-feira-3/",
+          "grade": "C",
+          "opened": true,
+          "note": "Blog post that quotes the 'Grew worse on Friday' / 'That was the end of Solomon Grundy.' wording in full. Supports the etymologist variant wording only; a blog that does not give a source."
+        },
+        {
+          "url": "https://nurseryrhymes.info/solomon-grundy/",
+          "grade": "C",
+          "opened": true,
+          "note": "Popular site. Prints 'Grew worse on Friday' with 'That was the end, / Of Solomon Grundy.' and 'Buried on Sunday,'. Shows how loosely the closing lines are copied; no source given."
+        },
+        {
+          "url": "https://historichostess.wordpress.com/2011/09/18/salamagundi/",
+          "grade": "C",
+          "opened": true,
+          "note": "Blog post that prints 'Grew worse on Friday' with the closing lines 'This is the end / Of Solomon Grundy'. No source given."
+        }
+      ],
+      "verified": false
+    }
+  },
+  "examples": [
+    {
+      "date": "2026-12-14",
+      "text": "Born on a Monday,"
+    },
+    {
+      "date": "2026-12-16",
+      "text": "Married on Wednesday,"
+    },
+    {
+      "date": "2026-12-19",
+      "text": "Died on Saturday."
+    },
+    {
+      "date": "2026-12-20",
+      "text": "Buried on Sunday,"
+    },
+    {
+      "date": "2026-12-18",
+      "text": "Grew worse on Friday,",
+      "variant": "grew_worse"
+    },
+    {
+      "date": "2026-12-14",
+      "text": "Born on Monday,",
+      "variant": "halliwell_1843"
+    }
+  ]
+}

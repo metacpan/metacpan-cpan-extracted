@@ -1,0 +1,198 @@
+---
+abstract: 'Property-based testing for Test2, ported from fast-check'
+author:
+  - 'kobaken <kentafly88@gmail.com>'
+build_requires:
+  Test2::V0: '0.000147'
+configure_requires:
+  Module::Build::Tiny: '0.035'
+dynamic_config: 0
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150010'
+license: mit
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Test2-Tools-FastCheck
+no_index:
+  directory:
+    - t
+    - xt
+    - inc
+    - share
+    - eg
+    - examples
+    - author
+    - builder
+optional_features:
+  async:
+    description: 'Tests with the event loops and the classes of promises'
+provides:
+  Test2::Tools::FastCheck:
+    file: lib/Test2/Tools/FastCheck.pm
+    version: v0.0.2
+  Test2::Tools::FastCheck::API:
+    file: lib/Test2/Tools/FastCheck/API.pm
+  Test2::Tools::FastCheck::Arbitrary:
+    file: lib/Test2/Tools/FastCheck/Arbitrary.pm
+  Test2::Tools::FastCheck::Arbitrary::Adapter:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Wrappers.pm
+  Test2::Tools::FastCheck::Arbitrary::AlwaysShrinkable:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Wrappers.pm
+  Test2::Tools::FastCheck::Arbitrary::Array:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Array.pm
+  Test2::Tools::FastCheck::Arbitrary::BigInt:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/BigInt.pm
+  Test2::Tools::FastCheck::Arbitrary::Chain:
+    file: lib/Test2/Tools/FastCheck/Arbitrary.pm
+  Test2::Tools::FastCheck::Arbitrary::ChainUntil:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Recursive.pm
+  Test2::Tools::FastCheck::Arbitrary::Clone:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Clone.pm
+  Test2::Tools::FastCheck::Arbitrary::Commands:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Commands.pm
+  Test2::Tools::FastCheck::Arbitrary::Constant:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Constant.pm
+  Test2::Tools::FastCheck::Arbitrary::Date:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Date.pm
+  Test2::Tools::FastCheck::Arbitrary::EntityGraph:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/EntityGraph.pm
+  Test2::Tools::FastCheck::Arbitrary::Filter:
+    file: lib/Test2/Tools/FastCheck/Arbitrary.pm
+  Test2::Tools::FastCheck::Arbitrary::Float:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Float.pm
+  Test2::Tools::FastCheck::Arbitrary::Frequency:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Frequency.pm
+  Test2::Tools::FastCheck::Arbitrary::Function:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Function.pm
+  Test2::Tools::FastCheck::Arbitrary::Generator:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Function.pm
+  Test2::Tools::FastCheck::Arbitrary::Id:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Id.pm
+  Test2::Tools::FastCheck::Arbitrary::Int64:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/BigInt.pm
+  Test2::Tools::FastCheck::Arbitrary::Integer:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Integer.pm
+  Test2::Tools::FastCheck::Arbitrary::Iterator:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Function.pm
+  Test2::Tools::FastCheck::Arbitrary::Lazy:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Wrappers.pm
+  Test2::Tools::FastCheck::Arbitrary::LimitedShrink:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Wrappers.pm
+  Test2::Tools::FastCheck::Arbitrary::Lorem:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Lorem.pm
+  Test2::Tools::FastCheck::Arbitrary::Map:
+    file: lib/Test2/Tools/FastCheck/Arbitrary.pm
+  Test2::Tools::FastCheck::Arbitrary::MixedCase:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/MixedCase.pm
+  Test2::Tools::FastCheck::Arbitrary::NoBias:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Wrappers.pm
+  Test2::Tools::FastCheck::Arbitrary::NoShrink:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Wrappers.pm
+  Test2::Tools::FastCheck::Arbitrary::Object:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Object.pm
+  Test2::Tools::FastCheck::Arbitrary::Recursive:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Recursive.pm
+  Test2::Tools::FastCheck::Arbitrary::Scheduler:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Scheduler.pm
+  Test2::Tools::FastCheck::Arbitrary::String:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/String.pm
+  Test2::Tools::FastCheck::Arbitrary::StringMatching:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/StringMatching.pm
+  Test2::Tools::FastCheck::Arbitrary::Subarray:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Subarray.pm
+  Test2::Tools::FastCheck::Arbitrary::Tuple:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Tuple.pm
+  Test2::Tools::FastCheck::Arbitrary::Web:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Web.pm
+  Test2::Tools::FastCheck::Arbitrary::WithShrinkFromOther:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Wrappers.pm
+  Test2::Tools::FastCheck::Arbitrary::Wrapper:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Wrappers.pm
+  Test2::Tools::FastCheck::Arbitrary::Wrappers:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Wrappers.pm
+  Test2::Tools::FastCheck::Awaitable:
+    file: lib/Test2/Tools/FastCheck/Awaitable.pm
+  Test2::Tools::FastCheck::Awaitable::Deferred:
+    file: lib/Test2/Tools/FastCheck/Awaitable.pm
+  Test2::Tools::FastCheck::Awaitable::Future:
+    file: lib/Test2/Tools/FastCheck/Awaitable.pm
+  Test2::Tools::FastCheck::Callable:
+    file: lib/Test2/Tools/FastCheck/Callable.pm
+  Test2::Tools::FastCheck::Callable::Gen:
+    file: lib/Test2/Tools/FastCheck/Callable.pm
+  Test2::Tools::FastCheck::Callable::Iterator:
+    file: lib/Test2/Tools/FastCheck/Callable.pm
+  Test2::Tools::FastCheck::CommandWrapper:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Commands.pm
+  Test2::Tools::FastCheck::Commands:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Commands.pm
+  Test2::Tools::FastCheck::Context:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Constant.pm
+  Test2::Tools::FastCheck::CustomEqualSet:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Array.pm
+  Test2::Tools::FastCheck::Failure:
+    file: lib/Test2/Tools/FastCheck/Reporter.pm
+  Test2::Tools::FastCheck::Global:
+    file: lib/Test2/Tools/FastCheck/Global.pm
+  Test2::Tools::FastCheck::GraphemeRanges:
+    file: lib/Test2/Tools/FastCheck/GraphemeRanges.pm
+  Test2::Tools::FastCheck::KeySet:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Array.pm
+  Test2::Tools::FastCheck::NoopSlicedGenerator:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Array.pm
+  Test2::Tools::FastCheck::Plugin:
+    file: lib/Test2/Tools/FastCheck/Plugin.pm
+  Test2::Tools::FastCheck::Precondition:
+    file: lib/Test2/Tools/FastCheck/Precondition.pm
+  Test2::Tools::FastCheck::Property:
+    file: lib/Test2/Tools/FastCheck/Property.pm
+  Test2::Tools::FastCheck::Random:
+    file: lib/Test2/Tools/FastCheck/Random.pm
+  Test2::Tools::FastCheck::Random::XorShift128Plus:
+    file: lib/Test2/Tools/FastCheck/Random/XorShift128Plus.pm
+  Test2::Tools::FastCheck::ReplayPath:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Commands.pm
+  Test2::Tools::FastCheck::Reporter:
+    file: lib/Test2/Tools/FastCheck/Reporter.pm
+  Test2::Tools::FastCheck::Runner:
+    file: lib/Test2/Tools/FastCheck/Runner.pm
+  Test2::Tools::FastCheck::Runner::Execution:
+    file: lib/Test2/Tools/FastCheck/Runner.pm
+  Test2::Tools::FastCheck::Sampler:
+    file: lib/Test2/Tools/FastCheck/Sampler.pm
+  Test2::Tools::FastCheck::Scheduler:
+    file: lib/Test2/Tools/FastCheck/Scheduler.pm
+  Test2::Tools::FastCheck::Scheduler::PredefinedOrder:
+    file: lib/Test2/Tools/FastCheck/Scheduler.pm
+  Test2::Tools::FastCheck::Scheduler::RandomOrder:
+    file: lib/Test2/Tools/FastCheck/Scheduler.pm
+  Test2::Tools::FastCheck::Scheduler::Sequence:
+    file: lib/Test2/Tools/FastCheck/Scheduler.pm
+  Test2::Tools::FastCheck::Size:
+    file: lib/Test2/Tools/FastCheck/Size.pm
+  Test2::Tools::FastCheck::SliceBasedGenerator:
+    file: lib/Test2/Tools/FastCheck/Arbitrary/Array.pm
+  Test2::Tools::FastCheck::Stream:
+    file: lib/Test2/Tools/FastCheck/Stream.pm
+  Test2::Tools::FastCheck::Stringify:
+    file: lib/Test2/Tools/FastCheck/Stringify.pm
+  Test2::Tools::FastCheck::Util:
+    file: lib/Test2/Tools/FastCheck/Util.pm
+  Test2::Tools::FastCheck::Value:
+    file: lib/Test2/Tools/FastCheck/Value.pm
+requires:
+  JSON::PP: '4.07'
+  Math::BigInt: '1.999'
+  Test2::API: '1.302190'
+  Time::Piece: '0'
+  perl: v5.36.0
+resources:
+  bugtracker: https://github.com/kfly8/Test2-Tools-FastCheck/issues
+  homepage: https://fastcheck.kobaken.co/
+  repository: https://github.com/kfly8/Test2-Tools-FastCheck.git
+version: v0.0.2
+x_authority: cpan:KFLY
+x_contributors:
+  - 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 1

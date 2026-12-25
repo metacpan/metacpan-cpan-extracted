@@ -1,17 +1,17 @@
 use strict;
 use warnings;
 use Test::More;
+use if -d 'blib', lib => 'blib/lib', 'blib/arch';
 use POSIX ();
 use IO::Select;
 use IO::Socket::INET;
 use EV;
 use EV::Websockets;
-
-use if -d 'blib', lib => 'blib/lib', 'blib/arch';
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)}; # ignore ambient proxy env (tests use localhost)
 
 EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 
-# Two listener robustness guards:
+# Three listener robustness guards:
 #
 # 1. A half-configured TLS pair must croak. Accepting only one of
 #    ssl_cert/ssl_key used to create a PLAINTEXT listener, serving cleartext on
@@ -20,6 +20,8 @@ EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 #    LWS_CALLBACK_HTTP case the callback returned 0 ("handled") and no response
 #    was ever sent, so the connection hung until the peer gave up -- port
 #    scanners and health checks accumulated half-open connections.
+# 3. A failed bind must name its cause. Croaking only the port left operators
+#    guessing between "permission" and "in use".
 
 my %cb = (on_connect => sub { }, on_message => sub { }, on_close => sub { });
 
@@ -84,6 +86,23 @@ SKIP: {
     ok($closed, 'server closed the HTTP connection (no half-open socket left)');
 }
 
-done_testing;
+# --- 3. Failed bind names its cause ----------------------------------------
+{
+    my $ctx = EV::Websockets::Context->new();
+    SKIP: {
+        skip "anyone may bind port 1 here (root, or macOS)", 2
+            if IO::Socket::INET->new(LocalAddr => '0.0.0.0:1', Listen => 1, Proto => 'tcp');
+        my $p = eval { $ctx->listen(port => 1, %cb) };
+        ok($@, 'binding a privileged port croaks');
+        like($@, qr/permission denied/i, "privileged bind names its cause (got: $@)");
+    }
 
-POSIX::_exit(Test::More->builder->is_passing ? 0 : 1);
+    # The wildcard address: BSD lets listen() share a port held on 127.0.0.1
+    my $holder = IO::Socket::INET->new(LocalAddr => '0.0.0.0:0', Listen => 5,
+        Proto => 'tcp', ReuseAddr => 1) or die "setup: $!";
+    my $q = eval { $ctx->listen(port => $holder->sockport, %cb) };
+    ok($@, 'binding a held port croaks');
+    like($@, qr/already in use/i, "held bind names its cause (got: $@)");
+}
+
+done_testing;

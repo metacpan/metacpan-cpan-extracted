@@ -186,6 +186,25 @@ for my $c (@case) {
 		"hoh: the blank row is left out, having no row name");
 	is_deeply(read_table($f, output_type => 'hoh', filter => { v => sub { 1 } }),
 		{ a => { v => 1 }, c => { v => 3 } }, '... through the filter path too');
+	# Up to 0.3507 read_table's perl closure kept the blank row and died on it
+	# as an undefined row name.  The closure reads the first data row under
+	# auto_row_names, so a spacer row right after the header failed there, and
+	# every row with the private _closure.
+	my $sp = xlsx(row(1, str('A1', 'id'), str('B1', 'v')) . row(3, str('A3', 'a'), num('B3', 1))
+	            . row(5, str('A5', 'c'), num('B5', 3)));
+	my @closure = (
+		['auto_row_names', auto_row_names => 1],
+		['auto_row_names and a filter', auto_row_names => 'rn', filter => { v => sub { 1 } }],
+		['_closure', _closure => 1],
+		['_closure and a filter', _closure => 1, filter => { v => sub { 1 } }],
+	);
+	for my $o (@closure) {
+		my ($what, @args) = @$o;
+		for my $t ([$sp, "hoh, $what: a blank row after the header is left out"], [$f, "hoh, $what: ... and one between rows"]) {
+			my $got = eval { read_table($t->[0], output_type => 'hoh', @args) };
+			is_deeply($got, { a => { v => 1 }, c => { v => 3 } }, $t->[1]) or diag($@);
+		}
+	}
 	my $err = eval { read_table($csv, output_type => 'hoh'); 1 } ? '' : $@;
 	like($err, qr/undefined row name/, "... where the CSV record ',' is refused");
 }

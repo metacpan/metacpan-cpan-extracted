@@ -5,9 +5,12 @@ use if -d 'blib', lib => 'blib/lib', 'blib/arch';
 
 use EV;
 use AnyEvent;
-use AnyEvent::WebSocket::Client;
 use EV::Websockets;
 use Time::HiRes qw(time);
+
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)};
+
+my $have_ae_client = eval { require AnyEvent::WebSocket::Client; 1 };
 
 # Benchmark: Throughput (Messages per second)
 
@@ -74,10 +77,11 @@ sub bench_ae_ws_client {
     my $client = AnyEvent::WebSocket::Client->new;
     my $count = 0;
     my $start_time;
+    my $conn; # sub-scoped: dropping it in the cb kills its EOF watcher
 
     my $w = EV::timer(0.5, 0, sub {
         $client->connect("ws://127.0.0.1:$port")->cb(sub {
-            my $conn = eval { shift->recv };
+            $conn = eval { shift->recv };
             unless ($conn) { warn "AE::WS Error: $@"; EV::break; return; }
             
             $start_time = time;
@@ -104,7 +108,12 @@ sub bench_ae_ws_client {
 }
 
 my $ev_rate = bench_ev_websockets();
-my $ae_rate = bench_ae_ws_client();
+my $ae_rate = 0;
+if ($have_ae_client) {
+    $ae_rate = bench_ae_ws_client();
+} else {
+    print "AnyEvent::WebSocket::Client: not installed, skipping\n\n";
+}
 
 if ($ev_rate > 0 && $ae_rate > 0) {
     printf "Comparison: EV::Websockets is %.2fx %s than AnyEvent::WebSocket::Client\n",

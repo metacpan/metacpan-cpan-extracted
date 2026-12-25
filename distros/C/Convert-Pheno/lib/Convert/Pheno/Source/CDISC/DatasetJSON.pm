@@ -5,7 +5,6 @@ use warnings;
 
 use File::ShareDir::ProjectDistDir qw(dist_dir);
 use File::Spec::Functions qw(catfile);
-use JSON::Validator;
 use Storable qw(dclone);
 
 use Convert::Pheno::CDISC::DefineXML qw(
@@ -37,7 +36,7 @@ sub load {
     if ( exists $converter->{data} ) {
         my $data = $converter->{data};
         @datasets = ref($data) eq 'ARRAY' ? @{$data} : ($data);
-        @datasets = map { dclone($_) } @datasets;
+        @datasets = map { ref($_) ? dclone($_) : $_ } @datasets;
         @labels   = map { 'in-memory dataset ' . ( $_ + 1 ) } 0 .. $#datasets;
     }
     else {
@@ -52,6 +51,7 @@ sub load {
         }
     }
 
+    require JSON::Validator;
     my $validator = JSON::Validator->new;
     $validator->schema( read_json($SCHEMA_FILE) );
     for my $index ( 0 .. $#datasets ) {

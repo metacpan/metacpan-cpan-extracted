@@ -1,0 +1,105 @@
+Revision history for Perl extension PerCUDA
+
+v0.0.1 2026-12-24T22:52:01Z
+
+    - First release to CPAN: a rebuild of the 2013 prototype for Perl 5.40
+      and CUDA 12.0 or later
+    - Use semantic versions in dotted form, starting at v0.0.1 (a prototype:
+      the interface may still change before v1.0.0)
+    - Write GPU kernels as Perl subs (sub NAME :GPU(types, { options })
+      (signature) { ... }, called like any sub) or as strings; they read the
+      thread index with my ($i, $j) = thread_index(); and the grid size with
+      grid_size(), whose number of variables gives the grid's dimensions
+    - Kernels are translated to CUDA C++, compiled with NVRTC through
+      CUDA::DriverAPI v0.1.0 or later, and cached on disk (cache_dir,
+      $ENV{PERCUDA_CACHE_DIR}, $XDG_CACHE_HOME/percuda or
+      ~/.cache/percuda; a broken cache entry is recompiled)
+    - Two engines: the GPU, and the perl interpreter when no GPU or
+      CUDA::DriverAPI is available (or engine => 'perl', or
+      $ENV{PERCUDA_ENGINE}); how closely their results match depends on mode
+      (below); the perl engine needs a perl with 64-bit integers, rounds
+      double precision results as the GPU does, and gives each thread its
+      own copy of scalar arguments and the sign of zero results; the
+      remaining differences (indices out of range without check) are listed
+      in the POD
+    - Kernel ints wrap around at 32 bits and float to int conversions
+      saturate (nan as 0) identically on both engines, except that
+      mode => 'fast' skips the saturating conversions (and the wrap) on the
+      perl engine; integer literals are 32-bit (also in float expressions:
+      write 2147483648.0 for a float), a leading zero means octal, and
+      chained comparisons, assignment to ?: and expressions that change a
+      variable they use elsewhere ($x + $x++, undefined order on the GPU)
+      are rejected
+    - mode => 'compat' (default) gives exactly the GPU's results on the perl
+      engine (single precision rounding, 32-bit integer wrap, inf/nan on
+      division by zero, C-like conversions) apart from math functions;
+      'fast' trades that for speed; 'exact' makes math functions
+      bit-identical on both engines through PerCUDA::Math
+    - precision => 'single' | 'double'; types int, float and double; kernel
+      subs without types default to float (double), or int where an integer
+      is needed
+    - Interface: new and run(name => value, ...), returns => [...] (default:
+      every array the kernel writes), size => [...] or a scalar name for an
+      explicit grid, constant => { NAME => number }, PerCUDA->context for
+      shared options, PerCUDA::configure and use PerCUDA { ... } for the
+      :GPU subs of a package
+    - check => 1 reports out-of-range array indices on both engines with the
+      array, dimension, index, kernel line and thread
+    - Arrays are nested Perl arrays or PDL ndarrays (PDL stays optional);
+      device arrays ($runner->array, PerCUDA::array) stay with the engine
+      between runs, with set, fill, copy_from, clone and get
+    - Reductions of device arrays (sum, min, max, argmin, argmax) in a fixed
+      order, identical on both engines
+    - random($seed, ...): a counter-based generator identical on both
+      engines (float arguments saturate to the int range)
+    - Math functions exp, log, sin, cos, atan2, floor, ceil, sqrt, abs, int
+      and **; in mode => 'exact', PerCUDA::Math follows C99 Annex F for
+      special values and states its measured accuracy; its sin and cos are
+      accurate (within about 1.3 ulp) for every finite argument, reducing
+      large ones with the bits of 2/pi (Payne and Hanek)
+    - PerCUDA->devices, $runner->device and synchronize describe the GPUs and
+      report kernel errors
+    - perl_processes => N | 'max' splits a kernel's rows between forked
+      processes on the perl engine; 'max' uses the CPUs the process may use
+      (taskset, cgroup CPU quota)
+    - The GPU engine skips uploads it can prove unnecessary (outputs
+      overwritten entirely, an array passed twice), passes scalars by value,
+      reads memory coalesced and launches grids beyond CUDA's grid limits in
+      parts
+    - Arguments are checked and converted identically on both engines, with
+      the rules and messages of CUDA::DriverAPI v0.1.0 (reported at the
+      caller): nested arrays must be rectangular; an int (array element,
+      fill value or scalar argument) cuts a fraction toward zero and croaks
+      on nan, inf, text that is not a number and values outside
+      -2147483648..2147483647; a float or double croaks on text that is not
+      a number; undef is 0; a float or double ndarray for an int is
+      converted by PDL; ndarray views receive the results; a damaged kernel
+      cache file is detected (checksum) and rebuilt
+    - Options are validated wherever they are given (new, context,
+      configure, :GPU): unknown and removed options and wrong values croak;
+      an explicit device that does not exist croaks unless there is no
+      usable CUDA at all; :GPU declarations accept everything Perl accepts
+      for a package sub (comments, package-qualified names, prototypes, type
+      barewords, a name on the line after "sub"), and a lexical sub is
+      refused; ithreads are refused with a clear error
+    - The caller's $@ is kept by PerCUDA calls
+    - perl_processes workers are reaped (or killed) when starting or reading
+      them fails, and leave the caller's $? and signal handlers alone; only
+      kernels that read the arrays they write at their own row are split
+    - Without a home directory there is no disk cache (kernels are compiled
+      every time; the shared temporary directory is never used)
+    - Examples in eg/ (matrix multiplication, Mandelbrot set, heat equation,
+      Poisson CG, Gray-Scott, N-body, Ising model, Black-Scholes, Monte Carlo
+      option and pi, k-means); the research computations check their results
+      against a known answer; benchmarks in author/
+    - An array that every thread stores to at its own thread index must
+      cover the grid (the same error on both engines); integers beyond 2**53
+      convert to float in one rounding on the perl engine, as on the GPU;
+      POD inside a :GPU sub is skipped; ndarrays of long double work on the
+      GPU engine; the GPU engine refuses arrays of 2**31 elements or more
+      (32-bit indices)
+    - && and || give Perl's deciding operand also when an operand has a
+      side effect; powers of int literals beyond 32 bits (2 ** 32) are
+      float literals; untyped parameters are typed by
+      symbol; =~, !~ (not !~$x) and my with a statement modifier are
+      rejected; every thread axis an array is stored at is checked

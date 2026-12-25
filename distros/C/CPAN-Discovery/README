@@ -1,0 +1,17 @@
+CPAN::Discovery
+
+Search a dated, offline selection of Perl module releases. See perldoc
+CPAN::Discovery for scope, provenance and limitations. No network required.
+
+    perl Makefile.PL
+    make
+    make test
+    make install
+    cpan-discovery --json HTTP::Tiny
+
+https://cpan-rescue.com/discovery/
+
+Copyright 2026 Shingo Kawamura. The module and command line tool are free
+software under the same terms as Perl itself (Artistic 1.0 or GPL 1 or later).
+The snapshot includes factual observations with source URLs, not upstream
+software or documentation. This license does not cover the rest of the site.

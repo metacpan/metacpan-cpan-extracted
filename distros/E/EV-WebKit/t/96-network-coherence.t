@@ -35,16 +35,17 @@ sub probe {
              accept_language => $al, uir => $uir };
 }
 
-my $CHROME131_JA4 = 't13d1516h2_8daaf6152771_02713d6af862';   # the exact chrome131 JA4
+# the windows-chrome preset's version and the JA4 of its curl target
+my $CHROME = 'Chrome/154';
+my $JA4    = 't13d1517h2_8daaf6152771_cb7bf5808d99';
 
-# with network_fingerprint: the origin must see EXACTLY Chrome 131's JA4
+# with network_fingerprint: the origin must see exactly the target's JA4
 my $on = probe(network_fingerprint => 1);
 ok(!$on->{err}, 'navigated with network_fingerprint') or diag($on->{err});
-like($on->{ua}, qr{Chrome/131}, 'JS navigator.userAgent is Chrome 131');
+like($on->{ua}, qr{\Q$CHROME\E\.}, "JS navigator.userAgent is $CHROME");
 like($on->{ua}, qr{Windows NT},  'JS navigator.userAgent is Windows');
-is($on->{ja4}, $CHROME131_JA4,
-   'origin-seen JA4 is EXACTLY chrome131 (not merely t13d-shaped)');
-like($on->{ohua}, qr{Windows NT.*Chrome/131}, 'origin-seen User-Agent is Windows Chrome 131');
+is($on->{ja4}, $JA4, "origin-seen JA4 is exactly that of $CHROME (not merely t13d-shaped)");
+like($on->{ohua}, qr{Windows NT.*\Q$CHROME\E\.}, "origin-seen User-Agent is Windows $CHROME");
 is($on->{uir}, '1',
    'origin-seen Upgrade-Insecure-Requests is 1 (synthesized for the Chrome navigation)')
     or diag('UIR seen: ' . ($on->{uir} // '(none)'));
@@ -63,8 +64,8 @@ is($on->{accept_language}, 'en-US,en;q=0.9',
 my $off = probe();
 ok(!$off->{err}, 'navigated without network_fingerprint (direct)') or diag($off->{err});
 ok($off->{ja4}, 'direct probe reported a JA4') or diag('no ja4 -- controls below would be vacuous');
-like($off->{ua}, qr{Chrome/131}, 'JS UA is still Chrome 131 (JS spoof active either way)');
-isnt($off->{ja4}, $CHROME131_JA4,
+like($off->{ua}, qr{\Q$CHROME\E\.}, "JS UA is still $CHROME (JS spoof active either way)");
+isnt($off->{ja4}, $JA4,
      "direct WebKit does NOT produce Chrome's JA4 ($off->{ja4})");
 isnt($on->{ja4}, $off->{ja4},
      'network_fingerprint changed the origin-seen JA4 vs direct WebKit');

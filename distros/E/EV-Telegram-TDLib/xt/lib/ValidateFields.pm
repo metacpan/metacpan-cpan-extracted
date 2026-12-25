@@ -20,6 +20,9 @@ my @bad;
 
 sub import {
     require EV::Telegram::TDLib;
+    # judge by the catalogue whichever TDLib is linked; only a test that fakes
+    # a newer one sends fields the catalogue lacks, and does so on purpose
+    $EV::Telegram::TDLib::TDLIB_VERSION = $EV::Telegram::TDLib::Schema::TDLIB_VERSION;
     my $orig = EV::Telegram::TDLib->can('send') or die "no send to hook";
     no warnings 'redefine';
     no strict 'refs';
@@ -33,6 +36,7 @@ sub import {
 sub _check {
     my ($req) = @_;
     my $type = $req->{'@type'} or return;
+    return unless EV::Telegram::TDLib::catalogue_current();
     my $known = $EV::Telegram::TDLib::Schema::FUNCTIONS{$type};
     return unless defined $known;      # not a function: nothing to check here
     $checked++;

@@ -25,6 +25,7 @@ my $conn = $ctx->connect(
 );
 
 # Poll the state every 0.1 seconds
+my $closer;
 my $monitor = EV::timer(0, 0.1, sub {
     printf "Current State: %s (Connecting: %d, Connected: %d)
 ",
@@ -36,7 +37,7 @@ my $monitor = EV::timer(0, 0.1, sub {
         print "Stable connection reached. Closing in 1s...
 ";
         shift->stop;
-        EV::timer(1, 0, sub { $conn->close(1000, "Done") });
+        $closer = EV::timer(1, 0, sub { $conn->close(1000, "Done") });
     }
 });
 

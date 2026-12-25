@@ -7,13 +7,17 @@ Makefile.PL
 README.md
 arrow_bridge.cc
 arrow_bridge.h
+examples/bigquery_parquet.pl
 examples/quickstart.pl
+lib/PDL/Demos/Arrow.pm
 lib/PDL/IO/Arrow.pm
-t/00-load.t
 t/01-arrow-parquet-roundtrip.t
 t/02-streaming-strings-nulls.t
 t/03-pdl-io-interop.t
-lib/PDL/Demos/Arrow.pm
-examples/bigquery_parquet.pl
+t/hdr-metadata.t
+xt/interop-optional.t
+.perlcriticrc
+xt/01-critic.t
+t/07-ipc-stream-buffer.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

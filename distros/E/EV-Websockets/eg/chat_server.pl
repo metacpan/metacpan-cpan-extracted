@@ -64,7 +64,7 @@ my $actual_port = $ctx->listen(
 
 sub broadcast {
     my ($room, $msg) = @_;
-    $_->send($msg) for values %{$rooms{$room} // {}};
+    $_->send($msg) for grep { $_->is_connected } values %{$rooms{$room} // {}};
 }
 
 print "Chat server on ws://127.0.0.1:$actual_port\n";

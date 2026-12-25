@@ -3,7 +3,7 @@
 # Copyright (C) 2018-2026 Joelle Maslak <jmaslak@antelope.net>
 
 package Net::Netmask;
-$Net::Netmask::VERSION = '3.000';
+$Net::Netmask::VERSION = '3.001';
 use 5.006_001;
 
 # ABSTRACT: Understand and manipulate IP netmasks

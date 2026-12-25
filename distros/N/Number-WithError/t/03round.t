@@ -99,6 +99,9 @@ foreach my $n (@n) {
     my $huge = Number::WithError->new_big('1.2346e500', '1e498');
     is( $huge->number(), '1.235e+500', 'BigFloat handles exponents > 1e308' );
 
+    is( Number::WithError::round_a_number(1.2346e105, 102),  '1.235e+105', '3-digit positive exponent preserved' );
+    is( Number::WithError::round_a_number(1.2346e-105, -108), '1.235e-105', '3-digit negative exponent preserved' );
+
     # PDG 3-5-4 rounding mode
     is( Number::WithError->new(1.234, 0.354)->significant_digit('pdg'), -2, 'PDG 0.354 -> 2 sig digits (-2)' );
     is( Number::WithError->new(1.234, 0.355)->significant_digit('pdg'), -1, 'PDG 0.355 -> 1 sig digit (-1)' );

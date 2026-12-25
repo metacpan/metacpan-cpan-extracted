@@ -87,8 +87,9 @@ use PPI::Token      ();
 use PPI::Exception  ();
 use PPI::Exception::ParserRejection ();
 use PPI::Document ();
+use PPI::Singletons qw' %KEYWORDS %NO_OPERAND ';
 
-our $VERSION = '1.296';
+our $VERSION = '1.297';
 
 # The x operator cannot follow most Perl operators, implying that
 # anything beginning with x following an operator is a word.
@@ -733,9 +734,14 @@ sub _clean_eof {
 
 
 #####################################################################
-# Utility Methods
+# Context Methods
+#
+# These methods describe what surrounds the tokenizer's current position: the
+# tokens before it, whether perl expects an operator or a term there, and
+# which features are on. PPI::Token::Whitespace, PPI::Token::Word and other
+# PPI::Token classes call them to decide which token comes next. For example,
+# a / is a division after a term, but starts a match where perl expects a term.
 
-# Context
 sub _last_token {
 	$_[0]->{tokens}->[-1];
 }
@@ -844,6 +850,180 @@ sub _after_use_module {
 	return $before->isa('PPI::Token::Structure') && $before->content =~ /\A[;{}]\z/;
 }
 
+# Whether perl expects a term where the tokenizer stands (toke.c: PL_expect
+# is not XOPERATOR): at the start of the document, after an operator or an
+# opening bracket, and after a builtin that takes an operand. After any other
+# word the answer is no, because only perl knows whether a sub of that name
+# is declared, which would make it a list operator too.
+sub _term_expected {
+	my $self = shift;
+	my ( $prev, $prevprev ) = $self->_previous_significant_tokens(2);
+	return 1 if !$prev;
+	# A postfix ++ or -- ends a term ($i++ < $n), but _opcontext takes it for
+	# an operator like any other.
+	return '' if $prev->isa('PPI::Token::Operator') and $prev->content =~ /^(?:\+\+|--)$/;
+	return 1 if $self->_opcontext eq 'operand';
+	return '' if !$prev->isa('PPI::Token::Word');
+	return '' if $prevprev and $prevprev->isa('PPI::Token::Operator') and $prevprev->content eq '->';
+	( my $word = $prev->content ) =~ s/^CORE:://;
+	return $KEYWORDS{$word} && !$NO_OPERAND{$word};
+}
+
+my %WORDS_WITH_TERM_BRACES = map { $_ => 1 } qw( sub return );
+
+# Tell whether the previous significant token is the } of a block after which
+# perl expects a term. That depends on what stands before the block's {:
+#
+#   nothing, a ; or a block's }   { 1 } /x/
+#   a label                       L: { 1 } /x/
+#   a condition's )               if ($y) { 1 } /x/
+#   a word                        BEGIN { 1 } /x/, grep { 1 } /x/
+#   a named sub's declaration     sub f { 1 } /x/, sub f ($) { 1 } /x/
+#
+# The words sub and return are exceptions. Their braces are an anonymous sub
+# or hash, which is a term itself.
+sub _after_statement_block {
+	my ($self) = @_;
+	my ( $close, $cursor ) =
+	  $self->_significant_before( scalar @{ $self->{tokens} } );
+	return ""
+	  if not $close
+	  or not $close->isa("PPI::Token::Structure")
+	  or $close->content ne "}";
+	return "" if ( $self->_curly_kind($cursor) || "" ) ne "block";
+	my ( $prev, $at ) = $self->_before_sub_decorations(
+		$self->_significant_before( $self->_matching_opener($cursor) ) );
+	return 1 if not $prev or $prev->isa("PPI::Token::Label");
+	my $content = $prev->content;
+	if ( $prev->isa("PPI::Token::Structure") ) {
+		return 1 if $content eq ";" or $content eq "}";
+		return $self->_paren_heads_statement_block($at) if $content eq ")";
+		return "";
+	}
+	return ( $prev->isa("PPI::Token::Word")
+		  and not $WORDS_WITH_TERM_BRACES{$content} );
+}
+
+# Return the significant token before index $cursor, and its index. Return
+# undef and -1 if there is none.
+sub _significant_before {
+	my ( $self, $cursor ) = @_;
+	my $tokens = $self->{tokens};
+	while ( --$cursor >= 0 ) {
+		return ( $tokens->[$cursor], $cursor )
+		  if $tokens->[$cursor]->significant;
+	}
+	return ( undef, -1 );
+}
+
+# Name what the } at index $cursor closes. The token before its { decides:
+#
+#   "subscript"  after a symbol, -> or ]       $h{a}, $r->{a}, $a[0]{a}
+#                after another subscript's }   $h{a}{b}
+#                after a dereference's }       @{$r}{qw( a b )}
+#   "deref"      after a cast                  @{$r}
+#   "value"      after do or eval              do { 1 }
+#   "block"      after anything else, or at the start of the document
+#
+# Return undef if the } has no matching {.
+sub _curly_kind {
+	my ( $self, $cursor ) = @_;
+	my $open = $self->_matching_opener($cursor);
+	return if $open < 0;
+	my ( $prev, $at ) = $self->_significant_before($open);
+	return "block"     if not $prev;
+	return "subscript" if $prev->isa("PPI::Token::Symbol");
+	my $content = $prev->content;
+	return "subscript" if $content eq "->" or $content eq "]";
+	return "deref"     if $prev->isa("PPI::Token::Cast");
+	return "value"
+	  if $prev->isa("PPI::Token::Word")
+	  and ( $content eq "do" or $content eq "eval" );
+	return "block" if $content ne "}";
+
+	# After a subscript or a dereference, a { starts another subscript.
+	# After a block, it starts the next block.
+	my $before = $self->_curly_kind($at) || "";
+	return ( $before eq "subscript" or $before eq "deref" )
+	  ? "subscript"
+	  : "block";
+}
+
+my %OPENER = ( "}" => "{", ")" => "(" );
+
+# Return the index of the { or ( that matches the } or ) at index $cursor.
+# Return -1 if there is none.
+sub _matching_opener {
+	my ( $self, $cursor ) = @_;
+	my $tokens = $self->{tokens};
+	my $close  = $tokens->[$cursor]->content;
+	my $depth  = 1;
+	while ( --$cursor >= 0 ) {
+		my $token = $tokens->[$cursor];
+		next     if not $token->isa("PPI::Token::Structure");
+		$depth++ if $token->content eq $close;
+		$depth-- if $token->content eq $OPENER{$close};
+		last     if not $depth;
+	}
+	return $cursor;
+}
+
+# Step back over a sub's prototype and attributes, as in sub f ($) { } and
+# sub f :lvalue { }. Start at the given token and its index. Return the first
+# token before them and its index, which is the sub's name or the word sub.
+sub _before_sub_decorations {
+	my ( $self, $prev, $at ) = @_;
+	my $in_attributes = "";
+	while ($prev) {
+		if ( $prev->isa("PPI::Token::Attribute") ) {
+			$in_attributes = 1;
+		}
+		elsif ( $in_attributes
+			and $prev->isa("PPI::Token::Operator")
+			and $prev->content eq ":" )
+		{
+			$in_attributes = "";
+		}
+		elsif ( not $prev->isa("PPI::Token::Prototype") ) {
+			last;
+		}
+		( $prev, $at ) = $self->_significant_before($at);
+	}
+	return ( $prev, $at );
+}
+
+my %PAREN_BLOCK_WORD =
+  map { $_ => 1 } qw( if elsif unless while until for foreach );
+my %LOOP_VARIABLE_DECLARATOR = map { $_ => 1 } qw( my our state );
+
+# Tell whether a statement starts after the block that follows the ) at index
+# $cursor. That is the case after these parentheses:
+#
+#   a compound statement's   if ($y) { }, for (@y) { }, for my $i (@y) { }
+#   a named sub's signature  sub f ($x) { }
+sub _paren_heads_statement_block {
+	my ( $self, $cursor ) = @_;
+	my ( $prev, $at )     = $self->_before_sub_decorations(
+		$self->_significant_before( $self->_matching_opener($cursor) ) );
+	return "" if not $prev;
+	if ( $prev->isa("PPI::Token::Symbol") ) {
+		( $prev, $at ) = $self->_significant_before($at);
+		( $prev, $at ) = $self->_significant_before($at)
+		  if $prev
+		  and $prev->isa("PPI::Token::Word")
+		  and $LOOP_VARIABLE_DECLARATOR{ $prev->content };
+		return (  $prev
+			  and $prev->isa("PPI::Token::Word")
+			  and $prev->content =~ /^for(?:each)?$/ );
+	}
+	return "" if not $prev->isa("PPI::Token::Word");
+	return 1  if $PAREN_BLOCK_WORD{ $prev->content };
+	my ($sub) = $self->_significant_before($at);
+	return (  $sub
+		  and $sub->isa("PPI::Token::Word")
+		  and $sub->content eq "sub" );
+}
+
 # Assuming we are currently parsing the word 'x', return true
 # if previous tokens imply the x is an operator, false otherwise.
 sub _current_x_is_operator {
@@ -886,7 +1066,16 @@ sub __current_token_is_forced_word {
 		# forced bareword hash key. '{' is never a word or operator, so we
 		# don't check its type.
 		pos $t->{line} = $t->{line_cursor};
-		return 1 if $content eq '{' and $t->{line} =~ /\G\s*\}/gc;
+		if ( $content eq '{' and $t->{line} =~ /\G\s*\}/gc ) {
+			return 1 if not defined $word or $word !~ /^v[0-9]+$/;
+
+			# A v-string is only forced as a subscript after a variable, an
+			# arrow or another subscript, because perl keeps it a v-string
+			# in a block or an anonymous hash.
+			return 1
+			  if $prevprev and $prevprev->content =~ /^(?:->|[\$\@%\]}])/;
+			return '';
+		}
 
 		# sub, package, use, and no all indicate that what immediately follows
 		# is a word not an operator or (in the case of sub and package) a

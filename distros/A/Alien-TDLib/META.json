@@ -4,7 +4,7 @@
       "vividsnow"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015",
    "license" : [
       "perl_5"
    ],
@@ -24,10 +24,7 @@
          "requires" : {
             "Alien::Build" : "2.40",
             "Alien::Build::MM" : "0.25",
-            "Alien::Build::Plugin::Build::CMake" : "0",
-            "Alien::cmake3" : "0.02",
             "Archive::Tar" : "0",
-            "Config" : "0",
             "HTTP::Tiny" : "0.044",
             "IO::Socket::SSL" : "1.56",
             "IO::Zlib" : "0",
@@ -40,7 +37,6 @@
          "requires" : {
             "Alien::Build" : "2.40",
             "Alien::Build::MM" : "2.40",
-            "Alien::Build::Plugin::Build::CMake" : "0.99",
             "ExtUtils::CBuilder" : "0",
             "ExtUtils::MakeMaker" : "6.64"
          }
@@ -62,7 +58,7 @@
    "provides" : {
       "Alien::TDLib" : {
          "file" : "lib/Alien/TDLib.pm",
-         "version" : "0.01"
+         "version" : "0.02"
       }
    },
    "release_status" : "stable",
@@ -76,15 +72,12 @@
          "web" : "https://github.com/vividsnow/perl5-alien-tdlib"
       }
    },
-   "version" : "0.01",
+   "version" : "0.02",
    "x_alienfile" : {
-      "generated_by" : "Alien::Build::MM version 2.84",
+      "generated_by" : "Alien::Build::MM version 2.88",
       "requires" : {
          "share" : {
-            "Alien::Build::Plugin::Build::CMake" : "0",
-            "Alien::cmake3" : "0.02",
             "Archive::Tar" : "0",
-            "Config" : "0",
             "HTTP::Tiny" : "0.044",
             "IO::Socket::SSL" : "1.56",
             "IO::Zlib" : "0",
@@ -95,5 +88,5 @@
          "system" : {}
       }
    },
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

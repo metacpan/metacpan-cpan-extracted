@@ -7,7 +7,7 @@ build_requires:
 configure_requires:
   ExtUtils::MakeMaker: '0'
 dynamic_config: 0
-generated_by: 'Dist::Milla version v1.0.20, Dist::Zilla version 6.012, CPAN::Meta::Converter version 2.150010'
+generated_by: 'Dist::Milla version v1.0.22, Dist::Zilla version 6.025, CPAN::Meta::Converter version 2.150013'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -29,7 +29,7 @@ resources:
   bugtracker: https://github.com/miyagawa/cpanminus/issues
   homepage: https://github.com/miyagawa/cpanminus
   repository: https://github.com/miyagawa/cpanminus.git
-version: '1.9022'
+version: '1.9023'
 x_contributors:
   - 'Aaron Moses <mosesa02@localhost.localdomain>'
   - 'Alessandro Ghedini <al3xbio@gmail.com>'
@@ -45,6 +45,7 @@ x_contributors:
   - 'chromatic <chromatic@wgz.org>'
   - 'Dagfinn Ilmari Mannsåker <ilmari@ilmari.org>'
   - 'Dana M. Diederich <diederich@gmail.com>'
+  - 'Daniel Böhmer <post@daniel-boehmer.de>'
   - 'Dave Goodell <davidjgoodell@gmail.com>'
   - 'Dave Rolsky <autarch@urth.org>'
   - 'David Golden <dagolden@cpan.org>'
@@ -64,6 +65,7 @@ x_contributors:
   - 'Jesse Luehrs <doy@tozt.net>'
   - 'J. Nick Koston <nick@cpanel.net>'
   - 'jonallen <jj@jonallen.info>'
+  - 'jonasbn <jonasbn@gmail.com>'
   - 'Jonathan Scott Duff <duff@pobox.com>'
   - 'Kahlil (Kal) Hodgson <kahlil.hodgson@dealmax.com.au>'
   - 'Kenichi Ishigaki <ishigaki@cpan.org>'
@@ -81,6 +83,7 @@ x_contributors:
   - 'motemen <motemen@gmail.com>'
   - 'moznion <moznion@gmail.com>'
   - 'Nicolas R <atoomic@cpan.org>'
+  - 'Nicolas R <nicolas@atoomic.org>'
   - 'Norman Nunley <nnunley@gmail.com>'
   - 'Olaf Alders <olaf@wundersolutions.com>'
   - 'Olivier Mengué <dolmen@cpan.org>'
@@ -96,6 +99,7 @@ x_contributors:
   - 'Shoichi Kaji <skaji@cpan.org>'
   - 'Slaven Rezic <slaven@rezic.de>'
   - 'Smylers <Smylers@stripey.com>'
+  - 'Stig Palmquist <stig@stig.io>'
   - 'Stoned Elipot <stoned.elipot@gmail.com>'
   - 'Syohei YOSHIDA <syohex@gmail.com>'
   - 'Tatsuhiko Miyagawa <miyagawa@gmail.com>'
@@ -108,6 +112,7 @@ x_contributors:
   - 'Yann Kerherve <yann@cyberion.net>'
   - 'yappo <yappo@shibuya.pl>'
   - 'zebardy <zebardy@gmail.com>'
-x_generated_by_perl: v5.20.1
-x_serialization_backend: 'YAML::Tiny version 1.73'
+x_generated_by_perl: v5.34.1
+x_serialization_backend: 'YAML::Tiny version 1.76'
+x_spdx_expression: 'Artistic-1.0-Perl OR GPL-1.0-or-later'
 x_static_install: 1

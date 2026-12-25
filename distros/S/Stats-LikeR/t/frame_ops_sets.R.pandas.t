@@ -21,6 +21,11 @@
 #         left_index/right_index (test_merge_arrow_string_index and
 #         test_categorical_non_unique_monotonic, re-keyed on unique string
 #         row labels so they have a HoH shape).
+#   pandas 3.0.4, pandas/tests/frame/test_constructors.py:
+#         test_constructor_dict_with_none (GH 14381: a None value is one row,
+#         as [None] is) and test_constructor_dict_of_empty_lists (no rows);
+#         R 4.6.1, src/library/base/man/data.frame.Rd (each scalar recycled
+#         to one row, numbered from 1), for rownames of a flat hash.
 #   NumPy 2.4.6, numpy/lib/tests/test_arraysetops.py: test_intersect1d,
 #         test_union1d, test_setdiff1d (same inputs; NumPy returns sorted
 #         arrays, so those are compared as sets).
@@ -275,6 +280,14 @@ sub cmpk {
 	is_deeply([ rownames([ [1,2], [3,4], [5,6] ]) ], [0,1,2], 'rownames of an AoA');
 	is(scalar rownames({ a => [1,2,3] }), 3, 'rownames in scalar context counts');
 	is_deeply([ rownames([]) ], [], 'rownames of an empty frame');
+	# A flat hash is one row of scalars, as R's data.frame(a = 1, b = 2) and
+	# pandas' DataFrame({"a": None}, index=[0]) are.  R numbers it "1",
+	# pandas 0; rownames counts from 0.  Up to 0.3507 it had no rows.
+	is_deeply([ rownames({ a => 1, b => 2 }) ], [0], 'rownames of a flat hash: one row (R data.frame recycling)');
+	is_deeply([ rownames({ a => 0.7 }) ], [0], 'rownames of a one-key flat hash: one row');
+	is_deeply([ rownames({ a => undef }) ], [0], 'rownames of an undef value: one row (pandas GH 14381)');
+	is(scalar rownames({ a => !1, b => 1 }), 1, 'a flat hash counts one row in scalar context');
+	is_deeply([ rownames({ A => [], B => [] }) ], [], 'rownames of empty columns: no rows (pandas test_constructor_dict_of_empty_lists)');
 }
 
 #--------

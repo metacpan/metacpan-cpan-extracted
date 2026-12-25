@@ -6,8 +6,7 @@ use if -d 'blib', lib => 'blib/lib', 'blib/arch';
 use EV;
 use EV::Websockets;
 
-# Enable debug
-EV::Websockets::_set_debug(1);
+EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 
 my $url = $ARGV[0] || 'wss://ws.postman-echo.com/raw';
 

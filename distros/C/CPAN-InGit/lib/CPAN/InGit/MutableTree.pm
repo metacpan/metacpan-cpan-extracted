@@ -1,6 +1,6 @@
 package CPAN::InGit::MutableTree;
 # ABSTRACT: Utility object that represents a Git Tree and pending changes
-our $VERSION = '0.011'; # VERSION
+our $VERSION = '0.012'; # VERSION
 
 
 use Carp;
@@ -959,7 +959,7 @@ archive).
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 AUTHOR
 

@@ -5,7 +5,7 @@ use if -d 'blib', lib => 'blib/lib', 'blib/arch';
 
 # Author test: Perl-level SV leak detection across create/destroy cycles, to
 # catch refcount regressions in the XS glue. C-level (lws/malloc) leaks are
-# covered separately by running the suite under valgrind/ASan. Run `prove -lb xt/`.
+# covered separately by running the suite under valgrind/ASan. Run `prove -lb xt/author/`.
 # Import at compile time (so no_leaks_ok's prototype is in scope), skipping
 # cleanly if the module is absent.
 BEGIN {

@@ -2,7 +2,7 @@ package CUDA::DriverAPI::Event;
 use v5.40;
 use Carp ();
 
-our $VERSION = "v0.0.2";
+our $VERSION = "v0.1.0";
 
 # Created by CUDA::DriverAPI::Device->event.
 sub _new ($class, $device, $handle, $key, $token, %info) {

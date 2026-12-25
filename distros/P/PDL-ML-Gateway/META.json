@@ -33,8 +33,10 @@
       },
       "runtime" : {
          "requires" : {
+            "Digest::SHA" : "0",
             "HTTP::Tiny" : "0",
             "JSON::PP" : "0",
+            "List::Util" : "0",
             "Mojolicious" : "9.0",
             "perl" : "5.016"
          }
@@ -56,6 +58,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-Gateway"
       }
    },
-   "version" : "0.015",
+   "version" : "0.016",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

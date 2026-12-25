@@ -43,7 +43,7 @@
    "provides" : {
       "Math::GSL" : {
          "file" : "lib/Math/GSL.pm",
-         "version" : "0.48"
+         "version" : "0.50"
       },
       "Math::GSL::BLAS" : {
          "file" : "lib/Math/GSL/BLAS.pm",
@@ -1336,13 +1336,17 @@
    },
    "release_status" : "stable",
    "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/hakonhagland/perl-math-gsl/issues"
+      },
       "license" : [
          "http://www.gnu.org/licenses/old-licenses/gpl-1.0.txt"
       ],
       "repository" : {
          "url" : "https://github.com/hakonhagland/perl-math-gsl/tree/master"
-      }
+      },
+      "x_type" : "git"
    },
-   "version" : "0.48",
+   "version" : "0.50",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

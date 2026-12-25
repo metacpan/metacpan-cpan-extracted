@@ -3,6 +3,7 @@ use warnings;
 use Test::More;
 use EV;
 use EV::Websockets;
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)}; # ignore ambient proxy env (tests use localhost)
 
 EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 
@@ -211,7 +212,7 @@ EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
         "connection survived die in on_connect and round-tripped a message");
 }
 
-# 7. stash() croaks after the connection is destroyed
+# 7. stash() still works on a closed-but-alive connection
 {
     my $ctx = EV::Websockets::Context->new;
     my ($conn_after, %keep);
@@ -241,6 +242,53 @@ EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
     # already-closed-but-not-destroyed branch:
     ok(eval { $conn_after->stash; 1 }, "stash on closed-but-alive conn returns hashref");
     is(ref $conn_after->stash, "HASH", "stash hashref persists across close");
+}
+
+{
+    package MyConn24;
+    our @ISA = ('EV::Websockets::Connection');
+}
+
+# 8. A user subclass bless survives callbacks: the shared handle must not be
+#    re-blessed to the base class when passed to the next handler.
+{
+    my $ctx = EV::Websockets::Context->new();
+    my %keep;
+    my ($ref_in_msg, $ref_after);
+    my $port = $ctx->listen(port => 0,
+        on_connect => sub { $keep{srv} = $_[0] },
+        on_message => sub { $_[0]->send("reply:$_[1]") },
+        on_close   => sub { delete $keep{srv} },
+    );
+    $keep{cli} = $ctx->connect(url => "ws://127.0.0.1:$port",
+        on_connect => sub { bless $_[0], 'MyConn24'; $_[0]->send("hi") },
+        on_message => sub { $ref_in_msg = ref($_[0]); $_[0]->close(1000) },
+        on_close   => sub { $ref_after = ref($_[0]); delete $keep{cli};
+            my $t; $t = EV::timer(0.3, 0, sub { undef $t; EV::break }) },
+        on_error   => sub { delete $keep{cli}; EV::break },
+    );
+    my $to = EV::timer(10, 0, sub { diag "timeout"; EV::break });
+    EV::run;
+    is($ref_in_msg, 'MyConn24', 'subclass bless survives into callbacks');
+    is($ref_after, 'MyConn24', 'subclass bless stays after close');
+}
+
+# The callback is the code passed, not the variable that held it.
+{
+    my $ctx  = EV::Websockets::Context->new;
+    my $port = $ctx->listen(port => 0, on_connect => sub { }, on_message => sub { $_[0]->send($_[1]) });
+    my (@saw, $cb);
+    for my $n (1, 2) {
+        $cb = sub { push @saw, "handler $n: $_[1]"; EV::break if @saw == 2 };
+        $ctx->connect(url => "ws://127.0.0.1:$port/",
+            on_connect => sub { $_[0]->send("connection $n") }, on_message => $cb);
+    }
+    undef $cb;
+    EV::now_update;
+    my $guard = EV::timer(10, 0, sub { EV::break });
+    EV::run;
+    is_deeply([sort @saw], ['handler 1: connection 1', 'handler 2: connection 2'],
+        'a reused callback variable does not redirect earlier connections');
 }
 
 done_testing;

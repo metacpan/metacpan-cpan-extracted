@@ -1,6 +1,6 @@
 # PDL::ML
 
-Unified machine learning inference facade, compliance test suite, and demos for
+Unified machine learning inference interface, compliance test suite, and demos for
 [PDL](https://pdl.perl.org) (ONNX, LiteRT, TensorRT, LibTorch, and the opt-in
 pure-PDL `PDL::ML::Engine::Trivial` reference runner).
 
@@ -24,7 +24,7 @@ make install
 When installing the `PDL::ML` stack across a clean host, install in dependency
 order:
 
-1. **Core facade & compliance harness:**
+1. **Core interface & compliance harness:**
    ```bash
    cpanm PDL::ML
    ```
@@ -84,5 +84,5 @@ done_testing();
 
 ## License
 
-Copyright 2026 C.J. Collier and contributors.
+Copyright (c) 2026 Google LLC and contributors.
 Same terms as Perl itself.

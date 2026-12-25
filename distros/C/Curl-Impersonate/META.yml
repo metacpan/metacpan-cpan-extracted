@@ -7,7 +7,7 @@ build_requires:
   Test::More: '0'
 configure_requires:
   Alien::Base::Wrapper: '1.97'
-  Alien::curlimpersonate: '0.02'
+  Alien::curlimpersonate: '0.05'
   ExtUtils::MakeMaker: '6.52'
 dynamic_config: 1
 generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015'
@@ -23,7 +23,7 @@ no_index:
 provides:
   Curl::Impersonate:
     file: lib/Curl/Impersonate.pm
-    version: '0.03'
+    version: '0.04'
   Curl::Impersonate::Multi:
     file: lib/Curl/Impersonate.pm
 requires:
@@ -31,5 +31,5 @@ requires:
 resources:
   bugtracker: https://github.com/vividsnow/perl5-curl-impersonate/issues
   repository: https://github.com/vividsnow/perl5-curl-impersonate.git
-version: '0.03'
-x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+version: '0.04'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

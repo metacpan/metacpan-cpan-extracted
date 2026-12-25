@@ -2,7 +2,7 @@ use strict;
 use warnings;
 use Test::More 0.88;
 
-# Author test: CPANTS kwalitee. Run with `prove -l xt/`.
+# Author test: CPANTS kwalitee. Run with `prove -lb xt/author/`.
 eval "use Test::Kwalitee 1.21 'kwalitee_ok'; 1"
     or plan skip_all => "Test::Kwalitee required for kwalitee tests";
 

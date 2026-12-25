@@ -3714,6 +3714,11 @@ is_approx($arr[0], 3, 'mode: mode is correct number', 1e-14);
 is(eval { mode(); 1 }, undef, 'mode() with no values dies');
 like($@, qr/\Ausage: mode\(X \[, X \.\.\.\]\)\n.*\n\nmode: error: no values given\n\z/ms,
 	'mode: the help screen is above the error');
+# Empty array refs are arguments with no values in them.
+is(eval { mode([]); 1 }, undef, 'mode([]) dies');
+like($@, qr/^mode needs >= 1 element/, 'mode([]): the error says there is no element');
+is(eval { mode([], []); 1 }, undef, 'mode([], []) dies');
+like($@, qr/^mode needs >= 1 element/, 'mode([], []): the error says there is no element');
 
 @arr = mode([1,3,3,3]);
 $size = scalar @arr;

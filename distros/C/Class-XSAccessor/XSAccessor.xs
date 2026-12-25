@@ -68,11 +68,19 @@ STMT_START {                                                        \
         cxsa_croak_invalid_array(aTHX);                             \
 } STMT_END
 
-#if (PERL_BCDVERSION >= 0x5016001) && (PERL_BCDVERSION < 0x5018000)
-#  define CXSA_CHECK_NOT_LVALUE()                                   \
-STMT_START {                                                        \
-    if (UNLIKELY((PL_op->op_flags & OPf_MOD) || LVRET))             \
-        croak("Can't modify non-lvalue subroutine call");           \
+#if ((PERL_BCDVERSION >= 0x5016000) && (PERL_BCDVERSION < 0x5018001)) \
+    || defined(CXSA_FORCE_LVALUE_CHECK)
+#  define CXSA_CHECK_NOT_LVALUE()                                       \
+STMT_START {                                                            \
+    if (UNLIKELY(PL_op != NULL && PL_op->op_type == OP_ENTERSUB         \
+                 && (PL_op->op_private & OPpLVAL_INTRO))) {             \
+        const U8 cxsa_lval_mask_ = (PL_op->op_flags & OPf_WANT)         \
+            ? (U8)OPpENTERSUB_LVAL_MASK                                 \
+            : (U8)is_lvalue_sub();                                      \
+        if (((PL_op->op_private & cxsa_lval_mask_)                      \
+             & OPpENTERSUB_LVAL_MASK) == OPpLVAL_INTRO)                 \
+            croak("Can't modify non-lvalue subroutine call");           \
+    }                                                                   \
 } STMT_END
 #else
 #  define CXSA_CHECK_NOT_LVALUE() NOOP
@@ -339,6 +347,8 @@ cxsa_array_fetch_lvalue_fast(pTHX_ AV *av, const I32 index) {
 
 #define CXA_OPTIMIZATION_OK(op) ((op->op_spare & 1) != 1)
 #define CXA_DISABLE_OPTIMIZATION(op) (op->op_spare |= 1)
+#define CXA_OP_MAY_BE_LVALUE(op) \
+    (((op)->op_private & OPpLVAL_INTRO) && !((op)->op_flags & OPf_WANT))
 
 /* see t/08hash_entersub.t */
 #define CXAH_OPTIMIZE_ENTERSUB_TEST(name)                                     \
@@ -358,18 +368,30 @@ STMT_START {                                                                  \
     }                                                                         \
 } STMT_END
 
-#define CXAH_OPTIMIZE_ENTERSUB(name)                                                          \
-STMT_START {                                                                                  \
-    if (UNLIKELY((PL_op->op_ppaddr == CXA_DEFAULT_ENTERSUB) && CXA_OPTIMIZATION_OK(PL_op))) { \
-        PL_op->op_ppaddr = cxah_entersub_ ## name;                                            \
-    }                                                                                         \
+#define CXAH_OPTIMIZE_ENTERSUB(name)                                         \
+STMT_START {                                                                 \
+    if (UNLIKELY(PL_op != NULL                                               \
+                 && (PL_op->op_ppaddr == CXA_DEFAULT_ENTERSUB)               \
+                 && CXA_OPTIMIZATION_OK(PL_op))) {                           \
+        if (UNLIKELY(CXA_OP_MAY_BE_LVALUE(PL_op))) {                         \
+            CXA_DISABLE_OPTIMIZATION(PL_op);                                 \
+        } else {                                                             \
+            PL_op->op_ppaddr = cxah_entersub_ ## name;                       \
+        }                                                                    \
+    }                                                                        \
 } STMT_END
 
-#define CXAA_OPTIMIZE_ENTERSUB(name)                                                          \
-STMT_START {                                                                                  \
-    if (UNLIKELY((PL_op->op_ppaddr == CXA_DEFAULT_ENTERSUB) && CXA_OPTIMIZATION_OK(PL_op))) { \
-        PL_op->op_ppaddr = cxaa_entersub_ ## name;                                            \
-    }                                                                                         \
+#define CXAA_OPTIMIZE_ENTERSUB(name)                                         \
+STMT_START {                                                                 \
+    if (UNLIKELY(PL_op != NULL                                               \
+                 && (PL_op->op_ppaddr == CXA_DEFAULT_ENTERSUB)               \
+                 && CXA_OPTIMIZATION_OK(PL_op))) {                           \
+        if (UNLIKELY(CXA_OP_MAY_BE_LVALUE(PL_op))) {                         \
+            CXA_DISABLE_OPTIMIZATION(PL_op);                                 \
+        } else {                                                             \
+            PL_op->op_ppaddr = cxaa_entersub_ ## name;                       \
+        }                                                                    \
+    }                                                                        \
 } STMT_END
 
 #else /* if CXA_ENABLE_ENTERSUB_OPTIMIZATION is not defined... */

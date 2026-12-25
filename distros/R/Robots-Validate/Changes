@@ -1,5 +1,14 @@
 Revision history for Robots-Validate:
 
+v0.6.3    2026-12-24 20:15:29+00:00 Europe/London
+  [Enhancements]
+  - Added or updated the robot rules for the following:
+    - HirescootBot
+    - Parsebot
+    - SpeysBot
+    - SynoraBot
+    - TermsCheckResearchBot
+
 v0.6.2    2026-12-22 10:44:03+00:00 Europe/London
   [Enhancements]
   - Added or updated the robot rules for the following:

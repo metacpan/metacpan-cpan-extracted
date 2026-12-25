@@ -9,7 +9,7 @@ use Date::DayOfWeek::DataFile qw( find_data_files read_data_file );
 require Exporter;
 our @ISA       = qw(Exporter);
 our @EXPORT_OK = qw( cycle_names cycle_info cycle_position rd_from_date );
-our $VERSION   = '2.000';
+our $VERSION   = '2.032';
 
 our @CARP_NOT = qw( Date::DayOfWeek::Lore );
 

@@ -1,5 +1,10 @@
 Revision history for EV-WebKit
 
+0.06  2026-12-24
+    - Profiles are now Chrome 154, Safari 27 and Firefox 160.
+    - Their network_fingerprint needs Alien::curlimpersonate 0.05.
+    - An unsupported network_fingerprint target croaks.
+
 0.05  2026-10-16
     - Snapshot cookies after navigation and redirects.
     - Fix form controls in same-origin frames.

@@ -149,13 +149,13 @@ subtest 'a bogon keeps the text it was asked about, and nothing is sent' => sub 
     is($origin->count, 0, 'with no request');
 };
 
-subtest 'an IPv4 address and a string that is no address are sent as given' => sub {
+subtest 'an IPv4 address is sent as given, and a string that is no address not at all' => sub {
     fresh();
     my $client = client();
     $client->lookup('8.8.8.8');
     my $error = eval { $client->lookup('2606:4700:4700::GGGG'); 0 } || $@;
-    is(ref $error && $error->kind, 'bad_request', 'a string that is no address is refused by the API');
-    is_deeply([$origin->paths], ['/8.8.8.8', '/2606:4700:4700::GGGG'], 'each sent as given');
+    is(ref $error && $error->kind, 'bad_request', 'a string that is no address is refused');
+    is_deeply([$origin->paths], ['/8.8.8.8'], 'and only the address was sent');
 };
 
 done_testing;

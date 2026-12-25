@@ -3,8 +3,10 @@ package PDL::ML::Serve::Adapter::Gemini;
 use 5.016;
 use strict;
 use warnings;
+use Carp qw(croak);
+use PDL::ML::Serve::Schema;
 
-our $VERSION = '0.016';
+our $VERSION = '0.017';
 
 sub new {
     my ($class, %args) = @_;
@@ -13,7 +15,7 @@ sub new {
 
 sub request_to_internal {
     my ($self, $data) = @_;
-    my $core = $data->{request} // $data;
+    my $core    = $data->{request} // $data;
     my $payload = '';
 
     if ($core->{contents} && ref($core->{contents}) eq 'ARRAY') {
@@ -37,6 +39,18 @@ sub request_to_internal {
         top_p       => $cfg->{topP},
         top_k       => $cfg->{topK},
     );
+
+    if (defined $cfg->{responseSchema}) {
+        my $compiled = PDL::ML::Serve::Schema->new(schema => $cfg->{responseSchema});
+        $opts{response_format} = {
+            mode   => 'json_schema',
+            strict => 1,
+            schema => $compiled->schema,
+        };
+    } elsif (defined $cfg->{responseMimeType} && $cfg->{responseMimeType} eq 'application/json') {
+        $opts{response_format} = { mode => 'json_object' };
+    }
+
     %opts = map { $_ => $opts{$_} } grep { defined $opts{$_} } keys %opts;
     return ($payload, \%opts);
 }
@@ -74,7 +88,7 @@ sub internal_to_stream_chunk {
     );
     $cand{finishReason} = 'STOP' if $is_final;
     my %chunk = ( candidates => [ \%cand ] );
-    if (ref($usage) eq 'HASH' && %$usage) {
+    if (ref($usage) eq 'HASH' && %{$usage}) {
         $chunk{usageMetadata} = {
             promptTokenCount     => $usage->{prompt_tokens}     // 0,
             candidatesTokenCount => $usage->{completion_tokens} // 0,
@@ -82,6 +96,17 @@ sub internal_to_stream_chunk {
         };
     }
     return \%chunk;
+}
+
+sub format_error {
+    my ($self, $status, $message, $status_text) = @_;
+    return {
+        error => {
+            code    => $status,
+            message => $message     // 'request failed',
+            status  => $status_text // ($status == 429 ? 'RESOURCE_EXHAUSTED' : $status == 503 ? 'UNAVAILABLE' : 'INVALID_ARGUMENT'),
+        },
+    };
 }
 
 1;

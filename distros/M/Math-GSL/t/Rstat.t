@@ -110,4 +110,24 @@ sub GSL_RSTAT : Tests {
     ok(1,"gsl_rstat_free seemed to work");
 }
 
+sub GSL_RSTAT_2_9 : Tests {
+    my $self = shift;
+    return "requires GSL 2.9"
+        unless $self->{major} > 2 || ($self->{major} == 2 && $self->{minor} >= 9);
+
+    my ($r1, $r2) = (gsl_rstat_alloc2(200), $self->{rstat});
+    gsl_rstat_add($_, $r1) for 1..5;
+    gsl_rstat_add($_, $r2) for 6..9;
+    ok_status(gsl_rstat_merge($r2, $r1));
+    ok(gsl_rstat_n($r1) == 9, "n after merge");
+    ok_similar(gsl_rstat_mean($r1), 5, "mean after merge");
+    ok_similar(gsl_rstat_median($r1), 5, "median after merge");
+    ok_similar(gsl_rstat_quantile(0.5, $r1), 5, "gsl_rstat_quantile");
+    ok_similar(gsl_rstat_mad0($r1), 2, "gsl_rstat_mad0");
+    ok_similar(gsl_rstat_mad($r1), 2.9652, "gsl_rstat_mad", 1e-3);
+    ok_similar(gsl_rstat_cdf(9, $r1), 1, "gsl_rstat_cdf");
+    ok_similar(gsl_rstat_norm($r1), sqrt(285), "gsl_rstat_norm");
+    gsl_rstat_free($r1);
+}
+
 Test::Class->runtests;

@@ -50,8 +50,8 @@ sub phase { my $now = EV::time(); push @PHASE, [ $_[0], $now - $phase_at ]; $pha
 # Not caller surface: the module drives these itself, with its own state.
 my %INTERNAL = map { $_ => 1 } qw(
     abandon answer_ask ask_key auth_credential auth_fail_cb auth_parameters
-    auth_reply_cb auth_update bootstrap cb_slot closed dispatch_raw
-    downloads drain_error emit_error fail_login finish_ask guarded
+    auth_reply_cb auth_update await_sent bootstrap catalogue_current cb_slot closed dispatch_raw
+    downloads drain_error drop_welcome_message emit_error fail_login finish_ask guarded
     handle_update inject_raw is_registered merge_position need no_extra no_opts
     no_send_options not_a_number opts position_key posting posting_key
     resolve_my_username retry_attempt route_callback_data route_command
@@ -67,17 +67,19 @@ my %NO_WIRE = (
     (map { $_ => 'registers a handler' }
         qw(on_active_stories on_business_connection on_business_message
            on_callback_data on_callback_query on_chat
-           on_connection_state on_error on_inline_query on_join_request
+           on_connection_state on_draft_stopped on_error on_inline_query on_join_request
            on_message on_pre_checkout_query on_shipping_query on_story
-           on_story_deleted on_update on_upload on_user on_web_app_data)),
+           on_story_deleted on_update on_upload on_user on_web_app_data
+           on_widget_query)),
     cancel_ask             => 'drops a local wait',
     keepalive              => 'moves the loop reference',
     retry_after            => 'reads a number out of an error',
     entity_text            => 'slices a string out of a formattedText',
     check_application_name => 'validates a string it returns unchanged',
     json_bool              => 'returns a JSON boolean',
+    widget_edits           => 'returns request fields, checked in what its callers send',
     (map { $_ => 'returns a scalar, checked in what its callers send' }
-        qw(basic_group_id bot_id num plain_text real supergroup_id tl_bytes unix_time)),
+        qw(basic_group_id bot_id draft_id num plain_text real supergroup_id tl_bytes unix_time)),
 );
 
 # Driven by the constructor section below: their only caller data is the
@@ -180,6 +182,8 @@ my %BASELINE = (
                              start_parameter => 's', test => 1 }] ],
     link_info        => [ ['t', { title => 'x', parse_mode => 'markdown' }] ],
     markdown_text    => [ [$ft->()] ],
+    message_content  => [ ['hi *b*', { parse_mode => 'markdown' }],
+                          [{ file => 'p.jpg', kind => 'photo', caption => 'c' }, {}] ],
     new_sticker      => [ [{ file => 'p.webp', emojis => 'x', keywords => ['k', 'l'], format => 'webp' }] ],
     num_list         => [ ['ids', [1, 2]] ],
     open_story       => [ [-100123, 5] ],
@@ -225,6 +229,7 @@ my %BASELINE = (
     story_content    => [ ['p.jpg'], [{ video => 'v.mp4', duration => 1, cover_frame_timestamp => 1,
                                         sticker_file_ids => [1] }] ],
     story_interactions => [ [5, query => 'q', offset => 'o', limit => 5] ],
+    story_music      => [ ['a.mp3'], [{ file => 'a.mp3', title => 't', performer => 'p', duration => 1 }] ],
     story_privacy    => [ ['contacts', [7]], [[7, 8]] ],
     story_public_forwards => [ [-100123, 5, offset => 'o', limit => 5] ],
     suggested_file_name   => [ [5, directory => 'd'] ],

@@ -76,6 +76,7 @@
       "runtime" : {
          "recommends" : {
             "Cpanel::JSON::XS" : "4.84",
+            "LWP::Protocol::http" : "6.11",
             "LWP::UserAgent" : "6.83",
             "Module::Load" : "0.40",
             "URI" : "5.36"
@@ -84,10 +85,12 @@
             "Carp" : "0",
             "Cpanel::JSON::XS" : "4.09",
             "Email::Address::XS" : "0",
+            "LWP::Protocol::https" : "0",
             "LWP::UserAgent" : "0",
             "List::Util" : "0",
             "Module::CoreList" : "0",
             "Module::Load" : "0",
+            "Module::Manifest" : "0",
             "Moo" : "1",
             "PerlX::Maybe" : "0",
             "SBOM::CycloneDX" : "1.09",
@@ -128,7 +131,7 @@
    "provides" : {
       "Dist::CycloneDX" : {
          "file" : "lib/Dist/CycloneDX.pm",
-         "version" : "v0.4.2"
+         "version" : "v0.4.3"
       }
    },
    "release_status" : "stable",
@@ -143,13 +146,13 @@
       },
       "x_security_contact" : "https://github.com/robrwo/perl-Dist-CycloneDX/security/advisories"
    },
-   "version" : "v0.4.2",
+   "version" : "v0.4.3",
    "x_authority" : "cpan:RRWO",
    "x_contributors" : [
       "Leon Timmermans <fawaka@gmail.com>"
    ],
    "x_generated_by_perl" : "v5.42.1",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.85",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.86",
    "x_spdx_expression" : "Artistic-2.0",
    "x_static_install" : 1
 }

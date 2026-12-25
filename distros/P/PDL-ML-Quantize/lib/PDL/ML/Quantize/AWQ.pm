@@ -6,13 +6,16 @@ use warnings;
 use Carp qw(croak);
 use Exporter 'import';
 use PDL::LiteF;
+use PDL::ML::Quantize qw(to_fp16 from_fp16);
 
-our $VERSION = '0.015';
+our $VERSION = '0.016';
 
 our @EXPORT_OK = qw(
     search_awq_scales
     quantize_awq_int4
     dequantize_awq_int4
+    quantize_awq_int4_modelopt
+    dequantize_awq_int4_modelopt
 );
 
 =head1 NAME
@@ -138,6 +141,83 @@ sub dequantize_awq_int4 {
     my $w = $g->reshape($n_g * $gs, $out_f);
     $w = $w->slice([0, $in_f - 1], ':')->sever if $n_g * $gs > $in_f;
     $w = $w / $awq_s if defined $awq_s;
+    return $w->sever;
+}
+
+# ModelOpt W4A16_AWQ prepacked layout (compatible with TensorRT Edge-LLM):
+# - Input $w is PDL (K, N) (C row-major [N, K]).
+# - $awq_scales (optional, length K) scales input channels before quantizing;
+#   pre_quant_scale = 1 / awq_scales (stored as F16 [K]).
+# - Weights are quantized to signed INT4 [-8, 7], encoded in two's complement
+#   (u = s & 0x0F), and packed 2 nibbles per byte along N (PDL dim 1):
+#   even N in low nibble, odd N in high nibble -> PDL (K, N/2) byte (C [N/2, K]).
+# - weight_scale is F32 PDL (K/group_size, N) (C [N, K/group_size]).
+sub quantize_awq_int4_modelopt {
+    my ($w, $awq_scales, %opts) = @_;
+    croak '2D weight ndarray (in_features, out_features) required'
+        unless defined $w && ref($w) && $w->isa('PDL') && $w->ndims == 2;
+    my $group_size = $opts{group_size} // 128;
+    croak 'positive group_size required' unless $group_size > 0;
+
+    my $wf = $w->float;
+    my ($in_f, $out_f) = $wf->dims;
+    croak "out_features ($out_f) must be even for ModelOpt INT4 packing"
+        if ($out_f % 2) != 0;
+    croak "in_features ($in_f) must be divisible by group_size ($group_size)"
+        if ($in_f % $group_size) != 0;
+
+    my $s_in = defined $awq_scales ? $awq_scales->float->clip(1e-6, undef) : ones(float, $in_f);
+    $wf = $wf * $s_in;
+
+    my $n_groups = int($in_f / $group_size);
+    my $g        = $wf->reshape($group_size, $n_groups, $out_f);
+    my $amax     = abs($g)->maximum; # (n_groups, out_f)
+    my $scales   = ($amax / 7.0)->clip(1e-8, undef)->float->sever;
+
+    my $q_signed = ($g / $scales->dummy(0, 1))->rint->clip(-8, 7)->short;
+    # Two's complement 4-bit: [-8..7] -> (s + 16) & 0x0F
+    my $nib      = (($q_signed + 16) & 0x0F)->byte->reshape($in_f, $out_f);
+
+    # Pack along N (PDL dim 1): even N -> low nibble, odd N -> high nibble
+    my $lo     = $nib->slice(':,0:-1:2');
+    my $hi     = $nib->slice(':,1:-1:2');
+    my $packed = ($lo | ($hi << 4))->byte->sever;
+
+    my $pre_quant = to_fp16((1.0 / $s_in)->float);
+
+    return {
+        weight          => $packed,
+        weight_scale    => $scales,
+        pre_quant_scale => $pre_quant,
+        group_size      => $group_size,
+        in_features     => $in_f,
+        out_features    => $out_f,
+    };
+}
+
+sub dequantize_awq_int4_modelopt {
+    my ($qobj) = @_;
+    my $packed    = $qobj->{weight};
+    my $scales    = $qobj->{weight_scale}->float;
+    my $pre_quant = $qobj->{pre_quant_scale};
+    my ($in_f, $out_half) = $packed->dims;
+    my $out_f     = $out_half * 2;
+    my $n_groups  = $scales->dim(0);
+    my $gs        = int($in_f / $n_groups);
+
+    my $lo = ($packed & 0x0F)->short;
+    my $hi = (($packed >> 4) & 0x0F)->short;
+    # Interleave back to (in_f, out_f)
+    my $u4 = PDL::cat($lo, $hi)->mv(2, 1)->reshape($in_f, $out_f);
+    # Two's complement sign extension: [8..15] -> [-8..-1]
+    my $s4 = $u4->float;
+    $s4->where($u4 >= 8) -= 16.0;
+
+    my $w = ($s4->reshape($gs, $n_groups, $out_f) * $scales->dummy(0, 1))->reshape($in_f, $out_f);
+    if (defined $pre_quant) {
+        my $pq = from_fp16($pre_quant)->float;
+        $w = $w * $pq;
+    }
     return $w->sever;
 }
 

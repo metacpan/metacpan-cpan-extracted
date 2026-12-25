@@ -1,5 +1,9 @@
 Revision history for Curl-Impersonate
 
+0.04  2026-12-24
+    - New Chrome, Firefox and Safari targets.
+    - Require Alien::curlimpersonate 0.05.
+
 0.03  2026-10-16
     - Handle HEAD responses correctly when reusing connections.
     - Preserve upload methods and bodies across redirects.

@@ -1,4 +1,13 @@
 Revision history for Crypt-PK-ECC-Schnorr
 
+0.02  Thu Dec 24 17:16:03 UTC 2026
+    - verify_message() rejects signatures that are not exactly 64 bytes:
+      trailing data was ignored, a shorter signature caused a read past
+      the end of the string.
+    - sign_message() without aux derives the nonce from 32 random bytes
+      as described in BIP-340; the nonce used before was partly predictable.
+    - mp_random() removed.
+    - Tests for malformed signatures and BIP-340 test vectors.
+
 0.01  Mon Jan 31 06:04:08 UTC 2022
     - Initial distribution.

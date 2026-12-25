@@ -5,8 +5,8 @@ use warnings;
 use autodie;
 use feature qw(say);
 use Moo;
+use File::ShareDir::ProjectDistDir qw(dist_dir);
 use File::Spec::Functions qw(catfile);
-use JSON::Validator;
 use Term::ANSIColor qw(:constants);
 use Convert::Pheno::IO::FileIO;
 
@@ -39,6 +39,7 @@ sub BUILD {
 #########################
 
 sub json_validate {
+    require JSON::Validator;
     my $self   = shift;
     my $data   = $self->{data};
     my $schema = $self->{schema};
@@ -62,10 +63,16 @@ sub json_validate {
 }
 
 sub self_validate {
+    require JSON::Validator::Schema;
     my $validator = JSON::Validator::Schema->new(shift);
-    my @errors    = $validator->is_invalid;
-    die
-"The schema does not follow JSON Schema specification\nSee https://json-schema.org/draft/2020-12/schema\n"
+    my $draft = 'https://json-schema.org/draft/2020-12/schema';
+    if ($validator->specification eq $draft) {
+        # JSON::Validator would otherwise fetch the meta-schema and its vocabularies.
+        my $share = $ENV{CONVERT_PHENO_SHARE_DIR} || dist_dir('Convert-Pheno');
+        my $file = catfile($share, 'schema', 'json-schema', 'draft-2020-12.json');
+        $validator->store->add($draft, read_json($file));
+    }
+    die "The schema does not follow JSON Schema specification\nSee $draft\n"
       if $validator->is_invalid;
 }
 

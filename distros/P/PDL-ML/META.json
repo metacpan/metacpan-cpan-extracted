@@ -1,5 +1,5 @@
 {
-   "abstract" : "Unified machine learning inference facade for PDL",
+   "abstract" : "Unified machine learning inference interface for PDL",
    "author" : [
       "C.J. Collier <cjac@google.com>"
    ],
@@ -69,6 +69,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML"
       }
    },
-   "version" : "0.005",
+   "version" : "0.006",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

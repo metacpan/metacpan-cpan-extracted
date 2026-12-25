@@ -5,7 +5,7 @@ use warnings;
 use Carp qw(croak);
 use MIME::Base64 ();
 
-our $VERSION = '0.05';
+our $VERSION = '0.07';
 
 =head1 NAME
 
@@ -676,11 +676,101 @@ sub callback_query_message {
 sub check_bot_username {
     my ($self, @args) = @_;
     my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
-    no_extra('check_bot_username', 1, \@args);
-    my ($username) = @args;
+    my ($username, @rest) = @args;
+    my %opt = opts(@rest);
     need('username', $username);
     $self->send({ '@type' => 'checkBotUsername',
+                  username => plain_text('a username', $username),
+                  is_secondary => json_bool($opt{secondary}) }, $cb);
+    return;
+}
+
+sub add_bot_username {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    no_extra('add_bot_username', 2, \@args);
+    my ($bot, $username) = @args;
+    need('bot_user_id, username', $bot, $username);
+    $self->send({ '@type' => 'addBotSecondaryUsername', bot_user_id => 0 + $bot,
                   username => plain_text('a username', $username) }, $cb);
+    return;
+}
+
+sub delete_bot_username {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    no_extra('delete_bot_username', 1, \@args);
+    my ($bot) = @args;
+    need('bot_user_id', $bot);
+    $self->send({ '@type' => 'deleteBotSecondaryUsername',
+                  bot_user_id => 0 + $bot }, $cb);
+    return;
+}
+
+sub invite_users_to_bot {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    no_extra('invite_users_to_bot', 2, \@args);
+    my ($bot, $user_ids) = @args;
+    need('bot_user_id', $bot);
+    $self->send({ '@type' => 'inviteUsersToBot', bot_user_id => 0 + $bot,
+                  user_ids => num_list('user_ids', $user_ids) }, $cb);
+    return;
+}
+
+my %BOT_SETTING_TYPE = (
+    is_inline                     => 'botSettingIsInline',
+    inline_query_placeholder      => 'botSettingInlineQueryPlaceholder',
+    need_location                 => 'botSettingNeedLocation',
+    inline_feedback               => 'botSettingInlineFeedback',
+    can_join_groups               => 'botSettingCanJoinGroups',
+    can_read_all_group_messages   => 'botSettingCanReadAllGroupMessages',
+    can_connect_to_business       => 'botSettingCanConnectToBusiness',
+    can_manage_bots               => 'botSettingCanManageBots',
+    supports_guest_queries        => 'botSettingSupportsGuestQueries',
+    is_guard                      => 'botSettingIsGuard',
+    has_topics                    => 'botSettingHasTopics',
+    allows_users_to_create_topics => 'botSettingAllowsUsersToCreateTopics',
+    has_topic_sidebar             => 'botSettingHasTopicSidebar',
+    can_communicate_with_bots     => 'botSettingCanCommunicateWithBots',
+    callback_query_mode           => 'botSettingCallbackQueryMode',
+);
+
+# the settings that are not a flag named after themselves
+my %BOT_SETTING_VALUE = (
+    inline_query_placeholder => sub {
+        (placeholder => plain_text('inline_query_placeholder', $_[0]))
+    },
+    inline_feedback => sub {
+        (share_denominator => num('inline_feedback', $_[0]))
+    },
+    callback_query_mode => sub {
+        (mode => tl_class('botCallbackQueryMode', 'BotCallbackQueryMode',
+                          'callback query mode', ucfirst($_[0] // '')))
+    },
+);
+
+sub set_bot_settings {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    no_extra('set_bot_settings', 2, \@args);
+    my ($bot, $settings) = @args;
+    need('bot_user_id', $bot);
+    croak 'set_bot_settings needs a hashref of settings'
+        unless ref $settings eq 'HASH';
+    croak 'set_bot_settings needs at least one setting' unless %$settings;
+    if (my @bad = sort grep { !$BOT_SETTING_TYPE{$_} } keys %$settings) {
+        croak "unknown bot setting(s): @bad";
+    }
+    my @list;
+    for my $name (sort keys %$settings) {
+        my $value = $BOT_SETTING_VALUE{$name};
+        push @list, { '@type' => $BOT_SETTING_TYPE{$name},
+                      $value ? $value->($settings->{$name})
+                             : ($name => json_bool($settings->{$name})) };
+    }
+    $self->send({ '@type' => 'setBotSettings', bot_user_id => 0 + $bot,
+                  settings => \@list }, $cb);
     return;
 }
 

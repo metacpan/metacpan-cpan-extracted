@@ -154,7 +154,6 @@ lib/BeamerReveal/Object.pm
 lib/BeamerReveal/Object/BeamerFrame.pm
 lib/BeamerReveal/Object/Presentation.pm
 lib/BeamerReveal/TemplateStore.pm
-lib/BeamerReveal/temp
 music-ideas.org
 pdf/beamer-reveal-example.pdf
 quarto/custom.css

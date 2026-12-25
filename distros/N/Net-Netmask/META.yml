@@ -19,7 +19,7 @@ name: Net-Netmask
 provides:
   Net::Netmask:
     file: lib/Net/Netmask.pm
-    version: '3.000'
+    version: '3.001'
 recommends:
   AnyEvent: '7.14'
 requires:
@@ -37,7 +37,7 @@ resources:
   bugtracker: https://github.com/jmaslak/Net-Netmask/issues
   homepage: http://search.cpan.org/~jmaslak/Net-Netmask/
   repository: git://github.com/jmaslak/Net-Netmask.git
-version: '3.000'
+version: '3.001'
 x_contributors:
   - 'Joelle Maslak <jmaslak@antelope.net>'
   - 'David Muir Sharnoff <cpan@dave.sharnoff.org>'

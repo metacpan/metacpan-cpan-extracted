@@ -9,7 +9,7 @@ require Exporter;
 @ISA = qw(Exporter);
 
 @EXPORT = qw( birthday );
-$VERSION = '2.000';
+$VERSION = '2.032';
 
 =head1 NAME
 
@@ -81,7 +81,7 @@ or year was 0 or empty.
 
 sub birthday {
     my @date = Date::DayOfWeek::_date_or_today( 'birthday', @_ );
-    my ( $text, %extra ) = Date::DayOfWeek::Lore::lore( @date, 'birthday' );
+    my ( $text, %extra ) = Date::DayOfWeek::Lore::lore_row( @date, 'birthday' );
     return $extra{lines} ? join( "\n", @{ $extra{lines} } ) : $text;
 }
 

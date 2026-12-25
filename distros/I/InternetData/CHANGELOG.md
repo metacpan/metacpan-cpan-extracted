@@ -2,6 +2,21 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 1.6.1 are described by their release commits.
 
+## 2.4.5 - 2026-12-25
+
+### Fixes
+
+- Download: a redirect to no URL is a retried server_error ([`3a3576a`](https://github.com/internetdata/sdk-perl/commit/3a3576aeb892bcbb96f5b7e7a8ec5baf091d4acc))
+
+## 2.4.4 - 2026-12-24
+
+### Fixes
+
+- Download: a 204 from object storage is a retried server_error ([`877b875`](https://github.com/internetdata/sdk-perl/commit/877b875c976d68272ae36444c76758f0d54fb02f))
+- Download: a failed close or rename is an InternetData::Error ([`9d02344`](https://github.com/internetdata/sdk-perl/commit/9d023443a5b6663f9e0349ce21d5de4336310ff7))
+- Refuse a base_url that is no http or https URL ([`df833a7`](https://github.com/internetdata/sdk-perl/commit/df833a74835d98097acf4ae3a9fb8ec13f9f69e1))
+- is_bogon: take an object that prints as an address, as lookup does ([`dac1efb`](https://github.com/internetdata/sdk-perl/commit/dac1efbf6b3bb28b194921b353d792c9a552f7c1))
+
 ## 2.4.3 - 2026-12-24
 
 ### Fixes

@@ -1,5 +1,5 @@
 {
-   "abstract" : "OpenAI-compatible streaming LLM inference server and scheduler for PDL",
+   "abstract" : "Transport-agnostic LLM inference scheduler, KV-cache manager, and protocol adapters for PDL",
    "author" : [
       "C.J. Collier <cjac@google.com>"
    ],
@@ -33,6 +33,7 @@
       },
       "runtime" : {
          "requires" : {
+            "Digest::SHA" : "0",
             "JSON::PP" : "0",
             "PDL" : "2.093",
             "perl" : "5.016"
@@ -55,6 +56,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-Serve"
       }
    },
-   "version" : "0.016",
+   "version" : "0.017",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

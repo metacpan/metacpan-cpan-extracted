@@ -96,6 +96,23 @@ is( convert( $ohdsi =~ s/Gender:F/F/r, %vocabulary )->[0]{sex}{id}, 'OHDSI:NA000
     is( $preview->{individuals}[0]{sex}{id}, 'Gender:F', 'Desktop opens the installed OHDSI database when the mapping requests it' );
 }
 
+{
+    my $folder = path($dir)->child('trace');
+    $folder->mkpath;
+    my $sample = $folder->child('input.csv');
+    $sample->spew_utf8("Patient,Sex,Diagnosis,Finding\nP1,,Reviewed,\n002,Female,Reviewed,0001250\n");
+    my $preview = mapping_preview(
+        {profile=>'csv', source=>"$sample", text=>$yaml, options=>{separator=>','}, reportExamples=>1},
+        $folder,
+    );
+    my ($skipped, $written) = @{$preview->{rowPreviews}};
+    ok( !exists $skipped->{individualIndex} && $skipped->{omissions}[0]{skipped}, 'skipped row has no output index' );
+    is( $written->{row}, 2, 'row after a skipped row keeps its input position' );
+    is( $preview->{individuals}[$written->{individualIndex}]{id}, '002', 'correct output index and leading zeroes' );
+    my ($term) = grep { $_->{status} eq 'assigned' } @{$written->{checks}};
+    is( $term->{example}{output}, 'NCIT:C28397', 'term assignment captured from the converter' );
+}
+
 my $omim = $fixed =~ s/literal: C28397/literal: 'OMIM:101400'/r;
 $omim =~ s/          diseaseCode:\n/          diseaseCode:\n            ontology: omim\n/;
 is( convert($omim, term_audit_file => $audit)->[0]{diseases}[0]{diseaseCode}{id},
@@ -133,14 +150,14 @@ project: {id: study, version: '1'}
 defaults: {ontology: ncit}
 terminology:
   LB.LBTESTCD:
-    query: {from: value, column: id, aliases: {ALT: 'NCIT:C25293'}}
+    query: {from: value, column: id, aliases: {ALT: 'NCIT:C64433'}}
 YAML
 my $sdtm = build_convert(
-    method => 'datasetjson2bff', in_files => [sort glob 't/datasetjson2bff/in/*.json'],
+    method => 'datasetjson2bff', in_files => [sort glob 't/fixtures/dataset-json/1.1/in/*.json'],
     mapping_file => $mapping, term_audit_file => $audit,
 )->datasetjson2bff;
-is( $sdtm->[0]{measures}[0]{assayCode}{label}, 'Alanine Aminotransferase', 'SDTM queries the same code column' );
-like( path($audit)->slurp_utf8, qr/\tLB\.LBTESTCD\tALT\t[^\t]*\tNCIT:C25293\tid\t/, 'SDTM audit links the source code to its ID alias' );
+is( $sdtm->[0]{measures}[0]{assayCode}{label}, 'Alanine Aminotransferase Measurement', 'SDTM queries the same code column' );
+like( path($audit)->slurp_utf8, qr/\tLB\.LBTESTCD\tALT\t[^\t]*\tNCIT:C64433\tid\t/, 'SDTM audit links the source code to its ID alias' );
 
 my $search = sub { search_terms({database => 'ncit', column => 'id', query => shift})->{rows} };
 is( $search->('NCIT:C28397')->[0]{label}, 'Asthma', 'Desktop inspection accepts the audit query' );

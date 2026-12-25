@@ -1,6 +1,6 @@
 package EV::WebKit;
 use v5.10; use strict; use warnings;
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 
 use Glib::Object::Introspection;
 use Glib::IO;   # Gio bindings: Cancellable, MemoryInputStream
@@ -577,11 +577,17 @@ sub new {
             # on_request alone. The proxy re-originates through
             # libcurl-impersonate whatever happens, so SOME target is presented
             # -- there is no passthrough mode. Follow the fingerprint profile if
-            # there is one, else a current Chrome, and say so in the POD rather
+            # there is one, else desktop Chrome's, and say so in the POD rather
             # than changing the connection fingerprint silently.
+            require EV::WebKit::Fingerprint;
             $target = $fp_name ? EV::WebKit::Fingerprint::curl_target($fp_name) : undef;
-            $target ||= 'chrome131';
+            $target ||= EV::WebKit::Fingerprint::curl_target('windows-chrome');
         }
+        # The proxy makes its curl handles per connection, where an unknown
+        # target would fail every request instead of this constructor.
+        eval { Curl::Impersonate->new(impersonate => $target); 1 }
+            or Carp::croak("EV::WebKit: curl target '$target' is not supported by the installed "
+                         . 'libcurl-impersonate (the built-in profiles need Alien::curlimpersonate 0.05)');
         my $proxy = Proxy::Impersonate->new(
             impersonate           => $target,
             listen                => '127.0.0.1:0',
@@ -4095,7 +4101,7 @@ sub DESTROY { my $self = shift; $self->{_destroying} = 1; eval { $self->quit } }
 
 {
     package EV::WebKit::UserContent;
-    our $VERSION = '0.05';
+    our $VERSION = '0.06';
     # Handle for one injected user script or stylesheet. Holds a WEAK ref to the
     # browser (so a dangling handle never keeps the instance alive) plus the id
     # of its native in the browser's per-kind registry. remove() is idempotent:
@@ -4122,7 +4128,7 @@ sub DESTROY { my $self = shift; $self->{_destroying} = 1; eval { $self->quit } }
 
 {
     package EV::WebKit::Dialog;
-    our $VERSION = '0.05';
+    our $VERSION = '0.06';
     # lightweight wrapper around a WebKitScriptDialog, valid only for the
     # duration of the script-dialog signal handler that receives it.
     sub _new    { bless { d => $_[1] }, $_[0] }
@@ -4153,7 +4159,7 @@ sub DESTROY { my $self = shift; $self->{_destroying} = 1; eval { $self->quit } }
 
 {
     package EV::WebKit::FileChooser;
-    our $VERSION = '0.05';
+    our $VERSION = '0.06';
     # lightweight wrapper around a WebKitFileChooserRequest, valid only for the
     # duration of the run-file-chooser handler that receives it.
     sub _new { bless { r => $_[1] }, $_[0] }
@@ -4187,7 +4193,7 @@ sub DESTROY { my $self = shift; $self->{_destroying} = 1; eval { $self->quit } }
 
 {
     package EV::WebKit::Auth;
-    our $VERSION = '0.05';
+    our $VERSION = '0.06';
     # A WebKitAuthenticationRequest, valid only for the duration of the
     # on_authenticate handler that receives it.
     sub _new { bless { r => $_[1] }, $_[0] }
@@ -4229,7 +4235,7 @@ sub DESTROY { my $self = shift; $self->{_destroying} = 1; eval { $self->quit } }
 
 {
     package EV::WebKit::Download;
-    our $VERSION = '0.05';
+    our $VERSION = '0.06';
     # A download in progress. Unlike Dialog/FileChooser this OUTLIVES the signal
     # that created it: WebKit reports progress and completion later, so the
     # object is retained by the browser until it finishes or fails.
@@ -4399,7 +4405,7 @@ sub DESTROY { my $self = shift; $self->{_destroying} = 1; eval { $self->quit } }
 
 {
     package EV::WebKit::Policy;
-    our $VERSION = '0.05';
+    our $VERSION = '0.06';
     # lightweight wrapper around a WebKit(Navigation|Response)PolicyDecision,
     # valid only for the duration of the decide-policy signal handler that
     # receives it.
@@ -4932,17 +4938,20 @@ layer too. Requires C<fingerprint>. It spins an in-process L<Proxy::Impersonate>
 on this instance's EV loop and routes the browser through it: the proxy
 terminates WebKit's TLS locally and re-originates each request as the matching
 real browser via C<libcurl-impersonate>. The curl target is derived from the
-profile (C<windows-chrome> -> C<chrome150>, C<macos-safari> -> C<safari26_0>,
-C<iphone-safari> -> C<safari26_0_ios>, C<windows-firefox> -> C<firefox147>,
-C<pixel-chrome> -> C<chrome131_android>); pass a string to override it.
+profile (C<windows-chrome> -> C<chrome154>, C<macos-safari> -> C<safari270>,
+C<iphone-safari> -> C<safari270_ios>, C<windows-firefox> -> C<firefox160>,
+C<pixel-chrome> -> C<chrome131_android>); pass a string to override it. A target
+the installed C<libcurl-impersonate> does not know croaks here; the built-in ones
+need L<Alien::curlimpersonate> 0.05.
 
-C<pixel-chrome> stays on Chrome 131 where the others track current stable,
-because C<chrome131_android> is the newest Android target C<libcurl-impersonate>
-ships and a profile must not claim a browser its TLS cannot back.
+Each profile claims the newest browser version C<libcurl-impersonate> has a
+target for, which can lag that browser's own stable release: a profile must not
+claim a browser its TLS cannot back. That is why C<pixel-chrome> stays on
+Chrome 131, the newest Android target.
 
 The profile's identity headers (User-Agent + C<Sec-CH-UA>) are forced over the
 curl target's defaults, so even a Windows profile is coherent on the (macOS-built)
-C<chrome150> target -- Windows and macOS Chrome share the same TLS/HTTP2, so only
+C<chrome154> target -- Windows and macOS Chrome share the same TLS/HTTP2, so only
 the header values differ. WebKit is told to accept the proxy's self-signed cert
 (C<set_tls_errors_policy('ignore')>); this is safe because the browser-to-proxy
 hop is localhost and the proxy re-verifies the real origin upstream. WebKitGTK 6.0
@@ -6101,11 +6110,11 @@ The resolved fingerprint profile for this instance (read-only), or C<undef>.
 
 =head3 network_fingerprint
 
-    my $target = $b->network_fingerprint;   # e.g. 'chrome131', or undef
+    my $target = $b->network_fingerprint;   # e.g. 'chrome154', or undef
 
 The active curl-impersonate target, or C<undef> when the in-process proxy is not
 running. Note that C<on_request>/C<on_response> start that proxy too, and it
-always re-originates, so this reports a target (C<chrome131> by default) under
+always re-originates, so this reports a target (C<windows-chrome>'s by default) under
 those options as well -- see the C<network_fingerprint> constructor option
 above.
 

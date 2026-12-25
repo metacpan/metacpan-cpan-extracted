@@ -918,7 +918,8 @@ options:
                          in pandas: a count, an array ref of indices, or a code
                          ref passed each index (default: none)
   sheet => SHEET         .xlsx and .ods only: a sheet name or 1-based index
-                         (default: the first sheet)
+                         (default: the only sheet; a workbook of several comes
+                         back as a hash of tables keyed by sheet name)
   explode => {0,1}       VCF only: split each sample column by its FORMAT keys
                          (default: 1)
 
@@ -1987,7 +1988,7 @@ usage: power_t_test([n => N] [, delta => DELTA] [, sd => SD]
 As R's power.t.test(): whichever one of the first five is undef is solved for.
 
 options:
-  n => N                 observations per group, at least 2
+  n => N                 observations per group, above 0
   delta => DELTA         true difference in means
   sd => SD               standard deviation (default: 1)
   sig_level => ALPHA     significance level, in [0, 1] (default: 0.05)
@@ -3128,7 +3129,7 @@ Stats::LikeR::Usage
 
 =head1 VERSION
 
-version 0.3507
+version 0.3508
 
 =head1 AUTHOR
 

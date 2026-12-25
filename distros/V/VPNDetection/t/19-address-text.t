@@ -28,11 +28,14 @@ sub client {
     return VPNDetection->new(base_url => $origin->url, api_key => 'k', retries => 0);
 }
 
+# Only a zone can carry such a character to the wire: elsewhere the text is no
+# address and is refused unsent.
 subtest 'a character outside ASCII is sent as its UTF-8' => sub {
-    for my $case (["8.8.8.\x{384}", '/8.8.8.%CE%84'], ["\x{2603}", '/%E2%98%83'], ["caf\x{e9}", '/caf%C3%A9']) {
-        my ($address, $path) = @$case;
+    for my $case (["\x{384}", '%CE%84'], ["\x{2603}", '%E2%98%83'], ["caf\x{e9}", 'caf%C3%A9']) {
+        my ($zone, $escaped) = @$case;
+        my $path = "/2606:4700:4700::1111%25$escaped";
         $origin->reset;
-        eval { client()->lookup($address) };
+        eval { client()->lookup("2606:4700:4700::1111%$zone") };
         is_deeply([$origin->paths], [$path], "asked as $path");
     }
 };

@@ -1,0 +1,6 @@
+Revision history for WebService-Movoa
+
+0.10  2026-12-25
+      - Initial release with zero-dependency HTTP::Tiny + JSON::PP client
+      - Added build_video_payload, list_mcp_tools, generate_video, and query_task
+      - Verified live against https://movoa.ai/api/mcp and unit test suite

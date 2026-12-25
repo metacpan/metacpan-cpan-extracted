@@ -700,17 +700,43 @@ PERL_STATIC_INLINE int sv_iok_cmp(const SV *a, const SV *b){
 	}
 	return SvIVX(a) < SvIVX(b) ? -1 : SvIVX(a) > SvIVX(b);
 }
+/*Exact order of an integer SV (SvIOK) and r, the NV that integer rounds to:
+-1, 0 or 1 as the integer is below, equal to or above r.  Rounding an integer
+to an NV gives an integer, so r has no fraction, and it is past the IV or UV
+range only where IV_MAX or UV_MAX rounds up to 2**63 or 2**64; inside, it
+converts to an IV or UV exactly.*/
+PERL_STATIC_INLINE int sv_iok_cmp_nv(const SV *restrict a, NV r){
+	const NV p63 = -(NV)IV_MIN; // 2**63, or 2**31 with a 32-bit IV; exact in every NV
+	if (SvIsUV(a)) {
+		if (r >= 2.0 * p63) return -1; // UV_MAX rounded up to UV_MAX + 1
+		const UV u = SvUVX(a), ru = (UV)r;
+		return u < ru ? -1 : u > ru;
+	}
+	if (r >= p63) return -1; // IV_MAX rounded up to IV_MAX + 1
+	const IV i = SvIVX(a), ri = (IV)r;
+	return i < ri ? -1 : i > ri;
+}
 /*The exact integer behind a min() or max() whose NV answer is ret, when ret is
 at or beyond 2**53 and so may have lost the low bits of an integer argument:
 the smallest (want_max FALSE) or largest (TRUE) plain IOK argument whose NV is
-ret, or NULL when there is none, and the caller returns the NV.  The NV
-extreme is the NV of the true one, because rounding to an NV is monotone, so
-only elements equal to it as NVs need comparing exactly.  Reads only plain
-integers -- no magic, no references -- so a tied array or an overloaded object
-is never fetched a second time; those keep the NV answer.  Plain arrays are
-read through AvARRAY(), as the scans are.*/
+ret, or NULL when the caller is to return the NV.  The NV extreme is the NV of
+the true one, because rounding to an NV is monotone, so only elements equal to
+it as NVs need comparing exactly.
+
+Those elements include numbers that are not integers.  A plain NV equal to ret
+is exactly ret, and is the true extreme when the best integer lies inside it:
+min(2**53 as an NV, 9007199254740993) is the NV, and returned the integer up to
+0.3507.  So the best integer is compared with ret exactly, and NULL returned
+when ret is beyond it.  A numeric string that is not an integer counts as its
+NV, the only value of it this function can give.
+
+Reads only plain numbers -- no magic, no references -- so a tied array or an
+overloaded object is never fetched a second time.  The caller keeps the NV
+answer instead of calling this when one of those ties with ret.  Plain arrays
+are read through AvARRAY(), as the scans are.*/
 static SV *minmax_exact_sv(pTHX_ Stack_off_t ax, Stack_off_t items, NV ret, bool want_max){
 	SV *best = NULL;
+	bool nv_tie = FALSE; // a plain NV-only number equal to ret was seen
 	for (Stack_off_t i = 0; i < items; i++) {
 		SV *arg = PL_stack_base[ax + i];
 		SV **el = &arg;
@@ -723,13 +749,21 @@ static SV *minmax_exact_sv(pTHX_ Stack_off_t ax, Stack_off_t items, NV ret, bool
 		}
 		for (SSize_t j = 0; j < n; j++) {
 			NV v;
-			if (!el[j] || !(SvFLAGS(el[j]) & SVf_IOK) || !sv_plain_nv(el[j], &v) || v != ret) continue;
+			if (!el[j] || !sv_plain_nv(el[j], &v) || v != ret) continue;
+			if (!(SvFLAGS(el[j]) & SVf_IOK)) {
+				nv_tie = TRUE;
+				continue;
+			}
 			if (!best) best = el[j];
 			else {
 				const int c = sv_iok_cmp(el[j], best);
 				if (want_max ? c > 0 : c < 0) best = el[j];
 			}
 		}
+	}
+	if (best && nv_tie) {
+		const int c = sv_iok_cmp_nv(best, ret);
+		if (want_max ? c < 0 : c > 0) return NULL;
 	}
 	return best;
 }
@@ -1183,8 +1217,9 @@ static void args_get_magic(pTHX_ Stack_off_t ax, Stack_off_t items){
 	}
 }
 
-/*The croaks of the overflow-recovery passes below, which re-read a tied array
-and so can find it different from the first pass.*/
+/*The croaks of the passes that re-read a tied array and so can find it
+different from the first pass: the overflow-recovery passes below and the
+deviation pass of sd() and var().*/
 static void args_reread_missing(pTHX_ const char *fname, SSize_t j, Stack_off_t i) __attribute__noreturn__;
 static void args_reread_resized(pTHX_ const char *fname) __attribute__noreturn__;
 static void args_reread_missing(pTHX_ const char *fname, SSize_t j, Stack_off_t i){
@@ -1206,10 +1241,18 @@ among them stays infinite in the second pass too, so the answer is still Inf
 when it should be.  A tied array is FETCHed again for that pass; nothing else
 reaches it.  That pass enforces the first pass's contract: a missing element
 croaks as it did there, and a tied array whose length changed between the two
-reads croaks rather than dividing a different sample by the first count.*/
+reads croaks rather than dividing a different sample by the first count.
+
+A NaN total takes the second pass too, because an overflow can make one: one
+lane of av_scan_sum() at +Inf and another at -Inf fold to NaN, as does a total
+already at +Inf meeting a -Inf argument.  mean([1e308, -1e308, 0, 0, 1e308,
+-1e308, 0, 0, 1e308, -1e308]) was NaN where R gives 0, and mean(1e308, 1e308,
+-Inf) NaN where R gives -Inf.  A NaN argument, or +Inf and -Inf among the
+arguments, gives NaN in the second pass as well, so for those only the cost
+changes: the arguments are read twice.*/
 static NV args_mean_of(pTHX_ Stack_off_t ax, Stack_off_t items, const char *fname, const NvAcc *restrict acc){
 	const NV n = (NV)acc->count, total = nv_acc_total(acc);
-	if (!nv_isinf(total)) return total / n;
+	if (nv_isfinite(total)) return total / n;
 	NvAcc sc = { 0.0, 0.0, 0.0, 0, 0.0 };
 	for (Stack_off_t i = 0; i < items; i++) {
 		SV *arg = ST(i);
@@ -1234,11 +1277,13 @@ was Inf here, because the partial sum 2e308 overflows a double.  Scaling by
 2**-e, with 2**e >= the element count, keeps every partial sum finite (each is
 at most count * NV_MAX / 2**e) and is exact, so ldexp() restores the result
 bit for bit; a sum that really exceeds NV_MAX stays Inf, and an infinite
-input stays Inf.  Only reached when the first pass ended infinite, so the
-ordinary path pays one nv_isinf() test.  A re-read tied array is held to the
-first pass's contract as in args_mean_of().*/
+input stays Inf.  The second pass runs only when the first did not end
+finite, so the ordinary path pays one nv_isfinite() test.  A NaN total is
+re-read for the reason given on args_mean_of(): sum([1e308, -1e308, 0, 0,
+1e308, -1e308, 0, 0, 1e308, -1e308]) was NaN where R gives 0.  A re-read tied
+array is held to the first pass's contract as in args_mean_of().*/
 static NV args_sum_rescaled(pTHX_ Stack_off_t ax, Stack_off_t items, const char *fname, size_t count, NV total){
-	if (!nv_isinf(total)) return total;
+	if (nv_isfinite(total)) return total;
 	int e = 0;
 	(void)nv_frexp((NV)count, &e); //count < 2**e
 	NvAcc sc = { 0.0, 0.0, 0.0, 0, 0.0 };
@@ -1271,6 +1316,44 @@ PERL_STATIC_INLINE NV var_from_dev(NV m2, NV comp, size_t count){
 	if (!nv_isfinite(m2)) return m2;
 	const NV n = (NV)count;
 	return (m2 - comp * (comp / n)) / (n - 1.0);
+}
+
+/*mean() of the n > 0 values x[], bit for bit: the four lanes of
+av_scan_sum() over a column of plain numbers, then args_mean_of()'s rescaled
+second pass when the total overflowed.  table_one() calls it on the numbers of
+a column, which it never makes into SVs.  It must change with av_scan_sum()
+and args_mean_of(); t/table_one.edges.t compares it with mean() at 17 places.*/
+static NV nv_buf_mean(const NV *restrict x, size_t n){
+	NV s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0;
+	NV c0 = 0.0, c1 = 0.0, c2 = 0.0, c3 = 0.0;
+	size_t j = 0; // read after both loops: the tail starts where the lanes stop
+	for (; j + 4 <= n; j += 4) {
+		nv_two_sum(&s0, &c0, x[j]);
+		nv_two_sum(&s1, &c1, x[j + 1]);
+		nv_two_sum(&s2, &c2, x[j + 2]);
+		nv_two_sum(&s3, &c3, x[j + 3]);
+	}
+	for (; j < n; j++) nv_two_sum(&s0, &c0, x[j]);
+	nv_two_sum(&s0, &c0, s1);
+	nv_two_sum(&s0, &c0, s2);
+	nv_two_sum(&s0, &c0, s3);
+	const NvAcc acc = { s0, 0.0, 0.0, n, (c0 + c1) + (c2 + c3) };
+	const NV total = nv_acc_total(&acc);
+	if (nv_isfinite(total)) return total / (NV)n; // a NaN total may be an overflow too; see args_mean_of()
+	NvAcc sc = { 0.0, 0.0, 0.0, 0, 0.0 };
+	for (size_t i = 0; i < n; i++) nv_acc_add(&sc, x[i] / (NV)n);
+	return nv_acc_total(&sc);
+}
+/*sd() of the n >= 2 values x[], bit for bit, as nv_buf_mean() is mean()'s;
+mean is nv_buf_mean(x, n).*/
+static NV nv_buf_sd(const NV *restrict x, size_t n, NV mean){
+	NV m2 = 0.0, comp = 0.0;
+	for (size_t i = 0; i < n; i++) {
+		const NV d = x[i] - mean;
+		m2 += d * d;
+		comp += d;
+	}
+	return nv_sqrt(var_from_dev(m2, comp, n));
 }
 
 /*One value for mode(): count it in its slot, opening a slot (and keeping the
@@ -1565,11 +1648,13 @@ cor.test() runs complete.cases()).
 The scan is re-entered after each element it would not take, instead of giving
 up on the rest of the column: a single undef in the middle of a numeric vector
 is ordinary in real data, and letting it force the remaining million elements
-through av_fetch() would give most of the column away for one NA.*/
-static void av_extract_or_nan(pTHX_ AV *av, SSize_t len, NV *out){
+through av_fetch() would give most of the column away for one NA.
+
+av_extract_from() starts at element j, for cor(), which has read element 0
+already to see whether its argument is a matrix.*/
+static void av_extract_from(pTHX_ AV *av, SSize_t j, SSize_t len, NV *out){
 	const bool plain_av = !SvRMAGICAL((SV *)av);
-	SSize_t j = 0;
-	size_t n = 0; //stays equal to j: one value written per element read
+	size_t n = (size_t)j; //stays equal to j: one value written per element read
 	while (j < len) {
 		if (plain_av) av_scan_extract(av, &j, len, out, &n);
 		if (j >= len) break;
@@ -1579,6 +1664,9 @@ static void av_extract_or_nan(pTHX_ AV *av, SSize_t len, NV *out){
 		}
 		j++;
 	}
+}
+static void av_extract_or_nan(pTHX_ AV *av, SSize_t len, NV *out){
+	av_extract_from(aTHX_ av, 0, len, out);
 }
 //SvROK = scalar value reference is OK
 
@@ -1768,7 +1856,15 @@ PERL_STATIC_INLINE const char *nk_num_pv(SV *sv, char *buf, STRLEN *lenp, bool f
 	if (fast_nv && (SvFLAGS(sv)
 	    & (SVf_NOK|SVf_IOK|SVf_POK|SVf_ROK|SVs_GMG|SVf_THINKFIRST)) == SVf_NOK) {
 		const NV nv = SvNVX(sv);
-		if (nv == 0.0) { buf[0] = '0'; *lenp = 1; return buf; } //-0.0 too
+		if (nv == 0.0) {
+			/*-0.0 goes to SvPV(), since perl 5.10 and 5.12 print it "-0" and later
+			perls "0". Up to 0.3507 it was keyed "0" here, so on 5.10.1
+			value_counts() counted -0.0 under a key perl never prints.*/
+			uint64_t zbits;
+			memcpy(&zbits, &nv, 8);
+			if (zbits >> 63) return NULL;
+			buf[0] = '0'; *lenp = 1; return buf;
+		}
 		if (nv_isfinite(nv)) {
 			const int n = nk_nv_pv((double)nv, buf);
 			if (n > 0) { *lenp = (STRLEN)n; return buf; }
@@ -1820,6 +1916,21 @@ static void increment_count(pTHX_ HV* counts_hv, SV* val, bool fast_nv) {
 			sv_setuv(*svp, SvUV(*svp) + 1);// Increment existing Unsigned Value
 		}
 	}
+}
+
+/*The cell of an AoA or HoA row at value_counts()' position idx, or NULL;
+*found is set when the row has that position, even if it holds undef there.
+idx stays an IV until it is known to be in range. Up to 0.3507, -idx overflowed
+at IV_MIN, so value_counts([[1, 2]], -2**63) returned {} where it now croaks
+"not found"; and an IV narrowed to SSize_t on a 32-bit -Duse64bitint perl would
+wrap 2**32 + 1 to 1.
+A large positive NV reads as -1 through SvIV(), as in perl's own $a[1e30].*/
+static SV *vc_row_at(pTHX_ AV *row, IV idx, bool *restrict found) { // no restrict on row: perl-managed
+	const IV rlen = (IV)(av_len(row) + 1);
+	if (idx >= 0 ? idx >= rlen : idx < -rlen) return NULL;
+	*found = TRUE;
+	SV **valp = av_fetch(row, (SSize_t)idx, 0);
+	return valp ? *valp : NULL;
 }
 
 /*sample() draws from Drand01(), i.e. from perl's own PRNG, so srand($seed)
@@ -2024,6 +2135,12 @@ counterpart there, R using one series throughout.*/
 #define PNT_LARGE_DF 1.0e3
 #define PNT_NORMAL_DF 4.0e5
 
+/*The noncentral t tail for |ncp| past this is taken over Z instead of W: see
+pnt_large_ncp().*/
+#define PNT_LARGE_NCP 200.0
+static NV igamc(NV a, NV x); //these two are defined with pgamma_raw(), below
+static NV igam(NV a, NV x);
+
 /*Integer power by squaring, for the w = z^m substitution below: m is a small
 integer, and pow() would neither be exact at z^4 nor as quick.*/
 static NV pow_uint(NV base, unsigned e) {
@@ -2052,6 +2169,82 @@ static NV chi_log_peak(NV half_df) {
 		 - 1.0 / (12.0 * x) + 1.0 / (360.0 * x * x * x);
 }
 
+/*The noncentral t tail for t > 0 and ncp > PNT_LARGE_NCP, conditioning on Z:
+
+  P(T > t) = E[ P(W < (ncp + Z) / t) ],   W = sqrt(chi2_df / df)
+
+exact_pnt()'s quadrature runs over W, where Phi(ncp - t w) is a step of
+relative width 1/ncp. At ncp = 1e3 its grid put about one point on that step
+and the power was 3e-9 off mpmath, at 1e6 it was 6e-5 off. The same integral
+over Z has a smooth integrand, whose width in Z is t times W's standard
+deviation: at least 0.17 here, at df = PNT_NORMAL_DF.
+
+The trapezoid rule converges geometrically on such an integrand: steps of 0.1
+leave about exp(-(2 pi 0.17 / 0.1)^2 / 2) = 1e-25. Z stops at +/- 13, past
+which a normal holds 1e-38. ncp + Z is always positive.
+
+The lower incomplete gamma is x^h / Gamma(h + 1) once x is under NV_EPSILON,
+to a relative error of x. That form is taken in logs, because x is the square
+of (ncp + Z) / t and underflows while x^h, with h near 0, does not.*/
+static NV pnt_large_ncp(NV t, NV df, NV ncp, bool upper) {
+	const NV h = df / 2.0, step = 0.1;
+	const NV log_c = -nv_lgamma(h + 1.0);
+	NV sum = 0.0, wsum = 0.0;
+	for (short int i = -130; i <= 130; i++) {
+		const NV z = i * step;
+		const NV w = (ncp + z) / t, x = h * w * w;
+		const NV phi = nv_exp(-0.5 * z * z);
+		NV p;
+		if (x < NV_EPSILON) {
+			p = nv_exp(h * (nv_log(h) + 2.0 * (nv_log(ncp + z) - nv_log(t))) + log_c);
+			if (!upper) p = 1.0 - p;
+		} else if (nv_isinf(x)) p = upper ? 1.0 : 0.0; //an infinite delta, or an sd of 0
+		else p = upper ? igam(h, x) : igamc(h, x);
+		sum += phi * p;
+		wsum += phi; //sqrt(2 pi) / step, to rounding
+	}
+	return sum / wsum;
+}
+
+/*The noncentral t tail for a W far below its mode, or a df near 0, integrated
+over u = log(w).
+
+Two cases need it. A df under 1/16 spreads W over hundreds of powers of e, and
+the w = z^m grid in exact_pnt() cannot follow: with its m capped at 64 it left
+the power at df = 0.006 28% low. A critical value in the billions, from a
+sig_level of 1e-10 or less at a small df, puts everything that counts at
+w < 1e-9, inside that grid's first steps: at df = 1 and sig_level = 1e-20 it
+returned 0.
+
+Below w = NV_EPSILON / |t| the normal factor is Phi(-+ncp) to rounding, so the
+mass there is taken in closed form, (df/2)^(df/2) w^df / Gamma(df/2 + 1). Above
+it the integrand is smooth in u. Where Phi falls as w rises it is 0 from
+|t| w = |ncp| + 40 on (PNORM_LOWER_ZERO), so the range is some 44 powers of e
+and gets about 680 steps for each.*/
+static NV pnt_log_w(NV t, NV df, NV ncp, bool upper) {
+	const unsigned n_steps = 30000; //even, for Simpson
+	const NV h = df / 2.0, at = nv_fabs(t);
+	const NV log_t = at > 0.0 ? nv_log(at) : 0.0; //unread at t = 0, where t w is 0
+	const NV sign = t > 0.0 ? 1.0 : (t < 0.0 ? -1.0 : 0.0);
+	const NV a = nv_log(NV_EPSILON) - (log_t > 0.0 ? log_t : 0.0);
+	NV b = 0.5 * nv_log(120.0 / df); //exact_pnt()'s w_max at a df under 6; past that the cut below is always nearer
+	if (upper ? t > 0.0 : t < 0.0) {
+		const NV cut = nv_log(nv_fabs(ncp) + 40.0) - log_t;
+		if (cut < b) b = cut;
+	}
+	const NV log_peak = h * nv_log(h) - nv_lgamma(h + 1.0); //log of the closed form at w = 1
+	const NV step = (b - a) / (NV)n_steps;
+	NV integral = 0.0;
+	for (unsigned i = 0; i <= n_steps; i++) {
+		const NV u = a + i * step;
+		const NV tw = sign * nv_exp(u + log_t); //not t * w: w underflows where t is near NV_MAX
+		const NV log_M = log_peak + df * u - h * nv_exp(2.0 * u);
+		const NV weight = (i == 0 || i == n_steps) ? 1.0 : ((i % 2) ? 4.0 : 2.0);
+		integral += weight * approx_pnorm(upper ? ncp - tw : tw - ncp) * nv_exp(log_M);
+	}
+	return approx_pnorm(upper ? ncp : -ncp) * nv_exp(log_peak + df * a) + integral * df * (step / 3.0);
+}
+
 /*`upper` picks which tail comes back: the lower CDF P(T <= t), or the upper
 tail P(T > t) obtained by integrating Phi(ncp - t*w) instead of
 Phi(t*w - ncp), the two differing by 1 - Phi(z) = Phi(-z) under an integral
@@ -2061,6 +2254,10 @@ delta => 0.4088, sd => 0.9733, sig_level => 0.001) has a power of 1.03e-3, and
 subtracting a lower tail of 0.99897 from 1 left only four good digits of it.*/
 static NV exact_pnt(NV t, NV df, NV ncp, bool upper) {
 	if (df <= 0.0) return 0.0;
+	if (df <= PNT_NORMAL_DF && nv_fabs(ncp) > PNT_LARGE_NCP) {
+		if (t > 0.0 && ncp > 0.0) return pnt_large_ncp(t, df, ncp, upper);
+		if (t < 0.0 && ncp < 0.0) return pnt_large_ncp(-t, df, -ncp, !upper); //-T has noncentrality -ncp
+	}
 	const unsigned n_steps = 30000; //even, for Simpson
 	NV integral = 0.0;
 	const NV half_df = df / 2.0;
@@ -2116,8 +2313,8 @@ df stayed at machine precision because there the factor is a polynomial.
 
 Substituting w = z^m turns the measure into z^(m*df - 1) dz, so choosing m
 with m*df - 1 >= 3 leaves the first three derivatives bounded and Simpson
-gets what it needs. m = 4 covers every df >= 1; below that it has to grow,
-and is capped because z^m must stay computable. The substitution also
+gets what it needs. m = 4 covers every df >= 1; below that it grows, to 64 at
+df = 1/16, where pnt_log_w() takes over. The substitution also
 clusters the steps towards w = 0 exactly where the old grid was thinnest,
 and puts the origin's contribution at z^(m*df - 1) = 0, which is why no
 separate endpoint term is needed here.
@@ -2125,9 +2322,16 @@ separate endpoint term is needed here.
 The upper limit only has to reach past the density: sqrt(120/df) puts
 exp(-df w^2 / 2) below e^-60 for a mode near zero, and 1 + 12/sqrt(2 df)
 covers twelve standard deviations once the mode has settled near w = 1.
-Whichever is larger serves both shapes.*/
-	const unsigned m = (df >= 1.0) ? 4u
-		: (unsigned)(nv_ceil(4.0 / df) > 64.0 ? 64.0 : nv_ceil(4.0 / df));
+Whichever is larger serves both shapes.
+
+pnt_log_w() takes a df under 1/16 and a critical value
+so large that the tail is settled at w < 0.01. By df = 16 the w^(df-1) factor
+keeps the mass away from w = 0 whatever the critical value: at sig_level =
+1e-100 this grid is within 3e-14 at df = 10 and 30.*/
+	if (df < 0.0625 || (df <= 16.0 && (upper ? t > 0.0 : t < 0.0)
+			&& nv_fabs(ncp) + 40.0 < 0.01 * nv_fabs(t)))
+		return pnt_log_w(t, df, ncp, upper);
+	const unsigned m = (df >= 1.0) ? 4u : (unsigned)nv_ceil(4.0 / df);
 	const NV log_coef = nv_log(2.0) + half_df * nv_log(half_df) - nv_lgamma(half_df);
 	const NV w_max = nv_fmax(nv_sqrt(120.0 / df), 1.0 + 12.0 / nv_sqrt(2.0 * df));
 	const NV z_step = nv_pow(w_max, 1.0 / (NV)m) / (NV)n_steps;
@@ -2733,7 +2937,11 @@ static NV ft_pnhyper(ft_support *restrict S, int64_t q, NV ncp, bool upper) {
 	return s;
 }
 
-//R's src/library/stats/src/zeroin.c (Brent-Dekker)
+/*R's src/library/stats/src/zeroin.c (Brent-Dekker)
+
+uniroot() refuses a bracket whose ends have the same sign; zeroin() itself does
+not look.  The bracket is not checked here either: ft_inv_root() does it for
+the brackets that can fail.*/
 typedef NV (*ft_fn)(NV t, void *ctx);
 static NV ft_zeroin(NV ax, NV bx, ft_fn f, void *ctx, NV tol, int maxit) {
 	NV a = ax, b = bx, fa = f(a, ctx), fb = f(b, ctx), c = a, fc = fa;
@@ -2777,6 +2985,21 @@ static NV ft_rootf(NV t, void *ctx) {
 	}
 }
 
+/*1/t for the root t of ft_rootf() on [FT_EPS, 1]: an odds ratio of 1 or more.
+
+f(1) is not 0 and its sign is known (pos1), so a root needs f(FT_EPS) on the
+other side of 0.  Where it is not, the odds ratio is past 1/FT_EPS, the
+largest this bracket can name, and 1/FT_EPS is the answer, as it is for an
+odds ratio just under it.  R's uniroot() stops there instead ("f() values at
+end points not of opposite sign").  Up to 0.3507 the root-finder ran on
+without a root: [[2147483647, 1], [1, 2147483647]] had the interval
+[1.50, 1].*/
+static NV ft_inv_root(ft_rc *r, bool pos1) { // no restrict: ft_zeroin() passes r on as a void *
+	const NV f0 = ft_rootf(FT_EPS, r);
+	if (pos1 ? f0 > 0 : f0 < 0) return 1.0 / FT_EPS;
+	return 1.0 / ft_zeroin(FT_EPS, 1, ft_rootf, r, FT_TOL, 1000);
+}
+
 static NV exact_p_value(int64_t a, int64_t b, int64_t c, int64_t d, const char *alt) {
 	ft_support S;
 	if (!ft_init(&S, a, b, c, d)) return 1.0;
@@ -2810,7 +3033,7 @@ static void calculate_exact_stats(int64_t a, int64_t b, int64_t c, int64_t d, NV
 		NV mu = ft_mnhyper(&S, 1.0);
 		ft_rc r = { &S, (NV)x, 0 };
 		if      (mu > x) { r.mode = 0; est = ft_zeroin(0, 1, ft_rootf, &r, FT_TOL, 1000); }
-		else if (mu < x) { r.mode = 1; est = 1.0 / ft_zeroin(FT_EPS, 1, ft_rootf, &r, FT_TOL, 1000); }
+		else if (mu < x) { r.mode = 1; est = ft_inv_root(&r, FALSE); }
 		else             est = 1.0;
 	}
 	*orp = est;
@@ -2821,13 +3044,13 @@ static void calculate_exact_stats(int64_t a, int64_t b, int64_t c, int64_t d, NV
 		if (x == lo) { dst = 0.0; } else {                                               \
 			NV p = ft_pnhyper(&S, x, 1.0, 1);                                     \
 			if (p > (alpha))      { r.mode = 4; r.target = (alpha); dst = ft_zeroin(0, 1, ft_rootf, &r, FT_TOL, 1000); } \
-			else if (p < (alpha)) { r.mode = 5; r.target = (alpha); dst = 1.0 / ft_zeroin(FT_EPS, 1, ft_rootf, &r, FT_TOL, 1000); } \
+			else if (p < (alpha)) { r.mode = 5; r.target = (alpha); dst = ft_inv_root(&r, FALSE); } \
 			else dst = 1.0; } } while (0)
 	#define FT_NCP_U(alpha, dst) do {                                                    \
 		if (x == hi) { dst = NV_INF; } else {                                          \
 			NV p = ft_pnhyper(&S, x, 1.0, 0);                                     \
 			if (p < (alpha))      { r.mode = 2; r.target = (alpha); dst = ft_zeroin(0, 1, ft_rootf, &r, FT_TOL, 1000); } \
-			else if (p > (alpha)) { r.mode = 3; r.target = (alpha); dst = 1.0 / ft_zeroin(FT_EPS, 1, ft_rootf, &r, FT_TOL, 1000); } \
+			else if (p > (alpha)) { r.mode = 3; r.target = (alpha); dst = ft_inv_root(&r, TRUE); } \
 			else dst = 1.0; } } while (0)
 
 	if      (!strcmp(alt, "less"))    { clo = 0.0;            FT_NCP_U(1 - conf, chi); }
@@ -3325,13 +3548,13 @@ static void ft_net_place(ft_net *restrict N, size_t i, int64_t rem) {
 
 /*Returns the two-sided exact p-value, or -1.0 if the network outgrew
 FT_NET_WORK_CAP or FT_NET_PAST_CAP (the caller turns that into a croak).*/
-static NV fisher_rxc_pvalue(pTHX_ const int64_t *restrict cells, unsigned nrow, unsigned ncol) {
+static NV fisher_rxc_pvalue(pTHX_ const int64_t *restrict cells, size_t nrow, size_t ncol) {
 	int64_t *restrict rs = NULL, *restrict cs = NULL;
 	Newxz(rs, nrow, int64_t);
 	Newxz(cs, ncol, int64_t);
 	int64_t tot = 0;
-	for (unsigned i = 0; i < nrow; i++)
-		for (unsigned j = 0; j < ncol; j++) {
+	for (size_t i = 0; i < nrow; i++)
+		for (size_t j = 0; j < ncol; j++) {
 			int64_t v = cells[i * ncol + j];
 			rs[i] += v; cs[j] += v; tot += v;
 		}
@@ -3355,7 +3578,7 @@ static NV fisher_rxc_pvalue(pTHX_ const int64_t *restrict cells, unsigned nrow, 
 	for (size_t s = N.c; s-- > 0; ) sumlc[s] = sumlc[s + 1] + FT_LF(&N, N.C[s]);
 	N.sumlc = sumlc;
 	NV obs = sumlc[0]; //the observed table's path sum
-	for (size_t i = 0; i < (size_t)nrow * ncol; i++) obs -= FT_LF(&N, cells[i]);
+	for (size_t i = 0; i < nrow * ncol; i++) obs -= FT_LF(&N, cells[i]);
 	N.T = obs + FT_NET_TOL;
 	/*The constant that turns a path sum into log P.  It goes into each
 	exp() rather than onto T, so that T and the path sums stay on the scale
@@ -3468,12 +3691,6 @@ static void jd_store(pTHX_ HV *dst, SV *key, SV *val) {
 	if (he) SvREFCNT_inc_simple_void_NN(copy);
 }
 
-// qsort comparator: order (key,value) pairs by their string key
-typedef struct { const char *k; SV *v; } ft_kv;
-static int ft_kv_cmp(const void *a, const void *b) {
-	return strcmp(((const ft_kv *)a)->k, ((const ft_kv *)b)->k);
-}
-
 /*fisher_test's cells, read as fisher.test() reads 'x' (R 4.6.1
 src/library/stats/R/fisher.test.R): any entry that is negative, NaN or
 infinite is an error, a non-integer is rounded to the nearest integer (half to
@@ -3492,7 +3709,7 @@ typedef struct {
 static int64_t ft_cell(pTHX_ SV *sv, const char *what, ft_round_t *restrict rd) { // sv: no restrict, perl-managed
 	if (sv) SvGETMAGIC(sv); //once: a tied cell is a placeholder until fetched, and SvNV() would FETCH again
 	if (!sv || !SvOK(sv)) croak("fisher_test: %s is undef", what);
-	if (!looks_like_number(sv)) croak("fisher_test: %s is not a number", what);
+	if (!sv_lln_nomg(aTHX_ sv)) croak("fisher_test: %s is not a number", what);
 	NV v = SvNV_nomg(sv);
 	if (nv_isnan(v) || v < 0.0)
 		croak("fisher_test: all entries of 'x' must be nonnegative and finite (%s)", what);
@@ -3899,6 +4116,49 @@ static size_t hv_nkeys(pTHX_ HV *hv) {
 	hv_iterinit(hv);
 	while (hv_iternext(hv)) n++;
 	return n;
+}
+/*fisher_test's row and column order: copies of the keys of hv, sorted as perl's
+sort() orders them, in a mortal array.
+
+SVs and not C strings, so that a key keeps its length and its UTF-8 flag.  Up
+to 0.3507 they were char pointers: a column key past Latin-1 was looked up as
+its bytes and reported missing, and of two keys alike up to a NUL ("x" and
+"x\0a") the first was read twice.*/
+static AV *ft_sorted_keys(pTHX_ HV *hv) { // no restrict: perl-managed
+	AV *keys = (AV *)sv_2mortal((SV *)newAV());
+	ITER_KEEP_BEGIN(hv);
+	hv_iterinit(hv);
+	for (HE *e; (e = hv_iternext(hv)) != NULL; ) av_push(keys, newSVsv(hv_iterkeysv(e)));
+	ITER_KEEP_END;
+	if (AvFILLp(keys) > 0) sortsv(AvARRAY(keys), (size_t)AvFILLp(keys) + 1, Perl_sv_cmp);
+	return keys;
+}
+
+/*One row of fisher_test's table: what the element sv refers to, if it is a
+container of type want, or NULL.  A tied element is FETCHed first, once, into a
+copy: up to 0.3507 it was not, and the row read was the one the element held
+before it was tied.
+
+The row is held by a mortal reference, because a tied cell's FETCH can drop the
+caller's only one while the row is being read; that was a segfault.*/
+static SV *ft_row(pTHX_ SV *sv, svtype want) { // no restrict: perl-managed
+	if (sv && SvGMAGICAL(sv)) {
+		SV *copy = sv_newmortal(); //mortal before the FETCH runs (see group_by_label())
+		sv_setsv(copy, sv);
+		sv = copy;
+	}
+	if (!sv || !SvROK(sv) || SvTYPE(SvRV(sv)) != want) return NULL;
+	return sv_2mortal(SvREFCNT_inc_simple_NN(SvRV(sv)));
+}
+
+/*Room for nrow x ncol cells, freed with the mortals, so a croak on a bad cell
+leaks nothing.  The rows may be one array many times over, so the product can be
+far more than the input holds: ft_mem() croaks where Newx() would end the
+process, and the division keeps the product from wrapping a 32-bit size_t.*/
+static int64_t *ft_cells(size_t nrow, size_t ncol) {
+	if (nrow > SIZE_MAX / ncol)
+		croak("fisher_test: a %" UVuf "x%" UVuf " table is too large", (UV)nrow, (UV)ncol);
+	return (int64_t *)ft_mem(nrow * ncol, sizeof(int64_t));
 }
 /*A plain, mortal copy of a tied hash or array c: each value copied by
 newSVsv(), which runs its FETCH once. A blessed container's copy keeps the
@@ -5479,11 +5739,30 @@ test_very_small_input_values (y down to 2e-245) came back NaN rather than
 0.7272930540750450.  R gets those two right by summing in long double; this is
 SciPy's remedy for the same problem, applied only where it is needed.
 
+A column whose sum, or whose distance from its mean, can overflow is scaled
+down by a power of two before either is taken: up to 0.3507
+cor([1.7e308, 1.6e308, 1.5e308, 1e308], [1, 2, 4, 3]) was NaN, where R gives
+-0.498.  With 2**e > n every partial sum stays under NV_MAX, and as n is at
+least 2, so 2**e at least 4, every deviation stays under NV_MAX / 2.
+
 A NaN anywhere makes the whole column NaN, which cor_from_centred() turns into
 a NaN r, as R's cor() does at use = "everything".*/
 static void cor_centre(NV *restrict a, size_t n, NV *restrict cs, NV *restrict vv) {
 	NV s = 0;
-	for (size_t i = 0; i < n; i++) s += a[i];
+	bool big = FALSE; // TRUE = some value is past NV_MAX / 4 in size, infinite or NaN
+	for (size_t i = 0; i < n; i++) {
+		s += a[i];
+		big |= !(nv_fabs(a[i]) <= NV_MAX / 4);
+	}
+	if (big || !nv_isfinite(s)) {
+		int e = 0; //int: the exponent type of nv_frexp() and nv_ldexp()
+		(void)nv_frexp((NV)n, &e); //n < 2**e
+		s = 0;
+		for (size_t i = 0; i < n; i++) {
+			a[i] = nv_ldexp(a[i], -e); //an infinity or a NaN stays one
+			s += a[i];
+		}
+	}
 	const NV m = s / n;
 	NV c = 0, q = 0;
 	for (size_t i = 0; i < n; i++) {
@@ -5498,7 +5777,7 @@ static void cor_centre(NV *restrict a, size_t n, NV *restrict cs, NV *restrict v
 			const NV ad = nv_fabs(a[i]);
 			if (ad > amax) amax = ad;
 		}
- //amax is 0 on a constant column, and infinite when x - m itself overflowed
+ //amax is 0 on a constant column, and infinite when the column holds an infinity
 		if (amax > 0 && nv_isfinite(amax)) {
 			c = 0; q = 0;
 			for (size_t i = 0; i < n; i++) {
@@ -5521,14 +5800,20 @@ the honest answer is "no variance to correlate".  The root is taken of the
 product when the product is a normal number, which is every ordinary case, and
 of each factor separately when the product would overflow or underflow: a
 column held at 1e200 and one held at 1e-200 both have representable sums of
-squares, but not a representable product of them.*/
+squares, but not a representable product of them.
+
+Rounding can carry the quotient past 1, so it is held to [-1, 1], as R's
+CLAMP() does in cov.c.  Up to 0.3507 it was not: over 40000 random x with
+y = a * x + b, 22% of the answers were above 1, by up to 6.7e-16, and
+sqrt(1 - r**2) of one is NaN.*/
 static NV cor_from_centred(NV sxy, NV cx, NV vxx, NV cy, NV vyy, size_t n) {
 	const NV vxy = sxy - cx * cy / n;
 	if (!(vxx > 0.0 && vyy > 0.0)) return NV_NAN;
 	const NV p = vxx * vyy;
 	const NV den = (p >= NV_MIN && p <= NV_MAX) ? nv_sqrt(p) : nv_sqrt(vxx) * nv_sqrt(vyy);
 	if (den == 0.0) return NV_NAN;
-	return vxy / den;
+	const NV r = vxy / den;
+	return r > 1.0 ? 1.0 : r < -1.0 ? -1.0 : r; //a NaN passes through
 }
 
 /*Pearson correlation of two vectors, two-pass about the sample means.
@@ -5589,6 +5874,33 @@ static NV nv_cov2(const NV *x, const NV *y, size_t n) {
 		}
 		return (sxy - cx * cy / n) / (n - 1);
 	}
+}
+
+/*Scale a[0..n-1] by a power of two so that its largest size is in [0.5, 1),
+and return the exponent that undoes it.  A column that is all zeros, or holds
+an infinity, is left alone and gives 0.*/
+static int nv_scale_unit(NV *restrict a, size_t n) { //int: the exponent type of nv_frexp() and nv_ldexp()
+	NV amax = 0;
+	for (size_t i = 0; i < n; i++) {
+		const NV v = nv_fabs(a[i]);
+		if (v > amax) amax = v;
+	}
+	if (!(amax > 0) || nv_isinf(amax)) return 0;
+	int e = 0;
+	(void)nv_frexp(amax, &e);
+	for (size_t i = 0; i < n; i++) a[i] = nv_ldexp(a[i], -e);
+	return e;
+}
+
+/*nv_cov2() again on scaled columns, for when it did not come out finite: a
+sum, a deviation, a product or the sum of products had overflowed, though the
+covariance itself need not.  Up to 0.3507 cov([1.7e308, 1.6e308, 1.5e308,
+1e308], [1, 2, 4, 3]) was NaN, where R gives -2e307.  A covariance past
+NV_MAX still comes back infinite, and an infinite value still gives NaN.  x and
+y are scaled in place, so they are the caller's scratch.*/
+static NV nv_cov2_rescaled(NV *restrict x, NV *restrict y, size_t n) {
+	const int ex = nv_scale_unit(x, n), ey = nv_scale_unit(y, n);
+	return nv_ldexp(nv_cov2(x, y, n), ex + ey);
 }
 
 //(x,y) pair sorted by x ascending, then y ascending — for Kendall's tau.
@@ -5906,14 +6218,34 @@ static bool nv_all_equal(const NV *a, size_t n) {
 	}
 	return 1;
 }
-/*A mortal array holding a reference to each of n rows, so that perl code run
-while they are read cannot free one.  One av_push() per row, where a
-SAVEFREESV() per row would take a save-stack entry each.*/
-static AV *row_keep(pTHX_ SV *const *restrict rows, size_t n) {
-	AV *keep = (AV*)sv_2mortal((SV*)newAV());
-	if (n) av_extend(keep, (SSize_t)n - 1);
-	for (size_t i = 0; i < n; i++) av_push(keep, SvREFCNT_inc_simple_NN(rows[i]));
-	return keep;
+/*Element 0 of cor()'s x or y, which tells a matrix from a vector.
+
+Its get magic runs here and nowhere else: up to 0.3507 it did not run at all,
+so cor() of a tied array of rows took the matrix for a vector and returned 1.
+A row is returned held for the rest of the call.  Anything else returns NULL,
+with the element's number in *v (NaN when it is not a number) and *bad_ref,
+where the caller asks for it, TRUE when it is a reference that no overload can
+make a number.*/
+static AV *cor_first(pTHX_ AV *av, NV *restrict v, bool *restrict bad_ref) {
+	SV *sv = av_slow_at(aTHX_ av, 0);
+	*v = NV_NAN;
+	if (!sv) return NULL;
+	if (SvROK(sv)) {
+		if (SvTYPE(SvRV(sv)) == SVt_PVAV) return (AV *)sv_hold(aTHX_ SvRV(sv));
+		if (bad_ref) *bad_ref = !SvAMAGIC(sv);
+	}
+	if (sv_lln_nomg(aTHX_ sv)) *v = SvNV_nomg(sv);
+	return NULL;
+}
+
+/*Row i of cor()'s matrix `what` ("x" or "y"), put in `held`, or a croak.  The
+row's get magic runs here: a tied element was read as the row it held before
+it was tied, up to 0.3507.*/
+static AV *cor_row_at(pTHX_ AV *av, size_t i, AV *held, const char *restrict what) {
+	SV *rv = av_slow_at(aTHX_ av, (SSize_t)i);
+	if (!rv || !SvROK(rv) || SvTYPE(SvRV(rv)) != SVt_PVAV)
+		croak("cor: %s row %" UVuf " is not an array ref", what, (UV)i);
+	return (AV *)rows_hold(aTHX_ held, SvRV(rv));
 }
 
 /*Transpose an AoA matrix into one NV buffer per column, for cor()'s matrix
@@ -5937,7 +6269,7 @@ through a NaN, so an incomplete pair makes the whole entry NaN, which is what
 R's cor() does at its default use = "everything".  cov() and cor_test() are
 the ones that compact to the pairwise-complete observations first.
 
-rows[] must be held by the caller (row_keep()): perl code run from inside a
+rows[] must be held by the caller (rows_hold()): perl code run from inside a
 cell (a tied FETCH, an overloaded 0+, a __WARN__ handler on a non-numeric
 string) can empty the outer array, which up to 0.341 left the later entries
 dangling.*/
@@ -6996,7 +7328,8 @@ and here without it, for an exact 3.03010. The caller adds it to the
 difference it tests.
 
 An infinite value makes the mean +-Inf (NaN with both signs) and the sd NaN,
-which is what R returns; so is a single value's sd.*/
+which is what R returns; so is a single value's sd. A NaN, which only a paired
+test's Inf - Inf difference puts here, makes both NaN, as in R.*/
 static void t_test_moments(const NV *restrict x, size_t n, NV *restrict mean_out,
 	NV *restrict lo_out, NV *restrict sd_out) {
 	NV amax = 0.0;
@@ -7006,7 +7339,9 @@ static void t_test_moments(const NV *restrict x, size_t n, NV *restrict mean_out
 		for (size_t i = 0; i < n; i++) s += x[i];
 		*mean_out = (n > 0) ? s / (NV)n : NV_NAN;
 		*lo_out   = 0.0;
-		*sd_out   = (n > 1 && amax == 0.0) ? 0.0 : NV_NAN;
+		/*s, not amax, says the values are all zeros: nv_fmax() passes over a
+		NaN, which a paired test's Inf - Inf difference is.*/
+		*sd_out   = (n > 1 && s == 0.0) ? 0.0 : NV_NAN;
 		return;
 	}
 	int e; //frexp() takes an int *
@@ -7032,6 +7367,56 @@ static void t_test_moments(const NV *restrict x, size_t n, NV *restrict mean_out
 	}
 	*lo_out = comp / (NV)n * scale;
 	*sd_out = nv_sqrt((s - comp * comp / (NV)n) / (NV)(n - 1)) * scale;
+}
+
+/*The standard error and degrees of freedom of a two-sample t statistic, from
+each sample's size and standard deviation: pooled when var_equal, Welch's
+otherwise.  t_test() and table_one() both call it, so the two give one p-value.
+
+Both branches divide through by the larger of the two scales before squaring,
+so that nothing overflows that R's long double would have held: R's own Welch
+df, written in stderr^4, is NaN past |x| ~ 1e77 on a double. big is NaN
+whenever either side is (an infinite value, as R gives), which nv_fmax() would
+hide.*/
+static void t_two_sample_se(size_t nx, NV sd_x, size_t ny, NV sd_y, bool var_equal,
+	NV *restrict std_err, NV *restrict df) {
+	if (var_equal) {
+		*df = (NV)nx + (NV)ny - 2.0;
+		const NV wx = (nx > 1) ? sd_x : 0.0; // a group of one adds no sum of squares
+		const NV wy = (ny > 1) ? sd_y : 0.0;
+		const NV big = (nv_isnan(wx) || wx > wy) ? wx : wy;
+		if (big > 0.0) {
+			const NV rx = wx / big, ry = wy / big;
+			const NV pooled_sd = big * nv_sqrt((((NV)nx - 1.0) * rx * rx
+			                                  + ((NV)ny - 1.0) * ry * ry) / *df);
+			*std_err = pooled_sd * nv_sqrt(1.0 / (NV)nx + 1.0 / (NV)ny);
+		} else *std_err = big; // 0, which the caller refuses, or NaN
+		return;
+	}
+	const NV se_x = sd_x / nv_sqrt((NV)nx);
+	const NV se_y = sd_y / nv_sqrt((NV)ny);
+	const NV big  = (nv_isnan(se_x) || se_x > se_y) ? se_x : se_y;
+	if (big > 0.0) {
+		const NV rx2 = (se_x / big) * (se_x / big);
+		const NV ry2 = (se_y / big) * (se_y / big);
+		*std_err = big * nv_sqrt(rx2 + ry2);
+		*df = (rx2 + ry2) * (rx2 + ry2)
+		    / (rx2 * rx2 / ((NV)nx - 1.0) + ry2 * ry2 / ((NV)ny - 1.0));
+	} else {
+		*std_err = big; // 0, which the caller refuses, or NaN
+		*df      = NV_NAN;
+	}
+}
+
+/*FALSE when a t test's standard error has sunk into the rounding noise of
+the data's own magnitude, scale, as R refuses it ("data are essentially
+constant"), not only when it is exactly zero.  An absolute test lets through a
+sample whose spread a double cannot resolve at that scale and reports the
+noise as an enormous t: four values around 1e10 differing by 1e-5 gave
+t = 4e15, p = 3e-47.  The exactly-zero case is R's NaN.*/
+static bool t_se_resolved(NV std_err, NV scale) {
+	return !(std_err == 0.0
+	         || (nv_isfinite(std_err) && std_err < 10.0 * DBL_EPSILON * scale));
 }
 
 /*order statistics
@@ -7974,6 +8359,24 @@ static void write_table_announce(pTHX_ const char *file) {
 	PerlIO_flush(out);
 }
 
+/*Does the file name s[0, len) end in lit, with ASCII case ignored?  lit is
+lowercase.  read_table() matches an extension with /i, and pandas'
+infer_compression() lowercases the name first, so write_table() ignores case
+too: up to 0.3507 it knew ".tsv" and ".TSV" but not ".Tsv", so Data.Tsv was
+written comma-separated and read back as one column, and Book.Xlsx was written
+as CSV text that read_table() then refused as a workbook.*/
+static bool name_ends_ieq(const char *restrict s, size_t len, const char *restrict lit) {
+	const size_t n = strlen(lit);
+	if (len < n) return FALSE;
+	s += len - n;
+	for (size_t i = 0; i < n; i++) {
+		char c = s[i];
+		if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+		if (c != lit[i]) return FALSE;
+	}
+	return TRUE;
+}
+
 /*Does `sv` hold anything but ASCII digits -- Perl's /\D/ under /a.
 
 This asks about bytes, not characters, so it reads the buffer as stored with
@@ -8765,63 +9168,32 @@ static void tex_escape_sv(pTHX_ SV *out, const char *s, STRLEN len, bool is_utf8
 	if (len > start) sv_catpvn(out, s + start, len - start);
 }
 
-/* Build the provenance path "<cwd>/<RealScript>" as a mortal SV, mirroring the
- original pure-Perl `getcwd() . '/' . $RealScript`. getcwd() is Cwd::getcwd
- (core, cross-platform) and $RealScript is $FindBin::RealScript; both are read
- from Perl-land so behaviour matches the original. Returns NULL if neither the
- cwd nor a script name is available. Shared by the LaTeX and xlsx writers.*/
+/*The provenance path, the script that wrote the file, as a mortal SV, or NULL
+when there is none; shared by the LaTeX and xlsx writers.  It is
+Stats::LikeR::_script_path(), which says how the path is found.
+
+Up to 0.3507 this was the working directory joined to the script's base name,
+as the pure-perl original's getcwd() . '/' . $RealScript was: perl sub/s.pl
+named <cwd>/s.pl, a file that does not exist, and a $0 such as C:\x\y.pl, split
+only at '/', came out as <cwd>/C:\x\y.pl.  The perl side has File::Spec, which
+knows both separators and when a path is already absolute.  A die in it
+(Cwd::getcwd(), say) propagates, as it did from the call to Cwd::getcwd() this
+made itself.*/
 static SV *provenance_path(pTHX) {
-	SV *out = sv_2mortal(newSVpvs(""));
-	bool have = 0;
-/* cwd via Cwd::getcwd() -- load Cwd (core) if it is not already in.  $@ is
-  local to the load: Cwd.pm runs evals as it compiles, and up to 0.341 the first
-  .tex or .xlsx write_table() of a program cleared the caller's $@.*/
-	if (!get_cv("Cwd::getcwd", 0)) {
-		ENTER;
-		save_scalar(PL_errgv);
-		load_module(PERL_LOADMOD_NOIMPORT, newSVpvs("Cwd"), NULL);
-		LEAVE;
-	}
-	if (get_cv("Cwd::getcwd", 0)) {
-		dSP;
-		ENTER; SAVETMPS;
-		PUSHMARK(SP);
-		PUTBACK;
-		int cnt = call_pv("Cwd::getcwd", G_SCALAR);
-		SPAGAIN;
-		SV *cwd = (cnt > 0) ? POPs : NULL;
-		if (cwd && SvOK(cwd)) {
-			STRLEN l; const char *cs = SvPV(cwd, l);
-			if (l) { sv_catpvn(out, cs, l); have = 1; }
-		}
-		PUTBACK;
-		FREETMPS; LEAVE;
-	}
-/* Script name: prefer $FindBin::RealScript (what the original used); fall
- back to basename($0) when FindBin was never loaded.*/
-	SV *rs = get_sv("FindBin::RealScript", 0);
-	const char *script = NULL;
-	STRLEN sl = 0;
-	if (rs && SvOK(rs)) {
-		script = SvPV(rs, sl);
-	} else {
-		SV *dollar0 = get_sv("0", 0);
-		if (dollar0 && SvOK(dollar0)) {
-			STRLEN l0; const char *s0 = SvPV(dollar0, l0);
-			const char *slash = strrchr(s0, '/');
-			script = slash ? slash + 1 : s0;
-			sl = strlen(script);
-		}
-	}
-	if (script && sl) {
-		sv_catpvn(out, "/", 1);
-		sv_catpvn(out, script, sl);
-		have = 1;
-	}
-	return have ? out : NULL;
+	dSP;
+	ENTER; SAVETMPS;
+	PUSHMARK(SP);
+	PUTBACK;
+	const I32 cnt = call_pv("Stats::LikeR::_script_path", G_SCALAR);
+	SPAGAIN;
+	SV *got = cnt == 1 ? POPs : NULL;
+	SV *path = got && SvOK(got) && sv_len(got) ? newSVsv(got) : NULL; // copied out before FREETMPS frees the return
+	PUTBACK;
+	FREETMPS; LEAVE;
+	return path ? sv_2mortal(path) : NULL;
 }
 
-/* The LaTeX provenance banner "%written by <cwd>/<script>", or NULL when no
+/* The LaTeX provenance banner "%written by <script path>", or NULL when no
  path is available (the caller then emits a generic fallback line).*/
 static SV *tex_written_by(pTHX) {
 	SV *path = provenance_path(aTHX);
@@ -8832,7 +9204,7 @@ static SV *tex_written_by(pTHX) {
 }
 
 /*The xlsx provenance for the workbook's document "comments" property: "written
-by <cwd>/<script>" (a generic line when no path is available), then the "user:",
+by <script path>" (a generic line when no path is available), then the "user:",
 "host:", "perl:" and "Stats::LikeR:" lines of Stats::LikeR::_xlsx_provenance().
 *author gets the login name as a mortal SV, or NULL when there is none, for
 dc:creator and cp:lastModifiedBy -- the "Author" and "Last modified by" Excel
@@ -13883,7 +14255,8 @@ static NV p_body(NV n, NV delta, NV sd, NV sig_level, int tsample, int tside, bo
  // Ensure sig_level/tside is not truncated
 	NV p_tail = sig_level / (NV)tside;
 	NV qu = qt_tail(nu, p_tail); // qt(p, df, lower.tail=FALSE)
-	/*Below about n = 1.001 the tail is a power of t as small as t^-nu, and the
+	if (qu == -NV_INF) return 1.0; //a one-sided sig_level of 1 always rejects
+	/*Close to n = 1 the tail is a power of t as small as t^-nu, and the
 	critical value is past anything an NV holds: R's qt() is Inf there too and
 	its pt(Inf, ...) is 0, so the power is exactly 0 (power.t.test(n = 1,
 	delta = 1)$power).*/
@@ -13900,12 +14273,32 @@ static NV p_body(NV n, NV delta, NV sd, NV sig_level, int tsample, int tside, bo
 	}
 }
 
+/*The smallest n in [1, 2] whose critical value is a finite NV: 1.0022 on a
+double at sig_level = 0.05. The power jumps there from p_body()'s 0 to between
+one and two times sig_level / tside (for a delta not on the wrong side of 0), so
+a search that crossed it closed on the jump and returned that n for a power no n
+has.*/
+static NV ptt_min_n(NV sig_level, short int tsample, short int tside) {
+	const NV p_tail = sig_level / (NV)tside;
+	NV lo = 1.0, hi = 2.0;
+	if (!nv_isinf(qt_tail(1e-7 * (NV)tsample, p_tail))) return lo; //p_body()'s floor on nu
+	/*Halves [1, 2] once per bit of the widest NV, __float128's 113. The count
+	is what guarantees an end: an x87 register can hold a mid strictly between
+	two adjacent doubles, which the test for adjacent NVs would miss.*/
+	for (unsigned short int i = 0; i < 113; i++) {
+		const NV mid = 0.5 * (lo + hi);
+		if (mid <= lo || mid >= hi) break;
+		if (nv_isinf(qt_tail((mid - 1.0) * (NV)tsample, p_tail))) lo = mid; else hi = mid;
+	}
+	return hi;
+}
+
 /*power_t_test's inverse solvers
 
 Each of n, delta, sd and sig_level is recovered by driving p_body() to the
 requested power. The four searches differ only in which argument is free, so
 they share one context and one root finder.*/
-enum { PTT_N = 0, PTT_DELTA, PTT_SD, PTT_SIG };
+enum { PTT_N = 0, PTT_DELTA, PTT_SD, PTT_SIG, PTT_LOG_SIG }; //PTT_LOG_SIG: x is log(sig_level)
 
 typedef struct {
 	NV n, delta, sd, sig_level, target;
@@ -13920,6 +14313,7 @@ static NV ptt_f(const ptt_ctx *c, NV x) {
 		case PTT_N:     return p_body(x, c->delta, c->sd, c->sig_level, c->tsample, c->tside, c->strict) - c->target;
 		case PTT_DELTA: return p_body(c->n, x, c->sd, c->sig_level, c->tsample, c->tside, c->strict) - c->target;
 		case PTT_SD:    return p_body(c->n, c->delta, x, c->sig_level, c->tsample, c->tside, c->strict) - c->target;
+		case PTT_LOG_SIG: return p_body(c->n, c->delta, c->sd, nv_exp(x), c->tsample, c->tside, c->strict) - c->target;
 		default:        return p_body(c->n, c->delta, c->sd, x, c->tsample, c->tside, c->strict) - c->target;
 	}
 }
@@ -13940,6 +14334,14 @@ faster than the other, so a bracket-width test declares victory while the
 iterate is still poor; and R's uniroot() bracket-width default of
 .Machine$double.eps^0.25 is why R's own delta and sig.level come back with
 only four or five good digits.
+
+A short step is only a candidate, though. With a power of 0.9999 asked for, f
+is 1e-4 at the top of the n bracket and -1 at the bottom, so the first two
+secants land 1e-4 and 2e-4 below 1e7: under tol = 1.2e-4 that passed for
+convergence and 1e7 came back for an n of 259. So a short step is confirmed by
+one more evaluation, tol further along: a sign change there proves the root is
+within tol of x. Without one the bracket is halved instead, by its geometric
+mean where both ends are positive, since power_t_test()'s span 14 decades.
 
 Returns NaN when [lo, hi] holds no sign change. Callers croak on that instead
 of handing back a bracket endpoint dressed up as an answer, which is how
@@ -13963,15 +14365,19 @@ static NV illinois_root(root_fn f, const void *ctx, NV lo, NV hi, NV tol) { //ct
 	against roughly fifty for the unconditional halving and sixty for plain
 	bisection, and matches what Brent's method needs on the same brackets.*/
 	short int side = 0; // the endpoint the previous step replaced: -1 = lo, 1 = hi, 0 = neither yet
+	bool halve = FALSE; //the last short step was not convergence
 	for (unsigned short i = 0; i < 200; i++) {
 		x = hi - fhi * (hi - lo) / (fhi - flo);
 		/*an interpolation that lands on or outside the bracket (which the
 		halved stale value can produce) falls back to the midpoint*/
-		if (!(x > lo && x < hi)) x = 0.5 * (lo + hi);
+		if (halve && lo > 0.0) x = nv_sqrt(lo) * nv_sqrt(hi);
+		if ((halve && !(lo > 0.0)) || !(x > lo && x < hi)) x = 0.5 * (lo + hi);
+		halve = FALSE;
 		NV fx = f(ctx, x);
+		if (fx == 0.0) return x;
 		/*x == prev is the machine-precision floor: the step has stopped
 		changing the iterate at all, so no tol can ask for more.*/
-		if (fx == 0.0 || x == prev || nv_fabs(x - prev) <= tol * nv_fabs(x)) return x;
+		const bool is_short = x == prev || nv_fabs(x - prev) <= tol * nv_fabs(x);
 		prev = x;
 		if ((fx > 0.0) == (flo > 0.0)) {
 			lo = x; flo = fx;
@@ -13982,13 +14388,26 @@ static NV illinois_root(root_fn f, const void *ctx, NV lo, NV hi, NV tol) { //ct
 			if (side == 1) flo *= 0.5;
 			side = 1;
 		}
+		if (is_short) {
+			const NV reach = nv_fmax(tol, 2.0 * NV_EPSILON) * nv_fabs(x);
+			const NV y = side == -1 ? x + reach : x - reach; //towards the end x did not replace
+			if (!(y > lo && y < hi)) return x; //that end is nearer still, and has the other sign
+			const NV fy = f(ctx, y);
+			if (fy == 0.0 || (fy > 0.0) != (fx > 0.0)) return x;
+			if (side == -1) { lo = y; flo = fy; } else { hi = y; fhi = fy; }
+			halve = TRUE;
+		}
 	}
 	return x;
 }
 
 static NV ptt_fv(const void *restrict c, NV x) { return ptt_f((const ptt_ctx *)c, x); }
 
+/*A power of exactly 0 or 1 is a limit no finite argument attains, but one the
+NV power rounds to over most of the bracket, so an endpoint is a root to
+illinois_root(): power => 1 used to give an n of 1e7, as R does.*/
 static NV ptt_root(const ptt_ctx *c, NV lo, NV hi, NV tol) {
+	if (!(c->target > 0.0 && c->target < 1.0)) return NV_NAN;
 	return illinois_root(ptt_fv, c, lo, hi, tol);
 }
 
@@ -14516,6 +14935,43 @@ static int c2c_num(pTHX_ SV **ep, NV *out) {
 	return 0;
 }
 
+/*call_sv() for a sub the user wrote, run on a context stack of its own.
+
+`next`, `last`, `redo` and `goto` look for their loop up the context stack. On
+the caller's stack they found one past the C function running the sub, a loop of
+the script's or of LikeR.pm's own, and unwound to it with that function still
+running, which crashed every callback up to 0.3507. On a new stack there is none
+to find and perl dies with "Can't "next" outside a loop block", as it does in a
+tied method, which it runs the same way. G_EVAL is no protection: perl leaves an
+eval as readily as a sub.
+
+A drop-in for call_sv(): the arguments are taken from above the mark on the
+current stack and the results left there, so the caller needs its usual SPAGAIN.
+sv has no restrict: the sub can reach it.*/
+static I32 call_user_sv(pTHX_ SV *sv, I32 flags) {
+	dSP;
+	dMARK;
+	SV **args = MARK + 1; //no restrict: perl's stack. It stays put while another is current
+	const SSize_t nargs = SP - MARK;
+	SP = MARK; //the arguments are off this stack as far as perl knows, but not overwritten
+	PUSHSTACKi(PERLSI_UNKNOWN);
+	PUSHMARK(SP);
+	EXTEND(SP, nargs);
+	for (SSize_t i = 0; i < nargs; i++)
+		PUSHs(args[i]);
+	PUTBACK;
+	const I32 count = call_sv(sv, flags); //a die unwinds this stack too
+	SPAGAIN;
+	SV **res = SP - count + 1; //no restrict, and safe after POPSTACK, for the same reason
+	POPSTACK;
+	SPAGAIN;
+	EXTEND(SP, count);
+	for (I32 i = 0; i < count; i++)
+		PUSHs(res[i]);
+	PUTBACK;
+	return count;
+}
+
 static SV* c2c_call(pTHX_ SV *cv, SV *rv1, SV *rv2) {
 	dSP;
 	ENTER;
@@ -14525,7 +14981,7 @@ static SV* c2c_call(pTHX_ SV *cv, SV *rv1, SV *rv2) {
 	PUSHs(rv1);
 	PUSHs(rv2);
 	PUTBACK;
-	unsigned count = call_sv(cv, G_SCALAR);
+	unsigned count = call_user_sv(aTHX_ cv, G_SCALAR);
 	SPAGAIN;
 	SV *ret = (count > 0) ? newSVsv(POPs) : newSV(0);
 	PUTBACK;
@@ -14587,16 +15043,16 @@ static bool filt_call(pTHX_ SV *code, SV *row, HE *key_he, SSize_t i, SV **hold)
 		SvREFCNT_inc_simple_void_NN(row);
 		SAVEFREESV(row);
 	}
-	SAVE_DEFSV;
 	SV *row_rv = newRV_inc(row);
 	SAVEFREESV(row_rv);
+	SAVE_DEFSV; //after SAVEFREESV, so $_ is restored before row_rv, and what the sub left in it, is freed
 	DEFSV_set(row_rv);
 	PUSHMARK(SP);
 	EXTEND(SP, 2);
 	PUSHs(row_rv);
 	PUSHs(key_he ? hv_iterkeysv(key_he) : sv_2mortal(newSViv((IV)i)));
 	PUTBACK;
-	(void)call_sv(code, G_SCALAR);
+	(void)call_user_sv(aTHX_ code, G_SCALAR);
 	SPAGAIN;
 	{
 		SV *res = POPs; //POP once; SvTRUE is a multi-eval macro
@@ -14621,7 +15077,8 @@ the block is handed the real row: a write through $_->{col} reaches the frame.
 
 A missing cell (past the end of a short column, a hole) is a fresh undef that
 belongs to the view alone, so writing to it is dropped rather than growing the
-column. A non-array entry of the frame is aliased the same way on every row.*/
+column. A non-array entry of the frame is aliased the same way on every row; a
+blessed array is one of those, as it is for the perl half of assign().*/
 typedef struct {
 	size_t nkeys;
 	SV **key; // the frame's key SVs (shared HEKs, so they carry their hash)
@@ -14633,22 +15090,28 @@ typedef struct {
 /*Point every view entry at row i's cell. `view` has no restrict: it is a perl
 hash the block can reach and modify, through $_ or a reference it kept.*/
 static void hoa_view_fill(pTHX_ HV *view, const hoa_view *restrict v, SSize_t i) {
-	/*A block that added or deleted keys leaves the view a different size; start
-	it over, so that a key it added does not appear in the next row's view.*/
-	if ((size_t)HvUSEDKEYS(view) != v->nkeys)
-		hv_clear(view);
-	for (size_t k = 0; k < v->nkeys; k++) {
-		SV *cell;
-		if (v->col[k]) {
-			SV **cp = av_fetch(v->col[k], i, 0);
-			// &PL_sv_undef is read-only; aliasing it would make a write die
-			cell = (cp && *cp && *cp != &PL_sv_undef) ? SvREFCNT_inc_simple_NN(*cp) : newSV(0);
-		} else
-			cell = SvREFCNT_inc_simple_NN(v->val[k]);
-		HE *he = hv_fetch_ent(view, v->key[k], 1, v->hash[k]); //lvalue: re-creates a key the block deleted
-		SV *old = HeVAL(he);
-		HeVAL(he) = cell;
-		SvREFCNT_dec(old);
+	/*The first pass leaves every frame key in the view, so a larger view also
+	holds a key the block added. The second pass then starts it over, so that the
+	key does not appear in this row's view. The size is compared after the fill
+	because a block that adds one key and deletes another leaves it unchanged.*/
+	for (unsigned short int pass = 0; pass < 2; pass++) {
+		for (size_t k = 0; k < v->nkeys; k++) {
+			SV *cell;
+			if (v->col[k]) {
+				SV **cp = av_fetch(v->col[k], i, 0);
+				// &PL_sv_undef is read-only; aliasing it would make a write die
+				cell = (cp && *cp && *cp != &PL_sv_undef) ? SvREFCNT_inc_simple_NN(*cp) : newSV(0);
+			} else
+				cell = SvREFCNT_inc_simple_NN(v->val[k]);
+			HE *he = hv_fetch_ent(view, v->key[k], 1, v->hash[k]); //lvalue: re-creates a key the block deleted
+			SV *old = HeVAL(he);
+			HeVAL(he) = cell;
+			SvREFCNT_dec(old);
+		}
+		if ((size_t)HvUSEDKEYS(view) == v->nkeys)
+			break;
+		if (pass == 0)
+			hv_clear(view);
 	}
 }
 
@@ -14688,7 +15151,7 @@ static bool hoa_assign_loop(pTHX_ HV *in, SV *code, SV *name, size_t n,
 			v.hash[k] = HeHASH(he);
 			/*Each column and entry is held for the pass, so a block that replaces
 			$df->{col} or deletes it cannot free what the view is reading.*/
-			if (SvROK(val) && SvTYPE(SvRV(val)) == SVt_PVAV) {
+			if (SvROK(val) && SvTYPE(SvRV(val)) == SVt_PVAV && !SvOBJECT(SvRV(val))) {
 				v.col[k] = (AV *)SvREFCNT_inc_simple_NN(SvRV(val));
 				v.val[k] = NULL;
 			} else {
@@ -14713,28 +15176,50 @@ static bool hoa_assign_loop(pTHX_ HV *in, SV *code, SV *name, size_t n,
 	// The view lives for the pass; a reference the block kept keeps it alive after.
 	HV *view = newHV();
 	SAVEFREESV((SV *)view);
-	SAVE_DEFSV; //$_ is restored once, on the way out
+	/*A new context stack, so that a `next` or `last` in the block dies with
+	perl's "outside a loop block". Without it perl finds the loop around this
+	call and unwinds to it past this C frame, which crashed up to 0.3507.*/
+	PUSHSTACKi(PERLSI_UNKNOWN);
 	for (size_t i = 0; i < n; i++) {
 		SV *cell = NULL;
 		bool copied = 0;
 		if (target) {
 			SV **cp = av_fetch(target, (SSize_t)i, 0);
-			if (!cp || !*cp || !SvOK(*cp))
-				continue; //undef in -> undef out; the block never runs
+			if (!cp || !*cp)
+				continue; //a missing cell stays missing
 			cell = *cp;
+			if (SvGMAGICAL(cell)) {
+				/*A tied cell is undef or not by what FETCH returns, not by what
+				the SV held before. Held, since FETCH can empty the column.*/
+				SvREFCNT_inc_simple_void_NN(cell);
+				ENTER;
+				SAVEFREESV(cell);
+				mg_get(cell); //FETCH runs on a stack of its own, so SP stays good
+				const bool ok = cBOOL(SvOK(cell));
+				if (ok) SvREFCNT_inc_simple_void_NN(cell); //for the row's scope below
+				LEAVE;
+				if (!ok) continue;
+			} else {
+				if (!SvOK(cell)) continue; //undef in -> undef out; the block never runs
+				SvREFCNT_inc_simple_void_NN(cell);
+			}
 		}
-		hoa_view_fill(aTHX_ view, &v, (SSize_t)i);
 		ENTER;
 		SAVETMPS;
+		// Held for the call, so a block that empties the column cannot free $_.
+		if (cell) SAVEFREESV(cell);
+		hoa_view_fill(aTHX_ view, &v, (SSize_t)i);
 		SV *arg = sv_2mortal(newRV_inc((SV *)view)); //$_[0]; its own SV, so `$_ = ...` cannot reach it
 		if (target) {
-			// Held for the call, so a block that empties the column cannot free $_.
-			sv_2mortal(SvREFCNT_inc_simple_NN(cell));
 			if (SvREADONLY(cell)) {
 				cell = newSVsv(cell);
 				SAVEFREESV(cell);
 				copied = 1;
 			}
+			/*Each row restores $_, to the undef one assign() localized, and does so
+			before it frees the row's $_: freeing values can run a DESTROY, which
+			up to 0.3507 found $_ pointing at freed memory.*/
+			SAVE_DEFSV;
 			DEFSV_set(cell);
 		} else {
 			/*Freed by the scope rather than made mortal: a mortal carries SvTEMP,
@@ -14742,6 +15227,7 @@ static bool hoa_assign_loop(pTHX_ HV *in, SV *code, SV *name, size_t n,
 			which under `use warnings FATAL => 'all'` kills the caller.*/
 			SV *def = newRV_inc((SV *)view);
 			SAVEFREESV(def);
+			SAVE_DEFSV; //after SAVEFREESV, as above
 			DEFSV_set(def);
 		}
 		PUSHMARK(SP);
@@ -14776,6 +15262,7 @@ static bool hoa_assign_loop(pTHX_ HV *in, SV *code, SV *name, size_t n,
 		if (whole)
 			break;
 	}
+	POPSTACK;
 	FREETMPS;
 	LEAVE;
 	return whole;
@@ -16061,7 +16548,7 @@ static bool cf_pred(pTHX_ SV *cv_sv, AV *a_av, AV *b_av, SV *name_sv) {
 	if (b_av) XPUSHs(sv_2mortal(newRV_inc((SV*)b_av)));
 	XPUSHs(sv_2mortal(newSVsv(name_sv)));
 	PUTBACK;
-	count = call_sv(cv_sv, G_SCALAR);
+	count = call_user_sv(aTHX_ cv_sv, G_SCALAR);
 	SPAGAIN;
 	if (count > 0) {
 		SV *ret = POPs; // POPs has a side effect: pop exactly once,
@@ -16404,7 +16891,7 @@ static void S_emit_row(pTHX_ AV **rowp, bool use_cb, SV *callback, AV *data,
 		if (first_q)
 			XPUSHs(&PL_sv_yes);
 		PUTBACK;
-		call_sv(callback, G_DISCARD); //may die: nothing left to leak
+		call_user_sv(aTHX_ callback, G_DISCARD); //may die: nothing left to leak
 		FREETMPS;
 		LEAVE;
 	} else {
@@ -16516,7 +17003,7 @@ typedef struct {
 	SV **flt; //the filter subs, in the order they run; borrowed from the plan hash
 	size_t *flt_fld; //each one's field: 0 = the whole row, else the field's index + 1
 	size_t  nflt; //0 = no filter, and S_fast_row() moves the cells as they are
-	SSize_t *fj; //filter path, per field: its output column; -1 = a later field repeats its name
+	SSize_t *fj; //per field: its output column; -1 = none reads it (a later field repeats its name, or drop_cols leaves it out)
 	GP *def_gp; //filter path: *_'s GP when %_ was aliased, see S_flt_restore_defhv()
 	unsigned char *cls; //colClasses, per field: 0 = character, kept as its text, 1 = numeric, 2 = integer, 3 = not declared, see S_text_is_iv(); NULL = every field is 0
 	SV **fname; //with cls: each field's header name, borrowed from the plan's 'hdr'
@@ -16530,6 +17017,7 @@ typedef struct {
 	bool cut_final; //the CSV parser with undef_empty: S_push_cell() made every cell final, so S_fast_row() stores them as they are
 	bool  *skip; //'drop_cols', per field, ncol of them: TRUE = the field's column is left out; NULL = every field is kept
 	size_t nkeep; //with skip: how many fields are kept, which is the width of an aoa's rows
+	size_t bad_f; //1 + the first field of the row being cut that colClasses refuses, croaked about once the row is whole (S_fast_row()); 0 = none
 } csv_plan;
 
 /*One required plan key, or a croak.  install_plan() is the only thing that
@@ -16765,13 +17253,11 @@ static void S_plan_init(pTHX_ csv_plan *restrict p, HV *restrict h){
 			}
 		}
 	}
-	if (p->nflt) {
-		Newx(p->fj, p->ncol ? p->ncol : 1, SSize_t);
-		for (size_t f = 0; f < p->ncol; f++)
-			p->fj[f] = -1;
-		for (size_t j = 0; j < p->nout; j++)
-			p->fj[p->idx[j]] = (SSize_t)j;
-	}
+	Newx(p->fj, p->ncol ? p->ncol : 1, SSize_t);
+	for (size_t f = 0; f < p->ncol; f++)
+		p->fj[f] = -1;
+	for (size_t j = 0; j < p->nout; j++)
+		p->fj[p->idx[j]] = (SSize_t)j;
 	p->active = 1;
 	p->undef_empty = p->nflt == 0;
 }
@@ -17304,9 +17790,15 @@ to croak, and gets a cell as it always has.*/
 		IV iv;
 		if (code == 1 || code == 2) {
 			bool bad = 0;
-			if (!(v = S_class_text(aTHX_ s, len, code, &bad)))
-				S_class_croak(aTHX_ p->file, (UV)(p->row_n + 1), p->fname[f], (UV)(f + 1),
-				              code, sv_2mortal(newSVpvn(s, len)));
+/*A field colClasses refuses is kept as its text and croaked about by
+S_fast_row(), once the row is whole: a ragged row is an alignment error first,
+as the perl closure reports it.  Up to 0.3507 the croak came from here, and
+named the bad cell of a row whose real fault was its width.*/
+			if (!(v = S_class_text(aTHX_ s, len, code, &bad))) {
+				v = newSVpvn(s, len);
+				if (!p->bad_f)
+					p->bad_f = f + 1;
+			}
 		} else if (code == CLS_AUTO && S_text_is_iv(s, len, &iv))
 			v = newSViv(iv);
 		else if (p->seen && f < p->n_seen && len <= (STRLEN)I32_MAX) { //f past the width: a ragged row, about to croak
@@ -17389,6 +17881,12 @@ static void S_fast_row(pTHX_ csv_plan *restrict p, AV **restrict rowp){
 			sv_catpvf(msg, "; %s", p->sep_note);
 		croak("%" SVf ".\n", SVfARG(msg));
 	}
+	if (p->bad_f) { //S_push_cell() left the refused field in the row, as its text
+		const size_t f = p->bad_f - 1;
+		p->bad_f = 0;
+		S_class_croak(aTHX_ p->file, (UV)(p->row_n + 1), p->fname[f], (UV)(f + 1),
+		              p->cls[f], AvARRAY(row)[f]);
+	}
 	p->row_n++;
 	if (p->nflt) {
 		S_filter_row(aTHX_ p, rowp);
@@ -17440,12 +17938,16 @@ nothing after that can croak but the allocation of the row itself.*/
 it, in place in the row, which owns them if this croaks.  A colClasses croak
 used to come from inside the loop below, after an aoh's row hash had been made
 and before it was anywhere, and the hash leaked: one HV per failed .xlsx read.
-A CSV's cells are final already (S_push_cell()).  idx names each field at most
-once, so no cell is converted twice; a hoh's row name is converted here too, so
-that a declared one keys the row as its number.*/
+A CSV's cells are final already (S_push_cell()).  The fields go in file order,
+so that of two a colClasses croak could name, it names the one the closure
+does; up to 0.3507 they went in idx's order, which with a repeated column name
+is not file order.  fj gives each field one output column at most, so no cell
+is converted twice; a hoh's row name is converted here too, so that a declared
+one keys the row as its number.*/
 	if (!p->cut_final)
-		for (size_t j = 0; j < p->nout; j++)
-			S_cell_store_in(aTHX_ p, p->idx[j], &ary[p->idx[j]]);
+		for (size_t f = 0; f < p->ncol; f++)
+			if (p->fj[f] >= 0)
+				S_cell_store_in(aTHX_ p, f, &ary[f]);
 	if (p->mode == 2) { //the row still owns rn, and the loop at the end frees it
 		rn = ary[p->idx[p->rn]];
 		if (!SvOK(rn))
@@ -17482,12 +17984,20 @@ or one of the na_strings, and otherwise a copy -- the rule the perl row closure
 builds the hash by and applies to a value a filter writes back.  A written-back
 value can be anything, a number or a reference, so short of a plain byte
 string it is stringified to be tested, as the closure's `$_ eq ''` and
-`$na_string{$_}` do.  v is not restrict: it may be $_ or a cell of the row.*/
+`$na_string{$_}` do.  A number is stringified as a copy: SvPV() on an integer
+marks it a string before perl 5.36, and on a floating-point number before a
+release after 5.18 (5.18.4 does, 5.32.1 does not), and colClasses then read a
+number a filter wrote back from its text, 15 digits of it, so up to 0.3507
+-2**63 was refused as an integer and 0.1 + 0.2 stored as 0.3 on those perls.
+v is not restrict: it may be $_ or a cell of the row.*/
 static SV *S_flt_value(pTHX_ const csv_plan *restrict p, SV *v){
 	if (!v || !SvOK(v))
 		return newSV(0);
 	if (SvPOK(v) && !SvUTF8(v) && !SvMAGICAL(v)) { //a cell as the parser cut it
 		if (S_cell_is_na(aTHX_ p, v))
+			return newSV(0);
+	} else if (!SvPOK(v) && !SvROK(v) && !SvMAGICAL(v) && (SvIOK(v) || SvNOK(v))) { //a number: never empty
+		if (p->na && hv_exists_ent(p->na, sv_2mortal(newSVsv(v)), 0))
 			return newSV(0);
 	} else {
 		STRLEN n;
@@ -17620,7 +18130,7 @@ static void S_filter_row(pTHX_ csv_plan *p, AV **rowp){
 			XPUSHs(href);
 			PUTBACK;
 			{
-				const I32 n = call_sv(p->flt[k], G_SCALAR); //may die: everything is mortal or the plan's
+				const I32 n = call_user_sv(aTHX_ p->flt[k], G_SCALAR); //may die: everything is mortal or the plan's
 				SPAGAIN;
 				/*popped into a variable first: before 5.18 SvTRUE() is a macro
 				that reads its argument more than once, and SvTRUE(POPs) popped
@@ -17658,11 +18168,11 @@ upgrade it to a bigger SV.  An empty cell is '' in the row and undef in
 			LEAVE;
 		}
 		LEAVE; //*_ back, and with it %_'s reference to h
-		if (keep && p->cls && p->mode != 3) //colClasses, on %line_hash itself, as the closure does it
-			for (size_t j = 0; j < p->nout; j++) {
-				HE *he = p->cls[p->idx[j]] ? hv_fetch_ent(h, p->keys[j], 0, 0) : NULL;
+		if (keep && p->cls && p->mode != 3) //colClasses, on %line_hash itself, as the closure does it, and in file order as it does (see S_fast_row())
+			for (size_t f = 0; f < p->ncol; f++) {
+				HE *he = p->fj[f] >= 0 && p->cls[f] ? hv_fetch_ent(h, p->keys[p->fj[f]], 0, 0) : NULL;
 				if (he)
-					S_cell_class_in(aTHX_ p, p->idx[j], &HeVAL(he));
+					S_cell_class_in(aTHX_ p, f, &HeVAL(he));
 			}
 		if (keep) {
 			/*1 and 2 are the references this function holds, href and the
@@ -18922,7 +19432,7 @@ static bool S_rowskip_ask(pTHX_ SV *cb, UV ix){ //cb not restrict: the sub it ca
 	XPUSHs(sv_2mortal(newSVuv(ix)));
 	PUTBACK;
 	{
-		const I32 n = call_sv(cb, G_SCALAR);
+		const I32 n = call_user_sv(aTHX_ cb, G_SCALAR);
 		SPAGAIN;
 		if (n >= 1) {
 			SV *const res = POPs; //popped first: before 5.18 SvTRUE() reads its argument more than once
@@ -19049,7 +19559,7 @@ releases it, and whatever cells it still holds, on the unwind.*/
 		PUSHMARK(SP);
 		XPUSHs(sv_2mortal(newRV_noinc((SV*)row)));
 		PUTBACK;
-		call_sv(w->callback, G_DISCARD); //may die: w->row is NULL, nothing leaks
+		call_user_sv(aTHX_ w->callback, G_DISCARD); //may die: w->row is NULL, nothing leaks
 		FREETMPS;
 		LEAVE;
 		w->row = newAV();
@@ -23602,7 +24112,7 @@ static int cs_code_cmp(pTHX_ void *vctx, size_t i, size_t j) {
 	PUSHMARK(SP);
  // sort comparators read $a/$b, not @_, so we push no arguments
 	PUTBACK;
-	count = call_sv((SV *)c->cv, G_SCALAR);
+	count = call_user_sv(aTHX_ (SV *)c->cv, G_SCALAR);
 	SPAGAIN;
 	if (count > 0) {
 		/*POPs has a side effect (sp--) and SvNV is a macro that may
@@ -23732,7 +24242,7 @@ static bool cs_row_touches_undef(pTHX_ cs_code_ctx *c, size_t i) {
 		SAVEFREESV(PL_warnhook);
 	}
 	PUSHMARK(SP);
-	int count = call_sv((SV *)c->cv, G_SCALAR | G_NOARGS | G_EVAL);
+	int count = call_user_sv(aTHX_ (SV *)c->cv, G_SCALAR | G_NOARGS | G_EVAL);
 	SPAGAIN;
 	/*A row the comparator cannot even compare with itself is unordered: `<=>`
 	answers undef when either side is NaN.  It goes last with the undef rows,
@@ -30698,11 +31208,14 @@ static void grid_label_index(pTHX_ grid *restrict G, size_t r, size_t i) {
 	G->labs[r].type = GT_NUMBER;
 }
 /*A header: column j's, or the label column's when j is ncol. A header is
-prepared as a cell is -- escaped and cut -- and painted as a hash key
-whatever it holds.*/
+escaped as a cell is, but never cut, since two long names cut alike could not
+be told apart, and is painted as a hash key whatever it holds.*/
 static void grid_head_sv(pTHX_ grid *restrict G, size_t j, SV *name) {
 	grid_cell *restrict h = j < G->ncol ? &G->heads[j] : &G->lab_head;
+	const size_t maxw = G->maxw;
+	G->maxw = 0; //0 = any width
 	(void)grid_cell_sv(aTHX_ G, h, name, NULL);
+	G->maxw = maxw;
 	h->type = GT_HASH;
 }
 /*The escape sequence that turns one color on, as a mortal SV, or NULL for
@@ -30720,6 +31233,7 @@ static SV *grid_sgr(pTHX_ SV *spec) { //no restrict: perl's
 		{ "bright_cyan", 96 }, { "bright_white", 97 },
 	};
 	if (!spec) return NULL;
+	SvGETMAGIC(spec); //a tied color, or one from a tied hash, has no value before this
 	spec = sv_fetched(aTHX_ spec);
 	if (!SvOK(spec)) return NULL;
 	STRLEN l;
@@ -30818,6 +31332,7 @@ static void grid_setup(pTHX_ grid *restrict G, const char *restrict fn, const gr
 		HV *env = get_hv("ENV", 0);
 		SV **c = env ? hv_fetchs(env, "COLUMNS", 0) : NULL;
 		size_t tw;
+		if (c) SvGETMAGIC(*c);
 		if (c && view_uint_arg(aTHX_ sv_fetched(aTHX_ *c), &tw, TRUE)) G->tw = tw;
 	}
 	if (a->colors && SvTRUE(a->colors)
@@ -30831,7 +31346,7 @@ static void grid_setup(pTHX_ grid *restrict G, const char *restrict fn, const gr
 		G->color = 0;
 		if (!quiet) {
 			IO *io = (a->to && SvOK(a->to)) ? sv_2io(a->to)
-			       : GvIO(gv_fetchpvs("STDOUT", GV_ADD, SVt_PVIO));
+			       : PL_defoutgv ? GvIO(PL_defoutgv) : NULL; //the selected handle, where grid_print() writes
 			G->color = io_is_tty(aTHX_ io);
 		}
 	} else G->color = cBOOL(SvTRUE(a->color));
@@ -30853,8 +31368,11 @@ static void grid_setup(pTHX_ grid *restrict G, const char *restrict fn, const gr
 		static const char *const dflt[GT_N] = { "bright_cyan", "magenta", "bright_white", "bright_red", "bright_blue", "bright_yellow" };
 		HV *over = (a->colors && SvTRUE(a->colors)) ? (HV *)SvRV(a->colors) : NULL;
 		for (unsigned short int t = 0; t < GT_N; t++) {
-			//a key that is there wins even when its value is undef, which is no color
-			SV **u = over ? hv_fetch(over, name[t], (I32)strlen(name[t]), 0) : NULL;
+			/*A key that is there wins even when its value is undef, which is no
+			color. exists is asked first: a tied hash hands out a value for any
+			key, and a restricted one croaks at a key it does not allow.*/
+			const I32 nl = (I32)strlen(name[t]);
+			SV **u = over && hv_exists(over, name[t], nl) ? hv_fetch(over, name[t], nl, 0) : NULL;
 			G->sgr[t] = grid_sgr(aTHX_ u ? *u : sv_2mortal(newSVpv(dflt[t], 0)));
 		}
 	}
@@ -30986,7 +31504,7 @@ static void grid_print(pTHX_ const char *restrict fn, SV *to, SV *str) {
 		XPUSHs(SvTIED_obj(MUTABLE_SV(io), mg));
 		XPUSHs(str);
 		PUTBACK;
-		call_method("PRINT", G_DISCARD);
+		call_user_sv(aTHX_ sv_2mortal(newSVpvs("PRINT")), G_DISCARD | G_METHOD); //call_method(), on its own stack
 		FREETMPS;
 		LEAVE;
 		return;
@@ -31033,7 +31551,7 @@ PERL_STATIC_INLINE SV *view_av_cell(pTHX_ AV *av, IV k) {
 }
 PERL_STATIC_INLINE SV *view_hv_cell(pTHX_ HV *hv, SV *key) {
 	if (!hv) return NULL;
-	HE *he = hv_fetch_ent(hv, key, 0, 0);
+	HE *he = wt_fetch(aTHX_ hv, key); //a restricted row that does not allow the key has no such cell
 	return he ? HeVAL(he) : NULL;
 }
 /*Two hash keys in the order sv_cmp() puts the strings in, which is the order
@@ -31585,8 +32103,8 @@ static SV *agc_reduce(pTHX_ short int code, SV *f, CV *const *xs, AV *cells, AV 
 		PUSHMARK(SP);
 		XPUSHs(sv_2mortal(newRV_inc((SV *)(code == AGC_CODEREF ? cells : def))));
 		PUTBACK;
-		const I32 got = call_sv(code == AGC_CODEREF ? f : (SV *)xs[code],
-		                        G_SCALAR | (trap ? G_EVAL : 0));
+		const I32 got = code == AGC_CODEREF ? call_user_sv(aTHX_ f, G_SCALAR)
+		              : call_sv((SV *)xs[code], G_SCALAR | (trap ? G_EVAL : 0));
 		SPAGAIN;
 		SV *r = NULL;
 		if (!trap || !SvTRUE(ERRSV)) r = newSVsv(got > 0 ? TOPs : &PL_sv_undef);
@@ -31658,17 +32176,6 @@ static short int agc_code(pTHX_ SV *f) { // no restrict: perl-managed
 	for (unsigned short int c = 0; c < AGC_NNAMED; c++)
 		if (strEQ(p, agc_name[c])) return (short int)c;
 	return -1;
-}
-
-/*A number SV with the value perl's `0 + $x` gives, for a cell already found
-to look like a number, worked out on scratch so that no number is cached on
-the caller's cell.  pp_add() makes an integer of an operand that SvIV() finds
-to be one exactly, and an NV of anything else; so does this.*/
-static SV *fr_numify(pTHX_ SV *x, SV *scratch) { // no restrict: perl-managed
-	sv_setsv_nomg(scratch, x);
-	if (!SvIOK(scratch)) (void)SvIV(scratch);
-	if (SvIOK(scratch)) return SvIsUV(scratch) ? newSVuv(SvUVX(scratch)) : newSViv(SvIVX(scratch));
-	return newSVnv(SvNV(scratch));
 }
 
 /*The text of a defined cell, as a hash key would take it, through scratch
@@ -31746,6 +32253,261 @@ static SV *fr_he_lookup(pTHX_ HV *hv, HE *he) { // no restrict: perl-managed
 	}
 	p = hv_fetch(hv, HeKEY(he), HeKUTF8(he) ? -(I32)HeKLEN(he) : (I32)HeKLEN(he), 0);
 	return p ? *p : NULL;
+}
+
+/*table_one() once its arguments are checked: _table_one_xs() below and these
+helpers.  Up to 0.3424 the whole of it was perl; from 0.3425 to 0.3508 the
+pass over each column was _t1_col(), which made an SV of every number and gave
+them back to the perl, which took each group's mean() and sd() and ran its
+test.  Now the numbers stay NVs: the means, sds, percentages and the t and F
+tests are worked out here, and only the rank tests, the aov() fallback and the
+chi-squared test go back to the perl (_t1_cont_p(), _t1_cat_p()).  Changes
+(0.3508) has the times and memory before and after.  t1_ is for table_one.*/
+
+/*The cell of row r in the column being read.  kind: 1 = AoH, 2 = HoH, 3 =
+AoA, 4 = HoA.  rows are the frame's rows as fr_rows() holds them, col the
+HoA column (NULL for none), k the column's key and pos its position in an AoA
+row, which table_one() has checked is one of colnames()' 0 .. m - 1.  Its get
+magic has run.*/
+static SV *t1_cell(pTHX_ IV kind, SV *const *rows, AV *col, const fr_key *restrict k, IV pos, SSize_t r) { // no restrict on rows, col: perl-managed
+	SV *c;
+	if (kind == 4) c = col ? av_at(aTHX_ col, r) : NULL;
+	else if (kind != 3) return fr_hv_cell(aTHX_ (HV *)rows[r], k);
+	else c = av_at(aTHX_ (AV *)rows[r], pos);
+	if (c) SvGETMAGIC(c);
+	return c;
+}
+
+/*The column name of the HoA hoa, held, or NULL when its value is not an
+array (by ref(), as perl's `ref $v eq 'ARRAY'` and rownames() see it), which
+reads as a column of undef.  A flat hash, one with no array among its values,
+is one row of scalars, as rownames(), view() and write_table() have it: its
+column is then a one-element copy of the value.*/
+static AV *t1_hoa_col(pTHX_ HV *hoa, SV *name, bool flat) { // no restrict: perl-managed
+	HE *he = hv_fetch_ent(hoa, name, 0, 0);
+	SV *e = he ? HeVAL(he) : NULL;
+	if (!e) return NULL;
+	SvGETMAGIC(e);
+	if (flat) {
+		AV *a = (AV *)sv_2mortal((SV *)newAV());
+		SV *c = newSV(0);
+		av_push(a, c);
+		sv_setsv_nomg(c, e);
+		return a;
+	}
+	if (ref_named(aTHX_ e, SVt_PVAV, "ARRAY") && SvTYPE(SvRV(e)) == SVt_PVAV)
+		return (AV *)sv_hold(aTHX_ SvRV(e));
+	return NULL;
+}
+
+/*perl's `0 + $cell`, for a cell already found to look like a number, as the
+NV that mean() reads from it, worked out on scratch so that no number is
+cached on the caller's cell.  pp_add() makes an integer of an operand that
+SvIV() finds to be one exactly, and an NV of anything else, and sv_plain_nv()
+reads either as an NV; so does this.*/
+static NV t1_num(pTHX_ SV *x, SV *scratch) { // no restrict: perl-managed
+	/*A plain number with one public numeric flag comes out as itself, so its
+	value is read without the copy: an NV that SvIV() would find to be an
+	integer has that integer's value.*/
+	const U32 f = SvFLAGS(x);
+	if (!(f & (SVs_GMG | SVf_ROK))) {
+		if ((f & (SVf_NOK | SVf_IOK)) == SVf_NOK) return SvNVX(x);
+		if ((f & (SVf_NOK | SVf_IOK)) == SVf_IOK) return SvIsUV(x) ? (NV)SvUVX(x) : (NV)SvIVX(x);
+	}
+	sv_setsv_nomg(scratch, x);
+	if (!SvIOK(scratch)) (void)SvIV(scratch);
+	if (SvIOK(scratch)) return SvIsUV(scratch) ? (NV)SvUVX(scratch) : (NV)SvIVX(scratch);
+	return SvNV(scratch);
+}
+
+/*out = "mean (sd)" of the n values x[] at digits places, as the perl made it
+from mean() and sd(): the sd of one value is 0, and no values are "".  tmp is
+scratch.*/
+static void t1_set_mean_sd(pTHX_ SV *out, const NV *restrict x, size_t n, SV *digits, SV *tmp) { // no restrict on out, digits, tmp: perl-managed
+	if (!n) {
+		sv_setpvs(out, "");
+		return;
+	}
+	const NV mean = nv_buf_mean(x, n);
+	sv_set_nv_even(aTHX_ out, 'f', digits, mean);
+	sv_set_nv_even(aTHX_ tmp, 'f', digits, n > 1 ? nv_buf_sd(x, n, mean) : 0.0);
+	sv_catpvs(out, " (");
+	sv_catsv(out, tmp);
+	sv_catpvs(out, ")");
+}
+
+/*out = "cnt (pct%)" for cnt of tot rows, at pdig places.  tot is never 0:
+each group, and the frame, has a row for each level counted.  The percentage
+is perl's 100 * $cnt / $tot: both products are exact below 2**53, so the one
+division rounds as perl's did.*/
+static void t1_set_count(pTHX_ SV *out, size_t cnt, size_t tot, SV *pdig, SV *tmp) { // no restrict: perl-managed
+	sv_set_nv_even(aTHX_ tmp, 'f', pdig, (NV)cnt * 100.0 / (NV)tot);
+	sv_setpvf(out, "%" UVuf " (%" SVf "%%)", (UV)cnt, SVfARG(tmp));
+}
+
+/*Call the perl sub name with arg and, unless NULL, arg2, for a (p-value,
+test) pair, and set *p and *test to new copies of the two (undef where it
+returned less).*/
+static void t1_call_p(pTHX_ const char *restrict name, SV *arg, SV *arg2, SV **restrict p, SV **restrict test) { // no restrict on arg, arg2: perl-managed
+	dSP;
+	ENTER;
+	SAVETMPS;
+	PUSHMARK(SP);
+	XPUSHs(arg);
+	if (arg2) XPUSHs(arg2);
+	PUTBACK;
+	const I32 n = call_pv(name, G_ARRAY);
+	SPAGAIN;
+	SV *got[2] = { NULL, NULL }; // the first two values returned
+	for (I32 i = n - 1; i >= 0; i--) {
+		SV *v = POPs;
+		if (i < 2) got[i] = v;
+	}
+	*p = got[0] ? newSVsv(got[0]) : newSV(0);
+	*test = got[1] ? newSVsv(got[1]) : newSV(0);
+	PUTBACK;
+	FREETMPS;
+	LEAVE;
+}
+
+/*The p-value of Welch's t_test(x, y) over the nx and ny values x[] and y[],
+in *p; FALSE where t_test() dies, which leaves the row with no test.  A NaN is
+dropped, as t_test_collect() drops it.*/
+static bool t1_welch_p(pTHX_ const NV *restrict x, size_t nx_raw, const NV *restrict y, size_t ny_raw, NV *restrict p) {
+	NV *buf;
+	Newx(buf, nx_raw > ny_raw ? nx_raw : ny_raw, NV); // both are at least 1
+	SAVEFREEPV(buf);
+	size_t nx = 0; // values kept, read after the loop
+	for (size_t i = 0; i < nx_raw; i++) if (!nv_isnan(x[i])) buf[nx++] = x[i];
+	if (nx < 2) return FALSE;
+	NV mean_x, lo_x, sd_x, mean_y, lo_y, sd_y;
+	t_test_moments(buf, nx, &mean_x, &lo_x, &sd_x);
+	size_t ny = 0; // values kept, read after the loop
+	for (size_t i = 0; i < ny_raw; i++) if (!nv_isnan(y[i])) buf[ny++] = y[i];
+	if (ny < 2) return FALSE;
+	t_test_moments(buf, ny, &mean_y, &lo_y, &sd_y);
+	NV std_err, df;
+	t_two_sample_se(nx, sd_x, ny, sd_y, FALSE, &std_err, &df);
+	if (!t_se_resolved(std_err, nv_fmax(nv_fabs(mean_x), nv_fabs(mean_y)))) return FALSE;
+	const NV t = ((mean_x - mean_y) + (lo_x - lo_y)) / std_err;
+	*p = get_t_pvalue(t, df, "two.sided");
+	return TRUE;
+}
+
+/*The p-value of oneway_test(\@groups, var_equal => 1) over the k groups of
+byg[], group g being byg[off[g] .. off[g + 1] - 1], in *p; FALSE where
+oneway_test() dies, on a group left with fewer than two values once its NaNs
+are dropped (owt_cell()).*/
+static bool t1_anova_p(pTHX_ const NV *restrict byg, const size_t *restrict off, size_t k, NV *restrict p) {
+	NV *flat;
+	size_t *sizes;
+	Newx(flat, off[k] - off[0], NV); // off[k] > off[0]: every group has values
+	SAVEFREEPV(flat);
+	Newx(sizes, k, size_t);
+	SAVEFREEPV(sizes);
+	size_t m = 0; // values kept so far
+	for (size_t g = 0; g < k; g++) {
+		sizes[g] = 0;
+		for (size_t i = off[g]; i < off[g + 1]; i++) {
+			if (nv_isnan(byg[i])) continue;
+			flat[m++] = byg[i];
+			sizes[g]++;
+		}
+		if (sizes[g] < 2) return FALSE;
+	}
+	*p = c_oneway_test(flat, sizes, k, TRUE).p_value;
+	return TRUE;
+}
+
+/*A continuous variable's p-value and test label, as new SVs (undef when no
+test can run), for its ng groups, group g's values being byg[off[g] ..
+off[g + 1] - 1].  Groups with no values take no part.  With two left the
+test is Welch's t test, with more a one-way ANOVA, worked out here; the rank
+tests, and the ANOVA when a group has one value, which oneway_test() refuses
+and aov() takes, are _t1_cont_p()'s.*/
+static void t1_cont_p(pTHX_ const NV *restrict byg, const size_t *restrict off, size_t ng, bool nonpar, SV **restrict p, SV **restrict test) {
+	size_t used = 0; // groups with a value
+	bool single = FALSE; // some group has exactly one
+	size_t pick[2] = { 0, 0 }; // the first two groups with a value
+	for (size_t g = 0; g < ng; g++) {
+		const size_t n = off[g + 1] - off[g];
+		if (!n) continue;
+		if (used < 2) pick[used] = g;
+		used++;
+		if (n == 1) single = TRUE;
+	}
+	if (used < 2) {
+		*p = newSV(0);
+		*test = newSV(0);
+		return;
+	}
+	if (!nonpar && (used == 2 || !single)) {
+		NV pv = 0.0;
+		bool ok; // the test ran
+		if (used == 2) {
+			ok = t1_welch_p(aTHX_ byg + off[pick[0]], off[pick[0] + 1] - off[pick[0]],
+			                byg + off[pick[1]], off[pick[1] + 1] - off[pick[1]], &pv);
+		} else {
+			/*The groups with values, packed: an empty group would be a group
+			of none to oneway_test(), which the perl never passed it.*/
+			size_t *o2;
+			Newx(o2, used + 1, size_t);
+			SAVEFREEPV(o2);
+			NV *packed;
+			Newx(packed, off[ng], NV);
+			SAVEFREEPV(packed);
+			size_t k = 0, m = 0; // groups and values packed so far
+			o2[0] = 0;
+			for (size_t g = 0; g < ng; g++) {
+				if (off[g + 1] == off[g]) continue;
+				for (size_t i = off[g]; i < off[g + 1]; i++) packed[m++] = byg[i];
+				o2[++k] = m;
+			}
+			ok = t1_anova_p(aTHX_ packed, o2, k, &pv);
+		}
+		*p = ok ? newSVnv(pv) : newSV(0);
+		*test = ok ? newSVpv(used == 2 ? "t-test" : "anova", 0) : newSV(0);
+		return;
+	}
+	AV *groups = (AV *)sv_2mortal((SV *)newAV());
+	for (size_t g = 0; g < ng; g++) {
+		AV *a = newAV();
+		av_push(groups, newRV_noinc((SV *)a));
+		for (size_t i = off[g]; i < off[g + 1]; i++) av_push(a, newSVnv(byg[i]));
+	}
+	t1_call_p(aTHX_ "Stats::LikeR::_t1_cont_p", sv_2mortal(newRV_inc((SV *)groups)),
+	          nonpar ? &PL_sv_yes : &PL_sv_no, p, test);
+}
+
+/*One level of a categorical variable, for the sort: its key, its index in
+the counts, and its numeric value as perl's <=> takes it.*/
+typedef struct {
+	SV *k;
+	size_t id;
+	NV nv;
+	IV iv;
+	UV uv;
+	short int ik; // 0 = compared as the NV, 1 = as the IV, 2 = as the UV (above IV_MAX)
+} t1_level;
+
+/*Perl's `$a <=> $b || $a cmp $b` over levels that look like numbers and are
+not NaN: as integers when both are (pp_ncmp() compares two integers exactly),
+and otherwise as NVs.  qsort() hands a comparator no context, hence dTHX.*/
+static int t1_level_num_cmp(const void *a, const void *b) {
+	dTHX;
+	const t1_level *x = (const t1_level *)a, *y = (const t1_level *)b;
+	int c;
+	if (x->ik && y->ik) {
+		if (x->ik == 2 && y->ik == 2) c = x->uv < y->uv ? -1 : x->uv > y->uv;
+		else if (x->ik == 2 || y->ik == 2) c = x->ik == 2 ? 1 : -1;
+		else c = x->iv < y->iv ? -1 : x->iv > y->iv;
+	} else c = x->nv < y->nv ? -1 : x->nv > y->nv;
+	return c ? c : sv_cmp(x->k, y->k);
+}
+//perl's `sort` of the levels: sv_cmp().
+static int t1_level_str_cmp(const void *a, const void *b) {
+	dTHX;
+	return sv_cmp(((const t1_level *)a)->k, ((const t1_level *)b)->k);
 }
 
 MODULE = Stats::LikeR  PACKAGE = Stats::LikeR
@@ -32188,9 +32950,11 @@ view(...)
 			if (ucols) {
 				for (SSize_t i = 0; i <= AvFILLp(ucols); i++) {
 					SV *c = AvARRAY(ucols)[i];
-					if (!SvOK(c) || !looks_like_number(c))
+					const NV at = SvOK(c) && looks_like_number(c) ? SvNV(c) : NV_NAN;
+					//a whole number an IV holds; -(NV)IV_MIN is IV_MAX + 1, which every NV holds exactly
+					if (!(at >= (NV)IV_MIN && at < -(NV)IV_MIN) || at != nv_floor(at))
 						usage_croak(aTHX_ "view", "'cols' must hold column indices for an AoA");
-					if (has_lc && SvNV(c) == (NV)lc) continue;
+					if (has_lc && at == (NV)lc) continue;
 					idx[ncol++] = SvIV(c);
 					av_push(cols, SvREFCNT_inc_simple_NN(c));
 				}
@@ -32287,12 +33051,14 @@ view(...)
 		} else if (vt == 2) {
 			kind = "HoH";
 			total = (UV)nkeys;
-			AV *rk = view_first_keys(aTHX_ hv, n < nkeys ? n : nkeys); //the rows shown, by key
-			show = (size_t)(AvFILLp(rk) + 1); //a tied hash may have given fewer keys than it counted
+			//the rows shown, by key, or the first when none is, to read the columns off
+			AV *rk = view_first_keys(aTHX_ hv, !n ? 1 : n < nkeys ? n : nkeys);
+			const size_t scan = (size_t)(AvFILLp(rk) + 1); //a tied hash may have given fewer keys than it counted
+			show = n ? scan : 0;
 			AV *cols = ucols;
-			if (!cols) { //every key of the shown rows, sorted
+			if (!cols) { //every key of the scanned rows, sorted
 				HV *seen = (HV *)sv_2mortal((SV *)newHV());
-				for (size_t r = 0; r < show; r++) {
+				for (size_t r = 0; r < scan; r++) {
 					ENTER; SAVETMPS;
 					HV *row = (HV *)view_container(aTHX_ view_hv_cell(aTHX_ hv, AvARRAY(rk)[r]), SVt_PVHV, "HASH");
 					if (row) view_keys_into(aTHX_ seen, row);
@@ -33862,120 +34628,378 @@ _numeric_cells(src, kind, key)
 	PUSHs(sv_2mortal(nn));
 }
 
- # table_one()'s pass over one variable.  src: kind 1, the rows as hashes;
- # kind 3, the rows as arrays, col then a position; kind 4, the HoA column
- # itself (undef when there is none).  gidx: each row's group of ng; R rows.
- # type: 'continuous', 'categorical', or undef to decide as _t1_classify()
- # does.  Returns [ type, \@numbers_by_group, \@numbers ] for a continuous
- # variable, each number `0 + $cell`, and [ type, \@counts_by_group ] for a
- # categorical one, each count a hash of level => rows, undef counted as 'NA'.
+ # table_one() once its arguments are checked: the list of rows it returns.
+ # shape: 1 = AoH, 2 = HoH, 3 = AoA, 4 = HoA.  by: the group column, undef for
+ # none.  vars: the variables, positions for an AoA.  types: variable =>
+ # 'continuous' or 'categorical', checked; a variable it does not name is
+ # continuous when every defined cell looks like a number and one is defined.
+ # digits, pdig: the places of a mean and sd, and of a percentage.  See
+ # t1_cell() and the helpers after it.
 SV *
-_t1_col(src, kind, col, gidx, ng, R, type)
-	SV *src
-	IV kind
-	SV *col
-	SV *gidx
-	IV ng
-	IV R
-	SV *type
+_table_one_xs(df, shape, by, vars, types, nonpar, digits, pdig)
+	SV *df
+	IV shape
+	SV *by
+	SV *vars
+	SV *types
+	IV nonpar
+	SV *digits
+	SV *pdig
   PREINIT:
 	SV *retval;
   CODE:
 {
 	ENTER;
 	SAVETMPS;
-	AV *sa = SvROK(src) ? (AV *)SvRV(src) : NULL;
-	AV *ga = (AV *)SvRV(gidx);
-	SV **cells; //row r's defined cell, NULL for undef or none
-	Newx(cells, R > 0 ? R : 1, SV *);
-	SAVEFREEPV(cells);
-	/*A reference to every defined cell in cells[]: a magical cell's copy, so it
-	is FETCHed once, and a plain cell itself, so that a later cell's FETCH that
-	clears the frame cannot free it.  Up to 0.3504 plain cells were borrowed,
-	and such a FETCH made perl panic "attempt to copy freed scalar"
-	(t/tied_cell.borrowed_after_fetch.t).*/
-	AV *keep = (AV *)sv_2mortal((SV *)newAV());
-	fr_key k;
-	IV pos = 0; //kind 3: the column's position
-	if (kind == 1) fr_key_init(aTHX_ &k, col);
-	else if (kind == 3) pos = SvIV(col);
-	for (SSize_t r = 0; r < R; r++) {
-		SV *c = NULL;
-		if (kind == 4) {
-			c = sa ? av_at(aTHX_ sa, r) : NULL;
-			if (c) SvGETMAGIC(c);
-		} else {
-			SV *e = sa ? av_at(aTHX_ sa, r) : NULL;
+	df = frame_untied(aTHX_ df, UNTIE_ROWS | UNTIE_COLS);
+	AV *va = (AV *)SvRV(vars);
+	HV *th = SvROK(types) ? (HV *)SvRV(types) : NULL;
+	SV **rows = NULL; //AoH, HoH, AoA: each row, held
+	HV *hoa = NULL; //HoA: the frame
+	bool flat = FALSE; //HoA: no value is an array, so the hash is one row
+	SSize_t R = 0;
+	if (shape == 1 || shape == 3) {
+		R = fr_rows(aTHX_ (AV *)SvRV(df), shape == 3 ? SVt_PVAV : SVt_PVHV, TRUE, "table_one", &rows);
+	} else if (shape == 2) {
+		HV *src = (HV *)SvRV(df);
+		AV *keys = fr_sorted_keys(aTHX_ src);
+		R = AvFILLp(keys) + 1;
+		Newx(rows, R > 0 ? R : 1, SV *);
+		SAVEFREEPV(rows);
+		for (SSize_t i = 0; i < R; i++) {
+			HE *he = hv_fetch_ent(src, AvARRAY(keys)[i], 0, 0);
+			SV *e = he ? HeVAL(he) : NULL;
 			if (e) SvGETMAGIC(e);
-			const svtype want = kind == 1 ? SVt_PVHV : SVt_PVAV;
-			if (!e || !SvROK(e) || SvTYPE(SvRV(e)) != want)
-				croak("table_one: row %" IVdf " is not %s reference", (IV)r,
-				      kind == 1 ? "a HASH" : "an ARRAY");
-			if (kind == 1) {
-				c = fr_hv_cell(aTHX_ (HV *)SvRV(e), &k);
-			} else {
-				AV *ra = (AV *)SvRV(e);
-				const IV p = pos < 0 ? pos + av_len(ra) + 1 : pos;
-				c = av_at(aTHX_ ra, p);
-				if (c) SvGETMAGIC(c);
-			}
-		}
-		if (c && SvGMAGICAL(c)) {
-			SV *cp = newSV(0);
-			av_push(keep, cp);
-			sv_setsv_nomg(cp, c);
-			c = cp;
-		} else if (c && SvOK(c)) {
-			av_push(keep, SvREFCNT_inc_simple_NN(c));
-		}
-		cells[r] = c && SvOK(c) ? c : NULL;
-	}
-	bool cont; // TRUE = continuous
-	if (SvOK(type)) {
-		cont = strEQ(SvPV_nolen(type), "continuous");
-	} else {
-		bool any = 0; // a defined cell was seen
-		cont = 1;
-		for (SSize_t r = 0; r < R && cont; r++) {
-			if (!cells[r]) continue;
-			if (!fr_lln(aTHX_ cells[r])) cont = 0;
-			any = 1;
-		}
-		if (!any) cont = 0;
-	}
-	AV *res = newAV();
-	retval = sv_2mortal(newRV_noinc((SV *)res));
-	av_push(res, newSVpv(cont ? "continuous" : "categorical", 0));
-	AV *per = newAV();
-	av_push(res, newRV_noinc((SV *)per));
-	SV **grp; //group g's array (continuous) or hash (categorical)
-	Newx(grp, ng > 0 ? ng : 1, SV *);
-	SAVEFREEPV(grp);
-	for (IV g = 0; g < ng; g++) {
-		grp[g] = cont ? (SV *)newAV() : (SV *)newHV();
-		av_push(per, newRV_noinc(grp[g]));
-	}
-	SV *scratch = sv_newmortal();
-	if (cont) {
-		AV *all = newAV();
-		av_push(res, newRV_noinc((SV *)all));
-		for (SSize_t r = 0; r < R; r++) {
-			SV *c = cells[r];
-			if (!c || !fr_lln(aTHX_ c)) continue;
-			SV *num = fr_numify(aTHX_ c, scratch);
-			av_push((AV *)grp[SvIV(av_at(aTHX_ ga, r))], num);
-			av_push(all, SvREFCNT_inc_simple_NN(num)); //read only, so shared with the group's
+			if (!e || !SvROK(e) || SvTYPE(SvRV(e)) != SVt_PVHV)
+				croak("table_one: row '%" SVf "' is not a HASH reference", SVfARG(AvARRAY(keys)[i]));
+			rows[i] = sv_hold(aTHX_ SvRV(e));
 		}
 	} else {
+		hoa = (HV *)SvRV(df);
+		bool any_col = FALSE; //a value is an array by ref(); one blessed into ARRAY that is not one has no rows
+		bool any = FALSE; //the hash has a key
+		ITER_KEEP_BEGIN(hoa);
+		hv_iterinit(hoa);
+		for (HE *he; (he = hv_iternext(hoa)) != NULL; ) {
+			SV *v = HeVAL(he); //hoa is plain: frame_untied()
+			SvGETMAGIC(v);
+			any = TRUE;
+			if (!ref_named(aTHX_ v, SVt_PVAV, "ARRAY")) continue;
+			any_col = TRUE;
+			if (SvTYPE(SvRV(v)) != SVt_PVAV) continue;
+			const SSize_t l = av_len((AV *)SvRV(v)) + 1;
+			if (l > R) R = l;
+		}
+		ITER_KEEP_END;
+		if (any && !any_col) {
+			flat = TRUE;
+			R = 1;
+		}
+	}
+	const bool have_by = cBOOL(SvOK(by));
+	SV *scratch = sv_newmortal(), *tmp = sv_newmortal();
+	/*The groups: their labels in perl's string order, each row's group (NULL
+	without by, when every row is in the one group 'Overall'), and their sizes.
+	A row's label is its cell's text, and 'NA' for an undef cell or none.  The
+	by column is read once, before any variable.*/
+	AV *gkeys;
+	size_t *rg = NULL;
+	if (have_by) {
+		HV *seen = (HV *)sv_2mortal((SV *)newHV()); //label => the order it was first seen in
+		Newx(rg, R > 0 ? R : 1, size_t);
+		SAVEFREEPV(rg);
+		fr_key k;
+		IV pos = 0; //AoA: the column's position
+		AV *col = NULL; //HoA: the column
+		if (shape == 1 || shape == 2) fr_key_init(aTHX_ &k, by);
+		else if (shape == 3) pos = SvIV(by);
+		else col = t1_hoa_col(aTHX_ hoa, by, flat);
+		IV nseen = 0;
 		for (SSize_t r = 0; r < R; r++) {
-			SV *c = cells[r];
+			SV *c = t1_cell(aTHX_ shape, rows, col, &k, pos, r);
 			const char *p = "NA";
 			I32 kl = 2;
-			if (c) p = fr_key_text(aTHX_ c, scratch, &kl);
-			SV **e = hv_fetch((HV *)grp[SvIV(av_at(aTHX_ ga, r))], p, kl, 1);
-			if (SvIOK(*e)) SvIV_set(*e, SvIVX(*e) + 1);
-			else sv_setiv(*e, 1);
+			if (c && SvOK(c)) p = fr_key_text(aTHX_ c, scratch, &kl);
+			SV **e = hv_fetch(seen, p, kl, 1);
+			if (!SvOK(*e)) sv_setiv(*e, nseen++);
+			rg[r] = (size_t)SvIVX(*e);
 		}
+		gkeys = fr_sorted_keys(aTHX_ seen);
+		const size_t ng0 = (size_t)(AvFILLp(gkeys) + 1);
+		size_t *remap; //first-seen order => sorted order
+		Newx(remap, ng0 > 0 ? ng0 : 1, size_t);
+		SAVEFREEPV(remap);
+		for (size_t g = 0; g < ng0; g++) {
+			HE *he = hv_fetch_ent(seen, AvARRAY(gkeys)[g], 0, 0);
+			remap[SvIVX(HeVAL(he))] = g;
+		}
+		for (SSize_t r = 0; r < R; r++) rg[r] = remap[rg[r]];
+		/*Each group is a key of every output row, beside these: a group named
+		'test' was overwritten by the label 't-test', and one named 'Overall'
+		overwrote the column summarizing every row.*/
+		static const char *const fixed[] = { "variable", "level", "type", "p_value", "test", "Overall" };
+		SV *clash = NULL; //the clashing names, joined
+		for (size_t g = 0; g < ng0; g++) {
+			STRLEN l;
+			const char *s = SvPV(AvARRAY(gkeys)[g], l);
+			for (unsigned short int f = 0; f < sizeof(fixed) / sizeof(fixed[0]); f++) {
+				if (l != strlen(fixed[f]) || memNE(s, fixed[f], l)) continue;
+				if (clash) sv_catpvs(clash, "', '");
+				else clash = sv_2mortal(newSVpvs(""));
+				sv_catsv(clash, AvARRAY(gkeys)[g]);
+			}
+		}
+		if (clash)
+			croak("table_one: the '%" SVf "' column has a group named '%" SVf
+			      "', which is also the name of an output column\n", SVfARG(by), SVfARG(clash));
+	} else {
+		gkeys = (AV *)sv_2mortal((SV *)newAV());
+		av_push(gkeys, newSVpvs("Overall"));
+	}
+	const size_t ng = (size_t)(AvFILLp(gkeys) + 1);
+	size_t *gsize; //rows in each group
+	Newxz(gsize, ng > 0 ? ng : 1, size_t);
+	SAVEFREEPV(gsize);
+	if (rg) for (SSize_t r = 0; r < R; r++) gsize[rg[r]]++;
+	else gsize[0] = (size_t)R;
+	const bool test = have_by && ng >= 2; //each variable gets a p-value and a test label
+	AV *out = newAV();
+	retval = sv_2mortal(newRV_noinc((SV *)out));
+	const SSize_t nvar = av_len(va) + 1;
+	for (SSize_t vi = 0; vi < nvar; vi++) {
+		ENTER; //this variable's buffers and held cells go at its LEAVE
+		SAVETMPS;
+		SV *v = av_at(aTHX_ va, vi);
+		if (!v) v = &PL_sv_undef;
+		SV *type = NULL;
+		if (th) {
+			HE *he = hv_fetch_ent(th, v, 0, 0);
+			if (he) type = HeVAL(he);
+		}
+		fr_key k;
+		IV pos = 0; //AoA: the column's position
+		AV *col = NULL; //HoA: the column, NULL for none, every cell of which is undef
+		if (shape == 1 || shape == 2) fr_key_init(aTHX_ &k, v);
+		else if (shape == 3) pos = SvIV(v);
+		else col = t1_hoa_col(aTHX_ hoa, v, flat);
+		/*What the pass over the cells leaves: the column's numbers in row order
+		(continuous) or each row's level (categorical), and which rows hold a
+		number.  The cells themselves are held in an inner scope, let go before
+		anything else is built.*/
+		HV *lev = (HV *)sv_2mortal((SV *)newHV()); //categorical: level => its number, in the order first seen
+		IV nlev_iv = 0; //levels in lev
+		char *vbuf; //continuous: an NV per number; categorical: a size_t per row, its level
+		Newx(vbuf, (R > 0 ? (size_t)R : 1) * (sizeof(NV) > sizeof(size_t) ? sizeof(NV) : sizeof(size_t)), char);
+		SAVEFREEPV(vbuf);
+		unsigned char *num; //fr_lln() of row r's cell: 0 = not asked yet or undef, 1 = no, 2 = yes
+		Newxz(num, R > 0 ? R : 1, unsigned char);
+		SAVEFREEPV(num);
+		size_t *off; //continuous: group g's numbers are byg[off[g] .. off[g + 1] - 1]
+		Newxz(off, ng + 1, size_t);
+		SAVEFREEPV(off);
+		size_t n = 0; //continuous: the numbers taken
+		bool cont; // TRUE = continuous
+		ENTER;
+		SAVETMPS;
+		SV **cells; //row r's defined cell, NULL for undef or none
+		Newx(cells, R > 0 ? R : 1, SV *);
+		SAVEFREEPV(cells);
+		/*A reference to every defined cell in cells[]: a magical cell's copy, so
+		it is FETCHed once, and a plain cell itself, so that a later cell's FETCH
+		that clears the frame cannot free it.  Up to 0.3504 plain cells were
+		borrowed, and such a FETCH made perl panic "attempt to copy freed scalar"
+		(t/tied_cell.borrowed_after_fetch.t).*/
+		AV *keep = (AV *)sv_2mortal((SV *)newAV());
+		if (R > 0) av_extend(keep, R - 1);
+		for (SSize_t r = 0; r < R; r++) {
+			SV *c = t1_cell(aTHX_ shape, rows, col, &k, pos, r);
+			if (c && SvGMAGICAL(c)) {
+				SV *cp = newSV(0);
+				av_push(keep, cp);
+				sv_setsv_nomg(cp, c);
+				c = cp;
+			} else if (c && SvOK(c)) {
+				av_push(keep, SvREFCNT_inc_simple_NN(c));
+			}
+			cells[r] = c && SvOK(c) ? c : NULL;
+		}
+		if (type && SvOK(type)) {
+			cont = strEQ(SvPV_nolen(type), "continuous");
+		} else {
+			bool any = FALSE; // a defined cell was seen
+			cont = TRUE;
+			for (SSize_t r = 0; r < R && cont; r++) {
+				if (!cells[r]) continue;
+				num[r] = fr_lln(aTHX_ cells[r]) ? 2 : 1;
+				if (num[r] == 1) cont = FALSE;
+				any = TRUE;
+			}
+			if (!any) cont = FALSE;
+		}
+		if (cont) {
+			NV *x = (NV *)vbuf;
+			for (SSize_t r = 0; r < R; r++) {
+				SV *c = cells[r];
+				if (!c) continue;
+				if (!num[r]) num[r] = fr_lln(aTHX_ c) ? 2 : 1;
+				if (num[r] == 1) continue;
+				x[n++] = t1_num(aTHX_ c, scratch);
+				off[(rg ? rg[r] : 0) + 1]++;
+			}
+		} else {
+			/*An undef cell, or one past the end of a short column, is the level
+			'NA'.*/
+			size_t *lid = (size_t *)vbuf;
+			for (SSize_t r = 0; r < R; r++) {
+				const char *p = "NA";
+				I32 kl = 2;
+				if (cells[r]) p = fr_key_text(aTHX_ cells[r], scratch, &kl);
+				SV **e = hv_fetch(lev, p, kl, 1);
+				if (!SvOK(*e)) sv_setiv(*e, nlev_iv++);
+				lid[r] = (size_t)SvIVX(*e);
+			}
+		}
+		FREETMPS;
+		LEAVE;
+		if (cont) {
+			/*The numbers in row order are the Overall column's; byg holds the
+			same grouped, keeping that order within each group: mean() and sd()
+			took them in that order, and their last bits depend on it.*/
+			const NV *x = (const NV *)vbuf;
+			for (size_t g = 0; g < ng; g++) off[g + 1] += off[g];
+			const NV *byg = x;
+			if (ng > 1) {
+				NV *b;
+				Newx(b, n > 0 ? n : 1, NV);
+				SAVEFREEPV(b);
+				size_t *at; //where each group's next number goes
+				Newx(at, ng, size_t);
+				SAVEFREEPV(at);
+				Copy(off, at, ng, size_t);
+				size_t i = 0; //the next number in row order
+				for (SSize_t r = 0; r < R; r++) if (num[r] == 2) b[at[rg[r]]++] = x[i++];
+				byg = b;
+			}
+			HV *row = newHV();
+			av_push(out, newRV_noinc((SV *)row));
+			(void)hv_stores(row, "variable", newSVsv(v));
+			(void)hv_stores(row, "level", newSVpvs(""));
+			(void)hv_stores(row, "type", newSVpvs("continuous"));
+			if (have_by) {
+				for (size_t g = 0; g < ng; g++) {
+					SV *s = newSV(0);
+					(void)hv_store_ent(row, AvARRAY(gkeys)[g], s, 0);
+					t1_set_mean_sd(aTHX_ s, byg + off[g], off[g + 1] - off[g], digits, tmp);
+				}
+			}
+			SV *s = newSV(0);
+			(void)hv_stores(row, "Overall", s);
+			t1_set_mean_sd(aTHX_ s, x, n, digits, tmp);
+			if (test) {
+				SV *p, *t;
+				t1_cont_p(aTHX_ byg, off, ng, cBOOL(nonpar), &p, &t);
+				(void)hv_stores(row, "p_value", p);
+				(void)hv_stores(row, "test", t);
+			}
+		} else {
+			/*Each (level, group) pair is counted in one pass.*/
+			const size_t *lid = (const size_t *)vbuf;
+			const size_t nlev = (size_t)nlev_iv;
+			if (nlev && ng > ((size_t)-1) / sizeof(size_t) / nlev)
+				croak("table_one: %" UVuf " levels in %" UVuf " groups are too many to count",
+				      (UV)nlev, (UV)ng);
+			size_t *cnt; //cnt[l * ng + g]: rows of level l in group g
+			Newxz(cnt, nlev * ng > 0 ? nlev * ng : 1, size_t);
+			SAVEFREEPV(cnt);
+			for (SSize_t r = 0; r < R; r++) cnt[lid[r] * ng + (rg ? rg[r] : 0)]++;
+			t1_level *lv;
+			Newx(lv, nlev > 0 ? nlev : 1, t1_level);
+			SAVEFREEPV(lv);
+			{
+				size_t i = 0; //levels listed, read after the loop
+				hv_iterinit(lev); //lev is this function's own, plain hash
+				for (HE *he; (he = hv_iternext(lev)) != NULL && i < nlev; i++) {
+					lv[i].k = sv_2mortal(newSVsv(hv_iterkeysv(he)));
+					lv[i].id = (size_t)SvIVX(HeVAL(he));
+				}
+			}
+			/*Numeric codes in numeric order -- a string sort put stage 10
+			between 1 and 2 -- with NA last; the other levels in string order,
+			NA among them.  A NaN level has no numeric order, so it keeps the
+			string sort.*/
+			bool numeric = TRUE; //every level but NA is a number, read after the loop
+			size_t na = nlev; //NA's place in lv[], nlev for none; only the numeric sort needs it
+			for (size_t i = 0; i < nlev; i++) {
+				STRLEN l;
+				const char *s = SvPV(lv[i].k, l);
+				if (l == 2 && s[0] == 'N' && s[1] == 'A') {
+					na = i;
+					continue;
+				}
+				if (!looks_like_number(lv[i].k)) {
+					numeric = FALSE;
+					break;
+				}
+				SV *t = sv_mortalcopy_flags(lv[i].k, SV_NOSTEAL); //k is mortal, so a plain copy would take its buffer
+				(void)SvIV_nomg(t);
+				lv[i].ik = SvIOK(t) ? (SvIsUV(t) ? 2 : 1) : 0;
+				lv[i].iv = SvIVX(t);
+				lv[i].uv = SvUVX(t);
+				lv[i].nv = SvNV_nomg(t);
+				if (nv_isnan(lv[i].nv)) {
+					numeric = FALSE;
+					break;
+				}
+			}
+			/*With no level but NA the two sorts agree, so `numeric` need not ask
+			whether there was another.*/
+			if (numeric) {
+				if (na < nlev) { //NA goes last, out of the sort
+					const t1_level n_a = lv[na];
+					Move(lv + na + 1, lv + na, nlev - na - 1, t1_level);
+					lv[nlev - 1] = n_a;
+				}
+				qsort(lv, na < nlev ? nlev - 1 : nlev, sizeof(t1_level), t1_level_num_cmp);
+			} else qsort(lv, nlev, sizeof(t1_level), t1_level_str_cmp);
+			HV *hdr = newHV();
+			av_push(out, newRV_noinc((SV *)hdr));
+			(void)hv_stores(hdr, "variable", newSVsv(v));
+			(void)hv_stores(hdr, "level", newSVpvs(""));
+			(void)hv_stores(hdr, "type", newSVpvs("categorical"));
+			if (test) {
+				AV *table = (AV *)sv_2mortal((SV *)newAV()); //level by group
+				for (size_t i = 0; i < nlev; i++) {
+					AV *trow = newAV();
+					av_push(table, newRV_noinc((SV *)trow));
+					for (size_t g = 0; g < ng; g++) av_push(trow, newSVuv((UV)cnt[lv[i].id * ng + g]));
+				}
+				SV *p, *t;
+				t1_call_p(aTHX_ "Stats::LikeR::_t1_cat_p", sv_2mortal(newRV_inc((SV *)table)), NULL, &p, &t);
+				(void)hv_stores(hdr, "p_value", p);
+				(void)hv_stores(hdr, "test", t);
+			}
+			for (size_t i = 0; i < nlev; i++) {
+				HV *row = newHV();
+				av_push(out, newRV_noinc((SV *)row));
+				(void)hv_stores(row, "variable", newSVsv(v));
+				(void)hv_stores(row, "level", newSVsv(lv[i].k));
+				(void)hv_stores(row, "type", newSVpvs("categorical"));
+				size_t all = 0; //the level's rows in every group
+				for (size_t g = 0; g < ng; g++) {
+					const size_t c = cnt[lv[i].id * ng + g];
+					all += c;
+					if (!have_by) continue;
+					SV *s = newSV(0);
+					(void)hv_store_ent(row, AvARRAY(gkeys)[g], s, 0);
+					t1_set_count(aTHX_ s, c, gsize[g], pdig, tmp);
+				}
+				SV *s = newSV(0);
+				(void)hv_stores(row, "Overall", s);
+				t1_set_count(aTHX_ s, all, (size_t)R, pdig, tmp);
+			}
+		}
+		FREETMPS;
+		LEAVE;
 	}
 	RETVAL = SvREFCNT_inc(retval);
 	FREETMPS;
@@ -36342,7 +37366,7 @@ one.*/
 					PUSHMARK(SP);
 					XPUSHs(rv1); XPUSHs(rv2);
 					PUTBACK;
-					n = call_sv(cv_sv, G_SCALAR | G_EVAL);
+					n = call_user_sv(aTHX_ cv_sv, G_SCALAR | G_EVAL);
 					SPAGAIN;
 					if (SvTRUE(ERRSV)) {
 						STRLEN el;
@@ -38025,35 +39049,32 @@ PPCODE:
 		? SvPV(row_names_sv, rn_name_len) : NULL;
 	(void)wt_comment_kind(aTHX_ tex_comment, "tex_comment");
 	(void)wt_comment_kind(aTHX_ xlsx_comment, "xlsx_comment");
-/* A name ending .gz or .bz2 is written compressed (see write_table's layers
+/* A name ending .gz or .bz2, in any case, is written compressed (see write_table's layers
   near the end of LikeR.pm), and whatever else the name decides -- LaTeX,
   .xlsx, the default sep -- is read from the part before that suffix, so
   x.tsv.gz is tab-separated text, gzipped. Only the name says so, as it does
   for pandas' to_csv(compression='infer'); there are no bytes yet to sniff.*/
 	short int compress = 0; // 0 = plain, 1 = gzip, 2 = bzip2
 	size_t base_len = strlen(file); // the name up to any .gz / .bz2
-	if (base_len >= 3 && (strEQ(file + base_len - 3, ".gz") || strEQ(file + base_len - 3, ".GZ"))) {
+	if (name_ends_ieq(file, base_len, ".gz")) {
 		compress = 1;
 		base_len -= 3;
-	} else if (base_len >= 4 && (strEQ(file + base_len - 4, ".bz2") || strEQ(file + base_len - 4, ".BZ2"))) {
+	} else if (name_ends_ieq(file, base_len, ".bz2")) {
 		compress = 2;
 		base_len -= 4;
 	}
 /* .bgz promises bgzip's BGZF -- gzip members of at most 64 KB, each with a
   BC extra field giving its size, that tabix can index -- which plain gzip is
   not, and the plain text this used to write under that name is not either.*/
-	if (base_len >= 4 && (memEQ(file + base_len - 4, ".bgz", 4) || memEQ(file + base_len - 4, ".BGZ", 4)))
+	if (name_ends_ieq(file, base_len, ".bgz"))
 		usage_croak(aTHX_ "write_table", "'%s' names a bgzip (BGZF) file, which write_table does "
 			"not write; name it .gz for gzip", file);
-	/* Decide LaTeX vs delimited. A ".tex" file name turns LaTeX on by default;
+	/* Decide LaTeX vs delimited. A ".tex" file name, in any case, turns LaTeX on by default;
 	 an explicit tex => 0/1 always wins (so tex => 0 forces a delimited file
 	 even when it is named *.tex, and tex => 1 forces LaTeX for any name).*/
 	bool tex = 0;
 	if (tex_opt == -1) {
-		if (base_len >= 4) {
-			const char *ext = file + base_len - 4;
-			if (memEQ(ext, ".tex", 4) || memEQ(ext, ".TEX", 4)) tex = 1;
-		}
+		tex = name_ends_ieq(file, base_len, ".tex");
 	} else {
 		tex = tex_opt ? 1 : 0;
 	}
@@ -38068,10 +39089,7 @@ PPCODE:
   unless an explicit xlsx => 0/1 says otherwise.*/
 	bool xlsx = 0;
 	if (xlsx_opt == -1) {
-		if (base_len >= 5) {
-			const char *ext = file + base_len - 5;
-			if (memEQ(ext, ".xlsx", 5) || memEQ(ext, ".XLSX", 5)) xlsx = 1;
-		}
+		xlsx = name_ends_ieq(file, base_len, ".xlsx");
 	} else {
 		xlsx = xlsx_opt ? 1 : 0;
 	}
@@ -38083,16 +39101,7 @@ PPCODE:
 /* LaTeX is rendered from collected rows; .xlsx is streamed as delimited text is,
   row by row (see wt_xlsx_begin()).*/
 	bool collect = tex;
-	if (!explicit_sep) {// Auto-detect separator from file extension if not overridden
-		if (base_len >= 4) {
-			const char *ext = file + base_len - 4;
-			if (memEQ(ext, ".tsv", 4) || memEQ(ext, ".TSV", 4)) {
-				sep = "\t";
-			} else if (memEQ(ext, ".csv", 4) || memEQ(ext, ".CSV", 4)) {
-				sep = ",";
-			}
-		}
-	}
+	if (!explicit_sep && name_ends_ieq(file, base_len, ".tsv")) sep = "\t"; // any other name keeps the default ','; sep_len is 1 either way
 	if (col_names_sv && SvOK(col_names_sv)) {
 		if (!SvROK(col_names_sv) || SvTYPE(SvRV(col_names_sv)) != SVt_PVAV) {
 			usage_croak(aTHX_ "write_table", "'col_names' must be an ARRAY reference");
@@ -38288,6 +39297,10 @@ PPCODE:
 				|| PerlIO_apply_layers(aTHX_ fh, "w", ":pop") != 0) && !failed) {
 			failed = 1; errnum = errno;
 		}
+		/* POPPED says in $error that the end of the stream could not be made,
+		  which no flag or return value shows; that is no system call, so no
+		  errno is given as the reason. */
+		if (!failed && SvTRUE(get_sv("Stats::LikeR::_Compress::error", GV_ADD))) failed = 1;
 		/* bzip2 holds a whole 900 KB block before it writes anything, so a
 		  small table's first write to disk is the one POPPED makes, and its
 		  failure is flagged here, on the layer below */
@@ -39069,6 +40082,7 @@ SV* cov(...)
 	screen from usage_croak() and not xsubpp's bare "Usage:" line.*/
 		if (items < 2 || items > 3)
 			usage_croak(aTHX_ "cov", "expected 2 or 3 arguments, got %" IVdf, (IV)items);
+		args_get_magic(aTHX_ ax, items); //before any SvROK() reads an argument
 		SV *x_sv = ST(0), *y_sv = ST(1); // no restrict: perl-managed
 		const char *method = items > 2 ? SvPV_nolen(ST(2)) : "pearson";
  // 1. Validate inputs are Array References
@@ -39151,6 +40165,7 @@ SV* cov(...)
 					ans = nv_cov2(rx, ry, n);
 				} else {
 					ans = nv_cov2(x_val, y_val, n);
+					if (!nv_isfinite(ans)) ans = nv_cov2_rescaled(x_val, y_val, n);
 				}
 			}
 			RETVAL = newSVnv(ans);
@@ -42278,6 +43293,7 @@ CODE:
 	shows.  Only the first used to be parsed, so the documented form read the
 	string 'x' as x and then croaked "unknown argument 'y'".  A first argument
 	that is a reference, or undef, is positional x; anything else is a key.*/
+	args_get_magic(aTHX_ ax, items); //before any SvOK() or SvROK() reads an argument
 	const bool positional = items >= 1 && (SvROK(ST(0)) || !SvOK(ST(0)));
 	const Stack_off_t first = positional ? 2 : 0; //where the key/value pairs start
 	if (items < first)
@@ -42356,17 +43372,15 @@ CODE:
 	if (n < 3) {
 		croak("not enough finite observations");
 	}
-	if (is_pearson) {//Welford's one-pass algorithm for Pearson correlation
-		NV mean_x = 0.0, mean_y = 0.0, M2_x = 0.0, M2_y = 0.0, cov = 0.0;
-		for (size_t i = 0; i < n; i++) {
-			NV dx = x[i] - mean_x;
-			mean_x += dx / (i + 1);
-			NV dy = y[i] - mean_y;
-			mean_y += dy / (i + 1);
-			M2_x += dx * (x[i] - mean_x);
-			M2_y += dy * (y[i] - mean_y);
-			cov  += dx * (y[i] - mean_y);
-		}
+	if (is_pearson) {
+		/*cor()'s own arithmetic, so the two agree to the last bit.  Welford's
+		one-pass update stood here up to 0.3507: its sums of squares overflowed
+		for values around 1e160, which gave estimate 0 with p = 1 for data whose
+		r is -0.8, and underflowed around 1e-170, which gave NaN.  A constant
+		column is looked for by value, as cor() does, rather than left to round
+		to a variance of exactly 0.*/
+		const bool constant = nv_all_equal(x, n) || nv_all_equal(y, n);
+		estimate = constant ? NV_NAN : pearson_corr(x, y, n);
 		/*A column with no variance has no correlation to report, and saying so
 		is the whole point: R's cor() returns NA there with the warning "the
 		standard deviation is zero", and cor.test() prints t = NA, df = 2,
@@ -42374,21 +43388,16 @@ CODE:
 		statistic 0, p-value 1 -- which reads as a real, well-supported null
 		result and no caller can tell the two apart.  Nothing else in this file
 		agreed with it either: cor() croaks ("standard deviation of x is 0"),
-		the shared pearson_cor() helper returns NV_NAN, and the kendall branch
+		the shared pearson_corr() helper returns NV_NAN, and the kendall branch
 		below already answers NaN on its own degenerate denominator.
 
-		The guard is a flag rather than a test of `estimate` because none of
-		incbeta_xy(), nv_tanh() or std_qnorm() is audited for NaN input; the
-		degenerate case skips them instead of relying on NaN to propagate.*/
-		const bool no_variance = !(M2_x > 0.0) || !(M2_y > 0.0);
+		None of incbeta_xy(), nv_tanh() or std_qnorm() is audited for NaN input,
+		so the degenerate case, and an infinite value's, skips them instead of
+		relying on NaN to propagate.*/
 		df = (NV)(n - 2);
-		if (no_variance) {
-			estimate = statistic = p_value = ci_lower = ci_upper = NV_NAN;
+		if (nv_isnan(estimate)) {
+			statistic = p_value = ci_lower = ci_upper = NV_NAN;
 		} else {
-			estimate = cov / nv_sqrt(M2_x * M2_y);
- //Clamp to [-1, 1] to guard against floating-point overshoot
-			if      (estimate >  1.0) estimate =  1.0;
-			else if (estimate < -1.0) estimate = -1.0;
 			/*guard divide-by-zero when |estimate| == 1 exactly.
 			A perfect correlation gives t = ±Inf, matching R's behaviour.*/
 			NV denom_t = 1.0 - estimate * estimate;
@@ -42814,6 +43823,10 @@ NV min(...)
 	PROTOTYPE: @
 	INIT:
 		NvAcc acc = { 0.0, 0.0, 0.0, 0, 0.0 };
+		/*The min of the values minmax_exact_sv() cannot read again: those of a
+		tied array, a magical element, an overloaded object.*/
+		NV opq = 0.0;
+		bool have_opq = FALSE;
 	CODE:
 		args_get_magic(aTHX_ ax, items); //before any SvOK() or SvROK() reads an argument
 		if (items == 0) usage_croak(aTHX_ "min", "no values given");
@@ -42829,17 +43842,25 @@ NV min(...)
 				for (; j < len; j++) {
 					SV* tv = av_slow_at(aTHX_ av, j);
 					if (tv) {
-						NV val = nv_arg_at(aTHX_ tv, "min", (UV)j, (UV)i);
+						NV val = nv_arg_at(aTHX_ tv, "min", (UV)j, (UV)i), dummy;
 						acc.min = acc.count == 0 ? val : nv_min_step(acc.min, val);
 						acc.count++;
+						if (SvRMAGICAL((SV*)av) || !sv_plain_nv(tv, &dummy)) {
+							opq = have_opq ? nv_min_step(opq, val) : val;
+							have_opq = TRUE;
+						}
 					} else {
 						croak("min: undefined value at array ref index %" UVuf " (argument %" UVuf ")", (UV)j, (UV)i);
 					}
 				}
 			} else if (SvOK(arg)) {
-				NV val = nv_arg(aTHX_ arg, "min", (UV)i);
+				NV val = nv_arg(aTHX_ arg, "min", (UV)i), dummy;
 				acc.min = acc.count == 0 ? val : nv_min_step(acc.min, val);
 				acc.count++;
+				if (!sv_plain_nv(arg, &dummy)) {
+					opq = have_opq ? nv_min_step(opq, val) : val;
+					have_opq = TRUE;
+				}
 			} else {
 				croak("min: undefined value at argument index %" UVuf, (UV)i);
 			}
@@ -42847,8 +43868,11 @@ NV min(...)
 		if (acc.count == 0) croak("min needs >= 1 numeric element");
 		RETVAL = acc.min;
 		/*An integer extreme beyond 2**53 is returned exactly, as List::Util does,
-		not rounded to an NV; the check costs one compare on ordinary data.*/
-		if (nv_isfinite(RETVAL) && (RETVAL >= NV_2P53 || RETVAL <= -NV_2P53)) {
+		not rounded to an NV; the check costs one compare on ordinary data.  A
+		value minmax_exact_sv() cannot read that ties with RETVAL may be the
+		true extreme, so RETVAL, its NV, is the answer then.*/
+		if (nv_isfinite(RETVAL) && (RETVAL >= NV_2P53 || RETVAL <= -NV_2P53)
+		 && !(have_opq && opq == RETVAL)) {
 			SV *ex = minmax_exact_sv(aTHX_ ax, items, RETVAL, FALSE);
 			if (ex) {
 				ST(0) = sv_2mortal(SvIsUV(ex) ? newSVuv(SvUVX(ex)) : newSViv(SvIVX(ex)));
@@ -42862,6 +43886,10 @@ NV max(...)
 	PROTOTYPE: @
 	INIT:
 		NvAcc acc = { 0.0, 0.0, 0.0, 0, 0.0 };
+		/*The max of the values minmax_exact_sv() cannot read again: those of a
+		tied array, a magical element, an overloaded object.*/
+		NV opq = 0.0;
+		bool have_opq = FALSE;
 	CODE:
 		args_get_magic(aTHX_ ax, items); //before any SvOK() or SvROK() reads an argument
 		if (items == 0) usage_croak(aTHX_ "max", "no values given");
@@ -42874,17 +43902,25 @@ NV max(...)
 				for (; j < len; j++) {
 					SV* tv = av_slow_at(aTHX_ av, j);
 					if (tv) {
-						NV val = nv_arg_at(aTHX_ tv, "max", (UV)j, (UV)i);
+						NV val = nv_arg_at(aTHX_ tv, "max", (UV)j, (UV)i), dummy;
 						acc.max = acc.count == 0 ? val : nv_max_step(acc.max, val);
 						acc.count++;
+						if (SvRMAGICAL((SV*)av) || !sv_plain_nv(tv, &dummy)) {
+							opq = have_opq ? nv_max_step(opq, val) : val;
+							have_opq = TRUE;
+						}
 					} else {
 						croak("max: undefined value at array ref index %" UVuf " (argument %" UVuf ")", (UV)j, (UV)i);
 					}
 				}
 			} else if (SvOK(arg)) {
-				NV val = nv_arg(aTHX_ arg, "max", (UV)i);
+				NV val = nv_arg(aTHX_ arg, "max", (UV)i), dummy;
 				acc.max = acc.count == 0 ? val : nv_max_step(acc.max, val);
 				acc.count++;
+				if (!sv_plain_nv(arg, &dummy)) {
+					opq = have_opq ? nv_max_step(opq, val) : val;
+					have_opq = TRUE;
+				}
 			} else {
 				croak("max: undefined value at argument index %" UVuf, (UV)i);
 			}
@@ -42892,8 +43928,11 @@ NV max(...)
 		if (acc.count == 0) croak("max needs >= 1 numeric element");
 		RETVAL = acc.max;
 		/*An integer extreme beyond 2**53 is returned exactly, as List::Util does,
-		not rounded to an NV; the check costs one compare on ordinary data.*/
-		if (nv_isfinite(RETVAL) && (RETVAL >= NV_2P53 || RETVAL <= -NV_2P53)) {
+		not rounded to an NV; the check costs one compare on ordinary data.  A
+		value minmax_exact_sv() cannot read that ties with RETVAL may be the
+		true extreme, so RETVAL, its NV, is the answer then.*/
+		if (nv_isfinite(RETVAL) && (RETVAL >= NV_2P53 || RETVAL <= -NV_2P53)
+		 && !(have_opq && opq == RETVAL)) {
 			SV *ex = minmax_exact_sv(aTHX_ ax, items, RETVAL, TRUE);
 			if (ex) {
 				ST(0) = sv_2mortal(SvIsUV(ex) ? newSVuv(SvUVX(ex)) : newSViv(SvIVX(ex)));
@@ -43608,17 +44647,27 @@ NV sd(...)
 	one's ~14-cycle latency: 5.34 ns/element against 2.70 for two passes
 	on 1e6 NVs (perl-5.44.0, -O2).
 
-	The two-pass form is also what R computes. R's cov.c takes a first
-	mean, refines it with a second pass (tmp = tmp + sum(x - tmp)/n, the
-	MEAN macro) and only then sums the squared deviations about the
-	refined mean. Expanding that third pass about the unrefined mean
-	leaves sum((x-m)^2) - (sum(x-m))^2/n, so carrying the sum of the
-	deviations alongside the sum of their squares gives R's answer in one
-	pass fewer -- and it is the Chan-Golub-LeVeque correction, so it is
+	R's cov.c makes two passes as well. Its MEAN macro takes a first mean,
+	refines it with a second pass (tmp = tmp + sum(x - tmp)/n), rounds the
+	refined mean to a double, and only then sums the squared deviations
+	about that double. Here the second pass sums the deviations from the
+	first mean m alongside their squares, and var_from_dev() takes
+	sum((x-m)^2) - (sum(x-m))^2/n, which in exact arithmetic is the sum of
+	squares about the true mean. That is the Chan-Golub-LeVeque correction,
 	no less accurate than Welford on an ill-centred column.
 
+	The two answers differ when the mean is not representable. R's rounding
+	of the refined mean adds n times the square of the rounding error to
+	the sum of squares; the correction here removes the first mean's
+	error. var(1, 1+2**-52, 1+2**-52) is exactly 2**-104/3, as here and in
+	Python's statistics.variance(); R 4.6.2 gives 2**-104/2 and NumPy 2.3.5
+	2**-104. t/var_sd.edges.R.python.t records all three.
+
 	Reading the arguments twice is visible only to a tied array, whose
-	FETCH now runs once per pass.*/
+	FETCH runs once per pass. The second pass croaks when such an array
+	changed its length in between, as args_mean_of() does. Up to 0.3507 it
+	folded the deviations of a sample of the new length into the first
+	pass's count: a FETCHSIZE of 3 and then 4 made var() 3202.33.*/
 		for (Stack_off_t i = 0; i < items; i++) { //pass 1: the mean
 			SV* arg = ST(i);
 			if (SvROK(arg) && SvTYPE(SvRV(arg)) == SVt_PVAV) {
@@ -43641,6 +44690,7 @@ NV sd(...)
 		}
 		if (acc.count < 2) croak("sd needs >= 2 elements");
 		mean = args_mean_of(aTHX_ ax, items, "sd", &acc);
+		size_t n2 = 0; // elements the second pass read; checked against acc.count after it
 		for (Stack_off_t i = 0; i < items; i++) { //pass 2: the deviations
 			SV* arg = ST(i);
 			if (SvROK(arg) && SvTYPE(SvRV(arg)) == SVt_PVAV) {
@@ -43657,14 +44707,17 @@ NV sd(...)
 						croak("sd: undefined value at array ref index %" UVuf " (argument %" UVuf ")", (UV)j, (UV)i);
 					}
 				}
+				n2 += (size_t)len; //every element was read or croaked on
 			} else if (SvOK(arg)) {
 				NV d = nv_arg(aTHX_ arg, "sd", (UV)i) - mean;
 				m2 += d * d;
 				comp += d;
+				n2++;
 			} else {
 				croak("sd: undefined value at argument index %" UVuf, (UV)i);
 			}
 		}
+		if (n2 != acc.count) args_reread_resized(aTHX_ "sd");
 		RETVAL = nv_sqrt(var_from_dev(m2, comp, acc.count));
 	OUTPUT:
 		RETVAL
@@ -43745,17 +44798,27 @@ NV var(...)
 	one's ~14-cycle latency: 5.34 ns/element against 2.70 for two passes
 	on 1e6 NVs (perl-5.44.0, -O2).
 
-	The two-pass form is also what R computes. R's cov.c takes a first
-	mean, refines it with a second pass (tmp = tmp + sum(x - tmp)/n, the
-	MEAN macro) and only then sums the squared deviations about the
-	refined mean. Expanding that third pass about the unrefined mean
-	leaves sum((x-m)^2) - (sum(x-m))^2/n, so carrying the sum of the
-	deviations alongside the sum of their squares gives R's answer in one
-	pass fewer -- and it is the Chan-Golub-LeVeque correction, so it is
+	R's cov.c makes two passes as well. Its MEAN macro takes a first mean,
+	refines it with a second pass (tmp = tmp + sum(x - tmp)/n), rounds the
+	refined mean to a double, and only then sums the squared deviations
+	about that double. Here the second pass sums the deviations from the
+	first mean m alongside their squares, and var_from_dev() takes
+	sum((x-m)^2) - (sum(x-m))^2/n, which in exact arithmetic is the sum of
+	squares about the true mean. That is the Chan-Golub-LeVeque correction,
 	no less accurate than Welford on an ill-centred column.
 
+	The two answers differ when the mean is not representable. R's rounding
+	of the refined mean adds n times the square of the rounding error to
+	the sum of squares; the correction here removes the first mean's
+	error. var(1, 1+2**-52, 1+2**-52) is exactly 2**-104/3, as here and in
+	Python's statistics.variance(); R 4.6.2 gives 2**-104/2 and NumPy 2.3.5
+	2**-104. t/var_sd.edges.R.python.t records all three.
+
 	Reading the arguments twice is visible only to a tied array, whose
-	FETCH now runs once per pass.*/
+	FETCH runs once per pass. The second pass croaks when such an array
+	changed its length in between, as args_mean_of() does. Up to 0.3507 it
+	folded the deviations of a sample of the new length into the first
+	pass's count: a FETCHSIZE of 3 and then 4 made var() 3202.33.*/
 		for (Stack_off_t i = 0; i < items; i++) { //pass 1: the mean
 			SV* arg = ST(i);
 			if (SvROK(arg) && SvTYPE(SvRV(arg)) == SVt_PVAV) {
@@ -43778,6 +44841,7 @@ NV var(...)
 		}
 		if (acc.count < 2) croak("var needs >= 2 elements");
 		mean = args_mean_of(aTHX_ ax, items, "var", &acc);
+		size_t n2 = 0; // elements the second pass read; checked against acc.count after it
 		for (Stack_off_t i = 0; i < items; i++) { //pass 2: the deviations
 			SV* arg = ST(i);
 			if (SvROK(arg) && SvTYPE(SvRV(arg)) == SVt_PVAV) {
@@ -43794,14 +44858,17 @@ NV var(...)
 						croak("var: undefined value at array ref index %" UVuf " (argument %" UVuf ")", (UV)j, (UV)i);
 					}
 				}
+				n2 += (size_t)len; //every element was read or croaked on
 			} else if (SvOK(arg)) {
 				NV d = nv_arg(aTHX_ arg, "var", (UV)i) - mean;
 				m2 += d * d;
 				comp += d;
+				n2++;
 			} else {
 				croak("var: undefined value at argument index %" UVuf, (UV)i);
 			}
 		}
+		if (n2 != acc.count) args_reread_resized(aTHX_ "var");
 		RETVAL = var_from_dev(m2, comp, acc.count);
 	OUTPUT:
 		RETVAL
@@ -44027,37 +45094,7 @@ SV* t_test(...)
 			cint_lo        = lo_x - lo_y;
 			constant_scale = nv_fmax(nv_fabs(mean_x), nv_fabs(mean_y));
 			estimates      = EST_BOTH;
-			/*Both branches divide through by the larger of the two scales
-			before squaring, so that nothing overflows that R's long double
-			would have held: R's own Welch df, written in stderr^4, is NaN past
-			|x| ~ 1e77 on a double. big is NaN whenever either side is (an
-			infinite value, as R gives), which nv_fmax() would hide.*/
-			if (var_equal) {
-				df = (NV)nx + (NV)ny - 2.0;
-				const NV wx = (nx > 1) ? sd_x : 0.0; //a group of one adds no sum of squares
-				const NV wy = (ny > 1) ? sd_y : 0.0;
-				const NV big = (nv_isnan(wx) || wx > wy) ? wx : wy;
-				if (big > 0.0) {
-					const NV rx = wx / big, ry = wy / big;
-					const NV pooled_sd = big * nv_sqrt((((NV)nx - 1.0) * rx * rx
-					                                  + ((NV)ny - 1.0) * ry * ry) / df);
-					std_err = pooled_sd * nv_sqrt(1.0 / (NV)nx + 1.0 / (NV)ny);
-				} else std_err = big; //0, which croaks below, or NaN
-			} else {
-				const NV se_x = sd_x / nv_sqrt((NV)nx);
-				const NV se_y = sd_y / nv_sqrt((NV)ny);
-				const NV big  = (nv_isnan(se_x) || se_x > se_y) ? se_x : se_y;
-				if (big > 0.0) {
-					const NV rx2 = (se_x / big) * (se_x / big);
-					const NV ry2 = (se_y / big) * (se_y / big);
-					std_err = big * nv_sqrt(rx2 + ry2);
-					df = (rx2 + ry2) * (rx2 + ry2)
-					   / (rx2 * rx2 / ((NV)nx - 1.0) + ry2 * ry2 / ((NV)ny - 1.0));
-				} else {
-					std_err = big; //0, which croaks below, or NaN
-					df      = NV_NAN;
-				}
-			}
+			t_two_sample_se(nx, sd_x, ny, sd_y, var_equal, &std_err, &df);
 		} else {
 			const size_t nx = t_test_collect(aTHX_ x_av, buf, nx_raw);
 			if (nx < 2) croak("t_test: 'x' needs at least 2 elements");
@@ -44068,14 +45105,7 @@ SV* t_test(...)
 			df             = (NV)nx - 1.0;
 			constant_scale = nv_fabs(mean_x);
 		}
-		/*R stops once the standard error has sunk into the rounding noise of
-		the data's own magnitude, not only when the variance is exactly zero.
-		An absolute test lets through a sample whose spread a double cannot
-		resolve at that scale and reports the noise as an enormous t: four
-		values around 1e10 differing by 1e-5 gave t = 4e15, p = 3e-47. The
-		exactly-zero case is R's NaN, croaked rather than returned.*/
-		if (std_err == 0.0
-		    || (nv_isfinite(std_err) && std_err < 10.0 * DBL_EPSILON * constant_scale))
+		if (!t_se_resolved(std_err, constant_scale))
 			croak("t_test: data are essentially constant");
 		/*cint_est - mu is formed first, then cint_lo added: when it cancels,
 		the low part is what is left of the difference.*/
@@ -46633,6 +47663,7 @@ SV* cor(...)
 	screen from usage_croak() and not xsubpp's bare "Usage:" line.*/
 	if (items < 1 || items > 3)
 		usage_croak(aTHX_ "cor", "expected 1 to 3 arguments, got %" IVdf, (IV)items);
+	args_get_magic(aTHX_ ax, items); //before any SvOK() or SvROK() reads an argument
 	SV *x_sv = ST(0); // no restrict here or below: perl-managed
 	SV *y_sv = items > 1 ? ST(1) : &PL_sv_undef;
 	const char *method = items > 2 ? SvPV_nolen(ST(2)) : "pearson";
@@ -46654,14 +47685,6 @@ SV* cor(...)
 	size_t nx   = av_len(x_av) + 1;
 	if (nx == 0) croak("cor: x is empty");
 
- // detect whether x is a flat vector or a matrix (AoA)
-	bool x_is_matrix = 0;
-	{
-		SV**fp = av_fetch(x_av, 0, 0);
-		if (fp && SvROK(*fp) && SvTYPE(SvRV(*fp)) == SVt_PVAV)
-			x_is_matrix = 1;
-	}
-
 	/*undef is the only way to leave y out.  Anything else that is not an array
 	ref used to be taken for "no y" as well, so cor(\@x, 'spearman') -- the
 	method in y's slot -- returned 1 rather than complaining.*/
@@ -46677,17 +47700,29 @@ SV* cor(...)
 	AV*y_av = has_y ? (AV*)sv_hold(aTHX_ SvRV(y_sv)) : NULL;
 	size_t ny = has_y ? av_len(y_av) + 1 : 0;
 
-	bool y_is_matrix = 0;
-	if (has_y && ny > 0) {
-		SV**fp = av_fetch(y_av, 0, 0);
-		if (fp && SvROK(*fp) && SvTYPE(SvRV(*fp)) == SVt_PVAV)
-			y_is_matrix = 1;
-	}
+	/*Whether each is a flat vector or a matrix (AoA).  Both arrays are held and
+	measured by now, since reading an element can run perl code.*/
+	NV x_first = NV_NAN, y_first = NV_NAN;
+	bool x_bad_ref = FALSE; // TRUE = element 0 is a reference, but not to a row
+	AV *x_row0 = cor_first(aTHX_ x_av, &x_first, &x_bad_ref); // no restrict: perl-managed
+	AV *y_row0 = ny > 0 ? cor_first(aTHX_ y_av, &y_first, NULL) : NULL;
+	const bool x_is_matrix = cBOOL(x_row0), y_is_matrix = cBOOL(y_row0);
 
 	CODE:
 	if (!x_is_matrix && !y_is_matrix) {// Branch 1: both inputs are flat vectors  →  scalar result
 		if (!has_y) {
  // cor(vector) == 1 by definition
+			/*A reference among the values is a matrix gone wrong: an array of
+			hashes, or rows after an undef, came back as 1 up to 0.3507.*/
+			for (size_t i = 0; i < nx; i++) {
+				if (i > 0) {
+					SV *e = av_slow_at(aTHX_ x_av, (SSize_t)i);
+					x_bad_ref = cBOOL(e && SvROK(e) && !SvAMAGIC(e));
+				}
+				if (x_bad_ref)
+					croak("cor: x must be a vector of numbers or a matrix (array ref of "
+					      "array refs), but element %" UVuf " is a reference", (UV)i);
+			}
 			RETVAL = newSVnv(1.0);
 		} else {
 			if (nx != ny)
@@ -46707,8 +47742,9 @@ SV* cor(...)
 	direct AvARRAY() walk.  nv_all_equal() stops at the first pair
 	that differs, so that sweep is two elements long on any column
 	that actually varies. */
-			av_extract_or_nan(aTHX_ x_av, (SSize_t)nx, xd);
-			av_extract_or_nan(aTHX_ y_av, (SSize_t)ny, yd);
+			xd[0] = x_first; yd[0] = y_first; //read once, by cor_first()
+			av_extract_from(aTHX_ x_av, 1, (SSize_t)nx, xd);
+			av_extract_from(aTHX_ y_av, 1, (SSize_t)ny, yd);
 			const bool x_sd0 = nv_all_equal(xd, nx);
 			const bool y_sd0 = nv_all_equal(yd, ny);
 			if (x_sd0 || y_sd0) {
@@ -46728,10 +47764,7 @@ SV* cor(...)
 		if (has_y && !y_is_matrix)
 			croak("cor: y must be a matrix (array ref of array refs) "
 				   "when x is a matrix");
-		SV**xr0 = av_fetch(x_av, 0, 0);
-		if (!xr0 || !SvROK(*xr0) || SvTYPE(SvRV(*xr0)) != SVt_PVAV)
-			croak("cor: each row of x must be an ARRAY reference");
-		size_t ncols_x = av_len((AV*)SvRV(*xr0)) + 1;
+		size_t ncols_x = av_len(x_row0) + 1;
 		if (ncols_x == 0) croak("cor: x matrix has zero columns");
 		size_t nrows   = nx; //observations
 		/*Before the zero-variance checks below, which a single row always
@@ -46752,12 +47785,10 @@ SV* cor(...)
 		row AVs it resolves instead of throwing them away, so the extraction
 		below does not have to fetch them again -- once per row here against
 		once per (row, column) cell before.*/
+		AV *held = rows_holder(aTHX); //every row, for as long as the call runs
 		Newx(xrows, nrows, AV*); SAVEFREEPV(xrows);
 		for (size_t i = 0; i < nrows; i++) {
-			SV**rv = av_fetch(x_av, i, 0);
-			if (!rv || !*rv || !SvROK(*rv) || SvTYPE(SvRV(*rv)) != SVt_PVAV)
-				croak("cor: x row %" UVuf " is not an array ref", (UV)i);
-			xrows[i] = (AV*)SvRV(*rv);
+			xrows[i] = i ? cor_row_at(aTHX_ x_av, i, held, "x") : x_row0;
 			/*A short row used to read as NaN cells and a long row's extra cells
 			were ignored; prcomp() and scale() refuse unequal lengths.*/
 			if ((size_t)(av_len(xrows[i]) + 1) != ncols_x)
@@ -46770,12 +47801,8 @@ SV* cor(...)
 			if (ny != nrows)
 				croak("cor: x and y must have the same number of rows (%" UVuf " vs %" UVuf ")", (UV)nrows, (UV)ny);
 			Newx(yrows, nrows, AV*); SAVEFREEPV(yrows);
-			for (size_t i = 0; i < nrows; i++) {
-				SV**rv = av_fetch(y_av, i, 0);
-				if (!rv || !*rv || !SvROK(*rv) || SvTYPE(SvRV(*rv)) != SVt_PVAV)
-					croak("cor: y row %" UVuf " is not an array ref", (UV)i);
-				yrows[i] = (AV*)SvRV(*rv);
-			}
+			for (size_t i = 0; i < nrows; i++)
+				yrows[i] = i ? cor_row_at(aTHX_ y_av, i, held, "y") : y_row0;
 			ncols_y = av_len(yrows[0]) + 1;
 			if (ncols_y == 0) croak("cor: y matrix has zero columns");
 			for (size_t i = 1; i < nrows; i++)
@@ -46791,8 +47818,6 @@ SV* cor(...)
  // -- extract x columns
 		Newx(col_x, ncols_x, NV*); SAVEFREEPV(col_x);
 		for (size_t j = 0; j < ncols_x; j++) { Newx(col_x[j], nrows, NV); SAVEFREEPV(col_x[j]); }
-		(void)row_keep(aTHX_ (SV *const *)xrows, nrows);
-		if (yrows) (void)row_keep(aTHX_ (SV *const *)yrows, nrows);
 		cor_extract_cols(aTHX_ xrows, nrows, col_x, ncols_x, rowbuf);
 		for (size_t j = 0; j < ncols_x; j++)
 			if (nv_all_equal(col_x[j], nrows))
@@ -47988,10 +49013,11 @@ CODE:
 {
 	if (items < 1) usage_croak(aTHX_ "fisher_test", "a data reference is required");
 
-	SV *data_ref = ST(0);
 	NV conf_level = NV_CONF_95;
 	const char *alternative = "two.sided";
 
+	args_get_magic(aTHX_ ax, items); //a tied table was refused as "not a reference"
+	SV *data_ref = ST(0); //after args_get_magic(), which replaces it
 	for (Stack_off_t i = 1; i < items; i += 2) {
 		if (i + 1 >= items) usage_croak(aTHX_ "fisher_test", "odd number of named arguments");
 		const char *key = SvPV_nolen(ST(i));
@@ -48014,115 +49040,61 @@ CODE:
 	refused as "not an array ref". A tied row's cells are fine: ft_cell() runs
 	their magic.*/
 	data_ref = frame_untied(aTHX_ data_ref, 0);
-	SV *deref = SvRV(data_ref);
+	SV *deref = sv_2mortal(SvREFCNT_inc_simple_NN(SvRV(data_ref))); //held, as ft_row() holds a row
 	/*Parse the input into a flat nrow x ncol table of nonnegative counts.
 	Both a 2D array-of-arrays and a 2D hash-of-hashes are accepted, and any
 	dimensions >= 2x2 are supported (2x2 keeps the exact odds-ratio path;
 	everything else uses the R x C enumeration below).*/
-	unsigned nrow = 0, ncol = 0;
+	size_t nrow = 0, ncol = 0;
 	int64_t *cells = NULL; // cell counts, each at most 2^31 - 1 (see ft_cell())
 	ft_round_t rounding = { 0.0, 0.0, 0 };
 	if (SvTYPE(deref) == SVt_PVAV) {
 		AV *outer = (AV *)deref;
-		nrow = (int)(av_len(outer) + 1);
+		nrow = (size_t)(av_len(outer) + 1);
 		if (nrow < 2) croak("Outer array must have at least 2 rows");
-		SV **r0p = av_fetch(outer, 0, 0);
-		if (!r0p || !SvROK(*r0p) || SvTYPE(SvRV(*r0p)) != SVt_PVAV)
-			croak("Invalid 2D array structure: each row must be an array ref");
-		ncol = (int)(av_len((AV *)SvRV(*r0p)) + 1);
-		if (ncol < 2) croak("Each row must have at least 2 columns");
-	/*On the save stack: ft_cell() below croaks on an undef, non-numeric or
-	negative cell, and croak() does not reach the Safefree() at the end of the
-	function.  A bad cell in an r x c table leaked the whole cell buffer --
-	3.2 KB on a 20 x 20 table, growing with the table.*/
-		Newx(cells, (size_t)nrow * ncol, int64_t); SAVEFREEPV(cells);
-		for (unsigned rr = 0; rr < nrow; rr++) {
-			SV **rp = av_fetch(outer, rr, 0);
-			if (!rp || !SvROK(*rp) || SvTYPE(SvRV(*rp)) != SVt_PVAV) {
-				croak("Invalid 2D array structure: each row must be an array ref");
+		for (size_t rr = 0; rr < nrow; rr++) {
+			AV *row = (AV *)ft_row(aTHX_ av_at(aTHX_ outer, (SSize_t)rr), SVt_PVAV);
+			if (!row) croak("Invalid 2D array structure: each row must be an array ref");
+			const size_t len = (size_t)(av_len(row) + 1);
+			if (rr == 0) {
+				ncol = len;
+				if (ncol < 2) croak("Each row must have at least 2 columns");
+				cells = ft_cells(nrow, ncol);
+			} else if (len != ncol) {
+				croak("All rows must have the same number of columns (%" UVuf ")", (UV)ncol);
 			}
-			AV *row = (AV *)SvRV(*rp);
-			if ((av_len(row) + 1) != (SSize_t)ncol) {
-				croak("All rows must have the same number of columns (%d)", ncol);
-			}
-			for (unsigned cc = 0; cc < ncol; cc++)
+			for (size_t cc = 0; cc < ncol; cc++)
 	/*av_at() for the same reason as binom_test above: *av_fetch() on a hole
 	is a NULL dereference, and ft_cell() already rejects a NULL sv.*/
-				cells[rr * ncol + cc] = ft_cell(aTHX_ av_at(aTHX_ row, cc), "array cell", &rounding);
+				cells[rr * ncol + cc] = ft_cell(aTHX_ av_at(aTHX_ row, (SSize_t)cc), "array cell", &rounding);
 		}
-		} else if (SvTYPE(deref) == SVt_PVHV) {
-		/*Rows are ordered by lexical key sort, and columns by the sorted keys
+	} else if (SvTYPE(deref) == SVt_PVHV) {
+		/*Rows are ordered by their sorted keys, and columns by the sorted keys
 		of the first row, so the result is deterministic regardless of
 		Perl's hash randomization.  Every row must expose that same column
 		key set.*/
 		HV *outer = (HV *)deref;
-		nrow = (unsigned)hv_nkeys(aTHX_ outer); //not HvUSEDKEYS: it reads 0 for a tied hash
+		AV *rkeys = ft_sorted_keys(aTHX_ outer), *ckeys = NULL;
+		nrow = (size_t)(av_len(rkeys) + 1);
 		if (nrow < 2) croak("Outer hash must have at least 2 keys");
-	/*rows and cols join cells on the save stack: ft_cell() croaks from inside
-	the fill loop below, where both are live, and the explicit frees could
-	only cover the checks written before it.*/
-		ft_kv *rows = NULL; Newx(rows, nrow, ft_kv); SAVEFREEPV(rows);
-		ITER_KEEP_BEGIN(outer);
-		hv_iterinit(outer);
-/*Bounded by rows[] but run to the end, so a tied walk is finished rather than
-restarted (see cfilter). The keys are mortal copies, which a tied iterator's
-next step cannot free; he_val() runs a tied row's get magic.*/
-		unsigned nseen = 0; //read after the loop: a tied hash may hand back fewer than it counted
-		for (HE *e; (e = hv_iternext(outer)) != NULL; ) {
-			if (nseen == nrow) continue;
-			rows[nseen].k = SvPV_nolen(hv_iterkeysv(e));
-			rows[nseen].v = he_val(aTHX_ outer, e);
-			nseen++;
-		}
-		ITER_KEEP_END;
-		if (nseen < 2) croak("Outer hash must have at least 2 keys");
-		nrow = nseen;
-		qsort(rows, nrow, sizeof(ft_kv), ft_kv_cmp);
-
-		if (!SvROK(rows[0].v) || SvTYPE(SvRV(rows[0].v)) != SVt_PVHV) {
-			croak("Inner elements must be hash refs");
-		}
-		HV *first = (HV *)SvRV(rows[0].v);
-		ncol = (unsigned)hv_nkeys(aTHX_ first);
-		if (ncol < 2) croak("Inner hashes must have at least 2 keys");
-		ft_kv *cols = NULL; Newx(cols, ncol, ft_kv); SAVEFREEPV(cols);
-		ITER_KEEP_BEGIN(first);
-		hv_iterinit(first);
-		nseen = 0; //as for rows: bounded by cols[], run to the end
-		for (HE *e; (e = hv_iternext(first)) != NULL; ) {
-			if (nseen == ncol) continue;
-			cols[nseen].k = SvPV_nolen(hv_iterkeysv(e));
-			cols[nseen].v = NULL;
-			nseen++;
-		}
-		ITER_KEEP_END;
-		if (nseen < 2) croak("Inner hashes must have at least 2 keys");
-		ncol = nseen;
-		qsort(cols, ncol, sizeof(ft_kv), ft_kv_cmp);
-
-		Newx(cells, (size_t)nrow * ncol, int64_t); SAVEFREEPV(cells); // see the AoA branch
-		for (unsigned rr = 0; rr < nrow; rr++) {
-			if (!SvROK(rows[rr].v) || SvTYPE(SvRV(rows[rr].v)) != SVt_PVHV)
-				croak("Inner elements must be hash refs");
-			HV *in = (HV *)SvRV(rows[rr].v);
-			if (hv_nkeys(aTHX_ in) != (size_t)ncol) {
-				croak("All rows must have the same %d column keys", ncol);
+		for (size_t rr = 0; rr < nrow; rr++) {
+			SV *rkey = AvARRAY(rkeys)[rr]; //rkeys, ckeys: ft_sorted_keys() leaves no hole
+			HV *in = (HV *)ft_row(aTHX_ hv_cell(aTHX_ outer, rkey), SVt_PVHV);
+			if (!in) croak("Inner elements must be hash refs");
+			if (rr == 0) {
+				ckeys = ft_sorted_keys(aTHX_ in);
+				ncol = (size_t)(av_len(ckeys) + 1);
+				if (ncol < 2) croak("Inner hashes must have at least 2 keys");
+				cells = ft_cells(nrow, ncol);
+			} else if (hv_nkeys(aTHX_ in) != ncol) {
+				croak("All rows must have the same %" UVuf " column keys", (UV)ncol);
 			}
-			for (unsigned cc = 0; cc < ncol; cc++) {
-				const I32 klen = (I32)strlen(cols[cc].k);
- //a tied row's fetch always returns an entry, so whether the key is there is asked first
-				SV **vp = (SvRMAGICAL(in) && !hv_exists(in, cols[cc].k, klen))
-				        ? NULL : hv_fetch(in, cols[cc].k, klen, 0);
-				if (!vp) {
-	/*Capture the key pointers (they point into still-live mortal SV
-	buffers, not into rows/cols) before freeing the arrays --
-	otherwise croak() reads freed memory, which SIGBUSes on
-	strict allocators such as FreeBSD's.*/
-					const char *rk = rows[rr].k;
-					const char *ck = cols[cc].k;
-					croak("Row '%s' is missing column key '%s'", rk, ck);
-				}
-				cells[rr * ncol + cc] = ft_cell(aTHX_ *vp, "hash cell", &rounding); //ft_cell() runs a tied value's FETCH
+			for (size_t cc = 0; cc < ncol; cc++) {
+				SV *ckey = AvARRAY(ckeys)[cc];
+				SV *cell = hv_cell(aTHX_ in, ckey);
+				if (!cell)
+					croak("Row '%" SVf "' is missing column key '%" SVf "'", SVfARG(rkey), SVfARG(ckey));
+				cells[rr * ncol + cc] = ft_cell(aTHX_ cell, "hash cell", &rounding); //ft_cell() runs a tied value's FETCH
 			}
 		}
 	} else {
@@ -48135,17 +49107,17 @@ next step cannot free; he_val() runs a tied row's get magic.*/
 	needs 2^32 cells to reach 2^63, which is more memory than it can be given,
 	so this refusal is a guard and not a limit anyone meets.*/
 	NV total_nv = 0.0;
-	for (size_t i = 0; i < (size_t)nrow * ncol; i++) total_nv += (NV)cells[i];
+	for (size_t i = 0; i < nrow * ncol; i++) total_nv += (NV)cells[i];
 	if (!(total_nv < (NV)INT64_MAX)) // (NV)INT64_MAX is 2^63 once rounded, so strictly below it
 		croak_nv("fisher_test: the table's total, %.0" NVff ", is too large", total_nv);
 	if (!(nrow == 2 && ncol == 2) && total_nv > FT_RXC_TOTAL_MAX)
-		croak_nv("fisher_test: the %ux%u table's total, %.0" NVff ", is too large for the exact r x c test "
-		         "(the limit is 10000000; a 2x2 table has none)", nrow, ncol, total_nv);
+		croak_nv("fisher_test: the %" UVuf "x%" UVuf " table's total, %.0" NVff ", is too large for the exact r x c test "
+		         "(the limit is 10000000; a 2x2 table has none)", (UV)nrow, (UV)ncol, total_nv);
 	/*R's FEXACT stops on an all-zero r x c table ("FEXACT error 3. All
 	elements of TABLE are zero."); its 2x2 path has no such check and answers
 	p = 1, odds ratio 0, CI [0, Inf], which the 2x2 code below gives too.*/
 	if (total_nv == 0.0 && !(nrow == 2 && ncol == 2))
-		croak("fisher_test: all elements of the %ux%u table are zero", nrow, ncol);
+		croak("fisher_test: all elements of the %" UVuf "x%" UVuf " table are zero", (UV)nrow, (UV)ncol);
 	ft_round_warn(aTHX_ &rounding); //before anything is allocated, so a dying __WARN__ handler leaks nothing
 	/*Mortal until it is returned: the r x c croak below used to leak it and
 	the two values already stored in it.*/
@@ -48169,7 +49141,7 @@ next step cannot free; he_val() runs a tied row's get magic.*/
 	} else { //R x C: only the two-sided p-value is defined (no odds ratio / CI)
 		NV p_val = fisher_rxc_pvalue(aTHX_ cells, nrow, ncol);
 		if (p_val < 0) {
-			croak("fisher_test: %ux%u table is too large for exact enumeration", nrow, ncol);
+			croak("fisher_test: %" UVuf "x%" UVuf " table is too large for exact enumeration", (UV)nrow, (UV)ncol);
 		}
 		hv_stores(ret, "alternative", newSVpv("two.sided", 0));
 		hv_stores(ret, "p_value", newSVnv(p_val));
@@ -48197,6 +49169,7 @@ CODE:
 	bisection it replaced.*/
 	NV tol = 1e-12;
 
+	args_get_magic(aTHX_ ax, items); //before any SvOK() reads an argument
 	if (items % 2 != 0) usage_croak(aTHX_ "power_t_test", "arguments must be name => value pairs");
 	for (Stack_off_t i = 0; i < items; i += 2) { //items' own type: an unsigned short wraps past 65535
 		const char*key = SvPV_nolen(ST(i));
@@ -48259,6 +49232,9 @@ CODE:
 	if (!is_null_sd && sd < 0.0)
 		croak_nv("power_t_test: 'sd' must not be negative, not %" NVgf, sd);
 
+	if (!(tol >= 0.0) || nv_isinf(tol)) //0 asks for the last bit
+		croak_nv("power_t_test: 'tol' must be a finite number, 0 or more, not %" NVgf, tol);
+
 	/*R reaches these through match.arg(), so a misspelling is an error there.
 	Silently reading an unrecognised type as "two.sample" turned every typo
 	into a plausible-looking answer for the wrong test.*/
@@ -48294,18 +49270,24 @@ CODE:
 		c.which = PTT_N;
 		NV low = 2.0, high = 1e7;
 	/*R's uniroot(extendInt = "upX") moves the bracket down when the power at 2
-	is already past the target, and the power is 0 from n = 1 on down (see
-	p_body()), so the root of a target between 0 and the power at 2 lies in
-	(1, 2): power_t_test(power => 0.01, delta => 0.1) is 1.07783, as R's.*/
-		if (power > 0.0 && ptt_f(&c, low) > 0.0) {
+	is already past the target, and so does this, as far as the first n with a
+	finite critical value. The power there is at least sig_level / tside, and a
+	target below it has no n: power_t_test(power => 0.01, delta => 0.1) croaks,
+	where R's 1.0778 is a jump in its pt(ncp =), from 0.0016 to 0.0275.
+
+	A one-sided test pointed the wrong way has a power that falls from there
+	as n rises, so its bracket is the whole range.*/
+		const bool falls = tside == 1 && delta < 0.0;
+		if (falls) low = ptt_min_n(sig_level, tsample, tside);
+		else if (ptt_f(&c, low) > 0.0) {
 			high = low;
-			low = 1.0;
+			low = ptt_min_n(sig_level, tsample, tside);
 		} else
 		while (high < 1e12 && ptt_f(&c, high) < 0.0) high *= 2.0;
 		n = ptt_root(&c, low, high, tol);
 		if (n != n) croak_nv("power_t_test: no 'n' in [%" NVgf ", %" NVgf "] gives a power of %" NVgf " "
 			  "(delta = %" NVgf ", sd = %" NVgf ", sig_level = %" NVgf ")",
-			  low, high, power, delta, sd, sig_level);
+			  low, high, power, less ? -delta : delta, sd, sig_level);
 	} else if (is_null_sd) {
 		/*power falls as sd rises. The bracket scales with |delta|, so a delta of
 		0 collapses it to a single point -- R fails there with "lower < upper is
@@ -48318,26 +49300,53 @@ CODE:
 		sd = ptt_root(&c, low, high, tol);
 		if (sd != sd) croak_nv("power_t_test: no 'sd' in [%" NVgf ", %" NVgf "] gives a power of %" NVgf " "
 			  "(n = %" NVgf ", delta = %" NVgf ", sig_level = %" NVgf ")",
-			  low, high, power, n, delta, sig_level);
+			  low, high, power, n, less ? -delta : delta, sig_level);
 	} else if (is_null_delta) {
 		if (!(sd > 0.0)) croak("power_t_test: cannot solve for 'delta' unless 'sd' is positive");
 		c.which = PTT_DELTA;
 		NV low = sd * 1e-7, high = sd * 1e7;
+		if (ptt_f(&c, low) > 0.0) {
+			/*A one-sided power below sig_level belongs to a delta on the other
+			side of 0, where R's extendInt = "upX" looks too. A two-sided test
+			has no such delta: it uses |delta|, so R's negative answer there does
+			not give back the power asked for. Its delta can only be nearer 0,
+			as for an n of 1e16.*/
+			high = low;
+			if (tside == 1) {
+				low = -sd;
+				while (low > -sd * 1e12 && ptt_f(&c, low) > 0.0) low *= 2.0;
+			} else
+				while (low > sd * 1e-12 && ptt_f(&c, low) > 0.0) low *= 0.5;
+		} else
 		while (high < sd * 1e12 && ptt_f(&c, high) < 0.0) high *= 2.0;
 		delta = ptt_root(&c, low, high, tol);
 		if (delta != delta) croak_nv("power_t_test: no 'delta' in [%" NVgf ", %" NVgf "] gives a power of %" NVgf " "
 			  "(n = %" NVgf ", sd = %" NVgf ", sig_level = %" NVgf ")",
-			  low, high, power, n, sd, sig_level);
+			  less ? -high : low, less ? -low : high, power, n, sd, sig_level);
 	} else { //is_null_sig_level
 
 		/*A significance level is a probability, so unlike the others this bracket
 		cannot be widened. R widens it anyway (extendInt = "yes") and will
 		happily return a sig.level above 1; refusing is the honest answer.*/
 		c.which = PTT_SIG;
-		sig_level = ptt_root(&c, 1e-10, 1.0 - 1e-10, tol);
+		NV low = 1e-10, high = 1.0 - 1e-10; //R's bracket
+		if (ptt_f(&c, low) > 0.0) {
+			/*The level is below R's bracket: n => 100, delta => 2, power => 0.9
+			needs 3.1e-27. It is searched for in logs, and tol is divided by the
+			largest |log| there to stay relative to sig_level itself. The loop
+			stops at 1e-299, not at the 1e-300 it sets: x87 code compares low
+			with an unrounded 1e-300, found it larger, and never ended.*/
+			while (low > 1e-299 && ptt_f(&c, low) > 0.0) {
+				high = low;
+				low = low > 1e-150 ? low * low : 1e-300;
+			}
+			c.which = PTT_LOG_SIG;
+			sig_level = nv_exp(ptt_root(&c, nv_log(low), nv_log(high), tol / -nv_log(low)));
+		} else
+			sig_level = ptt_root(&c, low, high, tol);
 		if (sig_level != sig_level) croak_nv("power_t_test: no 'sig_level' in (0, 1) gives a power of %" NVgf " "
 			  "(n = %" NVgf ", delta = %" NVgf ", sd = %" NVgf ")",
-			  power, n, delta, sd);
+			  power, n, less ? -delta : delta, sd);
 	}
 	if (less) delta = -delta; //back to the caller's sign
 	HV*ret = newHV();
@@ -49739,11 +50748,8 @@ CODE:
 							croak("value_counts: array element %" UVuf " is an ARRAY ref but index '%s' is not numeric", (UV)i, key);
 						}
 						AV*inner_av = (AV*)inner_rv;
-						SSize_t idx = SvIV(arg2);
-						const SSize_t rlen = av_len(inner_av) + 1;
-						if (idx >= 0 ? idx < rlen : -idx <= rlen) key_found = TRUE; // the row has that position, even if undef there
-						SV**valp = av_fetch(inner_av, idx, 0);
-						if (valp) increment_count(aTHX_ counts_hv, *valp, fast_nv);
+						SV *val = vc_row_at(aTHX_ inner_av, SvIV(arg2), &key_found);
+						if (val) increment_count(aTHX_ counts_hv, val, fast_nv);
 					} else {
 						croak("value_counts: unsupported nested reference type in array element %" UVuf, (UV)i);
 					}
@@ -49793,11 +50799,8 @@ CODE:
 							} else if (SvTYPE(inner_rv) == SVt_PVAV) {// CASE 4: Hash of Arrays (Row-Oriented)
 								if (looks_like_number(arg2)) {
 									AV*inner_av = (AV*)inner_rv;
-									SSize_t idx = SvIV(arg2);
-									const SSize_t rlen = av_len(inner_av) + 1;
-									if (idx >= 0 ? idx < rlen : -idx <= rlen) key_found = TRUE; // the row has that position
-									SV**valp = av_fetch(inner_av, idx, 0);
-									if (valp) increment_count(aTHX_ counts_hv, *valp, fast_nv);
+									SV *val = vc_row_at(aTHX_ inner_av, SvIV(arg2), &key_found);
+									if (val) increment_count(aTHX_ counts_hv, val, fast_nv);
 								}
 							}
 						}
@@ -49866,7 +50869,7 @@ OUTPUT:
 	PUSHMARK(SP);                                        \
 	XPUSHs(_ef_arg);                                     \
 	PUTBACK;                                             \
-	count = call_sv(sub_sv, G_SCALAR | G_EVAL);          \
+	count = call_user_sv(aTHX_ sub_sv, G_SCALAR | G_EVAL); \
 	SPAGAIN;                                             \
 	if (SvTRUE(ERRSV)) { FREETMPS; LEAVE; croak(NULL); } \
 	if (count > 0) {                                     \
@@ -50937,7 +51940,7 @@ _hoa_assign(df, name, code, n, cell_sv)
 			HE *he = hv_fetch_ent(in, name, 0, 0);
 			SV *t = he ? HeVAL(he) : NULL;
 			if (!t || !SvROK(t) || SvTYPE(SvRV(t)) != SVt_PVAV)
-				croak("_hoa_assign: map_cell target column '%" SVf "' must be an ARRAY ref", SVfARG(name));
+				croak("assign: map_cell target column '%" SVf "' is no longer an ARRAY ref", SVfARG(name)); //an earlier pair's block changed it
 			(void)hoa_assign_loop(aTHX_ in, code, name, (size_t)n, (AV *)SvRV(t), NULL);
 			XSRETURN_EMPTY;
 		}

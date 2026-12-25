@@ -1,16 +1,25 @@
-EV::Websockets::Context     T_PTROBJ
+EV::Websockets::Context     T_EV_WS_CTX
 EV::Websockets::Connection  T_EV_WS_CONN
 EV::Loop                    T_PTROBJ
 
 INPUT
 T_EV_WS_CONN
-    if (sv_derived_from($arg, \"EV::Websockets::Connection\")) {
+    if (SvROK($arg) && sv_derived_from($arg, \"EV::Websockets::Connection\") && SvIOK(SvRV($arg))) {
         IV tmp = SvIV((SV*)SvRV($arg));
-        $var = INT2PTR($type, tmp);
+        $var = tmp ? INT2PTR($type, tmp) : &destroyed_conn;
     }
     else
-        croak(\"$var is not of type EV::Websockets::Connection\")
+        croak(\"not an EV::Websockets::Connection object\")
+T_EV_WS_CTX
+    if (SvROK($arg) && sv_derived_from($arg, \"EV::Websockets::Context\") && SvIOK(SvRV($arg))) {
+        IV tmp = SvIV((SV*)SvRV($arg));
+        $var = tmp ? INT2PTR($type, tmp) : &destroyed_ctx;
+    }
+    else
+        croak(\"not an EV::Websockets::Context object\")
 
 OUTPUT
 T_EV_WS_CONN
     $arg = get_conn_sv($var);
+T_EV_WS_CTX
+    sv_setref_pv($arg, class, (void*)$var);

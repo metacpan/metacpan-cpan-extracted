@@ -1,5 +1,20 @@
 Revision history for PDL-ML-Quantize
 
+{{$NEXT}}
+
+0.016  2026-12-24
+    - ci(windows): run windows-ci in cjacgoog/pdl-ml-ci-windows:5.42-pdl-base
+    - fix(fp8): handle NaN/Inf and decode 0x7F/0xFF as NaN in e4m3fn helpers
+    - ci(win32): use cached Strawberry Perl 5.42.3.2 PDL edition
+    - ci(win32): add windows-latest Strawberry Perl job
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+    - build: require PDL::IO::Safetensors >= 0.017 for low-precision dtypes
+    - Emit MIXED_PRECISION when any 2D weight remains unquantized
+    - Preserve JSON float literals when rewriting config.json
+    - Vectorize BF16/FP16/FP8 conversions in PDL::ML::Quantize
+    - Add ModelOpt-compatible checkpoint exporter and FP8 scale packing
+    - Fix FP16 mantissa carry-out, RTNE rounding, and subnormals in _f32_to_f16_bits
+
 0.015  2026-12-19
         - Add streaming Calibrator, vectorized AWQ INT4, and Blackwell NVFP4 E2M1 quantization.
 

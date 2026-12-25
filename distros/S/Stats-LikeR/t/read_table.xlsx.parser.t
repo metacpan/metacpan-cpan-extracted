@@ -594,6 +594,10 @@ sub inline_rows {
 	throws_ok { read_table($f, sheet => 3) }
 		qr/^read_table: sheet index 3 is out of range \(1\.\.2\), and no sheet is named '3', in \Q$f\E$/,
 		'an index past the end, named by no sheet';
+	# the index counts from 1, so 0 is no sheet
+	throws_ok { read_table($f, sheet => 0) }
+		qr/^read_table: sheet index 0 is out of range \(1\.\.2\), and no sheet is named '0', in \Q$f\E$/,
+		'sheet => 0, named by no sheet';
 	$f = mk(\@body, undef, [ '2', '1' ]);
 	is_deeply( read_table($f, sheet => '1'), [ { s => 'second' } ], 'sheets "2" and "1": sheet => "1" is the one named 1' );
 	is_deeply( read_table($f, sheet => 2),   [ { s => 'first' } ],  '... and sheet => 2 the one named 2' );

@@ -9,7 +9,7 @@ use File::Temp qw(tempdir);
 use Test::More;
 use PDL::Types ();
 
-our $VERSION = '0.005';
+our $VERSION = '0.006';
 our @EXPORT  = qw(
     is_runner_compliant
     is_estimator_compliant
@@ -232,7 +232,7 @@ C.J. Collier E<lt>cjac@google.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright 2026 C.J. Collier and contributors.
+Copyright (c) 2026 Google LLC and contributors.
 
 This library is free software; you can redistribute it and/or modify it under
 the same terms as Perl itself.

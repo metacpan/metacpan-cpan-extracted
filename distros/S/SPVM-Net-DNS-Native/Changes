@@ -1,3 +1,8 @@
+0.005 2026-12-25
+  [Test Fix]
+    * Fix test. Use Go->start.
+  [Internal Changes]
+    * Use $@ isa instead of eval_error_id.
 0.004 2026-12-09
   [Requirement Changes]
     - Require SPVM::Go 0.073.

@@ -553,6 +553,49 @@ my @ver2func = (
               /
         ]
     },
+    "2.9" => {
+        # gsl_rstat.h and gsl_deriv.h: see include/legacy/gsl-2.8
+        new => [
+            qw/
+              ^gsl_histogram_variance$
+              ^gsl_histogram2d_xvariance$
+              ^gsl_histogram2d_yvariance$
+              ^gsl_root_fsolver_aps$
+              ^gsl_sf_beta_inc_Q$
+              ^gsl_sf_beta_inc_Q_e$
+              ^gsl_sf_erfcx$
+              ^gsl_sf_erfcx_e$
+              ^gsl_sf_exp2$
+              ^gsl_sf_exp2_e$
+              ^gsl_sf_hyperg_1F1_renorm$
+              ^gsl_sf_hyperg_1F1_renorm_e$
+              ^gsl_sf_lngamma1p$
+              ^gsl_sf_lngamma1p_e$
+              ^gsl_sf_log1p$
+              ^gsl_sf_log1p_e$
+              ^gsl_sf_log1pmx$
+              ^gsl_sf_log1pmx_e$
+              ^gsl_vector_complex_conjugate$
+              ^gsl_vector_complex_float_conjugate$
+              ^gsl_vector_complex_long_double_conjugate$
+              ^gsl_matrix_axpby$
+              ^gsl_matrix_char_axpby$
+              ^gsl_matrix_complex_axpby$
+              ^gsl_matrix_complex_float_axpby$
+              ^gsl_matrix_complex_long_double_axpby$
+              ^gsl_matrix_float_axpby$
+              ^gsl_matrix_int_axpby$
+              ^gsl_matrix_long_axpby$
+              ^gsl_matrix_long_double_axpby$
+              ^gsl_matrix_short_axpby$
+              ^gsl_matrix_uchar_axpby$
+              ^gsl_matrix_uint_axpby$
+              ^gsl_matrix_ulong_axpby$
+              ^gsl_matrix_ushort_axpby$
+              /,
+            [ '$ignore', '%$isvariable', '%$ismember', 'fscale' ], # gsl_monte_vegas_state
+        ]
+    },
 );
 
 my ( %index, @info, @versions );

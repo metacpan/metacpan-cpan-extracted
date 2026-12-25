@@ -61,11 +61,12 @@ DESCRIPTION
 BUILD REQUIREMENTS
     A share build needs:
 
-    *   CMake 3.10 or later
+    *   CMake 3.10 or later; Alien::cmake3 provides one when the installed
+        cmake is missing or older
 
     *   a C++17 compiler (gcc 7+ or clang 5+)
 
-    *   gperf
+    *   gperf; Alien::gperf provides one when none is installed
 
     *   OpenSSL and zlib development headers
 
@@ -80,11 +81,11 @@ BUILD REQUIREMENTS
 ENVIRONMENT
     ALIEN_TDLIB_PREBUILT
         Set to 1 to skip the source build in favour of the prebuilt shared
-        library published as "@prebuilt-tdlib" on npm (version 0.1008066.0,
-        which is TDLib 1.8.66). The source build stays the default. The
-        opt-in takes precedence over a system libtdjson: when a prebuilt
-        package exists for the platform, the system is not probed at all.
-        Platforms with a prebuilt package:
+        library published as "@prebuilt-tdlib" on npm (the offline fallback
+        is version 0.1008072.0, which is TDLib 1.8.72). The source build
+        stays the default. The opt-in takes precedence over a system
+        libtdjson: when a prebuilt package exists for the platform, the
+        system is not probed at all. Platforms with a prebuilt package:
 
             linux-x64-glibc   linux-x64-musl   linux-arm64-glibc
             linux-arm64-musl  darwin-x64       darwin-arm64

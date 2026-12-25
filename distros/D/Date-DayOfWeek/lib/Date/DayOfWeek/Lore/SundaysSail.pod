@@ -1,0 +1,81 @@
+=encoding utf8
+
+=for comment Made by tools/lore-pod from the data file sundays_sail.json. Do not edit this page; change the data file and run tools/lore-pod --write.
+
+=head1 NAME
+
+Date::DayOfWeek::Lore::SundaysSail - Sunday's sail
+
+=head1 SYNOPSIS
+
+    use Date::DayOfWeek qw( lore );
+
+    print lore( 13, 12, 2026, 'sundays_sail' ), "\n";  # Sunday's sail Will never fail.
+
+=head1 DESCRIPTION
+
+A Newfoundland couplet saying that a sail on Sunday will never fail.
+
+Bergen's Current Superstitions (1896) prints the couplet "Sunday's sail / Will never fail." as no. 945, from Topsail Bay, Newfoundland. It appears under the heading "Days and Times" in the weather section of the book, among sayings that link weekdays to weather. Bergen gives no comment on it, and no other source for it was found.
+
+The couplet mentions Sunday only, so the data file has a Sunday row and no other.
+
+Region: Newfoundland (Topsail Bay). Era: recorded in 1896.
+
+Bergen no. 945, "Topsail Bay, N.F." The book prints the couplet with a leading space before the second line; line breaks are kept as two lines. It is in the weather section (Days and Times), so it may be a weather or luck saying about a sail rather than about sailing on a day of rest; Bergen does not say. It conflicts with the Friday sailing taboo in the unlucky tradition (Bergen no. 614: seafaring men will not sail on Friday). One says Friday is the day not to sail and the other calls Sunday's sail certain to succeed. They are kept as separate traditions.
+
+=head1 THE TEXT
+
+    Sunday's sail
+    Will never fail.
+
+=head1 DAYS
+
+=over 4
+
+=item sunday
+
+Sunday's sail
+
+Will never fail.
+
+=back
+
+=head1 SOURCES
+
+The wording is verified against an opened source of grade A or B.
+
+Every source found is listed, reliable or not. Grade A is a scholarly or period source that was read. Grade B is a secondary source that names its own sources. Grade C is a popular site, a pointer and not proof.
+
+=over 4
+
+=item L<https://www.gutenberg.org/cache/epub/18992/pg18992.txt>
+
+Grade A. Opened. Wording of the couplet and place.
+
+=back
+
+=head1 SEE ALSO
+
+L<Date::DayOfWeek::Lore>, L<Date::DayOfWeek>, L<Date::DayOfWeek::Lore::Authoring>
+
+=head1 AUTHOR
+
+Rich Bowen (rbowen@rcbowen.com)
+
+=head1 LICENSE
+
+Copyright 2001-2026 Rich Bowen.
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may
+not use this file except in compliance with the License. You may obtain a
+copy of the License in the F<LICENSE> file, or at
+L<https://www.apache.org/licenses/LICENSE-2.0>.
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations
+under the License.
+
+=cut

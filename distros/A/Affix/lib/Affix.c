@@ -389,10 +389,10 @@ void Affix_trigger_backend(pTHX_ CV * cv) {
     SV ** perl_stack_frame = &ST(0);
 
     backend->cif(ret_buffer, (void **)perl_stack_frame);
-
+    SV * ret_sv = TARG;
     switch (backend->ret_opcode) {
     case OP_RET_VOID:
-        sv_setsv(TARG, &PL_sv_undef);
+        ret_sv = &PL_sv_undef;
         break;
     case OP_RET_BOOL:
         sv_setbool(TARG, *(bool *)ret_buffer);
@@ -445,7 +445,7 @@ void Affix_trigger_backend(pTHX_ CV * cv) {
             if (s)
                 sv_setsv(TARG, s);
             else
-                sv_setsv(TARG, &PL_sv_undef);
+                ret_sv = (s && s != &PL_sv_undef) ? (SvTEMP(s) ? s : sv_mortalcopy(s)) : &PL_sv_undef;
             break;
         }
     case OP_RET_CUSTOM:
@@ -454,7 +454,7 @@ void Affix_trigger_backend(pTHX_ CV * cv) {
         break;
     }
 
-    ST(0) = TARG;
+    ST(0) = ret_sv;
     PL_stack_sp = PL_stack_base + ax;
 }
 
@@ -2370,10 +2370,7 @@ CASE_OP_DONE:                                                                   
         case OP_RET_SV:                                                                                           \
             {                                                                                                     \
                 SV * s = *(SV **)ret_buffer;                                                                      \
-                if (s)                                                                                            \
-                    sv_setsv(TARG, s);                                                                            \
-                else                                                                                              \
-                    sv_setsv(TARG, &PL_sv_undef);                                                                 \
+                ret_sv = (s && s != &PL_sv_undef) ? (SvTEMP(s) ? s : sv_mortalcopy(s)) : &PL_sv_undef;            \
                 break;                                                                                            \
             }                                                                                                     \
         case OP_RET_CUSTOM:                                                                                       \
@@ -2832,14 +2829,7 @@ static void Affix_fast_sv_sv(pTHX_ CV * cv) {
     AFFIX_FAST_CHECK(1);
     typedef SV * (*fn_t)(SV *);
     SV * ret = ((fn_t)CvXSUBANY(cv).any_ptr)(ST(0));
-    if (LIKELY(ret != nullptr)) {
-        dXSTARG;
-        sv_setsv(TARG, ret);
-        ST(0) = TARG;
-    }
-    else {
-        ST(0) = &PL_sv_undef;
-    }
+    ST(0) = (ret && ret != &PL_sv_undef) ? (SvTEMP(ret) ? ret : sv_mortalcopy(ret)) : &PL_sv_undef;
     XSRETURN(1);
 }
 
@@ -3812,6 +3802,12 @@ void Affix_trigger_variadic(pTHX_ CV * cv) {
                 sv_setpv(TARG, p);
             else
                 ret_sv = &PL_sv_undef;
+            break;
+        }
+    case OP_RET_SV:
+        {
+            SV * s = *(SV **)ret_buffer;
+            ret_sv = (s && s != &PL_sv_undef) ? (SvTEMP(s) ? s : sv_mortalcopy(s)) : &PL_sv_undef;
             break;
         }
     default:

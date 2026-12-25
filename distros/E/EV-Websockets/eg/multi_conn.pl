@@ -16,7 +16,6 @@ my @urls = @ARGV ? @ARGV : (
 
 my $ctx = EV::Websockets::Context->new();
 my %conns;
-my $active_count = 0;
 
 for my $i (0..$#urls) {
     my $url = $urls[$i];
@@ -24,8 +23,6 @@ for my $i (0..$#urls) {
     
     print "Starting $name to $url...
 ";
-    $active_count++;
-    
     $conns{$name} = $ctx->connect(
         url => $url,
         on_connect => sub {
@@ -43,15 +40,15 @@ for my $i (0..$#urls) {
         on_close => sub {
             print "[$name] Closed.
 ";
-            $active_count--;
-            EV::break if $active_count <= 0;
+            delete $conns{$name};
+            EV::break unless %conns;
         },
         on_error => sub {
             my ($c, $err) = @_;
             warn "[$name] Error: $err
 ";
-            $active_count--;
-            EV::break if $active_count <= 0;
+            delete $conns{$name};
+            EV::break unless %conns;
         },
     );
 }

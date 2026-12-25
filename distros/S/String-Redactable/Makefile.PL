@@ -84,12 +84,12 @@ my %WriteMakefile = (
 		},
 
 	'PREREQ_PM' => {
-		'Carp'         => '0',
-		'Encode'       => '0',
-		'Tie::Scalar'  => '0',
-		'experimental' => '0',
-		'overload'     => '0',
-		'parent'       => '0',
+		'Crypt::URandom' => '0',
+		'Encode'         => '0',
+		'Tie::Scalar'    => '0',
+		'experimental'   => '0',
+		'overload'       => '0',
+		'parent'         => '0',
 		},
 
 	'META_MERGE' => {
@@ -107,7 +107,7 @@ my %WriteMakefile = (
 			},
 		},
 
-	'clean' => { FILES => "$dist-*" },
+	'clean' => { FILES => "$dist-[0-9]* $dist-v[0-9]*" },
 	);
 
 sub arguments { \%WriteMakefile }

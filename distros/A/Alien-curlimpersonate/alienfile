@@ -8,11 +8,16 @@ share {
     # CMake superbuild, so a floating pin would have broken the build outright
     # the moment that tag was cut. Target names are load-bearing downstream too.
     meta->prop->{start_url} = 'https://github.com/lexiforest/curl-impersonate.git';
-    plugin 'Download::Git' => ( version => qr/^v(2\.3\.0)$/ );   # pin
+    plugin 'Download::Git' => ( version => qr/^v(2\.5\.0)$/ );   # pin
 
-    # A CMake superbuild since upstream 2.0.0. Alien::cmake3 supplies a cmake
-    # where the system has none, but it only promises 3.x -- see the check below.
-    plugin 'Build::CMake';
+    # A CMake superbuild since upstream 2.0.0, wanting cmake >= 3.20.
+    my $cmake_version = sub { `"$_[0]" --version 2>/dev/null` =~ /cmake version (\d+)\.(\d+)/ };
+    my $cmake_ok = sub {
+        my ($maj, $min) = @_;
+        return defined $min && ($maj > 3 || ($maj == 3 && $min >= 20));
+    };
+    # The plugin brings in Alien::cmake3, which refuses an installed cmake 4.
+    plugin 'Build::CMake' unless $cmake_ok->($cmake_version->('cmake'));
     # Build::CMake turns destdir on, which makes %{.install.prefix} the FINAL
     # install location. ExternalProject_Add creates its INSTALL_DIR at configure
     # time, so cmake then tries to mkdir the perl site directory during the
@@ -46,18 +51,17 @@ share {
               . "  Fedora/RHEL    dnf install git ninja-build golang patch curl gcc gcc-c++ make\n"
               . "  macOS          brew install ninja go\n";
         },
-        # Upstream wants cmake >= 3.20. Alien::cmake3 promises only 3.x, and the
-        # version it reports is recorded at ITS install time, so it can lag the
-        # binary by a whole major. Ask the binary.
+        # Alien::cmake3 promises only 3.x, and the version it reports is recorded
+        # at its install time, so it can lag the binary. Ask the binary.
         sub {
             my ($build) = @_;
             my $cmake = $build->meta->interpolator->interpolate('%{cmake}');
-            my ($maj, $min) = `"$cmake" --version` =~ /cmake version (\d+)\.(\d+)/;
+            my @version = $cmake_version->($cmake);
             die "Alien::curlimpersonate: cannot read a version from $cmake\n"
-                unless defined $min;
+                unless @version;
             die "Alien::curlimpersonate: curl-impersonate needs cmake 3.20 or "
-              . "newer, but $cmake is $maj.$min\n"
-                if $maj < 3 || ($maj == 3 && $min < 20);
+              . "newer, but $cmake is $version[0].$version[1]\n"
+                unless $cmake_ok->(@version);
         },
         # A prerequisite CMake requires but will not build: configure aborts
         # unless libidn2.a is already staged, and upstream's own Makefile leaves
@@ -71,7 +75,7 @@ share {
         [ '%{cmake}', '--build', 'build', '--target', 'install-all' ],
     ];
 
-    # libcurl-impersonate ships no .pc file; set cflags/libs explicitly.
+    # The .pc upstream installs names the build tree; set cflags/libs explicitly.
     gather sub {
         my ($build) = @_;
         # The files are in the stage dir now (destdir is off, see above);

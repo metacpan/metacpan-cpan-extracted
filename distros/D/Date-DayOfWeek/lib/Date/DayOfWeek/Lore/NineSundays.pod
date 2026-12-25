@@ -1,0 +1,79 @@
+=encoding utf8
+
+=for comment Made by tools/lore-pod from the data file nine_sundays.json. Do not edit this page; change the data file and run tools/lore-pod --write.
+
+=head1 NAME
+
+Date::DayOfWeek::Lore::NineSundays - Nine Sundays of nail-cutting
+
+=head1 SYNOPSIS
+
+    use Date::DayOfWeek qw( lore );
+
+    print lore( 13, 12, 2026, 'nine_sundays' ), "\n";  # Cut your finger-nails nine Sundays in succession, and your sweetheart will dine with you.
+
+=head1 DESCRIPTION
+
+Cutting the finger-nails nine Sundays in succession brings the sweetheart to dine.
+
+Bergen's Current Superstitions (1896) records at no. 300, labelled Alabama, that if you cut your finger-nails nine Sundays in succession, your sweetheart will dine with you. The item appears among entries about future husbands and wives.
+
+Bergen gives no explanation and does not say who cuts the nails. The tradition names Sunday only, so the data file has a Sunday row and no other day. The row is returned for any Sunday, because the date lookup sees a single date and cannot check that nine Sundays in a row were used.
+
+Region: Alabama. Era: recorded in 1896.
+
+Bergen breaks the line after "your"; the row joins it with a space. The engine sees one date, so it cannot check that the nine Sundays were consecutive. Bergen gives no gender and no explanation, and no other source for the saying was found.
+
+=head1 THE TEXT
+
+    Cut your finger-nails nine Sundays in succession, and your
+    sweetheart will dine with you.
+
+=head1 DAYS
+
+=over 4
+
+=item sunday
+
+Cut your finger-nails nine Sundays in succession, and your sweetheart will dine with you.
+
+=back
+
+=head1 SOURCES
+
+The wording is verified against an opened source of grade A or B.
+
+Every source found is listed, reliable or not. Grade A is a scholarly or period source that was read. Grade B is a secondary source that names its own sources. Grade C is a popular site, a pointer and not proof.
+
+=over 4
+
+=item L<https://www.gutenberg.org/cache/epub/18992/pg18992.txt>
+
+Grade A. Opened. Wording of the row and the place label Alabama.
+
+=back
+
+=head1 SEE ALSO
+
+L<Date::DayOfWeek::Lore>, L<Date::DayOfWeek>, L<Date::DayOfWeek::Lore::Authoring>
+
+=head1 AUTHOR
+
+Rich Bowen (rbowen@rcbowen.com)
+
+=head1 LICENSE
+
+Copyright 2001-2026 Rich Bowen.
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may
+not use this file except in compliance with the License. You may obtain a
+copy of the License in the F<LICENSE> file, or at
+L<https://www.apache.org/licenses/LICENSE-2.0>.
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations
+under the License.
+
+=cut

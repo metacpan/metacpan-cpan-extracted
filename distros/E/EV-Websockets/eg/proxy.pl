@@ -34,6 +34,7 @@ my $actual_port = $ctx->listen(
             },
             on_message => sub {
                 my ($u, $data, $is_binary) = @_;
+                return unless $client->is_connected;
                 $relayed++;
                 print "[upstream->client] ", length($data), " bytes (relayed=$relayed)\n";
                 $is_binary ? $client->send_binary($data) : $client->send($data);
@@ -67,7 +68,7 @@ my $actual_port = $ctx->listen(
         $sessions--;
         print "[proxy] client disconnected (sessions=$sessions)\n";
         my $upstream = delete $client->stash->{upstream} // return;
-        $upstream->close(1000, "client left");
+        $upstream->is_connecting ? $upstream->abort : $upstream->close(1000, "client left");
     },
     on_error => sub {
         my ($c, $err) = @_;

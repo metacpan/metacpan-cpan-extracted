@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Carp qw(croak);
 
-our $VERSION = '0.05';
+our $VERSION = '0.07';
 
 =head1 NAME
 
@@ -45,6 +45,8 @@ my %CHAT_FIELDS = (
     updateChatAvailableReactions         => ['available_reactions'],
     updateChatPendingJoinRequests        => ['pending_join_requests'],
     updateChatMessageAutoDeleteTime      => ['message_auto_delete_time'],
+    updateChatIsMarkedAsSpam             => ['is_marked_as_spam'],
+    updateChatHasWelcomeMessages         => ['has_welcome_messages'],
 );
 
 our %UPDATES = (
@@ -53,6 +55,7 @@ our %UPDATES = (
     updateChatPosition => \&update_chat_position,
     updateChatAddedToList     => \&update_chat_list,
     updateChatRemovedFromList => \&update_chat_list,
+    updateChatWelcomeMessages => \&update_welcome_messages,
     (map { $_ => \&update_chat_fields } keys %CHAT_FIELDS),
 );
 
@@ -1137,10 +1140,13 @@ sub make_forum {
     my ($id, $on, @rest) = @args;
     my %opt = opts(@rest);
     need('supergroup_id', $id);
+    croak 'a forum shows its topics as tabs or sidebar, not both'
+        if $opt{tabs} && $opt{sidebar};
     $self->send({ '@type' => 'toggleSupergroupIsForum',
                   supergroup_id => supergroup_id($id),
-                  is_forum       => json_bool(defined $on ? $on : 1),
-                  has_forum_tabs => json_bool($opt{tabs}) }, $cb);
+                  is_forum          => json_bool(defined $on ? $on : 1),
+                  has_forum_tabs    => json_bool($opt{tabs}),
+                  has_forum_sidebar => json_bool($opt{sidebar}) }, $cb);
     return;
 }
 
@@ -1355,6 +1361,121 @@ sub pinned_message {
     my ($chat_id) = @args;
     need('chat_id', $chat_id);
     $self->send({ '@type' => 'getChatPinnedMessage', chat_id => 0 + $chat_id }, $cb);
+    return;
+}
+
+sub mark_not_spam {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    no_extra('mark_not_spam', 1, \@args);
+    my ($chat_id) = @args;
+    need('chat_id', $chat_id);
+    $self->send({ '@type' => 'markChatAsNotSpam', chat_id => 0 + $chat_id }, $cb);
+    return;
+}
+
+sub update_welcome_messages {
+    my ($self, $obj) = @_;
+    return unless defined $obj->{chat_id};
+    $self->{cache}{welcome}{ $obj->{chat_id} } = $obj->{messages} || [];
+}
+
+# TDLib sends the list as an update ahead of its ok, and only when the list
+# changed, so a list loaded once is answered from the last update
+sub welcome_messages {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    no_extra('welcome_messages', 1, \@args);
+    my ($chat_id) = @args;
+    need('chat_id', $chat_id);
+    $chat_id = 0 + $chat_id;
+    $self->send({ '@type' => 'loadChatWelcomeMessages', chat_id => $chat_id }, sub {
+        my (undef, $err) = @_;
+        if ($err) { $cb->(undef, $err); return }
+        $cb->($self->{cache}{welcome}{$chat_id} || [], undef);
+    });
+    return;
+}
+
+sub add_welcome_message {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    my ($chat_id, $content, @rest) = @args;
+    my %opt = opts(@rest);
+    need('chat_id, content', $chat_id, $content);
+    $content = $self->message_content($content, \%opt, $cb) or return;
+    $self->send({ '@type' => 'addChatWelcomeMessage', chat_id => 0 + $chat_id,
+                  input_message_content => $content }, $cb);
+    return;
+}
+
+sub edit_welcome_message {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    my ($chat_id, $id, $content, @rest) = @args;
+    my %opt = opts(@rest);
+    need('chat_id, welcome_message_id, content', $chat_id, $id, $content);
+    $content = $self->message_content($content, \%opt, $cb) or return;
+    $self->send({ '@type' => 'editChatWelcomeMessage', chat_id => 0 + $chat_id,
+                  welcome_message_id => num('welcome_message_id', $id),
+                  input_message_content => $content }, $cb);
+    return;
+}
+
+sub delete_welcome_message {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    no_extra('delete_welcome_message', 2, \@args);
+    my ($chat_id, $id) = @args;
+    need('chat_id, welcome_message_id', $chat_id, $id);
+    $id = num('welcome_message_id', $id);
+    # TDLib finds only the messages of a list it has loaded
+    $self->welcome_messages($chat_id, sub {
+        my (undef, $err) = @_;
+        if ($err) { $cb->(undef, $err); return }
+        $self->drop_welcome_message(0 + $chat_id, $id, $cb);
+    });
+    return;
+}
+
+# a refresh TDLib already had in flight can put the message back in its list
+# before the ok, so the cached list is corrected here
+sub drop_welcome_message {
+    my ($self, $chat_id, $id, $cb) = @_;
+    $self->send({ '@type' => 'deleteChatWelcomeMessage', chat_id => $chat_id,
+                  welcome_message_id => $id }, sub {
+        my ($ok, $err) = @_;
+        if ($err) { $cb->(undef, $err); return }
+        my $cache = $self->{cache}{welcome};
+        $cache->{$chat_id} = [ grep { $_->{id} != $id } @{ $cache->{$chat_id} || [] } ];
+        $cb->($ok, undef);
+    });
+}
+
+# one by one: TDLib 1.8.72 aborts the process on deleteAllChatWelcomeMessages
+# when it holds no welcome message of the chat
+sub delete_all_welcome_messages {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    no_extra('delete_all_welcome_messages', 1, \@args);
+    my ($chat_id) = @args;
+    need('chat_id', $chat_id);
+    $self->welcome_messages($chat_id, sub {
+        my ($list, $err) = @_;
+        if ($err) { $cb->(undef, $err); return }
+        my @ids = map { $_->{id} } @$list;
+        my $left = @ids;
+        if (!$left) { $cb->({ '@type' => 'ok' }, undef); return }
+        my $failure;
+        for my $id (@ids) {
+            $self->drop_welcome_message(0 + $chat_id, $id, sub {
+                my (undef, $e) = @_;
+                $failure ||= $e if $e && $e->{message} ne 'Message not found';
+                return if --$left;
+                $failure ? $cb->(undef, $failure) : $cb->({ '@type' => 'ok' }, undef);
+            });
+        }
+    });
     return;
 }
 

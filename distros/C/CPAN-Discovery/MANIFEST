@@ -1,0 +1,9 @@
+Changes
+Makefile.PL
+MANIFEST
+README
+bin/cpan-discovery
+lib/CPAN/Discovery.pm
+t/01-offline.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

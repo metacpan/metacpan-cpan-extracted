@@ -1,5 +1,5 @@
 package CPAN::InGit::Advisories;
-our $VERSION = '0.011'; # VERSION
+our $VERSION = '0.012'; # VERSION
 # ABSTRACT: Look up security advisories (CVEs) that affect a release of a distribution
 
 
@@ -291,7 +291,7 @@ counted as described above.
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 AUTHOR
 

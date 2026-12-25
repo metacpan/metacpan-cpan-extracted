@@ -1,11 +1,11 @@
 use strict;
 use warnings;
 use Test::More;
+use if -d 'blib', lib => 'blib/lib', 'blib/arch';
 use POSIX ();
 use EV;
 use EV::Websockets;
-
-use if -d 'blib', lib => 'blib/lib', 'blib/arch';
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)}; # ignore ambient proxy env (tests use localhost)
 
 EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 
@@ -32,19 +32,36 @@ sub child_status {
     return $?;
 }
 
+# Readable-but-garbage cert files: unreadable paths are rejected up front
+# now, so the lws OpenSSL error path is reached with files lws cannot parse.
+sub garbage_certs {
+    require File::Temp;
+    my $dir = File::Temp::tempdir(CLEANUP => 1);
+    my @files;
+    for my $name (qw(cert.pem key.pem)) {
+        my $path = "$dir/$name";
+        open my $fh, '>', $path or die "setup: $!";
+        print $fh "NOT A CERTIFICATE\n";
+        close $fh;
+        push @files, $path;
+    }
+    return @files;
+}
+
 # 1. create + destroy a context, then a fresh context performs a TLS operation
 {
     my $st = child_status(sub {
         { my $c = EV::Websockets::Context->new(); }   # create + destroy
         my $ctx = EV::Websockets::Context->new();
-        # Unreadable cert: exercises lws's OpenSSL error path — exactly what
+        # Garbage cert: exercises lws's OpenSSL error path — exactly what
         # crashed before the keepalive. Should croak cleanly, not crash.
+        my ($cert, $key) = garbage_certs();
         eval {
             $ctx->listen(
                 port     => 0,
                 name     => 'recycle1',
-                ssl_cert => '/nonexistent/cert.pem',
-                ssl_key  => '/nonexistent/key.pem',
+                ssl_cert => $cert,
+                ssl_key  => $key,
                 on_message => sub { },
             );
         };
@@ -61,12 +78,13 @@ sub child_status {
     my $st = child_status(sub {
         EV::Websockets::Context->new() for 1 .. 4;    # transient, all destroyed
         my $ctx = EV::Websockets::Context->new();
+        my ($cert, $key) = garbage_certs();
         eval {
             $ctx->listen(
                 port     => 0,
                 name     => 'recycle2',
-                ssl_cert => '/nonexistent/cert.pem',
-                ssl_key  => '/nonexistent/key.pem',
+                ssl_cert => $cert,
+                ssl_key  => $key,
                 on_message => sub { },
             );
         };
@@ -90,5 +108,3 @@ sub child_status {
 }
 
 done_testing;
-
-POSIX::_exit(Test::More->builder->is_passing ? 0 : 1);

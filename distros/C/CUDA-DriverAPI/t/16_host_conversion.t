@@ -50,7 +50,7 @@ sub write_bytes ($array, $type, $rank = 1, $size = 256) {
     return ($scratch, undef);
 }
 
-subtest 'floats keep converting like C' => sub {
+subtest 'floats convert numbers like C' => sub {
     my $inf = 9**9**9;
     my $nan = $inf - $inf;
     for my $type (qw(f32 f64)) {
@@ -153,30 +153,22 @@ subtest 'shapes' => sub {
     is $e7, undef, 'exactly the limit';
 };
 
-subtest 'non-numeric strings under FATAL warnings' => sub {
-
-    # Floats still convert text as Perl does (0 with a warning); the warning
-    # may be fatal and then the target stays untouched.
-    my $scratch = "\x55" x 16;
-    my $ptr     = unpack 'J', pack 'P', $scratch;
-    my $ok      = eval {
-        use warnings FATAL => 'numeric';
-        CUDA::DriverAPI::_write_array(undef, $ptr, 16, [ 1.5, 'abc' ], 'f64', 1, 0, 1);
-        1;
-    };
-    ok !$ok, 'f64: a fatal warning stops the conversion';
-    like $@, qr/isn't numeric/, 'the warning is the error';
-    is $scratch, "\x55" x 16, 'the target is unchanged';
-
+subtest 'text that is not a number croaks for floats without a warning' => sub {
     my @warnings;
-    {
-        local $SIG{__WARN__} = sub { push @warnings, @_ };
-        my ($b) = write_bytes([ 'abc', 2 ], 'f64');
-        is [ unpack 'd2', $b ], [ 0, 2 ], 'f64: text is 0';
+    local $SIG{__WARN__} = sub { push @warnings, @_ };
+    for my $type (qw(f32 f64)) {
+        my $scratch = "\x55" x 16;
+        my $ptr     = unpack 'J', pack 'P', $scratch;
+        my $ok      = eval {
+            use warnings FATAL => 'numeric';
+            CUDA::DriverAPI::_write_array(undef, $ptr, 16, [ 1.5, 'abc' ], $type, 1, 0, 1);
+            1;
+        };
+        ok !$ok, "$type: croaks";
+        like $@, qr/\AInvalid \Q$type\E element \[1\]: abc \(not a number\) at /, "$type: the message";
+        is $scratch, "\x55" x 16, "$type: the target is unchanged";
     }
-    is scalar @warnings, 1, 'with one warning';
-    like $warnings[0], qr/isn't numeric/, 'about the number';
-
+    is \@warnings, [], 'and nothing warned';
 };
 
 subtest 'a croak leaves the target untouched' => sub {
@@ -407,6 +399,36 @@ subtest 'GPU tests skip only when there is no driver or device' => sub {
     }, qr/\Asomething else/, 'any other error fails';
 };
 
+subtest 'byte data refuses references' => sub {
+    {
+
+        package Stringy;
+        use overload '""' => sub { 'abcd' }, fallback => 1;
+    }
+    is CUDA::DriverAPI::_byte_length('abc'),               3, 'a string';
+    is CUDA::DriverAPI::_byte_length(12345),               5, 'a number is its text';
+    is CUDA::DriverAPI::_byte_length(bless [], 'Stringy'), 4, 'an object with stringification stays accepted';
+    for my $ref ([1], {}, \'x', sub { 1 }, \\1, bless([], 'Plain')) {
+        my $shown = ref $ref;
+        like dies { CUDA::DriverAPI::_byte_length($ref) }, qr/\AData must be a byte string, not a reference at /,
+            "_byte_length of a $shown";
+    }
+    like dies { CUDA::DriverAPI::_byte_length("\x{263a}") }, qr/Wide character/, 'wide characters still croak';
+
+    my $scratch = "\0" x 8;
+    my $ptr     = unpack 'J', pack 'P', $scratch;
+    CUDA::DriverAPI::_host_write($ptr, bless([], 'Stringy'), 8);
+    is substr($scratch, 0, 4), 'abcd', '_host_write copies the text of an object';
+    like dies { CUDA::DriverAPI::_host_write($ptr, [1], 8) }, qr/\AData must be a byte string, not a reference at /,
+        '_host_write refuses [1]';
+    like dies { CUDA::DriverAPI::_transfer_h2d(undef, [1], 4096, 8, 0) },
+        qr/\AData must be a byte string, not a reference at /,
+        '_transfer_h2d refuses [1]';
+    is substr($scratch, 4), "\0" x 4, 'nothing else was written';
+    like dies { CUDA::DriverAPI::_link(undef, [ [ 1, [1], 'k.ptx', 0 ] ]) },
+        qr/\AData must be a byte string, not a reference at /, 'link input refuses [1]';
+};
+
 subtest 'NUL bytes are refused before they truncate a C string' => sub {
     my $arch = ['--gpu-architecture=compute_75'];
     my $src  = 'extern "C" __global__ void k() {}';
@@ -435,6 +457,8 @@ subtest 'NUL bytes are refused before they truncate a C string' => sub {
         qr/\AThe image is PTX text with a NUL byte at offset 20 at /, 'PTX after leading whitespace';
     my $padded = dies { CUDA::DriverAPI::_load_library_data(0, ".version 8.0\n\0\0\0\0") };
     unlike $padded // '', qr/The image is PTX text/, 'NUL padding at the end is not refused';
+    like dies { CUDA::DriverAPI::_load_library_data(undef, [1]) },
+        qr/\AData must be a byte string, not a reference at /, 'image reference';
 };
 
 subtest 'NVRTC without a device' => sub {

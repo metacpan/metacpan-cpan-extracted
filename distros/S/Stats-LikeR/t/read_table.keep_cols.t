@@ -397,6 +397,17 @@ my $rx_lic = qr/^Provider License Number/;
 		ok(@$w == 1 && $w->[0] =~ $dup, "the empty name, repeated: aoh warns, closure $closure")
 			or diag("warnings: @$w");
 	}
+	# A name repeated in more than 12 fields: the warning lists the first 12
+	# positions and the count, which is all of them (a merged banner row
+	# repeats the empty name across a whole sheet).
+	my $wide = spew('csv', join(',', 'id', ('') x 13, 'z') . "\n" . join(',', 1 .. 15) . "\n");
+	my ($got, $w) = read_w($wide);
+	is_deeply($got, [ { id => 1, '' => 14, z => 15 } ], 'thirteen fields of one name: the last wins');
+	is_deeply($w, [ "read_table: duplicate column name(s) in $wide (later values win): '' x 13 "
+		. "(fields 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, ...)\n" ],
+		'... are warned about by their first 12 positions');
+	($got, $w) = read_w(spew('csv', join(',', 'id', ('') x 12) . "\n" . join(',', 1 .. 13) . "\n"));
+	like($w->[0], qr/'' x 12 \(fields 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13\)\n\z/, '... and twelve by all twelve');
 }
 
 # the names keep_cols sees are those drop_cols sees

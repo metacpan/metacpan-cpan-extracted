@@ -28,6 +28,7 @@ typedef struct {
 typedef struct PdlArrowStream PdlArrowStream;
 
 void pdl_arrow_table_free(PdlArrowTable* table);
+void pdl_arrow_string_free(char* s);
 
 /* format: 0 = Arrow IPC file, 1 = Parquet */
 PdlArrowTable* pdl_arrow_read_file(const char* path, int format);
@@ -37,6 +38,12 @@ PdlArrowTable* pdl_arrow_read_file_ex(const char* path, int format,
 /* format: 0 = Arrow IPC file, 1 = Parquet; returns NULL on success or malloc'd error string */
 char* pdl_arrow_write_file(const char* path, int format,
                            const PdlArrowColumn* cols, size_t num_cols);
+
+/* In-memory Arrow IPC stream reader/writer (for Spark Connect / pipe IPC) */
+PdlArrowTable* pdl_arrow_read_ipc_stream_buffer(const uint8_t* buf, size_t len);
+char* pdl_arrow_write_ipc_stream_buffer(const PdlArrowColumn* cols, size_t num_cols,
+                                        uint8_t** out_buf, size_t* out_len);
+void pdl_arrow_buffer_free(uint8_t* buf);
 
 /* Streaming RecordBatch reader (format: 0 = Arrow IPC, 1 = Parquet) */
 PdlArrowStream* pdl_arrow_stream_open(const char* path, int format,

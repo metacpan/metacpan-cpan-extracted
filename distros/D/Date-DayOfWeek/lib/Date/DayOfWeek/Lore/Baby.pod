@@ -1,0 +1,85 @@
+=encoding utf8
+
+=for comment Made by tools/lore-pod from the data file baby.json. Do not edit this page; change the data file and run tools/lore-pod --write.
+
+=head1 NAME
+
+Date::DayOfWeek::Lore::Baby - Baby's first sunlight on Sunday
+
+=head1 SYNOPSIS
+
+    use Date::DayOfWeek qw( lore );
+
+    print lore( 13, 12, 2026, 'baby' ), "\n";  # Take the baby first into the sunlight on Sunday.
+    print lore( 17, 12, 2026, 'baby' ), "\n";  # Thursday has one lucky hour, just before sunrise, for birth.
+
+=head1 DESCRIPTION
+
+A newborn should be taken first into the sunlight on a Sunday, and Thursday has one lucky hour just before sunrise for birth.
+
+Bergen's Current Superstitions (1896) prints two items about a child's birth and first days that name a weekday. No. 17, in the section "Introduction to the World", says to take the baby first into the sunlight on Sunday, and to put it into short clothes and make all changes on that day. No. 6 says that Thursday has one lucky hour, just before sunrise, for birth, and credits it as a sailor's superstition.
+
+Neither item carries a place label in Bergen. The Sunday row uses the first sentence of no. 17 only; the second sentence, about short clothes, is kept in full_text. The Thursday row is the whole of no. 6. No other source for either item was consulted.
+
+Region: United States (no place given). Era: recorded in 1896.
+
+Bergen no. 6 is labelled "Sailor's superstition" and no. 17 has no label. The full_text prints no. 17 first, then no. 6, each as Bergen prints it (line break in no. 17 kept).
+
+=head1 THE TEXT
+
+    17. Take the baby first into the sunlight on Sunday. Put it into short
+    clothes and make all changes on that day.
+    6. Thursday has one lucky hour, just before sunrise, for birth.
+
+=head1 DAYS
+
+=over 4
+
+=item sunday
+
+Take the baby first into the sunlight on Sunday.
+
+=item thursday
+
+Thursday has one lucky hour, just before sunrise, for birth.
+
+=back
+
+=head1 SOURCES
+
+The wording is verified against an opened source of grade A or B.
+
+Every source found is listed, reliable or not. Grade A is a scholarly or period source that was read. Grade B is a secondary source that names its own sources. Grade C is a popular site, a pointer and not proof.
+
+=over 4
+
+=item L<https://www.gutenberg.org/cache/epub/18992/pg18992.txt>
+
+Grade A. Opened. Wording of both rows. No. 17 is under "Introduction to the World"; no. 6 is among the birth items before it.
+
+=back
+
+=head1 SEE ALSO
+
+L<Date::DayOfWeek::Lore>, L<Date::DayOfWeek>, L<Date::DayOfWeek::Lore::Authoring>
+
+=head1 AUTHOR
+
+Rich Bowen (rbowen@rcbowen.com)
+
+=head1 LICENSE
+
+Copyright 2001-2026 Rich Bowen.
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may
+not use this file except in compliance with the License. You may obtain a
+copy of the License in the F<LICENSE> file, or at
+L<https://www.apache.org/licenses/LICENSE-2.0>.
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations
+under the License.
+
+=cut

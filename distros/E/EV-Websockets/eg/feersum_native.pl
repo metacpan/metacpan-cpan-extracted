@@ -81,7 +81,7 @@ $feersum->request_handler(sub {
             print "[msg] $data\n";
             # Broadcast to all connected clients
             for my $peer ($ctx->connections) {
-                $peer->send($data);
+                $peer->send($data) if $peer->is_connected;
             }
         },
         on_close => sub {

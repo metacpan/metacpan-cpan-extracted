@@ -1,7 +1,7 @@
 package Curl::Impersonate;
 use v5.10; use strict; use warnings;
 use Carp ();
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 require XSLoader;
 XSLoader::load('Curl::Impersonate', $VERSION);
 
@@ -85,7 +85,7 @@ WebSockets are out of scope in this release.
 
 =head1 REQUIREMENTS
 
-Requires L<Alien::curlimpersonate> 0.02 or newer, which builds
+Requires L<Alien::curlimpersonate> 0.05 or newer, which builds
 C<libcurl-impersonate> (a patched curl plus BoringSSL) from source at install
 time. That build needs a C/C++ toolchain, cmake, ninja, go and patch -- see
 that module for the details. No system C<libcurl-impersonate> is used.

@@ -1,0 +1,79 @@
+=encoding utf8
+
+=for comment Made by tools/lore-pod from the data file old_shoes.json. Do not edit this page; change the data file and run tools/lore-pod --write.
+
+=head1 NAME
+
+Date::DayOfWeek::Lore::OldShoes - Old shoes buried on Monday
+
+=head1 SYNOPSIS
+
+    use Date::DayOfWeek qw( lore );
+
+    print lore( 14, 12, 2026, 'old_shoes' ), "\n";  # Old shoes, particularly the soles, were often buried by servants on Monday morning to keep the devil down through the week.
+    print lore( 21, 12, 2026, 'old_shoes' ), "\n";  # Old shoes, particularly the soles, were often buried by servants on Monday morning to keep the devil down through the week.
+
+=head1 DESCRIPTION
+
+Old shoes were buried on Monday morning to keep the devil down through the week.
+
+Bergen's Current Superstitions (1896) records at no. 1395, from Chestertown, Maryland, that old shoes, particularly the soles, were often buried by servants on Monday morning to keep the devil down through the week. Bergen words the entry in the past tense, and describes the servants in the language of 1896. It sits in the chapter on apparel, between entries on shoes and stockings.
+
+The entry names Monday only, so the data file has a Monday row and no other day. No other source for the custom was found.
+
+Region: Chestertown, Maryland. Era: recorded in 1896.
+
+The row follows Bergen's sentence, with one change: Bergen's phrase is 'buried by negro servants', and the row says 'buried by servants'. The word is left out of the row because it is a period term for people that has no place in a reference text; the rest of the wording is Bergen's. Because the row is not word for word, the wording is not marked verified. Place: Chestertown, Md. Bergen gives no informant and no older source.
+
+=head1 THE TEXT
+
+    Old shoes, particularly the soles, were often buried by servants on Monday morning to keep the devil down through the week.
+
+=head1 DAYS
+
+=over 4
+
+=item monday
+
+Old shoes, particularly the soles, were often buried by servants on Monday morning to keep the devil down through the week.
+
+=back
+
+=head1 SOURCES
+
+The wording is not verified against an opened source of grade A or B.
+
+Every source found is listed, reliable or not. Grade A is a scholarly or period source that was read. Grade B is a secondary source that names its own sources. Grade C is a popular site, a pointer and not proof.
+
+=over 4
+
+=item L<https://www.gutenberg.org/cache/epub/18992/pg18992.txt>
+
+Grade A. Opened. Wording of the sentence the row rests on, and the place. The row omits one word of period usage, described in the notes.
+
+=back
+
+=head1 SEE ALSO
+
+L<Date::DayOfWeek::Lore>, L<Date::DayOfWeek>, L<Date::DayOfWeek::Lore::Authoring>
+
+=head1 AUTHOR
+
+Rich Bowen (rbowen@rcbowen.com)
+
+=head1 LICENSE
+
+Copyright 2001-2026 Rich Bowen.
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may
+not use this file except in compliance with the License. You may obtain a
+copy of the License in the F<LICENSE> file, or at
+L<https://www.apache.org/licenses/LICENSE-2.0>.
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations
+under the License.
+
+=cut

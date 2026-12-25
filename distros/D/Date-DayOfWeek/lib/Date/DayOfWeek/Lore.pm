@@ -8,9 +8,9 @@ use Date::DayOfWeek::Cycle ();
 
 require Exporter;
 our @ISA       = qw(Exporter);
-our @EXPORT_OK = qw( lore traditions tradition_info lore_values cycles
-    lore_names lore_data validate_lore );
-our $VERSION   = '2.000';
+our @EXPORT_OK = qw( lore lore_row traditions tradition_info lore_values cycles
+    lore_names lore_data validate_lore validate_lore_docs );
+our $VERSION   = '2.032';
 
 # Date::DayOfWeek re-exports lore() and the listing functions; errors
 # should name the caller's line, not a line in Date::DayOfWeek.
@@ -22,10 +22,11 @@ my %FILTER = map { $_ => 1 } qw( name title summary region era cycle verified fu
 # Top-level keys a tradition file may have. variants, options, splits and
 # conditions are reserved for the extra inputs (issue #55).
 my %REQUIRED = map { $_ => 1 } qw( name title rows sources );
-my %OPTIONAL = map { $_ => 1 } qw( summary region era cycle full_text notes
+my %OPTIONAL = map { $_ => 1 } qw( summary about examples region era cycle full_text notes
     verified variants options splits conditions );
+my %EXAMPLE_KEY = map { $_ => 1 } qw( date text options variant );
 my %GRADE    = map { $_ => 1 } qw( A B C );
-my %VARIANT_KEY = map { $_ => 1 } qw( rows title summary sources notes verified );
+my %VARIANT_KEY = map { $_ => 1 } qw( rows title summary full_text sources notes verified );
 
 my %cache;
 
@@ -102,8 +103,16 @@ sub lore {
         }
         return \%all;
     }
-    my @found = _lookup( _tradition( $name, 'lore' ), $name, $date, $opt );
-    return wantarray ? @found : $found[0];
+    my ($text) = _lookup( _tradition( $name, 'lore' ), $name, $date, $opt );
+    return defined $text ? $text : wantarray ? () : undef;
+}
+
+# The text and the row's other fields, for a tradition. lore() gives only
+# the text, so that print lore(...) prints only the text (issue #66).
+sub lore_row {
+    my ( $date, $name, $opt ) = _lore_args(@_);
+    croak "lore_row() needs a tradition name" unless defined $name;
+    return _lookup( _tradition( $name, 'lore' ), $name, $date, $opt );
 }
 
 # ( [day, month, year], name or undef, { options } )
@@ -362,7 +371,7 @@ sub validate_lore {
     $fail->("'name' is '$name' but the file is named '$expect'")
         if defined $expect && $name ne $expect;
 
-    for my $key (qw( title summary region era full_text notes )) {
+    for my $key (qw( title summary about region era full_text notes )) {
         next unless exists $data->{$key};
         $fail->("'$key' must be text") if !defined $data->{$key} || ref $data->{$key}
             || $data->{$key} !~ /\S/;
@@ -404,12 +413,15 @@ sub validate_lore {
             $fail->("variant '$v': unknown key '$key'") unless $VARIANT_KEY{$key};
         }
         $fail->("variant '$v': 'rows' must be an object") unless ref $var->{rows} eq 'HASH';
+        $fail->("variant '$v': 'full_text' must be text")
+            if exists $var->{full_text} && ( !defined $var->{full_text} || ref $var->{full_text} || $var->{full_text} !~ /\S/ );
         $fail->("variant '$v': 'rows' is empty") unless %{ $var->{rows} };
         _check_rows( $var->{rows}, \%valid, $by_value, $positions, $cycle, "variant '$v': ", $fail );
         _check_sources( $var->{sources}, "variant '$v': ", $fail ) if exists $var->{sources};
     }
 
     _check_sources( $data->{sources}, '', $fail );
+    _check_examples( $data->{examples}, $fail ) if exists $data->{examples};
 
     if ( exists $data->{verified} ) {
         my $v = $data->{verified};
@@ -417,6 +429,66 @@ sub validate_lore {
             unless JSON::PP::is_bool($v) || ( defined $v && !ref $v && $v =~ /^[01]$/ );
     }
 
+    return 1;
+}
+
+# The documentation standard (issue #64). validate_lore() accepts a file
+# with or without these; every tradition that ships must meet them: a
+# summary, an about, examples that lore() really gives, and sources that
+# say their grade, whether they were opened, and what they support.
+sub validate_lore_docs {
+    my ( $data, $where, $expect ) = @_;
+    $where = 'tradition' unless defined $where;
+    validate_lore( $data, $where, $expect );
+    my $fail = sub { croak "Lore file $where: $_[0]" };
+
+    for my $key (qw( summary about examples )) {
+        $fail->("missing '$key'") unless exists $data->{$key};
+    }
+    $fail->("'examples' must have at least one example") unless @{ $data->{examples} };
+
+    my $docs = sub {
+        my ( $sources, $prefix ) = @_;
+        for my $i ( 0 .. $#$sources ) {
+            my ( $s, $n ) = ( $sources->[$i], $i + 1 );
+            $fail->("${prefix}source $n needs a 'grade'") unless exists $s->{grade};
+            $fail->("${prefix}source $n needs 'opened' (true or false)") unless exists $s->{opened};
+            $fail->("${prefix}source $n needs a 'note' saying what it supports") unless exists $s->{note};
+        }
+    };
+    $docs->( $data->{sources}, '' );
+    my $variants = $data->{variants} || {};
+    for my $v ( sort keys %$variants ) {
+        $docs->( $variants->{$v}{sources}, "variant '$v': " ) if $variants->{$v}{sources};
+    }
+
+    # Run every example through the same code lore() uses.
+    my $name = $data->{name};
+    my ( %variant_seen, %value_seen );
+    for my $i ( 0 .. $#{ $data->{examples} } ) {
+        my ( $e, $n ) = ( $data->{examples}[$i], $i + 1 );
+        my ( $y, $m, $d ) = split /-/, $e->{date};
+        my %opt = %{ $e->{options} || {} };
+        $opt{variant} = $e->{variant} if defined $e->{variant};
+        my ($text) = eval { _lookup( $data, $name, [ $d + 0, $m + 0, $y + 0 ], \%opt ) };
+        if ( my $err = $@ ) {
+            $err =~ s/ at \S+ line \d+\.?\n?\z//;
+            $fail->("example $n: $err");
+        }
+        $fail->("example $n: the tradition says nothing for $e->{date}") unless defined $text;
+        $fail->( "example $n: lore() gives \"$text\", not \"$e->{text}\"" ) unless $text eq $e->{text};
+        $variant_seen{ $e->{variant} } = 1 if defined $e->{variant};
+        $value_seen{ $_ . "\0" . $opt{$_} } = 1 for keys %{ $e->{options} || {} };
+    }
+    for my $v ( sort keys %$variants ) {
+        $fail->("variant '$v' needs an example") unless $variant_seen{$v};
+    }
+    my $options = $data->{options} || {};
+    for my $o ( sort keys %$options ) {
+        for my $value ( @{ $options->{$o} } ) {
+            $fail->("option value '$value' of '$o' needs an example") unless $value_seen{"$o\0$value"};
+        }
+    }
     return 1;
 }
 
@@ -501,6 +573,41 @@ sub _check_sources {
             if defined $s->{url} && $s->{url} !~ m{^https?://\S+$};
         $fail->("${prefix}source $n: 'grade' must be A, B or C")
             if exists $s->{grade} && !( defined $s->{grade} && $GRADE{ $s->{grade} } );
+        $fail->("${prefix}source $n: 'opened' must be true or false")
+            if exists $s->{opened}
+            && !( JSON::PP::is_bool( $s->{opened} ) || ( defined $s->{opened} && !ref $s->{opened} && $s->{opened} =~ /^[01]$/ ) );
+        $fail->("${prefix}source $n: 'note' must be text")
+            if exists $s->{note} && ( !defined $s->{note} || ref $s->{note} || $s->{note} !~ /\S/ );
+    }
+    return;
+}
+
+# The examples are a list of { date, text, options, variant }. The shape
+# is checked here; validate_lore_docs() also runs them.
+sub _check_examples {
+    my ( $examples, $fail ) = @_;
+    $fail->("'examples' must be a list") unless ref $examples eq 'ARRAY';
+    for my $i ( 0 .. $#$examples ) {
+        my $e = $examples->[$i];
+        my $n = $i + 1;
+        $fail->("example $n must be an object") unless ref $e eq 'HASH';
+        for my $key ( sort keys %$e ) {
+            $fail->("example $n: unknown key '$key'") unless $EXAMPLE_KEY{$key};
+        }
+        $fail->("example $n needs a 'date'") unless exists $e->{date};
+        my $date = $e->{date};
+        $fail->("example $n: 'date' must look like YYYY-MM-DD")
+            unless defined $date && !ref $date && $date =~ /^\d{4}-\d\d-\d\d$/;
+        my ( $y, $m, $d ) = split /-/, $date;
+        $fail->("example $n: '$date' is not a real date")
+            unless Date::DayOfWeek::valid_date( $d + 0, $m + 0, $y + 0 );
+        $fail->("example $n needs a 'text'") unless exists $e->{text};
+        $fail->("example $n: 'text' must be text")
+            if !defined $e->{text} || ref $e->{text} || $e->{text} !~ /\S/;
+        $fail->("example $n: 'options' must be an object")
+            if exists $e->{options} && ref $e->{options} ne 'HASH';
+        $fail->("example $n: 'variant' must be text")
+            if exists $e->{variant} && ( !defined $e->{variant} || ref $e->{variant} || $e->{variant} !~ /\S/ );
     }
     return;
 }
@@ -580,6 +687,7 @@ Date::DayOfWeek::Lore - read the weekday traditions from their data files
     print lore( 23, 12, 2026, 'wedding' );   # "Wednesday the best day of all"
     print lore( $datetime, 'wedding' );      # any date object
     print lore('wedding');                   # today
+    my ( $text, %extra ) = lore_row( 23, 12, 2026, 'wedding' );    # and the row's other fields
     my $all = lore( 23, 12, 2026 );          # { tradition => text, ... } for that day
 
     my @names = traditions();                # every tradition, sorted
@@ -609,6 +717,7 @@ L<Date::DayOfWeek::Lore::Authoring>.
       "name":    "wedding",
       "title":   "Wedding days",
       "summary": "Which weekday to marry on.",
+      "about":   "A few short paragraphs: what it is, where it is recorded ...",
       "region":  "England, Ireland, United States",
       "era":     "in print by 1906",
       "cycle":   "weekday",
@@ -617,8 +726,9 @@ L<Date::DayOfWeek::Lore::Authoring>.
         "wednesday": "Wednesday the best day of all"
       },
       "full_text": "Monday for wealth,\nTuesday for health, ...",
-      "sources":   [ { "url": "https://...", "grade": "B", "note": "..." } ],
-      "verified":  true
+      "sources":   [ { "url": "https://...", "grade": "B", "opened": true, "note": "..." } ],
+      "verified":  true,
+      "examples":  [ { "date": "2026-12-23", "text": "Wednesday the best day of all" } ]
     }
 
 =over 4
@@ -639,11 +749,23 @@ tradition says nothing about that day.
 =item sources
 
 At least one. Each has a C<url> (http or https) or a C<citation> (a book or
-article), and may have a C<grade> (C<A>, C<B> or C<C>) and a C<note>.
+article), and may have a C<grade> (C<A>, C<B> or C<C>), C<opened> (true if
+the page or book was read, false if it was only seen in a search result or
+quoted by someone else) and a C<note> (what it supports, and why it is weak
+if it is). A tradition that ships must give all three; see
+L</validate_lore_docs>.
 
-=item summary, region, era, full_text, notes
+=item summary, about, region, era, full_text, notes
 
-Optional text.
+Optional text. C<summary> is one sentence. C<about> is a few short
+paragraphs, separated by a blank line.
+
+=item examples
+
+Optional here, required for a tradition that ships. A list of
+C<< { "date": "YYYY-MM-DD", "text": "..." } >>, with C<options> (an object)
+and C<variant> where the example uses them. C<text> is what C<lore()> gives
+for that date; L</validate_lore_docs> runs every example to check it.
 
 =item cycle
 
@@ -688,7 +810,7 @@ conditions, C<rows> may be empty. The weekday cycle only.
 
 Other wordings, by name. Each has its own C<rows> (required, and complete:
 they do not fall back to the main rows) and may have C<title>,
-C<summary>, C<sources>, C<notes> and C<verified>.
+C<summary>, C<full_text>, C<sources>, C<notes> and C<verified>.
 
 =back
 
@@ -700,7 +822,7 @@ C<summary>, C<sources>, C<notes> and C<verified>.
     lore( $d, $m, $y, 'wedding', variant => 'baltimore' );
 
 When an option is left out, every choice comes back: in scalar context
-their texts joined with C<' / '>; in list context that, then each choice
+their texts joined with C<' / '>. L</lore_row> also gives each choice
 by its value (or split half), then the extra fields they share. A value
 not in the option's list, an option the tradition does not have, an
 unknown variant, or an hour outside 0 up to 24 croaks.
@@ -709,27 +831,78 @@ Any other key is an error, so a misspelled key is caught.
 
 =head2 Traditions in this distribution
 
+Each has its own page: the text, the days, the sources with their grades,
+and examples.
+
 =over 4
+
+=item baby
+
+A newborn should be taken first into the sunlight on a Sunday, and Thursday has one lucky hour just before sunrise for birth. L<Date::DayOfWeek::Lore::Baby>.
 
 =item birthday
 
 "Monday's child is fair of face": a child's nature from the weekday of
-their birth. Also L<Date::DayOfWeek::Birthday>.
+their birth. L<Date::DayOfWeek::Lore::Birthday>. Also
+L<Date::DayOfWeek::Birthday>.
+
+=item company
+
+Company on Sunday means company all the week, and company on Monday means company every day of the week. L<Date::DayOfWeek::Lore::Company>.
 
 =item nails
 
-What cutting your nails on each weekday brings. Also
-L<Date::DayOfWeek::Nails>.
+What cutting your nails on each weekday brings.
+L<Date::DayOfWeek::Lore::Nails>. Also L<Date::DayOfWeek::Nails>.
+
+=item nine_sundays
+
+Cutting the finger-nails nine Sundays in succession brings the sweetheart to dine. L<Date::DayOfWeek::Lore::NineSundays>.
+
+=item old_shoes
+
+Old shoes were buried on Monday morning to keep the devil down through the week. L<Date::DayOfWeek::Lore::OldShoes>.
+
+=item rit_vendredi
+
+A French proverb that laughter on Friday is followed by tears on Sunday. L<Date::DayOfWeek::Lore::RitVendredi>.
 
 =item sneeze
 
-What a sneeze on each weekday foretells. Also L<Date::DayOfWeek::Sneeze>.
+What a sneeze on each weekday foretells. L<Date::DayOfWeek::Lore::Sneeze>.
+Also L<Date::DayOfWeek::Sneeze>.
+
+
+
+=item solomon_grundy
+
+The nursery rhyme that lives a whole life in one week, from birth on Monday to burial on Sunday. L<Date::DayOfWeek::Lore::SolomonGrundy>.
+
+=item sundays_sail
+
+A Newfoundland couplet saying that a sail on Sunday will never fail. L<Date::DayOfWeek::Lore::SundaysSail>.
+
+
+
+=item unlucky
+
+Friday is an unlucky day for travel, new work, sailing, nail-cutting and moving house. L<Date::DayOfWeek::Lore::Unlucky>.
+
+
+
+
+
+
+
+
+
+
+
+
 
 =back
 
-All three keep the wording Date::DayOfWeek has used since 2001, and are
-marked not verified until their tickets check it against sources. The
-planned traditions are listed on the roadmap; see the README.
+The planned traditions are listed on the roadmap; see the README.
 
 =head1 FUNCTIONS
 
@@ -738,28 +911,41 @@ planned traditions are listed on the roadmap; see the README.
     my $text = lore( $day, $month, $year, $name, %options );
     my $text = lore( $date_object, $name, %options );
     my $text = lore( $name, %options );        # today
-    my ( $text, %extra ) = lore( $day, $month, $year, $name );
     my $all  = lore( $day, $month, $year );    # every tradition
 
 What tradition C<$name> says about the date. The date is a day, month and
 year, a date object (read the same way as L<Date::DayOfWeek/dayofweek>
 reads one), or nothing for today.
 
-In scalar context the answer is the text. A row of two or more lines comes
-back joined with spaces. A day the tradition says nothing about gives
-C<undef>.
-
-In list context the answer is the text, then the row's other fields as
-name => value pairs: C<lines> for a row of several lines, and anything else
-the row has (such as C<meaning>). A day with nothing gives an empty list.
-
-    my ( $text, %extra ) = lore( 19, 12, 2026, 'wedding' );
+The answer is the text, in every context, so C<print lore(...)> prints the
+text and nothing else. A row of two or more lines comes back joined with
+spaces. A day the tradition says nothing about gives C<undef>, or an empty
+list in list context. For the row's other fields, such as C<meaning>, use
+L</lore_row>.
 
 With no name, the answer is a hash reference of every tradition that has
 something to say about the date, name => text.
 
 Options come after the name. Which ones a tradition takes is in
 C<< tradition_info($name)->{options} >>.
+
+=head2 lore_row
+
+    my ( $text, %extra ) = lore_row( $day, $month, $year, $name, %options );
+    my ( $text, %extra ) = lore_row( $date_object, $name, %options );
+    my ( $text, %extra ) = lore_row( $name, %options );    # today
+
+Like L</lore>, but gives the text and then the row's other fields as
+name => value pairs: C<lines> for a row of several lines, and anything else
+the row has (such as C<meaning>). A day with nothing gives an empty list.
+The name of a tradition is required.
+
+    my ( $text, %extra ) = lore_row( 19, 12, 2026, 'wedding' );
+
+When an option is left out and the tradition has several choices, the list
+is the joined text, then each choice by its value (or split half), then the
+extra fields they share. This is the list C<lore()> gave in list context
+before 2.002.
 
 =head2 traditions
 
@@ -825,6 +1011,19 @@ Checks a tradition's data against the format above. Returns 1, or croaks
 with the file name (if given) and the first problem found. With
 C<$expected_name>, the C<name> inside must match it.
 
+=head2 validate_lore_docs
+
+    validate_lore_docs( $data, $file_name, $expected_name );
+
+Everything C<validate_lore> checks, and the documentation standard for a
+tradition that ships: a C<summary>, an C<about>, at least one example;
+every source (and every variant's source) has a C<grade>, C<opened> and a
+C<note>; every example gives, through the same code C<lore()> uses, the
+text it says; every variant and every value of every option has an
+example. Returns 1, or croaks with the file name and the first problem.
+The distribution's tests run it on every shipped tradition. See
+L<Date::DayOfWeek::Lore::Authoring/DOCUMENTATION>.
+
 =head1 ERRORS
 
 =over 4
@@ -854,6 +1053,8 @@ See L<Date::DayOfWeek/ERRORS>.
 =item lore_values() options come in name => value pairs
 
 =item lore() options need a tradition name
+
+=item lore_row() needs a tradition name
 
 =item Tradition '...' has no option '...'. It has: ...
 

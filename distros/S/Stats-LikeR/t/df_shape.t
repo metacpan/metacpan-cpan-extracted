@@ -199,8 +199,14 @@ is(eval { Stats::LikeR::_df_shape([], 'a', 'b'); 1 }, undef, 'three arguments di
 	is(Stats::LikeR::_df_shape(\%h), 'HoA', 'HoA mid-each');
 	my ($next) = each %h;
 	is($next, $order[1], '  each carries on from where it was');
+	# The hash value goes at the first key, the one each has already passed,
+	# so a walk that started from the caller's iterator instead of the top
+	# would miss it and answer HoA.  A new key lands first in only one hash
+	# order in 21, so with one, deleting hv_iterinit() from _df_shape() passed
+	# the whole suite.  Assigning to a key that exists leaves the order as it
+	# is.
 	keys %h;
-	$h{21} = { x => 1 };
+	$h{ $order[0] } = { x => 1 };
 	@order = keys %h;
 	each %h;
 	is(eval { Stats::LikeR::_df_shape(\%h); 1 }, undef, 'mixed hash mid-each dies');

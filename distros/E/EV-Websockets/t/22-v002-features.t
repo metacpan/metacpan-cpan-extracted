@@ -1,9 +1,9 @@
 use strict;
 use warnings;
 use Test::More;
-use POSIX ();
 use EV;
 use EV::Websockets;
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)}; # ignore ambient proxy env (tests use localhost)
 
 EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 
@@ -46,12 +46,39 @@ EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 
     ok($handshake_called, "on_handshake callback was invoked");
     ok(ref $client_headers eq 'HASH', "client received headers hashref");
-    if (ref $client_headers eq 'HASH' && exists $client_headers->{'X-Handshake-Test'}) {
-        is($client_headers->{'X-Handshake-Test'}, 'hello123',
-           "injected header value reached client");
-    } else {
-        pass("injected header not captured by lws client (token not exposed)");
-    }
+}
+
+# 1b. on_handshake-injected headers reach the wire. A raw client is needed:
+#     lws's client token table does not expose custom headers to on_connect,
+#     so the lws client cannot observe them (an if/else over its hashref
+#     would pass identically with injection disabled).
+{
+    require IO::Socket::INET;
+    my $ctx = EV::Websockets::Context->new();
+    my $port = $ctx->listen(port => 0,
+        on_handshake => sub { return { 'X-Handshake-Test' => 'hello123' } },
+        on_error => sub {});
+    my $resp = '';
+    my $t0 = EV::timer(0.1, 0, sub {
+        my $s = IO::Socket::INET->new(PeerAddr => "127.0.0.1:$port")
+            or die "raw connect: $!";
+        syswrite($s, "GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\n"
+            . "Connection: Upgrade\r\n"
+            . "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+            . "Sec-WebSocket-Version: 13\r\n\r\n") // die "write: $!";
+        $s->blocking(0);
+        my $w; $w = EV::io($s, EV::READ, sub {
+            my $b; my $n = sysread($s, $b, 65536);
+            if ($n) {
+                $resp .= $b;
+                if ($resp =~ /\r\n\r\n/) { undef $w; EV::break; }
+            } else { undef $w; EV::break; }
+        });
+    });
+    my $to = EV::timer(5, 0, sub { EV::break });
+    EV::run;
+    like($resp, qr/^X-Handshake-Test: hello123\r?$/m,
+        'injected header present on the wire');
 }
 
 # 2. on_handshake rejection: return undef -> client gets error
@@ -196,5 +223,3 @@ EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 }
 
 done_testing;
-
-POSIX::_exit(Test::More->builder->is_passing ? 0 : 1);

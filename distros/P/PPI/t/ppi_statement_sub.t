@@ -4,11 +4,12 @@
 
 use lib 't/lib';
 use PPI::Test::pragmas;
-use Test::More tests => 1297 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
+use Test::More tests => 1287 + ($ENV{AUTHOR_TESTING} ? 1 : 0);
 
 use PPI ();
 use PPI::Singletons qw( %KEYWORDS );
-use Helper 'safe_new';
+use Helper
+  qw( safe_new strip_ws_padding test_statement test_statement_end test_sub_as );
 
 NAME: {
 	for my $test (
@@ -75,7 +76,7 @@ SUB_WORD_OPTIONAL: {
 			# ';' -- function declaration
 			# '' -- function declaration with missing semicolon
 			for my $followed_by ( ' {}', '{}', ';', '' ) {
-				test_sub_as( $sub, $name, $followed_by );
+				test_sub_as( 'PPI::Statement::Sub', $sub, $name, $followed_by );
 			}
 		}
 	}
@@ -187,29 +188,6 @@ RESERVED: {
 	}
 }
 
-sub test_sub_as {
-	my ( $sub, $name, $followed_by ) = @_;
-
-	my $code     = "$sub$name$followed_by";
-	my $Document = safe_new \$code;
-
-	my ( $sub_statement, $dummy ) = $Document->schildren;
-	isa_ok( $sub_statement, 'PPI::Statement::Sub', "$code: document child is a sub" );
-	isnt( ref $sub_statement, 'PPI::Statement::Scheduled', "$code: not a PPI::Statement::Scheduled" );
-	is( $dummy, undef, "$code: document has exactly one child" );
-	ok( $sub_statement->reserved, "$code: is reserved" );
-	is( $sub_statement->name, $name, "$code: name() correct" );
-
-	if ( $followed_by =~ /}/ ) {
-		isa_ok( $sub_statement->block, 'PPI::Structure::Block', "$code: has a block" );
-	}
-	else {
-		ok( !$sub_statement->block, "$code: has no block" );
-	}
-
-	return;
-}
-
 KEYWORDS_AS_SUB_NAMES: {
 	my @names = (
 		# normal name
@@ -237,15 +215,26 @@ KEYWORDS_AS_SUB_NAMES: {
 	for my $name ( @names ) {
 		for my $block_pair ( @blocks ) {
 			my @test = prepare_sub_test( $block_pair, $name );
-			test_subs( @test );
+			test_statement_end "PPI::Statement::Sub", @test;
 		}
 	}
 }
 
-sub strip_ws_padding {
-	my ( $string ) = @_;
-	$string =~ s/(^\s+|\s+$)//g;
-	return $string;
+SUB_NAMED_UNDERSCORE: {
+	test_statement "sub _ {}" => [
+		"PPI::Statement::Sub"   => "sub _ {}",
+		"PPI::Token::Word"      => "sub",
+		"PPI::Token::Word"      => "_",
+		"PPI::Structure::Block" => "{}",
+		"PPI::Token::Structure" => "{",
+		"PPI::Token::Structure" => "}",
+	];
+	test_statement "sub _;" => [
+		"PPI::Statement::Sub"   => "sub _;",
+		"PPI::Token::Word"      => "sub",
+		"PPI::Token::Word"      => "_",
+		"PPI::Token::Structure" => ";",
+	];
 }
 
 sub prepare_sub_test {
@@ -262,26 +251,4 @@ sub prepare_sub_test {
 	];
 
 	return ( $code, $expected_sub_tokens );
-}
-
-sub test_subs {
-	my ( $code, $expected_sub_tokens ) = @_;
-
-	subtest "'$code'", => sub {
-
-	my $Document = safe_new \"$code 999;";
-	is(     $Document->schildren, 2, "number of statements in document" );
-	isa_ok( $Document->schild(0), 'PPI::Statement::Sub', "entire code" );
-
-	my $got_tokens = [ map { [ ref $_, "$_" ] } $Document->schild(0)->schildren ];
-	is_deeply( $got_tokens, $expected_sub_tokens, "$code tokens as expected" );
-
-	# second child not swallowed up by the first
-	isa_ok( $Document->schild(1), 'PPI::Statement', "prior statement end recognized" );
-	isa_ok( eval { $Document->schild(1)->schild(0) }, 'PPI::Token::Number', "inner code" );
-	is(     eval { $Document->schild(1)->schild(0) }, '999', "number correct"  );
-
-	};
-
-	return;
 }

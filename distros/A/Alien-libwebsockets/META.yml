@@ -24,7 +24,7 @@ configure_requires:
   Alien::Build::Plugin::Build::CMake: '0.99'
   Alien::Build::Plugin::Download::GitHub: '0.10'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013'
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -37,7 +37,7 @@ no_index:
 provides:
   Alien::libwebsockets:
     file: lib/Alien/libwebsockets.pm
-    version: '0.04'
+    version: '0.05'
 requires:
   Alien::Base: '2.37'
   Alien::Build: '2.37'
@@ -45,9 +45,9 @@ requires:
 resources:
   bugtracker: https://github.com/vividsnow/perl5-alien-libwebsockets/issues
   repository: https://github.com/vividsnow/perl5-alien-libwebsockets.git
-version: '0.04'
+version: '0.05'
 x_alienfile:
-  generated_by: 'Alien::Build::MM version 2.84'
+  generated_by: 'Alien::Build::MM version 2.88'
   requires:
     share:
       Alien::cmake3: '0.02'
@@ -63,4 +63,4 @@ x_alienfile:
       URI: '0'
       URI::Escape: '0'
     system: {}
-x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

@@ -8,6 +8,7 @@ build_requires:
 configure_requires:
   Module::Build: '0.4004'
   XS::Parse::Infix::Builder: '0.51'
+  XS::Parse::Keyword::Builder: '0.51'
 dynamic_config: 1
 generated_by: 'Module::Build version 0.4234, CPAN::Meta::Converter version 2.150013'
 license: perl
@@ -18,12 +19,13 @@ name: Syntax-Operator-Into
 provides:
   Syntax::Operator::Into:
     file: lib/Syntax/Operator/Into.pm
-    version: '0.01'
+    version: '0.02'
 requires:
   XS::Parse::Infix: '0.51'
+  XS::Parse::Keyword: '0.51'
   perl: '5.038'
 resources:
   IRC: irc://irc.perl.org/#io-async
   license: http://dev.perl.org/licenses/
-version: '0.01'
+version: '0.02'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

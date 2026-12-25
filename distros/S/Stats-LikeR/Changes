@@ -1,5 +1,518 @@
 Revision history for Stats-LikeR
 
+0.3508 2026-12-19 CST
+
+ [cor(): answers past 1, overflow, tied matrices and arrays of hashes]
+
+ - Pearson's r could come back just above 1 or below -1: about one exactly
+   linear pair in five gave 1.0000000000000002 or more, up to 6.7e-16 past
+   1, so sqrt(1 - r**2) was NaN. It is now held to [-1, 1], as in R.
+ - A column of very large numbers, whose sum or whose distance from its
+   mean overflows, gave NaN: cor([1.7e308, 1.6e308, 1.5e308, 1e308], [1,
+   2, 4, 3]) is -0.498, as in R.
+ - A tied array of rows was taken for a vector: cor(\@tied) returned 1
+   instead of the matrix. A tied element holding a row was read as the row
+   it held before it was tied, for a wrong answer. A tied scalar holding
+   x, y or the method is now FETCHed as well.
+ - cor() of an array of hashes, or of rows after an undef, returned 1, as
+   it does for a single vector. Without a y, a reference among the values
+   now croaks.
+   A mutation analysis found these.
+
+ [cor_test() and cov() of very large and very small values]
+
+ - cor_test() with the default Pearson method gave estimate 0 with p = 1
+   for values around 1e160 and above, whatever the data, and NaN for
+   values around 1e-170. It now takes the estimate from cor()'s own
+   arithmetic, so the two agree to the last bit. That is also closer for
+   values far from 0 beside their spread: at 1e9 with a spread of 0.02
+   the estimate was off by up to 1e-5, and is now right to 3e-16.
+ - cov() gave NaN when a sum, a deviation or a product overflowed on the
+   way to a covariance that does not: cov([1.7e308, 1.6e308, 1.5e308,
+   1e308], [1, 2, 4, 3]) is -2e307, as in R. One past the largest number
+   is Inf or -Inf.
+ - A tied scalar holding x, y, the method or an option is now FETCHed by
+   both.
+
+ [power_t_test(): wrong powers and roots]
+
+ - A tol looser than the default could return the end of the search
+   bracket as the root: power => 0.9999, delta => 0.5, tol => 1e-3 gave an
+   n of 1e7, where it is 259. The search took two short steps for
+   convergence. It now confirms the root by a change of sign within tol of
+   it, so tol bounds the root's relative error. The default tol had the
+   same fault for a power within about 1e-13 of 1. A tol that is negative
+   or not finite is refused.
+ - The power was wrong at fewer than 1/16 degrees of freedom (28% low at
+   n = 1.003); 0 for a tiny sig_level at few degrees of freedom (1e-20 at
+   1 df); and off by up to 6e-5 for delta / sd of 1e3 and more. Each now
+   agrees with mpmath to 1e-11. The last also reaches cohen_d()'s
+   confidence limits for a t statistic past 200.
+ - sig_level => 1 with a one-sided alternative gave a power of 0. It is 1.
+ - sig_level is solved for down to 1e-300. Below 1e-10 the call died with
+   "no 'sig_level' in (0, 1)": n => 100, delta => 2, power => 0.9 needs
+   3.1e-27.
+ - A one-sided power below sig_level is solved for: delta comes back on
+   the other side of 0, as in R, and an n is found for a delta that is
+   already there. A two-sided delta under 1e-7 sd, which an n of 1e16
+   needs, is found too.
+ - A power of exactly 0 or 1 has no n, delta, sd or sig_level, and now
+   always dies. power => 1 gave an n of 1e7. So does an n for a power below
+   what the smallest usable n gives, such as delta => 0, power => 0.01,
+   which gave 1.0024.
+ - A tied scalar or a capture variable such as $1 as n, delta, sd,
+   sig_level or power was read as undef, and the call died with "exactly
+   one of ... must be undef".
+ - Under alternative => 'less', error messages showed delta with its sign
+   changed.
+   A mutation analysis found these.
+
+ [fisher_test(): hash keys, tied values and very large odds ratios]
+
+ - The column keys of a hash table were handled as C strings. A key past
+   Latin-1 died with "Row ... is missing column key", and of two keys alike
+   up to a NUL the first was read twice, which gave a wrong p-value.
+ - A tied element holding a row was not FETCHed: the row it held before it
+   was tied was read, for a wrong p-value. A tied scalar holding the table
+   was refused as not a reference.
+ - A tied cell whose FETCH dropped the row being read could crash perl.
+ - An odds ratio past 4503599627370496 (1 / DBL_EPSILON), the largest R's
+   search covers, was searched for all the same, and the interval could be
+   nonsense: [1.50, 1] for [[2147483647, 1], [1, 2147483647]]. It is now
+   reported as 4503599627370496. R stops with an error.
+ - A table too large for memory, such as one row given 70000 times, ended
+   perl with "Out of memory". It now croaks, and a cell count past 2**32 no
+   longer wraps on a 32-bit perl.
+   A mutation analysis found these.
+
+ [anova() of glm fits with a fixed dispersion]
+
+ - anova($fit0, $fit1, dispersion => $phi) did not follow R's
+   anova.glmlist on two points. A supplied dispersion now makes the
+   default test Chisq, as in R; before, a gaussian fit got an F test. The
+   F test's denominator df now follow the family, as in R: infinite for
+   poisson and binomial, the largest model's residual df for gaussian.
+   Before, they were infinite exactly when the dispersion was 1, so on
+   the anorexia gaussian fits dispersion => 1, test => 'F' gave p =
+   4.0e-167 where R gives 9.6e-38, and on Dobson's poisson fits
+   dispersion => 2, test => 'F' gave p = 0.640 where R gives 0.605, without
+   R's warning. negbin fits keep the old rule, which is R's for a family
+   with no dispersion of its own, as MASS's negative.binomial().
+   A mutation-testing run (Devel::Mutator) found it.
+
+ [help() and numeric E<> escapes]
+
+ - help() read a numeric E<> escape in the POD differently from perlpod and
+   Pod::Escapes do: E<233> printed "233", E<0xE9> printed one unencoded
+   character in text that is otherwise UTF-8, and E<075>, which is octal,
+   printed "K". Each now prints its character in UTF-8, read as octal
+   after a leading 0, hex after x or 0x, and decimal otherwise. The
+   module's own documentation uses none, so no help text changes.
+
+ [read_table() of a workbook as a hoh with auto_row_names]
+
+ - read_table() of an .xlsx or .ods with output_type => 'hoh' leaves a
+   blank row out, having no row name for it, but with auto_row_names a
+   blank row right after the header died as "undefined row name". The
+   first data row under auto_row_names goes through the perl row closure,
+   which did not leave blank rows out; it now does.
+
+ [read_table() errors for a row with more than one fault]
+
+ - read_table()'s parser and its perl row closure, which must agree,
+   reported different errors for some rows. With colClasses, a CSV row
+   with too many fields and a bad value in a declared column was reported
+   for the value; it is now the alignment error, as the closure reports
+   it. With a repeated column name and two bad values in a row, an .xlsx,
+   an .ods or a filtered CSV named the later of the two; the first is now
+   named. Fuzzing the parser against the closure found both, during a
+   mutation analysis of read_table().
+
+ [read_table() and colClasses on a number a filter writes back]
+
+ - A number a filter writes back into a column colClasses declares is
+   converted as the number it is. On perls that mark a number a string
+   once it is read as one (an integer before 5.36, a floating-point number
+   before a release after 5.18), read_table() tested the value for
+   emptiness as a string and then converted its 15-digit text: -2**63 and
+   1e15 were refused as integers, and 0.1 + 0.2 was stored as 0.3. The
+   test is now made on a copy.
+
+ [read_table() of an .xlsx or .ods whose archive only the fallback reads]
+
+ - A member of a zip archive that _unzip_member()'s own reader declines,
+   such as the second of two archives written end to end, is read by
+   IO::Uncompress::Unzip and checked against the CRC-32 its local header
+   gives. IO-Compress overwrites that CRC with the one it computes as it
+   reads, so the check compared a CRC with itself and a damaged member
+   was read without a word. The header's CRC is now kept before the read.
+   On perl 5.10.1, whose IO-Compress gives the length as an object, the
+   length is now compared too. A member that IO-Compress reports damaged
+   with no reason no longer prints an empty "()".
+
+ [read_table() messages about an unnamed .ods sheet]
+
+ - A message about a sheet with no name, such as an unknown value-type,
+   named it "SheetN", N its position, which can be the name of another
+   sheet. It now names it by its key in the workbook read whole, the
+   next "SheetN" no sheet is named.
+
+ [write_table() and the case of a file's extension]
+
+ - write_table() reads the format from a file name's extension in any
+   case, as read_table() does. It knew only the all-lowercase and
+   all-uppercase spellings, so Data.Tsv was written comma-separated and
+   read back as one column, Book.Xlsx was written as CSV text that
+   read_table() refused as a workbook, Table.Tex as CSV, and x.csv.Gz
+   uncompressed. A .Bgz name is refused as .bgz already was.
+
+ [write_table()'s provenance line in .tex and .xlsx files]
+
+ - The "written by" line names the script that wrote the file: $0 made
+   absolute against the working directory, or $FindBin::RealBin and
+   $FindBin::RealScript when FindBin is loaded. It was the working
+   directory joined to the script's base name, so "perl sub/s.pl" named
+   <cwd>/s.pl, a file that does not exist, and a Windows $0 such as
+   C:\x\y.pl, split only at '/', came out as <cwd>/C:\x\y.pl.
+
+ [write_table() to a .gz or .bz2 whose compressor fails]
+
+ - A compressor that could not start died with "Can't use string
+   ("Stats::LikeR::_Gzip") as a HASH ref", and again during global
+   destruction, in place of write_table's "could not write 'x.gz'
+   compressed: <reason>": PerlIO::via calls CLOSE and POPPED on the class
+   name when PUSHED fails, and both took it for an object.
+ - A compressor that failed partway was reported with whatever errno
+   held, such as "Inappropriate ioctl for device"; it is now reported
+   with no reason, since no system call failed.
+ - A stream whose end could not be written was left without it, and
+   write_table() returned as if it had written the file. It is now an
+   error, and the file is not replaced.
+
+ [rownames() of a flat hash]
+
+ - rownames() of a hash with no array or hash values, such as
+   { a => 1, b => 2 }, returns (0): one row, as view() and write_table()
+   show it and as R's data.frame(a = 1, b = 2) has it. It returned no rows,
+   though colnames() named the hash's keys as columns.
+ - A value blessed into a package named ARRAY that is not an array, in a
+   hash of arrays, counts as a column of no rows, as view() counts it.
+   rownames() died on it with perl's "Not an ARRAY reference".
+
+ [table_one() in XS]
+
+ - table_one() reads the frame and builds its rows in C
+   (_table_one_xs()). Each group's mean and sd, the percentages, and the
+   t test and one-way ANOVA are worked out there from the numbers,
+   which are never made into SVs; only the rank tests, the aov()
+   fallback and the chi-squared test still go through the perl. On
+   200,000 rows in 3 groups, with 4 continuous and 4 categorical
+   variables, a hash of arrays went from 0.215 s/27 MB to 0.139 s
+   /9.0 MB, and an array of hashes from 0.465 s / 54 MB to 0.335 s
+   / 13.8 MB; with nonparametric => 1 the times went from 0.274 s to
+   0.210 s and from 0.519 s to 0.471 s.
+ - The means and sds are bit for bit those of mean() and sd(), and the
+   p-values those of t_test() and oneway_test(): the C shares their
+   summation and their standard-error code (t_two_sample_se()).
+ - A flat hash, such as { a => 1, b => 'x' }, is one row, as
+   rownames(), view() and write_table() read it. table_one() found no
+   rows in it.
+ - A row of a hash of hashes that is not a hash is reported by its key
+   ("row 'r2' is not a HASH reference"), not by its position among the
+   sorted keys ("row 1").
+ - A value blessed into a package named ARRAY that is not an array, in a
+   hash of arrays, is a column of undef, as rownames() counts it.
+   table_one() died on it with perl's "Not an ARRAY reference".
+
+ [sum(), mean(), sd() and var() of a total that overflows to NaN]
+
+ - A total that overflows is taken again with the values scaled, so that
+   sum([1e308, 1e308, -1e308]) is 1e308 as in R, but only when it came out
+   +Inf or -Inf. An overflow can also make NaN: the four partial sums of an
+   array ref fold one at +Inf with one at -Inf, and a total already at
+   +Inf meets a -Inf value. So sum([1e308, -1e308, 0, 0, 1e308, -1e308, 0,
+   0, 1e308, -1e308]) was NaN where R gives 0, sum(1e308, 1e308, -Inf) was
+   NaN where R gives -Inf, and mean(), sd(), var() and table_one()'s means
+   did the same. A NaN total is now taken again too; a NaN value, or Inf
+   and -Inf together, still gives NaN, at the cost of a second read.
+   A mutation run on sum(), min() and max() found it.
+
+ [min() and max() beyond 2**53 when a non-integer value ties]
+
+ - min() and max() return an integer answer beyond 2**53 as that integer
+   (since 0.3419), choosing among the integer arguments equal to the
+   answer as floating-point values. A floating-point argument equal to it
+   was passed over, though it can be the true answer: on a double build
+   min(9007199254740992.0, 9007199254740993) returned 9007199254740993,
+   and max(18446744073709551615, 2**64) returned 18446744073709551615.
+   It now wins when it is. A tied element or an overloaded object, which
+   is not read a second time, makes the answer the floating-point value
+   when it ties.
+
+ [sd() and var() of a tied array whose length changes]
+
+ - sd() and var() read their arguments twice, once for the mean and once
+   for the deviations from it. A tied array whose length changed between
+   the two reads was taken at its new length in the second, and the
+   deviations were divided by the first count: a FETCHSIZE of 3 and then
+   4 made var() 3202.33. Both now croak "a tied array changed its length
+   between reads", as the overflow pass of mean() and sum() already did.
+   A mutation run on sd(), var() and mode() found it.
+
+ [t_test() of pairs that are infinite on both sides]
+
+ - t_test($x, $y, paired => 1) died with "data are essentially constant"
+   when a pair was infinite with the same sign on both sides and every
+   other pair was equal, as in t_test([1, Inf, 2], [1, Inf, 2], paired =>
+   1). The difference Inf - Inf is NaN, which the search for the largest
+   difference passed over, so the differences were taken for zeros. The
+   statistic, p-value, interval, estimate and standard error are now NaN,
+   as in R 4.6.2 and as they already were when another pair differed. A
+   mutation run on t_test() found it.
+
+ [value_counts() by position at the most negative integer]
+
+ - value_counts(\@aoa, $i) and the row-oriented hash of arrays croak
+   "column '$i' not found" when no row has position $i. At $i = -2**63,
+   or -1e30, which perl reads as -2**63, the bound check negated $i, which
+   overflows, and value_counts([[1, 2]], -2**63) returned {}. The position
+   is now compared without negating it. It is also kept as an IV until it
+   is known to be in range; a 32-bit perl with 64-bit integers narrowed it
+   to a 32-bit SSize_t, so position 2**32 + 1 read position 1. A mutation
+   run on value_counts() found it.
+
+ [view()]
+
+ - color => 'auto', the default, asks whether the handle the table is
+   printed to is a terminal. With no `to` it asked STDOUT, though the
+   table goes to the handle select() names, so a script run at a terminal
+   that had selected a file wrote color escapes into the file. summary()
+   prints through the same code and had the same fault.
+ - A row with locked keys (Hash::Util's lock_keys()) that does not have
+   every column shows undef there, as write_table() leaves the cell empty.
+   view() died with "Attempt to access disallowed key".
+ - n => 0 on a hash of hashes names and counts the columns of the first
+   row, as it does for the other shapes. The first line said "x 0 cols".
+ - A column's name is no longer cut to max_width. The documentation says
+   names never are, and they were not until view() learned to measure wide
+   characters. Two names alike in their first 77 characters were shown as
+   the same name.
+ - `cols` for an array of arrays refuses an entry that is not a whole
+   number. NaN was read as column 0, 1e30 and infinity as the last column
+   of each row, and 1.5 as column 1 under the name "1.5".
+ - A color in `colors` that is a tied scalar, or comes from a tied hash, was
+   never fetched, so it painted nothing, and a tied hash also hid the
+   default of every color it did not have. A `colors` hash with locked keys
+   died with "Attempt to access disallowed key". A tied $ENV{COLUMNS} was
+   ignored.
+ - The documentation said that a hash of plain scalars is an error; it is
+   shown as one row.
+ - A mutation-testing run found the tied values; reading view() for it
+   found the rest. t/view.edges.t has their tests, and the others that run
+   asked for.
+
+ [next and last out of a callback]
+
+ - `next`, `last` or `redo` in a sub given to filter(), csort(), agg(),
+   pivot_table(), cfilter(), col2col(), group_by() or read_table()
+   (filter and skiprows), outside any loop of its own, crashed perl or
+   left it with a corrupt stack: perl unwound to a loop of the caller's
+   past the C function running the sub. So did one in the PRINT of a tied
+   handle given to view() or summary(). Each sub now runs on a context
+   stack of its own, so perl dies with "Can't "next" outside a loop
+   block", as it does in a tied method. This adds about 20 ns to a call.
+   It was found in assign(), below.
+ - An object a filter() sub left in $_ was destroyed while $_ pointed at
+   freed memory. $_ is now the caller's again by then.
+
+ [assign(): next and last, edited arguments, and the row view]
+
+ - `next` or `last` in a block given to assign() on a hash of arrays,
+   outside any loop of its own, crashed perl: perl unwound to assign()'s
+   own loop past the C function running the block. It now dies with
+   perl's "Can't "next" outside a loop block".
+ - A block that edited $_[2], the row key of a hash of hashes, as
+   sub { $_[2] =~ s/^r//; $_[2] } does, edited assign()'s own list of
+   keys, and every later pair's values were lost without a message. One
+   that assigned to $_[0] lost its own values, one that changed $_[1] on
+   a tied frame stored them in the wrong rows, and one that changed $_[1]
+   on row 0 died. The arguments are now the block's own copies.
+ - On a hash of arrays, a key a block added to its row was still there on
+   the next row when the block also deleted one, and always under map_cell
+   on a tied frame. It is now gone on the next row, as documented.
+ - map_cell on a hash of arrays judged whether a tied cell is undef
+   without reading it, so it skipped a tied cell that had a value or ran
+   on one that had none.
+ - The row view showed the elements of a blessed array, one per row, where
+   the row count and a tied frame took it for a plain entry. The object
+   itself is now passed through.
+ - While a value a block left in the row was destroyed, $_ pointed at
+   freed memory, which a DESTROY method could read. $_ is undef there now.
+ - An undef column name died with perl's "uninitialized" warning, or, for
+   map_cell, after earlier pairs were applied. It is now refused by name
+   before anything is written.
+   Reading assign() for a mutation run, and the tests for it, found these.
+
+ [-0.0 as a key on perl 5.10 and 5.12]
+
+ - value_counts(), drop_duplicates(), merge(), uniq(), the set
+   functions, agg() and the other functions that key a cell by its
+   stringification wrote -0.0 as "0" themselves on a double build. Perl
+   5.10 and 5.12 print it "-0", so there value_counts(-0.0) gave a key
+   perl never prints, and -0.0 and 0 were one value. -0.0 is now left to
+   perl, which changes nothing on 5.16 and later. The value_counts()
+   tests below found it on perl 5.10.1.
+
+ [age_standardize() lower limit for fractional counts]
+
+ - age_standardize()'s lower confidence limit was wrong whenever it lay
+   below 2**-300 of the bracket its gamma quantile search started from.
+   The bisection began at 0 and stopped after 300 halvings, so it
+   returned that bound instead: rate => [1e-5, 1e-5], pop => [100, 100]
+   gave a lower limit of 1.2e-93 where R gives 0, and counts of 2**-7 in
+   two strata of 128 gave 9.6e-94 for 6.5e-106. The search now finds the
+   lower end of the bracket first. Integer counts were never affected,
+   since the gamma shape is then at least 1; fractional counts and small
+   rates were. The stopping rule is now relative only: its absolute floor
+   of 1e-300 stopped the new search at once below about 1e-312, which it
+   reaches on long double and quadmath builds. A mutation run on
+   age_standardize() found the bug.
+
+ [Code removed]
+
+ - _agg_reduce_named(), unused since agg() moved its reductions into XS
+   in 0.3425, is deleted.
+ - _t1_col() and fr_numify(), which _table_one_xs() replaces, are
+   deleted.
+
+ [Tests]
+
+ - Tests from a mutation run on cor() (1058 mutants, 1032 of which
+   compile): t/cor.edges.R.t covers the fixes above, means that a
+   floating-point number cannot hold, the sorts' heapsort (its input comes
+   from t/cor.edges.killer.pl), rows that change length while they are
+   read, and the refusals no test reached. The 158 mutants left change no
+   answer beyond rounding, or only memory use or speed.
+ - t/cor_test.cov.edges.R.t covers the cor_test() and cov() fixes above,
+   and what a mutation run on both (626 mutants) found no test for: cov()
+   by Spearman, limits at a perfect correlation, the largest n with an
+   exact Spearman p-value, and the messages for bad input.
+ - t/anova_fits.R.t has the five dispersion cases above, frozen from R
+   4.6.2. Its comparison took every expected value below 1e-12 as zero,
+   so a wrong p-value that small always passed; only a near-zero deviance
+   is now compared that way.
+ - t/age_standardize.R.fayfeuer.t covers strata with no events, where
+   the upper limit is the gamma quantile at shape 1. R's formula gives NaN
+   for the lower limit there; age_standardize() returns 0.
+ - Tests from a mutation run on age_standardize() (402 mutants):
+   t/age_standardize.edges.R.mpmath.t covers gamma quantiles far below
+   the old search's reach, from R 4.6.2 and, where R underflows to 0,
+   from mpmath at 60 digits; populations of 1 and below; and every
+   validation message, each check alone. Of the 107 mutants the suite let
+   through, it kills the 38 that change an answer or a message; the rest
+   move a limit by less than 1e-11 or cannot change the result.
+ - t/help.t covers numeric and named E<> escapes and the L<text|target>
+   links in the module's POD; t/summary.t checks which series nrows
+   shows; t/assign.t covers a whole-column length mismatch on a hash of
+   arrays; t/read_table.header_quote.R.pandas.t checks that R's foo3 case
+   reads with no warning.
+ - t/read_table.xlsx.blank_rows.pandas.t and t/read_table.ods.t read
+   workbooks with blank rows as a hoh under auto_row_names and through
+   the closure; t/read_table.colClasses.t covers a ragged row with a bad
+   value, and two bad values under a repeated column name, in a CSV, a
+   filtered CSV and an .xlsx.
+ - Tests for behavior a mutation analysis of read_table() found untested:
+   t/read_table.colClasses.t, numbers a filter writes back, from IV_MIN
+   to past IV_MAX, fractions, infinities, NaN and references, in every
+   output type; t/unzip_member.t, damaged members of an archive only the
+   fallback reads; t/read_table.skiprows.t, a skiprows sub over 1100
+   rows of an .xlsx and an .ods, past where the record of its answers
+   grows; t/read_table.ods.t, two unnamed sheets and the messages that
+   name one; t/read_table.keep_cols.t, the duplicate-name warning for a
+   name in more than 12 fields; t/read_table.xlsx.parser.t, sheet => 0.
+ - Tests for behavior a mutation analysis of write_table() found
+   untested: t/write_table.xlsx.parts.python.t compares every XML part of
+   four workbooks with its frozen text, checks each is well-formed and
+   has the CRC-32 its zip header gives, and checks the cells against what
+   openpyxl 3.1.5 read; t/write_table.latin1.t, cells that are not UTF-8
+   in every format, eight bytes or longer and two to a table;
+   t/write_table.compressed.t, a table of several bzip2 blocks and each
+   way the compressing layer fails; t/write_table.options.t, every option
+   name as the second argument, row_names as digits, the edges of the
+   freeze options, a hash of mixed shapes, a croak inside a workbook, and
+   a read-only directory;
+   t/write_table.ext_case.pandas.t and t/write_table.provenance.t, the
+   fixes above; t/write_table.announce.t, a path too long for the
+   one-write buffer.
+ - Tests from a mutation run on rownames(): t/frame_ops_sets.R.pandas.t
+   has the flat-hash cases from R's data.frame.Rd and pandas'
+   test_constructors.py; t/colnames_rownames.t checks a ragged hash of
+   arrays with each of five columns the longest in turn, since its
+   two-column case caught a rownames() that kept the last column's length
+   on one hash seed in eight; t/df_shape.t puts the odd value of its
+   mid-each case at the key each has already passed, so deleting
+   _df_shape()'s hv_iterinit() no longer passes the suite.
+ - t/table_one.edges.t, from two mutation runs on the new table_one():
+   every key of every row in each frame shape, empty and single-value
+   groups, NaN and infinite values in the t test and the ANOVA, a mean
+   whose low part only the compensated sum keeps, sd to 17 places,
+   level order for NaN, negative, big-integer and UV levels, tied rows,
+   columns and cells, and leak checks on each test path. 893 C mutants
+   and 88 perl ones were run; every survivor left either does not
+   change the output on a 400-case random corpus in four shapes or is
+   a pure memory-release step.
+ - Tests from a mutation run on sum(), min() and max() (888 C mutants):
+   t/min.max.sum.lanes.t puts a hole, undef, a string, a numeric string
+   and an overloaded object at every position of arrays of 1 to 13
+   values, covers empty array refs, a zero beside an infinity in each
+   lane, and the fold of the lanes' rounding errors;
+   t/min.max.exact_int.t covers the fix above, both ends of the 2**53
+   bound, and ties between two UVs and between a UV and an IV at 2**63;
+   t/sum.overflow.R.t, t/tied.overflow.reread.t and t/table_one.edges.t
+   cover the NaN overflows, from R 4.6.2.
+ - Tests from a mutation run on sd(), var() and mode() (390 C mutants):
+   t/var_sd.edges.R.python.t covers samples whose mean is not
+   representable, where the correction var() makes for the first mean's
+   error is the difference between 1/3 and 2/3 of the answer, against
+   Python's exact statistics.variance(); R 4.6.2 and NumPy 2.3.5 give
+   other answers there, which the test records. It also covers a total
+   that overflows in a flat list, an undef that leaves one value, and a
+   tied array that changes between the two reads. t/01.t covers mode()
+   of empty array refs.
+ - Tests from a mutation run on value_counts() (659 C mutants):
+   t/value_counts.edges.pandas.t covers number keys against perl's own
+   stringification (pandas' test_value_counts_uint64 and
+   test_value_counts_dropna inputs, negative integers, IV_MIN to UV_MAX,
+   infinities, NaN, -0.0, the carry to 1e+15, one-digit exponent forms,
+   and 3000 doubles near 15-digit ties), tied arrays and FETCH-only tied
+   scalar arguments, undef and missing rows, each croak a key or
+   position reaches, both ends of the position bounds, that the caller's
+   rows and holes are left as they were, and hashes part-way through
+   each(). Of the 173 mutants the suite let through, the new file kills
+   the 43 that change an answer; the other 130 change only speed or
+   check the platform.
+ - Tests from a mutation run on t_test() (1294 C mutants):
+   t/t_test.edges.R.t covers a sample of zeros, a constant y, the
+   smallest samples allowed, data near the overflow and underflow
+   limits, both sides of the "essentially constant" bound, holes and NaN
+   in pairs, infinite values beside a constant sample and in pairs,
+   arguments that are tied scalars, arguments of the wrong type, and
+   that the copy of the data is freed. Its values are from R. Of the 170
+   mutants the suite let through, it kills 110; 57 of the other 60 change
+   nothing beyond rounding, and the last 3 led to the fix above.
+ - t/callback.next_last.t runs next, last, redo, a labeled next, a die, a
+   nested call and a sub that grows the argument stack through each of
+   the 24 calls that take a sub.
+ - Tests from a mutation run on assign() and map_cell (757 mutants of
+   the perl and the C, 682 of which compile): t/assign.edges.t runs one
+   set of cases on every frame shape, tied ones included, and covers the
+   fixes above, every message with the frame unchanged after it, missing,
+   read-only and tied cells, columns replaced or deleted by a block,
+   constant subs, frames with no rows or one, $_ after a block dies, and
+   that memory is freed. The older tests let 155 mutants through. 75 of
+   the 676 that compile in the fixed code are left; they change only
+   preallocation, when memory is freed, or checks that cannot fail.
+
 0.3507 2026-12-13 CST
 
  [Tests on Solaris perls before 5.22]

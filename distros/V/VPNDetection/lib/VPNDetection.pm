@@ -20,7 +20,7 @@ use VPNDetection::Error;
 use VPNDetection::Oauth;
 use VPNDetection::Result;
 
-our $VERSION = '4.1.4';
+our $VERSION = '4.2.0';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.vpndetection.io';
@@ -51,7 +51,7 @@ my %OPTIONS = map { $_ => 1 } qw(
 # `date-time` RFC 3339's on a day that exists. A detail is as optional as the plan
 # makes it, so `{}` is one. A field's third element is 1 for a member that is
 # required, and NOT_NULL for one an answer may lack (a plan without it) but never
-# serves as null.
+# serves as null, which no object or list of a lookup's answer does.
 use constant NOT_NULL => 2;
 
 my $VPN_DETAIL = [fields => [
@@ -66,12 +66,12 @@ my $ISPPROXY_DETAIL = [fields => [
     (map { [$_ => ['string']] } qw(provider provider_name confidence)), (map { [$_ => ['date']] } qw(first_seen last_seen)),
 ]];
 my $BOT_DETAIL = [fields => [
-    (map { [$_ => ['string']] } qw(provider provider_name)), (map { [$_ => [list => ['string']]] } qw(agents categories)),
+    (map { [$_ => ['string']] } qw(provider provider_name)), (map { [$_ => [list => ['string']], NOT_NULL] } qw(agents categories)),
     [verified => ['boolean']], (map { [$_ => ['string']] } qw(identity verified_by confidence)),
     (map { [$_ => ['date']] } qw(first_seen last_seen)),
 ]];
 my $PUBPROXY_DETAIL = [fields => [
-    [entry => ['boolean']], [exit => ['boolean']], [protocols => [list => ['string']]],
+    [entry => ['boolean']], [exit => ['boolean']], [protocols => [list => ['string']], NOT_NULL],
     [num_ports => ['integer']], [num_proxies => ['integer']], [last_seen => ['date']],
     [last_usable => ['string']],
 ]];
@@ -104,7 +104,7 @@ my $BITTORRENT_DETAIL = [fields => [
     (map { [$_ => ['boolean']] } qw(verified id_matches_ip indexer)),
     (map { [$_ => ['date']] } qw(first_seen last_seen)), [last_reachable => ['string']],
     (map { [$_ => ['integer']] } qw(days_seen num_ports peak_num_ports)),
-    [clients => [list => ['string']]],
+    [clients => [list => ['string']], NOT_NULL],
 ]];
 # Where the address is and the AS announcing it carry every member whenever they
 # are present, bar the ones a plan may leave out.
@@ -132,16 +132,16 @@ our $LOOKUP = [fields => [
         is_pubproxy is_anycast is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent
         cap_reached
     )),
-    [vpn => $VPN_DETAIL],
-    (map { [$_ => $CLASS_DETAIL] } qw(hosting relay tor cdn)), [bot => $BOT_DETAIL],
-    (map { [$_ => $PROXY_DETAIL] } qw(resproxy dcproxy mobproxy)), [ispproxy => $ISPPROXY_DETAIL],
-    [pubproxy => $PUBPROXY_DETAIL],
-    [carrier => $CARRIER_DETAIL], [satellite => $SATELLITE_DETAIL], [ssh => $SSH_DETAIL],
-    [smtp => $SMTP_DETAIL], [web => [list => $WEB_ROW]], [dns_resolver => $DNS_RESOLVER_DETAIL],
-    [bittorrent => $BITTORRENT_DETAIL],
-    [location => $LOCATION], [asn => $ASN], [company => $COMPANY], [hostname => ['string']],
-    [abuse => $ABUSE],
-    [user_agent => [fields => [map { [$_ => ['string'], 1] } qw(agent kind verdict)]]],
+    [vpn => $VPN_DETAIL, NOT_NULL],
+    (map { [$_ => $CLASS_DETAIL, NOT_NULL] } qw(hosting relay tor cdn)), [bot => $BOT_DETAIL, NOT_NULL],
+    (map { [$_ => $PROXY_DETAIL, NOT_NULL] } qw(resproxy dcproxy mobproxy)),
+    [ispproxy => $ISPPROXY_DETAIL, NOT_NULL], [pubproxy => $PUBPROXY_DETAIL, NOT_NULL],
+    [carrier => $CARRIER_DETAIL, NOT_NULL], [satellite => $SATELLITE_DETAIL, NOT_NULL],
+    [ssh => $SSH_DETAIL, NOT_NULL], [smtp => $SMTP_DETAIL, NOT_NULL], [web => [list => $WEB_ROW], NOT_NULL],
+    [dns_resolver => $DNS_RESOLVER_DETAIL, NOT_NULL], [bittorrent => $BITTORRENT_DETAIL, NOT_NULL],
+    [location => $LOCATION, NOT_NULL], [asn => $ASN, NOT_NULL], [company => $COMPANY, NOT_NULL],
+    [hostname => ['string']], [abuse => $ABUSE, NOT_NULL],
+    [user_agent => [fields => [map { [$_ => ['string'], 1] } qw(agent kind verdict)]], NOT_NULL],
 ]];
 our $BATCH_ERROR = [fields => [[status => ['integer'], 1], [error => ['string'], 1]]];
 # Each entry is judged alone, by _lookup_chunk_p.
@@ -248,10 +248,17 @@ sub lookup {
 
 sub lookup_p {
     my ($self, $ip, %options) = @_;
-    Carp::croak('lookup: expected an IP address') if !defined $ip || !_is_text($ip) || !length $ip;
+    Carp::croak('lookup: expected an IP address') if !defined $ip || !_is_text($ip);
     $self->_check_options('lookup', \%options, 'retries', 'timeout', 'user_agent');
     my $agent = _agent('lookup', $options{user_agent});
     $ip = VPNDetection::Bogon::wire("$ip");
+
+    # Never sent: the address is a path of its own on the API, where other text
+    # is another call (`myip` answers for the caller's own address). The message
+    # leaves the text out, since a visitor may have written it.
+    return Mojo::Promise->reject(
+        VPNDetection::Error->new(kind => 'bad_request', message => 'not a valid IP address'),
+    ) unless VPNDetection::Bogon::is_address($ip);
 
     # A bogon is never sent, so it carries no user_agent.
     return Mojo::Promise->resolve(VPNDetection::Bogon::bogon_result($ip))
@@ -462,6 +469,13 @@ sub lookup_batch_p {
             $answers{$ip} = VPNDetection::Bogon::bogon_result($ip);
             next;
         }
+        # Text that is no address is still sent, for the API's error under it,
+        # but never touches the cache or the flights: `8.8.8.8\0curl` is the key
+        # of 8.8.8.8 asked with the agent `curl`.
+        if (!VPNDetection::Bogon::is_address($ip)) {
+            push @pending, $ip;
+            next;
+        }
         my $key = _key($ip, $agents{$ip});
         my $hit = $self->{cache} ? $self->{cache}->get($key) : undef;
         if ($hit) {
@@ -478,7 +492,8 @@ sub lookup_batch_p {
     }
     # Boarded before any chunk is built, so a lookup of one of these arriving
     # meanwhile waits for this batch's answer.
-    my %boarded = map { ($_ => $self->_board(_key($_, $agents{$_}))) } @pending;
+    my %boarded = map { ($_ => $self->_board(_key($_, $agents{$_}))) }
+        grep { VPNDetection::Bogon::is_address($_) } @pending;
     my @queue;
     push @queue, [splice @pending, 0, BATCH_MAX] while @pending;
 
@@ -565,7 +580,8 @@ sub _lookup_chunk_p {
             for my $ip (@$chunk) {
                 if (defined $results->{$ip} && !defined _nonconforming($LOOKUP, $results->{$ip}, [])) {
                     my $result = VPNDetection::Result->from_wire($results->{$ip});
-                    $self->{cache}->set(_key($ip, $agents->{$ip}), $result) if $self->{cache};
+                    $self->{cache}->set(_key($ip, $agents->{$ip}), $result)
+                        if $self->{cache} && VPNDetection::Bogon::is_address($ip);
                     # A capped entry is its error, as a failing address's is, and
                     # the batch returns with the others answered.
                     $answers{$ip} = _capped($result) || $result;
@@ -782,8 +798,8 @@ sub _bounded_p {
 }
 
 # One dataset transfer. Every chunk is handed to $on_chunk and none is kept, so a
-# body costs the same in memory whether it is 10 KB or 1.79 GB. Resolves with the
-# number of bytes handed over.
+# body costs the same in memory however large it is. Resolves with the number of
+# bytes handed over.
 sub _stream_p {
     my ($self, $url, $on_chunk) = @_;
     # Built here rather than through _get_p, which is the only place the API key
@@ -1082,9 +1098,11 @@ Returns a L<VPNDetection::Result>, or dies with a L<VPNDetection::Error>.
 C<retries> and C<timeout> are the per-call options, as they are on C<my_ip> and
 C<my_entitlement>.
 
-C<$ip> is a string, or an object that prints as one. C<undef>, an empty string or
-any other reference croaks, and so does such a reference in C<lookup_batch>'s
-list.
+C<$ip> is a string, or an object that prints as one. C<undef> or any other
+reference croaks, and so does such a reference in C<lookup_batch>'s list. Text
+that is no IPv4 or IPv6 address, the empty string included, dies with a
+C<bad_request> L<VPNDetection::Error> that has no status, and nothing is sent. A
+zone, as in C<fe80::1%eth0>, is taken on an IPv6 address.
 
 C<user_agent> is the C<User-Agent> header of the request you are deciding on:
 

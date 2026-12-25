@@ -4,9 +4,9 @@ use strict;
 use warnings;
 
 # the tarball records the TDLib commit it was built from; check_pin refuses a drift
-our $NPM_VERSION   = '0.1008066.0';
-our $TDLIB_COMMIT  = '022d60202e446ad1287b9fb68e687c8a0760788b';
-our $TDLIB_VERSION = '1.8.66';
+our $NPM_VERSION   = '0.1008072.0';
+our $TDLIB_COMMIT  = 'ba53e6aefe05047ca11c476bfad519c5d580e7d5';
+our $TDLIB_VERSION = '1.8.72';
 
 sub machine_arch {
     my ($machine) = @_;

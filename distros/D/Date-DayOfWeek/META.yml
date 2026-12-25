@@ -34,5 +34,5 @@ requires:
 resources:
   bugtracker: https://github.com/rbowen/date-dayofweek/issues
   repository: https://github.com/rbowen/date-dayofweek.git
-version: '2.000'
+version: '2.032'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

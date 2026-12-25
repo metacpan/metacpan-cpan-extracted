@@ -43,7 +43,7 @@ SKIP: {
 }
 
 is Alien::TDLib::Prebuilt::tarball_url('linux-x64-glibc'),
-    'https://registry.npmjs.org/@prebuilt-tdlib/linux-x64-glibc/-/linux-x64-glibc-0.1008066.0.tgz',
+    'https://registry.npmjs.org/@prebuilt-tdlib/linux-x64-glibc/-/linux-x64-glibc-0.1008072.0.tgz',
     'tarball url shape';
 is Alien::TDLib::Prebuilt::metadata_url('darwin-arm64'),
     'https://registry.npmjs.org/@prebuilt-tdlib%2Fdarwin-arm64',

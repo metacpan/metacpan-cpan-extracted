@@ -4,7 +4,7 @@ use Carp                    ();
 use Scalar::Util            ();
 use CUDA::DriverAPI::Memory ();
 
-our $VERSION = "v0.0.2";
+our $VERSION = "v0.1.0";
 
 # Created by CUDA::DriverAPI->device. Retains the device's primary context
 # and tracks what was allocated or loaded through it, so that destroy can
@@ -79,6 +79,7 @@ sub buffer ($self, %args) {
     my ($data, $size) = @args{qw(data size)};
     Carp::croak("Specify exactly one of data or size") unless defined($data) xor defined($size);
     _check_keys(\%args, qw(data size));
+    CUDA::DriverAPI::Memory::_check_bytes($data) if defined $data;
 
     $size = _size($size // _byte_length($data), 'buffer size');
 
@@ -105,6 +106,7 @@ sub managed_buffer ($self, %args) {
     my ($data, $size) = @args{qw(data size)};
     Carp::croak("Specify exactly one of data or size") unless defined($data) xor defined($size);
     _check_keys(\%args, qw(data size));
+    CUDA::DriverAPI::Memory::_check_bytes($data) if defined $data;
     Carp::croak("The device does not support managed memory") unless $self->attribute('managed_memory');
 
     $size = _size($size // _byte_length($data), 'buffer size');
@@ -207,6 +209,7 @@ sub host_buffer ($self, %args) {
     my ($data, $size) = @args{qw(data size)};
     Carp::croak("Specify exactly one of data or size") unless defined($data) xor defined($size);
     _check_keys(\%args, qw(data size));
+    CUDA::DriverAPI::Memory::_check_bytes($data) if defined $data;
 
     $size = _size($size // _byte_length($data), 'buffer size');
     my $ptr = CUDA::DriverAPI::_host_alloc($self->_context, $size);
@@ -698,8 +701,9 @@ primary context.
 
 Allocates device memory and returns a L<CUDA::DriverAPI::Buffer>, freed when
 it goes out of scope. With C<data>, the memory is C<length($bytes)> bytes and
-initialized with C<$bytes>; with C<size>, it is uninitialized. A size of 0
-gives an empty buffer.
+initialized with C<$bytes> (a byte string, as for
+L<CUDA::DriverAPI::Buffer/write>); with C<size>, it is uninitialized. A size
+of 0 gives an empty buffer.
 
 =item C<< $dev->wrap_buffer(ptr => $ptr, size => $bytes) >>
 

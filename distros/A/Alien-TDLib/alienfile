@@ -3,7 +3,7 @@ use alienfile;
 # GitHub generated tarballs are not guaranteed byte-stable over time, so a
 # digest mismatch may mean the pin needs re-recording rather than tampering;
 # the commit sha in start_url is what anchors the content.
-my $ARCHIVE_SHA256 = 'b0837cd880a6de8d45abdfd5024fe0f042c100eb5f241a5f185ba65579acfc32';
+my $ARCHIVE_SHA256 = '5f0ef198035fc81643201d31885194f5bc12fc68a955242887fd81bce249d14c';
 
 use File::Basename ();
 my $dist_root = File::Basename::dirname(__FILE__);
@@ -271,9 +271,25 @@ share {
             _install_prebuilt($build, $prebuilt);
         };
     } else {
-        requires 'Alien::Build::Plugin::Build::CMake' => 0;
+        requires 'Alien::gperf' => 0
+            unless Alien::TDLib::Guards::find_tool('gperf');
 
-        plugin 'Build::CMake';
+        # Build::CMake requires Alien::cmake3, which accepts only cmake 3.x and
+        # so fails to install beside a cmake 4; an installed cmake is used as is.
+        my @cmake_args;
+        if (Alien::TDLib::Guards::cmake_usable(
+                Alien::TDLib::Guards::cmake_version(Alien::TDLib::Guards::find_tool('cmake')))) {
+            meta->prop->{destdir} = $^O eq 'MSWin32' ? 0 : 1;
+            @cmake_args = (
+                '-DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=true',
+                '-DCMAKE_INSTALL_PREFIX:PATH=%{.install.prefix}',
+                '-DCMAKE_INSTALL_LIBDIR:PATH=lib',
+            );
+        } else {
+            requires 'Alien::Build::Plugin::Build::CMake' => 0;
+            plugin 'Build::CMake';
+            @cmake_args = @{ meta->prop->{plugin_build_cmake}->{args} };
+        }
 
         # TDLib ships CMake/PreventInSourceBuild.cmake and refuses in-source builds.
         meta->prop->{out_of_source} = 1;
@@ -284,7 +300,7 @@ share {
 
         build [
             ['%{cmake}',
-                @{ meta->prop->{plugin_build_cmake}->{args} },
+                @cmake_args,
                 '-DCMAKE_BUILD_TYPE=Release',
                 '-DTD_ENABLE_LTO=OFF',
                 '-DTD_INSTALL_STATIC_LIBRARIES=ON',

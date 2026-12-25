@@ -44,26 +44,28 @@ probe sub {
 };
 
 sys {
-  gather sub {
-    my ($build) = @_;
-    return if $build->runtime_prop->{cflags} || $build->runtime_prop->{libs};
-    my $inc = '';
-    for my $d (@inc_dirs) {
-      if (-f File::Spec->catfile($d, 'arrow/api.h')) {
-        $inc = "-I$d";
-        last;
+  meta->after_hook(
+    gather_system => sub {
+      my ($build) = @_;
+      return if $build->runtime_prop->{cflags} && $build->runtime_prop->{libs};
+      my $inc = '';
+      for my $d (@inc_dirs) {
+        if (-f File::Spec->catfile($d, 'arrow/api.h')) {
+          $inc = "-I$d";
+          last;
+        }
       }
-    }
-    my $lib_flag = '';
-    for my $d (@lib_dirs) {
-      if (-d $d) {
-        $lib_flag .= " -L$d" if $d ne '/usr/lib';
+      my $lib_flag = '';
+      for my $d (@lib_dirs) {
+        if (-d $d) {
+          $lib_flag .= " -L$d" if $d ne '/usr/lib';
+        }
       }
+      $build->runtime_prop->{cflags}  //= $inc;
+      $build->runtime_prop->{libs}    //= "$lib_flag -larrow -lparquet";
+      $build->runtime_prop->{version} //= 'system';
     }
-    $build->runtime_prop->{cflags}  = $inc;
-    $build->runtime_prop->{libs}    = "$lib_flag -larrow -lparquet";
-    $build->runtime_prop->{version} = 'system';
-  };
+  );
 };
 
 share {

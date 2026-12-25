@@ -16,6 +16,7 @@ require 5.010;
 use strict;
 use warnings FATAL => 'all';
 use File::Temp 'tempdir';
+use File::Spec ();
 use Test::More;
 use Stats::LikeR 'read_table';
 
@@ -158,6 +159,43 @@ SKIP: {
 	is_deeply(\@asked, [0 .. 5], 'a sheet\'s two passes ask the sub once per row, in order, to the last row with a value');
 	is_deeply(read_table($path, skiprows => 1, sheet => 'S', keep_cols => 'b', output_type => 'aoa'),
 		[['b'], [2], [undef], [4]], 'keep_cols with skiprows');
+}
+
+# A sheet's two passes keep a sub's answers in a bitset, one bit per row, that
+# starts at 64 bytes and doubles: 1100 rows take it to 256 bytes.  Every third
+# row is left out, so a bit set at the wrong row, or lost when the set grows,
+# changes the rows read.
+SKIP: {
+	skip 'IO::Compress::Zip (core) is not installed', 4 unless $have_zip;
+	my $rows = 1100;
+	my @want = ([qw(i)], map { [$_] } grep { $_ % 3 != 1 } 1 .. $rows - 1);
+	my $xlsx = "$dir/memo.xlsx";
+	{
+		local *STDOUT;
+		open STDOUT, '>', File::Spec->devnull or die;
+		Stats::LikeR::write_table([ ['i'], map { [$_] } 1 .. $rows - 1 ], $xlsx);
+	}
+	my $ods = "$dir/memo.ods";
+	my $content = '<?xml version="1.0" encoding="UTF-8"?><office:document-content'
+		. ' xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"'
+		. ' xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"'
+		. ' xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+		. '<office:body><office:spreadsheet><table:table table:name="S">'
+		. '<table:table-row><table:table-cell office:value-type="string"><text:p>i</text:p></table:table-cell></table:table-row>'
+		. join('', map { qq{<table:table-row><table:table-cell office:value-type="float" office:value="$_"><text:p>$_</text:p></table:table-cell></table:table-row>} } 1 .. $rows - 1)
+		. '</table:table></office:spreadsheet></office:body></office:document-content>';
+	my $z = IO::Compress::Zip->new($ods, Name => 'mimetype') or die $IO::Compress::Zip::ZipError;
+	$z->print('application/vnd.oasis.opendocument.spreadsheet');
+	$z->newStream(Name => 'content.xml') or die $IO::Compress::Zip::ZipError;
+	$z->print($content);
+	$z->close;
+	for my $f ($xlsx, $ods) {
+		my ($ext) = $f =~ /(\.\w+)\z/;
+		my @asked;
+		is_deeply(aoa($f, skiprows => sub { push @asked, $_[0]; $_[0] % 3 == 1 }), \@want,
+			"$ext, $rows rows: a sub leaves every third row out");
+		is_deeply(\@asked, [0 .. $rows - 1], "$ext: ... asked once per row, in order");
+	}
 }
 
 SKIP: {

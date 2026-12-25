@@ -1,5 +1,10 @@
 Revision history for Perl extension Number::WithError.
 
+1.11  2026-12-24
+  - Normalize scientific-notation exponent width via sprintf('%+03d', ...)
+    in round_a_number() so Windows/MSVCRT 3-digit exponents (+000, -002)
+    match POSIX/C99 2-digit minimum width (+00, -02).
+
 1.10  2026-12-21
   - Load Scalar::Util explicitly in Number::WithError and remove remaining
     Params::Util usage in tests.

@@ -14,5 +14,6 @@ WriteMakefile(
         "Crypt::PK::ECC" => 0,
         "Math::GMPz"     => 0,
         "Digest::SHA"    => 0,
+        "Crypt::PRNG"    => 0,
     },
 );

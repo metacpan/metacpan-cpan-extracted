@@ -27,7 +27,10 @@
 %%
 
 \documentclass[11pt,aspectratio=1610,t]{beamer}%
+\usetheme{default}                                %
 \setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]    % only the slide number at the bottom
+\setbeamertemplate{page number in head/foot}[appendixframenumber]
 
 \usepackage[width=1920,autoslide=4000]{beamer-reveal}
 \usepackage{tikz}
@@ -299,6 +302,15 @@
   \end{center}
   \audio[width=0.1,aspectratio=16/9,fit=cover,autoplay] \at (0,0)
         {Media/beamer-reveal-AudioSample.ogg}
+\end{frame}
+
+\appendix
+
+\begin{frame}
+  {This is a slide in appendix}
+  {It is not hidden but uncounted\ldots}
+  The result for beamer-reveal is that the slide will carry the \texttt{data-visiblity="uncounted"}
+  tag in the reveal.js version. It will not be counted in the total number of slides.
 \end{frame}
 
 \end{document}

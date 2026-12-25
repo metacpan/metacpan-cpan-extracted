@@ -96,6 +96,11 @@ subtest 'a signature takes plain values' => sub {
         qr/Argument 3 of kernel_axpy must be a i32 value, got 3000000000 \(outside -2147483648..2147483647\)/;
     like dies { $kernel->launch(%config, args => [ 2, 'abc', $y, $n ]) },
         qr/Argument 1 of kernel_axpy must be a buffer or a device pointer/;
+    like dies { $kernel->launch(%config, args => [ 2, '18446744073709551616', $y, $n ]) },
+        qr/Argument 1 of kernel_axpy must be a buffer or a device pointer/, 'a pointer beyond 64 bits';
+    like dies { $axpy->launch(%config, args => [ [ i64 => '9223372036854775808' ] ]) },
+        qr/Argument 0 of kernel_axpy must be a i64 value, got 9223372036854775808 \(outside/,
+        'the range of 64-bit arguments is checked';
 };
 
 subtest 'configure returns a reusable launcher' => sub {

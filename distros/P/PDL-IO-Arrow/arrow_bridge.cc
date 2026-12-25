@@ -34,6 +34,10 @@ static char* dup_bytes(const char* p, size_t n) {
     return out;
 }
 
+void pdl_arrow_string_free(char* s) {
+    std::free(s);
+}
+
 void pdl_arrow_table_free(PdlArrowTable* table) {
     if (!table) return;
     for (size_t i = 0; i < table->num_columns; ++i) {
@@ -831,5 +835,119 @@ char* pdl_arrow_write_file(const char* path, int format,
 
     auto close_st = outfile->Close();
     if (!close_st.ok()) return dup_str("Output file Close failed: " + close_st.ToString());
+    return nullptr;
+}
+
+void pdl_arrow_buffer_free(uint8_t* buf) {
+    std::free(buf);
+}
+
+PdlArrowTable* pdl_arrow_read_ipc_stream_buffer(const uint8_t* buf, size_t len) {
+    PdlArrowTable* res = static_cast<PdlArrowTable*>(std::calloc(1, sizeof(PdlArrowTable)));
+    if (!res) return nullptr;
+    if (!buf && len > 0) {
+        res->error = dup_str("Null buffer passed to pdl_arrow_read_ipc_stream_buffer");
+        return res;
+    }
+    auto abuf   = std::make_shared<arrow::Buffer>(buf, static_cast<int64_t>(len));
+    auto reader = std::make_shared<arrow::io::BufferReader>(abuf);
+    auto stream_res = arrow::ipc::RecordBatchStreamReader::Open(reader);
+    if (!stream_res.ok()) {
+        res->error = dup_str("Arrow IPC stream open failed: " + stream_res.status().ToString());
+        return res;
+    }
+    auto table_res = (*stream_res)->ToTable();
+    if (!table_res.ok()) {
+        res->error = dup_str("Arrow IPC stream ToTable failed: " + table_res.status().ToString());
+        return res;
+    }
+    std::free(res);
+    return table_to_pdl_arrow(*table_res);
+}
+
+char* pdl_arrow_write_ipc_stream_buffer(const PdlArrowColumn* cols, size_t num_cols,
+                                        uint8_t** out_buf, size_t* out_len) {
+    std::vector<std::shared_ptr<arrow::Field>> fields;
+    std::vector<std::shared_ptr<arrow::Array>> arrays;
+    fields.reserve(num_cols);
+    arrays.reserve(num_cols);
+
+    for (size_t i = 0; i < num_cols; ++i) {
+        std::string t(cols[i].type_name);
+        std::shared_ptr<arrow::DataType> dt;
+        arrow::Result<std::shared_ptr<arrow::Array>> arr_res;
+
+        if (t == "utf8") {
+            dt = arrow::utf8();
+            arr_res = build_string_array(cols[i].strings, cols[i].string_lens, cols[i].num_elements);
+        } else if (t == "double") {
+            dt = arrow::float64();
+            arr_res = build_numeric_array<arrow::DoubleType, double>(cols[i].data, cols[i].num_elements, cols[i].valid_bitmap);
+        } else if (t == "float") {
+            dt = arrow::float32();
+            arr_res = build_numeric_array<arrow::FloatType, float>(cols[i].data, cols[i].num_elements, cols[i].valid_bitmap);
+        } else if (t == "sbyte") {
+            dt = arrow::int8();
+            arr_res = build_numeric_array<arrow::Int8Type, int8_t>(cols[i].data, cols[i].num_elements, cols[i].valid_bitmap);
+        } else if (t == "byte") {
+            dt = arrow::uint8();
+            arr_res = build_numeric_array<arrow::UInt8Type, uint8_t>(cols[i].data, cols[i].num_elements, cols[i].valid_bitmap);
+        } else if (t == "short") {
+            dt = arrow::int16();
+            arr_res = build_numeric_array<arrow::Int16Type, int16_t>(cols[i].data, cols[i].num_elements, cols[i].valid_bitmap);
+        } else if (t == "ushort") {
+            dt = arrow::uint16();
+            arr_res = build_numeric_array<arrow::UInt16Type, uint16_t>(cols[i].data, cols[i].num_elements, cols[i].valid_bitmap);
+        } else if (t == "long") {
+            dt = arrow::int32();
+            arr_res = build_numeric_array<arrow::Int32Type, int32_t>(cols[i].data, cols[i].num_elements, cols[i].valid_bitmap);
+        } else if (t == "ulong") {
+            dt = arrow::uint32();
+            arr_res = build_numeric_array<arrow::UInt32Type, uint32_t>(cols[i].data, cols[i].num_elements, cols[i].valid_bitmap);
+        } else if (t == "longlong") {
+            dt = arrow::int64();
+            arr_res = build_numeric_array<arrow::Int64Type, int64_t>(cols[i].data, cols[i].num_elements, cols[i].valid_bitmap);
+        } else if (t == "ulonglong") {
+            dt = arrow::uint64();
+            arr_res = build_numeric_array<arrow::UInt64Type, uint64_t>(cols[i].data, cols[i].num_elements, cols[i].valid_bitmap);
+        } else {
+            return dup_str("Unsupported PDL type for Arrow IPC stream write: " + t);
+        }
+
+        if (!arr_res.ok()) {
+            return dup_str("Failed to build Arrow array: " + arr_res.status().ToString());
+        }
+        fields.push_back(arrow::field(cols[i].name, dt));
+        arrays.push_back(*arr_res);
+    }
+
+    auto schema = arrow::schema(fields);
+    auto table  = arrow::Table::Make(schema, arrays);
+
+    auto out_res = arrow::io::BufferOutputStream::Create();
+    if (!out_res.ok()) {
+        return dup_str("BufferOutputStream::Create failed: " + out_res.status().ToString());
+    }
+    auto out = *out_res;
+    auto writer_res = arrow::ipc::MakeStreamWriter(out, schema);
+    if (!writer_res.ok()) {
+        return dup_str("Arrow MakeStreamWriter failed: " + writer_res.status().ToString());
+    }
+    auto writer = *writer_res;
+    auto st = writer->WriteTable(*table);
+    if (!st.ok()) return dup_str("Arrow stream WriteTable failed: " + st.ToString());
+    st = writer->Close();
+    if (!st.ok()) return dup_str("Arrow stream writer Close failed: " + st.ToString());
+
+    auto buf_res = out->Finish();
+    if (!buf_res.ok()) return dup_str("BufferOutputStream::Finish failed: " + buf_res.status().ToString());
+    auto buf = *buf_res;
+
+    *out_len = static_cast<size_t>(buf->size());
+    *out_buf = static_cast<uint8_t*>(std::malloc(*out_len > 0 ? *out_len : 1));
+    if (!*out_buf) return dup_str("Out of memory allocating IPC stream buffer");
+    if (*out_len > 0) {
+        std::memcpy(*out_buf, buf->data(), *out_len);
+    }
     return nullptr;
 }

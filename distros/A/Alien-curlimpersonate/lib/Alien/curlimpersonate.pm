@@ -1,7 +1,7 @@
 package Alien::curlimpersonate;
 use v5.10; use strict; use warnings;
 use parent 'Alien::Base';
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 1;
 
 __END__
@@ -48,7 +48,7 @@ libcurl-impersonate to find, so the probe always selects a C<share> install
 and the library is compiled at install time. See L</"SYSTEM REQUIREMENTS">,
 because that build is neither short nor dependency-free.
 
-The pinned version is B<v2.3.0>, built from
+The pinned version is B<v2.5.0>, built from
 L<https://github.com/lexiforest/curl-impersonate> itself. It is an exact tag
 rather than the newest one: upstream 2.0.0 replaced autotools with a CMake
 superbuild, and the target names this library is asked for are load-bearing in
@@ -63,9 +63,9 @@ ngtcp2 alongside curl itself. That needs, on top of a C and C++ compiler:
 
 =item * C<git> -- the source is fetched by cloning the upstream repository
 
-=item * C<cmake> 3.20 or newer -- the build is a CMake superbuild.
-L<Alien::cmake3> supplies one where the system has none, but it promises only
-3.x, so the version is checked before the build starts.
+=item * C<cmake> 3.20 or newer, including 4.x -- the build is a CMake
+superbuild. L<Alien::cmake3> supplies one where the installed one is missing or
+too old.
 
 =item * C<ninja> (or C<ninja-build>) -- the curl subproject forces the Ninja
 generator

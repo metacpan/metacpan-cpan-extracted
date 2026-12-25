@@ -20,6 +20,11 @@ is $fn{searchWebApp}, 'bot_user_id web_app_short_name', 'searchWebApp arguments'
 is scalar(grep { EV::Telegram::TDLib::Schema->can($_) } qw(new call send)), 0,
     'the schema module exposes no methods';
 
+like $EV::Telegram::TDLib::TDLIB_VERSION, qr/\A\d+\.\d+\.\d+\z/,
+    'the linked TDLib reports its version';
+# the strict checks below must not depend on which TDLib is installed
+$EV::Telegram::TDLib::TDLIB_VERSION = $EV::Telegram::TDLib::Schema::TDLIB_VERSION;
+
 my @sent;
 {
     no warnings 'redefine';
@@ -58,6 +63,26 @@ is scalar @sent, $before + 1, 'an unknown function is still sent';
 $r = last_req();
 is $r->{'@type'}, 'someFutureMethod', 'with its type filled in';
 is $r->{whatever}, 1, 'and its arguments untouched';
+
+# --- a TDLib newer than the catalogue may take arguments it lacks
+{
+    my ($maj, $min, $patch) = $EV::Telegram::TDLib::Schema::TDLIB_VERSION =~ /(\d+)/g;
+    local $EV::Telegram::TDLib::TDLIB_VERSION = join '.', $maj, $min, $patch + 1;
+    $before = scalar @sent;
+    $td->call(getChatMember => { chat_id => 5, member_id => 9, added_later => 1 }, sub {});
+    is scalar @sent, $before + 1, 'a newer TDLib gets an argument the catalogue lacks';
+    is last_req()->{added_later}, 1, 'and it is sent as given';
+
+    local $EV::Telegram::TDLib::TDLIB_VERSION = '1.0.0';
+    $err = do { local $@;
+        eval { $td->call(getChatMember => { chat_id => 5, membr_id => 9 }, sub {}) }; $@ };
+    like $err, qr/unknown argument 'membr_id'/, 'an older TDLib still gets the check';
+
+    local $EV::Telegram::TDLib::TDLIB_VERSION = '';
+    $err = do { local $@;
+        eval { $td->call(getChatMember => { chat_id => 5, membr_id => 9 }, sub {}) }; $@ };
+    like $err, qr/unknown argument 'membr_id'/, 'an unknown TDLib version keeps the check';
+}
 
 # --- a partial argument set is allowed; TDLib applies its own defaults
 $td->call(getChatMember => { chat_id => 5 }, sub {});

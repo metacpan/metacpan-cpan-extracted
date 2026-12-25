@@ -1,5 +1,9 @@
 Revision history for Alien-DuckDB
 
+0.044  2026-12-24
+    - ci: enable workflow_dispatch and guard fork irc-notify
+    - chore: apply PDLPorters review hygiene (tests, pdldoc_add, ndarray wording, CI)
+
 0.043  2026-12-11
         - Pin default share release to DuckDB 1.5.4 (publishes libduckdb-linux-{amd64,arm64}.zip) with ALIEN_DUCKDB_VERSION override documented in POD.
         - Declare IO::Socket::SSL, Net::SSLeay, and URI in share {}.
@@ -27,7 +31,7 @@ Revision history for Alien-DuckDB
           assertion from the build rather than a hardcoded literal, test
           against 5.44, and stop requiring FFI::Platypus on Windows
 
-0.03_01 TRIAL
+0.03_01 2026-09-12 TRIAL
         - Trial release: exercises the tag-triggered CPAN upload workflow,
           which had never run. Not indexed as a stable release.
         - Bumped bundled DuckDB to 1.5.3 (Getty)

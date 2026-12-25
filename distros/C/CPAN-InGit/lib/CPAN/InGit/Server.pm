@@ -1,5 +1,5 @@
 package CPAN::InGit::Server;
-our $VERSION = '0.011'; # VERSION
+our $VERSION = '0.012'; # VERSION
 # ABSTRACT: A Mojolicious::Controller that serves the ArchiveTrees from a git repo
 
 
@@ -80,8 +80,9 @@ sub _archive_tree_for($c, $tree_name) {
    # One cache entry per commit, however the hex digits of its id are cased
    $tree_name= lc $tree_name if $tree_name =~ m{\A~commit/};
    my $atree= $cache->{$tree_name};
-   # Compare with the tree it was loaded from: a mirror's tree changes as it fetches files
-   if ($atree && (!$current_tree || ($atree->{_server_loaded_tree} // '') ne $current_tree->id)) {
+   # A revert can restore the same tree with a different distribution mtime.
+   my $revision= $current_tree && ($object->isa('Git::Raw::Reference')? $object->target : $object)->id;
+   if ($atree && (!$current_tree || ($atree->{_server_revision} // '') ne $revision)) {
       delete $cache->{$tree_name};
       $atree= undef;
    }
@@ -94,7 +95,7 @@ sub _archive_tree_for($c, $tree_name) {
          $name =~ tr{~}{/};
          $atree->name($name);
          $c->_restrict_upstream($atree);
-         $atree->{_server_loaded_tree}= $current_tree->id;
+         $atree->{_server_revision}= $revision;
          $cache->{$tree_name}= $atree;
          $c->_trim_tree_cache($cache);
       }
@@ -752,7 +753,8 @@ sub _serve_author_file($c) {
    }
    elsif (my $dir= $c->archive_tree->_unpacked_dist_dir($author_path)) {
       # The archive is generated reproducibly from the tree of the unpacked distribution
-      return if $c->_fresh($c->_page_etag(distfile => $dir->id, $Archive::Tar::VERSION), 1);
+      my $mtime= $c->archive_tree->_dist_mtime($author_path, $dir);
+      return if $c->_fresh($c->_page_etag(distfile => $dir->id, $mtime, $Archive::Tar::VERSION), 1);
       my $archive= $c->archive_tree->get_distfile($author_path);
       $c->_attachment($basename);
       $c->render(data => $$archive);
@@ -1176,7 +1178,7 @@ URLs are more convenient.
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 AUTHOR
 

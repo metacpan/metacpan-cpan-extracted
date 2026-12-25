@@ -5,12 +5,14 @@ use strict;
 use warnings;
 use Carp qw(croak);
 use Exporter qw(import);
+use POSIX qw(floor);
 use PDL::LiteF;
 
-our $VERSION = '0.015';
+our $VERSION = '0.016';
 our @EXPORT_OK = qw(
   to_bf16 from_bf16
   to_fp16 from_fp16
+  to_fp8_e4m3
   quantize_int8 dequantize_int8
   quantize_fp8_e4m3 dequantize_fp8_e4m3
   quantize_nvfp4 dequantize_nvfp4
@@ -19,40 +21,73 @@ our @EXPORT_OK = qw(
   quantize_q8_0 dequantize_q8_0
 );
 
-# --- BF16 (IEEE 754 bfloat16: upper 16 bits of float32) ---
+# --- BF16 (IEEE 754 bfloat16: upper 16 bits of float32, vectorized RTNE) ---
+sub _f32_as_ulong {
+  my ($f) = @_;
+  my $fp = float($f)->make_physical;
+  my $b  = PDL->zeroes(PDL::ulong(), $fp->dims);
+  ${ $b->get_dataref } = ${ $fp->get_dataref };
+  $b->upd_data;
+  return $b;
+}
+
+sub _ulong_as_f32 {
+  my ($b) = @_;
+  my $bp = ulong($b)->make_physical;
+  my $f  = PDL->zeroes(PDL::float(), $bp->dims);
+  ${ $f->get_dataref } = ${ $bp->get_dataref };
+  $f->upd_data;
+  return $f;
+}
+
 sub to_bf16 {
   my ($p) = @_;
-  my $f = float($p)->sever;
-  my @vals = $f->flat->list;
-  my @u16;
-  for my $v (@vals) {
-    my $bits = unpack('L', pack('f', $v));
-    # Round-to-nearest-even
-    my $lsb = ($bits >> 16) & 1;
-    $bits += 0x7FFF + $lsb;
-    push @u16, ($bits >> 16) & 0xFFFF;
+  my $b      = _f32_as_ulong($p);
+  my $is_nan = (($b & 0x7FFFFFFF) > 0x7F800000);
+  my $lsb    = ($b >> 16) & 1;
+  my $out    = ((($b + 0x7FFF + $lsb) >> 16) & 0xFFFF)->ushort->sever;
+  if ($is_nan->any) {
+    $out->where($is_nan) .= ((($b->where($is_nan) >> 16) | 0x0040) & 0xFFFF)->ushort;
   }
-  return ushort(\@u16)->reshape($f->dims);
+  $out->sethdr({ logical_dtype => 'bf16' });
+  return $out;
 }
 
 sub from_bf16 {
   my ($u) = @_;
-  my @u16 = ushort($u)->flat->list;
-  my @f32 = map { unpack('f', pack('L', ($_ & 0xFFFF) << 16)) } @u16;
-  return float(\@f32)->reshape($u->dims);
+  my $us = ushort($u);
+  return _ulong_as_f32($us->ulong << 16);
 }
 
-# --- FP16 (IEEE 754 binary16) ---
+# --- FP16 (IEEE 754 binary16, round-to-nearest-even) ---
 sub _f32_to_f16_bits {
   my ($v) = @_;
-  my $b = unpack('L', pack('f', $v));
+  my $b    = unpack('L', pack('f', $v));
   my $sign = ($b >> 16) & 0x8000;
-  my $exp  = (($b >> 23) & 0xFF) - 127 + 15;
+  my $raw_e = ($b >> 23) & 0xFF;
   my $mant = $b & 0x007FFFFF;
-  return $sign | 0x7E00 if (($b >> 23) & 0xFF) == 0xFF && $mant != 0; # NaN
+  return $sign | 0x7E00 if $raw_e == 0xFF && $mant != 0; # NaN
+  my $exp = $raw_e - 127 + 15;
   return $sign | 0x7C00 if $exp >= 31; # Inf / overflow
-  return $sign          if $exp <= 0;  # Zero / underflow
-  return $sign | ($exp << 10) | (($mant + 0x1000) >> 13);
+  if ($exp <= 0) {
+    return $sign if $exp < -10; # Underflow to signed zero
+    $mant |= 0x00800000;
+    my $shift = 14 - $exp;
+    my $half  = 1 << ($shift - 1);
+    my $lsb   = ($mant >> $shift) & 1;
+    my $rem   = $mant & ((1 << $shift) - 1);
+    my $val   = ($mant >> $shift) + ($rem > $half || ($rem == $half && $lsb) ? 1 : 0);
+    return $sign | $val;
+  }
+  my $lsb = ($mant >> 13) & 1;
+  my $rem = $mant & 0x1FFF;
+  my $mh  = ($mant >> 13) + ($rem > 0x1000 || ($rem == 0x1000 && $lsb) ? 1 : 0);
+  if ($mh >= 0x0400) {
+    $mh = 0;
+    $exp++;
+  }
+  return $sign | 0x7C00 if $exp >= 31;
+  return $sign | ($exp << 10) | $mh;
 }
 
 sub _f16_bits_to_f32 {
@@ -75,15 +110,85 @@ sub _f16_bits_to_f32 {
 
 sub to_fp16 {
   my ($p) = @_;
-  my $f = float($p)->sever;
-  my @h = map { _f32_to_f16_bits($_) } $f->flat->list;
-  return ushort(\@h)->reshape($f->dims);
+  my $b     = _f32_as_ulong($p);
+  my $sign  = (($b >> 16) & 0x8000)->ushort;
+  my $raw_e = (($b >> 23) & 0xFF)->long;
+  my $mant  = ($b & 0x007FFFFF);
+  my $exp   = $raw_e - 112;
+
+  # Normal path (RTNE with carry-out)
+  my $lsb   = ($mant >> 13) & 1;
+  my $rem   = $mant & 0x1FFF;
+  my $inc   = (($rem > 0x1000) | (($rem == 0x1000) & $lsb))->ulong;
+  my $mh    = ($mant >> 13) + $inc;
+  my $carry = ($mh >= 0x0400)->long;
+  $mh       = $mh & 0x03FF;
+  my $e2    = $exp + $carry;
+
+  my $out = ($sign | ($e2->clip(0, 31)->ushort << 10) | $mh->ushort)->ushort->sever;
+
+  my $ovf = ($e2 >= 31);
+  if ($ovf->any) {
+    $out->where($ovf) .= ($sign->where($ovf) | 0x7C00)->ushort;
+  }
+
+  my $is_nan = (($raw_e == 255) & ($mant != 0));
+  if ($is_nan->any) {
+    $out->where($is_nan) .= ($sign->where($is_nan) | 0x7E00)->ushort;
+  }
+
+  my $sub = (($exp <= 0) & ($exp >= -10));
+  if ($sub->any) {
+    my $ms    = $mant->where($sub) | 0x00800000;
+    my $shift = (14 - $exp->where($sub))->ulong;
+    my $one   = ones(ulong, 1);
+    my $half  = $one << ($shift - 1);
+    my $mask  = ($one << $shift) - 1;
+    my $rems  = $ms & $mask;
+    my $lsbs  = ($ms >> $shift) & 1;
+    my $vals  = ($ms >> $shift) + (($rems > $half) | (($rems == $half) & $lsbs))->ulong;
+    $out->where($sub) .= ($sign->where($sub) | $vals->ushort)->ushort;
+  }
+
+  my $udf = ($exp < -10);
+  if ($udf->any) {
+    $out->where($udf) .= $sign->where($udf);
+  }
+
+  $out->sethdr({ logical_dtype => 'f16' });
+  return $out;
 }
 
 sub from_fp16 {
   my ($u) = @_;
-  my @f = map { _f16_bits_to_f32($_) } ushort($u)->flat->list;
-  return float(\@f)->reshape($u->dims);
+  my $h    = ushort($u)->ulong;
+  my $sign = ($h & 0x8000) << 16;
+  my $exp  = (($h >> 10) & 0x1F)->long;
+  my $mant = $h & 0x03FF;
+
+  my $bits = ($sign | (($exp + 112)->clip(0, 255)->ulong << 23) | ($mant << 13))->ulong->sever;
+
+  my $is_inf_nan = ($exp == 31);
+  if ($is_inf_nan->any) {
+    $bits->where($is_inf_nan) .= ($sign->where($is_inf_nan) | 0x7F800000 | ($mant->where($is_inf_nan) << 13));
+  }
+
+  my $is_zero = (($exp == 0) & ($mant == 0));
+  if ($is_zero->any) {
+    $bits->where($is_zero) .= $sign->where($is_zero);
+  }
+
+  my $f = _ulong_as_f32($bits);
+
+  my $is_sub = (($exp == 0) & ($mant != 0));
+  if ($is_sub->any) {
+    my $val = ($mant->where($is_sub)->float / 1024.0) * (2.0 ** -14);
+    my $neg = (($h->where($is_sub) & 0x8000) != 0);
+    $val->where($neg) *= -1.0 if $neg->any;
+    $f->where($is_sub) .= $val;
+  }
+
+  return $f;
 }
 
 # --- Symmetric INT8 ---
@@ -106,14 +211,17 @@ sub dequantize_int8 {
   return float($qt->{data}) * float($qt->{scale});
 }
 
-# --- FP8 E4M3 (1 sign, 4 exp bias=7, 3 mant, max=448.0) ---
+# --- FP8 E4M3 (1 sign, 4 exp bias=7, 3 mant, max=448.0, 0x7F/0xFF=NaN) ---
 sub _f32_to_fp8_e4m3 {
   my ($v) = @_;
-  my $sign = $v < 0 ? 0x80 : 0;
+  my $raw  = unpack('L', pack('f', $v));
+  my $sign = ($raw >> 24) & 0x80;
+  my $raw_e = ($raw >> 23) & 0xFF;
+  return $sign | 0x7F if $raw_e == 0xFF; # NaN or Inf -> e4m3fn NaN
   my $av = abs($v);
   return $sign if $av == 0;
   $av = 448.0 if $av > 448.0;
-  my $exp = int(log($av) / log(2));
+  my $exp = floor(log($av) / log(2));
   my $biased = $exp + 7;
   if ($biased <= 0) {
     my $m = int($av / (2.0 ** -9) + 0.5);
@@ -132,11 +240,49 @@ sub _fp8_e4m3_to_f32 {
   my $sign = ($b & 0x80) ? -1.0 : 1.0;
   my $exp  = ($b >> 3) & 0x0F;
   my $mant = $b & 0x07;
-  return 0.0 if $exp == 0 && $mant == 0;
+  if ($exp == 15 && $mant == 7) {
+    return unpack('f', pack('L', ($b & 0x80) ? 0xFFC00000 : 0x7FC00000));
+  }
+  return ($b & 0x80) ? -0.0 : 0.0 if $exp == 0 && $mant == 0;
   if ($exp == 0) {
     return $sign * ($mant / 8.0) * (2.0 ** -6);
   }
   return $sign * (1.0 + $mant / 8.0) * (2.0 ** ($exp - 7));
+}
+
+sub to_fp8_e4m3 {
+  my ($p) = @_;
+  my $f    = float($p);
+  my $b    = _f32_as_ulong($f);
+  my $sign = (($b >> 24) & 0x80)->byte;
+  my $av   = abs($f)->clip(0.0, 448.0);
+  my $ab   = _f32_as_ulong($av);
+  my $biased = (($ab >> 23) & 0xFF)->long - 120; # exp - 127 + 7
+  my $mant   = ($ab & 0x007FFFFF);
+
+  my $lsb   = ($mant >> 20) & 1;
+  my $rem   = $mant & 0x000FFFFF;
+  my $inc   = (($rem > 0x00080000) | (($rem == 0x00080000) & $lsb))->ulong;
+  my $m     = ($mant >> 20) + $inc;
+  my $carry = ($m >= 8)->long;
+  $m        = $m & 0x07;
+  my $b2    = $biased + $carry;
+
+  my $out = ($sign | ($b2->clip(0, 15)->byte << 3) | $m->byte)->byte->sever;
+
+  my $sat = (($b2 > 15) | (($b2 == 15) & ($m > 6)));
+  if ($sat->any) {
+    $out->where($sat) .= ($sign->where($sat) | 0x7E)->byte;
+  }
+
+  my $sub = ($biased <= 0);
+  if ($sub->any) {
+    my $ms = (($av->where($sub) / (2.0 ** -9)) + 0.5)->floor->clip(0, 7)->byte;
+    $out->where($sub) .= ($sign->where($sub) | $ms)->byte;
+  }
+
+  $out->sethdr({ logical_dtype => 'fp8_e4m3' });
+  return $out;
 }
 
 sub quantize_fp8_e4m3 {
@@ -144,10 +290,10 @@ sub quantize_fp8_e4m3 {
   my $f = float($p);
   my $amax = $f->abs->max->sclr;
   my $scale = ($amax > 0) ? ($amax / 448.0) : 1.0;
-  my @q = map { _f32_to_fp8_e4m3($_ / $scale) } $f->flat->list;
+  my $q = to_fp8_e4m3($f / $scale);
   return {
     format => 'fp8_e4m3',
-    data   => byte(\@q)->reshape($f->dims),
+    data   => $q,
     scale  => float($scale),
     shape  => [ $f->dims ],
   };
@@ -181,7 +327,7 @@ sub _fp4_e2m1_to_f32 {
   return ($n & 0x8) ? -$v : $v;
 }
 
-# --- NVFP4 (Blackwell / Thor: E2M1 nibbles + FP8 E4M3 per-16-elem scales + FP32 tensor scale) ---
+# --- NVFP4 (Blackwell / Thor: E2M1 nibbles + FP8 E4M3 per-16-elem scales + FP32 ndarray scale) ---
 sub quantize_nvfp4 {
   my ($p) = @_;
   my $f = float($p);

@@ -5,7 +5,7 @@
 #                                  into file $2
 #                          with engine:voice $3
 #           using AWS Polly
-our $VERSION = '20261115.1249'; # VERSION
+our $VERSION = '20261224.1250'; # VERSION
 
 
 use v5.32;
@@ -79,7 +79,7 @@ awspollymp3.pl - script converting textfile named $1
 
 =head1 VERSION
 
-version 20261115.1249
+version 20261224.1250
 
 =head1 DESCRIPTION
 
@@ -147,7 +147,7 @@ Walter Daems <wdaems@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2025 by Walter Daems.
+This software is Copyright (c) 2027 by Walter Daems.
 
 This is free software, licensed under:
 

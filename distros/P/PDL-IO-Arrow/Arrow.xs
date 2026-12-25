@@ -221,7 +221,7 @@ CODE:
     Safefree(cols);
     if (err) {
         SV* err_sv = sv_2mortal(newSVpv(err, 0));
-        free(err);
+        pdl_arrow_string_free(err);
         croak("%s", SvPV_nolen(err_sv));
     }
 
@@ -235,7 +235,7 @@ CODE:
     if (proj) Safefree(proj);
     if (!st) {
         SV* err_sv = sv_2mortal(newSVpv(err ? err : "Failed to open Arrow stream", 0));
-        if (err) free(err);
+        if (err) pdl_arrow_string_free(err);
         croak("%s", SvPV_nolen(err_sv));
     }
     RETVAL = PTR2IV(st);
@@ -249,7 +249,7 @@ CODE:
     PdlArrowTable* tbl = pdl_arrow_stream_next(INT2PTR(PdlArrowStream*, ptr), &err);
     if (err) {
         SV* err_sv = sv_2mortal(newSVpv(err, 0));
-        free(err);
+        pdl_arrow_string_free(err);
         if (tbl) pdl_arrow_table_free(tbl);
         croak("%s", SvPV_nolen(err_sv));
     }
@@ -274,7 +274,7 @@ CODE:
     void* cs = pdl_arrow_stream_export_c_stream(INT2PTR(PdlArrowStream*, ptr), &err);
     if (!cs) {
         SV* err_sv = sv_2mortal(newSVpv(err ? err : "Failed to export ArrowArrayStream", 0));
-        if (err) free(err);
+        if (err) pdl_arrow_string_free(err);
         croak("%s", SvPV_nolen(err_sv));
     }
     RETVAL = PTR2IV(cs);
@@ -290,3 +290,91 @@ void
 _xs_stream_close(IV ptr)
 CODE:
     pdl_arrow_stream_close(INT2PTR(PdlArrowStream*, ptr));
+
+HV*
+_xs_read_ipc_stream_buffer(SV* bytes_sv, HV* type_map, HV* masks_out)
+CODE:
+    STRLEN len = 0;
+    const char* ptr = SvPVbyte(bytes_sv, len);
+    PdlArrowTable* tbl = pdl_arrow_read_ipc_stream_buffer((const uint8_t*)ptr, (size_t)len);
+    if (!tbl) croak("Out of memory reading Arrow IPC stream buffer");
+    if (tbl->error) {
+        SV* err_sv = sv_2mortal(newSVpv(tbl->error, 0));
+        pdl_arrow_table_free(tbl);
+        croak("%s", SvPV_nolen(err_sv));
+    }
+    HV* out = table_to_hv(aTHX_ tbl, type_map, masks_out);
+    pdl_arrow_table_free(tbl);
+    RETVAL = out;
+OUTPUT:
+    RETVAL
+
+SV*
+_xs_write_ipc_stream_buffer(AV* col_specs)
+CODE:
+    SSize_t n = av_len(col_specs) + 1;
+    if (n <= 0) croak("At least one column is required");
+    PdlArrowColumn* cols;
+    Newxz(cols, n, PdlArrowColumn);
+    for (SSize_t i = 0; i < n; ++i) {
+        SV** elem = av_fetch(col_specs, i, 0);
+        if (!elem || !SvROK(*elem) || SvTYPE(SvRV(*elem)) != SVt_PVHV) {
+            Safefree(cols);
+            croak("Each column spec must be a hashref");
+        }
+        HV* chv = (HV*)SvRV(*elem);
+        SV** name_sv = hv_fetchs(chv, "name", 0);
+        SV** type_sv = hv_fetchs(chv, "type", 0);
+        SV** num_sv  = hv_fetchs(chv, "num_elements", 0);
+        SV** data_sv = hv_fetchs(chv, "data", 0);
+        SV** mask_sv = hv_fetchs(chv, "valid_bitmap", 0);
+        SV** strs_sv = hv_fetchs(chv, "strings", 0);
+        if (!name_sv || !type_sv || !num_sv) {
+            Safefree(cols);
+            croak("Column spec missing required fields");
+        }
+        cols[i].name         = SvPV_nolen(*name_sv);
+        cols[i].type_name    = SvPV_nolen(*type_sv);
+        cols[i].num_elements = (int64_t)SvIV(*num_sv);
+        if (strs_sv && SvROK(*strs_sv) && SvTYPE(SvRV(*strs_sv)) == SVt_PVAV) {
+            AV* sav = (AV*)SvRV(*strs_sv);
+            int64_t cnt = cols[i].num_elements;
+            Newxz(cols[i].strings, cnt > 0 ? cnt : 1, char*);
+            Newxz(cols[i].string_lens, cnt > 0 ? cnt : 1, size_t);
+            for (int64_t k = 0; k < cnt; ++k) {
+                SV** s_el = av_fetch(sav, k, 0);
+                if (s_el && SvOK(*s_el)) {
+                    STRLEN slen = 0;
+                    char* sp = SvPVutf8(*s_el, slen);
+                    cols[i].strings[k]     = sp;
+                    cols[i].string_lens[k] = (size_t)slen;
+                }
+            }
+        } else if (data_sv && SvOK(*data_sv)) {
+            STRLEN dlen = 0;
+            cols[i].data     = (uint8_t*)SvPVbyte(*data_sv, dlen);
+            cols[i].data_len = (size_t)dlen;
+            if (mask_sv && SvOK(*mask_sv)) {
+                STRLEN mlen = 0;
+                cols[i].valid_bitmap = (uint8_t*)SvPVbyte(*mask_sv, mlen);
+            }
+        }
+    }
+    uint8_t* out_buf = NULL;
+    size_t   out_len = 0;
+    char* err = pdl_arrow_write_ipc_stream_buffer(cols, (size_t)n, &out_buf, &out_len);
+    for (SSize_t i = 0; i < n; ++i) {
+        if (cols[i].strings)     Safefree(cols[i].strings);
+        if (cols[i].string_lens) Safefree(cols[i].string_lens);
+    }
+    Safefree(cols);
+    if (err) {
+        SV* err_sv = sv_2mortal(newSVpv(err, 0));
+        pdl_arrow_string_free(err);
+        if (out_buf) pdl_arrow_buffer_free(out_buf);
+        croak("%s", SvPV_nolen(err_sv));
+    }
+    RETVAL = newSVpvn((const char*)out_buf, (STRLEN)out_len);
+    pdl_arrow_buffer_free(out_buf);
+OUTPUT:
+    RETVAL

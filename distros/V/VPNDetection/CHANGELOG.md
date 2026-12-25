@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 3.3.2 are described by their release commits.
 
+## 4.2.0 - 2026-12-25
+
+### Fixes
+
+- lookup: refuse text that is no IP address, with nothing sent ([`68aeffe`](https://github.com/vpndetection-io/sdk-perl/commit/68aeffecc9846089c6e79ea22cee71a394576f94))
+- is_bogon: text holding a NUL is no address ([`bb01aed`](https://github.com/vpndetection-io/sdk-perl/commit/bb01aed1168d50c0056b29fca6671a5067f37adf))
+- Lookup: a null in place of an object or a list is a server_error ([`d84c2d9`](https://github.com/vpndetection-io/sdk-perl/commit/d84c2d99e12ab6d780eb5f7f38440f5faad1eb61), [`8bc74d0`](https://github.com/vpndetection-io/sdk-perl/commit/8bc74d0cdf696c85f69030529eed9f9cf8ce965c))
+
 ## 4.1.4 - 2026-12-24
 
 ### Fixes

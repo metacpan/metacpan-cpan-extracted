@@ -60,43 +60,42 @@ my $app = sub {
             ["<h1>WebSocket Server</h1><p>Connect with a WS client.</p>\n"]];
     }
 
-    # WebSocket upgrade via psgix.io
-    my $io = $env->{'psgix.io'};
-    unless ($io) {
+    unless (exists $env->{'psgix.io'}) {
         return [500, ['Content-Type' => 'text/plain'],
                 ["psgix.io not available\n"]];
     }
 
     my $path = $env->{REQUEST_URI} // '/';
 
-    # adopt() holds a reference to $io internally
-    $ctx->adopt(
-        fh           => $io,
-        initial_data => env_to_http_request($env),
-        on_connect => sub {
-            my ($c) = @_;
-            $connections{"$c"} = $c;
-            print "[+] PSGI WebSocket on $path\n";
-            $c->send("Connected via PSGI on $path");
-        },
-        on_message => sub {
-            my ($c, $data) = @_;
-            print "[msg] $data\n";
-            $c->send("echo: $data");
-        },
-        on_close => sub {
-            my ($c) = @_;
-            delete $connections{"$c"};
-            print "[-] Disconnected\n";
-        },
-        on_error => sub {
-            my ($c, $err) = @_;
-            delete $connections{"$c"};
-            warn "[err] $err\n";
-        },
-    );
-
-    return; # Feersum detaches the connection when psgix.io is accessed
+    # Take the socket in a streaming response, so Feersum sends nothing on it;
+    # adopt() holds a reference to it.
+    return sub {
+        $ctx->adopt(
+            fh           => $env->{'psgix.io'},
+            initial_data => env_to_http_request($env),
+            on_connect => sub {
+                my ($c) = @_;
+                $connections{"$c"} = $c;
+                print "[+] PSGI WebSocket on $path\n";
+                $c->send("Connected via PSGI on $path");
+            },
+            on_message => sub {
+                my ($c, $data) = @_;
+                print "[msg] $data\n";
+                $c->send("echo: $data");
+            },
+            on_close => sub {
+                my ($c) = @_;
+                delete $connections{"$c"};
+                print "[-] Disconnected\n";
+            },
+            on_error => sub {
+                my ($c, $err) = @_;
+                delete $connections{"$c"};
+                warn "[err] $err\n";
+            },
+        );
+    };
 };
 
 $feersum->psgi_request_handler($app);

@@ -1,10 +1,10 @@
 use strict;
 use warnings;
 use Test::More;
-use POSIX ();
 use IO::Socket::INET;
 use EV;
 use EV::Websockets;
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)}; # ignore ambient proxy env (tests use localhost)
 
 EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 
@@ -85,6 +85,47 @@ ok($adopted_ok,                            "adopted connection established");
 is($srv_msg, "hello adopt",               "server received message via adopt");
 is($cli_msg, "echo:hello adopt",          "client received echo via adopt");
 
-done_testing;
+# Destroying the context inside on_connect during a sync-handshake adopt must
+# croak, not segfault: the handshake callbacks run before adopt() returns.
+{
+    my $srv = IO::Socket::INET->new(
+        Listen => 5, LocalAddr => '127.0.0.1', LocalPort => 0,
+        ReuseAddr => 1, Blocking => 0) or die "raw listener: $!";
+    my $p = $srv->sockport;
+    my $cli = IO::Socket::INET->new(PeerAddr => "127.0.0.1:$p", Blocking => 1)
+        or die "client connect: $!";
+    my $req = "GET / HTTP/1.1\r\nHost: 127.0.0.1:$p\r\nUpgrade: websocket\r\n"
+        . "Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+        . "Sec-WebSocket-Version: 13\r\n\r\n";
+    $cli->syswrite($req);
+    my $accepted;
+    for (1..200) {
+        $accepted = $srv->accept;
+        last if $accepted;
+        select(undef, undef, undef, 0.05);
+    }
+    ok($accepted, "destroy-in-adopt: peer accepted") or die "no accept";
+    $accepted->blocking(1);
+    my $buf = '';
+    while (length($buf) < length($req)) {
+        my $n = $accepted->sysread($buf, 8192, length($buf));
+        last unless $n;
+    }
+    my $ctx2 = EV::Websockets::Context->new();
+    my $fired = 0;
+    my $err = do { local $@; eval {
+        $ctx2->adopt(
+            fh => $accepted,
+            initial_data => $buf,
+            on_connect => sub { $fired = 1; undef $ctx2 },
+            on_message => sub {},
+            on_close => sub {},
+            on_error => sub {},
+        );
+    }; $@ };
+    ok($fired, "destroy-in-adopt: on_connect fired synchronously");
+    like($err, qr/Failed to adopt socket/, "destroy-in-adopt: croaks cleanly");
+    pass("destroy-in-adopt: survived");
+}
 
-POSIX::_exit(Test::More->builder->is_passing ? 0 : 1);
+done_testing;

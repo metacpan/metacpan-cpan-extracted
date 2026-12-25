@@ -44,10 +44,11 @@ my %rhyme = (
 my %wrapper = ( birthday => \&birthday, nails => \&nails, sneeze => \&sneeze );
 
 {
-    Date::DayOfWeek::Lore->import(qw( lore traditions tradition_info ));
+    Date::DayOfWeek::Lore->import(qw( lore lore_row traditions tradition_info ));
 
-    is_deeply( [ grep { !/^test_/ } traditions() ], [qw( birthday nails sneeze )],
-        'the three rhymes are the traditions shipped' );
+    my %shipped = map { $_ => 1 } grep { !/^test_/ } traditions();
+    is_deeply( [ grep { $shipped{$_} } qw( birthday nails sneeze ) ], [qw( birthday nails sneeze )],
+        'the three rhymes are among the traditions shipped' );
 
     for my $name ( sort keys %rhyme ) {
         my $info = tradition_info($name);
@@ -63,7 +64,7 @@ my %wrapper = ( birthday => \&birthday, nails => \&nails, sneeze => \&sneeze );
             my $want = $rhyme{$name}[$wday];
             if ( ref $want ) {
                 is( scalar lore( $date, 1, 2001, $name ), "@$want", "$name, weekday $wday: lines joined with a space" );
-                is_deeply( [ lore( $date, 1, 2001, $name ) ], [ "@$want", lines => $want ], "$name, weekday $wday: lines" );
+                is_deeply( [ lore_row( $date, 1, 2001, $name ) ], [ "@$want", lines => $want ], "$name, weekday $wday: lines" );
                 is( $wrapper{$name}->( $date, 1, 2001 ), join( "\n", @$want ),
                     "$name(): still joins the two lines with a newline" );
             }
@@ -82,11 +83,15 @@ my %wrapper = ( birthday => \&birthday, nails => \&nails, sneeze => \&sneeze );
         like( $code, qr/lore\(/, "$file.pm calls lore()" );
     }
 
-    # Every module is 2.000, and the tests in t/lore/ run with make test
+    # Every module has the same 2.x version, and the tests in t/lore/ run with make test
+    my $dist_version;
     for my $file ( 'lib/Date/DayOfWeek.pm', 'lib/Date/Doomsday.pm', glob('lib/Date/DayOfWeek/*.pm') ) {
         open my $fh, '<', $file or die $!;
         my $code = do { local $/; <$fh> };
-        like( $code, qr/^(?:our\s+)?\$VERSION\s*=\s*'2\.000';/m, "$file is 2.000" );
+        my ( $v ) = $code =~ /^(?:our\s+)?\$VERSION\s*=\s*'2\.(\d{3})';/m;
+        ok( defined $v, "$file has a 2.xxx version" );
+        $dist_version = $v unless defined $dist_version;
+        is( $v, $dist_version, "$file has the same version as the others" );
     }
     open my $mf, '<', 'Makefile.PL' or die $!;
     like( do { local $/; <$mf> }, qr{t/lore/\*\.t}, 'Makefile.PL runs t/lore/*.t too' );

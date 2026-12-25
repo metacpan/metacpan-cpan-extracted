@@ -53,7 +53,7 @@
             "List::Util" : "0",
             "Log::Any" : "0",
             "Log::Any::Adapter" : "0",
-            "Log::Any::Adapter::MojoLog" : "0",
+            "Log::Any::Adapter::Base" : "0",
             "Module::CPANfile" : "0",
             "Module::CoreList" : "0",
             "Mojo::Base" : "0",
@@ -85,6 +85,7 @@
             "IO::Compress::Bzip2" : "0",
             "IO::Compress::Xz" : "0",
             "IO::Compress::Zip" : "0",
+            "Mojo::Cache" : "0",
             "Mojo::Server::PSGI" : "0",
             "Test2::Suite" : "0.000156",
             "Test2::Tools::Compare" : "0.000156",
@@ -108,7 +109,7 @@
          "web" : "https://github.com/nrdvana/perl-CPAN-InGit"
       }
    },
-   "version" : "0.011",
+   "version" : "0.012",
    "x_generated_by_perl" : "v5.40.0",
    "x_serialization_backend" : "Cpanel::JSON::XS version 4.38",
    "x_spdx_expression" : "Artistic-1.0-Perl OR GPL-1.0-or-later"

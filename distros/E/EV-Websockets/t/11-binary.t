@@ -3,6 +3,7 @@ use warnings;
 use Test::More;
 use EV;
 use EV::Websockets;
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)}; # ignore ambient proxy env (tests use localhost)
 
 # Test binary message round-trip with is_binary flag verification
 

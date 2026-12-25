@@ -1,5 +1,11 @@
 Revision history for PDL-ML
 
+{{$NEXT}}
+
+0.006  2026-12-24
+    - docs: publish public-safe pdl-ecosystem skill in skills/pdl-ecosystem/SKILL.md
+    - maint: add reproducible benchmark scripts in maint/benchmarks/
+
 0.005  2026-12-24
     - ci(windows): place C:\msys64\usr\bin after System32 in PATH for native tar.exe
     - ci(windows): add git+OpenMP to base image and sync MSYS2 runtime DLLs in full image

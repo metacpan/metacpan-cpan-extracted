@@ -5,8 +5,10 @@ use warnings;
 use autodie;
 
 use Exporter 'import';
-use Convert::Pheno::Mapping::Shared qw(get_age_from_date_and_birthday map2ohdsi);
+use Convert::Pheno::Mapping::Shared qw(get_age_from_date_and_birthday map2ohdsi map_omop_visit_occurrence);
 use Convert::Pheno::Utils::Default qw(get_defaults);
+use Convert::Pheno::Utils::Scalar qw(as_number);
+use Convert::Pheno::Audit::OMOP qw(check_specimen);
 
 our @EXPORT_OK = qw(extract_participant_biosamples map_specimen_to_biosample);
 
@@ -31,7 +33,10 @@ sub extract_participant_biosamples {
     for my $specimen ( @{ $participant->{$table} } ) {
         push @biosamples,
           map_specimen_to_biosample( $self, $specimen, $participant->{PERSON}, $individual_id );
+        check_specimen( $self->{_report}, $specimen, $biosamples[-1], $self ) if $self->{_report};
     }
+    $self->{_report}->records( 'SPECIMEN', 'biosamples', scalar @{ $participant->{$table} },
+        scalar @biosamples ) if $self->{_report};
 
     return \@biosamples;
 }
@@ -51,6 +56,19 @@ sub map_specimen_to_biosample {
     };
     $biosample->{info}{SPECIMEN}{OMOP_columns} = $specimen if _source_info_enabled($self);
     $biosample->{individualId} = $individual_id if defined $individual_id;
+
+    if ( $self->{visit_occurrence} && _has_value($specimen->{visit_occurrence_id}) ) {
+        my $visit = map_omop_visit_occurrence({
+            self => $self, ohdsi_dict => $ohdsi_dict,
+            person_id => $specimen->{person_id},
+            visit_occurrence_id => $specimen->{visit_occurrence_id},
+        });
+        if ($visit) {
+            $visit->{detail_id} = $specimen->{visit_detail_id}
+              if _has_value($specimen->{visit_detail_id}) && $specimen->{visit_detail_id};
+            $biosample->{_visit} = $visit;
+        }
+    }
 
     if ( _has_value( $specimen->{specimen_date} ) ) {
         $biosample->{collectionDate} = $specimen->{specimen_date};
@@ -104,7 +122,8 @@ sub map_specimen_to_biosample {
 
 sub _map_specimen_quantity_measurement {
     my ( $self, $ohdsi_dict, $specimen ) = @_;
-    return unless _has_numeric_value( $specimen->{quantity} );
+    my $quantity = as_number( $specimen->{quantity}, 'SPECIMEN.quantity' );
+    return unless defined $quantity;
 
     my $unit = _map_concept( $self, $ohdsi_dict, $specimen->{unit_concept_id} )
       || _unit_from_source_value( $specimen->{unit_source_value} )
@@ -120,7 +139,7 @@ sub _map_specimen_quantity_measurement {
         },
         measurementValue => {
             quantity => {
-                value => $specimen->{quantity} + 0,
+                value => $quantity,
                 unit  => $unit,
             },
         },
@@ -165,12 +184,6 @@ sub _has_value {
     return 0 if $value eq q{};
     return 0 if $value eq '\\N';
     return 1;
-}
-
-sub _has_numeric_value {
-    my ($value) = @_;
-    return 0 unless _has_value($value);
-    return $value =~ /\A[+-]?(?:\d+(?:\.\d*)?|\.\d+)\z/;
 }
 
 sub _unit_from_source_value {

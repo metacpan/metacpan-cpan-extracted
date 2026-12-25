@@ -3,7 +3,7 @@ use v5.10; use strict; use warnings;
 use EV;
 use Errno qw(EAGAIN EWOULDBLOCK);
 use Net::SSLeay ();
-use Proxy::Impersonate::HTTP qw(parse_request_head body_length coherent_headers response_head strip_hop_headers);
+use Proxy::Impersonate::HTTP qw(parse_request_head body_length coherent_headers response_head strip_hop_headers strip_secure_only);
 
 # Per-WebKit-connection state machine. States:
 #   plain     -- reading plaintext (initial: HTTP proxy request or CONNECT)
@@ -25,6 +25,7 @@ sub new {
         multi_state => $o{multi_state} // {},
         override    => $o{override} // {},# headers forced on every upstream request
         chrome      => $o{chrome} // 0,   # is the impersonate target a Chrome family (Accept synthesis)
+        gecko       => $o{gecko} // 0,
         high_entropy => $o{high_entropy} // {},   # high-entropy client hints (Accept-CH-gated)
         hints       => $o{hints} // {},   # shared: host -> { hint-name => 1 }
         make_handle => $o{make_handle},   # sub { Curl::Impersonate->new(...) }
@@ -169,7 +170,7 @@ sub _bodyless { $_[0] eq 'HEAD' || $_[1] < 200 || $_[1] == 204 || $_[1] == 205 |
 sub _forward {
     my ($self, $r, %opt) = @_;
     my $url = $opt{absolute} ? $r->{target} : "https://$self->{connect_host}$r->{target}";
-    my $fwd = coherent_headers($r->{headers}, $self->{chrome});
+    my $fwd = coherent_headers($r->{headers}, $self->{chrome}, $self->{gecko});
     # forced identity headers (UA + low-entropy client hints) over curl's defaults
     $fwd = { %$fwd, %{ $self->{override} } };
     # high-entropy client hints only for a host that has sent Accept-CH (as Chrome
@@ -188,6 +189,7 @@ sub _forward {
         $fwd->{$_} = $self->{high_entropy}{$_}
             for grep { exists $self->{high_entropy}{$_} } keys %$want;
     }
+    strip_secure_only($fwd, $url, $host);
     # Interception point. Everything the request will be is now assembled and
     # still plaintext -- after TLS termination, before anything goes upstream --
     # so a hook here sees EVERY request the browser makes (navigations,

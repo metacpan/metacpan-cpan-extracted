@@ -2,7 +2,6 @@ use FindBin;
 use lib "$FindBin::Bin/lib";
 use Test2AndUtils;
 use File::Temp;
-use Git::Raw;
 use Test::Mojo;
 use Tie::Hash;
 use v5.36;
@@ -19,6 +18,8 @@ BEGIN {
    $INC{'Tree/RB/XS.pm'}= __FILE__;
 }
 use CPAN::InGit;
+# Let CPAN::InGit load Net::SSLeay before Git::Raw (p5-Git-Raw#231).
+use Git::Raw;
 use CPAN::InGit::Server;
 
 my $dir= File::Temp->newdir;

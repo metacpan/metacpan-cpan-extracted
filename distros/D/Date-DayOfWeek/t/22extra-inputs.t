@@ -27,7 +27,7 @@ sub test_hash { my $h = shift; +{ map { $_ => $h->{$_} } grep {/^test_/} keys %$
 # 20 Jan 2026 Tuesday, 13 Feb 2026 Friday, 17 Apr 2026 Friday.
 
 {
-    Date::DayOfWeek::Lore->import(qw( lore tradition_info lore_values traditions ));
+    Date::DayOfWeek::Lore->import(qw( lore lore_row tradition_info lore_values traditions ));
 
     # All six load and validate
     is_deeply( [ only_test( traditions() ) ],
@@ -38,11 +38,11 @@ sub test_hash { my $h = shift; +{ map { $_ => $h->{$_} } grep {/^test_/} keys %$
     is( lore( 18, 12, 2026, 'test_akan', sex => 'f' ), 'Afua', 'sex => f' );
     is( lore( 18, 12, 2026, 'test_akan', sex => 'm' ), 'Kofi', 'sex => m' );
     is( lore( 18, 12, 2026, 'test_akan' ), 'Kofi / Afua', 'no sex: both, in the declared order' );
-    is_deeply( [ lore( 18, 12, 2026, 'test_akan', sex => 'f' ) ], [ 'Afua', meaning => 'fertility' ],
-        'list context: the chosen text and the extra field' );
-    is_deeply( [ lore( 18, 12, 2026, 'test_akan' ) ],
+    is_deeply( [ lore_row( 18, 12, 2026, 'test_akan', sex => 'f' ) ], [ 'Afua', meaning => 'fertility' ],
+        'lore_row: the chosen text and the extra field' );
+    is_deeply( [ lore_row( 18, 12, 2026, 'test_akan' ) ],
         [ 'Kofi / Afua', m => 'Kofi', f => 'Afua', meaning => 'fertility' ],
-        'list context without the option: each choice, then the extra field' );
+        'lore_row without the option: each choice, then the extra field' );
     is_deeply( tradition_info('test_akan')->{options}, { sex => [ 'm', 'f' ] }, 'tradition_info: options' );
     is_deeply( [ lore_values( 'test_akan', sex => 'f' ) ],
         [ sunday => 'Akosua', monday => 'Adwoa', tuesday => 'Abena', wednesday => 'Akua',
@@ -65,11 +65,11 @@ sub test_hash { my $h = shift; +{ map { $_ => $h->{$_} } grep {/^test_/} keys %$
     is( lore( 23, 12, 2026, 'test_mahabote', hour => 17.99 ), 'Tusked elephant',   '17.99 is before' );
     is( lore( 23, 12, 2026, 'test_mahabote', hour => 0 ),     'Tusked elephant',   'midnight is before' );
     is( lore( 23, 12, 2026, 'test_mahabote' ), 'Tusked elephant / Tuskless elephant', 'no hour: both' );
-    is_deeply( [ lore( 23, 12, 2026, 'test_mahabote' ) ],
+    is_deeply( [ lore_row( 23, 12, 2026, 'test_mahabote' ) ],
         [ 'Tusked elephant / Tuskless elephant', wednesday_day => 'Tusked elephant', wednesday_night => 'Tuskless elephant' ],
-        'list context without the hour: both, by name' );
-    is_deeply( [ lore( 23, 12, 2026, 'test_mahabote', hour => 20 ) ], [ 'Tuskless elephant', planet => 'Rahu' ],
-        'list context with the hour: the extra field' );
+        'lore_row without the hour: both, by name' );
+    is_deeply( [ lore_row( 23, 12, 2026, 'test_mahabote', hour => 20 ) ], [ 'Tuskless elephant', planet => 'Rahu' ],
+        'lore_row with the hour: the extra field' );
     is( lore( 24, 12, 2026, 'test_mahabote', hour => 20 ), 'Rat', 'the hour does not change other days' );
     is_deeply( tradition_info('test_mahabote')->{splits},
         { wednesday => { hour => 18, before => 'wednesday_day', after => 'wednesday_night' } }, 'tradition_info: splits' );
@@ -81,7 +81,7 @@ sub test_hash { my $h = shift; +{ map { $_ => $h->{$_} } grep {/^test_/} keys %$
     is( lore( 13, 1, 2026, 'test_thirteenth' ), 'Tuesday the 13th: neither marry nor set sail.', 'Tuesday the 13th' );
     is( lore( 13, 2, 2026, 'test_thirteenth' ), 'Friday the 13th.', 'Friday the 13th' );
     is( lore( 17, 4, 2026, 'test_thirteenth' ), 'Friday the 17th.', 'Friday the 17th' );
-    is_deeply( [ lore( 17, 4, 2026, 'test_thirteenth' ) ], [ 'Friday the 17th.', where => 'Italy' ],
+    is_deeply( [ lore_row( 17, 4, 2026, 'test_thirteenth' ) ], [ 'Friday the 17th.', where => 'Italy' ],
         'a condition\'s extra field' );
     is( lore( 14, 1, 2026, 'test_thirteenth' ), undef, 'Wednesday the 14th: nothing' );
     is( lore( 20, 1, 2026, 'test_thirteenth' ), undef, 'Tuesday the 20th: nothing' );

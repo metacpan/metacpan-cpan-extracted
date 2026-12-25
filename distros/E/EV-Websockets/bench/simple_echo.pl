@@ -5,6 +5,8 @@ use EV;
 use EV::Websockets;
 use Time::HiRes qw(time);
 
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)};
+
 my $ctx = EV::Websockets::Context->new();
 my %srv_conns;
 my $port = $ctx->listen(

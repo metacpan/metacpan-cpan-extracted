@@ -1,6 +1,7 @@
 use strict;
 use warnings;
 use Test::More;
+use if -d 'blib', lib => 'blib/lib', 'blib/arch';
 use POSIX ();
 use IO::Select;
 use IO::Socket::INET;
@@ -8,8 +9,7 @@ use Digest::SHA qw(sha1);
 use MIME::Base64 qw(encode_base64);
 use EV;
 use EV::Websockets;
-
-use if -d 'blib', lib => 'blib/lib', 'blib/arch';
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)}; # ignore ambient proxy env (tests use localhost)
 
 EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 
@@ -106,8 +106,10 @@ EV::run;
 kill 'KILL', $pid;
 waitpid $pid, 0;
 
+ok(!defined $err, "deflate handshake connected without error")
+    or diag "connection failed: $err";
 SKIP: {
-    skip "connection/handshake failed: $err", 3 if defined $err;
+    skip "no connection; nothing reassembled", 3 if defined $err;
     is(scalar(@msgs), 1, "compressed message delivered as exactly one on_message")
         or diag "got " . scalar(@msgs) . " callbacks (lengths: "
               . join(',', map length, @msgs) . ") -- pre-fix this fragmented";
@@ -118,5 +120,3 @@ SKIP: {
 }
 
 done_testing;
-
-POSIX::_exit(Test::More->builder->is_passing ? 0 : 1);

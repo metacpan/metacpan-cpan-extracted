@@ -49,7 +49,7 @@ our $ua = HTTP::Promise->new(
     use_promise => 0,
     ext_vary    => 1,
     timeout     => 5,
-    ( $$DEBUG > 5 ? ( debug => $DEBUG ) : () ),
+    ( $DEBUG > 5 ? ( debug => $DEBUG ) : () ),
 ) || BAIL_OUT( HTTP::Promise->error );
 
 my $cache_dir = file('./dev/mozilla_doc');
@@ -65,10 +65,6 @@ our $mod_elements_base_dir = $base_dir->child( './lib/HTML/Object/DOM/Element' )
 my $mod_shared = $mod_elements_base_dir->child( 'Shared.pm' );
 
 my $bak_dict_file = file( "${dict_file}.bak" );
-if( $bak_dict_file->exists )
-{
-    die( "There is a backup file $bak_dict_file, so remove it first." );
-}
 
 my $p = HTML::Object::DOM->new( ( $DEBUG > 5 ? ( debug => $DEBUG ) : () ) );
 # my $dict = $p->dictionary;
@@ -84,6 +80,7 @@ my $links = $art->getElementsByTagName( 'a' );
 diag( sprintf( "%d links found.", $links->length ) );
 my $tags = Module::Generic::Array->new;
 my $seen = {};
+my @referenced_tags;
 $links->foreach(sub
 {
     # Example: https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/span
@@ -99,56 +96,74 @@ $links->foreach(sub
             tag => $tag,
         };
         # diag( sprintf( "Found tag \"$tag\" with url \"%s\".", $def->{uri} ) );
-        ok( exists( $dict->{ $tag } ), "tag \"$tag\" exists in our dictionary" );
-        $tags->push( $def ) if( !exists( $dict->{ $tag } ) );
+        push( @referenced_tags, $tag );
+        if( !exists( $dict->{ $tag } ) )
+        {
+            diag( "Tag \"$tag\" is missing from the dictionary." );
+            $tags->push( $def );
+        }
     }
 });
-
-done_testing();
 
 # $tags->push({ tag => 'canvas', uri => URI->new( 'https://developer.mozilla.org/en-US/docs/Web/HTML/Element/canvas' ) });
-exit(0) unless( !$tags->is_empty );
-diag( sprintf( "Processing %d missing tag.", $tags->length ) );
-# For each missing tga, we collect the data and create the module with collect_tag_information() which calls fetch_class_info_and_create_module
-$tags->foreach(sub
-{
-    my $def = shift( @_ );
-    # From a previous tag. Although this is not strictly necessary, since the file would close upon object extinction.
-    # But this is more explicit and cleaner coding.
-    $log->close if( $log && $log->is_opened );
-    # Log file for this specific tag.
-    $log = $cache_dir->child( 'mozilla_doc_log_${tag}.txt' );
-    $log->open( '>', { binmode => 'utf-8', autoflush => 1 } ) || die( $log->error );
-
-    $def = &collect_tag_information( $def );
-    diag( "collect_tag_information() returned \$def -> ", dump( $def ) );
-    unless( $def->{tag} && $def->{description} )
-    {
-        die( "Missing critical information returned by collect_tag_information()" );
-    }
-    my $this = {};
-    $this->{description} = ( $def->{description} // '' );
-    $this->{is_empty} = ( $def->{is_empty} // \0 );
-    $this->{is_inline} = ( $def->{is_inline} // \0 );
-    $this->{ref} = exists( $def->{ref} ) ? delete( $def->{ref} ) : delete( $def->{uri} );
-    $this->{is_deprecated} = delete( $def->{is_deprecated} ) if( exists( $def->{is_deprecated} ) );
-    $this->{is_svg} = delete( $def->{is_svg} ) if( exists( $def->{is_svg} ) );
-    $this->{link_in} = delete( $def->{link_in} ) if( exists( $def->{link_in} ) && ref( $def->{link_in} ) eq 'ARRAY' );
-    $dict->{ $def->{tag} } = $this;
-    diag( "Adding tag \"", $def->{tag}, "\" with data: ", Data::Pretty::dump( $this ) );
-    # Place holder to avoid 'diag' above which returns true from exiting our `foreach` loop. A non-undefined false value ends the loop.
-    return(1);
-});
-
 if( !$tags->is_empty )
 {
-    diag( "Backing up the tag json dictionary file \"$dict_file\" to \"${dict_file}.bak" );
+    # Do not prevent a read-only verification merely because a backup exists.
+    die( "There is a backup file $bak_dict_file. Preserve or move it before generating new entries." ) if( $bak_dict_file->exists );
+
+    diag( sprintf( "Processing %d missing tag(s).", $tags->length ) );
+    # For each missing tag, we collect the data and create the module with collect_tag_information() which calls fetch_class_info_and_create_module
+    $tags->foreach(sub
+    {
+        my $def = shift( @_ );
+        # From a previous tag. Although this is not strictly necessary, since the file would close upon object extinction.
+        # But this is more explicit and cleaner coding.
+        $log->close if( $log && $log->is_opened );
+        # Log file for this specific tag.
+        $log = $cache_dir->child( "mozilla_doc_log_$def->{tag}.txt" );
+        $log->open( '>', { binmode => 'utf-8', autoflush => 1 } ) || die( $log->error );
+
+        $def = &collect_tag_information( $def );
+        diag( "collect_tag_information() returned \$def -> ", dump( $def ) ) if( $DEBUG > 1 );
+        unless( $def->{tag} && $def->{description} )
+        {
+            die( "Missing critical information returned by collect_tag_information()" );
+        }
+        my $this = {};
+        $this->{description} = ( $def->{description} // '' );
+        $this->{is_empty} = ( $def->{is_empty} // \0 );
+        $this->{is_inline} = ( $def->{is_inline} // \0 );
+        $this->{ref} = exists( $def->{ref} ) ? delete( $def->{ref} ) : delete( $def->{uri} );
+        $this->{is_deprecated} = delete( $def->{is_deprecated} ) if( exists( $def->{is_deprecated} ) );
+        $this->{is_experimental} = delete( $def->{is_experimental} ) if( exists( $def->{is_experimental} ) );
+        $this->{is_svg} = delete( $def->{is_svg} ) if( exists( $def->{is_svg} ) );
+        $this->{link_in} = delete( $def->{link_in} ) if( exists( $def->{link_in} ) && ref( $def->{link_in} ) eq 'ARRAY' );
+        $dict->{ $def->{tag} } = $this;
+        diag( "Adding tag \"", $def->{tag}, "\" with data: ", Data::Pretty::dump( $this ) );
+        # A non-undefined false value ends the foreach loop.
+        return(1);
+    });
+
+    $log->close if( $log && $log->is_opened );
+
+    diag( "Backing up the tag json dictionary file \"$dict_file\" to \"${dict_file}.bak\"" );
     $dict_file->copy( "${dict_file}.bak" ) || die( $dict_file->error );
     my $json = $j->encode( $repo );
     $dict_file->open( '>', { binmode => 'utf-8', autoflush => 1 }) || die( $dict_file->error );
-    $dict_file->print( $json );
-    $dict_file->close;
+    $dict_file->print( $json ) || die( $dict_file->error );
+    $dict_file->close || die( $dict_file->error );
+
+    # Verify the dictionary as written to disk, not just the in-memory hash.
+    $repo = $j->decode( $dict_file->load_utf8 );
+    $dict = $repo->{dict};
 }
+
+# Report the final dictionary state after all missing entries have been processed.
+foreach my $tag ( @referenced_tags )
+{
+    ok( exists( $dict->{ $tag } ), "tag \"$tag\" exists in our dictionary" );
+}
+done_testing();
 
 # NOTE: This is the tag page from which we scrap key information.
 sub collect_tag_information
@@ -164,13 +179,13 @@ sub collect_tag_information
 
     # Try to find the article element
     # my $art = $doc->look_down( _tag => 'article', class => 'main-page-content' )->first;
-    my $art = $doc->look_down( _tag => 'main', class => 'reference-layout__content' )->first;
-    die( "No page article found with tag 'main' with class 'reference-layout__content' found in html data for tag \"$tag\" at url \"$uri\"\n" ) if( !$art );
+    my $art = $doc->look_down( _tag => 'main', id => 'content' )->first;
+    die( "No tag 'main' with ID 'content' found in html data for tag \"$tag\" at url \"$uri\"\n" ) if( !$art );
 
-    my $header = $art->look_down( _tag => 'div', class => 'reference-layout__header' )->first;
+    my $header = $art->look_down( _tag => 'div', class => qr/(?:^|\s)reference-layout__header(?:\s|$)/ )->first;
     die( "No page header found with tag 'div' with class 'reference-layout__header' found in html data for tag \"$tag\" at url \"$uri\"\n" ) if( !$header );
 
-    my $header_content = $header->look_down( _tag => 'section', class => 'content-section' )->first;
+    my $header_content = $header->look_down( _tag => 'section', class => qr/(?:^|\s)content-section(?:\s|$)/ )->first;
     die( "No tag 'section' with class 'content-section' found in html data for tag \"$tag\" at url \"$uri\"\n" ) if( !$header_content );
 
     # my $header_elems = $header_content->children->grep(sub{ $_->nodeType == ELEMENT_NODE });
@@ -273,7 +288,8 @@ sub collect_tag_information
                 die( "No link found for property: ", $elem->as_string, "\n" ) if( !$attr_def->{link} );
                 if( substr( $attr_def->{link}, 0, 1 ) eq '#' )
                 {
-                    diag( "Link found for attribute $attr is just an achor, ignoring." );
+                    $attr_def->{link} = URI->new_abs( $attr_def->{link}, $uri );
+                    diag( "Link found for attribute $attr is an anchor on the same page." );
                 }
                 else
                 {
@@ -281,13 +297,13 @@ sub collect_tag_information
                     $attr_def->{link} = $uri;
                     my $attr_cache_file = $cache_dir->child( "${tag}_${attr}.html" );
                     &log( "Fetching detail attribute \"$attr\" information from $uri\n" );
-                    my $codes = _get_detail_page_info( $uri => $attr_cache_file, { referrer => $url } );
+                    my $codes = _get_detail_page_info( $uri => $attr_cache_file, { referrer => $opts->{uri} } );
                     $attr_def->{codes} = $codes;
                 }
             }
             else
             {
-                my $u2 = $url->clone;
+                my $u2 = URI->new( $uri );
                 $u2->path( $u2->path . "/$attr" );
                 $attr_def->{link} = $u2;
                 $attr_def->{no_link}++;
@@ -295,7 +311,7 @@ sub collect_tag_information
             my $ro = $elem->look_down( _tag => 'span', class => qr/\breadonly\b/ );
             $attr_def->{is_readonly} = ( $ro->length && lc( $ro->first->as_trimmed_text ) eq 'read only' ) ? 1 : 0;
             &log( "\tIs $attr read-only ? ", ( $attr_def->{is_readonly} ? 'yes' : 'no' ), "\n" );
-            my $deprecated = $elem->look_down( class => qr/\bicon\-deprecated\b/ );
+            my $deprecated = $elem->look_down(sub{ ( $_->attr( 'aria-label' ) // '' ) eq 'Deprecated' || ( $_->attr( 'class' ) // '' ) =~ /\bicon-deprecated\b/ });
             $attr_def->{is_deprecated} = ( $deprecated->length ? 1 : 0 );
             &log( "\tIs $attr deprecated ? ", ( $attr_def->{is_deprecated} ? 'yes' : 'no' ), "\n" );
             $attr_def->{class} = $html_class;
@@ -306,7 +322,7 @@ sub collect_tag_information
             $attr_def->{description} = $prop_desc;
             if( $attr_def->{is_deprecated} )
             {
-                $old_attributes->{ $attr } = $attrs;
+                $old_attributes->{ $attr } = $attr_def;
             }
             else
             {
@@ -322,7 +338,7 @@ sub collect_tag_information
     # NOTE: Collect example
     # The code examples are rendered in the HTML page as shadow-root, which we cannot access without a headless JavaScript-capable browser.
     # Instead, we circumvent the problem by accessing the Github Markdown page.
-    my $links = $doc->look_down( _tag => 'a', class => qr/\bexternal\b/, href => qr/github.com\/mdn\/content\/blob/ );
+    my $links = $doc->look_down( _tag => 'a', class => qr/(?:^|\s)external(?:\s|$)/, href => qr/github.com\/mdn\/content\/blob/ );
     if( !$links->length )
     {
         die( "Failed to find the link to github." );
@@ -348,25 +364,37 @@ sub collect_tag_information
     $doc = &_check_cache_http({ type => 'markdown', file => $md_file, uri => $github_raw_uri });
     my $codes = $doc->look_down( tag => 'code' );
     diag( "Found ", $codes->length, " code blocks." );
-    my $examples = $codes->grep(sub
+    my @examples;
+    foreach my $code ( @$codes )
     {
-        $_->fenced && $_->class->has( 'html' );
-    });
-    diag( "Collected ", $examples->length, " examples." );
-    $def->{examples} = $examples;
+        next if( !$code->fenced );
+        my $raw = $code->raw->scalar;
+        # The raw fenced block preserves indentation and identifies HTML even when the parser omits the class.
+        if( defined( $raw ) && $raw =~ /\A[ ]{0,3}(`{3,}|~{3,})[ \t]*html(?:[ \t][^\r\n]*)?\r?\n(.*?)\r?\n[ ]{0,3}\1[ \t]*(?:\r?\n)*\z/is )
+        {
+            push( @examples, $2 );
+        }
+        elsif( $code->class->has( 'html' ) )
+        {
+            push( @examples, $code->children->map(sub{ $_->as_string })->join( '' )->scalar );
+        }
+    }
+    diag( "Collected ", scalar( @examples ), " examples." );
+    # Retain only the source text, not the Markdown DOM nodes and their document references.
+    $def->{examples} = \@examples;
 
     if( $DEBUG )
     {
-        foreach my $code ( @$examples )
+        foreach my $example ( @examples )
         {
-            diag( $code->children->map(sub{ $_->as_string })->join( '' ) );
+            diag( $example );
             diag( "-" x 10 );
         }
     }
 
     # NOTE: Search for the link to the tag class detail page.
     # <section class="content-section" aria-labelledby="technical_summary">
-    my $table = $art->look_down( _tag => 'table', class => 'properties' )->first;
+    my $table = $art->look_down( _tag => 'table', class => qr/(?:^|\s)properties(?:\s|$)/ )->first;
     # No need to go further
     if( !$table )
     {
@@ -386,14 +414,18 @@ sub collect_tag_information
         }
         my $row_title = $row_header->as_trimmed_text;
         my $row_value = $tr->getElementsByTagName( 'td' )->first->as_trimmed_text;
-        if( $row_title =~ /Permitted[[:blank:]]+content/i )
+        if( $row_title =~ /Content[[:blank:]]+categories/i )
+        {
+            $def->{is_inline} = ( $row_value =~ /\bphrasing[[:blank:]]+content\b/i ? \1 : \0 );
+        }
+        elsif( $row_title =~ /Permitted[[:blank:]]+content/i )
         {
             diag( "Tag $tag accept children ? ", $row_value =~ /\bNone\b/i ? 'no' : 'yes' );
         }
         elsif( $row_title =~ /\bTag[[:blank:]]+omission\b/i )
         {
             # Example: None, both the starting and ending tag are mandatory.
-            $def->{is_empty} = ( $row_value =~ /^[[:blank:]]*None\b/i ? \0 : \1 );
+            $def->{is_empty} = ( $row_value =~ /\b(?:no end tag|end tag (?:must not|cannot) (?:be used|be present|appear)|must not have an end tag)\b/i ? \1 : \0 );
         }
         elsif( $row_title =~ /\bDOM[[:blank:]]+interface\b/i )
         {
@@ -418,6 +450,8 @@ sub collect_tag_information
         die( "Unable to find any class link for tag \"$tag\" at url \"$uri\".\n" );
     }
     $class =~ s/^HTML((?>(?!Element).)+)Element$/$1/;
+    # Retain the Perl class spelling used by this distribution.
+    $class = 'GeoLocation' if( $class eq 'Geolocation' );
     diag( "Collecting tag $tag class '$class' detailed information from ", $class_link->href->abs( $uri ) ) if( $DEBUG );
     # fetch_class_info_and_create_module() will collect more detailed information, and use it to build the related Perl module.
     # It returns an hash reference of those information collected.
@@ -446,6 +480,13 @@ sub fetch_class_info_and_create_module
     my $json_file = $cache_dir->child( "$class.json" );
 
     my $mod_file = $mod_elements_base_dir->child( "${class}.pm" );
+
+    # A missing dictionary entry does not imply that its module needs to be regenerated.
+    if( $mod_file->exists )
+    {
+        &log( "Preserving existing module \"$mod_file\".\n" );
+        return({ tag => $tag, class => $class, uri => $url });
+    }
 
     my $def = {};
     if( $json_file->exists )
@@ -489,22 +530,22 @@ sub fetch_class_info_and_create_module
     # my $art = $doc->look_down( _tag => 'article', class => 'main-page-content' )->first;
     my $art = $doc->look_down( _tag => 'main', id => 'content' )->first;
     # die( "Unable to find the article tag with class 'main-page-content'\n" ) if( !$art );
-    die( "No tag 'main' with ID 'content' found in html data for tag \"$tag\" at url \"$uri\"\n" ) if( !$art );
+    die( "No tag 'main' with ID 'content' found in html data for tag \"$tag\" at url \"$url\"\n" ) if( !$art );
 
-    my $header = $art->look_down( _tag => 'div', class => 'reference-layout__header' )->first;
-    die( "No page header found with tag 'div' with class 'reference-layout__header' found in html data for tag \"$tag\" at url \"$uri\"\n" ) if( !$header );
+    my $header = $art->look_down( _tag => 'div', class => qr/(?:^|\s)reference-layout__header(?:\s|$)/ )->first;
+    die( "No page header found with tag 'div' with class 'reference-layout__header' found in html data for tag \"$tag\" at url \"$url\"\n" ) if( !$header );
 
-    my $header_content = $header->look_down( _tag => 'section', class => 'content-section' )->first;
-    die( "No tag 'section' with class 'content-section' found in html data for tag \"$tag\" at url \"$uri\"\n" ) if( !$header_content );
+    my $header_content = $header->look_down( _tag => 'section', class => qr/(?:^|\s)content-section(?:\s|$)/ )->first;
+    die( "No tag 'section' with class 'content-section' found in html data for tag \"$tag\" at url \"$url\"\n" ) if( !$header_content );
 
     # NOTE: class title
-    my $title = $header_content->getElementsByTagName( 'h1' )->first;
+    my $title = $header->getElementsByTagName( 'h1' )->first;
     if( $title )
     {
         $def->{title} = $title->as_trimmed_text;
     }
 
-    my $header_elems = $header_content->children->grep(sub{ $_->nodeType == ELEMENT_NODE });
+    my $header_elems = $header_content->childNodes->grep(sub{ $_->nodeType == ELEMENT_NODE });
     diag( $header_elems->length, " header elements found: ", $header_elems->join( ', ' ) );
 
     # NOTE: Collect basic tag description
@@ -548,7 +589,7 @@ sub fetch_class_info_and_create_module
 
     # NOTE: Collect class properties
     # my $prop_title = $art->getElementById( 'properties' );
-    my $prop_title = $art->look_down( _tag => 'section', class => 'content-section', 'aria-labelledby' => 'instance_properties' )->first;
+    my $prop_title = $art->look_down( _tag => 'section', class => qr/(?:^|\s)content-section(?:\s|$)/, 'aria-labelledby' => 'instance_properties' )->first;
     if( !$prop_title )
     {
         warn( "Warning only: unable to find the div with id 'properties'\n" );
@@ -622,7 +663,7 @@ sub fetch_class_info_and_create_module
             my $ro = $elem->look_down( _tag => 'span', class => qr/\breadonly\b/ );
             $prop_def->{is_readonly} = ( $ro->length && lc( $ro->first->as_trimmed_text ) eq 'read only' ) ? 1 : 0;
             &log( "\tIs $prop read-only ? ", ( $prop_def->{is_readonly} ? 'yes' : 'no' ), "\n" );
-            my $deprecated = $elem->look_down( class => qr/\bicon\-deprecated\b/ );
+            my $deprecated = $elem->look_down(sub{ ( $_->attr( 'aria-label' ) // '' ) eq 'Deprecated' || ( $_->attr( 'class' ) // '' ) =~ /\bicon-deprecated\b/ });
             $prop_def->{is_deprecated} = ( $deprecated->length ? 1 : 0 );
             &log( "\tIs $prop deprecated ? ", ( $prop_def->{is_deprecated} ? 'yes' : 'no' ), "\n" );
             $prop_def->{property} = $prop;
@@ -638,8 +679,10 @@ sub fetch_class_info_and_create_module
             }
             else
             {
-                $props->{ $prop } = $def;
+                $props->{ $prop } = $prop_def;
             }
+            $def->{properties} = $props;
+            $def->{deprecated_properties} = $old_props;
             _save_to_json( $def => $json_file );
             return(1);
         });
@@ -650,7 +693,7 @@ sub fetch_class_info_and_create_module
     # NOTE: Collect class methods
     my( $dts, $dds );
     # my $meth_title = $art->getElementById( 'methods' );
-    my $meth_title = $art->look_down( _tag => 'section', 'aria-labelledby' => 'methods' )->first;
+    my $meth_title = $art->look_down( _tag => 'section', 'aria-labelledby' => qr/^(?:instance_)?methods$/ )->first;
     if( !$meth_title )
     {
         warn( "Unable to find the div with id 'methods'\n" );
@@ -699,7 +742,7 @@ sub fetch_class_info_and_create_module
                 $meth_def->{link} = $u2;
                 $meth_def->{no_link}++;
             }
-            my $deprecated = $elem->look_down( class => qr/\bicon-deprecated\b/ );
+            my $deprecated = $elem->look_down(sub{ ( $_->attr( 'aria-label' ) // '' ) eq 'Deprecated' || ( $_->attr( 'class' ) // '' ) =~ /\bicon-deprecated\b/ });
             $meth_def->{is_deprecated} = ( $deprecated->length ? 1 : 0 );
             $meth_def->{method} = $meth;
             $meth_def->{class} = $html_class;
@@ -790,7 +833,7 @@ sub fetch_class_info_and_create_module
                 return(1);
             }
 
-            if( $link->attr( 'class' ) ne 'page-not-created' )
+            if( defined( $link ) && $link->attr( 'class' ) ne 'page-not-created' )
             {
                 $event_def->{link} = $link->getAttribute( 'href' );
                 die( "No link found for event: ", $elem->as_string, "\n" ) if( !$event_def->{link} );
@@ -819,6 +862,7 @@ sub fetch_class_info_and_create_module
             &log( "\tDescription: $event_desc\n" );
             $def->{events} = $events;
             _save_to_json( $def => $json_file );
+            return(1);
         });
     }
 
@@ -1009,14 +1053,14 @@ sub fetch_class_info_and_create_module
     my $has_inheritance = 0;
     foreach my $meth ( @$subs )
     {
-        $has_inheritance++ if( HTML::Object::DOM::Element::Shared->can( $meth ) );
+        $has_inheritance++ if( !HTML::Object::DOM::Element->can( $meth ) && HTML::Object::DOM::Element::Shared->can( $meth ) );
     }
 
     # NOTE: Create module
     if( $mod_file->exists )
     {
-        &log( "Creating backup for \"${mod_file}\" to \"${mod_file}.bak\".\n" );
-        $mod_file->copy( "${mod_file}.bak" ) || die( $mod_file->error, "\n" );
+        &log( "Preserving existing module \"$mod_file\".\n" );
+        return( $def );
     }
 
     &log( "Writing to module file \"${mod_file}\".\n" );
@@ -1045,24 +1089,28 @@ BEGIN
 {
     use strict;
     use warnings;
+    warnings::register_categories( 'HTML::Object' );
     use parent qw( HTML::Object::DOM::Element );
 EOT
     if( $has_inheritance )
     {
         $mod_file->print( <<EOT );
-    use HTML::Object::DOM::Element::Shared qw( :\L${class}\E );
+    use HTML::Object::DOM::Element::Shared qw( :${tag} );
 EOT
     }
     $mod_file->print( <<EOT );
     our \$VERSION = 'v0.1.0';
 };
 
+use strict;
+use warnings;
+
 sub init
 {
     my \$self = shift( \@_ );
     \$self->{_init_strict_use_sub} = 1;
     \$self->SUPER::init( \@_ ) || return( \$self->pass_error );
-    \$self->{tag} = '\L${class}\E' if( !CORE::length( "\$self->{tag}" ) );
+    \$self->{tag} = '${tag}' if( !CORE::length( "\$self->{tag}" ) );
     return( \$self );
 }
 
@@ -1072,7 +1120,11 @@ EOT
     my @inherited = ();
     foreach my $meth ( @$subs )
     {
-        if( exists( $props->{ $meth } ) )
+        if( HTML::Object::DOM::Element->can( $meth ) )
+        {
+            $mod_file->print( "# Note: $meth is inherited from the parent class.\n\n" );
+        }
+        elsif( exists( $props->{ $meth } ) )
         {
             my $def = $props->{ $meth };
             if( HTML::Object::DOM::Element::Shared->can( $meth ) )
@@ -1083,7 +1135,19 @@ EOT
             else
             {
                 $mod_file->print( "# Note: property $meth", ( $def->{is_readonly} ? ' read-only' : '' ), "\n" );
-                $mod_file->print( "sub $meth : lvalue { return( shift->_set_get_property( '\L$meth\E', \@_ ) ); }\n\n" );
+                my $attr = $data->{attributes}->{ lc( $meth ) };
+                if( $attr && $attr->{description} =~ /\bboolean attribute\b/i )
+                {
+                    $mod_file->print( "sub $meth : lvalue { return( shift->_set_get_property( { attribute => '\L$meth\E', is_boolean => 1, callback => sub { return( \$_[0]->hasAttribute( \$_[1] ) ? 1 : 0 ); } }, \@_ ) ); }\n\n" );
+                }
+                elsif( $def->{is_readonly} )
+                {
+                    $mod_file->print( "# A browser-dependent read-only property requires a native implementation.\nsub $meth { return; }\n\n" );
+                }
+                else
+                {
+                    $mod_file->print( "sub $meth : lvalue { return( shift->_set_get_property( '\L$meth\E', \@_ ) ); }\n\n" );
+                }
             }
         }
         elsif( exists( $old_props->{ $meth } ) )
@@ -1097,7 +1161,14 @@ EOT
             else
             {
                 $mod_file->print( "# Note: deprecated property $meth", ( $def->{is_readonly} ? ' read-only' : '' ), "\n" );
-                $mod_file->print( "sub $meth : lvalue { return( shift->_set_get_property( '\L$meth\E', \@_ ) ); }\n\n" );
+                if( $def->{is_readonly} )
+                {
+                    $mod_file->print( "sub $meth { return; }\n\n" );
+                }
+                else
+                {
+                    $mod_file->print( "sub $meth : lvalue { return( shift->_set_get_property( '\L$meth\E', \@_ ) ); }\n\n" );
+                }
             }
         }
         elsif( exists( $handlers2->{ $meth } ) )
@@ -1167,8 +1238,7 @@ EOT
         for( my $i = 0; $i < $n; $i++ )
         {
             my $ex = $data->{examples}->[$i];
-            if( $n > 1 &&
-                ( $i + 1 ) < $n )
+            if( $i > 0 )
             {
                 $mod_file->print( <<EOT );
 
@@ -1176,9 +1246,9 @@ or
 
 EOT
             }
-            my $str = '    ' . join( "\n", split( /\n    /, $ex ) );
+            my $str = join( "\n", map { length( $_ ) ? "    $_" : '' } split( /\n/, $ex ) );
             $str =~ s/^[[:blank:]]+$//gm;
-            $mod_file->print( $str, "\n" );
+            $mod_file->print( $str, "\n\n" );
         }
     }
 
@@ -1194,6 +1264,11 @@ EOT
     {
         my $def = $props->{ $prop };
         $mod_file->print( "=head2 $prop\n\n" );
+        if( $prop eq 'error' && HTML::Object::DOM::Element->can( $prop ) )
+        {
+            $mod_file->print( "The inherited C<error()> method retains its Perl error-handling semantics. The browser property is not implemented.\n\n" );
+            next;
+        }
         if( $def->{is_readonly} )
         {
             $mod_file->print( "Read-only.\n\n" );
@@ -1424,7 +1499,7 @@ EOT
         {
             $spaces = "    ";
         }
-        my $new_line = "        \L${class}\E${spaces}=> [qw( @inherited )],\n";
+        my $new_line = "        ${tag}${spaces}=> [qw( @inherited )],\n";
 
         for( my $i = 0; $i < $len; $i++ )
         {
@@ -1770,4 +1845,3 @@ sub _check_cache_http
 }
 
 __END__
-

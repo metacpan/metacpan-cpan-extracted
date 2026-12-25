@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Carp qw(croak);
 
-our $VERSION = '0.05';
+our $VERSION = '0.07';
 
 =head1 NAME
 
@@ -103,6 +103,10 @@ sub topics {
         '@type'                  => 'getForumTopics',
         chat_id                  => 0 + $chat,
         query                    => plain_text('a query', $opt{query}),
+        icon_custom_emoji_id     => plain_text('a custom emoji id',
+                                               $opt{custom_emoji_id} // 0),
+        exclude_open             => json_bool($opt{exclude_open}),
+        exclude_closed           => json_bool($opt{exclude_closed}),
         offset_date              => num('offset_date', $opt{offset_date} // 0),
         offset_message_id        => num('offset_message_id',
                                         $opt{offset_message_id} // 0),

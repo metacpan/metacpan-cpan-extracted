@@ -4,7 +4,7 @@ use Carp                    ();
 use Scalar::Util            qw(looks_like_number);
 use CUDA::DriverAPI::Memory ();
 
-our $VERSION = "v0.0.2";
+our $VERSION = "v0.1.0";
 
 # pack() formats of the kernel argument types: the element types of arrays
 # plus device pointers. `bytes` passes an already packed string (e.g. a
@@ -231,7 +231,7 @@ sub _pack_value ($device, $name, $i, $type, $value) {
             unless defined $value
             && !ref $value
             && $value =~ /\A[0-9]+\z/
-            && CUDA::DriverAPI::Memory::_digits_at_most($value, $CUDA::DriverAPI::Memory::U64_MAX);
+            && !defined CUDA::DriverAPI::Memory::_element_problem('u64', $value);
         return pack 'Q', $value;
     }
     if ($type eq 'bytes') {
@@ -369,12 +369,9 @@ With C<< signature => [ @types ] >>, each argument is a plain value of its
 type: a number, a buffer or a device pointer for C<ptr>, a string for
 C<bytes>. A C<< [ $type => $value ] >> pair is accepted if its type matches.
 
-Numeric values are converted to their type as for
-L<CUDA::DriverAPI::Buffer/fill>: C<i8> to C<u32> croak for a non-integer or a
-value outside their range, C<f32> rounds to the nearest float, and C<i64> and
-C<u64> accept any integer of the right sign without a range check (a number
-beyond 64 bits is converted by Perl's own cast). A later release (v0.1.0) will
-check the 64-bit types too.
+A number must fit its type, as for L<CUDA::DriverAPI::Buffer/write_array>:
+integer types take only integral values in their range (the full range of
+C<i64> and C<u64> included), and anything else croaks.
 
 A buffer must not be freed and must belong to the same device (any device
 object for the same ordinal, as they share the primary context). When the

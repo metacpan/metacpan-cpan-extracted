@@ -1,5 +1,26 @@
 # Changes for String::Redactable
 
+1.090 2026-12-24T22:47:15Z
+	* SECURITY: use Crypt::URandom to make the keys. Previously, they came
+	from rand, and the end of the key shows up in a dump of the object.
+	That was enough to work out the rest of the key and recover the
+	secret. This is a new prerequisite.
+	* SECURITY: all comparisons die. Previously, they were false, so a
+	check such as "die if $password ne $input" accepted any password.
+	* SECURITY: stack traces from a program's own warn or die handler no
+	longer show the secret as an argument to new() or tie
+	* new() takes exactly one plain string as a class method. The key
+	option is gone, and references and objects are not allowed.
+	* new() warns about surrogates, which UTF-8 can't encode
+	* reading a tied string gives an object that has only the placeholder,
+	so comparing it dies too
+	* assigning to a tied string warns, and still does nothing
+	* add FREEZE, TO_CBOR, and _data_printer to redact the string in
+	Sereal, CBOR::XS, Data::Printer, and JSON modules with allow_tags
+	* document that regexes and hashing use the placeholder, so they
+	can't check a password
+	* Carp is no longer a prerequisite
+
 1.089 2026-12-23T19:12:38Z
 	* SECURITY: mask the entire string. Previously, anything after the
 	first 512 bytes was stored, and could be dumped, as plaintext.

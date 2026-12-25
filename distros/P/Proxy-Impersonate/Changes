@@ -1,5 +1,9 @@
 Revision history for Proxy-Impersonate
 
+0.04  2026-12-24
+    - Send Upgrade-Insecure-Requests as each browser does.
+    - Do not send https-only headers over plain http.
+
 0.03  2026-10-16
     - Fix HTTP framing, bodyless responses and streaming teardown.
     - Preserve forwarded headers and handle hook and certificate failures.

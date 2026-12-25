@@ -12,6 +12,7 @@ use Test::LeakTrace 'no_leaks_ok';
 #   AoH        columns = sorted union of row keys ; rows = 0 .. $#$data
 #   HoA        columns = sorted keys ; rows = 0 .. longest_column-1
 #   HoH        columns = sorted union of inner keys ; rows = sorted outer keys
+#   flat hash  columns = sorted keys ; rows = 0 (one row of scalars)
 # ref-based (via _df_shape, the agg() family), list in list context and the
 # count in scalar context: scalar colnames == ncol, scalar rownames == nrow.
 
@@ -41,6 +42,31 @@ is_deeply( [ rownames([ undef, {a=>1} ]) ],               [0,1],   'AoH rownames
 is_deeply( [ rownames({ a=>[1,2], b=>[3,4] }) ],          [0,1],   'HoA rownames: 0-based indices' );
 is_deeply( [ rownames({ a=>[1,2,3], b=>[4,5] }) ],        [0,1,2], 'HoA rownames: ragged spans longest column' );
 is_deeply( [ rownames({ a=>[1,2,3], b=>undef }) ],        [0,1,2], 'HoA rownames: undef column skipped for length' );
+
+# The longest column wins wherever hash order puts it.  Each of five columns
+# is the long one in turn.  Code that kept the last column's length, or the
+# first's, passes a case only when the long column comes last (or first) in
+# that hash's order, about one time in five, so it passes all five on about
+# one PERL_HASH_SEED in 3000; it failed on each of seeds 1 to 10.  The
+# two-column case above caught the last-column bug on one seed in eight.
+for my $long (qw(a b c d e)) {
+	my %hoa = map { $_ => [ 1 .. ($_ eq $long ? 4 : 2) ] } qw(a b c d e);
+	is_deeply( [ rownames(\%hoa) ], [0,1,2,3], "HoA rownames: longest column '$long' of five sets the count" );
+}
+
+# A flat hash -- no ARRAY or HASH value -- is one row, as view() shows it.  An
+# object is a scalar to the ref()-based classifier, so a hash of objects is
+# flat too.  t/frame_ops_sets.R.pandas.t has the R and pandas cases.
+for my $flat ({ a=>1, b=>2 }, { a=>undef }, { r1=>bless({ x=>1 }, 'Foo') }) {
+	is_deeply( [ rownames($flat) ], [0], 'flat hash rownames: one row' );
+	like( view($flat, return_only => 1, size => 0), qr/\A# Hash: 1 row x /, '  and view() shows one row' );
+}
+
+# An object blessed into a package named ARRAY is an array to ref() but need
+# not be one; it is a column of no rows, as view() counts it, and no longer
+# dies with perl's "Not an ARRAY reference".
+is_deeply( [ rownames({ a=>[1,2], b=>bless({}, 'ARRAY') }) ], [0,1], 'HoA rownames: a hash blessed into ARRAY is a column of no rows' );
+is_deeply( [ rownames({ b=>bless({}, 'ARRAY') }) ],          [],    '  and alone it makes a HoA of no rows, not a flat hash' );
 
 # rownames -- HoH: the outer keys are the rows, sorted
 is_deeply( [ rownames({ r2=>{x=>1}, r1=>{x=>2}, r3=>{x=>3} }) ], [qw(r1 r2 r3)], 'HoH rownames: sorted outer keys' );
@@ -100,6 +126,7 @@ unless ($INC{'Devel/Cover.pm'}) {
 	no_leaks_ok { rownames([ {a=>1}, {a=>2} ]) }               'rownames(): AoH, no leaks';
 	no_leaks_ok { rownames({ a=>[1,2,3], b=>[4,5,6] }) }       'rownames(): HoA, no leaks';
 	no_leaks_ok { rownames({ r1=>{x=>1}, r2=>{x=>2} }) }       'rownames(): HoH, no leaks';
+	no_leaks_ok { rownames({ a=>1, b=>2 }) }                     'rownames(): flat hash, no leaks';
 }
 
 # A call of the wrong form dies with the function's argparse-style help screen

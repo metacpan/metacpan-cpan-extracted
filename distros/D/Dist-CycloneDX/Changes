@@ -1,5 +1,13 @@
 Revision history for Dist-CycloneDX:
 
+v0.4.3    2026-12-24 20:16:49+00:00 Europe/London
+  [Bug Fixes]
+  - Normalised Perl versions and updated old git repositories/issue trackers.
+
+  - Fixed handling of some core/dual-life modules on older Perls.
+
+  - Added explicit requirement for LWP::Protocol::https.
+
 v0.4.2    2026-12-23 00:04:16+00:00 Europe/London
   [Tests]
   - Fixed a test that used a hardcoded Perl version.

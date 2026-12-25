@@ -43,6 +43,7 @@ t/13_features.t
 t/14_graph_link_managed.t
 t/15_without_gpu.t
 t/16_host_conversion.t
+t/17_element_values.t
 t/lib/DriverAPITest.pm
 t/ptx/01_simple.cu
 t/ptx/01_simple.ptx

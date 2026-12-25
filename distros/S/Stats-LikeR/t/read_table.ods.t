@@ -93,6 +93,16 @@ my $hdr = row(st('a'), st('b'));
 		'repeated empty rows between rows of values are rows of undef');
 	is_deeply(aoa(mk(tbl('S', $hdr, row(nu(1), nu(2)), row(\' table:number-rows-repeated="2"', em())))),
 		[[qw(a b)], [1, 2]], '... and after the last row with a value, nothing');
+	# A hoh leaves a blank row out, having no row name for it.  Up to 0.3507 a
+	# blank row right after the header died as an undefined row name under
+	# auto_row_names, whose first data row goes through read_table's perl
+	# closure, and so did every blank row with the private _closure.
+	my $sp = mk(tbl('S', $hdr, row(em(), em()), row(st('r1'), nu(1)), row(em(), em()), row(st('r2'), nu(2))));
+	for my $o ([], [auto_row_names => 1], [_closure => 1]) {
+		my $got = eval { read_table($sp, output_type => 'hoh', @$o) };
+		is_deeply($got, { r1 => { b => 1 }, r2 => { b => 2 } },
+			'a hoh leaves blank rows out' . (@$o ? ", with $o->[0]" : '')) or diag($@);
+	}
 }
 
 # covered cells, and what a cell's text is
@@ -189,6 +199,23 @@ my $hdr = row(st('a'), st('b'));
 	is_deeply(read_table($book, output_type => 'aoa'),
 		{ Sheet1 => [['named']], Sheet2 => [['u1']], E => [] },
 		'a sheet with no name is keyed by the next free SheetN, and an empty table is []');
+	# The key an unnamed sheet takes is taken: of two unnamed sheets before
+	# one named Sheet1, the first is Sheet2, so the second is Sheet3.
+	my $u = '<table:table><table:table-row>' . st('u%d') . '</table:table-row></table:table>';
+	my $two = mk(sprintf($u, 1) . sprintf($u, 2) . tbl('Sheet1', row(st('named'))));
+	is_deeply(read_table($two, output_type => 'aoa'),
+		{ Sheet2 => [['u1']], Sheet3 => [['u2']], Sheet1 => [['named']] },
+		'two unnamed sheets take two free keys');
+	# A message about an unnamed sheet names it by that key, read whole or by
+	# position.  Up to 0.3507 it said 'SheetN' for position N, here 'Sheet1',
+	# the name of the other sheet.
+	my $bad = mk('<table:table><table:table-row><table:table-cell office:value-type="bogus"><text:p>x</text:p>'
+		. '</table:table-cell></table:table-row></table:table>' . tbl('Sheet1', row(st('named'))));
+	for my $o ([], [sheet => 1]) {
+		dies_like(sub { read_table($bad, @$o) },
+			qr/^read_table: a cell of sheet 'Sheet2' in \Q$bad\E has the value-type 'bogus', which is not an OpenDocument one$/,
+			'an unnamed sheet is named by its key in a message' . (@$o ? ', read by position' : ''));
+	}
 	dies_like(sub { read_table(mk(tbl('D', row(st('a'))) . tbl('D', row(st('b'))))) },
 		qr/worksheet name 'D' is used by more than one sheet/, 'two sheets of one name die');
 	my $nested = mk(tbl('Outer', row(st('h')), row('<table:table-cell office:value-type="string"><table:table table:name="Inner">'

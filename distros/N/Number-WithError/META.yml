@@ -23,5 +23,5 @@ requires:
 resources:
   bugtracker: https://github.com/tsee/p5-Number-WithError/issues
   repository: https://github.com/tsee/p5-Number-WithError.git
-version: '1.10'
+version: '1.11'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

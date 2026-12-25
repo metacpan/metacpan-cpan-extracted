@@ -22,7 +22,7 @@ use InternetData::Error;
 use InternetData::Oauth;
 use InternetData::Result;
 
-our $VERSION = '2.4.3';
+our $VERSION = '2.4.5';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.internetdata.io';
@@ -283,9 +283,17 @@ sub new {
     Carp::croak('InternetData->new: api_key holds a character past U+00FF')
         if defined $api_key && $api_key =~ /[^\x00-\xff]/;
 
+    # Mojo takes a base URL without a scheme and a host for a path of an
+    # application inside the user agent: the agent's own, or the one a
+    # Mojolicious::Lite process shares. Only a path, `/` included, is meant as one.
+    my $ua = $args{ua} || Mojo::UserAgent->new;
+    my $base_url = _base_url($args{base_url});
+    Carp::croak('InternetData->new: base_url must be an http or https URL')
+        unless _is_web_url($base_url) || (_is_path($base_url) && $ua->server->app);
+
     my $self = bless {
         api_key => $api_key,
-        base_url => _base_url($args{base_url}),
+        base_url => $base_url,
         concurrency => 0 + $concurrency,
         retries => 0 + $retries,
         # Held as a number: Mojo tests the bound for truth before arming it, and a
@@ -296,7 +304,7 @@ sub new {
         # The addresses with a request in flight, each a promise its waiters
         # take the answer from (see _board).
         flights => {},
-        ua => $args{ua} || Mojo::UserAgent->new,
+        ua => $ua,
     }, $class;
 
     # Mojo::UserAgent does not follow redirects by default, but MOJO_MAX_REDIRECTS
@@ -313,8 +321,8 @@ sub new {
 # either way: is_bogon($ip) and $client->is_bogon($ip) reach the same code.
 sub is_bogon {
     my $ip = pop;
-    Carp::croak('is_bogon: expected an IP address') if !defined $ip || ref $ip;
-    return InternetData::Bogon::is_bogon($ip);
+    Carp::croak('is_bogon: expected an IP address') if !defined $ip || !_is_text($ip);
+    return InternetData::Bogon::is_bogon("$ip");
 }
 
 # What every database says about one address. A bogon is answered locally and
@@ -769,6 +777,12 @@ sub _stream_p {
     return $self->_start_p($tx, 0)->then(sub {
         die $stopped if defined $stopped;
         my $res = shift->res;
+        # A 2xx that is not the file, a 204 say, is the server failing, as an
+        # unreadable answer is, so it is retried like a 5xx.
+        die InternetData::Error->new(
+            kind => 'server_error', status => $res->code,
+            message => 'object storage answered the download link with status ' . $res->code . ', not the file',
+        ) if $res->is_success && $res->code != 200;
         # No body to read: the handler above kept nothing that was not a 200,
         # because nothing bounds the size of what a storage host puts in a
         # refusal. So the message names where the refusal came from, and the
@@ -1091,6 +1105,21 @@ sub _base_url {
     return $url;
 }
 
+# Whether a string is a whole URL Mojo::UserAgent can request: a scheme it speaks
+# and a host, or a port alone, which Mojo takes for this machine.
+sub _is_web_url {
+    my $url = Mojo::URL->new(shift);
+    return 0 unless $url->protocol =~ /\A(?:https?|http\+unix)\z/;
+    return length($url->host // '') || defined $url->port ? 1 : 0;
+}
+
+# Whether a base URL is a path, the empty one that `/` trims to included, which
+# only an application inside the user agent serves.
+sub _is_path {
+    my ($url) = @_;
+    return $url =~ m{\A(?:/(?!/)|\z)} ? 1 : 0;
+}
+
 1;
 
 __END__
@@ -1142,6 +1171,10 @@ holding a control character, or a character past U+00FF, croaks here.
 
 Defaults to C<https://api.internetdata.io>, where the lookups and the database
 calls both answer. L</oauth> signs in at the apex, C<https://internetdata.io>.
+
+It is an C<http>, C<https> or C<http+unix> URL, and anything else croaks here, a
+host name without its scheme included. A path, C</> included, is taken only where
+an application serves it: C<ua>'s own, or a L<Mojolicious::Lite> one.
 
 =item cache_size
 

@@ -1,0 +1,34 @@
+{
+  "name": "old_shoes",
+  "title": "Old shoes buried on Monday",
+  "summary": "Old shoes were buried on Monday morning to keep the devil down through the week.",
+  "about": "Bergen's Current Superstitions (1896) records at no. 1395, from Chestertown, Maryland, that old shoes, particularly the soles, were often buried by servants on Monday morning to keep the devil down through the week. Bergen words the entry in the past tense, and describes the servants in the language of 1896. It sits in the chapter on apparel, between entries on shoes and stockings.\n\nThe entry names Monday only, so the data file has a Monday row and no other day. No other source for the custom was found.",
+  "region": "Chestertown, Maryland",
+  "era": "recorded in 1896",
+  "cycle": "weekday",
+  "rows": {
+    "monday": "Old shoes, particularly the soles, were often buried by servants on Monday morning to keep the devil down through the week."
+  },
+  "full_text": "Old shoes, particularly the soles, were often buried by servants on Monday morning to keep the devil down through the week.",
+  "notes": "The row follows Bergen's sentence, with one change: Bergen's phrase is 'buried by negro servants', and the row says 'buried by servants'. The word is left out of the row because it is a period term for people that has no place in a reference text; the rest of the wording is Bergen's. Because the row is not word for word, the wording is not marked verified. Place: Chestertown, Md. Bergen gives no informant and no older source.",
+  "sources": [
+    {
+      "citation": "Fanny D. Bergen, ed., Current Superstitions: Collected from the Oral Tradition of English Speaking Folk (Boston and New York: Houghton, Mifflin and Company, for the American Folk-Lore Society, 1896), no. 1395, under \"Apparel\"",
+      "url": "https://www.gutenberg.org/cache/epub/18992/pg18992.txt",
+      "grade": "A",
+      "opened": true,
+      "note": "Wording of the sentence the row rests on, and the place. The row omits one word of period usage, described in the notes."
+    }
+  ],
+  "verified": false,
+  "examples": [
+    {
+      "date": "2026-12-14",
+      "text": "Old shoes, particularly the soles, were often buried by servants on Monday morning to keep the devil down through the week."
+    },
+    {
+      "date": "2026-12-21",
+      "text": "Old shoes, particularly the soles, were often buried by servants on Monday morning to keep the devil down through the week."
+    }
+  ]
+}

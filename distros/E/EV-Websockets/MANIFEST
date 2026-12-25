@@ -62,9 +62,17 @@ t/32-idle-loop.t
 t/33-compression.t
 t/34-listener-guards.t
 t/35-input-validation.t
+t/36-proxy-suppression.t
+t/37-tls-verify-undef.t
+t/38-write-failed.t
+t/39-adopt-lifecycle.t
+t/40-abort.t
+t/41-delivery.t
+t/42-compressed-send.t
 typemap
 Websockets.xs
 xt/author/autobahn.t
+xt/author/keepalive.t
 xt/author/kwalitee.t
 xt/author/leaks.t
 xt/author/pod-coverage.t

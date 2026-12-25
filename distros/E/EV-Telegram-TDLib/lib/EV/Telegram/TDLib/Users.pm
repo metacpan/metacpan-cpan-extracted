@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Carp qw(croak);
 
-our $VERSION = '0.05';
+our $VERSION = '0.07';
 
 =head1 NAME
 
@@ -340,8 +340,13 @@ sub search_by_phone {
 sub my_link {
     my ($self, @args) = @_;
     my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
-    no_extra('my_link', 0, \@args);
-    $self->send({ '@type' => 'getUserLink' }, $cb);
+    my %opt = opts(@args);
+    croak 'my_link takes permanent and revoke only with free_messages'
+        if ($opt{permanent} || $opt{revoke}) && !$opt{free_messages};
+    $self->send({ '@type' => 'getUserLink',
+                  remove_messages_fee   => json_bool($opt{free_messages}),
+                  return_permanent_link => json_bool($opt{permanent}),
+                  revoke_previous_links => json_bool($opt{revoke}) }, $cb);
     return;
 }
 

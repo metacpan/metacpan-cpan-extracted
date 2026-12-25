@@ -19,7 +19,8 @@ my $factor    = 100;
 my $TOL1      = $factor*16.0*$GSL_DBL_EPSILON;
 my $SQRT_TOL0 = 2.0*$GSL_SQRT_DBL_EPSILON;
 my $DELTA     = 1.2246467991473531772e-16;
-my $w         = 0.8*$GSL_LOG_DBL_MAX;
+# Rounded as in the interpolated strings below, so both sides use the same value
+my $w         = 0 + sprintf('%.15g', 0.8*$GSL_LOG_DBL_MAX);
 my $y         = 0.2*$GSL_DBL_MAX;
 
 sub make_fixture : Test(setup) {

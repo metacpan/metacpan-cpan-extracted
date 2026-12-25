@@ -32,13 +32,19 @@ for my $bad (2, 42, 0.5, '007') {
 # enabled: derives the target, spins an in-process proxy, reports the port
 my $b = EV::WebKit->new(window => [400,300],
     fingerprint => 'windows-chrome', network_fingerprint => 1);
-is($b->network_fingerprint, 'chrome150', 'derived curl target from the profile');
+is($b->network_fingerprint, 'chrome154', 'derived curl target from the profile');
 ok($b->proxy_port, 'proxy_port is set (in-process proxy bound)');
 
 # explicit override
 my $b2 = EV::WebKit->new(window => [400,300],
     fingerprint => 'windows-chrome', network_fingerprint => 'chrome124');
 is($b2->network_fingerprint, 'chrome124', 'explicit target override honored');
+
+# The proxy builds its curl handles per connection, so a target the installed
+# library lacks failed every request while new() succeeded.
+eval { EV::WebKit->new(window => [400,300], fingerprint => 'windows-chrome',
+                       network_fingerprint => 'notabrowser999') };
+like($@, qr/curl target 'notabrowser999' is not supported/, 'an unsupported target croaks in new()');
 
 # off by default
 my $b3 = EV::WebKit->new(window => [400,300], fingerprint => 'windows-chrome');

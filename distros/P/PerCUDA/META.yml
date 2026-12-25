@@ -1,0 +1,85 @@
+---
+abstract: 'Write GPU kernels in Perl and run them with CUDA or in pure Perl'
+author:
+  - 'papix <mail@papix.net>'
+build_requires:
+  Test2::V0: '0'
+configure_requires:
+  Module::Build::Tiny: '0.053'
+dynamic_config: 0
+generated_by: 'Minilla/v3.3.2, CPAN::Meta::Converter version 2.150013'
+license: perl
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: PerCUDA
+no_index:
+  directory:
+    - t
+    - xt
+    - inc
+    - share
+    - eg
+    - examples
+    - author
+    - builder
+provides:
+  PerCUDA:
+    file: lib/PerCUDA.pm
+    version: v0.0.1
+  PerCUDA::Analyzer:
+    file: lib/PerCUDA/Analyzer.pm
+  PerCUDA::Array:
+    file: lib/PerCUDA/Array.pm
+  PerCUDA::CodeGen::CUDA:
+    file: lib/PerCUDA/CodeGen/CUDA.pm
+  PerCUDA::CodeGen::Perl:
+    file: lib/PerCUDA/CodeGen/Perl.pm
+  PerCUDA::Compiler:
+    file: lib/PerCUDA/Compiler.pm
+  PerCUDA::Context:
+    file: lib/PerCUDA/Context.pm
+  PerCUDA::Data:
+    file: lib/PerCUDA/Data.pm
+  PerCUDA::Engine:
+    file: lib/PerCUDA/Engine.pm
+  PerCUDA::Engine::GPU:
+    file: lib/PerCUDA/Engine/GPU.pm
+  PerCUDA::Engine::Perl:
+    file: lib/PerCUDA/Engine/Perl.pm
+  PerCUDA::Kernel:
+    file: lib/PerCUDA/Kernel.pm
+  PerCUDA::Math:
+    file: lib/PerCUDA/Math.pm
+  PerCUDA::Parser:
+    file: lib/PerCUDA/Parser.pm
+  PerCUDA::Reduce:
+    file: lib/PerCUDA/Reduce.pm
+  PerCUDA::Runtime:
+    file: lib/PerCUDA/Engine/Perl.pm
+recommends:
+  CUDA::DriverAPI: v0.1.0
+  PDL: '2.106'
+requires:
+  Carp: '0'
+  Config: '0'
+  Cwd: '0'
+  Digest::MD5: '0'
+  Exporter: '0'
+  File::Path: '0'
+  File::Spec: '0'
+  File::Temp: '0'
+  List::Util: '0'
+  POSIX: '0'
+  Scalar::Util: '0'
+  Storable: '0'
+  Symbol: '0'
+  parent: '0'
+  perl: v5.40.0
+resources:
+  bugtracker: https://github.com/papix/PerCUDA/issues
+  homepage: https://github.com/papix/PerCUDA
+  repository: https://github.com/papix/PerCUDA.git
+version: v0.0.1
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_static_install: 1

@@ -20,11 +20,13 @@ use File::Temp 'tempdir';
 use File::Basename 'basename';
 use IPC::System::Simple 'capturex';
 use Devel::Confess;
+use Digest::MD5 'md5';
 
 use constant DEFAULT_MAX_LEVEL => 10;
 use constant RETESTS           => 3;
 
 our $fetch_tries = 12;
+our $index_tries = 8;
 
 1;
 
@@ -47,6 +49,8 @@ sub exclusions {    # this lists USERs of ppi, their DEPs go below
         |RPerl
         # tests hang until PERL_TEST_DM_TIMEOUT stops them, with any PPI
         |WebSocket
+        # t/31engine-move-overhead.t measures time and fails at random, with any PPI
+        |Chess-Plisco
         # broken on cpan
         |Acme-VarMess|Module-Checkstyle|MooseX-Documenter|Perl-Achievements
         |Perl-Metrics|Ravenel|Test-LocalFunctions|UML-Class-Simple
@@ -116,11 +120,14 @@ sub run ( $class, $max_level = DEFAULT_MAX_LEVEL ) {
 # The list changes little from day to day, so one an earlier run made in the
 # last week will do.  MetaCPAN's reverse dependencies are also sometimes down
 # for longer than the retries in fetch last, and then an older list will do.
-sub provide_dependents ( $class, $max_level ) {
+# A scheduled run makes a new list anyway, for the week's other runs to reuse,
+# and so does a run that sets NEW_LIST.
+sub provide_dependents ( $class, $max_level = DEFAULT_MAX_LEVEL ) {
 	my $earlier = $class->newest_earlier_list("new-dependents");
 	return $class->reuse_list( $earlier, "it is less than a week old" )
 	  if $earlier
 	  and $max_level == DEFAULT_MAX_LEVEL
+	  and not $class->wants_new_list
 	  and $class->is_from_last_week($earlier);
 
 	my $fallback  = $earlier // $class->newest_earlier_list("dependents");
@@ -152,6 +159,9 @@ sub newest_earlier_list ( $class, $name ) {
 	return $newest;
 }
 
+sub wants_new_list ($class)    #
+{ $ENV{NEW_LIST} or ( $github{EVENT_NAME} // "" ) eq "schedule" }
+
 sub is_from_last_week ( $class, $artifact ) {
 	my $created =
 	  Time::Piece->strptime( $artifact->{created_at}, "%Y-%m-%dT%H:%M:%SZ" );
@@ -165,6 +175,7 @@ sub reuse_list ( $class, $artifact, $reason ) {
 	my $zip = $class->fetch( $storage->{headers}{location} )->{content};
 	die "unzipping the list of run $run failed: $UnzipError\n" unless    #
 	  unzip \$zip => "xt/dependents", Name => $artifact->{name};
+	$class->drop_excluded;
 	return $class->report( "This run tests the dependents listed by run $run"
 		  . " at $artifact->{created_at}, because $reason." );
 }
@@ -179,9 +190,20 @@ sub report ( $class, $message ) {
 # resort.  Refresh it now and then from a run's new-dependents artifact.
 sub reuse_committed_list ($class) {
 	io("xt/committed-dependents")->copy("xt/dependents");
+	$class->drop_excluded;
 	return $class->report( "This run tests the dependents in"
 		  . " xt/committed-dependents, because MetaCPAN failed"
 		  . " and no earlier run kept a list." );
+}
+
+# Drops the dists that were excluded after the reused list was made, so that an
+# exclusion works from the next run on.  The dists that only depend on PPI
+# through them stay until the list is made anew.
+sub drop_excluded ($class) {
+	my $exclude = $class->exclusions;
+	my @kept    = grep !/$exclude/, io("xt/dependents")->chomp->slurp;
+	io("xt/dependents")->print( map "$_\n", @kept );
+	return;
 }
 
 sub write_dependents ( $class, $max_level ) {
@@ -193,11 +215,10 @@ sub write_dependents ( $class, $max_level ) {
 
 sub prepare_shard ( $class, $index, $count ) {
 	my @all  = io("xt/dependents")->chomp->slurp;
-	my @mine = @all[ grep $_ % $count == $index, 0 .. $#all ];
+	my @mine = grep $class->shard_of( $_, $count ) == $index, @all;
 	say "shard $index of $count: " . @mine . " of " . @all . " dependents";
 
-	require Test::DependentModules;
-	Test::DependentModules::_load_cpan();
+	$class->load_cpan_index;
 	my $cpm_fails = $class->cpm_install_fails;
 	my ( @testable, @requires );
 	for my $dist (@mine) {
@@ -222,6 +243,31 @@ sub prepare_shard ( $class, $index, $count ) {
 	io("xt/cpanfile")->print( map qq[requires "$_";\n], @install );
 	printf "testing %d dependents, pre-installing %d modules\n",
 	  scalar @known, scalar @install;
+	return;
+}
+
+# Picks the shard from the dist's name instead of its place in the list, so that
+# a dist joining or leaving the list keeps the others in their shards, and each
+# shard's cached prereqs still fit.
+sub shard_of ( $class, $dist, $count ) { unpack( "N", md5($dist) ) % $count }
+
+# Reloads the CPAN index until it has PPI, and stops the shard when it never
+# does, because CPAN.pm only warns when it can't fetch the index, and
+# Test::DependentModules hides that.  With an empty index no dependent gets
+# prereqs, so CPAN.pm installs them all while the dependents are tested, which
+# takes much longer and counts towards PERL_TEST_DM_DIST_TIMEOUT.
+sub load_cpan_index ($class) {
+	require Test::DependentModules;
+	Test::DependentModules::_load_cpan();
+	for my $try ( 1 .. $index_tries ) {
+		return if $class->cpan_distribution("PPI");
+		die "the CPAN index still has no PPI after $index_tries tries\n"
+		  if $try == $index_tries;
+		my $wait = min( 2**$try, 300 );
+		warn "the CPAN index has no PPI, reloading it in ${wait}s\n";
+		sleep $wait;
+		CPAN::Index->reload("force");
+	}
 	return;
 }
 

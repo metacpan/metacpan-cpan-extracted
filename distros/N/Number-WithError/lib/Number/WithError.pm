@@ -6,7 +6,7 @@ use warnings;
 use Math::BigFloat;
 use Scalar::Util ();
 
-our $VERSION = '1.10';
+our $VERSION = '1.11';
 
 use base 'Exporter';
 our @EXPORT_OK = qw(
@@ -1884,9 +1884,10 @@ sub round_a_number {
     my $res = sprintf('%.'.$exp.'e', $num);
     $res =~ /^([+-]?\d+|[+-]?\d*\.\d+)[eE]([+-]?\d+)$/ or die $res;
     $bef = $1;
-    $aft = $2;
-    if (0 + $aft > $orig_exp) {
-      $bef .= ($bef =~ /\./ ? '' : '.') . '0' x ((0 + $aft) - $orig_exp);
+    my $new_exp = 0 + $2;
+    $aft = sprintf('%+03d', $new_exp);
+    if ($new_exp > $orig_exp) {
+      $bef .= ($bef =~ /\./ ? '' : '.') . '0' x ($new_exp - $orig_exp);
     }
   }
   elsif ($exp <= -2) {

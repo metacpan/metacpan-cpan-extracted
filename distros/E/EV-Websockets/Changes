@@ -1,5 +1,13 @@
 Revision history for EV::Websockets
 
+0.11    2026-12-24
+        - Every established connection ends with one on_close, and adopt()
+          closes fh with the connection; added $conn->abort
+        - Invalid options croak, unknown ones warn; ssl_verify => undef now
+          verifies, and uppercase *_PROXY variables are honoured
+        - Fixes for lost or damaged long messages, dropped slow connections,
+          teardown and libwebsockets 5.1
+
 0.10    2026-07-22
         - Plain HTTP to a listener is answered 426 and closed (it used to hang)
         - listen() croaks on ssl_cert without ssl_key (it used to serve plaintext)
@@ -12,6 +20,9 @@ Revision history for EV::Websockets
 0.08    2026-06-01
         - Fixed idle connections stalling the EV loop
         - Fixed crash when recycling TLS contexts
+        - Fixed IPv6 proxy URLs from *_proxy env vars dropping the explicit port
+        - Fixed listen() leaving a dangling protocol_name on port-bind failure
+        - Clarified that a die inside on_handshake rejects the connection
         - Bug fixes, more tests and examples
 
 0.06    2026-05-02

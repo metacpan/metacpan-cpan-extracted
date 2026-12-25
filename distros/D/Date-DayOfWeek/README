@@ -7,13 +7,18 @@ of the week for any given date.
 
 Date::DayOfWeek::Lore reads weekday traditions: things that have been
 believed, at some point in history, about the days of the week. Each
-tradition is a data file, so a new one needs no new code. Three ship with
-2.000: the birth-day rhyme ("Monday's child is fair of face"), cutting
-your nails, and sneezing. Date::DayOfWeek::Birthday, ::Nails and ::Sneeze
-are still there, as short ways to read those three.
+tradition is a data file, so a new one needs no new code. Eleven ship so
+far: the birth-day rhyme ("Monday's child is fair of face"), cutting your
+nails, sneezing, Friday as an unlucky day, Solomon Grundy, a French
+proverb, and a few sayings from Bergen's Current Superstitions. Each has a
+page of its own, such as Date::DayOfWeek::Lore::Birthday, with its text,
+examples and every source, graded. Date::DayOfWeek::Birthday, ::Nails and
+::Sneeze are still there, as short ways to read the first three.
 
     use Date::DayOfWeek qw(lore);
     print lore( 18, 12, 2026, 'birthday' );   # Friday's child is loving and giving.
+
+    my ( $text, %fields ) = Date::DayOfWeek::lore_row( 18, 12, 2026, 'birthday' );
 
     my $day = Date::DayOfWeek->new( 18, 12, 2026 );
     print $day->dayname, ': ', $day->lore('sneeze'), "\n";
@@ -38,8 +43,9 @@ The script dayofweek is installed with the modules:
 ROADMAP
 
 Version 2.000 has the lore() function and the first three traditions as
-data files. More than fifty weekday traditions from around the world are
-planned:
+data files. lore() gives only the text; lore_row() gives the text and the
+row's other fields. More than fifty weekday traditions from around the
+world are planned:
 wedding and washing rhymes, Akan day names, Thai day colors, the Javanese
 weton, the Aztec 260-day count, and more.
 
@@ -87,3 +93,7 @@ This distribution is licensed under the Apache License, Version 2.0. See the
 LICENSE file.
 
 Copyright 2001-2026 Rich Bowen (rbowen@rcbowen.com)
+
+For the people who work on the distribution: tools/lore-pod builds the POD
+page of every tradition from its data file, and tools/build-site builds a
+website (plain HTML) from the same files. Neither is installed.

@@ -1,13 +1,12 @@
 ##----------------------------------------------------------------------------
 ## HTML Object - ~/lib/HTML/Object/DOM/Element.pm
-## Version v0.4.0
-## Copyright(c) 2024 DEGUEST Pte. Ltd.
+## Version v0.4.1
+## Copyright(c) 2021-2024 DEGUEST Pte. Ltd.
 ## Author: Jacques Deguest <jack@deguest.jp>
 ## Created 2021/12/13
-## Modified 2025/10/16
-## All rights reserved.
-## 
-## 
+## Modified 2026/12/23
+## All rights reserved
+##
 ## This program is free software; you can redistribute  it  and/or  modify  it
 ## under the same terms as Perl itself.
 ##----------------------------------------------------------------------------
@@ -29,7 +28,7 @@ BEGIN
         DOCUMENT_POSITION_PRECEDING DOCUMENT_POSITION_FOLLOWING DOCUMENT_POSITION_CONTAINS 
         DOCUMENT_POSITION_CONTAINED_BY DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC
     );
-    our $VERSION = 'v0.4.0';
+    our $VERSION = 'v0.4.1';
 };
 
 use strict;
@@ -44,13 +43,10 @@ sub init
     # internal trigger, essentially to be triggered when an attribute is being updated
     # so the TokenList object can be updated
     $self->{_internal_attribute_callbacks} = {} if( !exists( $self->{_internal_attribute_callbacks} ) || ref( $self->{_internal_attribute_callbacks} ) ne 'HASH' );
-    $self->{_internal_attribute_callbacks}->{class} = sub
-    {
-        my( $this, $val ) = @_;
-        my $list;
-        return if( !( $list = $this->{_class_list} ) );
-        $list->update( $val );
-    };
+    # NOTE: Use a class-level named sub rather than an anonymous closure created
+    # per instance. This way all elements share a single CV instead of each
+    # carrying its own compiled copy of functionally identical code.
+    $self->{_internal_attribute_callbacks}->{class} = \&_on_class_attribute_change;
     return( $self );
 }
 
@@ -1430,6 +1426,7 @@ sub removeAttribute
     {
         $self->attributes->remove( $name );
         $self->attributes_sequence->remove( $name );
+        $self->reset(1);
         return( $self );
     }
     return;
@@ -1554,6 +1551,7 @@ sub setAttribute
     }
     $self->attributes->set( $name => $value );
     $self->attributes_sequence->push( $name ) if( !$self->attributes_sequence->has( $name ) );
+    $self->reset(1);
     return( $self );
 }
 
@@ -1715,6 +1713,15 @@ sub translate : lvalue { return( shift->_set_get_property( { attribute => 'trans
 sub _get_parent_form { return( shift->closest( 'form' ) ); }
 
 # Note: moved _list_to_nodes to HTML::Object::DOM::Node to make it also available to HTML::Object::DOM::Declaration
+
+# Called by init() and used as a shared code.
+sub _on_class_attribute_change
+{
+    my( $this, $val ) = @_;
+    my $list;
+    return if( !( $list = $this->{_class_list} ) );
+    $list->update( $val );
+}
 
 # Used by HTML::Object::DOM::Element::Anchor and HTML::Object::DOM::Element::Area
 sub _set_get_anchor_uri
@@ -2089,7 +2096,7 @@ HTML::Object::DOM::Element - HTML Object
 
 =head1 VERSION
 
-    v0.4.0
+    v0.4.1
 
 =head1 DESCRIPTION
 

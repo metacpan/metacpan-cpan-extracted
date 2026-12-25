@@ -35,13 +35,9 @@ DESCRIPTION
 
     This module uses libwebsockets' foreign loop integration to run within
     an existing EV event loop, making it suitable for applications already
-    using EV.
-
-    Important: a context with no active listeners or connections may spin an
-    internal idle watcher, preventing other EV watchers (timers, I/O) from
-    firing. Always create a listener ("$ctx->listen(...)") or connection
-    ("$ctx->connect(...)") before entering "EV::run", or destroy the context
-    when not in use.
+    using EV. The context services libwebsockets without blocking, so idle
+    connections (or a context with no connections at all) never stall other
+    EV watchers such as your own timers and I/O.
 
 CLASSES
   EV::Websockets::Context
@@ -52,7 +48,7 @@ CLASSES
 
         my $ctx = EV::Websockets::Context->new(
             loop       => EV::default_loop,  # optional, defaults to EV::default_loop
-            ssl_cert   => 'client.pem',      # optional, for mTLS client certificates
+            ssl_cert   => 'client.pem',      # optional, client cert (requires server request + backend support)
             ssl_key    => 'client-key.pem',  # required if ssl_cert is set
             ssl_ca     => 'ca.pem',          # optional CA chain
             proxy      => '192.168.1.1',     # optional HTTP proxy host
@@ -60,9 +56,18 @@ CLASSES
             ssl_init   => 0,                 # optional, skip OpenSSL global init
         );
 
+    The "ssl_cert", "ssl_key" and "ssl_ca" paths above are placeholders: the
+    files must exist and be readable.
+
     If "proxy" is not specified, the module reads "https_proxy",
-    "http_proxy", or "all_proxy" from the environment. Pass "proxy => """ to
-    suppress auto-detection.
+    "http_proxy", or "all_proxy" from the environment (lowercase preferred,
+    uppercase fallback). Pass "proxy => """ to suppress auto-detection.
+    Proxy use is per-context: to reach both proxied and direct hosts, use
+    one context per route. Both forms accept a bare host, "host:port", or a
+    full URL with optional "user:password@" for proxy auth; only
+    "http"/"https" schemes are accepted. IPv6 proxy addresses are rejected:
+    libwebsockets cannot route through them and would silently connect
+    directly instead.
 
     "ssl_init" controls whether this module initializes libwebsockets'
     global OpenSSL state. By default it is initialized once and then pinned
@@ -71,6 +76,10 @@ CLASSES
     Pass "ssl_init => 0" when coexisting with another TLS library (e.g.
     Feersum/picotls) that owns the OpenSSL global state, so this module
     leaves it untouched.
+
+    Creating a context sets SIGPIPE to IGNORE process-wide (libwebsockets
+    requires it); assign "$SIG{PIPE} = 'DEFAULT'" afterwards to restore
+    death-on-SIGPIPE.
 
    connect(%options)
     Create a new WebSocket connection.
@@ -93,13 +102,20 @@ CLASSES
     Returns an EV::Websockets::Connection object.
 
     "on_message" receives complete reassembled messages; fragmented frames
-    are buffered internally up to "max_message_size". For backwards
-    compatibility a fourth argument $is_final is also passed but is always
-    1.
+    are buffered internally up to "max_message_size" (0 means unlimited;
+    negative values croak). For backwards compatibility a fourth argument
+    $is_final is also passed but is always 1.
 
     "connect_timeout" sets a deadline (in seconds) for the WebSocket
-    handshake. If the connection is not established within this time,
-    "on_error" fires with "connect timeout" and the connection is closed.
+    handshake (0, the default, disables it; negative values croak). If the
+    connection is not established within this time, "on_error" fires with
+    "connect timeout (url)" and the connection is closed.
+
+    "headers" injects custom request headers. Header names and values must
+    not contain CR or LF.
+
+    "protocol" selects a WebSocket subprotocol. Subprotocol names must not
+    contain CR or LF.
 
     $headers in "on_connect" is a hashref of response headers from the
     server (Set-Cookie, Content-Type, Server, Sec-WebSocket-Protocol, and
@@ -111,17 +127,20 @@ CLASSES
     emitting drain. If you need to act after the queue empties, do so before
     calling close(), or rely on "on_close" instead.
 
+    Outgoing connections offer "permessage-deflate" compression when the
+    underlying libwebsockets build supports extensions.
+
    listen(%options)
     Create a WebSocket listener. Returns the port number being listened on
     (useful if port 0 was requested).
 
         my $port = $ctx->listen(
-            port             => 0,          # 0 to let OS pick a port
+            port             => 0,          # 0-65535, 0 lets the OS pick a port
             name             => 'server',   # optional vhost name (default: 'server')
             protocol         => 'chat',     # optional WebSocket subprotocol
             ssl_cert         => 'cert.pem', # optional, enables TLS
             ssl_key          => 'key.pem',  # required if ssl_cert is set
-            ssl_ca           => 'ca.pem',   # optional CA chain
+            ssl_ca           => 'ca.pem',   # optional CA chain (not used to verify clients)
             max_message_size => 1048576,    # optional, 0 = unlimited
             headers          => { 'Set-Cookie' => 'session=abc123' }, # response headers
             on_handshake => sub { my ($headers) = @_; return { 'X-Custom' => 'val' } },
@@ -133,34 +152,56 @@ CLASSES
             on_drain    => sub { my ($conn) = @_; ... },
         );
 
-    "protocol" sets the WebSocket subprotocol name advertised by the server
-    vhost. The vhost name "default" is reserved and will croak if used.
+    "protocol" is the only WebSocket subprotocol accepted: a client that
+    offers others but not this one is dropped, and without "protocol" so is
+    a client that offers any. Subprotocol names must not contain CR or LF.
+    The vhost name "default" is reserved and will croak if used.
+
+    "ssl_cert" and "ssl_key" must be given together; supplying only one
+    croaks rather than silently falling back to a plaintext listener. The
+    "ssl_cert", "ssl_key" and "ssl_ca" paths must exist and be readable.
+    "ssl_ca" does not authenticate clients: no client certificate is
+    requested or verified.
+
+    Listeners do not negotiate "permessage-deflate": compression is offered
+    on outgoing client connections (see "connect") but not by the server
+    side, so messages sent to clients are uncompressed. A plain
+    (non-upgrade) HTTP request to a listener is answered with "426 Upgrade
+    Required" and closed. Clients that connect but never finish the
+    handshake are dropped without a callback.
+
+    libwebsockets before 5.0.0 busy-loops while the process is out of file
+    descriptors and a client is waiting to be accepted. Installing
+    Alien::libwebsockets with "ALIEN_INSTALL_TYPE=share" builds the current
+    release.
 
     $headers in "on_connect" is a hashref of client request headers (Path,
     Host, Origin, Cookie, Authorization, Sec-WebSocket-Protocol, User-Agent,
-    X-Forwarded-For). "Path" is the request URI (e.g., "/chat").
+    X-Forwarded-For). "Path" is the request path (e.g., "/chat"), without
+    the query string.
 
     "headers" is an optional hashref of headers to inject into the HTTP
-    upgrade response (e.g., "Set-Cookie").
+    upgrade response (e.g., "Set-Cookie"). Names and values must not contain
+    CR or LF.
 
     "on_handshake" fires before the 101 response is sent (at
     "LWS_CALLBACK_FILTER_PROTOCOL_CONNECTION"). It receives a hashref of
     request headers (same keys as "on_connect"). Return a hashref to inject
-    per-connection response headers into the upgrade response. Return a
-    false value ("undef", 0, "") to reject the connection (the client
-    receives a 403).
+    per-connection response headers into the upgrade response (entries with
+    CR or LF are skipped with a warning). Return a false value ("undef", 0,
+    "") to reject the connection (it is closed without a response).
 
    connections
     Returns a list of Connection objects whose state is "connected" or
     "closing" (i.e. the WebSocket handshake completed and the underlying wsi
-    still exists). Conns still in "connecting" and conns already
-    "closed"/"destroyed" are omitted.
+    still exists). Conns still in "connecting" and conns already "closed"
+    are omitted.
 
-        my @conns = $ctx->connections;
-        $_->send("broadcast!") for @conns;
+        $_->send("broadcast!") for grep { $_->is_connected } $ctx->connections;
 
    adopt(%options)
-    Adopt an existing IO handle (socket).
+    Adopt an existing IO handle. "fh" must be a connected socket; any other
+    handle (pipe, file, terminal) croaks rather than being taken over.
 
         my $conn = $ctx->adopt(
             fh               => $socket_handle,
@@ -174,10 +215,15 @@ CLASSES
             on_drain   => sub { my ($conn) = @_; ... },
         );
 
-    Once adopted, "libwebsockets" takes ownership of the file descriptor.
-    The module holds a reference to the Perl handle until the connection is
-    destroyed, preventing premature fd closure. $headers in "on_connect" is
+    Once adopted, "libwebsockets" takes ownership of the file descriptor: do
+    not close "fh" yourself. It is closed together with the connection, also
+    if you still hold it; use "$conn->abort" to end the connection early.
+    Adopting the same handle twice croaks. $headers in "on_connect" is
     always "undef" for adopted connections.
+
+    If the peer leaves, sends something else, or stays silent for 10 seconds
+    before the handshake is done, "on_error" fires with "handshake failed".
+    A failure before "adopt" returns croaks instead and calls nothing.
 
     Adopted connections cannot select a WebSocket subprotocol: lws uses the
     first protocol registered on the auto-created "server" vhost. There is
@@ -203,7 +249,8 @@ CLASSES
    send_pong([$payload])
     Queue a Pong frame. Same payload rules as "send_ping". Most peers send
     Pong automatically in response to Ping; you only need this to send an
-    unsolicited Pong (e.g. as a one-way keepalive).
+    unsolicited Pong (e.g. as a one-way keepalive). Croaks if the connection
+    is not open.
 
    send_fragment($data, $is_binary = 0, $is_final = 1)
     Send one fragment of a streaming message. The first call starts a new
@@ -239,7 +286,9 @@ CLASSES
 
    get_protocol
     Returns the negotiated "Sec-WebSocket-Protocol" value, or "undef" if no
-    subprotocol was negotiated or the connection is closed.
+    subprotocol was negotiated or the connection is closed. Client-side,
+    libwebsockets may withhold the value after the handshake, so "undef"
+    there does not prove none was negotiated.
 
    peer_address
     Returns the peer's IP address as a printable string (IPv4 dotted-quad or
@@ -249,19 +298,45 @@ CLASSES
     Initiate a clean WebSocket close. Sends a Close frame with $code
     (default 1000, normal closure) and an optional UTF-8 $reason (truncated
     by lws to fit the frame). Pending sends are drained first, then the
-    connection is torn down and "on_close" fires.
+    connection is torn down and "on_close" fires. The peer's "on_close"
+    receives the code and reason sent; the initiator's normally reports 1000
+    with no reason (if the peer's close arrives first it reports the peer's
+    code instead), and a peer that vanishes without a close frame reports
+    1006 unless a close was already initiated. A close frame without a
+    status code reports 1005.
 
-    This is a no-op (does not croak) if the connection is already closed,
-    closing, or destroyed. It is also a no-op while the connection is still
-    in the "connecting" state - calling close() before the handshake
-    completes does not cancel the in-flight connect; use "connect_timeout"
-    to bound the handshake instead.
+    $code is validated against RFC 6455: only 1000-1003, 1007-1014 and
+    3000-4999 may be sent. Anything else (including the reserved 1004, 1005,
+    1006 and 1015, or a value outside 16 bits) croaks rather than putting an
+    invalid code on the wire.
+
+    With a valid code, this is a no-op (does not croak) if the connection is
+    already closed, closing, or destroyed. It is also a no-op while the
+    connection is still in the "connecting" state - calling close() before
+    the handshake completes does not cancel the in-flight connect; use
+    "connect_timeout" to bound the handshake or "abort" to cancel it.
+
+    With data queued for a peer that does not read, "on_close" can take most
+    of a minute to come. Use "abort" to stop waiting.
+
+   abort
+    Drop the connection now: discard pending sends, send no Close frame and
+    deliver no more messages. "on_close" fires with code 1006 once control
+    returns to the event loop. If the connection is still being established,
+    it is cancelled and "on_error" fires with "aborted" (followed by the URL
+    for outgoing connections). Does nothing on a closed or destroyed
+    connection.
+
+        # close, but wait no longer than 5 seconds
+        $conn->close(1001);
+        my $t = EV::timer(5, 0, sub { $conn->abort });
 
    pause_recv
     Stop reading frames from this connection (TCP flow control). New
     incoming frames will back up in the kernel's socket buffer until
-    "resume_recv" is called. Silently does nothing on a closed or destroyed
-    connection.
+    "resume_recv" is called. Called before the connection is established,
+    the pause applies once it connects. Silently does nothing on a closed or
+    destroyed connection.
 
    resume_recv
     Resume receiving after "pause_recv". Silently does nothing on a closed
@@ -279,10 +354,9 @@ CLASSES
 
     "connecting" - TCP/TLS handshake or HTTP upgrade in progress
     "connected" - open and ready to send/receive
-    "closing" - close() has been called; pending sends still draining
+    "closing" - close() or abort() has been called, the peer has sent a
+    Close frame, or a write failed
     "closed" - the underlying wsi is gone but the Perl object is still alive
-    "destroyed" - the C struct has been freed (further method calls will
-    croak)
 
 DEBUGGING
         EV::Websockets::_set_debug(1);
@@ -306,8 +380,6 @@ FEERSUM INTEGRATION
             my $env = shift;
             return [400,[],[]] unless ($env->{HTTP_UPGRADE}//'') =~ /websocket/i;
 
-            my $io = $env->{'psgix.io'};
-
             # Reconstruct HTTP upgrade for lws
             my $path = $env->{REQUEST_URI} // '/';
             my $hdr = "GET $path HTTP/1.1\r\n";
@@ -318,10 +390,12 @@ FEERSUM INTEGRATION
             }
             $hdr .= "\r\n";
 
-            $ctx->adopt(fh => $io, initial_data => $hdr,
-                on_message => sub { $_[0]->send($_[1]) },  # echo
-            );
-            return;
+            # Take the socket in a streaming response: Feersum then sends nothing
+            return sub {
+                $ctx->adopt(fh => $env->{'psgix.io'}, initial_data => $hdr,
+                    on_message => sub { $_[0]->send($_[1]) },  # echo
+                );
+            };
         });
 
     See also "eg/feersum_native.pl" and "eg/feersum_psgi.pl" for full
@@ -342,7 +416,7 @@ BENCHMARKS
     Typical results on Linux (localhost, 1000 round-trips, 64-byte payload):
 
         EV::Websockets          ~10us avg,  ~97k msg/s  (C/libwebsockets)
-        Net::WebSocket::EVx     ~10us avg,  ~96k msg/s  (C/wslay)
+        Net::WebSocket::EVx     ~10us avg,  ~96k msg/s  (C/wslay, server only)
         Mojolicious             ~83us avg,  ~12k msg/s  (Pure Perl)
         Net::Async::WebSocket  ~141us avg,   ~7k msg/s  (Pure Perl)
 
@@ -354,31 +428,42 @@ URL FORMATS
         ws://[2001:db8::1]:9001/         # IPv6 (brackets required)
 
     The default port is 80 for "ws://" and 443 for "wss://". Userinfo
-    ("user:pass@") in the URL is not parsed; pass HTTP auth via the
-    "headers" option instead.
+    ("user:pass@") in the URL is rejected; pass HTTP auth via the "headers"
+    option instead. URLs must not contain CR or LF.
 
 ERRORS AND EXCEPTIONS
     Methods on "EV::Websockets::Connection" fall into two groups:
 
-    Send / accessors that croak when the connection is gone
-        "send", "send_binary", "send_ping", "send_pong", "send_fragment",
-        and "stash" croak with "Connection has been destroyed" or
-        "Connection is not open" if invoked after the connection has closed
-        or been DESTROYed. Wrap in "eval { ... }" if you may race connection
-        teardown.
+    Send methods that croak when the connection is gone
+        "send", "send_binary", "send_ping", "send_pong", and "send_fragment"
+        croak with "Connection has been destroyed" or "Connection is not
+        open" if invoked after the connection has closed or been DESTROYed.
+        Wrap in "eval { ... }" if you may race connection teardown.
+
+        "stash" only croaks after DESTROY ("Connection has been destroyed");
+        on a closed-but-alive connection it still returns the metadata
+        hashref.
 
     Lifecycle / control that silently no-op
-        "close", "pause_recv", and "resume_recv" return silently when the
-        connection is already closed or destroyed. This makes them safe to
-        call from cleanup paths without guarding.
+        "close" (with a valid code), "abort", "pause_recv", and
+        "resume_recv" return silently when the connection is already closed
+        or destroyed. This makes them safe to call from cleanup paths
+        without guarding.
+
+    "on_close" fires once for every connection that was established, and for
+    no other, so it is the place to clean up. An "on_error" before
+    "on_connect" is final: the connection never came up. After "on_connect",
+    "on_error" ("write failed", "message exceeds max_message_size") means
+    the connection is going down and "on_close" follows. Destroying the
+    context drops its connections without calling anything.
 
     User-supplied callbacks ("on_connect", "on_message", "on_close",
     "on_error", "on_pong", "on_drain", "on_handshake") are invoked under
     "G_EVAL": a die inside a callback is caught, warned, and the connection
     continues. The exception is "on_handshake", which gates the upgrade: a
-    die there rejects the connection (the client receives a 403), exactly as
-    if the callback had returned a false value. "on_error" is itself
-    wrapped, so a die inside "on_error" will not recurse.
+    die there rejects the connection (it is closed without a response),
+    exactly as if the callback had returned a false value. "on_error" is
+    itself wrapped, so a die inside "on_error" will not recurse.
 
 SEE ALSO
     EV, Alien::libwebsockets, libwebsockets <https://libwebsockets.org/>,

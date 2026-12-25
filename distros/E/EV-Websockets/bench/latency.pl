@@ -5,9 +5,12 @@ use if -d 'blib', lib => 'blib/lib', 'blib/arch';
 
 use EV;
 use AnyEvent;
-use AnyEvent::WebSocket::Client;
 use EV::Websockets;
 use Time::HiRes qw(time);
+
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)};
+
+my $have_ae_client = eval { require AnyEvent::WebSocket::Client; 1 };
 
 # Benchmark: Latency (Connection + Handshake time)
 
@@ -60,8 +63,9 @@ sub bench_ae_ws_client {
     for (1..$iterations) {
         my $client = AnyEvent::WebSocket::Client->new;
         my $start = time;
+        my $conn; # loop-scoped: dropping it in the cb kills its EOF watcher
         $client->connect("ws://127.0.0.1:$port")->cb(sub {
-            my $conn = eval { shift->recv };
+            $conn = eval { shift->recv };
             push @latencies, time - $start;
             if ($conn) {
                 $conn->on(finish => sub { EV::break; });
@@ -81,7 +85,12 @@ sub bench_ae_ws_client {
 }
 
 my $ev_lat = bench_ev_websockets();
-my $ae_lat = bench_ae_ws_client();
+my $ae_lat = 0;
+if ($have_ae_client) {
+    $ae_lat = bench_ae_ws_client();
+} else {
+    print "AnyEvent::WebSocket::Client: not installed, skipping\n\n";
+}
 
 if ($ev_lat > 0 && $ae_lat > 0) {
     printf "Comparison: EV::Websockets is %.2fx %s than AnyEvent::WebSocket::Client\n",

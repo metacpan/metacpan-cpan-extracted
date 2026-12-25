@@ -4,10 +4,12 @@ use strict;
 use warnings;
 
 use Exporter 'import';
+use Cwd qw(abs_path);
+use File::Basename qw(basename dirname);
 use Getopt::Long qw(GetOptionsFromArray :config no_ignore_case);
 use File::Spec::Functions qw(catfile file_name_is_absolute);
 use Convert::Pheno::OMOP::Definitions qw(@omop_supported_tables);
-use Convert::Pheno::Operations qw(conversion_spec is_public_conversion);
+use Convert::Pheno::Operations qw(conversion_spec is_public_conversion validate_versions);
 
 our @EXPORT_OK = qw(build_cli_request);
 
@@ -71,6 +73,35 @@ sub _resolve_output_path {
     return catfile( $dir, $path );
 }
 
+sub _path_key {
+    my ($path) = @_;
+    my $dir = abs_path(dirname($path)) // dirname($path);
+    my $key = catfile( $dir, basename($path) );
+    return $^O eq 'MSWin32' || $^O eq 'darwin' ? lc $key : $key;
+}
+
+sub _check_output_paths {
+    my ( $data, $outputs, $log, $usage_error ) = @_;
+    my %reserved;
+    for my $path (@$outputs) {
+        $usage_error->("Use a separate filename for each output; <$path> is used more than once")
+          if $reserved{_path_key($path)}++;
+    }
+
+    # A log is written before reading the inputs. Neither it nor a report
+    # may replace an input, an output, or another report, even with -O.
+    for my $path ( @$data{qw(in_file mapping_file schema_file redcap_dictionary define_xml exposures_file)},
+        @{ $data->{in_files} || [] } ) {
+        $reserved{_path_key($path)} = 1 if defined $path;
+    }
+    for my $extra ( ['--log', $log], ['--term-audit', $data->{term_audit_file}],
+        ['--conversion-report', $data->{conversion_report_file}] ) {
+        my ( $flag, $path ) = @$extra;
+        next unless defined $path;
+        $usage_error->("Use a separate filename for $flag") if $reserved{_path_key($path)}++;
+    }
+}
+
 sub build_cli_request {
     my (%arg) = @_;
     my $argv           = $arg{argv} || [];
@@ -99,12 +130,14 @@ sub build_cli_request {
     my ( $help, $man, $mapping_file, $define_xml, $max_lines_sql, $search );
     my ( $text_similarity_method, $min_text_similarity_score, $levenshtein_weight );
     my ( $debug, $verbose, $sep, $exposures_file, $sql2csv, $test, $term_audit );
+    my $conversion_report;
     my ( @omop_tables, $redcap_dictionary, $path_to_ohdsi_db );
     my ( $self_validate_schema, $overwrite, $username, $log, $version );
     my $default_vital_status;
     my $schema_file = $schema_default;
     my $source_info = 1;
     my $include_dataset_id = 0;
+    my %versions;
 
     GetOptionsFromArray(
         $argv,
@@ -156,8 +189,11 @@ sub build_cli_request {
         'sql2csv'                     => \$sql2csv,
         'test'                        => \$test,
         'term-audit=s'                => \$term_audit,
+        'conversion-report=s'         => \$conversion_report,
         'source-info!'                => \$source_info,
         'include-dataset-id!'         => \$include_dataset_id,
+        'input-version|iv=s'          => sub { $versions{input_version} = $_[1] },
+        'output-version|ov=s'         => sub { $versions{output_version} = $_[1] },
         'ohdsi-db'                    => \$ohdsi_db,
         'omop-tables=s{1,}'           => \@omop_tables,
         'redcap-dictionary|rcd=s'     => \$redcap_dictionary,
@@ -477,7 +513,7 @@ sub build_cli_request {
         },
         {
             condition => sub { ( $out_csv || $out_jsonf || $out_jsonld ) && ( !$in_bff && !$in_pxf ); },
-            message   => "Sorry, <--ocsv>, <--ojsonf> and <--ojsonf> are only compatible with <--ibff> or <--ipxf>\n",
+            message   => "The flags <--ocsv>, <--ojsonf> and <--ojsonld> are only compatible with <--ibff> or <--ipxf>\n",
         },
         {
             condition => sub { $out_omop_selected && !$ohdsi_db },
@@ -494,15 +530,15 @@ sub build_cli_request {
 
     my @entity_list =
       @entities_args
-      ? map { uc($_) eq 'ALL' ? () : $_ } grep { length } map { s/^\s+|\s+$//gr } @entities_args
+      ? map { s/^\s+|\s+$//gr } @entities_args
       : ('individuals');
 
-    @entity_list = ('individuals') unless @entity_list;
-
     my %supported_entities = map { $_ => 1 } qw(individuals biosamples datasets cohorts);
+    my %requested;
     for my $entity (@entity_list) {
-        $usage_error->("Unsupported entity <$entity> in --entities")
+        $usage_error->("Unsupported entity <$entity> in --entities. Name each entity: individuals, biosamples, datasets or cohorts")
           unless $supported_entities{$entity};
+        $usage_error->("Duplicate entity <$entity> in --entities") if $requested{$entity}++;
     }
 
     $usage_error->("The flag <--entities> is only valid with BFF output")
@@ -510,10 +546,6 @@ sub build_cli_request {
 
     $usage_error->("The flag <--stream> is only valid with <-iomop> and <-obff>")
       if $stream && !@omop_files;
-
-    $usage_error->("The openEHR input path currently supports only BFF or PXF output")
-      if ( @openehr_files || ( defined $normalized_in_type && $normalized_in_type eq 'openehr' ) )
-      && ( $out_csv || $out_jsonf || $out_jsonld || $out_omop_selected );
 
     $usage_error->("The entities <datasets> and <cohorts> are not supported with <--stream>; please request only <individuals> and/or <biosamples>")
       if $stream && grep { $_ eq 'datasets' || $_ eq 'cohorts' } @entity_list;
@@ -613,6 +645,8 @@ sub build_cli_request {
     my $conversion_spec = conversion_spec($method);
     $usage_error->("--include-dataset-id is only supported for BFF output")
       if $include_dataset_id && $conversion_spec->{target} ne 'beacon';
+    eval { validate_versions( $conversion_spec, \%versions ); 1 }
+      or $usage_error->($@);
 
     if ($out_bff_selected) {
         my %supported_for_route =
@@ -676,10 +710,31 @@ sub build_cli_request {
     $data{sep}                  = $sep if defined $sep;
     $data{redcap_dictionary}    = $redcap_dictionary if defined $redcap_dictionary;
     $data{mapping_file}         = $mapping_file if defined $mapping_file;
+    @data{keys %versions} = values %versions;
     $data{define_xml}           = $define_xml if defined $define_xml;
     $data{self_validate_schema} = $self_validate_schema if defined $self_validate_schema;
     $data{path_to_ohdsi_db}     = $path_to_ohdsi_db if defined $path_to_ohdsi_db;
     $data{term_audit_file}      = $term_audit_file if defined $term_audit_file;
+    if (defined $conversion_report) {
+        $usage_error->("The conversion <$method> does not support --conversion-report")
+          unless $conversion_spec->{conversion_report};
+        $usage_error->("Please use --conversion-report with a .json output file")
+          unless $conversion_report =~ /\.json\z/i;
+        my $file = _resolve_output_path( $out_dir, $conversion_report );
+        $usage_error->("Please select an existing directory for --conversion-report")
+          unless -d dirname($file) && !-d $file;
+        $data{collect_report} = 1;
+        $data{conversion_report_file} = $file;
+    }
+    if ( @out_name_specs || defined $log || defined $term_audit || defined $conversion_report ) {
+        my @outputs = ($out_file);
+        if ( @entities_args || $out_omop_selected ) {
+            my $suffix = $out_omop_selected ? '.csv' : '.json';
+            @outputs = map { $output_name_overrides{$_} // catfile($out_dir, $_ . $suffix) }
+              ( $out_omop_selected ? @omop_supported_tables : @entity_list );
+        }
+        _check_output_paths( \%data, \@outputs, defined $log ? $log_file : undef, $usage_error );
+    }
     $data{default_vital_status} = $default_vital_status if defined $default_vital_status;
     $data{debug}                = $debug if defined $debug;
     $data{log}                  = $log if defined $log;

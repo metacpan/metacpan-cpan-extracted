@@ -52,6 +52,6 @@
          "web" : "https://github.com/tsee/p5-Number-WithError"
       }
    },
-   "version" : "1.10",
+   "version" : "1.11",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

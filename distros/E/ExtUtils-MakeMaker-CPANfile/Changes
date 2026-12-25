@@ -1,5 +1,8 @@
 Revision history for Perl extension ExtUtils-MakeMaker-CPANfile
 
+0.12  2026/12/25
+    - Fix crash with EUMM < 6.66_03 (perl 5.18 and older) (GH#6, miyagawa++)
+
 0.11  2026/07/22
     - include PID in temp dir name for testing (GH#4, mauke++)
 

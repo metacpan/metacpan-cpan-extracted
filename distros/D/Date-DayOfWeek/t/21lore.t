@@ -26,7 +26,7 @@ use Date::DayOfWeek::Cycle qw(cycle_names);
 }
 
 {
-    Date::DayOfWeek::Lore->import(qw( lore traditions tradition_info lore_values cycles ));
+    Date::DayOfWeek::Lore->import(qw( lore lore_row traditions tradition_info lore_values cycles ));
 
     # --- lore() with a tradition name ---
     is( lore( 23, 12, 2026, 'test_rhyme' ), 'Wednesday the best day of all', 'lore( d, m, y, name )' );
@@ -40,12 +40,12 @@ use Date::DayOfWeek::Cycle qw(cycle_names);
     is( scalar lore('test_rhyme'), scalar lore( $d, $m + 1, $y + 1900, 'test_rhyme' ), 'lore( name ) is today' );
 
     # In list context: the text, then the row's other fields
-    is_deeply( [ lore( 19, 12, 2026, 'test_rhyme' ) ], [ 'Saturday for no luck at all', meaning => 'a bad day' ],
-        'list context: text and extra fields' );
-    is_deeply( [ lore( 20, 12, 2026, 'test_rhyme' ) ],
+    is_deeply( [ lore_row( 19, 12, 2026, 'test_rhyme' ) ], [ 'Saturday for no luck at all', meaning => 'a bad day' ],
+        'lore_row: text and extra fields' );
+    is_deeply( [ lore_row( 20, 12, 2026, 'test_rhyme' ) ],
         [ "Sunday's line one, and Sunday's line two.", lines => [ "Sunday's line one,", "and Sunday's line two." ] ],
-        'list context: two lines as lines' );
-    is_deeply( [ lore( 23, 12, 2026, 'test_rhyme' ) ], ['Wednesday the best day of all'], 'list context: plain text' );
+        'lore_row: two lines as lines' );
+    is_deeply( [ lore( 23, 12, 2026, 'test_rhyme' ) ], ['Wednesday the best day of all'], 'lore_row: plain text' );
 
     # A day the tradition says nothing about
     my $m54 = lore( 7, 5, 2008, 'test_market' );    # kliwon
@@ -132,7 +132,7 @@ use Date::DayOfWeek::Cycle qw(cycle_names);
     like( $@, qr/^No tradition named 'test_rhym'\. Did you mean 'test_rhyme'\? at \Q$0\E line/,
         'a near miss suggests the closest name, and names the caller' );
     eval { lore( 23, 12, 2026, 'zzzzzzzzzzzz' ) };
-    like( $@, qr/^No tradition named 'zzzzzzzzzzzz'\. Known: (?:.*, )?test_market, test_rhyme at /, 'no near miss: the list' );
+    like( $@, qr/^No tradition named 'zzzzzzzzzzzz'\. Known: (?:.*, )?test_market, test_rhyme(?:, .*)? at /, 'no near miss: the list' );
     eval { tradition_info('test_rhym') };
     like( $@, qr/^No tradition named 'test_rhym'\. Did you mean 'test_rhyme'\?/, 'tradition_info: unknown name' );
     eval { lore_values('nope') };

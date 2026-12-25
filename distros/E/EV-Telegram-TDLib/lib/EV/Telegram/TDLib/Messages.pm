@@ -7,7 +7,7 @@ use EV;
 use Encode ();
 use overload ();
 
-our $VERSION = '0.05';
+our $VERSION = '0.07';
 
 =head1 NAME
 
@@ -36,6 +36,7 @@ our %UPDATES = (
     updateMessageSendSucceeded  => \&update_send_succeeded,
     updateMessageSendFailed     => \&update_send_failed,
     updateDeleteMessages        => \&update_delete_messages,
+    updateStopMessageDraft      => \&update_draft_stopped,
 );
 
 sub sending { $_[0]{cache}{sending} ||= {} }
@@ -195,10 +196,7 @@ sub send_content {
     croak "wait => 'sent' cannot be combined with schedule: the confirmation "
         . "does not arrive until the message is actually delivered"
         if $opt->{schedule} && $wait eq 'sent';
-    # every sender shares this check: validating in only some of them let
-    # send_poll and friends accept a typo and silently mean 'sent'
-    croak "unknown wait mode '$wait'"
-        unless $wait eq 'sent' || $wait eq 'accepted';
+    my $done = $self->await_sent($chat_id, $wait, $cb);
     my %req = (
         '@type' => 'sendMessage',
         chat_id => num('chat_id', $chat_id),
@@ -210,7 +208,17 @@ sub send_content {
     if (my $o = send_options($opt)) { $req{options}  = $o }
     if (my $t = topic_id($opt))     { $req{topic_id} = $t }
     $req{reply_markup} = $opt->{reply_markup} if $opt->{reply_markup};
-    $self->send(\%req, sub {
+    $self->send(\%req, $done);
+    return;
+}
+
+# every sender shares this check: validating in only some of them let
+# send_poll and friends accept a typo and silently mean 'sent'
+sub await_sent {
+    my ($self, $chat_id, $wait, $cb) = @_;
+    croak "unknown wait mode '$wait'"
+        unless $wait eq 'sent' || $wait eq 'accepted';
+    return sub {
         my ($msg, $err) = @_;
         if ($err) { $cb->(undef, $err); return }
         if ($wait eq 'accepted') { $cb->($msg, undef); return }
@@ -219,8 +227,177 @@ sub send_content {
         my $key = sending_key($msg->{chat_id} // $chat_id, $msg->{id});
         if (!defined $key) { $cb->($msg, undef); return }
         $self->sending->{$key} = $cb;
-    });
+    };
+}
+
+# text, { file => $path, kind => ... }, or an inputMessage* built by the caller.
+# Returns undef after invoking $cb with the error, matching input_text.
+sub message_content {
+    my ($self, $content, $opt, $cb) = @_;
+    return $self->input_text($content, $opt, $cb)
+        if ref $content ne 'HASH' || ($content->{'@type'} // '') eq 'formattedText';
+    return $content
+        if ($EV::Telegram::TDLib::Schema::CLASS_BASE{ $content->{'@type'} // '' } // '')
+           eq 'InputMessageContent';
+    croak 'the content must be text, a { file => ... } hashref or an inputMessage*'
+        if defined $content->{'@type'} || !defined $content->{file};
+    return $self->input_content($content->{file},
+        { parse_mode => $opt->{parse_mode}, %$content }, $cb);
+}
+
+sub send_ephemeral {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    my ($chat_id, $user_id, $content, @rest) = @args;
+    my %opt = opts(@rest);
+    need('chat_id, user_id, content', $chat_id, $user_id, $content);
+    for my $k (qw(silent schedule)) {
+        croak "send_ephemeral cannot be $k: TDLib takes no send options for it"
+            if exists $opt{$k};
+    }
+    my $done = $self->await_sent($chat_id, $opt{wait} // 'sent', $cb);
+    $content = $self->message_content($content, \%opt, $cb) or return;
+    my $topic = topic_id(\%opt);
+    $self->send({
+        '@type'            => 'sendEphemeralMessage',
+        chat_id            => 0 + $chat_id,
+        receiver_user_id   => 0 + $user_id,
+        callback_query_id  => plain_text('a callback query id',
+                                         $opt{callback_query_id} // 0),
+        replace_callback_query_message => json_bool($opt{replace}),
+        protect_content    => json_bool($opt{protect_content}),
+        input_message_content => $content,
+        ($topic ? (topic_id => $topic) : ()),
+        ($opt{reply_to}
+            ? (reply_to => { '@type' => 'inputMessageReplyToMessage',
+                             message_id => num('reply_to', $opt{reply_to}) })
+            : ()),
+        ($opt{reply_markup} ? (reply_markup => $opt{reply_markup}) : ()),
+    }, $done);
     return;
+}
+
+sub reply_ephemeral {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    my ($query_id, $content, @rest) = @args;
+    my %opt = opts(@rest);
+    need('callback_query_id, content', $query_id, $content);
+    $content = $self->message_content($content, \%opt, $cb) or return;
+    $self->send({
+        '@type'            => 'replyToCallbackQueryWithEphemeralMessage',
+        callback_query_id  => plain_text('a callback query id', $query_id),
+        replace_callback_query_message => json_bool($opt{replace}),
+        protect_content    => json_bool($opt{protect_content}),
+        input_message_content => $content,
+        ($opt{reply_markup} ? (reply_markup => $opt{reply_markup}) : ()),
+    }, $cb);
+    return;
+}
+
+sub edit_ephemeral {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    my ($chat_id, $user_id, $id, $content, @rest) = @args;
+    my %opt = opts(@rest);
+    need('chat_id, user_id, ephemeral_message_id', $chat_id, $user_id, $id);
+    croak 'edit_ephemeral needs new content or a reply_markup'
+        unless defined $content || $opt{reply_markup};
+    if (defined $content) {
+        $content = $self->message_content($content, \%opt, $cb) or return;
+    }
+    $self->send({ '@type' => 'editEphemeralMessage',
+                  chat_id => 0 + $chat_id, receiver_user_id => 0 + $user_id,
+                  ephemeral_message_id => num('ephemeral_message_id', $id),
+                  reply_markup => $opt{reply_markup},
+                  input_message_content => $content }, $cb);
+    return;
+}
+
+sub edit_ephemeral_caption {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    my ($chat_id, $user_id, $id, $caption, @rest) = @args;
+    my %opt = opts(@rest);
+    need('chat_id, user_id, ephemeral_message_id, caption',
+         $chat_id, $user_id, $id, $caption);
+    my $formatted = $self->format_text($caption, $opt{parse_mode});
+    if (($formatted->{'@type'} // '') eq 'error') { $cb->(undef, $formatted); return }
+    $self->send({ '@type' => 'editEphemeralMessageCaption',
+                  chat_id => 0 + $chat_id, receiver_user_id => 0 + $user_id,
+                  ephemeral_message_id => num('ephemeral_message_id', $id),
+                  reply_markup => $opt{reply_markup}, caption => $formatted,
+                  show_caption_above_media => json_bool($opt{caption_above}) }, $cb);
+    return;
+}
+
+sub delete_ephemeral {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    no_extra('delete_ephemeral', 3, \@args);
+    my ($chat_id, $user_id, $id) = @args;
+    need('chat_id, user_id, ephemeral_message_id', $chat_id, $user_id, $id);
+    $self->send({ '@type' => 'deleteEphemeralMessage',
+                  chat_id => 0 + $chat_id, receiver_user_id => 0 + $user_id,
+                  ephemeral_message_id => num('ephemeral_message_id', $id) }, $cb);
+    return;
+}
+
+# --- a reply streamed while it is being generated
+sub draft_id {
+    my ($id) = @_;
+    $id = plain_text('a draft id', $id);
+    croak 'draft_id must not be 0' if $id =~ /\A0*\z/;
+    return $id;
+}
+
+sub send_draft {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    my ($chat_id, $draft_id, $text, @rest) = @args;
+    my %opt = opts(@rest);
+    need('chat_id, draft_id', $chat_id, $draft_id);
+    my %req = (
+        '@type'         => 'sendTextMessageDraft',
+        chat_id         => 0 + $chat_id,
+        draft_id        => draft_id($draft_id),
+        forum_topic_id  => num('topic', $opt{topic} // 0),
+        can_stop        => json_bool($opt{can_stop}),
+        keep_on_stop    => json_bool($opt{keep_on_stop}),
+    );
+    if (defined $text) {
+        my $formatted = $self->format_text($text, $opt{parse_mode});
+        if (($formatted->{'@type'} // '') eq 'error') { $cb->(undef, $formatted); return }
+        $req{text} = $formatted;
+    }
+    $self->send(\%req, $cb);
+    return;
+}
+
+sub stop_draft {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    my ($chat_id, $draft_id, @rest) = @args;
+    my %opt = opts(@rest);
+    need('chat_id, draft_id', $chat_id, $draft_id);
+    my $topic = topic_id(\%opt);
+    $self->send({ '@type' => 'stopPendingMessage', chat_id => 0 + $chat_id,
+                  draft_id => draft_id($draft_id),
+                  ($topic ? (topic_id => $topic) : ()) }, $cb);
+    return;
+}
+
+sub update_draft_stopped {
+    my ($self, $obj) = @_;
+    my $cb = $self->{on_draft_stopped} or return;
+    $self->guarded($cb, $obj->{chat_id}, $obj->{draft_id},
+                   $obj->{forum_topic_id} || undef);
+}
+
+sub on_draft_stopped {
+    my ($self, $cb) = @_;
+    $self->{on_draft_stopped} = $cb if @_ > 1;
+    return $self->{on_draft_stopped};
 }
 
 # each media content nests its InputFile inside a per-kind wrapper object;
@@ -823,6 +1000,30 @@ sub message_link_info {
     need('url', $url);
     $self->send({ '@type' => 'getMessageLinkInfo',
                   url => plain_text('a url', $url) }, $cb);
+    return;
+}
+
+sub message_counts {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    my ($chat_id, $filters, @rest) = @args;
+    my %opt = opts(@rest);
+    need('chat_id', $chat_id);
+    my @names = @{ text_list('filters', $filters) };
+    croak 'message_counts needs at least one filter' unless @names;
+    my %req = ('@type' => 'getChatMessageCounts', chat_id => 0 + $chat_id,
+               filters => [ map { tl_class('searchMessagesFilter',
+                                           'SearchMessagesFilter',
+                                           'message filter', $_) } @names ],
+               return_local => json_bool($opt{local}));
+    if (my $t = topic_id(\%opt)) { $req{topic_id} = $t }
+    $self->send(\%req, sub {
+        my ($res, $err) = @_;
+        if ($err) { $cb->(undef, $err); return }
+        my %count;
+        @count{@names} = @{ $res->{counts} || [] };
+        $cb->(\%count, undef);
+    });
     return;
 }
 

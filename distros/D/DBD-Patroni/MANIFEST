@@ -10,5 +10,13 @@ README.md
 t/01-basic.t
 t/02-integration.t
 t/03-failover.t
+t/04-shared-cache.t
+t/05-fallback-host.t
+t/06-transactions.t
+t/07-reconnect.t
+t/08-txn-failover-live.t
+t/09-handles.t
+t/10-versions.t
+t/lib/FakePg.pm
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

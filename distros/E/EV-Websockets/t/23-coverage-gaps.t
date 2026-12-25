@@ -1,11 +1,10 @@
 use strict;
 use warnings;
 use Test::More;
-use POSIX ();
+use if -d 'blib', lib => 'blib/lib', 'blib/arch';
 use EV;
 use EV::Websockets;
-
-use if -d 'blib', lib => 'blib/lib', 'blib/arch';
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)}; # ignore ambient proxy env (tests use localhost)
 
 EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 
@@ -57,7 +56,6 @@ EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 {
     my $ctx = EV::Websockets::Context->new();
     my $srv_close_fired = 0;
-    my $no_crash = 1;
     my %keep;
 
     my $port = $ctx->listen(
@@ -91,7 +89,6 @@ EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
     my $to = EV::timer(10, 0, sub { diag "Timeout!"; EV::break });
     EV::run;
 
-    ok($no_crash, "no crash after send_fragment + close without final");
     ok($srv_close_fired, "server on_close fired for mid-fragment close");
 }
 
@@ -281,6 +278,77 @@ EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
         or diag "Raw response headers:\n$raw_response";
 }
 
-done_testing;
+# 6. connect_timeout against a blackhole: exactly one error, promptly closed
+#    (no 15s limbo waiting for lws's own timeout, no second on_error).
+{
+    require IO::Socket::INET;
+    my $lsn = IO::Socket::INET->new(LocalAddr => '127.0.0.1:0', Listen => 5,
+        Proto => 'tcp', ReuseAddr => 1) or die "setup: $!";
+    my $port = $lsn->sockport;
+    my ($acc, $aw);
+    $aw = EV::io($lsn, EV::READ, sub { $acc = $lsn->accept }); # accept, never reply
+    my $ctx = EV::Websockets::Context->new();
+    my @ev;
+    my $conn = $ctx->connect(url => "ws://127.0.0.1:$port/",
+        connect_timeout => 0.3,
+        on_connect => sub { push @ev, 'connect' },
+        on_message => sub { push @ev, 'message' },
+        on_close   => sub { push @ev, 'close' },
+        on_error   => sub { push @ev, "error:$_[1]" });
+    my $to = EV::timer(2, 0, sub { EV::break });
+    EV::run;
+    is(scalar @ev, 1, 'blackhole timeout reports once');
+    like($ev[0] // '', qr/^error:connect timeout \(ws:\/\/127\.0\.0\.1:\Q$port\E\/\)$/,
+        'timeout error names the unreachable URL');
+    is($conn->state, 'closed', 'timed-out conn is reaped promptly');
+}
 
-POSIX::_exit(Test::More->builder->is_passing ? 0 : 1);
+# 7. A 101 arriving after the timeout reports nothing further: no belated
+#    on_connect, and no message/close for a conn the user never saw connect.
+{
+    require IO::Socket::INET;
+    require Digest::SHA;
+    require MIME::Base64;
+    my $lsn = IO::Socket::INET->new(LocalAddr => '127.0.0.1:0', Listen => 5,
+        Proto => 'tcp', ReuseAddr => 1) or die "setup: $!";
+    my $port = $lsn->sockport;
+    my ($acc, $req, $r, $dly, $grace, $aw);
+    $aw = EV::io($lsn, EV::READ, sub {
+        $acc = $lsn->accept or return;
+        $acc->blocking(0);
+        $r = EV::io($acc, EV::READ, sub {
+            my $b; my $n = sysread($acc, $b, 65536);
+            if ($n) {
+                $req .= $b;
+                if ($req =~ /\r\n\r\n/ && $req !~ /ANSWERED/) {
+                    $req .= "ANSWERED";
+                    my ($key) = $req =~ /^Sec-WebSocket-Key:\s*(\S+)/mi;
+                    my $accept = MIME::Base64::encode_base64(
+                        Digest::SHA::sha1($key . "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"), "");
+                    $dly = EV::timer(0.8, 0, sub {
+                        syswrite($acc, "HTTP/1.1 101 Switching Protocols\r\n"
+                            . "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                            . "Sec-WebSocket-Accept: $accept\r\n\r\n");
+                        $grace = EV::timer(1, 0, sub { EV::break });
+                    });
+                }
+            }
+        });
+    });
+    my $ctx = EV::Websockets::Context->new();
+    my @ev;
+    my $conn = $ctx->connect(url => "ws://127.0.0.1:$port/",
+        connect_timeout => 0.3,
+        on_connect => sub { push @ev, 'connect' },
+        on_message => sub { push @ev, 'message' },
+        on_close   => sub { push @ev, 'close' },
+        on_error   => sub { push @ev, "error:$_[1]" });
+    my $to = EV::timer(5, 0, sub { EV::break });
+    EV::run;
+    is(scalar @ev, 1, 'late 101 reports nothing further');
+    like($ev[0] // '', qr/^error:connect timeout \(ws:\/\/127\.0\.0\.1:\Q$port\E\/\)$/,
+        'late-101 error names the unreachable URL');
+    is($conn->state, 'closed', 'late-101 conn ends closed');
+}
+
+done_testing;

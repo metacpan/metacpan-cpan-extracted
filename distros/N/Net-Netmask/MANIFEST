@@ -11,7 +11,6 @@ README
 SECURITY.md
 TODO
 dist.ini
-errors.err
 lib/Net/Netmask.pm
 lib/Net/Netmask.pod
 t/00-load.t

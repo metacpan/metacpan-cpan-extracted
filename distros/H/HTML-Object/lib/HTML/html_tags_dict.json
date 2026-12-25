@@ -610,6 +610,13 @@
          "is_svg" : true,
          "ref" : "https://developer.mozilla.org/en-US/docs/Web/SVG/Element/g"
       },
+      "geolocation" : {
+         "description" : "The &lt;geolocation&gt; HTML element creates an interactive control for the user to share their location data with the page.",
+         "is_empty" : false,
+         "is_experimental" : true,
+         "is_inline" : true,
+         "ref" : "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/geolocation"
+      },
       "h1" : {
          "description" : "Defines HTML headings",
          "is_empty" : false,
@@ -1138,6 +1145,12 @@
          "is_empty" : false,
          "is_inline" : true,
          "ref" : "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/select"
+      },
+      "selectedcontent" : {
+         "description" : "The &lt;selectedcontent&gt; HTML is used inside a &lt;select&gt; element to display the contents of its currently selected &lt;option&gt; within its first child &lt;button&gt;",
+         "is_empty" : false,
+         "is_inline" : false,
+         "ref" : "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/selectedcontent"
       },
       "set" : {
          "description" : "The SVG <set> element provides a simple means of just setting the value of an attribute for a specified duration.",

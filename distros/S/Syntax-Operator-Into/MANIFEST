@@ -12,7 +12,10 @@ README
 t/00use.t
 t/01into-padsv.t
 t/02into-padav.t
+t/03into-padhv.t
 t/10into-list.t
 t/11into-anonav.t
+t/30closure.t
+t/40croak.t
 t/70into+if.t
 t/99pod.t

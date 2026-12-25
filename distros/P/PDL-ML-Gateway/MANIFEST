@@ -12,5 +12,6 @@ lib/PDL/ML/Gateway/Client.pm
 t/02-routing-and-cascade.t
 t/03-client-providers.t
 xt/live-ollama.t
+t/04-client-retry-cache-json.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

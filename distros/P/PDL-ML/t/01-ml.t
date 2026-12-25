@@ -38,10 +38,10 @@ subtest 'device option validation and multi-output predict()' => sub {
     like($@, qr/Invalid device/, 'invalid device string croaks');
 
     eval { PDL::ML->load('x.trivial', engine => 'trivial', device => 'edgetpu:0') };
-    like($@, qr/only supports device 'cpu'/, 'ordinal edgetpu:0 accepted by facade and rejected by CPU-only engine');
+    like($@, qr/only supports device 'cpu'/, 'ordinal edgetpu:0 accepted by interface and rejected by CPU-only engine');
 
     eval { PDL::ML->load('x.trivial', engine => 'trivial', device => 'npu:0') };
-    like($@, qr/only supports device 'cpu'/, 'ordinal npu:0 accepted by facade and rejected by CPU-only engine');
+    like($@, qr/only supports device 'cpu'/, 'ordinal npu:0 accepted by interface and rejected by CPU-only engine');
 
     my $m = PDL::ML->load('x.trivial', engine => 'trivial', multi_output => 1, scale => 2.0);
     my $in = float([1, 2, 3]);

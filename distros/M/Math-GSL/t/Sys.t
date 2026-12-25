@@ -1,6 +1,7 @@
 package Math::GSL::Sys::Test;
 use base q{Test::Class};
 use Test::More tests => 17;
+use Math::GSL       qw/:all/;
 use Math::GSL::Sys  qw/:all/;
 use Math::GSL::Errno  qw/:all/;
 use Math::GSL::Test qw/:all/;
@@ -20,7 +21,12 @@ sub SANITY : Tests {
     ok(!gsl_isnan(0.0), '0 is a number');
     ok(!gsl_isnan(1.0), '1 is a number');
     ok(!gsl_isnan(-1.0), '-1 is a number');
-    ok( gsl_isnan(gsl_log1p(-1)), 'ln(0)=nan');
+    my ($major, $minor) = split /\./, gsl_version();
+    if ($major > 2 || ($major == 2 && $minor >= 9)) {
+        ok( gsl_isinf(gsl_log1p(-1)) == -1, 'ln(0)=-inf');
+    } else {
+        ok( gsl_isnan(gsl_log1p(-1)), 'ln(0)=nan');
+    }
     ok(!gsl_isnan(gsl_posinf()), 'posinf is a number');
     ok( gsl_isinf(gsl_posinf()),'posinf is inf' );
     ok( gsl_isinf(gsl_neginf()),'neginf is inf' );

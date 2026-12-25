@@ -30,12 +30,11 @@ SKIP: {
     my $slurp = sub { open my $h, '<', $_[0] or return ''; local $/; <$h> };
     my $mk = $slurp->('Makefile.PL');
     my %want;
-    for my $blk (qw(PREREQ_PM CONFIGURE_REQUIRES TEST_REQUIRES)) {
+    for my $blk (qw(PREREQ_PM CONFIGURE_REQUIRES TEST_REQUIRES recommends)) {
         next unless $mk =~ /\Q$blk\E\s*=>\s*\{(.*?)\}/s;
         my $body = $1;
         $want{$1} = 1 while $body =~ /'([A-Za-z][\w:]*)'\s*=>/g;
     }
-    $want{'Proxy::Impersonate'} = 1 if $mk =~ /'Proxy::Impersonate'/;
     my $cp = $slurp->('cpanfile');
     my %have;
     $have{$1} = 1 while $cp =~ /'([A-Za-z][\w:]*)'/g;
@@ -50,12 +49,11 @@ SKIP: {
     # one file sit against an unbumped one in the other -- which is the drift
     # this guard exists to catch, and it went undetected once already.
     my %mkver;
-    for my $blk (qw(PREREQ_PM CONFIGURE_REQUIRES TEST_REQUIRES)) {
+    for my $blk (qw(PREREQ_PM CONFIGURE_REQUIRES TEST_REQUIRES recommends)) {
         next unless $mk =~ /\Q$blk\E\s*=>\s*\{(.*?)\}/s;
         my $body = $1;
         $mkver{$1} = $2 while $body =~ /'([A-Za-z][\w:]*)'\s*=>\s*'?([\d.]+)'?/g;
     }
-    $mkver{$1} = $2 if $mk =~ /'(Proxy::Impersonate)'\s*=>\s*'([\d.]+)'/;
     # perl itself is spelled MIN_PERL_VERSION in Makefile.PL and `requires
     # 'perl'` in the cpanfile -- the same floor under two names.
     $mkver{perl} = $1 if $mk =~ /MIN_PERL_VERSION\s*=>\s*'?([\d._]+)'?/;

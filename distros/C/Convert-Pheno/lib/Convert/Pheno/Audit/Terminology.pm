@@ -74,6 +74,7 @@ sub new {
         },
         action_counts => { map { $_ => 0 } @REVIEW_ACTIONS },
         preview_rows => { map { $_ => [] } @REVIEW_ACTIONS },
+        review_focus => $arg{review_focus},
         total_rows   => 0,
     }, $class;
 
@@ -95,7 +96,7 @@ sub columns {
 }
 
 sub write_row {
-    my ( $self, $row ) = @_;
+    my ( $self, $row, $check, $concept_id ) = @_;
     die "A terminology audit row must be a hash reference\n"
       unless ref $row eq 'HASH';
 
@@ -112,9 +113,32 @@ sub write_row {
     my $action   = $output_row{review_action};
     $self->{counts}{$category}++;
     $self->{action_counts}{$action}++;
-    if ( @{ $self->{preview_rows}{$action} } < PREVIEW_ROWS_PER_ACTION ) {
-        push @{ $self->{preview_rows}{$action} },
-          { map { $_ => $output_row{$_} } @COLUMNS };
+    my $preview = $self->{preview_rows}{$action};
+    my $revisited;
+    if ($self->{review_focus} && $action eq 'keep' && defined $output_row{row}) {
+        my $fields = $self->{review_focus}{$output_row{row}};
+        my $field = $fields && $fields->{$output_row{source_field} // ''};
+        $revisited = $field && $field->{$output_row{ontology} // ''};
+        # Retain previously flagged decisions in the bounded preview. Neither
+        # the full audit nor its counts change when we evict a preview row.
+        if ($revisited && @$preview >= PREVIEW_ROWS_PER_ACTION) {
+            for (my $i = $#$preview; $i >= 0; --$i) {
+                next if $preview->[$i]{revisited};
+                splice @$preview, $i, 1;
+                last;
+            }
+        }
+    }
+    if ( @$preview < PREVIEW_ROWS_PER_ACTION ) {
+        # Keep the originating check with the decision through regrouping by
+        # action. Neither the workbook nor the aggregate report contains links.
+        my $item = { row => { map { $_ => $output_row{$_} } @COLUMNS } };
+        $item->{row}{source_value_note} = $output_row{source_value_note}
+          if $output_row{source_value_note};
+        $item->{check} = $check if $check;
+        $item->{concept_id} = $concept_id if $check && defined $concept_id;
+        $item->{revisited} = 1 if $revisited;
+        push @$preview, $item;
     }
     $self->{total_rows}++;
     return 1;
@@ -123,13 +147,20 @@ sub write_row {
 sub review {
     my ($self) = @_;
     my @rows = map { @{ $self->{preview_rows}{$_} } } @REVIEW_ACTIONS;
+    my @links;
+    for my $i ( 0 .. $#rows ) {
+        my $item = $rows[$i];
+        next unless $item->{check};
+        push @links, { index => $i, check => $item->{check}, concept_id => $item->{concept_id} };
+    }
     my %settings = map { $_ => $self->{config}{$_} }
       qw(search text_similarity_method min_text_similarity_score levenshtein_weight);
 
     return {
         total_decisions          => $self->{total_rows},
         counts                   => { %{ $self->{action_counts} } },
-        rows                     => \@rows,
+        rows                     => [ map { $_->{row} } @rows ],
+        ( @links ? (report_checks => \@links) : () ),
         preview_rows             => scalar @rows,
         preview_limit_per_action => PREVIEW_ROWS_PER_ACTION,
         truncated                => $self->{total_rows} > @rows ? 1 : 0,
@@ -295,10 +326,15 @@ sub _write_xlsx_row {
 
     my $worksheet = $self->{audit_worksheet};
     my $xlsx_row = $self->{next_xlsx_row};
+    my $note_column = length($row->{source_label} // '') ? 'source_label' : 'source_value';
 
     for my $index ( 0 .. $#COLUMNS ) {
         my $column = $COLUMNS[$index];
         my $value = $row->{$column};
+        # A note belongs to the displayed label, not to the underlying term.
+        if ( $row->{source_value_note} && $column eq $note_column ) {
+            $worksheet->write_comment( $xlsx_row, $index, $row->{source_value_note} );
+        }
         next unless defined $value && length $value;
 
         if ( $NUMERIC_COLUMN{$column} && _is_number($value) ) {

@@ -5,10 +5,10 @@ use warnings;
 
 # The offline fallback, not a pin: an install must not fail because npm is
 # unreachable. See ALIEN_TDLIB_VERSION in the POD for how a release is chosen.
-our $FALLBACK_NPM     = '0.1008066.0';
-our $FALLBACK_VERSION = '1.8.66';
-our $FALLBACK_COMMIT  = '022d60202e446ad1287b9fb68e687c8a0760788b';
-our $FALLBACK_SHA256  = 'b0837cd880a6de8d45abdfd5024fe0f042c100eb5f241a5f185ba65579acfc32';
+our $FALLBACK_NPM     = '0.1008072.0';
+our $FALLBACK_VERSION = '1.8.72';
+our $FALLBACK_COMMIT  = 'ba53e6aefe05047ca11c476bfad519c5d580e7d5';
+our $FALLBACK_SHA256  = '5f0ef198035fc81643201d31885194f5bc12fc68a955242887fd81bce249d14c';
 
 # The oldest TDLib whose wire shapes this family has been checked against.
 our $MIN_VERSION = '1.8.66';

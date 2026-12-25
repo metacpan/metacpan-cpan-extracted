@@ -3,52 +3,45 @@ package Convert::Pheno::OMOP::Definitions;
 use strict;
 use warnings;
 use Exporter 'import';
+use Convert::Pheno::Operations qw(version_option);
+our @EXPORT_OK = qw(omop_integer_id omop_calendar_date MAX_OMOP_INTEGER omop_headers_for omop_55_columns
+    measurement_operator measurement_operator_id);
 our @EXPORT =
-  qw($omop_version $omop_main_table @omop_array_tables @omop_essential_tables @omop_supported_tables @stream_ram_memory_tables $omop_headers);
+  qw(@omop_array_tables @omop_essential_tables @omop_supported_tables @stream_ram_memory_tables);
 
-# NB: Direct export w/o encapsulation in subroutine
+use constant MAX_OMOP_INTEGER => 2_147_483_647;
 
-our $omop_version    = 'v5.4';
-our $omop_main_table = {
-    'v5.4' => [
-        qw(
-          PERSON
-          OBSERVATION_PERIOD
-          VISIT_OCCURRENCE
-          VISIT_DETAIL
-          CONDITION_OCCURRENCE
-          DRUG_EXPOSURE
-          PROCEDURE_OCCURRENCE
-          DEVICE_EXPOSURE
-          MEASUREMENT
-          OBSERVATION
-          NOTE
-          NOTE_NLP
-          SPECIMEN
-          FACT_RELATIONSHIP
-          SURVEY_CONDUCT
-        )
-    ],
-    'v6' => [
-        qw(
-          PERSON
-          OBSERVATION_PERIOD
-          VISIT_OCCURRENCE
-          VISIT_DETAIL
-          CONDITION_OCCURRENCE
-          DRUG_EXPOSURE
-          PROCEDURE_OCCURRENCE
-          DEVICE_EXPOSURE
-          MEASUREMENT
-          OBSERVATION
-          DEATH
-          NOTE
-          NOTE_NLP
-          SPECIMEN
-          FACT_RELATIONSHIP
-        )
-    ]
-};
+# OMOP "Meas Value Operator" concepts qualify the reported result, not
+# the laboratory's reference range. Keep a single mapping for both directions.
+my %operator = (4171756 => '<', 4171754 => '<=', 4172703 => '=', 4171755 => '>=', 4172704 => '>');
+my %operator_id = map { $operator{$_} => 0 + $_ } keys %operator;
+
+sub measurement_operator {
+    # Hash keys stringify their argument. Do not change the original OMOP row.
+    my ($id) = @_;
+    return $operator{$id // ''};
+}
+
+sub measurement_operator_id {
+    my ($symbol) = @_;
+    return $operator_id{$symbol // ''};
+}
+
+sub omop_integer_id {
+    my ($id) = @_;
+    # Only reuse an ID if converting to a signed CDM integer is lossless.
+    # For example, "001", "1.0" and "1e0" are distinct from "1".
+    return undef unless defined $id && !ref $id && $id =~ /\A(?:0|-?[1-9][0-9]{0,9})\z/;
+    return undef if $id > MAX_OMOP_INTEGER || $id < -2_147_483_648;
+    return 0 + $id;
+}
+
+sub omop_calendar_date {
+    my ($moment) = @_;
+    return undef unless defined $moment && !ref($moment)
+        && $moment =~ /\A(\d{4}-\d{2}-\d{2})(?:T|\s|\z)/;
+    return $1;
+}
 
 our @omop_array_tables = qw(
   MEASUREMENT
@@ -73,10 +66,15 @@ our @omop_essential_tables = qw(
 
 our @omop_supported_tables = (
     @omop_essential_tables,
-    qw(SPECIMEN)
+    qw(SPECIMEN CDM_SOURCE)
 );
 
-our $omop_headers = {
+my $headers54 = {
+    "CDM_SOURCE" => [qw(
+        cdm_source_name cdm_source_abbreviation cdm_holder source_description
+        source_documentation_reference cdm_etl_reference source_release_date
+        cdm_release_date cdm_version cdm_version_concept_id vocabulary_version
+    )],
     "CONCEPT" => [
         'concept_id',
         'concept_name',
@@ -245,7 +243,8 @@ our $omop_headers = {
         'visit_end_datetime',
         'visit_type_concept_id',
         'provider_id',
-        'care_site_idvisit_source_value',
+        'care_site_id',
+        'visit_source_value',
         'visit_source_concept_id',
         'admitted_from_concept_id',
         'admitted_from_source_value',
@@ -255,4 +254,36 @@ our $omop_headers = {
     ],
 };
 
-our @stream_ram_memory_tables = qw/CONCEPT PERSON VISIT_OCCURRENCE/;
+our @stream_ram_memory_tables = qw/CONCEPT PERSON VISIT_OCCURRENCE CDM_SOURCE/;
+
+# OHDSI 5.5 adds optional columns to these four supported tables. Keep the
+# insertion points explicit: CSV column order follows the published DDL.
+my %after = (
+    CDM_SOURCE => { source_release_date => ['cdm_release_identifier'] },
+    MEASUREMENT => { value_source_value => ['value_as_source_concept_id'] },
+    OBSERVATION => {
+        value_as_concept_id => ['value_as_date'],
+        unit_source_value   => ['unit_source_concept_id'],
+        value_source_value  => ['value_as_source_concept_id'],
+    },
+    SPECIMEN => { disease_status_source_value => [qw(visit_occurrence_id visit_detail_id)] },
+);
+my %headers55 = %$headers54;
+my %added;
+for my $table (keys %after) {
+    $headers55{$table} = [ map { $_, @{ $after{$table}{$_} || [] } } @{ $headers54->{$table} } ];
+    $added{$table} = [ sort map { @$_ } values %{ $after{$table} } ];
+}
+
+sub omop_55_columns {
+    return $added{$_[0]} || [];
+}
+
+sub omop_headers_for {
+    my $version = $_[0] // version_option('omop', 'output_version')->{default};
+    return $headers54 if $version eq '5.4';
+    return \%headers55 if $version eq '5.5';
+    die "Unsupported OMOP output version <$version>\n";
+}
+
+1;

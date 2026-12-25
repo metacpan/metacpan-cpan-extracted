@@ -1,5 +1,5 @@
-Crypt-PK-ECC-Schnorr version 0.01
-================================
+Crypt-PK-ECC-Schnorr version 0.02
+=================================
 
 The README is used to introduce the module and provide instructions on
 how to install the module, any machine dependencies it may have (for
@@ -33,7 +33,7 @@ COPYRIGHT AND LICENCE
 
 Put the correct copyright and licence information here.
 
-Copyright (C) 2022 by Pavel Gulchuk
+Copyright (C) 2022-2026 by Pavel Gulchuk
 
 This library is free software; you can redistribute it and/or modify
 it under the same terms as Perl itself, either Perl version 5.16.3 or,

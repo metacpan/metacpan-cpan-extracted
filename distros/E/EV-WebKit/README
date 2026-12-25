@@ -528,19 +528,21 @@ CONSTRUCTOR
         the browser through it: the proxy terminates WebKit's TLS locally
         and re-originates each request as the matching real browser via
         "libcurl-impersonate". The curl target is derived from the profile
-        ("windows-chrome" -> "chrome150", "macos-safari" -> "safari26_0",
-        "iphone-safari" -> "safari26_0_ios", "windows-firefox" ->
-        "firefox147", "pixel-chrome" -> "chrome131_android"); pass a string
-        to override it.
+        ("windows-chrome" -> "chrome154", "macos-safari" -> "safari270",
+        "iphone-safari" -> "safari270_ios", "windows-firefox" ->
+        "firefox160", "pixel-chrome" -> "chrome131_android"); pass a string
+        to override it. A target the installed "libcurl-impersonate" does
+        not know croaks here; the built-in ones need Alien::curlimpersonate
+        0.05.
 
-        "pixel-chrome" stays on Chrome 131 where the others track current
-        stable, because "chrome131_android" is the newest Android target
-        "libcurl-impersonate" ships and a profile must not claim a browser
-        its TLS cannot back.
+        Each profile claims the newest browser version "libcurl-impersonate"
+        has a target for, which can lag that browser's own stable release: a
+        profile must not claim a browser its TLS cannot back. That is why
+        "pixel-chrome" stays on Chrome 131, the newest Android target.
 
         The profile's identity headers (User-Agent + "Sec-CH-UA") are forced
         over the curl target's defaults, so even a Windows profile is
-        coherent on the (macOS-built) "chrome150" target -- Windows and
+        coherent on the (macOS-built) "chrome154" target -- Windows and
         macOS Chrome share the same TLS/HTTP2, so only the header values
         differ. WebKit is told to accept the proxy's self-signed cert
         (set_tls_errors_policy('ignore')); this is safe because the
@@ -1594,13 +1596,13 @@ METHODS
     "undef".
 
    network_fingerprint
-        my $target = $b->network_fingerprint;   # e.g. 'chrome131', or undef
+        my $target = $b->network_fingerprint;   # e.g. 'chrome154', or undef
 
     The active curl-impersonate target, or "undef" when the in-process proxy
     is not running. Note that "on_request"/"on_response" start that proxy
-    too, and it always re-originates, so this reports a target ("chrome131"
-    by default) under those options as well -- see the "network_fingerprint"
-    constructor option above.
+    too, and it always re-originates, so this reports a target
+    ("windows-chrome"'s by default) under those options as well -- see the
+    "network_fingerprint" constructor option above.
 
    proxy_port
         my $port = $b->proxy_port;   # or undef

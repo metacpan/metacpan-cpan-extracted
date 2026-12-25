@@ -23,18 +23,22 @@ inside the file must match it.
       "name":      "wedding",
       "title":     "Wedding days",
       "summary":   "Which weekday to marry on.",
+      "about":     "A few short paragraphs ...",
       "region":    "England, Ireland, United States",
       "era":       "in print by 1906",
       "cycle":     "weekday",
       "rows":      { "monday": "Monday for wealth", ... },
       "full_text": "Monday for wealth,\nTuesday for health, ...",
       "notes":     "Wording differs between sources; see variants.",
-      "sources":   [ { "url": "https://...", "grade": "B", "note": "..." } ],
-      "verified":  true
+      "sources":   [ { "url": "https://...", "grade": "B", "opened": true, "note": "..." } ],
+      "verified":  true,
+      "examples":  [ { "date": "2026-12-23", "text": "Wednesday the best day of all" } ]
     }
 
-C<name>, C<title>, C<rows> and C<sources> are required. Everything else is
-optional. A key the format does not know is an error, so a misspelling is
+C<name>, C<title>, C<rows> and C<sources> are required for a file to load.
+A tradition that ships also needs C<summary>, C<about> and C<examples>, and
+a C<grade>, C<opened> and C<note> on every source (see L</DOCUMENTATION>).
+Everything else is optional. A key the format does not know is an error, so a misspelling is
 caught when the file loads. L<Date::DayOfWeek::Lore/The file format> is the
 full reference.
 
@@ -124,7 +128,7 @@ have empty C<rows>. Conditions work on the weekday cycle only.
 C<lore( ..., variant =E<gt> 'baltimore' )> reads the variant's rows
 instead of the main ones. A variant has its own complete C<rows> (they do
 not fall back to the main rows), and may have its own C<title>,
-C<summary>, C<sources>, C<notes> and C<verified>.
+C<summary>, C<full_text>, C<sources>, C<notes> and C<verified>.
 
 =item Partial coverage
 
@@ -183,6 +187,58 @@ label; settle those before the tradition ships.
 Do not correct or "improve" the wording of a rhyme. Old spellings and
 grammar stay as the source has them.
 
+=head1 DOCUMENTATION
+
+Every tradition that ships is documented where it lives, and every source
+found is cited, reliable or not. The data file carries all of it, and the
+tests check it.
+
+=over 4
+
+=item summary
+
+One sentence.
+
+=item about
+
+A few short paragraphs, separated by a blank line: what the tradition is,
+where and when it is recorded, how the day is counted (from 1 March, or by
+the hour of birth), what the variants are, and what is known of its
+origin. Plain prose. No claim without a source.
+
+=item examples
+
+A list of dates with the text C<lore()> gives for each. At least one per
+tradition, one per variant, and one per value of every option:
+
+    "examples": [
+      { "date": "2026-12-25", "text": "Friday's child is loving and giving." },
+      { "date": "2026-12-25", "options": { "sex": "f" }, "text": "Afua" },
+      { "date": "2026-12-21", "variant": "massachusetts", "text": "..." }
+    ]
+
+The tests run every example through C<lore()>, so the documentation cannot
+drift from the data. Use dates in December 2026 or later where you can.
+
+=item sources
+
+Cite every source found, even an unreliable one. Each source has a
+C<grade>, an C<opened> and a C<note>. C<opened> is true only if the page or
+book was read; false if it was seen in a search result or quoted by someone
+else. The C<note> says what the source supports (which rows, which variant)
+and, if it is weak, why: no source of its own, a later retelling, it
+disagrees with another source.
+
+=back
+
+Each tradition gets a POD page, C<lib/Date/DayOfWeek/Lore/Name.pod>
+(L<Date::DayOfWeek::Lore::Birthday> is one), built from the data file by
+C<tools/lore-pod --write>. Do not edit a page by hand. A test fails if a
+page is missing or out of date. The page shows the examples as its
+SYNOPSIS, the about as its DESCRIPTION, the text, the days, the options and
+variants, and every source with its grade, whether it was opened, and its
+note.
+
 =head1 TEXT, SCRIPTS AND TRANSLATIONS
 
 Files are UTF-8. For a tradition not in English, give the original text
@@ -229,7 +285,9 @@ suite stays green. Commit.
 
 Write C<lib/Date/DayOfWeek/Lore/E<lt>nameE<gt>.json>. Add it to
 F<MANIFEST> and to the list in L<Date::DayOfWeek::Lore/Traditions in this
-distribution>. Remove the C<TODO>. Run C<prove -Ilib t/ t/lore/>. Commit,
+distribution>. Fill in C<summary>, C<about>, C<examples> and the graded
+sources (L</DOCUMENTATION>), run C<tools/lore-pod --write>, and add the page
+to F<MANIFEST>. Remove the C<TODO>. Run C<prove -Ilib t/ t/lore/>. Commit,
 with C<Fixes #N> for the ticket.
 
 =back

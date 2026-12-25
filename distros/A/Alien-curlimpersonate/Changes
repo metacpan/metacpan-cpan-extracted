@@ -1,5 +1,9 @@
 Revision history for Alien-curlimpersonate
 
+0.05  2026-12-24
+    - Build curl-impersonate v2.5.0, with a brotli security update.
+    - Build with an installed CMake 4.
+
 0.04  2026-10-16
     - Build curl-impersonate v2.3.0 with curl 8.23.0 and c-ares.
     - Preserve upstream version information in mirrored builds.

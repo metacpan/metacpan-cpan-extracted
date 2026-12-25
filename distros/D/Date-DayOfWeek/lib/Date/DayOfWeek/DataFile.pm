@@ -8,7 +8,7 @@ use JSON::PP ();
 require Exporter;
 our @ISA       = qw(Exporter);
 our @EXPORT_OK = qw( find_data_files read_data_file );
-our $VERSION   = '2.000';
+our $VERSION   = '2.032';
 
 our @CARP_NOT = qw( Date::DayOfWeek::Lore Date::DayOfWeek::Cycle );
 

@@ -85,6 +85,8 @@ sub s_ { return summary(@_, return_only => 1, color => 0) }
 	my $txt = s_($hoa, nrows => 2);
 	like $txt, qr/# summary: 5 rows x 7 cols\s+\(showing 2 rows\)/, 'banner shows the cap';
 	like $txt, qr/# \.\.\. 3 more rows/, 'a "... N more rows" note is appended';
+	# the banner and the note come from nrows itself; count the rows shown
+	is_deeply [ $txt =~ /^(k\d+)\s/mg ], [ 'k1', 'k2' ], 'exactly the first nrows series are shown';
 }
 
 # colour: escapes appear only when colour is on

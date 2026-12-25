@@ -21,7 +21,7 @@ WriteMakefile(
         # against max_response_size, where 9.54 counted the compressed ones, so
         # it is what bounds a JSON answer.
         'Mojolicious' => '9.55',
-        # Mojolicious makes TLS optional; the API is HTTPS only, so we do not.
+        # Mojolicious makes TLS optional; the default base URL is HTTPS, so we do not.
         'IO::Socket::SSL' => '2.009',
         # The PKCE verifier's random bytes, which core perl has no secure source
         # for. IO::Socket::SSL 2.009 already requires this version.

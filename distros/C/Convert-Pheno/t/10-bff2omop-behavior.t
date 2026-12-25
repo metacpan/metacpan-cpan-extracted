@@ -11,6 +11,33 @@ use Convert::Pheno::BFF::ToOMOP qw(do_bff2omop);
 use File::Temp qw(tempdir);
 use Test::ConvertPheno qw(build_convert test_ohdsi_db_dir);
 
+subtest 'explicitly excluded diagnoses are not OMOP conditions, even without reporting' => sub {
+    my $pxf = [{
+        id => 'packet', subject => {id => 'example', sex => 'FEMALE'},
+        diseases => [{term => {id => 'SNOMED:195967001', label => 'Asthma'}, excluded => JSON::PP::true}],
+    }];
+    my $bff = build_convert(method => 'pxf2bff', in_textfile => 0, data => $pxf)->pxf2bff;
+    ok( $bff->[0]{diseases}[0]{excluded}, 'Beacon preserves the Phenopacket exclusion' );
+
+    my $fhir = {resourceType => 'Bundle', type => 'collection', entry => [
+        {resource => {resourceType => 'Patient', id => 'example', gender => 'female'}},
+        map { +{resource => {
+            resourceType => 'Condition', subject => {reference => 'Patient/example'},
+            code => {text => 'Asthma'}, verificationStatus => {coding => [{code => $_}]},
+        } } } qw(refuted entered-in-error)
+    ]};
+    for my $case ( ['pxf2omop', $pxf], ['fhir2omop', $fhir] ) {
+        my ($method, $data) = @$case;
+        my $convert = build_convert(
+            method => $method, data => $data, in_textfile => 0,
+            ohdsi_db => 1, path_to_ohdsi_db => test_ohdsi_db_dir(),
+        );
+        my $tables = $convert->$method;
+        is( scalar @{ $tables->{PERSON} }, 1, "$method retains the person" );
+        is( scalar @{ $tables->{CONDITION_OCCURRENCE} || [] }, 0, "$method omits refuted diagnoses" );
+    }
+};
+
 subtest 'Phenopacket onset timestamps and sub-year ages reach OMOP without a birth date' => sub {
     my $convert = build_convert(
         method           => 'pxf2omop',
@@ -26,8 +53,9 @@ subtest 'Phenopacket onset timestamps and sub-year ages reach OMOP without a bir
         }],
     );
     my $tables;
-    warning_like { $tables = $convert->pxf2omop } qr/Unsupported duration format: P9M/,
-      'unsupported age is reported';
+    warnings_like { $tables = $convert->pxf2omop }
+      [ qr/Unsupported duration format: P9M/, qr/New OMOP person_id values assigned: 1\b/ ],
+      'reports both the unsupported age and the assigned person ID';
     is_deeply( [ map { $_->{observation_date} } @{ $tables->{OBSERVATION} } ],
         ['2021-02-01', '1900-01-01'], 'keeps the timestamp date and defaults only the unsupported age' );
 };

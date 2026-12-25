@@ -1,0 +1,124 @@
+#!/usr/bin/perl
+use strict;
+use warnings;
+use FindBin;
+use lib "$FindBin::Bin", "$FindBin::Bin/../lib";
+use File::Spec;
+use Getopt::Long qw( GetOptions );
+use Pod::Usage qw( pod2usage );
+use Date::DayOfWeek::DataFile qw( read_data_file );
+use Date::DayOfWeek::Lore qw( validate_lore );
+use LorePod;
+
+my ( $write, $check, $help, $lib ) = ( 0, 0, 0, File::Spec->catdir( $FindBin::Bin, '..', 'lib' ) );
+GetOptions(
+    'write'  => \$write,
+    'check'  => \$check,
+    'lib=s'  => \$lib,
+    'help|h' => \$help,
+) or pod2usage(2);
+pod2usage( -verbose => 1, -exitval => 0, -output => \*STDOUT ) if $help;
+pod2usage( -message => 'Use --write or --check.', -exitval => 2 ) unless $write || $check;
+pod2usage( -message => '--write and --check do not go together.', -exitval => 2 ) if $write && $check;
+
+my $dir = File::Spec->catdir( $lib, 'Date', 'DayOfWeek', 'Lore' );
+pod2usage( -message => "lore-pod: $lib has no Date/DayOfWeek/Lore directory.", -exitval => 2 ) unless -d $dir;
+
+opendir my $dh, $dir or do { print STDERR "lore-pod: cannot read $dir: $!\n"; exit 2 };  # uncoverable branch true
+my @names = sort map { /^([a-z0-9_]+)\.json$/ ? $1 : () } readdir $dh;
+closedir $dh;
+
+# Read and render everything first, so a broken file stops the run before
+# any page is written.
+my %page;
+for my $name (@names) {
+    my $path = File::Spec->catfile( $dir, "$name.json" );
+    my $data = eval { read_data_file($path) };
+    if ( !$data ) {
+        ( my $why = $@ ) =~ s/ at \S+ line \d+\.?\n?\z//;
+        print STDERR "lore-pod: $why\n";
+        exit 2;
+    }
+    eval { validate_lore( $data, "$name.json", $name ); 1 } or do {
+        ( my $why = $@ ) =~ s/ at \S+ line \d+\.?\n?\z//;
+        print STDERR "lore-pod: $why\n";
+        exit 2;
+    };
+    $page{$name} = LorePod::render($data);
+}
+
+my $stale = 0;
+for my $name (@names) {
+    my $file = LorePod::pod_file( $lib, $name );
+    my $have;
+    if ( open my $fh, '<:utf8', $file ) {
+        local $/;
+        $have = <$fh>;
+        close $fh;
+    }
+    my $current = defined $have && $have eq $page{$name};
+    next if $current;
+    my $base = ( File::Spec->splitpath($file) )[2];
+    if ($check) {
+        print( ( defined $have ? "$base is out of date" : "$base is missing" ) . "\n" );
+        $stale++;
+        next;
+    }
+    my $ok = open my $out, '>:utf8', $file;
+    $ok &&= print {$out} $page{$name};
+    $ok &&= close $out;    # uncoverable branch false
+    if ( !$ok ) {
+        print STDERR "lore-pod: cannot write $file: $!\n";
+        exit 2;
+    }
+    print "wrote $base\n";
+}
+exit( $stale ? 1 : 0 );
+
+__END__
+
+=head1 NAME
+
+lore-pod - build the POD page for every tradition from its data file
+
+=head1 SYNOPSIS
+
+  tools/lore-pod --write            # write or update every page
+  tools/lore-pod --check            # list pages that are missing or out of date
+  tools/lore-pod --check --lib DIR  # another lib directory
+
+=head1 DESCRIPTION
+
+Every tradition in C<lib/Date/DayOfWeek/Lore/NAME.json> has a page,
+C<lib/Date/DayOfWeek/Lore/Name.pod>, so that C<perldoc> and MetaCPAN show
+it. The page is made from the data file and nothing else. Do not edit it
+by hand: change the data file and run C<tools/lore-pod --write>.
+
+=head1 OPTIONS
+
+=over 4
+
+=item B<--write>
+
+Write every page that is missing or changed, and say which.
+
+=item B<--check>
+
+List the pages that are missing or out of date. Exit 1 if there are any.
+The test suite does the same check.
+
+=item B<--lib> DIR
+
+The lib directory that holds C<Date/DayOfWeek/Lore>. The default is the
+C<lib> next to C<tools>.
+
+=item B<-h>, B<--help>
+
+Print this message.
+
+=back
+
+Exit status: 0 for success, 1 if C<--check> found a page missing or out of
+date, 2 for bad usage or a data file that is broken.
+
+=cut

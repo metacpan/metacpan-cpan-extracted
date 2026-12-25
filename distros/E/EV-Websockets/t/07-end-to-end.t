@@ -3,6 +3,7 @@ use warnings;
 use Test::More;
 use EV;
 use EV::Websockets;
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)}; # ignore ambient proxy env (tests use localhost)
 
 # Pure EV::Websockets E2E test (Native Client & Native Listener)
 

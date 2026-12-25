@@ -3,7 +3,7 @@ use strict;
 use warnings;
 use parent 'Alien::Base';
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 sub has_extensions {
     my ($class) = @_;

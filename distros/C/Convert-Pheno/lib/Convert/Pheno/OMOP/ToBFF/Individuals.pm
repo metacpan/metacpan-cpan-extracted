@@ -6,18 +6,18 @@ use autodie;
 use feature qw(say);
 
 use Exporter 'import';
-use Convert::Pheno::OMOP::Definitions;
+use Convert::Pheno::OMOP::Definitions qw(measurement_operator);
 use Convert::Pheno::Utils::Default qw(get_defaults);
+use Convert::Pheno::Utils::Scalar qw(quantity_value);
 use Convert::Pheno::Mapping::Shared;
+use Convert::Pheno::Audit::OMOP qw(check_beacon_event check_beacon_term count_beacon_events skip_beacon_events);
+use Convert::Pheno::Emit::OMOP qw(omop_stream_person_written);
 
 our @EXPORT_OK = qw(map_participant);
 
 my $DEFAULT = get_defaults();
 
 use constant DEVEL_MODE => 0;
-
-# Initialize global hash for seen_individual entries in --stream
-my %seen_individual = ();
 
 sub map_participant {
     my ( $self, $participant ) = @_;
@@ -27,19 +27,51 @@ sub map_participant {
     my $individual = {};
     my $person     = $participant->{PERSON};
 
-    return unless defined $person->{gender_concept_id};
+    local $self->{_report} = $self->{_report};
+    my $report = $self->{_report};
+    my $source = $self->{stream} ? 'Person fragments' : 'PERSON';
+    unless (defined $person->{gender_concept_id}) {
+        if ($report) {
+            my $has_person = defined $person->{person_id};
+            my $reason = $has_person ? 'Missing gender_concept_id' : 'No matching PERSON row';
+            $report->records( $source, 'individuals', 1, 0, skipped => 1, note => $reason )
+              if $has_person || $self->{stream};
+            skip_beacon_events( $report, $participant, $reason );
+        }
+        return;
+    }
 
-    _map_person( $self, $participant, $individual, $ohdsi_dict, $person );
+    # The multi-entity stream writer emits only the first fragment per ID.
+    # Still build the person for biosample linkage, but do not count fields
+    # from a later fragment as written or keep a second set of person IDs.
+    if ( $report && $self->{stream} && omop_stream_person_written( $self, $person->{person_id} ) ) {
+        my $reason = 'Multi-entity stream already wrote this individual';
+        $report->records( $source, 'individuals', 1, 0, excluded => 1, note => $reason );
+        skip_beacon_events( $report, $participant, $reason, 1 );
+        $report = $self->{_report} = undef;
+    }
+
+    my $country = _map_person( $self, $participant, $individual, $ohdsi_dict, $person );
     _map_diseases( $self, $participant, $individual, $person, $ohdsi_dict );
     _map_exposures( $self, $participant, $individual, $person, $ohdsi_dict );
-    _map_phenotypicFeatures( $self, $participant, $individual, $person, $ohdsi_dict );
+    _map_phenotypicFeatures( $self, $participant, $individual, $person, $ohdsi_dict, $country );
     _map_interventionsOrProcedures( $self, $participant, $individual, $person, $ohdsi_dict );
-    _map_measures( $self, $participant, $individual, $person, $ohdsi_dict );
+    _map_measurements( $self, $participant, $individual, $person, $ohdsi_dict );
     _map_treatments( $self, $participant, $individual, $person, $ohdsi_dict );
 
-    return ( $self->{stream} && avoid_seen_individuals($individual) )
-      ? undef
-      : $individual;
+    if ( $self->{stream} && _repeated_person_fragment( $self, $individual ) ) {
+        $report->records( $source, 'individuals', 1, 0,
+            excluded => 1, note => 'Repeated person-only fragments omitted' ) if $report;
+        return;
+    }
+    if ($report) {
+        $report->records( $source, 'individuals', 1, 1 );
+        $report->copied( 'PERSON.person_id', 'individuals.id', $person->{person_id}, $individual->{id} );
+        check_beacon_term( $report, 'PERSON.gender_concept_id', 'individuals.sex',
+            $person->{gender_concept_id}, $individual->{sex} );
+        count_beacon_events( $report, $participant, $individual );
+    }
+    return $individual;
 }
 
 sub _map_person {
@@ -105,6 +137,7 @@ sub _map_person {
             self     => $self
         }
     ) if $sex;
+    return defined $geographic_origin;
 }
 
 sub _map_geographic_origin_from_country_of_birth {
@@ -259,6 +292,7 @@ sub _map_diseases {
                 $disease->{_visit} = $visit if defined $visit;
             }
 
+            check_beacon_event( $self, 'diseases', $field, $disease, $individual ) if $self->{_report};
             push @{ $individual->{diseases} }, $disease;
         }
     }
@@ -311,18 +345,20 @@ sub _map_exposures {
               : $DEFAULT->{ontology_term};
 
             $exposure->{unit} = $unit;
-            $exposure->{value} =
-              $field->{value_as_number} eq '\\N'
-              ? -1
-              : $field->{value_as_number} + 0;
+            $exposure->{value} = quantity_value( $field->{value_as_number}, 'OBSERVATION.value_as_number' )
+              // $DEFAULT->{value};
 
+            if ( $self->{_report} ) {
+                $self->{_report}->records( 'OBSERVATION', 'exposures', 1, 1 );
+                check_beacon_event( $self, 'exposures', $field, $exposure, $individual );
+            }
             push @{ $individual->{exposures} }, $exposure;
         }
     }
 }
 
 sub _map_phenotypicFeatures {
-    my ( $self, $participant, $individual, $person, $ohdsi_dict ) = @_;
+    my ( $self, $participant, $individual, $person, $ohdsi_dict, $country ) = @_;
     my $table = 'OBSERVATION';
 
     if ( defined $participant->{$table} ) {
@@ -331,7 +367,13 @@ sub _map_phenotypicFeatures {
         for my $field ( @{ $participant->{$table} } ) {
             my $field_observation_concept_id = $field->{observation_concept_id};
             next if exists $self->{exposures}{$field_observation_concept_id};
-            next if _is_country_of_birth_observation( $self, $field, $ohdsi_dict );
+            if ( _is_country_of_birth_observation( $self, $field, $ohdsi_dict ) ) {
+                $self->{_report}->records( 'OBSERVATION', 'geographicOrigin', 1, $country ? 1 : 0,
+                    skipped => $country ? 0 : 1,
+                    note => 'At most one country of birth per individual' ) if $self->{_report};
+                $country = 0;
+                next;
+            }
 
             my $phenotypicFeature;
 
@@ -367,6 +409,10 @@ sub _map_phenotypicFeatures {
                 $phenotypicFeature->{_visit} = $visit if defined $visit;
             }
 
+            if ( $self->{_report} ) {
+                $self->{_report}->records( 'OBSERVATION', 'phenotypicFeatures', 1, 1 );
+                check_beacon_event( $self, 'phenotypicFeatures', $field, $phenotypicFeature, $individual );
+            }
             push @{ $individual->{phenotypicFeatures} }, $phenotypicFeature;
         }
     }
@@ -417,23 +463,18 @@ sub _map_interventionsOrProcedures {
                 $intervention->{_visit} = $visit if defined $visit;
             }
 
+            check_beacon_event( $self, 'interventionsOrProcedures', $field, $intervention, $individual ) if $self->{_report};
             push @{ $individual->{interventionsOrProcedures} }, $intervention;
         }
     }
 }
 
-sub _map_measures {
+sub _map_measurements {
     my ( $self, $participant, $individual, $person, $ohdsi_dict ) = @_;
     my $table = 'MEASUREMENT';
 
     if ( defined $participant->{$table} ) {
         for my $field ( @{ $participant->{$table} } ) {
-            $field->{unit_concept_id}             = 18753   if DEVEL_MODE;
-            $field->{value_as_number}             = 20      if DEVEL_MODE;
-            $field->{operator_concept_id}         = 4172756 if DEVEL_MODE;
-            $field->{measurement_type_concept_id} = 4024958 if DEVEL_MODE;
-            $field->{value_as_concept_id}         = 18753   if DEVEL_MODE;
-
             my $measure;
 
             if ( $field->{measurement_concept_id} ) {
@@ -452,12 +493,13 @@ sub _map_measures {
 
             $measure->{date} = $field->{measurement_date};
 
+            my $unit_id = $field->{unit_concept_id};
             my $unit =
-              $field->{unit_concept_id}
+              $unit_id && $unit_id ne '\N'
               ? map2ohdsi(
                 {
                     ohdsi_dict => $ohdsi_dict,
-                    concept_id => $field->{unit_concept_id},
+                    concept_id => $unit_id,
                     self       => $self
                 }
               )
@@ -467,38 +509,33 @@ sub _map_measures {
               };
 
             my $measurement_value;
+            my $value_id = $field->{value_as_concept_id};
 
-            if ( $field->{value_as_concept_id} ) {
+            if ( $value_id && $value_id ne '\N' ) {
                 $measurement_value = map2ohdsi(
                     {
                         ohdsi_dict => $ohdsi_dict,
-                        concept_id => $field->{value_as_concept_id},
+                        concept_id => $value_id,
                         self       => $self
                     }
                 );
             }
             else {
-                if ( $field->{value_as_number} eq '\\N' ) {
+                my $number = quantity_value( $field->{value_as_number}, 'MEASUREMENT.value_as_number' );
+                if ( !defined $number ) {
                     $measurement_value = { quantity => $DEFAULT->{quantity} };
                 }
                 else {
-                    $measurement_value = {
-                        quantity => {
-                            unit           => $unit,
-                            value          => $field->{value_as_number},
-                            referenceRange => $field->{operator_concept_id}
-                            ? map_operator_concept_id(
-                                {
-                                    operator_concept_id =>
-                                      $field->{operator_concept_id},
-                                    value_as_number =>
-                                      $field->{value_as_number},
-                                    unit => $unit
-                                }
-                              )
-                            : undef
-                        }
-                    };
+                    my $operator = measurement_operator($field->{operator_concept_id});
+                    $measure->{_operator} = $operator if defined $operator;
+                    my $quantity = { unit => $unit, value => $number };
+                    my %range;
+                    for my $bound (qw(low high)) {
+                        my $v = quantity_value($field->{"range_$bound"}, "MEASUREMENT.range_$bound");
+                        $range{$bound} = $v if defined $v;
+                    }
+                    $quantity->{referenceRange} = { %range, unit => $unit } if keys %range;
+                    $measurement_value = { quantity => $quantity };
                 }
             }
 
@@ -539,7 +576,8 @@ sub _map_measures {
                 $measure->{_visit} = $visit if defined $visit;
             }
 
-            push @{ $individual->{measures} }, $measure;
+            check_beacon_event( $self, 'measurements', $field, $measure, $individual ) if $self->{_report};
+            push @{ $individual->{measurements} }, $measure;
         }
     }
 }
@@ -588,28 +626,20 @@ sub _map_treatments {
                 $treatment->{_visit} = $visit if defined $visit;
             }
 
+            check_beacon_event( $self, 'treatments', $field, $treatment, $individual ) if $self->{_report};
             push @{ $individual->{treatments} }, $treatment;
         }
     }
 }
 
-sub avoid_seen_individuals {
-    my $individual = shift;
-    my $id         = $individual->{id};
-
-    my $expected_keys   = join( '_', sort qw(id info sex) );
-    my $individual_keys = join( '_', sort keys %$individual );
-    my $key             = $id . '_' . $individual_keys;
-
-    if ( $individual_keys eq $expected_keys ) {
-        if ( exists $seen_individual{$key} ) {
-            return 1;
-        }
-        else {
-            $seen_individual{$key} = 1;
-            return 0;
-        }
-    }
+sub _repeated_person_fragment {
+    my ( $self, $individual ) = @_;
+    # Never suppress a fragment carrying clinical events.
+    return 0 unless keys %$individual == 3 && exists $individual->{id}
+      && exists $individual->{info} && exists $individual->{sex};
+    my $id = $individual->{id};
+    return 1 if $self->{_seen_person_fragments}{$id};
+    $self->{_seen_person_fragments}{$id} = 1;
     return 0;
 }
 

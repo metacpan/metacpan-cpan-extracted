@@ -198,6 +198,11 @@ subtest 'typed fill' => sub {
     like dies { $buffer->fill(300, type => 'u8') },  qr/Invalid u8 value: 300 \(outside 0\.\.255\)/;
     like dies { $buffer->fill(1.5, type => 'i32') }, qr/Invalid i32 value: 1\.5 \(not an integer\)/;
     like dies { $buffer->fill(-1,  type => 'u64') }, qr/Invalid u64 value: -1 \(negative\)/;
+    like dies { $buffer->fill('99999999999999999999', type => 'i64') },
+        qr/Invalid i64 value: 99999999999999999999 \(outside -9223372036854775808\.\.9223372036854775807\)/,
+        'the range of 64-bit types is checked too';
+    like dies { $buffer->fill(1e30, type => 'u64') },
+        qr/Invalid u64 value: 1e\+30 \(outside 0\.\.18446744073709551615\)/;
     like dies { $dev->buffer(size => 0)->fill(0, stream => 'x') }, qr/stream must be a CUDA::DriverAPI::Stream/,
         'an empty fill still checks its stream';
 };

@@ -1,0 +1,17 @@
+name = "Test2-Tools-FastCheck"
+badges = ["github-actions/test.yml", "metacpan"]
+authority = "cpan:KFLY"
+license = "mit"
+homepage = "https://fastcheck.kobaken.co/"
+
+module_maker="ModuleBuildTiny"
+static_install = "auto"
+markdown_maker = "Pod::Markdown::Github"
+
+[release]
+branch = "main"
+# Published by .github/workflows/release.yml, see AGENTS.md
+do_not_upload_to_cpan = true
+
+[FileGatherer]
+exclude_match = ['^author/', '^AGENTS\.md$', '^\.github/', '^site/']

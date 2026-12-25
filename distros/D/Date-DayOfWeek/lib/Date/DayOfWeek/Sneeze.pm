@@ -11,7 +11,7 @@ our ( @ISA, @EXPORT, $VERSION );
 @ISA = qw(Exporter);
 
 @EXPORT = qw( sneeze );
-$VERSION = '2.000';
+$VERSION = '2.032';
 
 =head1 NAME
 
@@ -68,7 +68,7 @@ or year was 0 or empty.
 
 sub sneeze {
     my @date = Date::DayOfWeek::_date_or_today( 'sneeze', @_ );
-    my ( $text, %extra ) = Date::DayOfWeek::Lore::lore( @date, 'sneeze' );
+    my ( $text, %extra ) = Date::DayOfWeek::Lore::lore_row( @date, 'sneeze' );
     return $extra{lines} ? join( "\n", @{ $extra{lines} } ) : $text;
 }
 

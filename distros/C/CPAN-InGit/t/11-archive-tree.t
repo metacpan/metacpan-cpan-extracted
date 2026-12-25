@@ -345,4 +345,14 @@ subtest allowed_upstreams => sub {
    ok( $mirror->has_changes, 'and can be committed' );
 };
 
+subtest tar_mtime => sub {
+   for my $time (1, 2147483648, 8589934591) {
+      is( CPAN::InGit::ArchiveTree::_tar_mtime($time), $time, "preserve $time" );
+   }
+   for my $time (undef, -1, 0, 8589934592) {
+      is( CPAN::InGit::ArchiveTree::_tar_mtime($time), 946684800,
+         'use 2000-01-01 UTC for '.($time // 'missing timestamp') );
+   }
+};
+
 done_testing;

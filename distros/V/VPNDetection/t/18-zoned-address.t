@@ -42,10 +42,11 @@ subtest 'a zoned bogon is answered locally, under the text it was passed as' => 
 subtest 'a zone does not change what is sent for an address that is no bogon' => sub {
     $origin->reset;
     my $client = VPNDetection->new(base_url => $origin->url, retries => 0);
-    my @sent = ('2606:4700:4700::1111%eth0', '::ffff:8.8.8.8%eth0', '10.0.0.1%eth0', 'fe80::1%');
-    for my $ip (@sent) {
+    my @sent = ('2606:4700:4700::1111%eth0', '::ffff:8.8.8.8%eth0');
+    # An IPv4 address has no zone and an empty one is none, so neither is an address.
+    for my $ip (@sent, '10.0.0.1%eth0', 'fe80::1%') {
         my $error = eval { $client->lookup($ip); 0 } || $@;
-        is(ref $error && $error->kind, 'bad_request', "$ip: the API's to judge");
+        is(ref $error && $error->kind, 'bad_request', "$ip: refused");
     }
     is_deeply([$origin->paths], [map { '/' . s/%/%25/gr } @sent], 'each sent as given, its zone escaped');
 };

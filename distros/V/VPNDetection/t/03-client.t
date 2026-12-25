@@ -530,12 +530,12 @@ subtest 'presence is exists, not defined' => sub {
     my $origin = VPNDetectionTest::Origin->new(sub {
         my ($c) = @_;
         $c->res->headers->content_type('application/json');
-        $c->render(data => '{"ip":"9.9.9.10","is_vpn":false,"vpn":null,"is_hosting":null,"cap_reached":null}');
+        $c->render(data => '{"ip":"9.9.9.10","is_vpn":false,"hostname":null,"is_hosting":null,"cap_reached":null}');
     });
     my $result = VPNDetection->new(base_url => $origin->url)->lookup('9.9.9.10');
 
-    is($result->has('vpn'), 1, 'a served null is still a served field');
-    ok(!defined $result->vpn, 'even though its value is undef');
+    is($result->has('hostname'), 1, 'a served null is still a served field');
+    ok(!defined $result->hostname, 'even though its value is undef');
     is($result->has('hosting'), 0, 'an unserved field is still absent');
     # Through 3.13.1 a null flag or marker read as 0: no hosting server, and a
     # day's full answers that last, which nothing served said. A null cap_reached

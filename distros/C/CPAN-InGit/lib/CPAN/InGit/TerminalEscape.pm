@@ -1,6 +1,6 @@
 package CPAN::InGit::TerminalEscape;
 # ABSTRACT: PerlIO layer which makes control characters visible on a terminal
-our $VERSION = '0.011'; # VERSION
+our $VERSION = '0.012'; # VERSION
 
 
 use strict;
@@ -77,7 +77,7 @@ is redirected to a file or pipe is left exactly as written.
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 AUTHOR
 

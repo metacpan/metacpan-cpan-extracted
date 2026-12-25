@@ -232,7 +232,7 @@ precure help                      # サブコマンドの一覧
 
 ## Docker で試す
 
-手元に Perl 5.44 が無くても、Docker のイメージ（`ghcr.io/kan/p5-acme-prettycure`）で `precure` を試せる。イメージの入口が `precure` なので、`docker run` の後ろにサブコマンドを書く。版ごとのタグ（`3.0.0` など）と `latest` があり、amd64 と arm64 で動く。
+手元に Perl 5.44 が無くても、Docker のイメージ（`ghcr.io/kan/p5-acme-prettycure`）で `precure` を試せる。イメージの入口が `precure` なので、`docker run` の後ろにサブコマンドを書く。版ごとのタグ（`3.0.0` など）と `latest` があり、amd64 と arm64 で動く。いちばん新しい版のイメージは、リリースの間にも、中の Alpine のパッケージに脆弱性の修正が出ると作り直す。同じタグのイメージが変わるので、まったく同じイメージを使い続けるときは digest（`@sha256:...`）で指定する。
 
 ```
 docker run --rm -it ghcr.io/kan/p5-acme-prettycure transform HeartCatch
@@ -255,7 +255,7 @@ docker run --rm -it ghcr.io/kan/p5-acme-prettycure --lang en girls Smile
     docker run --rm -it -v precure-cache:/home/precure/.cache ghcr.io/kan/p5-acme-prettycure image CureBlack
     ```
 
-イメージは distroless（`gcr.io/distroless/base-debian13`）の上に Perl を置いたもので、シェルが無い。`--entrypoint sh` では中に入れないので、中を調べるときは `--entrypoint perl` を使う。
+イメージは、空のイメージ（scratch）に、Alpine Linux でビルドした Perl と、Perl がリンクしているライブラリだけを置いたもので、シェルが無い。`--entrypoint sh` では中に入れないので、中を調べるときは `--entrypoint perl` を使う。
 
 ```
 docker run --rm --entrypoint perl ghcr.io/kan/p5-acme-prettycure -MAcme::PrettyCure -E 'say Acme::PrettyCure->VERSION'

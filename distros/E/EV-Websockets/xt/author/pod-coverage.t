@@ -3,7 +3,7 @@ use warnings;
 use Test::More;
 use if -d 'blib', lib => 'blib/lib', 'blib/arch';
 
-# Author test: every public method is documented. Run with `prove -lb xt/`.
+# Author test: every public method is documented. Run with `prove -lb xt/author/`.
 eval "use Test::Pod::Coverage 1.08; 1"
     or plan skip_all => "Test::Pod::Coverage 1.08 required";
 eval "use Pod::Coverage 0.18; 1"

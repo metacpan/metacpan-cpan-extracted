@@ -1,0 +1,35 @@
+{
+  "name": "baby",
+  "title": "Baby's first sunlight on Sunday",
+  "summary": "A newborn should be taken first into the sunlight on a Sunday, and Thursday has one lucky hour just before sunrise for birth.",
+  "about": "Bergen's Current Superstitions (1896) prints two items about a child's birth and first days that name a weekday. No. 17, in the section \"Introduction to the World\", says to take the baby first into the sunlight on Sunday, and to put it into short clothes and make all changes on that day. No. 6 says that Thursday has one lucky hour, just before sunrise, for birth, and credits it as a sailor's superstition.\n\nNeither item carries a place label in Bergen. The Sunday row uses the first sentence of no. 17 only; the second sentence, about short clothes, is kept in full_text. The Thursday row is the whole of no. 6. No other source for either item was consulted.",
+  "region": "United States (no place given)",
+  "era": "recorded in 1896",
+  "cycle": "weekday",
+  "rows": {
+    "sunday": "Take the baby first into the sunlight on Sunday.",
+    "thursday": "Thursday has one lucky hour, just before sunrise, for birth."
+  },
+  "full_text": "17. Take the baby first into the sunlight on Sunday. Put it into short\nclothes and make all changes on that day.\n6. Thursday has one lucky hour, just before sunrise, for birth.",
+  "notes": "Bergen no. 6 is labelled \"Sailor's superstition\" and no. 17 has no label. The full_text prints no. 17 first, then no. 6, each as Bergen prints it (line break in no. 17 kept).",
+  "sources": [
+    {
+      "citation": "Fanny D. Bergen, ed., Current Superstitions: Collected from the Oral Tradition of English Speaking Folk (Boston and New York: Houghton, Mifflin and Company, for the American Folk-Lore Society, 1896), nos. 6 and 17",
+      "url": "https://www.gutenberg.org/cache/epub/18992/pg18992.txt",
+      "grade": "A",
+      "opened": true,
+      "note": "Wording of both rows. No. 17 is under \"Introduction to the World\"; no. 6 is among the birth items before it."
+    }
+  ],
+  "verified": true,
+  "examples": [
+    {
+      "date": "2026-12-13",
+      "text": "Take the baby first into the sunlight on Sunday."
+    },
+    {
+      "date": "2026-12-17",
+      "text": "Thursday has one lucky hour, just before sunrise, for birth."
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+Revision history for CPAN-Discovery
+
+0.02  2026-12-25
+    - Document the mission, Software Longevity and project website in POD.
+    - Keep the 0.01 catalogue, runtime behavior and dependencies unchanged.
+
+0.01  2026-12-25
+    - First independent offline catalogue, exact lookup and JSON CLI.

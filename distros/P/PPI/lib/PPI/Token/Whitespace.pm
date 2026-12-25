@@ -45,7 +45,7 @@ use strict;
 use Clone      ();
 use PPI::Token ();
 
-our $VERSION = '1.296';
+our $VERSION = '1.297';
 
 our @ISA = "PPI::Token";
 
@@ -283,6 +283,12 @@ sub __TOKENIZER__on_char {
 		my $next_char = substr( $t->{line}, $t->{line_cursor} + 1, 2 );
 		return 'Operator' if $next_char =~ /<[^>]/;
 
+		# Where perl expects a term, a closed <...> is a readline or a glob,
+		# whatever it holds: unlink <tmp/*>, sort <STDIN>, $s .= <STDIN>.
+		pos $t->{line} = $t->{line_cursor};
+		return 'QuoteLike::Readline'
+		  if $t->{line} =~ m/\G<(?:>|[^<>=\s][^<>]*>)/gc and $t->_term_expected;
+
 		return 'Operator' if not $prev;
 
 		# The most common group of readlines are used like
@@ -355,6 +361,10 @@ sub __TOKENIZER__on_char {
 		) {
 			return 'Regexp::Match';
 		}
+
+		# Start a match after a block, as in BEGIN { } /x/ and grep { } /x/.
+		# perl expects a term there.
+		return "Regexp::Match" if $t->_after_statement_block;
 
 		# Functions and keywords
 		if (

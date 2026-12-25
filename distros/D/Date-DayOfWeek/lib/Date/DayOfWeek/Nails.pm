@@ -10,7 +10,7 @@ our ( @ISA, @EXPORT, $VERSION );
 @ISA = qw(Exporter);
 
 @EXPORT = qw( nails );
-$VERSION = '2.000';
+$VERSION = '2.032';
 
 =head1 NAME
 
@@ -70,7 +70,7 @@ or year was 0 or empty.
 
 sub nails {
     my @date = Date::DayOfWeek::_date_or_today( 'nails', @_ );
-    my ( $text, %extra ) = Date::DayOfWeek::Lore::lore( @date, 'nails' );
+    my ( $text, %extra ) = Date::DayOfWeek::Lore::lore_row( @date, 'nails' );
     return $extra{lines} ? join( "\n", @{ $extra{lines} } ) : $text;
 }
 

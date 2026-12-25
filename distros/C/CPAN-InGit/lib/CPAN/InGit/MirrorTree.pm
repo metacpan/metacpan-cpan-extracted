@@ -1,5 +1,5 @@
 package CPAN::InGit::MirrorTree;
-our $VERSION = '0.011'; # VERSION
+our $VERSION = '0.012'; # VERSION
 # ABSTRACT: Subclass of ArchiveTree which automatically mirrors files from upstream
 
 
@@ -305,7 +305,7 @@ Also return the C<Git::Raw::BLOB>.
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 AUTHOR
 

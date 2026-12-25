@@ -1539,6 +1539,37 @@
       "why": "the fully padded form a proxy header can carry, and its compressed form"
     }
   ],
+  "notAddresses": {
+    "why": "Text that is no IP address is refused by lookup before anything is sent. The address is a path of its own on the API, so a few words are other calls: myip answers for the caller's own address, and text a visitor wrote into a forwarded header would read as a clean answer about somebody else. The kind and the message are those of the API's own refusal. A zoned address is judged as isBogon says, and a batch still sends such an entry, whose error comes back under it.",
+    "expect": {
+      "kind": "bad_request",
+      "retryable": false,
+      "requests": 0,
+      "message": "not a valid IP address"
+    },
+    "texts": [
+      "myip",
+      "MyIP",
+      "batch",
+      "healthz",
+      ".",
+      "..",
+      "",
+      " ",
+      "8.8.8",
+      " 8.8.8.8",
+      "8.8.8.8 ",
+      "08.8.8.8",
+      "8.8.8.8/32",
+      "134744072",
+      "0x8.0x8.0x8.0x8",
+      "8.8.8.8%eth0",
+      "2606:4700:4700::1111/128",
+      "2606:4700:4700::1111:",
+      "example.com",
+      "AS15169"
+    ]
+  },
   "bogonResponse": {
     "why": "A bogon is answered locally in the full shape. Every flag is present and false, every detail object is present and empty, web is an empty list, location, asn, company and abuse carry every key empty or zero as the API answers a bogon (asn 0, latitude 0, strings empty, validated false), hostname is an empty string, and is_bogon is true, as the API answers reserved space; the SDK computes it rather than asking.",
     "flagsFalse": [
@@ -3637,6 +3668,231 @@
       }
     }
   ],
+  "retryAfter": {
+    "why": "Retry-After is digits alone, or one of the three date forms HTTP has, in GMT, on a day its month has. Anything else says nothing about when to come back, so the 429 is a used-up quota. `wait` is retried after the time given, which is none in these cases, and ends as rate_limited once the retries are used. `backoff` is a wait longer than a client can sleep: still rate_limited, retried on the client's own backoff and never slept as given. `quota` is quota_exceeded, sent once.",
+    "status": 429,
+    "body": {
+      "error": "rate limit exceeded"
+    },
+    "cases": [
+      {
+        "value": "0",
+        "expect": "wait"
+      },
+      {
+        "value": "Sun, 06 Nov 1994 08:49:37 GMT",
+        "expect": "wait"
+      },
+      {
+        "value": "Sunday, 06-Nov-94 08:49:37 GMT",
+        "expect": "wait"
+      },
+      {
+        "value": "Sun Nov  6 08:49:37 1994",
+        "expect": "wait"
+      },
+      {
+        "value": "2147484",
+        "expect": "backoff"
+      },
+      {
+        "value": "Fri, 31 Dec 9999 23:59:59 GMT",
+        "expect": "backoff"
+      },
+      {
+        "value": "-1",
+        "expect": "quota"
+      },
+      {
+        "value": "+1",
+        "expect": "quota"
+      },
+      {
+        "value": "1.5",
+        "expect": "quota"
+      },
+      {
+        "value": "1e3",
+        "expect": "quota"
+      },
+      {
+        "value": "1e400",
+        "expect": "quota"
+      },
+      {
+        "value": "0x10",
+        "expect": "quota"
+      },
+      {
+        "value": "1_0",
+        "expect": "quota"
+      },
+      {
+        "value": "x",
+        "expect": "quota"
+      },
+      {
+        "value": "tomorrow",
+        "expect": "quota"
+      },
+      {
+        "value": "Sun, 06 Nov 1994 08:49:37 PST",
+        "expect": "quota"
+      },
+      {
+        "value": "Sun, 06 Nov 1994 08:49:37 +0000",
+        "expect": "quota"
+      },
+      {
+        "value": "06 Nov 1994 08:49:37 GMT",
+        "expect": "quota"
+      },
+      {
+        "value": "Sun, 06 Nov 94 08:49:37 GMT",
+        "expect": "quota"
+      },
+      {
+        "value": "Sun, 31 Nov 2099 08:49:37 GMT",
+        "expect": "quota"
+      },
+      {
+        "value": "1994-11-06T08:49:37Z",
+        "expect": "quota"
+      },
+      {
+        "value": "Jan 1 2099",
+        "expect": "quota"
+      }
+    ]
+  },
+  "unreadable": {
+    "why": "A 200 whose body is not the answer the call documents is a server error, retried, and never an answer with the bad member left out, read as something else or read as empty. The controls are answers, served the same way, so that a refusal below is the body's doing and not the test's.",
+    "status": 200,
+    "expect": {
+      "kind": "server_error",
+      "retryable": true
+    },
+    "controls": [
+      {
+        "name": "the-address-alone",
+        "text": "{\"ip\":\"8.8.8.8\"}"
+      },
+      {
+        "name": "a-day-and-a-network",
+        "text": "{\"ip\":\"8.8.8.8\",\"is_vpn\":true,\"vpn\":{\"provider\":\"mullvad\",\"last_seen\":\"2026-02-28\"},\"web\":[],\"asn\":{\"asn\":15169,\"name\":\"Google LLC\",\"domain\":\"google.com\",\"type\":\"hosting\",\"prefix\":\"8.8.8.0/24\",\"country\":\"US\",\"rpki_status\":\"valid\"}}"
+      },
+      {
+        "name": "a-network-without-its-type",
+        "text": "{\"ip\":\"8.8.8.8\",\"asn\":{\"asn\":15169,\"name\":\"Google LLC\",\"domain\":\"google.com\",\"prefix\":\"8.8.8.0/24\",\"country\":\"US\",\"rpki_status\":\"valid\"}}"
+      }
+    ],
+    "cases": [
+      {
+        "name": "a-page",
+        "text": "<html><body>502 Bad Gateway</body></html>"
+      },
+      {
+        "name": "empty",
+        "text": ""
+      },
+      {
+        "name": "cut-off",
+        "text": "{\"ip\":\"8.8.8.8\",\"is_vpn\":"
+      },
+      {
+        "name": "text-after-json",
+        "text": "{\"ip\":\"8.8.8.8\"} x"
+      },
+      {
+        "name": "null",
+        "text": "null"
+      },
+      {
+        "name": "a-list",
+        "text": "[]"
+      },
+      {
+        "name": "a-string",
+        "text": "\"8.8.8.8\""
+      },
+      {
+        "name": "no-members",
+        "text": "{}"
+      },
+      {
+        "name": "no-ip",
+        "text": "{\"is_vpn\":false}"
+      },
+      {
+        "name": "null-ip",
+        "text": "{\"ip\":null}"
+      },
+      {
+        "name": "numeric-ip",
+        "text": "{\"ip\":8}"
+      },
+      {
+        "name": "text-for-a-flag",
+        "text": "{\"ip\":\"8.8.8.8\",\"is_vpn\":\"false\"}"
+      },
+      {
+        "name": "number-for-a-flag",
+        "text": "{\"ip\":\"8.8.8.8\",\"is_vpn\":0}"
+      },
+      {
+        "name": "empty-text-for-a-flag",
+        "text": "{\"ip\":\"8.8.8.8\",\"is_vpn\":\"\"}"
+      },
+      {
+        "name": "null-flag",
+        "text": "{\"ip\":\"8.8.8.8\",\"is_vpn\":null}"
+      },
+      {
+        "name": "null-detail",
+        "text": "{\"ip\":\"8.8.8.8\",\"is_vpn\":true,\"vpn\":null}"
+      },
+      {
+        "name": "text-for-a-detail",
+        "text": "{\"ip\":\"8.8.8.8\",\"is_vpn\":true,\"vpn\":\"mullvad\"}"
+      },
+      {
+        "name": "number-for-a-provider",
+        "text": "{\"ip\":\"8.8.8.8\",\"is_vpn\":true,\"vpn\":{\"provider\":7}}"
+      },
+      {
+        "name": "day-that-does-not-exist",
+        "text": "{\"ip\":\"8.8.8.8\",\"is_vpn\":true,\"vpn\":{\"last_seen\":\"2026-02-30\"}}"
+      },
+      {
+        "name": "day-in-words",
+        "text": "{\"ip\":\"8.8.8.8\",\"is_vpn\":true,\"vpn\":{\"last_seen\":\"yesterday\"}}"
+      },
+      {
+        "name": "day-with-a-time",
+        "text": "{\"ip\":\"8.8.8.8\",\"is_vpn\":true,\"vpn\":{\"last_seen\":\"2026-02-28T00:00:00Z\"}}"
+      },
+      {
+        "name": "null-list",
+        "text": "{\"ip\":\"8.8.8.8\",\"web\":null}"
+      },
+      {
+        "name": "null-in-a-list",
+        "text": "{\"ip\":\"8.8.8.8\",\"web\":[null]}"
+      },
+      {
+        "name": "text-for-a-network-number",
+        "text": "{\"ip\":\"8.8.8.8\",\"asn\":{\"asn\":\"15169\",\"name\":\"Google LLC\",\"domain\":\"google.com\",\"type\":\"hosting\",\"prefix\":\"8.8.8.0/24\",\"country\":\"US\",\"rpki_status\":\"valid\"}}"
+      },
+      {
+        "name": "null-network-type",
+        "text": "{\"ip\":\"8.8.8.8\",\"asn\":{\"asn\":15169,\"name\":\"Google LLC\",\"domain\":\"google.com\",\"type\":null,\"prefix\":\"8.8.8.0/24\",\"country\":\"US\",\"rpki_status\":\"valid\"}}"
+      },
+      {
+        "name": "a-network-without-its-country",
+        "text": "{\"ip\":\"8.8.8.8\",\"asn\":{\"asn\":15169,\"name\":\"Google LLC\",\"domain\":\"google.com\",\"type\":\"hosting\",\"prefix\":\"8.8.8.0/24\",\"rpki_status\":\"valid\"}}"
+      }
+    ]
+  },
   "batch": [
     {
       "name": "dedup-bogon-and-order-free-keying",
@@ -12112,6 +12368,7 @@
     "terms": [
       "(java) outbrain",
       "(nava/",
+      "+ https://www.mirrorweb.com",
       "+http",
       "accessstatus",
       "adretriever",
@@ -12133,7 +12390,10 @@
       "bluesky cardyb/",
       "bot",
       "builtwith",
+      "buttondown rss-feed-parser",
+      "catchpoint",
       "censysinspect",
+      "certchief/",
       "chatgpt-user",
       "check-host check-host.cc",
       "checkly, ",
@@ -12144,6 +12404,7 @@
       "claude-web",
       "cloudflare custom hostname verification",
       "cloudflare-agentreadiness",
+      "cloudflare-ai-search",
       "cloudflare-healthchecks",
       "cloudflare-ssldetector",
       "cloudtrellis",
@@ -12208,7 +12469,9 @@
       "meta-externalagent",
       "meta-externalfetcher",
       "meta-webindexer",
+      "metorik",
       "mistralai-user",
+      "mollie http client/",
       "monitoring360",
       "montoniowebhooks",
       "mrfcompass",
@@ -12385,6 +12648,12 @@
       "ArcGISRuntime-iOS/10.3.0 (iOS 10.2.1; iPad5,4) arcgis-collector/19.0.2",
       "Mozilla/4.0 (compatible; MSIE 6.0; Windows CE; IEMobile 6.12) ASUS-GalaxyII/1.0",
       "atc/1.0 watchOS/5.2 model/Watch4,4 hwp/t8006 build/16T225 (6; dt:193)",
+      "AppleCoreMedia/1.0.0.16R5303d (Apple Watch; U; CPU OS 5_0 like Mac OS X; en_au)",
+      "Mozilla/5.0 (Linux; Android 11; Pixel Watch) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/100.0.0.0 Mobile Safari/537.36",
+      "Podcasts/1430.46 watchOS_7.1",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36 DomainScopeWatch/1.0",
+      "Mozilla/5.0 (compatible; competitor-watch/1.0)",
+      "Mozilla/5.0 (Linux; Android 4.4.2; C6833 Build/14.3.A.0.681) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/30.0.0.0 Mobile Safari/537.36 SmartWatch(Sony;SW2;660x800)",
       "BlackBerry9000/4.6.0.167 Profile/MIDP-2.0 Configuration/CLDC-1.1 VendorID/102",
       "Mozilla/5.0 (SymbianOS/9.2; U; Series60/3.1 NokiaN95/12.0.013; Profile/MIDP-2.0 Configuration/CLDC-1.1 ) AppleWebKit/413 (KHTML, like Gecko) Safari/413",
       "Mozilla/5.0 (SMART-TV; LINUX; Tizen 7.0) AppleWebKit/537.36 (KHTML, like Gecko) Version/7.0 Chrome/145.0.0.0 TV Safari/537.36",

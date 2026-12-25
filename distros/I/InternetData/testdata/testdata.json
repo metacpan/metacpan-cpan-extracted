@@ -15831,6 +15831,18 @@
         }
       },
       {
+        "name": "a-list-entry-that-names-nothing",
+        "why": "A list means OR, so an entry left with nothing to match would match every answer whatever the others say. Refused when built, since ignoring it hides the mistake.",
+        "condition": [
+          {
+            "is_vpn": true
+          },
+          {
+            "is_tor": false
+          }
+        ]
+      },
+      {
         "name": "empty-nested-object",
         "why": "An empty nested object asserts only that the member is in your plan.",
         "condition": {
@@ -18130,6 +18142,7 @@
     "terms": [
       "(java) outbrain",
       "(nava/",
+      "+ https://www.mirrorweb.com",
       "+http",
       "accessstatus",
       "adretriever",
@@ -18151,7 +18164,10 @@
       "bluesky cardyb/",
       "bot",
       "builtwith",
+      "buttondown rss-feed-parser",
+      "catchpoint",
       "censysinspect",
+      "certchief/",
       "chatgpt-user",
       "check-host check-host.cc",
       "checkly, ",
@@ -18162,6 +18178,7 @@
       "claude-web",
       "cloudflare custom hostname verification",
       "cloudflare-agentreadiness",
+      "cloudflare-ai-search",
       "cloudflare-healthchecks",
       "cloudflare-ssldetector",
       "cloudtrellis",
@@ -18226,7 +18243,9 @@
       "meta-externalagent",
       "meta-externalfetcher",
       "meta-webindexer",
+      "metorik",
       "mistralai-user",
+      "mollie http client/",
       "monitoring360",
       "montoniowebhooks",
       "mrfcompass",
@@ -18403,6 +18422,12 @@
       "ArcGISRuntime-iOS/10.3.0 (iOS 10.2.1; iPad5,4) arcgis-collector/19.0.2",
       "Mozilla/4.0 (compatible; MSIE 6.0; Windows CE; IEMobile 6.12) ASUS-GalaxyII/1.0",
       "atc/1.0 watchOS/5.2 model/Watch4,4 hwp/t8006 build/16T225 (6; dt:193)",
+      "AppleCoreMedia/1.0.0.16R5303d (Apple Watch; U; CPU OS 5_0 like Mac OS X; en_au)",
+      "Mozilla/5.0 (Linux; Android 11; Pixel Watch) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/100.0.0.0 Mobile Safari/537.36",
+      "Podcasts/1430.46 watchOS_7.1",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36 DomainScopeWatch/1.0",
+      "Mozilla/5.0 (compatible; competitor-watch/1.0)",
+      "Mozilla/5.0 (Linux; Android 4.4.2; C6833 Build/14.3.A.0.681) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/30.0.0.0 Mobile Safari/537.36 SmartWatch(Sony;SW2;660x800)",
       "BlackBerry9000/4.6.0.167 Profile/MIDP-2.0 Configuration/CLDC-1.1 VendorID/102",
       "Mozilla/5.0 (SymbianOS/9.2; U; Series60/3.1 NokiaN95/12.0.013; Profile/MIDP-2.0 Configuration/CLDC-1.1 ) AppleWebKit/413 (KHTML, like Gecko) Safari/413",
       "Mozilla/5.0 (SMART-TV; LINUX; Tizen 7.0) AppleWebKit/537.36 (KHTML, like Gecko) Version/7.0 Chrome/145.0.0.0 TV Safari/537.36",

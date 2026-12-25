@@ -6,18 +6,16 @@ use ExtUtils::CppGuess;
 use PDL::Core::Dev;
 
 sub _probe_faiss {
-    my $use_sys = $ENV{PDL_USE_SYSTEM_LIBS};
     if (system('pkg-config', '--exists', 'faiss') == 0) {
         my $cf = `pkg-config --cflags faiss`;
         my $lb = `pkg-config --libs faiss`;
         chomp($cf, $lb);
         return ($cf, $lb, 1) if $? == 0 && length($lb);
     }
-    if ($use_sys || -f '/usr/include/faiss/Index.h') {
+    if (-f '/usr/include/faiss/Index.h') {
         for my $inc ('/usr/include', '/usr/local/include') {
             return ('-I' . $inc, '-lfaiss', 1) if -f $inc . '/faiss/Index.h';
         }
-        die 'PDL_USE_SYSTEM_LIBS set but system FAISS header (faiss/Index.h) not found; install libfaiss-dev' if $use_sys;
     }
     if (eval { require Alien::FAISS; 1 }) {
         return (Alien::FAISS->cflags // '', Alien::FAISS->libs // '-lfaiss', 0);
@@ -41,7 +39,7 @@ WriteMakefile(
     LICENSE            => 'perl_5',
     MIN_PERL_VERSION   => '5.010',
     CONFIGURE_REQUIRES => {
-        ($ENV{PDL_USE_SYSTEM_LIBS} ? () : ('Alien::FAISS' => '0.011')),
+        'Alien::FAISS'        => '0.011',
         'ExtUtils::MakeMaker' => '0',
         'ExtUtils::CppGuess'  => '0.26',
         'PDL'                 => '2.093',

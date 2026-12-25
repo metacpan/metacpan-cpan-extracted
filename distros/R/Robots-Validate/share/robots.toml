@@ -6990,6 +6990,12 @@ network=[
 agents="ev-crawler"
 domain=".headline.com"
 
+[hirescootbot]
+## About: https://hirescoot.com/bot
+
+agents="HirescootBot"
+auth="hirescoot.com"
+
 [homininbot]
 ## About: https://hominin.com/bot
 
@@ -7834,12 +7840,6 @@ network=[
 agents="Pandalytics/"
 auth="domainsbot.com"
 
-[papcheckerbot]
-## About: https://papchecker.com/bot
-
-agents=[ "PAPCheckerBot/", "poppy-validator/" ]
-auth="papchecker.com"
-
 [pactmeshbot]
 ## Date: 2026-11-25
 ## About: https://bot.pactmesh.net/
@@ -7852,6 +7852,18 @@ network=[
   "152.53.51.107",
   "2a0a:4cc0:80:12ae:74f9:34ff:fe45:7aa5",
 ]
+
+[papcheckerbot]
+## About: https://papchecker.com/bot
+
+agents=[ "PAPCheckerBot/", "poppy-validator/" ]
+auth="papchecker.com"
+
+[parsebot]
+## About: https://parseapi.com/bot#verify
+
+agents="Parsebot"
+auth="parseapi.com"
 
 [partnex]
 ## About: https://getpartnex.com/bot
@@ -9515,6 +9527,12 @@ network=[
   "15.204.142.87",
 ]
 
+[speysbot]
+## About: https://speys.app/bot
+
+agents="SpeysBot"
+auth="speys.app"
+
 [stackradarbot]
 ## About: https://stackradar.betrgrowth.xyz/bot
 
@@ -9536,6 +9554,12 @@ network="198.244.244.69"
 
 agents="SurfingDogBot"
 auth="network.surfingdog.ai"
+
+[synorabot]
+## About: https://search.synapto.com.br/crawler/
+
+agents="SynoraBot"
+domain=".synapto.com.br"
 
 [syntoradatabot]
 ## Date: 2026-09-28
@@ -9590,6 +9614,12 @@ auth="techleads.fyi"
 
 agents="TelegramBot"
 domain=".telegram.org"
+
+[termscheckresearchbot]
+## About: https://olivenhain.dev/bot
+
+agents="TermsCheckResearchBot"
+auth="olivenhain.dev"
 
 [thirtydash]
 ## About: https://thirtydash.app/bot

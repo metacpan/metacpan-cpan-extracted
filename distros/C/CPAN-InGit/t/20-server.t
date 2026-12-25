@@ -10,6 +10,7 @@ use IO::Uncompress::Gunzip qw(gunzip $GunzipError);
 use Test::Mojo;
 use Mojo::Server::PSGI;
 use Time::Piece;
+use Mojo::Date;
 use CPAN::InGit;
 use CPAN::InGit::Server;
 
@@ -742,6 +743,24 @@ subtest branch_path_prefixes => sub {
    ok( $lookups <= 16, "a long path costs at most 16 lookups ($lookups)" );
 };
 
+# Mojo changed the routing cache key format between 9.39 and 9.55.
+# Record the keys it writes so we only need to recognize the path.
+package TestRoutingCache {
+   use parent 'Mojo::Cache';
+
+   sub set($self, $key, $value) {
+      push $self->{written_keys}->@*, $key;
+      $self->SUPER::set($key, $value);
+   }
+
+   sub match_for($self, $path) {
+      for my $key (($self->{written_keys} // [])->@*) {
+         return $self->get($key) if $key =~ m{(?:^|:)\Q$path\E(?:$|:)};
+      }
+      return undef;
+   }
+}
+
 subtest explicit_tree_names => sub {
    my $dir= File::Temp->newdir;
    my $repo= CPAN::InGit->new(repo => Git::Raw::Repository->init($dir, 1));
@@ -757,19 +776,20 @@ subtest explicit_tree_names => sub {
    $repo->git_repo->tag('annotated/v1.0', 'Annotated release', Git::Raw::Signature->now('Test', 'test@example.com'), $second);
    my $cache= {};
    my $t= Test::Mojo->new('Mojolicious');
+   $t->app->routes->cache(TestRoutingCache->new);
    $t->app->routes->get('/other')->to(cb => sub($c) { $c->render(text => 'Other route') });
    CPAN::InGit::Server->mount($t->app->routes->any('/pan'), $repo, app => $t->app, branch_cache => $cache,
       serve_tags => 1, serve_commits => 1);
    $t->get_ok('/other')->status_is(200);
    my $routing_cache= $t->app->routes->cache;
-   my $other_match= $routing_cache->get('GET:/other:0');
+   my $other_match= $routing_cache->match_for('/other');
    ok($routing_cache->max_keys > 0, 'routing cache remains enabled');
    ok($other_match, 'unrelated route is cached');
 
    $t->get_ok('/pan/release/v1.0/modules/?filter=example')->status_is(200)
       ->json_is('/modules/0/version', '1.00')->json_is('/filter', 'example');
-   ok(!$routing_cache->get('GET:/pan/release/v1.0/modules/:0'), 'friendly path is not cached');
-   ok($routing_cache->get('GET:/pan/~branch/release~v1.0/modules/:0'), 'rewritten explicit path is cached');
+   ok(!$routing_cache->match_for('/pan/release/v1.0/modules/'), 'friendly path is not cached');
+   ok($routing_cache->match_for('/pan/~branch/release~v1.0/modules/'), 'rewritten explicit path is cached');
    $t->get_ok('/pan/~branch/release~v1.0/')->status_is(200)->text_is('h1', 'release/v1.0')
       ->attr_is('main', 'data-json-url', '/pan/~branch/release~v1.0/modules/');
    $t->get_ok('/pan/~tag/release~v1.0/')->status_is(200)->text_is('h1', 'release/v1.0')
@@ -801,7 +821,8 @@ subtest explicit_tree_names => sub {
    # Retargeting a tag refreshes its ArchiveTree even with a cached route match.
    Git::Raw::Reference->create('refs/tags/release/v1.0', $repo->git_repo, $first, 1);
    $t->get_ok('/pan/~tag/release~v1.0/modules/')->status_is(200)->json_is('/modules/0/version', '1.00');
-   ok($routing_cache->get('GET:/other:0') == $other_match, 'ref changes preserve unrelated cached matches');
+   my $still_cached= $routing_cache->match_for('/other');
+   ok($other_match && $still_cached && $still_cached == $other_match, 'ref changes preserve unrelated cached matches');
 
    $t->get_ok('/pan/new/branch/')->status_is(404);
    $repo->git_repo->branch('new/branch', $first);
@@ -909,7 +930,7 @@ subtest tree_cache => sub {
 
 subtest download_limit => sub {
    # A fake upstream with a newer package index than the mirror's, and any author file
-   my $new_index= $package_details_txt =~ s/^Last-Updated:.*$/'Last-Updated: '.gmtime->strftime('%a, %d %b %Y %H:%M:%S GMT')/mer;
+   my $new_index= $package_details_txt =~ s/^Last-Updated:.*$/'Last-Updated: '.Mojo::Date->new->to_string/mer;
    $new_index =~ s/1\.01/9.99/;
    gzip \$new_index => \my $new_index_gz or die;
    no warnings 'once';
@@ -957,7 +978,8 @@ subtest etags => sub {
    $tree->set_path('authors/id/A/AB/ABC/notes.txt', \("notes\n" x 100));
    $tree->set_path('authors/id/L/LO/LOCAL/Bar-1.0.meta', \'{"name":"Bar","version":"1.0"}');
    $tree->set_path('authors/id/L/LO/LOCAL/Bar-1.0/lib/Bar.pm', \"package Bar;\n1;\n");
-   my $commit= $tree->commit('ETags', create_branch => 'main');
+   my $sig= sub { Git::Raw::Signature->new('Test', 'test@example.com', shift, 0) };
+   my $commit= $tree->commit('ETags', create_branch => 'main', committer => $sig->(1600000000));
    my $t= Test::Mojo->new('Mojolicious');
    CPAN::InGit::Server->mount($t->app->routes->any('/'), $repo, app => $t->app, serve_commits => 1);
    my $revalidate= sub ($url, $label) {
@@ -982,7 +1004,17 @@ subtest etags => sub {
    my $gz= $t->tx->res->body;
    $t->get_ok('/main/authors/id/A/AB/ABC/notes.txt.gz');
    is( $t->tx->res->body, $gz, 'gzip output is reproducible' );
-   like( $revalidate->('/main/authors/id/L/LO/LOCAL/Bar-1.0.tar.gz', 'generated archive'), qr{^W/"} );
+   my $dist= 'authors/id/L/LO/LOCAL/Bar-1.0';
+   my $etag= $revalidate->("/main/$dist.tar.gz", 'generated archive');
+   like( $etag, qr{^W/"} );
+   my $original= $t->tx->res->body;
+   my $check_mtime= sub ($expected) {
+      gunzip \$t->tx->res->body => \my $raw or die $GunzipError;
+      open my $fh, '<', \$raw or die $!;
+      my @files= Archive::Tar->new->read($fh);
+      is( [map $_->mtime, @files], [$expected], 'nested file uses last directory change' );
+   };
+   $check_mtime->($commit->time);
    is( $revalidate->('/main/modules/02packages.details.txt', 'package index'),
       '"'.$tree->get_path('modules/02packages.details.txt')->[0]->id.'"', 'package index ETag' );
 
@@ -1006,12 +1038,23 @@ subtest etags => sub {
 
       # A new commit changes what is generated, and is compressed again
       $tree->set_path('modules/02packages.details.txt', \($package_details_txt =~ s/1\.01/1.02/r));
-      $tree->commit('Update index');
+      my $updated= $tree->commit('Update index', committer => $sig->(1610000000));
       for (['/main/modules/02packages.details.txt.gz', $packages_gz], ['/main/', $html], ['/main/modules/', $json]) {
          $t->get_ok($_->[0] => { 'If-None-Match' => $_->[1] })->status_is(200);
          isnt( $t->tx->res->headers->etag, $_->[1], "new ETag for $_->[0]" );
       }
       is( $gzipped, 2, 'compressed again for the new index' );
+      $t->get_ok('/~commit/'.$updated->id."/$dist.tar.gz")->status_is(200);
+      is( $t->tx->res->body, $original, 'unrelated commit preserves archive bytes' );
+      $t->get_ok("/main/$dist.tar.gz" => { 'If-None-Match' => $etag })->status_is(304);
+
+      # Restore the exact tree between requests. Only its history has changed.
+      $tree->set_path("$dist/lib/Bar.pm", \'changed');
+      $tree->commit('Change distribution', committer => $sig->(1620000000));
+      $tree->set_path("$dist/lib/Bar.pm", \"package Bar;\n1;\n");
+      $tree->commit('Restore distribution', committer => $sig->(1630000000));
+      $t->get_ok("/main/$dist.tar.gz" => { 'If-None-Match' => $etag })->status_is(200);
+      $check_mtime->(1630000000);
    }
 };
 

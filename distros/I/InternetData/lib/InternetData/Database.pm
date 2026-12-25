@@ -4,10 +4,11 @@ use strict;
 use warnings;
 
 use Carp ();
+use Mojo::URL;
 
 use InternetData::Error;
 
-our $VERSION = '2.4.3';
+our $VERSION = '2.4.5';
 
 # The formats a database is published in. Anything else is refused before it
 # reaches the API, whose 400 would cost a round trip and name nothing to act on.
@@ -117,7 +118,7 @@ sub download_url_p {
     return $client->_retry_p($retries, sub {
         $client->_get_p($url, $options{timeout})->then(sub {
             my $res = shift->res;
-            return _location($res) if $res->code == 302;
+            return _location($client, $res) if $res->code == 302;
             # A 2xx here means the user agent followed the redirect and read the
             # database into memory. Naming the cause beats reporting a shape
             # mismatch a caller cannot act on.
@@ -161,11 +162,13 @@ sub download_p {
         print {$handle} $_[0] or die "could not write the database to $partial: $!\n";
     })->then(sub {
         my $written = shift;
-        close $handle or die "could not write the database to $partial: $!";
-        rename $partial, $path or die "could not move the database into place at $path: $!";
+        close $handle or die "could not write the database to $partial: $!\n";
+        rename $partial, $path or die "could not move the database into place at $path: $!\n";
         return $written;
     })->catch(sub {
-        my $error = shift;
+        # A failed close or rename dies with a string; every failure reaches the
+        # caller as the library's error.
+        my $error = InternetData::Error->wrap(shift);
         close $handle;
         unlink $partial;
         die $error;
@@ -276,12 +279,21 @@ sub _assert_database {
 }
 
 sub _location {
-    my ($res) = @_;
+    my ($client, $res) = @_;
     my $location = $res->headers->location;
     die InternetData::Error->new(
         kind => 'server_error', status => $res->code,
         message => 'the API redirected without a Location header',
     ) if !defined $location || !length $location;
+    # The link is fetched as served, by a second request, so it has to be a whole
+    # http or https URL, or a path where the client itself runs on one, inside an
+    # application. The message leaves it out: its query is its signature.
+    my $url = Mojo::URL->new($location);
+    die InternetData::Error->new(
+        kind => 'server_error', status => $res->code,
+        message => 'the API redirected to a Location that is not an http or https URL',
+    ) unless ($url->protocol =~ /\Ahttps?\z/ && length($url->host // ''))
+        || (InternetData::_is_path($client->{base_url}) && InternetData::_is_path($location));
     return $location;
 }
 
@@ -421,6 +433,11 @@ The bytes land in a neighboring C<.part> file that is renamed on completion, so
 a transfer that dies half way leaves nothing behind that reads as a whole
 database. A body that stops early is raised rather than accepted: the file is
 never left short and silent.
+
+A full disk, or a destination that cannot take the file, dies with a C<network>
+L<InternetData::Error> that says what failed. C<retryable> is true on it, but a
+second try fetches the whole database again, so free the space or correct the
+path first.
 
 =head2 download_bytes($id, $format)
 

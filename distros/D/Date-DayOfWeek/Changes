@@ -1,6 +1,188 @@
 Revision history for Date::DayOfWeek (Date::Doomsday, Date::DayOfWeek::Birthday,
 Date::DayOfWeek::Nails, Date::DayOfWeek::Sneeze).
 
+2.032  2026-12-23
+    - README: the eleven traditions, lore_row(), and the two tools.
+
+2.031  2026-12-23
+    - t/29site.t skips the .gitignore check when there is no .gitignore,
+      as in the CPAN tarball.
+
+2.030  2026-12-23
+    - lore-pod and build-site say "cannot make ..." or "cannot write ..."
+      and exit 2 when the place to write is not there or cannot be
+      written, instead of a Perl error. The TODO checks from 2.029 now
+      pass.
+
+2.029  2026-12-23
+    - Tests that cover what the first tests left out: lore_row() as a
+      function and on the date object, every odd shape of an example or a
+      source, the page and site builders on odd data, and the tools when
+      a data file is not a tradition or an output place cannot be
+      written. Two checks are in TODO blocks until the tools say it well.
+
+2.028  2026-12-23
+    - Fixes #65. The website. tools/build-site writes plain HTML and one
+      CSS file from the data files: an index with a table and lists by
+      region and cycle, a page for every tradition (text, days, options
+      and variants, examples as Perl and as a dayofweek command, and
+      every source with its grade, whether it was opened, and its note),
+      a page of all the sources grouped by grade, and a page about the
+      engine. No JavaScript. site/ is not in MANIFEST. xt/site-links.t
+      checks the outside links when the author asks.
+
+    - The notes of the new traditions no longer talk about the tickets.
+
+2.027  2026-12-23
+    - Issue #65, tests first: t/29site.t. A website built from the data
+      files by tools/build-site: an index, a page for every tradition
+      with its text, days, examples and every source, a sources page and
+      an engine page. Plain HTML, one CSS file, no JavaScript. What
+      cannot pass yet is in TODO blocks.
+
+2.026  2026-12-23
+    - Fixes #13. A new_england variant: a sneeze on Saturday means
+      company on Sunday, Bergen no. 789.
+
+2.025  2026-12-23
+    - Issue #13, tests first: the variants of sneeze in t/lore/sneeze.t.
+      What cannot pass yet is in a TODO block.
+
+2.024  2026-12-23
+    - Fixes #1. Four more wordings of Monday's child: Bergen's
+      Massachusetts and Baldwinsville versions, Northall's Sunday-first
+      version and Harper's Weekly 1887.
+
+2.023  2026-12-23
+    - Issue #1, tests first: the variants of birthday in
+      t/lore/birthday.t. What cannot pass yet is in a TODO block.
+
+2.022  2026-12-23
+    - Fixes #12. New tradition: Nine Sundays of nail-cutting. Cut your
+      finger-nails nine Sundays in succession and your sweetheart will
+      dine with you.
+
+2.021  2026-12-23
+    - Issue #12, tests first: t/lore/nine_sundays.t for nails on nine
+      Sundays, Bergen no. 300. What cannot pass yet is in a TODO block.
+
+2.020  2026-12-23
+    - Fixes #21. New tradition: Company on Sunday or Monday. Company on
+      Sunday means company all the week; company on Monday means company
+      every day.
+
+2.019  2026-12-23
+    - Issue #21, tests first: t/lore/company.t for company on Sunday or
+      Monday, Bergen nos. 743 and 744. What cannot pass yet is in a TODO
+      block.
+
+2.018  2026-12-23
+    - Fixes #3. New tradition: Baby's first sunlight on Sunday. Take the
+      baby first into the sunlight on Sunday, and Thursday has one lucky
+      hour for birth.
+
+2.017  2026-12-23
+    - Issue #3, tests first: t/lore/baby.t for Sunday sunlight and the
+      Thursday birth hour, Bergen nos. 17 and 6. What cannot pass yet is
+      in a TODO block.
+
+2.016  2026-12-23
+    - Fixes #23. New tradition: Solomon Grundy. The nursery rhyme that
+      gives a life one event a day, born on Monday and buried on Sunday.
+
+2.015  2026-12-23
+    - Issue #23. A variant may have its own full_text, and its POD page
+      shows it.
+
+2.014  2026-12-23
+    - Issue #23, tests first: a variant may have its own full_text (the
+      Solomon Grundy variants print differently). t/27 and t/28 check
+      that the file format accepts it and the page shows it. What cannot
+      pass yet is in TODO blocks.
+
+2.013  2026-12-23
+    - Issue #23, tests first: t/lore/solomon_grundy.t for Solomon Grundy,
+      Welsh 1901 and Halliwell. What cannot pass yet is in a TODO block.
+
+2.012  2026-12-23
+    - Fixes #19. New tradition: Tel qui rit vendredi, dimanche pleurera.
+      A French proverb: whoever laughs on Friday will cry on Sunday, with
+      two older forms.
+
+2.011  2026-12-23
+    - Issue #19, tests first: t/lore/rit_vendredi.t for the French
+      proverb, Racine's Les Plaideurs. What cannot pass yet is in a TODO
+      block.
+
+2.010  2026-12-23
+    - Fixes #9. New tradition: Old shoes buried on Monday. Old shoes were
+      buried on Monday morning to keep the devil down through the week.
+
+2.009  2026-12-23
+    - Issue #9, tests first: t/lore/old_shoes.t for old shoes buried on
+      Monday, Bergen no. 1395. What cannot pass yet is in a TODO block.
+
+2.008  2026-12-23
+    - Fixes #15. New tradition: Friday is unlucky. Six sayings that make
+      Friday a bad day for travel, new work, sailing, nail-cutting and
+      moving house.
+
+2.007  2026-12-23
+    - Issue #15, tests first: t/lore/unlucky.t for Friday is unlucky,
+      Bergen nos. 612 to 617. What cannot pass yet is in a TODO block.
+
+2.006  2026-12-23
+    - Fixes #17. New tradition: Sunday's sail. A Newfoundland couplet: a sail on Sunday will never fail.
+
+2.005  2026-12-23
+    - Issue #17, tests first: t/lore/sundays_sail.t for Sunday's sail, Bergen no. 945. What cannot pass yet is in a
+      TODO block.
+
+2.004  2026-12-23
+    - Fixes #64. The documentation standard. A tradition that ships has a
+      summary, an about, examples that lore() really returns (one per
+      variant and per option value), and sources that each say their
+      grade, whether they were opened, and what they support. New keys
+      about and examples, and source keys opened and note.
+      validate_lore_docs() checks all of it and runs the examples.
+    - A POD page for every tradition, Date::DayOfWeek::Lore::Birthday,
+      ::Nails and ::Sneeze, built from the data file by tools/lore-pod
+      (--write, --check). A test fails if a page is missing or out of
+      date. The list in Date::DayOfWeek::Lore links to them. The
+      authoring guide has a DOCUMENTATION section.
+    - Birthday, Nails and Sneeze are backfilled: about, examples, and every
+      source found, graded, with whether it was opened. Their wording is
+      unchanged and still not verified. The sources show that it differs
+      from every printed text in places; the notes list where.
+
+2.003  2026-12-23
+    - Issue #64, tests first: t/27doc-standard.t (the documentation
+      standard: summary, about, examples that lore() really returns, and
+      sources that say their grade, whether they were opened, and what
+      they support) and t/28lore-pod.t (a generated POD page for every
+      tradition, from tools/lore-pod). A documented test tradition is in
+      t/data/docs. What cannot pass yet is in TODO blocks.
+
+2.002  2026-12-23
+    - Fixes #66. lore() now gives only the text, in every context, so
+      print lore(...) no longer prints "lines" and ARRAY(0x...) on a day
+      whose row has two lines or extra fields. A day with nothing is
+      undef, or an empty list.
+    - New lore_row() (and $day->lore_row) gives the text and then the
+      row's other fields, which is what lore() used to give in list
+      context. Behavior change: code that wrote
+      my ( $text, %extra ) = lore(...) must call lore_row(...) instead.
+      Date::DayOfWeek::Birthday, Nails and Sneeze do.
+    - The TODO tests from 2.001 now pass, and the old list-context tests
+      in t/21, t/22 and t/23 call lore_row().
+
+2.001  2026-12-23
+    - Issue #66, tests first: t/26lore-row.t. print lore(...) must print
+      only the text, in every context, and lore_row() must give the text
+      and the row's other fields. What cannot pass yet is in TODO blocks.
+    - t/23rhymes-data.t no longer pins every module to 2.000. It checks
+      that they all have the same 2.xxx version.
+
 2.000  2026-12-19
     - Issue #58: Birthday, Nails and Sneeze are now data files
       (lib/Date/DayOfWeek/Lore/birthday.json, nails.json, sneeze.json),

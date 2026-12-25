@@ -41,3 +41,6 @@ k1 <- c(2, 1, 2, 1, 2); k2 <- c(5, 9, 5, 3, 1)
 cat("order k1,k2", order(k1, k2) - 1, "\n")
 cat("order k1,-k2", order(k1, -k2) - 1, "\n")
 cat("order -k1,k2", order(-k1, k2) - 1, "\n")
+# rownames of a frame of scalars: data.frame.Rd recycles each to one row,
+# numbered from 1 (0 here, which counts from 0)
+cat("rownames scalars", rownames(data.frame(a = 1, b = 2)), rownames(data.frame(a = 0.7)), "\n")

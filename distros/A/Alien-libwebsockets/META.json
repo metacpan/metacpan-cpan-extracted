@@ -4,7 +4,7 @@
       "vividsnow"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150013",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015",
    "license" : [
       "perl_5"
    ],
@@ -62,7 +62,7 @@
    "provides" : {
       "Alien::libwebsockets" : {
          "file" : "lib/Alien/libwebsockets.pm",
-         "version" : "0.04"
+         "version" : "0.05"
       }
    },
    "release_status" : "stable",
@@ -76,9 +76,9 @@
          "web" : "https://github.com/vividsnow/perl5-alien-libwebsockets"
       }
    },
-   "version" : "0.04",
+   "version" : "0.05",
    "x_alienfile" : {
-      "generated_by" : "Alien::Build::MM version 2.84",
+      "generated_by" : "Alien::Build::MM version 2.88",
       "requires" : {
          "share" : {
             "Alien::cmake3" : "0.02",
@@ -97,5 +97,5 @@
          "system" : {}
       }
    },
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

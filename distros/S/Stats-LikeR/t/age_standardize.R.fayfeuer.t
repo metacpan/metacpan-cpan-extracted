@@ -11,7 +11,9 @@
 #   that this transcription was not checked against epitools' own source.  The
 #   "readme" and "per1e5" rows reproduce the numbers printed in README.md
 #   (1097.8, 1569.6, 114.4 per 100k).  The remaining rows vary conf_level,
-#   per, zero cells, a single stratum, and non-integer weights and populations.
+#   per, zero cells, a single stratum, non-integer weights and populations,
+#   and no events at all ("nocases"), where the upper limit is the gamma
+#   quantile at shape 1 and scale max(w / pop).
 # Re-run:  Rscript t/age_standardize.R.fayfeuer.R
 # This test never runs R.
 #
@@ -20,7 +22,9 @@
 # the digits printed, so 1e-9 leaves headroom for long double and quadmath
 # builds, whose bisection stops elsewhere.
 #
-# Deliberate differences: none known.
+# Deliberate differences: with no events (adjusted rate 0) the formula's
+# lower limit is qgamma at shape 0/0, which R evaluates to NaN; the module
+# returns 0, and the generator writes 0 for that one value.
 
 require 5.010;
 use strict;
@@ -49,6 +53,8 @@ my @CASES = (
 	[ 'single', [12], [400], [1], 0.95, 1, 0.029999999999999999, 0.029999999999999999, 0.015501437771805543, 0.052403962620442383, 0.0086602540378443865 ],
 	[ 'big', [120, 540, 2310, 5800, 9000], [1e+05, 2e+05, 3e+05, 250000, 1e+05], [0.2, 0.3, 0.25, 0.15, 0.1], 0.999, 1, 0.018705263157894735, 0.015454999999999998, 0.015063359743491251, 0.015854794548833522, 0.00011994651585880545 ],
 	[ 'equalwt', [3, 7, 11], [100, 100, 100], [1, 1, 1], 0.95, 1, 0.070000000000000007, 0.070000000000000007, 0.043331103280253962, 0.10700243578314465, 0.015275252316519466 ],
+	[ 'nocases', [0, 0, 0], [1000, 2000, 4000], [1, 2, 1], 0.95, 1, 0, 0, 0, 0.0009222198635284838, 0 ],
+	[ 'nocases.cl90', [0, 0, 0], [1000, 2000, 4000], [1, 2, 1], 0.9, 1e+05, 0, 0, 0, 74.893306838849753, 0 ],
 	);
 
 for my $c (@CASES) {

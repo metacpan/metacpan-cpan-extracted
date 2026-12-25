@@ -16,10 +16,14 @@ use File::ShareDir::ProjectDistDir qw(dist_dir);
 use Convert::Pheno::IO::CSVHandler;
 use Convert::Pheno::IO::FileIO;
 use Convert::Pheno::Context;
+use Convert::Pheno::BFF::Schema qw(
+  resolve_beacon_version beacon_output_adapter adapt_beacon_bundle adapt_beacon_report inspect_beacon_input
+);
+use Convert::Pheno::Audit::Conversion;
 use Convert::Pheno::Pipeline qw(run_conversion_pipeline);
 use Convert::Pheno::Runner qw(run_operation);
 use Convert::Pheno::Source qw(prepare_source source_adapter);
-use Convert::Pheno::Operations qw(conversion_spec);
+use Convert::Pheno::Operations qw(conversion_spec validate_versions version_option);
 use Convert::Pheno::Emit::OMOP qw(
   dispatcher_open_stream_out
   transform_item
@@ -51,7 +55,7 @@ our @EXPORT =
 use constant DEVEL_MODE => 0;
 
 # Global variables:
-our $VERSION = '0.36';
+our $VERSION = '1.00';
 # Packaged applications provide an explicit share directory so runtime lookup
 # does not depend on development-tree or CPAN installation heuristics.
 our $share_dir = $ENV{CONVERT_PHENO_SHARE_DIR} || dist_dir('Convert-Pheno');
@@ -169,6 +173,11 @@ has [qw /test self_validate_schema path_to_ohdsi_db/] =>
 has [qw /stream ohdsi_db/] => ( default => 0, is => 'ro' );
 has source_info => ( default => 1, is => 'ro' );
 has include_dataset_id => ( default => 0, is => 'ro' );
+has [qw/input_version output_version/] => ( is => 'ro' );
+has collect_report => ( default => 0, is => 'ro' );
+
+sub conversion_report { return $_[0]->{_conversion_report} }
+sub beacon_input { return $_[0]->{_beacon_input} }
 
 has default_vital_status => (
     is     => 'ro',
@@ -193,8 +202,18 @@ has output_name_overrides => ( is => 'ro', default => sub { {} } );
 
 sub BUILD {
     my $self = shift;
+    if ( $self->{collect_report} ) {
+        my $spec = conversion_spec( $self->{method} // '' );
+        die "Conversion report not supported for this conversion\n"
+          unless $spec && $spec->{conversion_report};
+    }
     die "--include-dataset-id is only supported for BFF output\n"
       if $self->{include_dataset_id} && ($self->{method} || '') !~ /2bff\z/;
+    if ( defined $self->{input_version} || defined $self->{output_version} ) {
+        my $spec = conversion_spec( $self->{method} )
+          or die "Set a conversion method before selecting a schema version.\n";
+        validate_versions( $spec, $self );
+    }
     $self->{databases} =
       $self->{ohdsi_db} ? \@all_sqlites : \@non_ohdsi_sqlites;
 }
@@ -207,6 +226,7 @@ sub BUILD {
 
 sub bff2pxf {
     my $self = shift;
+    local $self->{_report} = _start_report($self);
     return _run_primary_view($self);
 }
 
@@ -251,8 +271,24 @@ sub bff2jsonld {
 
 sub bff2omop {
     my $self = shift;
-    Convert::Pheno::OMOP::Vocabulary::prepare_terminology_mapping($self);
-    return merge_omop_tables( _run_primary_view($self) );
+    local $self->{_report} = _start_report($self);
+    local $self->{_omop_source_blanks} = 0;
+    local $self->{_omop_ids} = {};
+    my $mapped = Convert::Pheno::OMOP::Vocabulary::prepare_terminology_mapping($self);
+    my $requested = $self->{output_version};
+    die "Requested OMOP version <$requested> conflicts with mapping target.schemaVersion <$mapped>.\n"
+      if defined $requested && defined $mapped && $requested ne $mapped;
+    $self->{_omop_output_version} = $mapped // $requested // version_option('omop', 'output_version')->{default};
+    my $tables = merge_omop_tables( _run_primary_view($self) );
+    my @warnings;
+    if ( my $count = $self->{_omop_ids}{assigned} ) {
+        push @warnings, "New OMOP person_id values assigned: $count. Original IDs are in PERSON.person_source_value.";
+    }
+    if ( my $count = $self->{_omop_source_blanks} ) {
+        push @warnings, "OMOP source fields left blank: $count. Values exceeded 50 characters and no source ID fit. See --term-audit for the original values.";
+    }
+    warn join( ' ', @warnings ) . "\n" if @warnings;
+    return $tables;
 }
 
 ################
@@ -378,6 +414,7 @@ sub pcornet2omop {
 
 sub omop2bff {
     my $self = shift;
+    local $self->{_report} = _start_report($self);
     _prepare_source_to_bff( $self, 'omop' );
     _set_bff_context( $self, 'omop' );
 
@@ -575,6 +612,11 @@ sub openehr2bff {
     return _run_source_to_bff( $self, 'openehr' );
 }
 
+sub openehr2omop {
+    my $self = shift;
+    return run_conversion_pipeline($self);
+}
+
 #################
 #################
 # OPENEHR2PXF   #
@@ -679,12 +721,31 @@ sub _run_primary_view {
     return _run_view( $self, 'primary' );
 }
 
+# Start before grouping source rows: some rows cannot be assigned to a person.
+sub _start_report {
+    my ($self) = @_;
+    delete $self->{_conversion_report};
+    return unless $self->{collect_report};
+    return Convert::Pheno::Audit::Conversion->new( $self->{method}, $self->{entities}, $self->{_report_examples} );
+}
+
 sub _prepare_source_to_bff {
     my ( $self, $format ) = @_;
+    # Read once, before importing source data. The source adapter will compile
+    # this same document against its headers, without a second file read.
+    local $self->{_source_mapping};
+    $self->{_source_mapping} = read_mapping_file($self) if $self->{mapping_file};
+    my $intermediate = $self->{method_ori} && $self->{method_ori} ne $self->{method};
+    $self->{_beacon_version} = $intermediate ? undef
+      : resolve_beacon_version( $self->{output_version}, $self->{_source_mapping} );
+    $self->{_adapt_bff} = beacon_output_adapter( $self->{_beacon_version} );
     my $metadata_overrides = load_metadata_mapping( $self, $format );
     prepare_source( $self, $format );
     apply_metadata_mapping( $self, $format, $metadata_overrides );
     $self->{convertPheno} ||= get_info($self);
+    if ( !$intermediate && ($self->{convertPheno}{beaconSchemaVersion} // '') ne $self->{_beacon_version} ) {
+        $self->{convertPheno} = { %{ $self->{convertPheno} }, beaconSchemaVersion => $self->{_beacon_version} };
+    }
     return 1;
 }
 
@@ -703,6 +764,7 @@ sub _set_bff_context {
 
 sub _run_source_to_bff {
     my ( $self, $format ) = @_;
+    local $self->{_report} = _start_report($self);
     _prepare_source_to_bff( $self, $format );
     _set_bff_context( $self, $format );
     return _run_primary_view($self);
@@ -710,6 +772,7 @@ sub _run_source_to_bff {
 
 sub _run_bundle_view {
     my ($self) = @_;
+    local $self->{_report} = _start_report($self);
     my $spec = conversion_spec( $self->{method} )
       or die "Unsupported conversion <$self->{method}>\n";
     _prepare_source_to_bff( $self, $spec->{source} );
@@ -723,6 +786,12 @@ sub _run_view {
       if $self->{mapping_file} && $self->{method} =~ /^bff2/
       && $self->{method} ne 'bff2omop';
     my $input = _dispatcher_input_data($self);
+    if ($self->{method} =~ /^bff2/ && !$self->{method_ori}) {
+        delete $self->{_beacon_input};
+        $self->{_beacon_input} = inspect_beacon_input($input, $self->{input_version});
+    }
+    local $self->{_omop_ids}{people} = ref($input) eq 'ARRAY' ? $input : [$input]
+      if $self->{method} eq 'bff2omop';
 
     return _with_prepared_data_cleanup(
         $self,
@@ -753,6 +822,19 @@ sub _with_prepared_data_cleanup {
     delete $self->{_source_cleanup_guards};
 
     die $error unless $ok;
+    if ($self->{_report}) {
+        my $stage = $self->{_report}->summary;
+        adapt_beacon_report($stage, $self->{_beacon_version}) if defined $self->{_beacon_version};
+        $stage->{beacon} = $self->{_beacon_input} if $self->{_beacon_input};
+        $stage->{omop} = $self->{_omop_input} if $self->{_omop_input};
+        $stage->{omop} = { outputVersion => "$self->{_omop_output_version}" }
+          if $self->{_omop_output_version};
+        $self->{_conversion_report} = {
+            schemaVersion => 1,
+            conversion    => $self->{method},
+            stages        => [$stage],
+        };
+    }
     return $result;
 }
 
@@ -777,13 +859,21 @@ sub process_sqldump_stream {
 }
 
 sub omop2bff_stream_processing {
-    my ( $self, $data ) = @_;
-    return Convert::Pheno::OMOP::ToBFF::run_omop_to_bundle(
-        $self, $data, $self->{conversion_context}
-      )
-      if omop_streams_multiple_entities($self);
+    my ( $self, $data, $multiple ) = @_;
+    $multiple //= omop_streams_multiple_entities($self);
+    my $context = $self->{conversion_context};
+    my $adapt = $self->{_adapt_bff};
+    if ($multiple) {
+        my $bundle = Convert::Pheno::OMOP::ToBFF::run_omop_to_bundle( $self, $data, $context );
+        return $adapt ? adapt_beacon_bundle( $bundle, $adapt ) : $bundle;
+    }
 
-    return do_omop2bff( $self, $data );
+    # Most streams emit just one individual per row. Only build a bundle
+    # when it has work to do, such as attaching the optional datasetId.
+    my $person = $context && !defined $context->options->{datasetId}
+      ? Convert::Pheno::OMOP::ToBFF::map_participant( $self, $data )
+      : do_omop2bff( $self, $data );
+    return $adapt && defined $person ? $adapt->( 'individuals', $person ) : $person;
 }
 
 sub omop_stream_targets_open_wrapper {
@@ -876,6 +966,17 @@ In-memory conversions return Perl data structures. Streaming and file-output
 routes write to their configured destinations and may instead return a
 completion status. See the module guide for supported methods, arguments,
 multi-entity results, and Python interoperability.
+
+=head2 conversion_report
+
+ my $converter = Convert::Pheno->new({ %arguments, collect_report => 1 });
+ my $result = $converter->$method;
+ my $report = $converter->conversion_report;
+
+Returns aggregate counts for the steps checked in the last successful run.
+The report lists records, fields, terminology decisions and links, not
+individual values. It is not a schema validation result. Only conversions
+that advertise C<conversion_report> accept C<collect_report>.
 
 =head1 DOCUMENTATION
 

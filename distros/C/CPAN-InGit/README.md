@@ -90,7 +90,7 @@ the Dist::Zilla tool (and many plugins) to create the Makefile.PL
 
 ### Copyright
 
-This software is copyright (c) 2024-2025 by Michael Conrad and IntelliTree Solutions
+This software is copyright (c) 2024-2026 by Michael Conrad and IntelliTree Solutions
 
 This is free software; you can redistribute it and/or modify it under
 the same terms as the Perl 5 programming language system itself.

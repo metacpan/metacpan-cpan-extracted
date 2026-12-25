@@ -68,7 +68,8 @@ $bot->on_web_app_data(sub {
     my (undef, $data, $button) = @_;
     return unless index($data, $nonce) >= 0;
     ($got_data, $got_button) = ($data, $button);
-    finish();
+    # the user's own messageWebAppDataSent can arrive after this
+    finish() if defined $sent_seen;
 });
 
 $user->on_message(sub {
@@ -82,6 +83,7 @@ $user->on_message(sub {
     elsif ($m->{is_outgoing} && ($c->{'@type'} // '') eq 'messageWebAppDataSent'
            && ($c->{button_text} // '') eq $BTN) {
         $sent_seen = $c->{button_text};
+        finish() if defined $got_data;
     }
 });
 

@@ -3,7 +3,7 @@ use warnings;
 use Test::More;
 
 # Author test: POD spelling. Needs Test::Spelling and a spell checker (aspell/
-# hunspell/ispell). Run with `prove -l xt/`.
+# hunspell/ispell). Run with `prove -lb xt/author/`.
 eval "use Test::Spelling 0.12; 1"
     or plan skip_all => "Test::Spelling required for spelling tests";
 
@@ -68,3 +68,5 @@ DESTROYed
 FEERSUM
 TCP
 auth
+LF
+SIGPIPE

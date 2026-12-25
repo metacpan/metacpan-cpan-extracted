@@ -36,7 +36,7 @@ my %WriteMakefileArgs = (
     "Test::UseAllModules" => "0.17",
     "utf8" => 0
   },
-  "VERSION" => "3.000",
+  "VERSION" => "3.001",
   "test" => {
     "TESTS" => "t/*.t"
   }

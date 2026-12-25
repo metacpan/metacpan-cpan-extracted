@@ -2,7 +2,7 @@ package CUDA::DriverAPI::Error;
 use v5.40;
 use Carp ();
 
-our $VERSION = "v0.0.2";
+our $VERSION = "v0.1.0";
 
 use overload
     '""'     => sub ($self, @) { return $self->{message} . $self->{location} },

@@ -17,6 +17,7 @@ extern "C" {
 #include <unistd.h>
 #include <float.h>
 #include <math.h>
+#include <stdint.h>
 
 #include <cuda.h>
 #include <nvrtc.h>
@@ -314,6 +315,21 @@ copy_d2h(pTHX_ void *dst, CUdeviceptr src, size_t bytes, CUstream stream)
     }
 }
 
+/* The bytes of data to copy. A reference is a mistake (its text is an
+ * address, "ARRAY(0x...)", which would be copied as if it were the data),
+ * unless it is an object that overloads stringification. The Perl entry
+ * points check this first, with a message of their own; this guards the
+ * private ones (and link and load input) too. */
+static const char *
+data_bytes(pTHX_ SV *data, STRLEN *len)
+{
+    SvGETMAGIC(data);
+    if (SvROK(data) && !SvAMAGIC(data)) {
+        croak("Data must be a byte string, not a reference");
+    }
+    return SvPVbyte_nomg(data, *len);
+}
+
 /* A string handed to a C API as a NUL-terminated string: a NUL inside would
  * silently end it there. */
 static const char *
@@ -485,15 +501,127 @@ sv_to_float(pTHX_ SV *sv)
 
 #define SvFLOAT_nomg(sv) sv_to_float(aTHX_ sv)
 
+static const char *
+elem_type_name(elem_type type)
+{
+    size_t i;
+
+    for (i = 0; i < sizeof(ELEM_TYPES) / sizeof(ELEM_TYPES[0]); i++) {
+        if (ELEM_TYPES[i].type == type) {
+            return ELEM_TYPES[i].name;
+        }
+    }
+    return "?";
+}
+
+/* The integer types' ranges, indexed by elem_type (ET_I8 .. ET_U64). */
+static const struct {
+    uint64_t pos_max; /* the largest value */
+    uint64_t neg_max; /* the magnitude of the smallest value; 0 if unsigned */
+    const char *outside;
+} INT_RANGE[] = {
+    { 127, 128, "outside -128..127" },
+    { 255, 0, "outside 0..255" },
+    { 32767, 32768, "outside -32768..32767" },
+    { 65535, 0, "outside 0..65535" },
+    { 2147483647, UINT64_C(2147483648), "outside -2147483648..2147483647" },
+    { UINT64_C(4294967295), 0, "outside 0..4294967295" },
+    { INT64_MAX, (uint64_t)INT64_MAX + 1, "outside -9223372036854775808..9223372036854775807" },
+    { UINT64_MAX, 0, "outside 0..18446744073709551615" },
+};
+
+/* Why a defined, non-reference scalar (get-magic already applied) cannot be
+ * stored as type, or NULL if it can; then *bits holds an integer's two's
+ * complement bits. The single check behind write_array, fill and kernel
+ * arguments: numbers only, and for integer types integral values in range,
+ * 64-bit types included. With truncate, a fraction is cut toward zero first
+ * (nan and infinity stay refused). Nothing here warns or runs Perl code. */
+static const char *
+element_problem(pTHX_ SV *sv, elem_type type, int truncate, uint64_t *bits)
+{
+    int neg = 0;
+    int over = 0;
+    uint64_t mag = 0;
+
+    if (type == ET_F32 || type == ET_F64) {
+        return SvNIOK(sv) || looks_like_number(sv) ? NULL : "not a number";
+    }
+    if (SvIOK(sv)) {
+        if (SvIsUV(sv)) {
+            mag = (uint64_t)SvUVX(sv);
+        }
+        else {
+            IV iv = SvIVX(sv);
+            neg   = iv < 0;
+            mag   = neg ? (uint64_t)0 - (uint64_t)iv : (uint64_t)iv;
+        }
+    }
+    else {
+        NV nv;
+        int exact = 0;
+
+        if (!SvNOK(sv)) {
+            STRLEN len;
+            const char *pv = SvPV_nomg_const(sv, len);
+            UV uv          = 0;
+            int flags      = grok_number(pv, len, &uv);
+
+            if (!flags) {
+                return "not a number";
+            }
+            if ((flags & IS_NUMBER_IN_UV) && !(flags & (IS_NUMBER_NOT_INT | IS_NUMBER_GREATER_THAN_UV_MAX))) {
+                neg   = (flags & IS_NUMBER_NEG) != 0;
+                mag   = (uint64_t)uv;
+                exact = 1;
+            }
+        }
+        if (!exact) {
+            nv = SvNV_nomg(sv);
+            if (Perl_isnan(nv) || Perl_isinf(nv)) {
+                return "not an integer";
+            }
+            if (nv != Perl_floor(nv)) {
+                if (!truncate) {
+                    return "not an integer";
+                }
+                nv = nv < 0 ? Perl_ceil(nv) : Perl_floor(nv);
+            }
+            neg = nv < 0;
+            if (neg) {
+                nv = -nv;
+            }
+            if (nv >= 18446744073709551616.0) {
+                over = 1;
+            }
+            else {
+                mag = (uint64_t)nv;
+            }
+        }
+    }
+    /* -0 is 0, but a magnitude beyond 64 bits (mag is 0 then) is not. */
+    if (neg && mag == 0 && !over) {
+        neg = 0;
+    }
+    if (neg && INT_RANGE[type].neg_max == 0) {
+        return "negative";
+    }
+    if (over || mag > (neg ? INT_RANGE[type].neg_max : INT_RANGE[type].pos_max)) {
+        return INT_RANGE[type].outside;
+    }
+    *bits = neg ? (uint64_t)0 - mag : mag;
+    return NULL;
+}
+
 /* Converts one innermost row of n elements into dst. */
 static void
-pack_row(pTHX_ AV *row, size_t n, elem_type type, char *dst, size_t *path, int depth, int *magic)
+pack_row(pTHX_ AV *row, size_t n, elem_type type, int truncate, char *dst, size_t *path, int depth, int *magic)
 {
     size_t i;
 
     for (i = 0; i < n; i++) {
         SV *sv = NULL;
         int defined;
+        uint64_t bits = 0;
 
         /* Fast path for the common case of plain scalars in a plain array. */
         if (!*magic && !SvRMAGICAL(row)) {
@@ -508,34 +636,54 @@ pack_row(pTHX_ AV *row, size_t n, elem_type type, char *dst, size_t *path, int d
             path[depth] = i;
             croak("Element %s is a reference, not a number", format_path(aTHX_ path, depth + 1));
         }
-        /* Numifying a non-numeric string warns, and a __WARN__ handler is
-         * Perl code too: keep the element alive and re-check rows from here
-         * on. Numeric strings convert silently and need nothing. */
-        if (defined && !SvNIOK(sv) && !looks_like_number(sv)) {
-            sv_2mortal(SvREFCNT_inc_simple_NN(sv));
-            *magic = 1;
+        /* Checked before any conversion, so a non-numeric string croaks
+         * instead of warning (a __WARN__ handler would run Perl code). */
+        if (defined) {
+            const char *problem = NULL;
+
+            if (type == ET_F32 || type == ET_F64) {
+                problem = element_problem(aTHX_ sv, type, truncate, &bits);
+            }
+            /* Inline fast path for an in-range IV; the full check (strings,
+             * UVs, NVs) otherwise. */
+            else if (SvIOK(sv) && !SvIsUV(sv)
+                     && (SvIVX(sv) >= 0 ? (uint64_t)SvIVX(sv) <= INT_RANGE[type].pos_max
+                                        : (uint64_t)0 - (uint64_t)SvIVX(sv) <= INT_RANGE[type].neg_max)) {
+                bits = (uint64_t)SvIVX(sv);
+            }
+            else {
+                problem = element_problem(aTHX_ sv, type, truncate, &bits);
+            }
+            if (problem) {
+                path[depth] = i;
+                croak("Invalid %s element %s: %s (%s)", elem_type_name(type), format_path(aTHX_ path, depth + 1),
+                      SvPV_nomg_nolen(sv), problem);
+            }
+        }
+        else {
+            bits = 0;
         }
 
-#define PACK_AS(ctype, conv) \
-        { ctype v = defined ? (ctype)conv(sv) : (ctype)0; Copy(&v, dst + i * sizeof(ctype), 1, ctype); } break
+#define PACK_AS(ctype, value) \
+        { ctype v = (ctype)(value); Copy(&v, dst + i * sizeof(ctype), 1, ctype); } break
         switch (type) {
-        case ET_I8:  PACK_AS(I8,  SvIV_nomg);
-        case ET_U8:  PACK_AS(U8,  SvUV_nomg);
-        case ET_I16: PACK_AS(I16, SvIV_nomg);
-        case ET_U16: PACK_AS(U16, SvUV_nomg);
-        case ET_I32: PACK_AS(I32, SvIV_nomg);
-        case ET_U32: PACK_AS(U32, SvUV_nomg);
-        case ET_I64: PACK_AS(int64_t,  SvIV_nomg);
-        case ET_U64: PACK_AS(uint64_t, SvUV_nomg);
-        case ET_F32: PACK_AS(float,  SvFLOAT_nomg);
-        case ET_F64: PACK_AS(double, SvNV_nomg);
+        case ET_I8:  PACK_AS(I8,  (int64_t)bits);
+        case ET_U8:  PACK_AS(U8,  bits);
+        case ET_I16: PACK_AS(I16, (int64_t)bits);
+        case ET_U16: PACK_AS(U16, bits);
+        case ET_I32: PACK_AS(I32, (int64_t)bits);
+        case ET_U32: PACK_AS(U32, bits);
+        case ET_I64: PACK_AS(int64_t,  (int64_t)bits);
+        case ET_U64: PACK_AS(uint64_t, bits);
+        case ET_F32: PACK_AS(float,  defined ? SvFLOAT_nomg(sv) : 0.0f);
+        case ET_F64: PACK_AS(double, defined ? SvNV_nomg(sv) : 0.0);
         }
 #undef PACK_AS
     }
 }
 
 static void
-pack_level(pTHX_ AV *av, int level, int rank, const size_t *dims, elem_type type, size_t esize,
+pack_level(pTHX_ AV *av, int level, int rank, const size_t *dims, elem_type type, int truncate, size_t esize,
            char **dst, size_t *path, int *magic)
 {
     size_t n = dims[level];
@@ -546,14 +694,14 @@ pack_level(pTHX_ AV *av, int level, int rank, const size_t *dims, elem_type type
               format_path(aTHX_ path, level), (UV)av_count(av), (UV)n);
     }
     if (level == rank - 1) {
-        pack_row(aTHX_ av, n, type, *dst, path, level, magic);
+        pack_row(aTHX_ av, n, type, truncate, *dst, path, level, magic);
         *dst += n * esize;
         return;
     }
     for (i = 0; i < n; i++) {
         path[level] = i;
         pack_level(aTHX_ elem_as_av(aTHX_ fetch_elem(aTHX_ av, i, n, path, level, magic), path, level + 1),
-                   level + 1, rank, dims, type, esize, dst, path, magic);
+                   level + 1, rank, dims, type, truncate, esize, dst, path, magic);
     }
 }
 
@@ -862,13 +1010,29 @@ CODE:
     CHECK_CU(CU(cuCtxSynchronize)(), "CtxSynchronize");
 }
 
+SV *
+_element_problem(const char *type_name, SV *value, int truncate = 0)
+CODE:
+{
+    size_t size;
+    elem_type type = lookup_elem_type(aTHX_ type_name, &size);
+    uint64_t bits;
+    const char *problem;
+
+    SvGETMAGIC(value);
+    problem = !SvOK(value) || SvROK(value) ? "not a number" : element_problem(aTHX_ value, type, truncate, &bits);
+    RETVAL  = problem ? newSVpv(problem, 0) : newSV(0);
+}
+OUTPUT:
+    RETVAL
+
 UV
 _byte_length(SV *data)
 CODE:
 {
     STRLEN len;
 
-    (void)SvPVbyte(data, len);
+    (void)data_bytes(aTHX_ data, &len);
     RETVAL = (UV)len;
 }
 OUTPUT:
@@ -1198,7 +1362,7 @@ PPCODE:
             names[i] = NULL;
         }
         else {
-            datas[i] = SvPVbyte(*av_fetch(av, 1, FALSE), lengths[i]);
+            datas[i] = data_bytes(aTHX_ *av_fetch(av, 1, FALSE), &lengths[i]);
             names[i] = SvPVbyte_nolen(*av_fetch(av, 2, FALSE));
         }
     }
@@ -1319,7 +1483,7 @@ _host_write(UV ptr, SV *data, UV limit)
 CODE:
 {
     STRLEN len;
-    const char *buf = SvPVbyte(data, len);
+    const char *buf = data_bytes(aTHX_ data, &len);
 
     /* The caller checked the range, but stringifying data again can give
      * another length (overloading, ties): check the bytes actually copied. */
@@ -1495,7 +1659,7 @@ OUTPUT:
     RETVAL
 
 SV *
-_write_array(SV *ctx, SV *dst_ptr, UV limit, SV *array, const char *type_name, int rank, UV stream, int host)
+_write_array(SV *ctx, SV *dst_ptr, UV limit, SV *array, const char *type_name, int rank, UV stream, int host, int truncate = 0)
 CODE:
 {
     size_t esize;
@@ -1533,7 +1697,7 @@ CODE:
     Newx(staging, bytes ? bytes : 1, char);
     SAVEFREEPV(staging);
     cursor = staging;
-    pack_level(aTHX_ (AV *)SvRV(array), 0, rank, dims, type, esize, &cursor, path, &magic);
+    pack_level(aTHX_ (AV *)SvRV(array), 0, rank, dims, type, truncate, esize, &cursor, path, &magic);
 
     if (bytes && host) {
         memcpy(INT2PTR(char *, SvUV(dst_ptr)), staging, bytes);
@@ -1629,7 +1793,7 @@ _transfer_h2d(SV *ctx, SV *src, SV *dst_ptr, UV limit, UV stream)
 CODE:
 {
     STRLEN len;
-    const char *buf = SvPVbyte(src, len);
+    const char *buf = data_bytes(aTHX_ src, &len);
 
     check_bounds(aTHX_ len, limit);
     SET_CONTEXT(ctx);
@@ -1691,7 +1855,7 @@ CODE:
     CUlibrary library;
     STRLEN len;
     /* PTX must be NUL-terminated; byte-string SVs always are. */
-    const char *code = SvPVbyte(image, len);
+    const char *code = data_bytes(aTHX_ image, &len);
 
     /* A binary image (ELF cubin, fatbin) holds NUL bytes and carries its own
      * size. Text (PTX: whitespace, then a directive or a comment) ends at the

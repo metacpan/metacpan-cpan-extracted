@@ -304,6 +304,8 @@ sub PDF_INIT : Tests {
     my $self = shift;
     my $p = gsl_histogram2d_pdf_alloc(100, 100);
     gsl_histogram2d_set_ranges_uniform($self->{H}, 0, 100, 0, 100);
+    # GSL >= 2.9 rejects an all-zero histogram
+    gsl_histogram2d_increment($self->{H}, 50.5, 50.5);
     ok_status(gsl_histogram2d_pdf_init ($p, $self->{H}));
     gsl_histogram2d_accumulate($self->{H}, 50.5, 50.5, -4);
     ok_status(gsl_histogram2d_pdf_init ($p, $self->{H}), $GSL_EDOM);

@@ -460,6 +460,12 @@ sub clone
                 }
             }
         }
+        if( ref( $self->{_internal_attribute_callbacks} ) eq 'HASH' )
+        {
+            foreach my $cb_key ( CORE::keys( %{ $self->{_internal_attribute_callbacks} } ) )
+            {
+            }
+        }
     }
 
     $new->{eid} = $self->_generate_uuid();

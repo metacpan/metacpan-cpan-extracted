@@ -32,6 +32,24 @@ subtest 'BF16 and FP16 round-trips' => sub {
   my $fp = to_fp16($x);
   is $fp->type, ushort, 'to_fp16 returns ushort';
   is_pdl from_fp16($fp), $x, { atol => 0.01, test_name => 'FP16 round-trip' };
+
+  # Exact IEEE 754 binary16 RTNE, mantissa carry-out, overflow, and subnormals
+  my @cases = (
+    [ unpack('f', pack('L', 0x3FFFFFFF)), 0x4000, '1.9999999 carries out to 2.0 (odd exp)' ],
+    [ unpack('f', pack('L', 0xBFFFFFFF)), 0xC000, '-1.9999999 carries out to -2.0' ],
+    [ unpack('f', pack('L', 0x477FE000)), 0x7BFF, '65504.0 is max finite FP16' ],
+    [ unpack('f', pack('L', 0x477FF000)), 0x7C00, '65520.0 overflows via carry to +Inf' ],
+    [ unpack('f', pack('L', 0x3F801000)), 0x3C00, 'RTNE tie-to-even (1 + 2^-11 -> 1.0)' ],
+    [ unpack('f', pack('L', 0x3F803000)), 0x3C02, 'RTNE tie-to-even (1 + 3*2^-11 -> 0x3C02)' ],
+    [ 2.0 ** -15,                         0x0200, 'subnormal 2^-15 -> 0x0200' ],
+    [ 2.0 ** -24,                         0x0001, 'smallest subnormal 2^-24 -> 0x0001' ],
+    [ unpack('f', pack('L', 0x80000000)), 0x8000, 'negative zero -> 0x8000' ],
+  );
+  for my $c (@cases) {
+    my ($val, $exp_bits, $label) = @$c;
+    my $got = to_fp16(float([$val]))->at(0);
+    is sprintf('0x%04X', $got), sprintf('0x%04X', $exp_bits), $label;
+  }
 };
 
 subtest 'INT8 and FP8 E4M3 round-trips' => sub {

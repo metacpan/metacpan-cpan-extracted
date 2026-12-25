@@ -2,11 +2,12 @@ package Crypt::PK::ECC::Schnorr;
 use strict;
 use warnings;
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 use parent 'Crypt::PK::ECC';
 use Math::GMPz qw(:mpz);
 use Digest::SHA qw(sha256);
+use Crypt::PRNG qw(random_bytes);
 
 use constant BIP0340_aux              => "BIP0340/aux";
 use constant BIP0340_aux_SHA256       => sha256(BIP0340_aux);
@@ -29,7 +30,9 @@ sub _bytes {
 
 sub _int {
     my $bn = Rmpz_init2(256);
-    Rmpz_import($bn, 32, 1, 1, 0, 0, $_[0]);
+    # import exactly as many bytes as the string holds: Rmpz_import() does not check
+    # the buffer size, a hardcoded count reads past the end of a shorter string
+    Rmpz_import($bn, length($_[0]), 1, 1, 0, 0, $_[0]);
     return $bn;
 }
 
@@ -91,15 +94,6 @@ sub point_mult {
     return $R;
 }
 
-sub mp_random {
-    my ($limit) = @_;
-    # TODO: change to more efficient
-    my $pk = Crypt::PK::ECC->new();
-    $pk->generate_key('secp160r1');
-    # we don't need uniformly distributed random number here, it's enough to have cryptographically unpredictable number
-    return _int($pk->export_key_raw('private')) % $limit;
-}
-
 sub sign_message {
     my $self = shift;
     my ($message, $aux) = @_; # $aux is optional
@@ -113,17 +107,18 @@ sub sign_message {
     my $P = point_mult($G, $dp);
     my $bytes_P = _bytes($P);
     my $d = Rmpz_even_p($P->[1]) ? $dp : $n-$dp;
-    my $kp;
     if ($aux) {
         length($aux) == 32
             or return undef;
-        my $t = $d ^ _int(_tagged_hash($aux, BIP0340_aux_SHA256));
-        my $rand = _tagged_hash(_bytes($t) . $bytes_P . $message, BIP0340_nonce_SHA256);
-        $kp = _int($rand) % $n;
     }
     else {
-        $kp = mp_random($n);
+        # BIP-340: without caller supplied auxiliary data use 32 fresh random bytes,
+        # the nonce is still derived from the private key, public key and message
+        $aux = random_bytes(32);
     }
+    my $t = $d ^ _int(_tagged_hash($aux, BIP0340_aux_SHA256));
+    my $rand = _tagged_hash(_bytes($t) . $bytes_P . $message, BIP0340_nonce_SHA256);
+    my $kp = _int($rand) % $n;
     return undef if $kp == 0;
     my $R = point_mult($G, $kp);
     my $k = Rmpz_even_p($R->[1]) ? $kp : $n-$kp;
@@ -138,6 +133,8 @@ sub sign_message {
 sub verify_message {
     my $self = shift;
     my ($message, $sig) = @_;
+    # signature is exactly 64 bytes: R.x (32) || s (32), reject anything else
+    return undef unless defined $sig && length($sig) == 64;
     my $raw_P = substr($self->export_key_raw('public'), 1, 64);
     my $bytes_P = substr($raw_P, 0, 32);
     my $curve_params = $self->curve2hash();

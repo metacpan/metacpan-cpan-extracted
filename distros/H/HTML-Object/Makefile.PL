@@ -6,7 +6,7 @@ sub MY::distsignature
 {
     return << 'EOT';
 distsignature : distmeta
-	$(NOECHO) ./dev/cleanup.pl
+	$(NOECHO) $(ABSPERLRUN) ./dev/cleanup.pl
 	$(NOECHO) cd $(DISTVNAME) && $(ABSPERLRUN) -MExtUtils::Manifest=maniadd -e 'eval { maniadd({q{SIGNATURE} => q{Public-key signature (added by MakeMaker)}}) }' \
 	  -e '	  or die "Could not add SIGNATURE to MANIFEST: $${'\''@'\''}"' --
 	$(NOECHO) cd $(DISTVNAME) && $(TOUCH) SIGNATURE
@@ -42,15 +42,15 @@ my %WriteMakefileArgs = (
         'Encode'                        => '3.08',
         'Exporter'                      => '5.74',
         'Filter::Util::Call'            => '1.64',
-        'HTML::Parser'                  => '3.85',
+        'HTML::Parser'                  => '3.87',
         'HTML::Selector::XPath'         => '0.28',
         'JSON'                          => '4.10',
         'List::Util'                    => '1.56',
         'Locale::Unicode'               => 'v0.4.3',
         'Locale::Unicode::Data'         => 'v1.8.6',
-        'Module::Generic'               => 'v1.6.2',
+        'Module::Generic'               => 'v1.9.3',
         'POSIX'                         => 0,
-        'Promise::Me'                   => 'v0.6.0',
+        'Promise::Me'                   => 'v0.6.1',
         'Scalar::Util'                  => '1.60',
         'Time::HiRes'                   => '1.9764',
         'URI'                           => '5.28',

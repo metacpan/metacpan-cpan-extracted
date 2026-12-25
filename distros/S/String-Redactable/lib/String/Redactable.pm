@@ -5,10 +5,10 @@ package String::Redactable;
 use experimental qw(signatures);
 use warnings::register;
 
-use Carp qw(carp);
+use Crypt::URandom ();
 use Encode ();
 
-our $VERSION = '1.089';
+our $VERSION = '1.090';
 
 =encoding utf8
 
@@ -67,7 +67,13 @@ C<dclone> die because there is nothing to restore.
 
 =item * JSON modules - this supports C<TO_JSON>, so you get the
 placeholder if you enable C<convert_blessed>. Otherwise, most of them die
-when they see an object.
+when they see an object. With C<allow_tags>, you get a tagged value that has
+the placeholder.
+
+=item * L<CBOR::XS> and L<Data::Printer> - show the placeholder.
+
+=item * L<Sereal> - shows the placeholder if you enable C<freeze_callbacks>.
+Otherwise, it shows the XOR-ed string.
 
 =item * L<YAML::XS> - shows the XOR-ed string.
 
@@ -86,12 +92,9 @@ not know how to compare its string:
 
 =item * Boolean - always true, even if the string is C<0>.
 
-=item * Comparisons - always false, with a warning. This includes C<ne> and
-C<!=>, so this never dies, even for the wrong password:
-
-	die if $password ne $input;  # WRONG
-
-The sorting operators, C<cmp> and C<< <=> >>, return C<undef> and warn.
+=item * Comparisons - always die, including the sorting operators, C<cmp>
+and C<< <=> >>. Any value that these returned could make a check for the
+wrong password succeed.
 
 =item * Numbers - the numeric value is 0, but arithmetic such as
 C<$string + 5> dies.
@@ -100,10 +103,25 @@ C<$string + 5> dies.
 
 =back
 
+=head2 Regexes and hashing
+
+Comparisons die, but some things only ask for the string, so this module
+can't stop them. They warn you if warnings are enabled, then use the
+placeholder:
+
+	$input =~ /\A\Q$password\E\z/;  # WRONG
+	sha256_hex( $password );        # WRONG
+
+Don't use these to check a password. The placeholder isn't a secret, so
+anyone can get in by typing it. Also, every password has the same hash, so
+one password can match another. Call C<to_str_unsafe> first:
+
+	sha256_hex( $password->to_str_unsafe );
+
 =head2 Warnings
 
-When warnings are enabled, using the object as a string or comparing it
-warns you about it. To turn that off:
+When warnings are enabled, using the object as a string warns you about
+it. To turn that off:
 
 	no warnings qw(String::Redactable);
 
@@ -119,7 +137,7 @@ use overload
 	'bool' => sub { 1 },
 	'-X'  => sub { () },
 
-	map { $_ => sub { _no_comparison() } } qw(
+	map { $_ => \&_no_comparison } qw(
 		<=> cmp
 		== != < <= > >=
 		lt le gt ge eq ne
@@ -133,17 +151,30 @@ my $new_key = sub ($length) {
 	# The key must be longer than the encoded string. Use whole blocks
 	# of 512 and any byte, so neither the size nor the content of the
 	# stored string gives away the length of the secret.
+	# Don't use rand: the end of the key shows up in the stored string,
+	# and the rest of the key can be worked out from rand's output.
 	my $size = 512 * ( 1 + int( $length / 512 ) );
-	join '', map { chr int rand 256 } 1 .. $size;
+	Crypt::URandom::urandom( $size );
 	};
 
-sub _no_comparison () {
-	carp "Comparing a redactable string is always false. Use to_str_unsafe"
-		if warnings::enabled();
-	return;
+# Say where the user's code is, like carp, but never show a backtrace,
+# which can include the secret as an argument.
+sub _at_caller ($message) {
+	my( $i, $package, $file, $line ) = (0);
+	do { ( $package, $file, $line ) = caller $i++ }
+		while defined $package and $package =~ /\A(?:Tie::)?String::Redactable(?:::Placeholder)?\z/;
+	"$message at $file line $line.\n";
 	}
 
-=item new( STRING [, HASHREF] )
+sub _warn ($message) { warn _at_caller( $message ) }
+
+# Any return value would be the wrong one for some login check, so die.
+sub _no_comparison {
+	@_ = ('<redacted data>') x @_; # one of these might be a typed password
+	die _at_caller( "Can't compare a redactable string. Use to_str_unsafe" );
+	}
+
+=item new( STRING )
 
 Creates an object that hides that string by XOR-ing it with another string that
 is not stored in the object, and is not a package variable.
@@ -152,29 +183,65 @@ This does not mean that the original string can't be recovered in other ways if
 someone wanted to try hard enough, but it keeps you from unintentionally dumping
 it into output where it shouldn't be.
 
+Call this as a class method. If you call it as a function, or on an object,
+this warns and returns the empty list.
+
+STRING must be a plain scalar. If it's a reference, an object, or a glob,
+this warns and returns the empty list. That includes objects that act like
+strings, so turn those into strings yourself.
+
 If STRING is undefined or has zero length, this warns and returns the empty
 list.
 
-The optional HASHREF can have a C<key> to use instead of a random one. It
-must be at least as long as the UTF-8 encoded STRING. If it's shorter, this
-warns and returns the empty list. A longer key may show up at the end of the
-object's internal string, so don't use a key that is itself a secret.
+If STRING has surrogates (U+D800 to U+DFFF), this warns, because UTF-8 can't
+encode them. C<to_str_unsafe> returns U+FFFD in place of each one.
+
+If there isn't exactly one argument, this warns and returns the empty list.
 
 =cut
 
-sub new ($class, $string, $opts={}) {
-	unless( length $string ) {
-		carp sprintf "Argument to %s::new is zero length", __PACKAGE__;
+sub new {
+	# Replace @_ before anything can warn or die. If the program's handler
+	# adds a stack trace, that would show the secret. Assign to all of @_,
+	# because changing an element changes the caller's variable. This can't
+	# have a signature because it uses @_. Take references first, because
+	# reading a tied argument can warn.
+	my $count = @_;
+	my( $class, $string ) = \( @_ );
+	@_ = ('<redacted data>') x $count;
+	( $class, $string ) = map { $_ ? $$_ : undef } $class, $string;
+
+	if( ref $class or ! UNIVERSAL::isa( $class, __PACKAGE__ ) ) {
+		# don't show the value, because it might be the secret
+		_warn sprintf "%s::new must be called as a class method", __PACKAGE__;
 		return;
 		}
+
+	$_[0] = $class; # not a secret, so a stack trace can show it
+
+	unless( $count == 2 ) {
+		_warn sprintf "%s::new takes exactly one string", __PACKAGE__;
+		return;
+		}
+
+	unless( ref \$string eq 'SCALAR' ) {
+		_warn sprintf "Argument to %s::new is not a plain scalar", __PACKAGE__;
+		return;
+		}
+
+	unless( length $string ) {
+		_warn sprintf "Argument to %s::new is zero length", __PACKAGE__;
+		return;
+		}
+
+	_warn sprintf "Argument to %s::new has surrogates, which will be replaced", __PACKAGE__
+		if $string =~ /[\x{D800}-\x{DFFF}]/;
 
 	my $encoded = Encode::encode( 'UTF-8', $string );
-	my $key = $opts->{'key'} // $new_key->( length $encoded );
-
-	if( length $key < length $encoded ) {
-		carp sprintf "Key for %s::new is shorter than the encoded string", __PACKAGE__;
-		return;
-		}
+	my $key = $new_key->( length $encoded );
+	# XOR leaves anything past the end of the key as plaintext
+	die 'The random key is shorter than the string'
+		if length( $key // '' ) < length $encoded;
 
 	my $hidden = ($encoded ^ $key);
 	my $self = bless \$hidden, $class;
@@ -194,8 +261,7 @@ The value that is substituted for the actual string.
 =cut
 
 sub placeholder ( $class ) {
-	state $rc = require Carp;
-	Carp::carp(
+	_warn(
 		"Possible unintended interpolation of a redactable string",
 		) if warnings::enabled();
 	'<redacted data>'
@@ -221,6 +287,26 @@ sub TO_JSON {
 	$_[0]->placeholder;
 	}
 
+=item FREEZE
+
+Redact the string in serializers that use the L<Types::Serialiser>
+protocol, such as L<Sereal> with C<freeze_callbacks>, and L<JSON::XS> with
+C<allow_tags>. There's no C<THAW>, because there is nothing to restore.
+
+=item TO_CBOR
+
+Redact the string in L<CBOR::XS>.
+
+=item _data_printer
+
+Redact the string in L<Data::Printer>.
+
+=cut
+
+sub FREEZE        { $_[0]->placeholder }
+sub TO_CBOR       { $_[0]->placeholder }
+sub _data_printer { $_[0]->placeholder }
+
 =item to_str_unsafe
 
 Returns the string that you are trying to hide. If the object has no key,
@@ -230,7 +316,7 @@ this warns and returns nothing. See L</Notes on serializers>.
 
 sub to_str_unsafe ($self) {
 	unless( exists $keys{overload::StrVal($self)} ) {
-		carp "No key for this redactable string. Was it cloned or used in another thread?";
+		_warn "No key for this redactable string. Was it cloned or used in another thread?";
 		return;
 		}
 
@@ -258,7 +344,7 @@ brian d foy, C<< <briandfoy@pobox.com> >>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright © 2025-2026, brian d foy, All Rights Reserved.
+Copyright © 2025-2027, brian d foy, All Rights Reserved.
 
 You may redistribute this under the terms of the Artistic License 2.0.
 

@@ -5,7 +5,7 @@ use warnings;
 use Carp qw(croak);
 use overload ();
 
-our $VERSION = '0.05';
+our $VERSION = '0.07';
 
 =head1 NAME
 
@@ -42,7 +42,7 @@ sub update_story {
 }
 
 # The schema says a canceled post yields updateStoryDeleted instead of
-# updateStoryPostFailed. That comment is stale for 1.8.66: on_delete_story
+# updateStoryPostFailed. That comment is stale for 1.8.72: on_delete_story
 # returns early unless the id is a server one (<= 1999999999), while a
 # yet-unsent story is numbered from 2000000000 up, so this update never
 # carries a provisional id. A cancelled post takes the 406 "Canceled" path
@@ -152,6 +152,20 @@ sub story_privacy {
              except_user_ids => num_list('except', $except // []) };
 }
 
+sub story_music {
+    my ($music) = @_;
+    my %m = ref $music eq 'HASH' ? %$music : (file => $music);
+    # a bare inputFile* is a file, not a description of one
+    %m = (file => $music) if defined $m{'@type'};
+    croak 'music needs a file' unless defined $m{file};
+    return {
+        '@type'  => 'inputAudio',
+        audio    => input_file($m{file}),
+        duration => num('duration', $m{duration} // 0),
+        map { $_ => plain_text("a $_", $m{$_}) } qw(title performer),
+    };
+}
+
 # postStory answers with a provisional story whose id changes: the real
 # outcome arrives as updateStoryPostSucceeded/Failed, so 'sent' waits for it
 # exactly as send_message does.
@@ -183,6 +197,7 @@ sub post_story {
         $req{caption} = $caption;
     }
     $req{areas} = $opt{areas} if $opt{areas};
+    $req{music} = story_music($opt{music}) if defined $opt{music};
     $req{from_story_full_id} = $opt{from_story} if $opt{from_story};
     $self->send(\%req, sub {
         my ($story, $err) = @_;
@@ -238,6 +253,21 @@ sub edit_story_cover {
                   story_poster_chat_id => 0 + $chat_id,
                   story_id => 0 + $story_id,
                   cover_frame_timestamp => real('cover_frame_timestamp', $ts) }, $cb);
+    return;
+}
+
+sub edit_story_music {
+    my ($self, @args) = @_;
+    my $cb = ref $args[-1] eq 'CODE' ? pop @args : sub {};
+    no_extra('edit_story_music', 3, \@args);
+    my ($chat_id, $story_id, $music) = @args;
+    need('story_poster_chat_id, story_id', $chat_id, $story_id);
+    croak 'edit_story_music needs the music; pass undef to remove it'
+        if @args < 3;
+    $self->send({ '@type' => 'editStoryMusic',
+                  story_poster_chat_id => 0 + $chat_id,
+                  story_id => 0 + $story_id,
+                  music => defined $music ? story_music($music) : undef }, $cb);
     return;
 }
 

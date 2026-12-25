@@ -202,6 +202,36 @@ for my $shape (qw(aoh hoa hoh aoa)) {
 	like($g->{parser}{err}, qr/data row 2 of \S+ has 'multi\nline' there$/, 'the bad field is reported as assembled, on its data row');
 }
 
+# --- which fault a row with several is reported for ---------------------------------
+# The closure checks a row's width first, then converts its fields in file
+# order, so a ragged row is an alignment error and of two bad cells the first
+# is named.  Up to 0.3507 the parser reported the bad cell of a ragged row,
+# and with a repeated column name it named the later of two bad cells: an
+# .xlsx always, a CSV with a filter.
+{
+	my $g = both(fixture("a,b\nx,1,9\n"), colClasses => 'integer');
+	same($g, 'a ragged row with a bad cell');
+	like($g->{parser}{err}, qr/^Alignment error on \S+ data row 1 \(3 fields vs 2 headers\)\.$/,
+	     '... is an alignment error');
+	my $dup = fixture("b,a,b\n1,x,y\n");
+	my $x = File::Spec->catfile($dir, 'dup.xlsx');
+	{
+		local *STDOUT;
+		open STDOUT, '>', File::Spec->devnull or die;
+		write_table([ [qw(b a b)], [qw(1 x y)] ], $x);
+	}
+	for my $c (['csv', $dup], ['csv, a filter', $dup, filter => { 0 => sub { 1 } }], ['xlsx', $x],
+	           ['xlsx, a filter', $x, filter => { a => sub { 1 } }]) {
+		my ($what, $file, @opt) = @$c;
+		for my $shape (qw(aoh hoa hoh)) {
+			$g = both($file, 'output_type' => $shape, colClasses => 'integer', @opt);
+			same($g, "two bad cells and a repeated name, $what, $shape");
+			like($g->{parser}{err}, qr/^read_table: colClasses makes column 'a' \(field 2\) integer, but data row 1 of \S+ has 'x' there$/,
+			     "... the first is named, $what, $shape");
+		}
+	}
+}
+
 # --- with a filter: filters see the text, the stored row is converted --------------
 {
 	my $f = fixture("id,v\n007,1.50\n8,2\n");
@@ -223,6 +253,81 @@ for my $shape (qw(aoh hoa hoh aoa)) {
 	for my $shape (qw(hoa hoh aoa)) {
 		$g = both($f, 'output_type' => $shape, colClasses => 'integer', filter => { 0 => sub { 1 } });
 		same($g, "filter, $shape");
+	}
+}
+
+# A number a filter writes back is an integer when it is a whole number in IV
+# range, at either end of it; 'numeric' takes any number, exactly.  The range
+# is the perl's own: IV_MIN is -2**31 where ivsize is 4.  A reference is
+# refused by both classes, by the message both paths give.  Up to 0.3507 a perl
+# that marks a number it reads as a string a string (an integer before 5.36, a
+# floating-point number before a release after 5.18) converted the number from
+# its 15-digit text: IV_MIN and 1e15 were refused as integers, and 0.1 + 0.2
+# was stored as 0.3.
+{
+	my $f    = fixture("v\nx\n");
+	my $bits = 8 * $Config{ivsize};
+	my $min  = -(2**($bits - 1));	# an NV, exact: IV_MIN
+	my @case = (
+		# name, the value written back, integer's result, numeric's result
+		['an IV',                   sub { 7 },          7,          7],
+		['a whole NV',              sub { 3.0 },        3,          3],
+		['1e15, a whole NV',        sub { 1e15 },       ($bits > 32 ? 1e15 : undef), 1e15],	# past IV_MAX at 32 bits
+		['0.1 + 0.2',               sub { 0.1 + 0.2 },  undef,      0.1 + 0.2],
+		['IV_MIN, as an NV',        sub { $min },       $min,       $min],
+		['IV_MIN, as an IV',        sub { int($min) },  $min,       $min],
+		['a fraction',              sub { 2.5 },        undef,      2.5],
+		['2**(bits-1), past IV_MAX', sub { -$min },     undef,      -$min],
+		['UV_MAX',                  sub { ~0 },         undef,      ~0],
+		['1e30',                    sub { 1e30 },       undef,      1e30],
+		['Inf',                     sub { 9**9**9 },    undef,      9**9**9],
+		['-Inf',                    sub { -9**9**9 },   undef,      -9**9**9],
+	);
+	for my $c (@case) {
+		my ($what, $val, @want) = @$c;
+		for my $k (0, 1) {
+			my $cls = (qw(integer numeric))[$k];
+			my $g = both($f, colClasses => $cls, filter => { v => sub { $_ = $val->(); 1 } });
+			same($g, "filter writes back $what, $cls");
+			if (defined $want[$k]) {
+				my $got = $g->{parser}{r} && $g->{parser}{r}[0]{v};
+				ok(defined $got && $got == $want[$k], "... and $cls keeps it")
+					or diag(defined $got ? "got $got" : "died: $g->{parser}{err}");
+				is(kind(\$g->{parser}{r}[0]{v}), $k ? 'NV' : 'IV', "... as an " . ($k ? 'NV' : 'IV')) if $got;
+			} else {
+				like($g->{parser}{err}, qr/^read_table: colClasses makes column 'v' \(field 1\) $cls, but data row 1 of \S+ has '[^']+' there$/,
+				     "... and $cls refuses it");
+			}
+		}
+	}
+	# an aoa takes its cells from the row, not %line_hash, and a hoa and hoh
+	# from %line_hash: each keeps the number as it was written
+	my $third = 0.1 + 0.2;
+	for my $shape (qw(aoa hoa hoh)) {
+		my $g = both(fixture("k,v\nr,x\n"), 'output_type' => $shape, colClasses => { v => 'numeric' },
+			filter => { v => sub { $_ = $third; 1 } });
+		same($g, "filter writes back 0.1 + 0.2, $shape");
+		my $r = $g->{parser}{r};
+		my $got = $shape eq 'aoa' ? $r->[1][1] : $shape eq 'hoa' ? $r->{v}[0] : $r->{r}{v};
+		ok(defined $got && $got == $third, "... exactly, $shape") or diag(defined $got ? "got $got" : "died: $g->{parser}{err}");
+	}
+	my $g = both($f, colClasses => 'numeric', filter => { v => sub { $_ = -sin(9**9**9); 1 } });
+	same($g, 'filter writes back NaN, numeric');
+	my $nan = $g->{parser}{r}[0]{v};
+	ok($nan != $nan, '... and numeric keeps it');
+	$g = both($f, colClasses => 'integer', filter => { v => sub { $_ = -sin(9**9**9); 1 } });
+	same($g, 'filter writes back NaN, integer');
+	like($g->{parser}{err}, qr/integer, but data row 1 of \S+ has '[^']+' there$/, '... and integer refuses it');
+	for my $cls (qw(integer numeric)) {
+		my %err;
+		for my $way (0, 1) {
+			eval { read_table($f, colClasses => $cls, filter => { v => sub { $_ = [1]; 1 } }, _closure => $way); 1 }
+				and next;
+			($err{$way} = $@) =~ s/0x[0-9a-f]+/ADDR/;
+		}
+		like($err{0}, qr/^read_table: colClasses makes column 'v' \(field 1\) $cls, but data row 1 of \S+ has 'ARRAY\(ADDR\)' there$/,
+		     "filter writes back a reference: $cls refuses it");
+		is($err{0}, $err{1}, '... by the same message both ways');
 	}
 }
 

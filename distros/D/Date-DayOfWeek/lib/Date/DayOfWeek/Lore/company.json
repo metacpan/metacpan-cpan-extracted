@@ -1,0 +1,35 @@
+{
+  "name": "company",
+  "title": "Company on Sunday or Monday",
+  "summary": "Company on Sunday means company all the week, and company on Monday means company every day of the week.",
+  "about": "Bergen's Current Superstitions (1896) records two items about visitors. No. 743, labelled New England, says that company on Sunday means company all the week. No. 744, labelled General in the United States, says that if you have company on Monday, you will have company every day in the week.\n\nThe two items are worded differently, and each is kept as Bergen prints it. They sit among a run of entries on signs of company, which also includes a stranger's chair and a dropped dish-cloth. No origin is given. The tradition is kept separate from any omen about a guest arriving on a Monday.",
+  "region": "New England; general in the United States",
+  "era": "recorded in 1896",
+  "cycle": "weekday",
+  "rows": {
+    "sunday": "Company on Sunday means company all the week.",
+    "monday": "If you have company on Monday, you will have company every day in the week."
+  },
+  "full_text": "Company on Sunday means company all the week.\nIf you have company on Monday, you will have company every day in the week.",
+  "notes": "The two items are worded differently, and each is kept as Bergen prints it. The numbering is that of the Project Gutenberg text of Bergen. Bergen does not mention the Russian omen about a guest on Monday.",
+  "sources": [
+    {
+      "citation": "Fanny D. Bergen, ed., Current Superstitions: Collected from the Oral Tradition of English Speaking Folk (Boston and New York: Houghton, Mifflin and Company, for the American Folk-Lore Society, 1896), nos. 743 and 744",
+      "url": "https://www.gutenberg.org/cache/epub/18992/pg18992.txt",
+      "grade": "A",
+      "opened": true,
+      "note": "Wording and place labels of both rows."
+    }
+  ],
+  "verified": true,
+  "examples": [
+    {
+      "date": "2026-12-13",
+      "text": "Company on Sunday means company all the week."
+    },
+    {
+      "date": "2026-12-14",
+      "text": "If you have company on Monday, you will have company every day in the week."
+    }
+  ]
+}

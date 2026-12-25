@@ -130,10 +130,16 @@ is_deeply read_table(fixture("head\n"), header => 0, sep => $ws,
 
 {
 	my $foo3 = fixture("head\n 1 2 \n 3 4 \n");
-	is_deeply read_table($foo3, sep => $ws, 'col_names' => ['V1'],
-			'auto_row_names' => 1),
-		[ { row_name => 1, V1 => 2 }, { row_name => 3, V1 => 4 } ],
-		'reg-IO2 foo3: col_names renames a header, row names 1 and 3';
+	my @quiet;
+	{
+		local $SIG{__WARN__} = sub { push @quiet, @_ };
+		is_deeply read_table($foo3, sep => $ws, 'col_names' => ['V1'],
+				'auto_row_names' => 1),
+			[ { row_name => 1, V1 => 2 }, { row_name => 3, V1 => 4 } ],
+			'reg-IO2 foo3: col_names renames a header, row names 1 and 3';
+	}
+	# the added row-names column is not one of the header's names
+	is_deeply \@quiet, [], 'reg-IO2 foo3, "V1": no length warning, as in R';
 	my @warn;
 	my $err = do {
 		local $SIG{__WARN__} = sub { push @warn, @_ };

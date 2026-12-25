@@ -1,0 +1,30 @@
+{
+  "name": "nine_sundays",
+  "title": "Nine Sundays of nail-cutting",
+  "summary": "Cutting the finger-nails nine Sundays in succession brings the sweetheart to dine.",
+  "about": "Bergen's Current Superstitions (1896) records at no. 300, labelled Alabama, that if you cut your finger-nails nine Sundays in succession, your sweetheart will dine with you. The item appears among entries about future husbands and wives.\n\nBergen gives no explanation and does not say who cuts the nails. The tradition names Sunday only, so the data file has a Sunday row and no other day. The row is returned for any Sunday, because the date lookup sees a single date and cannot check that nine Sundays in a row were used.",
+  "region": "Alabama",
+  "era": "recorded in 1896",
+  "cycle": "weekday",
+  "rows": {
+    "sunday": "Cut your finger-nails nine Sundays in succession, and your sweetheart will dine with you."
+  },
+  "full_text": "Cut your finger-nails nine Sundays in succession, and your\nsweetheart will dine with you.",
+  "notes": "Bergen breaks the line after \"your\"; the row joins it with a space. The engine sees one date, so it cannot check that the nine Sundays were consecutive. Bergen gives no gender and no explanation, and no other source for the saying was found.",
+  "sources": [
+    {
+      "citation": "Fanny D. Bergen, ed., Current Superstitions: Collected from the Oral Tradition of English Speaking Folk (Boston and New York: Houghton, Mifflin and Company, for the American Folk-Lore Society, 1896), no. 300",
+      "url": "https://www.gutenberg.org/cache/epub/18992/pg18992.txt",
+      "grade": "A",
+      "opened": true,
+      "note": "Wording of the row and the place label Alabama."
+    }
+  ],
+  "verified": true,
+  "examples": [
+    {
+      "date": "2026-12-13",
+      "text": "Cut your finger-nails nine Sundays in succession, and your sweetheart will dine with you."
+    }
+  ]
+}

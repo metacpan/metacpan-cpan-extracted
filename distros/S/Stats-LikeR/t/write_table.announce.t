@@ -201,4 +201,19 @@ SKIP: {
 		'quiet => 0 leaves the announcement exactly as it was');
 }
 
+# A path too long for write_table_announce()'s 512-byte buffer is written in
+# three pieces instead of one, and must come out the same.  Up to 0.3507 no
+# test had a path that long, so a mutation that dropped the "wrote " or the
+# reset from that branch went unnoticed.  Each component stays under 255 bytes
+# (NAME_MAX); a system that refuses the whole path skips.
+SKIP: {
+	my $deep = "$dir/" . ('d' x 200) . '/' . ('e' x 200);
+	my $file = "$deep/" . ('f' x 120) . '.csv';
+	skip 'cannot make a path of ' . length($file) . ' bytes here', 2
+		unless eval { require File::Path; File::Path::mkpath($deep); 1 } && -d $deep;
+	cmp_ok(length announcement($file), '>', 512, 'the long path does not fit the one-write buffer');
+	is(child_stdout(write_code($file)), announcement($file),
+		'a path longer than the buffer is announced whole and in the same form');
+}
+
 done_testing();

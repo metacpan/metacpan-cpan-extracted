@@ -1,0 +1,33 @@
+{
+  "name": "sundays_sail",
+  "title": "Sunday's sail",
+  "summary": "A Newfoundland couplet saying that a sail on Sunday will never fail.",
+  "about": "Bergen's Current Superstitions (1896) prints the couplet \"Sunday's sail / Will never fail.\" as no. 945, from Topsail Bay, Newfoundland. It appears under the heading \"Days and Times\" in the weather section of the book, among sayings that link weekdays to weather. Bergen gives no comment on it, and no other source for it was found.\n\nThe couplet mentions Sunday only, so the data file has a Sunday row and no other.",
+  "region": "Newfoundland (Topsail Bay)",
+  "era": "recorded in 1896",
+  "cycle": "weekday",
+  "rows": {
+    "sunday": [
+      "Sunday's sail",
+      "Will never fail."
+    ]
+  },
+  "full_text": "Sunday's sail\nWill never fail.",
+  "notes": "Bergen no. 945, \"Topsail Bay, N.F.\" The book prints the couplet with a leading space before the second line; line breaks are kept as two lines. It is in the weather section (Days and Times), so it may be a weather or luck saying about a sail rather than about sailing on a day of rest; Bergen does not say. It conflicts with the Friday sailing taboo in the unlucky tradition (Bergen no. 614: seafaring men will not sail on Friday). One says Friday is the day not to sail and the other calls Sunday's sail certain to succeed. They are kept as separate traditions.",
+  "sources": [
+    {
+      "citation": "Fanny D. Bergen, ed., Current Superstitions: Collected from the Oral Tradition of English Speaking Folk (Boston and New York: Houghton, Mifflin and Company, for the American Folk-Lore Society, 1896), no. 945",
+      "url": "https://www.gutenberg.org/cache/epub/18992/pg18992.txt",
+      "grade": "A",
+      "opened": true,
+      "note": "Wording of the couplet and place."
+    }
+  ],
+  "verified": true,
+  "examples": [
+    {
+      "date": "2026-12-13",
+      "text": "Sunday's sail Will never fail."
+    }
+  ]
+}

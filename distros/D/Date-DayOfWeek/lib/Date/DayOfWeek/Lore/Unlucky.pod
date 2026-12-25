@@ -1,0 +1,104 @@
+=encoding utf8
+
+=for comment Made by tools/lore-pod from the data file unlucky.json. Do not edit this page; change the data file and run tools/lore-pod --write.
+
+=head1 NAME
+
+Date::DayOfWeek::Lore::Unlucky - Friday is unlucky
+
+=head1 SYNOPSIS
+
+    use Date::DayOfWeek qw( lore );
+
+    print lore( 18, 12, 2026, 'unlucky' ), "\n";  # It is unlucky to travel on Friday. Never begin a piece of work on Friday; it is bad luck. Seafaring men will not sail on Friday. If you begin a piece of work on Friday, it will be a very short or a very long job. It is bad luck to cut your finger-nails on Friday. As with the superstitious generally, Friday is a very unlucky day. Housekeepers will prefer paying a quarter's rent extra to going into a house on that day.
+    print lore( 25, 12, 2026, 'unlucky' ), "\n";  # It is unlucky to travel on Friday. Never begin a piece of work on Friday; it is bad luck. Seafaring men will not sail on Friday. If you begin a piece of work on Friday, it will be a very short or a very long job. It is bad luck to cut your finger-nails on Friday. As with the superstitious generally, Friday is a very unlucky day. Housekeepers will prefer paying a quarter's rent extra to going into a house on that day.
+
+=head1 DESCRIPTION
+
+Friday is an unlucky day for travel, new work, sailing, nail-cutting and moving house.
+
+Bergen's Current Superstitions (1896) prints six entries on Friday under the heading "Days", numbered 612 to 617. They say that it is unlucky to travel on Friday (New York and Pennsylvania), that a piece of work should never be begun on Friday (general in the United States), that seafaring men will not sail on Friday (somewhat general in the United States), that work begun on Friday will be a very short or a very long job (St. John, N.B.), that it is bad luck to cut the finger-nails on Friday (Pigeon Cove, Mass.), and that in Newfoundland Friday is a very unlucky day, so that housekeepers will prefer paying a quarter's rent extra to going into a house on it.
+
+The data file gives one Friday row made of these six lines, and no other day has a row. Each Bergen entry names its own place, and each is a single sentence or two about Friday only, so no place has a complete row of its own; the places are listed in the notes rather than as variants.
+
+The Wikipedia article on Friday the 13th says that Friday has been considered an unlucky day for journeys and new projects at least since the 14th century, as witnessed by Chaucer's Canterbury Tales, and cites Opie and Tatem's A Dictionary of Superstitions for this. The same article says the pairing of Friday with the 13th is not documented before the 19th century.
+
+Region: United States, New Brunswick, Newfoundland. Era: recorded in 1896; older in origin (see notes).
+
+Bergen's entries by number and place: 612 New York and Pennsylvania (travel); 613 general in the United States (never begin work); 614 somewhat general in the United States (seafaring men will not sail); 615 St. John, N.B. (work begun is very short or very long); 616 Pigeon Cove, Mass. (cutting finger-nails); 617 Newfoundland (rent). Entry 617 goes on to say it is most unlucky to be married on Friday and that Wednesday is the day considered most favorable for marriage; that part is left out of the row because it belongs to marriage-day lore, and the row ends at "that day." Entry 617 is also the only one with the "very unlucky day" wording for the whole day. No variant is declared: each place has only one of the entries, so none has a complete Friday row of its own. There is no Friday-the-13th rule here; Bergen's entries are about Friday only. The Bergen entry for nails is also close to the Friday line of the nails rhyme ("Cut your nails on a Friday, cut them for woe"). The Opie and Tatem entry was not opened, so the age claim rests on Wikipedia. Entry 945 in the same book (see sundays_sail) says Sunday's sail never fails, which contradicts the Friday sailing taboo.
+
+=head1 THE TEXT
+
+    It is unlucky to travel on Friday.
+    Never begin a piece of work on Friday; it is bad luck.
+    Seafaring men will not sail on Friday.
+    If you begin a piece of work on Friday, it will be a very short or a very long job.
+    It is bad luck to cut your finger-nails on Friday.
+    As with the superstitious generally, Friday is a very unlucky day. Housekeepers will prefer paying a quarter's rent extra to going into a house on that day.
+
+=head1 DAYS
+
+=over 4
+
+=item friday
+
+It is unlucky to travel on Friday.
+
+Never begin a piece of work on Friday; it is bad luck.
+
+Seafaring men will not sail on Friday.
+
+If you begin a piece of work on Friday, it will be a very short or a very long job.
+
+It is bad luck to cut your finger-nails on Friday.
+
+As with the superstitious generally, Friday is a very unlucky day. Housekeepers will prefer paying a quarter's rent extra to going into a house on that day.
+
+=back
+
+=head1 SOURCES
+
+The wording is verified against an opened source of grade A or B.
+
+Every source found is listed, reliable or not. Grade A is a scholarly or period source that was read. Grade B is a secondary source that names its own sources. Grade C is a popular site, a pointer and not proof.
+
+=over 4
+
+=item L<https://www.gutenberg.org/cache/epub/18992/pg18992.txt>
+
+Grade A. Opened. Wording of all six lines; places named in the notes.
+
+=item L<https://en.wikipedia.org/wiki/Friday_the_13th>
+
+Grade B. Opened. Says Friday has been thought unlucky for journeys and new projects at least since the 14th century, citing Chaucer and Opie and Tatem; says Friday the 13th as a pair is not recorded before the 19th century. Supports the age statement only.
+
+=item Iona Opie and Moira Tatem, A Dictionary of Superstitions (Oxford University Press; Oxford Reference, 2003), entry "FRIDAY an unlucky day"
+
+Grade A. Not opened. Named as the source for the age claim in the Wikipedia article. Not opened; the wording is not checked.
+
+=back
+
+=head1 SEE ALSO
+
+L<Date::DayOfWeek::Lore>, L<Date::DayOfWeek>, L<Date::DayOfWeek::Lore::Authoring>
+
+=head1 AUTHOR
+
+Rich Bowen (rbowen@rcbowen.com)
+
+=head1 LICENSE
+
+Copyright 2001-2026 Rich Bowen.
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may
+not use this file except in compliance with the License. You may obtain a
+copy of the License in the F<LICENSE> file, or at
+L<https://www.apache.org/licenses/LICENSE-2.0>.
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations
+under the License.
+
+=cut

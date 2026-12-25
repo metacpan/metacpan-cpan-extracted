@@ -46,6 +46,14 @@ sub flip { my @a; tie @a, 'FlipTie', v => [ $big, $big, -$big ], @_; return \@a 
 is(sum(flip()), $big, 'sum: unchanged tied array recovers from the overflow');
 is(mean(flip()), $big / 3, 'mean: unchanged tied array recovers from the overflow');
 
+# A total that overflows to NaN (+Inf meeting a -Inf argument) is re-read too
+# since 0.3508, under the same contract.
+is(sum(flip(v => [ $big, $big, -$inf ])), -$inf, 'sum: tied +Inf meeting -Inf is -Inf');
+is(mean(flip(v => [ $big, $big, -$inf ])), -$inf, 'mean: the same');
+throws_ok { sum(flip(v => [ $big, $big, -$inf ], hole => 1)) }
+	qr/^sum: undefined value at array ref index 1 \(argument 0\)/,
+	'sum: a NaN total re-read finds the element turned undef';
+
 for my $fn (qw(sum mean sd var)) {
 	no strict 'refs';
 	my $f = \&{"Stats::LikeR::$fn"};

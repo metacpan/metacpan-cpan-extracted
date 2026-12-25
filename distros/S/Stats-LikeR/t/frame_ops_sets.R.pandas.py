@@ -74,3 +74,9 @@ from numpy import intersect1d, union1d, setdiff1d
 print("intersect1d", list(map(int, intersect1d([5, 5, 7, 1, 2], [2, 1, 4, 3, 3, 1, 5]))))
 print("union1d", list(map(int, union1d([5, 4, 7, 1, 2], [2, 4, 3, 3, 2, 1, 5]))))
 print("setdiff1d", list(map(int, setdiff1d([6, 5, 4, 7, 1, 2, 7, 4], [2, 4, 3, 3, 2, 1, 5]))))
+
+# rownames: test_constructors.py, test_constructor_dict_with_none (GH 14381)
+# and test_constructor_dict_of_empty_lists
+print("index none", list(pd.DataFrame({"a": None}, index=[0]).index),
+      list(pd.DataFrame({"a": [None]}, index=[0]).index))
+print("index empty lists", list(pd.DataFrame({"A": [], "B": []}, columns=["A", "B"]).index))

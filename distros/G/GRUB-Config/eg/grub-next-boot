@@ -1,0 +1,302 @@
+#!/usr/bin/env perl
+use v5.38;
+use FindBin;
+use lib "$FindBin::Bin/../lib";
+use Getopt::Long qw(GetOptions);
+use JSON::PP;
+use POSIX qw(uname);
+use File::Basename qw(dirname);
+use GRUB::Config::Parser;
+use GRUB::Config::Compiler;
+use GRUB::Config::Runtime;
+
+my ($config, $grubenv, $release, $json, $help) =
+    ('/boot/grub/grub.cfg', '/boot/grub/grubenv', (uname())[2], 0, 0);
+GetOptions(
+    'config=s' => \$config, 'grubenv=s' => \$grubenv,
+    'running-release=s' => \$release, 'json' => \$json, 'help' => \$help,
+) or die "Use --help for usage\n";
+if ($help) {
+    print <<'HELP';
+Usage: grub-next-boot [--json]
+       [--config FILE] [--grubenv FILE] [--running-release RELEASE]
+
+Read-only assessment of the configured unattended GRUB selection on Debian 13.
+No GRUB commands, generator scripts, or persistent writes are executed.
+This is a partial emulation, not a verified boot prediction. Unsupported
+commands abort the assessment. The currently loaded initrd cannot normally be
+identified on a running Debian system and is reported as unknown.
+
+Exit status: 0 = candidate uses the same release; 1 = different release;
+             2 = assessment incomplete. Neither 0 nor 1 proves image identity.
+HELP
+    exit 0;
+}
+
+sub read_file ($path) {
+    open my $fh, '<:raw', $path or die "Cannot read $path: $!\n";
+    my $text = do { local $/; <$fh> };
+    close $fh or die "Cannot close $path: $!\n";
+    return $text;
+}
+
+sub compile_text ($text) {
+    return GRUB::Config::Compiler->compile(GRUB::Config::Parser->parse($text));
+}
+
+sub environment_block ($path) {
+    return {} if !-e $path;
+    my $text = read_file($path);
+    die "Invalid GRUB environment block: $path\n"
+        if $text !~ s/\A# GRUB Environment Block\n//;
+    my %values;
+    for my $line (split /\n/, $text) {
+        next if $line =~ /\A#*\z/;
+        die "Invalid environment entry in $path\n"
+            if $line !~ /\A([A-Za-z_][A-Za-z_0-9]*)=(.*)\z/s;
+        die "Duplicate environment entry in $path\n" if exists $values{$1};
+        $values{$1} = $2;
+    }
+    return \%values;
+}
+
+my $report = {
+    running_kernel_release => $release,
+    running_initrd => undef,
+    initrd_comparison => 'unknown',
+    assessment => 'incomplete',
+    assumptions => [
+        'Installed GRUB configuration is the one used at reboot; no interactive selection.',
+        'Visual setup and module loading are simulated, not verified on the boot firmware.',
+        'Kernel release inferred from the Debian vmlinuz filename, not running image identity.',
+        'Loaded initrd and same-release kernel replacements cannot be identified retrospectively.',
+    ],
+};
+my (@kernels, @initrds, @selected);
+sub host_path ($path) {
+    die "Unsupported GRUB filesystem path: $path\n"
+        if $path !~ m{\A/boot/grub/([^()]*)\z} || grep { $_ eq '..' } split m{/}, $1;
+    return $grubenv if $path eq '/boot/grub/grubenv';
+    return dirname($config) . '/' . $1;
+}
+my $ok = eval {
+    my $persistent = environment_block($grubenv);
+    my $runtime = GRUB::Config::Runtime->new(
+        variables => {
+            prefix => '/boot/grub',
+            grub_platform => -d '/sys/firmware/efi' ? 'efi' : 'pc',
+            feature_menuentry_id => 'y',
+            feature_timeout_style => 'y',
+        },
+        persistent => $persistent,
+        dispatch_command => sub ($env, $request, $context) {
+            my ($name, $args) = ($request->{name}, $request->{argv});
+            if (!@$args && $name =~ /\A([A-Za-z_][A-Za-z_0-9]*)=(.*)\z/s) {
+                $env->set_var($1, $2);
+                return { status => 0 };
+            }
+            if ($name eq 'export') {
+                die "Unsupported export arguments\n"
+                    if grep { !/\A[A-Za-z_][A-Za-z_0-9]*\z/ } @$args;
+                return { status => 0 };
+            }
+            if ($name eq 'set') {
+                die "Invalid set arguments\n" if @$args != 1 || $args->[0] !~ /\A([A-Za-z_][A-Za-z_0-9]*)=(.*)\z/s;
+                $env->set_var($1, $2);
+                return { status => 0 };
+            }
+            if ($name eq '[' || $name eq 'test') {
+                my @args = @$args;
+                die "Missing closing test bracket\n" if $name eq '[' && (!@args || pop(@args) ne ']');
+                my $value;
+                if (@args == 1) {
+                    $value = length($args[0]) != 0;
+                } elsif (@args == 2 && ($args[0] eq '-n' || $args[0] eq '-z')) {
+                    $value = $args[0] eq '-n' ? length($args[1]) != 0 : length($args[1]) == 0;
+                } elsif (@args == 3 && ($args[1] eq '=' || $args[1] eq '!=')) {
+                    $value = $args[1] eq '=' ? $args[0] eq $args[2] : $args[0] ne $args[2];
+                } elsif (@args == 2 && ($args[0] eq '-s' || $args[0] eq '-f')) {
+                    my $path = host_path($args[1]);
+                    $value = $args[0] eq '-s' ? -s $path : -f $path;
+                } else {
+                    die "Unsupported test: @args\n";
+                }
+                return { status => $value ? 0 : 1 };
+            }
+            if ($name eq 'load_env') {
+                die "Only default load_env is supported\n" if @$args;
+                $env->set_var($_, $persistent->{$_}) for keys %$persistent;
+                return { status => 0 };
+            }
+            if ($name eq 'save_env') {
+                die "Unsupported save_env options\n" if grep { /\A-/ } @$args;
+                $env->set_persistent($_, $env->get_var($_) // '') for @$args;
+                return { status => 0 };
+            }
+            if ($name eq 'linux' || $name eq 'linuxefi' || $name eq 'linux16') {
+                die "Missing kernel image\n" if !@$args;
+                push @kernels, [@$args];
+                return { status => 0 };
+            }
+            if ($name eq 'initrd' || $name eq 'initrdefi' || $name eq 'initrd16') {
+                die "Missing initrd images\n" if !@$args;
+                push @initrds, [@$args];
+                return { status => 0 };
+            }
+            if ($name eq 'search') {
+                # Preserve identity symbolically; never map another filesystem to /boot.
+                die "Unsupported search invocation\n" if !@$args || $args->[0] ne '--no-floppy'
+                    || !grep { $_ eq '--fs-uuid' } @$args;
+                my ($target) = grep { /\A--set=/ } @$args;
+                die "Unsupported search target\n" if !defined($target) || $target ne '--set=root'
+                    || $args->[-1] =~ /\A-/;
+                $env->set_var('root', "UUID=$args->[-1]");
+                return { status => 0 };
+            }
+            if ($name =~ /\A(?:insmod|echo|terminal_input|terminal_output|loadfont|background_image)\z/) {
+                return { status => 0 };
+            }
+            if ($name eq 'boot') {
+                return { status => 0, action => { type => 'boot', observation => {} } };
+            }
+            # This permits real configuration functions, but not unknown no-ops.
+            return { type => 'unhandled' };
+        },
+        source_command => sub ($env, $args, $context) {
+            die "Expected one source path\n" if @$args != 1;
+            my $child = GRUB::Config::Runtime->new_child(
+                parent => $context->interpreter,
+                opcodes => compile_text(read_file(host_path($args->[0]))),
+            );
+            return { action => { type => 'execute_child', child => $child } };
+        },
+        select_menu => sub ($items, $candidate, $context) {
+            die "Default menu selection is absent or ambiguous\n" if !$candidate;
+            push @selected, $candidate->{title};
+            return { type => 'item', key => $candidate->{key} };
+        },
+    );
+    $runtime->run(compile_text(read_file($config)));
+    $runtime->boot_menu;
+    die "Expected exactly one kernel load in selected entry\n" if @kernels != 1;
+    die "Multiple initrd commands in selected entry require loader-specific handling\n" if @initrds > 1;
+    my $path = $kernels[0][0];
+    die "Cannot infer Debian kernel release from $path\n" if $path !~ m{(?:\A|/)vmlinuz-([^/]+)\z};
+    my $candidate_release = $1;
+    $report->{candidate_kernel_release} = $candidate_release;
+    $report->{candidate_kernel} = $path;
+    $report->{candidate_kernel_arguments} = [ $kernels[0]->@[1 .. $kernels[0]->$#*] ];
+    $report->{candidate_initrds} = @initrds ? $initrds[0] : [];
+    $report->{selected_menu_path} = \@selected;
+    $report->{kernel_release_comparison} = $candidate_release eq $release ? 'same' : 'different';
+    $report->{assessment} = 'conditional';
+    1;
+};
+if (!$ok) {
+    my $error = "$@";
+    $error =~ s/\s+\z//;
+    $report->{error} = $error;
+}
+
+if ($json) {
+    print JSON::PP->new->canonical->pretty->encode($report);
+} else {
+    say "Running kernel release: $release";
+    say "Running initrd: unknown";
+    if ($ok) {
+        say 'Configured candidate: ' . join(' > ', @selected);
+        say "Kernel: $report->{candidate_kernel} ($report->{kernel_release_comparison} release)";
+        say 'Initrd images: ' . (@initrds ? join(' ', $initrds[0]->@*) : '(none)');
+        say 'Initrd comparison: unknown';
+        say 'Assessment is conditional; image identity and actual boot success are not verified.';
+    } else {
+        say "Assessment incomplete: $report->{error}";
+    }
+}
+exit(!$ok ? 2 : $report->{kernel_release_comparison} eq 'different' ? 1 : 0);
+
+__END__
+
+=head1 NAME
+
+grub-next-boot - read-only, partial assessment of a Debian GRUB selection
+
+=head1 SYNOPSIS
+
+    perl eg/grub-next-boot [--json]
+        [--config FILE] [--grubenv FILE] [--running-release RELEASE]
+
+=head1 DESCRIPTION
+
+Reads and interprets an installed GRUB configuration using the
+C<GRUB::Config::Parser>, C<GRUB::Config::Compiler>, and
+C<GRUB::Config::Runtime> modules. The script supplies a small simulated
+command set and uses C<grubenv> values as the initial persistent environment.
+It does not run C<grub-mkconfig>, GRUB commands, or firmware emulation, and
+never writes the environment block.
+
+This is an example of a host integration, not a complete GRUB emulator or a
+verified Debian 13 boot predictor. Visual configuration, module behavior,
+device identity, and firmware selection are not verified. Unsupported syntax,
+commands, source paths, or ambiguous menu selection stop the assessment.
+
+=head1 OPTIONS
+
+=over 4
+
+=item C<--json>
+
+Print the assessment as JSON.
+
+=item C<--config FILE>
+
+Read this GRUB configuration instead of C</boot/grub/grub.cfg>.
+
+=item C<--grubenv FILE>
+
+Read this environment block instead of C</boot/grub/grubenv>.
+
+=item C<--running-release RELEASE>
+
+Override the running kernel release obtained from C<uname -r>.
+
+=item C<--help>
+
+Show usage and exit.
+
+=back
+
+=head1 OUTPUT AND EXIT STATUS
+
+The report includes the candidate menu path, kernel path, inferred kernel
+release, kernel arguments, and initrd command arguments. Exit status 0 means
+the candidate filename release matches the running release; 1 means they
+differ; 2 means the assessment is incomplete. A same-release result does not
+prove that the kernel image is byte-identical.
+
+The running initrd is reported as unknown. Linux does not generally provide a
+reliable record of the initrd path loaded earlier in the current boot; the
+conventional file for the running release may have been replaced since boot.
+The script therefore cannot determine whether the full kernel+initrd pair
+differs.
+
+=head1 SAFETY AND LIMITATIONS
+
+The script reads configuration and environment files only. It simulates
+C<save_env> in the runtime's in-memory overlay and does not persist changes.
+GRUB paths under C</boot/grub> are mapped to files relative to the config
+directory; other filesystem paths are rejected. No shell is used to execute
+configuration text.
+
+The runtime implements a restricted language profile, and this example
+supports only commands needed by some generated configurations. It fails
+closed on unsupported commands rather than treating them as successful.
+Review the assumptions in the JSON report and the project C<RUNTIME.md>
+before relying on its result.
+
+=head1 SEE ALSO
+
+C<GRUB::Config::Parser>, C<GRUB::Config::Compiler>,
+C<GRUB::Config::Runtime>, C<RUNTIME.md>
+
+=cut

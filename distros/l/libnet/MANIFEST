@@ -32,6 +32,7 @@ README                                   The Instructions
 t/changes.t                              See if Changes file format is OK
 t/cmd_buffer_limits.t                    Test Net::Cmd response-buffer limits
 t/config.t                               Test script
+t/config_setid.t                         Test script
 t/critic.t                               See if coding style is OK
 t/datasend.t                             Test script
 t/external/ftp-ssl.t                     Test script
@@ -39,20 +40,24 @@ t/external/pop3-ssl.t                    Test script
 t/external/smtp-ssl.t                    Test script
 t/ftp.t                                  Test script
 t/ftp_active_peer.t                      Test script
+t/ftp_starttls.t                         Test script
 t/pasv_address_validation.t              Test Net::FTP PASV address validation
 t/hostname.t                             Test script
 t/netrc.t                                Test script
 t/nntp.t                                 Test script
 t/nntp_ipv6.t                            Test script
 t/nntp_ssl.t                             Test script
+t/nntp_ssl_fail.t                        Test script
 t/pod.t                                  See if POD is OK
 t/pod_coverage.t                         See if POD coverage is OK
 t/pop3_ipv6.t                            Test script
 t/pop3_ssl.t                             Test script
 t/require.t                              Test script
 t/smtp.t                                 Test script
+t/smtp_addr.t                            Test script
 t/smtp_ipv6.t                            Test script
 t/smtp_ssl.t                             Test script
+t/starttls_queue_flush.t                 Test script
 t/time.t                                 Test script
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

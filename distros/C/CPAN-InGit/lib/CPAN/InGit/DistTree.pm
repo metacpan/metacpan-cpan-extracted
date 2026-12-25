@@ -1,5 +1,5 @@
 package CPAN::InGit::DistTree;
-our $VERSION = '0.011'; # VERSION
+our $VERSION = '0.012'; # VERSION
 # ABSTRACT: A MutableTree holding the files of one CPAN distribution
 
 
@@ -147,7 +147,7 @@ sub _build__meta_info($self) {
       dynamic_config => 1,
       generated_by => 'CPAN::InGit',
       license => ['unknown'],
-      release_status => 'stable',
+      release_status => defined $ver && $ver =~ /_/? 'testing' : 'stable',
    });
    return [ $meta, 'synthesized' ];
 }
@@ -689,7 +689,7 @@ Set to false to omit the patches
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 AUTHOR
 

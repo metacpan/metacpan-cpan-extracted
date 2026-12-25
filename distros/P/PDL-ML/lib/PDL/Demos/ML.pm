@@ -4,10 +4,10 @@ use 5.010;
 use strict;
 use warnings;
 
-our $VERSION = '0.005';
+our $VERSION = '0.006';
 
 sub info {
-    return ('ml', 'PDL::ML unified machine learning inference facade');
+    return ('ml', 'PDL::ML unified machine learning inference interface');
 }
 
 sub demo {
@@ -15,7 +15,7 @@ sub demo {
         [ comment => <<'EOF' ],
 Welcome to the PDL::ML demo!
 
-PDL::ML provides a PDL::Graphics::Simple-style facade over native inference
+PDL::ML provides a PDL::Graphics::Simple-style interface over native inference
 engines (ONNX, LiteRT, TensorRT, LibTorch) plus an opt-in pure-PDL reference
 runner (PDL::ML::Engine::Trivial) used here so the demo runs anywhere.
 EOF

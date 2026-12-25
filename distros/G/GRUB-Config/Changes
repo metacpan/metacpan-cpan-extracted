@@ -1,0 +1,10 @@
+
+0.0.3     2026-12-24
+        Add a GRUB::Config module so the module and the dist align
+
+0.0.2     2026-12-24
+        Add 'provides' to META.json
+
+0.0.1     2026-12-24
+        Initial version
+

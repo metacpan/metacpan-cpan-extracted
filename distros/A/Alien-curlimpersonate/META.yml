@@ -5,15 +5,12 @@ author:
 build_requires:
   Alien::Build::MM: '0.32'
   Alien::Build::Plugin::Download::Git: '0'
-  Alien::cmake3: '0.02'
   Alien::git: '0'
-  Config: '0'
   Sort::Versions: '0'
   Test::Alien: '2.53'
   Test::More: '0.88'
 configure_requires:
   Alien::Build::MM: '0.32'
-  Alien::Build::Plugin::Build::CMake: '0.99'
   Alien::Build::Plugin::Download::Git: '0.01'
   Alien::Build::Plugin::Extract::Directory: '0.65'
   Alien::Build::Plugin::Fetch::Git: '0.01'
@@ -32,7 +29,7 @@ no_index:
 provides:
   Alien::curlimpersonate:
     file: lib/Alien/curlimpersonate.pm
-    version: '0.04'
+    version: '0.05'
 requires:
   Alien::Base: '0'
   Alien::Build: '0.25'
@@ -40,14 +37,12 @@ requires:
 resources:
   bugtracker: https://github.com/vividsnow/perl5-alien-curlimpersonate/issues
   repository: https://github.com/vividsnow/perl5-alien-curlimpersonate.git
-version: '0.04'
+version: '0.05'
 x_alienfile:
-  generated_by: 'Alien::Build::MM version 2.84'
+  generated_by: 'Alien::Build::MM version 2.88'
   requires:
     share:
-      Alien::cmake3: '0.02'
       Alien::git: '0'
-      Config: '0'
       Sort::Versions: '0'
     system: {}
-x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
+x_serialization_backend: 'CPAN::Meta::YAML version 0.022'

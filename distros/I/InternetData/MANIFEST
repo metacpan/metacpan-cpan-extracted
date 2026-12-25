@@ -31,6 +31,7 @@ t/11-zoned-address.t
 t/12-ipv6-spellings.t
 t/13-address-text.t
 t/14-cache-options.t
+t/15-base-url.t
 t/lib/InternetDataTest.pm
 t/lib/InternetDataTest/Origin.pm
 testdata/bogons.json

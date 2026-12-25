@@ -1,3 +1,15 @@
+0.012 - 2026-12-24
+  - cpangit-server:
+     - Remove dependency on Log::Any::Adapter::MojoLog
+  - cpangit-add:
+     - New option --local-version for bumping the version of a module being
+       imported with --local
+  - CPAN::InGit::Server:
+     - mtimes of files within generated .tar.gz is now the date of the commit,
+       falling back to 2000-01-01 if lacking a commit or commit date unusable.
+  - Update dependencies in supplied tools/Dockerfile and share/Dockerfile so
+    that it builds again.
+
 0.011 - 2026-12-04
   - Security and Resource Limits:
      - Common to the command-line tools and the server:
@@ -55,23 +67,23 @@
       - new methods is_allowed_upstream, update_allowed_upstreams
       - get_archive_tree new option use_workdir
       - cached_dist_tree remembers refused archives.
-    - MutableTree
+    - CPAN::InGit::MutableTree
       - new method import_from_archive (with global %archive_limits)
       - set_path and friends sanitize paths and guard against symlinks in the
         working directory
       - fix stale 'branch' attribute after a commit, which broke a third commit.
-    - ArchiveTree
+    - CPAN::InGit::ArchiveTree
       - import_dist and index_distribution sanitize author paths
       - add_local_dist uses import_from_archive.
-    - MirrorTree
+    - CPAN::InGit::MirrorTree
       - fetch_upstream_file enforces the allowed upstreams, path characters and download_limit
       - downloads are added to the tree immediately.
-    - DistTree
+    - CPAN::InGit::DistTree
       - new class method unwrap_tree
       - new_from_archive accepts the options of import_from_archive
-    - Advisories
+    - CPAN::InGit::Advisories
       - affecting returns every advisory for a version it can't parse, with a warning
-    - Server
+    - CPAN::InGit::Server
       - new attributes browse_dists, serve_tags, serve_commits, tree_cache_limit
       - branch_head_only is deprecated
       - render_gzipped output is reproducible.

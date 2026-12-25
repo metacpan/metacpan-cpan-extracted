@@ -20,6 +20,13 @@
     gsl_rstat_skew
     gsl_rstat_kurtosis
     gsl_rstat_reset
+    gsl_rstat_norm
+    gsl_rstat_alloc2
+    gsl_rstat_quantile
+    gsl_rstat_mad0
+    gsl_rstat_mad
+    gsl_rstat_cdf
+    gsl_rstat_merge
 /;
 
 %EXPORT_TAGS = (
@@ -55,6 +62,24 @@ Math::GSL::Rstat - Running Statistical functions
 
 NOTE: This module requires GSL 2.0 or higher.
 
+The following functions require GSL 2.9 or higher:
+
+=over
+
+=item C<gsl_rstat_alloc2($k)> - Same as C<gsl_rstat_alloc()>, with accuracy parameter C<$k> for the quantiles
+
+=item C<gsl_rstat_quantile($p, $rstat)>
+
+=item C<gsl_rstat_mad0($rstat)>, C<gsl_rstat_mad($rstat)>
+
+=item C<gsl_rstat_cdf($x, $rstat)>
+
+=item C<gsl_rstat_merge($src, $dest)>
+
+=back
+
+C<gsl_rstat_norm($rstat)> requires GSL 2.8 or higher.
+
 For more informations on the functions, we refer you to the GSL official
 documentation: L<http://www.gnu.org/software/gsl/manual/html_node/>
 
@@ -64,7 +89,7 @@ Jonathan "Duke" Leto <jonathan@leto.net>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright (C) 2008-2024 Jonathan "Duke" Leto
+Copyright (C) 2008-2026 Jonathan "Duke" Leto
 
 This program is free software; you can redistribute it and/or modify it
 under the same terms as Perl itself.

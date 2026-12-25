@@ -4,8 +4,6 @@ use strict;
 use warnings;
 
 use Exporter 'import';
-use File::ShareDir::ProjectDistDir qw(dist_dir);
-use File::Spec::Functions qw(catfile);
 use Storable qw(dclone);
 
 use Convert::Pheno::CDISC::SDTM::Normalizer qw(
@@ -56,20 +54,14 @@ sub prepare_sdtm_terminology {
     my $mapping;
 
     if ( defined $converter->{mapping_file} && length $converter->{mapping_file} ) {
-        my $schema_file = $converter->{schema_file}
-          // catfile( dist_dir('Convert-Pheno'), 'schema', 'mapping-v2.json' );
-        my $loaded = read_mapping_file(
-            {
-                mapping_file         => $converter->{mapping_file},
-                self_validate_schema => $converter->{self_validate_schema},
-                schema_file          => $schema_file,
-            }
-        );
+        my $loaded = read_mapping_file($converter);
+        my %field_labels;
         $mapping = compile_mapping(
             $loaded,
             source_profile => 'sdtm',
-            headers        => sdtm_source_fields($metadata),
+            headers        => sdtm_source_fields($metadata, \%field_labels),
         );
+        $mapping->{_compiled}{fieldLabels} = \%field_labels;
 
         my @unsupported = sort grep { !$SUPPORTED_FIELD{$_} }
           keys %{ $mapping->{terminology} || {} };
@@ -98,6 +90,8 @@ sub prepare_sdtm_terminology {
 sub resolve_sdtm_term {
     my ($arg) = @_;
     my $self = $arg->{self};
+    my $report = $self->{_report} && $self->{_report}->for_entity('individuals');
+    my $target = $report && $arg->{report_target};
     my $domain = uc( $arg->{domain} // q{} );
     my $field  = uc( $arg->{field}  // q{} );
     my $source_field = "$domain.$field";
@@ -122,6 +116,7 @@ sub resolve_sdtm_term {
             $source_label,
             $arg->{source_record},
             $rule->{ontology} // $self->{sdtm_terminology_mapping}{defaults}{ontology},
+            $target,
         );
     }
 
@@ -138,6 +133,7 @@ sub resolve_sdtm_term {
                 $source_label,
                 $arg->{source_record},
                 $rule->{ontology} // $self->{sdtm_terminology_mapping}{defaults}{ontology},
+                $target,
             );
         }
     }
@@ -155,6 +151,7 @@ sub resolve_sdtm_term {
             source_label  => $source_label,
             source_record => $arg->{source_record},
             match_source  => 'define_xml',
+            report_target => $target,
             fallback      => $fallback,
         );
     }
@@ -170,7 +167,7 @@ sub resolve_sdtm_term {
             $query = $field;
         }
         elsif ( ( $query_rule->{from} // q{} ) eq 'fieldNote' ) {
-            $query = $arg->{field_label} // $field;
+            $query = $self->{sdtm_terminology_mapping}{_compiled}{fieldLabels}{$source_field} // $field;
         }
         else {
             $query = $column eq 'id' ? $source_value : $source_label;
@@ -195,13 +192,17 @@ sub resolve_sdtm_term {
             source_label  => $source_label,
             source_record => $arg->{source_record},
             match_source  => 'db',
+            report_target => $target,
             fallback      => $fallback,
         );
     }
 
+    my $check = $target && $report->source_term( $source_field, $target,
+        $source_value, $fallback, scalar ( $fallback->{id} =~ /^CDISC:/ ) );
     record_term_audit(
         {
             self              => $self,
+            report_check      => $check,
             source_record     => $arg->{source_record},
             source_field      => $source_field,
             source_value      => $source_value,
@@ -218,12 +219,13 @@ sub resolve_sdtm_term {
 }
 
 sub _configured_term {
-    my ( $self, $term, $source_field, $source_value, $source_label, $source_record, $ontology ) = @_;
+    my ( $self, $term, $source_field, $source_value, $source_label, $source_record, $ontology, $target ) = @_;
     my $resolved = dclone($term);
     record_term_audit(
         {
             self              => $self,
             source_record     => $source_record,
+            report_target     => $target,
             source_field      => $source_field,
             source_value      => $source_value,
             source_label      => $source_label,
@@ -290,6 +292,8 @@ sub _lookup_or_fallback {
         {
             self                  => $arg{self},
             source_record         => $arg{source_record},
+            report_target         => $arg{report_target},
+            report_ontology       => $arg{ontology},
             source_field          => $arg{source_field},
             source_value          => $arg{source_value},
             source_label          => $arg{source_label},

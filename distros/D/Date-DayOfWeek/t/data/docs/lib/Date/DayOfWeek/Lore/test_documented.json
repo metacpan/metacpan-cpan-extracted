@@ -1,0 +1,37 @@
+{
+  "name": "test_documented",
+  "title": "A documented test tradition",
+  "summary": "A test-only tradition that has every documentation field.",
+  "about": "This tradition exists only for the tests. It has a line for Monday, two lines for Tuesday, and a name for Friday that depends on sex.\n\nThe old variant spells Monday and Tuesday the old way.",
+  "region": "Nowhere",
+  "era": "invented for the tests",
+  "cycle": "weekday",
+  "options": { "sex": [ "m", "f" ] },
+  "rows": {
+    "monday": "Monday's line",
+    "tuesday": [ "Tuesday's line one,", "Tuesday's line two." ],
+    "friday": { "m": "Kofi", "f": "Afua", "meaning": "fertility" }
+  },
+  "full_text": "Monday's line\nTuesday's line one,\nTuesday's line two.\nFriday: Kofi or Afua",
+  "notes": "The wording is invented. Nothing here is folklore.",
+  "sources": [
+    { "url": "https://example.com/opened", "grade": "A", "opened": true, "note": "Supports every row. Invented for the tests." },
+    { "citation": "A Book Nobody Wrote (Nowhere Press, 1900)", "grade": "C", "opened": false, "note": "Seen quoted, not read. A pointer, not proof." }
+  ],
+  "verified": false,
+  "variants": {
+    "old": {
+      "title": "The old wording",
+      "rows": { "monday": "Mondaye's line", "tuesday": "Tuesdaye's line" },
+      "sources": [ { "url": "https://example.com/old", "grade": "B", "opened": true, "note": "The old spelling." } ],
+      "verified": true
+    }
+  },
+  "examples": [
+    { "date": "2026-12-21", "text": "Monday's line" },
+    { "date": "2026-12-22", "text": "Tuesday's line one, Tuesday's line two." },
+    { "date": "2026-12-25", "options": { "sex": "f" }, "text": "Afua" },
+    { "date": "2026-12-25", "options": { "sex": "m" }, "text": "Kofi" },
+    { "date": "2026-12-21", "variant": "old", "text": "Mondaye's line" }
+  ]
+}

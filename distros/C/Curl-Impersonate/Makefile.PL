@@ -3,13 +3,14 @@ use ExtUtils::MakeMaker;
 use Alien::Base::Wrapper ();
 use Alien::curlimpersonate ();
 
-# 0.02 is where curl-impersonate 2.x arrived. Checked here as well as declared
-# below, because a git checkout has no META to read the requirement from.
-Alien::curlimpersonate->VERSION('0.02');
+# Checked here as well as declared below, because a git checkout has no META to
+# read the requirement from. targets() lists what this version's library accepts.
+my $ALIEN_VERSION = '0.05';
+Alien::curlimpersonate->VERSION($ALIEN_VERSION);
 
 # cflags/libs (and CONFIGURE_REQUIRES on the Alien) come from the wrapper.
 my %aw = Alien::Base::Wrapper->new('Alien::curlimpersonate')->mm_args2;
-$aw{CONFIGURE_REQUIRES}{'Alien::curlimpersonate'} = '0.02';   # wrapper asks for any
+$aw{CONFIGURE_REQUIRES}{'Alien::curlimpersonate'} = $ALIEN_VERSION;   # wrapper asks for any
 
 # Alien::Base relocates -L but not -Wl,-rpath, so the wrapper emits no rpath.
 # Add one to the resolved lib dir so the linked XS finds

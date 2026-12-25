@@ -48,7 +48,7 @@
    "provides" : {
       "Proxy::Impersonate" : {
          "file" : "lib/Proxy/Impersonate.pm",
-         "version" : "0.03"
+         "version" : "0.04"
       },
       "Proxy::Impersonate::Cert" : {
          "file" : "lib/Proxy/Impersonate/Cert.pm"
@@ -71,6 +71,6 @@
          "web" : "https://github.com/vividsnow/perl5-proxy-impersonate"
       }
    },
-   "version" : "0.03",
-   "x_serialization_backend" : "JSON::PP version 4.18"
+   "version" : "0.04",
+   "x_serialization_backend" : "JSON::PP version 4.19"
 }

@@ -1,5 +1,12 @@
 Revision history for PDL-ML-Serve
 
+{{$NEXT}}
+
+0.017  2026-12-24
+    - feat(Schema): add pure-Perl PDL::ML::Serve::Schema validator with Gemini OpenAPI 3.0 normalization and max_depth guard
+    - feat(Adapters): add Adapter::OpenAI request_to_internal, internal_to_stream_chunk, format_sse_chunk, and OpenAI/Gemini format_error
+    - feat(Serve): add admit() (MemoryGuard/max_waiting/draining/Retry-After), cancel(), health/readiness/metrics helpers, LogitProcessor + -Inf-safe sample_logits, and atomic LRU multi-block prefix cache
+
 0.016  2026-12-24
     - ci(windows): run windows-ci in cjacgoog/pdl-ml-ci-windows:5.42-pdl-base
     - ci(win32): use cached Strawberry Perl 5.42.3.2 PDL edition

@@ -5,7 +5,8 @@ use warnings;
 
 use Exporter 'import';
 use JSON::PP ();
-use Scalar::Util qw(looks_like_number refaddr);
+use Scalar::Util qw(refaddr);
+use Convert::Pheno::Utils::Scalar qw(decimal_number);
 use Storable qw(dclone);
 
 use Convert::Pheno::BFF::Biosample qw(biosample_to_phenopacket);
@@ -13,6 +14,8 @@ use Convert::Pheno::Context;
 use Convert::Pheno::FHIR::Util qw(
   canonical_reference
   codeable_concept_to_term
+  is_specimen_observation
+  mapped_resource_type
   quantity_unit_to_term
   resolve_reference
   source_term
@@ -28,15 +31,6 @@ use Convert::Pheno::Utils::Default qw(get_defaults);
 our @EXPORT_OK = qw(run_fhir_to_bundle);
 
 my $DEFAULT = get_defaults();
-my %MAPPED_RESOURCE = map { $_ => 1 } qw(
-  Condition
-  MedicationAdministration
-  MedicationRequest
-  MedicationStatement
-  Observation
-  Procedure
-  Specimen
-);
 my %SPECIMEN_STATUS_DISPLAY = (
     available          => 'Available',
     unavailable        => 'Unavailable',
@@ -72,7 +66,9 @@ sub run_fhir_to_bundle {
     my $patient    = $record->{patient};
     my $resources  = $record->{resources} || [];
     my $index      = $record->{resourceIndex} || {};
-    my $individual = _map_patient( $patient, $record->{id} );
+    my $report     = $self->{_report} && $self->{_report}->for_entity('individuals');
+    my $sample_path = $self->{_report} && $self->{_report}->sample_target;
+    my $individual = _map_patient( $patient, $record->{id}, $report );
 
     my ( @specimens, @specimen_observations );
     for my $resource ( @{$resources} ) {
@@ -80,39 +76,36 @@ sub run_fhir_to_bundle {
         my $type = $resource->{resourceType} || q{};
 
         if ( $type eq 'Condition' ) {
-            _push_mapped(
-                $individual,
-                'diseases',
-                _map_condition( $resource, $patient, $index ),
-            );
+            my $event = _map_condition( $resource, $patient, $index, $report );
+            _push_event( $individual, 'diseases', $event, $report, $type, $record->{id} );
             next;
         }
 
         if ( $type eq 'Observation' ) {
-            if ( ref( $resource->{specimen} ) eq 'HASH'
-                && defined $resource->{specimen}{reference} )
+            if ( is_specimen_observation($resource) )
             {
                 push @specimen_observations, $resource;
                 next;
             }
 
-            my $feature = _map_hpo_observation( $resource, $patient );
+            my $feature = _map_hpo_observation( $resource, $patient, $report );
             if ($feature) {
-                _push_mapped( $individual, 'phenotypicFeatures', $feature );
+                _push_event( $individual, 'phenotypicFeatures', $feature, $report, $type, $record->{id} );
             }
             else {
-                _push_mapped( $individual, 'measures', $_ )
-                  for @{ _map_observation_measurements($resource) };
+                my $measurements = _map_observation_measurements( $resource, $report, 'measurements' );
+                for my $item (@$measurements) {
+                    push @{ $individual->{measurements} }, $item;
+                    $report->person_link( 'Observation patient ID', 'individuals.id',
+                        $record->{id}, $individual->{id} ) if $report;
+                }
             }
             next;
         }
 
         if ( $type eq 'Procedure' ) {
-            _push_mapped(
-                $individual,
-                'interventionsOrProcedures',
-                _map_procedure($resource),
-            );
+            my $event = _map_procedure( $resource, $report );
+            _push_event( $individual, 'interventionsOrProcedures', $event, $report, $type, $record->{id} );
             next;
         }
 
@@ -120,17 +113,18 @@ sub run_fhir_to_bundle {
             || $type eq 'MedicationAdministration'
             || $type eq 'MedicationStatement' )
         {
-            _push_mapped(
-                $individual,
-                'treatments',
-                _map_medication( $resource, $index, $patient ),
-            );
+            my $event = _map_medication( $resource, $index, $patient, $report );
+            _push_event( $individual, 'treatments', $event, $report, $type, $record->{id} );
             next;
         }
 
         push @specimens, $resource if $type eq 'Specimen';
+        $report->records( 'Other patient resources', 'No event mapping', 1, 0,
+            excluded => 1, note => ($self->{source_info} // 1) ? 'Retained in source fields only' : 'Source fields disabled' )
+          if $report && !mapped_resource_type($type);
     }
 
+    my $matched = 0;
     my @biosamples = grep { defined } map {
         _map_specimen(
             $self,
@@ -138,8 +132,18 @@ sub run_fhir_to_bundle {
             $individual->{id},
             \@specimen_observations,
             $index,
+            $sample_path,
+            \$matched,
         )
     } @specimens;
+    if ( $sample_path ) {
+        my $audit = $self->{_report};
+        $audit->records( 'Specimen', $sample_path, scalar @specimens, scalar @biosamples,
+            skipped => @specimens - @biosamples, note => @specimens > @biosamples ? 'Missing Specimen ID' : undef );
+        my $unmatched = @specimen_observations - $matched;
+        $audit->records( 'Observation (specimen)', "$sample_path.measurements", $unmatched, 0,
+            skipped => $unmatched, note => 'No matching specimen for this patient' ) if $unmatched;
+    }
 
     # The primary BFF view contains individuals only. Preserve a semantic
     # Phenopackets biosample representation so the fhir2pxf pipeline does not
@@ -183,8 +187,9 @@ sub run_fhir_to_bundle {
 }
 
 sub _map_patient {
-    my ( $patient, $fallback_id ) = @_;
-    my $id = $patient->{id} // $fallback_id;
+    my ( $patient, $fallback_id, $report ) = @_;
+    my $has_id = defined $patient->{id} && !ref( $patient->{id} ) && length $patient->{id};
+    my $id = $has_id ? $patient->{id} : $fallback_id;
     die "FHIR Patient cannot be mapped without an identifier\n"
       unless defined $id && !ref($id) && length $id;
 
@@ -212,28 +217,72 @@ sub _map_patient {
     my $origin = _patient_geographic_origin($patient);
     $individual->{geographicOrigin} = $origin if $origin;
 
+    if ( $report ) {
+        $report->records( 'Patient', 'individuals', 1, 1 );
+        $report->copied( $has_id ? 'Patient.id' : 'Patient.identifier.value',
+            'id', $fallback_id, $individual->{id} );
+        $report->pair( 'field', 'Patient.gender', 'sex', $patient->{gender}, $individual->{sex},
+            defined $patient->{gender} && exists $DEFAULT->{sex}{lc $patient->{gender}}
+            ? ('transformed', 'Mapped to a Beacon sex term') : ('defaulted', 'No recognized gender; used unknown') );
+        my $info = ( $individual->{info} || {} )->{phenopacket} || {};
+        $report->date( 'Patient.birthDate', 'info.phenopacket.dateOfBirth',
+            $patient->{birthDate}, $info->{dateOfBirth} );
+        if ($vital_status) {
+            my $field = $vital_status->{timeOfDeath} ? 'deceasedDateTime' : 'deceasedBoolean';
+            $report->pair( 'field', "Patient.$field", 'info.phenopacket.vitalStatus.status',
+                $patient->{$field}, $vital_status->{status}, 'transformed', 'Mapped to vital status' );
+        }
+    }
     return $individual;
+}
+
+sub _boolean {
+    my ( $value, $field ) = @_;
+    # Accept JSON booleans and their 0/1 equivalents in the Perl API.
+    # In particular, never interpret the text "false" as a positive finding.
+    die "FHIR $field must be a boolean\n"
+      unless JSON::PP::is_bool($value) || ( !ref($value) && $value =~ /\A[01]\z/ );
+    return $value ? 1 : 0;
 }
 
 sub _map_vital_status {
     my ($patient) = @_;
 
-    if ( defined $patient->{deceasedDateTime}
-        && !ref( $patient->{deceasedDateTime} ) )
-    {
+    my $death = $patient->{deceasedDateTime};
+    if ( defined $death ) {
+        die "FHIR Patient cannot specify both deceasedBoolean and deceasedDateTime\n"
+          if defined $patient->{deceasedBoolean};
+        die "FHIR Patient.deceasedDateTime must be a date, partial date or timestamp with a time zone\n"
+          unless _valid_death_date($death);
         return {
             status      => 'DECEASED',
-            timeOfDeath => { timestamp => $patient->{deceasedDateTime} },
+            timeOfDeath => { timestamp => $death },
         };
     }
 
-    if ( exists $patient->{deceasedBoolean} ) {
+    if ( defined $patient->{deceasedBoolean} ) {
         return {
-            status => $patient->{deceasedBoolean} ? 'DECEASED' : 'ALIVE',
+            status => _boolean($patient->{deceasedBoolean}, 'Patient.deceasedBoolean') ? 'DECEASED' : 'ALIVE',
         };
     }
 
     return;
+}
+
+sub _valid_death_date {
+    my ($value) = @_;
+    # FHIR allows partial dates, but a time requires a full date and zone.
+    # Validate without inventing missing components in the output.
+    return 0 if ref($value) || $value =~ /\A0000/;
+    return 0 unless $value =~ m{
+        \A [0-9]{4} (?:
+            (?: -[0-9]{2} ){0,2}
+          | -[0-9]{2}-[0-9]{2} T[0-9]{2}:[0-9]{2}:[0-9]{2} (?:\.[0-9]+)?
+            (?: Z | [+-](?:(?:0[0-9]|1[0-3]):[0-5][0-9]|14:00) )
+        ) \z
+    }x;
+    require DateTime::Format::ISO8601;
+    return eval { DateTime::Format::ISO8601->parse_datetime($value); 1 };
 }
 
 sub _patient_ethnicity {
@@ -297,8 +346,9 @@ sub _patient_geographic_origin {
 }
 
 sub _map_condition {
-    my ( $condition, $patient, $resource_index ) = @_;
-    my $code = codeable_concept_to_term( $condition->{code}, 'Condition' );
+    my ( $condition, $patient, $resource_index, $report ) = @_;
+    my $selected;
+    my $code = codeable_concept_to_term( $condition->{code}, 'Condition', $report && \$selected );
     return unless $code;
 
     my $disease = { diseaseCode => $code };
@@ -327,26 +377,38 @@ sub _map_condition {
     # cannot be interpreted safely without knowing the governing profile.
     my $stage = condition_stage( $condition, $resource_index );
     $disease->{stage} = $stage if $stage;
+    if ($report) {
+        _check_code( $report, 'Condition.code', 'diseases.diseaseCode', $selected, $code );
+        $report->check( 'field', 'Condition.stage', 'diseases.stage',
+            'transformed', 'Cancer stage from the mCODE summary or assessment' ) if $stage;
+        $report->pair( 'field', 'Condition.verificationStatus', 'diseases.excluded',
+            $verification, $disease->{excluded}, 'transformed', 'Refuted or entered in error' )
+          if exists $disease->{excluded};
+    }
 
     return $disease;
 }
 
 sub _map_hpo_observation {
-    my ( $observation, $patient ) = @_;
-    my $feature_type = codeable_concept_to_term( $observation->{code}, 'Observation' );
+    my ( $observation, $patient, $report ) = @_;
+    return if defined $observation->{dataAbsentReason};
+    my ( $field, $selected ) = ('code');
+    my $feature_type = codeable_concept_to_term( $observation->{code}, 'Observation', $report && \$selected );
 
     if ( !$feature_type || $feature_type->{id} !~ /^HP:/ ) {
+        $field = 'valueCodeableConcept';
         my $value = codeable_concept_to_term(
             $observation->{valueCodeableConcept},
             'ObservationValue',
+            $report && \$selected,
         );
         $feature_type = $value if $value && $value->{id} =~ /^HP:/;
     }
 
     return unless $feature_type && $feature_type->{id} =~ /^HP:/;
 
-    my $excluded = exists $observation->{valueBoolean}
-      && !$observation->{valueBoolean};
+    my $excluded = defined $observation->{valueBoolean}
+      && !_boolean($observation->{valueBoolean}, 'Observation.valueBoolean');
     my $feature = {
         featureType => $feature_type,
         excluded    => $excluded ? JSON::PP::true() : JSON::PP::false(),
@@ -357,108 +419,169 @@ sub _map_hpo_observation {
         $patient->{birthDate},
     );
     $feature->{onset} = $onset if $onset;
+    if ($report) {
+        _check_code( $report, "Observation.$field", 'phenotypicFeatures.featureType', $selected, $feature_type );
+        $report->pair( 'field', 'Observation.valueBoolean', 'phenotypicFeatures.excluded',
+            $observation->{valueBoolean}, $feature->{excluded}, 'transformed', 'False means the finding was absent' )
+          if defined $observation->{valueBoolean};
+    }
 
     return $feature;
 }
 
 sub _map_observation_measurements {
-    my ($observation) = @_;
+    my ( $observation, $report, $path ) = @_;
     my @measurements;
 
     my $measure = _map_measurement_part(
         $observation->{code},
         $observation,
         $observation,
+        $report, $path, 'Observation',
     );
     push @measurements, $measure if $measure;
 
-    for my $component ( @{ $observation->{component} || [] } ) {
+    my $components = $observation->{component} || [];
+    for my $component ( @$components ) {
         next unless ref($component) eq 'HASH';
         my $component_measure = _map_measurement_part(
             $component->{code},
             $component,
             $observation,
+            $report, $path, 'Observation.component',
         );
         push @measurements, $component_measure if $component_measure;
     }
 
+    if ($report) {
+        my $source = $path eq 'measurements' ? 'Observation' : 'Observation (specimen)';
+        my $n = scalar @measurements;
+        $report->records( $source, $path, 1, $n, skipped => $n ? 0 : 1,
+            note => !$n ? 'No usable code or result' : $n > 1 ? 'One measurement per result' : undef );
+        my $skipped = @$components - ( $n - ($measure ? 1 : 0) );
+        $report->check( 'field', 'Observation.component', $path, 'unmapped',
+            'Component has no usable code or result', $skipped ) if $skipped;
+    }
     return \@measurements;
 }
 
 sub _map_measurement_part {
-    my ( $codeable, $value_holder, $observation ) = @_;
-    my $assay = codeable_concept_to_term( $codeable, 'Observation' );
+    my ( $codeable, $value_holder, $observation, $report, $path, $source ) = @_;
+    my $selected;
+    my $assay = codeable_concept_to_term( $codeable, 'Observation', $report && \$selected );
     return unless $assay;
 
-    my $value = _measurement_value( $value_holder, $observation );
+    my $embedded = $path =~ /^info\./;
+    my $target = $embedded ? "$path.value" : "$path.measurementValue";
+    my $value = _measurement_value( $value_holder, $report, $source, $target );
     return unless $value;
 
     my $measure = {
         assayCode        => $assay,
         measurementValue => $value,
     };
+    if (exists $value->{quantity} && ref($value_holder->{valueQuantity}) eq 'HASH') {
+        my $operator = $value_holder->{valueQuantity}{comparator};
+        if (defined $operator) {
+            die "Unsupported FHIR Quantity.comparator. Use <, <=, >= or >.\n"
+                unless $operator =~ /\A[<>]=?\z/;
+            $measure->{_operator} = $operator;
+            $report->check('field', "$source.valueQuantity.comparator", "$path.description",
+                'transformed', 'Comparison in result description')
+                if $report && $embedded;
+            $report->copied("$source.valueQuantity.comparator", "$path._operator", $operator, $measure->{_operator})
+                if $report && !$embedded;
+        }
+    }
 
-    my $date = _date( _observation_datetime($observation) );
+    my $observed = _observation_datetime($observation);
+    my $date = _date($observed);
     $measure->{date} = $date if $date;
+    if ($report) {
+        _check_code( $report, "$source.code", $embedded ? "$path.assay" : "$path.assayCode", $selected, $assay );
+        $report->date( 'Observation time', "$path.date", $observed, $date ) unless $embedded;
+    }
 
-    my $procedure = codeable_concept_to_term(
-        $observation->{method},
-        'ObservationMethod',
-    );
-    $measure->{procedure} = { procedureCode => $procedure }
-      if $procedure;
+    my $procedure = codeable_concept_to_term( $observation->{method}, 'ObservationMethod', $report && \$selected );
+    if ($procedure) {
+        $measure->{procedure} = { procedureCode => $procedure };
+        _check_code( $report, 'Observation.method', $embedded ? "$path.procedure.code" : "$path.procedure.procedureCode",
+            $selected, $procedure ) if $report;
+    }
 
     return $measure;
 }
 
 sub _measurement_value {
-    my ( $holder, $observation ) = @_;
+    my ( $holder, $report, $from, $to ) = @_;
 
-    if ( ref( $holder->{valueQuantity} ) eq 'HASH'
-        && defined $holder->{valueQuantity}{value}
-        && looks_like_number( $holder->{valueQuantity}{value} ) )
-    {
-        my $source = $holder->{valueQuantity};
+    my $source = $holder->{valueQuantity};
+    if ( ref($source) eq 'HASH'
+        && defined( my $number = decimal_number($source->{value}, "$from.valueQuantity.value") ) ) {
         my $unit = quantity_unit_to_term($source)
           || dclone( $DEFAULT->{ontology_term} );
         my $quantity = {
-            value => 0 + $source->{value},
+            value => $number,
             unit  => $unit,
         };
 
-        my $range = _measurement_reference_range( $observation, $unit );
+        my $range = _measurement_reference_range( $holder, $unit );
         $quantity->{referenceRange} = $range if $range;
+        if ($report) {
+            $report->quantity( "$from.valueQuantity.value", "$to.quantity.value", $source->{value}, $quantity->{value} );
+            my $unit_field = defined $source->{code} && $source->{code} =~ /\S/ ? 'code' : 'unit';
+            if ( defined $source->{$unit_field} && $source->{$unit_field} =~ /\S/ ) {
+                _check_code( $report, "$from.valueQuantity.$unit_field", "$to.quantity.unit", $source->{$unit_field}, $unit );
+            }
+            else {
+                $report->pair( 'field', "$from.valueQuantity.unit", "$to.quantity.unit",
+                    undef, $unit, 'defaulted', 'No measurement unit supplied' );
+            }
+        }
         return { quantity => $quantity };
     }
 
+    my $selected;
     my $categorical = codeable_concept_to_term(
         $holder->{valueCodeableConcept},
         'ObservationValue',
+        $report && \$selected,
     );
+    _check_code( $report, "$from.valueCodeableConcept", $to, $selected, $categorical )
+      if $categorical && $report;
     return $categorical if $categorical;
 
     for my $field (qw(valueInteger valueDecimal)) {
-        next unless defined $holder->{$field}
-          && !ref( $holder->{$field} )
-          && looks_like_number( $holder->{$field} );
-        return {
+        my $number = decimal_number($holder->{$field}, "$from.$field");
+        next unless defined $number;
+        my $value = {
             quantity => {
-                value => 0 + $holder->{$field},
+                value => $number,
                 unit  => dclone( $DEFAULT->{ontology_term} ),
             }
         };
+        if ($report) {
+            $report->quantity( "$from.$field", "$to.quantity.value", $holder->{$field}, $value->{quantity}{value} );
+            $report->pair( 'field', "$from.$field", "$to.quantity.unit", undef, $value->{quantity}{unit},
+                'defaulted', 'No measurement unit supplied' );
+        }
+        return $value;
     }
 
-    if ( exists $holder->{valueBoolean} ) {
-        my $label = $holder->{valueBoolean} ? 'true' : 'false';
-        return source_term( 'Boolean', $label, $label );
+    if ( defined $holder->{valueBoolean} ) {
+        my $label = _boolean($holder->{valueBoolean}, "$from.valueBoolean") ? 'true' : 'false';
+        my $term = source_term( 'Boolean', $label, $label );
+        $report->source_term( "$from.valueBoolean", $to, $holder->{valueBoolean}, $term, 1 ) if $report;
+        return $term;
     }
 
     for my $field (qw(valueString valueCode valueDateTime valueDate)) {
         next unless defined $holder->{$field}
           && !ref( $holder->{$field} )
           && length $holder->{$field};
-        return source_term( 'ObservationValue', $holder->{$field}, $holder->{$field} );
+        my $term = source_term( 'ObservationValue', $holder->{$field}, $holder->{$field} );
+        $report->source_term( "$from.$field", $to, $holder->{$field}, $term, 1 ) if $term && $report;
+        return $term;
     }
 
     return;
@@ -471,17 +594,16 @@ sub _measurement_reference_range {
         next unless ref($range) eq 'HASH';
         next unless ref( $range->{low} ) eq 'HASH'
           && ref( $range->{high} ) eq 'HASH';
-        next unless defined $range->{low}{value}
-          && defined $range->{high}{value}
-          && looks_like_number( $range->{low}{value} )
-          && looks_like_number( $range->{high}{value} );
+        my $low  = decimal_number($range->{low}{value},  'Observation.referenceRange.low.value');
+        my $high = decimal_number($range->{high}{value}, 'Observation.referenceRange.high.value');
+        next unless defined $low && defined $high;
 
         my $unit = quantity_unit_to_term( $range->{low} )
           || quantity_unit_to_term( $range->{high} )
           || dclone($fallback_unit);
         return {
-            low  => 0 + $range->{low}{value},
-            high => 0 + $range->{high}{value},
+            low  => $low,
+            high => $high,
             unit => $unit,
         };
     }
@@ -490,8 +612,9 @@ sub _measurement_reference_range {
 }
 
 sub _map_procedure {
-    my ($resource) = @_;
-    my $code = codeable_concept_to_term( $resource->{code}, 'Procedure' );
+    my ( $resource, $report ) = @_;
+    my $selected;
+    my $code = codeable_concept_to_term( $resource->{code}, 'Procedure', $report && \$selected );
     return unless $code;
 
     my $procedure = { procedureCode => $code };
@@ -500,6 +623,11 @@ sub _map_procedure {
       if !defined $performed && ref( $resource->{performedPeriod} ) eq 'HASH';
     my $date = _date($performed);
     $procedure->{dateOfProcedure} = $date if $date;
+    if ($report) {
+        _check_code( $report, 'Procedure.code', 'interventionsOrProcedures.procedureCode', $selected, $code );
+        $report->date( defined $resource->{performedDateTime} ? 'Procedure.performedDateTime' : 'Procedure.performedPeriod.start',
+            'interventionsOrProcedures.dateOfProcedure', $performed, $date );
+    }
 
     if ( ref( $resource->{bodySite} ) eq 'ARRAY'
         && @{ $resource->{bodySite} } )
@@ -515,10 +643,12 @@ sub _map_procedure {
 }
 
 sub _map_medication {
-    my ( $resource, $index, $patient ) = @_;
+    my ( $resource, $index, $patient, $report ) = @_;
+    my ( $field, $selected ) = ('medicationCodeableConcept');
     my $code = codeable_concept_to_term(
         $resource->{medicationCodeableConcept},
         'Medication',
+        $report && \$selected,
     );
 
     if ( !$code && ref( $resource->{medicationReference} ) eq 'HASH' ) {
@@ -528,19 +658,24 @@ sub _map_medication {
             $index,
             $reference,
         );
-        $code = codeable_concept_to_term( $medication->{code}, 'Medication' )
+        $field = 'medicationReference';
+        $code = codeable_concept_to_term( $medication->{code}, 'Medication', $report && \$selected )
           if $medication;
     }
     return unless $code;
 
     my $treatment = { treatmentCode => $code };
+    _check_code( $report, "$resource->{resourceType}.$field", 'treatments.treatmentCode', $selected, $code ) if $report;
     my $dosage = _first_dosage($resource);
     if ($dosage) {
         my $route = codeable_concept_to_term(
             $dosage->{route},
             'RouteOfAdministration',
+            $report && \$selected,
         );
         $treatment->{routeOfAdministration} = $route if $route;
+        _check_code( $report, "$resource->{resourceType} dosage route", 'treatments.routeOfAdministration', $selected, $route )
+          if $route && $report;
     }
 
     my $start = $resource->{authoredOn};
@@ -589,7 +724,8 @@ sub _resolve_local_or_bundle_reference {
 }
 
 sub _map_specimen {
-    my ( $self, $specimen, $individual_id, $observations, $index ) = @_;
+    my ( $self, $specimen, $individual_id, $observations, $index, $path, $matched ) = @_;
+    my $report = $path && $self->{_report};
     my $id = $specimen->{id};
     return unless defined $id && !ref($id) && length $id;
 
@@ -601,7 +737,8 @@ sub _map_specimen {
         $status_code,
         $SPECIMEN_STATUS_DISPLAY{$status_code} // $status_code,
     );
-    my $origin = codeable_concept_to_term( $specimen->{type}, 'SpecimenType' )
+    my $selected;
+    my $origin = codeable_concept_to_term( $specimen->{type}, 'SpecimenType', $report && \$selected )
       || dclone( $DEFAULT->{ontology_term} );
 
     my $biosample = {
@@ -610,6 +747,24 @@ sub _map_specimen {
         biosampleStatus  => $status,
         sampleOriginType => $origin,
     };
+    if ($report) {
+        $report->copied( 'Specimen.id', "$path.id", $id, $biosample->{id} );
+        $report->person_link( 'Specimen patient ID', "$path.individualId", $individual_id, $biosample->{individualId} );
+        my $status_path = $report->sample_target('biosampleStatus');
+        my $type_path = $report->sample_target('sampleOriginType');
+        if ( defined $specimen->{status} ) {
+            $report->source_term( 'Specimen.status', $status_path, $specimen->{status}, $status, 1 );
+        }
+        else {
+            $report->pair( 'field', 'Specimen.status', $status_path, undef, $status, 'defaulted', 'No status supplied; used unknown' );
+        }
+        if ( defined $selected ) {
+            _check_code( $report, 'Specimen.type', $type_path, $selected, $origin );
+        }
+        else {
+            $report->pair( 'field', 'Specimen.type', $type_path, undef, $origin, 'defaulted', 'No specimen type supplied' );
+        }
+    }
 
     if ( ref( $specimen->{collection} ) eq 'HASH' ) {
         my $collection = $specimen->{collection};
@@ -622,12 +777,12 @@ sub _map_specimen {
         );
         $biosample->{sampleOriginDetail} = $body_site if $body_site;
 
-        my $method = codeable_concept_to_term(
-            $collection->{method},
-            'SpecimenCollectionMethod',
-        );
-        $biosample->{obtentionProcedure} = { procedureCode => $method }
-          if $method;
+        my $method = codeable_concept_to_term( $collection->{method}, 'SpecimenCollectionMethod', $report && \$selected );
+        if ($method) {
+            $biosample->{obtentionProcedure} = { procedureCode => $method };
+            _check_code( $report, 'Specimen.collection.method', $report->sample_target('obtentionProcedure.procedureCode'),
+                $selected, $method ) if $report;
+        }
     }
 
     my @notes = map { $_->{text} }
@@ -646,7 +801,9 @@ sub _map_specimen {
         next unless $matches;
 
         push @source_observations, $observation;
-        push @measurements, @{ _map_observation_measurements($observation) };
+        ++$$matched if $report;
+        push @measurements, @{ _map_observation_measurements( $observation, $report,
+            $path ? "$path.measurements" : 'measurements' ) };
     }
     $biosample->{measurements} = \@measurements if @measurements;
 
@@ -682,7 +839,7 @@ sub _time_at_date {
     my $date = _date($timestamp);
     return unless $date;
 
-    if ( defined $birth_date && !ref($birth_date) ) {
+    if ( _date($birth_date) ) {
         my $duration = get_age_from_date_and_birthday(
             {
                 date      => $date,
@@ -705,17 +862,25 @@ sub _date {
     return;
 }
 
-sub _push_mapped {
-    my ( $target, $field, $value ) = @_;
-    return unless defined $value;
-    push @{ $target->{$field} }, $value;
-    return 1;
+sub _check_code {
+    my ( $report, $source, $target, $selected, $term ) = @_;
+    my $local = $term->{id} =~ /^FHIR:/;
+    $report->source_term( $source, $target, $selected, $term, $local );
+}
+
+sub _push_event {
+    my ( $individual, $field, $value, $report, $type, $patient_id ) = @_;
+    push @{ $individual->{$field} }, $value if defined $value;
+    return unless $report;
+    $report->records( $type, $field, 1, $value ? 1 : 0, skipped => $value ? 0 : 1,
+        note => $value ? undef : 'No usable code, text or referenced concept' );
+    $report->person_link( "$type patient ID", 'individuals.id', $patient_id, $individual->{id} ) if $value;
 }
 
 sub _unmapped_resource_types {
     my ($resources) = @_;
     my %seen;
-    return sort grep { !$MAPPED_RESOURCE{$_} && !$seen{$_}++ }
+    return sort grep { !mapped_resource_type($_) && !$seen{$_}++ }
       map { ref($_) eq 'HASH' ? ( $_->{resourceType} || 'Unknown' ) : 'Unknown' }
       @{$resources};
 }

@@ -2,6 +2,7 @@
   "name": "nails",
   "title": "Cutting your nails: what each weekday brings",
   "summary": "What cutting your fingernails on each day of the week will bring.",
+  "about": "The rhyme names the thing that follows if the fingernails are cut on each weekday. The day is the calendar weekday on which the nails are cut. Sunday is the one day with a clear warning in every version listed below: cutting the nails then brings evil or the devil for the week.\n\nHalliwell (Popular Rhymes and Nursery Tales, 1849, p. 227) prints it as an 'old rhyming saw' and cites Forby (the vocabulary of East Anglia, vol. 2, p. 411) for the belief that some days are luckier than others for cutting the nails, Tuesday being thought particularly auspicious. His text runs Monday health, Tuesday wealth, Wednesday news, Thursday shoes, Friday sorrow, Saturday 'see your true love to-morrow', Sunday 'the devil will be with you all the week'.\n\nAmerican collections of the 1890s record other arrangements. Bergen (Current Superstitions, 1896, item 1420, Baldwinsville, N.Y.) has Monday news, Tuesday a pair of new shoes, Wednesday health, Thursday wealth, Friday sorrow, Saturday 'see your sweetheart to-morrow', Sunday evil and the devil. Clifton Johnson (What They Say in New England, 1896) has Monday wealth, Tuesday health, Wednesday news, Thursday shoes, Friday woe, Saturday 'a journey to go', Sunday evil and 'cross as the Devil'. Both authors give separate single sayings against cutting the nails on Sunday: Bergen item 618 (Maine) says it leads to something to be ashamed of before the week is out, and Johnson prints the same. Bergen item 616 (Massachusetts) calls Friday unlucky, and item 1437 gives a Monday-morning rule for getting a present.\n\nThe shipped wording, with Monday news, Tuesday shoes, Wednesday health, Thursday wealth, Friday woe, Saturday a journey and Sunday 'ruled by the devil', follows the day order in Bergen and in a text credited to Stevenson, The Home Book of Verse (1912); Stevenson is known here only through Mama Lisa's World. None of the sources listed below says where the rhyme began, and the Oxford Companion to the Year, which Date::DayOfWeek 1.x cites, is reported there to give no origin.",
   "region": "England",
   "rows": {
     "sunday": [
@@ -16,9 +17,82 @@
     "saturday": "Cut your nails on a Saturday, a journey to go."
   },
   "full_text": "Cut your nails on a Monday, cut them for news.\nCut your nails on a Tuesday, a new pair of shoes.\nCut your nails on a Wednesday, cut them for health.\nCut your nails on a Thursday, cut them for wealth.\nCut your nails on a Friday, cut them for woe.\nCut your nails on a Saturday, a journey to go.\nCut your nails on a Sunday, you cut them for evil,\nFor all the next week you'll be ruled by the devil.",
-  "notes": "The wording is the one Date::DayOfWeek::Nails has used since 2001. Issue #11 checks it against sources and adds the Sunday variants.",
+  "notes": "The wording is the one Date::DayOfWeek::Nails has used since 2001, and it is not verified. No source listed here as opened prints it. The shipped lines begin 'Cut your nails on a <Day>'; the printed sources begin 'Cut them on <Day>'. The order of outcomes differs: the shipped rows and Bergen give Monday news, Tuesday shoes, Wednesday health and Thursday wealth, Halliwell gives health, wealth, news and shoes, and Johnson gives wealth, health, news and shoes. The shipped Saturday, 'a journey to go', matches Johnson. The Sunday ending differs in every source. The shipped Sunday is close to the text credited to Stevenson (1912) in Mama Lisa's World, which says 'you'll cut them for evil'. Issue #11 on GitHub checks the wording and adds the Sunday variants.",
   "sources": [
-    { "citation": "Bonnie Blackburn and Leofranc Holford-Strevens, The Oxford Companion to the Year (Oxford University Press, 1999)", "note": "Cited by Date::DayOfWeek 1.x, which says the book does not give the rhyme's origin; not rechecked." }
+    {
+      "citation": "Bonnie Blackburn and Leofranc Holford-Strevens, The Oxford Companion to the Year (Oxford University Press, 1999)",
+      "grade": "B",
+      "opened": false,
+      "note": "Cited by Date::DayOfWeek 1.x for the shipped wording, which it says gives no origin; not rechecked."
+    },
+    {
+      "url": "https://archive.org/details/popularrhymesan00philgoog",
+      "citation": "James Orchard Halliwell, Popular Rhymes and Nursery Tales (London, 1849), p. 227-228",
+      "grade": "A",
+      "opened": true,
+      "note": "Under 'Finger-nails', p. 227: the rhyme as an old rhyming saw with Forby (vol. 2, p. 411) cited for the general belief. Monday health, Tuesday wealth, Wednesday news, Thursday shoes; Sunday 'the devil will be with you all the week'. Different day order and Sunday line from the shipped wording."
+    },
+    {
+      "url": "https://www.gutenberg.org/cache/epub/18992/pg18992.txt",
+      "grade": "A",
+      "opened": true,
+      "note": "Item 1420 (Baldwinsville, N.Y.): 'Cut them on Monday, cut them for news' through 'Cut them on Sunday, cut them for evil, All the whole week you'll be ruled by the devil.' Saturday 'see your sweetheart to-morrow'. Also items 616 (Friday), 618 and 1436 (Sunday) and 1437 (Monday). Day order matches the shipped wording except Saturday and the 'Cut your nails on a ...' opening."
+    },
+    {
+      "url": "https://www.kellscraft.com/WhatTheySayInNewEngland/WhatTheySayInNewEnglandch06.html",
+      "citation": "Clifton Johnson, What They Say in New England (1896), chapter 'Odds'",
+      "grade": "A",
+      "opened": true,
+      "note": "Read in the Kellscraft transcription, not the book. Gives 'There is a finger-nail jingle for the days of the week': Monday wealth, Tuesday health, Wednesday news, Thursday shoes, Friday woe, Saturday 'a journey to go', Sunday 'cut them for evil, And be all the week as cross as the Devil.' Also 'It is better you were never born, Than on the Sabbath pare hair or horn.' Friday and Saturday lines match the shipped wording."
+    },
+    {
+      "citation": "Burton Egbert Stevenson (ed.), The Home Book of Verse, vol. 1 (1912)",
+      "grade": "B",
+      "opened": false,
+      "note": "Credited by Mama Lisa's World for 'Cut your nails on Monday, cut them for news' to 'Sunday, you'll cut them for evil, For all the next week you'll be ruled by the devil.' Friday 'woe'; Saturday 'a journey you'll go'. Day order matches the shipped wording; the book itself was not opened."
+    },
+    {
+      "url": "https://www.mamalisa.com/?l=O&p=2320&t=hes",
+      "grade": "C",
+      "opened": true,
+      "note": "Gives the Halliwell-order text ('Monday ... health') and the Stevenson 1912 text, plus a 'ill fortune all through the week' Sunday ending, and credits Walter Jerrold, The Big Book of Nursery Rhymes (c. 1920). Pointer only."
+    },
+    {
+      "url": "https://loraobrien.ie/irish-folklore-the-nails/",
+      "grade": "C",
+      "opened": false,
+      "note": "Search snippet only. Quotes an Irish rhyme from the Schools' Collection, vol. 638, p. 340 (duchas.ie/en/cbes/4428104/4378363), with Monday news, Tuesday shoes, Wednesday wealth, Thursday health, Friday 'a sweetheart you'll know', Saturday 'a journey you'll go'. The Schools' Collection page itself was not opened."
+    }
   ],
-  "verified": false
+  "verified": false,
+  "examples": [
+    {
+      "date": "2026-12-27",
+      "text": "Cut your nails on a Sunday, you cut them for evil, For all the next week you'll be ruled by the devil."
+    },
+    {
+      "date": "2026-12-28",
+      "text": "Cut your nails on a Monday, cut them for news."
+    },
+    {
+      "date": "2026-12-29",
+      "text": "Cut your nails on a Tuesday, a new pair of shoes."
+    },
+    {
+      "date": "2026-12-30",
+      "text": "Cut your nails on a Wednesday, cut them for health."
+    },
+    {
+      "date": "2026-12-31",
+      "text": "Cut your nails on a Thursday, cut them for wealth."
+    },
+    {
+      "date": "2027-01-01",
+      "text": "Cut your nails on a Friday, cut them for woe."
+    },
+    {
+      "date": "2027-01-02",
+      "text": "Cut your nails on a Saturday, a journey to go."
+    }
+  ]
 }

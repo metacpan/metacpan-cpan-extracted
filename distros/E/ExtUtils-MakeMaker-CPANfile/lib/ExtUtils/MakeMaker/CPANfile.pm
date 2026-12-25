@@ -8,7 +8,7 @@ use Module::CPANfile;
 use CPAN::Meta::Requirements;
 use version;
 
-our $VERSION = "0.11";
+our $VERSION = "0.12";
 
 sub import {
   my $class = shift;
@@ -118,11 +118,11 @@ sub import {
       {
         last if _eumm('6.66_03');
         if (my $r = delete $params{TEST_REQUIRES}) {
-          _merge(\%params, $r, 'BUILD_REQUIRES');
+          _merge(\%params, _hash2req($r), 'BUILD_REQUIRES');
         }
         last if _eumm('6.56');
         if (my $r = delete $params{BUILD_REQUIRES}) {
-          _merge(\%params, $r, 'PREREQ_PM');
+          _merge(\%params, _hash2req($r), 'PREREQ_PM');
         }
 
         last if _eumm('6.52');
@@ -166,6 +166,10 @@ sub _req {
   my $requires = CPAN::Meta::Requirements->new;
   $requires->add_string_requirement(@_);
   $requires;
+}
+
+sub _hash2req {
+  CPAN::Meta::Requirements->from_string_hash(shift);
 }
 
 sub _merge {

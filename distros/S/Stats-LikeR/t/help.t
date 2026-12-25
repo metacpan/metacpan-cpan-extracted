@@ -309,4 +309,32 @@ POD
 	unlike($out, qr/<t[dhr]\b|<\/table>/, 'no raw HTML leaks out of a =for block');
 }
 
+# Formatting codes, as _pod_plain() renders them.  A numeric E<> is read as
+# Pod::Escapes 1.07 e2charnum() reads it (octal after a leading 0, hex after x
+# or 0x, decimal otherwise), and help() works in UTF-8 bytes, so the character
+# comes back UTF-8 encoded.  Up to 0.3507 E<233> printed "233" and E<075> "K".
+# The L<> cases are the two links the module's own POD uses (hurdle and
+# read_table).
+{
+	my $plain = \&Stats::LikeR::_pod_plain;
+	my $e_acute = "\xc3\xa9";    # U+00E9 in UTF-8
+	is($plain->('E<233>'),  $e_acute, 'E<233>: decimal');
+	is($plain->('E<0xE9>'), $e_acute, 'E<0xE9>: hex');
+	is($plain->('E<xe9>'),  $e_acute, 'E<xe9>: hex without the 0');
+	is($plain->('E<0351>'), $e_acute, 'E<0351>: octal');
+	is($plain->('E<075>'),  '=',      'E<075>: a leading 0 means octal');
+	is($plain->('E<65>'),   'A',      'E<65>: decimal below 128');
+	is($plain->('E<0x263A>'), "\xe2\x98\xba", 'E<0x263A>: three UTF-8 bytes');
+	is($plain->('E<lt>E<gt>'), '<>', 'named entities are unchanged');
+	is($plain->('E<0>'),        '0',        'E<0> (NUL) stays as written');
+	is($plain->('E<0xD800>'),   '0xD800',   'a surrogate stays as written');
+	is($plain->('E<0x110000>'), '0x110000', 'a code point past U+10FFFF stays as written');
+	ok(!utf8::is_utf8($plain->('E<0x263A>')), 'the result is bytes, not characters');
+	is($plain->('a L<zero-truncated|/"zerotrunc"> count'), 'a zero-truncated count',
+		'L<text|/"section"> renders its text');
+	is($plain->('see L<numeric columns|/"numeric columns (C<colClasses>)">'), 'see numeric columns',
+		'L<text|/"section"> with a code nested in the target');
+	is($plain->('aX<index>Z<>b'), 'ab', 'X<> and Z<> render as nothing');
+}
+
 done_testing();

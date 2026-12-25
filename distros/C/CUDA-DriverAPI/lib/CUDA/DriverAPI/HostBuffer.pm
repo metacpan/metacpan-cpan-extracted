@@ -3,7 +3,7 @@ use v5.40;
 use Carp ();
 use parent -norequire, 'CUDA::DriverAPI::Memory';
 
-our $VERSION = "v0.0.2";
+our $VERSION = "v0.1.0";
 
 # Created by CUDA::DriverAPI::Device->host_buffer: page-locked host memory,
 # which the device copies to and from asynchronously.
@@ -121,9 +121,10 @@ sub _get_into ($self, $ref, $stream) {
     return;
 }
 
-sub _array_put ($self, $array, $type, $rank, $stream) {
+sub _array_put ($self, $array, $type, $rank, $stream, $truncate) {
     my $device = $self->_ready('write');
-    return CUDA::DriverAPI::_write_array($device->_context, $self->{ptr}, $self->{size}, $array, $type, $rank, 0, 1);
+    return CUDA::DriverAPI::_write_array($device->_context, $self->{ptr}, $self->{size}, $array, $type, $rank, 0, 1,
+        $truncate);
 }
 
 sub _array_get ($self, $type, $dims, $into, $stream) {

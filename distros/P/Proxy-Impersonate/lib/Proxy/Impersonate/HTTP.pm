@@ -1,7 +1,7 @@
 package Proxy::Impersonate::HTTP;
 use v5.10; use strict; use warnings;
 use Exporter 'import';
-our @EXPORT_OK = qw(parse_request_head body_length coherent_headers response_head strip_hop_headers);
+our @EXPORT_OK = qw(parse_request_head body_length coherent_headers response_head strip_hop_headers strip_secure_only);
 
 my %REASON = (
     200=>'OK', 201=>'Created', 204=>'No Content', 205=>'Reset Content',
@@ -39,16 +39,28 @@ sub strip_hop_headers {
     delete @{$h}{keys %HOP};
     return $h;
 }
+
+# What a browser never sends over plain http, loopback aside. The template has these
+# on every request, so each needs an explicit removal.
+my @SECURE_ONLY = (qw(sec-ch-ua sec-ch-ua-mobile sec-ch-ua-platform te),
+                   map { "sec-fetch-$_" } qw(site mode dest user));
+my $LOOPBACK = qr/\A(?:(?:.+\.)?localhost|127(?:\.\d{1,3}){3}|::1)\z/i;
+
+sub strip_secure_only {
+    my ($h, $url, $host) = @_;
+    return $h if $url !~ m{\Ahttp://}i || ($host // '') =~ $LOOPBACK;
+    $h->{$_} = undef for @SECURE_ONLY, grep { /\Asec-(?:ch|fetch)-/ } keys %$h;
+    $h->{'accept-encoding'} //= 'gzip, deflate';
+    return $h;
+}
 # Accept-Language is NOT forwarded: WebKit/libsoup may render the profile
 # languages in a non-Chrome format (comma-space, lower-cased region), a tell next
 # to a Chrome JA4. It is supplied as an identity header (override_headers) in the
 # exact Chrome format instead -- see EV::WebKit::Fingerprint::identity_headers.
 # Headers a real browser sends only on a USER-ACTIVATED navigation: if WebKit did
 # not send one, strip curl's template default (undef => "Header:") so a subresource
-# (or an automated navigation) does not carry e.g. Sec-Fetch-User: ?1. NB
-# Upgrade-Insecure-Requests is NOT here -- it is not user-gated (Chrome sends it on
-# every navigation) and WebKit never emits it, so it is synthesized per target +
-# destination in coherent_headers, not merely stripped.
+# (or an automated navigation) does not carry e.g. Sec-Fetch-User: ?1.
+# Upgrade-Insecure-Requests is not here: coherent_headers sets it per target.
 my %CONDITIONAL = map { $_ => 1 } qw(sec-fetch-user);
 # Chrome's per-destination Accept for the browser-FLAVORED destinations. NOT
 # forwarded from WebKit for these (whose Accept is Safari-flavored -- a Chrome/JA4
@@ -120,23 +132,22 @@ sub body_length {
 # The request headers to forward upstream, lower-cased. A value of undef means
 # "remove this header from the impersonate template".
 sub coherent_headers {
-    my ($pairs, $chrome) = @_;
-    my (%out, %seen, $dest, $req_accept, @connection);
+    my ($pairs, $chrome, $gecko) = @_;
+    my (%out, %seen, $dest, $req_accept, $uir, @connection);
     for (@$pairs) {
         my $k = lc $_->[0];
         $dest       = $_->[1] if $k eq 'sec-fetch-dest';
         $req_accept = $_->[1] if $k eq 'accept';
+        $uir        = $_->[1] if $k eq 'upgrade-insecure-requests';
         push @connection, split /\s*,\s*/, lc $_->[1] if $k eq 'connection';
         next if $DROP{$k} || index($k, 'sec-ch-') == 0;
         $out{$k} = $_->[1];
         $seen{$k} = 1 if $CONDITIONAL{$k};
     }
     $out{$_} = undef for grep { !$seen{$_} } keys %CONDITIONAL;
-    # Upgrade-Insecure-Requests: real Chrome sends "1" on every navigation
-    # (document/iframe/frame) and nothing on a subresource; Safari sends it on
-    # neither; WebKit emits it never. So strip curl's static template UIR by default
-    # and synthesize "1" only for a Chrome-target navigation (below).
-    $out{'upgrade-insecure-requests'} = undef;
+    # WebKit, Safari included, sends Upgrade-Insecure-Requests only on a navigation
+    # that started on a non-https URL. Chrome and Firefox send it on every one (below).
+    $out{'upgrade-insecure-requests'} = $uir;
     # Accept, target-family-aware. For a CHROME target WebKit's own Accept is
     # Safari-flavored (a tell next to a Chrome JA4), so synthesize Chrome's per-
     # destination value (%CHROME_ACCEPT); for an unmapped dest that carried an
@@ -150,7 +161,7 @@ sub coherent_headers {
     if (defined $dest) {
         my $d = lc $dest;
         $out{'upgrade-insecure-requests'} = '1'
-            if $chrome && ($d eq 'document' || $d eq 'iframe' || $d eq 'frame');
+            if ($chrome || $gecko) && ($d eq 'document' || $d eq 'iframe' || $d eq 'frame');
         if ($chrome) {
             $out{accept} = exists $CHROME_ACCEPT{$d} ? $CHROME_ACCEPT{$d}
                          : defined $req_accept        ? $req_accept

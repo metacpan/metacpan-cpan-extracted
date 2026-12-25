@@ -6,7 +6,7 @@ use warnings;
 use Carp qw(croak);
 use JSON::PP qw(encode_json decode_json);
 
-our $VERSION = '0.015';
+our $VERSION = '0.016';
 
 sub new {
   my ($class, %args) = @_;

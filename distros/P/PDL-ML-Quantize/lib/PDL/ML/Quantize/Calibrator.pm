@@ -6,7 +6,7 @@ use warnings;
 use Carp qw(croak);
 use PDL::LiteF;
 
-our $VERSION = '0.015';
+our $VERSION = '0.016';
 
 =head1 NAME
 
@@ -14,7 +14,7 @@ PDL::ML::Quantize::Calibrator - O(1)-memory streaming activation observer for AW
 
 =head1 DESCRIPTION
 
-Accumulates per-tensor C<amax> (for NVFP4/FP8 static scaling) and
+Accumulates per-ndarray C<amax> (for NVFP4/FP8 static scaling) and
 per-channel C<mean(|x|)> (for AWQ/SmoothQuant) in constant memory per
 layer, enabling layer-by-layer calibration of 100B+ parameter models.
 
@@ -29,11 +29,11 @@ sub new {
 
 # Observe an activation ndarray of shape (C) or (C, N, ...)
 sub observe {
-    my ($self, $layer, $tensor) = @_;
+    my ($self, $layer, $ndarray) = @_;
     croak 'layer name required' unless defined $layer && length $layer;
-    croak 'PDL ndarray required' unless defined $tensor && ref($tensor) && $tensor->isa('PDL');
+    croak 'PDL ndarray required' unless defined $ndarray && ref($ndarray) && $ndarray->isa('PDL');
 
-    my $abs = abs($tensor->float);
+    my $abs = abs($ndarray->float);
     my $cur_amax = $abs->max->sclr;
 
     # Compute per-channel sum(|x|) and element count along all non-channel dims

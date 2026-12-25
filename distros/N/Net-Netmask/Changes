@@ -1,6 +1,9 @@
 Revision history for Perl module Net::Netmask
 
-3.000 2026-12-22
+3.001 2026-12-24
+ - Minor: Remove empty error.err file (Thanks, Tina Müller!)
+
+3.000 2026-12-23
  - SECURITY: This release fixes several vulnerabilities that may affect
    users of this library. Please upgrade!  Note there are breaking changes
    that were required to increase security.

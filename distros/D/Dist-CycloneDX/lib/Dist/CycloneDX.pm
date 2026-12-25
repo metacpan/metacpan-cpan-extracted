@@ -7,9 +7,11 @@ use Carp qw( croak );
 use Cpanel::JSON::XS 4.09 qw( decode_json );
 use Email::Address::XS;
 use List::Util qw( first );
+use LWP::Protocol::https;
 use LWP::UserAgent;
 use Module::CoreList ();
 use Module::Load qw( load );
+use Module::Manifest;
 use PerlX::Maybe qw( maybe );
 use SBOM::CycloneDX 1.09;
 use SBOM::CycloneDX::Component;
@@ -27,7 +29,7 @@ use version 0.77;
 
 use experimental qw( lexical_subs signatures );
 
-our $VERSION = 'v0.4.2';
+our $VERSION = 'v0.4.3';
 
 use namespace::clean;
 
@@ -223,9 +225,37 @@ sub _build_component($self) {
     my $dist   = $purl->name;
     my $module = $dist eq "perl" ? $self->module : $meta->{main_module};
 
-    if ($dist eq "perl") {
-        if ( my $dual = first { $_ eq "dist/" . $self->name } $meta->{metadata}{no_index}{directory}->@* ) {
-            $purl->subpath($dual);
+    my $res = $meta->{metadata}{resources};
+
+    if ( $dist eq "perl" ) {
+
+        $purl->version( version->parse( $purl->version )->normal );
+
+        # Note: older versions of Perl have outdated metadata that do not always redirect.
+
+        $res->{repository}{web} = "https://github.com/Perl/perl5";
+        $res->{bugtracker}{web} = "https://github.com/Perl/perl5/issues";
+
+        if ( $dist ne $self->name && $dist eq "perl" ) {
+
+            my $uri = template_process_to_string("https://fastapi.metacpan.org/source/{author}/{release}/MANIFEST",
+                author  => $meta->{author},
+                release => $meta->{name}
+            );
+            my $res = $self->user_agent->get( $uri );
+            if ( $res->is_success ) {
+                my $manifest = Module::Manifest->new();
+                $manifest->parse( manifest => [ split /\n/, $res->decoded_content ] );
+
+                my $prefix = "\\A ( cpan | dist | ext ) \\/ " . quotemeta( $self->name ) . "\\/";
+                my $re     = qr/${prefix}/ax;
+                if ( my $file = first { $_ =~ $re } $manifest->files ) {
+                    my ($dir) = $file =~ $re;
+                    $purl->subpath( $dir . "/" . $self->name );
+                }
+
+            }
+
         }
 
     }
@@ -270,8 +300,6 @@ sub _build_component($self) {
         push @externs,
           SBOM::CycloneDX::ExternalReference->new( type => 'release-notes', url => "https://metacpan.org/dist/${dist}/changes" );
     }
-
-    my $res = $meta->{metadata}{resources};
 
     if ( my $repo = $res->{repository} ) {
         push @externs, SBOM::CycloneDX::ExternalReference->new( type => 'vcs', url => $repo->{web} || $repo->{url} );
@@ -327,7 +355,7 @@ Dist::CycloneDX - Generate CycloneDX components from module metadata
 
 =head1 VERSION
 
-version v0.4.2
+version v0.4.3
 
 =head1 SYNOPSIS
 

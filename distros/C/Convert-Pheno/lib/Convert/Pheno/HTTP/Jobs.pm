@@ -58,24 +58,10 @@ sub _read {
     return $JSON->decode(path($file)->slurp_raw);
 }
 sub _id { sha1_sum(join ':', $$, rand(), time(), {}) }
-sub _resolved_path {
-    my ($value) = @_;
-    return unless defined $value;
-    $value = "$value";
-    my $resolved = abs_path($value);
-    if (!defined $resolved) {
-        my $candidate = path($value);
-        my $parent = abs_path("@{[$candidate->parent]}");
-        $resolved = defined($parent)
-          ? File::Spec->catfile($parent, $candidate->basename)
-          : File::Spec->rel2abs($value);
-    }
-    return File::Spec->canonpath($resolved);
-}
 sub _path_key {
     my ($value) = @_;
-    my $key = _resolved_path($value);
-    return unless defined $key;
+    # Resolving the stored path again would hide a redirected parent directory.
+    my $key = File::Spec->canonpath("$value");
     if ($^O eq 'MSWin32') {
         $key =~ tr{\\}{/};
         $key = lc $key;
@@ -85,6 +71,29 @@ sub _path_key {
 sub _same_path {
     my ($left, $right) = @_;
     return defined($left) && defined($right) && _path_key($left) eq _path_key($right);
+}
+sub _physical_path {
+    my ($file) = @_;
+    my $resolved = abs_path("$file") or return;
+    return $resolved unless $^O eq 'MSWin32';
+
+    # Windows abs_path can leave links in parent directories. Pin the physical
+    # location at selection time, then compare against that saved path on use.
+    my ($volume, $dirs) = File::Spec->splitpath($resolved, 1);
+    my $physical = path($volume . '/');
+    for my $part (File::Spec->splitdir($dirs)) {
+        next unless length $part;
+        $physical = $physical->child($part);
+        next unless -l $physical;
+        $physical = eval { $physical->realpath } or return;
+    }
+    return "$physical";
+}
+sub _same_selection {
+    my ($file, $directory) = @_;
+    return 0 unless ($directory ? -d $file : -f $file) && !-l $file;
+    my $resolved = _physical_path($file);
+    return _same_path($resolved, $file);
 }
 sub _worker_lock {
     my ($dir) = @_;
@@ -112,12 +121,12 @@ sub _recover_publication {
     for my $folder ($final, "$staging") {
         next unless -e $folder || -l $folder;
         my $marker = path($folder, '.convert-pheno-owner');
-        next if _same_path($folder, $final) && !-e $marker && !-l $marker && !-l $folder
-          && _same_path(abs_path($folder), $folder) && $status->{status} eq 'completed'
+        die "Export folder changed; automatic recovery was not performed\n"
+          unless _same_selection($folder, 1);
+        next if _same_path($folder, $final) && !-e $marker && !-l $marker && $status->{status} eq 'completed'
           && _same_path($status->{directory}, $final);
         die "Export folder changed; automatic recovery was not performed\n"
-          if -l $folder || !_same_path(abs_path($folder), $folder) || !-f $marker || -l $marker
-          || $marker->slurp_raw ne $publication->{owner};
+          if !-f $marker || -l $marker || $marker->slurp_raw ne $publication->{owner};
     }
     if (-d $final) {
         $status = $publication->{completed};
@@ -137,7 +146,8 @@ sub new {
     my ($class, %args) = @_;
     die "Job storage and worker executable are required\n" unless $args{root} && $args{worker};
     make_path($args{root}, { mode => 0700 });
-    my $self = bless { %args, root => _resolved_path($args{root}), queue => [], grants => {}, active => {} }, $class;
+    my $root = _physical_path($args{root}) or die "Cannot resolve job storage\n";
+    my $self = bless { %args, root => $root, queue => [], grants => {}, active => {} }, $class;
     # Recovery may rewrite run state, so only one supervisor may own this store.
     # Keep the handle open for its lifetime; do not unlink the lock file.
     open my $lock, '>>', path($self->{root}, '.supervisor.lock') or die "Cannot lock job storage\n";
@@ -155,11 +165,11 @@ sub new {
     # Preflight all runs before changing any state. A surviving child still owns
     # its run even if its former supervisor's store lock has been released.
     for my $dir (path($self->{root})->children) {
-        next unless $dir->basename =~ /\A[a-f0-9]{40}\z/ && -f "$dir/status.json";
+        next unless $dir->basename =~ /\A[a-f0-9]{40}\z/ && !-l $dir
+          && -f "$dir/status.json" && !-l "$dir/status.json";
         $worker_locks{"$dir"} = _worker_lock($dir);
     }
-    for my $dir (path($self->{root})->children) {
-        next unless -f "$dir/status.json";
+    for my $dir (keys %worker_locks) {
         my $status = eval { _read("$dir/status.json") } or next;
         $status = _recover_publication($dir, $status);
         if ($status->{status} =~ /\A(?:queued|running|cancelling)\z/) {
@@ -193,32 +203,74 @@ sub update_settings {
 
 sub register_file {
     my ($self, $file) = @_;
-    die "Select an existing file or directory\n" if !defined($file) || ref($file) || -l $file;
-    my $resolved = _resolved_path($file);
+    die "Select an existing file or directory\n" if !defined($file) || ref($file) || !length($file) || -l $file;
+    my $resolved = _physical_path($file);
     die "Selected location is unavailable\n" unless $resolved && (-f $resolved || -d $resolved);
     my $id = _id();
-    $self->{grants}{$id} = $resolved;
+    my $directory = -d $resolved ? JSON::XS::true : JSON::XS::false;
+    $self->{grants}{$id} = {path => $resolved, directory => $directory};
     return { id => $id, filename => path($resolved)->basename,
-        directory => -d $resolved ? JSON::XS::true : JSON::XS::false,
-        bytes => -f $resolved ? -s $resolved : 0 };
+        directory => $directory, bytes => $directory ? 0 : -s $resolved };
 }
 
 sub resolve_grant {
     my ($self, $id) = @_;
     die "Unknown or expired file selection; select the file again\n"
       unless defined($id) && !ref($id) && exists $self->{grants}{$id};
-    my $file = $self->{grants}{$id};
+    my $grant = $self->{grants}{$id};
     die "Selected location changed or is no longer available\n"
-      unless !-l $file && -e $file && _same_path(abs_path($file), $file);
-    return $file;
+      unless _same_selection($grant->{path}, $grant->{directory});
+    return $grant->{path};
+}
+
+sub _review_inputs {
+    my ($self, $request, $files) = @_;
+    my $prior = $self->status($request->{reviewOf});
+    die "Select a completed run with a terminology audit to review\n"
+      unless $prior->{status} eq 'completed' && !$prior->{deletedFromHistory}
+        && $prior->{result}{meta}{terminologyAudit};
+    die "The conversion or settings changed. Run a new conversion before reviewing terms\n"
+      unless $request->{conversion} eq $prior->{conversion}
+        && $JSON->encode($request->{options} || {}) eq $JSON->encode($prior->{options})
+        && $JSON->encode($request->{output} || {}) eq $JSON->encode($prior->{output});
+
+    # Accept only newly supplied grants, never paths from a historical run.
+    # The worker checks file contents after queueing, as part of normal hashing.
+    my %expected;
+    for my $item (@{$prior->{fingerprints} || []}) {
+        push @{$expected{$item->{role}}}, $item->{sha256};
+    }
+    die "This run needs a mapping and individual input files to rerun\n"
+      unless $expected{source} && @{$expected{mapping} || []} == 1
+        && @{$prior->{fingerprints}} == @{$prior->{sources}};
+    my %roles = (%expected, %$files);
+    for my $role (keys %roles) {
+        die "Select the same inputs as the reviewed run\n"
+          unless @{$files->{$role} || []} == @{$expected{$role} || []}
+            && !grep { !-f $_->{path} } @{$files->{$role} || []};
+    }
+    delete $expected{mapping};
+    # A corrected lookup may move into a full "keep" preview. Carry only the
+    # locations of earlier review items, not the participant IDs or values.
+    my %focus;
+    for my $item (@{$prior->{result}{meta}{terminologyAudit}{rows}}) {
+        next if $item->{review_action} eq 'keep' || $item->{review_action} eq 'preserve_source';
+        next unless defined $item->{row} && defined $item->{source_field} && defined $item->{ontology};
+        $focus{$item->{row}}{$item->{source_field}}{$item->{ontology}} = 1;
+    }
+    return {expectedInputs => \%expected, reviewFocus => \%focus};
 }
 
 sub submit {
     my ($self, $request) = @_;
     die "The job service has stopped\n" if $self->{stopped};
     die "Request must be an object\n" unless ref($request) eq 'HASH';
-    my %allowed = map { $_ => 1 } qw(conversion input output options destination);
+    my %allowed = map { $_ => 1 } qw(conversion input output options destination reportExamples reviewOf);
     die "Unknown job field\n" if grep { !$allowed{$_} } keys %$request;
+    die "reportExamples must be a boolean\n"
+      if exists $request->{reportExamples} && !JSON::XS::is_bool($request->{reportExamples});
+    die "Enable the conversion report to collect field examples\n"
+      if $request->{reportExamples} && !(ref($request->{options}) eq 'HASH' && $request->{options}{conversion_report});
     die "The conversion queue is full\n" if @{$self->{queue}} >= 16;
     my $conversion = $request->{conversion};
     my ($route) = grep { defined($conversion) && !ref($conversion) && $_->{id} eq $conversion } @{catalog()->{data}};
@@ -232,23 +284,26 @@ sub submit {
         die "Selected files must be an array\n" unless ref($input->{files}{$role}) eq 'ARRAY';
         $files{$role} = [map {
             my $file = $self->resolve_grant($_);
-            +{path => $file, filename => path($file)->basename};
+            +{%{$self->{grants}{$_}}, filename => path($file)->basename};
         } @{$input->{files}{$role}}];
     }
+    my $review = exists $request->{reviewOf} ? $self->_review_inputs($request, \%files) : undef;
     my $destination = exists $request->{destination} ? $self->resolve_grant($request->{destination}) : undef;
     die "Output destination must be a directory\n" if defined($destination) && !-d $destination;
     my $id = _id();
     my $dir = path($self->{root}, $id);
     $dir->mkpath({mode => 0700});
     my $status = { id => $id, conversion => $conversion, status => 'queued', created => time(),
-        outputDirectory => _resolved_path($destination ? File::Spec->catdir($destination, 'convert-pheno-'.$id)
-          : File::Spec->catdir("$dir", 'outputs')),
+        ($review ? (reviewOf => $request->{reviewOf}) : ()),
+        outputDirectory => $destination ? File::Spec->catdir($destination, 'convert-pheno-'.$id)
+          : File::Spec->catdir("$dir", 'outputs'),
         options => $request->{options} || {}, output => $request->{output} || {},
         sources => [map { map { $_->{filename} } @$_ } values %files] };
     _write($dir->child('request.json'), { conversion => $conversion, files => \%files,
+        ($review ? %$review : ()),
         request => { (exists($input->{data}) ? (input => {data => $input->{data}}) : ()),
             options => $request->{options} || {}, output => $request->{output} || {} },
-        destination => $destination });
+        reportExamples => $request->{reportExamples}, destination => $destination });
     _write($dir->child('status.json'), $status);
     push @{$self->{queue}}, $id;
     $self->_next;
@@ -259,9 +314,9 @@ sub _directory {
     my ($self, $id) = @_;
     die "Unknown run\n" unless defined($id) && !ref($id) && $id =~ /\A[a-f0-9]{40}\z/;
     my $dir = path($self->{root}, $id);
-    die "Unknown run\n" unless -d $dir;
+    die "Unknown run\n" unless -d $dir && !-l $dir;
     my $lock = _metadata_lock($dir->child('status.json'), LOCK_SH);
-    die "Unknown run\n" unless -f $dir->child('status.json');
+    die "Unknown run\n" unless -f $dir->child('status.json') && !-l $dir->child('status.json');
     return $dir;
 }
 sub status {
@@ -282,6 +337,7 @@ sub delete_history {
     # Hide the entry, not its directory: default output files live beside status.json.
     # Never follow an outputDirectory or source path when removing a history entry.
     $status->{deletedFromHistory} = JSON::XS::true;
+    delete $status->{result}{meta}{reportExamples} if $status->{result};
     _write($self->_directory($id)->child('status.json'), $status);
     return {id => $id, deletedFromHistory => JSON::XS::true};
 }
@@ -293,14 +349,16 @@ sub delete_files {
     my $status = $self->status($id);
     die "Cancel this run and wait for it to stop before deleting files\n"
       unless $status->{status} =~ /\A(?:completed|failed|cancelled|interrupted)\z/;
-    die "Run folder has moved or is a symbolic link\n"
-      if -l $dir || !_same_path(abs_path($dir), $dir);
-    my $output = $status->{directory} || $status->{outputDirectory};
+    # outputDirectory is only a plan. A failed export may have collided
+    # with a folder owned by the user, even when that folder is empty.
+    my $output = $status->{directory};
     my $default = $dir->child('outputs');
+    die "Run folder contains unpublished outputs; deletion was not performed\n"
+      if -l $default || (-e $default && !_same_path($output, $default));
     if (defined $output && (-e $output || -l $output)) {
         # Only the published run subfolder is eligible, never its selected parent.
         die "Output folder has moved or is not owned by this run\n"
-          if -l $output || !-d $output || !_same_path(abs_path($output), $output)
+          if !_same_selection($output, 1)
           || (!_same_path($output, $default) && path($output)->basename ne "convert-pheno-$id")
           || !_same_path($output, $status->{outputDirectory});
         my %expected;
@@ -345,13 +403,20 @@ sub list {
     my ($self, %args)=@_;
     my $runs = [sort { $b->{created} <=> $a->{created} } map { $self->status($_->basename) }
         grep {
-            if ($_->basename =~ /\A[a-f0-9]{40}\z/ && -d $_) {
+            if ($_->basename =~ /\A[a-f0-9]{40}\z/ && -d $_ && !-l $_) {
                 my $lock = _metadata_lock($_->child('status.json'), LOCK_SH);
-                -f $_->child('status.json');
+                -f $_->child('status.json') && !-l $_->child('status.json');
             }
             else { 0 }
         } path($self->{root})->children];
     $runs = [grep { !$_->{deletedFromHistory} } @$runs] unless $args{include_deleted};
+    # Polling the whole run list does not need copies of participant values.
+    # Only an explicit request for the individual run retrieves its examples.
+    for my $run (@$runs) {
+        next unless $run->{result};
+        my $meta = $run->{result}{meta};
+        $meta->{hasReportExamples} = JSON::XS::true if $meta && delete $meta->{reportExamples};
+    }
     my %positions;
     my $position = 0;
     $positions{$_} = ++$position for @{$self->{queue}};
@@ -393,8 +458,10 @@ sub preview_mapping {
       && $request->{profile} =~ /\A(?:csv|redcap)\z/
       && defined($request->{text}) && !ref($request->{text}) && length($request->{text}) && length($request->{text}) <= 1048576
       && (!exists $request->{options} || ref($request->{options}) eq 'HASH');
-    my %allowed = map { $_ => 1 } qw(profile source dictionary text options);
+    my %allowed = map { $_ => 1 } qw(profile source dictionary text options reportExamples);
     die "Unknown sample field\n" if grep { !$allowed{$_} } keys %$request;
+    die "reportExamples must be a boolean\n"
+      if exists $request->{reportExamples} && !JSON::XS::is_bool($request->{reportExamples});
     my %sample = %$request;
     die "Select a REDCap dictionary before testing this mapping\n"
       if $sample{profile} eq 'redcap' && !$sample{dictionary};
@@ -437,10 +504,15 @@ sub _next {
 }
 
 sub poll {
-    my ($self)=@_;
+    my ($self, %options)=@_;
+    # waitpid updates $?, which is also the caller's exit status in an END block.
+    local $?;
+    my $flags = $options{wait} ? 0 : WNOHANG;
     for my $id (keys %{$self->{active}}) {
         my $active = $self->{active}{$id};
-        if (waitpid($active->{pid}, WNOHANG) == 0) {
+        my $pid;
+        do { $pid = waitpid($active->{pid}, $flags) } while $pid == -1 && $!{EINTR};
+        if ($pid == 0) {
             if ($active->{preview} && time() > $active->{deadline}) {
                 kill 'KILL', $active->{pid};
                 $active->{timed_out} = 1;
@@ -457,7 +529,9 @@ sub poll {
             next;
         }
         my $dir = $self->_directory($active->{id});
-        my $status = $self->status($active->{id});
+        # Recovery needs the on-disk state, not the temporary 'running'
+        # status exposed to clients while a publication is being finalized.
+        my $status = _read($dir->child('status.json'));
         my $recovered = eval { _recover_publication($dir, $status) };
         if ($recovered) { $status = $recovered }
         else {
@@ -469,9 +543,10 @@ sub poll {
         if ($status->{status} =~ /\A(?:running|cancelling)\z/) {
             $status->{status} = $active->{cancelled} ? 'cancelled' : 'failed';
             $status->{message} = $active->{cancelled} ? 'Conversion cancelled' : 'Conversion worker stopped unexpectedly';
+            $status->{finished} = time();
             _write($dir->child('status.json'), $status);
         }
-        remove_tree($dir->child('staging')) if $status->{status} ne 'completed';
+        remove_tree($dir->child('staging')) if $recovered && $status->{status} ne 'completed';
         unlink $dir->child('request.json');
         delete $self->{active}{$id};
     }
@@ -509,6 +584,15 @@ sub cancel_pending {
     return [map { $self->cancel($_) } @pending];
 }
 
+# Check and stop in the same event-loop turn. An update must never cancel a
+# conversion submitted after Desktop last polled the run list, or a preview.
+sub shutdown_if_idle {
+    my ($self) = @_;
+    return 0 if @{$self->{queue}} || keys %{$self->{active}};
+    $self->shutdown;
+    return 1;
+}
+
 sub shutdown {
     my ($self)=@_;
     return if $self->{stopped};
@@ -516,13 +600,11 @@ sub shutdown {
     $self->{stopped} = 1;
     $self->cancel_pending;
     for my $id (keys %{$self->{active}}) {
-        if ($self->{active}{$id}{preview}) { kill 'KILL', $self->{active}{$id}{pid} }
+        my $active = $self->{active}{$id} or next; # cancel() can reap other workers
+        if ($active->{preview}) { kill 'KILL', $active->{pid} }
         else { $self->cancel($id) }
     }
-    for my $active (values %{$self->{active}}) {
-        waitpid($active->{pid},0);
-    }
-    $self->poll;
+    $self->poll(wait => 1);
     close(delete $self->{storage_lock}) if $self->{storage_lock};
 }
 
@@ -533,7 +615,7 @@ sub artifact {
     my ($entry) = grep { $_->{id} eq $artifact } @{$status->{result}{artifacts} || []};
     die "Unknown output file\n" unless $entry;
     my $file = path($status->{directory},$entry->{filename});
-    die "Output file is missing or changed\n" if !-f $file || -l $file || -s $file != $entry->{bytes};
+    die "Output file is missing or changed\n" unless _same_selection($file, 0) && -s $file == $entry->{bytes};
     return ($file, $entry);
 }
 
@@ -611,15 +693,22 @@ sub perform {
     my $ok=eval {
         my @fingerprints;
         for my $role (keys %{$job->{files}}) {
+            my $index = 0;
             for my $entry (@{$job->{files}{$role}}) {
                 my $file=$entry->{path};
-                die "Selected input is no longer available\n" if !-e $file || -l $file;
+                die "Selected input is no longer available\n" unless _same_selection($file, $entry->{directory});
+                die "An input changed since the reviewed run. Start a new conversion\n"
+                  if $job->{expectedInputs} && !-f $file;
                 if (-d $file) {
                     find({no_chdir=>1,wanted=>sub { die "Directory packages must not contain symbolic links\n" if -l $File::Find::name }},$file);
                 }
                 if (-f $file) {
                     open my $fh,'<:raw',$file or die "Cannot read selected input\n";
                     my $sha=Digest::SHA->new(256)->addfile($fh)->hexdigest; close $fh;
+                    if ($job->{expectedInputs} && $role ne 'mapping') {
+                        die "An input changed since the reviewed run. Start a new conversion\n"
+                          unless $sha eq $job->{expectedInputs}{$role}[$index++];
+                    }
                     push @fingerprints,{filename=>$entry->{filename},role=>$role,sha256=>$sha};
                     if ($role eq 'mapping') {
                         my $snapshot=$dir->child('mapping-'.$entry->{filename});
@@ -629,18 +718,21 @@ sub perform {
                 }
             }
         }
-        my $delivery={directory=>"$staging",workspace=>"$staging",native=>1};
+        my $delivery={directory=>"$staging",workspace=>"$staging",native=>1,report_examples=>$job->{reportExamples}};
+        $delivery->{review_focus} = $job->{reviewFocus} if $job->{reviewFocus};
         my $result=exists($job->{request}{input})
           ? execute($job->{conversion},$job->{request},$delivery)
           : execute_files($job->{conversion},$job->{request},$job->{files},$delivery);
-        my $final=path(_resolved_path($job->{destination}
-          ? path($job->{destination},'convert-pheno-'.$status->{id}) : $dir->child('outputs')));
-        die "Output destination already exists\n" if -e $final;
+        my $final = $job->{destination}
+          ? path($job->{destination},'convert-pheno-'.$status->{id}) : $dir->child('outputs');
+        die "Output destination changed or is no longer available\n"
+          if $job->{destination} && !_same_selection($job->{destination}, 1);
+        die "Output destination already exists\n" if -e $final || -l $final;
         if ($job->{destination}) {
             # Copy to a private sibling before the final rename so cross-volume
             # exports cannot expose a half-written run directory.
-            my $sibling=path(_resolved_path(path($job->{destination},'.convert-pheno-'.$status->{id})));
-            die "Output staging directory already exists\n" if -e $sibling;
+            my $sibling=path($job->{destination},'.convert-pheno-'.$status->{id});
+            die "Output staging directory already exists\n" if -e $sibling || -l $sibling;
             my $owner = _id();
             my $completed = {%$status, status=>'completed', result=>$result, directory=>"$final",
                 fingerprints=>\@fingerprints, engineVersion=>$Convert::Pheno::VERSION, finished=>time()};

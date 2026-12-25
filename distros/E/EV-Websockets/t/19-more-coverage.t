@@ -1,9 +1,9 @@
 use strict;
 use warnings;
 use Test::More;
-use POSIX ();
 use EV;
 use EV::Websockets;
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)}; # ignore ambient proxy env (tests use localhost)
 
 EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 
@@ -113,5 +113,3 @@ EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 }
 
 done_testing;
-
-POSIX::_exit(Test::More->builder->is_passing ? 0 : 1);

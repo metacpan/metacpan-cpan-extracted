@@ -11,13 +11,13 @@ our ( @ISA, @EXPORT, @EXPORT_OK, $VERSION );
 
 @EXPORT = qw( dayofweek );
 @EXPORT_OK = qw( dayname is_leap days_in_month valid_date
-    lore traditions tradition_info lore_values cycles );
+    lore lore_row traditions tradition_info lore_values cycles );
 
 # The rhyme modules call _date_or_today for their argument checks. Errors
 # should name the line of the user's code, not a line in these modules.
 our @CARP_NOT = qw( Date::DayOfWeek::Birthday Date::DayOfWeek::Nails
     Date::DayOfWeek::Sneeze Date::DayOfWeek::Lore Date::DayOfWeek::Cycle );
-$VERSION = '2.000';
+$VERSION = '2.032';
 
 # lore() and the listing functions live in Date::DayOfWeek::Lore. They are
 # loaded on first use, because Date::DayOfWeek::Lore uses this module.
@@ -26,6 +26,11 @@ sub lore {
     return shift->_lore(@_) if _is_day( $_[0] );
     require Date::DayOfWeek::Lore;
     goto &Date::DayOfWeek::Lore::lore;
+}
+sub lore_row {
+    return shift->_lore_row(@_) if _is_day( $_[0] );
+    require Date::DayOfWeek::Lore;
+    goto &Date::DayOfWeek::Lore::lore_row;
 }
 sub traditions {
     return shift->_traditions(@_) if _is_day( $_[0] );
@@ -120,6 +125,13 @@ sub _lore {
         return \%all;
     }
     return Date::DayOfWeek::Lore::lore( $self->_dmy, $name, $self->_with_hour( $name, @opt ) );
+}
+
+sub _lore_row {
+    my ( $self, $name, @opt ) = @_;
+    require Date::DayOfWeek::Lore;
+    Carp::croak('lore_row() needs a tradition name') unless defined $name;
+    return Date::DayOfWeek::Lore::lore_row( $self->_dmy, $name, $self->_with_hour( $name, @opt ) );
 }
 
 sub _traditions {
@@ -362,6 +374,8 @@ from 0 to 6, returns the name for that weekday number. Exported on request.
 
 =head2 lore
 
+=head2 lore_row
+
 =head2 traditions
 
 =head2 tradition_info
@@ -370,7 +384,7 @@ from 0 to 6, returns the name for that weekday number. Exported on request.
 
 =head2 cycles
 
-    use Date::DayOfWeek qw( lore traditions tradition_info lore_values cycles );
+    use Date::DayOfWeek qw( lore lore_row traditions tradition_info lore_values cycles );
     print lore( 23, 12, 2026, 'wedding' );    # "Wednesday the best day of all"
 
 What a weekday tradition says about a date, and which traditions there
@@ -440,6 +454,8 @@ The parts of the date, as numbers. C<hour> is undef unless one was given.
 C<dayofweek> and C<dayname> work as methods. C<< $day->lore( $name,
 %options ) >> is L<Date::DayOfWeek::Lore/lore> for the date; with no name
 it is a hash reference of every tradition that has something to say.
+C<< $day->lore_row( $name, %options ) >> is L<Date::DayOfWeek::Lore/lore_row>
+for the date: the text, then the row's other fields.
 C<< $day->traditions >> is the sorted names of those traditions.
 C<< $day->cycle($name) >> is the date's position in a cycle, and
 C<< $day->cycles >> is a hash reference of its position in every cycle.

@@ -1,4 +1,4 @@
-package Affix::Platform::Solaris v1.4.5 {
+package Affix::Platform::Solaris v1.4.6 {
     use v5.40;
     use parent 'Affix::Platform::Unix';
     use parent 'Exporter';
@@ -16,4 +16,3 @@ Copyright (C) Sanko Robinson.
 
 This library is free software; you can redistribute it and/or modify it under the terms found in the Artistic License
 2. Other copyrights, terms, and conditions may apply to data transmitted through this module.
-

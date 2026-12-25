@@ -1,24 +1,60 @@
 Revision history for Perl module HTML::Object
 
+v0.7.0 2026-12-23T15:58:21+0900
+    - Introduced HTML::Lite, an experimental source-oriented HTML template engine using
+      compact UTF-8 byte offsets, lazy element materialisation and independently editable
+      documents sharing a compiled template.
+    - HTML::Lite v0.1.1: added read-only outerHTML(), deferred remove() and
+      insertHTMLBefore(), and scoped querySelector() and querySelectorAll() on elements.
+      Structural edits preserve unmodified source, including SSI comments. Inserted
+      trusted HTML fragments remain opaque to selectors and textContent() until
+      explicitly reparsed.
+    - Added an explicit compile option, allow_unmatched_html_end, for source templates
+      whose opening html tag is supplied by an external include such as SSI. Strict
+      matching remains the default.
+    - Added regression tests for structural edits, overlapping modifications, Unicode,
+      SSI, scoped selectors and shared-template isolation, and benchmarks for repeated
+      table rows.
+
+v0.6.4 2026-12-22T22:02:10+0900
+    - Fixed setAttribute() and removeAttribute() in HTML::Object::DOM::Element to
+      properly reset their internal state.
+    - Added support for the HTML <selectedcontent> and <geolocation> elements with their
+      respective HTML::Object::DOM::Element::SelectedContent and
+      HTML::Object::DOM::Element::GeoLocation classes.
+    - Improved the author test t/98.up-to-date.t:
+        - Fixed the detection and generation of missing HTML element modules.
+        - Preserved existing modules when updating the HTML element dictionary.
+        - Deferred dictionary assertions until after the dictionary update.
+        - Fixed the extraction and formatting of HTML examples from Markdown
+          documentation when generating POD.
+        - Allowed read-only dictionary verification when a backup file exists.
+
 v0.6.3 2026-07-06T16:52:37+0900
     - Re-submit for the version of Module::Generic version v1.6.2
 
 v0.6.2 2026-06-27T06:25:53+0900
     - No API change
-    - Corrected the removeClass() method in HTML::Object::Object::XQuery; it was not storing the resulting class value properly.
+    - Corrected the removeClass() method in HTML::Object::Object::XQuery; it was not
+      storing the resulting class value properly.
     - Changed the use of DateTime to DateTime::Lite by default
     - Updated dependencies
     - Improved the documentation on all modules
 
 v0.6.1 2026-03-30T09:28:10+0900
     - Corrected a minor error on arguments list in add_default() in HTML::Object
-    - Corrected method firstElementChild() and lastElementChild() in HTML::Object::DOM::Element
+    - Corrected method firstElementChild() and lastElementChild() in
+      HTML::Object::DOM::Element
     - Corrected method control() in HTML::Object::DOM::Element::Label
-    - Corrected methods appendChild(), contains() and replaceChild() in HTML::Object::DOM::Node
-    - Corrected methods replaceWholeText() and _get_adjacent_nodes() in HTML::Object::DOM::Text
+    - Corrected methods appendChild(), contains() and replaceChild() in
+      HTML::Object::DOM::Node
+    - Corrected methods replaceWholeText() and _get_adjacent_nodes() in
+      HTML::Object::DOM::Text
     - Corrected method dispatchEvent() in HTML::Object::EventTarget
-    - Corrected methods has(), hasClass(), index(), is(), removeClass(), _append_prepend(), _before_after(), _insert_before_after() in HTML::Object::XQuery
-    - Improved method find() in HTML::Object::XQuery to use a fast approach for simple queries.
+    - Corrected methods has(), hasClass(), index(), is(), removeClass(),
+      _append_prepend(), _before_after(), _insert_before_after() in HTML::Object::XQuery
+    - Improved method find() in HTML::Object::XQuery to use a fast approach for simple
+      queries.
 
 v0.6.0 2025-10-16T09:22:23+0900
     - Update dependency from Want to Wanted
@@ -27,11 +63,15 @@ v0.5.1 2024-09-05T14:47:58+0900
     - Removed some dependencies
 
 v0.5.0 2024-05-04T20:56:57+0900
-    - Added method various class function in HTML::Object::XQuery for the special package XQuery
-    - Changed method name new_collection() to new_collection_elements() in HTML::Object::DOM::Element
-    - Updated HTML::Object::DOM::Document, HTML::Object::DOM::Element::FieldSet and HTML::Object::DOM::Element::Form to use new_collection_elements
+    - Added method various class function in HTML::Object::XQuery for the special
+      package XQuery
+    - Changed method name new_collection() to new_collection_elements() in
+      HTML::Object::DOM::Element
+    - Updated HTML::Object::DOM::Document, HTML::Object::DOM::Element::FieldSet and
+      HTML::Object::DOM::Element::Form to use new_collection_elements
     - Fixed minor error in method normalize_content in HTML::Object::Element
-    - Renamed method find() to findNode() in HTML::Object::DOM::Node to prevent it from being overriden by HTML::Object::XQuery and aliased find() to findNode()
+    - Renamed method find() to findNode() in HTML::Object::DOM::Node to prevent it from
+      being overriden by HTML::Object::XQuery and aliased find() to findNode()
 
 v0.4.0 2024-04-27T16:18:36+0900
     - Minor improvement and some correction to method html() in HTML::Object::XQuery
@@ -39,9 +79,11 @@ v0.4.0 2024-04-27T16:18:36+0900
     - Corrected some documentation formatting
     - HTML tags dictionary update
     - Minor correction in loading the HTML tags dictionary
-    - Corrected the documentation for HTML::Object::DOM::Text falsely stating isTextNode() returned false.
+    - Corrected the documentation for HTML::Object::DOM::Text falsely stating
+      isTextNode() returned false.
     - Modified the method as_text() in HTML::Object::Element to add the option 'unescape'
-    - Modified the method textContent() in HTML::Object::DOM::Node, and method innerText() in HTML::Object::DOM::Element to escape/unescape characters used in HTML
+    - Modified the method textContent() in HTML::Object::DOM::Node, and method
+      innerText() in HTML::Object::DOM::Element to escape/unescape characters used in HTML
     - Option utf8 in method parse_file() in HTML::Object is now true, by default.
     - Added the methods getDataJson(), ajax() and getJSON() in HTML::Object::XQuery
 
@@ -62,7 +104,8 @@ v0.2.7 2023-05-24T09:55:21+0900
     - Minor correction in modules requirements
 
 v0.2.6 2023-05-18T17:24:17+0900
-    - Corrected small bug in method detach() in HTML::Object::Element and HTML::Object::XQuery
+    - Corrected small bug in method detach() in HTML::Object::Element and
+      HTML::Object::XQuery
 
 v0.2.5 2023-05-11T21:10:17+0900
     - Minor additional correction on extract_links in HTML::Object::Element
@@ -72,20 +115,28 @@ v0.2.4 2023-05-11T20:07:32+0900
 
 v0.2.3 2022-11-12T14:07:25+0900
     - Corrected find_by_tag_name() in HTML::Object::Element
-    - Added the properties accessKey, accessKeyLabel, isContentEditable, dir, draggable, enterKeyHint, hidden, inert, innerText, inputMode, popover, lang, noModule, nonce, offsetHeight, offsetLeft, offsetParent, offsetTop, offsetWidth, outerText, properties, spellcheck, style, title, translate to HTML::Object::DOM::Element
-    - Added the methods attachInternals(), blur(), click(), focus(), hidePopover(), showPopover(), togglePopover() HTML::Object::DOM::Element
-    - Updated the method documentElement() in HTML::Object::DOM::Document and improved body() and title()
+    - Added the properties accessKey, accessKeyLabel, isContentEditable, dir, draggable,
+      enterKeyHint, hidden, inert, innerText, inputMode, popover, lang, noModule, nonce,
+      offsetHeight, offsetLeft, offsetParent, offsetTop, offsetWidth, outerText,
+      properties, spellcheck, style, title, translate to HTML::Object::DOM::Element
+    - Added the methods attachInternals(), blur(), click(), focus(), hidePopover(),
+      showPopover(), togglePopover() HTML::Object::DOM::Element
+    - Updated the method documentElement() in HTML::Object::DOM::Document and improved
+      body() and title()
     - Updated the method querySelectorAll() in HTML::Object::DOM::Element
     - Improved private method _set_get_property in HTML::Object::DOM::Element
     - Improved method on in HTML::Object::EventTarget
 
 v0.2.2 2022-11-11T19:49:40Z +0900
-    - Changed method add_end() in HTML::Object to use _warnings_is_enabled from Module::Generic
+    - Changed method add_end() in HTML::Object to use _warnings_is_enabled from
+      Module::Generic
     - Updated value_as_number() in HTML::Object::XPath::Literal
-    - Updated HTML::Object::EventTarget, HTML::Object::Element, HTML::Object::DOM::List, HTML::Object::DOM::Element to use concatenation instead of list with warnings::warn
+    - Updated HTML::Object::EventTarget, HTML::Object::Element, HTML::Object::DOM::List,
+      HTML::Object::DOM::Element to use concatenation instead of list with warnings::warn
 
 v0.2.1 2022-09-20T17:27:23Z +0900
-    - Corrected some obscure issue with the module Want somehow not exporting its key subroutines
+    - Corrected some obscure issue with the module Want somehow not exporting its key
+      subroutines
 
 v0.2.0 2022-09-18T14:42:31Z +0900
     - Improved all modules; moved to stricter coding

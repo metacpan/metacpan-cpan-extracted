@@ -3,7 +3,7 @@
 
 
 package BeamerReveal::Object;
-our $VERSION = '20261115.1249'; # VERSION
+our $VERSION = '20261224.1250'; # VERSION
 
 use parent 'Exporter';
 use Carp;
@@ -58,7 +58,7 @@ BeamerReveal::Object - Object
 
 =head1 VERSION
 
-version 20261115.1249
+version 20261224.1250
 
 =head1 SYNOPSIS
 
@@ -98,7 +98,7 @@ Walter Daems <wdaems@cpan.org>
 
 =head1 COPYRIGHT AND LICENSE
 
-This software is Copyright (c) 2025 by Walter Daems.
+This software is Copyright (c) 2027 by Walter Daems.
 
 This is free software, licensed under:
 

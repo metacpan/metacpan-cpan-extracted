@@ -38,7 +38,8 @@ WriteMakefile(
         # Loaded only when network_fingerprint/on_request/on_response is asked
         # for, and croaks legibly when absent -- so a recommendation, not a
         # requirement that would drag a libcurl build into every install.
-        prereqs => { runtime => { recommends => { 'Proxy::Impersonate' => '0.01' } } },
+        prereqs => { runtime => { recommends => { 'Proxy::Impersonate' => '0.01',
+                                                  'Curl::Impersonate'  => '0.04' } } },
         # Generated from lib/ rather than hand-listed, so it cannot go stale as
         # packages are added -- and six of the thirteen are declared INSIDE
         # WebKit.pm (Auth, Dialog, Download, FileChooser, Policy, UserContent),

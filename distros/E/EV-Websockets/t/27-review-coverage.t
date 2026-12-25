@@ -1,11 +1,10 @@
 use strict;
 use warnings;
 use Test::More;
-use POSIX ();
+use if -d 'blib', lib => 'blib/lib', 'blib/arch';
 use EV;
 use EV::Websockets;
-
-use if -d 'blib', lib => 'blib/lib', 'blib/arch';
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)}; # ignore ambient proxy env (tests use localhost)
 
 EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 
@@ -430,7 +429,8 @@ sub raw_upgrade {
             on_error   => sub { $failed = 1; delete $keep{cli}; EV::break },
         );
     };
-    ok(1, "connect() with a ws://[::1] bracket URL did not crash");
+    ok($conn || $@ =~ /Failed to initiate/, "connect() accepts a ws://[::1] bracket URL")
+        or diag $@;
 
     SKIP: {
         skip "IPv6 client connect unavailable in this environment", 1 unless $conn;
@@ -442,6 +442,198 @@ sub raw_upgrade {
     }
 }
 
-done_testing;
+# 14. on_handshake hashref returns pin no temps past the handshake (the
+#     ADD_HEADERS mortal used to accumulate until EV::run exited: +1600 SVs
+#     per 400 handshakes, unbounded in a daemon).
+{
+    my $have_glad = eval { require Devel::Gladiator; 1 };
+    SKIP: {
+        skip "Devel::Gladiator not installed", 1 unless $have_glad;
+        my $ctx = EV::Websockets::Context->new();
+        my %keep;
+        my $port = $ctx->listen(port => 0,
+            on_handshake => sub { return { 'Set-Cookie' => 's=x' } },
+            on_connect => sub { $keep{srv} = $_[0]; $_[0]->close() },
+            on_close => sub { delete $keep{srv} });
+        my ($c0, $i) = (0, 0);
+        my $drive; $drive = EV::timer(0, 0.001, sub {
+            if ($i == 0) { $c0 = scalar @{Devel::Gladiator::walk_arena()}; }
+            if ($i >= 400) {
+                my $c1 = scalar @{Devel::Gladiator::walk_arena()};
+                cmp_ok($c1 - $c0, '<', 100, '400 handshakes pin < 100 SVs');
+                undef $drive; EV::break; return;
+            }
+            $i++;
+            $keep{cli} = $ctx->connect(url => "ws://127.0.0.1:$port/",
+                on_connect => sub {},
+                on_close => sub { delete $keep{cli} },
+                on_error => sub { delete $keep{cli} });
+        });
+        my $to = EV::timer(60, 0, sub { EV::break });
+        EV::run;
+    }
+}
 
-POSIX::_exit(Test::More->builder->is_passing ? 0 : 1);
+# 15. CR/LF in static headers croaks (response splitting); undef values are
+#     skipped without warning.
+{
+    my $ctx = EV::Websockets::Context->new();
+    my $err = do {
+        local $@;
+        eval { $ctx->connect(url => "ws://127.0.0.1:9/",
+                             headers => { 'X-T' => "a\r\nB: c" }) };
+        $@;
+    };
+    like($err, qr/CR or LF/, 'connect() with CRLF header value croaks');
+    $err = do {
+        local $@;
+        eval { $ctx->listen(port => 0, headers => { "A\r\nB" => 'x' }) };
+        $@;
+    };
+    like($err, qr/CR or LF/, 'listen() with CRLF header name croaks');
+    my @warnings;
+    my $port = $ctx->listen(port => 0, on_connect => sub {});
+    my %keep;
+    {
+        local $SIG{__WARN__} = sub { push @warnings, @_ };
+        my $t0 = EV::timer(0.1, 0, sub {
+            $keep{cli} = $ctx->connect(url => "ws://127.0.0.1:$port/",
+                headers => { 'X-Opt' => undef },
+                on_connect => sub { EV::break },
+                on_error => sub { EV::break });
+        });
+        my $to = EV::timer(5, 0, sub { EV::break });
+        EV::run;
+    }
+    is(scalar @warnings, 0, 'undef header value warns nothing');
+}
+
+# 16. CR/LF from on_handshake is skipped with a warning, not split onto
+#     the wire.
+{
+    my $ctx = EV::Websockets::Context->new();
+    my @warnings;
+    my $port = $ctx->listen(port => 0,
+        on_handshake => sub { return { 'X-T' => "a\r\nInjected: YES" } },
+        on_connect => sub {});
+    my $resp = "";
+    {
+        local $SIG{__WARN__} = sub { push @warnings, @_ };
+        raw_upgrade($port, sub { $resp = $_[0] });
+        my $to = EV::timer(5, 0, sub { EV::break });
+        EV::run;
+    }
+    unlike($resp, qr/^Injected: /m, 'CRLF value not split into 101 response');
+    ok((grep { /CR or LF/ } @warnings), 'CRLF header skipped with a warning');
+}
+
+# 17. An oversized request header fails the handshake loudly (exactly one
+#     on_error, no on_close) instead of stalling with zero bytes sent.
+{
+    my $ctx = EV::Websockets::Context->new();
+    my %keep;
+    my $port = $ctx->listen(port => 0, on_connect => sub { $keep{s} = $_[0] });
+    my ($errors, $closes) = (0, 0);
+    my $t0 = EV::timer(0.1, 0, sub {
+        $keep{c} = $ctx->connect(url => "ws://127.0.0.1:$port/",
+            headers => { 'X-Big' => 'v' x 8192 },
+            on_connect => sub { EV::break },
+            on_close => sub { $closes++; delete $keep{c}; EV::break },
+            on_error => sub { $errors++; delete $keep{c}; EV::break });
+    });
+    my $to = EV::timer(5, 0, sub { EV::break });
+    EV::run;
+    is($errors, 1, 'oversized request header fires exactly one on_error');
+    is($closes, 0, 'oversized request header fires no on_close');
+}
+
+# 18. An oversized response header aborts the handshake (peer sees EOF)
+#     instead of hanging after a partial 101.
+{
+    require IO::Socket::INET;
+    my $ctx = EV::Websockets::Context->new();
+    my $port = $ctx->listen(port => 0, headers => { 'X-Big' => 'v' x 8192 },
+        on_connect => sub {});
+    my $eof = 0;
+    my $t0 = EV::timer(0.1, 0, sub {
+        my $s = IO::Socket::INET->new(PeerAddr => "127.0.0.1:$port") or die $!;
+        print $s "GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\n"
+            . "Connection: Upgrade\r\n"
+            . "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+            . "Sec-WebSocket-Version: 13\r\n\r\n";
+        $s->blocking(0);
+        my $w; $w = EV::io($s, EV::READ, sub {
+            my $b; my $n = sysread($s, $b, 65536);
+            if ($n) { } else { undef $w; $eof = 1; EV::break; }
+        });
+    });
+    my $to = EV::timer(5, 0, sub { EV::break });
+    EV::run;
+    ok($eof, 'oversized response header aborts (peer sees EOF, no hang)');
+}
+
+# 19. protocol => undef sends no subprotocol header (absent, not empty).
+{
+    require IO::Socket::INET;
+    my $lsn = IO::Socket::INET->new(LocalAddr => '127.0.0.1:0', Listen => 5,
+        Proto => 'tcp', ReuseAddr => 1) or die "setup: $!";
+    my $port = $lsn->sockport;
+    my $ctx = EV::Websockets::Context->new();
+    my %keep;
+    my @cases = (
+        { proto => undef,  want => undef },
+        { proto => 'chat', want => 'chat' },
+    );
+    my @got;
+    my $dial_next;
+    my $w; $w = EV::io($lsn, EV::READ, sub {
+        my $s = $lsn->accept or return;
+        $s->blocking(0);
+        my $req = '';
+        my $r; $r = EV::io($s, EV::READ, sub {
+            my $b; my $n = sysread($s, $b, 65536);
+            if ($n) {
+                $req .= $b;
+                if ($req =~ /\r\n\r\n/) {
+                    my ($h) = $req =~ /^Sec-WebSocket-Protocol:\s*(.*\S)?\s*$/mi;
+                    push @got, $h;
+                    undef $r;
+                    if (@got == @cases) { undef $w; EV::break; }
+                    else { $dial_next->() }
+                }
+            } else { undef $r; undef $w; EV::break; }
+        });
+    });
+    $dial_next = sub {
+        my $case = $cases[@got];
+        $keep{c} = $ctx->connect(url => "ws://127.0.0.1:$port/",
+            protocol => $case->{proto}, on_error => sub {});
+    };
+    my $t0 = EV::timer(0.1, 0, sub { $dial_next->() });
+    my $to = EV::timer(5, 0, sub { EV::break });
+    EV::run;
+    is_deeply(\@got, [undef, 'chat'],
+        'protocol undef sends no header; a value sends it');
+}
+
+# 20. A ref header value from on_handshake is skipped with a warning, like
+#     CR/LF: it must not ship as "ARRAY(0x..)". Sibling values still inject.
+{
+    my $ctx = EV::Websockets::Context->new();
+    my @warnings;
+    my $port = $ctx->listen(port => 0,
+        on_handshake => sub { return { 'X-Ref' => [], 'X-Ok' => 'yes' } },
+        on_connect => sub {});
+    my $resp = "";
+    {
+        local $SIG{__WARN__} = sub { push @warnings, @_ };
+        raw_upgrade($port, sub { $resp = $_[0] });
+        my $to = EV::timer(5, 0, sub { EV::break });
+        EV::run;
+    }
+    unlike($resp, qr/^X-Ref: /m, 'ref header value not shipped in 101 response');
+    like($resp, qr/^X-Ok: yes/m, 'sibling header still injected');
+    ok((grep { /not a reference/ } @warnings), 'ref header skipped with a warning');
+}
+
+done_testing;

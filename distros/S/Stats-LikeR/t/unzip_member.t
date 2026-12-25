@@ -222,6 +222,56 @@ my $noise = pack('C*', map { ($_ * 37 + 11) % 256 } 1 .. 5000);
 	unchanged($p, 'two.xml', 'concatenated archives, second member');
 }
 
+# A damaged member of an archive only the fallback reads. Strict => 1 cannot
+# scan into the second of two archives end to end, so _unzip_member opens that
+# one's members without it and compares the CRC and length the local header
+# gives itself. Up to 0.3507 the CRC compared was the one IO-Compress computes
+# as it reads, which it writes over the header's, so a damaged member passed.
+# The archives are assembled here by hand, from APPNOTE 4.3.7, 4.3.12 and
+# 4.3.16, to put a wrong CRC or length in a header that is not streamed.
+sub rawzip {
+	my (@m) = @_;
+	my ($local, $cd) = ('', '');
+	for my $m (@m) {
+		my ($name, $data, %o) = @$m;
+		my $crc = defined $o{crc}   ? $o{crc}   : Compress::Raw::Zlib::crc32($data);
+		my $us  = defined $o{usize} ? $o{usize} : length $data;
+		my $off = length $local;
+		# version 1.0, no flags, stored, 1980-01-01 00:00
+		$local .= pack('VvvvvvVVVvv', 0x04034b50, 10, 0, 0, 0, 0x21, $crc, length $data, $us,
+			length $name, 0) . $name . $data;
+		$cd .= pack('VvvvvvvVVVvvvvvVV', 0x02014b50, 20, 10, 0, 0, 0, 0x21, $crc, length $data, $us,
+			length $name, 0, 0, 0, 0, 0, $off) . $name;
+	}
+	return $local . $cd
+		. pack('VvvvvVVv', 0x06054b50, 0, 0, scalar @m, scalar @m, length $cd, length $local, 0);
+}
+sub spew {
+	my ($path, $bytes) = @_;
+	open my $fh, '>', $path or die "cannot write $path: $!";
+	binmode $fh;
+	print {$fh} $bytes or die "cannot write $path: $!";
+	close $fh or die "cannot write $path: $!";
+	return $path;
+}
+{
+	require Compress::Raw::Zlib;
+	my $one = spew("$dir/raw1.zip", rawzip(['a.xml', $text]));
+	reads_back($one, 'a.xml', $text, 'an archive assembled by hand');
+	my $cat = spew("$dir/rawcat.zip", rawzip(['a.xml', 'first']) . rawzip(['b.xml', $text]));
+	unchanged($cat, 'b.xml', 'two hand-made archives end to end');
+	is( ${ Stats::LikeR::_unzip_member($cat, 'b.xml') }, $text, '... and the second one\'s member reads' );
+	my $crc = spew("$dir/rawcrc.zip", rawzip(['a.xml', 'first']) . rawzip(['b.xml', $text, crc => 12345]));
+	like( dies(sub { Stats::LikeR::_unzip_member($crc, 'b.xml') }),
+		qr/\Aread_table: '\Q$crc\E' is not a readable \.xlsx workbook: member 'b\.xml' fails its CRC-32 check/,
+		'a member whose CRC is not its header\'s dies' );
+	my $len = length $text;
+	my $size = spew("$dir/rawsize.zip", rawzip(['a.xml', 'first']) . rawzip(['b.xml', $text, usize => $len + 1]));
+	like( dies(sub { Stats::LikeR::_unzip_member($size, 'b.xml') }),
+		qr/member 'b\.xml' is $len bytes, not the ${\ ($len + 1) } its header gives/,
+		'a member shorter than its header says dies' );
+}
+
 # Things that are not archives at all, or not whole ones. Up to 0.3427 the fast
 # path declined these and IO::Uncompress::Unzip, whose default is
 # `Transparent => 1', handed a file that is not an archive back as its own raw

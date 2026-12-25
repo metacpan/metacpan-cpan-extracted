@@ -67,7 +67,7 @@ Run `perldoc PDL::IO::DuckDB` for full API documentation and examples.
 
 ## License
 
-Copyright 2026 C.J. Collier and contributors.
+Copyright (c) 2026 Google LLC and contributors.
 
 This library is free software; you can redistribute it and/or modify it under
 the same terms as Perl itself (the Artistic License 1.0 or the GNU General

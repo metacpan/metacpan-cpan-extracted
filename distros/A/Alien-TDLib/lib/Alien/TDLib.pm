@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use parent 'Alien::Base';
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 sub commit { shift->runtime_prop->{commit} }
 
@@ -85,11 +85,12 @@ A share build needs:
 
 =over 4
 
-=item * CMake 3.10 or later
+=item * CMake 3.10 or later; L<Alien::cmake3> provides one when the
+installed cmake is missing or older
 
 =item * a C++17 compiler (gcc 7+ or clang 5+)
 
-=item * gperf
+=item * gperf; L<Alien::gperf> provides one when none is installed
 
 =item * OpenSSL and zlib development headers
 
@@ -110,8 +111,9 @@ free.
 =item ALIEN_TDLIB_PREBUILT
 
 Set to 1 to skip the source build in favour of the prebuilt shared
-library published as C<@prebuilt-tdlib> on npm (version 0.1008066.0,
-which is TDLib 1.8.66). The source build stays the default. The
+library published as C<@prebuilt-tdlib> on npm (the offline fallback
+is version 0.1008072.0, which is TDLib 1.8.72). The source build stays
+the default. The
 opt-in takes precedence over a system libtdjson: when a prebuilt
 package exists for the platform, the system is not probed at all.
 Platforms with a prebuilt package:

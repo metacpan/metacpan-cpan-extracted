@@ -6,7 +6,7 @@ use Archive::Tar;
 use File::Temp;
 use IO::Compress::Gzip 'gzip';
 use IO::Uncompress::Gunzip 'gunzip';
-use POSIX 'strftime';
+use Mojo::Date;
 use CPAN::InGit;
 use CPAN::InGit::Server;
 use Git::Raw;
@@ -106,6 +106,29 @@ subtest 'unpack distributions for local editing' => sub {
    is($app->dist_storage("$local.tar.gz"), q{unpacked}, 'unpacked tree is visible from the staged index');
    like(dies { $app->add_local_dist($upstream, \$archive) }, qr/already exists/, 'repeat import preserves edits');
 
+   my $local_version= '1.00_0001';
+   my $versioned_local= "L/LO/LOCAL/Regression-Example-$local_version";
+   my $versioned_root= "authors/id/$versioned_local";
+   my $version_cmd= join ' ', map quotemeta, @add, "--local-version=$local_version", 'Regression::Example';
+   my $version_log= qx{$version_cmd};
+   is($?, 0, 'localize by name with a new version');
+   like($version_log, qr{sed -i .*1\\\.00.*\Q$local_version\E.*\Q$versioned_root/lib/Regression/Example.pm\E},
+      'logs a sed suggestion on standard output');
+   my $versioned_repo= Git::Raw::Repository->open("$repodir");
+   my $versioned_app= CPAN::InGit->new(repo => $versioned_repo)->get_archive_tree('app');
+   is($versioned_repo->head->target->id, $head, 'versioned import leaves HEAD unchanged');
+   is($versioned_app->get_module_dist('Regression::Example'), "$versioned_local.tar.gz", 'index uses the renamed distribution');
+   is($versioned_app->get_module_version('Regression::Example'), $local_version, 'index uses the new version');
+   is($versioned_app->get_module_version('Regression::Bundled'), '2.50', 'independently versioned package keeps its version');
+   is($versioned_app->get_module_dist('Regression::Bundled'), "$versioned_local.tar.gz", 'bundled package uses the renamed distribution');
+   my $versioned_meta= $versioned_app->get_dist_meta("$versioned_local.tar.gz");
+   is($versioned_meta->version, $local_version, 'generated metadata records the new release version');
+   is($versioned_meta->release_status, 'testing', 'generated metadata marks the underscore release as testing');
+   is($versioned_meta->provides->{'Regression::Example'}{version}, $local_version, 'generated metadata provides the new package version');
+   is($versioned_app->get_dist("$versioned_local.tar.gz")->meta->version, $local_version,
+      'the renamed distribution can be inspected without embedded metadata');
+   is(slurp("$repodir/$versioned_root/lib/Regression/Example.pm"), $pm, 'unpacked module contents retain their original versions');
+
    my $file= "$repodir/Regression-Example-1.00.tar.gz";
    mkfile($file, $archive);
    my $other_before= $pan->get_archive_tree('other')->branch->target->id;
@@ -117,6 +140,13 @@ subtest 'unpack distributions for local editing' => sub {
    is($other->get_module_version('Regression::Example'), '1.00', 'source inspection finds literal VERSION');
    is($other->get_path($module_path)->[0]->content, $pm, 'source file committed on other branch');
    is($reopened->head->target->id, $head, 'checked-out branch still has no new commit');
+
+   is(system(@add, '--branch=other', "--local-version=$local_version", $file), 0,
+      'localize a file with a new version on another branch');
+   $other= $pan->get_archive_tree('other');
+   is($other->get_module_version('Regression::Example'), $local_version, 'file import sets the new indexed version');
+   is($other->get_path("$versioned_root/lib/Regression/Example.pm")->[0]->content, $pm,
+      'file import commits the renamed path with the original contents');
 
    $pan->create_archive_tree('limited');
    my $limited_before= $pan->get_archive_tree('limited')->branch->target->id;
@@ -140,7 +170,7 @@ subtest 'unpack distributions for local editing' => sub {
    is($target->get_module_dist('Regression::Private'), $other_author, 'import preserves the existing provider');
    is($target->get_module_dist('Regression::Example'), $upstream, 'import registers the indexed package');
 
-   my $now= strftime("%a, %d %b %Y %H:%M:%S GMT", gmtime);
+   my $now= Mojo::Date->new->to_string;
    my $index_text= "Last-Updated: $now\n\nRegression::Example 1.00 $upstream\n";
    gzip \$index_text => \my $index_gz or die 'gzip failed';
    my @fetched;
@@ -175,8 +205,9 @@ subtest 'unpack distributions for local editing' => sub {
 
    my $consumer= $pan->create_archive_tree('consumer', default_import_sources => ['other']);
    $consumer->import_modules({ 'Regression::Example' => '1.00' });
-   is($consumer->get_module_dist('Regression::Example'), "$local.tar.gz", 'ordinary import can use a LOCAL distribution');
-   ok($consumer->get_path("authors/id/$local.tar.gz")->[0]->is_blob, 'ordinary import stores the generated archive');
+   is($consumer->get_module_dist('Regression::Example'), "$versioned_local.tar.gz",
+      'ordinary import can use the versioned LOCAL distribution');
+   ok($consumer->get_path("$versioned_root.tar.gz")->[0]->is_blob, 'ordinary import stores the generated archive');
 };
 
 done_testing;

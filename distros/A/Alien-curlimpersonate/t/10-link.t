@@ -44,7 +44,7 @@ XS
 }, with_subtest {
     my ($module) = @_;
     like $module->version, qr{libcurl/8\.23\.0\b}, 'linked runtime is curl 8.23.0';
-    like $module->version, qr{curl-impersonate/2\.3\.0\b}, 'runtime identifies the pinned upstream release';
+    like $module->version, qr{curl-impersonate/2\.5\.0\b}, 'runtime identifies the pinned upstream release';
     like $module->version, qr{\bc-ares/\S+}, 'asynchronous c-ares resolver is linked';
     is $module->profile, 0, 'existing chrome131 profile remains usable';
 };

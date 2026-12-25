@@ -42,8 +42,8 @@ L<EV::Telegram::TDLib/"ERROR HANDLING">.
 
 The recipes that need no credentials (formatted text, raw methods,
 multiple clients) were run for real against TDLib 1.8.66. The rest
-were checked field by field against the pinned TDLib scheme
-(td_api.tl at commit 022d60202e446ad1287b9fb68e687c8a0760788b).
+were checked field by field against its scheme, and the types they
+name were re-checked against TDLib 1.8.72.
 
 =head1 RECIPES
 
@@ -282,10 +282,9 @@ itself.
         warn "send failed: $err->{message}\n" if $err;
     });
 
-On the wire these are NOT the classic Bot-API-style fields. The
-pinned TDLib schema has no C<reply_to_message_id> and no
-C<disable_notification> on sendMessage; the module emits the 1.8.66
-shapes:
+On the wire these are NOT the classic Bot-API-style fields. TDLib's
+schema has no C<reply_to_message_id> and no C<disable_notification>
+on sendMessage; the module emits its shapes:
 
     reply_to => { '@type' => 'inputMessageReplyToMessage',
                   message_id => $msg->{id} },
@@ -1205,7 +1204,7 @@ L<EV::Telegram::TDLib/UNICODE> for the details.
 
 =head2 Calling a TDLib method with no wrapper
 
-Problem: use one of the roughly 600 TDLib methods the mixins do not
+Problem: use one of the roughly 700 TDLib methods the mixins do not
 cover.
 
 C<call> is the usual way in. It fills in the C<@type> from the method

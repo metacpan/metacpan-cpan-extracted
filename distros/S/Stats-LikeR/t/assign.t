@@ -124,6 +124,16 @@ SKIP: {
 		'AoH: whole-column length mismatch dies';
 }
 
+# HoA: the same, through the column-list branch of its own
+{
+	throws_ok { assign({ a => [1, 2, 3] }, bad => sub { (1, 2) }) }
+		qr/produced 2 values but data frame has 3 rows/,
+		'HoA: whole-column length mismatch dies';
+	my $d = { a => [1, 2, 3] };
+	assign($d, ok => sub { (7, 8, 9) });
+	is_deeply($d->{ok}, [7, 8, 9], 'HoA: a whole column of the right length is stored');
+}
+
 # AoH: map_cell -- in-place per-cell edit; $_ is the cell, return value ignored
 {
 	my $d = [ { 'Res.' => 'A:foo' }, { 'Res.' => 'B:bar' }, { 'Res.' => 'nocolon' } ];

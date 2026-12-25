@@ -66,6 +66,68 @@ use Proxy::Impersonate::Connection;
     ok($conn->{inflight}, 'request marked in-flight');
 }
 
+# --- the target family reaches coherent_headers ---
+for my $case ([chrome => '1'], [gecko => '1'], [safari => undef]) {
+    my ($family, $want) = @$case;
+    socketpair(my $client, my $srv, AF_UNIX, SOCK_STREAM, PF_UNSPEC) or die "socketpair: $!";
+    my $fm = FakeMulti->new;
+    my $conn = Proxy::Impersonate::Connection->new(
+        fd => $srv, cert => undef, multi => $fm, $family => 1,
+        make_handle => sub { bless {}, 'FakeHandle' }, on_close => sub {},
+    );
+    $conn->{state} = 'tls';
+    $conn->{connect_host} = 'ex.com';
+    $conn->{rbuf} = "GET / HTTP/1.1\r\nHost: ex.com\r\nSec-Fetch-Dest: document\r\n\r\n";
+    $conn->_process;
+    is($fm->{calls}[0]{req}{headers}{'upgrade-insecure-requests'}, $want,
+       "$family https navigation: Upgrade-Insecure-Requests " . ($want // 'not sent'));
+}
+
+# --- browsers keep Sec-Fetch-*, client hints, br/zstd and TE for https or loopback ---
+{
+    my $request = sub {
+        my ($state, $target, $extra) = @_;
+        socketpair(my $client, my $srv, AF_UNIX, SOCK_STREAM, PF_UNSPEC) or die "socketpair: $!";
+        my $fm = FakeMulti->new;
+        my $conn = Proxy::Impersonate::Connection->new(
+            fd => $srv, cert => undef, multi => $fm, chrome => 1,
+            override     => { 'user-agent' => 'UA', 'sec-ch-ua' => '"Chromium";v="154"' },
+            high_entropy => { 'sec-ch-ua-arch' => '"x86"' },
+            hints        => { map { $_ => { 'sec-ch-ua-arch' => 1 } } 'ex.com', '127.0.0.1', '::1', 'app.localhost' },
+            make_handle  => sub { bless {}, 'FakeHandle' }, on_close => sub {},
+        );
+        $conn->{state} = $state;
+        $conn->{connect_host} = 'ex.com' if $state eq 'tls';
+        $conn->{rbuf} = "GET $target HTTP/1.1\r\nHost: ex.com\r\nCookie: a=b\r\n" . ($extra // '') . "\r\n";
+        $conn->_process;
+        return $fm->{calls}[0]{req}{headers};
+    };
+    my $nav = "Sec-Fetch-Site: none\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-Dest: document\r\nSec-Fetch-User: ?1\r\n";
+
+    my $h = $request->('plain', 'http://ex.com/', $nav);
+    for my $k (qw(sec-fetch-site sec-fetch-mode sec-fetch-dest sec-fetch-user
+                  sec-ch-ua sec-ch-ua-mobile sec-ch-ua-platform te)) {
+        ok(exists $h->{$k} && !defined $h->{$k}, "http: $k removed from the template");
+    }
+    ok(!defined $h->{'sec-ch-ua-arch'}, 'http: no high-entropy hint either');
+    is($h->{'accept-encoding'}, 'gzip, deflate', 'http: no br or zstd');
+    is($h->{'user-agent'}, 'UA', 'http: User-Agent identity kept');
+    is($h->{cookie}, 'a=b', 'http: client headers kept');
+    is($request->('plain', 'http://ex.com/', "Range: bytes=1-\r\n")->{'accept-encoding'}, 'identity',
+       'http: a range request still asks for identity');
+    ok(!defined $request->('plain', $_)->{'sec-ch-ua'}, "$_ is not loopback")
+        for qw(http://localhost.ex.com/ http://127.ex.com/ http://10.0.0.1:8080/);
+
+    for my $case (['tls', '/'], map { ['plain', $_] } qw(http://127.0.0.1:81/ http://[::1]:81/ http://app.localhost/)) {
+        my $s = $request->(@$case, $nav);
+        my $name = $case->[0] eq 'tls' ? 'https' : $case->[1];
+        is($s->{'sec-fetch-dest'}, 'document', "$name: Sec-Fetch-Dest kept");
+        is($s->{'sec-ch-ua'}, '"Chromium";v="154"', "$name: client hints kept");
+        is($s->{'sec-ch-ua-arch'}, '"x86"', "$name: high-entropy hint kept");
+        ok(!exists $s->{'accept-encoding'} && !exists $s->{te}, "$name: template Accept-Encoding and TE stand");
+    }
+}
+
 # --- a POST body is read from rbuf and forwarded ---
 {
     socketpair(my $client, my $srv, AF_UNIX, SOCK_STREAM, PF_UNSPEC) or die "socketpair: $!";

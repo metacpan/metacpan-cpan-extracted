@@ -1,11 +1,11 @@
 package CPAN::InGit::ArchiveTree;
-our $VERSION = '0.011'; # VERSION
+our $VERSION = '0.012'; # VERSION
 # ABSTRACT: An object managing a CPAN file structure in a Git Tree
 
 
 use Carp;
 use Scalar::Util 'blessed';
-use POSIX 'strftime';
+use Mojo::Date;
 use Archive::Tar;
 use CPAN::Meta 2.150010;
 use IO::Compress::Gzip qw( gzip $GzipError );
@@ -26,6 +26,7 @@ sub BUILD($self, $args, @) {
       unless defined $self->name;
 }
 
+has _archive_origin => ( is => 'ro' );
 has name   => ( is => 'rw' );
 has config => ( is => 'rw' );
 
@@ -133,7 +134,7 @@ sub _format_package_details($self, $details) {
    my $url= $self->canonical_url // 'cpan_mirror_ingit.local';
    my @mod_list= values %{$details->{by_module}};
    my $line_count= @mod_list;
-   my $date= strftime("%a, %d %b %Y %H:%M:%S GMT", gmtime);
+   my $date= Mojo::Date->new->to_string;
    my $content= <<~END;
       File:         02packages.details.txt
       URL:          $url
@@ -388,13 +389,42 @@ sub get_dist($self, $author_path, %options) {
 }
 
 
+sub _tar_mtime($mtime) {
+   # The portable tar mtime field holds 11 octal digits. Keep zero as unknown.
+   return $mtime if defined $mtime && $mtime > 0 && $mtime <= 8_589_934_591;
+   return 946684800; # 2000-01-01 UTC
+}
+
+sub _dist_mtime($self, $author_path, $tree) {
+   my $origin= $self->branch // $self->_archive_origin;
+   my $commit= $origin && eval {
+      $origin->isa('Git::Raw::Commit')? $origin : $origin->peel('commit')
+   };
+   return _tar_mtime(undef) unless $commit;
+   my $path= 'authors/id/'.substr($author_path, 0, -7);
+   my $id= $tree->id;
+   # Cache the walk for repeated downloads and conditional requests.
+   my $key= join ':', $commit->id, $id;
+   my $cached= $self->{_dist_mtimes}{$path};
+   return $cached->[1] if $cached && $cached->[0] eq $key;
+   my $mtime;
+   while ($commit) {
+      my $entry= $commit->tree->entry_bypath($path);
+      last unless $entry && $entry->id eq $id;
+      $mtime= $commit->time;
+      ($commit)= $commit->parents;
+   }
+   $self->{_dist_mtimes}{$path}= [$key, _tar_mtime($mtime)];
+   return $self->{_dist_mtimes}{$path}[1];
+}
+
 sub get_distfile($self, $author_path) {
    my $entry= $self->SUPER::get_path("authors/id/$author_path");
    return \$entry->[0]->content if $entry && $entry->[0]->is_blob;
    my $tree= $self->_unpacked_dist_dir($author_path) // return undef;
    my ($name)= $author_path =~ m{([^/]+)\.tar\.gz\z};
    my $tar= Archive::Tar->new;
-   $self->parent->add_git_tree_to_tar($tar, $name, $tree);
+   $self->parent->add_git_tree_to_tar($tar, $name, $tree, $self->_dist_mtime($author_path, $tree));
    my $raw= $tar->write;
    gzip \$raw => \my $compressed, Time => 0 or croak "gzip failed: $GzipError";
    return \$compressed;
@@ -410,6 +440,7 @@ sub localize_module($self, $package, %options) {
       my $bytes= $source->get_distfile($path) // next;
       my $rows= $source->package_details->{by_dist}{$path};
       return $self->add_local_dist($path, $bytes,
+         local_version => $options{local_version},
          versions => { map { $_->[0] => $_->[1] } @$rows });
    }
    croak "No distribution found for $package in ".$self->name." or its import sources";
@@ -419,8 +450,17 @@ sub localize_module($self, $package, %options) {
 sub add_local_dist($self, $filename, $bytes, %options) {
    my ($name)= CPAN::InGit::DistTree->parse_filename($filename)
       or croak "Unsupported distribution filename '$filename'";
-   my $author_path= "L/LO/LOCAL/$name.tar.gz";
-   my $root= "authors/id/L/LO/LOCAL/$name";
+   my $local_version= $options{local_version};
+   my ($local_name, $old_version)= ($name);
+   if (defined $local_version) {
+      croak "Invalid local version '$local_version'"
+         unless $local_version =~ /\Av?[0-9][0-9._]*\z/ && version::is_lax($local_version);
+      my ($dist_name, $release_version)= CPAN::InGit::DistTree->parse_release($filename);
+      $local_name= ($dist_name // $name)."-$local_version";
+      $old_version= $release_version if defined $release_version && version::is_lax($release_version);
+   }
+   my $author_path= "L/LO/LOCAL/$local_name.tar.gz";
+   my $root= "authors/id/L/LO/LOCAL/$local_name";
    my $meta_path= $self->meta_path_for_dist($author_path);
    $self->check_new_paths($root, "authors/id/$author_path", $meta_path);
 
@@ -438,6 +478,22 @@ sub add_local_dist($self, $filename, $bytes, %options) {
    for my $pkg (keys %$versions) {
       croak "Invalid package index entry in $filename"
          if $pkg !~ /\A\S+\z/ || (defined $versions->{$pkg} && $versions->{$pkg} !~ /\A\S+\z/);
+   }
+
+   my @versioned_packages;
+   if (defined $local_version) {
+      $old_version //= $meta->{version};
+      my $original= version->parse($old_version);
+      $versions= { %$versions };
+      for my $pkg (keys %$versions) {
+         my $indexed= $versions->{$pkg};
+         next unless defined $indexed && version::is_lax($indexed) && version->parse($indexed) == $original;
+         $versions->{$pkg}= $local_version;
+         push @versioned_packages, $pkg;
+      }
+      $meta->{version}= $local_version;
+      $meta->{release_status}= 'testing'
+         if $local_version =~ /_/ && $meta->{release_status} eq 'stable';
    }
 
    for my $pkg (keys %$provides) {
@@ -458,7 +514,31 @@ sub add_local_dist($self, $filename, $bytes, %options) {
    $self->set_path($root, $tree);
    $self->set_path($meta_path, \$json);
    $self->index_distribution($author_path, $versions);
+   _log_local_version_edit($dist, $root, $old_version, $local_version, \@versioned_packages)
+      if defined $local_version && $old_version ne $local_version && $log->is_info;
    return $author_path;
+}
+
+sub _log_local_version_edit($dist, $root, $old_version, $new_version, $packages) {
+   my $file= 'path/to/file';
+   my $provides= $dist->provides;
+   my $original= version->parse($old_version);
+   for my $package (sort @$packages) {
+      my $provided= $provides->{$package} // next;
+      my ($path, $version)= $provided->@{qw( file version )};
+      next unless defined $version && version::is_lax($version) && version->parse($version) == $original
+         && defined $path && $path =~ m{\A(?:[\w+-][\w.+-]*/)*[\w+-][\w.+-]*\.pm\z}a;
+      my $entry= $dist->get_path($path);
+      next unless $entry && ($entry->[1] & 0170000) == 0100000;
+      ($file, $old_version)= ($path, $version);
+      last;
+   }
+   return unless $old_version =~ /\Av?[0-9._]+\z/;
+   # Match literal dots and avoid replacing part of a longer version.
+   (my $pattern= $old_version) =~ s/\./\\./g;
+   my $substitution= "s/(^|[^[:alnum:]_.])$pattern(\$|[^[:alnum:]_.])/\\1$new_version\\2/g";
+   $log->info("Review and adapt this command from the archive branch's working directory:\n"
+      ."  sed -i -E -e '$substitution' -- '$root/$file'");
 }
 
 
@@ -944,7 +1024,11 @@ from upstream and unpack it into the cache, without adding the archive to the mi
   my $bytes_ref= $tree->get_distfile($author_path);
 
 Return a scalar reference to the archive, or C<undef> if unavailable.
-For an unpacked distribution, generate the archive from its Git tree.
+For an unpacked distribution, this generates a .tar.gz on the fly from its Git tree.
+The mtimes of a generated archive are set to the committer time of the most recent commit which
+changed the directory, but falls back to 2000-01-01 UTC if no matching history exists or the
+commit date is <= 0 or outside the range supported by tar.
+
 Mirrors can fetch the archive without adding it to the tree.
 
 =head2 localize_module
@@ -953,7 +1037,8 @@ Mirrors can fetch the archive without adding it to the tree.
 
 Look up a package in this tree, then in the configured import sources (or the
 C<sources> option). Unpack its distribution under the LOCAL author and preserve
-the package names and versions registered by the source.
+the package names and versions registered by the source. The C<local_version>
+option is passed to L</add_local_dist>.
 
 =head2 add_local_dist
 
@@ -963,6 +1048,10 @@ Unpack a distribution under C<authors/id/L/LO/LOCAL>, write its metadata and
 register its packages in the index. Return the C<.tar.gz> author path that
 serves the unpacked distribution. Supply C<versions> as a hash of indexed
 packages and versions when importing from a known manifest.
+
+With C<local_version>, use that version in the LOCAL paths and generated metadata.
+Packages whose indexed version matches the original release version get the new
+version. Extracted file contents are preserved and a suggested edit is logged.
 
 The files are streamed into the object storage of this tree's repository (see
 L<CPAN::InGit::MutableTree/import_from_archive>, whose limits apply) and checked before
@@ -1018,7 +1107,7 @@ complete package collection.
 
 =head1 VERSION
 
-version 0.011
+version 0.012
 
 =head1 AUTHOR
 

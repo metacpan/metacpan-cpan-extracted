@@ -19,7 +19,7 @@ use version ();
 use constant BAD_TAR => ($^O eq 'solaris' || $^O eq 'hpux');
 use constant CAN_SYMLINK => eval { symlink("", ""); 1 };
 
-our $VERSION = '1.9022';
+our $VERSION = '1.9023';
 
 if ($INC{"App/FatPacker/Trace.pm"}) {
     require version::vpp;
@@ -242,7 +242,7 @@ sub check_upgrade {
     if ($0 eq '-') {
         # run from curl, that's fine
         return;
-    } elsif ($0 !~ /^$install_base/) {
+    } elsif ($0 !~ /^\Q$install_base\E/) {
         if ($0 =~ m!perlbrew/bin!) {
             die <<DIE;
 It appears your cpanm executable was installed via `perlbrew install-cpanm`.
@@ -1351,7 +1351,7 @@ sub should_unlink {
     if ($self->{local_lib}) {
         $file =~ /^\Q$self->{local_lib}\E/;
     } else {
-        !(grep $file =~ /^\Q$_\E/, @Config{qw(installbin installscript installman1dir installman3dir)});
+        !(grep $_ && $file =~ /^\Q$_\E/, @Config{qw(installbin installscript installman1dir installman3dir)});
     }
 }
 
@@ -1399,7 +1399,7 @@ sub format_dist {
 
 sub trim {
     local $_ = shift;
-    tr/\n/ /d;
+    tr/\n/ /;
     s/^\s*|\s*$//g;
     $_;
 }
@@ -1479,28 +1479,6 @@ sub unpack {
     return $dir;
 }
 
-sub verify_checksums_signature {
-    my($self, $chk_file) = @_;
-
-    require Module::Signature; # no fatpack
-
-    $self->chat("Verifying the signature of CHECKSUMS\n");
-
-    my $rv = eval {
-        local $SIG{__WARN__} = sub {}; # suppress warnings
-        my $v = Module::Signature::_verify($chk_file);
-        $v == Module::Signature::SIGNATURE_OK();
-    };
-    if ($rv) {
-        $self->chat("Verified OK!\n");
-    } else {
-        $self->diag_fail("Verifying CHECKSUMS signature failed: $rv\n");
-        return;
-    }
-
-    return 1;
-}
-
 sub verify_archive {
     my($self, $file, $uri, $dist) = @_;
 
@@ -1522,14 +1500,13 @@ sub verify_archive {
     }
 
     $self->diag_ok;
-    $self->verify_checksums_signature($chk_file) or return;
-    $self->verify_checksum($file, $chk_file);
+    $self->verify_checksum($file, $uri, $chk_file);
 }
 
 sub verify_checksum {
-    my($self, $file, $chk_file) = @_;
+    my($self, $file, $uri, $chk_file) = @_;
 
-    $self->chat("Verifying the SHA1 for $file\n");
+    $self->chat("Verifying the SHA256 for $file\n");
 
     open my $fh, "<$chk_file" or die "$chk_file: $!";
     my $data = join '', <$fh>;
@@ -1543,14 +1520,19 @@ sub verify_checksum {
         return;
     }
 
-    if (my $sha = $chksum->{$file}{sha256}) {
-        my $hex = $self->sha_for(256, $file);
-        if ($hex eq $sha) {
-            $self->chat("Checksum for $file: Verified!\n");
-        } else {
+    if (my $found = $chksum->{$file}) {
+        my ($cpan_path) = $uri =~ m{\A.*/authors/id/(.+)/[^/]+\z};
+        if ($cpan_path ne $found->{cpan_path}) {
+            $self->diag_fail("cpan_path mismatch for $file\n");
+            return;
+        }
+        my $sha256 = $self->sha_for(256, $file);
+        if ($sha256 ne $found->{sha256}) {
             $self->diag_fail("Checksum mismatch for $file\n");
             return;
         }
+        $self->chat("Checksum for $file: Verified!\n");
+        return 1;
     } else {
         $self->chat("Checksum for $file not found in CHECKSUMS.\n");
         return;
@@ -2171,6 +2153,8 @@ sub configure_this {
         $self->diag_fail($@, 1) if $@;
 
         $self->{cpanfile_global} ||= $dist->{cpanfile};
+        # relative url paths in the cpanfile are relative to its directory
+        $self->{cpanfile_dir} ||= File::Basename::dirname(Cwd::abs_path($self->{cpanfile_path}));
 
         return {
             configured       => 1,
@@ -2457,9 +2441,25 @@ sub merge_with_cpanfile {
 
             $dep->dist($opts->{dist})     if $opts->{dist};
             $dep->mirror($opts->{mirror}) if $opts->{mirror};
-            $dep->url($opts->{url})       if $opts->{url};
+            $dep->url($self->cpanfile_url($opts->{url})) if $opts->{url};
         }
     }
+}
+
+# A cpanfile url can be a file: URI with a path relative to the cpanfile, such as
+# file:patches/Foo-1.0.tar.gz (a path-rootless in RFC 3986, as URI::file reads it).
+# file:/abs/path is absolute. Any other url, including file:///abs/path, stays as it is.
+sub cpanfile_url {
+    my($self, $url) = @_;
+
+    my($path) = $url =~ m{^file:(?!//)(.+)$}
+      or return $url;
+
+    return "file://$path" if $path =~ m!^[a-zA-Z]:!; # file:C:/path
+    $path = File::Spec->rel2abs($path, $self->{cpanfile_dir})
+      unless File::Spec->file_name_is_absolute($path);
+
+    return "file://$path";
 }
 
 sub extract_meta_prereqs {
@@ -2666,12 +2666,16 @@ sub DESTROY {
 
 # Utils
 
+# Returns true on success (including 304 Not Modified), false on failure
 sub mirror {
     my($self, $uri, $local) = @_;
     if ($uri =~ /^file:/) {
         $self->file_mirror($uri, $local);
     } else {
-        $self->{http}->mirror($uri, $local);
+        my $res = $self->{http}->mirror($uri, $local);
+        $self->mask_output( chat => "Fetching $uri failed: $res->{status} $res->{reason}\n" )
+          unless $res->{success};
+        $res->{success};
     }
 }
 
@@ -2702,13 +2706,21 @@ sub file_mirror {
     my $file = $self->uri_to_file($uri);
 
     my $source_mtime = (stat $file)[9];
+    unless (defined $source_mtime) {
+        $self->chat("Fetching $uri failed: $file does not exist\n");
+        return;
+    }
 
     # Don't mirror a file that's already there (like the index)
     return 1 if -e $path && (stat $path)[9] >= $source_mtime;
 
-    File::Copy::copy($file, $path);
+    unless (File::Copy::copy($file, $path)) {
+        $self->chat("Fetching $uri failed: $!\n");
+        return;
+    }
 
     utime $source_mtime, $source_mtime, $path;
+    return 1;
 }
 
 sub configure_http {

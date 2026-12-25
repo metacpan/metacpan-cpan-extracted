@@ -9,8 +9,9 @@ examples/quickstart.pl
 faiss_bridge.cc
 faiss_bridge.h
 lib/PDL/ML/Vector/FAISS.pm
-t/00-load.t
 t/02-tutorial-wolf-psort-knn.t
 lib/PDL/Demos/FAISS.pm
+.perlcriticrc
+xt/01-critic.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

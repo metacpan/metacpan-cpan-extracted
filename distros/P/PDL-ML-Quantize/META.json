@@ -27,12 +27,15 @@
       },
       "configure" : {
          "requires" : {
-            "ExtUtils::MakeMaker" : "0"
+            "ExtUtils::MakeMaker" : "6.52",
+            "PDL" : "2.093"
          }
       },
       "runtime" : {
          "requires" : {
+            "JSON::PP" : "0",
             "PDL" : "2.093",
+            "PDL::IO::Safetensors" : "0.017",
             "perl" : "5.016"
          }
       },
@@ -53,6 +56,6 @@
          "web" : "https://github.com/PDLPorters/PDL-ML-Quantize"
       }
    },
-   "version" : "0.015",
+   "version" : "0.016",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

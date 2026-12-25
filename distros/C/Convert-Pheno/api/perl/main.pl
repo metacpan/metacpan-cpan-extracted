@@ -23,7 +23,7 @@ use Convert::Pheno::HTTP::Service qw(catalog execute execute_files health is_ser
 use Convert::Pheno::HTTP::Jobs;
 use Mojo::Util qw(secure_compare);
 use Mojo::File ();
-use Mojo::JSON qw(decode_json false);
+use Mojo::JSON qw(decode_json encode_json false);
 
 my $MAX_UPLOAD_BYTES = $ENV{CONVERT_PHENO_HTTP_MAX_UPLOAD_BYTES} || 100 * 1024 * 1024;
 my $token = $ENV{CONVERT_PHENO_API_TOKEN} || die "Set CONVERT_PHENO_API_TOKEN before starting the API\n";
@@ -63,109 +63,110 @@ hook before_dispatch => sub {
       unless secure_compare($c->req->headers->authorization || '', "Bearer $token");
 };
 
+my $FIXTURES = catdir( $API_DIR, '..', '..', 't', 'fixtures' );
 my %EXAMPLE_FIXTURE = (
     beacon => {
-        file     => catfile( $API_DIR, '..', '..', 't', 'bff2pxf', 'in', 'individuals.json' ),
+        file     => catfile( $FIXTURES, 'bff', '2.3.0', 'in', 'individuals.json' ),
         filename => 'beacon-individuals-example.json',
     },
     pxf => {
-        file     => catfile( $API_DIR, '..', '..', 't', 'pxf2bff', 'in', 'pxf.json' ),
+        file     => catfile( $FIXTURES, 'pxf', '2.0.0', 'in', 'pxf.json' ),
         filename => 'phenopacket-example.json',
     },
     fhir => {
-        file     => catfile( $API_DIR, '..', '..', 't', 'fhir2bff', 'in', 'patient-bundle.json' ),
+        file     => catfile( $FIXTURES, 'fhir', 'r4', 'in', 'patient-bundle.json' ),
         filename => 'fhir-bundle-example.json',
     },
     openehr => {
-        file     => catfile( $API_DIR, '..', '..', 't', 'openehr2bff', 'in', 'gecco_personendaten_patient.json' ),
+        compositions => [ map { catfile( $FIXTURES, 'openehr', 'in', "$_.json" ) }
+            qw(gecco_personendaten ips_canonical laboratory_report compo_corona) ],
         filename => 'openehr-patient-example.json',
     },
     omop => {
-        file     => catfile( $API_DIR, '..', '..', 't', 'fixtures', 'http-omop-request.json' ),
+        file     => catfile( $FIXTURES, 'http-omop-request.json' ),
         filename => 'omop-tables-example.json',
         unwrap   => 1,
     },
 );
 
-my $TEST_DIR = catdir( $API_DIR, '..', '..', 't' );
 my %EXAMPLE_FILE_FIXTURE = (
     cbioportal => {
         files => [
-            { role => 'source', directory => catdir( $TEST_DIR, 'cbioportal2bff', 'in', 'acyc_mgh_2016' ), filename => 'acyc_mgh_2016.zip' },
-            { role => 'mapping', file => catfile( $TEST_DIR, 'cbioportal2bff', 'in', 'cbioportal_mapping.yaml' ) },
+            { role => 'source', directory => catdir( $FIXTURES, 'cbioportal', 'in', 'acyc_mgh_2016' ), filename => 'acyc_mgh_2016.zip' },
+            { role => 'mapping', file => catfile( $FIXTURES, 'cbioportal', 'in', 'cbioportal_mapping.yaml' ) },
         ],
     },
     'cdisc-odm' => {
         files => [
-            { role => 'source', file => catfile( $TEST_DIR, 'cdiscodm2bff', 'in', 'cdisc_odm_data.xml' ) },
-            { role => 'dictionary', file => catfile( $TEST_DIR, 'redcap2bff', 'in', 'redcap_dictionary.csv' ) },
-            { role => 'mapping', file => catfile( $TEST_DIR, 'redcap2bff', 'in', 'redcap_mapping.yaml' ) },
+            { role => 'source', file => catfile( $FIXTURES, 'cdisc-odm', '1.3', 'in', 'cdisc_odm_data.xml' ) },
+            { role => 'dictionary', file => catfile( $FIXTURES, 'redcap', 'in', 'redcap_dictionary.csv' ) },
+            { role => 'mapping', file => catfile( $FIXTURES, 'redcap', 'in', 'redcap_mapping.yaml' ) },
         ],
     },
     csv => {
         options => { separator => ',' },
         files => [
-            { role => 'source', file => catfile( $TEST_DIR, 'csv2bff', 'in', 'csv_data.csv' ) },
-            { role => 'mapping', file => catfile( $TEST_DIR, 'csv2bff', 'in', 'csv_mapping.yaml' ) },
+            { role => 'source', file => catfile( $FIXTURES, 'csv', 'in', 'csv_data.csv' ) },
+            { role => 'mapping', file => catfile( $FIXTURES, 'csv', 'in', 'csv_mapping.yaml' ) },
         ],
     },
     fhir => {
         json_default => 1,
         files => [
-            { role => 'source', file => catfile( $TEST_DIR, 'fhir2bff', 'in', 'patient-bundle.json' ) },
+            { role => 'source', file => $EXAMPLE_FIXTURE{fhir}{file} },
         ],
     },
     'dataset-json' => {
         files => [
             ( map { +{ role => 'source', file => $_ } }
-                sort glob catfile( $TEST_DIR, 'datasetjson2bff', 'in', '*.json' ) ),
-            { role => 'mapping', file => catfile( $TEST_DIR, 'datasetjson2bff', 'in', 'sdtm_terminology.yaml' ) },
+                sort glob catfile( $FIXTURES, 'dataset-json', '1.1', 'in', '*.json' ) ),
+            { role => 'mapping', file => catfile( $FIXTURES, 'dataset-json', '1.1', 'in', 'sdtm_terminology.yaml' ) },
         ],
     },
     'dataset-xml' => {
         files => [
-            ( map { +{ role => 'source', file => catfile( $TEST_DIR, 'datasetxml2bff', 'in', "$_.xml" ) } }
+            ( map { +{ role => 'source', file => catfile( $FIXTURES, 'dataset-xml', '1.0', 'in', "$_.xml" ) } }
                 qw(dm mh lb ts) ),
-            { role => 'define', file => catfile( $TEST_DIR, 'datasetxml2bff', 'in', 'define.xml' ) },
+            { role => 'define', file => catfile( $FIXTURES, 'dataset-xml', '1.0', 'in', 'define.xml' ) },
         ],
     },
     i2b2 => {
         files => [
-            { role => 'source', directory => catdir( $TEST_DIR, 'i2b22bff', 'in' ), filename => 'i2b2-tables.zip' },
+            { role => 'source', directory => catdir( $FIXTURES, 'i2b2', 'in' ), filename => 'i2b2-tables.zip' },
         ],
     },
     omop => {
         options => { separator => ';' },
-        files => [ map { +{ role => 'source', file => catfile( $TEST_DIR, 'omop2bff', 'in', $_ ) } }
-            qw(CONCEPT.csv DRUG_EXPOSURE.csv PERSON.csv SPECIMEN.csv) ],
+        files => [ map { +{ role => 'source', file => catfile( $FIXTURES, 'omop', '5.4', 'in', 'linked_visits', $_ ) } }
+            qw(CONCEPT.csv DRUG_EXPOSURE.csv PERSON.csv SPECIMEN.csv VISIT_OCCURRENCE.csv) ],
     },
     openehr => {
         json_default => 1,
         files => [
-            { role => 'source', file => catfile( $TEST_DIR, 'openehr2bff', 'in', 'gecco_personendaten_patient.json' ) },
+            { role => 'source', %{ $EXAMPLE_FIXTURE{openehr} } },
         ],
     },
     pxf => {
         json_default => 1,
         files => [
-            { role => 'source', file => catfile( $TEST_DIR, 'pxf2bff', 'in', 'pxf.json' ) },
+            { role => 'source', file => $EXAMPLE_FIXTURE{pxf}{file} },
         ],
     },
     redcap => {
         files => [
-            { role => 'source', file => catfile( $TEST_DIR, 'redcap2bff', 'in', 'redcap_data.csv' ) },
-            { role => 'dictionary', file => catfile( $TEST_DIR, 'redcap2bff', 'in', 'redcap_dictionary.csv' ) },
-            { role => 'mapping', file => catfile( $TEST_DIR, 'redcap2bff', 'in', 'redcap_mapping.yaml' ) },
+            { role => 'source', file => catfile( $FIXTURES, 'redcap', 'in', 'redcap_data.csv' ) },
+            { role => 'dictionary', file => catfile( $FIXTURES, 'redcap', 'in', 'redcap_dictionary.csv' ) },
+            { role => 'mapping', file => catfile( $FIXTURES, 'redcap', 'in', 'redcap_mapping.yaml' ) },
         ],
     },
     pcornet => {
         files => [
-            { role => 'source', directory => catdir( $TEST_DIR, 'pcornet2bff', 'in' ), filename => 'pcornet-tables.zip' },
+            { role => 'source', directory => catdir( $FIXTURES, 'pcornet', '7.0', 'in' ), filename => 'pcornet-tables.zip' },
         ],
     },
     sentinel => {
         files => [
-            { role => 'source', directory => catdir( $TEST_DIR, 'sentinel2bff', 'in' ), filename => 'sentinel-tables.zip' },
+            { role => 'source', directory => catdir( $FIXTURES, 'sentinel', 'in' ), filename => 'sentinel-tables.zip' },
         ],
     },
 );
@@ -200,11 +201,25 @@ sub zip_fixture_directory {
     return $content;
 }
 
+sub example_json {
+    my ($fixture) = @_;
+    return decode_json( Mojo::File::path( $fixture->{file} )->slurp )
+      unless $fixture->{compositions};
+    # The canonical openEHR fixtures share one synthetic subject in the tests.
+    return {
+        patient => { id => 'openehr-patient-2' },
+        compositions => [ map { decode_json( Mojo::File::path($_)->slurp ) }
+            @{ $fixture->{compositions} } ],
+    };
+}
+
 sub encoded_example_file {
     my ($definition) = @_;
     my $filename = $definition->{filename}
       || Mojo::File::path( $definition->{file} )->basename;
-    my $content = $definition->{directory}
+    my $content = $definition->{compositions}
+      ? encode_json( example_json($definition) )
+      : $definition->{directory}
       ? zip_fixture_directory( $definition->{directory} )
       : Mojo::File::path( $definition->{file} )->slurp;
     return {
@@ -277,7 +292,12 @@ post '/api/shutdown' => sub {
     my $local = $ENV{CONVERT_PHENO_LOCAL_TOKEN};
     return render_error($c,403,'local_access_denied','Native shutdown is not authorized')
       unless $local && secure_compare($c->req->headers->header('X-Convert-Pheno-Local') || '',$local);
-    $jobs->shutdown;
+    if ($c->param('ifIdle')) {
+        return render_error($c,409,'engine_busy','Wait for conversions and mapping previews to finish')
+          unless $jobs->shutdown_if_idle;
+    } else {
+        $jobs->shutdown;
+    }
     $c->render(json => {ok => Mojo::JSON->true});
     Mojo::IOLoop->timer(0.2 => sub { Mojo::IOLoop->stop });
 };
@@ -401,7 +421,7 @@ get '/api/jobs/:id/outputs/:artifact/download' => sub {
 };
 
 
-# Desktop can load only these bundled, synthetic examples. The source
+# Desktop can load only these bundled examples. The source
 # name is resolved through the allowlist above and is never treated as a path.
 get '/examples/:source' => sub {
     my $c       = shift;
@@ -426,7 +446,7 @@ get '/examples/:source' => sub {
                     files     => $files,
                     options   => $package->{options} || {},
                 },
-                meta => { source => $source, filename => 'synthetic-fixture-package' },
+                meta => { source => $source, filename => 'fixture-package' },
             }
         );
     }
@@ -435,7 +455,7 @@ get '/examples/:source' => sub {
     return render_error( $c, 404, 'unknown_example', 'No example is available for this source' )
       unless $fixture;
 
-    my $data = eval { decode_json( Mojo::File::path( $fixture->{file} )->slurp ) };
+    my $data = eval { example_json($fixture) };
     return render_error( $c, 500, 'infrastructure_error', 'The bundled example could not be loaded' )
       if $@;
     $data = $data->{input}{data} if $fixture->{unwrap};

@@ -7,7 +7,8 @@ use Scalar::Util qw(refaddr);
 use Storable qw(dclone);
 
 use Convert::Pheno::FHIR::Util qw(
-  canonical_reference
+  is_specimen_observation
+  mapped_resource_type
   reference_aliases
   resolve_reference
 );
@@ -40,7 +41,7 @@ sub load {
     if ( exists $converter->{data} ) {
         my $data = $converter->{data};
         my @documents = ref($data) eq 'ARRAY' ? @{$data} : ($data);
-        @bundles = map { dclone($_) } @documents;
+        @bundles = map { ref($_) ? dclone($_) : $_ } @documents;
         @labels = map { 'in-memory FHIR Bundle ' . ( $_ + 1 ) }
           0 .. $#bundles;
     }
@@ -56,7 +57,7 @@ sub load {
         }
     }
 
-    my $normalized = _normalize_bundles( \@bundles, \@labels );
+    my $normalized = _normalize_bundles( \@bundles, \@labels, $converter->{_report} );
 
     return Convert::Pheno::Source::Result->new(
         {
@@ -75,7 +76,7 @@ sub load {
 }
 
 sub _normalize_bundles {
-    my ( $bundles, $labels ) = @_;
+    my ( $bundles, $labels, $report ) = @_;
     die "FHIR input does not contain any Bundle documents\n" unless @{$bundles};
 
     my ( @records, @bundle_metadata );
@@ -142,7 +143,7 @@ sub _normalize_bundles {
         }
     }
 
-    my ( %patients, @patient_order, %patient_alias, %patient_refaddr );
+    my ( %patients, @patient_order );
     for my $record (@records) {
         my $patient = $record->{resource};
         next unless $patient->{resourceType} eq 'Patient';
@@ -151,13 +152,9 @@ sub _normalize_bundles {
         die "FHIR Patient in <$record->{label}> has neither id nor identifier.value\n"
           unless defined $patient_id && length $patient_id;
         if ( exists $patients{$patient_id} ) {
-            $patient_refaddr{ refaddr($patient) } = $patient_id;
-            for my $alias (
-                @{ reference_aliases( $patient, $record->{fullUrl} ) }
-              )
-            {
-                $patient_alias{$alias} = $patient_id;
-            }
+            $report->records( 'Patient', 'individuals', 1, 0,
+                excluded => 1, note => 'One individual per distinct Patient ID' )
+              if $report && $report->for_entity('individuals');
             next;
         }
 
@@ -168,13 +165,6 @@ sub _normalize_bundles {
             resourceIndex  => \%index,
             bundleMetadata => \@bundle_metadata,
         };
-        $patient_refaddr{ refaddr($patient) } = $patient_id;
-        for my $alias (
-            @{ reference_aliases( $patient, $record->{fullUrl} ) }
-          )
-        {
-            $patient_alias{$alias} = $patient_id;
-        }
         push @patient_order, $patient_id;
     }
 
@@ -186,18 +176,25 @@ sub _normalize_bundles {
         my $resource = $record->{resource};
         next if $resource->{resourceType} eq 'Patient';
 
-        my $patient_id = _resource_patient_id(
-            $resource,
-            \%index,
-            \%patient_alias,
-            \%patient_refaddr,
-        );
+        my $patient_id = _resource_patient_id( $resource, \%index );
 
         if ( defined $patient_id ) {
             push @{ $patients{$patient_id}{resources} }, $resource;
         }
         else {
             push @unassigned, $resource;
+            # Medication, Group and other supporting resources do not require
+            # their own patient link. Only flag resources we map as events.
+            my $type = $resource->{resourceType};
+            if ( $report && mapped_resource_type($type) ) {
+                my $sample = $type eq 'Specimen' || is_specimen_observation($resource);
+                next unless $sample ? $report->sample_target : $report->for_entity('individuals');
+                $report->records( $type, 'No matching patient', 1, 0, skipped => 1,
+                    note => 'Missing or unresolved Patient reference' );
+                my $target = $sample ? $report->sample_target('individualId') : 'individuals.id';
+                $report->check( 'relationship', "$type patient reference", $target,
+                    'missing', 'No matching Patient in the input' );
+            }
         }
     }
 
@@ -211,21 +208,12 @@ sub _normalize_bundles {
 }
 
 sub _resource_patient_id {
-    my ( $resource, $index, $patient_alias, $patient_refaddr ) = @_;
+    my ( $resource, $index ) = @_;
 
     for my $reference ( _patient_references($resource) ) {
-        return $patient_alias->{$reference}
-          if exists $patient_alias->{$reference};
-
-        my $canonical = canonical_reference($reference);
-        return $patient_alias->{$canonical}
-          if defined $canonical && exists $patient_alias->{$canonical};
-
         my $resolved = resolve_reference( $index, $reference );
-        next unless defined $resolved;
-        my $address = refaddr($resolved);
-        return $patient_refaddr->{$address}
-          if exists $patient_refaddr->{$address};
+        return _resource_identifier($resolved)
+          if $resolved && $resolved->{resourceType} eq 'Patient';
     }
 
     return;

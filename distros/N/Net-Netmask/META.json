@@ -63,7 +63,7 @@
    "provides" : {
       "Net::Netmask" : {
          "file" : "lib/Net/Netmask.pm",
-         "version" : "3.000"
+         "version" : "3.001"
       }
    },
    "release_status" : "stable",
@@ -78,7 +78,7 @@
          "web" : "https://github.com/jmaslak/Net-Netmask"
       }
    },
-   "version" : "3.000",
+   "version" : "3.001",
    "x_contributors" : [
       "Joelle Maslak <jmaslak@antelope.net>",
       "David Muir Sharnoff <cpan@dave.sharnoff.org>",

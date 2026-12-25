@@ -1,5 +1,12 @@
 Revision history for PDL-ML-Gateway
 
+{{$NEXT}}
+
+0.016  2026-12-24
+    - feat(Client): add opt-in retry/backoff (Retry-After, jitter, sleep_cb, is_retryable)
+    - feat(Client): add prompt_cache_key, built-in memory/file cache hooks, extract_json, validate_response, and overridable send_request
+    - docs: update README.md copyright notice to Google LLC and contributors
+
 0.015  2026-12-24
     - ci(windows): run windows-ci in cjacgoog/pdl-ml-ci-windows:5.42-pdl-base
     - ci(win32): use cached Strawberry Perl 5.42.3.2 PDL edition

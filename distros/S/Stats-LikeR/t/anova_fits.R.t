@@ -20,6 +20,16 @@
 #               (Chisq, for a family whose dispersion is 1), "Chisq" and "F".
 #   anorex_*    tests/reg-tests-1a.R:419's anorexia fits: gaussian, so the
 #               default is an F test on the estimated dispersion.
+#   *_disp*     a fixed dispersion, as src/library/stats/man/family.Rd's
+#               anova(glm.qD93, dispersion = 1, test = "Chisq"): the d93
+#               poisson fits at dispersion = 2 (default test, "F") and the
+#               anorexia gaussian fits at dispersion = 1 (default, "F") and 50
+#               ("F").  They cross anova.glmlist's rules (R 4.6.1
+#               src/library/stats/R/glm.R): a supplied dispersion makes the
+#               default test Chisq, and the scale's df are Inf for poisson
+#               and the residual df for gaussian whatever the dispersion.
+#               0.3507 and earlier got three of the five wrong.  These five
+#               blocks were frozen under R 4.6.2 and MASS 7.3-61.
 #   quine_*     MASS man/anova.negbin.Rd: glm.nb(Days ~ Eth*Age*Lrn*Sex)
 #               against the model without the four-way interaction.
 #
@@ -123,6 +133,21 @@ my %EXPECT = (
     'F' => [undef, 1.363076196687429],
     'Pr(>F)' => [undef, 0.24395384728813785],
   },
+  d93_disp2_F => {
+    'Resid. Df' => [8, 4],
+    'Resid. Dev' => [10.581445863750858, 5.129141077001144],
+    'Df' => [undef, 4],
+    'Deviance' => [undef, 5.452304786749714],
+    'F' => [undef, 0.6815380983437143],
+    'Pr(>F)' => [undef, 0.6046460985023697],
+  },
+  d93_disp2_default => {
+    'Resid. Df' => [8, 4],
+    'Resid. Dev' => [10.581445863750858, 5.129141077001144],
+    'Df' => [undef, 4],
+    'Deviance' => [undef, 5.452304786749714],
+    'Pr(>Chi)' => [undef, 0.6046460985023697],
+  },
   anorex_default => {
     'Resid. Df' => [70, 68],
     'Resid. Dev' => [4077.5354326752904, 3311.2626199196125],
@@ -137,6 +162,29 @@ my %EXPECT = (
     'Df' => [undef, 2],
     'Deviance' => [undef, 766.2728127556779],
     'Pr(>Chi)' => [undef, 0.00038276898441148865],
+  },
+  anorex_disp1_default => {
+    'Resid. Df' => [70, 68],
+    'Resid. Dev' => [4077.5354326752904, 3311.262619919613],
+    'Df' => [undef, 2],
+    'Deviance' => [undef, 766.2728127556775],
+    'Pr(>Chi)' => [undef, 4.036202005545544e-167],
+  },
+  anorex_disp1_F => {
+    'Resid. Df' => [70, 68],
+    'Resid. Dev' => [4077.5354326752904, 3311.262619919613],
+    'Df' => [undef, 2],
+    'Deviance' => [undef, 766.2728127556775],
+    'F' => [undef, 383.13640637783874],
+    'Pr(>F)' => [undef, 9.568149147856667e-38],
+  },
+  anorex_disp50_F => {
+    'Resid. Df' => [70, 68],
+    'Resid. Dev' => [4077.5354326752904, 3311.262619919613],
+    'Df' => [undef, 2],
+    'Deviance' => [undef, 766.2728127556775],
+    'F' => [undef, 7.6627281275567745],
+    'Pr(>F)' => [undef, 0.0009973812969872754],
   },
   quine_nb => {
     'Model' => ['Eth + Age + Lrn + Sex + Eth:Age + Eth:Lrn + Age:Lrn + Eth:Sex + Age:Sex + Lrn:Sex + Eth:Age:Lrn + Eth:Age:Sex + Eth:Lrn:Sex + Age:Lrn:Sex', 'Eth * Age * Lrn * Sex'],
@@ -176,8 +224,11 @@ sub check_table {
 				ok(!defined $g, "$label row $i: no $k");
 				next;
 			}
+			# absolute only for a deviance R leaves as rounding error; a tiny
+			# p-value (9.6e-38 in anorex_disp1_F) is still compared relatively,
+			# and an exact 0 absolutely
 			my $r = !defined $g ? 9**9**9
-			      : abs($want) < 1e-12 ? abs($g - $want)
+			      : ($want == 0 || abs($want) < 1e-12 && $k =~ /Dev/) ? abs($g - $want)
 			      : abs($g - $want) / abs($want);
 			($worst, $worst_at) = ($r, "$label, $k") if $r > $worst && $r != 9**9**9;
 			ok($r <= 1e-9, "$label row $i: $k") or diag("got " . ($g // 'undef') . ", want $want");
@@ -221,6 +272,14 @@ check_table('PR#14960', anova(lm(formula => 'y ~ x', data => $DATA{pr14960}),
 		check_table('glm.D93, F on a poisson', anova($g0, $g, test => 'F'), $EXPECT{d93_F});
 	}
 	like($w[0] // '', qr/using F test with a 'poisson' family is inappropriate/, 'F on a poisson warns, as R does');
+	@w = ();
+	{
+		local $SIG{__WARN__} = sub { push @w, $_[0] };
+		check_table('glm.D93, dispersion 2, F keeps infinite df', anova($g0, $g, dispersion => 2, test => 'F'), $EXPECT{d93_disp2_F});
+	}
+	is(scalar @w, 1, 'F on a poisson at a fixed dispersion warns once');
+	like($w[0] // '', qr/using F test with a 'poisson' family is inappropriate/, 'and says so for the poisson family, as R does');
+	check_table('glm.D93, dispersion 2, default test', anova($g0, $g, dispersion => 2), $EXPECT{d93_disp2_default});
 	eval { anova($g, lm(formula => 'counts ~ 1', data => { counts => $d->{counts} })) };
 	like($@, qr/cannot compare lm\(\) and glm\(\) fits/, 'lm and glm do not mix');
 	eval { anova($g, glm(formula => 'counts ~ 1', data => $d, family => 'gaussian')) };
@@ -241,6 +300,14 @@ check_table('PR#14960', anova(lm(formula => 'y ~ x', data => $DATA{pr14960}),
 	my $a1 = glm(formula => 'Postwt ~ Prewt + Treat + offset(Prewt)', data => $A);
 	check_table('anorexia, gaussian default F', anova($a0, $a1), $EXPECT{anorex_default});
 	check_table('anorexia, Chisq', anova($a0, $a1, test => 'Chisq'), $EXPECT{anorex_chisq});
+	my @w;
+	{
+		local $SIG{__WARN__} = sub { push @w, $_[0] };
+		check_table('anorexia, dispersion 1, default test is Chisq', anova($a0, $a1, dispersion => 1), $EXPECT{anorex_disp1_default});
+		check_table('anorexia, dispersion 1, F on the residual df', anova($a0, $a1, dispersion => 1, test => 'F'), $EXPECT{anorex_disp1_F});
+		check_table('anorexia, dispersion 50, F', anova($a0, $a1, dispersion => 50, test => 'F'), $EXPECT{anorex_disp50_F});
+	}
+	is(scalar @w, 0, 'a fixed dispersion on a gaussian does not warn, as in R') or diag(@w);
 }
 {
 	my $Q = $DATA{quine};

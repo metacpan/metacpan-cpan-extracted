@@ -1,0 +1,46 @@
+{
+   "abstract" : "Zero-dependency Perl client and Streamable HTTP MCP helper for Movoa AI video generation",
+   "author" : [
+      "Movoa Studio <support@movoa.ai>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "Movoa Studio",
+   "license" : [
+      "mit"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "WebService-Movoa",
+   "no_index" : {
+      "directory" : [
+         "t"
+      ]
+   },
+   "prereqs" : {
+      "runtime" : {
+         "requires" : {
+            "HTTP::Tiny" : "0",
+            "JSON::PP" : "0",
+            "perl" : "5.014"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0"
+         }
+      }
+   },
+   "provides" : {
+      "WebService::Movoa" : {
+         "file" : "lib/WebService/Movoa.pm",
+         "version" : "0.10"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "homepage" : "https://movoa.ai/"
+   },
+   "version" : "0.10"
+}

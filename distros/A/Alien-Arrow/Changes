@@ -1,5 +1,10 @@
 Revision history for Alien-Arrow
 
+{{$NEXT}}
+
+0.016  2026-12-24
+    - fix(win32): use meta->after_hook(gather_system) so PkgConfig::PP does not leave cflags/libs undef on MSWin32
+
 0.015  2026-12-24
     - feat(alienfile): add Apache Arrow 19.0.1 CMake share build with core.symlinks=false
     - ci(windows): run windows-ci in cjacgoog/pdl-ml-ci-windows:5.42-pdl-base

@@ -21,6 +21,18 @@ my @lib_dirs = (
   '/usr/local/cuda/targets/sbsa-linux/lib',
 );
 
+if ($^O eq 'MSWin32') {
+  my @win_roots = grep { defined && length && -d $_ } (
+    $ENV{LITERT_ROOT},
+    'C:/opt/litert',
+    'C:/msys64/ucrt64',
+  );
+  for my $r (@win_roots) {
+    unshift @inc_dirs, File::Spec->catdir($r, 'include') if -d File::Spec->catdir($r, 'include');
+    unshift @lib_dirs, File::Spec->catdir($r, 'lib')     if -d File::Spec->catdir($r, 'lib');
+  }
+}
+
 if (system('pkg-config', '--exists', 'tensorflow-lite') == 0) {
   plugin 'PkgConfig' => 'tensorflow-lite';
 }
@@ -75,6 +87,10 @@ share {
   my $enable_gpu = ($^O eq 'linux' && -f '/usr/include/vulkan/vulkan.h' && -f '/usr/include/CL/cl.h')
     ? 'ON' : 'OFF';
 
+  my $jobs = $ENV{ALIEN_BUILD_JOBS} || ($ENV{AUTOMATED_TESTING} ? 1 : 2);
+  # MinGW/Strawberry Perl abseil-cpp fails to link libabsl_synchronization.dll
+  # (Win32Waiter DLL-export bug) under -DBUILD_SHARED_LIBS=ON; build static on MSWin32.
+  my $shared_libs = ($^O eq 'MSWin32') ? 'OFF' : 'ON';
   build [
     [
       '%{cmake}',
@@ -86,11 +102,51 @@ share {
       "-DTFLITE_ENABLE_GPU=$enable_gpu",
       '-DTFLITE_ENABLE_XNNPACK=OFF',
       '-DTFLITE_ENABLE_RUY=OFF',
-      '-DBUILD_SHARED_LIBS=ON',
+      "-DBUILD_SHARED_LIBS=$shared_libs",
       '-S', '%{.install.extract}/tensorflow/lite',
       '-B', '_build',
     ],
-    [ '%{cmake}', '--build', '_build', '--target', 'tensorflow-lite', '--parallel' ],
+    sub {
+      # TensorFlow 2.18.0 bundles abseil-cpp lts_20230802 whose cctz
+      # time_zone_lookup.cc uses WinRT APIs (WindowsCreateStringReference)
+      # missing from MinGW/Strawberry Perl headers.
+      return unless $^O eq 'MSWin32';
+      my $tz = File::Spec->catfile('_build', 'abseil-cpp', 'absl', 'time', 'internal', 'cctz', 'src', 'time_zone_lookup.cc');
+      if (-f $tz) {
+        open my $in, '<', $tz or die "open $tz: $!";
+        local $/;
+        my $src = <$in>;
+        close $in;
+        $src =~ s/\bdefined\(_WIN32\)/(defined(_WIN32) && !defined(__MINGW32__))/g;
+        open my $out, '>', $tz or die "open $tz for write: $!";
+        print $out $src;
+        close $out;
+      }
+      my $ci = File::Spec->catfile('_build', 'cpuinfo', 'src', 'x86', 'windows', 'init.c');
+      if (-f $ci) {
+        open my $in, '<', $ci or die "open $ci: $!";
+        local $/;
+        my $src = <$in>;
+        close $in;
+        $src = "#ifndef max\n#define max(a,b) (((a)>(b))?(a):(b))\n#endif\n" . $src;
+        open my $out, '>', $ci or die "open $ci for write: $!";
+        print $out $src;
+        close $out;
+      }
+      my $gf = File::Spec->catfile('_build', '_deps', 'gemmlowp-build', 'CMakeFiles', 'eight_bit_int_gemm.dir', 'flags.make');
+      if (-f $gf) {
+        open my $in, '<', $gf or die "open $gf: $!";
+        local $/;
+        my $src = <$in>;
+        close $in;
+        # gemmlowp CMakeLists checks WIN32 (not MSVC) and emits MSVC /flag args that MinGW GCC treats as filenames.
+        $src =~ s{(?<!\S)/[A-Za-z][A-Za-z0-9_:+-]*}{}g;
+        open my $out, '>', $gf or die "open $gf for write: $!";
+        print $out $src;
+        close $out;
+      }
+    },
+    [ '%{cmake}', '--build', '_build', '--target', 'tensorflow-lite', '--parallel', $jobs ],
     sub {
       my ($build) = @_;
       require File::Path;
@@ -107,34 +163,35 @@ share {
       my $inc_dir = File::Spec->catdir($dest, 'include');
       File::Path::make_path($lib_dir, $inc_dir);
       my $copied_libs = 0;
-      File::Find::find(sub {
+      File::Find::find({ no_chdir => 1, wanted => sub {
         return unless -f $_ && /\.(?:so(?:\.\d+)*|dylib|dll|lib|a)\z/;
-        File::Copy::copy($File::Find::name, File::Spec->catfile($lib_dir, $_))
-          or die "copy($File::Find::name -> $lib_dir/$_): $!";
+        my $base = (File::Spec->splitpath($_))[2];
+        File::Copy::copy($_, File::Spec->catfile($lib_dir, $base))
+          or die "copy($_ -> $lib_dir/$base): $!";
         $copied_libs++;
-      }, '_build');
+      } }, '_build');
       die "No LiteRT libraries found in _build to install into $lib_dir\n" unless $copied_libs;
       my $extract = $build->install_prop->{extract};
       for my $sub (qw(tensorflow/lite tensorflow/compiler/mlir/lite)) {
         my $src_root = File::Spec->catdir($extract, $sub);
         next unless -d $src_root;
-        File::Find::find(sub {
+        File::Find::find({ no_chdir => 1, wanted => sub {
           return unless -f $_ && /\.h\z/;
-          my $rel = File::Spec->abs2rel($File::Find::name, $extract);
+          my $rel = File::Spec->abs2rel($_, $extract);
           my $dst = File::Spec->catfile($inc_dir, $rel);
           File::Path::make_path((File::Spec->splitpath($dst))[1]);
-          File::Copy::copy($File::Find::name, $dst);
-        }, $src_root);
+          File::Copy::copy($_, $dst);
+        } }, $src_root);
       }
       my $fb_inc = File::Spec->catdir('_build', 'flatbuffers', 'include', 'flatbuffers');
       if (-d $fb_inc) {
-        File::Find::find(sub {
+        File::Find::find({ no_chdir => 1, wanted => sub {
           return unless -f $_ && /\.h\z/;
-          my $rel = File::Spec->abs2rel($File::Find::name, File::Spec->catdir('_build', 'flatbuffers', 'include'));
+          my $rel = File::Spec->abs2rel($_, File::Spec->catdir('_build', 'flatbuffers', 'include'));
           my $dst = File::Spec->catfile($inc_dir, $rel);
           File::Path::make_path((File::Spec->splitpath($dst))[1]);
-          File::Copy::copy($File::Find::name, $dst);
-        }, $fb_inc);
+          File::Copy::copy($_, $dst);
+        } }, $fb_inc);
       }
     },
   ];

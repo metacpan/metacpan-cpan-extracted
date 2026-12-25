@@ -28,37 +28,37 @@ no_index:
 provides:
   BeamerReveal:
     file: lib/BeamerReveal.pm
-    version: '20261115.1249'
+    version: '20261224.1250'
   BeamerReveal::FrameConverter:
     file: lib/BeamerReveal/FrameConverter.pm
-    version: '20261115.1249'
+    version: '20261224.1250'
   BeamerReveal::IPC::Run:
     file: lib/BeamerReveal/IPC/Run.pm
-    version: '20261115.1249'
+    version: '20261224.1250'
   BeamerReveal::Log:
     file: lib/BeamerReveal/Log.pm
-    version: '20261115.1249'
+    version: '20261224.1250'
   BeamerReveal::Log::Ansi:
     file: lib/BeamerReveal/Log/Ansi.pm
-    version: '20261115.1249'
+    version: '20261224.1250'
   BeamerReveal::MediaManager:
     file: lib/BeamerReveal/MediaManager.pm
-    version: '20261115.1249'
+    version: '20261224.1250'
   BeamerReveal::NotesFactory:
     file: lib/BeamerReveal/NotesFactory.pm
-    version: '20261115.1249'
+    version: '20261224.1250'
   BeamerReveal::Object:
     file: lib/BeamerReveal/Object.pm
-    version: '20261115.1249'
+    version: '20261224.1250'
   BeamerReveal::Object::BeamerFrame:
     file: lib/BeamerReveal/Object/BeamerFrame.pm
-    version: '20261115.1249'
+    version: '20261224.1250'
   BeamerReveal::Object::Presentation:
     file: lib/BeamerReveal/Object/Presentation.pm
-    version: '20261115.1249'
+    version: '20261224.1250'
   BeamerReveal::TemplateStore:
     file: lib/BeamerReveal/TemplateStore.pm
-    version: '20261115.1249'
+    version: '20261224.1250'
 requires:
   Carp: '0'
   Config::Tiny: '0'
@@ -91,7 +91,7 @@ requires:
   perl: v5.32.0
   strict: '0'
   warnings: '0'
-version: '20261115.1249'
+version: '20261224.1250'
 x_Dist_Zilla:
   perl:
     version: '5.044000'
@@ -384,5 +384,5 @@ x_Dist_Zilla:
       is_trial: 0
     version: '6.036'
 x_generated_by_perl: v5.44.0
-x_serialization_backend: 'YAML::Tiny version 1.76'
+x_serialization_backend: 'YAML::Tiny version 1.78'
 x_spdx_expression: GPL-3.0-only

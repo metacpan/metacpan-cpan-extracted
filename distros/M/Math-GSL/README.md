@@ -76,7 +76,7 @@ On OS X with Homebrew, you can install swig with:
 
 # Copyright and Licence
 
-Copyright (C) 2008-2024 Jonathan "Duke" Leto and Thierry Moisan.
+Copyright (C) 2008-2026 Jonathan "Duke" Leto and Thierry Moisan.
 
 A full list of contributors is listed in the [CREDITS](https://github.com/hakonhagland/perl-math-gsl/blob/master/CREDITS) file.
 

@@ -165,7 +165,7 @@ my $td = new_client();
 }
 
 # --- a cancelled story post. The schema says updateStoryDeleted arrives
-# instead of updateStoryPostFailed, but that is stale for 1.8.66: the deleted
+# instead of updateStoryPostFailed, but that is stale for 1.8.72: the deleted
 # update is only ever sent for a server id, and a yet-unsent story is
 # numbered above the server range, so a cancel takes the 406 path and comes
 # back as updateStoryPostFailed like any other failure.

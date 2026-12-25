@@ -6,7 +6,7 @@ use Carp qw/croak/;
 use Class::XSAccessor::Heavy;
 use XSLoader;
 
-our $VERSION = '1.23';
+our $VERSION = '1.24';
 
 XSLoader::load('Class::XSAccessor', $VERSION);
 

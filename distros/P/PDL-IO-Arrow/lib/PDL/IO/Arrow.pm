@@ -11,7 +11,7 @@ use PDL::Slices;
 use PDL::Bad;
 use XSLoader;
 
-our $VERSION = '0.017';
+our $VERSION = '0.018';
 
 XSLoader::load('PDL::IO::Arrow', $VERSION);
 
@@ -32,6 +32,8 @@ our @EXPORT_OK = qw(
     warrow
     rparquet
     wparquet
+    rarrow_ipc_stream
+    warrow_ipc_stream
     open_arrow_stream
     open_parquet_stream
     arrow2pdl_type
@@ -183,6 +185,50 @@ sub wparquet {
 }
 
 
+sub rarrow_ipc_stream {
+    my ($bytes) = @_;
+    croak 'rarrow_ipc_stream requires a defined byte buffer' unless defined $bytes;
+    my %masks;
+    my $raw = _xs_read_ipc_stream_buffer($bytes, \%PDL_ENUM, \%masks);
+    return _apply_masks_and_hdr($raw, \%masks, 'arrow_ipc_stream', '<memory>');
+}
+
+sub warrow_ipc_stream {
+    my ($cols) = @_;
+    croak 'warrow_ipc_stream requires a hashref of columns' unless ref($cols) eq 'HASH' && %{$cols};
+    my @specs;
+    for my $name (sort keys %{$cols}) {
+        my $val = $cols->{$name};
+        if (ref($val) eq 'ARRAY') {
+            push @specs, {
+                name         => $name,
+                type         => 'utf8',
+                num_elements => scalar(@{$val}),
+                strings      => $val,
+            };
+        } elsif (ref($val) && eval { $val->isa('PDL') }) {
+            my $tname = $val->type->ioname;
+            croak "PDL_IND (indx) is rejected on Arrow write for column '$name'; cast to long or longlong"
+                if $tname eq 'indx';
+            my $flat = $val->flat->sever;
+            my %spec = (
+                name         => $name,
+                type         => $tname,
+                num_elements => $flat->nelem,
+                data         => ${ $flat->get_dataref },
+            );
+            if ($flat->badflag) {
+                my $valid = $flat->isgood->byte->sever;
+                $spec{valid_bitmap} = ${ $valid->get_dataref };
+            }
+            push @specs, \%spec;
+        } else {
+            croak "Unsupported column value for '$name' in warrow_ipc_stream";
+        }
+    }
+    return _xs_write_ipc_stream_buffer(\@specs);
+}
+
 package PDL::IO::Arrow::Stream;
 
 use strict;
@@ -190,10 +236,10 @@ use warnings;
 
 sub next_batch {
     my ($self) = @_;
-    return undef unless $self->{_ptr};
+    return unless $self->{_ptr};
     my %masks;
     my $batch = PDL::IO::Arrow::_xs_stream_next($self->{_ptr}, \%PDL_ENUM, \%masks);
-    return undef unless defined $batch;
+    return unless defined $batch;
     return PDL::IO::Arrow::_apply_masks_and_hdr($batch, \%masks, $self->{format}, $self->{source});
 }
 

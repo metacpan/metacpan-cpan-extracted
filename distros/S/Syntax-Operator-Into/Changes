@@ -1,4 +1,10 @@
 Revision history for Syntax-Operator-Into
 
+0.02    2026-12-24
+        [CHANGES]
+         * Accept trailing scalar elements after a slurpy
+         * Accept `__` as a slurpy to ignore an unbounded number of elements
+         * Accept bindings into lexical hashes
+
 0.01    2026-12-22
         First version, released on an unsuspecting world.

@@ -145,7 +145,7 @@
    "provides" : {
       "Robots::Validate" : {
          "file" : "lib/Robots/Validate.pm",
-         "version" : "v0.6.2"
+         "version" : "v0.6.3"
       }
    },
    "release_status" : "stable",
@@ -160,10 +160,10 @@
       },
       "x_security_contact" : "https://github.com/robrwo/Robots-Validate/security/advisories"
    },
-   "version" : "v0.6.2",
+   "version" : "v0.6.3",
    "x_authority" : "cpan:RRWO",
    "x_generated_by_perl" : "v5.42.1",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.85",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.86",
    "x_spdx_expression" : "Artistic-2.0",
    "x_static_install" : 1
 }

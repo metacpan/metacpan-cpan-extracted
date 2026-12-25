@@ -21,10 +21,12 @@ This module generates a [SBOM::CycloneDX::Component](https://metacpan.org/pod/SB
 
 # RECENT CHANGES
 
-Changes for version v0.4.2 (2026-12-23)
+Changes for version v0.4.3 (2026-12-24)
 
-- Tests
-    - Fixed a test that used a hardcoded Perl version.
+- Bug Fixes
+    - Normalised Perl versions and updated old git repositories/issue trackers.
+    - Fixed handling of some core/dual-life modules on older Perls.
+    - Added explicit requirement for LWP::Protocol::https.
 
 See the `Changes` file for more details.
 
@@ -35,10 +37,12 @@ This module lists the following modules as runtime dependencies:
 - [Carp](https://metacpan.org/pod/Carp)
 - [Cpanel::JSON::XS](https://metacpan.org/pod/Cpanel%3A%3AJSON%3A%3AXS) version 4.09 or later
 - [Email::Address::XS](https://metacpan.org/pod/Email%3A%3AAddress%3A%3AXS)
+- [LWP::Protocol::https](https://metacpan.org/pod/LWP%3A%3AProtocol%3A%3Ahttps)
 - [LWP::UserAgent](https://metacpan.org/pod/LWP%3A%3AUserAgent)
 - [List::Util](https://metacpan.org/pod/List%3A%3AUtil)
 - [Module::CoreList](https://metacpan.org/pod/Module%3A%3ACoreList)
 - [Module::Load](https://metacpan.org/pod/Module%3A%3ALoad)
+- [Module::Manifest](https://metacpan.org/pod/Module%3A%3AManifest)
 - [Moo](https://metacpan.org/pod/Moo) version 1 or later
 - [PerlX::Maybe](https://metacpan.org/pod/PerlX%3A%3AMaybe)
 - [SBOM::CycloneDX](https://metacpan.org/pod/SBOM%3A%3ACycloneDX) version 1.09 or later

@@ -5,6 +5,8 @@ use Test2::Require::Internet qw( fastapi.metacpan.org 443 );
 
 use Dist::CycloneDX;
 
+use version;
+
 subtest "dist + version" => sub {
 
     my $cdx = Dist::CycloneDX->new(
@@ -123,7 +125,9 @@ subtest "dual life module" => sub {
 
     ok $cdx;
 
-    is $cdx->component->purl, "pkg:cpan/perl\@$]#dist/Devel-PPPort";
+    my $ver = version->parse($])->normal;
+
+    like $cdx->component->purl, qr/\A pkg:cpan\/perl\@${ver}#(cpan|dist)\/Devel-PPPort \z/ax;
 
     is $cdx->component->type, 'platform';
 

@@ -1,5 +1,14 @@
 Revision history for Perl extension Class-XSAccessor.
 
+1.24 - 2026-12-24
+
+  - Fix false-positive "Can't modify non-lvalue subroutine call" errors on
+    Perl 5.16.0-5.18.0 when calling non-lvalue accessors in sub-argument,
+    for-loop, refgen, grep, or goto contexts (CXSA_CHECK_NOT_LVALUE).
+  - Skip entersub optimization for indeterminate-context :lvalue return ops
+    so non-lvalue accessors cannot be mutated through :lvalue wrappers on
+    Perl >= 5.16.
+
 1.23 - 2026-12-23
 
   - Fix MSWin32 test failure in t/21completeness.t: feed the perl -w load

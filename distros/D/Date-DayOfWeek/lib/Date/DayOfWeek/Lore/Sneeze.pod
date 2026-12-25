@@ -1,0 +1,170 @@
+=encoding utf8
+
+=for comment Made by tools/lore-pod from the data file sneeze.json. Do not edit this page; change the data file and run tools/lore-pod --write.
+
+=head1 NAME
+
+Date::DayOfWeek::Lore::Sneeze - Sneezing: what each weekday foretells
+
+=head1 SYNOPSIS
+
+    use Date::DayOfWeek qw( lore );
+
+    print lore( 27, 12, 2026, 'sneeze' ), "\n";                            # Sneeze on a Sunday, your safety seek: The devil will have you the whole of the week.
+    print lore( 28, 12, 2026, 'sneeze' ), "\n";                            # If you sneeze on a Monday, you sneeze for danger.
+    print lore( 29, 12, 2026, 'sneeze' ), "\n";                            # Sneeze on a Tuesday, kiss a stranger.
+    print lore( 30, 12, 2026, 'sneeze' ), "\n";                            # Sneeze on a Wednesday, sneeze for a letter.
+    print lore( 31, 12, 2026, 'sneeze' ), "\n";                            # Sneeze on a Thursday something better.
+    print lore( 1, 1, 2027, 'sneeze' ), "\n";                              # Sneeze on a Friday, sneeze for sorrow.
+    print lore( 2, 1, 2027, 'sneeze' ), "\n";                              # Sneeze on a Saturday, see your sweetheart tomorrow.
+    print lore( 19, 12, 2026, 'sneeze', variant => 'new_england' ), "\n";  # If you sneeze on Saturday, you will have company on Sunday.
+
+=head1 DESCRIPTION
+
+What a sneeze on each day of the week foretells.
+
+The rhyme says what a sneeze foretells according to the weekday on which it happens: danger on Monday, a kiss from a stranger on Tuesday, a letter on Wednesday, something better on Thursday, sorrow on Friday, a sweetheart on Saturday. The sources listed below do not count by the hour of the sneeze.
+
+Andrew Lang's The Nursery Rhyme Book (1897) prints Monday to Saturday as 'If you sneeze on Monday, you sneeze for danger; Sneeze on a Tuesday, kiss a stranger; ... Sneeze on a Saturday, see your sweetheart to-morrow.' It has no Sunday line. The Real Mother Goose (1916), as described by Mama Lisa's World, ends 'Sneeze on a Saturday, joy to-morrow.'
+
+Bergen (Current Superstitions, 1896) records two versions. Item 1428 (Niagara Falls, Ont.) runs Monday a letter, Tuesday 'something better', Wednesday news, Thursday a new pair of shoes, Friday sorrow, Saturday 'see him to-morrow'. Item 1429 (Crown Point, N.Y.) matches the shipped days for Monday to Friday, has Saturday 'see your true love to-morrow', and adds 'Sneeze on Sunday, your safety seek, Or the devil will have you the rest of the week.' Bergen also records two single sayings: a Saturday sneeze means company on Sunday (item 789, Massachusetts), and a Sunday-morning sneeze before breakfast means news of a death before Saturday night (item 1226, Northern Vermont).
+
+The Sunday couplet 'Sneeze on a Sunday, your safety seek, / The devil will have you the whole of the week' is credited by Mama Lisa's World to Stevenson, The Home Book of Verse (1912), and is read aloud on the radio programme A Way with Words (2012) with the same wording. Neither gives an origin or earlier source, and no sources listed below says where the rhyme began.
+
+Region: England.
+
+The wording is the one Date::DayOfWeek::Sneeze has used since 2001, and it is not verified. Lang (1897) matches the shipped Tuesday to Friday exactly. Lang has 'on Monday' where the shipped Monday has 'on a Monday', and 'to-morrow' where the shipped Saturday has 'tomorrow'. Lang has no Sunday. The shipped Sunday couplet matches, in its words, the text credited to Stevenson (1912) in Mama Lisa's World and a radio transcript; it differs from Bergen item 1429, which ends 'the devil will have you the rest of the week'. Bergen item 1428 is a different arrangement for Monday to Thursday. Issue #13 on GitHub adds a variant and checks the wording.
+
+=head1 THE TEXT
+
+    If you sneeze on a Monday, you sneeze for danger.
+    Sneeze on a Tuesday, kiss a stranger.
+    Sneeze on a Wednesday, sneeze for a letter.
+    Sneeze on a Thursday something better.
+    Sneeze on a Friday, sneeze for sorrow.
+    Sneeze on a Saturday, see your sweetheart tomorrow.
+    Sneeze on a Sunday, your safety seek:
+    The devil will have you the whole of the week.
+
+=head1 DAYS
+
+=over 4
+
+=item sunday
+
+Sneeze on a Sunday, your safety seek:
+
+The devil will have you the whole of the week.
+
+=item monday
+
+If you sneeze on a Monday, you sneeze for danger.
+
+=item tuesday
+
+Sneeze on a Tuesday, kiss a stranger.
+
+=item wednesday
+
+Sneeze on a Wednesday, sneeze for a letter.
+
+=item thursday
+
+Sneeze on a Thursday something better.
+
+=item friday
+
+Sneeze on a Friday, sneeze for sorrow.
+
+=item saturday
+
+Sneeze on a Saturday, see your sweetheart tomorrow.
+
+=back
+
+=head1 OPTIONS AND VARIANTS
+
+=head2 Variants
+
+Give a variant as C<< variant => NAME >>. A variant has its own rows.
+
+=over 4
+
+=item new_england
+
+Sneezing on Saturday: company on Sunday (Massachusetts)
+
+A Massachusetts saying that a Saturday sneeze brings company the next day.
+
+saturday: If you sneeze on Saturday, you will have company on Sunday.
+
+Bergen prints this as no. 789 of Current Superstitions, credited to Massachusetts. It is a single saying about Saturday, not a weekday rhyme, so the variant has only the Saturday row and lore() gives undef for the other six days. The main rhyme's Saturday line is 'Sneeze on a Saturday, see your sweetheart tomorrow.' Bergen's no. 788, just above, reads 'As many times as you sneeze before breakfast, so many calls will you have before tea (or bed-time).'
+
+L<https://www.gutenberg.org/cache/epub/18992/pg18992.txt>. Grade A. Opened. Prints the sentence, credited '_Massachusetts._'. Wording copied from the Project Gutenberg text.
+
+The wording of this variant is verified against an opened source of grade A or B.
+
+=back
+
+=head1 SOURCES
+
+The wording is not verified against an opened source of grade A or B.
+
+Every source found is listed, reliable or not. Grade A is a scholarly or period source that was read. Grade B is a secondary source that names its own sources. Grade C is a popular site, a pointer and not proof.
+
+=over 4
+
+=item Bonnie Blackburn and Leofranc Holford-Strevens, The Oxford Companion to the Year (Oxford University Press, 1999)
+
+Grade B. Not opened. Cited by Date::DayOfWeek 1.x for the shipped wording; not rechecked.
+
+=item L<https://archive.org/details/nurseryrhymebook0000leon>
+
+Grade A. Opened. Prints 'If you sneeze on Monday, you sneeze for danger; Sneeze on a Tuesday, kiss a stranger; Sneeze on a Wednesday, sneeze for a letter; Sneeze on a Thursday, something better; Sneeze on a Friday, sneeze for sorrow; Sneeze on a Saturday, see your sweetheart to-morrow.' (OCR 'sortow' for sorrow.) Matches the shipped Tuesday to Friday; Monday lacks 'a', Saturday is hyphenated 'to-morrow'. No Sunday line. Read in the Internet Archive OCR text.
+
+=item L<https://www.gutenberg.org/cache/epub/18992/pg18992.txt>
+
+Grade A. Opened. Items 1428 (Niagara Falls, Ont.; different Monday to Thursday), 1429 (Crown Point, N.Y.; Monday to Friday as shipped, Saturday 'see your true love to-morrow', Sunday 'Sneeze on Sunday, your safety seek, Or the devil will have you the rest of the week.'), 789 (Saturday sneeze, company Sunday) and 1226 (Sunday-morning sneeze, news of death).
+
+=item Burton Egbert Stevenson (ed.), The Home Book of Verse, vol. 1 (1912)
+
+Grade B. Not opened. Credited by Mama Lisa's World for 'Sneeze on a Sunday, your safety seek- The devil will have you the whole of the week.' This is the shipped Sunday couplet, with a dash instead of a colon. The book itself was not opened.
+
+=item L<https://www.mamalisa.com/?p=1827&t=es>
+
+Grade C. Opened. Gives the Lang 1897 text, the Stevenson 1912 Sunday ending, The Real Mother Goose (1916) 'joy to-morrow' and The Little Mother Goose (1912) version ('expect sorrow', 'joy to-morrow'). Pointer only; secondhand.
+
+=item L<https://waywordradio.org/sneeze-proverb/>
+
+Grade C. Opened. Transcript of a 2012 radio segment reading an 'English proverb' Monday to Sunday: 'Sneeze on a Tuesday, you kiss a stranger'; 'Sneeze on a Saturday, your sweetheart tomorrow'; Sunday 'your safety seek. The devil will have you the whole of the week.' Cites no source.
+
+=item L<https://health.narkive.com/Qo2dPZQ4/is-it-true-that-when-you-sneeze>
+
+Grade C. Not opened. Search snippet only; a forum post repeating the Sunday couplet.
+
+=back
+
+=head1 SEE ALSO
+
+L<Date::DayOfWeek::Lore>, L<Date::DayOfWeek>, L<Date::DayOfWeek::Lore::Authoring>
+
+=head1 AUTHOR
+
+Rich Bowen (rbowen@rcbowen.com)
+
+=head1 LICENSE
+
+Copyright 2001-2026 Rich Bowen.
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may
+not use this file except in compliance with the License. You may obtain a
+copy of the License in the F<LICENSE> file, or at
+L<https://www.apache.org/licenses/LICENSE-2.0>.
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+License for the specific language governing permissions and limitations
+under the License.
+
+=cut

@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use Carp qw(croak);
 
-our $VERSION = '0.005';
+our $VERSION = '0.006';
 
 my %BACKENDS = (
     onnx     => { class => 'PDL::ML::Engine::ONNX',     exts => [qw(.onnx)] },
@@ -144,7 +144,7 @@ __END__
 
 =head1 NAME
 
-PDL::ML - Unified machine learning inference facade for PDL
+PDL::ML - Unified machine learning inference interface for PDL
 
 =head1 SYNOPSIS
 
@@ -166,7 +166,7 @@ PDL::ML - Unified machine learning inference facade for PDL
 The C<PDL::ML> ecosystem is organised into five layers:
 
                   +-----------------------------------+
-                  |     PDL::ML  (Thin Facade)        |
+                  |     PDL::ML  (Thin Interface)     |
                   |  load($path_or_uri | \@uris)      |
                   |  + Engine::Trivial + Test::PDL::ML|
                   +---+------+------------+-------+---+
@@ -190,7 +190,7 @@ The C<PDL::ML> ecosystem is organised into five layers:
 
 =head1 DESCRIPTION
 
-C<PDL::ML> is a pure-Perl, zero-coupling facade modeled on
+C<PDL::ML> is a pure-Perl, zero-coupling interface modeled on
 L<PDL::Graphics::Simple>. It dispatches directly to installed
 C<PDL::ML::Engine::*> backends without requiring any native inference SDKs at
 install time.
@@ -224,7 +224,7 @@ C.J. Collier E<lt>cjac@google.comE<gt>
 
 =head1 COPYRIGHT AND LICENSE
 
-Copyright 2026 C.J. Collier and contributors.
+Copyright (c) 2026 Google LLC and contributors.
 
 This library is free software; you can redistribute it and/or modify it under
 the same terms as Perl itself.

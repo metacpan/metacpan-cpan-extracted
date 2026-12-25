@@ -102,6 +102,7 @@ pm/Math/GSL/BLAS.pm.2.5
 pm/Math/GSL/BLAS.pm.2.6
 pm/Math/GSL/BLAS.pm.2.7
 pm/Math/GSL/BLAS.pm.2.8
+pm/Math/GSL/BLAS.pm.2.9
 pm/Math/GSL/BSpline.pm.1.15
 pm/Math/GSL/BSpline.pm.1.16
 pm/Math/GSL/BSpline.pm.2.0
@@ -114,6 +115,7 @@ pm/Math/GSL/BSpline.pm.2.5
 pm/Math/GSL/BSpline.pm.2.6
 pm/Math/GSL/BSpline.pm.2.7
 pm/Math/GSL/BSpline.pm.2.8
+pm/Math/GSL/BSpline.pm.2.9
 pm/Math/GSL/CBLAS.pm.1.15
 pm/Math/GSL/CBLAS.pm.1.16
 pm/Math/GSL/CBLAS.pm.2.0
@@ -126,6 +128,7 @@ pm/Math/GSL/CBLAS.pm.2.5
 pm/Math/GSL/CBLAS.pm.2.6
 pm/Math/GSL/CBLAS.pm.2.7
 pm/Math/GSL/CBLAS.pm.2.8
+pm/Math/GSL/CBLAS.pm.2.9
 pm/Math/GSL/CDF.pm.1.15
 pm/Math/GSL/CDF.pm.1.16
 pm/Math/GSL/CDF.pm.2.0
@@ -138,6 +141,7 @@ pm/Math/GSL/CDF.pm.2.5
 pm/Math/GSL/CDF.pm.2.6
 pm/Math/GSL/CDF.pm.2.7
 pm/Math/GSL/CDF.pm.2.8
+pm/Math/GSL/CDF.pm.2.9
 pm/Math/GSL/Chebyshev.pm.1.15
 pm/Math/GSL/Chebyshev.pm.1.16
 pm/Math/GSL/Chebyshev.pm.2.0
@@ -150,6 +154,7 @@ pm/Math/GSL/Chebyshev.pm.2.5
 pm/Math/GSL/Chebyshev.pm.2.6
 pm/Math/GSL/Chebyshev.pm.2.7
 pm/Math/GSL/Chebyshev.pm.2.8
+pm/Math/GSL/Chebyshev.pm.2.9
 pm/Math/GSL/Combination.pm.1.15
 pm/Math/GSL/Combination.pm.1.16
 pm/Math/GSL/Combination.pm.2.0
@@ -162,6 +167,7 @@ pm/Math/GSL/Combination.pm.2.5
 pm/Math/GSL/Combination.pm.2.6
 pm/Math/GSL/Combination.pm.2.7
 pm/Math/GSL/Combination.pm.2.8
+pm/Math/GSL/Combination.pm.2.9
 pm/Math/GSL/Complex.pm.1.15
 pm/Math/GSL/Complex.pm.1.16
 pm/Math/GSL/Complex.pm.2.0
@@ -174,6 +180,7 @@ pm/Math/GSL/Complex.pm.2.5
 pm/Math/GSL/Complex.pm.2.6
 pm/Math/GSL/Complex.pm.2.7
 pm/Math/GSL/Complex.pm.2.8
+pm/Math/GSL/Complex.pm.2.9
 pm/Math/GSL/Const.pm.1.15
 pm/Math/GSL/Const.pm.1.16
 pm/Math/GSL/Const.pm.2.0
@@ -186,6 +193,7 @@ pm/Math/GSL/Const.pm.2.5
 pm/Math/GSL/Const.pm.2.6
 pm/Math/GSL/Const.pm.2.7
 pm/Math/GSL/Const.pm.2.8
+pm/Math/GSL/Const.pm.2.9
 pm/Math/GSL/Deriv.pm.1.15
 pm/Math/GSL/Deriv.pm.1.16
 pm/Math/GSL/Deriv.pm.2.0
@@ -198,6 +206,7 @@ pm/Math/GSL/Deriv.pm.2.5
 pm/Math/GSL/Deriv.pm.2.6
 pm/Math/GSL/Deriv.pm.2.7
 pm/Math/GSL/Deriv.pm.2.8
+pm/Math/GSL/Deriv.pm.2.9
 pm/Math/GSL/DHT.pm.1.15
 pm/Math/GSL/DHT.pm.1.16
 pm/Math/GSL/DHT.pm.2.0
@@ -210,6 +219,7 @@ pm/Math/GSL/DHT.pm.2.5
 pm/Math/GSL/DHT.pm.2.6
 pm/Math/GSL/DHT.pm.2.7
 pm/Math/GSL/DHT.pm.2.8
+pm/Math/GSL/DHT.pm.2.9
 pm/Math/GSL/Diff.pm.1.15
 pm/Math/GSL/Diff.pm.1.16
 pm/Math/GSL/Diff.pm.2.0
@@ -222,6 +232,7 @@ pm/Math/GSL/Diff.pm.2.5
 pm/Math/GSL/Diff.pm.2.6
 pm/Math/GSL/Diff.pm.2.7
 pm/Math/GSL/Diff.pm.2.8
+pm/Math/GSL/Diff.pm.2.9
 pm/Math/GSL/Eigen.pm.1.15
 pm/Math/GSL/Eigen.pm.1.16
 pm/Math/GSL/Eigen.pm.2.0
@@ -234,6 +245,7 @@ pm/Math/GSL/Eigen.pm.2.5
 pm/Math/GSL/Eigen.pm.2.6
 pm/Math/GSL/Eigen.pm.2.7
 pm/Math/GSL/Eigen.pm.2.8
+pm/Math/GSL/Eigen.pm.2.9
 pm/Math/GSL/Errno.pm.1.15
 pm/Math/GSL/Errno.pm.1.16
 pm/Math/GSL/Errno.pm.2.0
@@ -246,6 +258,7 @@ pm/Math/GSL/Errno.pm.2.5
 pm/Math/GSL/Errno.pm.2.6
 pm/Math/GSL/Errno.pm.2.7
 pm/Math/GSL/Errno.pm.2.8
+pm/Math/GSL/Errno.pm.2.9
 pm/Math/GSL/FFT.pm.1.15
 pm/Math/GSL/FFT.pm.1.16
 pm/Math/GSL/FFT.pm.2.0
@@ -258,6 +271,7 @@ pm/Math/GSL/FFT.pm.2.5
 pm/Math/GSL/FFT.pm.2.6
 pm/Math/GSL/FFT.pm.2.7
 pm/Math/GSL/FFT.pm.2.8
+pm/Math/GSL/FFT.pm.2.9
 pm/Math/GSL/Fit.pm.1.15
 pm/Math/GSL/Fit.pm.1.16
 pm/Math/GSL/Fit.pm.2.0
@@ -270,6 +284,7 @@ pm/Math/GSL/Fit.pm.2.5
 pm/Math/GSL/Fit.pm.2.6
 pm/Math/GSL/Fit.pm.2.7
 pm/Math/GSL/Fit.pm.2.8
+pm/Math/GSL/Fit.pm.2.9
 pm/Math/GSL/Heapsort.pm.1.15
 pm/Math/GSL/Heapsort.pm.1.16
 pm/Math/GSL/Heapsort.pm.2.0
@@ -282,6 +297,7 @@ pm/Math/GSL/Heapsort.pm.2.5
 pm/Math/GSL/Heapsort.pm.2.6
 pm/Math/GSL/Heapsort.pm.2.7
 pm/Math/GSL/Heapsort.pm.2.8
+pm/Math/GSL/Heapsort.pm.2.9
 pm/Math/GSL/Histogram.pm.1.15
 pm/Math/GSL/Histogram.pm.1.16
 pm/Math/GSL/Histogram.pm.2.0
@@ -294,6 +310,7 @@ pm/Math/GSL/Histogram.pm.2.5
 pm/Math/GSL/Histogram.pm.2.6
 pm/Math/GSL/Histogram.pm.2.7
 pm/Math/GSL/Histogram.pm.2.8
+pm/Math/GSL/Histogram.pm.2.9
 pm/Math/GSL/Histogram2D.pm.1.15
 pm/Math/GSL/Histogram2D.pm.1.16
 pm/Math/GSL/Histogram2D.pm.2.0
@@ -306,6 +323,7 @@ pm/Math/GSL/Histogram2D.pm.2.5
 pm/Math/GSL/Histogram2D.pm.2.6
 pm/Math/GSL/Histogram2D.pm.2.7
 pm/Math/GSL/Histogram2D.pm.2.8
+pm/Math/GSL/Histogram2D.pm.2.9
 pm/Math/GSL/IEEEUtils.pm.1.15
 pm/Math/GSL/IEEEUtils.pm.1.16
 pm/Math/GSL/IEEEUtils.pm.2.0
@@ -318,6 +336,7 @@ pm/Math/GSL/IEEEUtils.pm.2.5
 pm/Math/GSL/IEEEUtils.pm.2.6
 pm/Math/GSL/IEEEUtils.pm.2.7
 pm/Math/GSL/IEEEUtils.pm.2.8
+pm/Math/GSL/IEEEUtils.pm.2.9
 pm/Math/GSL/Integration.pm.1.15
 pm/Math/GSL/Integration.pm.1.16
 pm/Math/GSL/Integration.pm.2.0
@@ -330,6 +349,7 @@ pm/Math/GSL/Integration.pm.2.5
 pm/Math/GSL/Integration.pm.2.6
 pm/Math/GSL/Integration.pm.2.7
 pm/Math/GSL/Integration.pm.2.8
+pm/Math/GSL/Integration.pm.2.9
 pm/Math/GSL/Interp.pm.1.15
 pm/Math/GSL/Interp.pm.1.16
 pm/Math/GSL/Interp.pm.2.0
@@ -342,6 +362,7 @@ pm/Math/GSL/Interp.pm.2.5
 pm/Math/GSL/Interp.pm.2.6
 pm/Math/GSL/Interp.pm.2.7
 pm/Math/GSL/Interp.pm.2.8
+pm/Math/GSL/Interp.pm.2.9
 pm/Math/GSL/Linalg.pm.1.15
 pm/Math/GSL/Linalg.pm.1.16
 pm/Math/GSL/Linalg.pm.2.0
@@ -354,6 +375,7 @@ pm/Math/GSL/Linalg.pm.2.5
 pm/Math/GSL/Linalg.pm.2.6
 pm/Math/GSL/Linalg.pm.2.7
 pm/Math/GSL/Linalg.pm.2.8
+pm/Math/GSL/Linalg.pm.2.9
 pm/Math/GSL/Machine.pm.1.15
 pm/Math/GSL/Machine.pm.1.16
 pm/Math/GSL/Machine.pm.2.0
@@ -366,6 +388,7 @@ pm/Math/GSL/Machine.pm.2.5
 pm/Math/GSL/Machine.pm.2.6
 pm/Math/GSL/Machine.pm.2.7
 pm/Math/GSL/Machine.pm.2.8
+pm/Math/GSL/Machine.pm.2.9
 pm/Math/GSL/Matrix.pm.1.15
 pm/Math/GSL/Matrix.pm.1.16
 pm/Math/GSL/Matrix.pm.2.0
@@ -378,6 +401,7 @@ pm/Math/GSL/Matrix.pm.2.5
 pm/Math/GSL/Matrix.pm.2.6
 pm/Math/GSL/Matrix.pm.2.7
 pm/Math/GSL/Matrix.pm.2.8
+pm/Math/GSL/Matrix.pm.2.9
 pm/Math/GSL/MatrixComplex.pm.1.15
 pm/Math/GSL/MatrixComplex.pm.1.16
 pm/Math/GSL/MatrixComplex.pm.2.0
@@ -390,6 +414,7 @@ pm/Math/GSL/MatrixComplex.pm.2.5
 pm/Math/GSL/MatrixComplex.pm.2.6
 pm/Math/GSL/MatrixComplex.pm.2.7
 pm/Math/GSL/MatrixComplex.pm.2.8
+pm/Math/GSL/MatrixComplex.pm.2.9
 pm/Math/GSL/Min.pm.1.15
 pm/Math/GSL/Min.pm.1.16
 pm/Math/GSL/Min.pm.2.0
@@ -402,6 +427,7 @@ pm/Math/GSL/Min.pm.2.5
 pm/Math/GSL/Min.pm.2.6
 pm/Math/GSL/Min.pm.2.7
 pm/Math/GSL/Min.pm.2.8
+pm/Math/GSL/Min.pm.2.9
 pm/Math/GSL/Monte.pm.1.15
 pm/Math/GSL/Monte.pm.1.16
 pm/Math/GSL/Monte.pm.2.0
@@ -414,6 +440,7 @@ pm/Math/GSL/Monte.pm.2.5
 pm/Math/GSL/Monte.pm.2.6
 pm/Math/GSL/Monte.pm.2.7
 pm/Math/GSL/Monte.pm.2.8
+pm/Math/GSL/Monte.pm.2.9
 pm/Math/GSL/Multifit.pm.2.1
 pm/Math/GSL/Multifit.pm.2.2
 pm/Math/GSL/Multifit.pm.2.2.1
@@ -423,6 +450,7 @@ pm/Math/GSL/Multifit.pm.2.5
 pm/Math/GSL/Multifit.pm.2.6
 pm/Math/GSL/Multifit.pm.2.7
 pm/Math/GSL/Multifit.pm.2.8
+pm/Math/GSL/Multifit.pm.2.9
 pm/Math/GSL/Multilarge.pm.2.1
 pm/Math/GSL/Multilarge.pm.2.2
 pm/Math/GSL/Multilarge.pm.2.2.1
@@ -432,6 +460,7 @@ pm/Math/GSL/Multilarge.pm.2.5
 pm/Math/GSL/Multilarge.pm.2.6
 pm/Math/GSL/Multilarge.pm.2.7
 pm/Math/GSL/Multilarge.pm.2.8
+pm/Math/GSL/Multilarge.pm.2.9
 pm/Math/GSL/Multimin.pm.1.15
 pm/Math/GSL/Multimin.pm.1.16
 pm/Math/GSL/Multimin.pm.2.0
@@ -444,6 +473,7 @@ pm/Math/GSL/Multimin.pm.2.5
 pm/Math/GSL/Multimin.pm.2.6
 pm/Math/GSL/Multimin.pm.2.7
 pm/Math/GSL/Multimin.pm.2.8
+pm/Math/GSL/Multimin.pm.2.9
 pm/Math/GSL/Multiroots.pm.1.15
 pm/Math/GSL/Multiroots.pm.1.16
 pm/Math/GSL/Multiroots.pm.2.0
@@ -456,6 +486,7 @@ pm/Math/GSL/Multiroots.pm.2.5
 pm/Math/GSL/Multiroots.pm.2.6
 pm/Math/GSL/Multiroots.pm.2.7
 pm/Math/GSL/Multiroots.pm.2.8
+pm/Math/GSL/Multiroots.pm.2.9
 pm/Math/GSL/Multiset.pm.1.15
 pm/Math/GSL/Multiset.pm.1.16
 pm/Math/GSL/Multiset.pm.2.0
@@ -468,6 +499,7 @@ pm/Math/GSL/Multiset.pm.2.5
 pm/Math/GSL/Multiset.pm.2.6
 pm/Math/GSL/Multiset.pm.2.7
 pm/Math/GSL/Multiset.pm.2.8
+pm/Math/GSL/Multiset.pm.2.9
 pm/Math/GSL/NTuple.pm.1.15
 pm/Math/GSL/NTuple.pm.1.16
 pm/Math/GSL/NTuple.pm.2.0
@@ -480,6 +512,7 @@ pm/Math/GSL/NTuple.pm.2.5
 pm/Math/GSL/NTuple.pm.2.6
 pm/Math/GSL/NTuple.pm.2.7
 pm/Math/GSL/NTuple.pm.2.8
+pm/Math/GSL/NTuple.pm.2.9
 pm/Math/GSL/ODEIV.pm.1.15
 pm/Math/GSL/ODEIV.pm.1.16
 pm/Math/GSL/ODEIV.pm.2.0
@@ -492,6 +525,7 @@ pm/Math/GSL/ODEIV.pm.2.5
 pm/Math/GSL/ODEIV.pm.2.6
 pm/Math/GSL/ODEIV.pm.2.7
 pm/Math/GSL/ODEIV.pm.2.8
+pm/Math/GSL/ODEIV.pm.2.9
 pm/Math/GSL/Permutation.pm.1.15
 pm/Math/GSL/Permutation.pm.1.16
 pm/Math/GSL/Permutation.pm.2.0
@@ -504,6 +538,7 @@ pm/Math/GSL/Permutation.pm.2.5
 pm/Math/GSL/Permutation.pm.2.6
 pm/Math/GSL/Permutation.pm.2.7
 pm/Math/GSL/Permutation.pm.2.8
+pm/Math/GSL/Permutation.pm.2.9
 pm/Math/GSL/Poly.pm.1.15
 pm/Math/GSL/Poly.pm.1.16
 pm/Math/GSL/Poly.pm.2.0
@@ -516,6 +551,7 @@ pm/Math/GSL/Poly.pm.2.5
 pm/Math/GSL/Poly.pm.2.6
 pm/Math/GSL/Poly.pm.2.7
 pm/Math/GSL/Poly.pm.2.8
+pm/Math/GSL/Poly.pm.2.9
 pm/Math/GSL/PowInt.pm.1.15
 pm/Math/GSL/PowInt.pm.1.16
 pm/Math/GSL/PowInt.pm.2.0
@@ -528,6 +564,7 @@ pm/Math/GSL/PowInt.pm.2.5
 pm/Math/GSL/PowInt.pm.2.6
 pm/Math/GSL/PowInt.pm.2.7
 pm/Math/GSL/PowInt.pm.2.8
+pm/Math/GSL/PowInt.pm.2.9
 pm/Math/GSL/QRNG.pm.1.15
 pm/Math/GSL/QRNG.pm.1.16
 pm/Math/GSL/QRNG.pm.2.0
@@ -540,6 +577,7 @@ pm/Math/GSL/QRNG.pm.2.5
 pm/Math/GSL/QRNG.pm.2.6
 pm/Math/GSL/QRNG.pm.2.7
 pm/Math/GSL/QRNG.pm.2.8
+pm/Math/GSL/QRNG.pm.2.9
 pm/Math/GSL/Randist.pm.1.15
 pm/Math/GSL/Randist.pm.1.16
 pm/Math/GSL/Randist.pm.2.0
@@ -552,6 +590,7 @@ pm/Math/GSL/Randist.pm.2.5
 pm/Math/GSL/Randist.pm.2.6
 pm/Math/GSL/Randist.pm.2.7
 pm/Math/GSL/Randist.pm.2.8
+pm/Math/GSL/Randist.pm.2.9
 pm/Math/GSL/RNG.pm.1.15
 pm/Math/GSL/RNG.pm.1.16
 pm/Math/GSL/RNG.pm.2.0
@@ -564,6 +603,7 @@ pm/Math/GSL/RNG.pm.2.5
 pm/Math/GSL/RNG.pm.2.6
 pm/Math/GSL/RNG.pm.2.7
 pm/Math/GSL/RNG.pm.2.8
+pm/Math/GSL/RNG.pm.2.9
 pm/Math/GSL/Roots.pm.1.15
 pm/Math/GSL/Roots.pm.1.16
 pm/Math/GSL/Roots.pm.2.0
@@ -576,6 +616,7 @@ pm/Math/GSL/Roots.pm.2.5
 pm/Math/GSL/Roots.pm.2.6
 pm/Math/GSL/Roots.pm.2.7
 pm/Math/GSL/Roots.pm.2.8
+pm/Math/GSL/Roots.pm.2.9
 pm/Math/GSL/Rstat.pm.2.0
 pm/Math/GSL/Rstat.pm.2.1
 pm/Math/GSL/Rstat.pm.2.2
@@ -586,6 +627,7 @@ pm/Math/GSL/Rstat.pm.2.5
 pm/Math/GSL/Rstat.pm.2.6
 pm/Math/GSL/Rstat.pm.2.7
 pm/Math/GSL/Rstat.pm.2.8
+pm/Math/GSL/Rstat.pm.2.9
 pm/Math/GSL/SF.pm.1.15
 pm/Math/GSL/SF.pm.1.16
 pm/Math/GSL/SF.pm.2.0
@@ -598,6 +640,7 @@ pm/Math/GSL/SF.pm.2.5
 pm/Math/GSL/SF.pm.2.6
 pm/Math/GSL/SF.pm.2.7
 pm/Math/GSL/SF.pm.2.8
+pm/Math/GSL/SF.pm.2.9
 pm/Math/GSL/Siman.pm.1.15
 pm/Math/GSL/Siman.pm.1.16
 pm/Math/GSL/Siman.pm.2.0
@@ -610,6 +653,7 @@ pm/Math/GSL/Siman.pm.2.5
 pm/Math/GSL/Siman.pm.2.6
 pm/Math/GSL/Siman.pm.2.7
 pm/Math/GSL/Siman.pm.2.8
+pm/Math/GSL/Siman.pm.2.9
 pm/Math/GSL/Sort.pm.1.15
 pm/Math/GSL/Sort.pm.1.16
 pm/Math/GSL/Sort.pm.2.0
@@ -622,6 +666,7 @@ pm/Math/GSL/Sort.pm.2.5
 pm/Math/GSL/Sort.pm.2.6
 pm/Math/GSL/Sort.pm.2.7
 pm/Math/GSL/Sort.pm.2.8
+pm/Math/GSL/Sort.pm.2.9
 pm/Math/GSL/SparseMatrix.pm.2.0
 pm/Math/GSL/SparseMatrix.pm.2.1
 pm/Math/GSL/SparseMatrix.pm.2.2
@@ -632,6 +677,7 @@ pm/Math/GSL/SparseMatrix.pm.2.5
 pm/Math/GSL/SparseMatrix.pm.2.6
 pm/Math/GSL/SparseMatrix.pm.2.7
 pm/Math/GSL/SparseMatrix.pm.2.8
+pm/Math/GSL/SparseMatrix.pm.2.9
 pm/Math/GSL/Spline.pm.1.15
 pm/Math/GSL/Spline.pm.1.16
 pm/Math/GSL/Spline.pm.2.0
@@ -644,6 +690,7 @@ pm/Math/GSL/Spline.pm.2.5
 pm/Math/GSL/Spline.pm.2.6
 pm/Math/GSL/Spline.pm.2.7
 pm/Math/GSL/Spline.pm.2.8
+pm/Math/GSL/Spline.pm.2.9
 pm/Math/GSL/Statistics.pm.1.15
 pm/Math/GSL/Statistics.pm.1.16
 pm/Math/GSL/Statistics.pm.2.0
@@ -656,6 +703,7 @@ pm/Math/GSL/Statistics.pm.2.5
 pm/Math/GSL/Statistics.pm.2.6
 pm/Math/GSL/Statistics.pm.2.7
 pm/Math/GSL/Statistics.pm.2.8
+pm/Math/GSL/Statistics.pm.2.9
 pm/Math/GSL/Sum.pm.1.15
 pm/Math/GSL/Sum.pm.1.16
 pm/Math/GSL/Sum.pm.2.0
@@ -668,6 +716,7 @@ pm/Math/GSL/Sum.pm.2.5
 pm/Math/GSL/Sum.pm.2.6
 pm/Math/GSL/Sum.pm.2.7
 pm/Math/GSL/Sum.pm.2.8
+pm/Math/GSL/Sum.pm.2.9
 pm/Math/GSL/Sys.pm.1.15
 pm/Math/GSL/Sys.pm.1.16
 pm/Math/GSL/Sys.pm.2.0
@@ -680,6 +729,7 @@ pm/Math/GSL/Sys.pm.2.5
 pm/Math/GSL/Sys.pm.2.6
 pm/Math/GSL/Sys.pm.2.7
 pm/Math/GSL/Sys.pm.2.8
+pm/Math/GSL/Sys.pm.2.9
 pm/Math/GSL/Vector.pm.1.15
 pm/Math/GSL/Vector.pm.1.16
 pm/Math/GSL/Vector.pm.2.0
@@ -692,6 +742,7 @@ pm/Math/GSL/Vector.pm.2.5
 pm/Math/GSL/Vector.pm.2.6
 pm/Math/GSL/Vector.pm.2.7
 pm/Math/GSL/Vector.pm.2.8
+pm/Math/GSL/Vector.pm.2.9
 pm/Math/GSL/VectorComplex.pm.1.15
 pm/Math/GSL/VectorComplex.pm.1.16
 pm/Math/GSL/VectorComplex.pm.2.0
@@ -704,6 +755,7 @@ pm/Math/GSL/VectorComplex.pm.2.5
 pm/Math/GSL/VectorComplex.pm.2.6
 pm/Math/GSL/VectorComplex.pm.2.7
 pm/Math/GSL/VectorComplex.pm.2.8
+pm/Math/GSL/VectorComplex.pm.2.9
 pm/Math/GSL/Version.pm.1.15
 pm/Math/GSL/Version.pm.1.16
 pm/Math/GSL/Version.pm.2.0
@@ -716,6 +768,7 @@ pm/Math/GSL/Version.pm.2.5
 pm/Math/GSL/Version.pm.2.6
 pm/Math/GSL/Version.pm.2.7
 pm/Math/GSL/Version.pm.2.8
+pm/Math/GSL/Version.pm.2.9
 pm/Math/GSL/Wavelet.pm.1.15
 pm/Math/GSL/Wavelet.pm.1.16
 pm/Math/GSL/Wavelet.pm.2.0
@@ -728,6 +781,7 @@ pm/Math/GSL/Wavelet.pm.2.5
 pm/Math/GSL/Wavelet.pm.2.6
 pm/Math/GSL/Wavelet.pm.2.7
 pm/Math/GSL/Wavelet.pm.2.8
+pm/Math/GSL/Wavelet.pm.2.9
 pm/Math/GSL/Wavelet2D.pm.1.15
 pm/Math/GSL/Wavelet2D.pm.1.16
 pm/Math/GSL/Wavelet2D.pm.2.0
@@ -740,6 +794,7 @@ pm/Math/GSL/Wavelet2D.pm.2.5
 pm/Math/GSL/Wavelet2D.pm.2.6
 pm/Math/GSL/Wavelet2D.pm.2.7
 pm/Math/GSL/Wavelet2D.pm.2.8
+pm/Math/GSL/Wavelet2D.pm.2.9
 pod/BLAS.pod
 pod/BSpline.pod
 pod/CBLAS.pod
@@ -924,6 +979,7 @@ xs/BLAS_wrap.2.5.c
 xs/BLAS_wrap.2.6.c
 xs/BLAS_wrap.2.7.c
 xs/BLAS_wrap.2.8.c
+xs/BLAS_wrap.2.9.c
 xs/BSpline_wrap.1.15.c
 xs/BSpline_wrap.1.16.c
 xs/BSpline_wrap.2.0.c
@@ -936,6 +992,7 @@ xs/BSpline_wrap.2.5.c
 xs/BSpline_wrap.2.6.c
 xs/BSpline_wrap.2.7.c
 xs/BSpline_wrap.2.8.c
+xs/BSpline_wrap.2.9.c
 xs/CBLAS_wrap.1.15.c
 xs/CBLAS_wrap.1.16.c
 xs/CBLAS_wrap.2.0.c
@@ -948,6 +1005,7 @@ xs/CBLAS_wrap.2.5.c
 xs/CBLAS_wrap.2.6.c
 xs/CBLAS_wrap.2.7.c
 xs/CBLAS_wrap.2.8.c
+xs/CBLAS_wrap.2.9.c
 xs/CDF_wrap.1.15.c
 xs/CDF_wrap.1.16.c
 xs/CDF_wrap.2.0.c
@@ -960,6 +1018,7 @@ xs/CDF_wrap.2.5.c
 xs/CDF_wrap.2.6.c
 xs/CDF_wrap.2.7.c
 xs/CDF_wrap.2.8.c
+xs/CDF_wrap.2.9.c
 xs/Chebyshev_wrap.1.15.c
 xs/Chebyshev_wrap.1.16.c
 xs/Chebyshev_wrap.2.0.c
@@ -972,6 +1031,7 @@ xs/Chebyshev_wrap.2.5.c
 xs/Chebyshev_wrap.2.6.c
 xs/Chebyshev_wrap.2.7.c
 xs/Chebyshev_wrap.2.8.c
+xs/Chebyshev_wrap.2.9.c
 xs/Combination_wrap.1.15.c
 xs/Combination_wrap.1.16.c
 xs/Combination_wrap.2.0.c
@@ -984,6 +1044,7 @@ xs/Combination_wrap.2.5.c
 xs/Combination_wrap.2.6.c
 xs/Combination_wrap.2.7.c
 xs/Combination_wrap.2.8.c
+xs/Combination_wrap.2.9.c
 xs/Complex_wrap.1.15.c
 xs/Complex_wrap.1.16.c
 xs/Complex_wrap.2.0.c
@@ -996,6 +1057,7 @@ xs/Complex_wrap.2.5.c
 xs/Complex_wrap.2.6.c
 xs/Complex_wrap.2.7.c
 xs/Complex_wrap.2.8.c
+xs/Complex_wrap.2.9.c
 xs/Const_wrap.1.15.c
 xs/Const_wrap.1.16.c
 xs/Const_wrap.2.0.c
@@ -1008,6 +1070,7 @@ xs/Const_wrap.2.5.c
 xs/Const_wrap.2.6.c
 xs/Const_wrap.2.7.c
 xs/Const_wrap.2.8.c
+xs/Const_wrap.2.9.c
 xs/Deriv_wrap.1.15.c
 xs/Deriv_wrap.1.16.c
 xs/Deriv_wrap.2.0.c
@@ -1020,6 +1083,7 @@ xs/Deriv_wrap.2.5.c
 xs/Deriv_wrap.2.6.c
 xs/Deriv_wrap.2.7.c
 xs/Deriv_wrap.2.8.c
+xs/Deriv_wrap.2.9.c
 xs/DHT_wrap.1.15.c
 xs/DHT_wrap.1.16.c
 xs/DHT_wrap.2.0.c
@@ -1032,6 +1096,7 @@ xs/DHT_wrap.2.5.c
 xs/DHT_wrap.2.6.c
 xs/DHT_wrap.2.7.c
 xs/DHT_wrap.2.8.c
+xs/DHT_wrap.2.9.c
 xs/Diff_wrap.1.15.c
 xs/Diff_wrap.1.16.c
 xs/Diff_wrap.2.0.c
@@ -1044,6 +1109,7 @@ xs/Diff_wrap.2.5.c
 xs/Diff_wrap.2.6.c
 xs/Diff_wrap.2.7.c
 xs/Diff_wrap.2.8.c
+xs/Diff_wrap.2.9.c
 xs/Eigen_wrap.1.15.c
 xs/Eigen_wrap.1.16.c
 xs/Eigen_wrap.2.0.c
@@ -1056,6 +1122,7 @@ xs/Eigen_wrap.2.5.c
 xs/Eigen_wrap.2.6.c
 xs/Eigen_wrap.2.7.c
 xs/Eigen_wrap.2.8.c
+xs/Eigen_wrap.2.9.c
 xs/Errno_wrap.1.15.c
 xs/Errno_wrap.1.16.c
 xs/Errno_wrap.2.0.c
@@ -1068,6 +1135,7 @@ xs/Errno_wrap.2.5.c
 xs/Errno_wrap.2.6.c
 xs/Errno_wrap.2.7.c
 xs/Errno_wrap.2.8.c
+xs/Errno_wrap.2.9.c
 xs/FFT_wrap.1.15.c
 xs/FFT_wrap.1.16.c
 xs/FFT_wrap.2.0.c
@@ -1080,6 +1148,7 @@ xs/FFT_wrap.2.5.c
 xs/FFT_wrap.2.6.c
 xs/FFT_wrap.2.7.c
 xs/FFT_wrap.2.8.c
+xs/FFT_wrap.2.9.c
 xs/Fit_wrap.1.15.c
 xs/Fit_wrap.1.16.c
 xs/Fit_wrap.2.0.c
@@ -1092,6 +1161,7 @@ xs/Fit_wrap.2.5.c
 xs/Fit_wrap.2.6.c
 xs/Fit_wrap.2.7.c
 xs/Fit_wrap.2.8.c
+xs/Fit_wrap.2.9.c
 xs/Heapsort_wrap.1.15.c
 xs/Heapsort_wrap.1.16.c
 xs/Heapsort_wrap.2.0.c
@@ -1104,6 +1174,7 @@ xs/Heapsort_wrap.2.5.c
 xs/Heapsort_wrap.2.6.c
 xs/Heapsort_wrap.2.7.c
 xs/Heapsort_wrap.2.8.c
+xs/Heapsort_wrap.2.9.c
 xs/Histogram2D_wrap.1.15.c
 xs/Histogram2D_wrap.1.16.c
 xs/Histogram2D_wrap.2.0.c
@@ -1116,6 +1187,7 @@ xs/Histogram2D_wrap.2.5.c
 xs/Histogram2D_wrap.2.6.c
 xs/Histogram2D_wrap.2.7.c
 xs/Histogram2D_wrap.2.8.c
+xs/Histogram2D_wrap.2.9.c
 xs/Histogram_wrap.1.15.c
 xs/Histogram_wrap.1.16.c
 xs/Histogram_wrap.2.0.c
@@ -1128,6 +1200,7 @@ xs/Histogram_wrap.2.5.c
 xs/Histogram_wrap.2.6.c
 xs/Histogram_wrap.2.7.c
 xs/Histogram_wrap.2.8.c
+xs/Histogram_wrap.2.9.c
 xs/IEEEUtils_wrap.1.15.c
 xs/IEEEUtils_wrap.1.16.c
 xs/IEEEUtils_wrap.2.0.c
@@ -1140,6 +1213,7 @@ xs/IEEEUtils_wrap.2.5.c
 xs/IEEEUtils_wrap.2.6.c
 xs/IEEEUtils_wrap.2.7.c
 xs/IEEEUtils_wrap.2.8.c
+xs/IEEEUtils_wrap.2.9.c
 xs/Integration_wrap.1.15.c
 xs/Integration_wrap.1.16.c
 xs/Integration_wrap.2.0.c
@@ -1152,6 +1226,7 @@ xs/Integration_wrap.2.5.c
 xs/Integration_wrap.2.6.c
 xs/Integration_wrap.2.7.c
 xs/Integration_wrap.2.8.c
+xs/Integration_wrap.2.9.c
 xs/Interp_wrap.1.15.c
 xs/Interp_wrap.1.16.c
 xs/Interp_wrap.2.0.c
@@ -1164,6 +1239,7 @@ xs/Interp_wrap.2.5.c
 xs/Interp_wrap.2.6.c
 xs/Interp_wrap.2.7.c
 xs/Interp_wrap.2.8.c
+xs/Interp_wrap.2.9.c
 xs/Linalg_wrap.1.15.c
 xs/Linalg_wrap.1.16.c
 xs/Linalg_wrap.2.0.c
@@ -1176,6 +1252,7 @@ xs/Linalg_wrap.2.5.c
 xs/Linalg_wrap.2.6.c
 xs/Linalg_wrap.2.7.c
 xs/Linalg_wrap.2.8.c
+xs/Linalg_wrap.2.9.c
 xs/Machine_wrap.1.15.c
 xs/Machine_wrap.1.16.c
 xs/Machine_wrap.2.0.c
@@ -1188,6 +1265,7 @@ xs/Machine_wrap.2.5.c
 xs/Machine_wrap.2.6.c
 xs/Machine_wrap.2.7.c
 xs/Machine_wrap.2.8.c
+xs/Machine_wrap.2.9.c
 xs/Matrix_wrap.1.15.c
 xs/Matrix_wrap.1.16.c
 xs/Matrix_wrap.2.0.c
@@ -1200,6 +1278,7 @@ xs/Matrix_wrap.2.5.c
 xs/Matrix_wrap.2.6.c
 xs/Matrix_wrap.2.7.c
 xs/Matrix_wrap.2.8.c
+xs/Matrix_wrap.2.9.c
 xs/MatrixComplex_wrap.1.15.c
 xs/MatrixComplex_wrap.1.16.c
 xs/MatrixComplex_wrap.2.0.c
@@ -1212,6 +1291,7 @@ xs/MatrixComplex_wrap.2.5.c
 xs/MatrixComplex_wrap.2.6.c
 xs/MatrixComplex_wrap.2.7.c
 xs/MatrixComplex_wrap.2.8.c
+xs/MatrixComplex_wrap.2.9.c
 xs/Min_wrap.1.15.c
 xs/Min_wrap.1.16.c
 xs/Min_wrap.2.0.c
@@ -1224,6 +1304,7 @@ xs/Min_wrap.2.5.c
 xs/Min_wrap.2.6.c
 xs/Min_wrap.2.7.c
 xs/Min_wrap.2.8.c
+xs/Min_wrap.2.9.c
 xs/Monte_wrap.1.15.c
 xs/Monte_wrap.1.16.c
 xs/Monte_wrap.2.0.c
@@ -1236,6 +1317,7 @@ xs/Monte_wrap.2.5.c
 xs/Monte_wrap.2.6.c
 xs/Monte_wrap.2.7.c
 xs/Monte_wrap.2.8.c
+xs/Monte_wrap.2.9.c
 xs/Multifit_wrap.2.1.c
 xs/Multifit_wrap.2.2.1.c
 xs/Multifit_wrap.2.2.c
@@ -1245,6 +1327,7 @@ xs/Multifit_wrap.2.5.c
 xs/Multifit_wrap.2.6.c
 xs/Multifit_wrap.2.7.c
 xs/Multifit_wrap.2.8.c
+xs/Multifit_wrap.2.9.c
 xs/Multilarge_wrap.2.1.c
 xs/Multilarge_wrap.2.2.1.c
 xs/Multilarge_wrap.2.2.c
@@ -1254,6 +1337,7 @@ xs/Multilarge_wrap.2.5.c
 xs/Multilarge_wrap.2.6.c
 xs/Multilarge_wrap.2.7.c
 xs/Multilarge_wrap.2.8.c
+xs/Multilarge_wrap.2.9.c
 xs/Multimin_wrap.1.15.c
 xs/Multimin_wrap.1.16.c
 xs/Multimin_wrap.2.0.c
@@ -1266,6 +1350,7 @@ xs/Multimin_wrap.2.5.c
 xs/Multimin_wrap.2.6.c
 xs/Multimin_wrap.2.7.c
 xs/Multimin_wrap.2.8.c
+xs/Multimin_wrap.2.9.c
 xs/Multiroots_wrap.1.15.c
 xs/Multiroots_wrap.1.16.c
 xs/Multiroots_wrap.2.0.c
@@ -1278,6 +1363,7 @@ xs/Multiroots_wrap.2.5.c
 xs/Multiroots_wrap.2.6.c
 xs/Multiroots_wrap.2.7.c
 xs/Multiroots_wrap.2.8.c
+xs/Multiroots_wrap.2.9.c
 xs/Multiset_wrap.1.15.c
 xs/Multiset_wrap.1.16.c
 xs/Multiset_wrap.2.0.c
@@ -1290,6 +1376,7 @@ xs/Multiset_wrap.2.5.c
 xs/Multiset_wrap.2.6.c
 xs/Multiset_wrap.2.7.c
 xs/Multiset_wrap.2.8.c
+xs/Multiset_wrap.2.9.c
 xs/NTuple_wrap.1.15.c
 xs/NTuple_wrap.1.16.c
 xs/NTuple_wrap.2.0.c
@@ -1302,6 +1389,7 @@ xs/NTuple_wrap.2.5.c
 xs/NTuple_wrap.2.6.c
 xs/NTuple_wrap.2.7.c
 xs/NTuple_wrap.2.8.c
+xs/NTuple_wrap.2.9.c
 xs/ODEIV_wrap.1.15.c
 xs/ODEIV_wrap.1.16.c
 xs/ODEIV_wrap.2.0.c
@@ -1314,6 +1402,7 @@ xs/ODEIV_wrap.2.5.c
 xs/ODEIV_wrap.2.6.c
 xs/ODEIV_wrap.2.7.c
 xs/ODEIV_wrap.2.8.c
+xs/ODEIV_wrap.2.9.c
 xs/Permutation_wrap.1.15.c
 xs/Permutation_wrap.1.16.c
 xs/Permutation_wrap.2.0.c
@@ -1326,6 +1415,7 @@ xs/Permutation_wrap.2.5.c
 xs/Permutation_wrap.2.6.c
 xs/Permutation_wrap.2.7.c
 xs/Permutation_wrap.2.8.c
+xs/Permutation_wrap.2.9.c
 xs/Poly_wrap.1.15.c
 xs/Poly_wrap.1.16.c
 xs/Poly_wrap.2.0.c
@@ -1338,6 +1428,7 @@ xs/Poly_wrap.2.5.c
 xs/Poly_wrap.2.6.c
 xs/Poly_wrap.2.7.c
 xs/Poly_wrap.2.8.c
+xs/Poly_wrap.2.9.c
 xs/PowInt_wrap.1.15.c
 xs/PowInt_wrap.1.16.c
 xs/PowInt_wrap.2.0.c
@@ -1350,6 +1441,7 @@ xs/PowInt_wrap.2.5.c
 xs/PowInt_wrap.2.6.c
 xs/PowInt_wrap.2.7.c
 xs/PowInt_wrap.2.8.c
+xs/PowInt_wrap.2.9.c
 xs/QRNG_wrap.1.15.c
 xs/QRNG_wrap.1.16.c
 xs/QRNG_wrap.2.0.c
@@ -1362,6 +1454,7 @@ xs/QRNG_wrap.2.5.c
 xs/QRNG_wrap.2.6.c
 xs/QRNG_wrap.2.7.c
 xs/QRNG_wrap.2.8.c
+xs/QRNG_wrap.2.9.c
 xs/Randist_wrap.1.15.c
 xs/Randist_wrap.1.16.c
 xs/Randist_wrap.2.0.c
@@ -1374,6 +1467,7 @@ xs/Randist_wrap.2.5.c
 xs/Randist_wrap.2.6.c
 xs/Randist_wrap.2.7.c
 xs/Randist_wrap.2.8.c
+xs/Randist_wrap.2.9.c
 xs/RNG_wrap.1.15.c
 xs/RNG_wrap.1.16.c
 xs/RNG_wrap.2.0.c
@@ -1386,6 +1480,7 @@ xs/RNG_wrap.2.5.c
 xs/RNG_wrap.2.6.c
 xs/RNG_wrap.2.7.c
 xs/RNG_wrap.2.8.c
+xs/RNG_wrap.2.9.c
 xs/Roots_wrap.1.15.c
 xs/Roots_wrap.1.16.c
 xs/Roots_wrap.2.0.c
@@ -1398,6 +1493,7 @@ xs/Roots_wrap.2.5.c
 xs/Roots_wrap.2.6.c
 xs/Roots_wrap.2.7.c
 xs/Roots_wrap.2.8.c
+xs/Roots_wrap.2.9.c
 xs/Rstat_wrap.2.0.c
 xs/Rstat_wrap.2.1.c
 xs/Rstat_wrap.2.2.1.c
@@ -1408,6 +1504,7 @@ xs/Rstat_wrap.2.5.c
 xs/Rstat_wrap.2.6.c
 xs/Rstat_wrap.2.7.c
 xs/Rstat_wrap.2.8.c
+xs/Rstat_wrap.2.9.c
 xs/SF_wrap.1.15.c
 xs/SF_wrap.1.16.c
 xs/SF_wrap.2.0.c
@@ -1420,6 +1517,7 @@ xs/SF_wrap.2.5.c
 xs/SF_wrap.2.6.c
 xs/SF_wrap.2.7.c
 xs/SF_wrap.2.8.c
+xs/SF_wrap.2.9.c
 xs/Siman_wrap.1.15.c
 xs/Siman_wrap.1.16.c
 xs/Siman_wrap.2.0.c
@@ -1432,6 +1530,7 @@ xs/Siman_wrap.2.5.c
 xs/Siman_wrap.2.6.c
 xs/Siman_wrap.2.7.c
 xs/Siman_wrap.2.8.c
+xs/Siman_wrap.2.9.c
 xs/Sort_wrap.1.15.c
 xs/Sort_wrap.1.16.c
 xs/Sort_wrap.2.0.c
@@ -1444,6 +1543,7 @@ xs/Sort_wrap.2.5.c
 xs/Sort_wrap.2.6.c
 xs/Sort_wrap.2.7.c
 xs/Sort_wrap.2.8.c
+xs/Sort_wrap.2.9.c
 xs/SparseMatrix_wrap.2.0.c
 xs/SparseMatrix_wrap.2.1.c
 xs/SparseMatrix_wrap.2.2.1.c
@@ -1454,6 +1554,7 @@ xs/SparseMatrix_wrap.2.5.c
 xs/SparseMatrix_wrap.2.6.c
 xs/SparseMatrix_wrap.2.7.c
 xs/SparseMatrix_wrap.2.8.c
+xs/SparseMatrix_wrap.2.9.c
 xs/Spline_wrap.1.15.c
 xs/Spline_wrap.1.16.c
 xs/Spline_wrap.2.0.c
@@ -1466,6 +1567,7 @@ xs/Spline_wrap.2.5.c
 xs/Spline_wrap.2.6.c
 xs/Spline_wrap.2.7.c
 xs/Spline_wrap.2.8.c
+xs/Spline_wrap.2.9.c
 xs/Statistics_wrap.1.15.c
 xs/Statistics_wrap.1.16.c
 xs/Statistics_wrap.2.0.c
@@ -1478,6 +1580,7 @@ xs/Statistics_wrap.2.5.c
 xs/Statistics_wrap.2.6.c
 xs/Statistics_wrap.2.7.c
 xs/Statistics_wrap.2.8.c
+xs/Statistics_wrap.2.9.c
 xs/Sum_wrap.1.15.c
 xs/Sum_wrap.1.16.c
 xs/Sum_wrap.2.0.c
@@ -1490,6 +1593,7 @@ xs/Sum_wrap.2.5.c
 xs/Sum_wrap.2.6.c
 xs/Sum_wrap.2.7.c
 xs/Sum_wrap.2.8.c
+xs/Sum_wrap.2.9.c
 xs/Sys_wrap.1.15.c
 xs/Sys_wrap.1.16.c
 xs/Sys_wrap.2.0.c
@@ -1502,6 +1606,7 @@ xs/Sys_wrap.2.5.c
 xs/Sys_wrap.2.6.c
 xs/Sys_wrap.2.7.c
 xs/Sys_wrap.2.8.c
+xs/Sys_wrap.2.9.c
 xs/Vector_wrap.1.15.c
 xs/Vector_wrap.1.16.c
 xs/Vector_wrap.2.0.c
@@ -1514,6 +1619,7 @@ xs/Vector_wrap.2.5.c
 xs/Vector_wrap.2.6.c
 xs/Vector_wrap.2.7.c
 xs/Vector_wrap.2.8.c
+xs/Vector_wrap.2.9.c
 xs/VectorComplex_wrap.1.15.c
 xs/VectorComplex_wrap.1.16.c
 xs/VectorComplex_wrap.2.0.c
@@ -1526,6 +1632,7 @@ xs/VectorComplex_wrap.2.5.c
 xs/VectorComplex_wrap.2.6.c
 xs/VectorComplex_wrap.2.7.c
 xs/VectorComplex_wrap.2.8.c
+xs/VectorComplex_wrap.2.9.c
 xs/Version_wrap.1.15.c
 xs/Version_wrap.1.16.c
 xs/Version_wrap.2.0.c
@@ -1538,6 +1645,7 @@ xs/Version_wrap.2.5.c
 xs/Version_wrap.2.6.c
 xs/Version_wrap.2.7.c
 xs/Version_wrap.2.8.c
+xs/Version_wrap.2.9.c
 xs/Wavelet2D_wrap.1.15.c
 xs/Wavelet2D_wrap.1.16.c
 xs/Wavelet2D_wrap.2.0.c
@@ -1550,6 +1658,7 @@ xs/Wavelet2D_wrap.2.5.c
 xs/Wavelet2D_wrap.2.6.c
 xs/Wavelet2D_wrap.2.7.c
 xs/Wavelet2D_wrap.2.8.c
+xs/Wavelet2D_wrap.2.9.c
 xs/Wavelet_wrap.1.15.c
 xs/Wavelet_wrap.1.16.c
 xs/Wavelet_wrap.2.0.c
@@ -1562,6 +1671,7 @@ xs/Wavelet_wrap.2.5.c
 xs/Wavelet_wrap.2.6.c
 xs/Wavelet_wrap.2.7.c
 xs/Wavelet_wrap.2.8.c
+xs/Wavelet_wrap.2.9.c
 xt/01-pod.t
 xt/style-trailing-space.t
 META.json

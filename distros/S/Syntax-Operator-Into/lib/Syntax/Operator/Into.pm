@@ -3,7 +3,7 @@
 #
 #  (C) Paul Evans, 2026 -- leonerd@leonerd.org.uk
 
-package Syntax::Operator::Into 0.01;
+package Syntax::Operator::Into 0.02;
 
 use v5.20;
 use warnings;
@@ -35,6 +35,11 @@ On Perl v5.38 or later:
    # It can handle slurpy elements
    if( @values into ($x, $y, @rest) ) {
       say "values contained at least two scalars";
+   }
+
+   # It can handle scalars after slurpy elements
+   if( @values into ($x, $y, @middle, $z) ) {
+      say "values contained at least three scalars ending in $z";
    }
 
    # It can also look into the contents of array references
@@ -125,8 +130,16 @@ list in parentheses.
 
 The left-hand side is evaluated as a regular scalar or list expression, and
 the resulting values are matched, element-wise, into the list of bindings
-given on the right. Each binding on the right-hand side may be one of the
-following:
+given on the right.
+
+In a list, most bindings will consume exactly one incoming scalar value. Some
+elements (called "slurpy" elements) accept zero or more incoming scalars, up
+to the full quantity that was provided. A list is permitted at most one slurpy
+binding but it I<does not have to be> at the very end of the list. If other
+scalar elemets are found after it, they will consume the ending elements of
+the incoming list.
+
+Each binding on the right-hand side may be one of the following:
 
 =over 4
 
@@ -160,10 +173,20 @@ Z<>
 
 =item *
 
-A lexical array variable. This will accept zero or more scalar values, and if
-present, must be the final item in the binding list.
+A lexical array variable. This is slurpy, will accept zero or more scalar
+values.
 
    (1, 2, 3) into @numbers;
+
+=item *
+
+A lexical hash variable. This is slurpy, will accept zero or more scalar
+values.
+
+   ("a", "b", "c", "d") into %letters;
+
+If will accept any number of scalar values, though will warn in the same
+manner as regular hash assignment if given an odd number.
 
 =item *
 
@@ -172,6 +195,14 @@ variable is created, and whatever scalar value is associated with this
 position is ignored.
 
    @n into ($first, undef, $third);
+
+=item *
+
+A literal C<__>, which represents a slurpy hole in the binding structure. No
+variable is created, and however many more scalar values are associated with
+this position are ignored.
+
+   @n into ($first, $second, __);
 
 =item *
 
@@ -232,29 +263,28 @@ version.
 
 =item *
 
-Accept the C<...> syntax for unnamed slurpies at the ends of lists, accepting
-more elements without complaint.
+Attempt to implement the C<...> syntax for unnamed slurpies at the ends of
+lists, accepting more elements without complaint.
 
    @items into ($first, $second, ...);
 
-=item *
+Initial experiments suggest this will not be easy. The perl parser currently
+considers C<...> to be a statement, so it isn't permitted as part of a list
+expression, and it currently makes that decision before we get to look at it.
 
-Accept trailing scalar elements after a single slurpy in a list.
+Since C<...> is not valid as an identifier name, we can't override it with a
+keyword hook. Neither can we use an infix operator hook because it doesn't
+want to act as an infix operator, it should be a nullary operator. We don't
+have those.
 
-   @items into ($first, $second, ..., $final);
-
-=item *
-
-Binding into lexical hash variables.
-
-   @kvpairs into %hash;
+Currently this is spelled C<__>.
 
 =item *
 
 Destructuring from anonymous hashes. Much thought needs to be had on what keys
 even mean here.
 
-   $hashref into { x => $x, y => $y, ... };
+   $hashref into { x => $x, y => $y, __ };
 
 =item *
 
@@ -285,7 +315,7 @@ Proper integration with L<Syntax::Keyword::Match>:
 
    match( @values : into ) {
       case($x, $y)    { say "A two-element list" }
-      case([$x. ...]) { say "A single non-empty arrayref" }
+      case([$x. __]) { say "A single non-empty arrayref" }
    }
 
 =back

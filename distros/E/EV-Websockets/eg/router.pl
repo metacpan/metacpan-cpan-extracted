@@ -21,7 +21,7 @@ my $bound = $ctx->listen(
         my ($headers) = @_;
         my $path = $headers->{Path} // '/';
         warn "handshake for $path\n";
-        return 0 if $path eq '/secret';   # reject -> client gets 403
+        return 0 if $path eq '/secret';   # reject -> closed without a response
         return 1;                          # accept (could return a headers hashref)
     },
     on_connect => sub {

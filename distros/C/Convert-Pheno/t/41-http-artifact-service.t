@@ -27,7 +27,9 @@ for my $route (qw(pxf2bff bff2pxf omop2bff csv2bff redcap2bff cdiscodm2bff)) {
 for my $route (qw(fhir2bff openehr2bff datasetjson2bff datasetxml2bff i2b22bff pcornet2bff sentinel2bff cbioportal2bff)) {
     is( $catalog_by_id{$route}{maturity}, 'experimental', "$route retains its documented experimental source profile" );
 }
-is( $catalog->{meta}{count}, 44, 'catalog exposes every public route' );
+is( $catalog->{meta}{count}, 45, 'catalog exposes every public route' );
+is( $catalog_by_id{openehr2omop}{maturity}, 'experimental', 'openEHR to OMOP retains its experimental designation' );
+is_deeply( $catalog_by_id{openehr2omop}{resources}, ['ohdsi'], 'openEHR to OMOP requires OHDSI' );
 is_deeply(
     [ sort map { $_->{id} } @{ $catalog->{data} } ],
     public_conversions(),
@@ -88,6 +90,9 @@ sub rejects_request {
 
 subtest 'invalid requests identify the field to correct' => sub {
     for my $case (
+        ['non-object body',   [],                                       qr/JSON object/],
+        ['unknown field',     {inputs => {}},                           qr/'inputs'/],
+        ['options type',      {options => []},                          qr/'options'/],
         ['missing input',     {},                                       qr/'input'/],
         ['missing data',      {input => {}},                            qr/input.data/],
         ['extra input key',   {input => {data => [], path => 'x'}},      qr/'path'/],
@@ -96,6 +101,8 @@ subtest 'invalid requests identify the field to correct' => sub {
         ['unknown output',    {output => {directory => 'x'}},            qr/'directory'/],
         ['entities type',     {output => {entities => 'individuals'}},  qr/'entities'/],
         ['empty selection',   {output => {entities => []}},             qr/at least one/i],
+        ['null entity',       {output => {entities => [undef]}},        qr/Unsupported BFF entity/],
+        ['structured entity', {output => {entities => [{}]}},           qr/Unsupported BFF entity/],
         ['unsupported entity',{output => {entities => ['variants']}},   qr/variants/],
         ['metadata type',     {output => {derived_entity_overrides => []}}, qr/derived_entity_overrides/],
     ) {
@@ -103,19 +110,33 @@ subtest 'invalid requests identify the field to correct' => sub {
         rejects_request( sub { execute('pxf2bff', $request) }, $message, $name );
     }
     for my $case (
-        [search => 'automatic'], [separator => []], [min_text_similarity_score => -0.01],
+        [search => 'automatic'], [search => []], [search => undef], [separator => []], [separator => undef],
+        [min_text_similarity_score => -0.01], [levenshtein_weight => []], [levenshtein_weight => undef],
         [min_text_similarity_score => 1.01], [levenshtein_weight => 'high'],
+        [levenshtein_weight => 'NaN'], [test => 'false'], [test => undef],
     ) {
         my ($name, $value) = @$case;
         rejects_request( sub { execute_files('csv2bff', {options => {$name => $value}}, {}) },
             qr/\Q$name\E/, "invalid $name rejected before reading files" );
     }
+    for my $value ([], undef, -1, 0.5, '9' x 400) {
+        rejects_request( sub { execute('omop2bff', {options => {max_lines_sql => $value}}) },
+            qr/max_lines_sql/, 'participant limit must be a non-negative integer' );
+    }
+    for my $value ([undef], [[]]) {
+        rejects_request( sub { execute('omop2bff', {options => {omop_tables => $value}}) },
+            qr/OMOP input tables/, 'table names must be defined scalars' );
+    }
+    eval { execute('unknown', {}) };
+    my $error = $@;
+    ok( is_service_error($error) && $error->status == 404, 'unknown routes return 404, not a conversion error' );
 };
 
 subtest 'CSV uploads require one source file and its mapping' => sub {
-    my $source = uploaded_file('t/csv2bff/in/csv_data.csv');
-    my $mapping = uploaded_file('t/csv2bff/in/csv_mapping.yaml');
+    my $source = uploaded_file('t/fixtures/csv/in/csv_data.csv');
+    my $mapping = uploaded_file('t/fixtures/csv/in/csv_mapping.yaml');
     for my $case (
+        ['ungrouped files', [$source], qr/grouped by role/],
         ['missing mapping', {source => [$source]}, qr/'mapping'.*missing/],
         ['missing source', {mapping => [$mapping]}, qr/'source'.*missing/],
         ['duplicate source', {source => [$source, $source]}, qr/'source'.*at most 1/],
@@ -123,10 +144,23 @@ subtest 'CSV uploads require one source file and its mapping' => sub {
         ['unknown role', {unknown => [$source]}, qr/role 'unknown'/],
         ['file list required', {source => $source}, qr/'source'.*array/],
         ['invalid file', {source => [{}]}, qr/'source'.*invalid file/],
+        ['not a file descriptor', {source => ['file']}, qr/'source'.*invalid file/],
+        ['missing filename', {source => [{path => $source->{path}}]}, qr/'source'.*invalid file/],
+        ['invalid filename', {source => [{%$source, filename => []}]}, qr/'source'.*invalid file/],
+        ['directory upload', {source => [uploaded_file('t/fixtures/csv/in')]}, qr/'source'.*invalid file/],
     ) {
         my ($name, $files, $message) = @$case;
         rejects_request( sub { execute_files('csv2bff', {}, $files) }, $message, $name );
     }
+    my $files = {source => [$source], mapping => [$mapping]};
+    for my $workspace (undef, $source->{path}) {
+        eval { execute_files('csv2bff', {options => {term_audit => 'tsv'}}, $files, {workspace => $workspace}) };
+        my $error = $@;
+        ok(is_service_error($error) && $error->status == 500 && $error->message =~ /workspace/,
+            'a missing audit workspace is a server error, not a problem with the CSV');
+    }
+    my $result = execute_files('csv2bff', {options => {separator => ',', term_audit => 'none'}}, $files);
+    ok(!exists $result->{meta}{terminologyAudit}, 'disabling the audit needs no workspace');
 };
 
 sub zip_directory {
@@ -168,13 +202,13 @@ local $ENV{CONVERT_PHENO_OHDSI_DB_DIR} = test_ohdsi_db_dir();
 
 my $upload_workspace = tempdir( CLEANUP => 1 );
 my $cbio_zip = path($upload_workspace)->child('acyc_mgh_2016.zip')->stringify;
-zip_directory( 't/cbioportal2bff/in/acyc_mgh_2016', $cbio_zip );
+zip_directory( 't/fixtures/cbioportal/in/acyc_mgh_2016', $cbio_zip );
 my $omop_zip = path($upload_workspace)->child('omop-tables.zip')->stringify;
 write_zip_from_files(
     $omop_zip,
     [ map {
         +{
-            file => "t/omop2bff/in/$_.csv",
+            file => "t/fixtures/omop/5.4/in/$_.csv",
             name => "tables/$_.csv",
         }
     } qw(CONCEPT DRUG_EXPOSURE PERSON) ],
@@ -212,38 +246,38 @@ write_json_file(
     },
 );
 my @dataset_json = map { uploaded_file($_) }
-  sort glob 't/datasetjson2bff/in/*.json';
-my @dataset_xml = map { uploaded_file("t/datasetxml2bff/in/$_.xml") }
+  sort glob 't/fixtures/dataset-json/1.1/in/*.json';
+my @dataset_xml = map { uploaded_file("t/fixtures/dataset-xml/1.0/in/$_.xml") }
   qw(dm mh lb ts);
 
 my @file_cases = (
     {
         route => 'omop2bff',
-        files => {source => [map {uploaded_file("t/omop2bff/in/gz/$_.csv.gz")} qw(PERSON CONCEPT)]},
+        files => {source => [map {uploaded_file("t/fixtures/omop/5.4/in/gz/$_.csv.gz")} qw(PERSON CONCEPT)]},
         options => {separator => "\t"},
     },
     {
         route => 'csv2bff',
         files => {
-            source  => [ uploaded_file('t/csv2bff/in/csv_data.csv') ],
-            mapping => [ uploaded_file('t/csv2bff/in/csv_mapping.yaml') ],
+            source  => [ uploaded_file('t/fixtures/csv/in/csv_data.csv') ],
+            mapping => [ uploaded_file('t/fixtures/csv/in/csv_mapping.yaml') ],
         },
         options => { separator => ',', term_audit => 'tsv' },
     },
     {
         route => 'redcap2bff',
         files => {
-            source     => [ uploaded_file('t/redcap2bff/in/redcap_data.csv') ],
-            dictionary => [ uploaded_file('t/redcap2bff/in/redcap_dictionary.csv') ],
-            mapping    => [ uploaded_file('t/redcap2bff/in/redcap_mapping.yaml') ],
+            source     => [ uploaded_file('t/fixtures/redcap/in/redcap_data.csv') ],
+            dictionary => [ uploaded_file('t/fixtures/redcap/in/redcap_dictionary.csv') ],
+            mapping    => [ uploaded_file('t/fixtures/redcap/in/redcap_mapping.yaml') ],
         },
     },
     {
         route => 'cdiscodm2bff',
         files => {
-            source     => [ uploaded_file('t/cdiscodm2bff/in/cdisc_odm_data.xml') ],
-            dictionary => [ uploaded_file('t/redcap2bff/in/redcap_dictionary.csv') ],
-            mapping    => [ uploaded_file('t/redcap2bff/in/redcap_mapping.yaml') ],
+            source     => [ uploaded_file('t/fixtures/cdisc-odm/1.3/in/cdisc_odm_data.xml') ],
+            dictionary => [ uploaded_file('t/fixtures/redcap/in/redcap_dictionary.csv') ],
+            mapping    => [ uploaded_file('t/fixtures/redcap/in/redcap_mapping.yaml') ],
         },
     },
     {
@@ -254,7 +288,7 @@ my @file_cases = (
         route => 'datasetxml2bff',
         files => {
             source => \@dataset_xml,
-            define => [ uploaded_file('t/datasetxml2bff/in/define.xml') ],
+            define => [ uploaded_file('t/fixtures/dataset-xml/1.0/in/define.xml') ],
         },
     },
     {
@@ -263,15 +297,15 @@ my @file_cases = (
     },
     {
         route => 'i2b22bff',
-        files => { source => [ uploaded_file('t/i2b22bff/in/PATIENT_DIMENSION.csv'), uploaded_file('t/i2b22bff/in/OBSERVATION_FACT.csv') ] },
+        files => { source => [ uploaded_file('t/fixtures/i2b2/in/PATIENT_DIMENSION.csv'), uploaded_file('t/fixtures/i2b2/in/OBSERVATION_FACT.csv') ] },
     },
     {
         route => 'pcornet2bff',
-        files => { source => [ uploaded_file('t/pcornet2bff/in/DEMOGRAPHIC.csv'), uploaded_file('t/pcornet2bff/in/DIAGNOSIS.csv') ] },
+        files => { source => [ uploaded_file('t/fixtures/pcornet/7.0/in/DEMOGRAPHIC.csv'), uploaded_file('t/fixtures/pcornet/7.0/in/DIAGNOSIS.csv') ] },
     },
     {
         route => 'sentinel2bff',
-        files => { source => [ uploaded_file('t/sentinel2bff/in/DEMOGRAPHIC.csv'), uploaded_file('t/sentinel2bff/in/DIAGNOSIS.csv') ] },
+        files => { source => [ uploaded_file('t/fixtures/sentinel/in/DEMOGRAPHIC.csv'), uploaded_file('t/fixtures/sentinel/in/DIAGNOSIS.csv') ] },
     },
     {
         route => 'omop2bff',
@@ -306,7 +340,7 @@ my $audit_review = $file_response{csv2bff}{meta}{terminologyAudit};
 my $procedure_review = execute_files(
     'bff2omop',
     { options => { term_audit => 'xlsx', test => JSON::XS::true } },
-    { source => [ uploaded_file('t/bff2pxf/in/individuals.json') ] },
+    { source => [ uploaded_file('t/fixtures/bff/2.0.0/in/individuals.json') ] },
     { workspace => $upload_workspace },
 )->{meta}{terminologyAudit};
 my ($inactive) = grep { $_->{source_value} eq 'OPCS4:L46.3' } @{ $procedure_review->{rows} };
@@ -319,8 +353,8 @@ my $compound_audit = execute_files(
     'csv2omop',
     { options => { separator => ',', term_audit => 'tsv', test => JSON::XS::true } },
     {
-        source => [ uploaded_file('t/csv2bff/in/csv_data.csv') ],
-        mapping => [ uploaded_file('t/csv2bff/in/csv_mapping.yaml') ],
+        source => [ uploaded_file('t/fixtures/csv/in/csv_data.csv') ],
+        mapping => [ uploaded_file('t/fixtures/csv/in/csv_mapping.yaml') ],
     },
     { workspace => $upload_workspace },
 );
@@ -373,12 +407,53 @@ is(
     'multipart OMOP metadata mapping overrides cohort metadata',
 );
 
-my $bff      = load_json('t/bff2omop/in/individuals.json');
-my $pxf      = load_json('t/pxf2bff/in/pxf.json');
-my $fhir     = load_json('t/fhir2bff/in/patient-bundle.json');
-my $openehr  = load_json('t/openehr2bff/in/gecco_personendaten_patient.json');
+my $bff      = load_json('t/fixtures/bff/2.0.0/in/roundtrip/individuals.json');
+my $pxf      = load_json('t/fixtures/pxf/2.0.0/in/pxf.json');
+my $fhir     = load_json('t/fixtures/fhir/r4/in/patient-bundle.json');
+my $openehr  = load_json('t/fixtures/openehr/in/gecco_personendaten_patient.json');
 my $omop_req = load_json('t/fixtures/http-omop-request.json');
 my $omop     = $omop_req->{input}{data};
+
+subtest 'JSON-LD file delivery matches the in-memory conversion' => sub {
+    my $dir = Path::Tiny->tempdir;
+    $dir->child('notes.txt')->spew_utf8('not an output');
+    $dir->child('staging')->mkpath;
+    my $request = {input => {data => [$bff->[0]]}};
+    my $response = execute('bff2jsonld', $request, { directory => "$dir" });
+    is(scalar @{$response->{artifacts}}, 1, 'unrelated files and directories are not delivered');
+    my $file = $response->{artifacts}[0];
+    is($file->{filename}, 'result.jsonld', 'JSON-LD file has the expected extension');
+    is($file->{mediaType}, 'application/ld+json', 'JSON-LD media type is preserved');
+    my $bytes = $dir->child($file->{filename})->slurp_raw;
+    is($file->{bytes}, length $bytes, 'metadata reports the number of bytes written');
+    my $inline = execute('bff2jsonld', $request);
+    is_deeply(decode_json($bytes), decode_json($inline->{artifacts}[0]{content}), 'both transports return the same document');
+};
+
+subtest 'a conversion report is an optional result, not a path supplied by the client' => sub {
+    for my $route (qw(omop2bff openehr2bff openehr2omop csv2omop bff2omop bff2pxf omop2pxf
+        pxf2bff datasetjson2bff datasetxml2bff fhir2bff cbioportal2bff i2b22bff pcornet2bff sentinel2bff)) {
+        my ($flag) = grep { $_->{name} eq 'conversion_report' } @{ $catalog_by_id{$route}{options} };
+        ok( $flag && $flag->{kind} eq 'boolean' && !$flag->{default}, "$route advertises the report" );
+    }
+    rejects_request( sub { execute( 'omop2bff', { input => { data => $omop },
+          options => { conversion_report => '/tmp/client.json' } } ) },
+        qr/conversion_report/, 'a path cannot be passed as a report option' );
+    rejects_request( sub { execute( 'pxf2csv', { input => { data => $pxf },
+          options => { conversion_report => JSON::XS::true } } ) },
+        qr/conversion_report/, 'no report for a route without checks' );
+    my $response = execute( 'openehr2omop', { input => { data => $openehr },
+        options => { conversion_report => JSON::XS::true, test => JSON::XS::true } } );
+    my $report = $response->{meta}{conversionReport};
+    is_deeply( [map { $_->{stage} } @{ $report->{stages} }],
+        [qw(openehr2bff bff2omop)], 'both stages returned by the JSON service' );
+    my ($file) = grep { $_->{filename} eq 'conversion-report.json' } @{ $response->{artifacts} };
+    is_deeply( decode_json($file->{content}), $report, 'the download and response metadata agree' );
+    my $without = execute( 'omop2bff', { input => { data => $omop },
+        options => { conversion_report => JSON::XS::false, test => JSON::XS::true } } );
+    ok( !exists $without->{meta}{conversionReport} && @{ $without->{artifacts} } == 1,
+        'opting out does not add a file or metadata' );
+};
 
 # Use a PXF generated by the Perl serializer from an OMOP-compatible BFF
 # fixture for the pxf2omop route.
@@ -419,7 +494,7 @@ is(
 my @routes = qw(
   bff2csv bff2jsonf bff2jsonld bff2omop bff2pxf
   fhir2bff fhir2omop fhir2pxf omop2bff omop2pxf
-  openehr2bff openehr2pxf pxf2bff pxf2csv pxf2jsonf
+  openehr2bff openehr2omop openehr2pxf pxf2bff pxf2csv pxf2jsonf
   pxf2jsonld pxf2omop
 );
 
@@ -442,6 +517,12 @@ for my $route (@routes) {
             "$route returns serialized artifact content" );
         like( $artifact->{filename}, qr/\.(?:json|jsonld|csv)\z/,
             "$route returns a download filename" );
+        if ($route =~ /2jsonld\z/) {
+            is( $catalog_by_id{$route}{maturity}, 'experimental', "$route flags the export" );
+            is( $artifact->{mediaType}, 'application/ld+json', "$route declares the linked-data media type" );
+            my $records = JSON::XS->new->decode($artifact->{content});
+            is( $records->[0]{'@context'}{'@version'}, 1.1, "$route embeds the context in the download" );
+        }
     }
 }
 
@@ -459,7 +540,7 @@ is_deeply(
     'FHIR emits one artifact for every requested BFF entity'
 );
 for my $artifact ( @{ $fhir_multi->{artifacts} } ) {
-    my $expected = load_json( 't/fhir2bff/out/' . $artifact->{filename} );
+    my $expected = load_json( 't/fixtures/fhir/r4/out/bff/2.3.0/' . $artifact->{filename} );
     my $actual = decode_json( $artifact->{content} );
     # File and in-memory adapters intentionally identify their source
     # differently; the clinical and entity structures must otherwise match.
@@ -478,14 +559,14 @@ for my $artifact ( @{ $fhir_multi->{artifacts} } ) {
 
 my $csv_response = execute(
     'bff2csv',
-    { input => { data => load_json('t/bff2pxf/in/individuals.json') }, options => { test => JSON::XS::true } }
+    { input => { data => load_json('t/fixtures/bff/2.0.0/in/individuals.json') }, options => { test => JSON::XS::true } }
 );
 my $csv = Text::CSV_XS->new( { binary => 1, sep_char => ';' } );
 open my $csv_fh, '<', \$csv_response->{artifacts}[0]{content};
 my $generated_rows = $csv->getline_all($csv_fh);
 close $csv_fh;
 my $reference_rows = Text::CSV_XS::csv(
-    in => 't/bff2csv/out/individuals.csv', sep_char => ';'
+    in => 't/fixtures/bff/2.0.0/out/csv/individuals.csv', sep_char => ';'
 );
 is_deeply( $generated_rows, $reference_rows,
     'CSV artifact matches the parsed CLI reference fixture' );
@@ -505,5 +586,78 @@ eval {
     1;
 } or $option_error = $@;
 is( $option_error->status, 422, 'route-inapplicable option is rejected' );
+
+subtest 'desktop and external clients get actionable conversion errors' => sub {
+    my $root = tempdir(CLEANUP => 1);
+    my $empty = path($root,'private.csv');
+    $empty->touch;
+    my $parts = {
+        source => [uploaded_file("$empty", 'study.csv')],
+        mapping => [uploaded_file('t/fixtures/csv/in/csv_mapping.yaml')],
+    };
+    eval { execute_files('csv2bff', {options => {separator => ','}}, $parts) };
+    my $error = $@;
+    ok( is_service_error($error) && $error->status == 422 && $error->code eq 'conversion_error',
+        'missing input header is a conversion error' );
+    like( $error->message, qr/study\.csv/, 'the user sees their filename' );
+    unlike( $error->message, qr/\Q$root\E/, 'no private upload location' );
+    rejects_request( sub { execute_files('csv2bff', {}, { %$parts,
+        mapping => [uploaded_file($root)] }, {native => 1}) },
+        qr/invalid file/, 'a directory can never be a mapping' );
+    rejects_request( sub { execute_files('csv2bff', {}, { %$parts,
+        source => [uploaded_file($root)] }, {native => 1}) },
+        qr/invalid file/, 'a directory cannot supply a CSV source' );
+    local $ENV{CONVERT_PHENO_OHDSI_DB_DIR} = $root;
+    for my $request ( ['bff2omop', {}], ['omop2bff', {ohdsi_db => JSON::XS::true}] ) {
+        eval { execute($request->[0], { options => $request->[1], input => {data => {}} }) };
+        my $missing = $@;
+        ok( is_service_error($missing) && $missing->status == 503 && $missing->code eq 'resource_unavailable',
+            'unavailable vocabulary is not treated as an invalid payload' );
+    }
+    my $result = execute('omop2bff', { input => { data => $omop } });
+    is( $result->{artifacts}[0]{filename}, 'individuals.json', 'provided CONCEPT table does not need OHDSI' );
+};
+
+subtest 'delivery writes the selected report, not a second implicit copy' => sub {
+    for my $audit (qw(tsv none)) {
+        my $out = tempdir(CLEANUP => 1);
+        my $response = execute('bff2omop', {
+            input => { data => $bff }, options => { term_audit => $audit, conversion_report => JSON::XS::true },
+        }, { native => 1, directory => $out, workspace => $out, report_examples => 1 });
+        my @names = map { $_->{filename} } @{$response->{artifacts}};
+        ok( scalar(grep { $_ eq 'PERSON.csv' } @names), 'OMOP tables delivered' );
+        is_deeply( [sort grep { !/\.csv$/ } @names], [ 'conversion-report.json', ($audit eq 'tsv' ? 'term-audit.tsv' : ()) ],
+            "in-memory OMOP delivery with audit=$audit" );
+    }
+};
+
+subtest 'request metadata is applied only to the requested export' => sub {
+    my $request = {
+        input => {data => $pxf},
+        output => {entities => ['datasets'],
+            derived_entity_overrides => {datasets => {id => 'study-A', name => 'Study A'}}},
+    };
+    my $first = execute('pxf2bff', $request)->{artifacts};
+    is_deeply([map {$_->{filename}} @$first], ['datasets.json'], 'only the requested collection is exposed');
+    my $dataset = decode_json($first->[0]{content})->[0];
+    is_deeply([@$dataset{qw(id name)}], ['study-A', 'Study A'], 'the request sets the identifier and name');
+    delete $request->{output}{derived_entity_overrides};
+    my $second = execute('pxf2bff', $request)->{artifacts};
+    is(decode_json($second->[0]{content})->[0]{id}, 'dataset-1', 'no metadata leaks into the next request');
+};
+
+subtest 'an empty structured file is not a successful Desktop export' => sub {
+    no warnings 'redefine';
+    local *Convert::Pheno::HTTP::Service::execute_file_conversion = sub {
+        my ($convert, $args) = @_;
+        path($args->{out_file})->touch;
+    };
+    for my $route (qw(pxf2bff pxf2jsonld)) {
+        my $out = tempdir(CLEANUP => 1);
+        rejects_request(sub {
+            execute($route, {input => {data => $pxf}}, {native => 1, directory => $out});
+        }, qr/empty structured output file .*\.json(?:ld)?>/, "$route does not offer a zero-byte file");
+    }
+};
 
 done_testing;

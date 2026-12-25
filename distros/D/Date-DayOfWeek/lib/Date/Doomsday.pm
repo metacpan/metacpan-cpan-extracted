@@ -9,7 +9,7 @@ require Exporter;
 @ISA = qw(Exporter);
 
 @EXPORT = qw( doomsday );
-$VERSION = '2.000';
+$VERSION = '2.032';
 
 # sub doomsday {{{
 

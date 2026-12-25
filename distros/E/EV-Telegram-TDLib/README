@@ -63,8 +63,8 @@ DESCRIPTION
     ids are shifted left by 20 bits, so they must never round-trip through
     an NV. The Makefile refuses to build otherwise.
 
-    The bundled TDLib is 1.8.66, pinned by Alien::TDLib at commit
-    022d60202e446ad1287b9fb68e687c8a0760788b.
+    Alien::TDLib installs the newest TDLib release unless told otherwise;
+    this release was checked against TDLib 1.8.72.
 
 CONSTRUCTOR
   new(%opt)
@@ -317,23 +317,28 @@ USERS AND BOTS
     with "The method is not available to bots", and a bot-only one called
     from a user session with "Only bots can use the method"; both arrive at
     the callback like any other error. It is set out once here, as TDLib
-    1.8.66 has it, and repeated below only where it shapes how a method is
+    1.8.72 has it, and repeated below only where it shapes how a method is
     used.
 
     These are for bots only: answer_callback_query, answer_inline_query,
     answer_pre_checkout_query, answer_shipping_query, answer_web_app_query,
-    bot_access_settings, bot_token, business_account_star_amount,
-    business_connection, callback_query_message, commands, delete_commands,
-    delete_business_messages, edit_business_message_text, the edit_inline_*
-    methods, edit_message_markup, game_high_scores, inline_game_high_scores,
-    invoice_link, menu_button, read_business_message, refund_star_payment,
-    send_business_file, send_business_message, set_bot_access_settings, the
+    answer_widget_query, bot_access_settings, bot_token,
+    business_account_star_amount, business_connection,
+    callback_query_message, commands, delete_commands,
+    delete_business_messages, delete_ephemeral, edit_business_message_text,
+    edit_ephemeral, edit_ephemeral_caption, the edit_inline_* methods,
+    edit_message_markup, edit_profile_widget, edit_profile_widget_for,
+    edit_shared_widget, edit_widget, game_high_scores,
+    inline_game_high_scores, invoice_link, menu_button,
+    read_business_message, refund_star_payment, reply_ephemeral,
+    send_business_file, send_business_message, send_draft,
+    send_shared_widget, send_widget, set_bot_access_settings, the
     set_business_account_* setters, set_commands, set_default_admin_rights,
     set_game_score, set_inline_game_score, set_menu_button, set_reactions
     and set_updates_status. So are the updates behind on_callback_query,
-    on_inline_query, on_join_request, on_web_app_data, the pre-checkout and
-    shipping handlers and the business message handlers: a user session
-    never receives them.
+    on_inline_query, on_join_request, on_web_app_data, on_widget_query,
+    on_draft_stopped, the pre-checkout and shipping handlers and the
+    business message handlers: a user session never receives them.
 
     Sending, editing, forwarding and deleting messages and files work for
     both, as do creating and editing forum topics, sticker sets and proxies.
@@ -473,10 +478,11 @@ METHODS
 
     A typo in a known function's arguments croaks and lists the valid names.
     An unknown function is passed straight through, so a TDLib newer than
-    the shipped catalogue keeps working; a missing argument is not an error,
-    since TDLib supplies its own defaults. This makes call() a usable way to
-    reach the roughly 600 functions this module does not wrap by hand,
-    without losing every check.
+    the shipped catalogue keeps working; so is an unknown argument when the
+    linked TDLib is newer than the catalogue, which may simply predate it. A
+    missing argument is not an error, since TDLib supplies its own defaults.
+    This makes call() a usable way to reach the roughly 700 functions this
+    module does not wrap by hand, without losing every check.
 
     "\%args" may be left out for a function that takes none, so
     "$td->call(getMe => sub { ... })" works. %opt is passed through to
@@ -628,10 +634,14 @@ METHODS
     find which of a list of phone numbers are on Telegram; Telegram matches
     on the number, so a contact with none is simply not matched.
 
-   search_by_phone($phone_number, %opt, $cb), my_link($cb), toggle_username($username, $active, $cb)
+   search_by_phone($phone_number, %opt, $cb), my_link(%opt, $cb), toggle_username($username, $active, $cb)
     Finding a user by phone number, this account's own t.me link, and
     turning one of your usernames on or off. "local => 1" restricts the
     phone lookup to what is already cached.
+
+    my_link takes "free_messages", for a link whose visitors may write
+    without paying your message fee. With it, "permanent" asks for a link
+    that does not expire and "revoke" withdraws the earlier ones.
 
    privacy($setting, $cb), set_privacy($setting, \@rules, $cb)
     Read and write one privacy setting, named "status", "profile_photo",
@@ -879,7 +889,8 @@ METHODS
     turns them off -- TDLib treats the call as setting both flags and only
     ignores it when both already match. Read "has_forum_tabs" from
     supergroup() first if you are toggling something else about an existing
-    forum.
+    forum. "sidebar => 1" shows them in a sidebar instead; it is sent every
+    time too, and cannot be combined with "tabs".
 
     sign_messages adds a sender signature to channel posts; "show_sender =>
     1" adds a link to the sender's account with it. "show_sender" is sent
@@ -910,6 +921,16 @@ METHODS
     set_message_sender chooses one, which is how an administrator posts as
     the channel rather than as themselves. A negative sender id is a chat, a
     positive one a user.
+
+   mark_not_spam($chat_id, $cb)
+    Removes the spam mark Telegram put on a chat and moves it to the main
+    list. The cached chat carries the mark as "is_marked_as_spam".
+
+   welcome_messages($chat_id, $cb), add_welcome_message($chat_id, $content, %opt, $cb), edit_welcome_message($chat_id, $welcome_message_id, $content, %opt, $cb), delete_welcome_message($chat_id, $welcome_message_id, $cb), delete_all_welcome_messages($chat_id, $cb)
+    The messages a group shows to people who join it. welcome_messages calls
+    back with an arrayref of welcomeMessage, each with an "id" and a
+    "content". $content takes the same forms as in send_ephemeral(), with
+    "parse_mode" for text.
 
    search_chats($query, %opt, $cb), search_public_chats($query, $cb), top_chats($category, %opt, $cb), recommended_chats($cb), recently_opened_chats(%opt, $cb)
     Finding chats. search_chats looks through what this account already
@@ -1031,7 +1052,7 @@ METHODS
     Fetch messages by id. replied_message returns the one a message replies
     to, without needing its id.
 
-   message_link($chat_id, $message_id, %opt, $cb), message_link_info($url, $cb), message_count($chat_id, %opt, $cb)
+   message_link($chat_id, $message_id, %opt, $cb), message_link_info($url, $cb), message_count($chat_id, %opt, $cb), message_counts($chat_id, \@filters, %opt, $cb)
     message_link builds a t.me link to a message, with "media_timestamp",
     "for_album" and "in_thread"; message_link_info resolves one back.
     message_count counts messages in a chat. "filter" is required, since
@@ -1039,6 +1060,10 @@ METHODS
     "Url", "Pinned" or any other searchMessagesFilter name, with or without
     the prefix. Also takes "topic" and "local", which counts only what is
     already cached.
+
+    message_counts asks for several filters in one request and calls back
+    with a hashref keyed by the names you passed; -1 means the count is not
+    known. It takes the same "topic" and "local".
 
    available_reactions($chat_id, $message_id, %opt, $cb), message_reactions($chat_id, $message_id, %opt, $cb), set_default_reaction($reaction, $cb)
     available_reactions lists what may be added to a message;
@@ -1208,6 +1233,45 @@ METHODS
     "from_message_id", "offset". The callback receives "(\@messages, $err,
     $info)", where $info carries "total_count" and "next_from_message_id"
     for paging.
+
+   send_ephemeral($chat_id, $user_id, $content, %opt, $cb), reply_ephemeral($callback_query_id, $content, %opt, $cb)
+    A message in a group that only one member sees, and an answer to a
+    button press, in any chat, that only the person who pressed sees. A bot
+    that is not an administrator of the group needs "callback_query_id", or
+    "reply_to" an ephemeral message; a user can send one only to a bot, as a
+    command or as a reply to the bot's own. $content is text, "{ file =>
+    $path, kind => 'photo', caption => ... }" with the options of
+    "send_file($chat_id, $path, %opt, $cb)", or an inputMessage* hashref.
+
+        $bot->reply_ephemeral($query->{id}, 'Only you can read this');
+
+    The press itself still needs "answer_callback_query($id, %opt, $cb)".
+    Both take "parse_mode", "protect_content", "reply_markup" and "replace",
+    which puts the message in place of the one whose button was pressed.
+    send_ephemeral also takes "reply_to", "topic", "wait" as send_message
+    does, and "callback_query_id". It has no "silent" or "schedule", and
+    croaks on either.
+
+   edit_ephemeral($chat_id, $user_id, $ephemeral_message_id, $content, %opt, $cb), edit_ephemeral_caption($chat_id, $user_id, $ephemeral_message_id, $caption, %opt, $cb), delete_ephemeral($chat_id, $user_id, $ephemeral_message_id, $cb)
+    Change or remove an ephemeral message. The id is the
+    "ephemeral_message_id" of the message send_ephemeral or reply_ephemeral
+    called back with, not its "id". Options: "parse_mode", "reply_markup"
+    and, for a caption, "caption_above". An undefined $content changes only
+    the "reply_markup".
+
+   send_draft($chat_id, $draft_id, $text, %opt, $cb), on_draft_stopped($cb), stop_draft($chat_id, $draft_id, %opt, $cb)
+    Shows a reply while a bot is still writing it. Call send_draft again
+    with the same nonzero $draft_id and the longer text, then send the
+    finished message with send_message. An undefined text shows a
+    placeholder.
+
+        $bot->send_draft($chat_id, 1, $so_far, can_stop => 1);
+        $bot->on_draft_stopped(sub { my ($chat_id, $draft_id, $topic_id) = @_; ... });
+
+    Options: "parse_mode", "topic", "can_stop" for a Stop button and
+    "keep_on_stop" to leave the text in place when it is pressed. stop_draft
+    is the button from the user's side and takes "topic". $draft_id is TL
+    "int64", so the handler receives it as a string.
 
   Files mixin
    download($file_id, %opt, $cb)
@@ -1518,9 +1582,35 @@ METHODS
     Fetches the message a callback query came from, for a bot that did not
     keep it. The query id is TL "int64" and is sent as a string.
 
-   check_bot_username($username, $cb), toggle_bot_username($bot_user_id, $username, $active, $cb)
+   check_bot_username($username, %opt, $cb), toggle_bot_username($bot_user_id, $username, $active, $cb), add_bot_username($bot_user_id, $username, $cb), delete_bot_username($bot_user_id, $cb)
     Check whether a username is free for a bot, and turn one of a bot's
-    usernames on or off. The flag defaults to on.
+    usernames on or off. The flag defaults to on. add_bot_username gives a
+    bot you own a second username, which needs Telegram Premium and must end
+    in "agent", "ai", "app", "game" or "gay"; delete_bot_username takes it
+    away. "secondary => 1" checks a name for that purpose, which needs
+    Premium too.
+
+   invite_users_to_bot($bot_user_id, \@user_ids, $cb)
+    Invites up to 10 users to a private chat with a bot you own.
+
+   set_bot_settings($bot_user_id, \%settings, $cb)
+    Changes the settings BotFather offers, in one request. Settings you do
+    not name stay as they are.
+
+        $td->set_bot_settings($bot_id, {
+            is_inline                => 1,
+            inline_query_placeholder => 'Search...',
+            can_join_groups          => 0,
+        });
+
+    The flags are "is_inline", "need_location", "can_join_groups",
+    "can_read_all_group_messages", "can_connect_to_business",
+    "can_manage_bots", "supports_guest_queries", "is_guard", "has_topics",
+    "allows_users_to_create_topics", "has_topic_sidebar" and
+    "can_communicate_with_bots". "inline_query_placeholder" is a string.
+    "inline_feedback" reports one chosen inline result in 1, 10, 100 or
+    1000, or none for 0. "callback_query_mode" is "default", "auto" or
+    "inline".
 
    create_bot($name, $username, %opt, $cb), owned_bots($cb), bot_token($bot_user_id, %opt, $cb), bot_access_settings($bot_user_id, $cb), set_bot_access_settings($bot_user_id, \%settings, $cb)
     Creating and managing bots from an account rather than through
@@ -1624,8 +1714,9 @@ METHODS
    topic($chat_id, $topic_id, $cb), topics($chat_id, %opt, $cb), topic_history($chat_id, $topic_id, %opt, $cb), topic_link($chat_id, $topic_id, $cb)
     Read topics and their messages. topics options: "query", "limit"
     (default 100) and the "offset_date", "offset_message_id",
-    "offset_forum_topic_id" triple for paging. topic_history takes
-    "from_message_id", "offset" and "limit".
+    "offset_forum_topic_id" triple for paging, with "custom_emoji_id" for
+    topics with one icon, and "exclude_open" or "exclude_closed" to leave
+    those out. topic_history takes "from_message_id", "offset" and "limit".
 
    close_topic($chat_id, $topic_id, $closed, $cb), pin_topic($chat_id, $topic_id, $pinned, $cb), unpin_topic_messages($chat_id, $topic_id, $cb), hide_general_topic($chat_id, $hidden, $cb), topic_icons($cb)
     State changes. The flag defaults to true, so "close_topic($chat, $id)"
@@ -1789,7 +1880,8 @@ METHODS
     sees), "except" (an arrayref of user ids to exclude, for the first two),
     "caption" with "parse_mode", "active_period" (86400 by default; other
     values are a Premium feature), "album_ids", "post_to_page",
-    "protect_content", "areas" and "from_story".
+    "protect_content", "areas", "from_story" and "music", which is a path or
+    "{ file => $path, title => ..., performer => ..., duration => ... }".
 
     "areas" and "from_story" reach TDLib as they are given, so they take the
     TL objects rather than anything friendlier. "areas" is an
@@ -1800,7 +1892,7 @@ METHODS
 
         areas => { '@type' => 'inputStoryAreas', areas => [
             { '@type'   => 'inputStoryArea',
-              position  => { '@type' => 'storyAreaPosition', ... },
+              position  => { '@type' => 'areaPosition', ... },
               type      => { '@type' => 'inputStoryAreaTypeLocation', ... } },
         ] },
         from_story => { '@type'         => 'storyFullId',
@@ -1809,14 +1901,15 @@ METHODS
 
     edit_story takes "areas" in the same form.
 
-   edit_story($chat_id, $story_id, %opt, $cb), edit_story_cover($chat_id, $story_id, $timestamp, $cb), delete_story($chat_id, $story_id, $cb)
+   edit_story($chat_id, $story_id, %opt, $cb), edit_story_cover($chat_id, $story_id, $timestamp, $cb), edit_story_music($chat_id, $story_id, $music, $cb), delete_story($chat_id, $story_id, $cb)
     Change a posted story's content, caption or areas; move a video story's
-    cover frame; remove one. edit_story takes "content" in the same forms
-    post_story accepts, "caption" with "parse_mode", and "areas" as the
-    inputStoryAreas object described under post_story(). Each is sent only
-    when given, so an edit changes what you name and leaves the rest alone
-    -- with one constraint of TDLib's: areas cannot be edited unless the
-    content changes too, so pass "content" alongside them.
+    cover frame; replace its music, or remove it with an undef $music;
+    remove one. edit_story takes "content" in the same forms post_story
+    accepts, "caption" with "parse_mode", and "areas" as the inputStoryAreas
+    object described under post_story(). Each is sent only when given, so an
+    edit changes what you name and leaves the rest alone -- with one
+    constraint of TDLib's: areas cannot be edited unless the content changes
+    too, so pass "content" alongside them.
 
    story($chat_id, $story_id, %opt, $cb), active_stories($chat_id, $cb), archived_stories($chat_id, %opt, $cb), page_stories($chat_id, %opt, $cb)
     Read one story, a chat's currently active stories, its archive, or the
@@ -2115,6 +2208,60 @@ METHODS
     check_quick_reply_name is synchronous: it returns the result, and croaks
     if given a callback.
 
+  Widgets mixin
+    Messages that show a small HTML page, written by a bot. The page never
+    changes once sent; what it displays comes from two strings it can read,
+    "public_data" and "chat_data", which the bot may edit. See
+    <https://core.telegram.org/bots/widgets> for the page's side.
+
+    Sending widgets is unverified against a live server; see "LIMITATIONS".
+    For now Telegram accepts them only in a bot's private chats.
+
+   send_widget($chat_id, $html, %opt, $cb), send_shared_widget($chat_id, $widget_id, %opt, $cb)
+        $bot->send_widget($chat_id, $html,
+            public_data => encode_json(\%state), allow_queries => 1);
+
+    Options: "width" and "height" (0, the default, lets the client choose),
+    "public_data", "chat_data", "caption" with "parse_mode" and
+    "caption_above", "allow_queries" to let the page ask the bot questions,
+    "shared", and those of "send_message($chat_id, $text, %opt, $cb)". The
+    HTML is limited to 32768 bytes, and to 4096 once compressed.
+
+    A widget sent with "shared => 1" has a "widget_id" in its message
+    content; send_shared_widget sends it again by that id, with its own
+    "chat_data", "caption" and "caption_above".
+
+   edit_widget($chat_id, $message_id, %opt, $cb), edit_inline_widget($inline_message_id, %opt, $cb), edit_shared_widget($widget_id, $public_data, %opt, $cb)
+    Change the data a widget shows. The first two take "public_data",
+    "chat_data" or both, and leave alone the one you do not pass.
+    edit_shared_widget changes every message showing a shared widget;
+    "cache_time" is how many seconds clients may keep the data, from 5 to
+    3600; 0, the default, leaves it as it was.
+
+   on_widget_query($cb), answer_widget_query($query_id, $data, $cb)
+    A question from a widget, and the string to answer it with.
+
+        $bot->on_widget_query(sub {
+            my ($q) = @_;
+            $bot->answer_widget_query($q->{id}, answer_to($q->{data}));
+        });
+
+    The handler receives a hashref with "id", "sender_user_id", "data" as
+    raw bytes, "type" and "query_type", and a "source" saying where the
+    widget is: "message", "inline" for one sent via the bot, "copy" for a
+    forwarded one, or "profile". "chat_id" with "message_id",
+    "inline_message_id", "widget_id", "chat_type", "chat_instance" and
+    "wallet_card" are there when Telegram sends them.
+
+   edit_profile_widget($public_data, %opt, $cb), edit_profile_widget_for($user_id, $chat_data, $cb)
+    Change the data of the widget shown in place of the bot's profile, for
+    everyone or for one user. edit_profile_widget takes "cache_time".
+
+   query_widget($chat_id, $message_id, $data, %opt, $cb)
+    The user's side: sends $data to the bot as the widget would and calls
+    back with a widgetQueryAnswer, whose "data" is the answer. "with_wallet
+    => 1" shares the user's TON wallet with the bot.
+
 MINI APPS
     A Mini App (Telegram also calls it a Web App) is a web page a bot
     offers, opened inside a Telegram client. TDLib does not render it. It
@@ -2242,7 +2389,7 @@ UPDATES
     made. Handlers must tolerate updates they do not recognize.
 
     The chat cache is maintained against a fixed table of chat-field
-    updates: twenty-one of the forty-one chat-field updates TDLib 1.8.66
+    updates: twenty-three of the forty-five chat-field updates TDLib 1.8.72
     sends, covering what a client normally reads -- including the chat's
     "positions" in each list and "chat_lists", the lists it belongs to. The
     rest -- among them updateChatUnreadReactionCount, updateChatEmojiStatus,
@@ -2253,10 +2400,9 @@ UPDATES
     call fetch_chat() to re-read one from TDLib, or watch the update
     yourself.
 
-    The table targets the pinned TDLib 1.8.66, commit
-    022d60202e446ad1287b9fb68e687c8a0760788b. A newer TDLib that renames
-    these updates would leave the cache stale; the unknown updates would
-    fall through to on_update only.
+    The table targets TDLib 1.8.72. A newer TDLib that renames these updates
+    would leave the cache stale; the unknown updates would fall through to
+    on_update only.
 
     Payload fields the schema marks nullable (last_message, draft_message,
     photo, action_bar, theme, block_list, pending_join_requests) are
@@ -2274,7 +2420,7 @@ UPDATES
 
 ESCAPE HATCH
     The convenience methods cover under half the API. send() and execute()
-    take any raw TDLib request hashref, so the roughly 600 unwrapped TDLib
+    take any raw TDLib request hashref, so the roughly 700 unwrapped TDLib
     methods remain fully usable:
 
         $td->send({ '@type' => 'getCountries' }, sub {
@@ -2631,10 +2777,9 @@ CAVEATS
         against it -- rests on the "current_output" buffer in TDLib's
         ClientJson.cpp being "TD_THREAD_LOCAL". That is an implementation
         detail, not a public guarantee: the header only promises the pointer
-        stays valid until the next call. Verified against the bundled TDLib
-        1.8.66, commit 022d60202e446ad1287b9fb68e687c8a0760788b; re-verify
-        whenever the pin moves, because a process-global buffer would make
-        concurrent execute() a use-after-free race.
+        stays valid until the next call. Verified against TDLib 1.8.72;
+        re-verify for each newer release, because a process-global buffer
+        would make concurrent execute() a use-after-free race.
 
     *   Not designed for subclassing. Hold a client in your own object
         instead: the class is assembled from mixins, keeps its state in the
@@ -2720,8 +2865,7 @@ REQUIREMENTS
 
     *   Cpanel::JSON::XS 4.00 or later.
 
-    *   Alien::TDLib, at configure and build time. It provides TDLib 1.8.66,
-        pinned at commit 022d60202e446ad1287b9fb68e687c8a0760788b; TDLib
+    *   Alien::TDLib, at configure and build time. It provides TDLib; TDLib
         itself is licensed under the Boost Software License 1.0.
 
 LIMITATIONS
@@ -2733,7 +2877,7 @@ LIMITATIONS
 
     *   No group calls or video chats.
 
-    *   Around 418 of TDLib's roughly one thousand methods have a
+    *   Around 444 of TDLib's roughly one thousand methods have a
         hand-written wrapper. For the rest, call() validates argument names
         against a shipped schema catalogue, and send() and
         "execute(\%request)" are the escape hatch (see "ESCAPE HATCH").
@@ -2753,6 +2897,10 @@ LIMITATIONS
         edit_business_chat_link. business_features, business_chat_link_info,
         check_quick_reply_name, connected_bot and load_quick_replies are
         callable by anyone.
+
+    *   Widgets are covered by offline tests only. Telegram refuses the
+        author's test bot with "INPUT_MEDIA_WIDGET_NOT_ALLOWED", whichever
+        API sends them.
 
     *   Gift auctions, gift crafting and live-story streaming are not
         wrapped.

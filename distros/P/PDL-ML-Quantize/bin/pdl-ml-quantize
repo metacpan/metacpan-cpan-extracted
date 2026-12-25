@@ -1,0 +1,43 @@
+#!/usr/bin/env perl
+use 5.016;
+use strict;
+use warnings;
+use Getopt::Long qw(GetOptions);
+use PDL::ML::Quantize::Checkpoint qw(quantize_checkpoint);
+
+my %opts = (
+    quantization                 => 'int4_awq',
+    group_size                   => 128,
+    token_embedding_quantization => 'none',
+    ple_embedding_quantization   => 'none',
+    keep_down_proj_fp16          => 1,
+    keep_lm_head_fp16            => 1,
+    skip_multimodal              => 0,
+    cast_unquantized_fp16        => 0,
+    require_alignment            => 0,
+);
+
+my $help = 0;
+GetOptions(
+    'model-dir|model_dir=s'                          => \$opts{model_dir},
+    'output-dir|output_dir=s'                        => \$opts{output_dir},
+    'quantization=s'                                 => \$opts{quantization},
+    'group-size|group_size=i'                        => \$opts{group_size},
+    'token-embedding-quantization=s'                 => \$opts{token_embedding_quantization},
+    'ple-embedding-quantization=s'                   => \$opts{ple_embedding_quantization},
+    'keep-down-proj-fp16!'                           => \$opts{keep_down_proj_fp16},
+    'keep-lm-head-fp16!'                             => \$opts{keep_lm_head_fp16},
+    'skip-multimodal!'                               => \$opts{skip_multimodal},
+    'cast-unquantized-fp16!'                         => \$opts{cast_unquantized_fp16},
+    'require-alignment=i'                            => \$opts{require_alignment},
+    'help|h'                                         => \$help,
+) or die "Usage: perl pdl-ml-quantize --model-dir DIR --output-dir DIR [--quantization int4_awq|nvfp4|fp8|fp16]\n";
+
+if ($help || !defined $opts{model_dir} || !defined $opts{output_dir}) {
+    die "Usage: perl pdl-ml-quantize --model-dir DIR --output-dir DIR [--quantization int4_awq|nvfp4|fp8|fp16] [--group-size 128] [--token-embedding-quantization fp8] [--ple-embedding-quantization fp8] [--no-keep-down-proj-fp16] [--skip-multimodal] [--cast-unquantized-fp16] [--require-alignment 64]\n";
+}
+
+my $res = quantize_checkpoint(%opts);
+printf "Quantized checkpoint written to %s (algo=%s, quantized=%d, copied=%d, bytes=%d)\n",
+    $res->{output_dir}, $res->{quant_algo}, $res->{quantized_layers},
+    $res->{copied_tensors}, $res->{total_bytes};

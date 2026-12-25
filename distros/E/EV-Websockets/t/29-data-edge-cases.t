@@ -1,11 +1,10 @@
 use strict;
 use warnings;
 use Test::More;
-use POSIX ();
+use if -d 'blib', lib => 'blib/lib', 'blib/arch';
 use EV;
 use EV::Websockets;
-
-use if -d 'blib', lib => 'blib/lib', 'blib/arch';
+delete @ENV{qw(http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY)}; # ignore ambient proxy env (tests use localhost)
 
 EV::Websockets::_set_debug(1) if $ENV{EV_WS_DEBUG};
 
@@ -73,6 +72,31 @@ sub round_trip {
     is($got, "", "empty: payload is the empty string");
 }
 
-done_testing;
+{
+    package T29::Str;
+    use overload '""' => sub { "overloaded!" }, fallback => 1;
+    sub new { bless {}, shift }
+}
 
-POSIX::_exit(Test::More->builder->is_passing ? 0 : 1);
+# 4. A reference is never a deliberate payload (it would ship as "HASH(0x..)");
+#    the senders croak on plain refs. Objects with string overloading still
+#    send through their overload.
+{
+    my (%err, $got);
+    round_trip(sub {
+        my $c = $_[0];
+        for my $m (qw(send send_binary send_ping send_pong)) {
+            $err{$m} = do { local $@; eval { $c->$m({}) }; $@ };
+        }
+        $err{send_fragment} = do { local $@; eval { $c->send_fragment([]) }; $@ };
+        $c->send(T29::Str->new);
+    }, sub { $got = $_[0] });
+    like($err{send}, qr/not a reference/, 'send({}) croaks');
+    like($err{send_binary}, qr/not a reference/, 'send_binary({}) croaks');
+    like($err{send_ping}, qr/not a reference/, 'send_ping({}) croaks');
+    like($err{send_pong}, qr/not a reference/, 'send_pong({}) croaks');
+    like($err{send_fragment}, qr/not a reference/, 'send_fragment([]) croaks');
+    is($got, 'overloaded!', 'overloaded object sends via stringify');
+}
+
+done_testing;

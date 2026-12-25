@@ -18,7 +18,7 @@ class TestCase::Net::DNS::Native {
   
   static method getaddrinfo : int () {
     
-    {
+    return Go->start(method : int () {
       my $domain = "google.com";
       
       my $service = (string)undef;
@@ -35,7 +35,7 @@ class TestCase::Net::DNS::Native {
         $dns->getaddrinfo($domain, $service, $hints, $res_ref);
       }
       
-      if ($@ && eval_error_id isa_error Error::System) {
+      if ($@ && $@ isa Error::System) {
         warn "[Skip Test]getaddrinfo failed. A system error occurs.";
       }
       else {
@@ -48,18 +48,19 @@ class TestCase::Net::DNS::Native {
         my $ip_address = Sys::Socket::Util->inet_ntoa($addr);
         
         unless (Fn->contains($ip_address, ".")) {
+          diag;
           return 0;
         }
       }
-    }
-    
-    return 1;
+      
+      return 1;
+    });
   }
   
   static method getaddrinfo_go : int () {
     my $executed_ref = [0];
     my $test_ref = [1];
-    Go->go([$executed_ref : int[], $test_ref : int[]] method : void () {
+    Go->start([$executed_ref : int[], $test_ref : int[]] method : int () {
       
       my $domain = "google.com";
       
@@ -77,7 +78,7 @@ class TestCase::Net::DNS::Native {
         $dns->getaddrinfo($domain, $service, $hints, $res_ref);
       }
       
-      if ($@ && eval_error_id isa_error Error::System) {
+      if ($@ && $@ isa Error::System) {
         warn "[Skip Test]getaddrinfo failed. A system error occurs.";
       }
       else {
@@ -95,8 +96,6 @@ class TestCase::Net::DNS::Native {
       }
       $executed_ref->[0] = 1;
     });
-    
-    Go->gosched;
     
     unless ($executed_ref->[0]) {
       return 0;

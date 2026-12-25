@@ -31,7 +31,7 @@
       },
       "runtime" : {
          "requires" : {
-            "Carp" : "0",
+            "Crypt::URandom" : "0",
             "Encode" : "0",
             "Tie::Scalar" : "0",
             "experimental" : "0",
@@ -60,6 +60,6 @@
          "web" : "https://github.com/briandfoy/string-redactable"
       }
    },
-   "version" : "1.089",
+   "version" : "1.090",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

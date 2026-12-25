@@ -53,8 +53,8 @@ is(response_head(502, {}), "HTTP/1.1 502 Bad Gateway\r\n\r\n", '502 with no head
     ok(!defined $sub->{'upgrade-insecure-requests'}, 'UIR marked for removal on a subresource');
     ok(!exists $sub->{'user-agent'}, 'User-Agent still dropped (identity via override_headers)');
 }
-# a Chrome navigation: Sec-Fetch-User forwarded (WebKit sent it), UIR SYNTHESIZED
-# (WebKit never sends it, but real Chrome sends it on every navigation), Chrome Accept
+# a Chrome https navigation: Sec-Fetch-User forwarded (WebKit sent it), UIR synthesized
+# (WebKit sends none on https, Chrome does), Chrome Accept
 {
     my $nav = coherent_headers([
         ['Sec-Fetch-Mode','navigate'], ['Sec-Fetch-Dest','document'],
@@ -62,7 +62,7 @@ is(response_head(502, {}), "HTTP/1.1 502 Bad Gateway\r\n\r\n", '502 with no head
         ['Accept','text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'],  # WebKit/Safari flavor
     ], 1);
     is($nav->{'sec-fetch-user'}, '?1', 'Sec-Fetch-User forwarded on a navigation');
-    is($nav->{'upgrade-insecure-requests'}, '1', 'UIR synthesized on a Chrome navigation (WebKit never sends it)');
+    is($nav->{'upgrade-insecure-requests'}, '1', 'UIR synthesized on a Chrome https navigation');
     like($nav->{accept}, qr/image\/avif.*application\/signed-exchange/,
          'document Accept synthesized to Chrome (not the forwarded Safari value)');
     unlike($nav->{accept}, qr/^text\/html,application\/xhtml\+xml,application\/xml;q=0\.9,\*\/\*/,
@@ -102,21 +102,27 @@ is(response_head(502, {}), "HTTP/1.1 502 Bad Gateway\r\n\r\n", '502 with no head
            'safari target does NOT inject Chrome-only Accept tokens (avif/signed-exchange)');
     my $img = coherent_headers([['Sec-Fetch-Dest','image'], ['Accept','image/png,image/svg+xml,*/*;q=0.8']], 0);
     is($img->{accept}, 'image/png,image/svg+xml,*/*;q=0.8', 'safari target forwards WebKit image Accept (not Chrome image Accept)');
-    ok(!defined $doc->{'upgrade-insecure-requests'}, 'a Safari navigation gets NO Upgrade-Insecure-Requests');
+    ok(!defined $doc->{'upgrade-insecure-requests'}, 'a Safari https navigation gets no Upgrade-Insecure-Requests');
 }
-# Upgrade-Insecure-Requests: synthesized only for a Chrome navigation (Chrome sends
-# it on every navigation; nothing on subresources; Safari sends it never)
+# Upgrade-Insecure-Requests: Chrome and Firefox send it on every navigation, so it
+# is synthesized there. Safari sends it only when the navigation started on a
+# non-https URL, which is also when WebKit does, so WebKit's own is forwarded.
 {
-    is(coherent_headers([['Sec-Fetch-Dest','document']], 1)->{'upgrade-insecure-requests'}, '1',
-       'Chrome document navigation -> UIR 1 (synthesized)');
-    is(coherent_headers([['Sec-Fetch-Dest','iframe']], 1)->{'upgrade-insecure-requests'}, '1',
-       'Chrome iframe navigation -> UIR 1');
-    ok(!defined coherent_headers([['Sec-Fetch-Dest','image']], 1)->{'upgrade-insecure-requests'},
-       'Chrome subresource (image) -> no UIR');
-    ok(!defined coherent_headers([['Sec-Fetch-Dest','empty']], 1)->{'upgrade-insecure-requests'},
-       'Chrome fetch/xhr (empty) -> no UIR');
-    ok(!defined coherent_headers([['Sec-Fetch-Dest','document']], 0)->{'upgrade-insecure-requests'},
-       'Safari document navigation -> no UIR');
+    my %family = (Chrome => [1, 0], Firefox => [0, 1], Safari => [0, 0]);
+    my $uir = sub { my ($f, @h) = @_; coherent_headers(\@h, @{ $family{$f} })->{'upgrade-insecure-requests'} };
+    my $sent = ['Upgrade-Insecure-Requests', '1'];
+    for my $f (qw(Chrome Firefox)) {
+        is($uir->($f, ['Sec-Fetch-Dest', $_]), '1', "$f $_ navigation -> UIR 1 (synthesized)")
+            for qw(document iframe);
+        is($uir->($f, ['Sec-Fetch-Dest', $_]), undef, "$f subresource ($_) -> no UIR")
+            for qw(image empty);
+    }
+    is($uir->('Safari', ['Sec-Fetch-Dest', 'document']), undef, 'Safari https navigation -> no UIR');
+    is($uir->('Safari', $sent, ['Sec-Fetch-Dest', 'document']), '1',
+       'Safari navigation redirected from http -> UIR forwarded');
+    # an http origin gets no Sec-Fetch-*, so WebKit's UIR is the only navigation mark
+    is($uir->($_, $sent), '1', "$_ http navigation -> UIR forwarded") for sort keys %family;
+    is($uir->($_), undef, "$_ http subresource -> no UIR") for sort keys %family;
 }
 # Accept-Language is NOT forwarded (supplied as an identity header in Chrome format)
 {

@@ -5,7 +5,7 @@ use Archive::Tar;
 use File::Temp;
 use IO::Compress::Gzip 'gzip';
 use JSON::PP;
-use POSIX 'strftime';
+use Mojo::Date;
 use CPAN::InGit;
 use CPAN::InGit::DistTree;
 use Git::Raw;
@@ -320,7 +320,7 @@ subtest hide_version_diff => sub {
 };
 
 subtest mirror_fetch => sub {
-   my $now= strftime("%a, %d %b %Y %H:%M:%S GMT", gmtime);
+   my $now= Mojo::Date->new->to_string;
    my $index_text= "Last-Updated: $now\n\nExample 1.02 $new_path\n";
    gzip \$index_text => \my $index_gz or die 'gzip failed';
    my @fetched;

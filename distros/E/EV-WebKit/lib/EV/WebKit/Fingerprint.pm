@@ -1,6 +1,6 @@
 package EV::WebKit::Fingerprint;
 use v5.10; use strict; use warnings;
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 use File::ShareDir ();
 use Carp ();
 use Glib ();
@@ -218,7 +218,7 @@ my %WEBGL_ADRENO = (
 # Numbers are plain scalars; screen is [w,h] or [w,h,availW,availH,colorDepth].
 my %PRESET = (
     'windows-chrome' => {
-        user_agent => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36',
+        user_agent => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36',
         platform => 'Win32', vendor => 'Google Inc.', languages => ['en-US','en'],
         hardwareConcurrency => 8, deviceMemory => 8, maxTouchPoints => 0,
         screen => [1920,1080,1920,1040,24], devicePixelRatio => 1,
@@ -228,20 +228,20 @@ my %PRESET = (
         # Desktop Chrome's interface set; WebHID/Web Serial are desktop-only.
         features => [qw(connection storage battery usb bluetooth hid serial scheduling rtc)],
         # Chrome-only: drives window.chrome + navigator.userAgentData.
-        # Brand list, order and GREASE entry are curl-impersonate's chrome150
+        # Brand list, order and GREASE entry are curl-impersonate's chrome154
         # template verbatim, so the Sec-CH-UA on the wire and navigator
-        # .userAgentData cannot disagree. The GREASE brand and its version move
-        # every release -- 150 uses "Not;A=Brand";v="8", not 131's "Not_A Brand"
-        # v24 -- so it is not a constant to carry forward.
-        # 150.0.7871.189 is the last stable 150 build (Chrome version history
+        # .userAgentData cannot disagree. The GREASE brand, its version and its
+        # position move every release -- 150 put "Not;A=Brand";v="8" first, 154
+        # puts "Not A(Brand";v="99" last -- so it is not a constant to carry forward.
+        # 154.0.8037.100 is the last stable 154 build (Chrome version history
         # API), not a plausible-looking invention: it is what a site asking for
         # high-entropy hints compares against.
-        ua_data => { platform => 'Windows', platformVersion => '10.0.0', architecture => 'x86', bitness => '64', model => '', uaFullVersion => '150.0.7871.189',
-                     brands          => [ {brand=>'Not;A=Brand',version=>'8'},     {brand=>'Chromium',version=>'150'},           {brand=>'Google Chrome',version=>'150'} ],
-                     fullVersionList => [ {brand=>'Not;A=Brand',version=>'8.0.0.0'}, {brand=>'Chromium',version=>'150.0.7871.189'}, {brand=>'Google Chrome',version=>'150.0.7871.189'} ] },
+        ua_data => { platform => 'Windows', platformVersion => '10.0.0', architecture => 'x86', bitness => '64', model => '', uaFullVersion => '154.0.8037.100',
+                     brands          => [ {brand=>'Chromium',version=>'154'},            {brand=>'Google Chrome',version=>'154'},            {brand=>'Not A(Brand',version=>'99'} ],
+                     fullVersionList => [ {brand=>'Chromium',version=>'154.0.8037.100'}, {brand=>'Google Chrome',version=>'154.0.8037.100'}, {brand=>'Not A(Brand',version=>'99.0.0.0'} ] },
     },
     'macos-safari' => {
-        user_agent => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
+        user_agent => 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15',
         platform => 'MacIntel', vendor => 'Apple Computer, Inc.', languages => ['en-US','en'],
         hardwareConcurrency => 10, maxTouchPoints => 0,   # Safari omits deviceMemory
         screen => [1512,982,1512,944,30], devicePixelRatio => 2,
@@ -251,7 +251,8 @@ my %PRESET = (
         features => [qw(storage rtc)],
     },
     'iphone-safari' => {
-        user_agent => 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
+        # The OS version is frozen in the UA; 18_7 is what safari270_ios sends.
+        user_agent => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1',
         platform => 'iPhone', vendor => 'Apple Computer, Inc.', languages => ['en-US','en'],
         hardwareConcurrency => 6, maxTouchPoints => 5,
         screen => [390,844,390,844,24], devicePixelRatio => 3,
@@ -264,7 +265,7 @@ my %PRESET = (
         # Gecko, claimed from a WebKit engine: a bigger lie than the others, and
         # the residual Gecko-only surface is documented in the POD. What IS
         # coherent is the whole header + TLS + HTTP/2 stack, which is Firefox's.
-        user_agent => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:147.0) Gecko/20100101 Firefox/147.0',
+        user_agent => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:160.0) Gecko/20100101 Firefox/160.0',
         # Firefox reports an EMPTY navigator.vendor, where Chrome says
         # "Google Inc." and WebKit "Apple Computer, Inc." -- one of the cheapest
         # engine checks there is, so it has to be the empty string, not absent.
@@ -340,13 +341,13 @@ sub profiles { return sort keys %PRESET }
 # Map each preset to the curl-impersonate target with the matching TLS/HTTP2
 # fingerprint. curl ships only macOS desktop Chrome + Android Chrome, but
 # Windows/macOS Chrome share an identical ClientHello (JA4 is OS-independent), so
-# windows-chrome also uses chrome150 -- the OS lives in override_headers, not the
+# windows-chrome also uses chrome154 -- the OS lives in override_headers, not the
 # TLS. Consumed by EV::WebKit's network_fingerprint wiring.
 my %CURL_TARGET = (
-    'windows-chrome'  => 'chrome150',
-    'macos-safari'    => 'safari26_0',
-    'iphone-safari'   => 'safari26_0_ios',
-    'windows-firefox' => 'firefox147',
+    'windows-chrome'  => 'chrome154',
+    'macos-safari'    => 'safari270',
+    'iphone-safari'   => 'safari270_ios',
+    'windows-firefox' => 'firefox160',
     # chrome131_android is still the newest Android target upstream ships, so
     # this one stays at 131 rather than claiming a Chrome the TLS cannot back.
     'pixel-chrome'    => 'chrome131_android',
@@ -356,7 +357,7 @@ sub curl_target { $CURL_TARGET{ $_[0] // '' } }
 # The identity headers (User-Agent + Chrome client hints) a resolved profile
 # should present to origins. The proxy forces these over curl's target defaults
 # so the origin-seen OS/UA matches the JS layer -- e.g. Windows Chrome on the
-# macOS-flavored chrome150 target. Safari profiles (no ua_data) carry just the UA.
+# macOS-flavored chrome154 target. Safari profiles (no ua_data) carry just the UA.
 # Chrome renders navigator.languages as Accept-Language "en-US,en;q=0.9,..." --
 # the first tag unweighted, each later tag q = 1 - 0.1*i (floored at 0.1),
 # formatted without trailing zeros. The proxy no longer forwards WebKit's own

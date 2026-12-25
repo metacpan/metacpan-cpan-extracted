@@ -7,6 +7,12 @@ Versions up to 0.1.3 were released from `Changes`, before this file existed.
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-24
+
+- The Docker image is on scratch, with Perl built on Alpine Linux and only the Alpine packages it is linked to (musl, OpenSSL, zlib, the libraries of the images, the certificates and the time zones), instead of distroless: Grype finds 1 vulnerability in it (of Perl 5.44.0 itself) instead of 19, as glibc and the Debian packages that Debian does not fix are not there. It is 78 MB instead of 89 MB. TZ, the volume of the cache and `--entrypoint perl` work as before
+
+- The Docker image of the newest version is built again between releases, when Grype finds a vulnerability of one of its Alpine packages that Alpine has a fix for (the weekly scan of image-scan.yml), and pushed if it has fewer: `latest` and `<version>` then point to a new image of the same version, with the packages of the day. Pin a digest (`@sha256:...`) to keep an image as it is
+
 ## [3.1.0] - 2026-12-15
 
 - The Docker image is on distroless (gcr.io/distroless/base-debian13), with Perl and the libraries it is linked to copied in, instead of perl:5.44-slim: without a shell, apt, curl, the headers of libc and make, which the command did not use. It is a third of the size (264 MB to 89 MB), and Grype finds 19 vulnerabilities in it instead of 349 (2 of high and none of critical, instead of 113 and 16). There is no `sh` to run with `--entrypoint`: run `perl` instead. The user is still precure (uid 1000), so that a volume of the cache made before is hers (#87)
@@ -152,6 +158,7 @@ Versions up to 0.1.3 were released from `Changes`, before this file existed.
 
 - Original version
 
+[3.1.1]: https://github.com/kan/p5-acme-prettycure/releases/tag/v3.1.1
 [3.1.0]: https://github.com/kan/p5-acme-prettycure/releases/tag/v3.1.0
 [3.0.1]: https://github.com/kan/p5-acme-prettycure/releases/tag/v3.0.1
 [3.0.0]: https://github.com/kan/p5-acme-prettycure/releases/tag/v3.0.0
